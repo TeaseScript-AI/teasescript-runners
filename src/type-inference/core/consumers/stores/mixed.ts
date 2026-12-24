@@ -144,10 +144,39 @@ function landingPath(walk: Consumers, node: Landing): readonly string[] {
 }
 
 /**
- * ADR 0021 1.3: a literal's element of another type than the earliest element's (`Admission.literalElements`): an
- * error at the offending element, also where a copy brought it into a property and the copies meet there; where
- * they were not found to meet (a cycle of copies that adds or takes steps,
- * docs/specifications/type-inference-accepted-record/admission.md#r4-154), at the property's first direct read or
+ * Which options of an `askForm` field written in place a list literal is (V30 §20): a field written as the list, or its
+ * descriptor's `options:`; `undefined` for any other literal. Each step out of a literal is a look-up.
+ */
+function fieldOptions(walk: Consumers, literal: PlaceId): "field" | "descriptor" | undefined {
+  const { program, definitions } = walk.pass;
+  const cellOf = (value: PlaceId): PlaceId | undefined =>
+    definitions.byValue
+      .get(value)
+      ?.find((d) => d.kind === "whole" && program.cellOwner.has(d.place))?.place;
+  const isFields = (value: PlaceId): boolean =>
+    program.consumersOf.get(value)?.some((use) => {
+      const ask = use.kind === "part" ? program.opOf.get(use.result) : undefined;
+      return (
+        ask?.kind === "operation" &&
+        ask.evidence?.kind === "form" &&
+        ask.named.some((argument) => argument.name === "fields" && argument.value === value)
+      );
+    }) === true;
+  const cell = cellOf(literal);
+  if (cell === undefined) return undefined;
+  const { owner } = program.cellOwner.get(cell)!;
+  if (isFields(owner)) return "field";
+  const { kind } = program.place(cell);
+  const field = kind.kind === "property" && kind.name === "options" ? cellOf(owner) : undefined;
+  return field !== undefined && isFields(program.cellOwner.get(field)!.owner)
+    ? "descriptor"
+    : undefined;
+}
+
+/**
+ * ADR 0021 1.3: a literal's element of another type than the earliest one's: an error at the element, also where copies
+ * brought it into a property and meet there; where they were not found to meet (a cycle of copies that adds or takes
+ * steps, docs/specifications/type-inference-accepted-record/admission.md#r4-154), at the property's first direct read or
  * store.
  */
 export function mixed(
@@ -197,17 +226,21 @@ export function mixed(
     }
   }
   const node = literal === undefined ? null : program.place(literal).kind;
+  const collection =
+    node?.kind === "value" && node.node === "setLiteral"
+      ? "set"
+      : step === "entry"
+        ? "dict"
+        : "list";
+  const options =
+    literal === undefined || collection !== "list" ? undefined : fieldOptions(walk, literal);
   mixedError(
     walk,
     site,
     {
       rule: "mixed",
-      collection:
-        node?.kind === "value" && node.node === "setLiteral"
-          ? "set"
-          : step === "entry"
-            ? "dict"
-            : "list",
+      collection,
+      ...(options === undefined ? {} : { options }),
       path: found.path,
       ...(found.shown === undefined ? {} : { shown: found.shown }),
       type: found.earliest,

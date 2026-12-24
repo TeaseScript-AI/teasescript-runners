@@ -319,7 +319,7 @@ export function loadBuild<Library>(
       throw new TypeError("A generated table's place must name the file its instruction is in.");
   }
   const debug = debugMarks(plan, table.debug);
-  const rows = resumeRows(plan, planWaits(plan, flow));
+  const rows = resumeRows(plan, planWaits(plan));
   const awaits = new Map<ResumePlace, AwaitPlace>();
   const reentries = new Map<ResumePlace, AwaitPlace>();
   for (const [place, list] of rows.places)

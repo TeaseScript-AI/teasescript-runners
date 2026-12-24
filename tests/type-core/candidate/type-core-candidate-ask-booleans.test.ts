@@ -460,8 +460,7 @@ test("outside data stored into a place askBooleans' answer decided keeps today's
   const plain = `let r = ${toggles(`"Q?", ${TEXTS}, ${PREFILL}`)}`;
   const lists = listOf(true, false);
   const kept = but("TSR058", null, lists);
-  // (each store is checked, so V30 §13 asks no warning at the reads after it, #4862; it asks one at the last row's
-  // store, which has none, #8089)
+  // (each store is checked, so V30 §13 asks no warning at the reads after it, #4862)
   for (const [body, warns, ends] of [
     [
       `${plain}\nr = hostValue\nsay "\${r[0]}"`,
@@ -476,7 +475,7 @@ test("outside data stored into a place askBooleans' answer decided keeps today's
     [`${plain}\nr[0] = hostValue\nsay "\${r[0]}"`, [OUTSIDE, "TSV042 «r[0]»"], but("TSR058", true)],
     [
       `let r = ${toggles(`"Q?", ${TEXTS}, ${PREFILL}, cancel: "No"`)}\nlet c = r\nc = hostValue\nif c != null {\n  say "\${c[0]}"\n}`,
-      ["TSV042 «c[0]»", "TSV043 «c[0]»"],
+      [OUTSIDE, "TSV042 «c[0]»", "TSV043 «c[0]»"],
       [...kept, ...kept],
     ],
   ] as const)

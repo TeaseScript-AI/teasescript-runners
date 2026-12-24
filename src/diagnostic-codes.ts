@@ -343,7 +343,12 @@ export const DIAGNOSTIC_CODES = {
       ],
     },
   },
-  TSV046: entry(["type checker"], "warning", "Test with a constant result", DOCS.values),
+  TSV046: entry(
+    ["type checker"],
+    "warning",
+    "Test with a constant result, or range without numbers",
+    DOCS.values,
+  ),
   TSV047: entry(["name pass"], "error", "Invalid `case` value", DOCS.values),
   TSV048: entry(["name pass"], "error", "Repeated or overlapping `case`", DOCS.values),
   TSV049: entry(["type checker"], "error", "`case` that can never match", DOCS.values),

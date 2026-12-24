@@ -82,7 +82,7 @@ test("each operand of the operand table and of a `pass` row cites a top-level fu
   for (const { at, row, check } of CITATIONS) {
     const text = functionText(check.file, check.function);
     assert.ok(text !== null, `${at}: ${check.file} has no function ${check.function}`);
-    const faults = /throw (?:fault|new RuntimeFault)\(/u.test(text);
+    const faults = /throw (?:fault|invalid|new RuntimeFault)\(/u.test(text);
     const defaults = row === "callExpression" && /\bUSE_DEFAULT\b/u.test(text);
     assert.ok(faults || defaults, `${at}: ${check.function} raises no fault and uses no default`);
   }

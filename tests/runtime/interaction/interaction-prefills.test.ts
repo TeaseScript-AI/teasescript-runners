@@ -228,7 +228,7 @@ test("an invalid dynamic prefill fails before the field opens", async () => {
   const notNumber =
     "The prefill of askNumber must be a finite number. Ask without 'prefill:' when there is no number to offer.";
   const notWhole =
-    "The prefill of askInteger must be a whole number. Round the prefill with the floor, round or ceil function, or " +
+    "The prefill of askInteger must be a whole number, not 2.5. Round the number with the floor, round or ceil function, or " +
     "ask without 'prefill:'.";
   const cases: [string, SerializableRuntimeValue, string][] = [
     ["let answer = askText prefill: value\nexit", 5, notText],
@@ -245,6 +245,26 @@ test("an invalid dynamic prefill fails before the field opens", async () => {
     ],
     ["let answer = askNumber prefill: value\nexit", "10", notNumber],
     ["let answer = askInteger prefill: value\nexit", 2.5, notWhole],
+    [
+      "let answer = askInteger prefill: value\nexit",
+      "5",
+      `The prefill of askInteger must be a whole number, not text (string) "5". Convert the text with the toInteger function, or ask without 'prefill:'.`,
+    ],
+    [
+      "let answer = askInteger prefill: value\nexit",
+      "5.9",
+      `The prefill of askInteger must be a whole number, not text (string) "5.9". Convert the text with the toNumber function and round it with the floor, round or ceil function, or ask without 'prefill:'.`,
+    ],
+    [
+      "let answer = askInteger prefill: value\nexit",
+      1e20,
+      "The prefill of askInteger must be a whole number from -9007199254740991 through 9007199254740991, not 100000000000000000000. Give a whole number, such as 10, or ask without 'prefill:'.",
+    ],
+    [
+      "let answer = askInteger prefill: value\nexit",
+      "five",
+      `The prefill of askInteger must be a whole number, not text (string) "five". Give a whole number, such as 10, or ask without 'prefill:'.`,
+    ],
   ];
   for (const [source, value, message] of cases) {
     const label = `${source} with ${JSON.stringify(value)}`;

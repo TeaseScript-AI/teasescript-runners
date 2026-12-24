@@ -187,6 +187,78 @@ test("a non-string key that save or delete takes, or a played media that load ta
   );
 });
 
+test("a written type shows that a key is no text, whatever a call brings (V30 §13, §25)", () => {
+  for (const source of [
+    "function f(n: integer) { return load(n, default: 0) }\nlet v = f(1)\nexit",
+    "function f(n: integer?) { return load(n, default: 0) }\nlet v = f(1)\nexit",
+    "function f(n: integer) {\n  let key = n\n  return load(key, default: 0)\n}\nlet v = f(1)\nexit",
+    "function f(l: integer[]) { return load(l[0], default: 0) }\nlet v = f([1])\nexit",
+    "function slot: integer { return 5 }\nlet v = load(slot(), default: 0)\nexit",
+  ])
+    assertKeyRefused(source, loadKeyMessage);
+  for (const source of [
+    'function f(k: string) { return load(k, default: 0) }\nlet v = f("a")\nexit',
+    'function slot: string { return "a" }\nlet v = load(slot(), default: 0)\nexit',
+  ])
+    ended(source);
+});
+
+test("a key that may be text or another kind plays with one warning, and stops where it is no text (V30 §25, #7851)", () => {
+  for (const use of [
+    "save 1 as hostValue",
+    "delete hostValue",
+    "let v = load(hostValue, default: 0)",
+  ])
+    for (const type of ["integer | string", "string | integer | boolean"]) {
+      const source = `if hostValue is ${type} { ${use} }\nexit`;
+      const { plan: made, diagnostics } = compileSource(source, { globals: ["hostValue"] });
+      assert.deepEqual(
+        diagnostics.map(({ severity, code, span }) => [severity, code, span.start.offset]),
+        [["warning", "TSV078", source.lastIndexOf("hostValue")]],
+        source,
+      );
+      const build = emittedBuild(made!);
+      for (const [hostValue, stop] of [
+        ["a", undefined],
+        [7, "TSR054"],
+      ] as const) {
+        const session = createFreshGeneratedSession(build, { globals: { hostValue } });
+        session.run();
+        assert.equal(session.view().failure?.code, stop, `${source} ${hostValue}`);
+      }
+    }
+});
+
+test("a wrong key in a global's start value is told there (V30 §12, §25)", () => {
+  for (const start of ["load(5, default: 0)", "[load(5, default: 0)]"])
+    assertKeyRefused(`global g = ${start}\nexit`, loadKeyMessage);
+});
+
+test("a wrong key in a part of a start value that cannot run leaves no other part unchecked (V30 §12, ADR 0021 rule 1.11)", () => {
+  for (const unused of ["false and load(5, default: true)", "true or load(5, default: true)"]) {
+    const { plan: made } = compileSource(
+      `global prefs: object = {rounds: hostValue, bonus: ${unused}}\nsay prefs.rounds, instant\nprefs.rounds = 7\nexit`,
+      { globals: ["hostValue"] },
+    );
+    if (made === null) continue;
+    const session = createFreshGeneratedSession(emittedBuild(made), {
+      globals: { hostValue: "wrong" },
+    });
+    session.run();
+    assert.ok(session.view().failure, unused);
+  }
+});
+
+test("a key that storage may hold as any value or null has the one warning of a value from outside (V30 §13)", () => {
+  const { diagnostics } = compileSource(
+    'let k = load("which" + "", default: null)\nlet v = load(k, default: 0)\nexit',
+  );
+  assert.deepEqual(
+    diagnostics.map(({ severity, code, span }) => [severity, code, span.start.line]),
+    [["warning", "TSV078", 1]],
+  );
+});
+
 test("compact interactions end at the save 'as', and a grouped load key leaves the fallback to load", () => {
   const compiled = plan(
     [
@@ -280,21 +352,14 @@ test("load takes its fallback as ', default:', and the earlier form names the fi
   assert.equal(missing.program.statements.length, 2);
 });
 
-test("a ', default:' belongs to the nearest load before it, and is an error after a compact ask", () => {
+test("a ', default:' belongs to the nearest load before it", () => {
   const initializer = (source: string) => {
     const [statement] = parse(source).program.statements;
     assert.ok(statement?.kind === "letStatement");
     return statement.initializer;
   };
 
-  // An ask's starting answer is its `prefill:`; its earlier `default:` is an error that names the fix, also in a load
-  // key, where grouping gives the fallback to load.
-  assert.deepEqual(
-    parse('let v = load askText "Key?", default: "x"').diagnostics.map(
-      (diagnostic) => diagnostic.message,
-    ),
-    ["askText has no 'default:'. Use 'prefill:'."],
-  );
+  // A compact ask in a load key takes the `default:` for its own; grouping gives it to load.
   const askKey = initializer('let v = load((askText "Key?"), default: "x")');
   assert.ok(askKey.kind === "loadExpression" && askKey.defaultValue !== null);
 

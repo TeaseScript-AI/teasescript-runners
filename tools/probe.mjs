@@ -35,6 +35,11 @@
 // --every-path plays each input of --route --run once per build of the generated code (release, and its debug form)
 // and continuation at every wait (restore from the run's own save, as without it; live; fork), each run naming its
 // build and continuation (`probe-route.mjs`' header); without it a run costs and reads as before.
+// --stepped plays each input of --route --run in the debug form with Debug's Step and with its Step to event, each live
+// and restored at every stop and wait (`probe-route.mjs`' header), after --every-path's runs where both are given. Only
+// such a run stops between statements, and so meets what the runtime refuses at a stop.
+// --message-times writes each message of a --route --run run with the script time it was said at, `say at 1500 ms: Hi`
+// for `say: Hi` (`probe-route.mjs`' header).
 // --work-limit gives each --route compile the type analysis's work limit, a whole number from 1, unless its case gives
 // its own (`workLimit`, `probe-route.mjs`' header), so that a short allowance's stop reads as any other answer.
 // --limits prints, in place of the answers of --route, what each case, which gives no `workLimit`, gives over its work
@@ -86,7 +91,8 @@
 // Usage: pnpm run probe [--run [--media-loaded] [--clock <UTC date-time>] [--zone <IANA time zone>]
 //   [--player-profile <file.json>]] [--json] [--tree <folder>] <file.tease | - | folder | file.tease...>
 //   pnpm run probe --route [--summary] [--globals NAME,NAME...] [--work-limit N] [--at <path:line:column>] [--run
-//   [--domain <file.json>] [--every-path] [--media-loaded] [--clock ...] [--zone ...] [--player-profile ...]]
+//   [--domain <file.json>] [--every-path] [--stepped] [--message-times] [--media-loaded] [--clock ...] [--zone ...]
+//   [--player-profile ...]]
 //   [--tree <folder>] <--cases <file.json> | file.tease | - | folder | file.tease...>
 //   pnpm run probe --route --limits [--globals NAME,NAME...] [--tree <folder>] <--cases <file.json> | file.tease...>
 //   pnpm run probe --play [--tree <folder>] [--only NAME[,NAME...]] [--full] [--json] [--limit <seconds>] <cases.txt...>
@@ -132,9 +138,11 @@ import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createContext, Script } from "node:vm";
 
+import { timesWithin } from "./probe/message-times.mjs";
+
 const usage =
   "Usage: pnpm run probe [--run [--media-loaded] [--clock <UTC date-time>] [--zone <IANA time zone>] [--player-profile <file.json>]] [--json] [--tree <folder>] <file.tease | - | folder | file.tease...>\n" +
-  "  pnpm run probe --route [--summary] [--globals NAME,NAME...] [--work-limit N] [--at <path:line:column>] [--run [--domain <file.json>] [--every-path] [--media-loaded] [--clock ...] [--zone ...] [--player-profile ...]] [--tree <folder>] <--cases <file.json> | file.tease | - | folder | file.tease...>\n" +
+  "  pnpm run probe --route [--summary] [--globals NAME,NAME...] [--work-limit N] [--at <path:line:column>] [--run [--domain <file.json>] [--every-path] [--stepped] [--message-times] [--media-loaded] [--clock ...] [--zone ...] [--player-profile ...]] [--tree <folder>] <--cases <file.json> | file.tease | - | folder | file.tease...>\n" +
   "  pnpm run probe --route --limits [--globals NAME,NAME...] [--tree <folder>] <--cases <file.json> | file.tease...>\n" +
   "  pnpm run probe --play [--tree <folder>] [--only NAME[,NAME...]] [--full] [--json] [--limit <seconds>] <cases.txt...>\n" +
   "  pnpm run probe --play --check <cases.txt...>\n" +
@@ -152,6 +160,8 @@ const usage =
   "(a folder or several files are one project, from its main.tease)";
 const maxClockMoves = 10_000;
 const runLimitMs = 2_000;
+// The commands (`step`, `stepToEvent`) a --stepped run gives at most: Step stops in a loop too, before `runLimitMs`.
+const maxSteps = 2_000;
 // --media-loaded's reports: each media item's length, and the most progress one clock move reports.
 const mediaLengthMs = 10_000;
 const mediaStepMs = 1_000;
@@ -164,6 +174,8 @@ const ANSWERED_KINDS = new Set(["interaction", "capture", "lock", "fileStore"]);
 const options = {
   run: false,
   everyPath: false,
+  stepped: false,
+  messageTimes: false,
   mediaLoaded: false,
   json: false,
   clock: undefined,
@@ -212,6 +224,8 @@ while (args.length > 0) {
   if (arg.startsWith("--")) given.add(arg);
   if (arg === "--run") options.run = true;
   else if (arg === "--every-path") options.everyPath = true;
+  else if (arg === "--stepped") options.stepped = true;
+  else if (arg === "--message-times") options.messageTimes = true;
   else if (arg === "--media-loaded") options.mediaLoaded = true;
   else if (arg === "--json") options.json = true;
   else if (arg === "--clock") options.clock = args.shift() ?? fail("--clock needs a value.");
@@ -257,6 +271,10 @@ if (
 if (options.mediaLoaded && !options.run) fail("--media-loaded applies to --run only.");
 if (options.everyPath && !(options.route && options.run))
   fail("--every-path applies to --route --run only.");
+if (options.stepped && !(options.route && options.run))
+  fail("--stepped applies to --route --run only.");
+if (options.messageTimes && !(options.route && options.run))
+  fail("--message-times applies to --route --run only.");
 if (!options.route && (options.globals.length > 0 || options.at !== undefined))
   fail("--globals and --at apply to --route only.");
 if (options.limits) {
@@ -506,7 +524,8 @@ if (options.limits) {
     print: (lines) => console.log(lines),
   });
 } else if (options.route) {
-  const { hostBuiltins, PATHS, probeRoute } = await import("./probe-route.mjs");
+  const { hostBuiltins, PATHS, probeRoute, STEPPED_PATHS } = await import("./probe-route.mjs");
+  const paths = [...(options.everyPath ? PATHS : []), ...(options.stepped ? STEPPED_PATHS : [])];
   await probeRoute({
     dist,
     caseFile: options.cases === undefined ? undefined : read(options.cases),
@@ -529,7 +548,7 @@ if (options.limits) {
             path,
           )
       : null,
-    paths: options.everyPath ? PATHS : null,
+    paths: paths.length === 0 ? null : paths,
     print: options.summary
       ? (record) => {
           for (const line of summary.summaryOf(record)) console.log(line);
@@ -606,19 +625,19 @@ if (options.limits) {
         : 0;
 }
 
-/** A run's fresh session options for a domain file's `input`: the probe's, with its globals and stored values. */
+/** A run's fresh session options for a domain file's `input`: the probe's, with its reading time and host values. */
 function freshFor(input) {
   return {
     ...sessionOptions,
+    ...(input.readingMs === undefined ? {} : { baseDelayMs: input.readingMs }),
     ...(input.globals === undefined ? {} : { globals: input.globals }),
     ...(input.storage === undefined ? {} : { scriptStorage: input.storage }),
   };
 }
 
 // A run of `plan` from `fresh` with the host's functions `builtins`. With `answers` (route mode), the session is also
-// continued at every wait as `path` says (`probe-route.mjs`' `PATHS`; by default from its save, one the runtime refuses
-// going on live, named in the summary), each action of `ANSWERED_KINDS` takes the next answer, or a press presses its
-// button, and the run gives `checkpoints`, `answered` and `storage`. With `mediaLoaded`, media is reported (the header).
+// continued as `path` says (`probe-route.mjs`' header; by default from its save at every wait, one the runtime refuses
+// going on live) and takes the answers. With `mediaLoaded`, media is reported (the header).
 async function runScript(
   plan,
   fresh = sessionOptions,
@@ -627,7 +646,8 @@ async function runScript(
   builtins = undefined,
   { build: form = "release", continuation = "restore" } = {},
 ) {
-  const build = await generatedBuild(plan, form);
+  const stepped = form === "step" || form === "event";
+  const build = await generatedBuild(plan, stepped ? "debug" : form);
   if (typeof build === "string") {
     const refused = {
       status: "not admitted",
@@ -642,33 +662,75 @@ async function runScript(
   let answered = 0;
   const events = [];
   let clockMoves = 0;
+  let steps = 0;
   let view = session.view();
-  let stopped = false;
+  // What the probe stopped the run after, `""` where it did not.
+  let stopped = "";
   let refusedAnswer = "";
   let refusedMedia = "";
   let unsaved = "";
-  for (;;) {
-    const result = withinRunLimit(() => session.run());
-    if (result === null) {
-      stopped = true;
-      break;
-    }
-    for (const event of result.events) events.push(describe(event));
+  // The messages said within a step of playing media, by sequence (`timesWithin`); any other operation is of one time,
+  // as the clock never moves past what is due.
+  const times = new Map();
+  const take = (result) => {
     view = session.view();
-    if (answers !== null && view.status === "waiting" && continuation === "restore") {
+    for (const event of result.events)
+      events.push(describe(event, times.get(event.sequence) ?? view.currentSessionTimeMs));
+  };
+  const held = () => session.statementStop() !== null || session.eventStop() !== null;
+  // (a save does not hold that Step is armed; away from a stop, `step` arms it and runs nothing)
+  const arm = () => {
+    if (form === "step" && !held()) session.step();
+  };
+  const continued = () => {
+    if (answers === null || continuation === "live") return;
+    if (continuation === "fork") {
+      session = session.fork();
+      checkpoints += 1;
+    } else
       try {
         session = restoreGeneratedSession(build, session.exportSave(), builtins);
+        arm();
         checkpoints += 1;
-        view = session.view();
       } catch (error) {
         if (error?.name !== "SaveNotAdmitted") throw error;
         unsaved ||= `, not saved: ${error.message}`;
       }
-    } else if (answers !== null && view.status === "waiting" && continuation === "fork") {
-      session = session.fork();
-      checkpoints += 1;
-      view = session.view();
+    view = session.view();
+  };
+  const operate = (command) => {
+    const result = withinRunLimit(command);
+    if (result === null) {
+      stopped = `${runLimitMs / 1000} s`;
+      return;
     }
+    take(result);
+  };
+  const command = () => {
+    if (form === "event") return session.stepToEvent();
+    return form === "step" && held() ? session.step() : session.run();
+  };
+  // On to the next wait or the end. Step to event can also end with nothing held: running on after a settlement, or at
+  // a wait with a block ready to start (`runnable`), which a host runs before time moves.
+  const turn = () => {
+    if (!stepped) return operate(command);
+    for (;;) {
+      if (steps === maxSteps) {
+        stopped = `${maxSteps} steps`;
+        return;
+      }
+      steps += 1;
+      operate(command);
+      if (stopped !== "") return;
+      if (view.status !== "running" && !view.runnable) return;
+      continued();
+    }
+  };
+  arm();
+  for (;;) {
+    turn();
+    if (stopped !== "") break;
+    if (view.status === "waiting") continued();
     const playing = mediaLoaded
       ? session.mediaPlaybackProjection().filter(({ state }) => state === "running")
       : [];
@@ -678,22 +740,23 @@ async function runScript(
         kind: "loaded",
         durationMs: mediaLengthMs,
       });
-      for (const event of reported.events) events.push(describe(event));
-      view = session.view();
+      take(reported);
       if (reported.outcome.kind === "accepted") continue;
       refusedMedia = `, media ${unloaded.mediaId} load refused: ${reported.outcome.kind}`;
       break;
     }
     const next = view.status === "waiting" ? nextDueMs(view, playing.length > 0) : null;
+    const now = view.currentSessionTimeMs;
     const press = pressOf(answers?.[answered]);
+    const pressAt = press === undefined ? 0 : (answers[answered].at ?? 0);
+    const early = view.status === "waiting" && now < pressAt;
     const button =
-      view.status === "waiting" && press !== undefined
+      view.status === "waiting" && press !== undefined && !early
         ? session.permanentButtonProjection().find(({ text, busy }) => text === press && !busy)
         : undefined;
     if (button !== undefined) {
       const pressed = session.pressPermanentButton(button.buttonId);
-      for (const event of pressed.events) events.push(describe(event));
-      view = session.view();
+      take(pressed);
       if (pressed.outcome.kind === "pressed") {
         answered += 1;
         continue;
@@ -708,8 +771,7 @@ async function runScript(
     const done = submitAnswer(session, view.foregroundAction, next, answers?.[answered]);
     if (done) {
       answered += 1;
-      for (const event of done.events) events.push(describe(event));
-      view = session.view();
+      take(done);
       if (done.outcome.kind === "completed") continue;
       const why = done.outcome.message === undefined ? "" : ` (${done.outcome.message})`;
       refusedAnswer = `, answer ${answered} refused: ${done.outcome.kind}${why}`;
@@ -717,15 +779,16 @@ async function runScript(
     }
     // (running media moves the clock on by at most a step of its progress, as a page's playback does, while the script
     // waits by time or for that playback; a stop for the player or another host stays one)
-    const now = view.currentSessionTimeMs;
     const foreground = view.foregroundAction;
     const step =
       view.status === "waiting" &&
       playing.length > 0 &&
-      (next !== null || foreground === null || foreground.kind === "mediaPlayback")
+      (early || next !== null || foreground === null || foreground.kind === "mediaPlayback")
         ? now + mediaStepMs
         : null;
-    const due = step === null ? next : Math.min(next ?? Infinity, step);
+    // (a press still to come moves the clock on to its time, past an open ask too)
+    const known = early ? Math.min(earliestDueMs(view), pressAt) : next;
+    const due = step === null ? known : Math.min(known ?? Infinity, step);
     if (due === null || clockMoves === maxClockMoves) break;
     clockMoves += 1;
     // Only up to the earliest due moment: a timer due before a long `wait` runs first, and a button or ask it shows
@@ -737,9 +800,10 @@ async function runScript(
         progressMs: Math.min(reportedProgressMs + due - now, terminalProgressMs ?? Infinity),
       }),
     );
+    if (options.messageTimes && playing.length > 0)
+      timesWithin(session, playing, now, due, progress, withinRunLimit, times);
     const observed = session.observeTime(due, progress);
-    for (const event of observed.events) events.push(describe(event));
-    view = session.view();
+    take(observed);
     if (observed.outcome.kind !== "observed") {
       refusedMedia = `, media progress refused: ${observed.outcome.kind}`;
       break;
@@ -749,25 +813,27 @@ async function runScript(
   if (unpressed !== undefined) {
     answered += 1;
     // (a session the probe stopped mid-run is not read)
-    const shown = stopped
-      ? undefined
-      : session.permanentButtonProjection().find(({ text }) => text === unpressed);
-    const why = stopped
-      ? "not pressed"
-      : shown === undefined
-        ? "not shown"
-        : shown.busy
-          ? "busy"
-          : "not pressed";
+    const shown =
+      stopped !== ""
+        ? undefined
+        : session.permanentButtonProjection().find(({ text }) => text === unpressed);
+    const why =
+      stopped !== ""
+        ? "not pressed"
+        : shown === undefined
+          ? "not shown"
+          : shown.busy
+            ? "busy"
+            : "not pressed";
     refusedAnswer = `, answer ${answered} refused: button ${JSON.stringify(unpressed)} ${why}`;
   }
-  const status = stopped ? "running" : view.status;
+  const status = stopped !== "" ? "running" : view.status;
   const waiting = status === "waiting" ? `, waiting for ${actionKind(view.foregroundAction)}` : "";
   const limit =
     clockMoves === maxClockMoves && status === "waiting"
       ? ` (stopped after ${maxClockMoves} clock moves)`
       : "";
-  const still = stopped ? `, stopped by the probe after ${runLimitMs / 1000} s` : "";
+  const still = stopped !== "" ? `, stopped by the probe after ${stopped}` : "";
   const clock =
     view.currentSessionTimeMs > 0 ? `, script time ${view.currentSessionTimeMs} ms` : "";
   const run = {
@@ -778,7 +844,7 @@ async function runScript(
   };
   if (answers === null) return run;
   // (a session the probe stopped mid-run is not read)
-  const storage = stopped ? null : session.inspectState().state.scriptStorage;
+  const storage = stopped !== "" ? null : session.inspectState().state.scriptStorage;
   return { ...run, checkpoints, answered, storage };
 }
 
@@ -838,26 +904,31 @@ function pressOf(answer) {
 // unless route mode answers it, and a foreground wait that nothing timed settles stops it, but with `mediaPlays`
 // (--media-loaded's running media) a play's, whose media the probe moves on.
 function nextDueMs(view, mediaPlays = false) {
-  const due = runtimeTimedWork(view);
   const foreground = view.foregroundAction;
   if (
     foreground !== null &&
     (foreground.kind === "interaction" ||
-      (!due.some((work) => work.actionId === foreground.actionId) &&
+      (!runtimeTimedWork(view).some((work) => work.actionId === foreground.actionId) &&
         !(mediaPlays && foreground.kind === "mediaPlayback")))
   )
     return null;
+  const earliest = earliestDueMs(view);
+  return earliest === Infinity ? null : earliest;
+}
+
+// The first moment something comes due by time, now where it is due already, `Infinity` where nothing does.
+function earliestDueMs(view) {
   // A running loop, not Math.min(...): a script may start any number of timers.
   let earliest = Infinity;
-  for (const work of due) if (work.deadlineMs < earliest) earliest = work.deadlineMs;
-  if (earliest === Infinity) return null;
+  for (const { deadlineMs } of runtimeTimedWork(view))
+    if (deadlineMs < earliest) earliest = deadlineMs;
   return Math.max(earliest, view.currentSessionTimeMs);
 }
 
-function describe(event) {
+function describe(event, timeMs) {
   switch (event.kind) {
     case "say":
-      return `say: ${event.text}`;
+      return `say${options.messageTimes ? ` at ${Math.round(timeMs)} ms` : ""}: ${event.text}`;
     case "messageUpdated":
       return `message updated: ${event.text}`;
     case "runtimeFailure":

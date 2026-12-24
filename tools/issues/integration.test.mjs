@@ -2324,6 +2324,28 @@ test("check takes no quick-checks job of another queue owner in its campaign: it
   assert.deepEqual([calls("submit").length, calls("stop").length], [2, 0]);
 });
 
+test("check fails a change of which the accepted record's union merge would keep a line it takes out, not for one main adds (Q-773)", async () => {
+  const page = "docs/specifications/type-inference-accepted-record/a.md";
+  const repo = setup({
+    start: { ".gitattributes": `${page} merge=union\n`, [page]: "one\ntwo\nthree\nfour\n" },
+    extra: { [page]: "one\ntwo, short\n" },
+  });
+  repo.list.changes = [repo.list.changes[1]];
+  const landOn = async (text) => {
+    writeFileSync(join(repo.work, page), text);
+    git(repo.work, "commit", "-q", "-am", "Edit the record");
+    git(repo.work, "push", "-q", "origin", "main");
+    const { stdout } = await integration(repo, fakeForge(repo.forge), ["check", "LIST"]);
+    return stdout.match(/^ {2}accepted record: .*$/mu)?.[0];
+  };
+  // (a line of main's own that reads as one the change takes out)
+  assert.equal(await landOn("three\none\ntwo\nthree\nfour\n"), undefined);
+  assert.match(
+    await landOn("one\ntwo, longer\nthree\nfour\n"),
+    /would keep lines that the change takes out, .+: \S+\/a\.md:3 "three", \S+\/a\.md:4 "four"; rebase/u,
+  );
+});
+
 test("check merges a change with main's own attributes, as its record's merge=union, not with the checkout's", async () => {
   const repo = setup({ start: { ".gitattributes": "a.txt merge=union\n" } });
   repo.list.changes = [repo.list.changes[0]];

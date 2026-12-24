@@ -3,14 +3,16 @@
  */
 
 /** The basic asks with a `prefill:` (`askPassword` takes none), by the name an ask's position starts with. */
-export const PREFILLED_ASKS = [
-  "askText",
-  "askNumber",
-  "askInteger",
-  "askDate",
-  "askTime",
-  "askDateTime",
-];
+const PREFILLED_ASKS = ["askText", "askNumber", "askInteger", "askDate", "askTime", "askDateTime"];
+
+/** The templates of a mode's options that have a row (`PRESENTATION`), `written` with the mode where it stands. */
+export const presentationTemplates = (
+  written: (mode: string) => string,
+): Readonly<Record<string, readonly string[]>> => ({
+  "presentation.position": [written("prose(position: hostValue)")],
+  "presentation.align": [written("prose(align: hostValue)")],
+  "presentation.font": [written("bubble(font: hostValue)")],
+});
 
 /**
  * The operand positions of the asks (`askParts`), a computed prefill's among them (`PREFILL_RULES`), but the prefills the
@@ -31,14 +33,14 @@ export const ASK_OPERANDS: Readonly<Record<string, readonly string[]>> = {
       [`let r = ${ask}("q", prefill: hostValue)`],
     ]),
   ),
-  "askText.presentation": ['let r = askText bubble(color: hostValue) "q"'],
+  "askText.color": ['let r = askText bubble(color: hostValue) "q"'],
+  ...presentationTemplates((mode) => `let r = askText ${mode} "q"`),
   "askBoolean.question": [
     "let r = askBoolean(hostValue)",
     "let r = askBoolean(message: hostValue)",
   ],
   "askBoolean.yesText": ['let r = askBoolean("q", yesText: hostValue)'],
   "askBoolean.noText": ['let r = askBoolean("q", noText: hostValue)'],
-  "askBoolean.presentation": ['let r = askBoolean prose(align: hostValue) "q"'],
   "askChoice.option": ["let r = askChoice hostValue"],
   "askChoice.element": ["let r = askChoice [hostValue]"],
   "askChoice.label": ["let r = askChoice a: hostValue"],
@@ -105,34 +107,4 @@ export const PREFILL_LITERALS: Readonly<Record<string, readonly string[]>> = {
   "askTime.prefill": ["null"],
   "askDateTime.prefill": ["null"],
   "askChoice.prefill": SCALAR_LITERALS,
-};
-
-/**
- * The samples of an `askChoice`'s option and element positions the route refuses, by origin and kind: the core's check
- * of what the buttons return (TSV029, V30 §19, `choiceValues` in `src/type-inference/core/checks/interactions.ts`) has
- * something to say of them, a value no button returns or an object whose fields are unknown, and the route refuses
- * any of its diagnostics after the analysis ("this operand"). Measured on the samples; the guard keeps the list closed.
- */
-export const CHOICE_REFUSED: Readonly<Record<string, readonly string[]>> = {
-  "askChoice.option": [
-    "literal range",
-    "literal regex",
-    "ingress dict",
-    "ingress object",
-    "ingress range",
-    "ingress regex",
-    "ingress script",
-  ],
-  "askChoice.element": [
-    "literal list",
-    "literal range",
-    "literal regex",
-    "ingress dict",
-    "ingress list",
-    "ingress object",
-    "ingress range",
-    "ingress regex",
-    "ingress script",
-    "ingress set",
-  ],
 };

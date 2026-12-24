@@ -4,6 +4,7 @@
 
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
+import { relative } from "node:path";
 
 import { canonicalText } from "./runtime-state-comparison.js";
 
@@ -12,6 +13,17 @@ export const RECORD_FROZEN = process.env["TEASESCRIPT_RECORD_FROZEN"] === "1";
 
 /** The commit the recorder hands a record run as its provenance (`TEASESCRIPT_RECORD_COMMIT`); no helper asks git. */
 export const RECORD_COMMIT: string | null = process.env["TEASESCRIPT_RECORD_COMMIT"] || null;
+
+/** What a failed check of a frozen file adds to its message: when to record it again, and `how`, as its header has it. */
+export const recordAgainAs = (how: string): string =>
+  ". Where the change is meant to move this, and only once you have understood the difference, record it again with " +
+  `${how}, and read the file's diff as the change's own`;
+
+/** `recordAgainAs` for a file that this run's test file records, under the variables `under`. */
+export const recordAgain = (under = ""): string =>
+  recordAgainAs(
+    `${under}node tools/test-runner/record-frozen.mjs ${relative(process.cwd(), process.argv[1] ?? "").replaceAll("\\", "/")}, after a build`,
+  );
 
 /** A record run's `commit`, refused, before anything is written, when the run was handed none. */
 export function recordingCommit(file: string, commit: string | null): string {
@@ -82,7 +94,7 @@ export function frozenEntries<T>(
     assert.deepEqual(
       new Set(Object.keys(entries)),
       new Set(keys),
-      `${file}: not the entries of its cases`,
+      `${file}: not the entries of its cases${recordAgain()}`,
     );
   }
   return {
@@ -99,7 +111,7 @@ export function frozenEntries<T>(
       if (record) {
         assert.ok(keys.includes(key), `${file}: ${key} is no case of the file`);
         recorded.set(key, actual);
-      } else assert.deepEqual(actual, this.value(key), message ?? key);
+      } else assert.deepEqual(actual, this.value(key), `${message ?? key}${recordAgain()}`);
     },
   };
 }

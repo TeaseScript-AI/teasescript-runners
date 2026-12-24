@@ -33,7 +33,7 @@ import { textOperandMessage } from "../../../text-operand-rules.js";
 import type { SourceSite } from "../../graph.js";
 import type { ValueKind } from "../../../values/value-kinds.js";
 import type { Answers } from "../answers.js";
-import type { Item } from "../items.js";
+import type { Item, ItemTag } from "../items.js";
 import { typeOfKinds } from "../contract-descriptors.js";
 import { argumentValueProblems, type WrittenValue } from "./argument-values.js";
 import { conversionDefaulted, conversionOperand } from "./conversion-operands.js";
@@ -42,13 +42,14 @@ import { methodCategory } from "../method-categories.js";
 import { SHOWS } from "../slice-builtins.js";
 import { operandRules, positionsOf, type OperandRule } from "../slice-syntax/operand-rules.js";
 import { diagnosticSites } from "./diagnostic-sites.js";
+import { operandNodes } from "./operand-nodes.js";
 import { nodeOf, type SliceIndex, unwrap } from "./slice-index.js";
 
 /*
  * The operand table's compile errors (#3971): an argument of a built-in, `takePhoto`, `askImage`, an ask
  * (`ASK_POSITIONS`), an import or a tag query's list each of whose kinds fails at its position, for every value or by
- * its type (ADR 0021 rules 1.8, 1.10: `fails`), in `ARGUMENT_KIND_RULES`' sentence where it has one, and the values its
- * own rule refuses where the call shows them (`argument-values.ts`); and a `say`'s pacing that gives nothing.
+ * its type (ADR 0021 rules 1.8, 1.10: `fails`), and the values its own rule refuses (`argument-values.ts`); a storage
+ * key or a message's option of no kind its row takes (`otherKinds`); and a `say`'s pacing that gives nothing.
  */
 
 /** An operand's error: its code, its sentence and its site. */
@@ -76,9 +77,8 @@ const ASK_POSITIONS: ReadonlySet<string> = new Set([
 const ERRORS = new WeakMap<Answers, ReadonlyMap<Expression, readonly OperandError[]>>();
 
 /**
- * The errors of each operand of the program's calls, asks, imports, tag queries and `say`s that this module gives, by
- * the operand; `types`, the facts' type of each expression, asked only where an operand fails, and `shown`, the
- * values the source shows.
+ * The errors of each operand of the program that this module gives, by the operand; `types`, the facts' type of each
+ * expression, asked only where an operand fails, and `shown`, the values the source shows.
  */
 export function operandErrors(
   answers: Answers,
@@ -93,13 +93,31 @@ export function operandErrors(
   const typed = (): ((expression: Expression) => StaticType) => (typeOf ??= types());
   const written = shown();
   const sites = diagnosticSites(answers);
-  const imports = index.commands.filter((node) => node.kind === "importTextExpression");
-  for (const node of [...index.calls, ...index.asks, ...index.tagQueries, ...imports]) {
+  const { identity } = answers;
+  for (const node of operandNodes(index)) {
     const rules = operandRules(node.kind);
     if (rules === undefined) continue;
     for (const [position, operand] of positionsOf(node)) {
       const rule = rules[position];
       if (rule === undefined) continue;
+      if (rule.otherKinds !== undefined) {
+        // (at the operand as written, where the known values' check reports it: an identity call, not its argument)
+        const site = index.site(identity.viewOf(unwrap(identity.sourceOf(operand))));
+        if (
+          !sites.erredStartingWithin(site) &&
+          (fails(answers, index, position, operand, rule) !== null ||
+            writtenOtherwise(answers, index, operand, rule.takes))
+        )
+          errors.set(operand, [{ ...rule.otherKinds, site }]);
+        continue;
+      }
+      if (
+        node.kind !== "callExpression" &&
+        node.kind !== "interactionExpression" &&
+        node.kind !== "tagQueryExpression" &&
+        node.kind !== "importTextExpression"
+      )
+        continue;
       if (node.kind === "interactionExpression" && !ASK_POSITIONS.has(position)) continue;
       if (node.kind === "importTextExpression" && position !== "prefill") continue;
       if (
@@ -320,6 +338,35 @@ function fails(
   })
     ? items
     : null;
+}
+
+/**
+ * Whether a written type alone shows that no value of `operand` is of `takes`, whatever a call brings (V30 §13): the
+ * type of the place it reads, also one copied from a written place, or the result type of the function it calls.
+ */
+function writtenOtherwise(
+  answers: Answers,
+  index: SliceIndex,
+  operand: Expression,
+  takes: OperandRule["takes"],
+): boolean {
+  const none = (kinds: readonly ItemTag[]): boolean =>
+    kinds.length > 0 &&
+    kinds.every((kind) => kind !== "unknown" && kind !== "empty" && !takes.includes(kind));
+  const { place = null, items = [] } = answers.at(nodeOf(answers, index, operand)) ?? {};
+  if (place !== null) {
+    const admitted = answers.admittedType(place.id, place.path);
+    return (
+      (admitted.by === "written" || (admitted.by === "decided" && admitted.inherited)) &&
+      none(admitted.kinds)
+    );
+  }
+  const call = unwrap(operand);
+  return (
+    call.kind === "callExpression" &&
+    (index.authorOf(call)?.returnTypeAnnotation ?? null) !== null &&
+    none(items.map((item) => item.tag))
+  );
 }
 
 /**

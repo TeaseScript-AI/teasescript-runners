@@ -1,5 +1,10 @@
 import { nearestEngineName, nearestName } from "./nearest-name.js";
-import { BUILT_IN_SPEAKER_PROPERTIES, PERSON_FIELDS, PLAYER } from "./speaker-terms.js";
+import {
+  BUILT_IN_SPEAKER_PROPERTIES,
+  gendersGiving,
+  PERSON_FIELDS,
+  PLAYER,
+} from "./speaker-terms.js";
 
 /**
  * The message for a name that a literal gives twice (TSV007): a property of a speaker declaration or an object
@@ -125,6 +130,13 @@ function nearestSpeakerProperty(name: string, given: readonly string[]): string 
     : own;
 }
 
+/** The message for a read of the term `name` of a speaker whose gender, `shown` in quotes, gives it no word (V30 §37). */
+export function genderWithoutTermMessage(speaker: string, name: string, shown: string): string {
+  const genders = joined(givingInQuotes(name), "and");
+  const copy = speaker === PLAYER ? " 'player.copyFrom(playerProfile)' overwrites both." : "";
+  return `Speaker '${speaker}' has no '${name}': its gender is ${shown}, and only the genders ${genders} give '${name}' a word. When this line reads '${name}', '${speaker}' needs one of these genders or a '${name}' of its own.${copy}`;
+}
+
 /**
  * The message (TSV043) for a storage key such as `player.score`, written without the quotes of a fixed name (V30 §25),
  * where `speaker` has no property `name`.
@@ -133,12 +145,18 @@ export function unquotedStorageKeyMessage(speaker: string, name: string): string
   return `This storage key has no quotes, so it reads the property '${name}' of speaker '${speaker}', which has no value here. A key is text. A fixed name stands in quotes, as in 'save points as "score"'. For a key that changes, use a value that holds text before this line.`;
 }
 
-/** The error for a read of the term `name` of `speaker`, whose gender on the ways to it gives no term a default. */
+/** The error for a read of the term `name` of `speaker`, whose gender on the ways to it gives this term no default. */
 export function genderGivesNoTermMessage(speaker: string, name: string): string {
+  const genders = givingInQuotes(name);
   return (
-    `Speaker '${speaker}' has no '${name}' here: only a gender of "male" or "female" gives one, and '${speaker}' has ` +
-    `neither at this line. Assign '${speaker}.${name}' before this line.`
+    `Speaker '${speaker}' has no '${name}' here: only a gender of ${joined(genders, "or")} gives one, and '${speaker}' has ` +
+    `${genders.length === 2 ? "neither" : "none of them"} at this line. Assign '${speaker}.${name}' before this line.`
   );
+}
+
+/** The genders that give the term `name` a word, each as a script writes it. */
+function givingInQuotes(name: string): string[] {
+  return gendersGiving(name).map((gender) => `"${gender}"`);
 }
 
 /** The error for a read of the built-in field `name` of `receiver`, which no way to it gives any of `speakers`. */
@@ -214,9 +232,14 @@ export function nameList(names: readonly string[]): string {
   const quoted = names.slice(0, 10).map((name) => `'${name}'`);
   const more = names.length - quoted.length;
   if (more > 0) return `${quoted.join(", ")}, and ${more} more`;
-  return quoted.length <= 2
-    ? quoted.join(" and ")
-    : `${quoted.slice(0, -1).join(", ")}, and ${quoted.at(-1)}`;
+  return joined(quoted, "and");
+}
+
+/** Joined by `word`, as in `a`, `a and b`, and `a, b, and c`. */
+function joined(parts: readonly string[], word: "and" | "or"): string {
+  return parts.length <= 2
+    ? parts.join(` ${word} `)
+    : `${parts.slice(0, -1).join(", ")}, ${word} ${parts.at(-1)}`;
 }
 
 /** The property that `name` likely misspells, as `name` for `nmae`, as a hint after the message. */

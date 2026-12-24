@@ -186,17 +186,22 @@ const COMPARED_KINDS: readonly ItemTag[] = VALUE_KIND_NAMES.filter((kind) => {
 /**
  * The values of the kinded calls the route plans past (`runCheckedPosition`, #5691): each of two or more values of `min`
  * or `max`, which `minMaxValue` refuses as it runs where it is no kind they compare or another kind than the others
- * (TSR059), and `abs`'s, which `callNumbers` refuses where it is no number.
+ * (TSR059), and those of `abs`, `mod` and `clamp`, which `callNumbers` refuses where one is no number.
  */
 export const RUN_CHECKED_VALUES: ReadonlySet<string> = new Set([
   "min.value",
   "max.value",
   "abs.value",
+  "mod.value",
+  "mod.divisor",
+  "clamp.value",
+  "clamp.min",
+  "clamp.max",
 ]);
 
 /**
  * The built-ins' argument rows by the default rule (`operandAdmitted`): a known value of a kind it takes, an unknown only
- * of external origin (any at `kindedCall`'s positions the route does not plan past), by its place's written or decided
+ * of external origin (any at `kindedCall`'s positions but `abs`'s, `min`'s and `max`'s), by its place's written or decided
  * kinds. `round`'s `decimals:` and `randomInteger`'s bounds are whole-number uses (V30 §12, §6). `toString`'s
  * `default:` takes text, the result's kind: the route refuses another, `null` included, which V30 §13 allows.
  */
@@ -208,7 +213,7 @@ export const BUILTIN_OPERANDS: Readonly<Record<string, OperandRule>> = Object.fr
           `${name}.${parameter}`,
           Object.hasOwn(KINDED_NUMBER_FUNCTIONS, name)
             ? // (a kinded call checks each argument's kind as it runs, so any unknown passes to that check, #3264; at
-              // abs's one value, which the route plans past, `RUN_CHECKED_VALUES`, only as the default rule admits it)
+              // abs's one value only as the default rule admits it, else planned past, `RUN_CHECKED_VALUES`)
               {
                 takes: ["integer", "number"],
                 ...(name === "abs" ? {} : { unknowns: "any" as const }),

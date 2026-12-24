@@ -4,6 +4,7 @@ import { isAbsolute } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
+import { linesBack } from "../accepted-record/lines-back.mjs";
 import {
   changedRows,
   inputKey,
@@ -160,7 +161,9 @@ check     before the approval, writing nothing; a change may list no "approval" 
           items a tool can judge: head and base, the merge, git diff --check,
           the pattern scan (generated files by name, debug code and secrets on added lines, a secret by kind only),
           the baseline inputs it changes (listed at main or at its head; an added or deleted one named so), the files
-          it grows over 2,000 lines, whether that commit keeps main's baseline key (tools/same-code.mjs --baseline
+          it grows over 2,000 lines, the lines of the accepted record that the change takes out and that commit would
+          keep, as its pages merge by union (one fails the item, #8712), whether that commit keeps main's baseline key
+          (tools/same-code.mjs --baseline
           from main's tip; a key that moves fails the item, naming its files, unless they differ in spacing and plain
           comments only, which needs no replay, or a landing replay LIST names as "replayed" stands for that commit or
           one above it), whether the landing replay on "replayed" stands for it
@@ -1908,6 +1911,22 @@ async function check(ctx, list, changes) {
     else failed ||= lines.failed;
     for (const line of lines.lines) out(`  ${line}`);
     const lower = changes.find((earlier) => earlier.head === below);
+    const back = linesBack(ctx, {
+      base: below ?? base,
+      old: change.head,
+      head: commit.sha,
+      onto: built.commits[index - 1]?.sha ?? main,
+    });
+    if (back.length > 0) {
+      failed = true;
+      const shown = back
+        .slice(0, 3)
+        .map((each) => `${each.page}:${each.line} "${each.text.slice(0, 60)}"`);
+      out(
+        `  accepted record: would keep lines that the change takes out, as its pages merge by union: ${shown.join(", ")}` +
+          `${back.length > 3 ? ` and ${back.length - 3} more` : ""}; rebase the change and take them out there`,
+      );
+    }
     out(`  ${sinceReviewed(ctx, change, commit.sha, below, lower)}`);
     if (change.approval === undefined) out("  approval: none listed yet");
     const headings = headingsOf(change.pullData?.body);

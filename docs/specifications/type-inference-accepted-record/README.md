@@ -23,7 +23,9 @@ page and anchor; a comment that only restates a rule cites nothing.
   two pull requests' appended entries (`merge=union` in `.gitattributes`), so pages and index stand in landing order;
   it also keeps both sides of two edits of one line, so a change to this page's prose or labels is read again after it
   merges. After bringing `main` in, the builder reads the entries its change adds: two versions of one entry join into
-  one without a conflict. A stacked branch is rebased with `--onto`.
+  one without a conflict, and lines that the change takes out can stay or, in a rebase commit by commit, come back.
+  `check-changed --quick` refuses a part that stands twice; `pull-request.mjs push --force-with-lease` names such
+  lines, and a landing's `check` refuses them. A stacked branch is rebased with `--onto`.
 - **Changing an entry:** a changed rule is a new entry that names the one it changes; what an older entry decided is not
   rewritten. A sentence of an older entry that no longer holds is taken out, and a line there that begins `Changed by`
   links the newer entry and says in a few words what no longer holds. A sentence that was simply wrong is corrected in
@@ -369,3 +371,7 @@ reviewer ("Codex r2's B1", "#1422 B1", "the owner's reviewer's F1") is a review 
 | [r4-547](contract.md#r4-547) | contract | An add's element settles over several calls where every call that may run gives it one known kind, with no outside data beside it. |
 | [r4-541](contract.md#r4-541) | contract | A store into a shared place whose value a parameter without a written type brings is checked at the store where a call brings outside data. |
 | [r4-554](contract.md#r4-554) | contract | A read of a speaker's built-in field gives the field's type where the analysis names every speaker the receiver may be. |
+| [r4-567](contract.md#r4-567) | contract | A possible `null` at a range's end or as a load's key warns, and is no error yet. |
+| [r4-570](admission.md#r4-570) | admission | A whole store's own outside data at its own level, into a place no contribution decides, gets its check's warning. |
+| [r4-569](admission.md#r4-569) | admission | An operand of outside data in a part that its place's written type leaves open is admitted, with the warning unless a test of it still holds. |
+| [r4-572](admission.md#r4-572) | admission | A storage key, and a message's `position`, `align` or `font`, has a row in the operand table: a kind it does not take is an error, a kind it may have is a warning. |
