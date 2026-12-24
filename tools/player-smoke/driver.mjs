@@ -349,31 +349,61 @@ export async function reloadKept(cdp, match) {
 /** What every keep of generated code holds, its code's identity; `waitForKept` takes it as its `match`. */
 export const GENERATED_CODE = /"code":\{"plan":"sha256:[0-9a-f]{64}"/u;
 
-/** The sessions the Playroom keeps on the page's origin, as `[scope, snapshot text]`, none where it keeps none. */
-function keptSessions(cdp) {
+/** The rows of the kept sessions' `store` on the page's origin, as `[key, record]`; none without the database or it. */
+function keptRows(cdp, store) {
   return evaluate(
     cdp,
-    `return new Promise((resolve) => {
+    `return new Promise((resolve, reject) => {
       const request = indexedDB.open('teasescript-kept-sessions');
-      request.onerror = () => resolve([]);
+      let absent = false;
+      request.onerror = () => (absent ? resolve([]) : reject(request.error));
       // A read never makes the database: the Playroom's own first open must create its stores.
-      request.onupgradeneeded = () => request.transaction.abort();
+      request.onupgradeneeded = () => {
+        absent = true;
+        request.transaction.abort();
+      };
       request.onsuccess = () => {
         const database = request.result;
-        if (!database.objectStoreNames.contains('sessions')) {
+        if (!database.objectStoreNames.contains('${store}')) {
           database.close();
           return resolve([]);
         }
-        const store = database.transaction('sessions').objectStore('sessions');
+        const store = database.transaction('${store}').objectStore('${store}');
         const keys = store.getAllKeys();
         const values = store.getAll();
         values.onsuccess = () => {
           database.close();
-          resolve(keys.result.map((scope, index) => [String(scope), values.result[index].snapshotJson]));
+          resolve(keys.result.map((key, index) => [key, values.result[index]]));
         };
-        values.onerror = () => resolve([]);
+        values.onerror = () => {
+          database.close();
+          reject(values.error);
+        };
       };
     })`,
+  );
+}
+
+/** The sessions the Playroom keeps on the page's origin, as `[scope, snapshot text]`, none where it keeps none. */
+const keptSessions = async (cdp) =>
+  (await keptRows(cdp, "sessions")).map(([scope, record]) => [String(scope), record.snapshotJson]);
+
+/** The references of the photos and files the kept sessions' database holds for `scope`. */
+export const keptPhotos = async (cdp, scope) =>
+  (await keptRows(cdp, "media"))
+    .filter(([[of]]) => of === scope)
+    .map(([[, reference]]) => reference);
+
+/** The saved values the direct Playroom keeps for `scope`, by key; by default for every scope, by `[scope, key]`. */
+export async function savedValues(cdp, scope) {
+  const rows = await keptRows(cdp, "values");
+  return Object.fromEntries(
+    rows
+      .filter(([[of]]) => scope === undefined || of === scope)
+      .map(([[of, key], text]) => [
+        scope === undefined ? JSON.stringify([of, key]) : key,
+        JSON.parse(text).value,
+      ]),
   );
 }
 
@@ -509,8 +539,9 @@ function pointersFor(cdp, call) {
   return call("Emulation.setTouchEmulationEnabled", { enabled: touch, maxTouchPoints: 1 });
 }
 
-// The databases a visit starts without: the sessions the Playroom keeps for scripts (docs/ui/playroom-ui/START-RESUME-AND-END-A-SESSION.md
-// "Session start and user activation") and the debug rooms (DEBUGGER.md "Debug room").
+// What a visit starts without: the sessions the Playroom keeps for scripts (docs/ui/playroom-ui/START-RESUME-AND-END-A-SESSION.md
+// "Session start and user activation"), whose database holds the saved values too, which stay, and the debug rooms
+// (DEBUGGER.md "Debug room").
 const VISIT_DATABASES = ["teasescript-kept-sessions", "teasescript-debug-rooms"];
 
 // How long a page may take to load: Chromium took up to 11.4 s from sending the navigation to the load at 24-fold CPU
@@ -560,17 +591,32 @@ export function loaded(cdp, timeout = PAGE_LOAD_MS) {
 }
 
 /**
- * Opens `url` as a visit that starts without `VISIT_DATABASES` on its origin, whatever page it comes from, so scenarios
- * stay independent of the order they run in. The visit's first document deletes them before the Playroom's scripts run,
- * which queues their opening behind the deletion; a reload keeps what the visit stored (`keptSessionScenario`).
+ * Opens `url` as a visit without kept sessions and debug rooms on its origin, whatever page it comes from; saved values
+ * stay. Its first document deletes those sessions and rooms before the Playroom's scripts run, whose use of them waits
+ * for that; a reload keeps what the visit stored (`keptSessionScenario`).
  * Not for leaving a page: on `about:blank` the deletion fails; a raw `Page.navigate` leaves without clearing.
  */
 export async function navigate(cdp, url) {
   const deletion = await addInitScript(
     cdp,
     `window.__visitDeletions = Object.fromEntries(${JSON.stringify(VISIT_DATABASES)}.map((name) => {
-      const request = indexedDB.deleteDatabase(name);
       const outcome = { state: 'pending' };
+      if (name === 'teasescript-kept-sessions') {
+        const opening = indexedDB.open(name);
+        let absent = false;
+        opening.onupgradeneeded = () => { absent = true; opening.transaction.abort(); };
+        opening.onerror = () => { outcome.state = absent ? 'deleted' : 'failed: ' + opening.error; };
+        opening.onsuccess = () => {
+          const database = opening.result;
+          const stores = [...database.objectStoreNames].filter((store) => store !== 'values');
+          const clearing = database.transaction(stores, 'readwrite');
+          for (const store of stores) clearing.objectStore(store).clear();
+          clearing.oncomplete = () => { database.close(); outcome.state = 'deleted'; };
+          clearing.onabort = () => { database.close(); outcome.state = 'failed: ' + clearing.error; };
+        };
+        return [name, outcome];
+      }
+      const request = indexedDB.deleteDatabase(name);
       request.onsuccess = () => { outcome.state = 'deleted'; };
       request.onerror = () => { outcome.state = 'failed: ' + request.error; };
       request.onblocked = () => { outcome.state = 'blocked'; };

@@ -42,9 +42,6 @@ function placeExecution(
     settleOtherWork: (due) => {
       throw new Error(`A place-only session does not settle ${due.kind} work.`);
     },
-    queueClick: () => {
-      throw new Error("A place-only session admits no click.");
-    },
   };
 }
 

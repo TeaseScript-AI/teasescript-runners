@@ -7,8 +7,8 @@ import {
   memoryKeptRoomStore,
   memoryKeptSessionStore,
   type KeptRoomStore,
-  type KeptImportStore,
   type KeptSessionStore,
+  type SavedDataStore,
   type SessionImports,
 } from "../../player/persistence/kept-sessions.js";
 import type {
@@ -19,18 +19,14 @@ import { compilePlayerProject } from "../../player/runtime/compile-project.js";
 import { preparedPlan, type PlanStart } from "../helpers/prepared-plan.js";
 import type { PlayerBridge } from "../../player/runtime/player-bridge.js";
 import type { SavedDataHost } from "../../player/persistence/saved-data.js";
-import {
-  createLocalScriptStorage,
-  localScriptStorageGenerations,
-  type ScriptStorageProvider,
-} from "../../player/persistence/script-storage.js";
+import type { ScriptStorageProvider } from "../../player/persistence/script-storage.js";
+import { setValues } from "../helpers/player/import-storage.js";
 import type { SessionTransfer } from "../../player/persistence/session-transfer.js";
 import type {
   StorageBundle,
   StorageBundleScript,
 } from "../../player/persistence/storage-transfer.js";
 import { FakeMediaRepository } from "../helpers/player/media/fake-media-repository.js";
-import { importStorage } from "../helpers/player/import-storage.js";
 import { loadPlayerModule } from "../helpers/player-modules.js";
 import { answerWith, type Intent } from "../helpers/player/player-input.js";
 import { loadHostFacade } from "../helpers/player/host-sessions.js";
@@ -95,9 +91,9 @@ let usePlayerSession: (options: {
   decodeImage: (data: Blob) => Promise<{ width: number; height: number }>;
 }) => Host;
 let browserSavedData: (
-  storage: Storage,
+  storage: Storage | undefined,
   repository: FakeMediaRepository,
-  keptSessions: KeptSessionStore | undefined,
+  store: SavedDataStore,
   locks: CapturedMediaLocks,
 ) => SavedDataHost;
 
@@ -135,29 +131,6 @@ function stubBrowser(context: TestContext) {
       if (previous) Object.defineProperty(globalThis, name, previous);
       else Reflect.deleteProperty(globalThis, name);
     });
-  }
-}
-
-/** Browser local storage in memory. */
-class MemoryStorage implements Storage {
-  private readonly items = new Map<string, string>();
-  get length(): number {
-    return this.items.size;
-  }
-  clear(): void {
-    this.items.clear();
-  }
-  getItem(key: string): string | null {
-    return this.items.get(key) ?? null;
-  }
-  key(index: number): string | null {
-    return [...this.items.keys()][index] ?? null;
-  }
-  removeItem(key: string): void {
-    this.items.delete(key);
-  }
-  setItem(key: string, value: string): void {
-    this.items.set(key, value);
   }
 }
 
@@ -202,60 +175,38 @@ const OTHER_START = compilePlayerProject('let other = askText("Other")\nexit').p
 
 /**
  * One browser: every script's saved values (score 1 each), photos, kept sessions and debug rooms. Reads of a kept
- * session, a debug room's session, and a kept photo can be held; `refused` scopes' kept sessions cannot be discarded,
- * nor a saved-data import's discard of them staged.
+ * session, a debug room's session, and a kept photo can be held; `refused` scopes take no import.
  */
 async function browser() {
-  const storage = new MemoryStorage();
   const repository = new FakeMediaRepository();
   const innerKept = memoryKeptSessionStore();
   const innerRooms = memoryKeptRoomStore();
   const holds = { session: new Hold(), room: new Hold(), photo: new Hold() };
   const refused = new Set<string>();
-  const kept: KeptSessionStore & KeptImportStore = {
+  const kept: SavedDataStore = {
     ...innerKept,
-    // The normal room reads its kept session in one observation of the scope.
-    observe: async (scope, plan) => holds.session.pass(await innerKept.observe(scope, plan)),
+    session: async (scope) => holds.session.pass(await innerKept.session(scope)),
     media: {
       ...innerKept.media,
       get: async (scope, reference) =>
         holds.photo.pass(await innerKept.media.get(scope, reference)),
     },
-    async discard(scope) {
+    async replaceScope(scope, ...given) {
       if (refused.has(scope)) throw new DOMException("The storage is full.", "QuotaExceededError");
-      return innerKept.discard(scope);
-    },
-    async stageDiscard(scope, generation) {
-      if (refused.has(scope)) throw new DOMException("The storage is full.", "QuotaExceededError");
-      return innerKept.stageDiscard(scope, generation);
+      return innerKept.replaceScope(scope, ...given);
     },
   };
   const rooms: KeptRoomStore = {
     ...innerRooms,
     session: async (scope) => holds.room.pass(await innerRooms.session(scope)),
   };
-  const provider = (scope: string) => createLocalScriptStorage(storage, scope);
-  for (const scope of [SHOWN, OTHER, NEW]) await provider(scope).write("score", 1);
-  const savedData = browserSavedData(storage, repository, kept, idle);
-  return {
-    storage,
-    repository,
-    innerKept,
-    innerRooms,
-    kept,
-    rooms,
-    holds,
-    refused,
-    provider,
-    savedData,
-  };
+  const provider = (scope: string) => kept.values(scope);
+  for (const scope of [SHOWN, OTHER, NEW])
+    await setValues(kept, scope, [{ key: "score", value: 1 }]);
+  const savedData = browserSavedData(undefined, repository, kept, idle);
+  return { repository, innerKept, innerRooms, kept, rooms, holds, refused, provider, savedData };
 }
 type Browser = Awaited<ReturnType<typeof browser>>;
-/** A page's saved values of `scope` in `at` and the session imports they replace through. */
-function importing(at: Browser, scope: string) {
-  const { provider, sessionImports } = importStorage(scope, at.kept, at.storage);
-  return { scriptStorage: provider, sessionImports };
-}
 
 /** A page of the Playroom in `at`, showing the script of `scope`, in the normal room or its debug room. */
 function page(context: TestContext, at: Browser, options: { scope?: string; room?: "debug" } = {}) {
@@ -263,7 +214,8 @@ function page(context: TestContext, at: Browser, options: { scope?: string; room
   const host = scope.run(() =>
     usePlayerSession({
       bridge: inProcessBackend(),
-      ...importing(at, options.scope ?? SHOWN),
+      scriptStorage: at.provider(options.scope ?? SHOWN),
+      sessionImports: at.kept,
       capturedMedia: { repository: at.repository },
       keptSessions: at.kept,
       debugRooms: at.rooms,
@@ -469,7 +421,7 @@ test("a kept-session read answered after a session import leaves the imported se
   stubBrowser(context);
   // The exported session read score 5; this browser's own kept session read score 1.
   const elsewhere = await browser();
-  await elsewhere.provider(SHOWN).write("score", 5);
+  await setValues(elsewhere.kept, SHOWN, [{ key: "score", value: 5 }]);
   await keepAtFirst(context, elsewhere);
   const exporting = page(context, elsewhere);
   await exporting.host.loadScriptStorage();
@@ -548,37 +500,7 @@ test("the start page's own read offers Start, and a read answered after unmount 
   assert.equal(closing.host.activation.value, null);
 });
 
-test("a saved-data import whose discard of the kept session cannot be staged leaves the script's data, and a reload continues it", async (context) => {
-  stubBrowser(context);
-  for (const refuse of [false, true]) {
-    const at = await browser();
-    await keepAtFirst(context, at);
-    const { host } = page(context, at);
-    await host.loadScriptStorage();
-    await prepare(host, await token(host));
-    assert.equal(host.activation.value, "continue");
-    if (refuse) at.refused.add(SHOWN);
-    const outcome = await importSaved(host, [SHOWN]).then(
-      () => null,
-      (error: Error) => error.message,
-    );
-    at.refused.clear();
-    if (!refuse) {
-      assert.equal(outcome, null);
-      assert.equal((await values(at, SHOWN)).get("score"), 7);
-      assert.deepEqual(await fresh(context, at), { offered: "start", shown: "First 7" });
-      continue;
-    }
-    assert.match(
-      outcome ?? "",
-      new RegExp(`^Not imported, and their saved data is unchanged: ${SHOWN} `, "u"),
-    );
-    assert.equal((await values(at, SHOWN)).get("score"), 1);
-    assert.deepEqual(await fresh(context, at), { offered: "continue", shown: "First 1" });
-  }
-});
-
-test("among several scripts only the one whose discard cannot be staged keeps its data; unchosen ones keep theirs and their sessions", async (context) => {
+test("among several scripts only the one whose import is refused keeps its data; unchosen ones keep theirs and their sessions", async (context) => {
   stubBrowser(context);
   const at = await browser();
   for (const scope of [SHOWN, OTHER, NEW]) await keepAtFirst(context, at, { scope });
@@ -626,55 +548,7 @@ test("the debug room imports the script's own saved data whole with the end of i
   }
 });
 
-// Another script's staged discard writes first (ruling 45064): a committed import of that script it finds is settled,
-// then the discard is staged again and the import goes on.
-test("another script's saved-data import settles that script's committed import first", async (context) => {
-  stubBrowser(context);
-  for (const staged of [false, true]) {
-    const at = await browser();
-    // Durable, as a browser's IndexedDB: a page in page memory cannot settle an import it only knows by its marker.
-    Object.assign(at.kept, { durable: true });
-    await keepAtFirst(context, at, { scope: OTHER });
-    if (staged) {
-      const generation = "c".repeat(32);
-      // The import's session: the kept one's plan and state, as an imported file of the script holds them.
-      const { planJson, snapshotJson } = (await at.innerKept.session(OTHER))!;
-      assert.ok(typeof planJson === "string" && typeof snapshotJson === "string");
-      await at.innerKept.stage(
-        OTHER,
-        {
-          generation,
-          planJson,
-          snapshotJson,
-          eventsJson: [],
-          marks: { editedWhileDebugging: null, rewoundWhileDebugging: null },
-        },
-        [],
-      );
-      // Committed: the values' head names the stage, its marker written before it.
-      localScriptStorageGenerations(at.storage).replaceAt(
-        OTHER,
-        generation,
-        [{ key: "score", value: 3 }],
-        true,
-      );
-    }
-    const { host } = page(context, at);
-    await host.loadScriptStorage();
-    await prepare(host, await token(host));
-    await importSaved(host, [OTHER]);
-    assert.equal((await values(at, OTHER)).get("score"), 7, "the imported values");
-    assert.equal(await at.innerKept.session(OTHER), null, "the other script's kept session");
-    assert.equal(await at.innerKept.staged(OTHER), null, "the other script's stage");
-    assert.deepEqual(
-      localScriptStorageGenerations(at.storage).markers(OTHER),
-      [],
-      "the other script's markers",
-    );
-  }
-});
-
-test("another script's import that its host cannot take whole is refused, and leaves that script's photos unheld", async (context) => {
+test("another script's refused import leaves that script's photos unheld", async (context) => {
   stubBrowser(context);
   let taken = 0;
   let live = 0;
@@ -687,11 +561,8 @@ test("another script's import that its host cannot take whole is refused, and le
     whenIdle: idle.whenIdle,
   };
   const base = await browser();
-  // Other scripts' saved data without session imports, beside a page with kept sessions.
-  const at = {
-    ...base,
-    savedData: browserSavedData(base.storage, base.repository, undefined, locks),
-  };
+  const at = { ...base, savedData: browserSavedData(undefined, base.repository, base.kept, locks) };
+  at.refused.add(OTHER);
   const { host } = page(context, at);
   await host.loadScriptStorage();
   await prepare(host, await token(host));

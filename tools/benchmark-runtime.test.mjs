@@ -709,8 +709,6 @@ test("malformed tapes and edits, a case that does not name one source, a tape wh
     { ...project, file: "edit.tease" },
     { ...project, file: "edit.tease", edits },
     { file: "edit.tease", files: ["edit.tease"], edits },
-    { file: "edit.tease", tapeEdits: edits },
-    { file: "edit.tease", tape: "", tapeEdits: edits },
     { file: "edit.tease", tape: "" },
     { project: "", files: ["edit.tease"] },
     { file: "edit.tease", edits: [] },
@@ -741,8 +739,7 @@ test("every workload text the manifest states is its independent reference's", (
   const stated = {
     "helper-input": references.helperInput(tape("helper-input")),
     "form-completion": references.formCompletion(tape("form-completion")),
-    "storage-commit": references.storage(tape("storage-commit")),
-    "storage-failed": references.storage(tape("storage-failed")),
+    "storage-commit": references.storage(parameter("storage-commit", "rounds")),
     "file-store": references.fileStore(tape("file-store")),
     "transfer-project": references.transferProject(7),
     "collection-tail-10000": references.collectionTail(parameter("collection-tail-10000", "size")),

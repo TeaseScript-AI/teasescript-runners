@@ -298,15 +298,7 @@ export const ENTRY_OWNERS = {
   storageLoadedDefault: none(
     "a lowered default's repair; its two temporaries are generated code's",
   ),
-  storageWrite: {
-    variants: {
-      immediate: entry("the save or delete", "storage"),
-      persistent: entry(
-        "the save or delete, parked until the host acknowledges it",
-        "awaitStorage",
-      ),
-    },
-  },
+  storageWrite: entry("the save or delete", "storage"),
   storeIndex: entry(
     `${WALK}, the index's read on the accepted receiver, then the assignment of the variable, or of the speaker's property, the reference leads into`,
     "handed",
@@ -428,6 +420,7 @@ type Reader =
   | "inspectState"
   | "mediaPlaybackProjection"
   | "permanentButtonProjection"
+  | "savedValues"
   | "stageProjection"
   | "standing"
   | "statementStop"
@@ -457,9 +450,8 @@ export const SESSION_OWNERS: Readonly<
   },
   completeAction: {
     owner: "session",
-    records:
-      "an answer's visit and input temporary, a capture's tagged photos, a persistent write once acknowledged",
-    where: "`completeWaiting`, through `answered`, `photoCataloged` and `storageAcknowledged`",
+    records: "an answer's visit and input temporary, a capture's tagged photos",
+    where: "`completeWaiting`, through `answered` and `photoCataloged`",
   },
   pressPermanentButton: none(
     "a press records nothing of its own, as today's; its block's start is `blockStart`'s",

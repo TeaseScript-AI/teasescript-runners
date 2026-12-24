@@ -18,14 +18,11 @@ export type ExternalStorageEditOutcome =
   | { readonly kind: "applied"; readonly key: string; readonly operation: "set" | "delete" }
   | { readonly kind: "invalidEdit"; readonly message: string }
   /** An ended or failed session accepts no edit. */
-  | { readonly kind: "invalidState"; readonly status: RuntimeSnapshot["status"] }
-  /** The script's own write waits for the host; acknowledge it first, then edit before the script continues. */
-  | { readonly kind: "storageWritePending"; readonly actionId: number };
+  | { readonly kind: "invalidState"; readonly status: RuntimeSnapshot["status"] };
 
 /** The fields an external storage edit reads and writes of a session's state. */
-export type StorageEditState = OwingState & {
-  readonly foregroundAction: (NonNullable<ActionKind> & { readonly actionId: number }) | null;
-} & Pick<
+export type StorageEditState = OwingState &
+  Pick<
     RuntimeSnapshot,
     | "randomControl"
     | "status"
@@ -69,8 +66,6 @@ export function applyStorageEdit(
   }
   if (current.status === "halted" || current.status === "failed")
     return refuse({ kind: "invalidState", status: current.status });
-  if (current.foregroundAction?.kind === "storageWrite")
-    return refuse({ kind: "storageWritePending", actionId: current.foregroundAction.actionId });
 
   const operation = value === null ? "delete" : "set";
   const event: ScriptStorageEditedEvent = Object.freeze({

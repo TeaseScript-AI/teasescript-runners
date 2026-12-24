@@ -76,7 +76,6 @@ const FRESH_STARTS = new Map(
   [
     [FRESH, {}, []],
     [{ seed: 7, maxCallDepth: 1 }, { maxCallDepth: 1 }, []],
-    [{ seed: 7, persistentScriptStorage: true }, { scriptStoragePersistent: true }, []],
     [
       { seed: 7, playerProfile: { firstName: "Sam", gender: "female", petNames: ["pet", "toy"] } },
       {

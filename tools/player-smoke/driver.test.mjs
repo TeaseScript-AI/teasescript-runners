@@ -286,8 +286,8 @@ test("a keep of generated code is found by what it holds, and a keep that is not
   // A keep of the engine's own state holds its messages' text and no code identity.
   const own = `{"format":"teasescript-snapshot","events":[{"kind":"say","text":"Goodbye, Ann"}]}`;
   const sessions = [
-    ["development-package:goodbye", kept],
-    ["development-package:own", own],
+    ["development-package:goodbye", { snapshotJson: kept }],
+    ["development-package:own", { snapshotJson: own }],
   ];
   const cdp = {
     call: async (method) =>

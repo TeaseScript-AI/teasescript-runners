@@ -23,11 +23,9 @@ import {
   interactionStartMs,
   type PendingActionOf,
   type SettlementOf,
-  type StorageWriteActionOf,
   type TimedAction,
 } from "../actions/model.js";
 import type { CatchUpState, CompletionSink, HandoffCore, HandoffOf } from "./catch-up-state.js";
-import { holdsCatchUp } from "../actions/interrupts.js";
 import type {
   ActionCompletedEvent,
   DeveloperWarningEvent,
@@ -87,7 +85,6 @@ const SETTLED_ELSEWHERE: Readonly<Record<string, string>> = {
 export type Answerable<Owner extends object> =
   | InteractionActionOf<Owner>
   | (TimedAction<Owner> & { readonly kind: "chatPacingGate" })
-  | StorageWriteActionOf<Owner>
   | CaptureActionOf<Owner>
   | FileStoreActionOf<Owner>
   | LockActionOf<Owner>;
@@ -177,12 +174,9 @@ export function completionTarget<Owner extends object>(
       },
     };
   }
-  // Host input happens at the observed time: scene time must have caught up, and a due expiry block runs first. An action
-  // that holds catch-up for a queued block settles at the current scene time instead, before the block runs.
-  if (
-    !holdsCatchUp(active) &&
-    (current.currentSessionTimeMs < current.observedSessionTimeMs || positions.blockMayStart())
-  ) {
+  // Host input happens at the observed time: scene time must have caught up, which a Debug statement stop or a waiting
+  // random draw holds back, and a due expiry block runs first.
+  if (current.currentSessionTimeMs < current.observedSessionTimeMs || positions.blockMayStart()) {
     return { outcome: { kind: "executionPending", actionId } };
   }
   return { active, value };
@@ -247,11 +241,10 @@ export function completeReadingTime<Owner extends object>(
 
 function validRequestedActionKind(
   value: unknown,
-): value is "interaction" | "chatPacingGate" | "storageWrite" | "capture" | "fileStore" | "lock" {
+): value is "interaction" | "chatPacingGate" | "capture" | "fileStore" | "lock" {
   return (
     value === "interaction" ||
     value === "chatPacingGate" ||
-    value === "storageWrite" ||
     value === "capture" ||
     value === "fileStore" ||
     value === "lock"

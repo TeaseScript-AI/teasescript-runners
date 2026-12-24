@@ -184,43 +184,6 @@ for (const form of ["release", "debug"] as const) {
       session.observeTime(1000, [], given === undefined ? undefined : { randomControl: given });
       assert.equal(deadline(session), expected, `observeTime ${expected}`);
     }
-    // Plan round 1's play: a failed media report drops a cue that held catch-up, and a repeat round due at 1 s is drawn.
-    const media = await built(
-      [
-        'let m = playAudio async "m.mp3" {',
-        "  at 1 s {",
-        '    say "cue", instant',
-        "  }",
-        "}",
-        "let t = timer(duration: (1..=3) s, async: true, repeat: true)",
-        'save 77 as "inside"',
-        "wait 10 s",
-        "exit",
-      ].join("\n"),
-      form,
-    );
-    for (const [given, expected] of [
-      [{ ...repeats, ...choose(2) }, 3000],
-      [null, 2000],
-      [undefined, 4000],
-    ] as const) {
-      const session = createFreshGeneratedSession(
-        media,
-        { seed: SEED, persistentScriptStorage: true },
-        undefined,
-        { randomControl: { ...repeats, ...choose(3) } },
-      );
-      session.run();
-      session.reportMediaLoad(1, { kind: "loaded", durationMs: 5000 });
-      session.run();
-      session.observeTime(1000, [{ mediaId: 1, segment: 1, progressMs: 1000 }]);
-      session.reportMediaLoad(
-        1,
-        { kind: "failed" },
-        given === undefined ? undefined : { randomControl: given },
-      );
-      assert.equal(deadline(session), expected, `reportMediaLoad ${expected}`);
-    }
     const other = await built(SOURCE, form === "debug" ? "release" : "debug");
     const forked = createFreshGeneratedSession(build, { seed: SEED }, undefined, {
       randomControl: choose(3),

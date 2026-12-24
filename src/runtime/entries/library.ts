@@ -34,6 +34,7 @@ import { storeEntries, type StoreEntries } from "./stores.js";
 import { atPlace } from "./support.js";
 import type { TimerEntries } from "./timers.js";
 import type { ButtonEntries } from "./buttons.js";
+import type { StorageEntries } from "./storage.js";
 import type { TransferEntries } from "./transfers.js";
 import type { UnadmittedEntries } from "./unadmitted.js";
 import { valueEntries, type ValueEntries } from "./values.js";
@@ -178,12 +179,13 @@ export interface RuntimeLibrary
 
 /**
  * The library a session of generated code that waits gives its program (`../chain/session.ts`): this library's
- * entries, the waiting ones, the waiting families' (`../chain/waiting-kinds.ts`), the transfers, the timers and the
- * buttons, and `unadmitted` for a table that says so, which only a test asks for.
+ * entries, the waiting ones, the waiting families' (`../chain/waiting-kinds.ts`), script storage, the transfers, the
+ * timers and the buttons, and `unadmitted` for a table that says so, which only a test asks for.
  */
 export type GeneratedLibrary = RuntimeLibrary &
   AwaitEntries &
   FamilyEntries &
+  StorageEntries &
   TransferEntries &
   TimerEntries &
   ButtonEntries &

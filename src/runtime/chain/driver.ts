@@ -54,7 +54,6 @@ import { tablePlace } from "./places.js";
 import { releaseParkedMedia, returnFromChainBlock, startChainBlock } from "./blocks.js";
 import { type Creators, pruneCreators } from "./creators.js";
 import { blockMayStart } from "../operations/timer-lifecycle.js";
-import { coreClick, shownPermanentButton } from "../background/permanent-buttons.js";
 import { type ActivationRecord, createScopeRecord } from "../snapshot/save-records.js";
 import type { SessionStops } from "./stepping.js";
 import { timeOutWaiting } from "./waiting-kinds.js";
@@ -118,10 +117,6 @@ export function generatedExecution(
       else if (due.kind === "timer") settleTimer(due, current, events);
       else settleDueMedia(build.plan, current, due, events, media, execution.blockRunning);
     },
-    queueClick: (current, buttonId, dueAtMs) =>
-      current.pendingTimerHandlers.push(
-        coreClick(shownPermanentButton(current, buttonId)!.button, dueAtMs),
-      ),
   };
   const media = entryMediaHooks({ execution, mediaWaits: execution.mediaWaits });
   return execution;

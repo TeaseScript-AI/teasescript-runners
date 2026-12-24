@@ -1,10 +1,4 @@
-import {
-  browserScriptStorage,
-  keepsImports,
-  keptPhotoReferences,
-  type KeptSessionStore,
-  type SessionImports,
-} from "./kept-sessions.js";
+import { keptPhotoReferences, type SavedDataStore, type SessionImports } from "./kept-sessions.js";
 import { browserMediaUrls } from "../media/browser-capture.js";
 import { CapturedMediaStore, type CapturedMediaRepository } from "../media/captured-media.js";
 import {
@@ -13,11 +7,7 @@ import {
   type CapturedMediaLocks,
   type CapturedMediaPersistence,
 } from "../media/captured-media-persistence.js";
-import {
-  createLocalScriptStorage,
-  listLocalScriptStorageScopes,
-  type ScriptStorageProvider,
-} from "./script-storage.js";
+import type { ScriptStorageProvider } from "./script-storage.js";
 
 const NAME_PREFIX = "player-storage-name:";
 
@@ -27,7 +17,7 @@ const NAME_PREFIX = "player-storage-name:";
  */
 export interface SavedDataHost {
   /** The scopes this browser keeps saved data for, in name order; rejects when storage cannot be used. */
-  scopes(): readonly string[];
+  scopes(): Promise<readonly string[]>;
   /** The script's title as a Playroom last showed it, or `null`. */
   name(scope: string): string | null;
   /** Remembers a script's title for listing its saved data; storage problems are ignored. */
@@ -42,27 +32,20 @@ export interface SavedDataHost {
   persistence(scope: string): {
     readonly storage: CapturedMediaPersistence;
     readonly media: CapturedMediaStore;
-    /** The scope's session imports, through which an import of its saved data is whole; absent without them. */
-    readonly sessionImports?: SessionImports;
+    /** The imports of the store that holds the scope's saved data and its session. */
+    readonly sessionImports: SessionImports;
   };
 }
 
-/** The saved data in this browser's local storage and captured-media repository. */
+/** The saved data in `store` and the captured-media repository, with the scripts' titles in the browser's `storage`. */
 export function browserSavedData(
   storage: Storage | undefined,
   repository: CapturedMediaRepository | null,
-  keptSessions?: KeptSessionStore,
+  store: SavedDataStore,
   locks: CapturedMediaLocks = browserCapturedMediaLocks(),
 ): SavedDataHost {
-  // A scope's whole-values replacements go through the session imports of the kept sessions, as its Playroom's do.
-  const stores = (
-    scope: string,
-  ): { readonly scriptStorage: ScriptStorageProvider; readonly sessionImports?: SessionImports } =>
-    keepsImports(keptSessions)
-      ? browserScriptStorage(storage, scope, keptSessions)
-      : { scriptStorage: createLocalScriptStorage(storage, scope) };
   return {
-    scopes: () => listLocalScriptStorageScopes(storage),
+    scopes: () => store.valueScopes(),
     name(scope) {
       try {
         return storage?.getItem(NAME_PREFIX + JSON.stringify(scope)) ?? null;
@@ -77,22 +60,21 @@ export function browserSavedData(
         // Without the name, the scope lists by its id.
       }
     },
-    provider: (scope) => stores(scope).scriptStorage,
+    provider: (scope) => store.values(scope),
     media: (scope) => new CapturedMediaStore(repository, browserMediaUrls, scope),
     persistence(scope) {
       const media = new CapturedMediaStore(repository, browserMediaUrls, scope);
-      const { scriptStorage, sessionImports } = stores(scope);
       return {
         // The photos a script's kept session uses stay stored, as its
         // Playroom keeps them (docs/ui/playroom-ui/START-RESUME-AND-END-A-SESSION.md "Session start").
         storage: capturedMediaStorage(
-          scriptStorage,
+          store.values(scope),
           media,
           locks,
-          keptPhotoReferences(keptSessions, sessionImports),
+          keptPhotoReferences(store),
         ),
         media,
-        ...(sessionImports && { sessionImports }),
+        sessionImports: store,
       };
     },
   };

@@ -296,7 +296,7 @@ test("an instruction kind the rows do not classify is refused, not given no requ
   const changed = external as InstructionPlan;
   assert.throws(
     () => resumePlaces(changed, waits),
-    /No resume roles for instruction kind unknownKind/,
+    /No wait is known for instruction kind unknownKind/,
   );
 });
 

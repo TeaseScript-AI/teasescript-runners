@@ -1,296 +1,302 @@
+/*
+ * A session's saved values and its place on the session host: a save waits for nothing, and each keep stores both or
+ * neither (docs/DATA-AND-API.md "Script storage in the browser").
+ */
+
 import assert from "node:assert/strict";
-import baseTest from "node:test";
-import { nextTick } from "vue";
+import test, { type TestContext } from "node:test";
 import {
-  pendingPlayerRuntimeStorageWrite,
-  playerRuntimePacingGate,
-  type PlayerSession,
-} from "../../player/runtime/runtime-view.js";
-import { acknowledged, deferred, createHost, start } from "../helpers/player/storage-host.js";
-import { keptState } from "../helpers/player/state-values.js";
-import { skipping } from "../helpers/core-refusals.js";
+  activatePlayerRuntimeButton as rawActivatePlayerRuntimeButton,
+  advancePlayerRuntimeTime as rawAdvancePlayerRuntimeTime,
+} from "../../player/runtime/runtime-adapter.js";
+import { keptSession } from "../../player/persistence/kept-sessions.js";
+import { onHost } from "../helpers/player/host-sessions.js";
+import {
+  createHost,
+  deferred,
+  memoryStorage,
+  said,
+  settled,
+  start,
+} from "../helpers/player/storage-host.js";
+import { keptBeside } from "../helpers/player/kept-beside.js";
+import { sourceStart } from "../helpers/prepared-plan.js";
 
-const test = skipping(baseTest, import.meta.url);
+const activatePlayerRuntimeButton = onHost(rawActivatePlayerRuntimeButton);
+const advancePlayerRuntimeTime = onHost(rawAdvancePlayerRuntimeTime);
 
-// Sessions play their script's generated build.
+// Two questions, with a value saved before each and one before the end.
+const TWO = [
+  'let before = load("k", default: 0)',
+  'save 1 as "k"',
+  'say "${before}, ${load("k", default: 0)}", instant',
+  'showButton "One"',
+  'save 2 as "k"',
+  'showButton "Two"',
+  'save 3 as "k"',
+  "exit",
+].join("\n");
 
-test("Vue host writes each pending action once and continues only in a later task", async (context) => {
-  const writes: { key: string; value: unknown }[] = [];
-  const persistence = deferred();
-  const { host } = createHost(context, {
-    scope: "test",
-    load: async () => [],
-    write: (key, value) => {
-      writes.push({ key, value });
-      return persistence.promise;
-    },
-    replace: async () => {},
-    clear: async () => {},
-  });
-  const pending = await start(host, 'save 1 as "first"\nsave 2 as "second"\nexit');
-  assert.ok(pendingPlayerRuntimeStorageWrite(pending.state));
-  host.update({ ...pending });
-  host.update({ ...pending });
-  assert.deepEqual(writes, [{ key: "first", value: 1 }]);
+type Host = ReturnType<typeof createHost>["host"];
 
-  persistence.resolve();
-  await nextTick();
-  assert.deepEqual(keptState(host.session.value!).state.scriptStorage, []);
-  assert.equal(host.session.value?.state.status, "waiting");
-  assert.deepEqual(writes, [{ key: "first", value: 1 }]);
-
-  context.mock.timers.tick(0);
-
-  await acknowledged();
-  assert.deepEqual(writes, [
-    { key: "first", value: 1 },
-    { key: "second", value: 2 },
-  ]);
-  const second = host.session.value;
-  assert.ok(second);
-  assert.deepEqual(keptState(second).state.scriptStorage, [{ key: "first", value: 1 }]);
-  host.update({ ...second });
-  await nextTick();
-  assert.equal(writes.length, 2);
-  assert.equal(host.session.value?.state.status, "waiting");
-  context.mock.timers.tick(0);
-  await acknowledged();
-  assert.equal(host.session.value?.state.status, "halted");
-  assert.deepEqual(keptState(host.session.value!).state.scriptStorage, [
-    { key: "first", value: 1 },
-    { key: "second", value: 2 },
-  ]);
-});
-
-test("Vue host deduplicates by generation and ignores a replaced session's write report", async (context) => {
-  const reports = [deferred(), deferred()];
-  const writes: { key: string; value: unknown }[] = [];
-  const { host } = createHost(context, {
-    scope: "test",
-    load: async () => [],
-    write: (key, value) => {
-      const report = reports[writes.length];
-      assert.ok(report);
-      writes.push({ key, value });
-      return report.promise;
-    },
-    replace: async () => {},
-    clear: async () => {},
-  });
-  const original = await start(host, 'save 1 as "answer"\nexit');
-  const restarted = await start(host, 'save 2 as "answer"\nexit');
-  assert.equal(
-    pendingPlayerRuntimeStorageWrite(original.state)?.actionId,
-    pendingPlayerRuntimeStorageWrite(restarted.state)?.actionId,
-  );
-  host.update({ ...restarted });
-  assert.deepEqual(writes, [
-    { key: "answer", value: 1 },
-    { key: "answer", value: 2 },
-  ]);
-
-  reports[0]!.resolve();
-  await nextTick();
-  context.mock.timers.tick(0);
-  await acknowledged();
-  assert.deepEqual(host.session.value, restarted);
-  reports[1]!.resolve();
-  await nextTick();
-  context.mock.timers.tick(0);
-  await acknowledged();
-  assert.equal(host.session.value?.state.status, "halted");
-  assert.deepEqual(keptState(host.session.value!).state.scriptStorage, [
-    { key: "answer", value: 2 },
-  ]);
-});
-
-test("Vue host reports rejected writes in a later task and preserves the previous value", async (context) => {
-  const persistence = deferred();
-  const { host } = createHost(context, {
-    scope: "test",
-    load: async () => [{ key: "answer", value: "previous" }],
-    write: () => persistence.promise,
-    replace: async () => {},
-    clear: async () => {},
-  });
-  const pending = await start(
-    host,
-    'save "new" as "answer"\nlet answer: string? = load "answer", default: null\nsay answer, instant\nexit',
-  );
-  persistence.reject(new Error("Write denied"));
-  await nextTick();
-  assert.deepEqual(host.session.value, pending);
-  context.mock.timers.tick(0);
-  await acknowledged();
-  assert.equal(host.session.value?.state.status, "halted");
-  assert.deepEqual(keptState(host.session.value!).state.scriptStorage, [
-    { key: "answer", value: "previous" },
-  ]);
-  assert.deepEqual(
-    host.session.value?.transcriptEntries.map((entry) => entry.text),
-    ["previous"],
-  );
-  assert.ok(
-    host.session.value?.events.some(
-      (event) => event.kind === "developerWarning" && event.code === "TSW014",
-    ),
-  );
-  // The player learns through the notice channel that the progress was not kept.
-  assert.deepEqual(
-    host.notices.value.map(({ key, level }) => [key, level]),
-    [["storage-write-failed", "warning"]],
-  );
-});
-
-for (const settleBeforeDisposal of [false, true]) {
-  test(`Vue host never continues after disposal ${settleBeforeDisposal ? "with a report already queued" : "while a write is unresolved"}`, async (context) => {
-    const persistence = deferred();
-    let writes = 0;
-    const { host, scope } = createHost(context, {
-      scope: "test",
-      load: async () => [],
-      write: () => {
-        writes++;
-        return persistence.promise;
-      },
-      replace: async () => {},
-      clear: async () => {},
-    });
-    const pending = await start(host, 'save 1 as "answer"\nsave 2 as "next"\nexit');
-    if (settleBeforeDisposal) {
-      persistence.resolve();
-      await nextTick();
-    }
-    scope.stop();
-    if (!settleBeforeDisposal) persistence.resolve();
-    await nextTick();
-    context.mock.timers.tick(0);
-    await acknowledged();
-    assert.deepEqual(host.session.value, pending);
-    assert.equal(writes, 1);
-  });
+function pair(context: TestContext, replacing?: () => Promise<void>, initial = {}) {
+  const storage = memoryStorage(initial, undefined, undefined, replacing);
+  const kept = keptBeside(storage.provider);
+  const { host, scope } = createHost(context, storage.provider, undefined, kept);
+  /** The stored value of `k` and the one the kept session holds. */
+  const stored = async () => {
+    const session = await kept.session("test");
+    const found = session === null ? null : keptSession(session);
+    if (found === null) return { value: storage.entries.get("k"), place: null };
+    // EVIDENCE: test: a save this host wrote.
+    const { state } = JSON.parse(found.snapshotJson) as {
+      state: { scriptStorage: { key: string; value: unknown }[] };
+    };
+    return {
+      value: storage.entries.get("k"),
+      place: state.scriptStorage.find(({ key }) => key === "k")?.value,
+    };
+  };
+  return { host, scope, storage, stored };
 }
 
-test("Vue host schedules no clock wake-ups while a pending write holds scene time", async (context) => {
-  const persistence = deferred();
-  let now = 0;
-  const realNow = performance.now.bind(performance);
-  performance.now = () => now;
-  context.after(() => (performance.now = realNow));
-  const { host } = createHost(context, {
-    scope: "test",
-    load: async () => [],
-    write: () => persistence.promise,
-    replace: async () => {},
-    clear: async () => {},
+const answer = async (host: Host) => {
+  host.update(activatePlayerRuntimeButton(host.session.value!)!.session);
+  await settled();
+};
+
+/** Hides the page, which keeps the session. */
+const hide = () => {
+  Object.defineProperty(document, "visibilityState", { configurable: true, value: "hidden" });
+  document.dispatchEvent(new Event("visibilitychange"));
+};
+
+test("a save counts at once and waits for nothing; each keep and the end store it with the place, and the next Start loads it", async (context) => {
+  const { host, storage, stored } = pair(context);
+  await start(host, TWO);
+  assert.deepEqual(said(host.session.value), ["0, 1"]);
+  await settled();
+  assert.deepEqual(await stored(), { value: 1, place: 1 });
+  await answer(host);
+  assert.deepEqual(await stored(), { value: 2, place: 2 });
+  await answer(host);
+  assert.equal(host.session.value?.state.status, "halted");
+  assert.deepEqual(await stored(), { value: 3, place: 3 });
+  assert.deepEqual(storage.writes, [], "no write of a value alone");
+  await start(host, TWO);
+  assert.deepEqual(said(host.session.value), ["3, 1"]);
+});
+
+test("what a timer's block saves beside a question is stored within the interval, also one before a photo it waits for, and at an error stop; an export stores what the session saved first", async (context) => {
+  const { host, storage, stored } = pair(context);
+  await start(
+    host,
+    [
+      'save 1 as "k"',
+      "timer async hidden 1 s {",
+      '    save 2 as "k"',
+      "}",
+      "timer async hidden 3 s {",
+      '    save 3 as "k"',
+      "    let photo = takePhoto()",
+      '    save 4 as "k"',
+      "}",
+      "timer async hidden 4 s {",
+      '    save 5 as "k"',
+      "}",
+      'showButton "Done"',
+      "exit",
+    ].join("\n"),
+  );
+  await settled();
+  const at = async (ms: number) => {
+    host.update(advancePlayerRuntimeTime(host.session.value!, ms));
+    await settled();
+  };
+  const interval = async () => {
+    context.mock.timers.tick(5_000);
+    await settled();
+  };
+  await at(1_000);
+  assert.deepEqual(await stored(), { value: 1, place: 1 });
+  const exported = await host.savedScripts();
+  assert.deepEqual(exported[0]?.script.entries, [{ key: "k", value: 2 }]);
+  assert.deepEqual(await stored(), { value: 2, place: 2 });
+  await at(3_000);
+  await interval();
+  assert.deepEqual(await stored(), { value: 3, place: 3 });
+  // No camera here: the photo was refused meanwhile, and the block went on.
+  await interval();
+  assert.deepEqual(await stored(), { value: 4, place: 4 });
+  await at(4_000);
+  context.mock.method(console, "error", () => {});
+  host.reportHostError(new Error("a defect of the page"));
+  await settled();
+  assert.deepEqual(await stored(), { value: 5, place: 5 });
+  assert.deepEqual(storage.writes, []);
+});
+
+test("what a timer saves while a keep is still being written is kept once that is done, and a session that did not change is not kept again", async (context) => {
+  let writing: Promise<void> | undefined;
+  let keeps = 0;
+  const { host, stored } = pair(context, async () => {
+    keeps += 1;
+    await writing;
   });
   await start(
     host,
-    'timer async 10 ms { say "one", instant }\ntimer async 20 ms { say "two", instant }\nsave 1 as "k"\nwait 100 ms\nexit',
+    [1, 2]
+      .map((n) => `timer async hidden ${n} s {\n    save ${n} as "k"\n}`)
+      .concat('showButton "Done"', "exit")
+      .join("\n"),
   );
-  now = 100;
-  await host.observe();
-  // Catch-up holds at the first block's due time behind the write; an overdue deadline must not spin the clock.
-  assert.equal(host.session.value?.state.currentSessionTimeMs, 10);
-  const held = host.session.value;
-  // The clock reschedules from a pre-flush watcher, so each step lets Vue run it before timers advance.
-  for (let tick = 0; tick < 25; tick++) {
-    await nextTick();
-    context.mock.timers.tick(0);
-    await acknowledged();
-  }
-  assert.equal(host.session.value, held);
+  await settled();
+  const interval = async (sceneTime?: number) => {
+    if (sceneTime !== undefined)
+      host.update(advancePlayerRuntimeTime(host.session.value!, sceneTime));
+    context.mock.timers.tick(5_000);
+    await settled();
+  };
+  const written = Promise.withResolvers<void>();
+  writing = written.promise;
+  await interval(1_000);
+  await interval(2_000);
+  assert.deepEqual(await stored(), { value: undefined, place: undefined });
+  writing = undefined;
+  written.resolve();
+  await settled();
+  assert.deepEqual(await stored(), { value: 2, place: 2 });
+  await interval();
+  const before = keeps;
+  await interval();
+  assert.equal(keeps, before);
+});
 
-  persistence.resolve();
-  await nextTick();
-  context.mock.timers.tick(0);
-  await acknowledged();
-  // After the acknowledgement both blocks run at their due times and the clock schedules the wait again.
+test("a Start that an error of the Playroom stops before it shows is kept with the values it read and changed", async (context) => {
+  const { host, stored } = pair(context);
+  const source =
+    'let before = load("k", default: 0)\nsave 7 as "k"\nif before == 1 {\n    showButton "Done"\n}\nexit';
+  await start(host, source);
+  await settled();
+  assert.equal((await host.editSavedData({ key: "k", value: 1, expected: 7 })).kind, "saved");
+  const create = await sourceStart(host.bridge, source, () => {
+    // The Start is on its way to the host once its options are read.
+    queueMicrotask(() => host.reportHostError(new Error("a defect of the page")));
+    return host.scriptStorageOptions();
+  });
+  context.mock.method(console, "error", () => {});
+  await host.prepareScript(create.plan, create);
+  await host.activate();
+  await settled();
+  assert.equal(host.session.value?.state.status, "waiting");
+  assert.deepEqual(await stored(), { value: 7, place: 7 });
+});
+
+test("a refused keep leaves value and place as they were and tells the player once; the next one stores both and withdraws the notice", async (context) => {
+  let refusing = false;
+  const { host, stored } = pair(context, async () => {
+    if (refusing) throw new DOMException("The storage is full.", "QuotaExceededError");
+  });
+  const notices = () => host.notices.value.map(({ key }) => key);
+  await start(host, TWO);
+  await settled();
+  refusing = true;
+  await answer(host);
+  assert.deepEqual(await stored(), { value: 1, place: 1 });
+  assert.deepEqual(notices(), ["keep-refused"]);
+  // Dismissed, it stays so while the browser goes on refusing.
+  host.dismissNotice("keep-refused");
+  await host.readSavedData({ asNow: true });
+  assert.deepEqual(notices(), []);
+  refusing = false;
+  await host.readSavedData({ asNow: true });
+  assert.deepEqual(await stored(), { value: 2, place: 2 });
+  // Refused again after a keep that succeeded, it is told again, until the next one succeeds.
+  refusing = true;
+  await answer(host);
+  assert.deepEqual(notices(), ["keep-refused"]);
+  refusing = false;
+  hide();
+  await settled();
+  assert.deepEqual(await stored(), { value: 3, place: 3 });
+  assert.deepEqual(notices(), []);
+});
+
+test("a keep refused for another reason than the browser's storage says what a reload goes back to, not to free up space", async (context) => {
+  let refusing = false;
+  const { host, stored } = pair(context, async () => {
+    if (refusing) throw new Error("The parent did not answer.");
+  });
+  await start(host, TWO);
+  await settled();
+  refusing = true;
+  await answer(host);
+  assert.deepEqual(await stored(), { value: 1, place: 1 });
   assert.deepEqual(
-    host.session.value?.transcriptEntries.map((entry) => entry.text),
-    ["one", "two"],
+    host.notices.value.map(({ key }) => key),
+    ["session-not-kept"],
   );
 });
 
-for (const [name, source, expected] of [
-  // Without a queued block, an elapsed background pacing gate settles while the write waits.
-  [
-    "an elapsed pacing gate settles",
-    'say "before", 1 s\nsave 1 as "k"\nsay "after", instant\nexit',
-    ["before", "after"],
-  ],
-  // A due block waits for the write, then runs at its time before the script continues and ends.
-  [
-    "a due block runs before the script continues",
-    'timer async 10 ms { say "due", instant }\nsave 1 as "k"\nsay "main", instant\nexit',
-    ["due", "main"],
-  ],
-] as const) {
-  test(`Vue host still observes deadlines while a slow write waits: ${name}`, async (context) => {
-    let now = 0;
-    context.mock.method(performance, "now", () => now);
-    const persistence = deferred();
-    const { host } = createHost(context, {
-      scope: "test",
-      load: async () => [],
-      write: () => persistence.promise,
-      replace: async () => {},
-      clear: async () => {},
-    });
-    await start(host, source);
-    await nextTick();
-    now = 2_000;
-    context.mock.timers.tick(2_000);
-    // The deadline's catch-up goes over the bridge (begin, step, adopt), each reply a few microtasks later.
-    for (let turn = 0; turn < 5; turn += 1) await new Promise((resolve) => setImmediate(resolve));
-    if (source.startsWith("say")) {
-      const waiting: PlayerSession | null = host.session.value;
-      assert.equal(playerRuntimePacingGate(waiting!), null);
-    }
-    persistence.resolve();
-    await nextTick();
-    context.mock.timers.tick(0);
-    await acknowledged();
-    assert.deepEqual(
-      host.session.value?.transcriptEntries.map((entry) => entry.text),
-      expected,
-    );
+test("a continued session is kept with its values where the page's first read of the stored ones failed", async (context) => {
+  let failing = false;
+  const storage = memoryStorage({}, undefined, async () => {
+    if (failing) throw new Error("The read did not answer.");
   });
-}
+  const kept = keptBeside(storage.provider);
+  const first = createHost(context, storage.provider, undefined, kept);
+  await start(first.host, TWO);
+  await settled();
+  first.scope.stop();
+  context.mock.timers.reset();
 
-test("Vue host scopes the write-failure notice to the run it happened in", async (context) => {
-  const pendingWrites: ReturnType<typeof deferred>[] = [];
-  const { host } = createHost(context, {
-    scope: "test",
-    load: async () => [],
-    write: () => {
-      const write = deferred();
-      pendingWrites.push(write);
-      return write.promise;
-    },
-    replace: async () => {},
-    clear: async () => {},
+  const { host } = createHost(context, storage.provider, undefined, kept);
+  failing = true;
+  await host.loadScriptStorage();
+  const create = await sourceStart(host.bridge, TWO, () => host.scriptStorageOptions());
+  await host.prepareScript(create.plan, create);
+  assert.equal(host.activation.value, "continue");
+  await host.activate();
+  await answer(host);
+  assert.equal(storage.entries.get("k"), 2);
+  const session = keptSession((await kept.session("test"))!)!;
+  assert.ok(session.snapshotJson.includes('{"key":"k","value":2}'));
+});
+
+test("a Start pressed while an earlier keep is under way loads what the ended session saved last", async (context) => {
+  const holding = deferred();
+  let held = false;
+  const { host } = pair(context, async () => {
+    if (!held) return;
+    held = false;
+    await holding.promise;
   });
-  // A rejection reported after its session was replaced says nothing about the current run.
-  await start(host, 'save 1 as "k"\nexit');
-  await start(host, 'save 2 as "k"\nexit');
-  pendingWrites[0]!.reject(new Error("Write denied"));
-  pendingWrites[1]!.resolve();
-  await nextTick();
-  context.mock.timers.tick(0);
-  await acknowledged();
-  assert.deepEqual(host.notices.value, []);
+  await start(host, TWO);
+  await settled();
+  held = true;
+  await answer(host);
+  host.update(activatePlayerRuntimeButton(host.session.value!)!.session);
+  assert.equal(host.session.value?.state.status, "halted");
+  const create = await sourceStart(host.bridge, TWO, () => host.scriptStorageOptions());
+  host.prepare(create);
+  const started = host.activate();
+  await settled();
+  assert.equal(host.session.value, null, "the Start waits for the ended session's keep");
+  holding.resolve();
+  await started;
+  assert.deepEqual(said(host.session.value), ["3, 1"]);
+});
 
-  // A failure in the current run is reported, and a new Start withdraws it.
-  await start(host, 'save 3 as "k"\nexit');
-  pendingWrites[2]!.reject(new Error("Write denied"));
-  await nextTick();
-  context.mock.timers.tick(0);
-  await acknowledged();
-  assert.deepEqual(
-    host.notices.value.map(({ key }) => key),
-    ["storage-write-failed"],
-  );
-  await start(host, "exit");
-  assert.deepEqual(host.notices.value, []);
+test("a Clear after the end stays: the ended session is not kept again, and a new one stores the same value anew", async (context) => {
+  const { host, storage, stored } = pair(context);
+  await start(host, TWO);
+  await answer(host);
+  await answer(host);
+  assert.equal(await host.clearScriptStorage(), "cleared");
+  hide();
+  await settled();
+  assert.deepEqual([...storage.entries], []);
+  await start(host, TWO);
+  await settled();
+  assert.deepEqual(await stored(), { value: 1, place: 1 });
 });

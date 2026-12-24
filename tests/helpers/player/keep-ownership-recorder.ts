@@ -11,15 +11,11 @@ import { effectScope, watch } from "vue";
 import {
   memoryKeptRoomStore,
   type KeptRoomStore,
-  type KeptImportStore,
-  type KeptSessionStore,
+  type SavedDataStore,
 } from "../../../player/persistence/kept-sessions.js";
-import {
-  createLocalScriptStorage,
-  type ScriptStorageProvider,
-} from "../../../player/persistence/script-storage.js";
+import type { ScriptStorageProvider } from "../../../player/persistence/script-storage.js";
+import type { RuntimeScriptStorageEntrySnapshot } from "../../../src/index.js";
 import { LIFECYCLE, SURFACES } from "./plan-json-family.js";
-import { headGenerations } from "./import-storage.js";
 import { type CapturedMediaRecord } from "../../../player/media/captured-media.js";
 import type { PlayerBridge } from "../../../player/runtime/player-bridge.js";
 import { FakeMediaRepository } from "./media/fake-media-repository.js";
@@ -45,8 +41,8 @@ export interface RecordedCall {
   /** For a publication of a kept session: where its events begin (0 for a first save), and its state. */
   readonly eventsFrom?: number;
   readonly snapshotJson?: string;
-  /** For a first save's replacement (`replaces`): the photos it keeps. */
-  readonly replaces?: readonly string[];
+  /** For a first save's replacement (`replaces`): the photos it keeps; `null` for a room's, which all stay. */
+  readonly replaces?: readonly string[] | null;
   /** For a photo stored: its reference. */
   readonly reference?: string;
   /** For the host's capture of a session to keep: the state it gave, once it replied. */
@@ -69,8 +65,8 @@ export function unowned(calls: readonly RecordedCall[]): string[] {
 /**
  * The move's kept-store and room writes no keep of the session it started accounts for. The ledger is the host's own
  * replies to the move's captures: each save consumes one, with its state, in the scope, its events from 0 where it
- * replaces or right after a discard, else within the capture; a discard only before a first save, a photo only of a
- * captured state, a room's creation once. A write besides fails, whatever it stores.
+ * replaces, else within the capture; a photo only of a captured state, a room's creation once. A write besides, a
+ * discard included, fails, whatever it stores.
  */
 export function unledgered(calls: readonly RecordedCall[]): string[] {
   const stray: string[] = [];
@@ -78,9 +74,7 @@ export function unledgered(calls: readonly RecordedCall[]): string[] {
     made.by === MOVE && made.capture !== undefined ? [{ index, ...made.capture, used: false }] : [],
   );
   for (const store of ["kept.", "rooms."]) {
-    let discarded = false;
     let created = false;
-    let settled = false;
     calls.forEach((made, index) => {
       if (made.by !== MOVE || !made.write || !made.name.startsWith(store)) return;
       const method = made.name.slice(store.length);
@@ -97,14 +91,6 @@ export function unledgered(calls: readonly RecordedCall[]): string[] {
       } else if (method === "create") {
         if (created) stray.push(`${where}: a second room`);
         created = true;
-      } else if (store === "kept." && (method === "drop" || method === "finish")) {
-        // The preparation's read settles a stage a stale import left, before any keep.
-        if (settled || entries.some((entry) => entry.index < index))
-          stray.push(`${where}: no settle of a read`);
-        settled = true;
-      } else if (method === "discard" || method === "discardSession") {
-        if (discarded) stray.push(`${where}: a second discard`);
-        discarded = true;
       } else if (method === "publish") {
         const entry = entries.find(
           (candidate) =>
@@ -117,31 +103,26 @@ export function unledgered(calls: readonly RecordedCall[]): string[] {
         else {
           entry.used = true;
           const from = made.eventsFrom ?? -1;
-          // A first save replaces in its publish (`replaces`), or, in the debug room, follows a discard.
-          const first = made.replaces !== undefined || discarded;
+          // A first save replaces in its publish (`replaces`).
+          const first = made.replaces !== undefined;
           if ((from === 0) !== first || from > entry.eventsThrough)
-            stray.push(
-              `${where}: its events from ${from}, ${discarded ? "after a discard" : made.replaces !== undefined ? "replacing" : "without a discard"}`,
-            );
-          else if (made.replaces !== undefined && discarded)
-            stray.push(`${where}: a replacement after a discard`);
+            stray.push(`${where}: its events from ${from}, ${first ? "" : "not "}replacing`);
         }
-        discarded = false;
       } else stray.push(`${where}: no keep's write`);
     });
-    if (discarded) stray.push(`${store}discard, no save after it`);
   }
   return stray;
 }
 
 /** A publish's `replaces` as a first save gives it. */
-function isReplacement(value: unknown): value is { readonly photos: readonly string[] } {
+function isReplacement(value: unknown): value is { readonly photos: readonly string[] | null } {
   return (
     typeof value === "object" &&
     value !== null &&
     "photos" in value &&
-    Array.isArray(value.photos) &&
-    value.photos.every((photo: unknown) => typeof photo === "string")
+    (value.photos === null ||
+      (Array.isArray(value.photos) &&
+        value.photos.every((photo: unknown) => typeof photo === "string")))
   );
 }
 
@@ -178,7 +159,13 @@ export function recorder(context: TestContext, at: FamilyBrowser) {
     reached();
     return gate;
   };
-  const record = (name: string, write: boolean, args: readonly unknown[] = []): RecordedCall => {
+  /** `of`: the scope whose saved values the call goes to, where its store is one scope's. */
+  const record = (
+    name: string,
+    write: boolean,
+    args: readonly unknown[] = [],
+    of?: string,
+  ): RecordedCall => {
     const [first, second] = args;
     const media = name.includes(".media.");
     const photo =
@@ -191,7 +178,11 @@ export function recorder(context: TestContext, at: FamilyBrowser) {
       by: contexts.getStore(),
       write,
       settled: null,
-      ...(typeof first === "string" && !media ? { scope: first } : {}),
+      ...(of !== undefined
+        ? { scope: of }
+        : typeof first === "string" && !media
+          ? { scope: first }
+          : {}),
       ...(photo !== null && "namespace" in photo && typeof photo.namespace === "string"
         ? { scope: photo.namespace }
         : {}),
@@ -221,7 +212,7 @@ export function recorder(context: TestContext, at: FamilyBrowser) {
     else made.settled = "resolved";
     return result;
   };
-  const instrument = <T extends object>(target: T, surface: string): T => {
+  const instrument = <T extends object>(target: T, surface: string, of?: string): T => {
     const nested = new Map<string, unknown>();
     return new Proxy(target, {
       get(object, key) {
@@ -242,14 +233,14 @@ export function recorder(context: TestContext, at: FamilyBrowser) {
         assert.ok(typeof value === "function", `${surface}.${key} is a method`);
         const name = `${surface}.${key}`;
         return (...args: unknown[]) => {
-          const made = record(name, kind === "write", args);
-          const run = () => {
-            const result: unknown = value.apply(object, args);
-            // A debug room's saved values are a provider of their own.
-            return kind === "store" && typeof result === "object" && result !== null
-              ? settles(made, instrument(result, name))
-              : settles(made, result);
-          };
+          // A scope's saved values are a provider of their own, whose calls are recorded; giving it is none.
+          if (kind === "store") {
+            const values: unknown = value.apply(object, args);
+            assert.ok(typeof values === "object" && values !== null, `${name} gives a store`);
+            return instrument(values, name, String(args[0]));
+          }
+          const made = record(name, kind === "write", args, of);
+          const run = () => settles(made, value.apply(object, args));
           const held = take(name);
           return held === null ? run() : held.then(run);
         };
@@ -332,13 +323,7 @@ export function recorder(context: TestContext, at: FamilyBrowser) {
 }
 
 /** The kept-store and saved-values calls the family can make fail once, as a full or refusing storage does. */
-type Failing =
-  | "kept.discard"
-  | "kept.media.add"
-  | "kept.stage"
-  | "kept.finish"
-  | "provider.replace"
-  | "repository.add:exists";
+type Failing = "kept.discard" | "kept.media.add" | "kept.replaceScope" | "repository.add:exists";
 
 /** A browser's local storage, in memory. */
 class MemoryLocalStorage implements Storage {
@@ -381,58 +366,36 @@ class SharedTabRepository extends FakeMediaRepository {
 
 /**
  * One browser for the family: `browser()`'s, whose saved values give each read a value of its own, with debug rooms,
- * calls that fail once on request (`failing`), and refused discards of a debug room's session (`roomsDiscardFailing`).
+ * calls that fail once on request (`failing`), and refused photos of a debug room (`roomPhotosFailing`).
  */
 export function familyBrowser(route: "plain" | "captured" = "captured") {
   const base = browser();
   const rooms: KeptRoomStore = memoryKeptRoomStore();
   const failing = new Set<Failing>();
-  const state = Object.assign(base.state, { roomsDiscardFailing: 0, route });
+  const state = Object.assign(base.state, { roomPhotosFailing: false, route });
   const fails = (name: Failing) => failing.delete(name);
-  type Entries = Parameters<ScriptStorageProvider["replace"]>[0];
-  let stored: Entries = [];
+  let stored: readonly RuntimeScriptStorageEntrySnapshot[] = [];
   let reads = 0;
   const provider: ScriptStorageProvider = {
     scope: SCOPE,
     load: async () => [...stored, { key: "read", value: ++reads }],
-    write: async (key, value) => {
-      stored = [...stored.filter((entry) => entry.key !== key), { key, value }];
-    },
-    replace: async (entries) => {
-      if (fails("provider.replace"))
-        throw new DOMException("The storage is full.", "QuotaExceededError");
-      stored = entries.filter((entry) => entry.key !== "read");
-    },
-    clear: async () => {
-      stored = [];
-    },
   };
   const inner = base.kept;
   const refused = () => new DOMException("The storage is full.", "QuotaExceededError");
-  // The values' generations for session imports: a replacement's entries are the values stored.
-  const generations = headGenerations((entries) => {
-    if (fails("provider.replace")) throw refused();
-    stored = entries.filter((entry) => entry.key !== "read");
-  });
-  const kept: KeptSessionStore & KeptImportStore = {
-    durable: inner.durable,
-    staged: (scope) => inner.staged(scope),
-    observe: (scope, plan) => inner.observe(scope, plan),
-    async stage(scope, update, photos) {
-      if (fails("kept.stage")) throw refused();
-      return inner.stage(scope, update, photos);
+  const kept: SavedDataStore = {
+    values: (scope) => inner.values(scope),
+    valueScopes: () => inner.valueScopes(),
+    // An import's entries for the shown script are the values `provider` gives.
+    async replaceScope(scope, entries, session, admit) {
+      if (fails("kept.replaceScope")) throw refused();
+      await inner.replaceScope(scope, entries, session, admit);
+      if (scope === SCOPE) stored = entries.filter((entry) => entry.key !== "read");
     },
-    stageDiscard: (scope, generation) => inner.stageDiscard(scope, generation),
-    gate: (scope, generation, apply) => inner.gate(scope, generation, apply),
-    async finish(scope, generation, selected, finished) {
-      if (fails("kept.finish")) throw refused();
-      return inner.finish(scope, generation, selected, finished);
-    },
-    drop: (scope, generation, selected) => inner.drop(scope, generation, selected),
-    discardAll: (scope) => inner.discardAll(scope),
-    discardTarget: (scope, generation) => inner.discardTarget(scope, generation),
     session: (scope) => inner.session(scope),
-    publish: (scope, update, base) => inner.publish(scope, update, base),
+    publish: (scope, update) => inner.publish(scope, update),
+    placeSeen: (scope) => inner.placeSeen(scope),
+    editValue: (scope, edit) => inner.editValue(scope, edit),
+    clear: (scope, endsSession) => inner.clear(scope, endsSession),
     async discard(scope) {
       if (fails("kept.discard"))
         throw new DOMException("The storage is full.", "QuotaExceededError");
@@ -450,17 +413,17 @@ export function familyBrowser(route: "plain" | "captured" = "captured") {
     },
   };
   const repository = new SharedTabRepository(() => fails("repository.add:exists"));
-  const discardSession = rooms.discardSession.bind(rooms);
-  rooms.discardSession = async (scope) => {
-    if (state.roomsDiscardFailing > 0)
+  const addPhoto = rooms.media.add.bind(rooms.media);
+  rooms.media.add = async (record) => {
+    if (state.roomPhotosFailing)
       throw new DOMException("The storage is full.", "QuotaExceededError");
-    return discardSession(scope);
+    return addPhoto(record);
   };
-  // Other scripts' saved data, in this browser's local storage, as the saved-data host keeps them.
+  // The names of other scripts, in this browser's local storage; their saved data are in the kept store.
   const local = new MemoryLocalStorage();
   const otherRepository = new FakeMediaRepository();
   let savedData: ReturnType<typeof browserSavedData> | undefined;
-  const otherValues = async (scope: string) => createLocalScriptStorage(local, scope).load();
+  const otherValues = (scope: string) => kept.values(scope).load();
   // The kept store as it is, beside the recorder's: a control reads it without a call of its own.
   const at = {
     ...base,
@@ -468,7 +431,6 @@ export function familyBrowser(route: "plain" | "captured" = "captured") {
     kept,
     rawKept: kept,
     rawProvider: provider,
-    generations,
     repository,
     // The stores as they are, past the recorder, for a check after the run: the page's photos and the other script's.
     rawRepository: repository,
@@ -477,8 +439,7 @@ export function familyBrowser(route: "plain" | "captured" = "captured") {
     failing,
     state,
     /**
-     * Other scripts' saved data, whose imports go through the session imports of the kept store as it is when a page
-     * first reads it: the recorder's, once installed.
+     * Other scripts' saved data, in the kept store as it is when a page first reads it: the recorder's, once installed.
      */
     get savedData(): ReturnType<typeof browserSavedData> {
       return (savedData ??= browserSavedData(local, otherRepository, at.kept, {

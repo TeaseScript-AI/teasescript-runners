@@ -46,6 +46,8 @@ interface SessionRewindHost {
   readonly editsInFlight: () => Readonly<Ref<number>>;
   /** Whether a keep of the session runs now, whose writes would go on through a hold; read when used. */
   readonly keeping: () => boolean;
+  /** Asks for a keep of the session and waits for it, stored or not; read when used. */
+  readonly keep: () => Promise<boolean>;
   /** Media load reports queued for the session, read when used. */
   readonly mediaReports: () => number;
   /** Whether the shown session is at a Debug statement stop, which Step or Run goes on from. */
@@ -72,6 +74,7 @@ export function useSessionRewind({
   beginning,
   editsInFlight,
   keeping,
+  keep,
   mediaReports,
   atStop,
   publishNotice,
@@ -102,7 +105,7 @@ export function useSessionRewind({
     ready: () =>
       connected() &&
       // No catch-up or observation of the clock, no Storage edit or keep between provider and answer, no media report
-      // queued. A script's save awaits the host until its answer applied, which the owner reads.
+      // queued. That the session itself awaits no host is the owner's to read.
       clock().quiet() &&
       editsInFlight().value === 0 &&
       !keeping() &&
@@ -116,6 +119,7 @@ export function useSessionRewind({
       !beginning().value,
     quiesce: () => clock().cancel(),
     observe: () => clock().observe(),
+    keep,
     records: () => seeks.available(),
     witnessRow: (shown) => seeks.witnessRow(shown),
     seek: (row, pinned) => seeks.seek(row, pinned),

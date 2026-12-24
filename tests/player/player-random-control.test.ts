@@ -91,7 +91,6 @@ const SESSION_OPS: Readonly<
   cancelImport: "runs through sessionForOperation",
   draftImport: "runs through sessionForOperation",
   pressPermanentButton: "runs through sessionForOperation",
-  completeStorageWrite: "runs through sessionForOperation",
   applyStorageEdit: "runs through sessionForOperation",
   answerCapture: "ends a catch-up",
   answerFileStore: "ends a catch-up",
@@ -141,10 +140,6 @@ const SESSION_INTRODUCTIONS: Readonly<Record<string, readonly (readonly [string,
   ],
   "player/vue/src/session/persistence/useKeptSession.ts": [
     ["prepareRestore(found.session, found.keep)", "restore: a kept session"],
-    [
-      "prepareRestore(found.session, found.keep)",
-      "restore: the kept session a Start's recheck found",
-    ],
   ],
   "player/vue/src/session/useSessionRewind.ts": [
     ['showRewound(inspected, "inspected")', "restore: a seek's state, paused"],

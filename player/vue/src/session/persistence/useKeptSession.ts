@@ -3,6 +3,7 @@ import { useEventListener } from "@vueuse/core";
 import { useKeepMoments } from "./keepMoments.js";
 import { createAnswerLedger } from "./answerLedger.js";
 import {
+  CapturedMediaNotStoredError,
   insertOrAcceptExisting,
   type CapturedMediaStore,
   type StoredCapturedMedia,
@@ -12,28 +13,31 @@ import {
   endsSession,
   keptSession,
   memoryKeptSessionStore,
-  refusedGeneration,
-  selection,
-  settlingWrite,
-  stagedDiscard,
-  stagedGeneration,
-  stagedSession,
-  unknownDurable,
+  DisplacedRun,
+  provesEnd,
   type KeptSession,
   type KeptSessionStore,
-  type Observation,
-  type SessionImports,
 } from "../../../../persistence/kept-sessions.js";
-import type { ScriptStorageProvider } from "../../../../persistence/script-storage.js";
+import {
+  changedKeys,
+  savedValuesOf,
+  type RoomEditOutcome,
+  type ScriptStorageProvider,
+  type StoredValues,
+  type ValueEdit,
+} from "../../../../persistence/script-storage.js";
+import { capturedMediaReferences } from "../../../../media/captured-media-persistence.js";
 import type { ReleaseName } from "../../../../../playground/package-catalog.js";
 import type { RecordingLink } from "../../../../persistence/debug-recording/recording-link.js";
 import type { WireReceipt } from "../../../../engine-bridge/client.js";
+import { isRecord } from "../../../../../src/values/records.js";
 import type {
   ContinuedKeep,
   PageRecorder,
 } from "../../../../persistence/debug-recording/page-recorder.js";
 import {
   activePlayerRuntimeInteraction,
+  hasEnded,
   type PlayerSession,
 } from "../../../../runtime/runtime-view.js";
 import {
@@ -66,10 +70,6 @@ import {
 } from "../../../../persistence/session-revision.js";
 import { keptBuildIdentity, keptBuildPair } from "../../../../persistence/kept-build-identity.js";
 import type { PlayerEvent } from "../../../../runtime/runtime-adapter.js";
-import type {
-  DebugRewoundWhileDebugging,
-  DebugEditedWhileDebugging,
-} from "../../../../debug/debug-history-marks.js";
 import type { Problem } from "../../start-and-end/ProblemCard.vue";
 import type { PlayerSessionStart } from "../sessionStart.js";
 import type { useRuntimeSceneClock } from "../useRuntimeSceneClock";
@@ -85,7 +85,6 @@ export interface KeptSessionOptions {
   readonly release?: () => ReleaseName | null;
   readonly recorder?: PageRecorder;
   readonly keptSessions?: KeptSessionStore;
-  readonly sessionImports?: SessionImports;
   readonly savedDataSettings?: boolean | "parent";
   readonly scriptStorage?: ScriptStorageProvider;
 }
@@ -102,19 +101,16 @@ interface KeptSessionHost {
   readonly route: ReturnType<typeof useStorageRoute>;
   readonly room: Readonly<Ref<"normal" | "debug">>;
   readonly debugRoom: Ref<{ readonly session: boolean } | null>;
-  readonly debugEdits: Readonly<Ref<DebugEditedWhileDebugging | null>>;
   readonly inspecting: Readonly<Ref<boolean>>;
+  /** Whether the shown session runs or waits. */
+  readonly live: Readonly<Ref<boolean>>;
   /** Whether the scene clock holds (`held` in `usePlayerSession`): no time runs then. */
   readonly held: Readonly<Ref<boolean>>;
-  readonly rewound: Readonly<Ref<DebugRewoundWhileDebugging | null>>;
+  /** Whether an error of the Playroom stopped the session, whose last publication shows. */
+  readonly errorStopped: Readonly<Ref<boolean>>;
   readonly activation: Readonly<Ref<unknown>>;
   readonly endSession: () => void;
-  /** Shows Start; a click on it with `recheck` runs it first and starts only where it gives `true`. */
-  readonly prepareStart: (
-    create: PlayerSessionStart,
-    outdated?: Problem,
-    recheck?: (owns: () => boolean) => Promise<boolean>,
-  ) => void;
+  readonly prepareStart: (create: PlayerSessionStart, outdated?: Problem) => void;
   readonly prepareRestore: (given: PlayerSession, keep?: ContinuedKeep) => void;
   /** The latest Start, read when used. */
   readonly lastStart: () => Readonly<Ref<PlayerSessionStart | null>>;
@@ -126,6 +122,12 @@ interface KeptSessionHost {
   readonly rejectedUnlessStale: <T>(fallback: T) => (error: unknown) => T;
   /** A keep's cut in Debug's recording, from its capture's receipt; `null` where it has none. */
   readonly recordingLink: (receipt: WireReceipt | null) => RecordingLink | null;
+  readonly savedValues: () => {
+    /** The saved values the page read last, with the place beside them then; `null` where it could not read them. */
+    readonly readLast: () => HeldValues | null;
+    /** A keep of a session that holds `count` values was stored, and whether it wrote any. */
+    readonly noteKept: (count: number, changed: boolean) => void;
+  };
 }
 
 export function useKeptSession({
@@ -138,10 +140,10 @@ export function useKeptSession({
   route,
   room,
   debugRoom,
-  debugEdits,
   inspecting,
+  live,
   held,
-  rewound,
+  errorStopped,
   activation,
   endSession,
   prepareStart,
@@ -151,6 +153,7 @@ export function useKeptSession({
   clock,
   rejectedUnlessStale,
   recordingLink,
+  savedValues,
 }: KeptSessionHost) {
   // The kept-session preparation under way (`prepareScript`, `prepareKept`). A later preparation, and every transition
   // that replaces what it would show, retires it: Start, Continue, a session's end (`supersede`), an import of the shown
@@ -168,20 +171,11 @@ export function useKeptSession({
     retireStaleOperations();
     return preparation;
   }
-  watch(
-    room,
-    () => {
-      retireStaleOperations();
-      retireRunFacts();
-    },
-    { flush: "sync" },
-  );
+  watch(room, retireStaleOperations, { flush: "sync" });
   // The script's kept session, which a reload or a later visit continues (docs/ui/playroom-ui/START-RESUME-AND-END-A-SESSION.md "Session start
   // and user activation"); only a script with storage keeps one, under its storage scope. The debug room keeps its own.
   let keptSessions: KeptSessionStore;
   let keptScope: string | null;
-  // The session imports of the normal room's kept sessions (docs/DATA-AND-API.md#session-transfer), if the host gives them.
-  let sessionImports: SessionImports | undefined;
   const keptStore = (): KeptSessionStore =>
     room.value === "debug" ? route.debugRoomsNow() : keptSessions;
   // The release the host opened, which a normal-room keep names and its restore must be of (#6334).
@@ -197,6 +191,8 @@ export function useKeptSession({
   let keeping: Promise<void> | null = null;
   // The shown session's publication when a keep was last asked for: a keep holds it, as it captures the host's latest.
   let askedFor: PlayerSession | null = null;
+  // The newest publication the keeps hold or were asked to hold, by its run.
+  let covered: { readonly run: PlayerSession["lineage"]; readonly revision: number } | null = null;
   // The player's answers in the shown run (#5955, 89765): a Start, a Continue and a restore each begin anew, so a lost
   // run's late reply changes only its own. An admitted answer is kept after it, in the keep its publication asked for
   // where one did, as for the next question it presents.
@@ -206,15 +202,6 @@ export function useKeptSession({
   let runRecord: { readonly snapshotJson: string; readonly admitted: number } | null = null;
   // The `keepWork` under way, which `keeping` also holds while it runs; else `null`.
   let importWork: Promise<void> | null = null;
-  // A Start the player chose over an unknown import where a stage stood (docs/DATA-AND-API.md#session-transfer): while
-  // its discard did not settle, its first keep retries the discard of the stage of `generation` (`null`: the one its
-  // transaction finds) before anything else; once it settled (`emptied`), the run's keeps publish over the empty record
-  // it left until one is accepted. A new preparation or a room change retires it; else `null`.
-  let superseding: { readonly generation: string | null } | { readonly emptied: true } | null =
-    null;
-  // The import the shown Continue went on with: its checkpoint, and whether its finish settled. Its keep finishes it
-  // first, then publishes a successor that the scope still keeps that checkpoint; retired as `superseding` is.
-  let importBase: ImportBase | null = null;
   let keepAgain = false;
   // The plan token whose tenure runs, or `null` before the first preparation and during a rebind (`planPrepared`).
   let currentPlan: string | null = null;
@@ -279,7 +266,8 @@ export function useKeptSession({
    * is never kept: the session it left is.
    */
   function keepSessionLater() {
-    askedFor = session.value;
+    askedFor = inspecting.value ? null : session.value;
+    covered = askedFor === null ? null : { run: askedFor.lineage, revision: newestOf(askedFor) };
     if (keeping !== null) {
       keepAgain = true;
       return;
@@ -290,7 +278,14 @@ export function useKeptSession({
       try {
         do {
           keepAgain = false;
-          await keepOnce();
+          const began = ++keepsBegun;
+          const stored = await keepOnce().catch((error: unknown) => {
+            // A defect of the keep itself: what waits for `keeping` goes on, and so does the next keep.
+            console.error("[playroom] the session could not be kept", error);
+            if (session.value !== null) sayNotKept(session.value);
+            return null;
+          });
+          if (stored !== null) lastStored = { keep: began, run: stored };
         } while (keepAgain && !isDisposed());
       } finally {
         // In the same step as the last check, so a request after it starts a new write instead of being lost.
@@ -302,6 +297,18 @@ export function useKeptSession({
   let discardAsked = false;
   // A keep asked while Debug's rewind held the session, which keeps nothing then: it is asked again at the release.
   let keepAfterHold = false;
+  // The keeps begun, and the last of them that stored its session, with the run it stored.
+  let keepsBegun = 0;
+  let lastStored: { readonly keep: number; readonly run: PlayerSession["lineage"] } | null = null;
+  // Whether the player was told that this browser refuses the keeps: once, until one is stored.
+  let refusalSaid = false;
+  // The saved values the shown run held at its last keep, or began with, `null` where its Start could not read them: a
+  // keep writes what the run changed since, and only while the place it began at still stands.
+  let heldValues: HeldValues | null = null;
+  // The runs whose end was stored: a later keep of one changes no value, so that one edited since stands.
+  const storedEnds = new WeakSet<PlayerSession["lineage"]>();
+  // Whether the last keep failed because the browser's storage refused it, which free space may help.
+  let storageRefusedLast = false;
   /**
    * Discards the session the room keeps, as keep work after the keep under way, at the player's Stop of a Tease that did
    * not answer (docs/ui/playroom-ui/START-RESUME-AND-END-A-SESSION.md "Session end and failure"), so that no Continue runs it again.
@@ -310,25 +317,51 @@ export function useKeptSession({
     discardAsked = true;
     keepSessionLater();
   }
-  async function keepOnce() {
+  /** The revision the page last received of `shown`, which may not show yet. */
+  function newestOf(shown: PlayerSession): number {
+    return (bridgeOf(shown).latest(shown) ?? shown).revision;
+  }
+  /** Whether the shown session published since what the keeps hold or were asked to hold. */
+  function changedSince(): boolean {
+    const shown = session.value;
+    if (shown === null) return false;
+    return covered?.run !== shown.lineage || covered.revision < newestOf(shown);
+  }
+  /** One keep; resolves with the run it stored, or `null`. */
+  async function keepOnce(): Promise<PlayerSession["lineage"] | null> {
     if (discardAsked) {
       discardAsked = false;
-      if (keptScope === null || isDisposed()) return;
+      if (keptScope === null || isDisposed()) return null;
       const ctx = persistenceOwnership();
-      // No session shows after Stop: the case of a state that cannot be kept while nothing runs.
-      await owned(ctx, () => forgetKeptSession(null, ctx));
-      return;
+      await owned(ctx, () => forgetKeptSession(ctx));
+      return null;
     }
-    const current = session.value;
+    // A session that left the page while its keep waited, as an ended one at Start, is still kept as it was asked.
+    const current = session.value ?? askedFor;
     // Only a script a host prepared with `prepareScript` keeps its session.
-    if (keptScope === null || scriptPlan === null || current === null || isDisposed()) return;
-    if (inspecting.value) return void (keepAfterHold = true);
-    if (activation.value !== null) return;
+    if (keptScope === null || scriptPlan === null || current === null || isDisposed()) return null;
+    if (inspecting.value) {
+      keepAfterHold = true;
+      return null;
+    }
+    if (activation.value !== null) return null;
     // The session is kept in the room and store it plays in now, of the plan tenure now.
     const ctx = persistenceOwnership();
-    await owned(ctx, () => keepIn(ctx, current, keptScope!));
+    let stored = false;
+    await owned(ctx, async () => {
+      stored = await keepIn(ctx, current, keptScope!);
+    });
+    return stored ? current.lineage : null;
   }
-  async function keepIn(ctx: PersistenceOwnership, current: PlayerSession, scope: string) {
+  /**
+   * Stores the session `current` with the saved values it holds, in one write, for the persistence operation `ctx`;
+   * resolves with whether it did. Refused, the session and values stored before both stay.
+   */
+  async function keepIn(
+    ctx: PersistenceOwnership,
+    current: PlayerSession,
+    scope: string,
+  ): Promise<boolean> {
     // The session's events: its store's, which a capture's events end in.
     const events = current.events;
     const from =
@@ -338,6 +371,9 @@ export function useKeptSession({
     const withPlan = !(kept.plan && from > 0);
     const inDebugRoom = room.value === "debug";
     const store = ctx.kept(keptStore());
+    const began = heldValues;
+    // An ended session whose place was cleared since has nothing more to store: not a photo either.
+    if (began !== null && hasEnded(current) && began.at !== store.placeSeen(scope)) return false;
     // The state the host holds now, after the session's earlier requests, and for a first save the plan's text, its
     // build's identity; later operations change the session. Its reply's receipt in Debug's recording gives the keep's
     // cut there, fixed at the reply's admission.
@@ -346,6 +382,7 @@ export function useKeptSession({
     // The run whose answers the capture holds: those the host admitted before it, as it follows them in its queue.
     const ledger = answers.run();
     let position: number;
+    storageRefusedLast = false;
     try {
       const read = await ctx.admit(() =>
         bridgeOf(current).readRecorded(current, "captureKeep", {
@@ -357,175 +394,134 @@ export function useKeptSession({
       recording = recordingLink(read.receipt);
     } catch (error) {
       // A request the Worker's loss ended keeps the point kept before.
-      if (endsQuietly(error)) return;
+      if (endsQuietly(error)) return false;
       ctx.check();
-      await forgetKeptSession(current, ctx);
-      return;
+      ctx.commit(() => sayNotKept(current));
+      return false;
     }
     ctx.check();
     // The host no longer holds the session: the point kept before stays.
-    if (capture.kind === "gone") return;
+    if (capture.kind === "gone") return false;
     if (capture.kind === "unkeepable") {
-      // A state this browser cannot write, such as one holding a list too long to save, cannot be kept, and the point kept
-      // before must not stand in for it: a reload would go on from an earlier state as if it were this one.
-      await forgetKeptSession(current, ctx);
-      return;
+      // A state this browser cannot write, such as one holding a list too long to save: the session and values kept
+      // before are of one earlier moment, which a reload goes back to (#7789).
+      ctx.commit(() => sayNotKept(current));
+      return false;
     }
-    const { snapshotJson, planJson } = capture;
+    // The capture follows the requests before it, so it may hold more than was asked for.
+    if (covered?.run === current.lineage && covered.revision < capture.revision)
+      covered = { run: current.lineage, revision: capture.revision };
+    const { snapshotJson, planJson, values, marks } = capture;
     const count = capture.eventsThrough;
-    if (count > events.length || (withPlan && planJson === null)) return;
+    if (count > events.length || (withPlan && planJson === null)) return false;
     const added = events.slice(from, count);
     const last = events[count - 1] ?? null;
-    const marks = { editedWhileDebugging: debugEdits.value, rewoundWhileDebugging: rewound.value };
     // Written once, for the photos they show and for the store.
     const eventsJson = added.map(serializeValidatedRuntimeJson);
     const references = capturedMediaReferencesIn(snapshotJson, eventsJson);
     // The room's saved data are in use once storage reached it.
     await route.storageRouteNow();
     ctx.check();
-    const imports = !inDebugRoom && sessionImports !== undefined;
-    // The snapshot a successor's publish checks the scope still keeps: an import's checkpoint's, or none once a Start's
-    // discard gave an import up (`undefined`: no check).
-    let base: { readonly snapshotJson: string | null } | undefined;
-    let replacing = false;
+    // A first save replaces the session kept before in one transaction, so a publish the store refuses leaves that
+    // session kept (#4506).
+    const replacing = from === 0;
+    const changed = began === null ? [] : changedKeys(began.rows, values);
     try {
-      if (imports && importBase !== null) {
-        // The import's finish is owed first, whatever the session's history; then the successor replaces nothing.
-        const owed = importBase;
-        if (!owed.finished) {
-          const result = await ctx
-            .imports(sessionImports!)
-            .finish(scope, owed.generation, owed.snapshotJson);
-          // Another import stands in its place: this keep stops.
-          if (result === "changed") return;
-          ctx.commit(() => {
-            if (importBase === owed) importBase = { ...owed, finished: true };
-          });
-        }
-        base = { snapshotJson: owed.snapshotJson };
-      } else if (from === 0) {
-        // In the normal room, an ordinary first save replaces the session kept before once its own session is stored
-        // (#4506).
-        if (imports) {
-          const held = ctx.imports(sessionImports!);
-          if (superseding !== null && "emptied" in superseding) base = { snapshotJson: null };
-          else if (superseding !== null) {
-            // The Start's refused discard, retried for its target before anything else; another stage stops the keep.
-            const retry = superseding;
-            const result = await held
-              .discardTarget(scope, retry.generation)
-              .catch((error: unknown) => {
-                const read = refusedGeneration(error);
-                if (retry.generation === null && typeof read === "string")
-                  ctx.commit(() => {
-                    if (superseding === retry) superseding = { generation: read };
-                  });
-                throw error;
-              });
-            if (result === "changed") return;
-            // Discarded: the keep publishes over the empty record it left. With no stage left to discard, this is the
-            // ordinary first save, which replaces the session kept before.
-            const emptied = result === "discarded";
-            ctx.commit(() => {
-              if (superseding === retry) superseding = emptied ? { emptied } : null;
-            });
-            if (emptied) base = { snapshotJson: null };
-          }
-        }
-        if (base === undefined && inDebugRoom) {
-          // The debug room's session goes first, which its Reload relies on (#4565).
-          await discardKeptSession(ctx, true);
-          ctx.commit(() => (debugRoom.value = { session: false }));
-        } else if (base === undefined) {
-          // The normal room's ordinary first save: its publish replaces the session kept before in one transaction,
-          // so a publish the store refuses leaves that session kept.
-          replacing = true;
-        }
-      }
-      ctx.check();
-      const write = async () => {
-        // The session is kept only with every photo it uses: one that cannot be stored keeps the session kept before, or
-        // none where this keep or its Start discarded it (the debug room, a Start over a stage).
-        let photos: string[] = [];
-        if (inDebugRoom) {
-          // The debug room stores the session's photos like its saved ones.
-          await capturedMedia.promote(references, ctx);
+      // The session is kept only with every photo it uses: one that cannot be stored keeps the session kept before.
+      let photos: string[] | null = null;
+      if (inDebugRoom) {
+        // The debug room stores the session's photos like its saved ones.
+        await capturedMedia.promote(references, ctx);
+        ctx.check();
+      } else {
+        // The saved values' photos are stored with the saved data, before the values that name them.
+        if (began !== null)
+          await capturedMedia.promote(
+            capturedMediaReferencesIn(values.map(([, text]) => text)),
+            ctx,
+          );
+        ctx.check();
+        // The photos no save stored go with the session, a photo already kept as it is; a stored one stays stored
+        // while the session uses it (`capturedMediaStorage`).
+        const records = capturedMedia.sessionRecords(references);
+        for (const photo of records) {
+          await insertOrAcceptExisting(store.media, photo);
           ctx.check();
-        } else {
-          // The photos no save stored go with the session, a photo already kept as it is; a stored one stays stored
-          // while the session uses it (`capturedMediaStorage`).
-          const records = capturedMedia.sessionRecords(references);
-          for (const photo of records) {
-            await insertOrAcceptExisting(store.media, photo);
-            ctx.check();
-          }
-          photos = records.map((photo) => photo.reference);
         }
-        const update = {
-          planJson: withPlan ? planJson : null,
-          // A Debug room's keep names no release (#6334): it restores by the code's identity.
-          ...(withPlan && !inDebugRoom ? { release: heldRelease() } : {}),
-          snapshotJson,
-          events: added,
-          eventsJson,
-          marks,
-          ...(recording === null ? {} : { recording }),
-        };
-        // A replacement is a first save, from event 0.
-        await store.publish(
-          scope,
-          replacing
-            ? { ...update, eventsFrom: 0, replaces: { photos } }
-            : { ...update, eventsFrom: from },
-          base,
-        );
+        photos = records.map((photo) => photo.reference);
+      }
+      const update = {
+        planJson: withPlan ? planJson : null,
+        // A Debug room's keep names no release (#6334): it restores by the code's identity.
+        ...(withPlan && !inDebugRoom ? { release: heldRelease() } : {}),
+        snapshotJson,
+        values: began === null ? null : { rows: values, changed, at: began.at },
+        events: added,
+        eventsJson,
+        marks,
+        ...(recording === null ? {} : { recording }),
       };
-      // A replacement that finds an import staged settles it first, and stores the photos and publishes again.
-      if (replacing && imports) await settlingWrite(ctx.imports(sessionImports!), scope, write);
-      else await write();
+      await store.publish(
+        scope,
+        replacing
+          ? { ...update, eventsFrom: 0, replaces: { photos } }
+          : { ...update, eventsFrom: from },
+      );
     } catch (error) {
       if (error instanceof StaleOperation) throw error;
-      // The session kept before stays; a reload continues from there.
-      return;
+      // The session and values kept before stay; a reload continues from there. A session without the saved values,
+      // which its notice tells already, is kept by a page's memory alone. An ended one whose place was replaced since has
+      // nothing more to store.
+      const displaced = error instanceof DisplacedRun || refusalOf(error) === "stale";
+      storageRefusedLast = !displaced && storageRefused(error);
+      if (began !== null && !refusalSaid && !(displaced && hasEnded(current)))
+        ctx.commit(() => {
+          refusalSaid = true;
+          notices.publish(
+            storageRefused(error) ? playerNotices.keepRefused() : playerNotices.sessionNotKept(),
+          );
+        });
+      return false;
     }
+    // The room shown keeps the values this keep wrote, whatever script its page moved on to.
+    if (!isDisposed() && (room.value === "debug") === inDebugRoom)
+      savedValues().noteKept(values.length, changed.length > 0);
     // A publish already under way finishes in its store; a later operation's bookkeeping is its own.
     ctx.commit(() => {
       kept = { plan: true, count, last };
+      if (hasEnded(current)) storedEnds.add(current.lineage);
       // A late keep of a run the page no longer shows is not the shown run's record.
-      if (ledger === answers.run()) runRecord = { snapshotJson, admitted: position };
-      if (base !== undefined) {
-        importBase = null;
-        superseding = null;
+      if (ledger === answers.run()) {
+        runRecord = { snapshotJson, admitted: position };
+        if (began !== null) heldValues = { rows: values, at: began.at };
       }
       if (inDebugRoom) debugRoom.value = { session: true };
+      refusalSaid = false;
+      notices.dismiss(playerNoticeKeys.keepRefused);
       notices.dismiss(playerNoticeKeys.sessionNotKept);
     });
+    return true;
   }
-  /**
-   * Discards the session kept for a reload when its state `current` cannot be kept, or `null` when none shows, so the next
-   * state that can be is kept anew; while the session runs or waits, a notice says that a reload would lose it.
-   */
-  async function forgetKeptSession(current: PlayerSession | null, ctx: PersistenceOwnership) {
+  /** Says, while the session `current` plays, that a reload goes back to an earlier moment. */
+  function sayNotKept(current: PlayerSession): void {
+    if (hasEnded(current)) notices.dismiss(playerNoticeKeys.sessionNotKept);
+    else if (!notices.list.some((notice) => notice.key === playerNoticeKeys.sessionNotKept))
+      notices.publish(playerNotices.sessionNotKept());
+  }
+  /** Discards the session the room keeps, for the player's Stop; its saved values stay. */
+  async function forgetKeptSession(ctx: PersistenceOwnership) {
     const inDebugRoom = room.value === "debug";
     ctx.commit(() => {
       kept = { plan: false, count: 0, last: null };
       runRecord = null;
     });
-    // This discard takes a staged import with it, the import's values staying (docs/DATA-AND-API.md#session-transfer).
-    const imports = !inDebugRoom && sessionImports !== undefined;
-    const discard = !imports
-      ? discardKeptSession(ctx, inDebugRoom)
-      : ctx.imports(sessionImports!).discard(keptScope!);
-    const discarded = await discard.then(
+    const discarded = await discardKeptSession(ctx, inDebugRoom).then(
       () => true,
       () => false,
     );
-    const live = current?.state.status === "running" || current?.state.status === "waiting";
     ctx.commit(() => {
       if (discarded && inDebugRoom) debugRoom.value = { session: false };
-      if (!live) notices.dismiss(playerNoticeKeys.sessionNotKept);
-      else if (!notices.list.some((notice) => notice.key === playerNoticeKeys.sessionNotKept))
-        notices.publish(playerNotices.sessionNotKept());
+      notices.dismiss(playerNoticeKeys.sessionNotKept);
     });
   }
   /**
@@ -539,13 +535,16 @@ export function useKeptSession({
       : ctx.kept(keptSessions).discard(keptScope!);
   }
   /**
-   * Asks to keep the shown session as it is now and waits until the keep work under way settles. Keeping is best effort:
-   * it settles also when the session is not kept, as when it cannot be written, the store refuses it, or the page
-   * moved on; nothing here proves that the session was kept.
+   * Asks to keep the shown session as it is now and waits until the keep work under way settles; resolves with whether a
+   * keep begun since stored that session, which one that cannot be written, a refusing store or a page that moved on does
+   * not.
    */
-  async function settleKeepAttempt(): Promise<void> {
+  async function settleKeepAttempt(): Promise<boolean> {
+    const before = keepsBegun;
+    const run = session.value?.lineage;
     keepSessionLater();
     while (keeping !== null) await keeping;
+    return lastStored !== null && lastStored.keep > before && lastStored.run === run;
   }
   // The session is kept at each interaction it newly presents, a lock's dialog or password field too, also when one
   // asks again after a block, at each draft an `importText` dialog stores, and when it ends, and when the page is hidden;
@@ -576,52 +575,29 @@ export function useKeptSession({
   }
   /**
    * Shows Continue for the session `restoreKept` restores, else Start with the reason it gives, if any, only while the
-   * preparation `owner` is current; gives what it offered, or `null` when the preparation went stale. `commit` is the
-   * import this page just committed, if any, which a read that cannot tell then counts as unknown.
+   * preparation `owner` is current; gives what it offered, or `null` when the preparation went stale.
    */
   async function prepareKept(
     owner = nextPreparation(),
     ctx = persistenceOwnership(owner),
-    commit?: ImportCommit,
   ): Promise<"continue" | "start" | null> {
     // The preparation `owner`, in the room and plan tenure it began in, installs what it found; a stale one, nothing.
     let offered: "continue" | "start" = "start";
     const ran = await owned(ctx, async () => {
       ctx.check();
-      // A new preparation ends the run a retry or an owed finish belonged to.
-      ctx.commit(retireRunFacts);
       const plan = scriptPlan;
-      const found = plan === null ? {} : await restoreKept(plan, ctx, commit);
+      const found = plan === null ? {} : await restoreKept(plan, ctx);
       if ("session" in found && !ctx.current()) bridgeOf(found.session).release(found.session);
       ctx.check();
       offered = "session" in found ? "continue" : "start";
       ctx.commit(() => {
-        // Over an import whose result is unknown, Start stays offered with the owner's words, and its click checks again.
-        if ("unknown" in found) notices.publish(playerNotices.importUnreadable());
-        else notices.dismiss(playerNoticeKeys.importUnreadable);
         if ("session" in found) {
           installRestored(found);
           prepareRestore(found.session, found.keep);
-        } else if (lastStart().value !== null)
-          prepareStart(
-            lastStart().value!,
-            found.outdated,
-            "unknown" in found ? (owns) => recheckImport(found.unknown, owns) : undefined,
-          );
+        } else if (lastStart().value !== null) prepareStart(lastStart().value!, found.outdated);
       });
     });
     return ran ? offered : null;
-  }
-  /** Retires what a run carried for its keep: a Start's discard retry and an import's owed finish. */
-  function retireRunFacts() {
-    superseding = null;
-    importBase = null;
-  }
-  /** The import the shown run went on with, which its later reads take as this page's commit; else `undefined`. */
-  function runCommit(): ImportCommit | undefined {
-    return importBase === null
-      ? undefined
-      : { generation: importBase.generation, snapshotJson: importBase.snapshotJson };
   }
   /** Puts a restored session's photos back and records what is kept of it, as its Continue goes on with it. */
   function installRestored(found: Extract<KeptRestore, { readonly session: PlayerSession }>) {
@@ -633,68 +609,10 @@ export function useKeptSession({
       last: found.session.events.at(-1) ?? null,
     };
     answers.begin();
+    // Its own values, not the stored ones: a value changed since from outside stands until the run changes it.
+    heldValues = found.values;
     runRecord =
       found.keep === undefined ? null : { snapshotJson: found.keep.snapshotJson, admitted: 0 };
-    importBase = found.imported ?? null;
-  }
-  /**
-   * A Start's click over the import whose result `earlier` was: the page reads again, and offers what it finds instead,
-   * starting nothing. Over a result still unknown, a Start discards before it begins only where a stage stands, bound to
-   * the generation a read named, else the stage its transaction finds; where that is refused, its first keep retries it
-   * (docs/DATA-AND-API.md#session-transfer). Whether the Start goes on.
-   */
-  async function recheckImport(earlier: ImportUnknown, owns: () => boolean): Promise<boolean> {
-    const plan = scriptPlan;
-    if (plan === null || keptScope === null || sessionImports === undefined) return true;
-    const scope = keptScope;
-    // Every store call and page effect of the check is admitted only while its click owns the page (`owns`), so one the
-    // host's loss interrupted issues none after it; a write already admitted completes (#4524).
-    const ctx = persistenceOwnership(nextPreparation(), owns);
-    let goesOn = false;
-    const ran = await owned(ctx, async () => {
-      const found = await restoreKept(plan, ctx, earlier.commit);
-      if ("session" in found && !ctx.current()) bridgeOf(found.session).release(found.session);
-      ctx.check();
-      if ("session" in found) {
-        ctx.commit(() => {
-          notices.dismiss(playerNoticeKeys.importUnreadable);
-          installRestored(found);
-          prepareRestore(found.session, found.keep);
-        });
-        return;
-      }
-      if (!("unknown" in found)) {
-        ctx.commit(() => notices.dismiss(playerNoticeKeys.importUnreadable));
-        goesOn = true;
-        return;
-      }
-      // A stage named by this read, else by an earlier one; `false`: no stage stands, so nothing is discarded.
-      const { stage } = found.unknown;
-      const target = stage === null && typeof earlier.stage === "string" ? earlier.stage : stage;
-      let retry: typeof superseding = null;
-      if (target !== false) {
-        const result = await ctx
-          .imports(sessionImports!)
-          .discardTarget(scope, target)
-          .catch((error: unknown) => {
-            if (error instanceof StaleOperation) throw error;
-            // A bound target stays; only a scope-wide discard learns the stage its transaction read.
-            return { refused: target ?? refusedGeneration(error) ?? null };
-          });
-        ctx.check();
-        // Refused, or another stage in its place: the first keep retries it for the same target, and stops on another;
-        // discarded: the run's keeps publish over the empty record it left.
-        if (typeof result !== "string") retry = { generation: result.refused };
-        else if (result === "changed") retry = { generation: target };
-        else if (result === "discarded") retry = { emptied: true };
-      }
-      ctx.commit(() => {
-        superseding = retry;
-        notices.dismiss(playerNoticeKeys.importUnreadable);
-      });
-      goesOn = true;
-    });
-    return ran && goesOn;
   }
   const boundRead = ref<"changed" | "failed" | null>(null);
   // A hosted room's parent binds its selection to the player's choice (`boundReadRefused`).
@@ -711,16 +629,11 @@ export function useKeptSession({
   }
   /**
    * The kept session, restored in the host, when it runs the held plan `plan` and has not ended; else, for Start, the
-   * reason (docs/DATA-AND-API.md#refusals-of-an-import-or-a-kept-session) or an unknown import result, as `offerOf`
-   * decides from one observation, `commit` the import this page committed. A session not continued is released in the
-   * host. `planKept`: whether the store holds the plan's text as the host writes it now; else the next save rewrites it.
+   * reason, if the start page explains it (docs/DATA-AND-API.md#refusals-of-an-import-or-a-kept-session). A session not
+   * continued is released in the host. `planKept`: whether the store holds the plan's text as the host writes it now;
+   * else the next save rewrites it.
    */
-  async function restoreKept(
-    plan: string,
-    ctx: PersistenceOwnership,
-    commit?: ImportCommit,
-    again = true,
-  ): Promise<KeptRestore> {
+  async function restoreKept(plan: string, ctx: PersistenceOwnership): Promise<KeptRestore> {
     if (keptScope === null) return {};
     const scope = keptScope;
     await route.storageRouteNow();
@@ -728,84 +641,19 @@ export function useKeptSession({
     // The normal room's photos come back as session media; the debug room reads its own like its saved ones.
     const normalRoom = keptStore() === keptSessions;
     const bound = ctx.kept(keptStore());
-    // An import's stage, commit and first finish, a saved-data import's included, settle before the normal room's read;
-    // an ordinary keep under way does not hold it.
+    // An import under way, a saved-data import's included, settles before the normal room's read; an ordinary keep does
+    // not hold it.
     if (normalRoom) {
       while (importWork !== null) await importWork;
       ctx.check();
     }
-    if (!normalRoom || sessionImports === undefined) {
-      const stored = await bound
-        .session(scope)
-        .catch(normalRoom && parentBinds ? boundReadRefused : rejectedUnlessStale(null));
-      ctx.check();
-      const found = stored === null ? null : keptSession(stored);
-      return found === null ? {} : restoreFound(plan, ctx, bound, normalRoom, found, () => {});
-    }
-    const held = ctx.imports(sessionImports);
-    const seen = await held.observe(scope, "offer");
+    const stored = await bound
+      .session(scope)
+      .catch(normalRoom && parentBinds ? boundReadRefused : rejectedUnlessStale(null));
+    const at = bound.placeSeen(scope);
     ctx.check();
-    const offer = offerOf(seen, commit);
-    // Unknown: nothing is written, and neither session is taken for the other.
-    const unknown = (stage: string | null | false): KeptRestore => ({
-      unknown: commit === undefined ? { stage } : { stage, commit },
-    });
-    if ("unknown" in offer) return unknown(offer.unknown);
-    /**
-     * The writes a resolved offer makes: the unselected stage's drop, then the markers the observation shows stale.
-     * Whether the observation still stands: not where the drop found the stage selected meanwhile, or another in its place.
-     */
-    const resolve = async (unselected: string | null) => {
-      ctx.check();
-      if (unselected !== null) {
-        const result = await held.drop(scope, unselected).catch(rejectedUnlessStale(undefined));
-        ctx.check();
-        if (result === "kept" || result === "changed") return false;
-      }
-      held.retire(seen);
-      return true;
-    };
-    /** The scope read again once, where a write found the observation obsolete; else the result is unknown. */
-    const reread = (stage: string | null) =>
-      again ? restoreKept(plan, ctx, commit, false) : unknown(stage);
-    if ("none" in offer) {
-      if (offer.none === "resolved" && !(await resolve(offer.unselected)))
-        return reread(offer.unselected);
-      return {};
-    }
-    const { found, unselected, standing } = offer;
-    let { imported } = offer;
-    let answered = true;
-    const restored = await restoreFound(plan, ctx, bound, normalRoom, found, () => {
-      answered = false;
-    });
-    // No answer of the host decides nothing: of an import, its result is unknown; of an ordinary session, as before.
-    if (!answered) return imported === null ? restored : unknown(standing);
-    // A definitive answer keeps the stage and its marker; Start explains it where it can.
-    if (!("session" in restored)) return restored;
-    /** Releases the restored session in the host where the offer does not go on with it. */
-    const releasing = (error: unknown) => {
-      bridgeOf(restored.session).release(restored.session);
-      throw error;
-    };
-    if (imported !== null && !imported.finished) {
-      const owed = imported;
-      const result = await held
-        .finish(scope, owed.generation, owed.snapshotJson)
-        .catch(rejectedUnlessStale("refused" as const))
-        .catch(releasing);
-      if (result === "finished") imported = { ...owed, finished: true };
-      // Another page changed the stage meanwhile: the restore is obsolete, and the scope is read again once.
-      else if (result === "changed") {
-        bridgeOf(restored.session).release(restored.session);
-        return reread(owed.generation);
-      }
-    }
-    if (!(await resolve(unselected).catch(releasing))) {
-      bridgeOf(restored.session).release(restored.session);
-      return reread(unselected);
-    }
-    return imported === null ? restored : { ...restored, imported };
+    const found = stored === null ? null : keptSession(stored);
+    return found === null ? {} : restoreFound(plan, ctx, bound, normalRoom, found, at);
   }
   async function restoreFound(
     plan: string,
@@ -813,7 +661,7 @@ export function useKeptSession({
     bound: KeptSessionStore,
     normalRoom: boolean,
     found: KeptSession,
-    unanswered: () => void,
+    at: number,
   ): Promise<KeptRestore> {
     const scope = keptScope!;
     // Not for a session that ended, which only its events can show when its state is of another revision.
@@ -860,8 +708,6 @@ export function useKeptSession({
               "Debug isn't available for this Tease right now, so this session can't continue yet. Try again later, or choose {start} to start over (this replaces the kept session).",
           },
         };
-      // No answer of the host, such as one a lost connection took, decides nothing about the kept session.
-      if (!(error instanceof BridgeRequestError)) unanswered();
       if (
         !explain ||
         host === undefined ||
@@ -949,6 +795,7 @@ export function useKeptSession({
     return {
       session,
       media,
+      values: { rows: heldIn(found.snapshotJson), at },
       planKept: identity === null || identity.planVersion !== null,
       keep: {
         snapshotJson: found.snapshotJson,
@@ -962,8 +809,8 @@ export function useKeptSession({
     while (keeping !== null) await keeping;
   }
   /**
-   * Runs `work` as keep work once the keep work under way settled, such as an import's stage, commit and first finish:
-   * a keep or the Stop's discard asked meanwhile runs after it, and a room change waits for it.
+   * Runs `work` as keep work once the keep work under way settled, such as an import: a keep or the Stop's discard asked
+   * meanwhile runs after it, and a room change waits for it.
    */
   async function keepWork<T>(work: () => Promise<T>): Promise<T> {
     // Checked in the step that takes the slot, so no keep starts between.
@@ -989,38 +836,78 @@ export function useKeptSession({
     }
   }
   /**
+   * Makes Debug's edit of one saved value of the room without a run, as keep work, with the photos it names stored
+   * first; a shown session that ended is kept once more before, where its end is not stored yet, and refuses the edit
+   * where that fails: its next keep would undo it. Resolves with what the store did, or `null` where the caller no
+   * longer `owns` the edit at its turn.
+   */
+  async function editValue(edit: ValueEdit, owns: () => boolean): Promise<RoomEditOutcome | null> {
+    if (session.value !== null && hasEnded(session.value)) await settleKeepAttempt();
+    return keepWork(async () => {
+      if (!owns()) return null;
+      const shown = session.value;
+      if (
+        shown !== null &&
+        hasEnded(shown) &&
+        !storedEnds.has(shown.lineage) &&
+        heldValues?.at === keptStore().placeSeen(keptScope!)
+      )
+        return storageRefusedLast ? "endHasNoRoom" : "endNotStored";
+      const ctx = persistenceOwnership();
+      try {
+        await capturedMedia.promote(capturedMediaReferences(edit.value), ctx);
+        return await ctx.kept(keptStore()).editValue(keptScope!, edit);
+      } finally {
+        pendingOwnerships.delete(ctx);
+      }
+    });
+  }
+  /**
+   * Clears all the room keeps, as keep work (`KeptSessionStore.clear`); `cleared` runs in the step the store answered,
+   * before a keep asked meanwhile, so that what it ends is not kept again.
+   */
+  async function clearRoom(endsSession: boolean, cleared: () => void): Promise<void> {
+    await keepWork(async () => {
+      const ctx = persistenceOwnership();
+      const inDebugRoom = room.value === "debug";
+      try {
+        await ctx.kept(keptStore()).clear(keptScope!, endsSession);
+        if (inDebugRoom) debugRoom.value = { session: false };
+        forgetKeptPoint();
+        cleared();
+      } finally {
+        pendingOwnerships.delete(ctx);
+      }
+    });
+  }
+  /**
+   * Whether the store keeps a session that its events do not prove ended, which a Clear would take from the player: also
+   * one that cannot continue here now, and as far as the page knows one that could not be read.
+   */
+  async function keepsUnfinished(): Promise<boolean> {
+    if (keptScope === null) return false;
+    try {
+      const stored = await keptStore().session(keptScope);
+      return stored !== null && !provesEnd(stored.events.at(-1));
+    } catch {
+      return true;
+    }
+  }
+  /**
    * Whether the room keeps the lost run's own record (`ownRecord`) for a Continue, as far as the page tells: a kept
    * session that has not ended, read once keep work settled; the host decides at the click. An earlier run's record
-   * stays for a reload (#4506). Over an unknown import result: Start, with the owner's words and its click's check.
+   * stays for a reload (#4506).
    */
-  async function keptPointFound(): Promise<
-    boolean | { readonly recheck: (owns: () => boolean) => Promise<boolean> }
-  > {
+  async function keptPointFound(): Promise<boolean> {
     await settleKeepWork();
     if (keptScope === null || isDisposed()) return false;
-    // In the normal room, the observation's offer (`offerOf`).
-    const imports = keptStore() === keptSessions ? sessionImports : undefined;
-    let found: KeptSession | null;
-    if (imports === undefined) {
-      const stored = await keptStore()
-        .session(keptScope)
-        .catch(() => null);
-      found = stored === null ? null : keptSession(stored);
-    } else {
-      const commit = runCommit();
-      const offer = offerOf(await imports.observe(keptScope, "offer"), commit);
-      if ("unknown" in offer) {
-        if (isDisposed()) return false;
-        notices.publish(playerNotices.importUnreadable());
-        const earlier =
-          commit === undefined ? { stage: offer.unknown } : { stage: offer.unknown, commit };
-        return { recheck: (owns) => recheckImport(earlier, owns) };
-      }
-      found = "found" in offer ? offer.found : null;
-    }
+    const stored = await keptStore()
+      .session(keptScope)
+      .catch(() => null);
+    const found = stored === null ? null : keptSession(stored);
     return found !== null && !found.events.some(endsSession) && ownRecord(found.snapshotJson);
   }
-  /** Whether `snapshotJson` is the shown run's record (`runRecord`), as the store compares a write's base. */
+  /** Whether `snapshotJson` is the shown run's record (`runRecord`). */
   function ownRecord(snapshotJson: string): boolean {
     return runRecord !== null && runRecord.snapshotJson === snapshotJson;
   }
@@ -1039,8 +926,8 @@ export function useKeptSession({
   /**
    * The kept session restored in the host for a Continue after a loss, the player's or the Playroom's own, installed as
    * `prepareKept` installs it but without preparing an activation: its photos and what is kept of it. Else why it cannot
-   * go on, if the start page explains it, the check its click runs first (`recheckImport`), or that the kept session is
-   * no longer the lost run's own (`replaced`); `null` when the page moved on meanwhile.
+   * go on, if the start page explains it, or that the kept session is no longer the lost run's own (`replaced`); `null`
+   * when the page moved on meanwhile.
    */
   async function restoreForRecovery(): Promise<
     | {
@@ -1048,11 +935,7 @@ export function useKeptSession({
         readonly keep?: ContinuedKeep;
         readonly lostAction: boolean;
       }
-    | {
-        readonly outdated?: Problem;
-        readonly recheck?: (owns: () => boolean) => Promise<boolean>;
-        readonly replaced?: true;
-      }
+    | { readonly outdated?: Problem; readonly replaced?: true }
     | null
   > {
     const plan = scriptPlan;
@@ -1062,10 +945,8 @@ export function useKeptSession({
     let found: Awaited<ReturnType<typeof restoreKept>> | null = null;
     let lostAction = false;
     let replaced = false;
-    // The run's import, if any, is the commit context its recovery reads with.
-    const commit = runCommit();
     const ran = await owned(ctx, async () => {
-      found = await restoreKept(plan, ctx, commit);
+      found = await restoreKept(plan, ctx);
       // Only the lost run's own record goes on; another, such as an earlier run's, stays for a reload (#4506).
       if ("session" in found && (found.keep === undefined || !ownRecord(found.keep.snapshotJson))) {
         bridgeOf(found.session).release(found.session);
@@ -1082,21 +963,18 @@ export function useKeptSession({
           lostAction = lost.outstanding > 0 || lost.admitted > (runRecord?.admitted ?? 0);
           installRestored(restored);
         }
-        // Over an import whose result is unknown, the recovery's Start checks again at its click, as the start page's
-        // does.
-        else if ("unknown" in restored) notices.publish(playerNotices.importUnreadable());
       });
     });
     if (!ran || found === null) return null;
     // EVIDENCE: invariant: the closure above assigned it, which the check before narrowed away.
     const result = found as KeptRestore;
-    return "unknown" in result
-      ? { recheck: (owns) => recheckImport(result.unknown, owns) }
-      : "session" in result
-        ? { ...result, lostAction }
-        : replaced
-          ? { replaced }
-          : result;
+    return "session" in result ? { ...result, lostAction } : replaced ? { replaced } : result;
+  }
+  /** Forgets what is kept of the shown session: a new session is kept anew. */
+  function forgetKeptPoint() {
+    kept = { plan: false, count: 0, last: null };
+    answers.begin();
+    runRecord = null;
   }
   /**
    * Returns to the start page once the session ended by `exit`, which the host does when the player closes the end
@@ -1122,6 +1000,11 @@ export function useKeptSession({
     settleKeepAttempt,
     settleKeepWork,
     keepWork,
+    editValue,
+    clearRoom,
+    keepsUnfinished,
+    /** The place of the room shown, as this page last saw it (`KeptSessionStore.placeSeen`). */
+    placeSeen: () => (keptScope === null ? null : keptStore().placeSeen(keptScope)),
     discardAtStop,
     keptPointFound,
     rebindScript,
@@ -1137,11 +1020,17 @@ export function useKeptSession({
     scriptPlanNow: () => scriptPlan,
     /** The keep under way, or `null`. */
     keepingNow: () => keeping,
-    /** Forgets what is kept of the shown session: a new session is kept anew. */
-    forgetKeptPoint() {
-      kept = { plan: false, count: 0, last: null };
-      answers.begin();
-      runRecord = null;
+    forgetKeptPoint,
+    /** A Start's session shows, after the read of the saved values it began with: it is kept anew. */
+    startAnew() {
+      forgetKeptPoint();
+      keptPresentation = null;
+      heldValues = savedValues().readLast();
+    },
+    /** The shown session goes on in the room shown now, whose saved values were just made from those it left. */
+    goOnInRoom() {
+      if (heldValues !== null)
+        heldValues = { ...heldValues, at: keptStore().placeSeen(keptScope!) };
     },
     /** Forgets the interaction the session was last kept at. */
     forgetPresentation() {
@@ -1159,7 +1048,6 @@ export function useKeptSession({
      */
     startKeeping() {
       keptSessions = options.keptSessions ?? memoryKeptSessionStore();
-      sessionImports = options.sessionImports;
       parentBinds = options.savedDataSettings === "parent";
       keptScope = options.scriptStorage?.scope ?? null;
       watch(inspecting, (held) => {
@@ -1176,11 +1064,10 @@ export function useKeptSession({
             ? `lock ${foreground.actionId} ${foreground.resumes}`
             : (presented?.actionId.toString() ?? null);
         const importDraft = presented?.importDraft ?? null;
-        const ended = current.state.status === "halted" || current.state.status === "failed";
         if (
           (presentation === null ||
             (presentation === keptPresentation && importDraft === keptImportDraft)) &&
-          !ended
+          !hasEnded(current)
         )
           return;
         keptPresentation = presentation;
@@ -1190,12 +1077,15 @@ export function useKeptSession({
       moments = useKeepMoments({
         session,
         inspecting,
+        live,
         held,
+        errorStopped,
         keep: (moment) => {
-          // A publication a keep was asked for is in that keep; an interval keeps the time passed since.
-          if (moment !== "interval" && session.value === askedFor) return;
-          // Time passed and sound played up to now are observed before the capture, as at hiding.
-          if (moment !== "answer") clock().before("keepCapture");
+          // What the keeps hold is not kept again; an interval while time runs keeps the time passed since.
+          if (moment !== "interval" && !changedSince()) return;
+          // Time passed and sound played up to now are observed before the capture, as at hiding, where any runs.
+          if (moment !== "answer" && moment !== "change" && moment !== "stop")
+            clock().before("keepCapture");
           keepSessionLater();
         },
       });
@@ -1214,120 +1104,55 @@ export function useKeptSession({
   };
 }
 
+/** Saved values a run holds, as a store keeps them, and the place it began at (`KeptSessionStore.placeSeen`). */
+export interface HeldValues {
+  readonly rows: StoredValues;
+  readonly at: number;
+}
+
+/** The saved values the restored save `snapshotJson` holds: its session's own, whatever the store holds since. */
+function heldIn(snapshotJson: string): StoredValues {
+  const save: unknown = JSON.parse(snapshotJson);
+  const values = isRecord(save) ? savedValuesOf(save["state"]) : null;
+  if (values === null) throw new Error("The restored save holds no saved values.");
+  return [...values];
+}
+
 /**
  * What `restoreKept` found: the session restored for Continue, with its photos and whether the plan's text is kept;
- * else, for Start, why it cannot go on, if the start page explains it, or that an import's result is unknown.
+ * else, for Start, why it cannot go on, if the start page explains it.
  */
 type KeptRestore =
   | {
       readonly session: PlayerSession;
       readonly media: readonly (readonly [string, StoredCapturedMedia | null])[];
+      readonly values: HeldValues;
       readonly planKept: boolean;
-      readonly imported?: ImportBase;
       /** What Debug's recording goes on from at its Continue. */
       readonly keep?: ContinuedKeep;
     }
-  | { readonly outdated?: Problem }
-  | { readonly unknown: ImportUnknown; readonly outdated?: undefined };
-
-/** The import a page committed: its generation and the checkpoint it committed. */
-interface ImportCommit {
-  readonly generation: string;
-  readonly snapshotJson: string;
-}
-
-/** The import a Continue goes on with: its checkpoint, and whether its finish settled. */
-interface ImportBase extends ImportCommit {
-  readonly finished: boolean;
-}
+  | { readonly outdated?: Problem };
 
 /**
- * An import whose result cannot be told: a read refused, or the host left the restore unanswered. `stage` is the
- * generation of a stage a read showed standing, `null` where the record could not be read, `false` where no stage stands;
- * `commit`, the import this page committed, which the Start's recheck reads with again.
+ * The release of the session `store` keeps for `scope` that a Continue restores (#6334); `null` where none would go on,
+ * as one that ended, or where the store cannot be read.
  */
-interface ImportUnknown {
-  readonly stage: string | null | false;
-  readonly commit?: ImportCommit;
+export async function offeredRelease(
+  store: KeptSessionStore,
+  scope: string,
+): Promise<{ readonly release: string | null } | null> {
+  const stored = await store.session(scope).catch(() => null);
+  const found = stored === null ? null : keptSession(stored);
+  if (found === null || found.events.some(endsSession)) return null;
+  return { release: found.release ?? null };
 }
 
-/**
- * What an observation of the normal room's kept sessions offers, the one rule of every reader
- * (docs/DATA-AND-API.md#session-transfer): an unknown result, with the stage a Start discards (`ImportUnknown`); no
- * candidate (`none`), `"resolved"` with the writes that settles, or `"unresolved"` with none; or the candidate a Continue
- * restores, with its import if any, the unselected stage it drops and the stage standing. `commit`: this page's import.
- */
-function offerOf(seen: Observation, commit: ImportCommit | undefined): Offer {
-  // Evidence of an import beyond a stage: this page's own commit, or a marker the head names.
-  const context =
-    commit !== undefined ||
-    (typeof seen.head === "string" &&
-      seen.markers !== "refused" &&
-      seen.markers.includes(seen.head));
-  if (unknownDurable(seen)) return { unknown: false };
-  if (seen.record === "refused")
-    return context || seen.markers === "refused" || seen.markers.length > 0
-      ? { unknown: null }
-      : { none: "unresolved" };
-  const generation = stagedGeneration(seen);
-  // A stage without a usable generation is damaged data: nothing is offered, and it holds back every ordinary write.
-  if (generation === null) return { none: "unresolved" };
-  const standing = generation ?? false;
-  if (generation !== undefined) {
-    const selected = selection(seen);
-    if (selected === "unknown") return { unknown: generation };
-    if (selected) {
-      if (seen.stage === "refused" || seen.stage === "unread" || seen.stage === null)
-        return { unknown: generation };
-      // A saved-data import's selected result: no session, whatever the store still holds until its finish.
-      if (stagedDiscard(seen.stage) !== null) return { none: "resolved", unselected: null };
-      const found = stagedSession(seen.stage);
-      // A selected import whose stored data fails its checks is damaged data: no earlier session is offered with the
-      // values it selected (IndexedDB settlement refuses a stage of neither form, not yet a damaged session's, #4959).
-      if (found === null) return { none: "unresolved" };
-      const imported = { generation, snapshotJson: found.snapshotJson, finished: false };
-      return { found, imported, unselected: null, standing };
-    }
-  }
-  // An unselected stage, which only a resolved offer drops: an unknown or definitive result writes nothing.
-  const unselected = generation ?? null;
-  if (seen.session === "refused" || seen.session === "unread")
-    return context ? { unknown: standing } : { none: "unresolved" };
-  const found = seen.session === null ? null : keptSession(seen.session);
-  if (found === null) return { none: "resolved", unselected };
-  const imported = context
-    ? {
-        // EVIDENCE: invariant: `context` without a commit holds only where the head is a string.
-        generation: commit?.generation ?? (seen.head as string),
-        snapshotJson: found.snapshotJson,
-        finished: true,
-      }
-    : null;
-  return { found, imported, unselected, standing };
+/** Whether the browser's storage refused the write that `error` ended, a photo's too, of this page or of its parent. */
+function storageRefused(error: unknown): boolean {
+  const reason = error instanceof CapturedMediaNotStoredError ? error.cause : error;
+  const refusal = refusalOf(reason);
+  return refusal === "unavailable" || refusal === "aborted" || reason instanceof DOMException;
 }
-
-/**
- * The release of the session a Continue restores (#6334), from the same observation as `offerOf`: the installed session,
- * or the stage the saved values selected while its finish is owed; `null` where none would go on, as one that ended or
- * one whose import's result is unknown.
- */
-export function offeredRelease(seen: Observation): { readonly release: string | null } | null {
-  const offer = offerOf(seen, undefined);
-  if (!("found" in offer) || offer.found.events.some(endsSession)) return null;
-  return { release: offer.found.release ?? null };
-}
-
-/** What `offerOf` gives. */
-type Offer =
-  | { readonly unknown: ImportUnknown["stage"] }
-  | { readonly none: "resolved"; readonly unselected: string | null }
-  | { readonly none: "unresolved" }
-  | {
-      readonly found: KeptSession;
-      readonly imported: ImportBase | null;
-      readonly unselected: string | null;
-      readonly standing: string | false;
-    };
 
 /** Whether `info`, an engine error's details from the host, is a `CheckpointError`'s. */
 function isCheckpointErrorInfo(info: unknown): info is CheckpointErrorInfo {

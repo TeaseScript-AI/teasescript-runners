@@ -294,7 +294,7 @@ test("a kept settled media or timer handle does not make a session step walk unr
   );
 });
 
-test("a host value nested 1,500 levels deep is published in its storage request, saved and forked", async () => {
+test("a host value nested 1,500 levels deep is stored, saved and forked", async () => {
   const depth = 1_500;
   // (from the host: a value the script saves nests no deeper than `compiler.core-value-depth`, a host value's any depth)
   let incoming: SerializableRuntimeValue = 1;
@@ -302,22 +302,14 @@ test("a host value nested 1,500 levels deep is published in its storage request,
     incoming = { kind: "object", properties: [{ name: "item", value: incoming }] };
   const session = await fresh(
     'save incoming as "deep"\nexit',
-    { ...IMMEDIATE, persistentScriptStorage: true, globals: { incoming } },
+    { ...IMMEDIATE, globals: { incoming } },
     { globals: ["incoming"] },
   );
-  // The persistent save waits for the host's acknowledgement.
-  const ran = session.run();
-  assert.deepEqual(
-    ran.events.map((event) => (event.kind === "actionRequested" ? event.action.kind : event.kind)),
-    ["storageWrite"],
-  );
-  assert.equal(session.view().foregroundAction?.kind, "storageWrite");
-  // The request holds the whole value, walked here without recursion.
-  const request = ran.events[0]!;
-  assert.ok(request.kind === "actionRequested" && request.action.kind === "storageWrite");
-  let value: unknown = request.action.value;
+  session.run();
+  // Storage holds the whole value, walked here without recursion.
+  let value: unknown = session.inspectState().state.scriptStorage[0]?.value;
   for (let level = 0; level < depth; level += 1) {
-    // EVIDENCE: invariant: a published object value is `{ kind: "object", properties: [{ name, value }] }`.
+    // EVIDENCE: invariant: a stored object value is `{ kind: "object", properties: [{ name, value }] }`.
     const object = value as {
       kind: string;
       properties: readonly { name: string; value: unknown }[];

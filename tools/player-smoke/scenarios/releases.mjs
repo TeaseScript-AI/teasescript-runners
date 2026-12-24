@@ -160,22 +160,26 @@ function assertClip(plays, requests, release, word, from, what) {
   if (other.length > 0) throw new Error(`${what}: the server served ${other.join(", ")}`);
 }
 
-/** The saved data the direct Playroom keeps of the probe: its localStorage entries and its kept session. */
+/** The saved data the direct Playroom keeps of the probe: its saved values, each `[key, text]`, and its kept session. */
 export const directData = (cdp) =>
   evaluate(
     cdp,
-    `return new Promise((resolve) => {
-      const values = Object.keys(localStorage).filter((key) => key.includes(${JSON.stringify(SCOPE)})).sort()
-        .map((key) => [key, localStorage.getItem(key)]);
+    `return new Promise((resolve, reject) => {
       const opening = indexedDB.open('teasescript-kept-sessions');
+      opening.onerror = () => reject(opening.error);
       opening.onsuccess = () => {
-        const tx = opening.result.transaction(['sessions', 'plans']);
+        const tx = opening.result.transaction(['sessions', 'plans', 'values']);
         const session = tx.objectStore('sessions').get(${JSON.stringify(SCOPE)});
         const plan = tx.objectStore('plans').get(${JSON.stringify(SCOPE)});
+        const range = IDBKeyRange.bound([${JSON.stringify(SCOPE)}], [${JSON.stringify(SCOPE)}, []]);
+        const keys = tx.objectStore('values').getAllKeys(range);
+        const texts = tx.objectStore('values').getAll(range);
         tx.oncomplete = () => {
           opening.result.close();
+          const values = keys.result.map((key, index) => [key[1], texts.result[index]]);
           resolve({ values, session: session.result ?? null, plan: plan.result ?? null });
         };
+        tx.onabort = () => { opening.result.close(); reject(tx.error); };
       };
     })`,
   );
@@ -228,7 +232,8 @@ async function direct(cdp, origin, releases, requests, answers, holds, served) {
   await physicalClick(cdp, START);
   await waitPage(`${TEXT("Opening A.")} && ${CLIP_AT(5)}`, "Continue did not resume A's clip");
   assertEqual(await value(cdp, TEXT("Opening B.")), false, "Continue played B");
-  assertClip(await value(cdp, PLAYS), requests, a, "A", 4.5, "Continue");
+  // Left at 7 s or later, and a keep is at most 5 s old (`keepMoments.ts`), with half a second to write it.
+  assertClip(await value(cdp, PLAYS), requests, a, "A", 1.5, "Continue");
   await waitPage(TEXT("After the clip A."), "A's session did not go on after its clip");
   assertEqual(await value(cdp, TEXT("A sound could not be played.")), false, "Cached clip failed");
   answers.clear();
@@ -377,9 +382,6 @@ export async function releaseKeepsSessionScenario(cdp) {
       importAnotherRelease,
       importWithoutReleases,
       importAfterAdoption,
-      owedImportRecovered,
-      owedImportStillRefused,
-      owedImportGone,
       malformedRelease,
       refusedLatest,
       preview,
@@ -604,7 +606,6 @@ async function importAfterAdoption(cdp, address, releases, answers, holds) {
     const { plan, session, values } = await directData(cdp);
     assertEqual(plan?.release, releases.names.B, "B's kept release");
     assertEqual(session !== null, true, "B's kept session is missing");
-    assertEqual(session.staged, undefined, "A session import was staged");
     const { code, state } = JSON.parse(session.snapshotJson);
     const { temporalCaptures, nextEventSequence } = state;
     return { plan, code, started: temporalCaptures[0].epochMs, values, nextEventSequence };
@@ -619,63 +620,6 @@ async function importAfterAdoption(cdp, address, releases, answers, holds) {
   const { nextEventSequence: afterSequence, ...after } = await keptB();
   assertEqual(afterSequence >= beforeSequence, true, "A refused import rolled back B's session");
   deepStrictEqual(after, before, "A refused import changed B's session or saved values");
-}
-
-/**
- * The browser refuses the import's finish, as a full storage does (the refusal of `storage.mjs`'s owed-finish case): the
- * import is committed, its finish owed.
- */
-export const REFUSE_FINISH = `const openTransaction = IDBDatabase.prototype.transaction;
-IDBDatabase.prototype.transaction = function (stores, ...rest) {
-  const all = ["sessions", "plans", "events", "media"].every((name) => [].concat(stores).includes(name));
-  if (all && Object.keys(localStorage).some((key) => key.startsWith("player-storage-import:")))
-    throw new DOMException("The storage is full.", "QuotaExceededError");
-  return openTransaction.call(this, stores, ...rest);
-};`;
-
-/**
- * The open reads the stage the values selected. Publish B before the import for a switch with its finish still
- * refused on reload, and after the import for a same-release review with storage recovered on reload.
- */
-async function owedImport(cdp, address, releases, refusing) {
-  await imported(cdp, address, "C", releases.publish, {
-    beforeOpen: refusing ? () => releases.publish("B") : undefined,
-  });
-  const refusal = refusing ? await addInitScript(cdp, REFUSE_FINISH) : null;
-  try {
-    await evaluate(cdp, REFUSE_FINISH);
-    await confirmedImport(cdp);
-    await waitFor(cdp, startText("Continue"), 15_000, "The owed import offered no Continue");
-    assertEqual((await directData(cdp)).session.staged.release, releases.names.C, "Staged release");
-    if (!refusing) await releases.publish("B");
-    await cdp.call("Page.reload");
-    await waitFor(cdp, `${startText("Continue")} || ${startText("Start")}`, 15_000, "No offer");
-    assertEqual(
-      await value(cdp, startText("Continue")),
-      true,
-      `B's publication took an owed import's Continue away${refusing ? " while the storage refuses" : ""}`,
-    );
-    await physicalClick(cdp, START);
-    await waitFor(cdp, TEXT("First choice"), 15_000, "The owed import did not continue");
-    assertEqual(await value(cdp, TEXT("After the clip C.")), true, "The owed import lost C");
-    assertEqual(await value(cdp, TEXT("Opening B.")), false, "The owed import played B");
-  } finally {
-    if (refusal !== null) await removeInitScript(cdp, refusal);
-  }
-}
-const owedImportRecovered = (cdp, address, releases) => owedImport(cdp, address, releases, false);
-const owedImportStillRefused = (cdp, address, releases) => owedImport(cdp, address, releases, true);
-
-/** An owed import whose release the host removed gives Start alone, as any kept release gone does; the stage stays. */
-async function owedImportGone(cdp, address, releases) {
-  await imported(cdp, address, "C", releases.publish);
-  await evaluate(cdp, REFUSE_FINISH);
-  await confirmedImport(cdp);
-  await waitFor(cdp, startText("Continue"), 15_000, "The owed import offered no Continue");
-  await releases.publish("B");
-  await releases.remove("C");
-  await cdp.call("Page.reload");
-  await waitFor(cdp, startText("Start"), 15_000, "A gone owed import's release held the page");
 }
 
 /** A stored release that is no release's name is no session, for the open and the restore alike: B's Start. */

@@ -10,7 +10,6 @@ import {
 } from "../../player/runtime/runtime-adapter.js";
 import { debugCountdown } from "../helpers/debug-readers.js";
 import { type PlayerRuntimeDebugCountdown } from "../../player/runtime/runtime-view.js";
-import type { FreshRuntimeOptions } from "../../src/playback.js";
 import { generatedStart, restoredFrom } from "../helpers/player/generated-builds.js";
 import { skipping } from "../helpers/core-refusals.js";
 
@@ -34,9 +33,8 @@ function observe(session: PlayerRuntimeSession, atMs: number): PlayerRuntimeSess
 async function countdowns(
   source: string,
   times: readonly number[],
-  options?: FreshRuntimeOptions,
 ): Promise<(PlayerRuntimeDebugCountdown | null)[]> {
-  let { session } = await generatedStart(source, options);
+  let { session } = await generatedStart(source);
   const seen = [debugCountdown(session)];
   for (const atMs of times) {
     session = observe(session, atMs);
@@ -95,13 +93,6 @@ test("every reading time counts down, and what follows a message counts down onl
     P(5_000),
     B(9_000),
   ]);
-  // A pending save owns progress once the reading time before it has ended.
-  assert.deepEqual(
-    await countdowns('say "A", 5 s\nsave 1 as "x"\nshowButton "Go"\nexit', [5_000], {
-      persistentScriptStorage: true,
-    }),
-    [P(5_000), null],
-  );
 });
 
 test("a block's own foreground work counts down while the action it interrupted stands still hidden", async () => {

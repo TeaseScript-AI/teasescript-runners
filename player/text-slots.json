@@ -1009,14 +1009,15 @@
     "player/vue/src/parent/OverwriteConfirm.vue": {
       "control": ["open"]
     },
-    "player/vue/src/parent/ParentConfirm.vue": {
+    "player/vue/src/parent/RestartConfirm.vue": {
       "control": [
         "open",
         "room"
       ]
     },
-    "player/vue/src/parent/RestartConfirm.vue": {
+    "player/vue/src/shell/ClearConfirm.vue": {
       "control": [
+        "ends-session",
         "open",
         "room"
       ]
@@ -5402,6 +5403,9 @@
     "0104bec700ae604a06c5": {
       "[\"reason\"]": ["70bb1a8037620c0bc383"]
     },
+    "043482bb20b431f8ef59": {
+      "[\"message\"]": ["4da10af0d762fb64f3ff", "64a2e0927b66a0d4e24b", "b96752bcfbc3afc4836a"]
+    },
     "0fd4889d61f2caf1f1ff": {
       "[\"message\"]": ["5b458e959d64d52e48b2", "6a96f2da26f1f6f7bde2"]
     },
@@ -5683,11 +5687,26 @@
     "1a8ace4b42c0d270fce6": {
       "[\"name\"]": ["b6b12fd7af0efc90d3fb", "f0152e2c8255e0a323f4"]
     },
+    "1bd56a1b63508f39e81a": {
+      "[\"message\"]": ["f8f9bcfb8a3f4cdb8c48"]
+    },
     "1c056583c1536559668a": {
       "[]": ["de0c1378c339085fc9c1"]
     },
     "1d0cbf6c8e4a92fc44d1": {
       "[\"result\",\"lines\",\"[]\",\"segments\",\"[]\",\"text\"]": ["5d3aa3533257863841e7"]
+    },
+    "1e2f2d15bb2e2f3ac665": {
+      "[\"value\",\"[]\"]": [
+        "0dccba009c061fcaeba5",
+        "36ddeac18b207d0aff1d",
+        "4dcff33154955bc51435",
+        "88d25444ec4369595d9f",
+        "970538ad7d6eb3ad1188",
+        "a9bd43c89b7bf91263a3",
+        "ab8c2ace8579f6370376",
+        "fded52cbfbf453209b12"
+      ]
     },
     "205bd29a335748446c29": {
       "[\"value\",\"[]\",\"text\"]": ["fd0441505ef1fdff1253"]
@@ -5721,9 +5740,6 @@
       "[\"result\",\"errors\",\"[]\",\"message\"]": ["c53d790bb035149e09cf"],
       "[\"result\",\"errors\",\"[]\",\"path\"]": ["5bb3af81ffc7f746e03d"],
       "[\"result\",\"message\"]": ["c53d790bb035149e09cf"]
-    },
-    "26c3708a728dc2189bcd": {
-      "[]": ["731b2b785666c6e5d227"]
     },
     "2764d9a1286ec7d0eba6": {
       "[\"detail\"]": ["a790eae5da56c40098f2"]
@@ -5997,7 +6013,38 @@
     "3814aa1f4e1707e2fe06": {
       "[\"result\",\"[]\",\"segments\",\"[]\",\"text\"]": ["5d3aa3533257863841e7"]
     },
-    "389cd36d247e82cb7e16": {
+    "3bfe0e796815ca77686f": {
+      "[\"value\"]": ["de0c1378c339085fc9c1"]
+    },
+    "3c105a6109bfe0bcf01b": {
+      "[\"facts\",\"unanswered\",\"op\"]": ["15a605b8e8405d4d63cb"]
+    },
+    "3cf4b0678d22ed60a55d": {
+      "[\"value\",\"[]\"]": [
+        "0dccba009c061fcaeba5",
+        "36ddeac18b207d0aff1d",
+        "4dcff33154955bc51435",
+        "88d25444ec4369595d9f",
+        "970538ad7d6eb3ad1188",
+        "a9bd43c89b7bf91263a3",
+        "ab8c2ace8579f6370376",
+        "fded52cbfbf453209b12"
+      ]
+    },
+    "3e55854fedba2b4c1730": {
+      "[\"name\"]": ["7b100b9a0ef68099dd00"],
+      "[\"scope\"]": ["7b100b9a0ef68099dd00"]
+    },
+    "3e57074c162f206697c2": {
+      "[\"parent\",\"segment\"]": ["4fe9329681156693166b", "f8f9bcfb8a3f4cdb8c48"]
+    },
+    "3e5a56d9e68eca6b3574": {
+      "[\"0\",\"script\",\"name\"]": ["2f3e26aee627a55d4cc8"],
+      "[\"0\",\"script\",\"scope\"]": ["2f3e26aee627a55d4cc8"],
+      "[\"[]\",\"script\",\"name\"]": ["d989dd476dc6db67080c"],
+      "[\"[]\",\"script\",\"scope\"]": ["a3cfb9509b9fca801753", "d989dd476dc6db67080c"]
+    },
+    "418cda7aa2bc099513dc": {
       "[\"[]\"]": [
         "0dccba009c061fcaeba5",
         "36ddeac18b207d0aff1d",
@@ -6009,7 +6056,7 @@
         "fded52cbfbf453209b12"
       ]
     },
-    "3b09eff7f1538ce22507": {
+    "442b432e757c0177a2a8": {
       "[\"callView\",\"calls\",\"[]\",\"functionName\"]": [
         "828bf1dacff656b31feb",
         "8a857866798bc4ef7ddc",
@@ -6043,12 +6090,92 @@
       "[\"state\",\"failure\",\"path\"]": ["300f8a4c64f40b37ea65", "cbf1494967b11a86ed4b"],
       "[\"state\",\"foregroundAction\",\"choices\",\"[]\"]": ["f915c413958b66fa84c2"],
       "[\"state\",\"foregroundAction\",\"display\"]": ["efcde16346737038cb7b"],
+      "[\"state\",\"foregroundAction\",\"form\",\"values\",\"[]\",\"day\"]": [
+        "99aaa914eb3d991c1959",
+        "c1f66aa6f9ec778d3a01",
+        "d2f6eae066c20f7c63c3"
+      ],
+      "[\"state\",\"foregroundAction\",\"form\",\"values\",\"[]\",\"hour\"]": [
+        "99aaa914eb3d991c1959",
+        "c1f66aa6f9ec778d3a01",
+        "d2f6eae066c20f7c63c3"
+      ],
+      "[\"state\",\"foregroundAction\",\"form\",\"values\",\"[]\",\"minute\"]": [
+        "99aaa914eb3d991c1959",
+        "c1f66aa6f9ec778d3a01",
+        "d2f6eae066c20f7c63c3"
+      ],
+      "[\"state\",\"foregroundAction\",\"form\",\"values\",\"[]\",\"month\"]": [
+        "99aaa914eb3d991c1959",
+        "c1f66aa6f9ec778d3a01",
+        "d2f6eae066c20f7c63c3"
+      ],
+      "[\"state\",\"foregroundAction\",\"form\",\"values\",\"[]\",\"second\"]": [
+        "99aaa914eb3d991c1959",
+        "c1f66aa6f9ec778d3a01",
+        "d2f6eae066c20f7c63c3"
+      ],
+      "[\"state\",\"foregroundAction\",\"form\",\"values\",\"[]\",\"year\"]": [
+        "99aaa914eb3d991c1959",
+        "c1f66aa6f9ec778d3a01",
+        "d2f6eae066c20f7c63c3"
+      ],
+      "[\"state\",\"foregroundAction\",\"form\",\"values\",\"[]\"]": [
+        "99aaa914eb3d991c1959",
+        "c1f66aa6f9ec778d3a01",
+        "d2f6eae066c20f7c63c3"
+      ],
+      "[\"state\",\"foregroundAction\",\"importDraft\"]": ["6b50e97f145cc236ca02"],
       "[\"state\",\"foregroundAction\",\"label\"]": ["49734505afc67b9ba2ff"],
+      "[\"state\",\"foregroundAction\",\"ui\",\"accessibleName\",\"text\"]": [
+        "8487cce2e1271896644b",
+        "848b8a3b7d3729377a3f",
+        "91ae85448e64cc48ecc6",
+        "b9f81d08cdac2ee82d44",
+        "cabb7ed8f706822928e4",
+        "d893beff081e78e49401",
+        "fe65690e18ed19f3d0cd"
+      ],
+      "[\"state\",\"foregroundAction\",\"ui\",\"buttonLabel\"]": [
+        "2f173e4433df97b123ca",
+        "8c45aa55381b4d2e5ab0"
+      ],
+      "[\"state\",\"foregroundAction\",\"ui\",\"buttonText\"]": [
+        "076c6922e86a99621487",
+        "0c64316e119fe8d7721c",
+        "2f173e4433df97b123ca",
+        "8d318d97748c3c4116ad"
+      ],
+      "[\"state\",\"foregroundAction\",\"ui\",\"cancel\",\"text\"]": [
+        "2f173e4433df97b123ca",
+        "c14e7053ddcfcfa869b7"
+      ],
       "[\"state\",\"foregroundAction\",\"ui\",\"fields\",\"[]\",\"hint\"]": [
         "08ec9f3c77c4caabe1c7",
         "32ddb2d06568455a68cb",
         "848b8a3b7d3729377a3f",
         "8fc7e277a2b3d0873024"
+      ],
+      "[\"state\",\"foregroundAction\",\"ui\",\"fields\",\"[]\",\"options\",\"[]\",\"text\"]": [
+        "8fcd5c5dc1f99b196331",
+        "99aaa914eb3d991c1959",
+        "c1f66aa6f9ec778d3a01",
+        "d2f6eae066c20f7c63c3",
+        "fcbfb3d293913fdde41b"
+      ],
+      "[\"state\",\"foregroundAction\",\"ui\",\"fields\",\"[]\",\"text\"]": [
+        "08ec9f3c77c4caabe1c7",
+        "0c535f9c9f1d5ab6c22b",
+        "32ddb2d06568455a68cb",
+        "848b8a3b7d3729377a3f",
+        "8fc7e277a2b3d0873024",
+        "8fcd5c5dc1f99b196331",
+        "91ae85448e64cc48ecc6",
+        "99aaa914eb3d991c1959",
+        "c1f66aa6f9ec778d3a01",
+        "cabb7ed8f706822928e4",
+        "d2f6eae066c20f7c63c3",
+        "fcbfb3d293913fdde41b"
       ],
       "[\"state\",\"foregroundAction\",\"ui\",\"hint\"]": [
         "08ec9f3c77c4caabe1c7",
@@ -6056,105 +6183,102 @@
         "848b8a3b7d3729377a3f",
         "8fc7e277a2b3d0873024"
       ],
+      "[\"state\",\"foregroundAction\",\"ui\",\"message\"]": [
+        "75c082706f0784afad4f",
+        "d265beb5327612dea8f0"
+      ],
+      "[\"state\",\"foregroundAction\",\"ui\",\"options\",\"[]\",\"text\"]": [
+        "2f173e4433df97b123ca",
+        "f66b584df077fcdc4e24"
+      ],
+      "[\"state\",\"foregroundAction\",\"ui\",\"prefill\"]": ["6b50e97f145cc236ca02"],
+      "[\"state\",\"foregroundAction\",\"ui\",\"submit\",\"text\"]": [
+        "2dcb4f8a6cf0e47dfca1",
+        "2f173e4433df97b123ca"
+      ],
+      "[\"state\",\"foregroundAction\",\"ui\",\"text\"]": ["6b50e97f145cc236ca02"],
+      "[\"state\",\"foregroundAction\",\"ui\",\"title\"]": [
+        "5193acd09f27772b302b",
+        "5f8808d1362f9384f7c9",
+        "9237cd89fa47e1a76c19",
+        "f211479565ffdb76c7d4"
+      ],
       "[\"state\",\"media\",\"[]\",\"source\"]": ["ec365c28dbc951d8f43b"],
       "[\"state\",\"permanentButtons\",\"[]\",\"text\"]": [
         "2f173e4433df97b123ca",
         "9fc58ae2a656b095e199"
       ],
+      "[\"state\",\"randomDraw\",\"natural\",\"order\",\"[]\"]": ["636dece1ce57f9e58f12"],
+      "[\"state\",\"randomDraw\",\"natural\",\"value\"]": ["636dece1ce57f9e58f12"],
+      "[\"state\",\"randomDraw\",\"site\"]": [
+        "07be9b6873cd687b5da0",
+        "0e4f028c67dc13943a54",
+        "2a6389d19ca241048a90",
+        "3902baa34b50c99a12ee",
+        "47172aafe2bd5346f4e6",
+        "48fff2f75d403563c7cc",
+        "60ff644bf6a00e2b702d",
+        "6e03380287eeb50d609f",
+        "8ba8094f6124023d8960",
+        "cdb1d77f0c3941fe323c",
+        "d688ae5047048a8d4bbf",
+        "f3f90321944d83edc359",
+        "f9606ba15f0871cac03a",
+        "faf8fa16f2631dee060d",
+        "fb6b82d9b9173f6a95db",
+        "fd65c8e14eca70590921",
+        "febb1a7fe13126c1a171"
+      ],
       "[\"state\",\"stage\",\"image\"]": ["3c8d994f6298917ce39e"],
       "[\"state\",\"suspendedAction\",\"display\"]": ["efcde16346737038cb7b"],
-      "[\"state\",\"suspendedAction\",\"label\"]": ["49734505afc67b9ba2ff"]
-    },
-    "3bfe0e796815ca77686f": {
-      "[\"value\"]": ["de0c1378c339085fc9c1"]
-    },
-    "3cf4b0678d22ed60a55d": {
-      "[\"value\",\"[]\"]": [
-        "0dccba009c061fcaeba5",
-        "36ddeac18b207d0aff1d",
-        "4dcff33154955bc51435",
-        "88d25444ec4369595d9f",
-        "970538ad7d6eb3ad1188",
-        "a9bd43c89b7bf91263a3",
-        "ab8c2ace8579f6370376",
-        "fded52cbfbf453209b12"
-      ]
-    },
-    "3e55854fedba2b4c1730": {
-      "[\"name\"]": ["7b100b9a0ef68099dd00"],
-      "[\"scope\"]": ["7b100b9a0ef68099dd00"]
-    },
-    "3e57074c162f206697c2": {
-      "[\"parent\",\"segment\"]": ["4fe9329681156693166b", "f8f9bcfb8a3f4cdb8c48"]
-    },
-    "3e5a56d9e68eca6b3574": {
-      "[\"0\",\"script\",\"name\"]": ["2f3e26aee627a55d4cc8"],
-      "[\"0\",\"script\",\"scope\"]": ["2f3e26aee627a55d4cc8"],
-      "[\"[]\",\"script\",\"name\"]": ["d989dd476dc6db67080c"],
-      "[\"[]\",\"script\",\"scope\"]": ["a3cfb9509b9fca801753", "d989dd476dc6db67080c"]
-    },
-    "454f696fdead130c6f9a": {
-      "[\"message\"]": ["c53d790bb035149e09cf"],
-      "[]": ["c53d790bb035149e09cf"]
-    },
-    "45ee7d9800c93567e6cb": {
-      "[\"order\",\"[]\"]": ["636dece1ce57f9e58f12"],
-      "[\"value\"]": ["636dece1ce57f9e58f12"]
-    },
-    "47bf36702b694868d497": {
-      "[\"[]\"]": ["368245625c52dedc4fca"]
-    },
-    "496b6b06a2a8df711a37": {
-      "[\"bundle\",\"scripts\",\"[]\",\"name\"]": ["d2776dfa70c3eae96133"],
-      "[\"bundle\",\"scripts\",\"[]\",\"scope\"]": ["d2776dfa70c3eae96133"]
-    },
-    "497e6dceea2a4975790a": {
-      "[\"receipt\",\"evidence\",\"loads\",\"[]\",\"class\"]": [
-        "5d8e77631e3139189188",
-        "9d5000983bb608f00fe8",
-        "e24fc9027d73a7e32adf"
-      ]
-    },
-    "4a528be1eeafbbe97c93": {
-      "[\"dateTime\"]": ["d371de50bf0784ba9249"],
-      "[\"dateTimeWithSeconds\"]": ["d371de50bf0784ba9249"],
-      "[\"dayPeriods\",\"0\"]": ["d371de50bf0784ba9249"],
-      "[\"dayPeriods\",\"1\"]": ["d371de50bf0784ba9249"]
-    },
-    "4a7dd304c4114854c1aa": {
-      "[\"message\"]": ["6a6b06ab7fc566bd85f1"]
-    },
-    "4af078bd22d1242cc2c8": {
-      "[\"message\"]": ["f8f9bcfb8a3f4cdb8c48"]
-    },
-    "4f78b1752bddb4e87f59": {
-      "[\"code\"]": ["4a3d834189aa4a2513c8"],
-      "[\"error\",\"message\"]": ["cab3344d1d0c22b6c644"],
-      "[\"error\",\"name\"]": ["4a3d834189aa4a2513c8"],
-      "[\"facts\",\"place\",\"path\"]": ["256b853bcd6883f9405d"]
-    },
-    "50b2ae5986176e97e157": {
-      "[\"displayName\"]": ["518e41d181d2bb07287f"]
-    },
-    "5171f70238e95fc9255a": {
-      "[]": ["50d1a348d0ee4ba82db4"]
-    },
-    "5191b0b78904a6b30a0e": {
-      "[]": ["14ab99f7ed66cedcc1fa"]
-    },
-    "51d1eab2a46946279cea": {
-      "[\"calls\",\"[]\",\"functionName\"]": ["6248c183d5e6e22ce3a0"]
-    },
-    "523c57c451c9298bf58d": {
-      "[\"[]\"]": [
-        "0dccba009c061fcaeba5",
-        "36ddeac18b207d0aff1d",
-        "4dcff33154955bc51435",
-        "88d25444ec4369595d9f",
-        "970538ad7d6eb3ad1188",
-        "a9bd43c89b7bf91263a3",
-        "ab8c2ace8579f6370376",
-        "fded52cbfbf453209b12"
+      "[\"state\",\"suspendedAction\",\"label\"]": ["49734505afc67b9ba2ff"],
+      "[\"state\",\"temporalPresentation\",\"date\"]": [
+        "99aaa914eb3d991c1959",
+        "c1f66aa6f9ec778d3a01",
+        "d2f6eae066c20f7c63c3"
+      ],
+      "[\"state\",\"temporalPresentation\",\"dateTime\"]": [
+        "99aaa914eb3d991c1959",
+        "c1f66aa6f9ec778d3a01",
+        "d2f6eae066c20f7c63c3"
+      ],
+      "[\"state\",\"temporalPresentation\",\"dateTimeWithSeconds\"]": [
+        "99aaa914eb3d991c1959",
+        "c1f66aa6f9ec778d3a01",
+        "d2f6eae066c20f7c63c3"
+      ],
+      "[\"state\",\"temporalPresentation\",\"dayPeriods\",\"0\"]": [
+        "99aaa914eb3d991c1959",
+        "c1f66aa6f9ec778d3a01",
+        "d2f6eae066c20f7c63c3"
+      ],
+      "[\"state\",\"temporalPresentation\",\"dayPeriods\",\"1\"]": [
+        "99aaa914eb3d991c1959",
+        "c1f66aa6f9ec778d3a01",
+        "d2f6eae066c20f7c63c3"
+      ],
+      "[\"state\",\"temporalPresentation\",\"time\"]": [
+        "99aaa914eb3d991c1959",
+        "c1f66aa6f9ec778d3a01",
+        "d2f6eae066c20f7c63c3"
+      ],
+      "[\"state\",\"temporalPresentation\",\"timeWithSeconds\"]": [
+        "99aaa914eb3d991c1959",
+        "c1f66aa6f9ec778d3a01",
+        "d2f6eae066c20f7c63c3"
+      ],
+      "[\"transcriptEntries\",\"[]\",\"formSummary\",\"[]\",\"label\"]": [
+        "1df3d7a300b4e81f7729",
+        "57f7c201b295dd55680c"
+      ],
+      "[\"transcriptEntries\",\"[]\",\"formSummary\",\"[]\",\"value\"]": ["57f7c201b295dd55680c"],
+      "[\"transcriptEntries\",\"[]\",\"text\"]": [
+        "239dbb7750c4f50c9515",
+        "31309d22bbd540514c57",
+        "3f5eb4dabaac94d3086b",
+        "99b2ea6a62287460660a",
+        "9d9713c296e36653d49b",
+        "cde303c7d3d18c787c1b"
       ]
     },
     "5371ea9e02a852991f93": {
@@ -6172,11 +6296,11 @@
     "57d56e9e1543f2942561": {
       "[]": ["c3f780e724b96aa42e99"]
     },
+    "5a24f07c5c363c3c434c": {
+      "[]": ["91792127b764c6a33b2d"]
+    },
     "5a8cd9fad939a913c02e": {
       "[]": ["6a65ab6110ccb88aa3ad"]
-    },
-    "5b0b5ccfbbe48c4b3440": {
-      "[]": ["51905b48321a66895903"]
     },
     "5ebf1cd21fde9e5d4110": {
       "[]": ["b0156a4be500a03107f9"]
@@ -6406,6 +6530,97 @@
         "cde303c7d3d18c787c1b"
       ]
     },
+    "454f696fdead130c6f9a": {
+      "[\"message\"]": ["c53d790bb035149e09cf"],
+      "[]": ["c53d790bb035149e09cf"]
+    },
+    "45ee7d9800c93567e6cb": {
+      "[\"order\",\"[]\"]": ["636dece1ce57f9e58f12"],
+      "[\"value\"]": ["636dece1ce57f9e58f12"]
+    },
+    "47bf36702b694868d497": {
+      "[\"[]\"]": ["368245625c52dedc4fca"]
+    },
+    "4955c2893f05289c07a9": {
+      "[]": ["57680e472dbf2c28f5ce"]
+    },
+    "496b6b06a2a8df711a37": {
+      "[\"bundle\",\"scripts\",\"[]\",\"name\"]": ["d2776dfa70c3eae96133"],
+      "[\"bundle\",\"scripts\",\"[]\",\"scope\"]": ["d2776dfa70c3eae96133"]
+    },
+    "497e6dceea2a4975790a": {
+      "[\"receipt\",\"evidence\",\"loads\",\"[]\",\"class\"]": [
+        "5d8e77631e3139189188",
+        "9d5000983bb608f00fe8",
+        "e24fc9027d73a7e32adf"
+      ]
+    },
+    "4a528be1eeafbbe97c93": {
+      "[\"dateTime\"]": ["d371de50bf0784ba9249"],
+      "[\"dateTimeWithSeconds\"]": ["d371de50bf0784ba9249"],
+      "[\"dayPeriods\",\"0\"]": ["d371de50bf0784ba9249"],
+      "[\"dayPeriods\",\"1\"]": ["d371de50bf0784ba9249"]
+    },
+    "4a7dd304c4114854c1aa": {
+      "[\"message\"]": ["6a6b06ab7fc566bd85f1"]
+    },
+    "4f78b1752bddb4e87f59": {
+      "[\"code\"]": ["4a3d834189aa4a2513c8"],
+      "[\"error\",\"message\"]": ["cab3344d1d0c22b6c644"],
+      "[\"error\",\"name\"]": ["4a3d834189aa4a2513c8"],
+      "[\"facts\",\"place\",\"path\"]": ["256b853bcd6883f9405d"]
+    },
+    "50b2ae5986176e97e157": {
+      "[\"displayName\"]": ["518e41d181d2bb07287f"]
+    },
+    "5171f70238e95fc9255a": {
+      "[]": ["50d1a348d0ee4ba82db4"]
+    },
+    "5191b0b78904a6b30a0e": {
+      "[]": ["14ab99f7ed66cedcc1fa"]
+    },
+    "51d1eab2a46946279cea": {
+      "[\"calls\",\"[]\",\"functionName\"]": ["6248c183d5e6e22ce3a0"]
+    },
+    "5371ea9e02a852991f93": {
+      "[\"files\",\"[]\",\"path\"]": ["6248c183d5e6e22ce3a0", "902a5e9942415e65e110"]
+    },
+    "5622f1868136db0d7d09": {
+      "[\"text\"]": [
+        "239dbb7750c4f50c9515",
+        "31309d22bbd540514c57",
+        "99b2ea6a62287460660a",
+        "9d9713c296e36653d49b",
+        "cde303c7d3d18c787c1b"
+      ]
+    },
+    "57d56e9e1543f2942561": {
+      "[]": ["c3f780e724b96aa42e99"]
+    },
+    "57e7c608c9c1e4e6772f": {
+      "[]": ["53f65fa0399ff2ba9c98"]
+    },
+    "5a24f07c5c363c3c434c": {
+      "[]": ["91792127b764c6a33b2d"]
+    },
+    "5a8cd9fad939a913c02e": {
+      "[]": ["6a65ab6110ccb88aa3ad"]
+    },
+    "5ea06484e2a9212cbf68": {
+      "[\"[]\"]": [
+        "0dccba009c061fcaeba5",
+        "36ddeac18b207d0aff1d",
+        "4dcff33154955bc51435",
+        "88d25444ec4369595d9f",
+        "970538ad7d6eb3ad1188",
+        "a9bd43c89b7bf91263a3",
+        "ab8c2ace8579f6370376",
+        "fded52cbfbf453209b12"
+      ]
+    },
+    "5ebf1cd21fde9e5d4110": {
+      "[]": ["b0156a4be500a03107f9"]
+    },
     "662a37c36e30c892195d": {
       "[]": [
         "07be9b6873cd687b5da0",
@@ -6424,38 +6639,6 @@
         "fd65c8e14eca70590921",
         "febb1a7fe13126c1a171"
       ]
-    },
-    "690f9c3c3af319f00a23": {
-      "[\"presentation\",\"cancel\",\"label\"]": ["2f173e4433df97b123ca", "c14e7053ddcfcfa869b7"],
-      "[\"presentation\",\"editor\",\"hint\"]": [
-        "08ec9f3c77c4caabe1c7",
-        "32ddb2d06568455a68cb",
-        "848b8a3b7d3729377a3f",
-        "8fc7e277a2b3d0873024"
-      ],
-      "[\"presentation\",\"editor\",\"label\"]": [
-        "848b8a3b7d3729377a3f",
-        "91ae85448e64cc48ecc6",
-        "cabb7ed8f706822928e4"
-      ],
-      "[\"presentation\",\"fields\",\"[]\",\"label\"]": [
-        "0c535f9c9f1d5ab6c22b",
-        "8fcd5c5dc1f99b196331",
-        "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
-        "d2f6eae066c20f7c63c3",
-        "fcbfb3d293913fdde41b"
-      ],
-      "[\"presentation\",\"fields\",\"[]\",\"state\"]": [
-        "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
-        "d2f6eae066c20f7c63c3"
-      ],
-      "[\"presentation\",\"fields\",\"[]\",\"states\",\"[]\"]": [
-        "8fcd5c5dc1f99b196331",
-        "fcbfb3d293913fdde41b"
-      ],
-      "[\"presentation\",\"submit\",\"label\"]": ["2dcb4f8a6cf0e47dfca1", "2f173e4433df97b123ca"]
     },
     "696d8a1e7eb36c170806": {
       "[\"source\",\"id\"]": ["9a768e52cdeb616c89f0", "b81a667a51f69353bf8d"]
@@ -6485,9 +6668,6 @@
     },
     "71270eb17b1f8d5f01e8": {
       "[]": ["2d9b0a1fcee5e10e53e1"]
-    },
-    "71db150b8deb20601a9d": {
-      "[\"facts\",\"unanswered\",\"op\"]": ["15a605b8e8405d4d63cb"]
     },
     "73bdd9ae1c51089d701c": {
       "[]": ["50d1a348d0ee4ba82db4"]
@@ -6520,6 +6700,9 @@
     "7e55718da6878f60f1bc": {
       "[]": ["52a2ac43b3e721978687"]
     },
+    "7fe3cac9d27863d7da56": {
+      "[]": ["103160ac51708050b937", "3671413640407ad2abb7", "9caf0fb159dc8135c4b6"]
+    },
     "819f6a40c69984eced0f": {
       "[\"input\"]": ["4fe9329681156693166b", "f8f9bcfb8a3f4cdb8c48"]
     },
@@ -6534,6 +6717,38 @@
       "[\"second\"]": ["d371de50bf0784ba9249"],
       "[\"year\"]": ["d371de50bf0784ba9249"]
     },
+    "86d9faa3df82dbadfd4a": {
+      "[\"presentation\",\"cancel\",\"label\"]": ["2f173e4433df97b123ca", "c14e7053ddcfcfa869b7"],
+      "[\"presentation\",\"editor\",\"hint\"]": [
+        "08ec9f3c77c4caabe1c7",
+        "32ddb2d06568455a68cb",
+        "848b8a3b7d3729377a3f",
+        "8fc7e277a2b3d0873024"
+      ],
+      "[\"presentation\",\"editor\",\"label\"]": [
+        "848b8a3b7d3729377a3f",
+        "91ae85448e64cc48ecc6",
+        "cabb7ed8f706822928e4"
+      ],
+      "[\"presentation\",\"fields\",\"[]\",\"label\"]": [
+        "0c535f9c9f1d5ab6c22b",
+        "8fcd5c5dc1f99b196331",
+        "99aaa914eb3d991c1959",
+        "c1f66aa6f9ec778d3a01",
+        "d2f6eae066c20f7c63c3",
+        "fcbfb3d293913fdde41b"
+      ],
+      "[\"presentation\",\"fields\",\"[]\",\"state\"]": [
+        "99aaa914eb3d991c1959",
+        "c1f66aa6f9ec778d3a01",
+        "d2f6eae066c20f7c63c3"
+      ],
+      "[\"presentation\",\"fields\",\"[]\",\"states\",\"[]\"]": [
+        "8fcd5c5dc1f99b196331",
+        "fcbfb3d293913fdde41b"
+      ],
+      "[\"presentation\",\"submit\",\"label\"]": ["2dcb4f8a6cf0e47dfca1", "2f173e4433df97b123ca"]
+    },
     "87880456ea459c2dabbd": {
       "[\"message\"]": ["cb974db22f75a98a1f7a"]
     },
@@ -6542,22 +6757,22 @@
         "2077b9cf344b4c365bfa",
         "3637b2b6611ae017cb27",
         "39993221804771ce5e46",
+        "5e15ea53985497a1fc80",
         "8fc72c8c5df07ee1e2c8",
         "95917feed9dd84e88d8a",
-        "b02fe17335067c97787f",
-        "c25f2ee04570cb967c8e"
+        "b02fe17335067c97787f"
       ],
       "[\"loaded\",\"generated\",\"identity\",\"title\"]": [
         "07be9b6873cd687b5da0",
         "0e4f028c67dc13943a54",
         "23d1cf567b1f278badf0",
         "2a6389d19ca241048a90",
+        "390ff15ae9b840ed9fdd",
         "39993221804771ce5e46",
         "47172aafe2bd5346f4e6",
         "48fff2f75d403563c7cc",
         "60ff644bf6a00e2b702d",
         "8ba8094f6124023d8960",
-        "9a36cd5717c111c30f9b",
         "a4c5cd677f8942dcde01",
         "bd4726c09303c751795d",
         "c07d377de092a0e776d2",
@@ -6575,22 +6790,22 @@
         "2077b9cf344b4c365bfa",
         "3637b2b6611ae017cb27",
         "39993221804771ce5e46",
+        "5e15ea53985497a1fc80",
         "8fc72c8c5df07ee1e2c8",
         "95917feed9dd84e88d8a",
-        "b02fe17335067c97787f",
-        "c25f2ee04570cb967c8e"
+        "b02fe17335067c97787f"
       ],
       "[\"loaded\",\"published\",\"identity\",\"title\"]": [
         "07be9b6873cd687b5da0",
         "0e4f028c67dc13943a54",
         "23d1cf567b1f278badf0",
         "2a6389d19ca241048a90",
+        "390ff15ae9b840ed9fdd",
         "39993221804771ce5e46",
         "47172aafe2bd5346f4e6",
         "48fff2f75d403563c7cc",
         "60ff644bf6a00e2b702d",
         "8ba8094f6124023d8960",
-        "9a36cd5717c111c30f9b",
         "a4c5cd677f8942dcde01",
         "bd4726c09303c751795d",
         "c07d377de092a0e776d2",
@@ -6635,22 +6850,22 @@
         "2077b9cf344b4c365bfa",
         "3637b2b6611ae017cb27",
         "39993221804771ce5e46",
+        "5e15ea53985497a1fc80",
         "8fc72c8c5df07ee1e2c8",
         "95917feed9dd84e88d8a",
-        "b02fe17335067c97787f",
-        "c25f2ee04570cb967c8e"
+        "b02fe17335067c97787f"
       ],
       "[\"generated\",\"identity\",\"title\"]": [
         "07be9b6873cd687b5da0",
         "0e4f028c67dc13943a54",
         "23d1cf567b1f278badf0",
         "2a6389d19ca241048a90",
+        "390ff15ae9b840ed9fdd",
         "39993221804771ce5e46",
         "47172aafe2bd5346f4e6",
         "48fff2f75d403563c7cc",
         "60ff644bf6a00e2b702d",
         "8ba8094f6124023d8960",
-        "9a36cd5717c111c30f9b",
         "a4c5cd677f8942dcde01",
         "bd4726c09303c751795d",
         "c07d377de092a0e776d2",
@@ -6668,22 +6883,22 @@
         "2077b9cf344b4c365bfa",
         "3637b2b6611ae017cb27",
         "39993221804771ce5e46",
+        "5e15ea53985497a1fc80",
         "8fc72c8c5df07ee1e2c8",
         "95917feed9dd84e88d8a",
-        "b02fe17335067c97787f",
-        "c25f2ee04570cb967c8e"
+        "b02fe17335067c97787f"
       ],
       "[\"published\",\"identity\",\"title\"]": [
         "07be9b6873cd687b5da0",
         "0e4f028c67dc13943a54",
         "23d1cf567b1f278badf0",
         "2a6389d19ca241048a90",
+        "390ff15ae9b840ed9fdd",
         "39993221804771ce5e46",
         "47172aafe2bd5346f4e6",
         "48fff2f75d403563c7cc",
         "60ff644bf6a00e2b702d",
         "8ba8094f6124023d8960",
-        "9a36cd5717c111c30f9b",
         "a4c5cd677f8942dcde01",
         "bd4726c09303c751795d",
         "c07d377de092a0e776d2",
@@ -6739,6 +6954,18 @@
       "[\"transfer\",\"name\"]": ["ef1d19a3a32ca9e0b49c", "f6162b9cdf7d7150176d"],
       "[\"transfer\",\"scope\"]": ["ef1d19a3a32ca9e0b49c", "f6162b9cdf7d7150176d"]
     },
+    "a7b0106848dcfcbd6ecf": {
+      "[\"[]\"]": [
+        "0dccba009c061fcaeba5",
+        "36ddeac18b207d0aff1d",
+        "4dcff33154955bc51435",
+        "88d25444ec4369595d9f",
+        "970538ad7d6eb3ad1188",
+        "a9bd43c89b7bf91263a3",
+        "ab8c2ace8579f6370376",
+        "fded52cbfbf453209b12"
+      ]
+    },
     "aa2fcc50cd452909d823": {
       "[]": ["30af6bb2613e523b78a2"]
     },
@@ -6759,6 +6986,9 @@
     },
     "ad93423e0f70bf5fe37a": {
       "[\"author\"]": ["78a821ea71be176af02b"]
+    },
+    "ae7e6ae42d8c1496d977": {
+      "[\"path\"]": ["91792127b764c6a33b2d"]
     },
     "b004030ab2def5ace1c6": {
       "[\"hostError\"]": ["b0156a4be500a03107f9"],
@@ -6810,9 +7040,6 @@
     "bd67924974dbd8056349": {
       "[]": ["6f6d2ac8ae7e265a2d3a", "fd0441505ef1fdff1253"]
     },
-    "bf83011a8cc451d6e7ce": {
-      "[]": ["103160ac51708050b937", "3671413640407ad2abb7", "9caf0fb159dc8135c4b6"]
-    },
     "bfde8efc67adf287afcb": {
       "[\"state\",\"foregroundAction\",\"form\",\"editor\",\"fieldId\"]": ["6ff177623286666e83cc"],
       "[\"state\",\"foregroundAction\",\"ui\",\"fields\",\"[]\",\"id\"]": ["6ff177623286666e83cc"],
@@ -6824,9 +7051,6 @@
         "3f76c2236c9c8e9e5caf",
         "6ff177623286666e83cc"
       ]
-    },
-    "c03f9b1336f4368536f5": {
-      "[\"message\"]": ["4da10af0d762fb64f3ff", "64a2e0927b66a0d4e24b", "b96752bcfbc3afc4836a"]
     },
     "c0f7226c365aca360c98": {
       "[\"avatar\"]": ["354aa383675523314417"]
@@ -6911,22 +7135,22 @@
         "2077b9cf344b4c365bfa",
         "3637b2b6611ae017cb27",
         "39993221804771ce5e46",
+        "5e15ea53985497a1fc80",
         "8fc72c8c5df07ee1e2c8",
         "95917feed9dd84e88d8a",
-        "b02fe17335067c97787f",
-        "c25f2ee04570cb967c8e"
+        "b02fe17335067c97787f"
       ],
       "[\"loaded\",\"generated\",\"identity\",\"title\"]": [
         "07be9b6873cd687b5da0",
         "0e4f028c67dc13943a54",
         "23d1cf567b1f278badf0",
         "2a6389d19ca241048a90",
+        "390ff15ae9b840ed9fdd",
         "39993221804771ce5e46",
         "47172aafe2bd5346f4e6",
         "48fff2f75d403563c7cc",
         "60ff644bf6a00e2b702d",
         "8ba8094f6124023d8960",
-        "9a36cd5717c111c30f9b",
         "a4c5cd677f8942dcde01",
         "bd4726c09303c751795d",
         "c07d377de092a0e776d2",
@@ -6944,22 +7168,22 @@
         "2077b9cf344b4c365bfa",
         "3637b2b6611ae017cb27",
         "39993221804771ce5e46",
+        "5e15ea53985497a1fc80",
         "8fc72c8c5df07ee1e2c8",
         "95917feed9dd84e88d8a",
-        "b02fe17335067c97787f",
-        "c25f2ee04570cb967c8e"
+        "b02fe17335067c97787f"
       ],
       "[\"loaded\",\"published\",\"identity\",\"title\"]": [
         "07be9b6873cd687b5da0",
         "0e4f028c67dc13943a54",
         "23d1cf567b1f278badf0",
         "2a6389d19ca241048a90",
+        "390ff15ae9b840ed9fdd",
         "39993221804771ce5e46",
         "47172aafe2bd5346f4e6",
         "48fff2f75d403563c7cc",
         "60ff644bf6a00e2b702d",
         "8ba8094f6124023d8960",
-        "9a36cd5717c111c30f9b",
         "a4c5cd677f8942dcde01",
         "bd4726c09303c751795d",
         "c07d377de092a0e776d2",
@@ -7251,18 +7475,6 @@
     "f85d7db5461be34616be": {
       "[\"scripts\",\"0\",\"script\",\"name\"]": ["528af771fbb5a8aef566"],
       "[\"scripts\",\"0\",\"script\",\"scope\"]": ["528af771fbb5a8aef566"]
-    },
-    "fa5e12e9c9bdcf8f1fd6": {
-      "[\"[]\"]": [
-        "0dccba009c061fcaeba5",
-        "36ddeac18b207d0aff1d",
-        "4dcff33154955bc51435",
-        "88d25444ec4369595d9f",
-        "970538ad7d6eb3ad1188",
-        "a9bd43c89b7bf91263a3",
-        "ab8c2ace8579f6370376",
-        "fded52cbfbf453209b12"
-      ]
     },
     "fac2c5ec8e553c43c8a0": {
       "[\"name\"]": [

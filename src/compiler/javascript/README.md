@@ -232,9 +232,8 @@ it queues runs as a timer's.
 
 A `save` or `delete` is its value (`null` for `delete`), copied by `rt.copy` when its key may change a value in place,
 unless nothing else holds it; then its key, walked in the expression
-slots after the value's, which stays in its own; then `rt.storageWrite({ key, value, resume }, P, value, key)` at the
-instruction's place, and its await at `R = 2i + 1`, where a write to persistent storage waits for the host. It is
-admitted where a `wait` is (the waiting paragraph), and resumes as it does. A value or key of the plan kind `literal`
+slots after the value's, which stays in its own; then `rt.storageWrite({ key, value }, P, value, key)` at the
+instruction's place. A value or key of the plan kind `literal`
 (a string, a number, a boolean or `null`) is written inline, in no slot.
 
 A play of audio or video is each operand the plan writes (file, a `times` or `value` repeat's operand, `startAt`,

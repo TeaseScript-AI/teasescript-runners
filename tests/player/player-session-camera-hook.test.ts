@@ -2,10 +2,7 @@ import assert from "node:assert/strict";
 import { before, type TestContext } from "node:test";
 import { effectScope, type Ref } from "vue";
 
-import {
-  pendingPlayerRuntimeStorageWrite,
-  type PlayerSession,
-} from "../../player/runtime/runtime-view.js";
+import { type PlayerSession } from "../../player/runtime/runtime-view.js";
 import type { ScriptStorageProvider } from "../../player/persistence/script-storage.js";
 import type { SerializableRuntimeValue } from "../../src/index.js";
 import { FakeMediaRepository } from "../helpers/player/media/fake-media-repository.js";
@@ -36,7 +33,7 @@ interface CameraHost {
   readonly viewfinderPlacement: Readonly<Ref<"window" | "stage" | null>>;
   readonly hostError: Readonly<Ref<string | null>>;
   loadScriptStorage(): Promise<void>;
-  clearScriptStorage(): Promise<boolean>;
+  clearScriptStorage(): Promise<string>;
   prepare(create: PlanStart): void;
   prepareRestore(restored: PlayerSession): void;
   activate(): Promise<void>;
@@ -125,10 +122,10 @@ function mount(
 
 /* Every row runs on a Worker, playing its scripts' generated builds, which are served before it is constructed; a
  * restore is a kept session's, as a Continue restores it. The file's end checks every registered row ran. */
-const SAVES = 'save 1 as "first"\nexit';
+const WAITS = "wait 1 ms\nexit";
 const SHOWN = 'let view = showCamera stage\nshowButton "Hide"\nexit';
 const HIDDEN = 'showCamera\nhideCamera\nshowButton "Done"\nexit';
-before(() => serveScripts(SAVES, SHOWN, HIDDEN, "exit"));
+before(() => serveScripts(WAITS, SHOWN, HIDDEN, "exit"));
 const RERUN = rerunRegistry({
   "clearing while a restored session waits": TOPOLOGIES,
   "camera view": TOPOLOGIES,
@@ -144,13 +141,6 @@ RERUN.rows(
     const provider: ScriptStorageProvider = {
       scope: "test",
       load: async () => [...entries].map(([key, value]) => ({ key, value })),
-      write: async (key, value) =>
-        void (value === null ? entries.delete(key) : entries.set(key, value)),
-      replace: async (next) => {
-        entries.clear();
-        for (const { key, value } of next) entries.set(key, value);
-      },
-      clear: async () => entries.clear(),
     };
     const transport = await topologyBridge(context, topology);
     const host = mount(context, transport, {
@@ -160,25 +150,20 @@ RERUN.rows(
     });
     await host.loadScriptStorage();
     transport.assertTopology();
-    // A session the host started, no page servicing it: its write waits, and so it is kept.
+    // A session the host started, no page observing its time, and so it is kept at its wait.
     const bridge = await host.bridge;
-    const plan = await preparedSource(host.bridge, SAVES);
+    const plan = await preparedSource(host.bridge, WAITS);
     const pending = await bridge.start(
       plan,
-      {
-        wallClockMs: 0,
-        scriptStorage: [{ key: "first", value: 0 }],
-        persistentScriptStorage: true,
-      },
+      { wallClockMs: 0, scriptStorage: [{ key: "first", value: 0 }] },
       false,
     );
-    assert.ok(pendingPlayerRuntimeStorageWrite(bridge.latest(pending)!.state));
     host.prepareRestore(await (await keptForContinue(bridge, pending))());
 
     const activation = host.activate();
     assert.equal(host.session.value, null);
     assert.equal(host.canClearScriptStorage.value, false);
-    assert.equal(await host.clearScriptStorage(), false);
+    assert.equal(await host.clearScriptStorage(), "failed");
     assert.deepEqual([...entries], [["first", 0]]);
 
     grant();
@@ -187,10 +172,9 @@ RERUN.rows(
     assert.ok(status());
     const within = withinHostTime();
     while (status() !== "halted") {
-      assert.ok(within(), "the restored write was not serviced");
+      assert.ok(within(), "the restored session did not end");
       await new Promise((resolve) => setTimeout(resolve, 5));
     }
-    assert.deepEqual([...entries], [["first", 1]]);
     assert.equal(host.canClearScriptStorage.value, true);
     return end();
   },

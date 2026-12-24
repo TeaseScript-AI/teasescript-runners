@@ -8,10 +8,7 @@ import type {
 } from "../actions/model.js";
 import type { ActionCompletedEvent } from "../events.js";
 import type { RuntimeTimerHandlerInvocationSnapshot } from "../background/timers.js";
-import type {
-  RuntimeAdmittedPressSnapshot,
-  RuntimePermanentButtonInvocationSnapshot,
-} from "../background/permanent-buttons.js";
+import type { RuntimePermanentButtonInvocationSnapshot } from "../background/permanent-buttons.js";
 import type { RuntimeMediaCueInvocationSnapshot } from "../background/media.js";
 import type {
   RuntimeInteractionResultHandoffSnapshot,
@@ -35,7 +32,6 @@ export interface CatchUpState<in out Owner extends object> extends Pick<
   lastSettlement: SettlementOf<Owner> | null;
   interactionResultHandoff: HandoffOf<Owner> | null;
   readonly pendingTimerHandlers: QueuedBlock[];
-  readonly admittedPresses: RuntimeAdmittedPressSnapshot[];
 }
 
 /**

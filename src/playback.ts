@@ -102,6 +102,7 @@ export type {
 export { interpreterEventProblem } from "./runtime/event-validation.js";
 export {
   admitScriptStorageEntries,
+  findScriptStorageEntry,
   validateScriptStorageEntries,
   type RuntimeScriptStorageEntrySnapshot,
 } from "./runtime/host-data/script-storage.js";
@@ -249,8 +250,6 @@ export type {
   RuntimeDelayActionSettlementSnapshot,
   RuntimeInteractionActionSettlementSnapshot,
   RuntimePendingActionSnapshot,
-  RuntimeStorageWriteActionSnapshot,
-  RuntimeStorageWriteSettlementSnapshot,
 } from "./runtime/actions/model.js";
 export { interactionDeadlineMs } from "./runtime/actions/model.js";
 export type {
@@ -260,7 +259,6 @@ export type {
   LockActionOf,
   PendingActionOf,
   SettlementOf,
-  StorageWriteActionOf,
 } from "./runtime/actions/model.js";
 export { actionAwaitsHost } from "./runtime/actions/interrupts.js";
 export type { InterruptibleActionOf } from "./runtime/actions/interrupts.js";
@@ -277,6 +275,7 @@ export {
   createSerializableList,
   createSerializableObject,
   createSerializableSet,
+  serializableEquals,
 } from "./runtime/values/serializable-values.js";
 export type {
   SerializableRuntimeList,

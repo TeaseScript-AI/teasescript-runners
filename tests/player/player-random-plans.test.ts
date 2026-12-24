@@ -116,6 +116,7 @@ test("Continue of a kept draw after another loaded plan ran on the same Worker: 
     marks: kept.marks as KeptSessionUpdate["marks"],
     eventsFrom: 0,
     eventsJson: kept.events.map((event) => JSON.stringify(event)),
+    values: { rows: [], changed: [], at: repositories.debugRooms.placeSeen(SCOPE) },
   });
   await shown.prepare();
   assert.equal(player.activation.value, "continue");

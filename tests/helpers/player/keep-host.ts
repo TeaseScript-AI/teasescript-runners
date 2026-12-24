@@ -9,15 +9,12 @@ import { after, before, type TestContext } from "node:test";
 import { effectScope, type Ref } from "vue";
 import {
   memoryKeptSessionStore,
-  keepsImports,
-  sessionImports,
-  type KeptImportStore,
   type KeptRoomStore,
   type KeptSessionStore,
   type KeptSessionUpdate,
+  type SavedDataStore,
   type SessionImports,
 } from "../../../player/persistence/kept-sessions.js";
-import { headGenerations } from "./import-storage.js";
 import type { PlayerRuntimeSessionOptions } from "../../../player/runtime/runtime-adapter.js";
 import type { PlayerSession } from "../../../player/runtime/runtime-view.js";
 import { compilePlayerProject } from "../../../player/runtime/compile-project.js";
@@ -28,7 +25,7 @@ import type { SavedDataHost } from "../../../player/persistence/saved-data.js";
 import type { StorageBundle } from "../../../player/persistence/storage-transfer.js";
 import type { PlayerBridge } from "../../../player/runtime/player-bridge.js";
 import type { ScriptStorageProvider } from "../../../player/persistence/script-storage.js";
-import type { InstructionPlan } from "../../../src/index.js";
+import type { InstructionPlan, SerializableRuntimeValue } from "../../../src/index.js";
 import { FakeMediaRepository } from "./media/fake-media-repository.js";
 import type { SessionRead } from "./transfer-read.js";
 import type { SessionTransfer } from "../../../player/persistence/session-transfer.js";
@@ -56,6 +53,7 @@ export interface KeepHost {
   readonly bridge: Promise<PlayerBridge>;
   exportSession(): Promise<{ readonly transfer: SessionTransfer }>;
   setDebugMode(enabled: boolean): void;
+  reportHostError(error: unknown): void;
   readonly rooms: {
     readonly current: Readonly<Ref<"normal" | "debug">>;
     readonly debugSessionExists: Readonly<Ref<boolean>>;
@@ -79,6 +77,14 @@ export interface KeepHost {
   readonly imageCapture: { choose(reference: string): boolean; answer(input: "button"): Intent };
   readonly inputSection: unknown;
   readSavedData(): Promise<readonly { readonly key: string }[]>;
+  editSavedData(edit: {
+    readonly key: string;
+    readonly value: SerializableRuntimeValue;
+    readonly expected: SerializableRuntimeValue | undefined;
+  }): Promise<{ readonly kind: string; readonly message?: string }>;
+  clearScriptStorage(): Promise<string>;
+  clearEndsSession(): Promise<boolean>;
+  leaveRoom(): Promise<void>;
   reviewSavedDataImport(bundle: StorageBundle): Promise<SavedDataReview>;
   importSavedData(review: SavedDataReview, chosen: ReadonlySet<string>): Promise<void>;
 }
@@ -104,7 +110,7 @@ let usePlayerSession: (options: {
 export let browserSavedData: (
   storage: Storage,
   repository: FakeMediaRepository,
-  keptSessions: KeptSessionStore | undefined,
+  store: SavedDataStore,
   locks: CapturedMediaLocks,
 ) => SavedDataHost;
 
@@ -169,37 +175,22 @@ export const SCOPE = "development-package:keep";
 
 /** One browser's kept sessions, recording every publication of a session, of which the first `failing` are refused. */
 export function browser() {
-  const provider: ScriptStorageProvider = {
-    scope: SCOPE,
-    load: async () => [],
-    write: async () => {},
-    replace: async () => {},
-    clear: async () => {},
-  };
   const inner = memoryKeptSessionStore();
+  const provider: ScriptStorageProvider = inner.values(SCOPE);
   const published: KeptSessionUpdate[] = [];
   const state = { failing: 0 };
-  const kept: KeptSessionStore & KeptImportStore = {
+  const kept: SavedDataStore = {
     ...inner,
-    async publish(scope, update, base) {
+    async publish(scope, update) {
       published.push(update);
       if (state.failing > 0) {
         state.failing -= 1;
         throw new DOMException("The storage is full.", "QuotaExceededError");
       }
-      return inner.publish(scope, update, base);
+      return inner.publish(scope, update);
     },
   };
-  // The values' generations for session imports, which a page makes over its kept sessions; the values, as the
-  // provider's, are not kept.
-  return {
-    provider,
-    repository: new FakeMediaRepository(),
-    kept,
-    published,
-    state,
-    generations: headGenerations(),
-  };
+  return { provider, repository: new FakeMediaRepository(), kept, published, state };
 }
 
 /**
@@ -284,6 +275,7 @@ export async function mount(
   const host = scope.run(() =>
     usePlayerSession({
       bridge: inProcessBackend({
+        stopAsWorker: true,
         ...(delayMs === undefined ? {} : { delayMs }),
         ...(packageBuild === undefined ? {} : { packageBuild }),
       }),
@@ -293,7 +285,7 @@ export async function mount(
         ? {}
         : { capturedMedia: { repository: at.repository } }),
       keptSessions: at.kept,
-      ...(keepsImports(at.kept) && { sessionImports: sessionImports(at.kept, at.generations) }),
+      sessionImports: at.kept,
       ...(at.rooms === undefined ? {} : { debugRooms: at.rooms }),
       ...(at.savedData === undefined ? {} : { savedData: at.savedData }),
       ...(room === undefined ? {} : { room }),

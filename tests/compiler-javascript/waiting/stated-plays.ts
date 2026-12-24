@@ -88,9 +88,9 @@ function compiled({ files, fresh }: StatedPlay): InstructionPlan {
 
 /**
  * The says, timeline, ending and globals of a play: delays met at their deadlines (`late`: see `StatedPlay`), a text
- * ask answered `A1` and a number ask `0`, a storage write stored, each media loaded with `mediaMs` at the stop that first
- * sees it, a media wait met at its segment's end, and every observation reporting each running loaded media's progress
- * since the stop that first saw its segment run.
+ * ask answered `A1` and a number ask `0`, each media loaded with `mediaMs` at the stop that first sees it, a media wait
+ * met at its segment's end, and every observation reporting each running loaded media's progress since the stop that
+ * first saw its segment run.
  */
 export function played(
   side: ComparedSession,
@@ -99,23 +99,14 @@ export function played(
   const events: PlainData[] = [];
   const timeline: string[] = [];
   const snapshot = () => side.state().snapshot;
-  // Each operation's events, its say texts, warning codes and stored writes stamped with the scene time after it.
+  // Each operation's events, its say texts and warning codes stamped with the scene time after it.
   const take = (done: { readonly events: readonly unknown[] }): void => {
     const at = snapshot().currentSessionTimeMs;
     for (const event of projectEvents(done.events)) {
       events.push(event);
       if (typeof event !== "object" || event === null || Array.isArray(event)) continue;
-      const settlement = event.settlement;
       if (event.kind === "say") timeline.push(`${at} ${String(event.text)}`);
       else if (event.kind === "developerWarning") timeline.push(`${at} ${String(event.code)}`);
-      else if (
-        event.kind === "actionCompleted" &&
-        typeof settlement === "object" &&
-        settlement !== null &&
-        !Array.isArray(settlement) &&
-        settlement.actionKind === "storageWrite"
-      )
-        timeline.push(`${at} stored`);
     }
   };
   const starts = new Map<string, number>();
@@ -154,14 +145,7 @@ export function played(
       const start = item === undefined ? undefined : starts.get(key(item));
       if (item?.terminalProgressMs === null || item === undefined || start === undefined) break;
       observe(start + item.terminalProgressMs);
-    } else if (action.kind === "storageWrite")
-      take(
-        side.completeAction(
-          { actionId: action.actionId, actionKind: "storageWrite", payload: { kind: "stored" } },
-          {},
-        ),
-      );
-    else if (
+    } else if (
       action.kind === "interaction" &&
       (action.interactionKind === "text" || action.interactionKind === "number")
     )

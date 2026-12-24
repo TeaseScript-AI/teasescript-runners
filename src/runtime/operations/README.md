@@ -14,7 +14,6 @@ The host operations on a session's state, and what they share.
 - `observe-time.ts`: observing time: catching up, media progress reports, due timer and media work, and the timed-work
   schedule.
 - `press-permanent-button.ts`: a click on a permanent button.
-- `storage-write-completion.ts`: the host's acknowledgement of a storage write, on any session's state.
 - `support.ts`: capture, result, and event-sequence helpers the operations and the engine share.
 - `timer-handlers.ts`: starting and returning from expiry, cue, and button blocks.
 - `timer-lifecycle.ts`: which queued block may run, timer expiry, overruns, and stopping timers.

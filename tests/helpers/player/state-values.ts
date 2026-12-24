@@ -15,7 +15,6 @@ type SavedState = Pick<
   | "failure"
   | "stageImage"
   | "scriptStorage"
-  | "scriptStoragePersistent"
   | "temporalCaptures"
   | "foregroundAction"
   | "storedFiles"

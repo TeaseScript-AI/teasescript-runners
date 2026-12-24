@@ -1,5 +1,5 @@
 {
-"recorded": {"how":"node tools/test-runner/record-frozen.mjs dist/tests/runtime/chain/settled-stops.test.js, after a build","commit":"03f0a18f92201d514c7fc866a8eec931c045ea54"},
+"recorded": {"how":"node tools/test-runner/record-frozen.mjs dist/tests/runtime/chain/settled-stops.test.js, after a build","commit":"7bad59a1514eef59148c1fff2c3102be9ce2ff82"},
 "entries": {
 "edit × timer": {"results":[[["say",12,"root done"],["actionRequested",13,null]],[["actionCompleted",14,"delay"]],[["exit",15,null]]],"end":"halted@5500"},
 "edit × button": {"results":[[["say",12,"root done"],["actionRequested",13,null]],[["actionCompleted",14,"delay"]],[["exit",15,null]]],"end":"halted@5500"},
@@ -16,7 +16,6 @@
 "edit × a timer's block's chatPacingGate": {"results":[[["say",13,"root done"],["actionRequested",14,null]],[["actionCompleted",15,"delay"]],[["exit",16,null]]],"end":"halted@5500"},
 "edit × a timer's block's interaction": {"results":[[["say",14,"root done"],["actionRequested",15,null]],[["actionCompleted",16,"delay"]],[["exit",17,null]]],"end":"halted@5500"},
 "edit × a timer's block's mediaPlayback": {"results":[[["say",14,"root done"],["actionRequested",15,null]],[["actionCompleted",16,"delay"]],[["exit",17,null]]],"end":"halted@7500"},
-"edit × a timer's block's storageWrite": {"results":[[["say",12,"root done"],["actionRequested",13,null]],[["actionCompleted",14,"delay"]],[["exit",15,null]]],"end":"halted@5500"},
 "edit × a timer's block's capture": {"results":[[["say",12,"root done"],["actionRequested",13,null]],[["actionCompleted",14,"delay"]],[["exit",15,null]]],"end":"halted@5500"},
 "edit × a timer's block's timer": {"results":[[["say",11,"root done"],["actionRequested",12,null]],[["actionCompleted",13,"delay"]],[["exit",14,null]]],"end":"halted@5000"},
 "edit × a timer's block's media": {"results":[[["say",14,"root done"],["actionRequested",15,null]],[["actionCompleted",16,"delay"]],[["exit",17,null]]],"end":"halted@5500"},

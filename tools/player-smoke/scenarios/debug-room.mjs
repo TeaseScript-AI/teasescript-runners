@@ -356,33 +356,17 @@ export async function debugRoomScenario(cdp, origin, profile) {
       8_000,
       "the saved 8",
     );
-    // A duration's fraction the room kept from before durations were whole reads whole, and one typed as stored JSON
-    // saves whole, rounded half away from zero (#4130).
-    await evaluate(
-      cdp,
-      `return new Promise((resolve, reject) => {
-        const request = indexedDB.open('teasescript-debug-rooms');
-        request.onerror = () => reject(request.error);
-        request.onsuccess = () => {
-          const transaction = request.result.transaction('rooms', 'readwrite');
-          transaction.objectStore('rooms').put({ scope: 'development-package:debug-room', values: JSON.stringify([{ key: 'saved', value: { kind: 'duration', milliseconds: 0.6 } }]) });
-          transaction.onerror = () => reject(transaction.error);
-          transaction.oncomplete = () => {
-            request.result.close();
-            resolve(null);
-          };
-        };
-      })`,
-    );
+    // A duration's fraction typed as stored JSON saves whole, rounded half away from zero (#4130).
     const shown = `document.querySelector('[data-debug-storage-row] [data-storage-preview]')?.textContent.trim()`;
-    await physicalClick(cdp, "[data-debug-storage-refresh]");
-    assertEqual(
-      await readWhen(cdp, shown, "(seen) => seen !== '8'", "the kept fraction"),
-      "1 millisecond",
-      "A kept fraction reads whole",
-    );
     await physicalClick(cdp, "[data-debug-storage-edit]");
     await waitFor(cdp, visible("[data-storage-editor-value]"));
+    await evaluate(
+      cdp,
+      `const type = document.querySelector('[data-storage-editor-type]');
+      type.value = 'advanced';
+      type.dispatchEvent(new Event('change', { bubbles: true }));`,
+    );
+    await waitFor(cdp, `!!document.querySelector('textarea[data-storage-editor-value]')`);
     await typeInto(cdp, "[data-storage-editor-value]", '{"kind":"duration","milliseconds":2.5}');
     await physicalClick(cdp, "[data-storage-editor-save]");
     assertEqual(
@@ -390,7 +374,7 @@ export async function debugRoomScenario(cdp, origin, profile) {
         await readWhen(
           cdp,
           `({ problem: document.querySelector('[data-storage-editor-problem]')?.textContent.trim() ?? null, shown: ${shown} })`,
-          "(seen) => seen.problem !== null || seen.shown !== '1 millisecond'",
+          "(seen) => seen.problem !== null || seen.shown !== '8'",
           "the typed fraction",
         ),
       ),

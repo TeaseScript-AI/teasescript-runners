@@ -19,7 +19,7 @@ and by the budget (`limited`), and the outcome of each press by kind (`pressed` 
 No other play observes time to a timer's deadline while an ask waits: it answers the ask at once, so such a timer's
 block runs then only when time passes for another wait, as a pressed button's block's own. Under the `"due"` clock the
 play lets due work run first: after its presses, before it answers an action time does not settle (an interaction, a
-storage write, a capture, a file store, a lock), it observes time once so that the first block the runtime's read names
+capture, a file store, a lock), it observes time once so that the first block the runtime's read names
 (`runtimeBlockWork`) is reached, and runs what became due, the block's own waits included, before it answers. That
 block is a running timer's expiry block at its deadline, or a medium's next cue or finish block. The sample
 (`sample-time.ts`) is strictly later than every time observed, at most the scene-time bound, strictly before the
