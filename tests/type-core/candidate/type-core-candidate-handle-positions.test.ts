@@ -77,8 +77,7 @@ const FAMILY: Readonly<Record<string, readonly [source: string, answer: Answer]>
   ],
   "assignmentStatement › a compound store's value": [`let n = 1\n${L}n += line`, ["TSV043"]],
   "assignmentStatement › a text store's receiver": [`${L}line.text = "B"`, "plan"],
-  // (a member no handle has: the run's check with its warning, as a timer's store, #5699)
-  "assignmentStatement › another store's receiver": [`${L}line.foo = 1`, "plan"],
+  "assignmentStatement › another store's receiver": [`${L}line.foo = 1`, ["TSV043"]],
   "assignmentStatement › an element store's index": [`${L}let xs = [1]\nxs[line] = 2`, "no plan"],
   "expressionStatement › a discarded value": [
     'let refs = [say("A", instant)]\nrefs.removeFirst()',

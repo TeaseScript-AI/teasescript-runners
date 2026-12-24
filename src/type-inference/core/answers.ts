@@ -717,6 +717,8 @@ export interface Answers {
   exactDefinition(node: FlowNode): Definition | null;
   /** Whether a value is read under a test of its key (`GuardIndex.guardedRead`): the per-call admission's relays. */
   guardedRead(value: PlaceId): boolean;
+  /** Whether a loop's condition may keep out a value of kind `tag` past it (`NarrowingIndex.loopRemoves`). */
+  loopRemoves(tag: ItemTag): boolean;
   /** #2768: whether the call at `node` is answered in its callee's environment (`invocations/environments.ts`). */
   applied(node: FlowNode): boolean;
   /** The binding a read at `node` reads, or `null` where it is no read of one. */
@@ -1661,6 +1663,11 @@ class CoreAnswers implements Answers {
 
   public guardedRead(value: PlaceId): boolean {
     return this.#pass.guards.guardedRead(value);
+  }
+
+  public loopRemoves(tag: ItemTag): boolean {
+    const { guards } = this.#pass;
+    return !guards.testless && guards.narrowing.loopRemoves(tag);
   }
 
   public applied(node: FlowNode): boolean {
