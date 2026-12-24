@@ -31,6 +31,11 @@ export const FRAME_GRANTED = "teasescript-frame-granted";
 export const FRAME_PREPARED = "teasescript-frame-prepared";
 /** The parent's acceptance of the room's `ready`: the room begins what the player chose (`isParentBegin`). */
 export const PARENT_BEGIN = "teasescript-parent-begin";
+/**
+ * The parent's word whether a pinch magnifies its page, which the room cannot see (`decodeMagnified`): at the welcome
+ * and at each change. A room without it counts as not magnified.
+ */
+export const PARENT_MAGNIFIED = "teasescript-parent-magnified";
 /** The frame's request that the parent take the player back to the hallway: the Exit of its end or stop dialog. */
 export const FRAME_EXIT = "teasescript-frame-exit";
 /** The frame's request, as Debug goes on in the Playroom, that its session go on in the Debug room as a copy. */
@@ -672,6 +677,13 @@ export function isFrameDebug(value: unknown): boolean {
 
 export function isParentBegin(value: unknown): boolean {
   return exact(value, ["kind"])?.["kind"] === PARENT_BEGIN;
+}
+
+/** Whether a pinch magnifies the parent's page, by its message (`PARENT_MAGNIFIED`) decoded exactly, else `null`. */
+export function decodeMagnified(value: unknown): boolean | null {
+  const found = exact(value, ["kind", "magnified"]);
+  const magnified = found?.["magnified"];
+  return found?.["kind"] === PARENT_MAGNIFIED && typeof magnified === "boolean" ? magnified : null;
 }
 
 export function decodePrepared(value: unknown): RoomPrepared | null {

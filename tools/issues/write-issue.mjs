@@ -8,6 +8,7 @@ import {
   forgeList,
   forgeRequest,
   ForgeError,
+  openMilestone,
   redactingOutput,
 } from "./forge.mjs";
 import { textRefusal, titleRefusals } from "./issue-text.mjs";
@@ -23,13 +24,14 @@ const BOX = /^(\s*(?:[-*+]|\d+[.)])\s+\[)([ xX])\]\s+([^\r\n]*)/u;
 const ITEM = /^\s*(?:[-*+]|\d+[.)])\s/u;
 const FENCE = /^\s*(`{3,}|~{3,})(.*)/u;
 
-// The one way an agent comments on, replaces the body of, labels, closes or reopens an issue or pull request, attaches
-// files to one (a screen's picture, uploaded to the forge's attachments of that issue or pull request and shown from
-// there), and retitles an issue, never a pull request (docs/DEVELOPMENT-WORKFLOW.md#issue-sizing).
+// The one way an agent comments on, replaces the body of, labels, puts on a milestone, closes or reopens an issue or
+// pull request, attaches files to one (a screen's picture, uploaded to the forge's attachments of that issue or pull
+// request and shown from there), and retitles an issue, never a pull request
+// (docs/DEVELOPMENT-WORKFLOW.md#issue-sizing).
 const USAGE = `usage:
   node tools/issues/write-issue.mjs '#N' [--title TITLE] [--comment-file FILE|-]
     [--body-file FILE|- | [--tick TEXT]... [--untick TEXT]...]
-    [--add-label NAME]... [--remove-label NAME]... [--attach FILE]...
+    [--add-label NAME]... [--remove-label NAME]... [--milestone TITLE] [--attach FILE]...
     [--close [--reason TEXT] | --reopen] [--dry-run]
 
 #N              the issue or pull request, as "#N" (quoted, or the shell reads a comment) or "N"
@@ -45,6 +47,8 @@ const USAGE = `usage:
                 area labels; repeatable
 --remove-label  a label to take off it, by name, refused where it does not carry it; repeatable; removals are
                 written before additions
+--milestone     the exact title of an open milestone to put it on, in place of the one it is on; refused where it
+                is on that one already
 --attach        a file to upload to its attachments under the file's name, its address printed; repeatable, at
                 most ${MAX_ATTACHMENTS}, names distinct. The comment (or --reason) shows one where a link or picture
                 targets "attach:NAME", as in "![The Clear dialog](attach:clear.png)"; the others are appended to
@@ -55,8 +59,9 @@ const USAGE = `usage:
                 ready for a draft
 --dry-run       print what would be sent; write nothing
 
-At least one action. Given together, they run in this order: the title, the body, the labels, the attachments, the
-comment, the state. A long text goes through a quoted heredoc, so that the shell leaves backticks and $ alone:
+At least one action. Given together, they run in this order: the title, the body, the labels, the milestone, the
+attachments, the comment, the state. A long text goes through a quoted heredoc, so that the shell leaves backticks
+and $ alone:
   … --body-file - <<'EOF'
   ### Goal
   Keep \`$PATH\` and "quotes" as they are.
@@ -75,6 +80,7 @@ const OPTIONS = {
   untick: { type: "string", multiple: true, default: [] },
   "add-label": { type: "string", multiple: true, default: [] },
   "remove-label": { type: "string", multiple: true, default: [] },
+  milestone: { type: "string" },
   attach: { type: "string", multiple: true, default: [] },
   close: { type: "boolean", default: false },
   reason: { type: "string" },
@@ -192,13 +198,14 @@ export async function run({ argv, env, fetch, stdout: out, stderr: errors, readT
     marks.length === 0 &&
     adds.length === 0 &&
     removes.length === 0 &&
+    values.milestone === undefined &&
     values.attach.length === 0 &&
     !values.close &&
     !values.reopen
   )
     refusals.push(
-      "no action: give --title, --comment-file, --body-file, --tick, --untick, --add-label, --remove-label, --attach, " +
-        "--close or --reopen",
+      "no action: give --title, --comment-file, --body-file, --tick, --untick, --add-label, --remove-label, " +
+        "--milestone, --attach, --close or --reopen",
     );
   if (bodyFile !== undefined && marks.length > 0)
     refusals.push("--body-file replaces the whole body: tick its boxes in the file");
@@ -313,7 +320,7 @@ export async function run({ argv, env, fetch, stdout: out, stderr: errors, readT
       return 2;
     }
     const carried = new Map((item.labels ?? []).map((label) => [label.name, label.id]));
-    const labelRefusals = [
+    const itemRefusals = [
       ...adds
         .filter((name) => carried.has(name))
         .map((name) => `#${number} carries "${name}" already`),
@@ -327,7 +334,7 @@ export async function run({ argv, env, fetch, stdout: out, stderr: errors, readT
         : new Map(
             (await forgeList(forge, fetch, "/labels")).map((label) => [label.name, label.id]),
           );
-    labelRefusals.push(
+    itemRefusals.push(
       ...adds
         .filter((name) => !known.has(name))
         .map((name) => `"${name}" is no label on the forge`),
@@ -337,9 +344,18 @@ export async function run({ argv, env, fetch, stdout: out, stderr: errors, readT
       (name) => name.startsWith(AREA_PREFIX) && !removes.includes(name),
     );
     if (adds.length > 0 && areas.length > 1)
-      labelRefusals.push(`#${number} would carry two area labels: ${areas.join(", ")}`);
-    if (labelRefusals.length > 0) {
-      stderr.write(`${labelRefusals.join("\n")}\n`);
+      itemRefusals.push(`#${number} would carry two area labels: ${areas.join(", ")}`);
+    const before = item.milestone?.title;
+    let milestone;
+    if (values.milestone !== undefined) {
+      const found = await openMilestone(forge, fetch, values.milestone);
+      milestone = found.milestone;
+      if (found.refusal !== undefined) itemRefusals.push(found.refusal);
+      else if (milestone.id === item.milestone?.id)
+        itemRefusals.push(`#${number} is on the milestone "${before}" already`);
+    }
+    if (itemRefusals.length > 0) {
+      stderr.write(`${itemRefusals.join("\n")}\n`);
       return 2;
     }
     const ticked = marks.length === 0 ? undefined : marked(item.body ?? "", marks);
@@ -398,6 +414,14 @@ export async function run({ argv, env, fetch, stdout: out, stderr: errors, readT
         { labels: adds.map((name) => known.get(name)) },
         () => `labels added: ${adds.join(", ")}`,
         `: add ${adds.join(", ")}\n`,
+      ]);
+    if (milestone !== undefined)
+      writes.push([
+        "PATCH",
+        edit,
+        { milestone: milestone.id },
+        () => `milestone: ${before === undefined ? "none" : `"${before}"`} -> "${milestone.title}"`,
+        `: milestone ${milestone.title}\n`,
       ]);
     // (each address as the forge gives it, for the comment)
     const addresses = new Map();

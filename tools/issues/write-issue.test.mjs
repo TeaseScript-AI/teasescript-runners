@@ -240,6 +240,74 @@ test("labels come off and go on an issue or a pull request by name, after the bo
   }
 });
 
+test("--milestone puts an issue or a pull request on an open milestone by its title, after the labels", async () => {
+  const milestones = [
+    { id: 21, title: "Switch: V2 type checker" },
+    { id: 22, title: "After the switch" },
+  ];
+  const forge = () =>
+    fakeForge({
+      labels: [{ name: "task", color: "ededed" }],
+      milestones,
+      issues: [
+        { number: 7, title: "An open issue", milestone: milestones[0] },
+        { number: 8, title: "Another issue", milestone: null },
+      ],
+      pulls: [{ number: 9, title: "An open pull request" }],
+    });
+  const to = (number, title, ...more) =>
+    write([number, "--milestone", title, ...more], { forge: forge(), texts: { "-": "Moved." } });
+  const moved = await to("#7", "After the switch", "--add-label", "task", "--comment-file", "-");
+  assert.deepEqual(
+    [moved.status, moved.stderr, moved.stdout],
+    [
+      0,
+      "",
+      '#7 labels added: task\n#7 milestone: "Switch: V2 type checker" -> "After the switch"\n' +
+        "#7 comment http://forge.test/owner/repo/issues/7#issuecomment-20000\n",
+    ],
+  );
+  assert.deepEqual(
+    moved.forge.state.writes.map(({ method, path, body }) => [method, path, body]),
+    [
+      ["POST", "/issues/7/labels", { labels: [1] }],
+      ["PATCH", "/issues/7", { milestone: 22 }],
+      ["POST", "/issues/7/comments", { body: "Moved." }],
+    ],
+  );
+  for (const [number, path] of [
+    ["#8", "/issues/8"],
+    ["#9", "/pulls/9"],
+  ]) {
+    const first = await to(number, "After the switch");
+    assert.deepEqual(
+      [first.status, first.stderr, first.stdout],
+      [0, "", `${number} milestone: none -> "After the switch"\n`],
+    );
+    assert.deepEqual(first.forge.state.writes, [
+      { method: "PATCH", path, body: { milestone: 22 } },
+    ]);
+  }
+  const dry = await to("#7", "After the switch", "--dry-run");
+  assert.equal(
+    dry.stdout,
+    "#7 issue (open): An open issue\n\nPATCH /issues/7: milestone After the switch\n",
+  );
+  assert.deepEqual(dry.forge.state.writes, []);
+  // (with a label that would be added, so that a check moved after the first write would show)
+  for (const [title, message] of [
+    ["Switch: V2 type checker", '#7 is on the milestone "Switch: V2 type checker" already\n'],
+    [
+      "after the switch",
+      'no open milestone "after the switch"; the open ones: "Switch: V2 type checker", "After the switch"\n',
+    ],
+  ]) {
+    const refused = await to("#7", title, "--add-label", "task");
+    assert.deepEqual([refused.status, refused.stderr], [2, message]);
+    assert.deepEqual(refused.forge.state.writes, []);
+  }
+});
+
 test("a refused number or combination writes nothing and gives every reason", async () => {
   const refused = [
     [["#0", "--close"], /give one number as "#N" or "N"; got "#0"/u],

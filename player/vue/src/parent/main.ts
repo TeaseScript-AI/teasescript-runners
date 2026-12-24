@@ -24,6 +24,7 @@ import {
   type Reservation,
 } from "../../../persistence/player-data/parent-port.js";
 import { succession, type Turn } from "../../../succession.js";
+import { pageMagnified } from "../interaction/pageMagnified";
 import { type Choices, type Chosen, hallway, type RoomOffer, type SavedData } from "./hallway";
 import { parentLaunch } from "./launch";
 import { type Choice, type DebugOn, type Mounted, teaseTabs, type View } from "./ownership";
@@ -151,6 +152,13 @@ let frame: HTMLIFrameElement | null = null;
 // The tenure's frame's port now, and one whose epoch ended, which never takes the page, plays on or takes input again.
 let shownPort: FramePort | null = null;
 let endedPort: FramePort | null = null;
+// Whether a pinch magnifies this page, which its room cannot see: told at the welcome and at each change.
+let magnified = pageMagnified();
+window.visualViewport?.addEventListener("resize", () => {
+  if (magnified === pageMagnified()) return;
+  magnified = !magnified;
+  shownPort?.magnified(magnified);
+});
 // The shown frame's begin, where it became ready while a request held the page: it begins once the request ends.
 let owedBegin: (() => void) | null = null;
 // A decision still owed: a hand-over deferred while this page is hidden, or one whose read failed twice. The occasions
@@ -492,6 +500,7 @@ const tabs = teaseTabs(
             welcomed = true;
             clearTimeout(deadline);
             deadline = setTimeout(() => port.retire(), PREPARE_MS);
+            port.magnified(magnified);
           },
           prepared(outcome) {
             clearTimeout(deadline);
