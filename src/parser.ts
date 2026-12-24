@@ -121,7 +121,6 @@ import {
   percentageMessage,
   statementEndMessage,
   statementStartMessage,
-  typeFirstMessage,
 } from "./parser/statement-end.js";
 import {
   numberLiteral,
@@ -1187,13 +1186,7 @@ export class Parser {
       this.synchronizeStatement();
       return null;
     }
-    const typeFirst = typeFirstMessage(this.tokens, start);
-    const reported = this.diagnostics.length;
     const expression = this.parseExpression();
-    // In `integer y = 5` the name was read as a unit.
-    const unitError = typeFirst === null ? undefined : this.diagnostics.at(reported);
-    if (unitError !== undefined)
-      this.diagnostics.set(reported, Object.freeze({ ...unitError, message: typeFirst! }));
     if (expression === null) {
       this.synchronizeStatement();
       return null;
@@ -1214,13 +1207,11 @@ export class Parser {
         return null;
       }
       if (!isAssignmentTarget(expression)) {
-        if (unitError !== undefined) return null;
         this.reportSpan(
           parserDiagnosticCode.invalidAssignmentTarget,
           equalsInCall
             ? EQUALS_FOR_COLON.call
-            : (typeFirst ??
-                "The left side of an assignment must be a variable, property, or index."),
+            : "The left side of an assignment must be a variable, property, or index.",
           expression.span,
         );
         return null;
