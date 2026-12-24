@@ -52,8 +52,8 @@ export interface HostedStores {
   exit(): void;
   /** Asks the parent to go on in the Debug room with a copy of the session (`ParentPort.toDebugRoom`). */
   toDebugRoom(): void;
-  /** The room's readiness and the parent's begin (`ParentPort`). */
-  readonly room: Pick<ParentPort, "prepared" | "onBegin">;
+  /** The room's readiness, the parent's begin and its word on a pinch (`ParentPort`). */
+  readonly room: Pick<ParentPort, "prepared" | "onBegin" | "onMagnified">;
   /** The parent's grants of input and their acknowledgment (`ParentPort`). */
   readonly input: Pick<ParentPort, "onGrant" | "granted" | "nextRequestId">;
   /**
@@ -245,6 +245,7 @@ export function hostedStores(
     room: {
       prepared: (outcome) => port.prepared(outcome),
       onBegin: (handler) => port.onBegin(handler),
+      onMagnified: (handler) => port.onMagnified(handler),
     },
     input: {
       onGrant: (handler) => port.onGrant(handler),

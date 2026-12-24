@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
   chmodSync,
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -24,6 +25,7 @@ import {
   sizeOf,
   sourceKey,
 } from "../../tests/families/sources.mjs";
+import { isolateGit } from "../fixture-git.mjs";
 import { FIRST_RUN_MEM, areasOf, baselineNameOf } from "./common.mjs";
 import { scriptOf, shardsIn, wordsIn } from "./results.mjs";
 import { areasApart, batchOf, splitOf, submissions } from "./submit.mjs";
@@ -41,6 +43,8 @@ import {
   tool,
   write,
 } from "./test-fixtures.mjs";
+
+isolateGit();
 
 /** The shards' names and scripts in the job `args` of several (`bundles.mjs`). */
 const shardsOfJob = (args) =>
@@ -1401,16 +1405,37 @@ test("a replay against the store runs capped, a builder's as a landing's, needin
       moved.stderr,
       /a stored replay reads this checkout's tests\/families\/, which is not [0-9a-f]{40}'s/u,
     );
-    // (an ignored file of this checkout's areas, removed at once: the head is checked whole, untracked and ignored too)
-    const ignored = join(ROOT, copies, "zz-probe-5829.log");
-    try {
-      writeFileSync(ignored, "probe\n");
-      const beside = submitted(commit);
-      assert.equal(beside.status, 2, beside.stdout);
-      assert.match(beside.stderr, /\(tests\/families\/copies\/zz-probe-5829\.log is not in it\)/u);
-    } finally {
-      rmSync(ignored, { force: true });
-    }
+    // (an ignored file of a checkout's areas: the head is checked whole, untracked and ignored too; in a checkout of its
+    // own that reads this one's objects, as other tests read this one's areas meanwhile)
+    const own = join(home, "own");
+    mkdirSync(own);
+    const inOwn = (...args) => {
+      const run = spawnSync("git", ["-C", own, ...args], { encoding: "utf8" });
+      assert.equal(run.status, 0, run.stderr);
+    };
+    inOwn("init", "-q");
+    const objects = git(["rev-parse", "--path-format=absolute", "--git-path", "objects"]);
+    writeFileSync(join(own, ".git/objects/info/alternates"), `${objects}\n`);
+    inOwn("update-ref", "HEAD", commit);
+    inOwn("checkout", "-q", commit, "--", ".gitignore", "package.json", "tests/families");
+    cpSync(join(ROOT, "tools"), join(own, "tools"), { recursive: true });
+    writeFileSync(join(own, copies, "zz-probe-5829.log"), "probe\n");
+    const beside = spawnSync(
+      process.execPath,
+      [
+        join(own, "tools/compiler-replay.mjs"),
+        "submit",
+        commit,
+        commit,
+        "--owner",
+        "o",
+        "--baseline",
+        "--dry",
+      ],
+      { encoding: "utf8", env: { ...process.env, CASES_JSON: CASES_FILE, HOME: home } },
+    );
+    assert.equal(beside.status, 2, beside.stdout);
+    assert.match(beside.stderr, /\(tests\/families\/copies\/zz-probe-5829\.log is not in it\)/u);
     // (the base's store on this machine, read as every reader reads one: a MANIFEST no tool writes is refused)
     const store = join(home, "work", "baselines", baselineNameOf(commit));
     mkdirSync(store, { recursive: true });

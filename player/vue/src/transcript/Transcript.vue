@@ -1257,6 +1257,16 @@ defineExpose({ focusConversation });
 .transcript-scroll::-webkit-scrollbar {
   display: none;
 }
+/* On a phone the view is of whole pixels, as `place` counts it: a broken height leaves a sliver at the end that takes
+   each finger from a magnified page (#7997). Under two screen pixels to a CSS pixel one of them can count as the
+   player's own travel and stop the following (`STILL`, #8120), so a desktop or tablet of such a scale keeps 100%, as
+   does a browser whose `round()` takes no percentage beside a length (before Chrome 125, Safari 17.2, Firefox 118;
+   MDN's data). */
+@media (pointer: coarse) and (min-resolution: 2dppx) {
+  .transcript-scroll {
+    max-height: round(down, 100%, 1px);
+  }
+}
 .transcript-lead {
   /* The view's height, rounded as the view's own `clientHeight` is. */
   height: round(nearest, 100%, 1px);

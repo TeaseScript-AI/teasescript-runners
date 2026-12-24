@@ -19,7 +19,7 @@ The transcript:
 - places one viewport of empty scroll space before the messages, so even a single message can be scrolled; at the latest
   position, messages and active controls sit above the composer and new messages grow the conversation upward;
 - owns vertical scrolling and contains overscroll, except while a pinch magnifies the page, when a scroll past its end
-  moves the page;
+  moves the page; a hosted room hears from its parent page that a pinch magnifies it;
 - uses the maintained soft top fade beneath the stage instead of a hard cut only while the transcript is actually
   scrolled away from its top; at the top of history, the first visible content remains fully opaque;
 - may hide the visible scrollbar on narrow layouts while retaining scroll behavior;
