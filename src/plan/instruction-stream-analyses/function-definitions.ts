@@ -41,7 +41,6 @@ export function collectFunctionIds(value: unknown): ReadonlySet<number> {
 const FUNCTION_FIELDS = [
   "id",
   "handler",
-  "higherLevel",
   "global",
   "selfHandle",
   "name",
@@ -142,11 +141,6 @@ export function validateFunctionDefinitions(
     ) {
       errors.push(planError("TSC002", "A handler region has no parameters.", path));
     }
-    if (
-      Object.hasOwn(definition, "higherLevel") &&
-      (definition.higherLevel !== true || definition.handler === null)
-    )
-      errors.push(planError("TSC002", "Only a handler gives higherLevel, as true.", path));
     if (
       definition.selfHandle !== null &&
       (definition.handler !== "media" ||

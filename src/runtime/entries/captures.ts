@@ -116,7 +116,7 @@ function captureEntries(state: SessionState<GeneratedState>): CaptureEntries {
           snapshot,
           { capture: constant.capture, tags: read },
           state.execution.requestOwner(snapshot, awaitResumePlace(constant.resume)),
-          state.execution.parkedActions(snapshot),
+          state.execution.parkedAction(snapshot),
           span,
         );
         snapshot.foregroundAction = action;

@@ -11,7 +11,7 @@ import { messageText } from "../values/text-length.js";
 import type { StorageWriteActionCore } from "../statement-rules/storage-write.js";
 import type { CatchUpState } from "./catch-up-state.js";
 import type { Completed } from "./model.js";
-import { type ParkedActions, assertEventSequenceCapacity, settlementSequence } from "./support.js";
+import { type ActionKind, assertEventSequenceCapacity, settlementSequence } from "./support.js";
 
 /** The fields a storage write's acknowledgement reads and writes of a session's state. */
 export type StorageWriteCompletionState<Owner extends object> = CatchUpState<Owner> &
@@ -29,7 +29,7 @@ export function settleStorageWrite<Owner extends object>(
   position: {
     readonly owner: Owner;
     readonly span: SourceSpan | PlanSourceLocation;
-    readonly parked: ParkedActions;
+    readonly parked: ActionKind;
   },
   continueAfter: () => void,
   settling: (stored: boolean) => void = () => undefined,
