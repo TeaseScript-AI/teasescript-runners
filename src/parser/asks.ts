@@ -174,9 +174,6 @@ export function* parseInteractionExpression(
               question !== null ||
               named.some((argument) => argument.name.name === "message"),
           );
-          // In a bracket the option may stand on the line below its comma, from where the rest is skipped.
-          if (parser.insideDelimiters)
-            for (let skipped = 0; skipped < (offset ?? 0); skipped += 1) parser.advance();
           parser.synchronizeStatement();
         }
         break;
@@ -264,7 +261,7 @@ export function* parseInteractionExpression(
           "askChoice takes one 'prefill:', after its options, as in 'askChoice 5, 10, prefill: 10'.",
           name.span,
         );
-        parser.synchronizeStatement();
+        parser.skipInteractionRest();
       } else if (
         !isInteractionChoiceTerminator(parser) &&
         !(parser.blockEndsCompactInteraction && parser.check(TokenKind.LeftBrace))
@@ -274,7 +271,7 @@ export function* parseInteractionExpression(
           "askChoice takes one 'prefill:', after its options, as in 'askChoice 5, 10, prefill: 10'.",
           parser.peek().span,
         );
-        parser.synchronizeStatement();
+        parser.skipInteractionRest();
       }
       break;
     }

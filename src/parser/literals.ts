@@ -170,7 +170,6 @@ function* parseBracedEntries<Key, Entry>(
   messages: Readonly<Record<"colon" | "equals" | "afterComma" | "close", string>>,
 ): ParseTask<{ readonly entries: readonly Entry[]; readonly end: SourceSpan }> {
   const entries: Entry[] = [];
-  const brace = parser.current - 1;
   parser.skipNewlines();
   while (!parser.check(TokenKind.RightBrace) && !parser.check(TokenKind.EndOfFile)) {
     // A literal left open ends as after `let o = {` (see `atGroupEnd`); `let: 1` stays a property.
@@ -191,11 +190,8 @@ function* parseBracedEntries<Key, Entry>(
       break;
     }
     const value = yield* parseChild(parser.parseColonValueTask(true));
-    // After a value with an error, the entry behind its comma is read, as in a list; not behind a comma of a bracket
-    // inside the value, as in `pos: (x, y)`.
-    if (value !== null) entries.push(entry(key, keyStart, value));
-    else if (!parser.check(TokenKind.Comma) || parser.shared.openers[parser.current] !== brace)
-      break;
+    if (value === null) break;
+    entries.push(entry(key, keyStart, value));
     parser.skipNewlines();
     if (!parser.match(TokenKind.Comma)) break;
     parser.skipNewlines();
