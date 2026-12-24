@@ -121,11 +121,10 @@ first, and `tools/test-runner/test-shards.mjs` shares the files out so that the 
 before the tests. Their costliest sweeps
 that claim something at every member of a list visit of each list the first, the last and two evenly between
 (`sampled`, `tests/helpers/sweep.ts`), and `type-core-sharing-differential` runs its fixture and matrix programs in the source order
-alone, `type-core-candidate-checked-operands` plays its wrapped operands, `type-core-candidate-records` its compiles on the one-file route and `WRITTEN_COPY_MATRIX` its host forms by turns, `type-core-candidate-own-fields` visits one cell of an object that holds itself and is invalidated, and `type-core-nesting-levels`'s growth gate measures every row at 64 in the forward mode and its growth clauses on three rows; a search for a member where something happens keeps its list. `TEASESCRIPT_SWEEP=full` makes every sampled list
+alone, and `type-core-nesting-levels`'s growth gate measures every row at 64 in the forward mode and its growth clauses on three rows; a search for a member where something happens keeps its list. `TEASESCRIPT_SWEEP=full` makes every sampled list
 whole and runs those programs in both orders: `TEASESCRIPT_SWEEP=full pnpm run test:compiled`, after `pnpm run build`,
-is the sweeps' queue evidence, which the builder of a change that can move where a limit refuses, or how an operand, a
-wrapper around it or a host value is read, runs on a worker before a type-core review round, beside the generator areas
-above.
+is the sweeps' queue evidence, which the builder of a change that can move where a limit refuses runs on a worker before
+a type-core review round, beside the generator areas above.
 
 ### Frozen retained state
 

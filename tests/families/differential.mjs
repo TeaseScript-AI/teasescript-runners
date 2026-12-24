@@ -346,11 +346,7 @@ async function record() {
       plan === null
         ? null
         : {
-            // (without its version, which a change raises in every plan alike, #8593)
-            hash: createHash("sha256")
-              .update(jsonText({ ...plan, version: undefined }))
-              .digest("hex")
-              .slice(0, 32),
+            hash: createHash("sha256").update(jsonText(plan)).digest("hex").slice(0, 32),
             checks: planCheckList(plan),
           },
     ...(plan === null || c.runs === undefined ? {} : { runs: runs(plan, c) }),

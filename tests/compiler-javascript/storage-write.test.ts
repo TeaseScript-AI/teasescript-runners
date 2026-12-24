@@ -15,9 +15,7 @@ import {
   type PlayStep,
   playTrace,
 } from "../helpers/expected-play/trace.js";
-import { childTest } from "../helpers/child-bound.js";
 import { moduleBindings } from "./bindings.js";
-import { inSmallStack } from "./growth-helpers.js";
 import { compiled } from "./literals.js";
 import {
   closing,
@@ -354,19 +352,14 @@ test("a save and a delete in the if ways, scope blocks and loop bodies of a root
   assert.equal(compared.wrong(), null);
 });
 
-childTest(
-  "a value of 9,000 operations among 22,000 elements generates in a small stack, and 2,000 writes stay within the native bindings",
-  async () => {
-    // The negations' statements, and the plain numbers alone, are each more than one `push` takes as spread arguments there.
-    assert.equal(
-      await inSmallStack(`
-      const elements = [...Array(9_000).fill("-1"), ...Array(13_000).fill("1")].join(", ");
-      const plan = compiledPlan('save [' + elements + '] as "k"\\nexit');
-      answer(generateJavaScript(plan).module.includes("rt.storageWrite("));`),
-      "true",
-    );
-    const writes = Array(2_000).fill('save x as "k"').join("\n");
-    const { module } = generateJavaScript(compiled(`let x = [1]\n${writes}\nexit`)!);
-    assert.ok(moduleBindings(module).most <= NATIVE_BINDINGS);
-  },
-);
+test("a value of 70,000 operations generates, and 2,000 writes stay within the native bindings", () => {
+  // A list of 70,000 negations: statements per element, more than one `push` takes as spread arguments.
+  const value = Array.from({ length: 70_000 }, () => "-1").join(", ");
+  assert.match(
+    generateJavaScript(compiled(`save [${value}] as "k"\nexit`)!).module,
+    /rt\.storageWrite\(/u,
+  );
+  const writes = Array(2_000).fill('save x as "k"').join("\n");
+  const { module } = generateJavaScript(compiled(`let x = [1]\n${writes}\nexit`)!);
+  assert.ok(moduleBindings(module).most <= NATIVE_BINDINGS);
+});
