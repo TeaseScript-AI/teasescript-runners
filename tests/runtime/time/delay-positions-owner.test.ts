@@ -34,8 +34,8 @@ test("an owner that is a place alone types the positions and builds its settleme
     spanOf: (record) => spans[record.place]!,
     cloneSettlement: (settlement) => ({ ...settlement }),
     settlementOwner: (action) => ({ place: action.place }),
-    nextBlock: () => null,
-    parkedActions: () => [],
+    blockRunning: () => false,
+    parkedAction: () => null,
     requestOwner: (_state, resume) => ({ place: resume }),
   };
   const action: DelayActionCore & Place = {
@@ -177,7 +177,7 @@ test("the positions' state gives both owners, and a generic position reads no fr
     void state.frames;
     // @ts-expect-error -- nor a next instruction.
     void state.nextInstruction;
-    return positions.nextBlock(state) !== null;
+    return positions.blockRunning(state);
   };
   assert.equal(typeof generic, "function");
 });

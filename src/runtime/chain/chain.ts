@@ -90,26 +90,10 @@ export type BlockFrame = FrameFields & {
 /** The interruption a block of generated code runs under: a snapshot's, its parked action owned by place. */
 export type BlockInterruption = TimerInterruptionOf<InterruptibleActionOf<PlaceOwner>>;
 
-/** The blocks running on `chain`, outermost first: at most a basic one and one of the higher level over it (#8508). */
-export function runningBlocks(chain: readonly ChainFrame[]): BlockFrame[] {
-  return chain.filter((frame) => frame.kind === "block");
-}
-
-/** The innermost block on `chain`, also while it called a function or a file, or `undefined` while no block runs. */
-export function innermostBlock(chain: readonly ChainFrame[]): BlockFrame | undefined {
-  return chain.findLast((frame) => frame.kind === "block");
-}
-
-/** The foreground actions the blocks running on `chain` interrupted, outermost first. */
-export function parkedActions(chain: readonly ChainFrame[]): InterruptibleActionOf<PlaceOwner>[] {
-  return runningBlocks(chain).flatMap(({ interruption }) => interruption.suspendedAction ?? []);
-}
-
-/** The permanent buttons whose blocks run on `chain`. */
-export function runningButtons(chain: readonly ChainFrame[]): number[] {
-  return runningBlocks(chain).flatMap(({ interruption }) =>
-    "buttonId" in interruption ? interruption.buttonId : [],
-  );
+/** The block frame on `chain`, which holds at most one, or `undefined` while no block runs. */
+export function runningBlock(chain: readonly ChainFrame[]): BlockFrame | undefined {
+  for (const frame of chain) if (frame.kind === "block") return frame;
+  return undefined;
 }
 
 interface FrameFields {

@@ -1,7 +1,7 @@
 import type { SourceSpan } from "../../source.js";
 import { fault, internalFault } from "../errors.js";
 import {
-  type ParkedActions,
+  type ActionKind,
   assertCounterCanAdvance,
   assertEventSequenceCapacity,
   owedCompletionEvents,
@@ -40,7 +40,7 @@ export interface ButtonCreation<A extends PermanentButtonAction> {
  * The request of a shown button from its checked `text`, for any session: the action numbers (`TSR051`), the
  * button numbers (`TSR101`) and the room for its request, its removal and the other active actions' completions
  * (`TSR051`), each at `span`; then who shows it, the background work and its `actionRequested` event. `parked` is the
- * actions the running blocks interrupted, whose completion events stay reserved. It returns the action.
+ * action a running block interrupted, whose completion events stay reserved. It returns the action.
  */
 export function buttonRequest<
   S extends ButtonRemovalState & Pick<RuntimeSnapshot, "nextActionId" | "nextPermanentButtonId">,
@@ -51,7 +51,7 @@ export function buttonRequest<
   owningInstruction: number,
   span: SourceSpan,
   events: { push(event: ButtonRequestedEvent<ButtonActionIn<S>>): void },
-  parked: ParkedActions,
+  parked: ActionKind,
 ): ButtonActionIn<S> {
   if (
     !Number.isSafeInteger(snapshot.nextActionId) ||

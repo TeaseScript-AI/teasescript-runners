@@ -177,8 +177,6 @@ export interface GeneratedBuild<Library> {
   readonly functions: ReadonlyMap<number, FunctionRegion>;
   /** The blocks' regions, by their handler's plan function ID: each entered at `2e`, `e` its entry instruction. */
   readonly blocks: ReadonlyMap<number, BlockRegion>;
-  /** The blocks of the higher level, by their handler's plan function ID (`CompiledFunctionDefinition.higherLevel`). */
-  readonly higherBlocks: ReadonlySet<number>;
   /** The author calls by their call place `2i` (`callSlots`). */
   readonly calls: ReadonlyMap<ResumePlace, CallSlot>;
   /** The plan's resume rows. */
@@ -444,9 +442,6 @@ export function loadBuild<Library>(
     roots,
     functions,
     blocks,
-    higherBlocks: new Set(
-      plan.functions.flatMap(({ id, higherLevel }) => (higherLevel === true ? id : [])),
-    ),
     calls,
     rows,
     unstoredHandles,

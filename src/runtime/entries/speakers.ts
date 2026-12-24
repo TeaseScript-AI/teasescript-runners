@@ -87,7 +87,7 @@ export interface DeclareSpeakerConstant {
 export function speakerEntries<S extends EntryState<S>>(state: SessionState<S>): SpeakerEntries {
   // A warning's sequence leaves room for the completions of the actions of the state it is taken from.
   const owed = (snapshot: S) =>
-    owedCompletionEvents(snapshot, state.execution.parkedActions(snapshot));
+    owedCompletionEvents(snapshot, state.execution.parkedAction(snapshot));
   return {
     declareSpeaker: ({ name, properties }, place, values) =>
       atPlace(state, place, () => {

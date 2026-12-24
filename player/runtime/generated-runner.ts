@@ -202,7 +202,7 @@ class GeneratedPlayerRunner {
     );
   }
 
-  /** Where the session stands, with the actions its running blocks suspended. */
+  /** Where the session stands, with the action a running block suspended. */
   view(): PlayerRunnerView {
     return this.#session.view();
   }
