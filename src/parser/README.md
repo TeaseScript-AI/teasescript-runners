@@ -16,6 +16,7 @@ of `src/ast.ts`, with the parser's diagnostics.
   - `control-flow.ts`, `declarations.ts`: statements.
   - `blocks.ts`: where a statement block starts and ends after a mistake, and what the error says there. Where the
     braces leave open which block lacks its `}`, `parse` lets the indentation name it, in the words of the result alone.
+  - `bracket-recovery.ts`: where a bracket goes on after an error inside it, and whether it is closed at all.
   - `literals.ts`, `types.ts`, `units.ts`: expressions.
   - `statement-end.ts`: how such a line is written, where it goes on after its statement or before the `{` of a block,
     or where no statement starts with its first word: one table, whose rows each give one of its fixed sentences. The

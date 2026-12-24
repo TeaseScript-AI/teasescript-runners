@@ -18,6 +18,7 @@ import type { SourceSpan } from "../source.js";
 import { TokenKind, type Token } from "../token.js";
 import type { Parser } from "../parser.js";
 import { findBlock, type AtFollower } from "./blocks.js";
+import { skipPastCloser } from "./bracket-recovery.js";
 import { parserDiagnosticCode } from "./diagnostic-codes.js";
 import { EQUALS_FOR_COLON } from "./name-and-value.js";
 import { copySpan, isExpressionStart, isWord, spanFrom } from "./tokens.js";
@@ -183,6 +184,7 @@ function* parseNamedMedia(
   media: MediaKind,
 ): ParseTask<MediaParts | null> {
   const left = parser.advance();
+  const opener = parser.current - 1;
   const values: Partial<Record<(typeof MEDIA_ARGUMENTS)[number], Expression>> = {};
   let repeat: MediaRepeat | null = null;
   let async = false;
@@ -271,8 +273,12 @@ function* parseNamedMedia(
       parserDiagnosticCode.expectedDelimiter,
       `Expected ')' after the ${command.lexeme} arguments.`,
     );
-    parser.synchronizeStatement(true);
-    return null;
+    // Past the ')', the block after it is still read.
+    if (!skipPastCloser(parser, opener)) {
+      parser.synchronizeStatement(true);
+      return null;
+    }
+    valid = false;
   }
   const right = parser.previous();
   parser.recordCommand(command, right.span.end.offset, true);
