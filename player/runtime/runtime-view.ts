@@ -329,10 +329,7 @@ export function playerRuntimeWaits(
  * reported progress, which the Playroom's media device measures and asks an observation for.
  */
 function timedDeadlines(
-  state: Pick<
-    PlayerRunnerView,
-    "status" | "foregroundAction" | "backgroundActions" | "queuedBlocks" | "suspendedAtMs"
-  >,
+  state: Pick<PlayerRunnerView, "status" | "foregroundAction" | "backgroundActions">,
   counts: (work: RuntimeTimedWork) => boolean,
 ): number[] {
   const deadlines: number[] = [];
@@ -558,8 +555,6 @@ export function nextPlayerRuntimeCatchUpStepMs(
     | "status"
     | "foregroundAction"
     | "backgroundActions"
-    | "queuedBlocks"
-    | "suspendedAtMs"
     | "randomDraw"
     | "currentSessionTimeMs"
     | "observedSessionTimeMs"
