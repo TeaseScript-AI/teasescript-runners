@@ -236,15 +236,6 @@
 /* Keeping the wrapper out of the descendant rule above avoids the whole-page restyle seen in Chrome on taps (#1801);
    the closed layer and its descendants are covered there. */
 [data-reka-popper-content-wrapper]:has(> [data-dismissable-layer][data-state="closed"]) { pointer-events: none !important; }
-/* With reduced motion every layer and overlay shows, takes a new size and leaves at once, and the toasts' list, which
-   Sonner's own rule leaves out, takes its place at once (#7898). Reka removes a closed layer that has no exit animation
-   in the same turn. */
-@media (prefers-reduced-motion: reduce) {
-  [data-dismissable-layer], [data-slot="dialog-overlay"], [data-slot="sheet-overlay"], .player-toasts [data-sonner-toaster] {
-    animation: none;
-    transition: none;
-  }
-}
 :root[data-player-theme] :is(button, textarea, input, select):disabled {
   color: var(--theme-text-disabled);
   background: var(--theme-surface-disabled);
@@ -285,9 +276,8 @@
 }
 
 /* Magnified by a pinch, the page is larger than the screen: a scroll area at its end hands the finger's movement on to
-   the page, or one that fills the screen would keep the player from the rest of it (#7853). In a room that page is the
-   parent's (#7997). */
-:root:is([data-player-magnified], [data-parent-magnified]) :is(.transcript-scroll, .player-notification-list, [data-reka-scroll-area-viewport]) {
+   the page, or one that fills the screen would keep the player from the rest of it (#7853). */
+:root[data-player-magnified] :is(.transcript-scroll, .player-notification-list, [data-reka-scroll-area-viewport]) {
   overscroll-behavior: auto;
 }
 

@@ -211,8 +211,9 @@ smoke does not predetermine that later tooling decision.
 
 ## The Worker activation gate kit
 
-`tools/player-gate/` measured what the Playroom's engine costs in its Worker. The gate is decided: the engine runs in its
-Worker, and #2410's description has the figures. The kit still runs its scenarios in real browsers and on the Pixel 4a,
-outside CI, never with a threshold; it changes no product file. Its README
-([`tools/player-gate/README.md`](../../tools/player-gate/README.md)) has what it measures, what passes a sample, the
-files and how to run it.
+`tools/player-gate/` measures what the Worker activation gate's cost report needs to decide whether the Playroom's engine moves into its
+Worker: real browsers and the Pixel 4a, outside CI, never a threshold; it changes no product file. Every value a cell
+reports derives from records that passed the kit's shared validation: each row is parsed once against its scenario's
+closed shape, and the derivations read only those validated copies; every cell is `measured, validated`. The headline, the summary and the R0 comparison hold timings and
+pass/fail only. The kit's README ([`tools/player-gate/README.md`](../../tools/player-gate/README.md)) has what the
+validation covers and what it leaves to review, what the kit measures, the files and how to run R0.

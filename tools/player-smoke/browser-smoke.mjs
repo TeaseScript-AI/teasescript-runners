@@ -13,7 +13,6 @@ import {
   CLOSING_LAYER_FILES,
 } from "./scenarios/closing-layers.mjs";
 import { pressBehindScenario } from "./scenarios/press-behind.mjs";
-import { reducedMotionScenario } from "./scenarios/reduced-motion.mjs";
 import { debugMenuOffScenario, debugRoomScenario } from "./scenarios/debug-room.mjs";
 import { debugRecordingScenario } from "./scenarios/debug-recording.mjs";
 import { debugRecoveryScenario } from "./scenarios/debug-recovery.mjs";
@@ -359,15 +358,6 @@ async function main() {
           },
         ],
         ["pressBehind", () => pressBehindScenario(origin, debugPort)],
-        [
-          "reducedMotion",
-          () =>
-            withPackageCopy(
-              "rewind-stage",
-              (copy) => reducedMotionScenario(cdp, copy),
-              CLOSING_LAYER_FILES,
-            ),
-        ],
         [
           "recordingSpace",
           () =>

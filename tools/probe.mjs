@@ -60,9 +60,9 @@
 // --compare-route --judge judges two --route outputs of one case file, base and head, against one such file and prints
 // per case and mode each side's verdict, the misses the head inherits apart from those it makes
 // (`probe/judge-join.mjs`' header), with --by-case one line per case; it needs no build.
-// --syntax reads each case of a --route case file (--cases) through the parser and the name pass, loaded from the
-// source with no build, so it runs on the LXC before a queue job, and names each case's syntax errors and TSV001, a
-// name protected or already in use, as a parameter named like a global (`probe/syntax.mjs`' header); it checks no types.
+// --syntax reads each case of a --route case file (--cases) through the parser alone, loaded from the source with no
+// build, so it runs on the LXC before a queue job, and names each case's syntax diagnostics (`probe/syntax.mjs`'
+// header); it checks no names and no types.
 // --matrix lays a --route output out by its case file's (--cases) named axes, a row per value of the ROWS axes and a
 // column per value of the COLUMNS axes, a short code per case and mode in each cell, and names with its code each case
 // it leaves out for lacking an axis (`probe/matrix.mjs`' header); it needs no build.
@@ -116,8 +116,8 @@
 // usage, or a file unreadable or of another form.
 // With --compare-route --judge: 0 when no case and mode is newly missed or newly wrong and each is judged at both, 1
 // otherwise or when an expected case has no record, 2 usage, or a file unreadable or of another form.
-// With --syntax: 0 when no case has a syntax error or TSV001, 1 when one has, 2 usage, or a case file unreadable or of
-// another form.
+// With --syntax: 0 when no case has a syntax error, 1 when one has, 2 usage, or a case file unreadable or of another
+// form.
 // With --promises (whether each check and its warning have each other: `probe/promises/command.mjs`' header): 0 once
 // printed, whatever breaks; 2 usage, or a sources file unreadable or of another form.
 // With --matrix: 0 once printed, whatever the output holds; 2 usage, a file unreadable or of another form, or two

@@ -308,7 +308,7 @@ let insetChanged = false;
 // content of its text (`data-row-anchor`), or of its top where it was not drawn. The first still drawn keeps its text.
 let anchors: { readonly key: string; readonly top: number; readonly text: boolean }[] = [];
 // A scroll key's move under way: `step` px from row `position`'s top plus `within`, as far as the view reaches; `asked`
-// is the offset last asked of the browser. With no row there, `key` is null and the origin the list's top.
+// is the offset last asked of the browser's smooth scroll. With no row there, `key` is null and the origin the list's top.
 let keyMove: {
   position: number;
   key: string | null;
@@ -381,10 +381,8 @@ function keyDestination(move: NonNullable<typeof keyMove>) {
 }
 function askKeyMove(move: NonNullable<typeof keyMove>) {
   move.asked = keyDestination(move);
-  // The browser's own smooth scroll, as a key's move is where the conversation leaves keys to the browser; at once for
-  // a player who asked for reduced motion (#8476).
-  const behavior = reducedMotion.value === "reduce" ? "instant" : "smooth";
-  scrollElement.value?.scrollTo({ top: move.asked, behavior });
+  // The browser's own smooth scroll, as a key's move is where the conversation leaves keys to the browser.
+  scrollElement.value?.scrollTo({ top: move.asked, behavior: "smooth" });
 }
 /** Puts the view at `top` as the player's own travel, which the next report judges: Home, a key's move landed. */
 function travel(top: number) {
@@ -1258,16 +1256,6 @@ defineExpose({ focusConversation });
 }
 .transcript-scroll::-webkit-scrollbar {
   display: none;
-}
-/* On a phone the view is of whole pixels, as `place` counts it: a broken height leaves a sliver at the end that takes
-   each finger from a magnified page (#7997). Under two screen pixels to a CSS pixel one of them can count as the
-   player's own travel and stop the following (`STILL`, #8120), so a desktop or tablet of such a scale keeps 100%, as
-   does a browser whose `round()` takes no percentage beside a length (before Chrome 125, Safari 17.2, Firefox 118;
-   MDN's data). */
-@media (pointer: coarse) and (min-resolution: 2dppx) {
-  .transcript-scroll {
-    max-height: round(down, 100%, 1px);
-  }
 }
 .transcript-lead {
   /* The view's height, rounded as the view's own `clientHeight` is. */

@@ -39,108 +39,6 @@ const HALLWAY = (entry, room = "normal") =>
 /** The open Restart question's title, as its dialog is named. */
 const RESTART_TITLE = `document.getElementById(document.querySelector('[data-restart-confirm]').getAttribute('aria-labelledby')).textContent.trim()`;
 
-const CONVERSATION = "document.querySelector('.transcript-scroll')";
-
-/**
- * A finger in a room (#7997): one that slips up at the newest message and turns scrolls the conversation back. While a
- * pinch magnifies the parent's page, which the room hears from it, a finger moves that page.
- */
-async function fingersInRoom(cdp, frame, contained) {
-  await cdp.call("Emulation.setDeviceMetricsOverride", {
-    width: 1440,
-    height: 900,
-    deviceScaleFactor: 2,
-    mobile: true,
-  });
-  await cdp.call("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
-  // Which touches land on the conversation: a finger that misses it proves nothing about it.
-  await inFrame(
-    cdp,
-    frame,
-    `void addEventListener("touchstart", ({ target }) => (window.__onConversation = ${CONVERSATION}.contains(target)), { capture: true, passive: true })`,
-  );
-  /** One finger from the shown middle of the conversation through `turns`, each a distance in CSS px of the shown part. */
-  const finger = async (...turns) => {
-    await inFrame(
-      cdp,
-      frame,
-      `void ((${CONVERSATION}.scrollTop = 1e6), (window.__onConversation = false))`,
-    );
-    await delay(300);
-    const { top, bottom } = await inFrame(
-      cdp,
-      frame,
-      `(({ top, bottom }) => ({ top, bottom }))(${CONVERSATION}.getBoundingClientRect())`,
-    );
-    const shown = await evaluate(
-      cdp,
-      "const v = visualViewport; return { from: v.offsetTop, to: v.offsetTop + v.height, x: v.width / 2 };",
-    );
-    let y = (Math.max(top, shown.from) + Math.min(bottom, shown.to)) / 2 - shown.from;
-    const touch = (type, touchPoints) =>
-      cdp.call("Input.dispatchTouchEvent", { type, touchPoints });
-    await touch("touchStart", [{ x: shown.x, y }]);
-    if (!(await inFrame(cdp, frame, "window.__onConversation")))
-      throw new Error(`A finger at ${Math.round(y)} px did not start on the conversation`);
-    for (const turn of turns)
-      for (let step = 0; step < 10; step += 1) {
-        y += turn / 10;
-        await touch("touchMove", [{ x: shown.x, y }]);
-        await delay(16);
-      }
-    await touch("touchEnd", []);
-    await delay(300);
-  };
-  const back = () =>
-    inFrame(
-      cdp,
-      frame,
-      `(({ scrollHeight, clientHeight, scrollTop }) => scrollHeight - clientHeight - scrollTop)(${CONVERSATION})`,
-    );
-  const pinched = async (scale) => {
-    await cdp.call("Emulation.setPageScaleFactor", { pageScaleFactor: scale });
-    await waitInFrame(
-      cdp,
-      frame,
-      `document.documentElement.hasAttribute("data-parent-magnified") === ${scale > 1}`,
-    );
-  };
-  const turned = async (state) => {
-    await finger(-30, 150);
-    const read = await back();
-    if (read < 60) throw new Error(`${state}, a finger that turned scrolled back ${read} px`);
-  };
-  // A phone of a broken density gives the room a broken width, of which the browser reports the whole pixels (#8177);
-  // here a zoom of its frame does.
-  await evaluate(cdp, "document.querySelector('iframe').style.zoom = '1.05'");
-  await delay(300);
-  assertEqual(
-    await inFrame(
-      cdp,
-      frame,
-      `[document.documentElement.getBoundingClientRect().width - visualViewport.width > 0.3, document.documentElement.hasAttribute("data-player-magnified")].join()`,
-    ),
-    "true,false",
-    "A room of a broken width counts as magnified",
-  );
-  await turned("In a fresh room of a broken width");
-  await evaluate(cdp, "document.querySelector('iframe').style.zoom = ''");
-  // At 1.4 the shown part still reaches into the conversation.
-  await pinched(1.4);
-  assertEqual(await contained(), "contain|auto|auto", "The magnified room keeps the finger");
-  const from = await evaluate(cdp, "return visualViewport.offsetTop");
-  await finger(-150);
-  // After a pull back and a jump to the end the first finger can move nothing (#8173).
-  await finger(-150);
-  const moved = (await evaluate(cdp, "return visualViewport.offsetTop")) - from;
-  if (moved < 40)
-    throw new Error(`Two fingers moved the page around the magnified room ${moved} px`);
-  await pinched(1);
-  assertEqual(await contained(), "contain|contain|contain", "The room at its own size again");
-  await turned("After the pinch back");
-  await cdp.call("Emulation.setTouchEmulationEnabled", { enabled: false });
-}
-
 /**
  * The hallway's Start enters the room, whose session and saved value the parent keeps; Export shows the saved data on
  * the parent's page; Continue goes on after a reload and the sidebar's Exit; the end's Exit returns to Start, no room.
@@ -182,15 +80,6 @@ export async function hostedPlayroomScenario(cdp) {
     await waitFor(cdp, `!document.querySelector('[data-saved-data-export]')`, 8_000, "Export open");
     await evaluate(cdp, `document.querySelector('.hallway-saved summary').click()`);
     assertEqual(firstChange(firstLook, await look()), null, "A dialog changed the hallway's look");
-    // At a phone's density, which an emulated page takes into its styles only as it loads.
-    await cdp.call("Emulation.setDeviceMetricsOverride", {
-      width: 1440,
-      height: 900,
-      deviceScaleFactor: 2,
-      mobile: false,
-    });
-    // Pinched in the hallway already: the room hears it at its welcome (#7997).
-    await cdp.call("Emulation.setPageScaleFactor", { pageScaleFactor: 2 });
     let frame = await enter(cdp, "start");
     await waitInFrame(
       cdp,
@@ -208,43 +97,13 @@ export async function hostedPlayroomScenario(cdp) {
       '{"v":1,"value":1}',
       "The parent keeps the saved value",
     );
-    const magnified = `document.documentElement.hasAttribute("data-parent-magnified")`;
-    assertEqual(
-      [
-        await evaluate(cdp, "return visualViewport.scale"),
-        await inFrame(cdp, frame, magnified),
-      ].join(),
-      "2,true",
-      "A room entered from a magnified hallway does not know it",
-    );
-    await cdp.call("Emulation.setPageScaleFactor", { pageScaleFactor: 1 });
-    await waitInFrame(cdp, frame, `!${magnified}`);
     // A phone's pull to refresh, which this browser lacks, is off for the shown page only while a room stands (#7965).
-    const pulled = "getComputedStyle(document.documentElement).overscrollBehaviorY";
-    const contained = async () =>
-      [
-        await evaluate(cdp, `return ${pulled}`),
-        await inFrame(cdp, frame, pulled),
-        await inFrame(cdp, frame, `getComputedStyle(${CONVERSATION}).overscrollBehaviorY`),
-      ].join("|");
+    const pulled = `getComputedStyle(document.documentElement).overscrollBehaviorY`;
     assertEqual(
-      await contained(),
-      "contain|contain|contain",
-      "A finger moving down could load the page again in a room, or the conversation hands its scroll on",
+      [await evaluate(cdp, `return ${pulled}`), await inFrame(cdp, frame, pulled)].join("|"),
+      "contain|contain",
+      "A finger moving down could load the page again in a room",
     );
-    // With a mouse the conversation keeps its own height, also at a density where a phone's is rounded (#7997,
-    // `soft-keyboard.mjs`).
-    assertEqual(
-      await inFrame(
-        cdp,
-        frame,
-        "[devicePixelRatio, getComputedStyle(document.querySelector('.transcript-scroll')).maxHeight].join()",
-      ),
-      "2,none",
-      "With a mouse the conversation's height is rounded",
-    );
-    await fingersInRoom(cdp, frame, contained);
-    await setViewport(cdp, 1440, 900);
 
     // Export on the parent's page, as text, from the room's Settings; Escape closes it and Export has focus again.
     await inFrame(cdp, frame, `document.querySelector('[data-settings-trigger]').click()`);

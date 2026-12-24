@@ -127,8 +127,7 @@ Standard keyboard behavior is:
   no key scrolls the conversation. Home and End go to the first and the latest message, also with Shift or Ctrl. With
   Alt or Meta, as with every other of these keys and a modifier, the conversation leaves the key to its target or the
   browser, Shift+Space on the conversation excepted. The other keys scroll by the browser's smooth scrolling, which finishes at once when the conversation or
-  the layout changes during it; with a reduced-motion preference they move the conversation at once. Taps and touch
-  scrolling behave as before;
+  the layout changes during it. Taps and touch scrolling behave as before;
 - a future user preference may invert or otherwise refine that choice;
 - whitespace-only ordinary submissions are rejected;
 - the maintained default hint is `Type your response…` when an interaction does not provide its own hint. An explicit
@@ -326,8 +325,8 @@ default, never the address, which may be meant as a surprise; the composer takes
 button instead of the composer, and the player's click opens the tab and lets the script go on. A request that a reload,
 a restore, Debug's rewind, or its Return brought back always shows the button, also when turning Debug off reinstates
 its session: the Playroom never opens an address by itself. The tab starts blank and loses its opener before it loads the
-address, so the page there cannot reach the Playroom, and the browser sends it no referrer, as for a link in the
-conversation. Neither the address nor the button enters the transcript.
+address, so the page there cannot reach the Playroom; the browser sends it at most the Playroom's origin as referrer.
+Neither the address nor the button enters the transcript.
 
 `askForm` presents one group of controls after the latest message that stays in place while the player edits it, named
 by the form's accessible name. Its field buttons wrap in authored order, and the submit button and the cancel button of

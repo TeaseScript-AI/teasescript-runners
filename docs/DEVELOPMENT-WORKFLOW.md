@@ -51,9 +51,9 @@ default drops stored extra fields and fails on a missing one", not "Today's type
 default so that stored extra properties fail and a missing field is not repaired". Create an issue with
 `node tools/issues/create-issue.mjs` (`--help`): it refuses a title with a prefix or an issue without an area label
 or `--met-by` (who can meet the problem), writes the chosen form's headings, and can put the issue on a milestone.
-Comment on, replace the body of, put on a milestone, close or reopen an issue or pull request, or retitle an issue,
-with `node tools/issues/write-issue.mjs` (`--help`). The forge shows a single newline in issue and pull-request text as
-a line break, so write each paragraph on one line. Change labels only when the state changes.
+Comment on, replace the body of, close or reopen an issue or pull request, or retitle an issue, with
+`node tools/issues/write-issue.mjs` (`--help`). The forge shows a single newline in issue and pull-request text as a
+line break, so write each paragraph on one line. Change labels only when the state changes.
 
 Before implementation, the issue states the problem or goal, evidence, scope and exclusions, and acceptance criteria,
 which state the outcome the change is for as whoever relies on it meets it, such as a player, a creator, the next
@@ -701,8 +701,7 @@ The merge checklist:
    the prototype review's and the design rounds' reports stand beside the page.
 5. The evidence manifest verifies, where the route has evidence beyond CI, and READY of a change to
    `src/type-inference/core/**` carries the whole frozen survey, unless `tools/same-code.mjs` shows each of its files
-   there changed in spacing and plain comments only, or it touches only `core/messages/` and its list's top carries the
-   survey ([`TESTING.md`](TESTING.md#frozen-retained-state)).
+   there changed in spacing and plain comments only ([`TESTING.md`](TESTING.md#frozen-retained-state)).
 6. The complete-diff review and the pattern scan pass.
 7. No owner hold is open: no `owner: blocking` label on the issue or the pull request, and no owner comment on the
    pull request asking to hold.
@@ -784,12 +783,6 @@ pnpm install --frozen-lockfile
 pnpm run check
 git diff --check
 ```
-
-`pnpm run check` is the whole suite. It runs once for a change, in the CI run of the landing the change is part of
-([Merge](#merge), point 3). Before READY a builder runs `check-changed --quick` and the tests it names for what the
-change touches. A whole suite before the landing is for a change whose risk those tests cannot show; it then runs once,
-at the head READY names, and READY says why. The reason is the owner's: computing is not spent on a run that tells
-nothing new (2026-12-24).
 
 The repository installs with pnpm, at the version `package.json`'s `packageManager` names, from `pnpm-lock.yaml`
 (#2638): one store holds each package once for every worktree (`pnpm-workspace.yaml` turns on its global virtual store),

@@ -1,8 +1,8 @@
-// A sample's times, derived from the probe's records (`probe.mjs`). Every time is on the page clock, in ms from the
+// The report's fields, derived from the probe's records (`probe.mjs`). Every time is on the page clock, in ms from the
 // page's time origin; a "frame" is the `requestAnimationFrame` callback after an event, a frame-callback bound, not a
-// display time. A value that may truly be absent is read with `nullable` and every interval with `span`
-// (`evidence.mjs`), which throws where an end is missing or lies before the start.
-import { nullable, span } from "./evidence.mjs";
+// display time. The derivations read records through the strict reader (`evidence.mjs`): a missing required value
+// throws, a value that may truly be absent is read with `nullable`, and every interval is a `span`.
+import { crossClock, nullable, span } from "./evidence.mjs";
 
 /** Whether `state` shows a control the player can answer now, as `hasEnabledControl` (`player.mjs`) reads it. */
 function answerable(state) {
@@ -246,7 +246,7 @@ export function workerStart(gate) {
   };
 }
 
-/** Each request in `log` (the instrumented variant's): its op and when its reply came, `null` until then. */
+/** Each request in `log` (the instrumented variant's) with its reply: op, ID, post and reply times, round trip. */
 export function requestsOf(log) {
   // A message outside a request (the Worker's `ready`, a delivery) has no ID: it may truly be absent.
   const replies = new Map(
@@ -258,13 +258,46 @@ export function requestsOf(log) {
     .filter((entry) => entry.dir === "post" && nullable(entry, "id") !== null)
     .map((post) => {
       const reply = replies.get(post.id) ?? null;
-      const op = nullable(post, "op");
-      if (reply !== null) span(post.at, reply.at, `${op}'s round trip`);
-      return { op, replyAt: reply === null ? null : reply.at };
+      return {
+        op: nullable(post, "op"),
+        id: post.id,
+        postAt: post.at,
+        postMs: post.postMs,
+        replyAt: reply === null ? null : reply.at,
+        rttMs:
+          reply === null ? null : span(post.at, reply.at, `${nullable(post, "op")}'s round trip`),
+        replySize: reply === null ? null : nullable(reply, "size"),
+      };
     });
 }
 
-/** The median and range of `values`. */
+/** The engine Worker's handling and the delivery latency per request, from its injected log and the page's posts. */
+export function workerSideOf(workerLog, requests, timeOrigin) {
+  // A scenario's live call has no log on a page without an engine Worker.
+  if (workerLog === null) return null;
+  return requests.map((request) => {
+    const receipt = workerLog.find(
+      (entry) => entry.dir === "request" && nullable(entry, "id") === request.id,
+    );
+    const reply = workerLog.find(
+      (entry) => entry.dir === "reply" && nullable(entry, "id") === request.id,
+    );
+    return {
+      op: request.op,
+      id: request.id,
+      deliveryMs:
+        receipt === undefined
+          ? null
+          : crossClock(timeOrigin + request.postAt, receipt.at, `${request.op}'s delivery`),
+      handlingMs:
+        receipt === undefined || reply === undefined
+          ? null
+          : span(receipt.at, reply.at, `${request.op}'s handling in the Worker`),
+    };
+  });
+}
+
+/** The median and range of `values`, the report's form for each cell. */
 export function summarize(values) {
   const sorted = values
     .filter((value) => typeof value === "number" && Number.isFinite(value))
