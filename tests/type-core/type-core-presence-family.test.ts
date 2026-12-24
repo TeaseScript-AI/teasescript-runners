@@ -229,7 +229,7 @@ const ROUTES: Record<ValueRoute, true> = {
 /** The routes no form plays, each with why: a source that brings records by it is refused today (ruling 88161). */
 const UNPLAYED: Readonly<Partial<Record<ValueRoute, string>>> = {
   choice: "an ask's option values as a default: TSC014 `this operand`, #5691",
-  speaker: "a store into a speaker's own property: TSC014, #2819",
+  speaker: "a store into the player's own property: TSC014, #2819",
 };
 
 /** What stands at `n` of the default's records: the two records at depth 1 or 2 (`null`: no row there). */

@@ -191,14 +191,13 @@ test("nested compact choices report missing options once per affected invocation
   );
 });
 
-// Parenthesized button and choice spellings remain outside the implemented forms and must not silently receive compact
-// semantics: a compact form whose payload is the parenthesized text, grouped or unwrapped, would decide their mapping.
-// The basic asks have their own parenthesized form (tests/player/parenthesized-asks.test.ts).
-test("a parenthesized button or choice spelling is never silently given compact semantics", () => {
-  // The statement and expression commands each have one parenthesis check before and after `as speaker`.
+// The parenthesized choice spelling remains outside the implemented forms and must not silently receive compact
+// semantics: a compact form whose payload is the parenthesized text, grouped or unwrapped, would decide its mapping.
+// The basic asks and showButton have their own parenthesized form (tests/player/parenthesized-asks.test.ts and
+// tests/player/parenthesized-show-button.test.ts).
+test("a parenthesized choice spelling is never silently given compact semantics", () => {
+  // The expression command has one parenthesis check before and after `as speaker`.
   for (const source of [
-    'showButton("Continue")',
-    'showButton as mistress ("Continue")',
     'let answer = askChoice("Yes", "No")',
     'let answer = askChoice as mistress ("Yes", "No")',
   ]) {
@@ -206,7 +205,6 @@ test("a parenthesized button or choice spelling is never silently given compact 
     const opening = source.indexOf("(");
     const payloadEnd = source.lastIndexOf(")") + 1;
     const compactPayloads = parsed.program.statements.flatMap((statement) => {
-      if (statement.kind === "showButtonStatement") return [statement.label];
       if (
         statement.kind === "letStatement" &&
         statement.initializer.kind === "interactionExpression"
@@ -228,7 +226,7 @@ test("a parenthesized button or choice spelling is never silently given compact 
     assert.equal(parsed.program.statements.at(-1)?.kind, "sayStatement", source);
   }
 
-  // The comma after the button text is reserved for `background:`; another trailing argument is
+  // The comma after the button text is reserved for the button's named options; another trailing argument is
   // diagnosed at the separator rather than dropped.
   const extra = 'showButton "Continue", "Extra"';
   const parsed = parse(`${extra}\nsay "recovered"`);

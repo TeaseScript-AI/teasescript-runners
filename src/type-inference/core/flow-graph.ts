@@ -176,6 +176,8 @@ export class FlowGraphBuilder {
   /** Where each statement of a statement list stands in its region's flow (see `FlowGraph.placeOf`). */
   public readonly places = new Map<string, FlowNode | null>();
   public readonly loopBindings = new Map<string, BuildNode>();
+  public readonly targetNodes = new Map<string, BuildNode>();
+  readonly #messageStarts = new Map<string, FlowNode>();
   public readonly labels = new Map<string, BuildNode>();
   public readonly functions = new Map<string, FunctionRegion>();
   public readonly globalFunctions = new Map<string, FunctionRegion>();
@@ -279,6 +281,8 @@ export class FlowGraphBuilder {
     const startupNodes = this.#startupNodes;
     const places = this.places;
     const loopBindings = this.loopBindings;
+    const targetNodes = this.targetNodes;
+    const messageStarts = this.#messageStarts;
     const snapshots = this.#snapshotsOf();
     const valueDefaults = this.#valueDefaults;
     const deadEdges = this.deadEdges;
@@ -298,6 +302,7 @@ export class FlowGraphBuilder {
       orphans: builder.#orphans,
       listedTruths: builder.#listedTruths,
       admitted: builder.#admitted,
+      messageStarts: builder.#messageStarts,
       snapshots,
       outcomes: builder.#outcomes,
       endings,
@@ -346,9 +351,17 @@ export class FlowGraphBuilder {
       startupAt: (site) => startupNodes.get(siteKey(site.file, site.start, site.end)),
       placeOf: (site) => places.get(siteKey(site.file, site.start, site.end)),
       loopBindingAt: (site) => loopBindings.get(siteKey(site.file, site.start, site.end)),
+      listedTruth: (condition) => this.listedTruth(condition),
+      targetAt: (site) => targetNodes.get(siteKey(site.file, site.start, site.end)),
+      messageAt: (site) => messageStarts.get(siteKey(site.file, site.start, site.end)),
       snapshotOf: (node) => snapshots.get(node) ?? node,
       snapshotNeedsValue: (node) => valueDefaults.has(snapshots.get(node) ?? node),
     };
+  }
+
+  /** The message at `span` starts at `first`, the first node its operands made. */
+  public messageFrom(first: number, file: number, span: SourceSpan): void {
+    this.#messageStarts.set(siteKey(file, span.start.offset, span.end.offset), this.nodes[first]!);
   }
 
   /**

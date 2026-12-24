@@ -12,9 +12,10 @@
 import type { Expression } from "../../../ast.js";
 import { keepText, type WorkLedger } from "../budget.js";
 import { each, holds, sorted, steps } from "../charged-iteration.js";
-import type { Definition, Key } from "../definitions.js";
+import { keyPlace, type Definition, type Key } from "../definitions.js";
 import type { FlowNode, FlowRegion } from "../flow-graph.js";
 import type { SourceSite } from "../../graph.js";
+import type { AnalysisInput } from "../region/input.js";
 import type { Work } from "../solver.js";
 import { peel } from "./narrowings.js";
 import { RouteCandidates, type Candidate, type Candidates } from "./route-candidates.js";
@@ -117,7 +118,7 @@ export abstract class RouteEntries extends RouteCandidates {
     const { program, contract } = this.pass;
     if (node.expression === undefined || (yield* contract.refReceiver(key))) return null;
     const point = this.pointOf(node);
-    const name = rootName(node.expression, this.#work);
+    const name = rootName(program, key, node.expression);
     if (point === null || name === null) return null;
     const found = yield* this.entryRoute(key, name, point);
     if (found === null) return null;
@@ -805,9 +806,15 @@ function functionNames(regions: readonly FlowRegion[], work: WorkLedger): Readon
   return names;
 }
 
-/** The variable a stable path's read starts at, by its name (`RouteHolding` keys by name), or `null`. */
-export function rootName(expression: Expression, work: WorkLedger): string | null {
-  work.charge("exactQueries");
+/**
+ * The variable a stable path's read starts at, by its name (`RouteHolding` keys by name), or `null`: also for a
+ * speaker's field where the source reads a speaker as a value, which another variable may then name.
+ */
+export function rootName(program: AnalysisInput, key: Key, expression: Expression): string | null {
+  program.work.charge("exactQueries");
+  if (program.speakerValues && program.place(keyPlace(key)).kind.kind === "speakerProperty")
+    return null;
+  const { work } = program;
   let at = peel(expression, work);
   for (const _ of steps(work, "exactQueries", () => at.kind === "propertyAccessExpression"))
     if (at.kind === "propertyAccessExpression") at = peel(at.object, work);

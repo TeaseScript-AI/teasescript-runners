@@ -862,13 +862,6 @@
   ]
  },
  {
-  "name": "C UNTOLD | whole @assignmentStatement, of a parameter, the value identifier",
-  "source": "let x: integer = 1\nfunction put(v) {\n  timer async hidden 1 ms {\n    x = v\n    say \"REACHED\", instant\n  }\n  wait 5 ms\n}\nput(\"a\")\nsay \"after\", instant\nexit\n",
-  "finds": [
-   "4 C UNTOLD | whole @assignmentStatement, of a parameter, the value identifier"
-  ]
- },
- {
   "name": "C UNTOLD | whole @callExpression, the value identifier",
   "source": "function collect(rows) {\n  let xs = []\n  for row in rows { xs.add(row) }\n  say toJson(xs), instant\n}\ncollect([[1]])\ncollect([[\"a\"]])\ncollect([[1],[2.5]])\nexit",
   "globals": [

@@ -56,7 +56,7 @@ function result(
     formShapes: new Map(),
     ways: { paths: new Map(), operands: new Map(), cannotRun: new Set() },
     unreachable: new Set(),
-    speakerFlow: { reads: new Map(), stores: new Map() },
+    speakerFlow: { reads: new Map(), stores: new Map(), defaults: new Map() },
     storageTypes: [],
     known: () => undefined,
     coreChecks: NO_CORE_CHECKS,
@@ -149,7 +149,7 @@ test("a diagnostic or a refusal keeps the base's answer, in some outputs the sen
     publish(BASE, answered(output([], [inside]), output([], [inside])), never).kind,
     "base",
   );
-  const refusal = { what: "a refusal", start: 0, end: 4 };
+  const refusal = { start: 0, end: 4 };
   assert.equal(publish(BASE, answered(output([], [], [refusal]), output()), never).kind, "differs");
   assert.equal(
     publish(BASE, answered(output([], [], [{ ...refusal, start: LENGTH + 1 }])), never).kind,
@@ -160,6 +160,19 @@ test("a diagnostic or a refusal keeps the base's answer, in some outputs the sen
     publish(BASE, answered(output([], [warning(LENGTH + 1, LENGTH + 2)])), never).kind,
     "lifted",
   );
+});
+
+test("a diagnostic's words are neither read nor charged", () => {
+  const said = (message: string): Diagnostic =>
+    createDiagnostic(DiagnosticSeverity.Error, "TSV043", message, at(0, 4));
+  const published = (one: string, other: string): readonly [string, number] => {
+    const work = ledgerFor(0);
+    const outputs = answered(output([], [said(one)]), output([], [said(other)]));
+    return [publishInvocations(BASE, outputs, never, work).kind, work.total];
+  };
+  const short = published("Short.", "Short.");
+  assert.equal(short[0], "base");
+  assert.deepEqual(published("Short.", "A sentence that names code elsewhere."), short);
 });
 
 test("the base's diagnostics inside the declaration go only where a lifted refusal refused each", () => {

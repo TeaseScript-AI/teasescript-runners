@@ -569,14 +569,6 @@ test("a speaker's list shifted through another name of the speaker is used at th
       'say "${vera.items[0].value} ${vera.items[1].value}"',
       "exit",
     ].join("\n"),
-    undefined,
-    [
-      ...Array.from({ length: 7 }, () => "TSV043"),
-      "TSV042",
-      ...Array.from({ length: 3 }, () => "TSV043"),
-      "TSV042",
-      "TSV043",
-    ],
   );
 
   assert.deepEqual(result.said, ["1 9"]);

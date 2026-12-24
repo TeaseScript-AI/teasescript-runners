@@ -53,6 +53,8 @@ test("a graph that rules out the way a condition of literals or a switch name ta
   const named = (name: string) => FLOW_PROGRAMS.find((program) => program.name === name)!;
   for (const [program, runs, onPlan] of [
     [named("may-run-literal-comparison"), "D", true],
+    [named("may-run-lazy-operand"), "C", true],
+    [named("may-run-lazy-operand"), "E", true],
     [named("may-run-switches"), "G", true],
     [named("may-run-switch-statement"), "C", true],
     [{ name: "a join of texts", files: texts }, "B", false],

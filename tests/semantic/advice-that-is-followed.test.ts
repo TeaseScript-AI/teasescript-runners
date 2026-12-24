@@ -23,29 +23,36 @@ function compiles(source: string): void {
   assert.notEqual(result.plan, null, source);
 }
 
+/** That `line`, whose storage key `key` has no quotes, is told so. */
+function toldOfQuotes(line: string, key: string): void {
+  const [speaker, name] = key.split(".");
+  assert.deepEqual(
+    messages(`speaker anna { }\n${line}\nexit`, "TSV043").filter((text) => text.includes("key")),
+    [
+      `This storage key has no quotes, so it reads the property '${name}' of speaker '${speaker}', which has no value here. A key is text. A fixed name stands in quotes, as in 'save points as "score"'. For a key that changes, use a value that holds text before this line.`,
+    ],
+    line,
+  );
+}
+
 test("a storage key without quotes is told that it reads a property, and what a key is", () => {
   for (const [line, key] of [
     ["save 1 as player.score", "player.score"],
     ["save 1 as (player.score)", "player.score"],
     ['save "Al" as player.firstName', "player.firstName"],
     ["save 1 as player.score.week", "player.score"],
-    ["save 1 as anna.mood", "anna.mood"],
-    ['say as anna "${load(speaker.mood, default: "none")}"', "anna.mood"],
     ["delete player.score", "player.score"],
     ["let s = load player.score, default: 0", "player.score"],
     ['let s = load player.score, default: askInteger "Score?"', "player.score"],
-  ] as const) {
-    const [speaker, name] = key.split(".");
-    assert.deepEqual(
-      messages(`speaker anna { }\n${line}\nexit`, "TSV043").filter((text) => text.includes("key")),
-      [
-        `This storage key has no quotes, so it reads the property '${name}' of speaker '${speaker}', which has no value here. A key is text. A fixed name stands in quotes, as in 'save points as "score"'. For a key that changes, use a value that holds text before this line.`,
-      ],
-      line,
-    );
-  }
+  ] as const)
+    toldOfQuotes(line, key);
   compiles('let points = 1\nsave points as "score"\nexit');
   compiles('let slot = "week 1"\nsave 1 as slot\nexit');
+});
+
+test("a storage key without quotes that begins with a declared speaker is told the same", () => {
+  toldOfQuotes("save 1 as anna.mood", "anna.mood");
+  toldOfQuotes('say as anna "${load(speaker.mood, default: "none")}"', "anna.mood");
 });
 
 test("a speaker's property that is no whole storage key, or is given later, keeps the advice to give it earlier", () => {
@@ -67,13 +74,14 @@ test("a global that cannot start with its value is told what its start value mus
   const suits =
     "Give 'g' a start value that suits every place that reads it before its new value comes.";
   const later =
-    "it with that value, as in 'global score = 0', and assign the new value on a later line, as in 'score = points'. Null suits only where the type allows it and those places handle null.";
+    "it with that value, as in 'global score = 0', and assign the new value on a later line, as in 'score = points'. A value that is chosen once needs a line that runs once. Null suits only where the type allows it and those places handle null.";
   for (const [source, way] of [
     [
       "let v = 1\nglobal g = v",
       "Do that with 'default:', as in 'global score = points, default: 0', or declare",
     ],
     ['global g = askBoolean "Ready?"', "Declare"],
+    ["function f { return 1 }\nglobal g = f()", "Declare"],
   ] as const) {
     const [message, ...rest] = messages(`${source}\nexit`, "TSV055");
     assert.deepEqual(rest, [], source);

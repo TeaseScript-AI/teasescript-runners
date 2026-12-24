@@ -134,7 +134,7 @@ function change(x) {
 change(vera)
 change({ names: ["a"] })
 exit`,
-    ["TSV004", "TSV043", "TSV043", "TSV043", "TSV042", "TSV043"],
+    ["TSV004", "TSV043", "TSV043", "TSV042", "TSV043"],
   );
   const [length, stop] = play(false);
   assert.equal(length, "0");

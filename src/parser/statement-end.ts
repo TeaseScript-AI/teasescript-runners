@@ -1,4 +1,5 @@
-import type { TimerParts } from "../ast.js";
+import type { Expression, Statement, TimerParts } from "../ast.js";
+import { isAskImageCall } from "../capture-call.js";
 import {
   CORE_RUNTIME_BUILTINS,
   DURATION_UNIT_NAMES,
@@ -7,6 +8,7 @@ import {
 import { TokenKind, type Token } from "../token.js";
 import { isTimerWord, TIMER_ARGUMENTS } from "./timers.js";
 import { isAssignmentOperator, isBinaryOperatorKind, isWord, OPERAND_STARTS } from "./tokens.js";
+import { namesType } from "./types.js";
 
 /** A place where a statement cannot start, or where one, or what stands before its block, was complete too early. */
 interface StatementPlace {
@@ -19,6 +21,8 @@ interface StatementPlace {
   readonly startsStatement: boolean;
   /** The timer that ends directly before `at`. */
   readonly timer?: TimerParts | undefined;
+  /** The statement that ends directly before `at`, where one was read. */
+  readonly statement?: Statement | null;
 }
 
 /** A list in a text shows one element at random, so this speaks of a number alone. */
@@ -26,6 +30,7 @@ const SHOW_A_NUMBER = `To show a number from a variable in it, write it as in 's
 
 const HANDLE = `A sound, a video or a timer is controlled through the variable that holds it, as in 'let music = playAudio async "song.mp3"' and later 'music.pause()', 'music.resume()' or 'music.stop()'. A function of the script runs with parentheses after its name, as in 'openDoor()'.`;
 const PARENTHESES_OR_END = "or put the whole value in parentheses";
+const ONE_WORD = `A name is one word, without a space or a sign such as '-' in it, as in 'petName' or 'pet_name'.`;
 /** A line that starts with a symbol of other languages for `word`. */
 const symbolFirst = (word: string, symbol: string) =>
   `Replace '${symbol}' with '${word}'. No statement starts with '${word}', so to go on with the value above, move it directly after that value, before any comment, ${PARENTHESES_OR_END}.`;
@@ -50,7 +55,7 @@ const SENTENCES = {
   colour: `For a colour, write a text, as in '"#00FF00"'. For a number, write decimal digits.`,
   rangeMethod: `To make a list of a range, put the whole range in parentheses, as in '(2..=4).toList()'.`,
   popupNames: `A popup takes named arguments only in parentheses, and its text is called 'message', as in 'showPopup(message: "Ready?", buttonText: "Go")'.`,
-  buttonText: `The text of a button comes first and has no name, as in 'showButton "Go", timeout: 2 s'.`,
+  buttonText: `Without parentheses, the text of a button comes first and has no name, as in 'showButton "Go", timeout: 2 s'.`,
   inList: `'in' stands only in a 'for'. To ask whether a list holds a value, write it as in 'bag.contains("key")'.`,
   notInList: `'in' stands only in a 'for'. To ask whether a list lacks a value, write it as in 'not bag.contains("key")'.`,
   choice: `TeaseScript has no choice with '?' and ':'. Use 'if' and 'else', as in 'if score > 3 { say "big" } else { say "small" }'.`,
@@ -64,9 +69,21 @@ const SENTENCES = {
   clock: `A length of time has no ':' in it. Write it in one unit, as in '90 s' for a minute and a half, or '90 min' for an hour and a half.`,
   chance: `'chance' takes a percentage as a plain number, without '%', as in 'chance(50)'.`,
   speakerLate: `In a 'say', 'as' and the speaker stand directly after 'say', as in 'say as vera "Good girl"'.`,
+  imageSpeakerLate: `In an 'askImage', 'as' and the speaker stand directly after 'askImage', as in 'askImage as vera ("Show me")'.`,
   speakerWithoutAs: `The name of a speaker takes 'as' before it, as in 'say as vera "Hello"'. To show a number from a variable in a text, write it as in 'say "Score: \${score}"'.`,
   filePath: `The path of a file stands between double quotes, as in 'goto "rooms/hall.tease"' or 'call "rooms/hall.tease"'.`,
   labelName: `The name of a label is one word, without a space or a sign such as '-' or '.' in it, as in 'label darkRoom'. A 'goto' takes the same word, as in 'goto darkRoom'.`,
+  labelOrStatement: `The name of a label is one word, without a space or a sign such as '-' or '.' in it, as in 'label darkRoom', and a 'goto' takes the same word. A statement after it starts on a line of its own.`,
+  oneWord: ONE_WORD,
+  functionName: `The name of a function is one word, without a space or a sign such as '-' in it, as in 'openDoor'. The values it takes stand between parentheses after the name, as in 'function greet(name) { say "Hi \${name}" }'.`,
+  typeAfterName: `${ONE_WORD} A type stands after the name and a ':', as in 'let score: integer = 5'.`,
+  typeFirst: `A new variable starts with 'let', and its type stands after the name and a ':', as in 'let score: integer = 5'.`,
+  letAlone: `A name is one word, as in 'petName'. For a variable, write 'let' alone before its name, as in 'let score = 1'.`,
+  globalAlone: `A name is one word, as in 'petName'. For a variable that all files share, write 'global' alone before its name, as in 'global score = 1'.`,
+  constantAlone: `A name is one word, as in 'petName'. For a constant, write 'const' alone before its name, as in 'const limit = 5'. For one that all files share, write 'global const', as in 'global const limit = 5'.`,
+  oneEqual: `One '=' gives a variable its value, as in 'let score = 5'. '==' asks whether two values are equal.`,
+  equalAlone: `A variable gets its value with '=' alone, as in 'let score = 5'. After the name, a ':' introduces a type, as in 'let score: integer = 5'.`,
+  valueThenNext: `A variable gets its value with '=', as in 'let score = 1'. For several variables, each has a declaration on a line of its own, as in 'let score = 1' and below it 'let lives = 3'.`,
   nameAlone: `This word is no command. If it should be one, check its spelling, capital letters included. A function runs only with parentheses after its name, as in 'openDoor()'.`,
   nameThenValue: `This word is no command. If it should be one, check its spelling, capital letters included. A function takes its values in parentheses, as in 'openDoor("main")', and a variable gets a value with '=', as in 'score = 20'.`,
   handle: HANDLE,
@@ -103,13 +120,15 @@ const END_ROWS: readonly Row[] = [
   membership,
   choice,
   repeatingTimer,
+  labelName,
   secondStatement,
+  declaredName,
   timerPart,
   clock,
   speakerLate,
+  imageSpeakerLate,
   speakerWithoutAs,
   filePath,
-  labelName,
   operatorFirst,
   strayBrace,
   recordObject,
@@ -120,6 +139,7 @@ const START_ROWS: readonly Row[] = [
   operatorFirst,
   strayBrace,
   setVariable,
+  typeFirst,
   otherWord,
   photoCommand,
   unknownName,
@@ -153,6 +173,44 @@ export function otherAssignmentMessage(tokens: readonly Token[], at: number): st
     : null;
 }
 
+/** What to write for `integer score = 5`, where the statement at `at` starts with a type, or `null`. */
+export function typeFirstMessage(tokens: readonly Token[], at: number): string | null {
+  return sentenceFor([typeFirst], { tokens, at, start: at, startsStatement: false });
+}
+
+/**
+ * What to write where more than a name stands at `at`, before the `=` or `:` of a declaration, or `null`. The word at
+ * `at` is then the whole name only where a type follows it.
+ */
+export function declarationStartMessage(tokens: readonly Token[], at: number): string | null {
+  const words = [declaringWord(tokens[at - 1]!), declaringWord(tokens[at]!)];
+  if (words[1] !== null && isWord(tokens[at + 1]!))
+    return SENTENCES[
+      words.includes("const")
+        ? "constantAlone"
+        : words.includes("global")
+          ? "globalAlone"
+          : "letAlone"
+    ];
+  const end = endOfName(tokens, at + 1);
+  if (end === at + 1) return null;
+  if (tokens[end]!.kind !== TokenKind.Equal && tokens[end]!.kind !== TokenKind.Colon) return null;
+  const typed = tokens
+    .slice(at, end)
+    .some((token) => token.kind === TokenKind.KeywordAs || namesType(token));
+  return SENTENCES[typed ? "typeAfterName" : "oneWord"];
+}
+
+/** What to write where `at` has no `=` after the name or the type of a declaration, or `null`. */
+export function declarationEqualMessage(tokens: readonly Token[], at: number): string | null {
+  const { kind } = tokens[at]!;
+  if (kind === TokenKind.EqualEqual) return SENTENCES.oneEqual;
+  return kind === TokenKind.Comma ? SENTENCES.valueThenNext : null;
+}
+
+/** What to write for the `=` of `let score := 5`, which stands where a type belongs. */
+export const EQUAL_AFTER_COLON: string = SENTENCES.equalAlone;
+
 /** What to write for `chance(50%)`, where no value stands at `at` after the `%`. */
 export function percentageMessage(tokens: readonly Token[], at: number): string | null {
   return tokens[at - 1]!.kind === TokenKind.Percent &&
@@ -169,6 +227,11 @@ function sentenceFor(rows: readonly Row[], place: StatementPlace): string | null
     if (sentence !== null) return SENTENCES[sentence];
   }
   return null;
+}
+
+/** For the statement word `word` with a capital first letter: a fact, which holds also where the script has that name. */
+export function capitalWordMessage(word: string): string {
+  return `TeaseScript's own word '${word}' starts with a small letter, not a capital.`;
 }
 
 /** The words where no row speaks: what stands wrongly after the statement. */
@@ -370,6 +433,35 @@ function speakerLate({ tokens, at, start }: StatementPlace): Sentence | null {
     : null;
 }
 
+/**
+ * `askImage("Show me") as vera` (V30 §20), where the speaker can be meant for no other command. An `as` before a text is
+ * meant for a store's key.
+ */
+function imageSpeakerLate({ tokens, at, statement }: StatementPlace): Sentence | null {
+  const value = statement ? wholeValue(statement) : null;
+  return value !== null &&
+    isAskImageCall(value) &&
+    tokens[at]!.kind === TokenKind.KeywordAs &&
+    tokens[at + 1]!.kind === TokenKind.Identifier
+    ? "imageSpeakerLate"
+    : null;
+}
+
+/** The value a statement ends with, where the statement adds no command of its own around it. */
+function wholeValue(statement: Statement): Expression | null {
+  switch (statement.kind) {
+    case "expressionStatement":
+      return statement.expression;
+    case "letStatement":
+      return statement.initializer;
+    case "assignmentStatement":
+    case "returnStatement":
+      return statement.value;
+    default:
+      return null;
+  }
+}
+
 /** `say vera "Hello"`, and `say score "points"`, which looks the same. */
 function speakerWithoutAs({ tokens, at, start }: StatementPlace): Sentence | null {
   if (start === null || at !== start + 2) return null;
@@ -394,12 +486,59 @@ function filePath({ tokens, at, start }: StatementPlace): Sentence | null {
   return isNamed(tokens[end - 1], "tease") && isProperty(tokens, end - 1) ? "filePath" : null;
 }
 
-/** `label my room` and `label my-room` (V30 §26). */
-function labelName({ tokens, at, start }: StatementPlace): Sentence | null {
-  if (start === null || at !== start + 2 || !isNamed(tokens[start], "label")) return null;
-  const here = tokens[at]!;
-  return isWord(here) || here.kind === TokenKind.NumberLiteral || here.kind === TokenKind.Minus
-    ? "labelName"
+/** `label my room`, `label my-room` and `goto my room` (V30 §26). The last word may be a statement: `label the end`. */
+function labelName(place: StatementPlace): Sentence | null {
+  const { tokens, at, start } = place;
+  if (start === null || at !== start + 2 || !isNamePart(tokens[at]!)) return null;
+  const goes = isNamed(tokens[start], "goto");
+  if (!goes && !isNamed(tokens[start], "label")) return null;
+  if (secondStatement(place) !== null) return endsLine(tokens[at + 1]!) ? "labelOrStatement" : null;
+  return goes && !endsLine(tokens[endOfName(tokens, at)]!) ? null : "labelName";
+}
+
+/** `function open-door {` and `speaker miss vera {` (V30 §38). */
+function declaredName({ tokens, at }: StatementPlace): Sentence | null {
+  const keyword = tokens[at - 2]?.kind;
+  if (keyword !== TokenKind.KeywordFunction && keyword !== TokenKind.KeywordSpeaker) return null;
+  if (!isNamePart(tokens[at]!)) return null;
+  const { kind } = tokens[endOfName(tokens, at)]!;
+  // `function greet name {` may lack the parentheses of its parameter.
+  if (keyword === TokenKind.KeywordFunction)
+    return kind === TokenKind.LeftBrace || kind === TokenKind.LeftParenthesis
+      ? "functionName"
+      : null;
+  return kind === TokenKind.LeftBrace ? "oneWord" : null;
+}
+
+/** What authors write in a name of several words: `my-room 2`. In `room-2.tease` the lexer reads `2.` as a number. */
+function isNamePart(token: Token): boolean {
+  return (
+    isWord(token) ||
+    (token.kind === TokenKind.NumberLiteral && !token.lexeme.endsWith(".")) ||
+    token.kind === TokenKind.Minus
+  );
+}
+
+/** The index of the first token from `at` that is no part of such a name. */
+function endOfName(tokens: readonly Token[], at: number): number {
+  let end = at;
+  while (isNamePart(tokens[end]!)) end += 1;
+  return end;
+}
+
+/** The word that declares a name, or `null`: `var` is another language's `let`. */
+function declaringWord({ kind, lexeme }: Token): "let" | "const" | "global" | null {
+  if (kind === TokenKind.KeywordLet || lexeme === "var") return "let";
+  if (kind === TokenKind.KeywordConst) return "const";
+  return kind === TokenKind.Identifier && lexeme === "global" ? "global" : null;
+}
+
+/** `integer score = 5`. A word such as `is` may go on from a value. */
+function typeFirst({ tokens, at }: StatementPlace): Sentence | null {
+  return namesType(tokens[at]!) &&
+    tokens[at + 1]!.kind === TokenKind.Identifier &&
+    tokens[at + 2]!.kind === TokenKind.Equal
+    ? "typeFirst"
     : null;
 }
 

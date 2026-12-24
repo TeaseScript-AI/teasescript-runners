@@ -481,6 +481,39 @@ test("each table of checks shows each change that breaks its pair", () => {
   assert.deepEqual(got, wanted);
 });
 
+/** A store that a function's calls share, one with a whole number and one with an outside value. */
+const shared = (start: string, place: string, value: string): Script =>
+  script(`global s = ${start}\nfunction put(v) {\n  ${place} = ${value}\n}\nput(1)\nput(h)`, "h");
+
+test("a warning that names a list's elements or a variable's parts is held to the check there (#8637)", () => {
+  const many = (kind: "list" | "set", element: TypePlan): TypePlan => ({ kind, element });
+  // (each a check of another kind, or of the right kind at another level)
+  const ofLists: readonly TypePlan[] = [
+    many("list", { kind: "string" }),
+    many("set", INTEGER),
+    many("list", many("list", INTEGER)),
+    INTEGER,
+  ];
+  const ofValues: readonly TypePlan[] = [
+    { kind: "string" },
+    { kind: "union", members: [{ kind: "string" }, many("list", either("integer", "null"))] },
+  ];
+  const stores: readonly (readonly [Script, readonly TypePlan[]])[] = [
+    [shared("null", "s", "[v]"), ofLists],
+    [shared("{n: null}", "s.n", "[v]"), ofLists],
+    [shared("{n: null}", "s.n", "v"), ofValues],
+  ];
+  for (const [given, others] of stores) {
+    const without = whole((map) => on(map, 3, gone));
+    const wrong = others.map((other) => whole((map) => on(map, 3, typed(other))));
+    assert.deepEqual(
+      [{}, without, ...wrong].map((fault) => breaksOf(given, fault)),
+      ["", "3 P LOST", ...others.map(() => "3 C UNTOLD, 3 P WIDER")],
+      given.source,
+    );
+  }
+});
+
 test("a check that the lowering or the game's text does not show is a break", () => {
   const unread: Partial<Compiler> = {
     // (the plan is made without the part checks that the compile then publishes)

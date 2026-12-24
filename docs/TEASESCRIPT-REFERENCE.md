@@ -502,6 +502,7 @@ say "No pause.", instant
 global speaker mistress {
     title: "Mistress"
     color: "#9b59b6"
+    punishmentPoints: 0
 }
 speaker mistress
 say "I am your ${speaker.title}."
@@ -513,18 +514,17 @@ say "I am your ${speaker.title}."
 `presentation` `bubble` `prose` `defaultSaySkippable` · custom fields
 
 - **Gives:** the chat name is `displayName`, else title, first and last name, else the identifier; an unset
-  `displayName` reads as title, first and last name. `title` and `shortTitle` stand in for each other. A custom field's
-  first assignment fixes its type.
-- **Fails:** reading a custom field that some path to the read has not set, or a built-in field that no path has
-  set. A built-in field set on only some paths is checked at runtime. `alias` is always text. It reads `""` when unset,
-  including on paths that leave it unset. A non-text store fails. Use `""` for no alias. Any other built-in field
-  but `color` and `gender` set to a value it does not take, such as a list as a name or a number as a font, fails where
-  it is set.
+  `displayName` reads as title, first and last name. `title` and `shortTitle` stand in for each other. A custom field is
+  declared in the speaker's block, where its start value fixes its type; `player` takes one from its first assignment.
+- **Fails:** reading or setting a custom field the speaker's block does not declare; reading a custom field of `player`
+  that some path to the read has not set, or a built-in field that no path has set. A built-in field set on only some
+  paths is checked at runtime. `alias` is always text. It reads `""` when unset, including on paths that leave it unset.
+  A non-text store fails. Use `""` for no alias. Any other built-in field but `color` and `gender` set to a value it
+  does not take, such as a list as a name or a number as a font, fails where it is set.
 - **Status:** Implemented · [names](specifications/accepted-syntaxes-v30.md#names-titles-and-presentation)
 
 ```tease
 mistress.shortTitle = "Miss"
-mistress.punishmentPoints = 0
 mistress.punishmentPoints += 1
 ```
 
@@ -699,7 +699,7 @@ let settings = askForm "Settings?", fields: { enabled: false, level: ["Low", "Hi
 
 ### `askImage`
 
-**Syntax:** `askImage("question", hint: t, allowCamera: b, allowFile: b, types: list, mime: list, allowSkip: b)`
+**Syntax:** `askImage [as speaker] ("question", hint: t, allowCamera: b, allowFile: b, types: list, mime: list, allowSkip: b)`
 
 - **Gives:** a stored image reference; a `string?` when skipping may be allowed.
 - **Fails:** no parentheses; both sources off.
@@ -712,12 +712,12 @@ let picture = askImage("Show me your setup", allowSkip: true) otherwise "images/
 ### `showButton`
 
 **Syntax:** `showButton "Text"` · `showButton as speaker "Text", background: c, timeout: D` ·
-`let waited = showButton …`
+`showButton("Text", D)` · `showButton(text: "Text", timeout: D)` · `let waited = showButton …`
 
 - **Gives:** waits until the player clicks, types the label or presses Space; as a value, the time waited. A timeout
   ends the wait without a message.
 - **Fails:** a timeout without a unit or not above 0.
-- **Status:** Partly built: `showButton(…)` with parentheses is not built (#7574) ·
+- **Status:** Partly built: an option before `text:` in the parentheses is not built (#7574) ·
   [§21](specifications/accepted-syntaxes-v30.md#21-blocking-button)
 
 ```tease
@@ -1545,17 +1545,15 @@ mistakes from other languages; most errors name the replacement.
 | `;` | nothing: one statement per line |
 | `# note` | `// note` |
 | `` `text ${x}` `` | `"text ${x}"` |
-| `f"text {x}"` | `"text ${x}"` |
 | `"Score: " + 5` | `"Score: ${5}"` |
 | `if count { }` | `if count > 0 { }` |
 | `&&`, `\|\|`, `!`, `??` | `and`, `or`, `not`, `otherwise` |
 | `===`, `!==`; `i++`, `i--` | `==`, `!=`; `i += 1`, `i -= 1` |
 | `a ~= b` | `a != b` |
-| `def`, `fn`, `func`, `fun`; `var`, `local` | `function`; `let` |
+| `var` | `let` |
 | `elif`; `for (let i = 0; i < 3; i++)` | `else if`; `for i in 0..3` |
 | `for i in range(3)` | `for i in 0..3` |
-| `if a:` and an indented block | `if a {`, the block, and `}` |
-| `print(x)`, `console.log(x)`, `console.error(x)`, `console.warn(x)` | `say x` |
+| `print(x)` | `say x` |
 | `None`, `nil`, `undefined`; `True`, `False` | `null`; `true`, `false` |
 | `1 < x < 5` | `1 < x and x < 5` |
 | `set x = 1`, `procedure`, `record` | `x = 1`, `function`, an object literal |

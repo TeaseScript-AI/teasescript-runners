@@ -75,7 +75,7 @@ export const RESERVED_WORDS = Object.freeze({
   wait: { token: TokenKind.KeywordWait, statement: "start", completion: null, engine: true },
 } as const satisfies Readonly<Record<string, ReservedWordFacts>>);
 
-type ReservedWord = keyof typeof RESERVED_WORDS;
+export type ReservedWord = keyof typeof RESERVED_WORDS;
 
 // Every token kind of a word has its row above: a new keyword token needs one, or the lexer never makes it.
 type UnlistedToken = Exclude<WordTokenKind, (typeof RESERVED_WORDS)[ReservedWord]["token"]>;
@@ -110,7 +110,7 @@ export const TEASESCRIPT_GRAMMAR_KEYWORDS: readonly GrammarKeyword[] = Object.fr
 );
 
 /** The words that the lexer reads as a token of their own, by spelling; every other word is an identifier. */
-export const KEYWORD_TOKENS: ReadonlyMap<string, TokenKind> = new Map(
+export const KEYWORD_TOKENS: ReadonlyMap<string, WordTokenKind> = new Map(
   Object.entries(RESERVED_WORDS).flatMap(([word, facts]) =>
     facts.token === null ? [] : [[word, facts.token] as const],
   ),
@@ -404,8 +404,8 @@ export const FOREIGN_FORM_CODE = "TSP037";
  */
 export interface ForeignForm {
   readonly message: string;
-  /** For a word that starts a statement, as `def` in `def countTo(n)`, the word that the parser reads in its place. */
-  readonly statement?: "function" | "let" | "say" | "else if";
+  /** For a word that starts a statement, as `var` in `var count = 1`, the word that the parser reads in its place. */
+  readonly statement?: "let" | "say" | "else if";
   /**
    * Whether the name pass reports the form where no declaration takes the name, as `None` or `print(...)`, or only where
    * it is called, as `range(5)`.
@@ -488,22 +488,9 @@ export const FOREIGN_FORMS: ReadonlyMap<string, ForeignForm> = new Map([
     'say "She said \\"Hi ${name}\\""',
   ),
   foreignForm(
-    'f"Hi {name}"',
-    {
-      words:
-        "TeaseScript writes text without the 'f' before the quotes, and with '$' before each '{'",
-    },
-    'say "Hi ${name}"',
-  ),
-  foreignForm(
     "for (...)",
     { words: "TeaseScript writes a loop with 'in' instead of 'for (...)'" },
     'for i in 0..3 { say "${i}" }',
-  ),
-  foreignForm(
-    ":",
-    { words: "TeaseScript writes a block between '{' and '}' instead of after ':'" },
-    'if done { say "done" }',
   ),
   foreignForm(
     "range",
@@ -511,14 +498,7 @@ export const FOREIGN_FORMS: ReadonlyMap<string, ForeignForm> = new Map([
     'for i in 0..5 { say "${i}" }',
     { name: "call" },
   ),
-  ...["def", "fn", "func", "fun"].map((word) =>
-    foreignForm(word, "function", 'function greet(name) { say "Hi ${name}" }', {
-      statement: "function",
-    }),
-  ),
-  ...["var", "local"].map((word) =>
-    foreignForm(word, "let", "let count = 1", { statement: "let" }),
-  ),
+  foreignForm("var", "let", "let count = 1", { statement: "let" }),
   ...["elif", "elsif", "elseif"].map((word) =>
     foreignForm(word, "else if", 'if a { say "a" } else if b { say "b" }', {
       statement: "else if",
@@ -531,14 +511,6 @@ export const FOREIGN_FORMS: ReadonlyMap<string, ForeignForm> = new Map([
     { words: "TeaseScript writes 'say' with one value instead of 'print'" },
     'say "Hello"',
     { statement: "say", name: "call" },
-  ),
-  ...["console.log", "console.error", "console.warn"].map((written) =>
-    foreignForm(
-      written,
-      { words: `TeaseScript writes 'say' with one value instead of '${written}'` },
-      'say "Hello"',
-      { name: true },
-    ),
   ),
   ...NULL_WORDS.map((word) => foreignForm(word, "null", "let answer = null", { name: true })),
   foreignForm("True", "true", "let done = true", { name: true }),

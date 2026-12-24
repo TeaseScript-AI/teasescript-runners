@@ -4,12 +4,12 @@
 import type { PlaceId } from "../../../graph.js";
 import { joinParts, keep, keptSteps } from "../../budget.js";
 import { keyOf, keyPath, keyPlace } from "../../definitions.js";
-import { makeItem, REASON } from "../../items.js";
+import { REASON } from "../../items.js";
 import { positions } from "../../positions.js";
 import { ingressLeafOf } from "../ingress.js";
 import { isKeyId } from "../key-ids.js";
 import { holdsBelow, unknownItem } from "../kinds.js";
-import { lackingAt, pathAt } from "../literal-index.js";
+import { lackingAt, pathAt, termItem } from "../literal-index.js";
 import { markStep } from "../marks.js";
 import type { PrefixEntry } from "../model.js";
 import { amend, Retained } from "../../retained/retained.js";
@@ -418,7 +418,9 @@ function termOf(frontier: Frontier, id: number): { leaves: number[]; next: numbe
   } else {
     for (const [tag, token] of node.at.terms)
       leaves.push(
-        leafNode(frontier, joinParts("t", node.literal, node.id, tag), () => makeItem(tag, token)),
+        leafNode(frontier, joinParts("t", node.literal, node.id, tag), () =>
+          termItem(node.at, tag, token),
+        ),
       );
     for (const read of node.at.reads) value(read.value, routeOf(frontier, read, []));
     for (const other of node.at.others) leaves.push(nativeNode(frontier, other.value));
@@ -722,7 +724,9 @@ function termRules(frontier: Frontier, goal: TermGoal): void {
   }
   for (const [tag, token] of node.at.terms)
     into(
-      leafNode(frontier, joinParts("t", node.literal, node.id, tag), () => makeItem(tag, token)),
+      leafNode(frontier, joinParts("t", node.literal, node.id, tag), () =>
+        termItem(node.at, tag, token),
+      ),
     );
   for (const read of node.at.reads) value(read.value, routeOf(frontier, read, []));
   for (const other of node.at.others) into(nativeNode(frontier, other.value));
