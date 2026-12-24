@@ -749,10 +749,10 @@ This ADR accepts these scoped post-V30 changes:
   [questions and hints](#ask-questions-and-hints));
 - express the V30 `showButton` timeout and elapsed-time return through the compact `timeout:` option and value form.
 
-The broader parenthesized V30 input APIs, including the parenthesized `showButton` forms, are not rejected merely
-because the first POC implements compact forms first. Apart from the
-[parenthesized basic asks](#parenthesized-basic-asks), their advanced options and compatibility mapping remain later
-work.
+The broader parenthesized V30 input APIs are not rejected merely because the first POC implements compact forms first.
+Apart from the [parenthesized basic asks](#parenthesized-basic-asks) and the parenthesized `showButton`
+([V30 §21](../specifications/accepted-syntaxes-v30.md#21-blocking-button)), their advanced options and compatibility
+mapping remain later work.
 
 ## Follow-up implementation boundaries
 
