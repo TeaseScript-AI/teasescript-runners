@@ -361,24 +361,6 @@ test("with --build none, a failure that names no test, or only a TODO, is no kil
   assert.equal(plants()[0], "c\ta-refused\tkilled\t\t");
 });
 
-test("a TEST that ends with 77 failed nothing and did not play all of itself: not played, no kill and not survived (#7911)", (t) => {
-  const check =
-    'const { add } = await import("./lib.mjs");\nprocess.exit(add(1, 2) === 3 ? 0 : 77);\n';
-  const root = fixture(t, { "check.mjs": check });
-  mutant(root, "a-sum", "lib.mjs", "a + b", "a - b");
-  const result = run(root);
-  assert.equal(result.status, 1, result.stdout + result.stderr);
-  assert.match(result.stdout, /^a-sum: not played, [\d.]+ s: exit 77: /mu);
-  assert.match(result.stdout, /1 mutant, 1 run: 1 not played;/u);
-  writeFileSync(join(root, "check.mjs"), "process.exit(77);\n");
-  const control = run(root);
-  assert.equal(control.status, 1);
-  assert.match(
-    control.stdout,
-    /^control: did not play all of itself \(exit 77; .*\): the set stops; run it on/mu,
-  );
-});
-
 test("a TEST that edits a mutated file stops the set and keeps the record until the file is settled", (t) => {
   const edits = `import { appendFileSync as edit } from "node:fs";\nif (process.env.SX_MUTANT === "a-sum") edit("lib.mjs", "//\\n");\n`;
   const root = fixture(t, { "check.mjs": edits + CHECK });

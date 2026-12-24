@@ -730,7 +730,7 @@ branches, for the landing builder to remove when no other builder works there. `
 `tools/issues/land-chain.mjs` runs assemble to land as one background command, limited as
 [Pull requests and rebases](#pull-requests-and-rebases) says.
 Changes that share a path are built and replayed as a stack; `assemble --dry-run` before a batch's replay shows a
-refusal while it is cheap, which of those changes conflict, and an order to stack them in with the fewest conflicts.
+refusal while it is cheap.
 After a red CI run, the builder reports it and its repair to the coordinator, whose approval must name the repaired
 head, and then runs `land-chain` again with the same list: `assemble` rebuilds the branch under the same pull request,
 so nothing is closed or deleted by hand. In a list of several, `drop` takes the red change out, so that the others need

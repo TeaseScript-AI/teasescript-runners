@@ -6,7 +6,6 @@ import { compileProject } from "../../../src/compiler.js";
 import { generateJavaScript } from "../../../src/compiler/javascript/generate.js";
 import type { ProjectImageFile } from "../../../src/image-catalog.js";
 import { loadBuild, type ProgramFunction } from "../../../src/runtime/chain/build.js";
-import type { GeneratedSessionView } from "../../../src/runtime/chain/host-operations.js";
 import type { GeneratedLibrary } from "../../../src/runtime/entries/library.js";
 import { runtimeTimedWork } from "../../../src/runtime/operations/timed-work.js";
 import {
@@ -85,8 +84,7 @@ export interface ContinuedOptions extends PlayOptions {
 /**
  * `script` played to its end, a host serving each stop (`hostStep`): plainly, and restored or forked after each
  * operation that leaves a stop or an end. The plays must agree operation by operation, each host operation accepted,
- * a continued session saving as its source, and events in sequence order. A play that never waits is refused. A save
- * leaves out how often the flow broke (`FlowBreaks`), so only a fork is held to that.
+ * a continued session saving as its source, and events in sequence order. A play that never waits is refused.
  */
 export async function playContinued(script: Script, options: ContinuedOptions = {}) {
   const {
@@ -112,7 +110,7 @@ export async function playContinued(script: Script, options: ContinuedOptions = 
     const operations: {
       outcome: string | null;
       events: readonly GeneratedEvent[];
-      view: GeneratedSessionView;
+      view: unknown;
       state: unknown;
     }[] = [];
     // One operation's result as the host sees it, then the session it continues on.
@@ -152,14 +150,11 @@ export async function playContinued(script: Script, options: ContinuedOptions = 
   };
   const plain = play((session) => session);
   assert.ok(plain.waits > 0, `${name}: never waits, so nothing is restored or forked`);
-  const saved = ({ operations }: typeof plain) =>
-    operations.map((operation) => ({ ...operation, view: { ...operation.view, flowBreaks: 0 } }));
-  const restored = play((session) =>
-    restoreGeneratedSession(build, session.exportSave(), builtins),
-  );
-  assert.deepEqual(saved(restored), saved(plain), `${name}: restored after every stop`);
-  const forked = play((session) => session.fork());
-  assert.deepEqual(forked.operations, plain.operations, `${name}: forked after every stop`);
+  for (const [way, continued] of [
+    ["restored", play((session) => restoreGeneratedSession(build, session.exportSave(), builtins))],
+    ["forked", play((session) => session.fork())],
+  ] as const)
+    assert.deepEqual(continued.operations, plain.operations, `${name}: ${way} after every stop`);
   const view = plain.session.view();
   assert.equal(view.status, ending, `${name}: ends ${ending}`);
   const events = plain.operations.flatMap((operation) => operation.events);

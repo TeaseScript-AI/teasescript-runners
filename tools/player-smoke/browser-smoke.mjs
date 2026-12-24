@@ -102,10 +102,8 @@ import {
 } from "./scenarios/soft-keyboard.mjs";
 import { composerStatesScenario, instantAnswersScenario } from "./scenarios/answers.mjs";
 import { freshPressScenario } from "./scenarios/fresh-press.mjs";
-import { questionStaysScenario } from "./scenarios/question-stays.mjs";
 import { readExtra } from "./extra.mjs";
 import { leftOutText, listedEntries, runListed } from "./core-refusals.mjs";
-import { NOT_PLAYED, notPlayed } from "./changed-build.mjs";
 import { playScenarios, ScenariosFailed, stopAtFirstOption } from "./scenario-run.mjs";
 import { NEEDS, PART_RECORD, partOption, splitNames } from "./smoke-parts.mjs";
 import { scriptRefusal } from "./script-refusal.mjs";
@@ -270,7 +268,6 @@ async function main() {
         ["pacingSkipScroll", () => pacingSkipScrollScenario(cdp, origin)],
         ["pacingSkipCamera", () => pacingSkipCameraScenario(cdp, origin)],
         ["freshPress", () => freshPressScenario(cdp, origin)],
-        ["questionStays", () => questionStaysScenario(cdp, origin)],
         ["smartFollow", () => smartFollowScenario(cdp, origin)],
         ["followAtHeights", () => followAtHeightsScenario(cdp, origin)],
         ["keyboard", () => keyboardScenario(cdp, origin)],
@@ -621,11 +618,6 @@ async function main() {
           `player-browser-smoke: FAIL no selected scenario played${leftOutText(leftOut)}`,
         );
         process.exitCode = 1;
-      } else if (notPlayed.length > 0) {
-        console.log(
-          `player-browser-smoke: NOT PLAYED in full on this locally changed build: ${notPlayed.join(", ")}; nothing failed in the ${ran.length - leftOutNames.size} scenarios that ran; exit ${NOT_PLAYED}, no pass: build a clean commit to play them${leftOutText(leftOut)}`,
-        );
-        process.exitCode = NOT_PLAYED;
       } else if (part !== null)
         console.log(
           `player-browser-smoke: PASS part ${part.part}/${part.parts}: ${ran.length - leftOutNames.size} of its ${ran.length} scenarios, of ${all.length} in all${leftOutText(leftOut)}`,

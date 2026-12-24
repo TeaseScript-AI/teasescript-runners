@@ -97,14 +97,7 @@ import {
   pressButton,
   type PermanentButtonPressOutcome,
 } from "../operations/press-permanent-button.js";
-import {
-  drive,
-  type DriverUnits,
-  type FlowBreaks,
-  type GeneratedExecution,
-  generatedExecution,
-  waitingQuestion,
-} from "./driver.js";
+import { drive, type DriverUnits, type GeneratedExecution, generatedExecution } from "./driver.js";
 import {
   firstPosition,
   positionAt,
@@ -460,7 +453,6 @@ export class GeneratedRuntimeSession {
   readonly #chain: ChainFrame[];
   /** Who started each timer a block may still run for (`creators.ts`). */
   readonly #creators: Creators;
-  readonly #flow: FlowBreaks;
   readonly #calls: ChainCalls;
   readonly #files: readonly Region[];
   readonly #functions: Readonly<Record<number, Region>>;
@@ -528,7 +520,6 @@ export class GeneratedRuntimeSession {
     randomPolicy: RandomPolicy | null,
     /** Step armed as a restore found it, running nothing (`restoreGeneratedSession`). */
     stepping = false,
-    flow: FlowBreaks | null = null,
   ) {
     if (token !== CREATE)
       throw new TypeError("Create a session of generated code with createFreshGeneratedSession.");
@@ -536,11 +527,6 @@ export class GeneratedRuntimeSession {
     this.#randomPolicy = randomPolicy;
     this.#chain = chain;
     this.#creators = creators;
-    this.#flow = flow ?? {
-      count: 0,
-      asked: runningBlock(chain) !== undefined,
-      question: waitingQuestion(snapshot, chain),
-    };
     this.#calls = { chain, request: null, region: 0 };
     this.#execution = generatedExecution(
       build,
@@ -788,7 +774,6 @@ export class GeneratedRuntimeSession {
     try {
       drive({
         state: this.#state,
-        flow: this.#flow,
         execution: this.#execution,
         chain: this.#chain,
         calls: this.#calls,
@@ -1205,7 +1190,7 @@ export class GeneratedRuntimeSession {
   }
 
   public view(): GeneratedSessionView {
-    return this.#read(() => generatedView(this.#state.snapshot, this.#chain, this.#flow));
+    return this.#read(() => generatedView(this.#state.snapshot, this.#chain));
   }
 
   public statementStop(): StatementStopView | null {
@@ -1436,8 +1421,6 @@ export class GeneratedRuntimeSession {
       creators,
       this.#state.builtins,
       randomPolicy,
-      false,
-      { ...this.#flow },
     );
     if (forked.#stops !== null && this.#stops !== null) forked.#stops.intent = this.#stops.intent;
     return forked;

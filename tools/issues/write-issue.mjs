@@ -30,7 +30,7 @@ const FENCE = /^\s*(`{3,}|~{3,})(.*)/u;
 // (docs/DEVELOPMENT-WORKFLOW.md#issue-sizing).
 const USAGE = `usage:
   node tools/issues/write-issue.mjs '#N' [--title TITLE] [--comment-file FILE|-]
-    [--body-file FILE|- | [--tick TEXT]... [--untick TEXT]... [--id COMMENT]]
+    [--body-file FILE|- | [--tick TEXT]... [--untick TEXT]...]
     [--add-label NAME]... [--remove-label NAME]... [--milestone TITLE] [--attach FILE]...
     [--close [--reason TEXT] | --reopen] [--dry-run]
 
@@ -43,8 +43,6 @@ const USAGE = `usage:
                 the rest of the body as it is; refused, naming the boxes, where none or more than one does, or it is
                 ticked already; repeatable
 --untick        the same, taking the tick off
---id            the comment whose boxes every --tick and --untick of the call mean, in place of the body's: its id or its
-                address
 --add-label     a forge label to put on it, by name, refused where it carries it already or would then carry two
                 area labels; repeatable
 --remove-label  a label to take off it, by name, refused where it does not carry it; repeatable; removals are
@@ -80,7 +78,6 @@ const OPTIONS = {
   "body-file": { type: "string" },
   tick: { type: "string", multiple: true, default: [] },
   untick: { type: "string", multiple: true, default: [] },
-  id: { type: "string", multiple: true, default: [] },
   "add-label": { type: "string", multiple: true, default: [] },
   "remove-label": { type: "string", multiple: true, default: [] },
   milestone: { type: "string" },
@@ -121,10 +118,10 @@ function boxesOf(lines) {
 }
 
 /**
- * `body`, `what`'s text, with the box each of `marks` (`{ text, ticked }`) names ticked or not, as USAGE says; or
- * `refusals`, one per mark that names no box, several, one another mark names, or one that stands so already.
+ * `body` with the box each of `marks` (`{ text, ticked }`) names ticked or not, as USAGE says; or `refusals`, one per
+ * mark that names no box, several, one another mark names, or one that stands so already.
  */
-function marked(body, marks, what) {
+function marked(body, marks) {
   // (each line with its own end)
   const lines = body.split(/(?<=\n|\r(?!\n))/u);
   const boxes = boxesOf(lines);
@@ -138,7 +135,7 @@ function marked(body, marks, what) {
     const [box] = found;
     const refuse = (why) => refusals.push(`${ticked ? "--tick" : "--untick"} "${wanted}": ${why}`);
     if (wanted === "") refuse("give text of the box's line");
-    else if (boxes.length === 0) refuse(`the ${what} has no box`);
+    else if (boxes.length === 0) refuse("the body has no box");
     else if (box === undefined) refuse(`no box holds that text; the boxes:${list(boxes)}`);
     else if (found.length > 1)
       refuse(`${found.length} boxes hold that text; give more of one:${list(found)}`);
@@ -212,13 +209,6 @@ export async function run({ argv, env, fetch, stdout: out, stderr: errors, readT
     );
   if (bodyFile !== undefined && marks.length > 0)
     refusals.push("--body-file replaces the whole body: tick its boxes in the file");
-  const commentId = /^(?:\S+#issuecomment-)?([1-9]\d*)$/u.exec(values.id[0] ?? "")?.[1];
-  if (values.id.length > 1)
-    refusals.push("--id: every --tick and --untick of a call means one comment: a call for each");
-  if (values.id.length > 0 && marks.length === 0)
-    refusals.push("--id goes with --tick or --untick");
-  if (values.id.length > 0 && commentId === undefined)
-    refusals.push(`--id takes a comment's id or its address; got "${values.id[0]}"`);
   if (values.title !== undefined)
     refusals.push(...titleRefusals(values.title).map((why) => `--title: ${why}`));
   for (const name of adds.filter((each) => removes.includes(each)))
@@ -368,27 +358,7 @@ export async function run({ argv, env, fetch, stdout: out, stderr: errors, readT
       stderr.write(`${itemRefusals.join("\n")}\n`);
       return 2;
     }
-    let comment;
-    if (commentId !== undefined) {
-      ({ data: comment } = await forgeRequest(
-        forge,
-        fetch,
-        "GET",
-        `/issues/comments/${commentId}`,
-      ));
-      // (a review's address answers with nothing)
-      const on = /\/(?:issues|pulls)\/(\d+)#issuecomment-/u.exec(comment?.html_url ?? "")?.[1];
-      if (on !== number) {
-        stderr.write(
-          `--id ${commentId} is ${on === undefined ? "no comment whose text can be written" : `a comment on #${on}, not on #${number}`}\n`,
-        );
-        return 2;
-      }
-    }
-    const ticked =
-      marks.length === 0
-        ? undefined
-        : marked((comment ?? item).body ?? "", marks, comment === undefined ? "body" : "comment");
+    const ticked = marks.length === 0 ? undefined : marked(item.body ?? "", marks);
     if (ticked?.refusals.length > 0) {
       stderr.write(`${ticked.refusals.join("\n")}\n`);
       return 2;
@@ -421,9 +391,9 @@ export async function run({ argv, env, fetch, stdout: out, stderr: errors, readT
       );
       writes.push([
         "PATCH",
-        comment === undefined ? edit : `/issues/comments/${commentId}`,
+        edit,
         { body: ticked.body },
-        () => `${said.join(", ")}${comment === undefined ? "" : ` in ${comment.html_url}`}`,
+        () => said.join(", "),
         `: ${said.join(", ")}\n`,
       ]);
     }

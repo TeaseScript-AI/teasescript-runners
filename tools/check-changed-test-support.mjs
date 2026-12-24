@@ -18,7 +18,6 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { isolateGit } from "./fixture-git.mjs";
 import { awaitFile, runSync } from "./runner-test-support.mjs";
 import { CORE_INVENTORY_TESTS } from "./test-runner/core-inventory-tests.mjs";
-import { queuedLine } from "./test-runner/focused-run-route.mjs";
 import { COMPARING_TESTS, SOURCE_READER_TESTS } from "./test-runner/source-reader-tests.mjs";
 
 isolateGit();
@@ -303,11 +302,3 @@ export const environment = {
 };
 export const leftovers = () =>
   readdirSync(runTmp).filter((name) => name.startsWith("check-changed-merged-"));
-
-/** The command check-changed prints for the compiled test `files` of the fixture at `directory`, as this host runs it. */
-export function compiledCommand(directory, files, variables = "") {
-  const tests = [`${variables}node tools/test-output-filter.mjs`, ...files].join(" ");
-  const onto = runSync("git", ["rev-parse", "main"], { cwd: directory, encoding: "utf8" });
-  const queued = queuedLine(tests, onto.stdout.trim(), environment);
-  return queued === tests ? `pnpm run --silent build:focused && ${tests}` : queued;
-}

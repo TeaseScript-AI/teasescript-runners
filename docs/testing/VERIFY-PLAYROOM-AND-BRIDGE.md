@@ -110,8 +110,6 @@ of `player/`, `src/`, `playground/` or their TypeScript output (`tools/player-sm
 A run goes on past a failing scenario, each next one in a fresh tab, and ends non-zero naming every scenario that
 failed; `PLAYER_SMOKE_STOP_AT_FIRST=1`, for work on one scenario, stops it at its first failure. A later failure can
 come from what an earlier failed scenario left in the profile or the smoke's server; run such a scenario alone to tell.
-On a build with local changes Debug reads no recording: a run with a scenario of its rewind or recovery that failed
-nothing ends with 77, NOT PLAYED.
 
 The smoke plays on machines a player could have (#8149): a desktop with a mouse, or, where the page loads in a window
 narrower than 600 px, a phone with touch, unless a scenario starts a browser with other pointers; each scenario starts

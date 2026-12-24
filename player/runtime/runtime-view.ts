@@ -76,7 +76,6 @@ export interface PlayerSessionView {
   readonly transcriptMessageRows: ReadonlyMap<number, number>;
   /** The indexes of the removed messages in `transcriptEntries`, in ascending order. */
   readonly transcriptRemovedRows: readonly number[];
-  /** Counts the publications that brought events of any kind, also those that left the transcript as it was. */
   readonly transcriptRevision: number;
   readonly speakers: Readonly<Record<string, PlayerSpeakerPresentation>>;
 }
@@ -142,12 +141,8 @@ export function playerTemporalContext(
 export function playerRuntimeForeground(
   session: PlayerSessionView,
 ): PlayerForegroundPresentation | null {
-  const action = playerShownInteraction(session.state);
-  return action === null ? null : playerInteractionForeground(action);
-}
-
-/** How `action` is presented, also while it stands still behind a block (`playerRuntimeQuestion`). */
-function playerInteractionForeground(action: PlayerInteraction): PlayerForegroundPresentation {
+  const action = activeInteraction(session.state);
+  if (action === null) return null;
   const accessibleName = interactionAccessibleName(action.ui.accessibleName);
   switch (action.ui.kind) {
     // The fields change with each edit; `playerRuntimeForm` presents them.
@@ -399,73 +394,6 @@ export function activePlayerRuntimeFileStore(
 export function activePlayerRuntimeLock(state: PlayerCriticalState): LockActionOf<object> | null {
   const action = state.status === "waiting" ? state.foregroundAction : null;
   return action?.kind === "lock" ? action : null;
-}
-
-/** An ask of the script: an interaction, or a lock whose step asks the player (its `phase` is `ask`). */
-type PlayerQuestionAction = PlayerInteraction | LockActionOf<object>;
-
-/**
- * Which question the player has. `asked`: only `now` can be answered, and `behind` stands still behind its block.
- * `standing`: the block asks nothing itself, and `behind` takes no answer (V30 §27, "The interrupted action is inert
- * while the block runs"); it stays `inView` while the block only waits unseen. `none`: no question, or the session is over.
- */
-type PlayerQuestion =
-  | {
-      readonly kind: "asked";
-      readonly now: PlayerQuestionAction;
-      readonly behind: PlayerQuestionAction | null;
-    }
-  | { readonly kind: "standing"; readonly behind: PlayerQuestionAction; readonly inView: boolean }
-  | { readonly kind: "none" };
-
-function questionAction(
-  action: PlayerCriticalState["foregroundAction"] | PlayerCriticalState["suspendedAction"],
-): PlayerQuestionAction | null {
-  if (action?.kind === "interaction") return action;
-  return action?.kind === "lock" && action.phase === "ask" ? action : null;
-}
-
-/**
- * Whether the script waits for `action` without the player seeing that: for a medium to load, or for the host alone, as
- * for a photo, a file, a save or a lock at work. A lock whose dialog the player just answered still shows it, busy.
- */
-export function unseenWait(action: ForegroundActionOf<object>): boolean {
-  if (action.kind === "mediaPlayback") return action.until === "loaded";
-  return actionAwaitsHost(action) && !(action.kind === "lock" && action.dialogActionId !== null);
-}
-
-/** Derived from the published state alone; what can be answered reads the active interaction, not this. */
-export function playerRuntimeQuestion(
-  state: Pick<PlayerCriticalState, "status" | "foregroundAction" | "suspendedAction">,
-): PlayerQuestion {
-  // A session that failed or was halted still publishes the question it parked.
-  if (state.status === "failed" || state.status === "halted") return { kind: "none" };
-  const now = questionAction(state.foregroundAction);
-  const behind = questionAction(state.suspendedAction);
-  if (now !== null) return { kind: "asked", now, behind };
-  if (behind === null) return { kind: "none" };
-  // A password and a lock ask again empty after every block (V30 §20, §13), so they leave the view at each (#8541).
-  const inView =
-    behind.kind === "interaction" &&
-    behind.interactionKind !== "password" &&
-    state.foregroundAction !== null &&
-    unseenWait(state.foregroundAction);
-  return { kind: "standing", behind, inView };
-}
-
-/**
- * The question the player has before them: the one that can be answered, or one in view behind a block that only waits
- * unseen (#8513). An answer to the latter waits for its return (`useQuestionTurn`).
- */
-export function playerShownInteraction(
-  state: Pick<PlayerCriticalState, "status" | "foregroundAction" | "suspendedAction">,
-): PlayerInteraction | null {
-  const active = activePlayerRuntimeInteraction(state);
-  if (active !== null) return active;
-  const question = playerRuntimeQuestion(state);
-  return question.kind === "standing" && question.inView && question.behind.kind === "interaction"
-    ? question.behind
-    : null;
 }
 
 /** The questions that can still be answered: the presented one and one that a running block suspended. */
@@ -948,9 +876,9 @@ const formPresentations = new WeakMap<
   { readonly key: string; readonly presentation: PlayerFormPresentation }
 >();
 
-/** The controls of the form in view as its answers stand, or `null` without one. */
+/** The controls of the pending form as its answers stand, or `null` without a pending form. */
 export function playerRuntimeForm(session: PlayerSessionView): PlayerFormPresentation | null {
-  const action = playerShownInteraction(session.state);
+  const action = activeInteraction(session.state);
   if (action?.ui.kind !== "form" || action.form === undefined) return null;
   const presentation = session.state.temporalPresentation;
   const key = JSON.stringify([action.actionId, action.form, presentation]);
