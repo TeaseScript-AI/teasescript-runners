@@ -122,8 +122,9 @@ rule in `AGENTS.md`. The copied code may need changes for the Playroom's TypeScr
   acting meanwhile. Where rewind runs, in the chat
   `transcript/TranscriptMessage.vue` offers Back to here through `debug/history/rewindPresentation.ts`, `transcript/Transcript.vue` shows the grey future
   `shell/PlayerApp.vue` appends while a state is inspected, and `debug/history/RewindInspection.vue` is the bar above the composer.
-  `transcript/useMessageUpdateAnnouncements.ts` feeds the messages that live play changes in place to
-  `player/presentation/message-update-announcer.ts`, whose text `shell/PlayerApp.vue` puts in a polite status region.
+  `transcript/useMessageUpdateAnnouncements.ts` feeds the messages that live play brings, changes and removes, as
+  `player/runtime/new-rows.ts` finds them, to `player/presentation/message-update-announcer.ts`, whose text
+  `shell/PlayerApp.vue` puts in a polite status region.
 - `shell/PlayerToolsShell.vue` receives its tool list from the root and owns tool selection, pinning, order, resizing, retained content and dock/drawer focus.
   `shell/PlayerApp.vue` adds the Debug panel and `shell/AbTestsPanel.vue`, the A/B tests, while their Settings switches are on.
   Its tool slot supplies content; its default slot supplies the Playroom. Closing a visited panel retains its content.
