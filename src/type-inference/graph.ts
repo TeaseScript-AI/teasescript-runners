@@ -291,6 +291,15 @@ export type StoreKind =
 export type NamedPlace = { readonly name: string; readonly value: PlaceId };
 
 /**
+ * The access to a speaker's field that starts a path there (V30 §5): `named` where the source writes the speaker's
+ * name, which nothing changes; else a value gives the speaker, and the path to it ends there.
+ */
+export interface SpeakerPath {
+  readonly site: SourceSite;
+  readonly named: boolean;
+}
+
+/**
  * The fields that an access through speakers the analysis names reaches (`speaker-fields/bind.ts`), one object for the
  * accesses of the same speakers to the same property; for a built-in field one for the reads and one for the stores.
  */
@@ -449,4 +458,6 @@ export interface ConstraintGraph {
   readonly switchReads: ReadonlyMap<Identifier, Expression>;
   /** Whether the source reads a speaker, by its name or `speaker`, other than to name a property's receiver. */
   readonly speakerValues: boolean;
+  /** The paths that start at a speaker's field, once those are bound. */
+  readonly speakerPaths?: readonly SpeakerPath[];
 }

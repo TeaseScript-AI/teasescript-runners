@@ -4,7 +4,7 @@ import type { CorePass } from "../answers.js";
 import { joinParts, keepText, keptParts } from "../budget.js";
 import { concatenated, each, joined, mapped, passing, sliced, some } from "../charged-iteration.js";
 import { keyOf, type Definition } from "../definitions.js";
-import type { FlowNode } from "../flow-graph.js";
+import type { FlowNode, NamingNode } from "../flow-graph.js";
 import { projectionKind, siteKey } from "../program.js";
 import type { Work } from "../solver.js";
 import type { NarrowingEvents } from "./events.js";
@@ -95,11 +95,11 @@ export class ProofTransport {
   ) {}
 
   /**
-   * A read's own node, `null` where the place is no read of a stable path at its own expression: only a binding's
+   * The node naming a read, `null` where the place is no read of a stable path at its own expression: only a binding's
    * occurrence, an index's (`a[0]`, `a[i]`) or a property's or a selection's (`.last`) read is one; a loop's visit, a
    * dict's value, an element or a length borrows its owner's node and answers by itself (clause 1).
    */
-  public readNode(value: PlaceId): FlowNode | null {
+  public readNode(value: PlaceId): NamingNode | null {
     const { program } = this.pass;
     program.work.charge("eventSteps");
     const projection = program.projOf.get(value);
@@ -107,7 +107,7 @@ export class ProofTransport {
       const kind = projection.step.op === "index" ? "index" : projectionKind(projection.step);
       if (kind !== "index" && kind !== "property" && kind !== "selection") return null;
     }
-    const read = projection === undefined ? (program.occNode.get(value) ?? null) : projection.node;
+    const read = program.nameNode(value);
     const site = program.ownPlaces[value]?.site ?? null;
     const span = read?.expression?.span;
     if (read === null || read.span === null || site === null || span === undefined) return null;
@@ -116,7 +116,7 @@ export class ProofTransport {
 
   /** The path a read and a consumer's steps below it name (`NarrowingIndex.pathAt`), its held selectors read there. */
   public carry(
-    read: FlowNode,
+    read: NamingNode,
     below: { readonly length: number; at(index: number): string | undefined },
   ): Carried | null {
     const { work } = this.pass.program;

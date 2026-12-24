@@ -79,7 +79,7 @@ import {
   liveCorridor,
 } from "./flow-graph/live-paths.js";
 import { ExactPath, withoutEmpty } from "./exact-path.js";
-import type { Callable, FlowGraph, FlowNode } from "./flow-graph.js";
+import type { Callable, FlowGraph, FlowNode, NamingNode } from "./flow-graph.js";
 import { operandsOf } from "./carriers.js";
 import { NestingIndex } from "./indexes/nesting.js";
 import { Invocations } from "./invocations/invocation.js";
@@ -1949,7 +1949,7 @@ class CoreAnswers implements Answers {
     return read === null ? null : this.#pass.solver.run(testedKinds(this.#pass, read, path));
   }
 
-  #provedRead(node: FlowNode): FlowNode | null {
+  #provedRead(node: FlowNode): NamingNode | null {
     const value = this.#valueOf(node);
     return value === null ? null : this.#pass.values.provedRead(value);
   }
@@ -1960,7 +1960,8 @@ class CoreAnswers implements Answers {
     if (value === null || !program.occurrenceOf.has(value) || program.projOf.has(value))
       return null;
     const read = program.occNode.get(value) ?? null;
-    const path = read === null ? null : guards.narrowing.pathAt(read, []);
+    const name = program.nameNode(value);
+    const path = name === null ? null : guards.narrowing.pathAt(name, []);
     if (read === null || path === null || path.steps.length > 0) return null;
     const store = solver.run(guards.narrowings(this.#pass).events.reachingStore(path, read));
     const site =
