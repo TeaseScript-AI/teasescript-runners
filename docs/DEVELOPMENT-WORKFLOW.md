@@ -222,7 +222,8 @@ The pull request is the implementation handoff record.
 
 Every pull request that fully completes an assigned issue must include the closing reference: `Closes #123`
 Write one keyword per issue (`Closes #123, closes #124`): the forge and the landing tool close only the issue a keyword
-names, and the landing tool reads keywords only on a line that begins with one.
+names, and the landing tool reads keywords only on a line that begins with one; its `check` names each issue that a
+keyword inside a line leaves open.
 
 Use `Refs #123` only when the pull request is related to the issue but intentionally does not complete it.
 
@@ -385,7 +386,7 @@ repair whose failing script and deciding place are known: the first reader repor
   answer was tried, where it stops being valid, and two cases that force the distinction with what each gives, so that
   no second computation grows beside one that exists; where a rule ranges over many forms, the command that lists the
   members ([Rules over an open set](review-and-audit/IMPLEMENTATION-AND-REVIEW.md#rules-over-an-open-set)); and the
-  files other open work touches (`node tools/issues/pull-request.mjs touching PATH…` with the change's files and
+  files other open work touches (`node tools/issues/pull-request.mjs touching PATH [PATH …]` with the change's files and
   folders). The prototype maker posts the page as a comment on the issue its start names, or on the draft pull request
   where the change has no issue, and does not edit it after the prototype review.
 - **Prototype review:** a builder plays the prototype with cases of its own and checks whether its result holds for
