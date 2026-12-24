@@ -18,7 +18,6 @@ export const EQUALS_FOR_COLON = {
   videoCommand: `'playVideo' takes named options only in parentheses. ${colon("There", 'playVideo(file: "videos/intro.mp4", volume: 0.5)')}`,
   popupCommand: `'showPopup' takes options only in parentheses, and its text is called 'message'. ${colon("There", 'showPopup(message: "Ready?", buttonText: "Go")')}`,
   button: colon("In the options of a button", 'showButton "Go on", timeout: 5 s'),
-  buttonCall: `'showButton(...)' takes its options inside its parentheses. ${colon("There", 'showButton("Go on", timeout: 5 s)')}`,
   permanentButton: colon(
     "In the options of a button",
     'showPermanentButton "Stop", persist: true { goto stopped }',

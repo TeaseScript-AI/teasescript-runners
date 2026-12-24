@@ -18,16 +18,8 @@ import { KEYWORD_TOKENS, isIdentifierPart, isIdentifierStart } from "../language
 import { mayGiveGlobalStart, mayNameEnclosingPart, ownsNamesAfter } from "./ask-surroundings.js";
 import { parserDiagnosticCode } from "./diagnostic-codes.js";
 import { numberLiteral } from "./literals.js";
-import {
-  copySpan,
-  isAssignmentOperator,
-  isExpressionStart,
-  isWord,
-  PRESENTATION_MODES,
-  spanFrom,
-} from "./tokens.js";
+import { copySpan, isExpressionStart, isWord, PRESENTATION_MODES, spanFrom } from "./tokens.js";
 import { requireExactDuration } from "./units.js";
-import { IMAGE_REQUEST_OPTIONS } from "../image-input.js";
 import {
   NAMED_ASK_OPTIONS,
   PASSWORD_OPTIONS,
@@ -687,86 +679,36 @@ function atQuestionPresentation(parser: Parser): boolean {
   );
 }
 
-/** Whether the line after the line break here assigns, as in `title = "x"`, `row.title = "x"` and `tags[0] += "x"`. */
-function assignsOnNextLine(parser: Parser): boolean {
-  let index: number | undefined = parser.shared.newlineRuns.ends[parser.current]!;
-  while (index !== undefined) {
-    const token: Token = parser.tokens[index]!;
-    if (token.kind === TokenKind.LeftBracket || token.kind === TokenKind.LeftParenthesis)
-      index = parser.closerOf(index);
-    else if (!isWord(token) && token.kind !== TokenKind.Dot) return isAssignmentOperator(token);
-    if (index !== undefined) index += 1;
-  }
-  return false;
-}
-
 /**
- * `askImage as speaker (arguments)`, `askImage bubble(options) (arguments)` or `askImage prose (arguments)`: the asking
- * speaker, then the question's mode, as for a basic ask (#832). Parentheses after the mode hold its options only when
- * the arguments follow them.
+ * `askImage bubble(options) (arguments)` or `askImage prose (arguments)`: the question's mode, as for a basic ask
+ * (#832). Parentheses after the mode hold its options only when the arguments follow them.
  */
-export function* parseAskImageForm(parser: Parser): ParseTask<CallExpression | null> {
+export function* parseAskImageWithPresentation(parser: Parser): ParseTask<CallExpression | null> {
   const command = parser.advance();
-  let asked: Pick<CallExpression, "asSpan" | "speaker"> = {};
-  if (parser.match(TokenKind.KeywordAs)) {
-    const asSpan = copySpan(parser.previous().span);
-    if (!parser.check(TokenKind.Identifier)) {
-      parser.reportMissingSpeakerAfterAs();
-      return null;
-    }
-    asked = { asSpan, speaker: parser.identifier(parser.advance()) };
-  }
-  let presentation: ObjectLiteral | null = null;
-  if (parser.check(TokenKind.Identifier) && PRESENTATION_MODES.has(parser.peek().lexeme)) {
-    const closer = parser.closerOf(parser.current + 1);
-    const withOptions =
-      parser.peek(1).kind === TokenKind.LeftParenthesis &&
-      closer !== undefined &&
-      parser.tokens[closer + 1]?.kind === TokenKind.LeftParenthesis;
-    presentation = yield* parseChild(parseSayPresentation(parser, withOptions));
-  }
+  const closer = parser.closerOf(parser.current + 1);
+  const withOptions =
+    parser.peek(1).kind === TokenKind.LeftParenthesis &&
+    closer !== undefined &&
+    parser.tokens[closer + 1]?.kind === TokenKind.LeftParenthesis;
+  const presentation = yield* parseChild(parseSayPresentation(parser, withOptions));
   if (!parser.check(TokenKind.LeftParenthesis)) {
-    const after = (speaker: string | undefined) =>
-      [
-        ...(speaker === undefined ? [] : [`as ${speaker}`]),
-        ...(presentation === null ? [] : [staticModeName(presentation)]),
-      ].join(" ");
-    const { speaker } = asked;
     parser.reportInsertion(
       parserDiagnosticCode.expectedDelimiter,
-      `askImage takes its question in parentheses after '${after(speaker?.name)}', as in 'askImage ${after(speaker && "vera")} ("Show me")'.`,
+      `askImage takes its question in parentheses after '${staticModeName(presentation)}', as in 'askImage ${staticModeName(presentation)} ("Show me")'.`,
     );
-    // The question and its options are read, so that the block, list or call around them goes on after them.
-    if (isExpressionStart(parser.peek())) yield* parseChild(parser.parseOr());
-    for (
-      let offset = parser.offsetAfterComma();
-      offset !== null && askOptionAt(parser, offset, [...IMAGE_REQUEST_OPTIONS]) !== null;
-      offset = parser.offsetAfterComma()
-    ) {
-      for (let skipped = 0; skipped < offset + 2; skipped += 1) parser.advance();
-      if (parser.check(TokenKind.Newline) && assignsOnNextLine(parser)) break;
-      const value = yield* parseChild(parser.parseColonValueTask(false));
-      if (value !== null) continue;
-      // The line break is given back, so that the statement on the next line is read.
-      if (parser.previous().kind === TokenKind.Newline)
-        parser.current = parser.shared.newlineRuns.starts[parser.current - 1]!;
-      break;
-    }
-    if (!parser.insideDelimiters && !parser.check(TokenKind.LeftBrace))
-      parser.synchronizeStatement();
+    parser.synchronizeStatement();
     return null;
   }
   const call = yield* parseChild(
     parser.withinDelimiters(parser.finishCall(parser.identifier(command), parser.advance())),
   );
-  if (presentation === null) return Object.freeze({ ...call, ...asked });
   if (
     !call.arguments.some(
       (argument) => argument.kind === "positionalArgument" || argument.name.name === "message",
     )
   )
     reportQuestionlessPresentation(parser, command, presentation);
-  return Object.freeze({ ...call, ...asked, presentation });
+  return Object.freeze({ ...call, presentation });
 }
 
 function interactionChoiceValue(parser: Parser, token: Token): Identifier | NumberLiteral {
