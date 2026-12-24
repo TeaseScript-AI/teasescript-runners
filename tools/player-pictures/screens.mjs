@@ -38,11 +38,11 @@
 //   on, written once per pictures and set, whichever main a reused run was compared with.
 //
 // Two pictures are the same screen when they are within rendering noise (`png.mjs`' `alike`), or by hash alone where
-// the store has not kept the approved one. Rendering noise is at most 64 pixels, each at most 8 off in a channel
-// (`png.mjs`' `NOISE`, over a measured 30 at 7): a real change that small, such as a faint one-pixel line under 64
-// pixels long, passes as the same screen. The store is SCREENS_STORE (default ~/work/player-pictures),
-// served at SCREENS_URL (default http://agents.home.arpa:8791), where the owner's machine opens the pages. Git runs in
-// this checkout's repository.
+// the store has not kept the approved one. Rendering noise is any number of pixels at most 4 off in a channel, which
+// nobody sees, and at most 64 that are further off, each at most 8 (`png.mjs`' `UNSEEN` and `NOISE`, over a measured 30
+// at 7): a real change that small, such as a faint one-pixel line under 64 pixels long, passes as the same screen. The
+// store is SCREENS_STORE (default ~/work/player-pictures), served at SCREENS_URL (default
+// http://agents.home.arpa:8791), where the owner's machine opens the pages. Git runs in this checkout's repository.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
@@ -555,7 +555,7 @@ export function jobOf(id, env, cwd = root) {
   );
   if (patched.length > 0 || Object.keys(job.merged_with ?? {}).length > 0 || job.worktree_onto)
     throw new Error(
-      `queue job ${id} pictured a patch or a merge of its own, not one commit: only run's jobs (or one commit's) compare`,
+      `queue job ${id} pictured a patch, a merge or a worktree's changes (--worktree-onto), not one commit: only run's jobs (or one commit's) compare`,
     );
   return {
     id,

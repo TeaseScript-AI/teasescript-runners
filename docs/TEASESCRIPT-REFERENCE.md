@@ -715,7 +715,8 @@ let picture = askImage("Show me your setup", allowSkip: true) otherwise "images/
 `showButton("Text", D)` · `showButton(text: "Text", timeout: D)` · `let waited = showButton …`
 
 - **Gives:** waits until the player clicks, types the label or presses Space; as a value, the time waited. A timeout
-  ends the wait without a message.
+  ends the wait without a message. When the same statement immediately repeats the same label, a last-moment press can
+  count on the next beat. A number may change if the label contains a letter and nothing was said between beats.
 - **Fails:** a timeout without a unit or not above 0.
 - **Status:** Partly built: an option before `text:` in the parentheses is not built (#7574) ·
   [§21](specifications/accepted-syntaxes-v30.md#21-blocking-button)

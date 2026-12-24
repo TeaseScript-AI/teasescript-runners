@@ -4,8 +4,8 @@ import type {
   PlayerForegroundPresentation,
 } from "../../../presentation/model.js";
 import {
-  activePlayerRuntimeInteraction,
   playerRuntimeInteractionActionIds,
+  playerShownInteraction,
   type PlayerSession,
 } from "../../../runtime/runtime-view.js";
 
@@ -35,7 +35,7 @@ export interface ComposerDescriptor {
   /** The chat the session belongs to (`usePlayerSession`'s `chat`): another chat starts an empty composer. */
   readonly chat: number;
   readonly tenant: ComposerTenant;
-  /** The foreground interaction's action, or `null`. */
+  /** The action of the question in view (`playerShownInteraction`), or `null`. */
   readonly actionId: number | null;
   /** Whether that action's answer is under way: its form field or date control waits, kept, for the outcome. */
   readonly answered: boolean;
@@ -98,7 +98,7 @@ export function composerDescriptor(shown: {
   readonly consumed: number | null;
 }): ComposerDescriptor {
   const { session, foreground, form, lock, consumed } = shown;
-  const action = session ? activePlayerRuntimeInteraction(session.state) : null;
+  const action = session ? playerShownInteraction(session.state) : null;
   const id = action?.actionId ?? null;
   const editor = form?.editor ?? null;
   const editorField =
@@ -211,7 +211,7 @@ function tenantKey(tenant: ComposerTenant): string {
  */
 export function useComposerState(host: {
   readonly draft: (draft: FormDraft) => Promise<boolean>;
-  /** While true, form drafts stay local, as for a state Debug's rewind restored. */
+  /** While true, form drafts stay local, as while a block interrupts the form or for a state Debug's rewind restored. */
   readonly holdDrafts: () => boolean;
   /** The draft timer's pause, in milliseconds. */
   readonly draftDelayMs?: number;

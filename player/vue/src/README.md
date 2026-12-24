@@ -75,8 +75,8 @@ rule in `AGENTS.md`. The copied code may need changes for the Playroom's TypeScr
   on overwrites its session. Start and Continue record the wall clock and the player's zone and presentation, which the host-supplied
   `temporalContext` resolves (the browser's by default). The host also owns the framework-independent `player/media/media-device.ts`: it reconciles the session's media
   projection onto `Audio` elements, reports loading through the adapter, and measures progress. Media progress is
-  included in every clock observation; while media loads or plays, sampling offers an observation opportunity every
-  100 ms. The begin of a Start or Continue waits for the browser's answer to any session-camera request
+  included in every clock observation; while a load report waits to be delivered, the Playroom offers an observation every
+  100 ms. `stage/askAgain.ts` says when a sound the network lost is asked for again. The begin of a Start or Continue waits for the browser's answer to any session-camera request
   (`player/media/session-camera.ts`; [`docs/SECURITY.md`](../../../docs/SECURITY.md) says when one is made), and a Start with script
   storage, which `main.ts` always gives, then reads the script's saved values again
   ([`DATA-AND-API.md`](../../../docs/DATA-AND-API.md#script-storage-in-the-browser)). The session's begin is sent after
@@ -158,8 +158,9 @@ rule in `AGENTS.md`. The copied code may need changes for the Playroom's TypeScr
   inside the scroller and ending above the composer. It shows the pending answer as the last row of its one list
   (`transcript/displayedList.ts`), under the row key (`renderKey`) its runtime entry then takes over. The trailing slot's
   controls follow the rows in the same scroll. Message rendering and contrast are split into `transcript/TranscriptMessage.vue` (a row's plain
-  markup), `transcript/TranscriptMarkup.vue`, `transcript/TranscriptLine.vue`, `transcript/transcriptPresentation.ts` and
-  `transcript/messageContrast.ts`. `transcript/transcriptContrast.ts` is the one home of the conversation's colour roles:
+  markup), `transcript/TranscriptMarkup.vue`, `transcript/TranscriptLine.vue`, `transcript/TranscriptLink.vue`, `transcript/transcriptPresentation.ts` and
+  `transcript/messageContrast.ts`. `transcript/linkPreview.ts` chooses the one link whose address shows.
+  `transcript/transcriptContrast.ts` is the one home of the conversation's colour roles:
   `shell/usePlayerTheme.ts` sets them for CSS on the root, the theme's; it hands the rows the shown palette's roles, the
   photo's, read lazily.
 - `interaction/RuntimeInteraction.vue` composes `interaction/Composer.vue` and `interaction/ForegroundControls.vue` and

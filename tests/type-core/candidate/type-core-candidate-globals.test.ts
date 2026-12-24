@@ -26,6 +26,7 @@ import {
   typeText,
 } from "../../helpers/type-core/type-core-candidate-setup.js";
 import { skipping } from "../../helpers/core-refusals.js";
+import { downTheStack } from "../../helpers/down-the-stack.js";
 
 const test = skipping(baseTest, import.meta.url);
 
@@ -580,9 +581,11 @@ test("a global's `default:` assignment is the store a message names where it wid
   }
 });
 
-test("a start value of literals wider than the engine's argument count plans: its elements are never spread into arguments", () => {
-  const files = projectOf(`global g = [${"0, ".repeat(150_000)}0]\nexit`);
-  const { plan, diagnostics } = compileProjectWithBackend(files, OPTIONS, CORE_BACKEND);
+test("a start value of literals wider than the stack left takes as arguments plans: its elements are never spread into arguments", () => {
+  const files = projectOf(`global g = [${"0, ".repeat(30_000)}0]\nexit`);
+  const { plan, diagnostics } = downTheStack(30_000, () =>
+    compileProjectWithBackend(files, OPTIONS, CORE_BACKEND),
+  );
   assert.deepEqual(
     diagnostics.map(({ code }) => code),
     [],

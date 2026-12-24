@@ -222,8 +222,8 @@ The pull request is the implementation handoff record.
 
 Every pull request that fully completes an assigned issue must include the closing reference: `Closes #123`
 Write one keyword per issue (`Closes #123, closes #124`): the forge and the landing tool close only the issue a keyword
-names, and the landing tool reads keywords only on a line that begins with one; its `check` names each issue that a
-keyword inside a line leaves open.
+names, and the landing tool only where the keyword begins a line or a sentence, or follows on a reference
+(`Refs #1; closes #2`); its `check` names each issue that another keyword leaves open.
 
 Use `Refs #123` only when the pull request is related to the issue but intentionally does not complete it.
 
@@ -730,7 +730,7 @@ branches, for the landing builder to remove when no other builder works there. `
 `tools/issues/land-chain.mjs` runs assemble to land as one background command, limited as
 [Pull requests and rebases](#pull-requests-and-rebases) says.
 Changes that share a path are built and replayed as a stack; `assemble --dry-run` before a batch's replay shows a
-refusal while it is cheap.
+refusal while it is cheap, which of those changes conflict, and an order to stack them in with the fewest conflicts.
 After a red CI run, the builder reports it and its repair to the coordinator, whose approval must name the repaired
 head, and then runs `land-chain` again with the same list: `assemble` rebuilds the branch under the same pull request,
 so nothing is closed or deleted by hand. In a list of several, `drop` takes the red change out, so that the others need

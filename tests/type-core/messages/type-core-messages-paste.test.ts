@@ -13,6 +13,7 @@ import {
   pasteFailure,
   type Pasted,
 } from "../../helpers/type-core/type-core-paste.js";
+import { childAnswer, childTest, importable } from "../../helpers/child-bound.js";
 import { skipping } from "../../helpers/core-refusals.js";
 
 const test = skipping(baseTest, import.meta.url);
@@ -396,7 +397,7 @@ test("a join's pasted declaration is checked under the core alone at the joins i
     assert.match(pasted(source, line) ?? "", /^TSV044: '\+' would mix objects/, source);
 });
 
-test("what a site takes is read through a long chain of untyped copies or calls, and a wide literal (#1241)", () => {
+test("what a site takes is read through a long chain of untyped copies or calls (#1241)", () => {
   const lines = (count: number, line: (index: number) => string): string =>
     Array.from({ length: count }, (_, index) => line(index)).join("\n");
   const call = (index: number): string => (index === 1023 ? "p" : `f${index + 1}(p)`);
@@ -414,16 +415,22 @@ test("what a site takes is read through a long chain of untyped copies or calls,
       ),
     );
   }
-  // (a literal wide enough that one native call per element would exhaust the stack, where its presence is
-  // walked)
-  const wide = `let d: duration = [${"1, ".repeat(131071)}2].length\nexit\n`;
-  const request = coreRequest([{ path: "main.tease", source: wide }]);
-  assert.ok(request !== null);
-  assert.deepEqual(
-    analyseCore(request).diagnostics.map((diagnostic) => diagnostic.code),
-    ["TSV041"],
-  );
 });
+
+childTest(
+  "a site's value is read from a literal of 40,000 elements in a small stack, with no native call an element (#1241)",
+  async () => {
+    const script = `
+    import { analyseCore } from ${importable(new URL("../../../src/type-inference/core/answers.js", import.meta.url))};
+    import { coreRequest } from ${importable(new URL("../../helpers/type-core-analysis.js", import.meta.url))};
+    const source = "let d: duration = [" + "1, ".repeat(39_999) + "2].length\\nexit\\n";
+    const { diagnostics } = analyseCore(coreRequest([{ path: "main.tease", source }]));
+    console.log(diagnostics.map(({ code }) => code).join());
+  `;
+    // (a quarter of Node's own stack, so a third of the width exhausts it)
+    assert.equal(await childAnswer(["--stack-size=256"], script), "TSV041");
+  },
+);
 
 test("the code each fix suggests compiles where it stands and runs, saying what it should (#1195)", () => {
   for (const [marked, pick, says] of REPAIRS) {

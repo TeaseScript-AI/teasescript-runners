@@ -64,6 +64,7 @@ import {
   worktreesOf,
 } from "./landing-steps.mjs";
 import { run as pullRequest } from "./pull-request.mjs";
+import { GitError, isAncestor, mergeTree, short, stackBase, stackOrder } from "./stacks.mjs";
 import { BUDGET_MINUTES, quote, turnScript } from "./turn.mjs";
 
 // Several approved changes land through one integration pull request, those that share a path as a stack: one CI
@@ -176,7 +177,8 @@ check     before the approval, writing nothing; a change may list no "approval" 
           change's own files that differ from main named, so that a check over the whole range from main (diff
           --check, comment limits, imports, ...) can list an earlier change's finding under a later change too; with
           each failed one's output, or one line saying why they could not
-          run, naming the job, a failure too (one not ended in time stays queued, and the line passes on the wait's
+          run, naming the job, a failure too (but a lower change's, "not needed", as its stack's top is checked over
+          it; one not ended in time stays queued, and the line passes on the wait's
           NOT ENDED reason: its bound, its 55-minute cap or the command's spent waits; a stack's top runs
           them over the whole stack, which lands as one, and a lower change's findings do not count, as its approval
           names what fails on its own head: docs/DEVELOPMENT-WORKFLOW.md#merge, point 3; a commit whose difference from
@@ -184,7 +186,7 @@ check     before the approval, writing nothing; a change may list no "approval" 
           main's install;
           one with no file of its own that differs from main runs none), what differs
           from "reviewed" squashed onto the same parent, its body's ## headings and Rounds line, each issue its body
-          names after a closing keyword inside a line and no change of LIST closes, and,
+          names after a closing keyword that closes nothing and no change of LIST closes, and,
           whether or not it merges, the duration
           of its pull request's newest CI run on its head that is no draft's (a manual or another pull request's run
           is none) against the median of main's latest ${CI_REFERENCE_RUNS} passed runs (a rise over
@@ -264,6 +266,10 @@ cleanup   once main holds the merge commit of the branch's pull request that lan
 --remote  the forge's git remote (default origin)
 --dry-run assemble, drop and land: check and print what would be done; write nothing to the forge or LIST (check is
           cleanup's preview)
+          Where two changes share a path and neither stands on the other, assemble's names whether they conflict
+          there and prints an order to stack the list in with the fewest conflicts, each with its two changes and
+          paths; and a change that another has merged below it, with the merge to list it at (#8711). It reads the
+          heads that are here, on the forge or not.
 --local   assemble's checks and commits, here only: print the head and push and open nothing, also when the branch
           exists. The head of a landing replay of several changes (tools/compiler-replay.mjs): one chain of
           single-parent commits on main's tip, which check-changed's "merge commits" step passes.
@@ -290,8 +296,6 @@ const OPTIONS = {
   help: { type: "boolean", default: false },
 };
 
-class GitError extends Error {}
-
 // objects as the forge stores them: a replace ref or a graft here would show another commit under a pushed one's name
 // (a graft file below a file is none)
 const AS_STORED = { GIT_NO_REPLACE_OBJECTS: "1", GIT_GRAFT_FILE: "/dev/null/grafts" };
@@ -300,17 +304,24 @@ const oneLine = (value) =>
   typeof value === "string" && value.trim() !== "" && !/[\r\n]/u.test(value);
 const namesHead = (text, head) =>
   (text.match(/\b[0-9a-f]{8,40}\b/giu) ?? []).some((token) => head.startsWith(token.toLowerCase()));
-// (only a line that begins with a closing keyword closes, so prose about another change's closing does not: #5380)
-const closes = (text) =>
-  text
-    .split("\n")
-    .filter((line) =>
-      /^\s*(?:[-*]\s+)?(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s+#\d/iu.test(line),
-    )
-    .flatMap((line) => [...line.matchAll(CLOSING)].map((match) => Number(match[1])));
+const CLOSING_LINE = /^\s*(?:[-*]\s+)?(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s+#\d/iu;
+const CLOSING_CLAUSE =
+  /(?<=[.;]\s+|\b(?:refs?|closes|fixes|resolves)\s+#\d+,\s+)(?:closes|fixes|resolves)\s+#(\d+)\b/giu;
 /**
- * The issues `text` names after a closing keyword inside a line, which `closes` leaves open, each once with the words up
- * to it: only a reader can tell one meant to close from one a sentence mentions or denies.
+ * The issues `text` closes: each a closing keyword names in a line that begins with one, or where it begins a sentence,
+ * whatever the one before is about, or follows on a reference ("Refs #1; closes #2", "Refs #1, closes #2"); not in a
+ * line's `…` or "…" or a quoted line (`>`). One further in a sentence ("the next, #3, closes #4") closes nothing (#5380).
+ */
+export const closes = (text) =>
+  text.split("\n").flatMap((line) => {
+    const found = CLOSING_LINE.test(line)
+      ? line.matchAll(CLOSING)
+      : line.replace(/`[^`]*`|"[^"]*"|^\s*>.*/gu, "_").matchAll(CLOSING_CLAUSE);
+    return [...found].map((match) => Number(match[1]));
+  });
+/**
+ * The issues `text` names after a closing keyword that `closes` leaves open, each once with the words up to it: only a
+ * reader can tell one meant to close from one a sentence mentions or denies.
  */
 function unclosed(text) {
   const found = new Map(closes(text).map((issue) => [issue, null]));
@@ -538,9 +549,10 @@ function numbersAt(ctx, rev, paths) {
 /**
  * Checks each change against the forge and `main`: its pull request and approval, its head, the paths it touches.
  * Fills in each change's pull request (readChange), author and `overLimit` (`roundsOverLimit` of its own files);
- * returns the refusals.
+ * returns the refusals, a path that two changes touch with whether they conflict there, by `stacks()` (`stackOrder`) if
+ * given.
  */
-async function inspect(ctx, changes, main) {
+async function inspect(ctx, changes, main, stacks) {
   const refusals = [];
   const owners = new Map();
   const read = await atOnce(changes, async (change) => {
@@ -627,7 +639,10 @@ async function inspect(ctx, changes, main) {
       const other = owners.get(path);
       // A change stacked on another of the list was built and checked on top of it, so it may touch its files.
       if (other !== undefined && !isAncestor(ctx, other.head, head))
-        refusals.push(`${other.key} and ${key} both touch ${path}`);
+        refusals.push(
+          `${other.key} and ${key} both touch ${path}` +
+            (stacks?.().atPath(other.key, key, path) ?? ""),
+        );
       else owners.set(path, { key, head });
     }
   }
@@ -1012,73 +1027,6 @@ function headBelow(ctx, changes, index) {
     .findLast((earlier) => isAncestor(ctx, earlier, changes[index].head));
 }
 
-/** The tree `git merge-tree` makes of `ours` and `theirs` (from `base`, if given), and the paths that conflict, if any. */
-function mergeTree(ctx, ours, theirs, base) {
-  const merged = ctx.spawn([
-    // (the attributes, as the accepted record's merge=union (#5350), of the tree merged into, not of this checkout)
-    `--attr-source=${ours}`,
-    "merge-tree",
-    "--write-tree",
-    "--name-only",
-    ...(base === undefined ? [] : [`--merge-base=${base}`]),
-    ours,
-    theirs,
-  ]);
-  if (merged.status !== 0 && merged.status !== 1)
-    throw new GitError(`git merge-tree ${ours} ${theirs}: ${merged.stderr.trim()}`);
-  if (merged.status === 0) return { tree: merged.stdout.split("\n")[0] };
-  return { conflicts: merged.stdout.split("\n\n")[0].split("\n").slice(1) };
-}
-
-/**
- * What a head stacked on `below` is squashed from: `below`, or, where the head's own commits hold one merge of `main`
- * and the head one best common ancestor with `main` that `below` does not, `below` merged with it, so main's part is
- * not the head's own (#5199). Any other history, or a conflict in that merge, is refused, a narrowed claim (#5214).
- */
-function stackBase(ctx, main, head, below) {
-  // every best common ancestor: one alone may be a commit `below` holds too
-  const unheld = ctx
-    .git(["merge-base", "--all", main, head])
-    .split("\n")
-    .filter((sha) => !isAncestor(ctx, sha, below));
-  if (unheld.length === 0) return { base: below };
-  if (unheld.length > 1) {
-    // the paths on which the head below and those bases conflict, pair by pair
-    const commits = [below, ...unheld];
-    const paths = new Set(
-      commits.flatMap((ours, at) =>
-        commits.slice(at + 1).flatMap((theirs) => mergeTree(ctx, ours, theirs).conflicts ?? []),
-      ),
-    );
-    return {
-      refusal: `its head holds ${unheld.length} merge bases with main that the head below does not (${unheld.map(short).join(", ")}), which conflict on: ${[...paths].join(", ") || "no path"} (#5214)`,
-    };
-  }
-  const merges = ctx
-    // (main's own merges, its landings since the head below's base, are not the head's)
-    .git(["rev-list", "--merges", head, `^${below}`, `^${main}`])
-    .split("\n")
-    .filter(
-      (sha) =>
-        sha !== "" &&
-        ctx
-          .git(["rev-list", "--parents", "-n", "1", sha])
-          .split(" ")
-          .slice(1)
-          .some((parent) => isAncestor(ctx, parent, main) && !isAncestor(ctx, parent, below)),
-    );
-  if (merges.length > 1)
-    return {
-      refusal: `its own commits hold ${merges.length} merges of main (${merges.map(short).join(", ")}), where one is supported (#5214)`,
-    };
-  const { tree, conflicts } = mergeTree(ctx, below, unheld[0]);
-  if (conflicts !== undefined)
-    return {
-      refusal: `the main its head holds, ${short(unheld[0])}, conflicts with the head below: ${conflicts.join(", ")} (#5214)`,
-    };
-  return { base: tree };
-}
-
 /** The tree of `head` squashed onto `tip` (from the stack base of `below`, the head below, if any), or why not. */
 function squashTree(ctx, tip, head, below) {
   const from = below === undefined ? {} : stackBase(ctx, tip, head, below);
@@ -1335,7 +1283,15 @@ async function screensBeforePush(ctx, list, changes, commits, main) {
 
 async function assemble(ctx, list, changes) {
   const main = fetchMain(ctx);
-  const refusals = await inspect(ctx, changes, main);
+  let order;
+  const stacks = ctx.dryRun ? () => (order ??= stackOrder(ctx, changes, main)) : undefined;
+  const refusals = await inspect(ctx, changes, main, stacks);
+  if (stacks !== undefined)
+    ctx.out.write(
+      stacks()
+        .lines.map((line) => `${line}\n`)
+        .join(""),
+    );
   const earlier = ctx.local
     ? {}
     : await earlierRun(ctx, list, changes, main, refusals.length === 0);
@@ -1647,7 +1603,6 @@ async function land(ctx, list, changes, holder, by) {
   return {};
 }
 
-const short = (sha) => sha.slice(0, 10);
 const count = (n, noun) => `${n} ${noun}${n === 1 ? "" : "s"}`;
 const median = (values) => {
   const sorted = [...values].sort((a, b) => a - b);
@@ -1655,13 +1610,6 @@ const median = (values) => {
   return sorted.length % 2 === 1 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
 };
 const present = (ctx, sha) => ctx.spawn(["cat-file", "-e", `${sha}^{commit}`]).status === 0;
-/** Whether the commit `sha` holds `ancestor`, both full SHAs: a list asks it of each pair of heads, so Git once a head. */
-const isAncestor = (ctx, ancestor, sha) => {
-  if (!ctx.histories.has(sha))
-    ctx.histories.set(sha, new Set(ctx.git(["rev-list", sha, "--"]).split("\n")));
-  return ctx.histories.get(sha).has(ancestor);
-};
-
 /**
  * What differs between `change`'s commit `sha` and its "reviewed" head squashed onto the same parent: from `below`, the
  * head it is stacked on, or the reviewed head of `lower`, the change of that head, when the reviewed one was built on it.
@@ -1775,7 +1723,7 @@ async function ciOf(get, change, main) {
   return { line: `${own}, ${by}${rise > CI_RISE ? `: a clear rise, over ${CI_RISE * 100}%` : ""}` };
 }
 
-/** The line of `check` with the lower changes of a stack whose own quick checks its top answers for. */
+/** The line of `check` with the lower changes of a stack whose own quick checks found something its top answers for. */
 export const TOLD = "not counted, as the top of its stack is checked over it: the quick checks of ";
 
 /** Prints what assemble would refuse and each change's mechanical merge checklist items; returns the exit status. */
@@ -1911,10 +1859,17 @@ async function check(ctx, list, changes) {
     const { top, label, result } = quick[index];
     const lines = quickLines(result, label);
     if (lines.failed && top !== index) {
-      lines.lines.push(`  not counted: ${changes[top].key} above it is checked over its stack`);
-      told.push(
-        `${change.key} (${lines.names?.join(", ") ?? (lines.waits ? "not ended" : "could not run")})`,
-      );
+      const over = `${changes[top].key} above it is checked over its stack`;
+      if (lines.names === undefined)
+        lines.lines = [
+          quick[top].result.notRun
+            ? `${label}: left to CI, as for ${changes[top].key} above it`
+            : `${label}: not needed: ${over}`,
+        ];
+      else {
+        lines.lines.push(`  not counted: ${over}`);
+        told.push(`${change.key} (${lines.names.join(", ")})`);
+      }
     } else if (lines.waits) waits = true;
     else failed ||= lines.failed;
     for (const line of lines.lines) out(`  ${line}`);
@@ -1930,7 +1885,7 @@ async function check(ctx, list, changes) {
     for (const [issue, words] of unclosed(change.pullData?.body ?? ""))
       if (!changes.some((each) => each.closes?.includes(issue)))
         out(
-          `  leaves #${issue} open, as its closing keyword does not begin a line (right where it is only mentioned): "${words}"`,
+          `  leaves #${issue} open, as its closing keyword begins no line or sentence (right where it is only mentioned): "${words}"`,
         );
   }
   if (screens === undefined) out("screens of what lands: not judged: LIST does not build (above)");
