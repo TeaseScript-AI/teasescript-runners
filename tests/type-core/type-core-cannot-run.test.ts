@@ -309,6 +309,11 @@ test("a known value's fault is a warning where code cannot run and an error wher
     ["a date's exact offset", "TSV043", 'let d = toDate("2026-08-11") + (1 calendar day + 2 h)'],
     ["a wait", "TSV011", "wait -5 s"],
     ["a repeat before its file", "TSV036", 'playAudio repeat "a.mp3"'],
+    [
+      "a finish on endless media",
+      "TSV036",
+      'playAudio async repeat "a.mp3" {\n    finish { say "x", instant }\n  }',
+    ],
     ["a dict key written twice", "TSV007", 'let d = dict{"a": 1, "a": 2}'],
     ["a pick no image matches", "TST002", 'showImage tagged "attic"'],
     ["a list from: no file", "TST006", 'let found = findScripts(from: "attic/*.tease")'],
