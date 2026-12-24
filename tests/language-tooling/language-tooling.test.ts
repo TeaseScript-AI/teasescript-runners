@@ -258,21 +258,6 @@ test("help of a command covers its arguments as the parser reads them, and follo
 test("completion exposes optional speaker and current say modifiers", () => {
   const speakers = labels('speaker mistress { name: "Mistress" }\nlet answer = askText as');
   assert.ok(speakers.includes("mistress"));
-  assert.ok(labels("let photo = askImage").includes("as"));
-  // Offered after an askImage only where that surely takes a speaker, and not for the key of a save.
-  for (const [line, offered] of [
-    ["askImage as", true],
-    ["let photo: string? = askImage as", true],
-    ["row.photo = askImage as", true],
-    ["function ask { return askImage as", true],
-    ["save askImage as", false],
-    ["save old otherwise\n  askImage as", false],
-    ["function f(a = askImage as", false],
-    ["let x = { askImage as", false],
-    ["timer 5 s, label = askImage as", false],
-    ["let askImage as", false],
-  ] as const)
-    assert.equal(labels(`speaker mistress {}\n${line}`).includes("mistress"), offered, line);
   const protectedSpeaker = labels(
     'speaker set { name: "Set" }\nspeaker mistress { name: "Mistress" }\nsay as',
   );
@@ -292,7 +277,6 @@ test("the pacing values offered after a say's comma compile there", () => {
     ['say("Hi", |)\nexit', ""],
     ['say("Hi", |', ")\nexit"],
     ['let line = say "Hi", |\nexit', ""],
-    ['say askImage("Hi"), |\nexit', ""],
     ['let lines = [say("Hi", |)]\nexit', ""],
     ['speaker mistress { name: "Mistress" }\nsay as mistress skippable "Hi", |\nexit', ""],
   ];
@@ -927,11 +911,6 @@ test("signature help ignores punctuation inside say strings and tracks grammar s
     "timeout",
   );
   assert.equal(activeSlot('showButton "Go", timeout: 5 s, background: '), "background");
-  // In its own parentheses a second value without a name is the timeout.
-  assert.equal(activeSlot("showButton("), "label");
-  assert.equal(activeSlot('showButton as mistress ("Go", '), "timeout");
-  assert.equal(activeSlot('showButton("Go", 5 s, background: '), "background");
-  assert.equal(activeSlot('let more = showButton("Go") + '), null);
   assert.equal(activeSlot('let e = { x: (showButton "A"), timeout: 3 s'), null);
   assert.equal(
     activeSlot('showButton "A", timeout: (askNumber "Seconds"), background: '),

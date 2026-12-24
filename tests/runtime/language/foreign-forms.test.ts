@@ -63,13 +63,18 @@ const writes = (teaseScript: string, written: string, example: string) =>
   `TeaseScript writes '${teaseScript}' instead of '${written}': ${example}`;
 
 const SEMICOLON = "TeaseScript ends a statement with a line break instead of ';'.";
+const COLON = `TeaseScript writes a block between '{' and '}' instead of after ':': if done { say "done" }`;
 
 test("each form of another language is one error that names the TeaseScript form", () => {
   const cases: [string, [string, string, string][]][] = [
-    [
-      'var count = 1\nsay "${count}"\nexit',
-      [["TSP037", writes("let", "var", "let count = 1"), "var"]],
-    ],
+    ...["def", "fn", "func", "fun"].map((word): [string, [string, string, string][]] => [
+      `${word} countTo(n: integer) {\n  say "\${n}"\n}\ncountTo(3)\nexit`,
+      [["TSP037", writes("function", word, 'function greet(name) { say "Hi ${name}" }'), word]],
+    ]),
+    ...["var", "local"].map((word): [string, [string, string, string][]] => [
+      `${word} count = 1\nsay "\${count}"\nexit`,
+      [["TSP037", writes("let", word, "let count = 1"), word]],
+    ]),
     // On the line of the `}`, and on the next line before a condition, also one in parentheses.
     ...["elif", "elsif", "elseif"].map((word): [string, [string, string, string][]] => [
       `let a = 1\nif a == 1 { say "one" } ${word} a == 2 { say "two" }\nexit`,
@@ -87,6 +92,18 @@ test("each form of another language is one error that names the TeaseScript form
             "TSP037",
             `TeaseScript writes 'say' with one value instead of 'print': say "Hello"`,
             "print",
+          ],
+        ],
+      ],
+    ),
+    ...["console.log", "console.error", "console.warn"].map(
+      (written): [string, [string, string, string][]] => [
+        `${written}()\nexit`,
+        [
+          [
+            "TSP037",
+            `TeaseScript writes 'say' with one value instead of '${written}': say "Hello"`,
+            written,
           ],
         ],
       ],
@@ -132,6 +149,17 @@ test("each form of another language is one error that names the TeaseScript form
       ],
     ],
     [
+      'let name = "Ann"\nsay f"Hi {name}"\nexit',
+      [
+        [
+          "TSP037",
+          "TeaseScript writes text without the 'f' before the quotes, and with '$' before each '{': " +
+            'say "Hi ${name}"',
+          "f",
+        ],
+      ],
+    ],
+    [
       'for i in range(5) { say "${i}" }\nexit',
       [
         [
@@ -141,6 +169,15 @@ test("each form of another language is one error that names the TeaseScript form
         ],
       ],
     ],
+    // The lines indented deeper than the first line of the head are the block, also of an `else` and a function.
+    [
+      'let a = 1\n    if a == 2 {\n        say "two"\n} else if (a == 1 or\n    a == 3):\n    say "one"\nelse:\n    say "other"\nsay "after"\nexit',
+      [
+        ["TSP037", COLON, ":"],
+        ["TSP037", COLON, ":"],
+      ],
+    ],
+    ['function countTo(n: integer):\n    say "${n}"\ncountTo(3)\nexit', [["TSP037", COLON, ":"]]],
     [
       "let i = 0\ni++\ni = 2\nexit",
       [
@@ -245,7 +282,20 @@ const USES: Readonly<
     // First on its line, and after a statement, where it needs the space.
     "#": { names: "", sources: ['@·a comment\nsay "x"', 'say "x" @ a comment'] },
     "`": { names: 'let name = "Ann"\n', sources: ['say `She said "Hi ${name}"`'] },
+    // With another name than the message's.
+    'f"Hi {name}"': {
+      names: 'let name = "Ann"\nlet petName = "Bo"\n',
+      sources: ['say f"Hi {petName}"', 'let greeting = f"Hi {name}"\nsay greeting'],
+    },
     "for (...)": { names: "", sources: ['for (let j = 2; j < 7; j++) {\n  say "${j}"\n}'] },
+    ":": {
+      names: "let done = true\n",
+      sources: [
+        'if done·@\n    say "x"',
+        'if done {\n  say "x"\n}\nelse·@\n    say "y"',
+        'function countTo(n: integer)·@\n    say "${n}"\ncountTo(3)',
+      ],
+    },
     // With other bounds than the message's, and before a method call.
     range: {
       names: "",
@@ -256,16 +306,21 @@ const USES: Readonly<
     },
     // A call with no value or two, which 'say' does not take in place of 'print'.
     print: { names: "", sources: ['@("Hello")', '@ "Hello"', "@()", '@("one", "two")'] },
-    var: { names: "", sources: ['@ count = 1\nsay "${count}"'] },
     None: { names: "", sources: ["let answer: string? = @"] },
     True: { names: "", sources: ['if @ { say "x" }', 'let done = @\nsay "${done}"'] },
   };
+  for (const word of ["def", "fn", "func", "fun"])
+    uses[word] = { names: "", sources: ['@ countTo(n: integer) {\n  say "${n}"\n}\ncountTo(3)'] };
+  for (const word of ["var", "local"])
+    uses[word] = { names: "", sources: ['@ count = 1\nsay "${count}"'] };
   // On the line of the `}`, and on the next line.
   for (const word of ["elif", "elsif", "elseif"])
     uses[word] = {
       names: ab,
       sources: ['if a { say "x" } @ b { say "y" }', 'if a {\n  say "x"\n}\n@ b {\n  say "y"\n}'],
     };
+  for (const written of ["console.log", "console.error", "console.warn"])
+    uses[written] = { names: "", sources: ['@("Hello")', "@()", '@("one", "two")'] };
   for (const word of ["nil", "undefined"]) uses[word] = uses.None!;
   uses.False = { names: "", sources: ['let done = @\nsay "${done}"'] };
   return uses;
@@ -328,13 +383,14 @@ test("the example of a missing switch value or case value compiles", () => {
 
 test("a script that uses such a word as a name, or such a symbol in text, compiles as before", () => {
   for (const source of [
-    'let var = 1\nvar = 3\nvar += 1\nsay "${var}"\nexit',
+    'let var = 1\nvar = 3\nsay "${var}"\nexit',
     'let elif = 1\nif elif == 1 { say "one" }\nelif = 3\nexit',
     'function elif(done: boolean) { say "x" }\nif true { say "one" }\nelif(true)\nexit',
+    'let fun = 1\nfun += 1\nsay "${fun}"\nexit',
     'let None = 1\nlet nil = None + 1\nsay "${nil}"\nexit',
     'function print(text: string) { say text }\nprint("Hello")\nexit',
     'let i = 1\nlet j = i++i\nsay "${j}"\nexit',
-    'let name = "Ann"\nsay "#1 `${name}` ~= x"\nexit',
+    'speaker f { name: "F" }\nsay as f"Hi"\nlet name = askText as f"Name?"\nsay "#1 `${name}` ~= x"\nexit',
   ])
     assert.deepEqual(diagnostics(source), [], source);
 });
