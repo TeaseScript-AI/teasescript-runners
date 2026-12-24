@@ -5,7 +5,7 @@ session's host operations. The Playroom runs it on a package's address (#1695). 
 region, the author functions it calls, each
 call a frame, and the files a `goto` or a `call` of a file goes to and the labels a `goto` of a label goes to, from a
 root, a function or a block frame, each called file returning at its `end`, waiting on delays (`wait` and the blocking
-`timer`, over a duration or a range), reading times, asks, captures, file conversions, locks
+`timer`, over a duration or a range), reading times, asks, persistent storage writes, captures, file conversions, locks
 and plays of media, running asynchronous timers, permanent buttons and plays and their blocks, which share their
 creators' variables, to its end by `exit` or a fault, and saves and restores it at its stops and once it ended. It
 refuses by name each foreground wait `waiting-kinds.ts` marks unadmitted. A fresh
@@ -14,7 +14,7 @@ instruction 0; its activation is entered at the file's entry, where a `goto` or 
 after the startup, which runs once and has no resume place.
 
 - `chain.ts`: the state a session of generated code keeps (the session's fields, `SessionFields`, without the speakers,
-  which their native owner holds; its delays, reading times, interactions, captures, file stores, locks
+  which their native owner holds; its delays, reading times, interactions, storage writes, captures, file stores, locks
   and media waits, their settlements and an answer's handoff owned by their await's or re-entry's place),
   a frame and its slots, and a frame's copy, roots and view.
 - `driver.ts`: the driver and the delay family's answers for catch-up (`generatedExecution`), which settles a due
@@ -23,7 +23,7 @@ after the startup, which runs once and has no resume place.
 - `creators.ts`: who started each timer, showed each button and played each media with blocks, kept beside the state:
   a transfer's stop of a left activation's timers and removal of its buttons, a fork's copy, and the creator in a save.
 - `waiting-kinds.ts`: `WAITING_KINDS`, one row per kind of foreground action, each admitted (delays, reading times,
-  asks, captures, file conversions, locks, media waits) or not yet. A row says which entries its family
+  asks, storage writes, captures, file conversions, locks, media waits) or not yet. A row says which entries its family
   adds to the library, how an answer to it settles, which session fields its records make a save hold, and whether a
   save may hold a handoff of its result. `await`, `completeAction` and the save's writer each select a row at their own
   fixed point; the library composes the families' entries, and a refusal names them, in the table's order. A new
@@ -258,7 +258,7 @@ as the catch left it; a fault without a place is an internal error, thrown.
 **An answer** (`completeAction`) finds its action by `completionTarget` (
 `../operations/complete-action.ts`) and settles it by its kind's row (`waiting-kinds.ts`): an interaction
 (`completeAnswer`, owned as `generatedInteractions` says, an image answer kept as a stored file), a reading time's skip
-(`completeReadingTime`), a capture's photo (`settleCapture`),
+(`completeReadingTime`), a storage write's acknowledgement (`settleStorageWrite`), a capture's photo (`settleCapture`),
 a file store's answer (`settleFileStore`) or a lock step's (`settleLock`), the host's `capturedMedia` checked first
 (a trace option is refused by name), through the cores of `../operations/`, its owner the await's or the re-entry's place: the
 settlement names that place and its event the owning instruction's span; the session runs on, its top frame still at
@@ -287,9 +287,11 @@ keeps who started a timer, and what it shares, beside the state.
 the frame that runs, kept beside the state by button ID (`creators.ts`), with one record per name of its show's
 `captures`, as a timer's creator is. `pressPermanentButton` is `pressButton`
 (`../operations/press-permanent-button.ts`): a press queues its block's click, which runs as a timer's block (**A
-block**); its button is busy while the click is queued or the block runs, and a press is refused (`executionPending`),
+block**), or behind a storage write admits it at the observed time, queued after catch-up settles the work due by that
+time (`admittedPresses`);
+its button is busy while the click is admitted or queued or the block runs, and a press is refused (`executionPending`),
 to be retried, while work may run first (`blockMayStart`); an accepted click's block runs when it can start. `remove()`
-is `callPermanentButton`'s: the button and its queued click go. A transfer that leaves the activation
+is `callPermanentButton`'s: the button and its queued or admitted click go. A transfer that leaves the activation
 removes its non-persistent buttons, with their clicks, as it stops its timers, and `exit` removes every button. A
 button's creator stays while the button is shown or its click is queued or runs. A button's record and its click have no
 `rootScopeId` and `captures`, as a timer's.

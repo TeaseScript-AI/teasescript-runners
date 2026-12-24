@@ -73,10 +73,10 @@ stored: every load in the normal room starts with it off, so a tester who opens 
 accident, and every load in the debug room with it on.
 
 Playroom Settings also contains a **Saved data** section, on every Playroom page whatever script it shows. In a
-Playroom framed by its host's parent page (a hosted Playroom), **Export…**, **Import…** and Clear's question open the
-same dialogs on the parent's page, above the frame
-([the parent's port](../../DATA-AND-API.md#the-parents-port)). The paragraphs below say where a hosted Playroom differs.
-Saved data
+Playroom framed by its host's parent page (a hosted Playroom), **Export…** and **Import…** open the same dialogs on the
+parent's page, above the frame. The parent keeps the normal room's saved data and asks to confirm Clear there
+([the parent's port](../../DATA-AND-API.md#the-parents-port)); the frame keeps the debug room's and asks to confirm
+Clear in Settings. The paragraphs below say where a hosted Playroom differs. Saved data
 belongs to the player, like an account's: **Export…** and **Import…** take the saved data of every script this browser
 has played at once, or of the scripts the player keeps ticked ([format](../../DATA-AND-API.md#saved-data-transfer)),
 which is not a session checkpoint, or the session the player plays, to continue it in another browser
@@ -150,17 +150,12 @@ opens the Playroom anew on it) as
 [session transfer](../../DATA-AND-API.md#session-transfer) says; once this browser keeps it, Continue goes on where the
 session was exported.
 
-When the host persists the shown script's storage, the section also offers **Clear**, which does what the hallway's
-Clear does and asks the same question (`ClearConfirm.vue`; 156207 on #8059): it removes the values this script saved in
-the room shown and the session kept there, also while that session runs, waits for Continue, or cannot continue now.
-Where a session that has not ended goes with them, one that runs or one still kept, also after an end the browser could
-not store, the question says so: "Your session and saved data will be deleted, and you'll start from zero. This can't be
-undone." It says so too where the kept session cannot be read. Then no Continue is left and Start remains, on the start
-page or, in a hosted Playroom, in the hallway; a session that had ended stays on the screen. Playroom Settings, account
-data and other scripts are unaffected. Clear is unavailable while this browser's storage could not be read, which
-Settings then says ("We couldn't load your saved data, so you can't clear it right now."), and while a session starts,
-an import runs or Debug's rewind holds the session. The dialogs fit narrow screens, and their own controls and rows are
-at least 44px tall.
+When the host persists the shown script's storage, the section also offers **Clear**, which removes,
+after a confirmation, only the values this script saved for later runs; Playroom Settings, checkpoints, account data, and
+other scripts are unaffected, and the next new session starts without them. It is available before Start and after the
+session has ended, but not while a session runs or waits for Continue, because a running session keeps its own view of
+the saved values, and not when this browser's storage could not be read. The dialogs fit narrow screens, and their own
+controls and rows are at least 44px tall.
 
 ## Left tools area
 

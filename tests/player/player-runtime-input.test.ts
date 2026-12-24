@@ -8,12 +8,15 @@ import type * as InProcess from "../helpers/bridge/in-process.js";
 import { servedBuild } from "../helpers/player/build-registry.js";
 import type { PlayerBridge } from "../../player/runtime/player-bridge.js";
 import type * as RuntimeAdapter from "../../player/runtime/runtime-adapter.js";
+import type { PlayerRuntimeSessionOptions } from "../../player/runtime/runtime-adapter.js";
 import {
   playerRuntimeForeground,
   playerRuntimePacingGate,
   type PlayerSession,
   type PlayerSessionView,
 } from "../../player/runtime/runtime-view.js";
+import type { ScriptStorageProvider } from "../../player/persistence/script-storage.js";
+import type { SerializableRuntimeValue } from "../../src/values/value-shapes.js";
 import {
   presentedAction,
   runtimeInput,
@@ -22,13 +25,15 @@ import {
 } from "../helpers/player/player-input.js";
 import { loadPlayerModule } from "../helpers/player-modules.js";
 import { reportsInto } from "../helpers/player/rewind-host.js";
+import { until } from "../helpers/player/worker-topology.js";
+import { holdClocks } from "../helpers/player/page-clocks.js";
 import type { ClockTicket } from "../../player/runtime/clock-ticket.js";
 import { clockTicket } from "../helpers/clock-ticket.js";
 import type { InputSectionHost } from "../../player/vue/src/session/runtime-input.js";
 import { untypedClient } from "../helpers/bridge/untyped.js";
 import { scriptSource, sourceStart, type PlanStart } from "../helpers/prepared-plan.js";
+import type { StartOptions } from "../../player/engine-bridge/ops/session.js";
 import { skipping } from "../helpers/core-refusals.js";
-import { holdClocks } from "../helpers/player/page-clocks.js";
 
 const test = skipping(baseTest, import.meta.url);
 
@@ -49,7 +54,8 @@ function endCapture() {
 /*
  * The Playroom's input through the production intents and the input chain. A session that loses the UI while its
  * observation is in transit opens no tab and posts nothing; after the post it shows nothing more of the answer, but a
- * stop shows an answer already dispatched. Input ops read no basis, though the stop fence still refuses them.
+ * stop shows an answer already dispatched. Input ops read no basis, though the stop fence still refuses them. A storage
+ * write is stored and acknowledged once, even if shown pending again; a Debug edit is stored once.
  */
 
 interface InputHost {
@@ -64,6 +70,13 @@ interface InputHost {
   reportHostError(error: unknown): void;
   update(next: PlayerSession): void;
   pressPermanentButton(buttonId: number): Promise<void>;
+  loadScriptStorage(): Promise<void>;
+  scriptStorageOptions(): PlayerRuntimeSessionOptions;
+  editSavedData(edit: {
+    readonly key: string;
+    readonly value: SerializableRuntimeValue;
+    readonly expected: SerializableRuntimeValue | undefined;
+  }): Promise<{ readonly kind: string; readonly live?: boolean }>;
   readonly images: {
     store(
       file: File,
@@ -80,6 +93,7 @@ interface InputHost {
 }
 let usePlayerSession: (options: {
   readonly bridge: Promise<PlayerBridge>;
+  readonly scriptStorage?: ScriptStorageProvider;
   readonly decodeImage?: () => Promise<{ readonly width: number; readonly height: number }>;
 }) => InputHost;
 let facade: typeof InProcess;
@@ -107,9 +121,17 @@ const turn = () => new Promise((resolve) => setImmediate(resolve));
 async function settle(turns = 10) {
   for (let index = 0; index < turns; index += 1) await turn();
 }
+/** Waits `ms` of real time: a storage write is reported in a later task (`setTimeout`), then acknowledged. */
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** A Playroom on a host that replies after `delayMs`, in a browser surface with event targets and silent audio. */
-async function mount(context: TestContext, { delayMs = 250 }: { delayMs?: number | null } = {}) {
+async function mount(
+  context: TestContext,
+  {
+    delayMs = 250,
+    scriptStorage,
+  }: { delayMs?: number | null; scriptStorage?: ScriptStorageProvider } = {},
+) {
   const surface = {
     document: Object.assign(new EventTarget(), { visibilityState: "visible" }),
     window: new EventTarget(),
@@ -139,6 +161,7 @@ async function mount(context: TestContext, { delayMs = 250 }: { delayMs?: number
     usePlayerSession({
       bridge: Promise.resolve(bridge),
       decodeImage: async () => ({ width: 1, height: 1 }),
+      ...(scriptStorage === undefined ? {} : { scriptStorage }),
     }),
   )!;
   context.after(() => {
@@ -146,6 +169,7 @@ async function mount(context: TestContext, { delayMs = 250 }: { delayMs?: number
     bridge.client.terminate();
   });
   await host.bridge;
+  if (scriptStorage !== undefined) await host.loadScriptStorage();
   return { bridge, host, scope, posted: track(context, bridge) };
 }
 
@@ -211,12 +235,15 @@ function track(context: TestContext, bridge: PlayerBridge) {
   };
 }
 
-/** A Start of `script` with the clock at 0, prepared for `host`'s host (`sourceStart`). */
-const startOf = (host: { readonly bridge: Promise<PlayerBridge> }, script: string) =>
-  sourceStart(host.bridge, script, () => ({ wallClockMs: 0 }));
+/** A Start of `script` with the clock at 0, prepared for `host`'s host (`sourceStart`); `extra` adds options read at the activation. */
+const startOf = (
+  host: { readonly bridge: Promise<PlayerBridge> },
+  script: string,
+  extra: () => Omit<StartOptions, "debugMode"> = () => ({}),
+) => sourceStart(host.bridge, script, () => ({ ...extra(), wallClockMs: 0 }));
 
-async function start(host: InputHost, script: string) {
-  host.prepare(await startOf(host, script));
+async function start(host: InputHost, script: string, storage = false) {
+  host.prepare(await startOf(host, script, () => (storage ? host.scriptStorageOptions() : {})));
   await host.activate();
   assert.ok(host.session.value);
   return host.session.value;
@@ -586,6 +613,245 @@ for (const target of ["an answer", "the pacing skip"] as const)
     for (const deadline of deadlines)
       assert.equal(deadline.basis, shown.revision, "for the stale session");
   });
+
+/** A provider that keeps what it stored, records each write, and settles each as `settle` decides. */
+function provider(settle: (key: string) => Promise<void> = async () => {}) {
+  const stored = new Map<string, SerializableRuntimeValue>();
+  const writes: string[] = [];
+  const storage: ScriptStorageProvider = {
+    scope: "test",
+    load: async () => [...stored].map(([key, value]) => ({ key, value })),
+    write: async (key, value) => {
+      writes.push(key);
+      await settle(key);
+      stored.set(key, value);
+    },
+    replace: async () => {},
+    clear: async () => {},
+  };
+  return { storage, writes, stored };
+}
+
+test("a storage write's acknowledgement is not refused when the session changed while it waited in the host", async (context) => {
+  // Debug's mode changes the session (#3027).
+  let stored!: () => void;
+  const store = provider(() => new Promise<void>((resolve) => (stored = resolve)));
+  const { bridge, host, posted } = await mount(context, {
+    delayMs: null,
+    scriptStorage: store.storage,
+  });
+  await start(
+    host,
+    'showButton "Go"\nsave 1 as "kept"\nsay "saved", instant\nshowButton "End"\nexit',
+    true,
+  );
+  assert.equal((await answer(host, input.intents.choice(null, "button"))).kind, "answered");
+  assert.deepEqual(store.writes, ["kept"]);
+  // The write settles; its report waits for a task (`setTimeout`), which the test runs once the host awaits a
+  // `prepare`. So the acknowledgement is posted while the host awaits it, and waits behind it in the host; a facade call
+  // then changes the session's state (Debug's `debugMode`) before the acknowledgement's dispatch.
+  context.mock.timers.enable({ apis: ["setTimeout"] });
+  stored();
+  await settle(3);
+  let compiled = false;
+  let queued = false;
+  let changed = false;
+  posted.on("completeStorageWrite", () => {
+    queued = !compiled;
+    const shown = host.session.value!;
+    const set = facade.hatch(shown, (session) => adapter.setPlayerRuntimeDebugMode(session, true));
+    changed = set.outcome.kind === "set" && set.session.revision !== shown.revision;
+  });
+  const compiling = bridge.client
+    .request("prepare", { source: scriptSource("exit") })
+    .then(() => (compiled = true));
+  context.mock.timers.tick(0);
+  await compiling;
+  await settle();
+  assert.equal(queued, true, "the acknowledgement waited behind the host's `prepare`");
+  assert.equal(changed, true, "the session changed while the acknowledgement waited");
+  assert.equal(posted.ops().filter((op) => op === "completeStorageWrite").length, 1);
+  assert.deepEqual(store.writes, ["kept"]);
+  assert.ok(said(host).includes("saved"), "the acknowledgement was accepted");
+  assert.equal(host.hostError.value, null);
+});
+
+test("a storage write is stored and acknowledged once, also when a publication shows it pending again before its acknowledgement", async (context) => {
+  let stored!: () => void;
+  const store = provider(() => new Promise<void>((resolve) => (stored = resolve)));
+  const { host, posted } = await mount(context, { delayMs: 50, scriptStorage: store.storage });
+  await start(
+    host,
+    'showButton "Go"\nsave 1 as "kept"\nsay "saved", instant\nshowButton "End"\nexit',
+    true,
+  );
+  assert.equal((await answer(host, input.intents.choice(null, "button"))).kind, "answered");
+  assert.deepEqual(store.writes, ["kept"]);
+  // The clock's observation, half a second later, holds the session's section when the write is stored: the
+  // acknowledgement waits behind it, and the observation's publication still shows the write pending.
+  const now = performance.now() + 500;
+  holdClocks(context, () => now);
+  const before = host.session.value!;
+  const observing = host.observe();
+  stored();
+  await observing;
+  assert.notEqual(host.session.value?.revision, before.revision, "the observation published");
+  await until(
+    () => posted.ops().includes("completeStorageWrite") && said(host).includes("saved"),
+    "the acknowledgement shown",
+    "host",
+  );
+  // A second write or acknowledgement would come within this time.
+  await wait(200);
+  assert.deepEqual(store.writes, ["kept"], "one provider write");
+  assert.equal(posted.ops().filter((op) => op === "completeStorageWrite").length, 1);
+  assert.ok(said(host).includes("saved"));
+});
+
+for (const interference of ["a replacement", "a stop", "an unmount"] as const)
+  test(`${interference} while a storage write's acknowledgement is in transit shows nothing more of the old session`, async (context) => {
+    const store = provider();
+    const { bridge, host, scope, posted } = await mount(context, {
+      delayMs: 50,
+      scriptStorage: store.storage,
+    });
+    const replacement = await startOf(host, 'say "replacement", instant\nshowButton "New"\nexit');
+    await start(
+      host,
+      'showButton "Go"\nsave 1 as "kept"\nsay "saved", instant\nshowButton "End"\nexit',
+      true,
+    );
+    let replaced: Promise<void> = Promise.resolve();
+    const reported: unknown[] = [];
+    reportsInto(context, reported);
+    const failure = new TypeError("a component failed");
+    // The acknowledgement is posted after the answer, once the write is stored in a later task.
+    let interfered!: () => void;
+    const interfering = new Promise<void>((resolve) => (interfered = resolve));
+    posted.on("completeStorageWrite", () => {
+      if (interference === "a replacement") {
+        host.prepare(replacement);
+        replaced = host.activate();
+      } else if (interference === "a stop") host.reportHostError(failure);
+      else scope.stop();
+      interfered();
+    });
+    await answer(host, input.intents.choice(null, "button"));
+    await interfering;
+    await replaced;
+    const atInterference = host.session.value;
+    // The old session's acknowledgement reply would show within this time.
+    await wait(200);
+    endCapture();
+    assert.deepEqual(reported, interference === "a stop" ? [failure] : []);
+    assert.deepEqual(store.writes, ["kept"]);
+    if (interference === "a replacement") assert.deepEqual(said(host), ["replacement"]);
+    else if (interference === "an unmount") assert.equal(host.session.value, atInterference);
+    else {
+      // A dispatched acknowledgement shows through the stop's commit, as any reply before the stop line.
+      assert.equal(host.hostError.value, "TypeError");
+      assert.equal(host.session.value, bridge.latest(host.session.value!));
+    }
+  });
+
+const EDITED = [
+  'showButton "Go"',
+  'save 2 as "kept"',
+  'let edited: integer? = load "edited", default: null',
+  'let kept: integer? = load "kept", default: null',
+  'say "edited ${edited} kept ${kept}", instant',
+  'showButton "End"',
+  "exit",
+].join("\n");
+
+for (const when of ["while it waits for its section", "after it was posted"] as const)
+  for (const [key, failing] of [
+    ["edited", false],
+    ["kept", false],
+    ["kept", true],
+  ] as const)
+    test(`a Debug edit of "${key}" meets a script write${failing ? " that fails" : ""} that became pending ${when}, and is stored once`, async (context) => {
+      const store = provider(async (written) => {
+        if (failing && written === "kept" && store.writes.filter((k) => k === "kept").length > 1)
+          throw new Error("denied");
+      });
+      const { bridge, host, posted } = await mount(context, {
+        delayMs: 50,
+        scriptStorage: store.storage,
+      });
+      await start(host, EDITED, true);
+      let edit!: Promise<{ readonly kind: string; readonly live?: boolean }>;
+      if (when === "while it waits for its section") {
+        // The edit's section waits behind an input whose answer reaches the save.
+        posted.on("activateButton", () => {
+          edit = host.editSavedData({ key, value: 7, expected: undefined });
+        });
+        await answer(host, input.intents.choice(null, "button"));
+      } else {
+        // The edit is posted while the host awaits a `prepare`; a facade call then reaches the save.
+        const compiling = bridge.client.request("prepare", { source: scriptSource("exit") });
+        posted.on("applyStorageEdit", () => {
+          const shown = host.session.value!;
+          host.update(
+            facade.hatch(shown, (session) => adapter.activatePlayerRuntimeButton(session))!.session,
+          );
+        });
+        edit = host.editSavedData({ key, value: 7, expected: undefined });
+        await compiling;
+      }
+      const result = await edit;
+      await until(
+        () => store.writes.filter((written) => written === key).length >= (key === "kept" ? 2 : 1),
+        "the writes stored",
+        "host",
+      );
+      // A further write would come within this time.
+      await wait(200);
+      assert.equal(
+        store.writes.filter((written) => written === key).length,
+        key === "kept" ? 2 : 1,
+      );
+      if (key === "kept" && !failing) assert.deepEqual(result, { kind: "overtaken" });
+      else assert.deepEqual(result, { kind: "saved", live: true });
+      assert.equal(host.hostError.value, null);
+    });
+
+test("a stored Debug edit the bridge cannot carry settles as saved, not live, and is stored once", async (context) => {
+  const store = provider();
+  const { host } = await mount(context, { delayMs: null, scriptStorage: store.storage });
+  await start(host, EDITED, true);
+  // The in-process port's clone refuses the edit's request, as a port refuses what it cannot clone: the refusal takes
+  // the client's own path (encode and post inside `send`), after the edit is stored.
+  const nativeClone = globalThis.structuredClone;
+  let refusals = 0;
+  // Read inside the clone, asserted after the edit: a throw in the clone would only be taken as the refusal.
+  let storedAtPost: SerializableRuntimeValue | undefined;
+  context.mock.method(
+    globalThis,
+    "structuredClone",
+    (message: unknown, options?: StructuredSerializeOptions) => {
+      if (
+        typeof message === "object" &&
+        message !== null &&
+        "kind" in message &&
+        message.kind === "request" &&
+        "op" in message &&
+        message.op === "applyStorageEdit"
+      ) {
+        refusals += 1;
+        storedAtPost = store.stored.get("edited");
+        throw new DOMException("The value could not be cloned.", "DataCloneError");
+      }
+      return nativeClone(message, options);
+    },
+  );
+  const result = await host.editSavedData({ key: "edited", value: 7, expected: undefined });
+  assert.deepEqual(result, { kind: "saved", live: false });
+  assert.deepEqual(store.writes, ["edited"]);
+  assert.equal(host.hostError.value, null);
+  assert.equal(refusals, 1, "refused once, at the port's clone");
+  assert.equal(storedAtPost, 7, "stored before it is posted");
+});
 
 test("an image answer keeps its image held, also when the capture moved on before the answer settled", async (context) => {
   const { host, posted } = await mount(context);

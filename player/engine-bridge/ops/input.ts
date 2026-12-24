@@ -9,13 +9,13 @@ import {
   clearPlayerRuntimeFormField,
   closePlayerRuntimeExport,
   closePlayerRuntimePopup,
+  completePlayerRuntimeStorageWrite,
   dismissPlayerRuntimeFormField,
   draftPlayerRuntimeForm,
   draftPlayerRuntimeImport,
   importPlayerRuntimeText,
   openPlayerRuntimeUrl,
   pressPlayerRuntimePermanentButton,
-  playerRuntimeSavedValues,
   selectPlayerRuntimeChoice,
   skipPlayerRuntimeImage,
   stepPlayerRuntimeFormField,
@@ -25,7 +25,6 @@ import {
 } from "../../runtime/runtime-adapter.js";
 import { activePlayerRuntimeInteraction } from "../../runtime/runtime-view.js";
 import type { SerializableRuntimeValue } from "../../../src/values/value-shapes.js";
-import { findScriptStorageEntry, serializableEquals } from "../../../src/playback.js";
 import { exactly, isRecord } from "../argument-checks.js";
 import { admissionOf, isHeldMedia, type HeldMedia } from "../held-media.js";
 import type { OpOutcome } from "../worker-host.js";
@@ -39,9 +38,10 @@ import {
 } from "./session.js";
 
 /*
- * The input ops (the engine's move into its Worker): the player's answers to the presented interaction, the permanent
- * buttons and Debug's storage edits. None reads a basis: an answer's staleness is its action ID, which the host checks
- * against the presented action, and the engine's own checks decide the rest at the state the op runs on.
+ * The input ops (the engine's move into its Worker): the player's answers to the presented
+ * interaction, the permanent buttons, and the script's storage writes and Debug's storage edits. None reads a basis: an
+ * answer's staleness is its action ID, which the host checks against the presented action,
+ * and the engine's own checks decide the rest at the state the op runs on.
  */
 
 // How the player answered, which the page sends with each answer; a kind missing here fails to compile.
@@ -219,40 +219,36 @@ export function inputOps() {
       },
       false,
     ),
+    completeStorageWrite: sessionOp(
+      (args): args is { readonly actionId: number; readonly stored: boolean } =>
+        isRecord(args) &&
+        exactly(args, ["actionId", "stored"]) &&
+        typeof args.actionId === "number" &&
+        typeof args.stored === "boolean",
+      (held, args) => {
+        const { actionId, stored } = args;
+        return answered(
+          held,
+          completePlayerRuntimeStorageWrite(held.sessionForOperation(), actionId, stored),
+        );
+      },
+      false,
+    ),
     applyStorageEdit: sessionOp<
-      { readonly key: string; readonly value: unknown; readonly expected: unknown },
-      ExternalStorageEditOutcome | { readonly kind: "changed" },
-      {
-        readonly key: string;
-        readonly value: SerializableRuntimeValue;
-        /** The value the editor started from, which the session must still hold; `null` for none. */
-        readonly expected: SerializableRuntimeValue;
-      }
+      { readonly key: string; readonly value: unknown },
+      ExternalStorageEditOutcome,
+      { readonly key: string; readonly value: SerializableRuntimeValue }
     >(
       // The engine validates the edit itself (`invalidEdit`), as it does today.
-      (
-        args,
-      ): args is { readonly key: string; readonly value: unknown; readonly expected: unknown } =>
+      (args): args is { readonly key: string; readonly value: unknown } =>
         isRecord(args) &&
-        exactly(args, ["key", "value", "expected"]) &&
+        exactly(args, ["key", "value"]) &&
         typeof args.key === "string" &&
-        "value" in args &&
-        "expected" in args,
+        "value" in args,
       (held, args) => {
         // EVIDENCE: validation: the engine validates the value, which the check admits as anything.
-        const { key, value, expected } = args as {
-          readonly key: string;
-          readonly value: SerializableRuntimeValue;
-          readonly expected: SerializableRuntimeValue;
-        };
-        const current = held.sessionForOperation();
-        const saved = findScriptStorageEntry(
-          { scriptStorage: playerRuntimeSavedValues(current) },
-          key,
-        );
-        if (!serializableEquals(saved?.value ?? null, expected))
-          return answered(held, { session: current, outcome: { kind: "changed" } });
-        const result = applyPlayerRuntimeStorageEdit(current, { key, value });
+        const edit = args as { readonly key: string; readonly value: SerializableRuntimeValue };
+        const result = applyPlayerRuntimeStorageEdit(held.sessionForOperation(), edit);
         // The edit's mark, in the edit's own host step: the publication that shows the edit carries it.
         if (result.outcome.kind === "applied") held.marksEdited();
         return answered(held, result);

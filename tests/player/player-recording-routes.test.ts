@@ -270,6 +270,10 @@ const ACTIVATION_WAITS: Readonly<Record<string, string>> = {
     "before the activation's record begins; the click's token decides (`owns`)",
   "useSessionActivation.ts: useSessionActivation > recover: await keptOwner.restoreForRecovery":
     "before the activation's record begins; the click's token decides (`owns`)",
+  "useSessionActivation.ts: useSessionActivation > recover: await recheck":
+    "before the activation's record begins; the click's token decides (`owns`)",
+  "useSessionActivation.ts: useSessionActivation > beginClicked: then pending.recheck":
+    "before the activation's record begins; the click's token decides (`activationToken`)",
   "useSessionActivation.ts: useSessionActivation > activate: await camera.open":
     "before the activation's record begins; the click's token decides",
   "useSessionActivation.ts: useSessionActivation > activate: await loadScriptStorage":
@@ -354,26 +358,29 @@ const ACTIVATION_WAITS: Readonly<Record<string, string>> = {
   "useSessionMedia.ts: useSessionMedia > primeAudio: catch element.play":
     "drops a blocked play; nothing follows",
   "useSavedValues.ts: useSavedValues > loadScriptStorage: await readScriptStorage": SAVED_DATA,
-  "useSavedValues.ts: useSavedValues > loadScriptStorage: await keeps.settleKeepWork": SAVED_DATA,
   "useSavedValues.ts: useSavedValues > readScriptStorage: await values.load": SAVED_DATA,
   "useSavedValues.ts: useSavedValues > readScriptStorage: await capturedMedia.knownReferences.catch":
     SAVED_DATA,
   "useSavedValues.ts: useSavedValues > readScriptStorage: catch capturedMedia.knownReferences":
     SAVED_DATA,
   "useKeptSession.ts: useKeptSession > keepSessionLater: await Promise.resolve": KEPT_SESSION,
-  "useKeptSession.ts: useKeptSession > keepSessionLater: await keepOnce.catch": KEPT_SESSION,
-  "useKeptSession.ts: useKeptSession > keepSessionLater: catch keepOnce": KEPT_SESSION,
+  "useKeptSession.ts: useKeptSession > keepSessionLater: await keepOnce": KEPT_SESSION,
   "useKeptSession.ts: useKeptSession > keepOnce: await owned": KEPT_SESSION,
   "useKeptSession.ts: useKeptSession > owned: await operation": KEPT_SESSION,
   "useKeptSession.ts: useKeptSession > keepIn: await ctx.admit": KEPT_SESSION,
-  "useKeptSession.ts: useKeptSession > keepOnce > owned:callback: await keepIn": KEPT_SESSION,
+  "useKeptSession.ts: useKeptSession > keepIn: await discardKeptSession": KEPT_SESSION,
+  "useKeptSession.ts: useKeptSession > keepIn: await forgetKeptSession": KEPT_SESSION,
   "useKeptSession.ts: useKeptSession > keepIn: await route.storageRouteNow": KEPT_SESSION,
-  "useKeptSession.ts: useKeptSession > keepIn: await capturedMedia.promote": KEPT_SESSION,
-  "useKeptSession.ts: useKeptSession > keepIn: await insertOrAcceptExisting": KEPT_SESSION,
-  "useKeptSession.ts: useKeptSession > keepIn: await store.publish": KEPT_SESSION,
-  "useKeptSession.ts: useKeptSession > forgetKeptSession: await discardKeptSession.then":
-    KEPT_SESSION,
-  "useKeptSession.ts: useKeptSession > forgetKeptSession: then discardKeptSession": KEPT_SESSION,
+  "useKeptSession.ts: useKeptSession > keepIn: await settlingWrite": KEPT_SESSION,
+  "useKeptSession.ts: useKeptSession > keepIn: await write": KEPT_SESSION,
+  "useKeptSession.ts: useKeptSession > keepIn > write: await capturedMedia.promote": KEPT_SESSION,
+  "useKeptSession.ts: useKeptSession > keepIn > write: await insertOrAcceptExisting": KEPT_SESSION,
+  "useKeptSession.ts: useKeptSession > keepIn > write: await store.publish": KEPT_SESSION,
+  "useKeptSession.ts: useKeptSession > keepIn: await ctx.imports.finish": KEPT_SESSION,
+  "useKeptSession.ts: useKeptSession > keepIn: await held.discardTarget.catch": KEPT_SESSION,
+  "useKeptSession.ts: useKeptSession > keepIn: catch held.discardTarget": KEPT_SESSION,
+  "useKeptSession.ts: useKeptSession > forgetKeptSession: await discard.then": KEPT_SESSION,
+  "useKeptSession.ts: useKeptSession > forgetKeptSession: then discard": KEPT_SESSION,
 };
 /** Calls that re-admit an activation, and calls that request or act for one. */
 const ADMITS = /^(?:goesOn|lives|owned|work\.owned|page\.admits|activationRun\.admits)$/u;

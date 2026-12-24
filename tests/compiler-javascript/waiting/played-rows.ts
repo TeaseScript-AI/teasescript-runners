@@ -272,6 +272,15 @@ function served(
       return observed(action.deadlineMs);
     if (action.kind === "mediaPlayback") return observed(ended(media, starts, action.mediaId));
     if (action.kind === "interaction") return asked(action, host, edited);
+    if (action.kind === "storageWrite")
+      return {
+        kind: "completeAction",
+        request: {
+          actionId: action.actionId,
+          actionKind: action.kind,
+          payload: { kind: "stored" },
+        },
+      };
     if (action.kind !== "fileStore" && action.kind !== "lock" && action.kind !== "capture")
       return null;
     const payload = answer(action, index) ?? held(action, host);

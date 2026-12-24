@@ -84,12 +84,13 @@ records. The writer copies each field as the session holds it, today's snapshot 
 | `backgroundActions`: timers, buttons and media, each creator where today's holds scope numbers | `savedTimerAction`, `savedButtonAction`, `savedMediaAction` (`creators.ts`) |
 | `failure`, `rng`, `chatPacingSettings`, `cameraView`, `liveMessages`, `settledTimers` | as held |
 | `maxCallDepth`, `currentSessionTimeMs`, `observedSessionTimeMs`, `nextEventSequence`, `nextActionId`, `nextTimerId`, `nextMediaId`, `nextPermanentButtonId`, `temporalCaptures` | as held |
-| `debugMode`, `stageImage`, `capturedImages`, `storedFiles`, `scriptStorage`, `playerProfile` | as held |
+| `debugMode`, `stageImage`, `capturedImages`, `storedFiles`, `scriptStorage`, `scriptStoragePersistent`, `playerProfile` | as held |
 | `speakers`, `nextSpeakerId`, `defaultSpeaker`, `warnedSpeakerIds` | `canonicalSpeaker` for each speaker; the rest as held |
 | `globals`, `[{name, value}]` in the order they were bound | each value by `writeSaveValue` (`save-values.ts`) |
 | `chain`, the frames bottom first | `writeFrame` (`save.ts`) |
 | `activations`, `scopes`: the activation records and the records blocks share, numbered by first mention | `SaveRecordNumbering` (`save-records.ts`) |
 | `pendingTimerHandlers`: queued blocks and clicks, each creator likewise | `savedQueue` |
+| `admittedPresses`: clicks taken behind a held catch-up, each waiting for catch-up to queue its block at its observed time, `{ buttonId, observedAtMs }` in the order taken | as held |
 | `settledMedia`: with its play's instruction and what it owes while a block of it is outstanding, no creator | `savedSettledMedia` (`media-saves.ts`) |
 
 The reader decodes the state (`readSavedState`, `save.ts`) and reads one thing of it first, its form: a save whose top
@@ -100,8 +101,8 @@ it, `TSK002` at `$.state`, `A save at a statement stop, an event hold or a unit 
 to event or an author's unit, is read by a debug build.`
 
 The writer (`writeGeneratedSave`) refuses a session at another status, or holding content of a family this runtime does
-not save yet (`unadmittedContent`: background actions but timers, media and buttons; a non-empty `capturedImages` or
-`storedFiles` that no admitted family names, `familyField`; a foreground action or settlement of no
+not save yet (`unadmittedContent`: background actions but timers, media and buttons; a non-empty `capturedImages`,
+`storedFiles` or `scriptStorage` that no admitted family names, `familyField`; a foreground action or settlement of no
 admitted family, `WAITING_KINDS`; a handoff of a result no admitted family hands on), with `SaveNotAdmitted`, the field
 and its family (`A save of a session that is … is not written by this runtime yet.`, `A save's … must be …: … are not
 admitted by this runtime yet.`), not a `CheckpointError`. It gives `TSR101` (`RuntimeDataError`), a defect of this
@@ -119,8 +120,8 @@ The code constants `INSTRUCTION_PLAN_VERSION`, `RUNTIME_SNAPSHOT_VERSION`, and `
 | Format           | Current revision | Reason for current revision                                                                                                                                                                                                                                                                                                                                                     |
 | ---------------- | ---------------: | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Instruction plan |              111 | An assignment into a value and a call of a method that changes its receiver may hold `constantWrite`, the constant they may write through, by its path, name and place of declaration (V30 §12, #7562); plan validation of revision 110 refuses the field. |
-| Runtime snapshot |              100 | A `save` or `delete` changes `scriptStorage` at once: no foreground action or settlement is a `storageWrite`, and a snapshot holds neither `scriptStoragePersistent` nor `admittedPresses` (#7789); a revision 99 reader refuses it. The generated save's version is 10: its state is that snapshot's, and its envelope ends with the checksum of its text (#6034); a debug build's save may also hold a statement stop's or an event hold's place, an address resolved through the loaded Debug table (#3027, #4388). |
-| Checkpoint       |              143 | A checkpoint carries a revision 111 plan and a revision 100 snapshot, which holds no waiting storage write (#7789). |
+| Runtime snapshot |               99 | A foreground action, a parked action or the last settlement may be an `importText`, of interaction kind `import`, whose action holds its `importDraft` (#1129); a revision 98 reader refuses it. The generated save's version is 9: its envelope ends with the checksum of its text (#6034); a debug build's save may also hold a statement stop's or an event hold's place, an address resolved through the loaded Debug table (#3027, #4388). |
+| Checkpoint       |              142 | A checkpoint carries a revision 111 plan, whose writes may hold `constantWrite` (#7562), and a revision 99 snapshot. |
 
 Keep current numeric revisions only in this table. Other general documentation must link to this section instead of repeating the moving numbers; retain numeric revisions elsewhere only when they describe a clearly historical contract change or a separate independently versioned identifier.
 

@@ -17,6 +17,7 @@ import type {
   SerializableRuntimeDict,
   SerializableRuntimeList,
   SerializableRuntimeObject,
+  SerializableRuntimeValue,
 } from "../../values/value-shapes.js";
 import type { TemporalAnswer } from "../../interaction-answers.js";
 import type { PresentationSettings } from "../../temporal.js";
@@ -93,6 +94,20 @@ type OwnedOf<Owner extends object, Snapshot, Fields extends keyof Snapshot> = Om
 > &
   Owner;
 
+/** A storage write of a session whose delays and reading times carry `Owner`'s fields. */
+export type StorageWriteActionOf<Owner extends object> = OwnedOf<
+  Owner,
+  RuntimeStorageWriteActionSnapshot,
+  ActionOwnerField
+>;
+
+/** A settled storage write of a session whose delays and reading times carry `Owner`'s fields. */
+export type StorageWriteSettlementOf<Owner extends object> = OwnedOf<
+  Owner,
+  RuntimeStorageWriteSettlementSnapshot,
+  SettlementOwnerField
+>;
+
 /** A capture of a session whose delays and reading times carry `Owner`'s fields. */
 export type CaptureActionOf<Owner extends object> = OwnedOf<
   Owner,
@@ -161,6 +176,7 @@ export type SessionMediaAction = Omit<RuntimeMediaActionSnapshot, "media"> & {
 export type ForegroundActionOf<Owner extends object> =
   | TimedAction<Owner>
   | InteractionActionOf<Owner>
+  | StorageWriteActionOf<Owner>
   | CaptureActionOf<Owner>
   | FileStoreActionOf<Owner>
   | LockActionOf<Owner>
@@ -184,6 +200,7 @@ export type SettlementOf<Owner extends object> =
   | (Omit<RuntimeDelayActionSettlementSnapshot, SettlementOwnerField> & Owner)
   | (Omit<RuntimeChatPacingGateSettlementSnapshot, SettlementOwnerField> & Owner)
   | InteractionSettlementOf<Owner>
+  | StorageWriteSettlementOf<Owner>
   | CaptureSettlementOf<Owner>
   | FileStoreSettlementOf<Owner>
   | LockSettlementOf<Owner>
@@ -361,6 +378,25 @@ export interface RuntimeMediaPlaybackActionSnapshot {
 }
 
 /**
+ * A `save` or `delete` waits for the host to acknowledge persisting it; the session's storage view changes only after
+ * a `stored` acknowledgement. Timer and media blocks wait until it settles.
+ */
+export interface RuntimeStorageWriteActionSnapshot {
+  readonly kind: "storageWrite";
+  readonly actionId: number;
+  readonly owningInstruction: number;
+  readonly continuationInstruction: number;
+  readonly ownerCallFrameId: number | null;
+  readonly scopeDepth: number;
+  readonly loopDepth: number;
+  readonly createdAtMs: number;
+  readonly key: string;
+  /** The value to store, or `null` to remove the key. */
+  readonly value: SerializableRuntimeValue;
+  readonly requestEventSequence: number;
+}
+
+/**
  * `takePhoto()` waits for the Playroom to capture a still from the session camera. The Playroom completes it with the
  * captured image reference or reports the camera unavailable, which yields `null`. Expiry blocks wait until it
  * settles, so it is never suspended.
@@ -507,6 +543,7 @@ export type RuntimeForegroundActionSnapshot =
   | RuntimeInteractionActionSnapshot
   | RuntimeChatPacingGateActionSnapshot
   | RuntimeMediaPlaybackActionSnapshot
+  | RuntimeStorageWriteActionSnapshot
   | RuntimeCaptureActionSnapshot
   | RuntimeFileStoreActionSnapshot
   | RuntimeLockActionSnapshot;
@@ -516,6 +553,7 @@ export type RuntimePendingActionSnapshot =
   | RuntimeInteractionActionSnapshot
   | RuntimeChatPacingGateActionSnapshot
   | RuntimeMediaPlaybackActionSnapshot
+  | RuntimeStorageWriteActionSnapshot
   | RuntimeCaptureActionSnapshot
   | RuntimeFileStoreActionSnapshot
   | RuntimeLockActionSnapshot
@@ -525,9 +563,9 @@ export type RuntimePendingActionSnapshot =
 
 /**
  * The completion events that an active action must still be able to publish, by kind: an interaction its transcript
- * entry and its completion, a capture the warning of an unavailable camera and its completion, any other action its
- * completion. Every kind has its entry, so a new kind must decide. The instruction that starts an action makes room for
- * them as it does, and active actions reserve them until they settle.
+ * entry and its completion, a storage write or a capture the warning of a failed write or an unavailable camera and its
+ * completion, any other action its completion. Every kind has its entry, so a new kind must decide. The instruction that
+ * starts an action makes room for them as it does, and active actions reserve them until they settle.
  */
 export const ACTION_COMPLETION_EVENTS: {
   readonly [K in RuntimePendingActionSnapshot["kind"]]: number;
@@ -536,6 +574,7 @@ export const ACTION_COMPLETION_EVENTS: {
   interaction: 2,
   chatPacingGate: 1,
   mediaPlayback: 1,
+  storageWrite: 2,
   capture: 2,
   fileStore: 1,
   lock: 1,
@@ -602,6 +641,20 @@ export interface RuntimeMediaPlaybackSettlementSnapshot {
   readonly settlementKind: "completed";
   readonly outcome: "loaded" | "finished" | "stopped" | "failed";
   readonly mediaId: number;
+  readonly owningInstruction: number;
+  readonly continuationInstruction: number;
+  readonly requestEventSequence: number;
+  readonly completionEventSequence: number;
+  readonly completedAtMs: number;
+}
+
+/** A settled storage write; `failed` kept the previous stored value. */
+export interface RuntimeStorageWriteSettlementSnapshot {
+  readonly actionId: number;
+  readonly actionKind: "storageWrite";
+  readonly settlementKind: "completed";
+  readonly outcome: "stored" | "failed";
+  readonly key: string;
   readonly owningInstruction: number;
   readonly continuationInstruction: number;
   readonly requestEventSequence: number;
@@ -737,6 +790,7 @@ export type RuntimeActionSettlementSnapshot =
   | RuntimeInteractionActionSettlementSnapshot
   | RuntimeChatPacingGateSettlementSnapshot
   | RuntimeMediaPlaybackSettlementSnapshot
+  | RuntimeStorageWriteSettlementSnapshot
   | RuntimeCaptureActionSettlementSnapshot
   | RuntimeFileStoreActionSettlementSnapshot
   | RuntimeLockActionSettlementSnapshot;

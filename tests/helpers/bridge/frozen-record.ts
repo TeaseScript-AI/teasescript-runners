@@ -29,6 +29,7 @@ export type RecordedStep = { readonly label: string; readonly value: Recorded };
 
 export const sharedRecords: ReadonlyMap<string, string> = new Map([
   ["ask-play/worker", "ask-play/in-process"],
+  ["block-write-settled/worker", "block-write-settled/in-process"],
   ["buttons/button-press/worker/kept-2", "buttons/button-press/in-process/kept-2"],
   ["in-functions/worker/call-file", "in-functions/in-process/call-file"],
   ["in-functions/worker/callee-waits", "in-functions/in-process/callee-waits"],

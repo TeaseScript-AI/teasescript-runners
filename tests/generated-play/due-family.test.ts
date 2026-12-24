@@ -57,7 +57,7 @@ async function playCell(cell: DueCell, restoreAtStops = false) {
   const due = { observations: 0, unresolved: 0, samples };
   const played = await playGenerated({
     plan,
-    fresh: { seed: 7 },
+    fresh: { seed: 7, ...(cell.persistent ? { persistentScriptStorage: true } : {}) },
     clock: "due",
     due,
     events,
@@ -108,7 +108,7 @@ for (const table of dueFamily())
     for (const cell of table.cells) await checkCell(cell);
   });
 
-/** Cells played also saved and restored at every stop: each source, parked and moved forms. */
+/** Cells played also saved and restored at every stop: each source, held, parked and moved forms. */
 const RESTORED = [
   "block source:timer/none/none",
   "block source:startCue/none/none",
@@ -116,6 +116,8 @@ const RESTORED = [
   "block source:finish/none/none",
   "media cursor:at/start/afterSeek/count",
   "media cursor:beforeEnd/interior/resumed/budget",
+  "held time:sameWork/medium",
+  "held time:laterWork/timer",
   "cutoffs:button/parkedAfterAWait/withinAccrued",
   "cutoffs:formSubmit/parkedUnderItsOwn/beforeCutoff",
 ];
@@ -164,8 +166,11 @@ function drain(row: Row): void {
   while (row.session.view().runnable) row.said.push(...says(row.session.run().events));
 }
 
-function setup(source: string, durationsMs: readonly number[]): Row {
-  const row: Row = { session: generated(source, { seed: 1 }), said: [] };
+function setup(source: string, durationsMs: readonly number[], persistent = true): Row {
+  const row: Row = {
+    session: generated(source, { seed: 1, persistentScriptStorage: persistent }),
+    said: [],
+  };
   drain(row);
   for (const durationMs of durationsMs) load(row, durationMs);
   return row;
@@ -252,10 +257,22 @@ function oneCue(cue: string, cutoffMs: number): Row {
   );
 }
 
+function heldResume(): Row {
+  const row = setup(
+    `let m = playAudio async "a.mp3" { at 1 ms { say "cue", instant } }\nm.pause()\nshowPermanentButton "A" {\n  save 1 as "one"\n  m.resume()\n  save 2 as "two"\n}\nshowPermanentButton "B" { say "B", instant }\nshowButton "Go", timeout: 1000 ms\nexit`,
+    [1000],
+  );
+  row.session.pressPermanentButton(1);
+  drain(row);
+  row.session.pressPermanentButton(2);
+  return row;
+}
+
 function passLimitRow(budget: string, partial: boolean): Row {
   const row = setup(
     `playAudio(file: "a.mp3", async: true, repeat: ${budget}) { finish { say "finish", instant } }\nplayAudio async "b.mp3"\nshowButton "Go", timeout: 3 ms\nexit`,
     [1e-16, 10_000],
+    false,
   );
   if (partial) {
     const [target] = media(row.session);
@@ -335,6 +352,24 @@ const ROWS: Record<
     observe(row, 1, [2 ** 52]);
     return [due(row), 1.5 + EPSILON, 0, ["start"]];
   },
+  heldFractionalArrival: () => {
+    const row = heldResume();
+    observe(row, 100.25, "none");
+    answer(row, { kind: "stored" });
+    const sample = due(row);
+    answer(row, { kind: "stored" });
+    assert.ok(row.said.includes("cue"));
+    return [sample, 100.25 + 64 * EPSILON, 0, []];
+  },
+  heldBelowTheHighWaterMark: () => {
+    const row = heldResume();
+    observe(row, 100, "none");
+    answer(row, { kind: "stored" });
+    const sample = due(row);
+    answer(row, { kind: "stored" });
+    assert.ok(row.said.includes("cue"));
+    return [sample, 100 + 64 * EPSILON, 0, []];
+  },
   alternatingConfirmation: () => {
     const row = setup(`${START}\nshowButton "Go", timeout: 3 ms\nexit`, [1.75]);
     observe(row, 0.25, [1]);
@@ -376,6 +411,7 @@ const ROWS: Record<
     const row = setup(
       'playAudio(file: "a.mp3", async: true, repeat: 1 ms) { finish { say "finish", instant } }\ntimer async 1 ms { say "timer", instant }\nshowButton "Go", timeout: 3 ms\nexit',
       [1e-16],
+      false,
     );
     return [due(row), null, 2, []];
   },
@@ -383,6 +419,7 @@ const ROWS: Record<
     const row = setup(
       'let m = playAudio(file: "a.mp3", async: true, repeat: 1 ms) { finish { say "finish", instant } }\nshowButton "Setup"\nm.position = 0 ms\nplayAudio async "b.mp3"\nshowButton "Go", timeout: 3 ms\nexit',
       [1e-16],
+      false,
     );
     observe(row, 1, [0.75]);
     answer(row);
@@ -393,6 +430,7 @@ const ROWS: Record<
     const row = setup(
       'playAudio(file: "a.mp3", async: true, startAt: 1 ms, repeat: 3 ms) { finish { say "finish", instant } }\nplayAudio async "b.mp3"\nshowButton "Go", timeout: 4 ms\nexit',
       [1 + EPSILON, 10_000],
+      false,
     );
     return [due(row), null, 1, []];
   },
@@ -418,10 +456,38 @@ const ROWS: Record<
     observe(row, 0.75, [4]);
     return [due(row), 1, 0, ["finish"]];
   },
+  publishedDepartureBehindItsWrap: () => {
+    const row = setup(
+      `${START}\nshowPermanentButton "A" { save 1 as "one" }\nshowPermanentButton "B" { say "queued", instant }\nshowButton "Go", timeout: 3 ms\nexit`,
+      [0.75],
+    );
+    observe(row, 0.25);
+    row.session.pressPermanentButton(1);
+    drain(row);
+    row.session.pressPermanentButton(2);
+    observe(row, 0.75);
+    observe(row, 0.875);
+    const sample = due(row);
+    answer(row, { kind: "stored" });
+    assert.deepEqual(row.said.slice(-2), ["queued", "start"]);
+    return [sample, 1, 0, []];
+  },
   publishedWrapBeforeItsDeparture: () => {
     const row = setup(`${START}\nshowButton "Go", timeout: 3 ms\nexit`, [0.75]);
     observe(row, 0.75, [0.75]);
     return [due(row), 1, 0, ["start"]];
+  },
+  coveredCueHeldAcrossACompletion: () => {
+    const row = setup(
+      'playAudio async "a.mp3" { at 1 ms { say "cue", instant } }\nshowPermanentButton "A" {\n  save 1 as "one"\n  save 2 as "two"\n}\nshowPermanentButton "B" { say "B", instant }\ntimer async 2 ms { say "timer", instant }\nshowButton "Go", timeout: 1000 ms\nexit',
+      [10_000],
+    );
+    row.session.pressPermanentButton(1);
+    drain(row);
+    row.session.pressPermanentButton(2);
+    observe(row, 1);
+    answer(row, { kind: "stored" });
+    return [due(row), 2, 0, []];
   },
 };
 

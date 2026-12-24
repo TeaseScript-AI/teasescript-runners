@@ -53,7 +53,7 @@ export interface InputSection {
 /** The clock's section rows (`SectionWork`) that input sections run under. */
 export type InputWork = Extract<
   SectionWork,
-  "inputAnswer" | "permanentPress" | "inputDraft" | "storageEdit"
+  "inputAnswer" | "permanentPress" | "inputDraft" | "storageEdit" | "storageWriteDone"
 >;
 
 /**

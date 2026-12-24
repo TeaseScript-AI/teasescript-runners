@@ -124,6 +124,29 @@ test("a malformed edit, or one an ended session cannot take, changes nothing", a
   });
 });
 
+test("while the script's own write waits for the host, the edit waits too, and applies before the script goes on", async () => {
+  const { session } = await start(
+    'save 1 as "k"\nlet loaded: integer? = load("k", default: null)\nsay "${loaded}", instant\nexit',
+    [],
+    { persistentScriptStorage: true },
+  );
+  const write = session.view().foregroundAction;
+  assert.equal(write?.kind, "storageWrite");
+  assert.deepEqual(session.applyExternalStorageEdit({ key: "k", value: 2 }).outcome, {
+    kind: "storageWritePending",
+    actionId: write.actionId,
+  });
+  // The host acknowledges the write without running on, applies the edit, and only then runs the script.
+  const stored = session.completeAction({
+    actionId: write.actionId,
+    actionKind: "storageWrite",
+    payload: { kind: "stored" },
+  });
+  assert.equal(stored.outcome.kind, "completed");
+  assert.equal(session.applyExternalStorageEdit({ key: "k", value: 2 }).outcome.kind, "applied");
+  assert.deepEqual(said(session.run().events), ["2"]);
+});
+
 test("an edit applies at the stop, also while a due timer block has not run yet", async () => {
   const { session } = await start(
     'timer async 1 s {\n  let seen = load("k", default: 0)\n  say "block ${seen}", instant\n}\nwait 5 s\nexit',

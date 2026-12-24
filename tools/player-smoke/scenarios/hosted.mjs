@@ -317,7 +317,7 @@ export async function hostedPlayroomScenario(cdp) {
 
     await sidebarCase(cdp, frame);
     // The sidebar's Exit during the session, a real press: the hallway at once, its Continue focused, no dialog in the
-    // room or the parent until the frame is gone (#6159), and one last keep, which changes no saved value (#7789).
+    // room or the parent until the frame is gone, and no write of the session or saved data at the leave (#6159).
     await evaluate(
       cdp,
       `window.__leaveWrites = 0;
@@ -377,8 +377,8 @@ export async function hostedPlayroomScenario(cdp) {
     stopListening();
     assertEqual(
       await evaluate(cdp, `return [window.__leaveWrites, window.__leaveDialogs].join('|')`),
-      "1|0",
-      "The sidebar's Exit made another write than the last keep's, or the parent showed a dialog",
+      "0|0",
+      "The sidebar's Exit wrote the session or saved data, or the parent showed a dialog",
     );
     assertEqual(roomDialogs.length, 0, "The room showed a dialog on the way out");
     // Also after the parent's dialogs, whose stylesheet stays on the page.
@@ -417,7 +417,18 @@ export async function hostedPlayroomScenario(cdp) {
     // The end, whose Exit returns to the hallway with Start and no room.
     await inFrame(cdp, frame, `${choice("One point")}.click()`);
     await waitInFrame(cdp, frame, `!!document.querySelector('[data-session-end-close]')`);
-    // At once: the leave waits for the keep of the end (#7514, #7789).
+    // The end reaches the parent with the room's next keep, which an Exit before its transaction refuses, leaving the
+    // keep before the end to offer Continue (docs/DATA-AND-API.md, "The parent's port"; #7514).
+    const endShown = performance.now();
+    await waitUntil(
+      cdp,
+      () => parentEnded(cdp),
+      15_000,
+      "The parent did not keep the session's end",
+    );
+    console.log(
+      `player-browser-smoke: hostedPlayroom: waited ${Math.round(performance.now() - endShown)} ms from seeing the end dialog until the parent kept the end`,
+    );
     await inFrame(cdp, frame, `document.querySelector('[data-session-end-close]').click()`);
     await waitFor(
       cdp,
@@ -505,12 +516,12 @@ export async function hostedPlayroomScenario(cdp) {
     await evaluate(cdp, `document.querySelector('[data-hallway-saved="clear"]').click()`);
     await waitFor(
       cdp,
-      `!!document.querySelector('[data-clear-saved-data-confirm]')`,
+      `!!document.querySelector('[data-parent-confirm-clear]')`,
       8_000,
       "Clear did not ask",
     );
     await wakeHallway(cdp);
-    await evaluate(cdp, `document.querySelector('[data-clear-saved-data-confirm]').click()`);
+    await evaluate(cdp, `document.querySelector('[data-parent-confirm-clear]').click()`);
     await waitUntil(
       cdp,
       async () => (await parentRows(cdp)).visits === null,
@@ -992,22 +1003,22 @@ export async function hostedDebugRoomScenario(cdp) {
       await physicalClick(cdp, clear);
       await waitFor(
         cdp,
-        `!!document.querySelector('[data-clear-saved-data-confirm]')`,
+        `!!document.querySelector('[data-parent-confirm-clear]')`,
         8_000,
         "Clear did not ask",
       );
     };
     await pressClear();
-    await evaluate(cdp, `document.querySelector('[data-clear-saved-data-cancel]').click()`);
+    await evaluate(cdp, `document.querySelector('[data-parent-confirm-cancel]').click()`);
     await waitFor(
       cdp,
-      `!document.querySelector('[data-clear-saved-data-question]')`,
+      `!document.querySelector('[data-parent-confirm]')`,
       8_000,
       "Cancel did not close Clear's question",
     );
     assertEqual((await parentRows(cdp, "debug")).kept, true, "Cancel cleared nothing");
     await pressClear();
-    await evaluate(cdp, `document.querySelector('[data-clear-saved-data-confirm]').click()`);
+    await evaluate(cdp, `document.querySelector('[data-parent-confirm-clear]').click()`);
     await waitFor(
       cdp,
       `!!document.querySelector('${HALLWAY("start", "debug")}') && !document.querySelector('.hallway-saved[data-hallway-room="debug"]')`,
@@ -1107,10 +1118,7 @@ export async function hostedTabsScenario(cdp, debugPort) {
       const shown = `${card("elsewhere")} && !document.querySelector('iframe') && !document.querySelector('.tab-message-action button')`;
       await waitFor(second, shown, 8_000, "Clear in the second tab did not show the first");
       assertEqual(
-        await evaluate(
-          second,
-          `return !!document.querySelector('[data-clear-saved-data-confirm]')`,
-        ),
+        await evaluate(second, `return !!document.querySelector('[data-parent-confirm-clear]')`),
         false,
         "Clear in the second tab asked",
       );
@@ -1403,6 +1411,33 @@ function parentRows(cdp, room = "normal") {
         };
       };
       opening.onerror = () => resolve({ kept: false, visits: null, owed: 0 });
+    })`,
+  );
+}
+
+/** Whether the parent keeps the fixture's session as ended by `exit`: its last kept event's kind. */
+function parentEnded(cdp) {
+  return evaluate(
+    cdp,
+    `return new Promise((resolve) => {
+      const opening = indexedDB.open('teasescript-player-data');
+      opening.onsuccess = () => {
+        const key = ['local', 'development-package:kept-session', 'normal'];
+        const tx = opening.result.transaction(['sessions', 'events']);
+        let ended = false;
+        const session = tx.objectStore('sessions').get(key);
+        session.onsuccess = () => {
+          const count = session.result?.eventCount ?? 0;
+          if (count === 0) return;
+          const last = tx.objectStore('events').get([...key, count - 1]);
+          last.onsuccess = () => (ended = JSON.parse(last.result ?? 'null')?.kind === 'exit');
+        };
+        tx.oncomplete = () => {
+          opening.result.close();
+          resolve(ended);
+        };
+      };
+      opening.onerror = () => resolve(false);
     })`,
   );
 }

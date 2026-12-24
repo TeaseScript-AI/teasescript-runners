@@ -156,8 +156,8 @@ export async function senderRows(
   await input.send(timeOp, step, "automatic");
 
   // The ops whose check admits a payload only in shape, which the engine validates: a caller sends the precise one.
-  const edit = { key: "k", value: 3, expected: null } as const;
-  const editBogus = { key: "k", value: { kind: "bogus" }, expected: null } as const;
+  const edit = { key: "k", value: 3 } as const;
+  const editBogus = { key: "k", value: { kind: "bogus" } } as const;
   await bridge.request(session, "applyStorageEdit", edit);
   // @ts-expect-error -- no `SerializableRuntimeValue`.
   await bridge.request(session, "applyStorageEdit", editBogus);

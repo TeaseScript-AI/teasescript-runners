@@ -76,10 +76,6 @@ const media: SessionTransferMedium[] = [
   },
 ];
 
-const ENTRIES: SessionTransfer["entries"] = [
-  { key: "photo", value: photo },
-  { key: "vault", value: { kind: "list", items: [locked, 3] } },
-];
 /** The session at its question, with saved values that hold a photo and a locked file. */
 function transferAt(session: PlayerRuntimeSession): SessionTransfer {
   return {
@@ -87,7 +83,10 @@ function transferAt(session: PlayerRuntimeSession): SessionTransfer {
     release: null,
     name: "Story ✓",
     session: createPlayerRuntimeRestorePoint(session),
-    entries: ENTRIES,
+    entries: [
+      { key: "photo", value: photo },
+      { key: "vault", value: { kind: "list", items: [locked, 3] } },
+    ],
     media,
   };
 }
@@ -101,7 +100,7 @@ function refused(message: RegExp) {
 }
 
 test("an exported session reads back as it was, as a file or text, and restores at the same state", async () => {
-  const session = createGeneratedPlayerSession(build.fresh({ scriptStorage: ENTRIES }));
+  const session = createGeneratedPlayerSession(build.fresh({}));
   const transfer = transferAt(session);
   for (const gzip of [true, false]) {
     const fromFile = await readPlayerTransferFile(
@@ -146,31 +145,32 @@ test("an exported session reads back as it was, as a file or text, and restores 
     },
   );
   assert.equal(sessionTransferFileName("Story ✓", true), "Story-session.teasesession.json.gz");
-  // A session as an earlier Playroom exported it names no release.
+  // Saved values as an earlier Playroom wrote them, a duration of 0.6 ms among them, are read whole (#4130).
   // EVIDENCE: fixture: a session transfer's plain text is a JSON document with its saved values in `entries`.
   const { release: _release, ...earlier } = JSON.parse(
     await sessionTransferText(transfer, false),
   ) as { release: unknown; version: number; entries: PlainData[] };
   earlier.version = 1;
+  earlier.entries.push({ key: "wait", value: { kind: "duration", milliseconds: 0.6 } });
   const readEarlier = await readPlayerTransferText(JSON.stringify(earlier));
   assert.equal(readEarlier.kind === "session" && readEarlier.session.release, null);
-  // Values its save does not hold are refused: its Continue would not play with them (155917 on #8059).
-  const others = { ...transfer, entries: [...ENTRIES, { key: "wait", value: 1 }] };
-  await assert.rejects(
-    restoreSessionTransfer(others, scope, async () => build),
-    refused(/damaged/),
+  assert.deepEqual(readEarlier.kind === "session" && readEarlier.session.entries, [
+    ...transfer.entries,
+    { key: "wait", value: wholeDuration(1) },
+  ]);
+  // The same import reads saved data, which keeps its own format.
+  const saved = await readPlayerTransferFile(
+    await bytesOf(
+      await storageTransferFile(
+        {
+          scripts: [{ scope, name: null, photos: [], entries: [{ key: "a", value: 1 }] }],
+          images: [],
+        },
+        false,
+      ),
+    ),
   );
-  // The same import reads saved data, which keeps its own format; a value from before durations were whole is read
-  // whole (#4130).
-  const data = {
-    scripts: [{ scope, name: null, photos: [], entries: [{ key: "a", value: wholeDuration(1) }] }],
-    images: [],
-  };
-  const text = await (await storageTransferFile(data, false)).text();
-  const saved = await readPlayerTransferText(
-    text.replace('"milliseconds":1', '"milliseconds":0.6'),
-  );
-  assert.deepEqual(saved.kind === "savedData" && saved.bundle, data);
+  assert.equal(saved.kind, "savedData");
   await assert.rejects(
     readPlayerTransferText('{"format":"teasescript-checkpoint"}'),
     refused(/not saved data or a session/),
@@ -300,11 +300,5 @@ test("a session of generated code's transfer restores with its build at its wait
       error.message ===
         "This session is damaged, so it can't continue. Export it again in the browser where it was played." &&
       error.cause === planted,
-  );
-  // Saved values other than the ones its save holds.
-  const other = { ...session, entries: [{ key: "other", value: 1 }] };
-  await assert.rejects(
-    restoreSessionTransfer(other, SCOPE, async () => build),
-    /^StorageTransferError: This session is damaged/u,
   );
 });

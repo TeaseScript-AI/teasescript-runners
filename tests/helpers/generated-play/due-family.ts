@@ -17,6 +17,7 @@ export interface DueCell {
   readonly table: string;
   readonly key: readonly string[];
   readonly source: string;
+  readonly persistent?: true;
   readonly presses?: "shown";
   readonly end?: { readonly answers: number; readonly sceneTimeMs: number };
   /** The time of each due observation, in order. */
@@ -357,6 +358,7 @@ const FOREGROUND: Record<
   { readonly lines: string; readonly due: boolean }
 > = {
   interaction: { lines: 'let a = askText "?"', due: true },
+  storageWrite: { lines: 'save 1 as "one"', due: true },
   capture: { lines: 'let p = takePhoto() otherwise ""', due: true },
   fileStore: { lines: 'let p = takePhoto() otherwise ""\nTIMER\nlet j = toJson([p])', due: true },
   lock: {
@@ -378,6 +380,7 @@ function foregroundTable(): DueTable {
       table,
       key: [kind],
       source: `${program}\nsay "got", instant\nexit`,
+      persistent: true,
       samples: due ? [1000] : [],
       unresolved: 0,
       watch: ["tick", "got"],
@@ -387,7 +390,76 @@ function foregroundTable(): DueTable {
   return { name: table, axes: [keys(FOREGROUND)], cells, impossible: [] };
 }
 
-// Table 3: the presented and the parked ask's timeouts, for each timed ask: alone, with block time accrued before the
+// Table 3: time a persistent store holds behind a queued block, for a timer and for a medium.
+
+type Selected = "sameWork" | "laterWork" | "atCutoff" | "repeated" | "stopped" | "none";
+type HeldSource = "timer" | "medium";
+
+const HELD: Record<Selected, Record<HeldSource, string>> = {
+  sameWork: {
+    timer: `timer async 100 ms ${block("ran")}\n`,
+    medium: `playAudio async "m.mp3" {\n  at 100 ms ${block("ran")}\n}\n`,
+  },
+  laterWork: {
+    timer: `timer async 100 ms ${block("ran")}\ntimer async 300 ms ${block("late")}\n`,
+    medium: `playAudio async "m.mp3" {\n  at 100 ms ${block("ran")}\n  at 300 ms ${block("late")}\n}\n`,
+  },
+  atCutoff: {
+    timer: `timer async 1000 ms ${block("late")}\n`,
+    medium: `playAudio async "m.mp3" {\n  at 1 s ${block("late")}\n}\n`,
+  },
+  repeated: {
+    timer: `let t = timer(duration: 100 ms, async: true, display: "hidden", repeat: true) ${block("ran")}\n`,
+    medium: `playAudio(file: "m.mp3", async: true, endAt: 100 ms, repeat: true) {\n  say "ran", instant\n}\n`,
+  },
+  stopped: {
+    timer: `let t = timer async 100 ms ${block("ran")}\n`,
+    medium: `let m = playAudio async "m.mp3" {\n  at 100 ms ${block("ran")}\n}\n`,
+  },
+  none: { timer: "", medium: 'playAudio async "m.mp3"\n' },
+};
+/** What A's block does between its saves: a row's work observed during the first save is stopped before the second. */
+const BETWEEN_SAVES: Partial<Record<Selected, Record<HeldSource, string>>> = {
+  stopped: { timer: "  t.stop()\n", medium: "  m.stop()\n" },
+};
+/** The says and the due samples of each row: what the timer rows of round 1 showed, the same for a medium. */
+const HELD_EXPECTED: Record<
+  Selected,
+  { readonly says: readonly string[]; readonly samples: readonly number[] }
+> = {
+  sameWork: { says: ["A returned", "B ran", "ran", "in time"], samples: [100] },
+  laterWork: { says: ["A returned", "B ran", "ran", "late", "in time"], samples: [100, 300] },
+  atCutoff: { says: ["A returned", "B ran", "in time"], samples: [] },
+  repeated: { says: ["A returned", "B ran", "ran", "ran", "in time"], samples: [100, 200] },
+  stopped: { says: ["A returned", "B ran", "in time"], samples: [100] },
+  none: { says: ["A returned", "B ran", "in time"], samples: [] },
+};
+
+function heldTable(): DueTable {
+  const table = "held time";
+  const cells: DueCell[] = [];
+  for (const selected of keys(HELD))
+    for (const source of keys<HeldSource>({ timer: 0, medium: 0 })) {
+      const work = HELD[selected][source];
+      const between = BETWEEN_SAVES[selected]?.[source] ?? "";
+      cells.push({
+        table,
+        key: [selected, source],
+        source: `${work}showPermanentButton "A" {\n  save 1 as "one"\n${between}  save 2 as "two"\n  say "A returned", instant\n}\nshowPermanentButton "B" ${block("B ran")}\nlet elapsed = showButton "Outer", timeout: 1 s\nif elapsed < 1 s {\n  say "in time", instant\n}\nexit`,
+        persistent: true,
+        presses: "shown",
+        samples: HELD_EXPECTED[selected].samples,
+        unresolved: 0,
+        watch: ["A returned", "B ran", "ran", "late", "in time"],
+        says: HELD_EXPECTED[selected].says,
+        // A medium's load ends the wait of its `playAudio`, one more answer.
+        ended: ["halted", source === "medium" ? 4 : 3],
+      });
+    }
+  return { name: table, axes: [keys(HELD), ["timer", "medium"]], cells, impossible: [] };
+}
+
+// Table 4: the presented and the parked ask's timeouts, for each timed ask: alone, with block time accrued before the
 // parked ask's due step, and with the presented ask's own timeout earlier than the parked one's.
 
 type Ask = "button" | "formSubmit" | "formCancel";
@@ -471,7 +543,7 @@ function cutoffTable(): DueTable {
   };
 }
 
-// Tables 4 and 5: plain work only, and the quota and bounds.
+// Tables 5 and 6: plain work only, and the quota and bounds.
 
 function plainAndBoundsTable(): DueTable {
   const table = "plain and bounds";
@@ -577,7 +649,14 @@ function plainAndBoundsTable(): DueTable {
 
 /** Every table of the family. */
 export function dueFamily(): readonly DueTable[] {
-  return [sourceTable(), mediaTable(), foregroundTable(), cutoffTable(), plainAndBoundsTable()];
+  return [
+    sourceTable(),
+    mediaTable(),
+    foregroundTable(),
+    heldTable(),
+    cutoffTable(),
+    plainAndBoundsTable(),
+  ];
 }
 
 function keys<K extends string>(record: Partial<Record<K, unknown>>): K[] {

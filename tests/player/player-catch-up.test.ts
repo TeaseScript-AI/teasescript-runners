@@ -6,6 +6,7 @@ import {
   activatePlayerRuntimeButton as rawActivatePlayerRuntimeButton,
   adoptPlayerRuntimeCatchUp as rawAdoptPlayerRuntimeCatchUp,
   beginPlayerRuntimeCatchUp as rawBeginPlayerRuntimeCatchUp,
+  completePlayerRuntimeStorageWrite as rawCompletePlayerRuntimeStorageWrite,
   observePlayerRuntimeTime as rawObservePlayerRuntimeTime,
   playerRuntimeKeptStateJson as rawPlayerRuntimeKeptStateJson,
   skipPlayerRuntimePacing as rawSkipPlayerRuntimePacing,
@@ -13,6 +14,7 @@ import {
   type PlayerRuntimeSession,
   type PlayerRuntimeSessionOptions,
 } from "../../player/runtime/runtime-adapter.js";
+import { pendingPlayerRuntimeStorageWrite } from "../../player/runtime/runtime-view.js";
 import { loadPlayerModule } from "../helpers/player-modules.js";
 import { loadHostFacade, onHost } from "../helpers/player/host-sessions.js";
 import { sourceStart, type PlanStart } from "../helpers/prepared-plan.js";
@@ -29,6 +31,7 @@ const test = skipping(baseTest, import.meta.url);
 const activatePlayerRuntimeButton = onHost(rawActivatePlayerRuntimeButton);
 const adoptPlayerRuntimeCatchUp = onHost(rawAdoptPlayerRuntimeCatchUp);
 const beginPlayerRuntimeCatchUp = onHost(rawBeginPlayerRuntimeCatchUp);
+const completePlayerRuntimeStorageWrite = onHost(rawCompletePlayerRuntimeStorageWrite);
 const observePlayerRuntimeTime = onHost(rawObservePlayerRuntimeTime);
 const playerRuntimeKeptStateJson = onHost(rawPlayerRuntimeKeptStateJson);
 const skipPlayerRuntimePacing = onHost(rawSkipPlayerRuntimePacing);
@@ -82,6 +85,23 @@ test("a catch-up in steps gives the session that one late observation gives", as
     assert.equal(session.state.observedSessionTimeMs, 12_000, source);
     assert.deepEqual(savedResult(session), savedResult(await builtLate(source, 12_000)), source);
   }
+});
+
+test("a save during a catch-up waits for the host at the scene time one late observation gives", async () => {
+  const source =
+    'timer async 2 s {\n  save 1 as "seen"\n  say "saved", instant\n}\nwait 1 s\nsay "one", instant\nwait 5 s\nsay "end", instant\nexit';
+  const storage = { ...sessionOptions, scriptStorage: [], persistentScriptStorage: true };
+  const acknowledged = (session: PlayerRuntimeSession) => {
+    const write = pendingPlayerRuntimeStorageWrite(session.state);
+    assert.ok(write, "the block's save waits for the host");
+    return completePlayerRuntimeStorageWrite(session, write.actionId, true).session;
+  };
+  const { session } = caughtUpInSteps(await builtSession(source, storage), 12_000);
+  assert.equal(session.state.observedSessionTimeMs, 12_000);
+  assert.deepEqual(
+    savedResult(acknowledged(session)),
+    savedResult(acknowledged(await builtLate(source, 12_000, storage))),
+  );
 });
 
 // The Vue session host and its scene clock, loaded through the build tool like the Playroom loads them.

@@ -1,5 +1,6 @@
-// Storage writes (#1797, F-work), after Domme2's progress saving: each round saves its score and the running total, then
-// one key is deleted, and the script reads everything back. Each write counts.
+// Committed storage writes (#1797, F-work), after Domme2's progress saving: each round saves its score and the running
+// total, then one key is deleted, and the script reads everything back. With persistent storage each write waits for
+// the host's acknowledgement; each committed write counts.
 let rounds = 4
 let total = load("total", default: 0)
 let i = 0

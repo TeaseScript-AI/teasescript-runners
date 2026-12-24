@@ -30,7 +30,7 @@ let useLossRecovery: typeof UseLossRecovery;
 /** The saved values' composable, typed by what this file calls: its sources import without extensions, as Vite reads. */
 let useSavedValues: (host: Readonly<Record<string, unknown>>) => {
   loadScriptStorage(): Promise<void>;
-  clearScriptStorage(): Promise<string>;
+  clearScriptStorage(): Promise<boolean | null>;
 };
 before(async () => {
   const module = await loadPlayerModule("player/vue/src/session/activation/useLossRecovery.ts");
@@ -368,7 +368,16 @@ test(
     /** Clear through the saved values over a store whose clear runs `clear`, the Playroom revoking `current`'s loss. */
     const cleared = async (clear: () => Promise<void>, current: () => Recovering | null) => {
       const values = useSavedValues({
-        values: { storageProvider: { scope: "s", load: async () => [] }, whenLanded: () => {} },
+        values: {
+          storageProvider: {
+            scope: "s",
+            load: async () => [],
+            write: async () => {},
+            replace: async () => {},
+            clear,
+          },
+          whenLanded: () => {},
+        },
         capturedMedia: { knownReferences: async () => new Set() },
         session: shallowRef(null),
         generation: shallowRef(0),
@@ -376,9 +385,6 @@ test(
         isDisposed: () => false,
         inputSection: {},
         retireRewind: () => {},
-        endSession: () => {},
-        askedByParent: () => true,
-        sessionInProgress: () => shallowRef(false),
         clearRecordings: () => async () =>
           void events.push(`sweep, recovery ${String(current()?.recovery.stage.value)}`),
         revokeLoss: () => {
@@ -386,16 +392,6 @@ test(
           void current()?.recovery.revoke();
         },
         notices: () => ({ publish: () => {}, dismiss: () => {} }),
-        keeps: () => ({
-          settleKeepAttempt: async () => true,
-          settleKeepWork: async () => {},
-          keepsUnfinished: async () => false,
-          placeSeen: () => 0,
-          clearRoom: async (_endsSession: boolean, done: () => void) => {
-            await clear();
-            done();
-          },
-        }),
         inspecting: () => shallowRef(false),
         activation: () => shallowRef(null),
         beginning: () => shallowRef(false),
@@ -405,7 +401,7 @@ test(
     };
     const before = recovering(journal().journal, recoveryWorker().worker);
     const committed = async () => void events.push("commit");
-    assert.equal(await cleared(committed, () => before), "cleared");
+    assert.equal(await cleared(committed, () => before), true);
     assert.deepEqual(
       events,
       ["commit", "revoke", "sweep, recovery null"],
@@ -419,7 +415,7 @@ test(
       await committed();
       after = recovering(journal().journal, recoveryWorker().worker);
     };
-    assert.equal(await cleared(losing, () => after), "cleared");
+    assert.equal(await cleared(losing, () => after), true);
     assert.deepEqual(
       events,
       ["commit", "revoke", "sweep, recovery null"],
@@ -431,8 +427,8 @@ test(
       name: "ClearDeclined",
     });
     for (const [clear, answer] of [
-      [() => Promise.reject(new Error("The store refused.")), "failed"],
-      [() => Promise.reject(declined), "declined"],
+      [() => Promise.reject(new Error("The store refused.")), false],
+      [() => Promise.reject(declined), null],
     ] as const) {
       events.length = 0;
       assert.equal(await cleared(clear, () => held), answer);

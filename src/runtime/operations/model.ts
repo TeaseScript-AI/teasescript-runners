@@ -23,7 +23,7 @@ export type ActionCompletionOutcome =
       readonly kind: "wrongActionKind";
       readonly actionId: number;
       readonly expectedActionKind:
-        "interaction" | "chatPacingGate" | "capture" | "fileStore" | "lock";
+        "interaction" | "chatPacingGate" | "storageWrite" | "capture" | "fileStore" | "lock";
       readonly receivedActionKind: string;
     }
   | { readonly kind: "invalidPayload"; readonly message: string }

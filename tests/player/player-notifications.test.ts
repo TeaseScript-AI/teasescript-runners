@@ -83,7 +83,7 @@ async function settle() {
 
 test("seeing the panel clears attention except for a notice the player must act on", async (context) => {
   const { channel, notifications } = setup(context);
-  channel.publish(playerNotices.keepRefused());
+  channel.publish(playerNotices.storageWriteFailed());
   channel.publish(playerNotices.audioBlocked(() => {}));
   await nextTick();
   assert.equal(notifications.attentionCount.value, 2);
@@ -94,22 +94,20 @@ test("seeing the panel clears attention except for a notice the player must act 
 test("a notice for Debug shows, toasts and counts only while the debug room is shown", async (context) => {
   const { channel, notifications, keys, shown, debugShown } = setup(context);
   channel.publish(playerNotices.recordingStopped());
-  channel.publish(playerNotices.keepRefused());
+  channel.publish(playerNotices.storageWriteFailed());
   await settle();
-  assert.deepEqual(keys(), ["keep-refused"]);
+  assert.deepEqual(keys(), ["storage-write-failed"]);
   assert.equal(notifications.attentionCount.value, 1);
-  assert.deepEqual(shown, [
-    "We can't save your session right now. Free up disk space on this device to keep saving.",
-  ]);
+  assert.deepEqual(shown, ["We couldn't update some of your saved data."]);
   notifications.markSeen();
   debugShown.value = true;
   await settle();
-  assert.deepEqual(keys(), ["recording-stopped", "keep-refused"]);
+  assert.deepEqual(keys(), ["recording-stopped", "storage-write-failed"]);
   assert.equal(notifications.attentionCount.value, 1);
   assert.equal(shown.length, 2);
   debugShown.value = false;
   await settle();
-  assert.deepEqual(keys(), ["keep-refused"]);
+  assert.deepEqual(keys(), ["storage-write-failed"]);
 });
 
 test("a stop's notice, which its dialog already says, is in the panel and the bell without a toast", async (context) => {

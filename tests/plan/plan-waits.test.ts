@@ -78,11 +78,11 @@ test("each instruction that can leave the session waiting marks its function; th
       "lock",
       true,
     ],
+    ['save 4 as "level"', "storageWrite", true],
     ['playAudio "sounds/bell.mp3"', "playMedia", true],
     ['say "Read this.", 1.5 s', "say", true],
     ['say "At the reading speed."', "say", true],
     ['say "No pause.", instant', "say", false],
-    ['save 4 as "level"', "storageWrite", false],
     ['showImage "images/room.jpg"', "showImage", false],
     ["let beat = timer async hidden 1 s { }", "startTimer", false],
   ];

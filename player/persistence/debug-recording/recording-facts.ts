@@ -16,7 +16,7 @@ import {
   readWorkerMessage,
   sameBuild,
 } from "../../engine-bridge/protocol.js";
-import { SAVE_CONTEXT_VERSION, type SaveContext } from "../../engine-bridge/save-spacing.js";
+import type { SaveContext } from "../../engine-bridge/save-spacing.js";
 import { saveDigest } from "../../engine-bridge/save-digest.js";
 import { decodeMessage } from "../../engine-bridge/transport.js";
 import { isHistoryMarks } from "../../debug/debug-history-marks.js";
@@ -359,7 +359,7 @@ const isOrigin = (value: unknown): boolean =>
 
 /** Whether `value` has a save context's version and shape (`SaveContext`), each field and nested field checked. */
 function isContextShape(value: unknown): value is SaveContext {
-  if (!isPlainRecord(value) || value.version !== SAVE_CONTEXT_VERSION) return false;
+  if (!isPlainRecord(value) || value.version !== 1) return false;
   const { random, trace, form, release } = value;
   return (
     exactly(value, [

@@ -9,6 +9,7 @@ import {
   adoptPlayerRuntimeCatchUp,
   answerPlayerRuntimeCapture,
   beginPlayerRuntimeCatchUp,
+  completePlayerRuntimeStorageWrite,
   dropPlayerRuntimeCatchUp,
   observePlayerRuntimeTime,
   reportPlayerRuntimeMediaLoad,
@@ -20,6 +21,7 @@ import {
 import {
   activePlayerRuntimeCapture,
   activePlayerRuntimeInteraction,
+  pendingPlayerRuntimeStorageWrite,
   playerRuntimeMedia,
   type PlayerSession,
 } from "../../player/runtime/runtime-view.js";
@@ -37,12 +39,17 @@ import {
 const BUILD = { commit: null, dirty: null, mode: null, appVersion: null };
 const WORKER = new URL("../../player/engine-bridge/node-worker.js", import.meta.url);
 const TEMPORAL = DEFAULT_TEMPORAL_CONTEXT;
-const START = { wallClockMs: 0, temporalContext: TEMPORAL, scriptStorage: [] };
+const START = {
+  wallClockMs: 0,
+  temporalContext: TEMPORAL,
+  scriptStorage: [],
+  persistentScriptStorage: true,
+};
 const HELD: HeldMedia = [{ reference: "photo-1", kind: "image" }];
 
 /**
- * An input, a save, a medium with a cue (an async play waits for its load), a capture, a timer, and long waits to catch
- * up on.
+ * An input, a save and its acknowledgement, a medium with a cue (an async play waits for its load), a capture, a timer,
+ * and long waits to catch up on.
  */
 const SCRIPT = [
   'let name = askText "Name?"',
@@ -101,6 +108,13 @@ const TAPE: readonly (readonly [string, Step])[] = [
     }),
   ],
   [
+    "acknowledge",
+    (shown) => ({
+      op: "completeStorageWrite",
+      args: { actionId: pendingPlayerRuntimeStorageWrite(shown.state)!.actionId, stored: true },
+    }),
+  ],
+  [
     "load",
     (shown) => ({
       op: "reportMediaLoad",
@@ -137,6 +151,7 @@ interface TapeArguments {
   readonly actionId: number;
   readonly text: string;
   readonly input: "enter";
+  readonly stored: boolean;
   readonly answer: { readonly kind: "captured"; readonly reference: string };
   readonly held: HeldMedia;
   readonly mediaId: number;
@@ -183,6 +198,8 @@ async function onAdapter() {
       result = next.outcome;
     };
     if (op === "submitComposer") apply(submitPlayerRuntimeComposer(session, a.text)!);
+    else if (op === "completeStorageWrite")
+      apply(completePlayerRuntimeStorageWrite(session, a.actionId, a.stored));
     else if (op === "answerCapture")
       apply(answerPlayerRuntimeCapture(session, a.actionId, a.answer, admissionOf(a.held)));
     else if (op === "reportMediaLoad")

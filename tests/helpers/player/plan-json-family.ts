@@ -1,5 +1,9 @@
 import type { CapturedMediaRepository } from "../../../player/media/captured-media.js";
-import type { KeptRoomStore, SavedDataStore } from "../../../player/persistence/kept-sessions.js";
+import type {
+  KeptImportStore,
+  KeptRoomStore,
+  KeptSessionStore,
+} from "../../../player/persistence/kept-sessions.js";
 import type { ScriptStorageProvider } from "../../../player/persistence/script-storage.js";
 
 /*
@@ -82,19 +86,19 @@ export interface Variant {
 }
 
 export const VARIANTS = {
-  // A Continue of a session kept with a photo only it uses: the read, the host's restore, the photo.
+  // A Continue of a session kept with a photo only it uses: the scope's observation, the host's restore, the photo.
   "restoreKept captured sessionPhoto": {
     producer: "restoreKept",
     route: "captured",
     ownership: "preparation",
-    trace: ["kept.session", "host.restoreKept", "kept.media.get"],
+    trace: ["kept.observe", "host.restoreKept", "kept.media.get"],
   },
   // The same on a page whose saved values keep no captured media.
   "restoreKept plain sessionPhoto": {
     producer: "restoreKept",
     route: "plain",
     ownership: "preparation",
-    trace: ["kept.session", "host.restoreKept", "kept.media.get"],
+    trace: ["kept.observe", "host.restoreKept", "kept.media.get"],
   },
   // The debug room's session, whose photos the room holds: no photo read.
   "restoreKept debug sessionPhoto": {
@@ -103,18 +107,21 @@ export const VARIANTS = {
     ownership: "preparation",
     trace: ["rooms.session", "host.restoreKept"],
   },
-  // An import of a session whose photo only it uses, into a browser of its own: both of the engine's replies, the
-  // import's transaction, then the page's own preparation.
+  // An import of a session whose photo only it uses, into a browser of its own: the scope's observation, both of the
+  // engine's replies, the stage with its photo, the commit, the finish, then the page's own preparation.
   "planText captured sessionPhoto": {
     producer: "planText",
     route: "captured",
     ownership: "preparation",
     trace: [
+      "kept.observe",
       "host.transferCommit",
       "host.planText",
-      "kept.replaceScope",
+      "kept.stage",
+      "kept.gate",
+      "kept.finish",
       "provider.load",
-      "kept.session",
+      "kept.observe",
       "host.restoreKept",
       "kept.media.get",
     ],
@@ -125,27 +132,33 @@ export const VARIANTS = {
     route: "plain",
     ownership: "preparation",
     trace: [
+      "kept.observe",
       "host.transferCommit",
       "host.planText",
-      "kept.replaceScope",
+      "kept.stage",
+      "kept.gate",
+      "kept.finish",
       "provider.load",
-      "kept.session",
+      "kept.observe",
       "host.restoreKept",
       "kept.media.get",
     ],
   },
-  // A saved photo into a browser that has none: stored before the values that reference it.
+  // A saved photo into a browser that has none: stored before the stage and the values that reference it.
   "planText captured savedPhoto": {
     producer: "planText",
     route: "captured",
     ownership: "preparation",
     trace: [
+      "kept.observe",
       "host.transferCommit",
       "host.planText",
       "repository.add",
-      "kept.replaceScope",
+      "kept.stage",
+      "kept.gate",
+      "kept.finish",
       "provider.load",
-      "kept.session",
+      "kept.observe",
       "host.restoreKept",
       "kept.media.get",
     ],
@@ -156,13 +169,16 @@ export const VARIANTS = {
     route: "captured",
     ownership: "preparation",
     trace: [
+      "kept.observe",
       "host.transferCommit",
       "host.planText",
       "repository.add",
       "repository.add",
-      "kept.replaceScope",
+      "kept.stage",
+      "kept.gate",
+      "kept.finish",
       "provider.load",
-      "kept.session",
+      "kept.observe",
       "host.restoreKept",
       "kept.media.get",
       "kept.media.get",
@@ -174,33 +190,74 @@ export const VARIANTS = {
     route: "captured",
     ownership: "preparation",
     trace: [
+      "kept.observe",
       "host.transferCommit",
       "host.planText",
       "repository.add",
       "repository.get",
-      "kept.replaceScope",
+      "kept.stage",
+      "kept.gate",
+      "kept.finish",
       "provider.load",
-      "kept.session",
+      "kept.observe",
       "host.restoreKept",
       "kept.media.get",
     ],
   },
-  // An import the storage refuses, over values whose photo the page does not hold: nothing changes, Continue goes on
-  // with the session kept before, and the final read looks the photo up.
+  // A replacement the storage refuses at the commit, over values whose photo the page does not hold: the stage goes,
+  // and the final read looks the photo up.
   "planText captured failedReplace": {
     producer: "planText",
     route: "captured",
     ownership: "preparation",
     trace: [
+      "kept.observe",
       "host.transferCommit",
       "host.planText",
       "repository.add",
-      "kept.replaceScope",
+      "kept.stage",
+      "kept.gate",
+      "kept.drop",
       "provider.load",
       "repository.listReferences",
-      "kept.session",
+      "kept.observe",
       "host.restoreKept",
       "kept.media.get",
+    ],
+  },
+  // The stage is refused: nothing is imported, and Continue goes on with the session kept before.
+  "planText captured stageFails": {
+    producer: "planText",
+    route: "captured",
+    ownership: "preparation",
+    trace: [
+      "kept.observe",
+      "host.transferCommit",
+      "host.planText",
+      "kept.stage",
+      "provider.load",
+      "kept.observe",
+      "host.restoreKept",
+      "kept.media.get",
+    ],
+  },
+  // The finish is refused: the import committed, and the page's read restores the staged session and finishes it.
+  "planText captured finishFails": {
+    producer: "planText",
+    route: "captured",
+    ownership: "preparation",
+    trace: [
+      "kept.observe",
+      "host.transferCommit",
+      "host.planText",
+      "kept.stage",
+      "kept.gate",
+      "kept.finish",
+      "provider.load",
+      "kept.observe",
+      "host.restoreKept",
+      "kept.media.get",
+      "kept.finish",
     ],
   },
   // The host's plan text does not arrive: nothing is written, and Start is offered.
@@ -208,7 +265,13 @@ export const VARIANTS = {
     producer: "planText",
     route: "captured",
     ownership: "preparation",
-    trace: ["host.transferCommit", "host.planText", "provider.load", "kept.session"],
+    trace: [
+      "kept.observe",
+      "host.transferCommit",
+      "host.planText",
+      "provider.load",
+      "kept.observe",
+    ],
   },
   // A first save, its earlier ones refused: the photo an earlier one stored, confirmed, and the publish that replaces.
   "captureKeep captured first": {
@@ -224,33 +287,47 @@ export const VARIANTS = {
     ownership: "tenure",
     trace: ["host.captureKeep", "kept.media.add", "kept.media.get", "kept.publish"],
   },
-  // A state this browser cannot write: the session kept before stays.
+  // A state this browser cannot write: the kept session is discarded, a staged import with it.
   "captureKeep captured forget": {
     producer: "captureKeep",
     route: "captured",
     ownership: "tenure",
-    trace: ["host.captureKeep"],
+    trace: ["host.captureKeep", "kept.discardAll"],
   },
+  // A first save in the debug room: its session discarded alone, the photo stored in the room.
   // Two photos only the session uses, promoted into the debug room one after the other.
   "captureKeep debug twoPhotos": {
     producer: "captureKeep",
     route: "debug",
     ownership: "tenure",
-    trace: ["host.captureKeep", "rooms.media.add", "rooms.media.add", "rooms.publish"],
+    trace: [
+      "host.captureKeep",
+      "rooms.discardSession",
+      "rooms.media.add",
+      "rooms.media.add",
+      "rooms.publish",
+    ],
   },
-  // A first save in the debug room: the photo stored in the room, then the publish that replaces its session.
   "captureKeep debug first": {
     producer: "captureKeep",
     route: "debug",
     ownership: "tenure",
-    trace: ["host.captureKeep", "rooms.media.add", "rooms.publish"],
+    trace: ["host.captureKeep", "rooms.discardSession", "rooms.media.add", "rooms.publish"],
   },
-  // A saved-data import of the shown script, its photo stored before the transaction, then its final read.
+  // A saved-data import of the shown script, its photo stored before its staged discard, which the values' head selects,
+  // then its finish and its final read.
   "savedDataImport captured shown": {
     producer: "savedDataImport",
     route: "captured",
     ownership: "preparation",
-    trace: ["repository.add", "kept.replaceScope", "provider.load", "kept.session"],
+    trace: [
+      "repository.add",
+      "kept.stageDiscard",
+      "kept.gate",
+      "kept.finish",
+      "provider.load",
+      "kept.observe",
+    ],
   },
   // The shown script and another, whose writes this page does not own: its persistence's photo sweep reads its kept
   // sessions first.
@@ -260,12 +337,15 @@ export const VARIANTS = {
     ownership: "preparation",
     trace: [
       "repository.add",
-      "kept.replaceScope",
-      "kept.session",
-      "kept.values.load",
-      "kept.replaceScope",
+      "kept.stageDiscard",
+      "kept.gate",
+      "kept.finish",
+      "kept.observe",
+      "kept.stageDiscard",
+      "kept.gate",
+      "kept.finish",
       "provider.load",
-      "kept.session",
+      "kept.observe",
     ],
   },
   // The shown script's own saved data imported while the debug room is shown.
@@ -273,7 +353,7 @@ export const VARIANTS = {
     producer: "savedDataImport",
     route: "debug",
     ownership: "tenure",
-    trace: ["repository.add", "kept.replaceScope"],
+    trace: ["repository.add", "kept.stageDiscard", "kept.gate", "kept.finish"],
   },
   // Another script alone, in the normal room: no preparation of the page's; its calls are that script's, which this page
   // does not own, its persistence's photo sweep first.
@@ -281,14 +361,14 @@ export const VARIANTS = {
     producer: "savedDataImport",
     route: "captured",
     ownership: "tenure",
-    trace: ["kept.session", "kept.values.load", "kept.replaceScope"],
+    trace: ["kept.observe", "kept.stageDiscard", "kept.gate", "kept.finish"],
   },
   // A photo a Playroom without durable media cannot keep: nothing is written, and the page offers what it keeps.
   "savedDataImport plain photoNotStored": {
     producer: "savedDataImport",
     route: "plain",
     ownership: "preparation",
-    trace: ["provider.load", "kept.session"],
+    trace: ["provider.load", "kept.observe"],
   },
 } as const satisfies Record<string, Variant>;
 export type VariantName = keyof typeof VARIANTS;
@@ -343,17 +423,26 @@ export const OTHER_SCRIPT_WRITES = {
 /** Calls these operations post without awaiting them, and why. */
 export const POSTED = { "host.release": "a stale restore's session, which nothing shows" } as const;
 
-/** An import's calls in the keep work slot, which a move that waits for keep work waits for. */
-export const KEEP_SLOT: ReadonlySet<string> = new Set(["kept.replaceScope"]);
+/**
+ * An import's calls in the keep work slot, their first of each name (a later finish is the page's own read's), which a
+ * move that waits for keep work waits for.
+ */
+export const KEEP_SLOT: ReadonlySet<string> = new Set([
+  "kept.stage",
+  "kept.stageDiscard",
+  "kept.gate",
+  "kept.finish",
+]);
 
 /**
  * The store writes a move makes itself, in its own context: none but those of the session it starts (its keep, in the
- * room it plays in), and for a room change the debug room it makes. A write of a stale operation that went on in the
- * move's context shows as one the table does not name.
+ * room it plays in), for a room change the debug room it makes, and for a new preparation the settle of a stale
+ * import's stage its read finds. A write of a stale operation that went on in the move's context shows as one the table
+ * does not name.
  */
 export const MOVE_WRITES = {
-  otherPlan: { still: [], starting: ["kept", "rooms"] },
-  samePlan: { still: [], starting: ["kept", "rooms"] },
+  otherPlan: { still: ["kept.drop", "kept.finish"], starting: ["kept", "rooms"] },
+  samePlan: { still: ["kept.drop", "kept.finish"], starting: ["kept", "rooms"] },
   room: { still: ["rooms.create"], starting: ["rooms"] },
   disposed: { still: [], starting: [] },
 } as const satisfies Record<
@@ -363,7 +452,7 @@ export const MOVE_WRITES = {
 /** The writes of a started session's keep, by the store it plays in. */
 export const KEEP_WRITES = {
   kept: ["kept.media.add", "kept.publish"],
-  rooms: ["rooms.create", "rooms.media.add", "rooms.publish"],
+  rooms: ["rooms.create", "rooms.discardSession", "rooms.media.add", "rooms.publish"],
 } as const;
 
 /** Calls the page makes in no async context while an operation runs, and why: none of them reaches a store. */
@@ -389,25 +478,33 @@ export const UNHELD_AWAITS = {
 const KEPT_METHODS = {
   session: "read",
   publish: "write",
-  placeSeen: "field",
-  editValue: "write",
-  clear: "write",
   discard: "write",
   media: "store",
-  values: "store",
-  valueScopes: "read",
-  replaceScope: "write",
-} as const satisfies Record<keyof SavedDataStore, MethodClass>;
+  durable: "field",
+  staged: "read",
+  observe: "read",
+  stage: "write",
+  stageDiscard: "write",
+  gate: "write",
+  finish: "write",
+  drop: "write",
+  discardAll: "write",
+  discardTarget: "write",
+} as const satisfies Record<keyof (KeptSessionStore & KeptImportStore), MethodClass>;
 const ROOM_METHODS = {
   ...KEPT_METHODS,
   read: "read",
   create: "write",
+  values: "store",
   discardSession: "write",
 } as const satisfies Record<keyof KeptRoomStore, MethodClass>;
-const PROVIDER_METHODS = { scope: "field", load: "read" } as const satisfies Record<
-  keyof ScriptStorageProvider,
-  MethodClass
->;
+const PROVIDER_METHODS = {
+  scope: "field",
+  load: "read",
+  write: "write",
+  replace: "write",
+  clear: "write",
+} as const satisfies Record<keyof ScriptStorageProvider, MethodClass>;
 const REPOSITORY_METHODS = {
   get: "read",
   add: "write",
@@ -423,7 +520,6 @@ type MethodClass = "read" | "write" | "store" | "field";
 export const SURFACES = {
   kept: KEPT_METHODS,
   "kept.media": REPOSITORY_METHODS,
-  "kept.values": PROVIDER_METHODS,
   rooms: ROOM_METHODS,
   "rooms.media": REPOSITORY_METHODS,
   "rooms.values": PROVIDER_METHODS,

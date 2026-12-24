@@ -25,15 +25,13 @@ import {
   chooseAt,
   createHost,
   memoryStorage,
-  script,
   settle,
-  untilShown,
+  start,
 } from "../helpers/player/rewind-host.js";
 import { readForImport } from "../helpers/player/transfer-read.js";
-import { importsInto } from "../helpers/player/import-storage.js";
-import { type HeldValues, keptBeside } from "../helpers/player/kept-beside.js";
-import { loadHostFacade } from "../helpers/player/host-sessions.js";
-import { sourceStart } from "../helpers/prepared-plan.js";
+import { headGenerations } from "../helpers/player/import-storage.js";
+import { hostIntroducedBuild, loadHostFacade } from "../helpers/player/host-sessions.js";
+import { preparedSource } from "../helpers/prepared-plan.js";
 
 /*
  * The saved data's revision (`savedDataRevision`, `player/vue/src/session/persistence/useSavedValues.ts`) through the
@@ -45,7 +43,7 @@ import { sourceStart } from "../helpers/prepared-plan.js";
 before(loadHostFacade);
 
 const MEMBERS = {
-  "script keep": ["owned", "retired"],
+  "script write": ["owned", "Continue"],
   "saved-data import replace": ["owned", "retired", "retired after its commit"],
   "session import replace": ["owned", "retired"],
 } as const;
@@ -54,11 +52,11 @@ type Outcome = (typeof MEMBERS)[Member][number];
 
 /** How often the revision moves in each row, from its change's hold on (see the header). */
 function expectedMoves(member: Member, outcome: Outcome): number {
-  // An import retired before its transaction ran replaces nothing: it rechecks there that it owns the page (#4261, #4468).
-  // One retired after it has replaced the values, which moves the revision once.
-  if (member !== "script keep" && outcome === "retired") return 0;
+  // An import retired before its commit replaces nothing: the commit rechecks that it owns the page (#4261, #4468).
+  // One retired after its head's write has replaced the values, which moves the revision once.
+  if (member !== "script write" && outcome === "retired") return 0;
   if (outcome !== "owned") return 1;
-  return member === "script keep" ? 1 : 2;
+  return member === "script write" ? 1 : 2;
 }
 
 /** Debug's Storage tab: the saved values as last read, read at mount and again at each move of the revision. */
@@ -82,7 +80,7 @@ function storageTab(
 }
 
 /** `provider` with its operations run in issue order, as the Playroom's provider runs them. */
-function ordered(provider: HeldValues): HeldValues {
+function ordered(provider: ScriptStorageProvider): ScriptStorageProvider {
   let queue: Promise<unknown> = Promise.resolve();
   const enqueue = <T>(operation: () => Promise<T>): Promise<T> => {
     const next = queue.then(operation, operation);
@@ -114,7 +112,7 @@ function heldStore(scope: string, seed: Readonly<Record<string, SerializableRunt
     entries.clear();
     for (const entry of replacement) entries.set(entry.key, entry.value);
   };
-  const raw: HeldValues = {
+  const raw: ScriptStorageProvider = {
     scope,
     load: async () => [...entries].map(([key, value]) => ({ key, value })),
     write: async (key, value) => {
@@ -129,7 +127,8 @@ function heldStore(scope: string, seed: Readonly<Record<string, SerializableRunt
   };
   return {
     provider: ordered(raw),
-    replaceNow,
+    // A session import's values: its commit, held as a replacement is, at the kept sessions' gate.
+    generations: headGenerations(replaceNow),
     passHold,
     saved: () => Object.fromEntries(entries),
     set: (key: string, value: SerializableRuntimeValue) => void entries.set(key, value),
@@ -150,42 +149,43 @@ interface RowRecord {
   readonly moves: number;
 }
 
-/** A keep of a script's save, held while the page prepares another script, which retires the keep, or does not. */
-async function scriptKeep(context: TestContext, outcome: Outcome): Promise<RowRecord> {
+/** A script's save whose write is held while the page moves on as `outcome` says. */
+async function scriptWrite(context: TestContext, outcome: Outcome): Promise<RowRecord> {
   const storage = memoryStorage();
-  const provider = ordered(storage.provider);
-  const { host } = createHost(context, provider, { keptSessions: keptBeside(provider) });
-  const settled = async () => {
-    for (let round = 0; round < 4; round += 1) {
-      await settle(context);
-      await new Promise((resolve) => setImmediate(resolve));
-    }
-  };
-  const prepare = async (source: string) => {
-    const create = await sourceStart(host.bridge, source, () => host.scriptStorageOptions());
-    await host.prepareScript(create.plan, create);
-  };
-  await host.loadScriptStorage();
-  await prepare(script);
-  host.activate();
-  await untilShown(context, host);
-  await settled();
-  const tab = storageTab(context, host);
+  const { host } = createHost(context, ordered(storage.provider));
+  const revisioned = host;
+  await start(context, host);
+  const tab = storageTab(context, revisioned);
   await tab.read();
-  const release = storage.holdReplacements();
-  await chooseAt(host, 0);
-  await settled();
-  const from = host.savedDataRevision.value;
-  if (outcome === "retired") await prepare('let x = askChoice "X", "Y"\nexit');
+  const release = storage.holdWrites();
+  const chosen = chooseAt(host, 0);
+  await settle(context);
+  const from = revisioned.savedDataRevision.value;
+  if (outcome === "Continue") {
+    host.prepareRestore(
+      hostIntroducedBuild(
+        await host.bridge,
+        await preparedSource(host.bridge, 'let x = askChoice "X", "Y"\nexit'),
+        host.scriptStorageOptions(),
+      ),
+    );
+    host.activate();
+    await settle(context);
+  }
   release();
-  await settled();
-  return { tab: tab.shown(), stored: storage.saved(), moves: host.savedDataRevision.value - from };
+  await chosen;
+  for (let round = 0; round < 3; round += 1) await settle(context);
+  return {
+    tab: tab.shown(),
+    stored: storage.saved(),
+    moves: revisioned.savedDataRevision.value - from,
+  };
 }
 
 /**
  * An import of the shown script's saved data, or of a session, whose replacement is held while the page prepares
- * another script, which retires the import (`retired`, or `retired after its commit` with the hold after its
- * transaction), or does not (`owned`).
+ * another script, which retires the import (`retired`, or `retired after its commit` with the hold after its head's
+ * write), or does not (`owned`).
  */
 async function importing(
   context: TestContext,
@@ -196,16 +196,17 @@ async function importing(
   const store = heldStore(SCOPE, { seed: 1 });
   const base = browser();
   const afterCommit = outcome === "retired after its commit";
-  const kept = importsInto(base.kept, store.replaceNow);
   const at = {
     ...base,
     provider: store.provider,
+    generations: store.generations,
     kept: {
-      ...kept,
-      replaceScope: async (...args: Parameters<typeof kept.replaceScope>) => {
+      ...base.kept,
+      gate: async (...args: Parameters<typeof base.kept.gate>) => {
         if (!afterCommit) await store.passHold();
-        await kept.replaceScope(...args);
+        const committed = await base.kept.gate(...args);
         if (afterCommit) await store.passHold();
+        return committed;
       },
     },
   };
@@ -241,8 +242,8 @@ async function importing(
   const imported = begin().catch(() => {});
   await until(hold.reached, "the import's replacement is not held");
   const retiring = outcome === "owned" ? Promise.resolve() : prepareAgain(host, ASKS_OTHER);
-  // The new preparation's read waits for the held import, which it retires before its transaction, or after it
-  // (`retired after its commit`).
+  // The new preparation's read waits for the import's held commit, which it retires before the head's write, or after
+  // it (`retired after its commit`).
   await tasks();
   hold.release();
   await retiring;
@@ -263,8 +264,8 @@ for (const coordinates of FEASIBLE) {
   const { member, outcome } = coordinates as { member: Member; outcome: Outcome };
   test(`the saved data's revision: ${member}, ${outcome}`, async (context) => {
     const record =
-      member === "script keep"
-        ? await scriptKeep(context, outcome)
+      member === "script write"
+        ? await scriptWrite(context, outcome)
         : await importing(context, member, outcome);
     assert.deepEqual(record.tab, record.stored, "Debug's Storage tab shows what is stored");
     assert.equal(record.moves, expectedMoves(member, outcome), "the revision's moves");

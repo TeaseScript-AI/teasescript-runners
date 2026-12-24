@@ -33,6 +33,7 @@ const FRESH = {
   baseDelayMs: 0,
   delayPerWordMs: 0,
   delayPerCharacterMs: 0,
+  persistentScriptStorage: true,
 } as const;
 const ADMITTED = {
   capturedMedia: {
@@ -267,7 +268,6 @@ const OPERATIONS: { readonly [K in keyof Session]: readonly Form[] } = {
   inspectState: READ("inspectState"),
   variables: READ("variables"),
   exportSave: READ("exportSave"),
-  savedValues: READ("savedValues"),
   fork: READ("fork"),
 };
 
@@ -477,6 +477,7 @@ const BODIES: Readonly<Record<string, string>> = {
   chatPacingGate: 'say "reading", 500 ms',
   interaction: 'let a = askText("In block?")',
   mediaPlayback: 'playAudio "tone.mp3"',
+  storageWrite: 'save 77 as "inside"',
   capture: "let p = takePhoto()",
   timer: "let later = timer async 10 s",
   media: 'let inner = playAudio async "inner.mp3"',
@@ -617,6 +618,11 @@ function nextOperation(
           interactionKind: action.kind === "interaction" ? action.interactionKind : "",
           payload: { kind: "submittedText", submittedText: "Ada" },
         },
+      };
+    case "storageWrite":
+      return {
+        kind: "complete",
+        request: { actionId, actionKind: "storageWrite", payload: { kind: "stored" } },
       };
     case "capture":
       return {
