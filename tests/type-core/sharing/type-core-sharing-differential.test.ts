@@ -64,9 +64,10 @@ import {
  * of copies, S6-CARRIERS; levels by structure; a walk's stops of one snapshot, the decider's and the named
  * data's; a literal's entries for the reads of one key) and S6c's (a choice's options, a run of adds, a
  * literal's computed values and a prefix's entries by their class, `Contract.classOf`) is an optimization,
- * so it is output-neutral: for every program below, in both orders, the published diagnostics, the owed checks, every
- * binding's admitted type at its root and its element (the decider's site with it) and the candidate route's lowered
- * plan (or its rejection) are byte-identical with the sharing on and off (`withoutSharing`; `type-core-oracles.ts`).
+ * so it is output-neutral: for every program below, the published diagnostics, the owed checks, every binding's
+ * admitted type at its root and its element (the decider's site with it) and the candidate route's lowered plan (or its
+ * rejection) are byte-identical in source order with the sharing on and off (`withoutSharing`; `type-core-oracles.ts`),
+ * and in reversed order, the sharing on, with those of the source order, the sharing on.
  * Any difference fails the test. Fixture records and written-domain matrix sources run in source order unless
  * `TEASESCRIPT_SWEEP=full`; every other program runs in both orders. `written/type-core-written-matrices.test.ts`
  * compares the sources of the matrices it checks in three layers (`WRITTEN_DOMAIN_MATRIX`, `V30_TYPE_MATRIX`,
@@ -357,7 +358,7 @@ function published(
   return { text: `${answers.text}\n${route.text}`, record: answers.record, sited: answers.sited };
 }
 
-test("the core's sharing of answers is output-neutral for every family, witness and record, in both orders, and its record is the same in both", (t) => {
+test("the core's sharing of answers is output-neutral for every family, witness and record in source order, and what it publishes is the same in both orders (the matrices' and the records' under `SWEEP`)", (t) => {
   const all = programs();
   const differing: string[] = [];
   let runs = 0;
@@ -369,6 +370,7 @@ test("the core's sharing of answers is output-neutral for every family, witness 
   for (const program of all) {
     let ready: Prepared | undefined;
     const records: string[] = [];
+    let forward: string | undefined;
     for (const reversed of program.sourceOrderSampled === true ? SAMPLED_ORDERS : [false, true]) {
       const input = `${reversed}|${JSON.stringify(program.files)}`;
       let differs = changed.get(input);
@@ -376,7 +378,11 @@ test("the core's sharing of answers is output-neutral for every family, witness 
         runs += 1;
         const once = (ready ??= prepared(program));
         const shared = published(once, reversed);
-        differs = shared.text !== withoutSharing(() => published(once, reversed)).text;
+        const other = reversed
+          ? (forward ?? published(once, false).text)
+          : withoutSharing(() => published(once, false)).text;
+        differs = shared.text !== other;
+        if (!reversed) forward = shared.text;
         changed.set(input, differs);
         records.push(shared.record);
         if (!shared.sited) unsited.push(`${program.name}${reversed ? " (reversed)" : ""}`);
@@ -387,7 +393,8 @@ test("the core's sharing of answers is output-neutral for every family, witness 
   }
   t.diagnostic(
     `${all.length} programs in ${runs} runs (each in both orders, the fixtures' and the matrices' in ` +
-      `${SAMPLED_ORDERS.length}; one run per exact input and order), with the sharing on and off`,
+      `${SAMPLED_ORDERS.length}; one run per exact input and order): the source order with the sharing on and off, ` +
+      "the reversed order against the source order, the sharing on",
   );
   assert.deepEqual(differing, []);
   assert.deepEqual(reordered, []);

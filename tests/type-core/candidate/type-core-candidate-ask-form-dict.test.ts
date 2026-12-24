@@ -4,10 +4,10 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { isDeepStrictEqual } from "node:util";
 
-import { compileProject, compileProjectWithBackend } from "../../../src/compiler.js";
+import { compileProjectWithBackend } from "../../../src/compiler.js";
 import { parse } from "../../../src/parser.js";
-import type { InstructionPlan } from "../../../src/plan/model.js";
 import { restoreGeneratedSession } from "../../../src/runtime/chain/session.js";
 import { CORE_BACKEND } from "../../../src/type-inference/core/backend.js";
 import { syntaxRefusals } from "../../../src/type-inference/core/slice-syntax.js";
@@ -18,6 +18,7 @@ import {
   OPTIONS,
   erredAsToday,
   formAsToday,
+  type Stated,
 } from "../../helpers/type-core/type-core-candidate-asks-setup.js";
 
 /** The answer's shape when the form opens: a dict of booleans (V30 §20), as today's checker gives it. */
@@ -44,6 +45,7 @@ interface Row {
   readonly code?: string;
   readonly hosts?: readonly (number | null)[];
   readonly masked?: 0 | 1;
+  readonly stated?: Stated;
 }
 const ROWS: readonly Row[] = [
   {
@@ -82,12 +84,14 @@ const ROWS: readonly Row[] = [
     id: "a7 a static false branch around a store, another store before",
     source: plain(`${T("a")}\nif false {\n    ${T("b")}\n}`),
     expect: "plan",
+    stated: { warns: [`TSV065 «${T("b")}»`] },
   },
   {
     id: "a8 a store under a condition only: empty or not as it opens (TSR052 when empty)",
     source: plain(`if hostValue == 2 {\n    ${T("a")}\n}`),
     expect: "plan",
     hosts: [2, null],
+    stated: { ends: ["halted", "TSR052"] },
   },
   {
     id: "a9 the name as a label elsewhere: a property, a member",
@@ -343,7 +347,7 @@ const ROWS: readonly Row[] = [
 
 test("a1: an askForm over a dict of toggles plans alike in each mode, and every name at fields: outside the closed set is no dict of toggles (V30 §14, §20)", () => {
   for (const row of ROWS) {
-    if (row.expect === "plan") formAsToday(row.source, row.hosts ?? [null], DICT_SHAPE);
+    if (row.expect === "plan") formAsToday(row.source, row.hosts ?? [null], DICT_SHAPE, row.stated);
     else if (row.expect === "other")
       assert.equal(toggleDictAsks(parse(row.source).program).size, row.masked ?? 0, row.id);
     else if (row.expect === "error") erredAsToday(row.source.replace(/\nexit\n$/, ""), row.code!);
@@ -507,89 +511,89 @@ const MISFITS: readonly (readonly [string, string])[] = [
 test("the answer, a dict of booleans: its uses plan as today, its misfits are today's compile errors", () => {
   const fill = PRODUCERS["a for, its store under an if (the corpus's)"]!;
   const guard = GUARDS["if f.length > 0"]!;
-  for (const use of USES) formAsToday(reached(fill, guard, use), [null], DICT_SHAPE);
+  // (the first use reads each toggle back from storage, which may hold another value: its warning)
+  for (const use of USES)
+    formAsToday(
+      reached(fill, guard, use),
+      [null],
+      DICT_SHAPE,
+      use === USES[0] ? { warns: ['TSV041 «load("toys.${k}", default: false)»'] } : {},
+    );
   for (const [use, code] of MISFITS)
     erredAsToday(reached(fill, guard, use).replace(/\nexit\n$/, ""), code);
 });
 
-test("the form opens with the stores' fields in their order and gives each toggle as the player leaves it, with either type checker, straight and restored", () => {
+test("the form, one plan in every held mode, opens with the stores' fields in their order and gives each toggle as the player leaves it, straight and restored", () => {
   const source = top(
     `let f = dict{}\nf["z"] = { value: true, text: "First" }\nf["a"] = { value: false, text: "A" }\nlet r = askForm "Which?", fields: f\nsay "\${r["z"]} \${r["a"]}"`,
   );
   const files = [{ path: "main.tease", source }];
-  const plans: (readonly [string, InstructionPlan | null])[] = [
-    ["today", compileProject(files, OPTIONS).plan],
-    ...HELD_MODES.map(
-      (mode) =>
-        [
-          mode.name,
-          mode.run(() => compileProjectWithBackend(files, OPTIONS, CORE_BACKEND)).plan,
-        ] as const,
-    ),
-  ];
-  for (const [name, plan] of plans)
-    for (const restored of [false, true]) {
-      const at = `${name}${restored ? ", restored" : ""}`;
-      assert.ok(plan !== null, at);
-      let session = emittedSession(plan, "release", { globals: { hostValue: null } });
-      // (restored: the session saved and restored before each toggle, the submit and the run after it)
-      const kept = () => {
-        if (!restored) return;
-        const save = session.exportSave();
-        session = restoreGeneratedSession(emittedBuild(plan), save);
-        assert.equal(session.exportSave(), save, at);
-      };
-      session.run();
-      const action = session.view().foregroundAction;
-      assert.ok(action?.kind === "interaction" && action.ui.kind === "form", at);
-      assert.deepEqual(
-        action.ui.fields.map((field, index) => [
-          field.id,
-          field.text,
-          field.kind,
-          action.form?.values[index],
-        ]),
-        [
-          ["z", "First", "boolean", true],
-          ["a", "A", "boolean", false],
-        ],
-        `${at}: the form as it opens`,
-      );
-      // (each toggle turned to its other state: option 0 is off, option 1 on)
-      for (const [fieldId, optionIndex] of [
-        ["z", 0],
-        ["a", 1],
-      ] as const) {
-        kept();
-        const step = session.updateInteraction({
-          actionId: action.actionId,
-          actionKind: "interaction",
-          interactionKind: "form",
-          update: { kind: "select", fieldId, optionIndex },
-        });
-        assert.equal(step.outcome.kind, "updated", `${at}: ${JSON.stringify(step.outcome)}`);
-      }
+  const [plan, ...others] = HELD_MODES.map(
+    (mode) => mode.run(() => compileProjectWithBackend(files, OPTIONS, CORE_BACKEND)).plan,
+  );
+  assert.ok(plan);
+  for (const other of others) assert.ok(isDeepStrictEqual(other, plan), "a mode's plan differs");
+  for (const restored of [false, true]) {
+    const at = restored ? "restored" : "straight";
+    let session = emittedSession(plan, "release", { globals: { hostValue: null } });
+    // (restored: the session saved and restored before each toggle, the submit and the run after it)
+    const kept = () => {
+      if (!restored) return;
+      const save = session.exportSave();
+      session = restoreGeneratedSession(emittedBuild(plan), save);
+      assert.equal(session.exportSave(), save, at);
+    };
+    session.run();
+    const action = session.view().foregroundAction;
+    assert.ok(action?.kind === "interaction" && action.ui.kind === "form", at);
+    assert.deepEqual(
+      action.ui.fields.map((field, index) => [
+        field.id,
+        field.text,
+        field.kind,
+        action.form?.values[index],
+      ]),
+      [
+        ["z", "First", "boolean", true],
+        ["a", "A", "boolean", false],
+      ],
+      `${at}: the form as it opens`,
+    );
+    // (each toggle turned to its other state: option 0 is off, option 1 on)
+    for (const [fieldId, optionIndex] of [
+      ["z", 0],
+      ["a", 1],
+    ] as const) {
       kept();
-      const done = session.completeAction({
+      const step = session.updateInteraction({
         actionId: action.actionId,
         actionKind: "interaction",
         interactionKind: "form",
-        payload: { kind: "submit" },
+        update: { kind: "select", fieldId, optionIndex },
       });
-      assert.equal(done.outcome.kind, "completed", at);
-      kept();
-      const events = [...done.events, ...session.run().events];
-      assert.deepEqual(
-        events.flatMap((event) =>
-          event.kind === "playerTranscript"
-            ? [`player: ${event.text}`]
-            : event.kind === "say"
-              ? [event.text]
-              : [],
-        ),
-        ["player: ✗ First, ✓ A", "false true"],
-        `${at}: the transcript and the answer`,
-      );
-      assert.equal(session.view().status, "halted", at);
+      assert.equal(step.outcome.kind, "updated", `${at}: ${JSON.stringify(step.outcome)}`);
     }
+    kept();
+    const done = session.completeAction({
+      actionId: action.actionId,
+      actionKind: "interaction",
+      interactionKind: "form",
+      payload: { kind: "submit" },
+    });
+    assert.equal(done.outcome.kind, "completed", at);
+    kept();
+    const events = [...done.events, ...session.run().events];
+    assert.deepEqual(
+      events.flatMap((event) =>
+        event.kind === "playerTranscript"
+          ? [`player: ${event.text}`]
+          : event.kind === "say"
+            ? [event.text]
+            : [],
+      ),
+      ["player: ✗ First, ✓ A", "false true"],
+      `${at}: the transcript and the answer`,
+    );
+    assert.equal(session.view().status, "halted", at);
+  }
 });
