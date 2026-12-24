@@ -44,7 +44,7 @@ import { isTextMethod, TEXT_METHODS } from "../../../text-operations.js";
 import { showButtonOptions, staticText, unwrap } from "../../../expression-children.js";
 import { staticVisibleText } from "../../../static-evaluation.js";
 import { staticNumber } from "../../../static-number.js";
-import { isWidestFunction, NUMERIC_CONTRACTS } from "../../../numeric-functions.js";
+import { NUMERIC_CONTRACTS } from "../../../numeric-functions.js";
 import { RANDOM_CONTRACTS } from "../../../random-functions.js";
 import { canonicalWebUrl } from "../../../web-url.js";
 import type { ItemTag } from "../items.js";
@@ -1652,7 +1652,7 @@ export function kindedCall(name: string, call: CallExpression): KindedCallShape 
     argument.kind === "namedArgument" ? [argument] : [],
   );
   const values = call.arguments.length - named.length;
-  if (isWidestFunction(name))
+  if (name === "abs" || name === "mod" || name === "clamp")
     return named.length === 0 && values === NUMERIC_CONTRACTS[name].parameters.length
       ? { name, compared: null }
       : null;
@@ -1833,11 +1833,6 @@ function formFieldOperands(value: Expression) {
   ]);
 }
 
-/**
- * The parts of a toggle's written options. A right colour written in place needs no judgement; any other `background:`
- * is judged as its option's value is, so that a wrong one the script itself gives is refused: nothing else tells of it
- * (#6598).
- */
 function optionParts(options: Expression) {
   const list = unwrapped(options);
   return list.kind !== "listLiteral"
@@ -1846,15 +1841,11 @@ function optionParts(options: Expression) {
         const option = unwrapped(element);
         return option.kind !== "objectLiteral"
           ? []
-          : option.properties.flatMap((part) =>
-              part.name.name === "background" && isButtonBackground(staticText(part.value))
-                ? []
-                : [
-                    pair(
-                      part.name.name === "text" ? "askForm.optionText" : "askForm.optionValue",
-                      part.value,
-                    ),
-                  ],
+          : option.properties.map((part) =>
+              pair(
+                part.name.name === "text" ? "askForm.optionText" : "askForm.optionValue",
+                part.value,
+              ),
             );
       });
 }

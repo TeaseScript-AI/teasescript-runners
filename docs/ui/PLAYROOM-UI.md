@@ -162,13 +162,12 @@ worked well was narrowed for a press on a button under it). A change made for so
 screen is a fault: its reviewer sends it back, and it does not go to the owner as a picture. For a change that can alter
 a screen, the reviewer compares before and after with the approved screen once on the pull request and sends back
 anything that changed unintentionally; the owner then gets only the screens that really changed, before and after side
-by side on one page, never the unchanged ones. A difference that nobody can see, such as a gradient a step or two off,
-is no change (owner, 2026-12-24), and the check on the pictures lets it through (`tools/player-pictures/png.mjs`). A
-small touch that is easy to undo does not land unseen here either: he sees it first. Only what is visibly broken for
-anybody who looks, such as digits that run over a timer's ring, is repaired without asking, and the screen keeps its
-look otherwise (owner, 2026-12-23). This keeps his attention for the changes he wants while the comparison catches the
-rest cheaply; it is his intent, not a rule to satisfy to the letter (owner, 2026-12-21: screens he built by hand with
-effort were overturned by rules meant for other screens, and he has no time to look at every picture).
+by side on one page, never the unchanged ones. A small touch that is easy to undo does not land unseen here either: he
+sees it first. Only what is visibly broken for anybody who looks, such as digits that run over a timer's ring, is
+repaired without asking, and the screen keeps its look otherwise (owner, 2026-12-23). This keeps his attention for the
+changes he wants while the comparison catches the rest cheaply; it is his intent, not a rule to satisfy to the letter
+(owner, 2026-12-21: screens he built by hand with effort were overturned by rules meant for other screens, and he has no
+time to look at every picture).
 
 A dialog's buttons stand in `player/vue/src/components/DialogActions.vue`, which places them as the
 [button placement rule](DESIGN-AND-REVIEW-UI.md#defaults-and-the-control-baseline) says (owner, 2026-12-10), stacking

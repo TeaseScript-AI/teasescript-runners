@@ -221,7 +221,7 @@ export async function softKeyboardTallQuestionScenario(cdp, origin) {
 /**
  * How high the conversation stands in a room of a broken height, and how high it counts. A higher count leaves a sliver
  * to scroll at the end, which takes each finger from a phone's magnified page (#7997). Under two screen pixels to a CSS
- * pixel it keeps its height.
+ * pixel it keeps its height, as the rounding could stop the following there (#8120).
  */
 const heightInBrokenRoom = (cdp) =>
   evaluate(
@@ -629,41 +629,4 @@ export async function softKeyboardPickerScenario(cdp, origin) {
     if (atText !== "raised")
       throw new Error(`At the text field after the picker the keyboard up read as ${atText}`);
   });
-}
-
-/**
- * A form's upper field typed on a phone's keyboard, which gives each letter as key 229, and sent: the focus the field's
- * button gets back above the conversation is no scroll of the player's, so the question after the form shows (#8617).
- */
-export async function softKeyboardFormFieldScenario(cdp, origin) {
-  const field = "document.querySelector('[data-form-field=name]')";
-  await played(
-    cdp,
-    origin,
-    "Form field",
-    "Who?",
-    async () => {
-      await touch(cdp, field);
-      await waitFor(cdp, `document.activeElement === ${FIELD}`, 5_000, "The field took no focus");
-      await keyboard(cdp, UP);
-      await waitFor(cdp, `${KEYBOARD} === 'raised'`, 5_000, "The keyboard did not read as raised");
-      const letter = { key: "Unidentified", code: "", windowsVirtualKeyCode: 229 };
-      await cdp.call("Input.dispatchKeyEvent", { type: "rawKeyDown", ...letter });
-      await insertText(cdp, "a");
-      await cdp.call("Input.dispatchKeyEvent", { type: "keyUp", ...letter });
-      await touch(cdp, SEND);
-      await waitFor(
-        cdp,
-        `document.activeElement === ${field}`,
-        5_000,
-        "No focus back at the field",
-      );
-      await delay(300);
-      await value(cdp, "document.querySelector('[data-form-actions] button').click(); 0");
-      await waitFor(cdp, said("Last?"), 8_000, "No Last?");
-      await delay(1000);
-      await shownWhole(cdp, "Last?");
-    },
-    { rise: false },
-  );
 }

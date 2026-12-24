@@ -65,12 +65,10 @@ test("a write to a global constant names the file that declares it", () => {
   );
 });
 
-test("a global constant's one value exists before the story, and only a 'global' instead is assigned later", () => {
+test("a global constant's one value exists before the story, and no fix assigns it later", () => {
   const start = "it is set at the start of the session, before the story runs";
   const fix =
-    "Use a value that is available then. For a later value, change 'global const' to 'global'.";
-  const assigned =
-    "Give 'a' a start value that suits every place that reads it before its new value comes. Declare it with that value, as in 'global score = 0', and assign the new value on a later line, as in 'score = points'. A value that is chosen once needs a line that runs once. Null suits only where the type allows it and those places handle null.";
+    "Give it a value that exists then, or declare 'a' with 'global' instead of 'global const'.";
   for (const [declaration, message] of [
     [
       "global const a = n, default: 0",
@@ -78,15 +76,15 @@ test("a global constant's one value exists before the story, and only a 'global'
     ],
     [
       "global const a = n",
-      `Constant 'a' cannot start with 'n': ${start}, and 'n' has no value yet. ${fix} ${assigned}`,
+      `Constant 'a' cannot start with 'n': ${start}, and 'n' has no value yet. ${fix}`,
     ],
     [
       'global const a = askText "Name?"',
-      `The start value of constant 'a' cannot say, ask the player, wait, or play media: ${start}. ${fix} ${assigned}`,
+      `The start value of constant 'a' cannot say, ask the player, wait, or play media: ${start}. ${fix}`,
     ],
     [
       "global const a = f()",
-      `The start value of constant 'a' cannot call a function: ${start}. ${fix} ${assigned}`,
+      `The start value of constant 'a' cannot call a function: ${start}. ${fix}`,
     ],
   ] as const)
     assert.deepEqual(

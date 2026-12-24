@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { readJob, readOptions, submitArgs } from "./queue-smoke.mjs";
@@ -124,40 +124,6 @@ test("--for reaches the queue", () => {
   const read = (...more) => readOptions(["--owner", "o", "--campaign", "c", ...more]);
   assert.deepEqual(submitArgs(read("--for", "review", COMMIT)).slice(9, 11), ["--for", "review"]);
   assert.equal(submitArgs(read(COMMIT)).includes("--for"), false);
-});
-
-test("--for ready queues the commit that holds main's tip, and nothing for one that lacks it", () => {
-  const home = mkdtempSync(join(tmpdir(), "queue-smoke-"));
-  try {
-    const run = (ancestor) => {
-      const calls = join(home, "calls");
-      const put = (name, script) =>
-        writeFileSync(join(home, name), `#!/bin/sh\necho "${name} $*" >> "${calls}"\n${script}\n`, {
-          mode: 0o755,
-        });
-      put("git", `case $1 in rev-parse) echo ${COMMIT} ;; merge-base) exit ${ancestor} ;; esac`);
-      put("sx-job", "exit 1");
-      writeFileSync(calls, "");
-      const tool = join(import.meta.dirname, "queue-smoke.mjs");
-      const args = [tool, "--owner", "o", "--campaign", "c", "--for", "ready", "my-branch"];
-      const env = { ...process.env, PATH: `${home}:${process.env.PATH}` };
-      const { status, stderr } = spawnSync(process.execPath, args, { env, encoding: "utf8" });
-      return { status, stderr, calls: readFileSync(calls, "utf8").trim().split("\n") };
-    };
-    const asked = [
-      "git fetch --quiet origin main",
-      "git rev-parse --verify my-branch^{commit}",
-      `git merge-base --is-ancestor FETCH_HEAD ${COMMIT}`,
-    ];
-    const holds = run(0);
-    assert.deepEqual(holds.calls.slice(0, 3), asked);
-    assert.match(holds.calls[3], / --for ready --unmerged .* --checkout 0123456789abcdef /u);
-    const lacks = run(1);
-    assert.deepEqual([lacks.status, lacks.calls], [1, asked]);
-    assert.match(lacks.stderr, /nothing queued: my-branch lacks main's tip.* merge origin\/main /u);
-  } finally {
-    rmSync(home, { recursive: true });
-  }
 });
 
 test("a wait that ran out is not ended, whichever way, and a job that ended with its status is judged", () => {

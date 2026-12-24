@@ -629,12 +629,6 @@ that type and owes no member check. `cp9-cells/F19a/timer` (`say handle.remainin
 place of the member-read warning, the written-target warning and the receiver's null check. Only `outcome`,
 `diagnostics` and `checks` changed.
 
-## A member a handle never has (#6536)
-
-The #6536 builder (Opus) edited 1 record of `cells.jsonl` by script to the core's record by r4-572 and V30 §27:
-`cp9-cells/r46/m3/ledger/reference65`, `clock.custom = 1` on a timer, now expects a compile error at the store in place
-of the member-read warning and the receiver's null check. Only `outcome`, `diagnostics` and `checks` changed.
-
 ## A calendar operation whose kinds fit (#3750, #6425)
 
 The #7833 builder (Opus) edited 20 records of `cells.jsonl` by script to the core's record by r4-548: an operation whose
@@ -655,19 +649,3 @@ They are `cp9-cells/F19/computed-key`, `cp9-cells/C9/external-ingress`, `cp9-cel
 `cp9-cells/provenance/external-opaque-merge` (three stores) and
 `cp9-cells/r7-bugs/numeric/{scalar-inferred,field-integer-first,field-number-first,list-integer-first,list-number-first}`.
 Only the `against` of these checks changed.
-
-## A speaker's own field, declared in its block only (#6611)
-
-The #6611 builder (Opus) edited 3 records of `cells.jsonl` by script (`edit-cells.mjs` in #6611's evidence folder) to
-the core's record, alike in four modes, by V30 §37: only a speaker's block declares its own fields, and an access
-through a variable reaches them. `cp9-cells/r46/m3/own/ledger/reference-store` (stores into a declared field, by name
-and through a copy) now expects `valid`. `cp9-cells/r46/m3/ledger/reference73` (a store into a field the block lacks)
-and `cp9-cells/r46/m3/sol-m3d/opaque-before` (a read of one, through a variable that may be `null`) expect the compile
-error of the missing field, the second in place of the null error. Only `outcome`, `diagnostics` and `checks` changed.
-
-## A built-in field of a speaker, whose type is known (#6576)
-
-The #6576 builder (Opus) edited 1 record of `cells.jsonl` by script (`edit-cells.mjs` in #6576's evidence folder):
-`cp9-cells/provenance/external-opaque-merge` takes its opaque source from `player.firstRank`, a custom property of the
-player, in place of `player.firstName`, a built-in field whose read r4-554 types. The two texts are equally long, so its
-offsets and its expected answer are unchanged.

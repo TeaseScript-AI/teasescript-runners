@@ -33,12 +33,13 @@ export const unmodelled = (item: Item): boolean =>
 /**
  * A check a write to an accounted place owes (#6363): at `value`, an occurrence of outside data or a record copy that
  * holds it, against `type`, the type its path receives (at a copy, the fields that hold outside data alone). `store` is
- * the write's, `top` the value it brings.
+ * the write's, `stored` the type its whole value receives, `top` the value it brings.
  */
 export interface Debt {
   readonly value: Expression;
   readonly type: TypePlan;
   readonly store: Store;
+  readonly stored: TypePlan | null;
   readonly top: Expression;
 }
 
@@ -78,7 +79,7 @@ interface Values {
 
 const LITERALS = new Set(["listLiteral", "setLiteral", "dictLiteral", "objectLiteral"]);
 /** The kinds of the values a literal builds. */
-export const BUILT: ReadonlySet<string> = new Set(["list", "set", "dict", "object"]);
+const BUILT: ReadonlySet<string> = new Set(["list", "set", "dict", "object"]);
 const SCALAR_LITERALS = new Set(["numberLiteral", "booleanLiteral", "nullLiteral"]);
 const SCALAR_ATOMS: ReadonlySet<string> = new Set([
   "integer",
@@ -118,8 +119,7 @@ export class WrittenLiteralLets {
     this.answers.messageWork(constraints.length);
     for (const constraint of constraints)
       if (constraint.kind === "read") {
-        if (constraint.point !== null)
-          this.#reads.set(siteKey(constraint.point.site), constraint.binding);
+        this.#reads.set(siteKey(constraint.point.site), constraint.binding);
         this.#readCount.set(constraint.binding, (this.#readCount.get(constraint.binding) ?? 0) + 1);
       }
     for (const [root, statement] of declarations(this.answers, this.index)) {
@@ -212,7 +212,13 @@ export class WrittenLiteralLets {
         type = properties.length === 0 ? null : { kind: "object", properties };
       }
       if (type !== null)
-        debts.push({ value: at.value, type, store: at.write.store, top: unwrap(at.write.value) });
+        debts.push({
+          value: at.value,
+          type,
+          store: at.write.store,
+          stored: plans.get(at.write.shape)!,
+          top: unwrap(at.write.value),
+        });
     }
     return debts;
   }

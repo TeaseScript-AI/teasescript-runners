@@ -33,13 +33,14 @@ const run = (args: readonly string[]) => {
 };
 
 // (forms the screen refuses at this writing: a change that opens one picks another; 257 nested blocks pass the
-// analysis's depth limit, and a 5,000-term sum is deep for a recursive walk)
+// analysis's depth limit, and a 5,000-term sum is deep for a recursive walk; a store through a speaker's name is read
+// with the project's speakers)
 const DEEP = 257;
 const WIDE = 5000;
 const PACKAGES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   clean: { "main.tease": 'player.alias = "x"\nsay "hi"\nexit\n' },
   nested: {
-    "main.tease": `let m = playAudio async "a.mp3" {\n  m = m\n  let s = ${refusedExpression()}\n  say s\n}\nlet xs = [1]\nlet r = xs.size()\nlet t = 1${" + 1".repeat(WIDE)}\nlet f = askForm "q", fields: {}\nlet c = askText "q", prefill: 2\nexit\n`,
+    "main.tease": `let m = playAudio async "a.mp3" {\n  m = m\n  let s = ${refusedExpression()}\n  say s\n}\nlet xs = [1]\nlet r = xs.size()\nplayer.foo = 1\nlet t = 1${" + 1".repeat(WIDE)}\nlet f = askForm "q", fields: {}\nlet c = askText "q", prefill: 2\nexit\n`,
   },
   operand: { "main.tease": 'playAudio(volume: "loud", file: null)\nexit\n' },
   choice: { "main.tease": "let x = askChoice [{text: [1], value: 1}]\nexit\n" },
@@ -82,9 +83,10 @@ test("the refusal count gives packages per sentence and form, past a refused con
     [9, 1, 1, 1, { own: 4, forced: 4 }, 1],
   );
   // the screen goes on past a store into a play's own name (the marker; its own `s` is no unknown name), a global's
-  // values and a button's block, walks an image request's presentation, and
+  // values, a speaker store (its receiver no name) and a button's block, walks an image request's presentation, and
   // after them in the file gives each form with what it is: a callee, a row's part, an ask's name and its prefill's kind
   assert.deepEqual(last.screen, {
+    "a store into a speaker's own property | assignmentStatement": 1,
     "the name (name) | identifier": 1,
     "this call expression | callExpression (computed callee)": 1,
     "this call expression | callExpression (method)": 1,
@@ -800,10 +802,10 @@ test("--gates: each gate the analysis meets in source order, the first held gate
       'function f(x) {\n  return x + 1\n}\nsay f(load("d", default: 1))\nlet a = load("k", default: { left: 0 })\nlet b = load("k", default: { right: "x" })\nlet c = askText(askChoice [1, "a"])\nexit\n',
     // (an add's refusal names its reason, #3706, and an operand's, #5691)
     "zr-copy": 'let ys = []\nlet xs = [2]\nxs = ys\nys.add("a")\nxs.add(3)\nexit\n',
-    // (an operand held by a kind outside its domain, the function's own `null` and not its parameter's `true`, beside a
-    // proved `default:`)
+    // (operands held by a kind outside their domain, the function's own `null` and not its parameter's `true`, beside
+    // a proved `default:` too)
     "zr-null":
-      'function f(v, fallback = true) {\n  if v == 1 {\n    return null\n  }\n  if v == 0 {\n    return fallback\n  }\n  return v\n}\nsay "${toInteger(f(3), default: 10)}"\nexit\n',
+      'function f(v, fallback = true) {\n  if v == 1 {\n    return null\n  }\n  if v == 0 {\n    return fallback\n  }\n  return v\n}\nsay "${round(f(2))}"\nsay "${toInteger(f(3), default: 10)}"\nexit\n',
     // (a diagnostic taken from a function's transfers that the answer over all calls cannot stand in for: held, beside
     // zg-two's, which it can)
     "zh-held":
@@ -837,7 +839,7 @@ test("--gates: each gate the analysis meets in source order, the first held gate
   const ownNull = `a kind outside its domain: null | called | return@0:${nullAt}-${nullAt + "null".length}`;
   assert.deepEqual(
     gates("zr-null").met.map((gate: { because?: string }) => gate.because),
-    [ownNull],
+    [ownNull, ownNull],
   );
   const PLACE =
     "a check or a diagnostic at a function's parameter or result without a written type";

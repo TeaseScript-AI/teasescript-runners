@@ -895,26 +895,6 @@ window.fixture = {
     const back = await still("the Page Up after it");
     return { clamped, step: Math.round(view.clientHeight * 0.875), from, grown, back, oldEnd, end };
   },
-  // The view at its end with every row drawn, from which keysPressed starts.
-  async keysFromEnd() {
-    const view = document.querySelector(".transcript-scroll");
-    const key = (name) => view.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true }));
-    await measureAll(view, key, (phase) => settled(view, () => Math.round(view.scrollTop), phase));
-  },
-  // Keys pressed in one task, with a message in it too where one arrives: the view's offset before them, in each frame
-  // after until it rests, and at rest.
-  async keysPressed(names, arrives) {
-    const view = document.querySelector(".transcript-scroll");
-    const before = Math.round(view.scrollTop);
-    for (const name of names) view.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true }));
-    if (arrives) append("A message with the keys.");
-    const places = [];
-    const after = await settled(view, () => {
-      places.push(Math.round(view.scrollTop));
-      return places.at(-1);
-    }, "after the keys");
-    return { before, places, after };
-  },
   // A select-all, then the view moved page by page through the whole conversation to its top (#6920): the rows mounted.
   async selectionBound() {
     const view = document.querySelector(".transcript-scroll");
@@ -1098,18 +1078,12 @@ window.fixture = {
     }
     return Math.round(view.scrollHeight - view.clientHeight - view.scrollTop);
   },
-  // A reader who scrolls 40 px up from the end in slow steps, so out of the latest region, though a message comes in
-  // under way (#8120); a row below then grows by 40 px: the row read stays where it was (#6591).
+  // A reader 16 px up from the end, whose last row then grows by 40 px: the row read stays where it was (#6591).
   async awayNearEndGrows() {
     const view = document.querySelector(".transcript-scroll");
     const read = () => ({ row: Math.round(view.querySelector('[data-message-id="row-35"]').getBoundingClientRect().top - view.getBoundingClientRect().top), distance: Math.round(view.scrollHeight - view.clientHeight - view.scrollTop), visibility: document.visibilityState });
     await frames(3);
-    for (let step = 0; step < 5; step += 1) {
-      view.scrollTop -= 8;
-      await frames(2);
-      if (step === 1) await append("A message under way.");
-      await frames(2);
-    }
+    view.scrollTop -= 16;
     await frames(30);
     const away = read();
     const grow = document.createElement("style");

@@ -153,15 +153,16 @@ export {
   emptyAt,
   heldReference,
   hostAt,
+  importItems,
   ingressNull,
   MEMBER_KINDS,
-  isPlain,
-  plainItems,
-  HELD,
+  mediaItems,
+  handlePropertyKind,
   ONLY_NULL,
   OPAQUE_MEMBER,
   OWN_SELECTION,
   passedDefault,
+  personFieldItems,
   propertyOnly,
   REFERENCE,
   selectedFallback,
@@ -190,8 +191,7 @@ export type {
   ValueClass,
   WrapperHop,
 } from "./contract/model.js";
-export { plusElements } from "./contract/operations.js";
-export { operatorOf } from "./operation-rows/gives.js";
+export { operatorOf, plusElements } from "./contract/operations.js";
 export {
   annotationTags,
   conversionKind,
@@ -209,8 +209,7 @@ export { presenceSteps } from "./contract/prefix-index/tries.js";
 export { withOwnSelection } from "./contract/value-kinds.js";
 
 /*
- * long-comment -- invariant: what a key's contract holds and the two indexes it reads
- * The contract: the kinds a key can hold on any run, flow-insensitively: every kept definition's value kinds, a
+ * The contract: the kinds a key can hold on any run, flow-insensitively: every live definition's value kinds, a
  * written type's tags, `unknown` with its reasons for what the core does not model. An element key's contract is the
  * elements' kinds, with the emptiness mark where a source may leave the collection empty. It reads its sources through
  * two indexes that share every source by one identity: a prefix's whole stores (`prefixStores`, one entry per source
@@ -789,7 +788,6 @@ export class Contract {
   }
 
   /**
-   * long-comment -- invariant: every condition under which a read may pass a wrapper's step
    * A wrapper's step (`positions.ts`), or `null`. A read `read` of a binding (or the binding's key itself) is
    * passed at `step` to the one read its value holds there, a wrapper's, when every read of the binding at a path through
    * `step` is that read's at the rest of the path with the binding's writer, whatever the rest: the binding is a plain
@@ -797,9 +795,9 @@ export class Contract {
    * literal; no test names a key of it, no other callable stores it, no decision of it stopped; its declaration's entry is
    * the prefix's one entry and marks nothing whatever the path; the literal holds at `step` one read, of a binding,
    * unguarded and naming no ingress, and nothing else there or below, and every object at its root has `step`; and the
-   * read occurrence names no ingress. Every condition is a fact of the program and of the pass's kept stores (and its
+   * read occurrence names no ingress. Every condition is a fact of the program and of the pass's live stores (and its
    * stops, which forget every position made), so no read of a path below the step differs. The occurrence's
-   * and the stops' conditions are checked here, live; the program's and the kept stores' are the binding's wrapper shape
+   * and the stops' conditions are checked here, live; the program's and the live stores' are the binding's wrapper shape
    * (`wrapperShape`), frozen for the pass.
    */
   public wrapperHop(read: PlaceId, step: string): WrapperHop | null {

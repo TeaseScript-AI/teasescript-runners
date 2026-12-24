@@ -5,9 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { format } from "node:util";
 import { isolateGit } from "../fixture-git.mjs";
-import { main } from "./split-write.mjs";
 
 isolateGit();
 
@@ -78,27 +76,19 @@ function repository(t, files = { [OLD_PATH]: OLD }) {
   const base = git("rev-parse", "HEAD");
   const run = (assign, ...args) => {
     writeFileSync(join(fixture, "assign.json"), JSON.stringify(assign));
-    return tool("assign.json", ...args);
+    const result = spawnSync(process.execPath, [TOOL, "assign.json", ...args], {
+      cwd: fixture,
+      encoding: "utf8",
+    });
+    return { status: result.status, out: result.stdout, err: result.stderr };
   };
   const tool = (...args) => {
-    const [out, err] = [[], []];
-    const { error } = console;
-    console.error = (...given) => void err.push(`${format(...given)}\n`);
-    try {
-      const status = main(args, fixture, (line) => void out.push(`${line}\n`));
-      return { status, out: out.join(""), err: err.join("") };
-    } finally {
-      console.error = error;
-    }
-  };
-  /** The same as a command of its own. */
-  const command = (...args) => {
     const result = spawnSync(process.execPath, [TOOL, ...args], { cwd: fixture, encoding: "utf8" });
     return { status: result.status, out: result.stdout, err: result.stderr };
   };
   const read = (file) => readFileSync(join(fixture, file), "utf8");
   const changed = () => git("status", "--short", "--", "tests");
-  return { fixture, base, run, tool, command, read, changed };
+  return { fixture, base, run, tool, read, changed };
 }
 
 test("a split is written as assigned: lines verbatim in OLD's order, exports, imports by name, headers, the pin mark", (t) => {
@@ -195,7 +185,7 @@ test("a helper-module split: OLD keeps its tests, and ranges move its helpers in
 
 test("--list OLD prints each statement, and the comments above the first, with no assignment (#2564)", (t) => {
   const r = repository(t);
-  const listed = r.command("--list", OLD_PATH);
+  const listed = r.tool("--list", OLD_PATH);
   assert.equal(listed.status, 0, listed.err);
   assert.match(listed.out, /^7-7 comment above the first statement\n8-10 One reads: $/mu);
   assert.match(listed.out, /^15-17 twice reads: ONE$/mu);
@@ -322,14 +312,6 @@ test("an assignment the split cannot follow is refused, and nothing is written",
     assert.equal(result.status, 2, `${name}: ${result.out}${result.err}`);
     assert.ok(result.err.startsWith("split-write: ") && result.err.includes(name), result.err);
     assert.equal(r.changed(), "", name);
-    // (two as commands: the exit status, and git's own complaint about a path it lacks kept out of the refusal)
-    if (!/^cannot read|exists at HEAD/u.test(name)) continue;
-    const asCommand = r.command("assign.json");
-    assert.equal(asCommand.status, 2, asCommand.err);
-    assert.ok(
-      asCommand.err.startsWith("split-write: ") && asCommand.err.includes(name),
-      asCommand.err,
-    );
   }
   assert.equal(r.run(ASSIGN, "--other").status, 2);
   // (a refusal writes no renames map)

@@ -8,6 +8,7 @@ import baseTest from "node:test";
 
 import { compileProject, compileProjectWithBackend } from "../../../src/compiler.js";
 import type { SerializableRuntimeValue } from "../../../src/values/value-shapes.js";
+import { SPEAKER_FIELD_DOMAINS } from "../../../src/speaker-terms.js";
 import { coreOutcome } from "../../../src/type-inference/core/backend.js";
 import { planCheckList } from "../../helpers/plan-checks.js";
 import {
@@ -54,6 +55,8 @@ interface Row {
 const DIES = ["function die {", "  exit", "}"];
 
 const UNION_READ = "this read of a written union";
+/** Whether `field` takes listed kinds, which give its place a written type that takes a union's read. */
+const writtenPlace = (field: string): boolean => SPEAKER_FIELD_DOMAINS.get(field)?.kind === "takes";
 const LIST_NAME =
   'A list cannot be the speaker\'s firstName. Select one element with "${list}" or list.random.';
 const OUTSIDE = "comes from outside the script, so its type is known only when the script runs.";
@@ -101,9 +104,16 @@ function arrivals(
   const own = sources(kinds);
   const spelled = sources(written);
   // (the screen refuses a union of other names at the union itself, a list's element union inside its parentheses, and
-  // takes one of `UNION_NAMES`)
-  const union = (type: string, before: string, after: string): WrittenRefusal | null => {
+  // takes one of `UNION_NAMES`, whose read the store holds where the field is no written place, #3965 clause 4)
+  const union = (
+    form: Form,
+    type: string,
+    before: string,
+    after: string,
+  ): WrittenRefusal | null => {
     if (!type.includes("|")) return null;
+    if (named(type, before === "let x: ") && !writtenPlace(field))
+      return { refused: UNION_READ, at: storedAt(field, VALUE_OF[form]) };
     if (named(type, before === "let x: ")) return null;
     const inner = /^\((.*)\)\[\]$/u.exec(type)?.[1];
     return {
@@ -115,7 +125,7 @@ function arrivals(
     [
       "through branches",
       [...own.branches, `player.${field} = x`],
-      union(own.type, "let x: ", " ="),
+      union("through branches", own.type, "let x: ", " ="),
     ],
     [
       "through a written parameter",
@@ -126,10 +136,14 @@ function arrivals(
         ...spelled.branches,
         "put(x)",
       ],
-      union(spelled.type, "put(v: ", ")"),
+      union("through a written parameter", spelled.type, "put(v: ", ")"),
     ],
     // (a narrowing writes the union of the kinds with the tested one)
-    ["through a narrowing", own.narrowing, union(`${own.type} | ${tested}`, "let x: ", " =")],
+    [
+      "through a narrowing",
+      own.narrowing,
+      union("through a narrowing", `${own.type} | ${tested}`, "let x: ", " ="),
+    ],
     [
       "under a guard",
       [
@@ -140,7 +154,7 @@ function arrivals(
         `  player.${field} = relay(x)`,
         "}",
       ],
-      union(spelled.type, "relay(v: ", ")")!,
+      union("under a guard", spelled.type, "relay(v: ", ")")!,
     ],
   ];
 }

@@ -844,7 +844,7 @@ export function reachableTimeoutMs(
   if (snapshot.currentSessionTimeMs === MAX_RUNTIME_SESSION_TIME_MS)
     throw fault(
       code,
-      `Scene time has reached its limit, so this ${command} timeout cannot run. Remove ${command === "askForm" ? "'timeout:' and 'onTimeout:'" : "the timeout"} to wait without a time limit.`,
+      `Scene time has reached its limit, so this ${command} timeout cannot run. Remove ${command === "askForm" ? "'timeout:' and 'onTimeout:'" : "'timeout:'"} to wait without a time limit.`,
       span,
     );
   // A timeout is whole milliseconds and above zero, and a resumed deadline is later than its scene time, so its

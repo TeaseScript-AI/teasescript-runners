@@ -138,19 +138,11 @@ export interface ContractReader {
   properties(place: PlaceId, path: readonly string[]): ReadonlySet<string>;
 }
 
-/**
- * What a stored value is written out as at a level: `nothing`; a list, set or dict; or objects with parts at the fields
- * `parted` alone, any other one being written as a constant there (`writtenConstant`), or left out.
- */
-export type WrittenAs = "nothing" | "collection" | { readonly parted: ReadonlySet<string> };
-
 /** The literal records below a level, which give a decided object's properties their order. */
 export interface RecordsBelow<R> {
   readonly elements: R;
   field(name: string): R;
   order(names: ReadonlySet<string>): readonly string[];
-  /** What the stored value is written out as here, where that is known: its check goes no deeper (#7071). */
-  readonly written?: WrittenAs | null;
 }
 
 /**
@@ -228,32 +220,18 @@ interface Assembled {
   readonly plan: ContractRef | null;
   readonly lost: readonly ContractLevel[];
   readonly by: LevelProof["by"];
-  /** Whether it ends where the stored value has no parts: a contract for a value that has none there (`#shape`). */
-  readonly cut: boolean;
-}
-
-/** What the filling of one contract meets: the levels whose proof it lacks, and whether it was cut (`Assembled.cut`). */
-interface Met {
-  readonly lost: ContractLevel[];
-  cut: boolean;
 }
 
 /**
- * long-comment -- invariant: what is kept and what each level of a contract is filled with
- * The service: each place's whole contract at a path assembled once (the first asker's records give its properties'
- * order), and one a stored literal cuts once for each shape of such a literal (`#shape`), so that many stores of one shape
- * cost no fields × stores; level by level on a task stack, so a deep contract does not deepen the native stack. A level's
- * kinds are its proof's (`levelWalk`); a collection's elements are filled below it, and an object's properties where
- * admission decided the object and no written type gives it, each by its own contract, an undecided one left out. Asks the
- * reader nothing a contract's levels do not need, each level once, in the order the levels are filled.
+ * The service: each place's contract at a path assembled once (the first asker's records give its properties' order),
+ * level by level on a task stack, so a deep contract does not deepen the native stack. A level's kinds are its proof's
+ * (`levelWalk`); a collection's elements are filled below it, and an object's properties where admission decided the
+ * object and no written type gives it, each by its own contract, an undecided one left out. Asks the reader nothing a
+ * contract's levels do not need, in the order the levels are filled.
  */
 export class ContractDescriptors<R> {
   readonly #table = new ContractTable();
   readonly #known = new Map<string, Assembled>();
-  /** The contracts a stored literal cuts, by their place, path and the literal's shape. */
-  readonly #byShape = new Map<string, Assembled>();
-  /** Each level's proof, read once however often a contract with it is assembled. */
-  readonly #proofs = new Map<string, LevelProof>();
 
   public constructor(
     private readonly reader: ContractReader,
@@ -281,48 +259,11 @@ export class ContractDescriptors<R> {
     records: R,
     outside: () => never,
   ): ContractResult {
-    const { plan, lost, by } = this.#assembled(place, path, records, outside);
+    const { plan, lost, by } = runCompileTask(this.#contract(place, path, records, outside));
     if (lost.length > 0)
       return { state: "lost", required: [...new Set(lost)], cause: "decision", partial: plan };
     if (plan === null) return { state: "open", proof: { place, path, by }, epoch: this.epoch };
     return { state: "complete", ref: plan, epoch: this.epoch };
-  }
-
-  #assembled(place: PlaceId, path: readonly string[], records: R, outside: () => never): Assembled {
-    const key = levelKey(place, path);
-    const shape = this.#known.has(key) ? "" : runCompileTask(this.#shape(records));
-    const shapeKey = `${key}|${shape}`;
-    let assembled = this.#byShape.get(shapeKey);
-    if (assembled === undefined) {
-      assembled = runCompileTask(this.#contract(place, path, records, outside));
-      if (assembled.cut) this.#byShape.set(shapeKey, assembled);
-    }
-    return assembled;
-  }
-
-  /**
-   * All that `#fill` reads of a stored literal to cut a contract, as one text: what each level is written as
-   * (`WrittenAs`), down to where that is not known. It asks nothing of the place. Literals of one text can share a check
-   * at one place and path: they may be cut differently only below a field one leaves out and another writes as a
-   * constant, where neither brings parts. The properties' order comes from the first one assembled.
-   */
-  *#shape(records: R): CompileTask<string> {
-    const below = this.below(records);
-    const written = below.written ?? null;
-    if (written === null) return "";
-    if (written === "nothing") return "-";
-    if (written === "collection") return `[${yield* compileChild(this.#shape(below.elements))}]`;
-    let shape = "";
-    for (const name of [...written.parted].sort())
-      shape += `${name.length}:${name}${yield* compileChild(this.#shape(below.field(name)))}`;
-    return `{${shape}}`;
-  }
-
-  #proof(place: PlaceId, path: readonly string[]): LevelProof {
-    const key = levelKey(place, path);
-    let proof = this.#proofs.get(key);
-    if (proof === undefined) this.#proofs.set(key, (proof = this.reader.level(place, path)));
-    return proof;
   }
 
   *#contract(
@@ -331,18 +272,18 @@ export class ContractDescriptors<R> {
     records: R,
     outside: () => never,
   ): CompileTask<Assembled> {
-    const key = levelKey(place, path);
+    const key = `${place}|${path.join(".")}`;
     const known = this.#known.get(key);
     if (known !== undefined) return known;
-    const met: Met = { lost: [], cut: false };
+    const lost: ContractLevel[] = [];
     let by: LevelProof["by"] | null = null;
     let levels: (readonly ItemTag[])[];
     try {
       levels = levelWalk(
         (at) => {
-          const proof = this.#proof(place, at);
+          const proof = this.reader.level(place, at);
           by ??= proof.by;
-          if (proof.unfinished) met.lost.push({ place, path: at });
+          if (proof.unfinished) lost.push({ place, path: at });
           return proof.tags;
         },
         path,
@@ -358,9 +299,9 @@ export class ContractDescriptors<R> {
     const plan =
       admitted === null
         ? null
-        : yield* compileChild(this.#fill(place, path, admitted, records, outside, met));
-    const assembled: Assembled = { plan, lost: met.lost, by: by!, cut: met.cut };
-    if (!met.cut) this.#known.set(key, assembled);
+        : yield* compileChild(this.#fill(place, path, admitted, records, outside, lost));
+    const assembled: Assembled = { plan, lost, by: by! };
+    this.#known.set(key, assembled);
     return assembled;
   }
 
@@ -370,13 +311,15 @@ export class ContractDescriptors<R> {
     plan: TypePlan,
     records: R,
     outside: () => never,
-    met: Met,
+    lost: ContractLevel[],
   ): CompileTask<ContractRef> {
     switch (plan.kind) {
       case "union": {
         const members: ContractRef[] = [];
         for (const member of plan.members)
-          members.push(yield* compileChild(this.#fill(place, path, member, records, outside, met)));
+          members.push(
+            yield* compileChild(this.#fill(place, path, member, records, outside, lost)),
+          );
         return this.#table.union(members);
       }
       case "list":
@@ -393,40 +336,28 @@ export class ContractDescriptors<R> {
               plan.element,
               this.below(records).elements,
               outside,
-              met,
+              lost,
             ),
           ),
         );
       case "object": {
-        const level = this.#proof(place, path);
+        const level = this.reader.level(place, path);
         if (plan.properties.length > 0 || level.by !== "decided" || level.inherited)
           return this.#table.intern(plan);
         if (pastValueDepth(path.length, this.limit)) outside();
         const properties: TypePropertyPlan[] = [];
         const below = this.below(records);
-        const written = below.written ?? null;
         for (const name of below.order(this.reader.properties(place, path))) {
           const step = [...path, propertyStep(name)];
-          const proof = this.#proof(place, step);
+          const proof = this.reader.level(place, step);
           if (proof.by === "undecided") {
-            if (proof.unfinished) met.lost.push({ place, path: step });
-            continue;
-          }
-          if (
-            cuttable(proof) &&
-            (written === "nothing" ||
-              (written !== null && written !== "collection" && !written.parted.has(name)))
-          ) {
-            met.cut = true;
-            const kinds = typePlan(typeOfKinds(proof.tags, openType()));
-            if (kinds !== null) properties.push({ name, type: this.#table.intern(kinds) });
+            if (proof.unfinished) lost.push({ place, path: step });
             continue;
           }
           const child = yield* compileChild(
             this.#contract(place, step, below.field(name), outside),
           );
-          for (const level of child.lost) met.lost.push(level);
-          if (child.cut) met.cut = true;
+          for (const level of child.lost) lost.push(level);
           if (child.plan !== null) properties.push({ name, type: child.plan });
         }
         return this.#table.object(properties);
@@ -435,20 +366,6 @@ export class ContractDescriptors<R> {
         return this.#table.intern(plan);
     }
   }
-}
-
-/** A level's key in the service's maps. */
-function levelKey(place: PlaceId, path: readonly string[]): string {
-  return `${place}|${path.join(".")}`;
-}
-
-/** Whether a property's own contract has parts that admission decided, which a value without parts there does not need. */
-function cuttable(proof: LevelProof): boolean {
-  return (
-    proof.by === "decided" &&
-    !proof.inherited &&
-    proof.tags.some((tag) => tag === "object" || COLLECTIONS.has(tag))
-  );
 }
 
 /** A trie node of `ContractTable`: the node its path of keys ends at, and the steps below. */
@@ -472,22 +389,17 @@ function at(root: Trie, keys: readonly unknown[], make: () => ContractRef): Cont
   return (node.node ??= make());
 }
 
-type ObjectPlan = Extract<TypePlan, { kind: "object" }>;
-
 /**
  * The distinct contracts of one analysis, each one frozen node: a kind by its name, a collection by its element's node,
- * an object by its properties in order (each a frozen node too, by its name and type's node), a union by its members'
- * nodes in order. Keyed by its parts' nodes, never by a text of the whole; an object costs one reference a property, as
- * a wide place may have a contract for each store into it (`ContractDescriptors.#shape`).
+ * an object by its properties' names and nodes in order, a union by its members' nodes in order. Keyed by its parts'
+ * nodes, never by a text of the whole.
  */
 class ContractTable {
   readonly #made = new WeakSet<object>();
   readonly #names = new Map<string, ContractRef>();
   readonly #collections = new Map<string, Map<ContractRef | null, ContractRef>>();
-  readonly #properties = new Map<string, Map<ContractRef, TypePropertyPlan[]>>();
-  readonly #numbers = new Map<TypePropertyPlan, number>();
-  /** The objects by a number their properties give (`object`), those of one number told apart property by property. */
-  readonly #objects = new Map<number, ObjectPlan[]>();
+  readonly #objects = trie();
+  readonly #extra = trie();
   readonly #unions = trie();
 
   #frozen(node: ContractRef): ContractRef {
@@ -508,41 +420,20 @@ class ContractTable {
   }
 
   public object(properties: readonly TypePropertyPlan[], keepExtra = false): ContractRef {
-    const nodes = properties.map((property) => this.#property(property));
-    let hash = nodes.length;
-    for (const node of nodes) hash = (Math.imul(hash, 31) + this.#numbers.get(node)!) | 0;
-    let found = this.#objects.get(hash);
-    if (found === undefined) this.#objects.set(hash, (found = []));
-    let object = found.find(
-      (one) =>
-        (one.keepExtra === true) === keepExtra &&
-        one.properties.length === nodes.length &&
-        one.properties.every((property, index) => property === nodes[index]),
+    return at(
+      keepExtra ? this.#extra : this.#objects,
+      properties.flatMap((property) => [
+        property.name,
+        property.type,
+        property.presence ?? "required",
+      ]),
+      () =>
+        this.#frozen(
+          keepExtra
+            ? { kind: "object", properties: properties.map((p) => ({ ...p })), keepExtra: true }
+            : { kind: "object", properties: properties.map((p) => ({ ...p })) },
+        ),
     );
-    if (object === undefined) {
-      object = keepExtra
-        ? { kind: "object", properties: nodes, keepExtra: true }
-        : { kind: "object", properties: nodes };
-      this.#frozen(object);
-      found.push(object);
-    }
-    return object;
-  }
-
-  /** The one node of a property: its name, its type's node and its presence. */
-  #property(property: TypePropertyPlan): TypePropertyPlan {
-    let byType = this.#properties.get(property.name);
-    if (byType === undefined) this.#properties.set(property.name, (byType = new Map()));
-    let found = byType.get(property.type);
-    if (found === undefined) byType.set(property.type, (found = []));
-    const presence = property.presence ?? "required";
-    let node = found.find((one) => (one.presence ?? "required") === presence);
-    if (node === undefined) {
-      node = Object.freeze({ ...property });
-      found.push(node);
-      this.#numbers.set(node, this.#numbers.size);
-    }
-    return node;
   }
 
   public union(members: readonly ContractRef[]): ContractRef {

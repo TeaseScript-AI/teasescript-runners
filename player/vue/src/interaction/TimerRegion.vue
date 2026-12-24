@@ -17,13 +17,7 @@ function timerLabel(timer: PlayerTimerPresentation, index: number): string | nul
 </script>
 
 <template>
-  <ScrollArea
-    v-if="timers.length"
-    class="timer-pane"
-    viewport-class="overscroll-y-contain"
-    stop-only-while-scrolling
-    :viewport-attrs="{ role: 'group', 'aria-label': 'Timers' }"
-  >
+  <ScrollArea v-if="timers.length" class="timer-pane" viewport-class="overscroll-y-contain">
     <TransitionGroup name="stage-timer" tag="div" class="timer-region">
       <TimerDisplay
         v-for="(timer, index) in timers"

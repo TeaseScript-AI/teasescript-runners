@@ -26,12 +26,6 @@ export interface ScriptHeader {
 
 export interface HeaderReadResult {
   readonly header: ScriptHeader | null;
-  /**
-   * The first hyphen of a file whose first line has two, or four or more, hyphens together as its only tokens, above a
-   * header field; a sign that the lexer refused is no token. Nothing is read as a header there: the place only words the
-   * parser's own error (`HEADER_LINE_MESSAGE`).
-   */
-  readonly wrongOpening: Token | null;
   /** The tokens after the header. */
   readonly programTokens: readonly Token[];
   /** The lexer's diagnostics, then the header's. */
@@ -60,10 +54,6 @@ const headerDiagnosticCode = {
 const TEXT_FIELDS = ["title", "author", "description"] as const;
 type TextField = (typeof TEXT_FIELDS)[number];
 const FIELDS: readonly string[] = [...TEXT_FIELDS, "tags", "keywords"];
-
-/** What the parser says at `HeaderReadResult.wrongOpening`. */
-export const HEADER_LINE_MESSAGE =
-  "A header opens and closes with a line of exactly three hyphens, with nothing beside them. Write this line as ---, and write --- again on the line below the header's last field.";
 
 const TAG_NAME_RULE = "use lowercase letters a–z, digits, and hyphens";
 
@@ -107,7 +97,6 @@ class HeaderReader {
 
   public read(lexerDiagnostics: readonly Diagnostic[]): HeaderReadResult {
     this.#skipNewlines();
-    const wrongOpening = this.#isWrongOpening() ? this.#peek() : null;
     const header = this.#isDelimiterLine(this.#index) ? this.#readHeader() : null;
     const programTokens =
       header === null ? this.tokens : Object.freeze(this.tokens.slice(this.#index));
@@ -117,7 +106,6 @@ class HeaderReader {
     );
     return Object.freeze({
       header,
-      wrongOpening,
       programTokens,
       diagnostics: Object.freeze([...lexer, ...this.#diagnostics]),
     });
@@ -441,20 +429,6 @@ class HeaderReader {
     return isDelimiterLine(this.tokens, index);
   }
 
-  /** Whether the next line's only tokens are two, or four or more, hyphens together, and a header field comes next. */
-  #isWrongOpening(): boolean {
-    const hyphens = hyphenLine(this.tokens, this.#index);
-    if (hyphens < 2 || hyphens === 3) return false;
-    let below = this.#index + hyphens;
-    while (this.tokens[below]?.kind === TokenKind.Newline) below += 1;
-    const field = this.tokens[below];
-    return (
-      field?.kind === TokenKind.Identifier &&
-      FIELDS.includes(field.lexeme) &&
-      this.tokens[below + 1]?.kind === TokenKind.Colon
-    );
-  }
-
   /** Whether the next token can start a value: not the end of the line, the file, or the header. */
   #atValue(): boolean {
     return !this.#atLineEnd() && !this.#isDelimiterLine(this.#index);
@@ -513,20 +487,16 @@ function withinRange(
 
 /** Whether a standalone `---` line starts at `index`. */
 function isDelimiterLine(tokens: readonly Token[], index: number): boolean {
-  return hyphenLine(tokens, index) === 3;
-}
-
-/** How many hyphens the line that starts at `index` has, together and as its only tokens; otherwise 0. */
-function hyphenLine(tokens: readonly Token[], index: number): number {
-  if (index > 0 && tokens[index - 1]!.kind !== TokenKind.Newline) return 0;
-  let end = index;
-  while (tokens[end]?.kind === TokenKind.Minus) {
-    if (end > index && tokens[end - 1]!.span.end.offset !== tokens[end]!.span.start.offset)
-      return 0;
-    end += 1;
+  if (index > 0 && tokens[index - 1]!.kind !== TokenKind.Newline) return false;
+  for (let offset = 0; offset < 3; offset += 1) {
+    const token = tokens[index + offset];
+    if (token?.kind !== TokenKind.Minus) return false;
+    if (offset > 0 && tokens[index + offset - 1]!.span.end.offset !== token.span.start.offset) {
+      return false;
+    }
   }
-  const after = tokens[end]?.kind;
-  return after === TokenKind.Newline || after === TokenKind.EndOfFile ? end - index : 0;
+  const after = tokens[index + 3]?.kind;
+  return after === TokenKind.Newline || after === TokenKind.EndOfFile;
 }
 
 function isNameEnd(kind: Token["kind"]): boolean {

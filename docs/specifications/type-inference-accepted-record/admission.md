@@ -632,7 +632,7 @@ such scalar literals, written numbers and outside data. The literals' and writte
 path's type, read by no flow: a whole number widens to a number, `null` makes a path optional, outside data decides
 nothing. Only an occurrence whose path is decided and scalar gets that type as its check, a record copy that of its
 decided fields holding outside data, each with a `TSV041` under the warning rules above, all of the place's or none: one
-that a check at the value proves no weaker, or the store's check at the value's own place in the literal, is
+that a check at the value proves no weaker, or the store's check where its proof of the whole stored value succeeds, is
 left to the base; a weaker check at the value, or a value that can carry none, leaves the whole place to the base. Any
 other write or value (a compound store, another call, a read of another place, any other operation, a selection, a
 duration or other literal, two kinds at one path, records with other fields) keeps the base's answer for the whole
@@ -652,14 +652,10 @@ design round 102466 and the coordinator's decisions 102187 and, on #6492, 102472
 a place that starts as no literal, #5505; a contributor the set leaves to the base, #6363), a literal whose type is
 inferred and that holds a value the analysis gives no type (#6406: such a value's domain is not known, so a check
 against its peers could stop a valid value), a carrier (`+`, `otherwise`, `union`, `take`, `toSet`, a dict's `values`, a
-default), a `for … in` collection, a transfer into an untyped parameter, an addition into an inferred list outside a
-written `let`, a cell whose kind only a storage key decides, or a later store outside a written `let` (#5945), and a
-cell whose warning the route refuses, its answer taken from a function's transfers, keep the base's answer; the
-published decision stays the base's (phase 2).
-**Changed by [r4-563](#r4-563)** for a cell a `load` gives: it no longer keeps the base's answer.
-**Changed by [r4-564](#r4-564)** for the start value of a speaker's custom property: it no longer keeps the base's
-answer.
-
+default), a `for … in` collection, a speaker's field, a transfer into an untyped parameter, an addition into an inferred
+list outside a written `let`, a cell whose kind only a storage key decides, or a later store outside a written `let`
+(#5945), a cell a `load` gives (its plan carries no cell's check), and a cell whose warning the route refuses, its
+answer taken from a function's transfers, keep the base's answer; the published decision stays the base's (phase 2).
 ### r4-506
 
 **A place that only a governed `otherwise` right types beside a written container's open part is open, as beside
@@ -994,7 +990,6 @@ assigned the property and nothing else but `null`, the store owes no member chec
 as it is resolved and after its right side has run (V30 §5), and one answer decides the member check, the value's type
 and its domain. A type test before the store proves the path only where it stands, so it does not narrow them, as at any
 other store through a member. A parameter's mark of several call sites is no kind, as r4-529 has it.
-**Changed by [r4-572](contract.md#r4-572)** for a receiver no variable holds: its expression gives its kinds.
 
 A value whose kinds are not all of the property's type is judged as a store into a place declared with that type: each
 store by itself, not nullable, decided by no store, its sentences those of the handle's own check. As r4-524 has it,
@@ -1004,12 +999,10 @@ operator's error, but judged here where the property's read has no type (it may 
 are the operator's.
 
 A known value the property cannot hold is an error with the handle's code, and a warning where the code cannot run (ADR
-0021 rule 1.11): literal text or a known number outside the domain, nonempty literal text added to a placement or a
-timer's `display`, and with `=` a known round length V30 §35 refuses. The runtime's check of every such store stays, and
-the plan holds no check beside it; a message's store keeps r4-524's. A receiver that may hold another kind keeps the
-member's warning.
-**Changed by [r4-572](contract.md#r4-572)** for a property that can only be read and one the handle does not have: they
-no longer keep the member's warning.
+0021 rule 1.11): literal text or a known number outside the domain, nonempty literal text added to a placement, and with
+`=` a known round length V30 §35 refuses. The runtime's check of every such store stays, and the plan holds no check
+beside it; a message's store keeps r4-524's. A receiver that may hold another kind, a property that can only be read and
+one the handle does not have keep the member's warning.
 
 **Reason.** V30 §22 and §27 name these properties as assignable, so a right store owes no warning (§13), and values of
 the wrong type are rejected. The warning was also the only sign of a wrong value, so the value is judged in its place.
@@ -1085,55 +1078,3 @@ show any value that text can show, #6308), so a form that is not named has nothi
 
 **Source.** #5754 (the prototype review's trial `t5`, comment 149479, and the coordinator's decision 149501, point 3),
 2026-12-22.
-
-### r4-563
-
-**A cell a `load` gives is checked as any other cell of a literal.**
-
-**Rule.** This changes [r4-509](#r4-509), which left such a cell as the base has it. A `load` with a `default:` whose
-value is not proved of the type its cell receives gets that rule's check and warning at the load, unless its default
-types it as a list, set, dict or record. A load under a computed key has no type (V30 §25), so it is checked whatever
-its default. The check runs once the load has its value, the stored one or the default's; where the default emits
-instructions, such as a question or a call to a script function, it runs when the literal is built, after the later
-parts that emit them. A `load` without a `default:` is an error already and gets neither.
-
-**Reason.** V30 §12 checks a value of unknown type, "such as untyped storage or host data", where a place of known type
-takes it. A `save` has no store check behind its literal, so `save [1, load("k", default: hostValue)] as "z"` stored a
-text beside a number with no warning. The exception stood only because plan validation refused a cell's check on a
-load's plan.
-
-**Source.** #8056's first reading (156085) and the coordinator's decision 156094, 2026-12-22.
-
-**Bounded by.** A load in a place r4-509 leaves to the base, such as a carrier or a list a parameter's value types, and
-one in a form #5195 refuses, keeps the base's answer. So does a load whose key or default comes from a parameter
-without a type: r4-509 drops its check with the warning the route refuses, and the load loses its own check (#8269).
-So does a load whose default types it as a collection or record, such as `[[2], load("k", default: [null])]`: the
-literal's type counts each cell's own kind and not what a load's default holds, so its check could stop that default.
-Where a literal decides its own type, a known collection or record in it that is not proved of the type its place
-gets, such as that load, also read through a variable, may hold a part that type misses. So a load at its place,
-inside it or around it keeps the base's answer too; one in another field is checked (#8334).
-The check that comes after the later parts is late by V30 §5, as at a call or a `get` with such a default (#8091).
-
-### r4-564
-
-**A cell of the literal that starts a speaker's custom property is checked where the literal alone shows the property's type.**
-
-**Rule.** This changes [r4-509](#r4-509), whose rule admits one more literal: the start value of a speaker's custom
-property, whose type is then the literal's own decision, with the checks, warnings and limits of r4-509 and
-[r4-563](#r4-563). The property keeps the base's answer where a later line may give it another type:
-
-- a store writes, or an add adds to, a property of its name, or a part below one, of a value that may be a speaker;
-- one of its cells copies a global whose other stores give that global a number or a `null` the literal does not take.
-
-A built-in field is not admitted: its setter checks its value.
-
-**Reason.** V30 §12 checks outside data that a place of known type takes, for a global when the session starts, and a
-speaker is set up with the globals (§37). A property behaves like a variable (§15): after `a.p[0] = 1.5` its whole
-numbers are numbers, so a check against the start value alone would stop a fraction V30 lets play. The analysis has no
-place for such a property, so the store is found by the property's name.
-
-**Source.** #4557, its first reading (166092) and the coordinator's decision 166187; review round 1 of #8470 (167063),
-2026-12-23.
-
-**Bounded by.** The value itself, as in `n: hostValue otherwise 3`, and a property the two limits leave out keep the
-base's answer until the property has a place (#4557, after #7933).

@@ -375,9 +375,10 @@ export function publishedWays(
 }
 
 /**
- * The statements and calls that cannot run (`WayFacts.cannotRun`), by place, so the view's result needs no translation; a
- * statement by where it stands (`statementPlace`). A function's declaration runs nothing where it stands, and an identity
- * function's body is left out. Where the view reads an identity call as its argument, the call has no node of its own.
+ * The statements that cannot run (`WayFacts.cannotRun`), by place, so the view's result needs no translation; each by
+ * where it stands (`statementPlace`), as `unreachable` finds what never runs. A function's declaration runs nothing where
+ * it stands. An identity function's body is left out: the view reads each call of it as the argument, so the graph
+ * never enters the body, called or not.
  */
 export function cannotRunWays(answers: Answers, index: SliceIndex): ReadonlySet<string> {
   const program = answers.program();
@@ -396,12 +397,6 @@ export function cannotRunWays(answers: Answers, index: SliceIndex): ReadonlySet<
     const place = statementPlace(answers, index, statement);
     if (place === null || !program.mayRun(place))
       found.add(placeKey(index.fileOf(statement), statement.span));
-  }
-  for (const expression of index.expressions) {
-    if (expression.kind !== "callExpression") continue;
-    const call = answers.graph.expressionAt(index.site(expression));
-    if (call !== undefined && !program.mayRun(call))
-      found.add(placeKey(index.fileOf(expression), expression.span));
   }
   return found;
 }

@@ -139,14 +139,13 @@ test("the window holds the view in rows as short as the shortest counted, 32 px 
   assert.equal(rows.last, 1000);
 });
 
-test("the player's travel decides the reader: none keeps it, back beyond the latest region reads, into it follows", () => {
+test("the player's travel decides the reader: none keeps it, back reads, down into the latest region follows", () => {
   const { readerAfterMove } = follow;
   // No travel, or less than half a pixel of it, keeps either reader.
   assert.equal(readerAfterMove("following", 1000, 999.75, 1000), "following");
   assert.equal(readerAfterMove("reading", 1000, 1000, 1000), "reading");
-  // Back within the latest region still follows; beyond it reads, also in steps smaller than the region.
-  assert.equal(readerAfterMove("following", 1000, 990, 1000), "following");
-  assert.equal(readerAfterMove("following", 990, 970, 1000), "reading");
+  // Back reads, however little.
+  assert.equal(readerAfterMove("following", 1000, 990, 1000), "reading");
   // Down into the latest region of the landing's range follows, also past that range's end; short of it keeps.
   assert.equal(readerAfterMove("reading", 900, 980, 1000), "following");
   assert.equal(readerAfterMove("reading", 920, 1100, 1000), "following");

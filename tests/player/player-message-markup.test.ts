@@ -12,7 +12,7 @@ test("prepares constrained Playroom runs without input-depth recursion", () => {
   assert.equal(blocks[0]?.kind, "paragraph");
   if (blocks[0]?.kind !== "paragraph") throw new Error("Expected paragraph markup.");
   assert.deepEqual(blocks[0].lines[0]?.pieces, [
-    { text: "x", classes: ["markup-underline"], style: {}, href: null, address: null },
+    { text: "x", classes: ["markup-underline"], style: {}, href: null },
   ]);
   assert.doesNotThrow(() => JSON.stringify(blocks));
 });
@@ -27,40 +27,14 @@ test("combines nested style precedence, safe link targets", () => {
   const groups = blocks[0].lines[0]?.pieces;
   assert.equal(groups?.length, 2);
   assert.deepEqual(groups, [
-    {
-      text: "outer ",
-      classes: [],
-      style: { color: normalizeColor("#112233") },
-      href: null,
-      address: null,
-    },
+    { text: "outer ", classes: [], style: { color: normalizeColor("#112233") }, href: null },
     {
       text: "label",
       classes: [],
       style: { color: normalizeColor("#aabbcc") },
       href: "https://example.com/",
-      address: "https://example.com/",
     },
   ]);
-});
-
-test("a link gives its whole address, but not where its text is that address", () => {
-  const [block] = preparePlayerMessageMarkup(
-    parseMessageMarkup(
-      "[**Watch** this](https://example.com/video?id=1) https://example.com [https://example.com](https://example.org)",
-    ),
-  );
-  if (block?.kind !== "paragraph") throw new Error("Expected paragraph markup.");
-  const links = (block.lines[0]?.pieces ?? []).filter((piece) => piece.href !== null);
-  assert.deepEqual(
-    links.map((piece) => [piece.text, piece.address]),
-    [
-      ["Watch", "https://example.com/video?id=1"],
-      [" this", "https://example.com/video?id=1"],
-      ["https://example.com", null],
-      ["https://example.com", "https://example.org/"],
-    ],
-  );
 });
 
 test("ends each inline style before adjacent plain text and honors nested weight depth", () => {

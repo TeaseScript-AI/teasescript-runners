@@ -21,8 +21,7 @@
 // `<prefix>-*` and its last change "replayed" `<batch>`; every other field stays. It waits for nothing: it prints the
 // `sx-job wait` to run in the background, bound by `--max 55m`, the queue's most for one wait, which a landing replay
 // can take whole (#7079); on NOT ENDED (exit 3) the same wait runs again in a new background command, since one
-// command's waits share those 55 minutes. Run it as a background command itself: with the packages it can take over ten
-// minutes, a foreground command's limit (#8680). `--dry`: submit's and evidence's `--dry`, nothing pushed or recorded.
+// command's waits share those 55 minutes. `--dry`: submit's and evidence's `--dry`, nothing pushed or recorded.
 //
 // `landing-read`: refused (3) while a job of the last submission has not ended. Collects it, and each `--ledger` (a
 // change's own replay, collected again, or its saved `collect --json`) and `--packages-ledger` (`evidence-report`'s)
@@ -35,8 +34,6 @@
 // for the set alone, as the `evidence` command queues both there (#7801): only where that run's evidence report finds
 // its set whole (`setNotRun`). Where the other part cannot be read, or the one given is a saved file, the first line says
 // which part no ledger was read for, and why.
-// Where the batch changes the replay's tools and this checkout has them otherwise, the next line says so and names the
-// batch's checkout to read from: this one's may call records of the batch's form malformed (`otherTools`, #8672).
 // Without `CASES_JSON` it reads the cases file the submission recorded, checked by its digest. The remainder comes
 // first: what no ledger can hold (a changed cases digest, a failed job, a part run short, a run's exceptions,
 // unanswered, uncompared or uncharged sources, sources cut by memory on both sides (#5561), each unparsed one but those
@@ -45,8 +42,7 @@
 // names, by part, class and what differs, one a ledger names under another class, a set source with a part apart in a
 // mode where no ledger has that part apart (`unrecorded`: a plan where each has the questions), each package line no
 // packages ledger names, and each change given no ledger. A source is its part and place (`rowPlace`): identities only,
-// never source text. What differs is the set's `setDifference`, an area's first differing part (`apartIn`); where an
-// answer no ledger holds does, it prints the `apart` command, which shows both trees' (#8680). Of several
+// never source text. What differs is the set's `setDifference`, an area's first differing part (`apartIn`). Of several
 // ledgers, a class names the first in LIST's order whose replay has each source apart at all ("first apart at"): the
 // layer to look at, not a claim that it holds this difference; a source in no ledger has no layer on record. A
 // source `<name>@<n>` no ledger names is held, as a note, by one whose largest size under n of the same generator and
@@ -519,7 +515,6 @@ export async function landingRead({ positional: [folder], options }, given = con
     );
     return 3;
   }
-  const other = otherTools(ctx, replay, folder);
   keepEarlier(folder, replay.prefix);
   // (a failed job of several shards, `bundles.mjs`, as those: each that failed is then named, and rerun alone)
   const areas = `${replay.prefix}-areas`;
@@ -531,15 +526,8 @@ export async function landingRead({ positional: [folder], options }, given = con
       return { id, name, campaign: areas, state: exit === 0 ? "done" : "failed", exit, outcome };
     });
   });
-  const own = (...step) => {
-    try {
-      return reportOf(ctx, ...step);
-    } catch (error) {
-      if (!(error instanceof Usage) || other === undefined) throw error;
-      throw new Usage(`${error.message}\n${other}`);
-    }
-  };
-  const batch = own(
+  const batch = reportOf(
+    ctx,
     "collect",
     `${record.owner}/${replay.prefix}`,
     path.join(folder, "collect.json"),
@@ -547,7 +535,8 @@ export async function landingRead({ positional: [folder], options }, given = con
   const evidence =
     replay.evidence === null
       ? null
-      : own(
+      : reportOf(
+          ctx,
           "evidence-report",
           `${record.owner}/${replay.evidence}`,
           path.join(folder, "evidence-report.json"),
@@ -642,47 +631,11 @@ export async function landingRead({ positional: [folder], options }, given = con
       ? await meantUnparsed(ROOT)
       : new Set(),
   });
-  if (other !== undefined) reading.lines.splice(1, 0, other);
   writeFileSync(path.join(folder, "reading.json"), `${JSON.stringify(reading, null, 1)}\n`);
   const text = `${reading.lines.join("\n")}\n`;
   writeFileSync(path.join(folder, "reading.txt"), text);
   ctx.out.write(text);
   return reading.remainder > 0 ? 1 : 0;
-}
-
-/** The files that read a replay's records: the replay's tools, and what decodes its frames, plans and packages. */
-const RECORD_TOOLS = [
-  "tools/compiler-replay.mjs",
-  "tools/compiler-replay",
-  ":!*.test.mjs",
-  ":!*test-fixtures.mjs",
-  ...["frames", "frame-forms", "coverage", "packages"].map((name) => `tests/families/${name}.mjs`),
-];
-
-/**
- * The line that says which files of the replay's tools the batch of `replay` changes and this checkout has otherwise,
- * with the command that reads `folder` by the batch's own; undefined where there is none, or git cannot tell.
- */
-function otherTools(ctx, replay, folder) {
-  const root = ctx.root ?? ROOT;
-  const names = (...commits) => {
-    const at = ["-C", root, "diff", "--name-only", ...commits, "--", ...RECORD_TOOLS];
-    const ran = ctx.run("git", at);
-    return ran.status === 0 ? ran.stdout.split("\n").filter(Boolean) : [];
-  };
-  const here = new Set(names(replay.batch));
-  const files = names(replay.main, replay.batch).filter((file) => here.has(file));
-  if (files.length === 0) return undefined;
-  const made = replay.checkout !== undefined && existsSync(replay.checkout);
-  const checkout = made
-    ? replay.checkout
-    : path.join(path.dirname(root), `replay-${replay.prefix}`);
-  return (
-    `READ WITH OTHER TOOLS than the batch's, which may call its records malformed: it changes ` +
-    `${files.map((file) => path.basename(file)).join(", ")}. Run this again, with the same options, by the batch's: ` +
-    (made ? "" : `git -C ${root} worktree add --detach ${checkout} ${replay.batch} && `) +
-    `node ${checkout}/tools/compiler-replay.mjs landing-read ${path.resolve(folder)}`
-  );
 }
 
 const key = (part, place) => `${part}\t${place}`;
@@ -1042,14 +995,6 @@ export function readOut({
   ];
   if (reruns.length > 0)
     lines.push("", "Reruns (each failed shard alone, then landing-read again):", ...reruns);
-  // (work and questions alone are no answer: `apart` leaves them out)
-  const answers = ({ what }) => what.some((each) => each !== "work" && each !== "questions");
-  if (unheld.some(answers) || beyond.length > 0)
-    lines.push(
-      "",
-      "What differs in each source, base beside head (a background command, which queues jobs and waits for them):",
-      `CASES_JSON=${replay.cases} node tools/compiler-replay.mjs apart ${replay.prefix} --owner ${owner}`,
-    );
 
   const out = Object.entries(batch.leftOut ?? {}).flatMap(([area, cases]) =>
     cases.map((left) => ({ area, ...left })),

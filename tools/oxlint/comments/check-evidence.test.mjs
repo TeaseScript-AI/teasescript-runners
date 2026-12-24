@@ -138,14 +138,16 @@ test("reads a .vue file's script blocks only, at their lines in the file", () =>
 // oxlint-disable-next-line anti-slop/example
 const first = value;
 </script>
-<script lang="ts" data-x="/* eslint-disable */">/* eslint-disable */</script>
+<script lang="ts">
+/* eslint-disable */
+</script>
 `;
 
   assert.deepEqual(
     checkEvidenceComments("Fixture.vue", sourceText).map(({ line, column }) => ({ line, column })),
     [
       { line: 6, column: 1 },
-      { line: 9, column: 49 },
+      { line: 10, column: 1 },
     ],
   );
 });

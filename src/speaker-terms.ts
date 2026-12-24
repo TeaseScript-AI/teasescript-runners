@@ -278,13 +278,8 @@ export function speakerPropertyValue<T>(
   if (name === "displayName") return displayName();
   const term = GENDER_TERMS.get(name);
   if (term === undefined) return TEXT_FIELD_DEFAULTS.get(name);
-  const at = genderDefault(own("gender"));
-  return at === undefined ? undefined : term[at];
-}
-
-/** Which of a term's two defaults ({@link GENDER_TERMS}) `gender` gives; `undefined` for one that gives none. */
-export function genderDefault(gender: unknown): 0 | 1 | undefined {
-  return gender === "male" ? 0 : gender === "female" ? 1 : undefined;
+  const gender = own("gender");
+  return gender === "male" ? term[0] : gender === "female" ? term[1] : undefined;
 }
 
 /** The fields that give a speaker without a `displayName` of its own the one it reads (V30 §37). */

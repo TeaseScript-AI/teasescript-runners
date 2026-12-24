@@ -17,7 +17,6 @@ import {
   type WorkCounter,
   type WorkLedger,
 } from "./budget.js";
-import { isHandleKind } from "../../handle-members.js";
 import type { Callable, CallSite, FlowLoop, FlowNode, FunctionRegion } from "./flow-graph.js";
 import {
   makeItem,
@@ -386,15 +385,15 @@ function isOwnStore(d: Definition): boolean {
 
 /**
  * Each statement node's own store definition of `storeDefs`, where a statement's check reads its destination: its own
- * store (`isOwnStore`) before a definition its value makes, a kept one before one admission rejected, else the
+ * store (`isOwnStore`) before a definition its value makes, a live one before one admission rejected, else the
  * earliest.
  */
 export function statementStores(
   storeDefs: readonly Definition[],
-  kept: (d: Definition) => boolean,
+  live: (d: Definition) => boolean,
 ): Map<FlowNode, Definition> {
   const stores = new Map<FlowNode, Definition>();
-  for (const takes of [(d: Definition) => isOwnStore(d) && kept(d), isOwnStore, kept, () => true])
+  for (const takes of [(d: Definition) => isOwnStore(d) && live(d), isOwnStore, live, () => true])
     for (const d of storeDefs) if (!stores.has(d.node) && takes(d)) stores.set(d.node, d);
   return stores;
 }
@@ -485,7 +484,7 @@ function noValueSites(
   let end = false;
   for (const exit of program.flow.predecessors(region.void)) {
     program.work.charge("indexSteps");
-    if (!program.liveWay(exit, region.void)) continue;
+    if (!program.live(exit) || program.flow.isDeadEdge(exit, region.void)) continue;
     const statement = exit.statement;
     if (statement?.kind === "returnStatement" && exit.span !== null)
       sites.push({
@@ -569,11 +568,6 @@ export class DefinitionIndex {
   >("DefinitionIndex.candidates");
   /** The stores and adds into places; and the returns, arguments and parameter defaults (`transferDefs`). */
   readonly storeDefs: Definition[] = [];
-  /**
-   * The stores into or below a property of a play's own handle in its blocks (V30 §22): that name's place holds its
-   * kind by itself, so no reader of `storeDefs` may take them for what a variable is given.
-   */
-  readonly ownHandleStores: Definition[] = [];
   readonly transferDefs: Definition[] = [];
   /** A dead call's arguments for written parameters, by the parameter's key: candidates, never definitions. */
   readonly deadArguments = Retained.map<Key, Definition[]>("DefinitionIndex.deadArguments");
@@ -716,11 +710,10 @@ export class DefinitionIndex {
     this.ordinary = ordinary;
     for (const d of this.storeDefs) {
       work.charge("ownerSteps", d.path.length + 1);
-      const owner = program.callableAt(d.node);
+      const owner = program.flow.ownerOf(d.node.region);
       if (
         !program.live(d.node) ||
         owner === null ||
-        program.flow.regions[d.node.region]!.kind === "handler" ||
         owner === this.declaringCallable(d.place) ||
         !ordinary.has(owner)
       )
@@ -877,16 +870,13 @@ export class DefinitionIndex {
       ["element", "elements", "entry"].includes(constraint.how) &&
       projection !== undefined &&
       projection.step.op !== "index";
-    // an add takes effect at its call, in the order the lowering evaluates the arguments; what a read of several fields
-    // gives (`speakerProperties`) stands from the session's start
+    // an add takes effect at its call, in the order the lowering evaluates the arguments
     const node =
-      constraint.how === "start value"
-        ? program.flow.startup.entry
-        : constraint.how === "loop variable"
-          ? (program.flow.loopBindingAt(constraint.site) ?? program.effectNode(constraint.site))
-          : add && projection.node !== null && projection.node.expression?.kind === "callExpression"
-            ? projection.node
-            : program.effectNode(constraint.site);
+      constraint.how === "loop variable"
+        ? (program.flow.loopBindingAt(constraint.site) ?? program.effectNode(constraint.site))
+        : add && projection.node !== null && projection.node.expression?.kind === "callExpression"
+          ? projection.node
+          : program.effectNode(constraint.site);
     // (the definition keeps its path: an add's receiver path made here, or the target's, which `targetRoot` made fresh)
     const path = add
       ? keptSlice(this.program.work, target.path, 0, target.path.length - 1)
@@ -897,7 +887,7 @@ export class DefinitionIndex {
     const d = this.#add(
       {
         kind: add ? "add" : "whole",
-        weak: constraint.among === true || path.includes("element"),
+        weak: path.includes("element"),
         key,
         place: target.root,
         path,
@@ -919,22 +909,8 @@ export class DefinitionIndex {
       },
       cell,
     );
-    if (cell) {
-      const kinds = program.hasOf.get(target.root) ?? [];
-      if (
-        !add &&
-        path.length > 0 &&
-        program.place(target.root).kind.kind === "binding" &&
-        kinds.some(({ type }) => type.kind === "atom" && isHandleKind(type.name))
-      )
-        this.ownHandleStores.push(d);
-      return;
-    }
-    if (
-      constraint.how === "initializer" ||
-      constraint.how === "start value" ||
-      constraint.how === "loop variable"
-    )
+    if (cell) return;
+    if (constraint.how === "initializer" || constraint.how === "loop variable")
       this.declOf.set(target.root, d);
     this.storeDefs.push(d);
     this.#candidate(
@@ -1603,8 +1579,8 @@ export class DefinitionLists {
 
   public constructor(
     readonly index: DefinitionIndex,
-    /** Whether a store takes part: not rejected by admission. One in code that cannot run may take part too. */
-    readonly kept: (d: Definition) => boolean,
+    /** Whether a store takes part: not rejected by admission. */
+    readonly live: (d: Definition) => boolean,
     /**
      * Whether a list `+`'s operand gives the join its elements: not rejected by admission (`joinElements`); by default
      * every operand (#1072 R26: captures nothing).
@@ -1648,7 +1624,7 @@ export class DefinitionLists {
     const work = program.work;
     const list = mine.filter(
       (d) =>
-        this.kept(d.orig ?? d) &&
+        this.live(d.orig ?? d) &&
         !this.index.answeredTransfer(d.orig ?? d) &&
         program.live(d.node) &&
         (d.orig === undefined || this.certain(d.orig)),
@@ -1830,7 +1806,7 @@ export class DefinitionLists {
     for (const below of [key, ...this.index.keysBelow(key)])
       for (const d of this.index.byKey.get(below) ?? []) {
         program.work.charge("eventSteps");
-        if (this.kept(d) && program.live(d.node) && !program.inBlockCode(d.node))
+        if (this.live(d) && program.live(d.node) && !program.inBlockCode(d.node))
           positions.push(program.position(d.node));
       }
     program.work.charge("eventSteps", sortCost(positions.length));

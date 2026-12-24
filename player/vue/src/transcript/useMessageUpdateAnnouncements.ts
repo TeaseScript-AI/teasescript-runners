@@ -1,42 +1,20 @@
 import { nextTick, ref, watch, type Ref } from "vue";
-import { tryOnScopeDispose, useEventListener } from "@vueuse/core";
+import { tryOnScopeDispose } from "@vueuse/core";
 import { MessageUpdateAnnouncer } from "../../../presentation/message-update-announcer.js";
-import type { PlayerTranscriptEntryPresentation } from "../../../presentation/model.js";
-import { newSince, type ReadMark } from "../../../runtime/new-rows.js";
 import type { PlayerSession } from "../../../runtime/runtime-view.js";
-import { nameOf, sameGroup } from "./transcriptPresentation";
 
 /**
- * How long nothing is announced after a key, an edit or the return to a hidden page: at each a screen reader falls
- * silent or says where the player is, and drops what waits. Orca lost what came at the return itself.
- */
-const QUIET_MS = 1_500;
-
-/** What was read of one game: how far, and the visible text of each script message as the player last saw it, by row. */
-interface GameRead {
-  mark: ReadMark | undefined;
-  readonly seen: Map<number, string>;
-}
-
-/** The visible text of a script's message, also one of `player`; `null` for an answer, or once it was removed. */
-function scriptText(entry: PlayerTranscriptEntryPresentation): string | null {
-  return entry.kind === "message" && entry.contentSequence !== undefined && entry.removed !== true
-    ? entry.text
-    : null;
-}
-
-/**
- * The text of the Playroom's status region for the messages that live play brings, changes and removes
- * (docs/ui/playroom-ui/READ-AND-SCROLL-THE-CONVERSATION.md "Message presentation and provenance"). A game shown for the
- * first time speaks nothing of its history, and one that Debug's rewind returns to only what it had not shown yet.
+ * The text of the Playroom's status region for changed messages (docs/ui/playroom-ui/READ-AND-SCROLL-THE-CONVERSATION.md
+ * "Message presentation and provenance"). Only changes that live
+ * play publishes are spoken: a new generation, such as Start, Continue, or a state Debug's rewind shows, begins again
+ * from the messages as they are, and speaks nothing of its history.
  */
 export function useMessageUpdateAnnouncements(player: {
   readonly session: Readonly<Ref<PlayerSession | null>>;
-  readonly rooms: { readonly current: Readonly<Ref<"normal" | "debug">> };
+  readonly generation: Readonly<Ref<number>>;
 }): Readonly<Ref<string>> {
   const text = ref("");
-  // A region that already holds a text says nothing when it gets the same one: it empties first, and takes the text at
-  // the next tick unless another announcement or a reset came in between, which this counts.
+  // Counts announcements, so that only the latest is shown and equal texts are spoken again.
   let spoken = 0;
   const announcer = new MessageUpdateAnnouncer({
     now: () => Date.now(),
@@ -51,78 +29,50 @@ export function useMessageUpdateAnnouncements(player: {
         if (turn === spoken) text.value = message;
       });
     },
-    sameGroup: (heard, row) => sameGroup(player.session.value?.transcriptEntries ?? [], heard, row),
   });
-  const games = new WeakMap<PlayerSession["lineage"], GameRead>();
-  let shown: PlayerSession["lineage"] | null = null;
-
-  function read(session: PlayerSession): GameRead {
-    const known = games.get(session.lineage);
-    if (known !== undefined) return known;
-    const game: GameRead = { mark: undefined, seen: new Map() };
-    session.transcriptEntries.forEach((entry, row) => {
-      const visible = scriptText(entry);
-      if (visible !== null) game.seen.set(row, visible);
-    });
-    games.set(session.lineage, game);
-    return game;
-  }
-
-  function silence() {
-    announcer.reset();
-    spoken += 1;
-    text.value = "";
-  }
+  let generation: number | null = null;
+  let seenEvents = 0;
+  // The visible text of each message as the player last saw it, by the event that created it.
+  let seen = new Map<number, string>();
 
   watch(
     player.session,
     (session) => {
-      if (session === null || session.lineage !== shown) {
-        silence();
-        shown = session?.lineage ?? null;
+      if (session === null || player.generation.value !== generation) {
+        announcer.reset();
+        spoken += 1;
+        text.value = "";
+        generation = player.generation.value;
+        seenEvents = session?.events.length ?? 0;
+        seen = new Map();
+        if (session !== null)
+          for (const [messageId, index] of session.transcriptMessageRows) {
+            const entry = session.transcriptEntries[index]!;
+            if (entry.kind !== "message" || entry.removed !== true) seen.set(messageId, entry.text);
+          }
+        return;
       }
-      if (session === null) return;
-      const game = read(session);
-      const { rows, mark } = newSince(session, game.mark);
-      game.mark = mark;
-      for (const { row, added } of rows) {
-        const entry = session.transcriptEntries[row]!;
-        const speaker = nameOf(session.speakers, entry);
-        const visible = scriptText(entry);
-        const before = game.seen.get(row);
-        if (visible === null) game.seen.delete(row);
-        else game.seen.set(row, visible);
-        if (added) {
-          if (visible !== null) announcer.add(row, speaker, visible);
-        } else if (before !== undefined) announcer.update(row, speaker, before, visible);
+      const { events } = session;
+      for (let index = seenEvents; index < events.length; index += 1) {
+        const event = events[index]!;
+        if (event.kind === "say") seen.set(event.sequence, event.text);
+        else if (event.kind === "messageUpdated" || event.kind === "messageRemoved") {
+          const before = seen.get(event.messageId);
+          if (before === undefined) continue;
+          const text = event.kind === "messageUpdated" ? event.text : null;
+          if (text === null) seen.delete(event.messageId);
+          else seen.set(event.messageId, text);
+          const at = session.transcriptMessageRows.get(event.messageId);
+          const row = at === undefined ? undefined : session.transcriptEntries[at];
+          const speaker =
+            row?.kind === "message" ? session.speakers[row.speakerId]?.name : undefined;
+          announcer.update(event.messageId, speaker ?? "", before, text);
+        }
       }
+      seenEvents = events.length;
     },
     { immediate: true, flush: "sync" },
   );
-  // The debug room goes on with the normal room's session: what still waits was shown there.
-  watch(player.rooms.current, silence, { flush: "sync" });
-
-  // A screen reader passes over what a hidden page says.
-  const hidden = () => document.visibilityState === "hidden";
-  announcer.hold(hidden());
-  useEventListener(document, "visibilitychange", () => {
-    if (!hidden()) announcer.quietUntil(Date.now() + QUIET_MS);
-    announcer.hold(hidden());
-  });
-
-  // Enter and Space answer or go on, and the reply is not to wait; where they write in a field, its edit follows.
-  useEventListener(
-    document,
-    "keydown",
-    ({ key }) =>
-      announcer.quietUntil(
-        key === "Enter" || key === " " ? Number.NEGATIVE_INFINITY : Date.now() + QUIET_MS,
-      ),
-    { capture: true },
-  );
-  useEventListener(document, "input", () => announcer.quietUntil(Date.now() + QUIET_MS), {
-    capture: true,
-  });
   tryOnScopeDispose(() => announcer.reset());
   return text;
 }

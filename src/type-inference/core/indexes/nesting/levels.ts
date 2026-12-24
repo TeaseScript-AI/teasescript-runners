@@ -1,16 +1,25 @@
-import type { PlaceId, TypeTerm } from "../../../graph.js";
+import type { ContractFamily, PlaceId, TypeTerm } from "../../../graph.js";
+import { SPEAKER_NAME_LISTS } from "../../../../speaker-terms.js";
 import { VALUE_KIND_NAMES } from "../../../../values/value-kinds.js";
 import { valueRoute } from "../../contract/value-kinds.js";
-import { conversionKind } from "../../contract/terms.js";
+import { operatorOf } from "../../contract/operations.js";
+import { conversionKind, unitKind } from "../../contract/terms.js";
 import {
+  builtinResult,
+  clockResult,
+  conversionCategory,
   declaredElement,
   declaredMethod,
   declaredProperty,
   declaredResult,
+  interactionCategory,
   kindElement,
+  memberResult,
   methodCategory,
+  shownResult,
+  tagQueryElement,
+  tagQueryPick,
 } from "../../method-categories.js";
-import { givesOf, type OperationConstraint } from "../../operation-rows/gives.js";
 import { OPERATOR_ROWS } from "../../operator-table.js";
 import type { WorkLedger } from "../../budget.js";
 import type { Definition } from "../../definitions.js";
@@ -170,67 +179,24 @@ function operationLevel(c: ValueConstraint, work: WorkLedger): number {
     case "load":
       return c.receiver === null ? 0 : termLevel(c.receiver, work);
     case "operation":
-      return rowLevel(c);
+      return familyLevel(c);
     default:
       return c satisfies never;
   }
 }
 
-/** The level an operation's row brings (`givesOf`). */
-function rowLevel(c: OperationConstraint): number {
-  const row = givesOf(c);
-  switch (row.kind) {
-    case "value":
-      return kindsLevel(row.kinds);
-    case "handle":
-      return kindLevel(row.handle);
-    case "list":
-      return 1 + kindLevel(row.element);
-    case "builtin":
-      return kindLevel(row.result);
-    case "conversion":
-      return kindLevel(conversionKind(row.to.result));
-    case "operator":
-      return kindsLevel(
-        OPERATOR_ROWS.filter(({ operator }) => operator === row.operator).map(
-          ({ result }) => result,
-        ),
-      );
-    // (`askBooleans`' answer: a list of booleans, one level, as a dict of toggles' is; `askForm`'s, an object of scalar
-    // fields, none)
-    case "toggles":
-      return 1;
-    case "form":
-      return c.evidence?.kind === "toggleDict" ? 1 : 0;
-    // (a parse's result is typed where it lands, a written place, or by its default's routes)
-    case "parse":
-    case "options":
-    // (these add no level of their own: what stands below them, such as a regression line's `r2`, is no collection)
-    case "rows":
-    case "weighted or line":
-    case "outside":
-    case "open":
-      return 0;
-    case "method":
-      return methodLevel(row.call.contract.name);
-    default:
-      return row satisfies never;
-  }
-}
-
-function methodLevel(name: string): number {
-  const gives = methodCategory(name)?.gives;
-  switch (gives?.kind) {
-    case "declared":
-      return kindsLevel(declaredResult(name, gives.kinds, "unknown"));
-    // (a copy, a removal and a join bring their operands' levels by their routes, a kind's declared elements among them)
-    case "copy":
-    case "removed":
-    case "joined":
-      return NOTHING;
-    case "filtered":
-    case "notModelled":
-    case undefined:
+/** An operation's declared result by its family, from the table `contractOfOp` reads for it. */
+function familyLevel(c: Extract<ValueConstraint, { readonly kind: "operation" }>): number {
+  const { name } = c.contract;
+  const family: ContractFamily = c.contract.family;
+  switch (family) {
+    case "method": {
+      const category = methodCategory(name);
+      // (a copy and a removal bring the receiver's levels by their routes, a kind's declared elements among them)
+      if (category !== undefined)
+        return category.gives.kind === "declared"
+          ? kindsLevel(declaredResult(name, category.gives.kinds, "unknown"))
+          : NOTHING;
       // (a list of text's element one below it)
       return Math.max(
         kindsLevel(VALUE_KIND_NAMES.flatMap((kind) => declaredMethod(kind, name) ?? [])),
@@ -238,7 +204,72 @@ function methodLevel(name: string): number {
           (kind) => 1 + kindLevel(kind),
         ),
       );
+    }
+    case "member":
+      return kindsLevel(memberResult(name) ?? []);
+    case "operator":
+    case "unary":
+    case "comparison": {
+      const operator = operatorOf(c);
+      return kindsLevel(
+        OPERATOR_ROWS.filter((row) => row.operator === operator).map((row) => row.result),
+      );
+    }
+    case "logic":
+    case "typeTest":
+      return kindLevel("boolean");
+    case "interpolation":
+      return kindLevel("string");
+    case "say":
+      return kindLevel("messageHandle");
+    case "unit":
+    case "angle":
+      return kindLevel(unitKind(family, name));
+    case "range":
+      return kindLevel("range");
+    case "conversion": {
+      const conversion = conversionCategory(name);
+      // (a parse's result is typed where it lands, a written place, or by its default's routes)
+      return conversion?.kind === "converts" ? kindLevel(conversionKind(conversion.result)) : 0;
+    }
+    case "interaction": {
+      const interaction = interactionCategory(name);
+      // (`askBooleans`' answer: a list of booleans, one level, as a dict of toggles' is; `askForm`'s, an object of
+      // scalar fields, none)
+      if (interaction?.kind === "toggles") return 1;
+      if (interaction?.kind === "form" && c.evidence?.kind === "toggleDict") return 1;
+      return interaction?.kind === "asks" ? kindLevel(interaction.result) : 0;
+    }
+    case "clock":
+      return kindsLevel([clockResult(name)]);
+    case "timer":
+    case "media":
+      return kindLevel(family);
+    case "showButton":
+    case "popup":
+    case "camera":
+      return kindsLevel([shownResult(name)]);
+    case "builtin": {
+      const result = builtinResult(name);
+      return result === undefined ? 0 : kindLevel(result);
+    }
+    // a list's element one below it (`tagQueryElement`); a pick's match (`tagQueryPick`); a file's pick, the runtime's
+    case "tagQuery": {
+      const element = tagQueryElement(name);
+      if (element !== undefined) return 1 + kindLevel(element);
+      const picked = tagQueryPick(name);
+      return picked === undefined ? 0 : kindLevel(picked);
+    }
+    // (a name list holds texts, one level; every other person field is text)
+    case "speakerField":
+      return SPEAKER_NAME_LISTS.has(name) ? 1 : 0;
+    // the runtime's answers: unknown below their root
+    case "random":
+    case "numeric":
+    case "listFunction":
+    case "capture":
+      return 0;
     default:
-      return gives satisfies never;
+      return family satisfies never;
   }
 }

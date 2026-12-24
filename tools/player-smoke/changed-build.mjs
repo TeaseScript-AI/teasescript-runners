@@ -36,15 +36,9 @@ export function playroomBuild(assets = ASSETS) {
 /** Whether Debug reads the recordings `build` makes: its commit known and its tree clean (`unambiguous`, as above). */
 export const readsRecordings = (build) => build.commit !== null && build.dirty === false;
 
-/** The status of a run with nothing failed that did not play all it was asked: no pass (0) and no failure (1). */
-export const NOT_PLAYED = 77;
-
-/** What `recordingRefused` found not played in this run, each `<scenario> (<what>)`. */
-export const notPlayed = [];
-
 /**
  * On `build`, which Debug refuses its recordings, presses `press` until `refused` gives the page's refusal (its reason),
- * within `ms`, then prints and keeps (`notPlayed`) that scenario `name` did not play `what`; rejects where `played` finds the recording read.
+ * within `ms`, and prints that scenario `name` did not play `what`; rejects where `played` finds the recording read.
  */
 export async function recordingRefused(name, what, build, { press, refused, played }, ms = 15_000) {
   const deadline = Date.now() + ms;
@@ -55,7 +49,6 @@ export async function recordingRefused(name, what, build, { press, refused, play
       );
     const reason = await refused();
     if (reason !== null) {
-      notPlayed.push(`${name} (${what})`);
       console.log(
         `player-browser-smoke: ${name}: ${what} not played on a locally changed build (commit ${build.commit}, dirty ${build.dirty}), where Debug reads no recording by design (#5998); seen: ${reason}`,
       );

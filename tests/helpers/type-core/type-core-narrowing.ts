@@ -36,7 +36,7 @@ export function narrowingPass(request: CoreAnalysisRequest): CorePass {
   const lists = new DefinitionLists(
     definitions,
     // (#1072 R26: captures nothing)
-    Retained.closure("DefinitionLists.kept", () => true),
+    Retained.closure("DefinitionLists.live", () => true),
   );
   const guards = new GuardIndex(program);
   const parts = {
@@ -59,7 +59,7 @@ export function narrowingPass(request: CoreAnalysisRequest): CorePass {
       program,
       definitions,
       // (#1072 R26: captures nothing)
-      Retained.closure("NestingIndex.kept", () => true),
+      Retained.closure("NestingIndex.live", () => true),
       // (#1072 R26: captures the indexed program)
       Retained.closure("NestingIndex.operands", (value: PlaceId) => operandsOf(program, value)),
     ),

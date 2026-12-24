@@ -361,12 +361,3 @@ reviewer ("Codex r2's B1", "#1422 B1", "the owner's reviewer's F1") is a review 
 | [r4-553](contract.md#r4-553) | contract | A typed parse or a load at any place of an add's argument plans past the reader gate; the add carries its element check at the call. |
 | [r4-556](contract.md#r4-556) | contract | Returns that disagree are V30 §17's error where no argument's type can choose between them; a returned variable gives its decided type. |
 | [r4-562](contract.md#r4-562) | contract | The type checker holds no objects query; a fold through a non-own read asks the place's own record. |
-| [r4-563](admission.md#r4-563) | admission | A cell a `load` gives is checked as any other cell of a literal. |
-| [r4-564](admission.md#r4-564) | admission | A cell of the literal that starts a speaker's custom property is checked where the literal alone shows the property's type. |
-| [r4-558](contract.md#r4-558) | contract | An operand the run checks itself, kept out by a possible `null` alone, gets the use's required check. |
-| [r4-561](contract.md#r4-561) | contract | An empty part of a typed load's or parse's default takes any value where the place's own type there is one kind's. |
-| [r4-565](contract.md#r4-565) | contract | A field that some objects of a default give as `null` and others leave out is not known yet. |
-| [r4-547](contract.md#r4-547) | contract | An add's element settles over several calls where every call that may run gives it one known kind, with no outside data beside it. |
-| [r4-541](contract.md#r4-541) | contract | A store into a shared place whose value a parameter without a written type brings is checked at the store where a call brings outside data. |
-| [r4-554](contract.md#r4-554) | contract | A read of a speaker's built-in field gives the field's type where the analysis names every speaker the receiver may be. |
-| [r4-572](contract.md#r4-572) | contract | A member that a handle never has is a compile error where the receiver holds handles alone. |

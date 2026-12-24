@@ -12,8 +12,8 @@ import { expectedTest } from "../../helpers/expected-play/expected-play.js";
 import { ending, first, moduleText, ownEnding, playModule, program } from "./hand-written.js";
 import type { ProgramTable } from "../../../src/compiler/javascript/places.js";
 
-// A `say` whose text changes a global in place, in generated code written by hand, each play checked against its
-// expected row (recorded once from the interpreter): a failed `say` leaves every global as it was, and one that
+// A `say` whose text or pacing changes a global in place, in generated code written by hand, each play checked against
+// its expected row (recorded once from the interpreter): a failed `say` leaves every global as it was, and one that
 // succeeds keeps the change. Every case also holds `hostOther`, a nested list no `say` touches, which the row holds too.
 
 const test = expectedTest(import.meta.url);
@@ -122,6 +122,10 @@ test("a say that fails leaves a global its text changed as today's", async () =>
     await compared("say hostValue.add(2), hostPacing", "bad", [...ADD, "TSV078"]),
     /^TSR050 /u,
   );
+});
+
+test("a say that fails leaves a global its pacing changed as today's", async () => {
+  failed(await compared("say hostOther, hostValue.add(2)"), /^TS[RV]\d{3} /u);
 });
 
 test("a say that fails leaves a global a call's argument changed as today's", async () => {

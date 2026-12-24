@@ -691,7 +691,7 @@ The technical report, always included, locates the failure without runtime value
 copies saved values, answers, and session text, so it requires all three.
 
 `player/debug/debug-export-file.ts` owns the format and writes the file; no reader is kept (this section's last paragraph). The format is a versioned JSON document (`format: "teasescript-debug-export"`,
-`version: 7`) with the build and its checkpoint, plan, and snapshot revisions; what the host knows of the package
+`version: 6`) with the build and its checkpoint, plan, and snapshot revisions; what the host knows of the package
 (unknown fields are `null`); the incident (code and one-based source location, or a Playroom exception's error name);
 `editedWhileDebugging`, the Debug storage editor's mark (`firstEditSceneTimeMs` and `editCount`, or `null`), which also
 covers edits before the replay anchor, and `rewoundWhileDebugging`, the [rewind](#rewind)'s mark (`restoredSceneTimeMs`
@@ -705,7 +705,7 @@ is on, each with its plain arguments, outcome, emitted event range, resulting
 status, or thrown error name and the status the call started from, the random outcomes chosen during it, and the
 [random draw](runtime/DEBUGGING.md#controlled-randomness) it stands paused at, or `null`. Recorded argument lists omit the plan and snapshot. `observeTime` carries the time and media reports; `completeAction`
 its request; `reportMediaLoad` the medium and report; `pressPermanentButton` the button; `recordContinueCapture` the
-capture, or `{ sleptMs }` after the device slept; and a standalone `resumeRandomDraw` the draw resolution. A call that paused stays one
+capture; and a standalone `resumeRandomDraw` the draw resolution. A call that paused stays one
 record while the Playroom resolves its draws: each resolution adds its events to it, and a chosen one also its outcome;
 calls the engine refuses meanwhile are not recorded; only a resolution of a draw that paused before the
 anchor is a `resumeRandomDraw` call of its own. Replay decides each recorded draw as recorded, every other one

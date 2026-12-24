@@ -11,20 +11,17 @@ export function isTimerDisplay(value: unknown): value is "visible" | "mystery" |
   return value === "visible" || value === "mystery" || value === "hidden";
 }
 
-export const TIMER_DISPLAY_RULE = 'Timer display must be "visible", "mystery", or "hidden"';
-
 export function timerDisplayMessage(shown: string): string {
-  return `${TIMER_DISPLAY_RULE}, but this is ${shown}.`;
+  return `Timer display must be "visible", "mystery", or "hidden", but this is ${shown}.`;
 }
 
 export function isCameraPlacement(value: unknown): value is "window" | "stage" {
   return value === "window" || value === "stage";
 }
 
-export const CAMERA_PLACEMENT_RULE = 'Camera placement must be "window" or "stage"';
-
-export function cameraPlacementMessage(shown: string): string {
-  return `${CAMERA_PLACEMENT_RULE}, but this is ${shown}.`;
+/** `shown` is `null` for a compound assignment, whose result the compiler cannot know but is never a placement. */
+export function cameraPlacementMessage(shown: string | null): string {
+  return `Camera placement must be "window" or "stage"${shown === null ? "" : `, but this is ${shown}`}.`;
 }
 
 export function isMediaVolume(value: unknown): value is number {

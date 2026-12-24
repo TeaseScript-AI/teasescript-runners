@@ -9,13 +9,11 @@
 import { NO_ARGUMENTS, type ArgumentShape } from "./argument-rules.js";
 import type { OwnedDiagnosticCode } from "./diagnostic-codes.js";
 import {
-  CAMERA_PLACEMENT_RULE,
   cameraPlacementMessage,
   isCameraPlacement,
   isMediaVolume,
   isTimerDisplay,
   mediaVolumeMessage,
-  TIMER_DISPLAY_RULE,
   timerDisplayMessage,
 } from "./handle-rules.js";
 import type { SerializableRuntimeValue } from "./values/value-shapes.js";
@@ -59,11 +57,6 @@ export interface HandleDomain {
   readonly known: "text" | "number";
   /** The message for text appended with `+=`, which never gives a value of the domain, when the compiler reports it. */
   readonly appended?: string;
-  /**
-   * Where a value of another type is a value outside the domain too, with the handle's code (V30 §22): what a message
-   * says of the property before it names such a value, and a value of the domain, as code, to use instead of null.
-   */
-  readonly anyType?: { readonly rule: string; readonly otherwise: string };
 }
 
 /**
@@ -76,7 +69,7 @@ export interface HandleProperty {
   readonly nullable?: true;
   /**
    * How a script assigns it, or absent when it is read-only: the type of the value it takes, which the compiler checks
-   * as it checks any place's type, and the runtime, both with `assignedTypeCode` and `assignedTypeMessage`; then a
+   * as it checks any place's type, and the runtime with the message of `assignedTypeMessage`, both as `TSV041`; then a
    * value of that type outside its domain, with the code of the handle (`HandleContract.code`).
    */
   readonly assign?:
@@ -124,8 +117,6 @@ export interface HandleContract {
   readonly noun: string;
   /** What a script that calls a method this kind does not have may do instead, besides its methods. */
   readonly instead?: string;
-  /** Properties V30 gives this kind that are not built: the run refuses them, but the compiler calls none a mistake. */
-  readonly unbuilt?: readonly string[];
   readonly properties: { readonly [name: string]: HandleProperty };
   readonly methods: { readonly [name: string]: HandleMethod };
 }
@@ -155,7 +146,6 @@ export const HANDLE_MEMBERS = {
             message: timerDisplayMessage,
             shows: "choice",
             known: "text",
-            appended: `${TIMER_DISPLAY_RULE}.`,
           },
         },
       },
@@ -247,8 +237,7 @@ export const HANDLE_MEMBERS = {
             message: cameraPlacementMessage,
             shows: "choice",
             known: "text",
-            appended: `${CAMERA_PLACEMENT_RULE}.`,
-            anyType: { rule: CAMERA_PLACEMENT_RULE, otherwise: '"window"' },
+            appended: cameraPlacementMessage(null),
           },
         },
         paced: true,
@@ -274,8 +263,6 @@ export const HANDLE_MEMBERS = {
   permanentButton: {
     code: "TSV043",
     noun: "permanent button",
-    // (V30 §20, #1111)
-    unbuilt: ["disabled"],
     properties: {},
     methods: {
       remove: {
@@ -438,19 +425,6 @@ export function handleMemberMessage(
   return `${noun} property '${name}' cannot be assigned. You can assign ${orList(assignable)}.`;
 }
 
-/** The `anyType` of the property `name` of a kind of handle, where its domain has one. */
-export function anyTypeDomain(kind: HandleKind, name: string): HandleDomain["anyType"] {
-  return handleProperty(kind, name)?.assign?.domain?.anyType;
-}
-
-/** The code of a value of another type than the property `name` of a kind of handle takes. */
-export function assignedTypeCode(
-  kind: HandleKind,
-  name: string,
-): "TSV041" | HandleContract["code"] {
-  return anyTypeDomain(kind, name) === undefined ? "TSV041" : HANDLE_MEMBERS[kind].code;
-}
-
 /** The fix for a value of another type than a handle property takes: a duration, text, or a number. */
 export function assignedTypeFix(type: HandleValueType): string {
   return type === "duration"
@@ -462,8 +436,8 @@ export function assignedTypeFix(type: HandleValueType): string {
 
 /**
  * That a value, described as `given`, is not of the type that the property `name` of a kind of handle takes, assigned
- * through `receiver` as written, such as `t`, or `null`. The compiler says it of the place as of any other, with this
- * fix where it knows no better one.
+ * through `receiver` as written, such as `t`, or `null`. The compiler says it of the place as of any other (`TSV041`),
+ * with this fix where it knows no better one.
  */
 export function assignedTypeMessage(
   kind: HandleKind,
@@ -471,8 +445,7 @@ export function assignedTypeMessage(
   given: string,
   receiver: string | null,
 ): string {
-  const { type, domain } = handleProperty(kind, name)!.assign!;
-  if (domain?.anyType !== undefined) return domain.message(given);
+  const type = handleProperty(kind, name)!.assign!.type;
   return `'${receiver ?? "this object"}.${name}' holds ${VALUE_KINDS[type].description}, so it cannot be set to ${given}.${assignedTypeFix(type)}`;
 }
 

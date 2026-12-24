@@ -24,7 +24,7 @@ test("a variable that starts as null takes the type of its first non-null value 
     [
       "error",
       "TSV041",
-      "'best', declared on line 1, holds text (string) or null since line 2, so it cannot take a whole number (integer). To show '5' as text, write '\"${5}\"'.",
+      "'best' holds text (string) or null since line 2, so it cannot take a whole number (integer). To show '5' as text, write '\"${5}\"'.",
       "5",
     ],
   ]);
@@ -172,7 +172,7 @@ test("an empty list or set takes its element type from the first element, and nu
   assert.deepEqual(mismatches('let items = []\nitems.add(1)\nitems.add("x")\nexit'), [
     [
       "TSV041",
-      "'items', declared on line 1, holds whole numbers (integer[]) since line 2, so it cannot contain text (string). To allow both, declare it as 'let items: (integer | string)[] = []'.",
+      "'items' holds whole numbers (integer[]) since line 2, so it cannot contain text (string). To allow both, declare it as 'let items: (integer | string)[] = []'.",
       '"x"',
     ],
   ]);
@@ -270,17 +270,17 @@ test("stores of a missing property on an object and its copy are each a compile 
 test("a speaker's custom property keeps the type of its first value (V30 §37)", () => {
   assert.deepEqual(
     mismatches(
-      'speaker vera {\n    level: 0\n    mood: "calm"\n}\nvera.level = "high"\nvera.mood = 5\nexit',
+      'speaker vera { level: 0 }\nvera.level = "high"\nvera.mood = "calm"\nvera.mood = 5\nexit',
     ),
     [
       [
         "TSV041",
-        "'vera.level' holds a whole number (integer) since line 2, so it cannot take text (string). Use a separate property for a value of another type.",
+        "'vera.level' holds a whole number (integer) since line 1, so it cannot be set to text (string). Use a separate property for a value of another type.",
         '"high"',
       ],
       [
         "TSV041",
-        "'vera.mood' holds text (string) since line 3, so it cannot take a whole number (integer). To show '5' as text, write '\"${5}\"'.",
+        "'vera.mood' holds text (string) since line 3, so it cannot be set to a whole number (integer). To show it as text, write \"${5}\".",
         "5",
       ],
     ],
@@ -304,6 +304,7 @@ test("nested and compound speaker stores keep the declared types", () => {
         'vera.scores["a"] = "x"',
         'vera.level += "x"',
         "vera.level = b",
+        "let shown: string = vera.level",
         "exit",
       ].join("\n"),
     ),
@@ -312,8 +313,9 @@ test("nested and compound speaker stores keep the declared types", () => {
       ["TSV041", '"x"'],
       ["TSV041", '"x"'],
       ["TSV041", '"x"'],
-      ["TSV043", 'vera.level += "x"'],
+      ["TSV041", '"x"'],
       ["TSV041", "b"],
+      ["TSV041", "vera.level"],
     ],
   );
 });
@@ -343,7 +345,7 @@ test("a store through a speaker parameter leaves unrelated properties typed", ()
       [
         "speaker vera {",
         "    level: 0",
-        '    mood: ""',
+        "    mood: 0",
         "}",
         "function calm(s: speaker) {",
         '    s.mood = "calm"',
@@ -373,17 +375,17 @@ test("reading a custom property that no declaration or assignment gives a speake
     [
       [
         "TSV043",
-        "Speaker 'vera' has no property 'mood'. Its only custom property is 'level'. Give 'mood' a start value in the 'global speaker vera' block.",
+        "Speaker 'vera' has no property 'mood'. Its only custom property is 'level'. Give 'mood' a start value in the 'global speaker vera' block, or assign it before this line.",
         "mood",
       ],
       [
         "TSV043",
-        "Speaker 'vera' has no property 'score'. Its only custom property is 'level'. Give 'score' a start value in the 'global speaker vera' block.",
+        "Speaker 'vera' has no property 'score'. Its only custom property is 'level'. Give 'score' a start value in the 'global speaker vera' block, or assign it before this line.",
         "score",
       ],
       [
         "TSV043",
-        "Speaker 'vera' has no property 'items'. Its only custom property is 'level'. Give 'items' a start value in the 'global speaker vera' block.",
+        "Speaker 'vera' has no property 'items'. Its only custom property is 'level'. Give 'items' a start value in the 'global speaker vera' block, or assign it before this line.",
         "items",
       ],
       [
@@ -404,8 +406,18 @@ test("a speaker without custom properties cannot supply mood", () => {
   assert.deepEqual(mismatches("speaker vera {}\nsay vera.mood\nexit"), [
     [
       "TSV043",
-      "Speaker 'vera' has no custom properties, so it has no 'mood'. Give 'mood' a start value in the 'global speaker vera' block.",
+      "Speaker 'vera' has no custom properties, so it has no 'mood'. Give 'mood' a start value in the 'global speaker vera' block, or assign it before this line.",
       "mood",
+    ],
+  ]);
+});
+
+test("a misspelled property names the property stored through a speaker alias", () => {
+  assert.deepEqual(mismatches("speaker vera {}\nlet s = vera\ns.mood = 1\nsay vera.mod\nexit"), [
+    [
+      "TSV043",
+      "Speaker 'vera' has no property 'mod'. Its only custom property is 'mood'. Did you mean 'mood'?",
+      "mod",
     ],
   ]);
 });
@@ -432,7 +444,7 @@ test("a reference to speaker in a block or say uses that speaker’s properties"
 
 test("no speaker supplies mood through a parameter, alias, list or default speaker", () => {
   const none =
-    "No speaker has a property 'mood'. The custom property of speakers is 'level'. Give 'mood' a start value in a 'global speaker' block.";
+    "No speaker has a property 'mood'. The custom property of speakers is 'level'. Give 'mood' a start value in a 'global speaker' block, or assign it before this line.";
   assert.deepEqual(
     mismatches(
       [
@@ -463,7 +475,7 @@ const speakerFiles = (read: string) =>
     { path: "main.tease", source: `calm()\nsay ${read}\nexit` },
     {
       path: "people.tease",
-      source: 'speaker vera { mood: "" }\nglobal function calm {\n    vera.mood = "calm"\n}',
+      source: 'speaker vera {}\nglobal function calm {\n    vera.mood = "calm"\n}',
     },
   ]);
 
@@ -484,9 +496,38 @@ test("a global function can set a speaker property before another file reads it"
   );
 });
 
-test("reading a speaker term supplied by gender produces a plan", () => {
-  // V30 §37 gives a speaker of this gender the term, as text.
-  compileValidPlan('speaker vera { gender: "female" }\nsay vera.heShe\nexit');
+test("a speaker's custom property that some store may give it is read when the script runs", () => {
+  assert.deepEqual(
+    sayTexts(
+      [
+        "speaker vera {}",
+        'speaker anna { mood: "calm" }',
+        "function later {",
+        '    vera.mood = "later"',
+        "}",
+        "function name(s: speaker, x) {",
+        '    s.nick = "nick"',
+        '    x.pet = "pet"',
+        "}",
+        "function show(s: speaker) {",
+        "    say s.mood",
+        "}",
+        "later()",
+        "name(vera, vera)",
+        "let holder = { s: vera }",
+        'holder.s.tag = "tag"',
+        'say "${vera.mood} ${vera.nick} ${vera.pet} ${vera.tag}"',
+        "show(anna)",
+        "exit",
+      ].join("\n"),
+    ),
+    ["later nick pet tag", "calm"],
+  );
+});
+
+test("reading a speaker term supplied by gender warns and produces a plan", () => {
+  // V30 §37 gives every speaker this term. Its value is checked when the script runs.
+  compileValidPlan('speaker vera { gender: "female" }\nsay vera.heShe\nexit', {}, ["TSV043"]);
 });
 
 test("a first null makes a place optional", () => {

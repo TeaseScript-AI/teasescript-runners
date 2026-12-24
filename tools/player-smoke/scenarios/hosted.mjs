@@ -387,9 +387,6 @@ export async function hostedPlayroomScenario(cdp) {
       "auto",
       "The hallway lost the browser's pull to refresh",
     );
-    // The browser goes back to the hallway magnified as it was left there; `physicalClickOn` presses by the page at its
-    // own size (#8745).
-    await cdp.call("Emulation.setPageScaleFactor", { pageScaleFactor: 1 });
     frame = await enter(cdp, "continue");
     await waitInFrame(
       cdp,
@@ -571,45 +568,6 @@ export async function hostedPlayroomScenario(cdp) {
     frame = await playroomFrame(cdp);
     await waitInFrame(cdp, frame, `document.body.textContent.includes('This is visit 2.')`);
   });
-  // On an origin of its own, with nothing kept.
-  await withHostedServer(async (parent) => {
-    await backCase(cdp, parent);
-  });
-}
-
-/**
- * One Back leaves the room and one more the page, though the page was loaded again in the room or Forward pressed in the
- * hallway, and Forward reaches a page opened after the room (#8595).
- */
-async function backCase(cdp, parent) {
-  const at = {
-    hallway: `!document.querySelector('iframe') && !!document.querySelector('${HALLWAY("continue")}')`,
-    before: `location.href === 'about:blank'`,
-    onward: `location.pathname === '/onward'`,
-  };
-  const go = async (step, shows) => {
-    await evaluate(cdp, `setTimeout(() => history.${step}())`);
-    // A step between two entries that both show the hallway changes nothing to wait for.
-    await delay(500);
-    await waitFor(cdp, at[shows], 8_000, `The browser's ${step} did not show: ${shows}`);
-  };
-  await cdp.call("Page.navigate", { url: "about:blank" });
-  await navigate(cdp, `${parent}/?package=kept-session`);
-  await startKept(cdp);
-  await cdp.call("Page.reload");
-  await enter(cdp, "continue");
-  await go("back", "hallway");
-  await go("forward", "hallway");
-  await go("back", "before");
-
-  await go("forward", "hallway");
-  await enter(cdp, "continue");
-  await cdp.call("Page.navigate", { url: `${parent}/onward` });
-  await waitFor(cdp, at.onward, 8_000, "The later page did not open");
-  await go("back", "hallway");
-  await go("forward", "onward");
-  await go("back", "hallway");
-  await go("back", "before");
 }
 
 /**

@@ -57,12 +57,10 @@ const CASES: Readonly<Record<string, readonly [string, readonly string[]]>> = {
     `function note: integer {\n  say "from note", instant\n  return 7\n}\nfunction bounds {\n  return 2..=5\n}\nwait (bounds()) ms\nsay "\${note()}", (randomInteger(2..=5)) ms\nexit`,
     ["wait@8", "say@9"],
   ],
-  // The store of a new timer into a field of that name ends no round, and its block is due before it (#8388).
-  "a timer's round its remaining's write can draw, after the reference's preparation, and none at a new timer's store":
-    [
-      `let o = { remaining: timer async 1 s }\no.remaining = timer async 0 s { say "block", instant }\nlet t = timer(duration: (2..=5) ms, repeat: true, async: true)\nt.remaining = 0 ms\nwait 1 s\nexit`,
-      ["assign@4"],
-    ],
+  "a timer's round its remaining's write can draw, after the reference's preparation": [
+    `let t = timer(duration: (2..=5) ms, repeat: true, async: true)\nt.remaining = 0 ms\nwait 1 s\nexit`,
+    ["assign@2"],
+  ],
   "a timer's pause in a later instruction, which can end a round that is due": [
     `${ID}\nlet t = timer async 11 s { say "finished", instant }\nlet n = [id(1), [t.pause()].length]\nsay "\${n[1]}", instant\nexit`,
     ["declareBinding@3"],
