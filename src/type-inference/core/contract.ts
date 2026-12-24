@@ -153,16 +153,15 @@ export {
   emptyAt,
   heldReference,
   hostAt,
-  importItems,
   ingressNull,
   MEMBER_KINDS,
-  mediaItems,
-  handlePropertyKind,
+  isPlain,
+  plainItems,
+  HELD,
   ONLY_NULL,
   OPAQUE_MEMBER,
   OWN_SELECTION,
   passedDefault,
-  personFieldItems,
   propertyOnly,
   REFERENCE,
   selectedFallback,
@@ -191,7 +190,8 @@ export type {
   ValueClass,
   WrapperHop,
 } from "./contract/model.js";
-export { operatorOf, plusElements } from "./contract/operations.js";
+export { plusElements } from "./contract/operations.js";
+export { operatorOf } from "./operation-rows/gives.js";
 export {
   annotationTags,
   conversionKind,

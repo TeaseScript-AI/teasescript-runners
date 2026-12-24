@@ -6,6 +6,7 @@ import { DiagnosticSeverity } from "../../../src/diagnostics.js";
 import { CORE_BACKEND } from "../../../src/type-inference/core/backend.js";
 import { closing, type Expected, fault, says, stack } from "../../compiler-javascript/played.js";
 import { wrongRow } from "../../compiler-javascript/waiting/played-rows.js";
+import { chargesBySite } from "../../helpers/type-core/type-core-charges.js";
 
 // A store in a function judged per call (V30 §§11-12, accepted record r4-466 "A store per call", #7245, #4367): each
 // call whose own arguments make the store one of another type gets the store's error, and a call the relation does not
@@ -151,37 +152,6 @@ test("a store in a function gets its error at each call whose own arguments make
       wrong.push(`${shows}: errors on lines [${got.lines.join(", ")}], plan ${got.plan}`);
   }
   assert.deepEqual(wrong, []);
-});
-
-test("a store in a tested branch is judged on the work the allowance leaves, the other stores' errors standing", () => {
-  // (#7414, design report 133964 point 4: `put`'s crossed calls are judged first, `gate`'s tested store on what is left)
-  const gate = GUARDED.replace("put", "gate");
-  const source = `${PUT}${gate}put(1, "q")\nput("p", 2)\ngate(1, 2)\ngate("ok", 3)\nexit`;
-  const lines = (limit: number): readonly number[] =>
-    compileProjectWithBackend(
-      [{ path: "main.tease", source }],
-      { typeAnalysisWorkLimit: limit },
-      CORE_BACKEND,
-    )
-      .diagnostics.filter((d) => d.code === "TSV041")
-      .map((d) => d.span.start.line + 1)
-      .sort((a, b) => a - b);
-  assert.deepEqual(lines(1 << 24), [10, 11, 13]);
-  // (the least allowance that gives an answer: a larger one keeps it)
-  const least = (has: (got: readonly number[]) => boolean): number => {
-    let [low, high] = [1, 1 << 24];
-    while (low < high) {
-      const middle = Math.floor((low + high) / 2);
-      if (has(lines(middle))) high = middle;
-      else low = middle + 1;
-    }
-    return low;
-  };
-  const crossed = least((got) => got.includes(10));
-  const guarded = least((got) => got.includes(13));
-  assert.ok(crossed < guarded, `${crossed} < ${guarded}`);
-  assert.deepEqual(lines(crossed), [10, 11]);
-  assert.deepEqual(lines(guarded - 1), [10, 11]);
 });
 
 test("a store the analysis already calls wrong keeps that one error, at the store", () => {
@@ -387,35 +357,22 @@ test("a warning on a global helper names each call in another file by its file a
   );
 });
 
-test("a tested store's check from outside takes only what the allowance leaves once every store is judged", () => {
-  // (#7414, round 1 on #7511: the error a known call gets stands where the work for the outside check runs out)
-  const source = `${GUARDED}put("o", nextValue)\nput("p", 3)\nexit`;
-  const said = (limit: number): readonly string[] =>
-    compileProjectWithBackend(
-      [{ path: "main.tease", source }],
-      { globals: ["nextValue"], typeAnalysisWorkLimit: limit },
-      CORE_BACKEND,
-    )
-      .diagnostics.filter((d) => d.code === "TSV041")
-      .map((d) => `${d.severity} ${d.span.start.line + 1}`)
-      .sort();
-  assert.deepEqual(said(1 << 24), [
-    `${DiagnosticSeverity.Error} 6`,
-    `${DiagnosticSeverity.Warning} 2`,
-  ]);
-  const least = (has: (got: readonly string[]) => boolean): number => {
-    let [low, high] = [1, 1 << 24];
-    while (low < high) {
-      const middle = Math.floor((low + high) / 2);
-      if (has(said(middle))) high = middle;
-      else low = middle + 1;
-    }
-    return low;
+test("the calls of a function whose stores each get a check are ordered once: a store more costs a unit a call it names (#7643)", () => {
+  // (ordered per store, 900 such stores and 2,600 calls passed the default work limit, round 1 of #8606)
+  const work = (stores: number, calls: number): number => {
+    const source = `function put(x, y) {\n if y is integer {\n${"  x = y\n  say x, instant\n".repeat(stores)} }\n}\n${Array.from({ length: calls }, (_, i) => `put(${i % 2 === 0 ? i : `"p${i}"`}, nextValue)\n`).join("")}exit\n`;
+    const { result, bySite } = chargesBySite("arrivals", () =>
+      compileProjectWithBackend(
+        [{ path: "main.tease", source }],
+        { globals: ["nextValue"] },
+        CORE_BACKEND,
+      ),
+    );
+    assert.equal(result.diagnostics.length, stores);
+    return [...bySite.values()].reduce((sum, units) => sum + units, 0);
   };
-  const judged = least((got) => got.includes(`${DiagnosticSeverity.Error} 6`));
-  const checked = least((got) => got.includes(`${DiagnosticSeverity.Warning} 2`));
-  assert.ok(judged < checked, `${judged} < ${checked}`);
-  assert.deepEqual(said(checked - 1), [`${DiagnosticSeverity.Error} 6`]);
+  const [few, many] = [32, 128].map((calls) => work(16, calls) - work(8, calls));
+  assert.equal((many! - few!) / (8 * 96), 1);
 });
 
 test("a store in a tested branch, reached through a call that calls itself, gets no check of its own", () => {

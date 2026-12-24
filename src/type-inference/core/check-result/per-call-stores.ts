@@ -13,13 +13,12 @@ import { type ChosenCheck, NO_CORE_CHECKS, type TypeAnalysisOutcome } from "../.
 import type { FunctionId, PlaceId } from "../../graph.js";
 import { fits } from "../admission/kinds.js";
 import type { Answers } from "../answers.js";
-import { CapReached } from "../budget.js";
 import { each, some, sorted } from "../charged-iteration.js";
 import type { IdentityView } from "../identity-view.js";
 import { arrivalsOf, type Arrivals, type Reaching } from "../invocations/arrivals.js";
 import { type ItemTag, marksSeveralCalls, REASON } from "../items.js";
 import { perCallStoreError } from "../messages/errors.js";
-import { chosenCheckWarning, testedStoreWarning } from "../messages/warnings.js";
+import { type CallLine, chosenCheckWarning, testedStoreWarning } from "../messages/warnings.js";
 import { bareOf, factOf, type FactKind, isKind } from "../region/producers.js";
 import { untypedParameter } from "../slice-answers.js";
 import { flowNodeAt, type SliceIndex } from "./slice-index.js";
@@ -140,6 +139,7 @@ export function perCallStores(
   const checks: Checks = {
     chosen: new Map(core.chosenChecks ?? []),
     cells: core.cellChecks ?? new Map(),
+    calls: new Map(),
   };
   const said = new Set<string>();
   // (the arguments' source types and the errors there already, made once, when a store is first judged)
@@ -155,27 +155,15 @@ export function perCallStores(
     const site = program.place(value).site;
     return site === null ? undefined : ix.findExpressionAt(site);
   };
-  const settled = (diagnostics: Diagnostic[][], checked: Checks | null): TypeAnalysisOutcome => ({
-    ...outcome,
-    checked: {
-      ...outcome.checked,
-      diagnostics,
-      ...(checked !== null ? { coreChecks: { ...core, chosenChecks: checked.chosen } } : {}),
-    },
-  });
-  /**
-   * Judges each of `judged` by `reaching` into `diagnostics` and `checks`: `added`, whether it added an error or a
-   * check, and `checked`, whether it added a check.
-   */
+  const diagnostics = outcome.checked.diagnostics.map((list) => [...list]);
+  let added = false;
+  let checked = false;
+  /** Judges each of `judged` by `reaching` into `diagnostics` and `checks`. */
   const judgeAll = (
     judged: readonly Judged[],
     reaching: (fn: FunctionId, needed: readonly PlaceId[]) => Reaching<KnownFact>,
-    diagnostics: Diagnostic[][],
-    checks: Checks,
-  ): { readonly added: boolean; readonly checked: boolean } => {
+  ): void => {
     const { covered } = prepare();
-    let added = false;
-    let checked = false;
     for (const store of each(work, STEPS, judged)) {
       const storeFile = ix.fileOf(store.statement);
       const value = view.sourceOf(store.statement.value);
@@ -258,67 +246,41 @@ export function perCallStores(
         checked = true;
       }
     }
-    return { added, checked };
   };
-  // (the stores outside a tested branch, with the work and the answer they had before #7414)
-  const diagnostics = outcome.checked.diagnostics.map((list) => [...list]);
-  let first = outcome;
-  let checked = false;
+  // (the stores outside a tested branch)
   if (stores.length > 0) {
     const { sourceKind } = prepare();
     const reaching = arrivals.reacher<Kind>((value) => {
       const expression = argument(value);
       return expression === undefined ? null : withLists(work, expression, sourceKind);
     });
-    const judged = judgeAll(stores, reaching, diagnostics, checks);
-    checked = judged.checked;
-    if (judged.added) first = settled(diagnostics, checked ? checks : null);
+    judgeAll(stores, reaching);
   }
-  // (#7414: the stores of a tested branch, on what the allowance leaves once the others are judged; where that does not
-  // suffice, the others' outcome stands whole, design report 133964 point 4)
+  // (#7414: the stores of a tested branch)
   const guarded: Judged[] = [];
-  let second = first;
-  let secondDiagnostics = diagnostics;
-  let secondChecks = checks;
-  let secondChecked = checked;
-  try {
-    walk((fn, fnLine, statement, lets, before) => {
-      if (statement.kind !== "ifStatement") return;
-      const tested = testedBy(a, ix, arrivals, fn, statement, lets, before);
-      if (tested === null) return;
-      // (the stores of its own branch, in order while each runs once the one before it has)
-      for (const inner of each(work, STEPS, statement.thenBlock.statements)) {
-        if (inner.kind === "assignmentStatement") {
-          const judged = judgedStore(a, ix, arrivals, fn, lets, inner, fnLine, tested);
-          if (judged !== null) guarded.push(judged);
-        }
-        if (!arrivals.straight(inner)) break;
+  walk((fn, fnLine, statement, lets, before) => {
+    if (statement.kind !== "ifStatement") return;
+    const tested = testedBy(a, ix, arrivals, fn, statement, lets, before);
+    if (tested === null) return;
+    // (the stores of its own branch, in order while each runs once the one before it has)
+    for (const inner of each(work, STEPS, statement.thenBlock.statements)) {
+      if (inner.kind === "assignmentStatement") {
+        const judged = judgedStore(a, ix, arrivals, fn, lets, inner, fnLine, tested);
+        if (judged !== null) guarded.push(judged);
       }
-    });
-    if (guarded.length === 0) return first;
-    const { sourceKind } = prepare();
-    const reaching = arrivals.reacher<KnownFact>((value) => {
-      const expression = argument(value);
-      return expression === undefined ? null : scalarOf(a, expression, sourceKind);
-    });
-    // (copies, so that a cap leaves the others' outcome as it was)
-    const all = diagnostics.map((list) => [...list]);
-    const more: Checks = { chosen: new Map(checks.chosen), cells: checks.cells };
-    const judged = judgeAll(guarded, reaching, all, more);
-    if (judged.added) {
-      secondChecked = checked || judged.checked;
-      second = settled(all, secondChecked ? more : null);
-      secondDiagnostics = all;
-      secondChecks = more;
+      if (!arrivals.straight(inner)) break;
     }
-  } catch (error) {
-    if (!(error instanceof CapReached)) throw error;
-    return first;
-  }
-  // (#7414: the check of a tested store a call feeds from outside data alone, on what the allowance leaves once every
-  // store is judged; where that does not suffice, those judgements stand whole)
-  try {
+  });
+  if (guarded.length > 0) {
     const { sourceKind, covered } = prepare();
+    judgeAll(
+      guarded,
+      arrivals.reacher<KnownFact>((value) => {
+        const expression = argument(value);
+        return expression === undefined ? null : scalarOf(a, expression, sourceKind);
+      }),
+    );
+    // (#7414: the check of a tested store a call feeds from outside data alone)
     const reaching = arrivals.reacher<Fact>((value) => {
       const expression = argument(value);
       if (expression === undefined) return null;
@@ -326,9 +288,6 @@ export function perCallStores(
         scalarOf(a, expression, sourceKind) ?? (outsideValue(a, ix, expression) ? "outside" : null)
       );
     });
-    const all = secondDiagnostics.map((list) => [...list]);
-    const more: Checks = { chosen: new Map(secondChecks.chosen), cells: secondChecks.cells };
-    let added = false;
     for (const store of each(work, STEPS, guarded)) {
       const storeFile = ix.fileOf(store.statement);
       if (covered(storeFile, view.sourceOf(store.statement.value).span)) continue;
@@ -340,20 +299,59 @@ export function perCallStores(
         reaching(store.fn, neededOf(store)).arrived,
         (arrived) => arrived.facts.get(source) === "outside",
       );
-      if (fed && chainCheck(a, view, arrivals, store, storeFile, all[storeFile]!, more))
+      if (fed && chainCheck(a, view, arrivals, store, storeFile, diagnostics[storeFile]!, checks)) {
         added = true;
+        checked = true;
+      }
     }
-    return added ? settled(all, more) : second;
-  } catch (error) {
-    if (!(error instanceof CapReached)) throw error;
-    return second;
   }
+  if (!added) return outcome;
+  return {
+    ...outcome,
+    checked: {
+      ...outcome.checked,
+      diagnostics,
+      ...(checked ? { coreChecks: { ...core, chosenChecks: checks.chosen } } : {}),
+    },
+  };
 }
 
-/** The chosen checks a chain's stores add to the outcome's, by store, and the cells' checks it has, by value. */
+/**
+ * The chosen checks a chain's stores add to the outcome's, by store, the cells' checks it has, by value, and each
+ * function's calls as its stores' warnings name them (`callLines`), made once for them all.
+ */
 interface Checks {
   readonly chosen: Map<AssignmentStatement, ChosenCheck>;
   readonly cells: ReadonlyMap<Expression, unknown>;
+  readonly calls: Map<FunctionId, readonly CallLine[]>;
+}
+
+/** Each call of `fn` once by its file and line: those in `file`, its own, first, then the others by file, in line order. */
+function callLines(
+  a: Answers,
+  view: IdentityView,
+  arrivals: Arrivals,
+  fn: FunctionId,
+  file: number,
+): readonly CallLine[] {
+  const { work } = a;
+  const sites = new Map<string, { readonly file: number; readonly line: number }>();
+  for (const call of each(work, STEPS, arrivals.callsOf(fn))) {
+    const at = a.program().syntaxAt(call.site.call.site);
+    if (at === null) continue;
+    const site = { file: call.site.call.site.file, line: view.sourceOf(at).span.start.line + 1 };
+    sites.set(`${site.file}:${site.line}`, site);
+  }
+  const rank = (at: number): number => (at === file ? -1 : at);
+  return sorted(
+    work,
+    STEPS,
+    [...sites.values()],
+    (x, y) => rank(x.file) - rank(y.file) || x.line - y.line,
+  ).map(({ file: at, line }) => ({
+    line,
+    path: at === file ? null : view.request.files[at]!.path,
+  }));
 }
 
 /**
@@ -398,27 +396,14 @@ function chainCheck(
     )
   )
     return false;
-  // (each call once by its file and line: the store's file first, then the others by number, each in line order)
-  const sites = new Map<string, { readonly file: number; readonly line: number }>();
-  for (const call of each(work, STEPS, arrivals.callsOf(store.fn))) {
-    const at = program.syntaxAt(call.site.call.site);
-    if (at === null) continue;
-    const site = { file: call.site.call.site.file, line: view.sourceOf(at).span.start.line + 1 };
-    sites.set(`${site.file}:${site.line}`, site);
-  }
   const kind = program.place(store.named.place).kind;
   const name = kind.kind === "binding" || kind.kind === "parameter" ? kind.name : store.place;
   checks.chosen.set(source, { kinds: families, place: `'${name}'` });
-  const rank = (at: number): number => (at === file ? -1 : at);
-  const calls = sorted(
-    work,
-    STEPS,
-    [...sites.values()],
-    (x, y) => rank(x.file) - rank(y.file) || x.line - y.line,
-  ).map(({ file: at, line }) => ({
-    line,
-    path: at === file ? null : view.request.files[at]!.path,
-  }));
+  let calls = checks.calls.get(store.fn);
+  if (calls === undefined)
+    checks.calls.set(store.fn, (calls = callLines(a, view, arrivals, store.fn, file)));
+  // (the warning's text names each)
+  work.charge(STEPS, calls.length);
   const defaulted = program.parameterDefaults.has(store.deciding);
   diagnostics.push(
     createDiagnostic(

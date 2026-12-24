@@ -1,7 +1,7 @@
 import type { Expression, PropertyAccessExpression } from "../../ast.js";
 import type { Constraint, PlaceId, SourceSite } from "../graph.js";
 import type { Consumers } from "./consumers.js";
-import { operatorOf } from "./contract/operations.js";
+import { operatorOf } from "./operation-rows/gives.js";
 import { type Key, keptKey, keyOf } from "./definitions.js";
 import type { FlowNode } from "./flow-graph.js";
 import { OPERATOR_ROWS } from "./operator-table.js";
@@ -399,6 +399,7 @@ export class OwnedInput implements AnalysisInput {
   readonly dom: AnalysisInput["dom"];
   readonly work: AnalysisInput["work"];
   readonly outsideParts: AnalysisInput["outsideParts"];
+  readonly nullParts: AnalysisInput["nullParts"];
   readonly scope: AnalysisInput["scope"];
   readonly identity: AnalysisInput["identity"];
   readonly ownPlaces: AnalysisInput["ownPlaces"];
@@ -431,6 +432,7 @@ export class OwnedInput implements AnalysisInput {
     this.dom = root.dom;
     this.work = root.work;
     this.outsideParts = root.outsideParts;
+    this.nullParts = root.nullParts;
     this.scope = root.scope;
     this.identity = root.identity;
     this.ownPlaces = root.ownPlaces;

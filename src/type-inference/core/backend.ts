@@ -14,7 +14,7 @@ import {
 } from "../backend.js";
 import type { FunctionSignature, SourceSite } from "../graph.js";
 import { analyseCore, type Answers, type OccurrenceAnswer } from "./answers.js";
-import { BudgetExhausted, CapReached, type Debit, type WorkLedger } from "./budget.js";
+import { BudgetExhausted, type Debit, type WorkLedger } from "./budget.js";
 import type { LiftedAdds } from "./check-result/insertions.js";
 import {
   asked,
@@ -57,6 +57,7 @@ import {
   type CoreAnalysisRequest,
   type CoreFile,
   type CoreProgram,
+  type LaterAnalysis,
   siteKey,
 } from "./program.js";
 import type { RegionalRequest } from "./region/request.js";
@@ -80,7 +81,7 @@ import {
   runChecked,
   speakerNames,
 } from "./slice-syntax.js";
-import { neverMatching, outsideAnswers } from "./slice-answers.js";
+import { neverMatching, nullOperands, outsideAnswers } from "./slice-answers.js";
 import { keyDeclarations, readsOf, unionCellReads, unionReads } from "./written-union-reads.js";
 
 /*
@@ -501,19 +502,15 @@ interface Settled {
 
 /** A listing meets even gates the route can lift. Ask the route which analysis to list first. */
 function listGates(request: TypeAnalysisRequest): void {
-  const choice: { withoutOutsideParts: number | undefined } = { withoutOutsideParts: undefined };
+  const choice: { later: LaterAnalysis | undefined } = { later: undefined };
   try {
     routeOutcome(request, "refused", null, false, choice);
   } catch (error) {
     if (!(error instanceof CandidateOutsideSlice || error instanceof TypeAnalysisRefused))
       throw error;
   }
-  const { withoutOutsideParts } = choice;
-  routeWithEnvironmentRetry(
-    withoutOutsideParts === undefined ? request : { ...request, withoutOutsideParts },
-    "every",
-    false,
-  );
+  const { later } = choice;
+  routeWithEnvironmentRetry(later === undefined ? request : { ...request, later }, "every", false);
 }
 
 interface RouteAnswer {
@@ -524,16 +521,28 @@ interface RouteAnswer {
   readonly work: WorkLedger;
 }
 
-/** #6463: keep new checks only where the rest of the answer agrees with the analysis without them. */
+/**
+ * The program's answer. Where the analysis left a default's field open (`nullParts`) and is refused at a construct, the
+ * answer is the base's, which types the field `null` (#8305). Where it made outside-part obligations, a further analysis
+ * without them keeps the new checks only where the rest of the answer agrees (#6463). An analysis past the work limit
+ * refuses the program: no further one stands in for it, whose answer could lack a check (#7643).
+ */
+// DEPTH: two calls: the second reports no open field (`nullParts.met`), so it makes no third
 function routeOutcome(
-  request: TypeAnalysisRequest,
+  request: LaterRequest,
   refusals: Refusals,
   regional: Extract<CallMode, { kind: "regional" }> | null = null,
   base = false,
-  choice?: { withoutOutsideParts: number | undefined },
+  choice?: { later: LaterAnalysis | undefined },
 ): TypeAnalysisOutcome {
   // A region answers no call in an environment and leaves the comparison to its parent.
   if (regional !== null) return routeAttempt(request, refusals, regional, base).outcome;
+  /** The analysis after this one, for a listing too. */
+  const next = (parts: Pick<LaterAnalysis, "outsideParts" | "nullParts">): LaterRequest => {
+    const later = { ...parts, earlierWork: dispatchWork(dispatches, request.later?.earlierWork) };
+    if (choice !== undefined) choice.later = later;
+    return { ...request, later };
+  };
   // Keep the stores of different ownership and environment attempts apart. An analysis may
   // stop after making an obligation but before returning its answers.
   const stores = new Map<WorkLedger, Set<FlowNode>>();
@@ -542,12 +551,13 @@ function routeOutcome(
     if (claimed === undefined) stores.set(work, (claimed = new Set()));
     if (store !== undefined) claimed.add(store);
   };
+  let open = false;
   const dispatches = new Map<WorkLedger, number>();
   const final: FinalRefusal = {};
   let first: RouteAnswer | undefined;
   try {
     first = routeWithEnvironmentRetry(
-      { ...request, onOutsidePart },
+      { ...request, onOutsidePart, onNullPart: () => void (open = true) },
       refusals,
       base,
       dispatches,
@@ -557,6 +567,7 @@ function routeOutcome(
   } catch (error) {
     if (!(error instanceof CandidateOutsideSlice || error instanceof TypeAnalysisRefused))
       throw error;
+    if (error instanceof TypeAnalysisRefused && error.limit === "work") throw error;
     if (stores.size === 0) {
       // (#2768: the final refusal of one ordinary dispatch, its check chosen at the write where every fact holds)
       const chosen =
@@ -564,15 +575,18 @@ function routeOutcome(
           ? chosenOutcome(final)
           : null;
       if (chosen !== null) return chosen;
-      throw error;
     }
+    if (open && error instanceof CandidateOutsideSlice) {
+      forget(final);
+      const closed = next({ outsideParts: true, nullParts: false });
+      return routeOutcome(closed, refusals, null, base, choice);
+    }
+    if (stores.size === 0) throw error;
   }
   forget(final);
-  const spent = dispatchWork(dispatches);
   // A refusal of the second analysis is itself the answer.
-  if (choice !== undefined) choice.withoutOutsideParts = spent;
   const second = routeWithEnvironmentRetry(
-    { ...request, withoutOutsideParts: spent },
+    next({ outsideParts: false, nullParts: request.later?.nullParts ?? true }),
     refusals,
     base,
   ).outcome;
@@ -581,8 +595,7 @@ function routeOutcome(
   const claimed = new Set<string>();
   for (const { file, statement } of stores.get(work) ?? [])
     if (statement !== undefined) claimed.add(siteOf(file, view.sourceOf(statement).span));
-  // Asking known values spends their shared allowance. Preserve the exact reader of the second
-  // analysis, including its remaining allowance, for every expression the compiler may ask.
+  // (the compiler asks known values of the analysis the rest of the answer must agree with)
   const candidate = { ...outcome, checked: { ...outcome.checked, known: second.checked.known } };
   if (
     !sameOutsideClaims(candidate, second, marked, (store) =>
@@ -590,7 +603,7 @@ function routeOutcome(
     )
   )
     return second;
-  if (choice !== undefined) choice.withoutOutsideParts = undefined;
+  if (choice !== undefined) choice.later = request.later;
   return candidate;
 }
 
@@ -751,18 +764,12 @@ function forget(final: FinalRefusal | undefined): void {
   final.attempt = undefined;
 }
 
-/** The attempt's outcome, or `null` where it found the refusal stands or met another, a limit included. */
+/** The attempt's outcome, or `null` where it found the refusal stands or met another; a limit it meets is thrown. */
 function chosenOutcome(final: FinalRefusal): TypeAnalysisOutcome | null {
   try {
     return final.attempt?.() ?? null;
   } catch (error) {
-    if (
-      error instanceof CandidateOutsideSlice ||
-      error instanceof TypeAnalysisRefused ||
-      error instanceof BudgetExhausted ||
-      error instanceof CapReached
-    )
-      return null;
+    if (error instanceof CandidateOutsideSlice) return null;
     throw error;
   }
 }
@@ -785,7 +792,7 @@ function environmentRetry(
 
 /** A gate that cannot distinguish calls by environment must defer to the answer over all calls (#2768 step 3a). */
 function routeWithEnvironmentRetry(
-  request: TypeAnalysisRequest & Pick<CoreAnalysisRequest, "onOutsidePart" | "withoutOutsideParts">,
+  request: LaterRequest & Pick<CoreAnalysisRequest, "onOutsidePart" | "onNullPart">,
   refusals: Refusals,
   base: boolean,
   dispatches = new Map<WorkLedger, number>(),
@@ -795,70 +802,64 @@ function routeWithEnvironmentRetry(
   const root = { ...request, dispatches };
   let retry: CallMode | null = null;
   try {
-    return routeAttempt(root, refusals, { kind: "environments" }, base, ledgers, 0, false, final);
+    return routeAttempt(root, refusals, { kind: "environments" }, base, ledgers, false, final);
   } catch (error) {
     // A gate listed in "every" counts only where the route would stop there.
     if (!(
       (error instanceof CandidateOutsideSlice && !error.limit) ||
       (error instanceof GatesMet &&
-        (error.end !== null || error.gates.some((gate) => gate.lift === undefined)))
+        (error.end === "gate" || error.gates.some((gate) => gate.lift === undefined)))
     ))
       throw error;
-    retry = environmentRetry(ledgers, dispatches, request.withoutOutsideParts);
+    retry = environmentRetry(ledgers, dispatches, request.later?.earlierWork);
     if (retry === null) throw error;
   }
   forget(final);
   return routeAttempt(root, refusals, retry, base);
 }
 
-/** The route owns the dispatch ledgers. They must stay outside the program frozen at indexing. */
-type DispatchRequest = TypeAnalysisRequest &
-  Pick<CoreAnalysisRequest, "withoutOutsideParts"> & {
-    readonly dispatches?: Map<WorkLedger, number>;
-  };
+type LaterRequest = TypeAnalysisRequest & Pick<CoreAnalysisRequest, "later">;
 
-// DEPTH: the base screen and work-refusal fallback both set `base`, so neither can recurse again.
+/** The route owns the dispatch ledgers. They must stay outside the program frozen at indexing. */
+type DispatchRequest = LaterRequest & { readonly dispatches?: Map<WorkLedger, number> };
+
+// DEPTH: the base screen sets `base`, so it cannot recurse again.
 function routeAttempt(
   request: DispatchRequest,
   refusals: Refusals,
   callMode: CallMode,
   base: boolean,
   ledgers?: WorkLedger[],
-  ownershipWork = 0,
   screen = false,
   final?: FinalRefusal,
 ): RouteAnswer {
-  const { view, index, answers } = analysed(request, callMode, base, ownershipWork, screen);
+  const { view, index, answers } = analysed(request, callMode, base, screen);
   ledgers?.push(answers.work);
+  // (a region's allowance is the compile's, which it debits too, so a limit it meets is the compile's: #7643)
+  const limited = {
+    ...request,
+    options: { ...request.options, typeAnalysisWorkLimit: answers.work.allowance },
+  };
   // (clause 6 of #3979's design: where the request's table owns a read, the base dispatch's eligibility verdict comes
   // first, its regional lift included, and its refusal stands with its own site and reason)
   if (!base && refusals === "refused" && answers.ownsAny)
-    routeAttempt(request, refusals, callMode, true, ledgers, 0, true);
+    routeAttempt(request, refusals, callMode, true, ledgers, true);
   let settledOnce: Settled | undefined;
   try {
     // (the questions after the analysis spend the same allowance: `asked`)
     const settled = asked(answers, (asked) => outcomeOf(asked, index, view, refusals));
     settledOnce = settled;
     // (a request the analysis left to the base dispatch keeps it in its regions: clause 3 of #3979's design round 2)
-    const reached = pastLiftable(request, answers, index, settled, base || !answers.ownsAny);
-    // (under a table every read's admitted kinds, the known values' only question of the analysis, are stored here,
-    // inside the decision, and the ledger is sealed: the published known values read stored data alone, r4-483; a
-    // region publishes its parent's)
-    const sealed = answers.speculative && callMode.kind !== "regional";
-    if (sealed) {
-      try {
-        settleKnownReads(answers, index);
-      } catch (error) {
-        if (!(error instanceof BudgetExhausted)) throw error;
-        throw analysisRefusal(answers.graph, answers.work, error.limit, null);
-      }
-    }
-    // (#7245, before the seal: the route's dispatch adds the error of each call its arguments make wrong at a store)
-    const outcome =
-      callMode.kind === "regional" || screen || refusals !== "refused"
+    const reached = pastLiftable(limited, answers, index, settled, base || !answers.ownsAny);
+    // (a region publishes its parent's known values)
+    if (callMode.kind === "regional")
+      return { outcome: reached, marked: settled.marked, view, index, work: answers.work };
+    const outcome = settledOutcome(answers, index, (asked) =>
+      // (#7245: the route's dispatch adds the error of each call its arguments make wrong at a store)
+      screen || refusals !== "refused"
         ? reached
-        : perCallOutcome(answers, index, view, reached);
-    if (sealed) answers.work.seal();
+        : perCallStores(asked, index, view, reached, () => sourceTypes(sourceGraph(asked, index))),
+    );
     return { outcome, marked: settled.marked, view, index, work: answers.work };
   } catch (error) {
     if (
@@ -882,7 +883,7 @@ function routeAttempt(
         const store = parameterStore(answers, index, error);
         return store === null
           ? null
-          : asked(answers, (asked) =>
+          : settledOutcome(answers, index, (asked) =>
               chosenCheck(asked, index, view, error, store, (passes) =>
                 overAllCalls(
                   parkHeld({
@@ -894,37 +895,33 @@ function routeAttempt(
             );
       };
     }
-    // (a work refusal under the ownership policy gives the base dispatch its own allowance, the attempt counted)
-    if (!answers.speculative || !(error instanceof TypeAnalysisRefused) || error.limit !== "work")
-      throw error;
-    return routeAttempt(
-      request,
-      refusals,
-      callMode,
-      true,
-      ledgers,
-      request.dispatches === undefined || request.withoutOutsideParts === undefined
-        ? ownershipWork + answers.work.whole
-        : dispatchWork(request.dispatches, request.withoutOutsideParts),
-    );
+    throw error;
   }
 }
 
-/** `constantWriteErrors` on the source, or `null` where the analysis has no work left to find them. */
+/**
+ * What the route's last step `ask` makes of the answers, with every answer the compiler asks for later stored first
+ * (each read's admitted kinds) and the ledger sealed after it, so that no question past the route can meet the limit.
+ */
+function settledOutcome<T>(answers: Answers, index: SliceIndex, ask: (answers: Answers) => T): T {
+  const outcome = asked(answers, (asked) => {
+    settleKnownReads(asked, index);
+    return ask(asked);
+  });
+  answers.work.seal();
+  return outcome;
+}
+
+/** `constantWriteErrors` on the source, or `null` for none. */
 function provedConstantWrites(
   answers: Answers,
   index: SliceIndex,
   view: IdentityView,
 ): TypeCheckResult | null {
-  try {
-    return asked(answers, (asked) => {
-      const found = constantWriteErrors(asked, view.request, index);
-      return found === null ? null : checkedOnSource(view, found, asked.work);
-    });
-  } catch (error) {
-    if (!(error instanceof TypeAnalysisRefused)) throw error;
-    return null;
-  }
+  return asked(answers, (asked) => {
+    const found = constantWriteErrors(asked, view.request, index);
+    return found === null ? null : checkedOnSource(view, found, asked.work);
+  });
 }
 
 /** A request's analysis as the route makes it: its view, the index of the view's files, and the core's answers. */
@@ -932,7 +929,6 @@ function analysed(
   { dispatches, ...request }: DispatchRequest,
   callMode: CallMode,
   base: boolean,
-  ownershipWork = 0,
   screen = false,
 ): { readonly view: IdentityView; readonly index: SliceIndex; readonly answers: Answers } {
   const core: CoreAnalysisRequest = { ...coreRequest(request), callMode };
@@ -958,7 +954,6 @@ function analysed(
     answers: analyseCore(
       view.request,
       !base,
-      ownershipWork,
       dispatches,
       !screen,
       callMode.kind !== "regional" && (index.lists.length || index.dicts.length)
@@ -1163,7 +1158,7 @@ function holderOf(
 
 /**
  * A regional request run as the route runs any, its refusals listed; `null` where the region itself ends: a refusal the
- * listing cannot pass, its own allowance or a limit. The driver rethrows a stop recorded by the parent debit. Exported
+ * listing cannot pass or a limit. The driver rethrows a stop recorded by the parent debit. Exported
  * for the test that holds a region's answers independent of its facts' values.
  */
 export function regionalOutput(
@@ -1199,8 +1194,7 @@ export function regionalOutput(
       error instanceof GatesMet ||
       error instanceof CandidateOutsideSlice ||
       error instanceof TypeAnalysisRefused ||
-      error instanceof BudgetExhausted ||
-      error instanceof CapReached
+      error instanceof BudgetExhausted
     )
       return null;
     throw error;
@@ -1247,8 +1241,7 @@ function proofsOf(
         if (
           error instanceof CandidateOutsideSlice ||
           error instanceof TypeAnalysisRefused ||
-          error instanceof BudgetExhausted ||
-          error instanceof CapReached
+          error instanceof BudgetExhausted
         )
           return null;
         throw error;
@@ -1265,8 +1258,7 @@ function proofsOf(
           if (
             error instanceof CandidateOutsideSlice ||
             error instanceof TypeAnalysisRefused ||
-            error instanceof BudgetExhausted ||
-            error instanceof CapReached
+            error instanceof BudgetExhausted
           )
             return null;
           throw error;
@@ -1500,6 +1492,7 @@ function outcomeOf(
     );
   };
   try {
+    const nulls = nullOperands(answers, index);
     if (refusals !== "past") {
       // (#3965: a store the identity view would make a key's declaration, then a read of a written union at a cell and
       // at every other consumer outside the closed set, first: a later answer's refusal of its use is its consequence)
@@ -1509,7 +1502,13 @@ function outcomeOf(
         for (const outside of unionCellReads(reads)) meet(outside);
         for (const outside of unionReads(reads)) meet(outside);
       }
-      for (const outside of outsideAnswers(answers, index, speakerNames(core.files), addCandidates))
+      for (const outside of outsideAnswers(
+        answers,
+        index,
+        speakerNames(core.files),
+        addCandidates,
+        nulls,
+      ))
         meet(outside);
       for (const outside of neverMatching(answers, index)) meet(outside);
     }
@@ -1540,6 +1539,7 @@ function outcomeOf(
           heard,
           addCandidates,
           (outside) => meet(outside),
+          nulls.made,
         ),
         answers.work,
       ),
@@ -1573,14 +1573,12 @@ function outcomeOf(
     if (met.length > 0) throw new GatesMet(answers, index, met, null, told);
     return { outcome: { checked: told, facts: () => facts }, marked, liftable, actionable };
   } catch (error) {
-    // (a work refusal under the ownership policy is the policy's: the route gives the base dispatch its own allowance)
-    if (answers.speculative && error instanceof BudgetExhausted && error.limit === "work")
-      throw error;
+    // (a limit is told as one, whatever refusal the route went on past before it)
+    if (error instanceof BudgetExhausted && refusals !== "every") throw error;
     if (
       !(error instanceof OutsideContract) &&
       !(error instanceof CandidateOutsideSlice) &&
-      !(error instanceof BudgetExhausted) &&
-      !(error instanceof CapReached)
+      !(error instanceof BudgetExhausted)
     )
       throw error;
     // (the route would have stopped at the first liftable refusal it went on past)
@@ -1595,7 +1593,7 @@ function outcomeOf(
       answers,
       index,
       met,
-      error instanceof BudgetExhausted || error instanceof CapReached ? "allowance" : "gate",
+      error instanceof BudgetExhausted ? "allowance" : "gate",
     );
   }
 }
@@ -1629,25 +1627,4 @@ function outsideSlice(
 /** Whether a refusal is of a value past the analysis's depth (`pastValueDepth`). */
 function pastDepth(outside: Outside): boolean {
   return outside.what === VALUE_DEPTH;
-}
-
-/**
- * `perCallStores` on the dispatch's answers, its proof of each argument's kind the source types', under its ledger: an
- * optional proof, given what the allowance leaves, the outcome without it where that does not suffice.
- */
-function perCallOutcome(
-  answers: Answers,
-  index: SliceIndex,
-  view: IdentityView,
-  outcome: TypeAnalysisOutcome,
-): TypeAnalysisOutcome {
-  const work = answers.work;
-  try {
-    return work.capped(work.allowance - work.total, () =>
-      perCallStores(answers, index, view, outcome, () => sourceTypes(sourceGraph(answers, index))),
-    );
-  } catch (error) {
-    if (!(error instanceof CapReached)) throw error;
-    return outcome;
-  }
 }

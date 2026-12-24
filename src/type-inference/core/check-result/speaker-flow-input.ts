@@ -1,9 +1,19 @@
-import type { Statement } from "../../../ast.js";
+import type { Expression, Statement } from "../../../ast.js";
 import type { SpeakerFlowInput, SpeakerFlowRead, SpeakerFlowStore } from "../../../speaker-flow.js";
 import { fieldSources, SPEAKER_FIELD_DOMAINS } from "../../../speaker-terms.js";
 import { placeKey } from "../../../way-facts.js";
 import type { Answers } from "../answers.js";
-import { nodeOf, type SliceIndex } from "./slice-index.js";
+import { flowNodeAt, type SliceIndex } from "./slice-index.js";
+
+/**
+ * Whether `receiver` may hold a speaker: one with no answer, or an opaque one such as a value from outside the script,
+ * counts as possibly any speaker.
+ */
+export function mayBeSpeaker(answers: Answers, index: SliceIndex, receiver: Expression): boolean {
+  const node = flowNodeAt(answers, index, receiver);
+  const items = node === undefined ? [] : (answers.at(node)?.items ?? []);
+  return items.length === 0 || items.some(({ tag }) => tag === "speaker" || tag === "unknown");
+}
 
 /**
  * What the flow check of speaker properties (`speaker-flow.ts`, V30 §37) follows (#5735): each read through a speaker's
@@ -50,13 +60,7 @@ export function speakerFlowInput(answers: Answers, index: SliceIndex): SpeakerFl
       named.has(statement)
     )
       continue;
-    // (a receiver with no answer, or an opaque one such as a value from outside the script, is treated as possibly any
-    // speaker)
-    const items = answers.at(nodeOf(answers, index, statement.target.object))?.items ?? [];
-    if (
-      items.length === 0 ||
-      items.some((item) => item.tag === "speaker" || item.tag === "unknown")
-    )
+    if (mayBeSpeaker(answers, index, statement.target.object))
       stores.set(placeKey(index.fileOf(statement), statement.target.span), {
         speaker: null,
         name: statement.target.property.name,

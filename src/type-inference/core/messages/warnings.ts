@@ -12,7 +12,7 @@ import { ROUND_COUNT_FIX } from "../../../loop-rules.js";
 import { JOIN_FIX } from "../../../shown-text-rules.js";
 import { PERSON_FIELDS, PLAYER } from "../../../speaker-terms.js";
 import { hasIdentity, VALUE_KINDS } from "../../../values/value-kinds.js";
-import { originOf } from "../consumers/reports/origins.js";
+import { EMPTY_DEFAULT, originOf } from "../consumers/reports/origins.js";
 import { REFERENCE } from "../contract.js";
 import type { ContextWord, ItemTag } from "../items.js";
 import type { ContextDetail, DiagnosticRule, SiteExpectation, StoreStep } from "../result.js";
@@ -166,6 +166,8 @@ export function warningSentence(
     }
     case "selection":
       return `'${rule.collection}' may be empty here. If it is, ${STOPS}`;
+    case "run-checked":
+      return `'${text}' ${may}`;
     case "operator":
       return rule.operand
         ? `${operandRule(rule, text)}, but '${text}' ${may}`
@@ -577,16 +579,9 @@ function annotationText(type: TypeAnnotation): string {
 }
 
 /**
- * #1468: the fix of a store's place below the warned value, a property of what the value holds (ADR 0021 rule 1.4), in
- * words by construction, with no form and no value of its own. Where the checker's
- * definitions prove the value a load with a default (`originOf`, `loadOrigin`), that load's default given the
- * property by its way from the load, of the place's type, which its reader then takes where the stored property misfits
- * or is missing; anything else
- * gives no check that discharges the warning (a property's check does not reach a copy of the whole object,
- * #1496), so the words say where the type must come from: the narrowest expression that owns the property below
- * the value (`MessageSource.owner`, #1495), never the whole literal where a part of it owns it. `null` where the place
- * is the value itself or its element, whose own check is the fix; `strict`, also where the value's landing is unknown
- * or off the place's path, whose own check may be the fix (#1730: `boxes[0].x = hostValue otherwise 1`).
+ * #1468: the fix of a store's place that is a property below the warned value, in words alone (`docs/DIAGNOSTICS.md`).
+ * `""`, no fix, by `EMPTY_DEFAULT`; `null` where the value's own check is the fix: the place is the value or its
+ * element, or, for `strict`, its landing is unknown or off the place's path (#1730).
  */
 function propertyFix(
   rule: StoreRule,
@@ -603,6 +598,7 @@ function propertyFix(
   if (below === null) return strict ? null : where([]);
   if (!below.some((step) => "property" in step)) return null;
   const found = originOf(rule);
+  if (found === EMPTY_DEFAULT) return "";
   // (a type with null takes no default that discharges yet: a value of its other type narrows what the place takes,
   // and a default's `null` does not yet prove the property, #1470)
   if (found === undefined || rule.type.includes("null")) return where(below);
@@ -635,6 +631,7 @@ function ruleKinds(rule: DiagnosticRule): readonly ItemTag[] {
       return rule.type.filter((kind) => kind !== "null");
     case "operator":
     case "argument":
+    case "run-checked":
       return rule.domain;
     default:
       return [];
@@ -707,13 +704,16 @@ export function warningFix(warned: WarnedUse, source: MessageSource, diagnosed: 
           diagnosed.alone(site, null),
         );
     // (a play's count is at least 1, V30 §22, where a `repeat`'s may be 0: its whole-number fallback is 1, #3742)
+    // (a run-checked operand's in words: a value of its kind may lie outside its domain, as `ln(0)` or a blank key)
     const fallback =
-      rule.rule === "count" &&
-      rule.use === "play" &&
-      typeof found === "object" &&
-      found?.code === "0"
-        ? { code: "1" }
-        : found;
+      rule.rule === "run-checked" && found !== null
+        ? "words"
+        : rule.rule === "count" &&
+            rule.use === "play" &&
+            typeof found === "object" &&
+            found?.code === "0"
+          ? { code: "1" }
+          : found;
     // (a fallback of the value's own kinds that the rule takes, rule 1.9, fits where the value does: its site adds how
     // it binds there and whether the value divides)
     const binds =

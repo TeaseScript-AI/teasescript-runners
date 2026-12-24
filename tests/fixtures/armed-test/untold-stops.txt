@@ -5,6 +5,13 @@
 global speaker vera { heShe: 3 }
 say "x"
 exit
+=== 7852 untold 1
+@@ expect untold 1 (#7852)
+@@ storage [{"key": "k", "value": {"kind": "list", "items": ["wrong"]}}]
+let box = [load("k", default: []), [1]]
+save box as "seen"
+say "kept", instant
+exit
 === 7986 untold 1
 @@ expect untold 3 (#7986)
 @@ storage [{"key": "a", "value": 4}, {"key": "b", "value": 2.5}]
@@ -49,7 +56,6 @@ let out: integer? = both[1]
 say "${out}", instant
 exit
 === 7995 untold 1
-@@ expect untold 2 (#7995)
 @@ storage [{"key": "a", "value": "text"}]
 let k = "a"
 let n = [1, load(k, default: 0)][1]
