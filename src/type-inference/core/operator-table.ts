@@ -4,11 +4,11 @@ import {
   listValueKind,
   type StatisticName,
 } from "../../list-function-rules.js";
-import { LIST_FUNCTIONS } from "../../language-facts.js";
+import { LIST_FUNCTIONS, NUMERIC_FUNCTIONS } from "../../language-facts.js";
 import {
+  isWidestFunction,
   NUMERIC_CONTRACTS,
-  type NumericArgument,
-  type NumericFunction,
+  type WidestFunctionName,
 } from "../../numeric-functions.js";
 import { ordersWith, VALUE_KIND_NAMES, type ValueKind } from "../../values/value-kinds.js";
 import type { SourceSite } from "../graph.js";
@@ -311,33 +311,21 @@ function rowItems(
 }
 
 /** The built-ins whose result's kind their arguments' kinds decide (V30 §13, §16; #3264, #5779). */
-export type KindedCall = "abs" | "mod" | "clamp" | "min" | "max" | StatisticName;
+export type KindedCall = WidestFunctionName | "min" | "max" | StatisticName;
 
 /**
- * `abs`, `mod` and `clamp` as rows, from their contracts (`NUMERIC_CONTRACTS`): each combination of whole and other
- * numbers, and the kind the contract gives it.
+ * A function whose result is as wide as its numbers (`abs`, `mod`, `clamp`) as rows: each combination of whole and other
+ * numbers, whole where all are.
  */
-function numericRows(name: "abs" | "mod" | "clamp"): Row[] {
-  const contract: NumericFunction = NUMERIC_CONTRACTS[name];
+function widestRows(name: WidestFunctionName): Row[] {
   let combinations: ValueKind[][] = [[]];
-  for (let index = 0; index < contract.parameters.length; index += 1)
+  for (let index = 0; index < NUMERIC_CONTRACTS[name].parameters.length; index += 1)
     combinations = combinations.flatMap((done) => NUMBERS.map((kind) => [...done, kind]));
-  return combinations.map((operands) => {
-    const rule = contract.result;
-    const result =
-      typeof rule === "function"
-        ? rule(
-            operands.map((kind): NumericArgument => ({
-              type: kind === "integer" ? "integer" : "number",
-              known: undefined,
-            })),
-            {},
-          )
-        : rule;
-    if (result !== "integer" && result !== "number")
-      throw new Error(`${name} gives no number for ${operands.join(", ")}.`);
-    return { operands, result, byValue: false };
-  });
+  return combinations.map((operands) => ({
+    operands,
+    result: operands.every((kind) => kind === "integer") ? "integer" : "number",
+    byValue: false,
+  }));
 }
 
 /** The kinds `min` and `max` compare (`LIST_FUNCTION_CONTRACTS`), each with the others of its family. */
@@ -407,13 +395,37 @@ export function lineItems(
 
 const CALL_ROWS: ReadonlyMap<Exclude<KindedCall, "min" | "max"> | "pair" | "list", readonly Row[]> =
   new Map<Exclude<KindedCall, "min" | "max"> | "pair" | "list", readonly Row[]>([
-    ["abs", numericRows("abs")],
-    ["mod", numericRows("mod")],
-    ["clamp", numericRows("clamp")],
+    ...NUMERIC_FUNCTIONS.filter(isWidestFunction).map((name) => [name, widestRows(name)] as const),
     ["pair", minMaxRows(2)],
     ["list", minMaxRows(1)],
     ...LIST_FUNCTIONS.filter(isStatistic).map((name) => [name, statisticRows(name)] as const),
   ]);
+
+/** The kinds a kinded call may give, by its rows over what each argument may be; `null` for any kind. */
+export function callResults(
+  name: KindedCall,
+  sides: readonly (readonly ValueKind[] | null)[],
+  charge: () => void,
+): readonly ItemTag[] {
+  const over = (rows: readonly Row[], operands: readonly (readonly ItemTag[] | null)[]): ItemTag[] => [
+    ...new Set(
+      rows
+        .filter((row) => {
+          charge();
+          return (
+            row.operands.length === operands.length &&
+            row.operands.every((kind, at) => operands[at]?.includes(kind) !== false)
+          );
+        })
+        .map((row) => row.result),
+    ),
+  ];
+  if (name !== "min" && name !== "max") return over(CALL_ROWS.get(name)!, sides);
+  if (sides.length === 1) return over(CALL_ROWS.get("list")!, sides);
+  return sides
+    .slice(1)
+    .reduce<readonly ItemTag[] | null>((done, side) => over(CALL_ROWS.get("pair")!, [done, side]), sides[0]!) ?? [];
+}
 
 /**
  * The items of a kinded call's result from its arguments' items, as an operator's (`operationItems`): `min` and `max` of

@@ -1,6 +1,17 @@
 import { compileChild, runCompileTask, type CompileTask } from "./compile-continuation.js";
 import type { TypePlan, TypePropertyPlan } from "./plan/model.js";
 import { members, type StaticType } from "./static-types.js";
+import { type ValueKind, VALUE_KIND_NAMES } from "./values/value-kinds.js";
+
+/** A kind's plan with its parts left open. */
+export function kindPlan(kind: ValueKind): TypePlan {
+  if (kind === "list" || kind === "set" || kind === "dict") return { kind, element: null };
+  if (kind === "object") return { kind: "object", properties: [] };
+  return { kind };
+}
+
+/** An open field still has a name, so a missing field takes the default's value (ADR 0021 2.6). */
+export const ANY_VALUE: TypePlan = { kind: "union", members: VALUE_KIND_NAMES.map(kindPlan) };
 
 /**
  * The runtime check for a place of `type`, or `null` when the compiler knows nothing about the place that the runtime

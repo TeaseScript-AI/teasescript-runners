@@ -1,24 +1,17 @@
 // The message tests' shared setup (tests/type-core/messages/): a project of one file, its reported diagnostics, and two
 // sentences' words.
 
-import assert from "node:assert/strict";
-import { analyseCore } from "../../../src/type-inference/core/answers.js";
-import { coreMessage, messageSource } from "../../../src/type-inference/core/messages.js";
-import { coreRequest, type SourceFile } from "../type-core-analysis.js";
+import { compileProject } from "../../../src/compiler.js";
+import type { SourceFile } from "../type-core-analysis.js";
 
 export function reported(files: readonly SourceFile[]) {
-  const request = coreRequest(files);
-  assert.ok(request !== null, "the files parse and resolve");
-  const { diagnostics } = analyseCore(request);
-  const source = messageSource(
-    files.map((file) => file.source),
-    diagnostics,
-  );
-  return diagnostics.map((diagnostic) => ({
-    error: diagnostic.class === "compile-error",
-    code: diagnostic.code,
-    site: source.text(diagnostic.site),
-    message: coreMessage(diagnostic, source),
+  const sources = new Map(files.map(({ path, source }) => [path, source]));
+  const { diagnostics } = compileProject(files, { globals: ["hostValue"] });
+  return diagnostics.map(({ severity, code, path, span, message }) => ({
+    error: severity === "error",
+    code,
+    site: sources.get(path)!.slice(span.start.offset, span.end.offset),
+    message,
   }));
 }
 

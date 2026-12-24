@@ -1,8 +1,4 @@
-import {
-  isStoredCalendarDurationRecord,
-  isStoredDurationRecord,
-  isWholeMilliseconds,
-} from "../../duration.js";
+import { isWholeMilliseconds } from "../../duration.js";
 import { PERSON_FIELDS } from "../../speaker-terms.js";
 import { LOCK_CALLS } from "../../capture-call.js";
 import { conversionWaitsForFiles, isConversion } from "../../conversions.js";
@@ -22,58 +18,64 @@ import {
   requireString,
   validateSpan,
   validateOptionalConstantWrite,
-  fieldsByKind,
   validateTemporaryId,
 } from "../validation-support.js";
-import { validateAddCheck, validateOptionalTypeCheck, validateTypePlan } from "./type-plans.js";
+import {
+  validateAddCheck,
+  validateOptionalTypeCheck,
+  validateReader,
+  validateTypePlan,
+} from "./type-plans.js";
 import { lazyDefaultArgumentIndex } from "../expression-children.js";
+import type { ExpressionPlan } from "../model.js";
 
 // Expression shapes: each node of an expression tree, object properties, and tag query steps.
 
 export const PROPERTY_FIELDS = ["name", "value", "span"];
 
-/**
- * Fields of expression kinds whose case in validateExpressionNode does not already require exact keys, each with the
- * literal cell's optional `cellCheck`.
- */
+/** Each expression kind's fields besides `kind`, `span` and a literal cell's optional `cellCheck`. */
+const EXPRESSION_KIND_FIELDS: Readonly<Record<ExpressionPlan["kind"], readonly string[]>> = {
+  literal: ["value"],
+  regex: ["source", "flags"],
+  duration: ["milliseconds"],
+  calendarDuration: ["months", "days", "milliseconds"],
+  identifier: ["name"],
+  debugMode: [],
+  playerProfileField: ["name"],
+  temporary: ["temporaryId"],
+  preparedReference: ["temporaryId"],
+  list: ["elements"],
+  set: ["elements"],
+  object: ["properties"],
+  dict: ["entries"],
+  group: ["expression"],
+  template: ["parts"],
+  property: ["object", "name"],
+  index: ["object", "index"],
+  call: [
+    "callee",
+    "arguments",
+    "typeCheck",
+    "indexCheck",
+    "fallbackCheck",
+    "constantWrite",
+    "expected",
+  ],
+  unary: ["operator", "operand"],
+  unit: ["operand", "calendar", "unit"],
+  angleUnit: ["operand", "unit"],
+  typeTest: ["value", "type", "negated"],
+  binary: ["operator", "left", "right", "fallbackCheck"],
+  range: ["start", "end", "inclusive"],
+  storageLoad: ["key", "default", "type", "repair"],
+  tagQuery: ["catalog", "from", "select", "operands", "steps"],
+};
+
 const EXPRESSION_FIELDS: ReadonlyMap<string, readonly string[]> = new Map(
-  Array.from(
-    fieldsByKind([
-      ["literal", "value"],
-      ["regex", "source", "flags"],
-      ["identifier", "name"],
-      ["debugMode"],
-      ["playerProfileField", "name"],
-      ["temporary", "temporaryId"],
-      ["preparedReference", "temporaryId"],
-      ["list", "elements"],
-      ["set", "elements"],
-      ["object", "properties"],
-      ["dict", "entries"],
-      ["group", "expression"],
-      ["template", "parts"],
-      ["property", "object", "name"],
-      ["index", "object", "index"],
-      [
-        "call",
-        "callee",
-        "arguments",
-        "typeCheck",
-        "indexCheck",
-        "fallbackCheck",
-        "constantWrite",
-        "expected",
-      ],
-      ["unary", "operator", "operand"],
-      ["unit", "operand", "calendar", "unit"],
-      ["angleUnit", "operand", "unit"],
-      ["typeTest", "value", "type", "negated"],
-      ["binary", "operator", "left", "right", "fallbackCheck"],
-      ["range", "start", "end", "inclusive"],
-      ["tagQuery", "catalog", "from", "select", "operands", "steps"],
-    ]),
-    ([kind, fields]) => [kind, [...fields, "cellCheck"]],
-  ),
+  Object.entries(EXPRESSION_KIND_FIELDS).map(([kind, fields]) => [
+    kind,
+    ["kind", "span", ...fields, "cellCheck"],
+  ]),
 );
 
 type ExpressionValidationWork =
@@ -246,13 +248,14 @@ function validateExpressionNode(
       return;
     }
     case "duration":
-      if (!isStoredDurationRecord(value, ["span"]) || !isWholeMilliseconds(value.milliseconds)) {
+      if (!isWholeMilliseconds(value.milliseconds)) {
         errors.push(planError("TSC002", "Duration literal plan is invalid.", path));
       }
       return;
     case "calendarDuration":
       if (
-        !isStoredCalendarDurationRecord(value, ["span"]) ||
+        !Number.isSafeInteger(value.months) ||
+        !Number.isSafeInteger(value.days) ||
         !isWholeMilliseconds(value.milliseconds)
       ) {
         errors.push(planError("TSC002", "Calendar duration literal plan is invalid.", path));
@@ -481,7 +484,7 @@ function validateExpressionNode(
               `${path}.expected`,
             ),
           );
-        validateTypePlan(value.expected, `${path}.expected`, errors);
+        validateReader(value.expected, `${path}.expected`, errors);
       }
       if (Array.isArray(value.arguments))
         reportRepeatedNames(
@@ -593,18 +596,7 @@ function validateExpressionNode(
       return;
     }
     case "storageLoad":
-      if (
-        !hasExactKeys(
-          value,
-          "repair" in value
-            ? ["kind", "key", "default", "type", "repair", "span"]
-            : ["kind", "key", "default", "type", "span"],
-        )
-      ) {
-        errors.push(planError("TSC002", "Storage-load expression has an invalid shape.", path));
-      } else if (value.type !== null) {
-        validateTypePlan(value.type, `${path}.type`, errors);
-      }
+      if (value.type !== null) validateTypePlan(value.type, `${path}.type`, errors);
       // (a load of any type is read by field; the runtime's reader decides what it repairs)
       if ("repair" in value && (value.repair !== true || !isRecord(value.type)))
         errors.push(

@@ -426,7 +426,7 @@ export function* indexWork(contract: Contract, literal: PlaceId): IdentityWork {
     const tasks: Task[] = [];
     for (const d of cells(literal).reverse())
       // a literal's element that admission rejected is ignored (ADR 0021 1.3)
-      if (contract.pass.lists.live(d)) tasks.push({ kind: "value", g: d, value: d.value! });
+      if (contract.pass.lists.kept(d)) tasks.push({ kind: "value", g: d, value: d.value! });
     nodes.push({ node: root, tasks });
   }
   while (nodes.length > 0) {
@@ -516,8 +516,8 @@ export function* indexWork(contract: Contract, literal: PlaceId): IdentityWork {
       // a term of a literal's type standing at the node
       const { site, term } = task;
       if (term.kind === "ref") {
-        const live = cells(term.place).filter((d) => contract.pass.lists.live(d));
-        for (const d of live) pending.push(own({ kind: "value", g: d, value: d.value! }));
+        const kept = cells(term.place).filter((d) => contract.pass.lists.kept(d));
+        for (const d of kept) pending.push(own({ kind: "value", g: d, value: d.value! }));
         continue;
       }
       for (const tag of typeTags(term))
@@ -591,7 +591,7 @@ export function* indexWork(contract: Contract, literal: PlaceId): IdentityWork {
 }
 
 /**
- * The literal value a step's tasks are alone, where they are a term of a cell place whose one live definition stores
+ * The literal value a step's tasks are alone, where they are a term of a cell place whose one kept definition stores
  * a literal (its index then stands for the step whole), else `null`.
  */
 function aloneLiteral(
@@ -601,11 +601,11 @@ function aloneLiteral(
   if (tasks.length !== 1) return null;
   const term = tasks[0]!.term;
   if (term?.kind !== "ref") return null;
-  const live = (contract.pass.definitions.cellDefs.get(term.place) ?? []).filter((d) =>
-    contract.pass.lists.live(d),
+  const kept = (contract.pass.definitions.cellDefs.get(term.place) ?? []).filter((d) =>
+    contract.pass.lists.kept(d),
   );
-  if (live.length !== 1 || !contract.pass.program.hasOf.has(live[0]!.value!)) return null;
-  return contract.indexing.has(live[0]!.value!) ? null : live[0]!.value!;
+  if (kept.length !== 1 || !contract.pass.program.hasOf.has(kept[0]!.value!)) return null;
+  return contract.indexing.has(kept[0]!.value!) ? null : kept[0]!.value!;
 }
 
 /**

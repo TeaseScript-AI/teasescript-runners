@@ -11,6 +11,7 @@ import { withoutEmpty } from "../exact-path.js";
 import { onStack, WAITING } from "../explicit-stack.js";
 import type { FlowNode } from "../flow-graph.js";
 import { inItsOrder, makeItem, REASON, type Item, type ItemTag } from "../items.js";
+import { kindsIn, OUTSIDE, SUMMED, UNKNOWN } from "../moments/values.js";
 import { siteKey } from "../program.js";
 import { baseStep, dictListOf, writtenName } from "../projection-steps.js";
 import { elementStep } from "../result.js";
@@ -23,7 +24,7 @@ import { Retained } from "../retained/retained.js";
 /**
  * The names' memos: per value read, its key (`readKey`), `null` for none; what a label's walk up a projection chain
  * asks, once per value (the element step below each owner, and whether each chain passes a derived list or starts at
- * no place); and each projection's owner by its site, asked at an index (`indexOwner`), made at its first ask.
+ * no place); and each index step's owner by its site (`indexOwner`), made at its first ask.
  */
 interface NameMemos {
   readonly readKeys: Map<PlaceId, Key | null>;
@@ -529,7 +530,21 @@ export function unlistedObject(
 
 /** A value's items at a node, without `empty`. */
 export function kindsOf(walk: Consumers, value: PlaceId, node: FlowNode | null): Item[] {
-  return withoutEmpty(walk.valueItems(value, node, []));
+  return speakerKinds(walk, value) ?? withoutEmpty(walk.valueItems(value, node, []));
+}
+
+/** A speaker field's type also holds at an access through a second name. */
+export function speakerKinds(walk: Consumers, value: PlaceId): Item[] | undefined {
+  const { program } = walk.pass;
+  if (!program.speakerPlaces.has(value) && !program.projOf.has(value) && !program.occurrenceOf.has(value))
+    return undefined;
+  const moments = walk.speakerMoments();
+  if (moments === undefined) return undefined;
+  const { calls, views } = moments;
+  const held = calls.fields.held(value, views.shared);
+  if (held === undefined || held.kinds === 0 || (held.marks & (OUTSIDE | SUMMED | UNKNOWN)) !== 0) return undefined;
+  const kinds = kindsIn(held.kinds);
+  return kinds.map((tag) => makeItem(tag, null, { cert: kinds.length === 1 ? "def" : "pos" }));
 }
 
 /**
@@ -556,13 +571,15 @@ export function indexProjection(
   return indexOwner(walk, { file, start: span.start.offset, end: span.end.offset });
 }
 
-/** The owner of the index projection at a site. */
+/** The owner of the index projection at a site. A loop's variable steps into the list or dict at that list's own site. */
 export function indexOwner(walk: Consumers, site: SourceSite): PlaceId | undefined {
   const known = memosOf(walk);
   if (known.indexProjections === null) {
     known.indexProjections = new Map();
-    for (const c of walk.pass.program.constraints)
-      if (c.kind === "project") known.indexProjections.set(siteKey(c.site), c.owner);
+    const { constraints, projOf } = walk.pass.program;
+    for (const c of constraints)
+      if (c.kind === "project" && projOf.get(c.into)!.step.op === "index")
+        known.indexProjections.set(siteKey(c.site), c.owner);
   }
   return known.indexProjections.get(siteKey(site));
 }

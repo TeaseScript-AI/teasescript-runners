@@ -166,9 +166,8 @@ export type ProjectionStep =
   "element" | "entry" | "index" | "iteration" | { readonly property: string };
 
 export type ContractFamily =
-  /** A method or property of the receiver's kind. */
+  /** A method of the receiver's kind. */
   | "method"
-  | "member"
   | "operator"
   | "unary"
   | "comparison"
@@ -283,7 +282,7 @@ export type NamedPlace = { readonly name: string; readonly value: PlaceId };
 export type Constraint = Origin &
   /** Known evidence about a place: a literal, a fixed built-in result, a written type's own contribution. */
   (
-    | { readonly kind: "has"; readonly place: PlaceId; readonly type: TypeTerm }
+    | { readonly kind: "has"; readonly place: PlaceId; readonly type: TypeTerm; readonly speaker?: string }
     /**
      * The value flows into the place as a copy taken where the value stands (ADR 0014). A `call`'s arguments, a
      * `return`'s value and a `fallback`'s operands are copy boundaries too; a `read` and a `project` are not.

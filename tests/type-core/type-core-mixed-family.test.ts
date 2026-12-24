@@ -52,12 +52,17 @@ test("a mixed-list error's work grows as its dimensions do (#1765)", async () =>
 /*
  * A list whose elements mix types the list cannot hold together is TSV044 (V30 §12, ADR 0021 rule 1.3): a nested list
  * of objects whose property holds a number in one and text in another, and a copy of a written `integer?[]` beside a
- * list of text; the published error's sentence is each mode's raw answer's. Lists of one type get none.
+ * list of text; the published error's sentence is each mode's raw answer's. Lists of one type get none. A variable read
+ * again after a call that stored to it is another element, bare or in an object (#8072).
  */
 test("a mixed list is TSV044, published and in each mode's raw answer with one sentence; one type gives none", () => {
+  const stored = (value: string, list: string): string =>
+    `let box = null\nfunction make {\n  box = {n: ${value}}\n  return {n: 1}\n}\nlet xs = ${list}\nexit\n`;
+  const again = ["[box, make(), box]", "[{a: box}, {a: make()}, {a: box}]"];
   for (const source of [
     'let xs = [[{count: 2}], [{count: "four"}]]\nexit\n',
     'let d: integer?[] = [1]\nlet copy = d\nlet xs = [copy, ["word"]]\nexit\n',
+    ...again.map((list) => stored('"text"', list)),
   ]) {
     const { current, core } = mixedSentences(source);
     assert.equal(current.length, 1, `${source}: ${JSON.stringify(current)}`);
@@ -66,6 +71,7 @@ test("a mixed list is TSV044, published and in each mode's raw answer with one s
   for (const source of [
     "let xs = [[{count: 2}], [{count: 4}]]\nexit\n",
     "let d: integer?[] = [1]\nlet copy = d\nlet xs = [copy, [2]]\nexit\n",
+    ...again.map((list) => stored("5", list)),
   ]) {
     const { current, core } = mixedSentences(source);
     assert.deepEqual([current, ...core], [[], [], [], [], []], source);

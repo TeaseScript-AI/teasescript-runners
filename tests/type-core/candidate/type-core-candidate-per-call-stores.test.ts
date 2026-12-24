@@ -383,7 +383,7 @@ test("a warning on a global helper names each call in another file by its file a
       "put(1, 2)",
       'relay("p", 2, 1)',
     ),
-    ["the calls on line 7 and line 1 of main.tease"],
+    ["the calls on line 1 of main.tease and line 7"],
   );
 });
 

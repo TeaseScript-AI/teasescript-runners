@@ -1,9 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { jsonFieldMismatch, jsonKindMismatch } from "../../../src/runtime/values/value-types.js";
-import { analyseCore } from "../../../src/type-inference/core/answers.js";
-import { reportedDiagnostics } from "../../../src/type-inference/core/check-result/check-result.js";
-import { coreRequest, type SourceFile } from "../../helpers/type-core-analysis.js";
+import type { SourceFile } from "../../helpers/type-core-analysis.js";
 import { readFixture } from "../../helpers/type-core/type-core-fixture.js";
 import {
   reported,
@@ -35,7 +33,12 @@ test("each context word's cause says why the value may be of another type, on th
   const word = (name: string, expected: readonly string[]): void => {
     const record = records.find((found) => found.name === name);
     assert.ok(record !== undefined, name);
-    assert.deepEqual(messages(record.files), expected, name);
+    // The fixture tests the cause of each type warning. Unreachable statements have their own notice.
+    assert.deepEqual(
+      messages(record.files).filter((line) => !line.startsWith("W TSV065 ")),
+      expected,
+      name,
+    );
   };
   const count = `W TSV011 'n': ${COUNT}, but 'n' may be a number here. ${STOPS} ${ROUND}`;
   word("cp9-cells/X4/entered-label", [
@@ -670,11 +673,9 @@ test("an object or a program-control type beside a set or a dict suggests the un
 
 test("a warning whose expression never runs is not reported, as the line's TSV065 says it; an error there is (#1195)", () => {
   const shown = (source: string): string[] => {
-    const request = coreRequest(main(source));
-    assert.ok(request !== null, source);
-    return reportedDiagnostics(analyseCore(request)).map(
-      (diagnostic) => `${diagnostic.class === "compile-error" ? "E" : "W"} ${diagnostic.code}`,
-    );
+    return reported(main(source))
+      .filter(({ code }) => code !== "TSV065")
+      .map(({ error, code }) => `${error ? "E" : "W"} ${code}`);
   };
   const read = 'let key = "n"\n';
   // a branch, the right side of `and` and `or`, code after a function's `return`

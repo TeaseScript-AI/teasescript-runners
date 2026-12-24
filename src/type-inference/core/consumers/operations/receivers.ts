@@ -40,9 +40,11 @@ import {
   quietKinds,
   receiverKinds,
   shownLabel,
+  speakerKinds,
   unlistedObject,
 } from "../names.js";
 import { nullWarning, obligation, propertiesOf } from "../reports/warnings.js";
+import { addedList } from "./signatures.js";
 
 // A method's or a member's receiver, and the receiver of every store through a member and every add: not null, has the
 // member, a property present; a reference's member (`REFERENCE`) is the runtime's, but a handle's property of one type
@@ -202,6 +204,11 @@ export function memberChecks(
   // (a handle's own member, `HANDLE_MEMBERS`: a read of its property of one type that is never `null`, a store into a
   // message's `text`, and a store that reaches handles alone, whose value is judged by the property's type, r4-549)
   const name = member.slice(1);
+  const speakerMember = (tag: ItemTag): boolean =>
+    tag === "speaker" && member.startsWith(".") && !member.endsWith("()") &&
+    (use === "store" ? walk.speakerMoments() !== undefined :
+      use === "read" && receiverPlace !== undefined &&
+      walk.speakerMoments()?.calls.fields.through(receiverPlace, name, walk.pass.program.exprAt(site)) === true);
   const ownMember = (tag: ItemTag): boolean =>
     use !== "call" &&
     member.startsWith(".") &&
@@ -229,7 +236,7 @@ export function memberChecks(
   const offending: Offending[] = [
     ...nulls.slice(0, 1).map((item): Offending => [item, `is not null before the ${use}`]),
     ...offendingKinds(lacking).map(({ item }): Offending => [item, has]),
-    ...offendingKinds(others.filter((item) => unmodelled(item.tag) && !ownMember(item.tag))).map(
+    ...offendingKinds(others.filter((item) => unmodelled(item.tag) && !ownMember(item.tag) && !speakerMember(item.tag))).map(
       ({ item }): Offending => [{ ...item, context: "unmodelled" }, has],
     ),
   ];
@@ -321,7 +328,7 @@ function propertyPresence(walk: Consumers, receiver: Key, property: string): Pre
   return presence;
 }
 
-/** Every store through a member and every add: its receiver. */
+/** Every store through a member and every add: its receiver, and whether the list an `addAll` takes may be `null`. */
 export function receivers(walk: Consumers): void {
   const { program, definitions, values } = walk.pass;
   walk.enter(2);
@@ -333,8 +340,9 @@ export function receivers(walk: Consumers): void {
     walk.reading = d.prep ?? d.node;
     const store = handleStoreOf(walk.admission, d);
     const own = store !== null && store.kind !== "messageHandle" ? store.receiver : null;
-    const receiver = own ?? withoutEmpty(walk.run(values.keyItems(d.recv!, d.prep ?? d.node)));
     const owner = d.into === undefined ? undefined : program.projOf.get(d.into)?.owner;
+    const field = owner === undefined ? undefined : speakerKinds(walk, owner);
+    const receiver = own ?? field ?? withoutEmpty(walk.run(values.keyItems(d.recv!, d.prep ?? d.node)));
     const at = d.into !== undefined ? ownSpan(walk, d.into, d.site) : d.site;
     const recvPath = keyPath(d.recv!);
     const label = shownLabel(
@@ -394,7 +402,11 @@ export function receivers(walk: Consumers): void {
       property !== "element" &&
       receiver.some((item) => item.tag === "object")
     ) {
-      const presence = propertyPresence(walk, d.recv!, property);
+      const presence = field === undefined ? propertyPresence(walk, d.recv!, property) : {
+        state: walk.speakerMoments()!.calls.fields.member(d, property),
+        literal: null,
+        unknown: false,
+      };
       const alone = receiver.every((item) => item.tag === "object");
       if (presence.state === "none" && alone && !receiver.some((item) => item.guarded === true)) {
         error(
@@ -441,6 +453,7 @@ export function receivers(walk: Consumers): void {
       undefined,
       own !== null,
     );
+    if (method === "addAll" && d.value !== undefined) addedList(walk, d.value, d.node, d.site);
   }
   // (an add on a value no name holds makes no definition, `Definitions.#store`: its receiver is judged here as a call's,
   // at the call as a named method's is, #4142; the change itself is lost, TSV067 at `changedCopies`; each projection to

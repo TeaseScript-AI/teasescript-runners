@@ -9,7 +9,7 @@ import type { InstructionCompiler, LoweredExpression } from "./compiler.js";
 import { prepareInteractionSpeaker } from "./interactions.js";
 import { lowerAskQuestionTask } from "./asks.js";
 import { lowerLazyDefaultTask } from "./calls.js";
-import { planSpan, repairedBy, withFallbackCheck } from "./expression-plans.js";
+import { planSpan, readerOf, repairedBy, withFallbackCheck } from "./expression-plans.js";
 
 /**
  * A call that may use the Playroom's file store (V30 §13 and §33). Its arguments are evaluated in written order into
@@ -43,8 +43,8 @@ export function* lowerFileStoreTask(
   });
   const value = operands.value;
   if (value === null) throw new TypeError(`${call}(...) reached lowering without its value.`);
+  const expected = readerOf(compiler.coreChecks, expression);
   const store = (destinationTemporary: number, defaultTemporary: number | null): void => {
-    const expected = compiler.coreChecks.expected.get(expression);
     compiler.instructions.push({
       kind: "fileStore",
       call,
@@ -66,7 +66,7 @@ export function* lowerFileStoreTask(
         {
           defaultOf: lazy.operation,
           ...withFallbackCheck(compiler.coreChecks.fallbackChecks.get(expression)),
-          ...repairedBy(compiler.coreChecks.expected.get(expression)),
+          ...repairedBy(expected),
         },
         expression,
       ),

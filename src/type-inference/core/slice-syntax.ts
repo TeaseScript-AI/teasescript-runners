@@ -464,9 +464,8 @@ export const DISPOSITIONS: { readonly [K in SyntaxKind]: Disposition<K> } = {
       if (node.target.kind !== "propertyAccessExpression") return walk([node.target, node.value]);
       switch (speakerStore(node, context.speakers)) {
         case "field":
-          return walk([node.value]);
         case "own property":
-          return refuse(node.target.span, "a store into a speaker's own property");
+          return walk([node.value]);
         case null:
           return walk([node.target.object, node.value]);
       }

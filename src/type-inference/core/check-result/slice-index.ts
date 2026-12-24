@@ -4,6 +4,7 @@ import type {
   LetStatement,
   AssignmentStatement,
   Expression,
+  ForStatement,
   Statement,
   ListLiteral,
   DictLiteral,
@@ -35,7 +36,7 @@ import type {
 import { authorFunctions } from "../slice-syntax.js";
 import { type AddCall, addCall, addRoot, temporaryAdd } from "../slice-syntax/operand-rules.js";
 import { listMethod } from "../../../list-methods.js";
-import { authorCallee } from "../slice-syntax/union-reads.js";
+import { authorCallee, isStatement } from "../slice-syntax/union-reads.js";
 import { type SourceSpan } from "../../../source.js";
 import { PLAYER, SPEAKER_FIELD_DOMAINS } from "../../../speaker-terms.js";
 import {
@@ -307,6 +308,8 @@ export class SliceIndex {
   readonly #registered = new Set<Statement>();
   /** The iterables of the `for` loops. */
   readonly #iterables = new Set<Expression>();
+  /** The `for` loops by the sites the analysis gives their variables: a value beside a key stands at its own name. */
+  readonly #loops = new Map<string, ForStatement>();
   /** The sites of the dict literals' keys and of a `remove`'s argument, inside any parentheses, where the key rule reports. */
   readonly #dictKeys = new Set<string>();
   /** The presentations of a `say`, an ask or an `askImage` call, whose option names are not written property names. */
@@ -672,6 +675,8 @@ export class SliceIndex {
         break;
       case "forStatement":
         this.#iterables.add(statement.iterable);
+        for (const { span } of [statement, statement.valueVariable ?? statement])
+          this.#loops.set(siteKey(this.fileOf(statement), span), statement);
         statements(statement.body.statements);
         pending.push({ expression: statement.iterable, store: null });
         break;
@@ -841,6 +846,11 @@ export class SliceIndex {
     return this.#iterables.has(expression);
   }
 
+  /** The `for` loop whose variable stands at a site. */
+  public loopAt(site: SourceSite): ForStatement | undefined {
+    return this.#loops.get(`${site.file}:${site.start}:${site.end}`);
+  }
+
   /** The `otherwise` whose fallback, or the call or load whose `default:`, `expression` is or holds in parentheses. */
   public fallbackOf(
     expression: Expression,
@@ -930,6 +940,32 @@ export function statementPlace(
   const place =
     statement.kind === "labelStatement" ? undefined : answers.graph.placeOf(index.site(statement));
   return place === undefined ? nodeOf(answers, index, statement) : place;
+}
+
+/**
+ * Whether the code at `site` (`at`, where the caller holds it) may run by rule 1.11's list (`CoreProgram.mayRun`), `null`
+ * where no code of the program stands: by the node there, else the nearest one around it, else its statement's place (a
+ * store's target has no node).
+ */
+export function mayRunAt(
+  answers: Answers,
+  index: SliceIndex,
+  site: SourceSite,
+  at: Expression | Statement | undefined = index.findExpressionAt(site) ??
+    index.findStatementAt(site),
+): boolean | null {
+  const program = answers.program();
+  const own = answers.graph.expressionAt(site) ?? answers.graph.statementAt(site);
+  if (own !== undefined) return program.mayRun(own);
+  let around = at;
+  while (around !== undefined && !isStatement(around)) {
+    const node = flowNodeAt(answers, index, around);
+    if (node !== undefined) return program.mayRun(node);
+    around = index.parentOf(around) ?? index.statementOf(around);
+  }
+  if (around === undefined) return null;
+  const place = statementPlace(answers, index, around);
+  return place !== null && program.mayRun(place);
 }
 
 /**

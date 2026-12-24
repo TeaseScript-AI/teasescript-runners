@@ -84,7 +84,7 @@ const TRANSFERS: readonly (readonly [
 ])[] = [
   ["copy", `let a = {p: E}\n${B}let c = b\nc = a\n`, "c = «a»", true, true],
   ["copy-copy", `let a = {p: E}\nlet a2 = a\n${B}let c = b\nc = a2\n`, "c = «a2»", true, true],
-  ["cell", `${B}let c = b\nc = {p: E}\n`, "c = «{p: E}»", false, false],
+  ["cell", `${B}let c = b\nc = {p: E}\n`, "c = {p: «E»}", false, false],
   ["property", `${B}let c = b\nc.p = E\n`, "c.p = «E»", false, false],
   ["root", 'let b = {n: "text"}\nlet c = b\nc = E\n', "c = «E»", false, false],
   [
@@ -252,7 +252,7 @@ function absenceRows(): OpenPartRow[] {
       ).map(([name, place, into, answers]) => ({
         name: `${name} below a null ancestor, by a branch`,
         source: `let ws: string[]? = ["t"]\nif hostFlag { ws = null }\n${place}${into} = [ws]\nexit\n`,
-        store: `${into} = «[ws]»`,
+        store: `${into} = [«ws»]`,
         answers,
         runs: [],
       })),

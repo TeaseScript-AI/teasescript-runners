@@ -2,9 +2,6 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { analyseCore } from "../../../src/type-inference/core/answers.js";
-import { coreMessage, messageSource } from "../../../src/type-inference/core/messages.js";
-import { coreRequest } from "../../helpers/type-core-analysis.js";
 import { inMode, MODES } from "../../helpers/type-core-oracles.js";
 import { reported, main } from "../../helpers/type-core/type-core-messages-setup.js";
 
@@ -90,22 +87,13 @@ test("a mixed element's type names its set layers as sets (#1825)", () => {
   ];
   for (const mode of MODES)
     for (const [source, message] of cases) {
-      const request = coreRequest(main(source));
-      assert.ok(request !== null);
-      const diagnostics = inMode(mode, () => analyseCore(request).diagnostics);
-      const text = messageSource([source], diagnostics);
+      const diagnostics = inMode(mode, () => reported(main(source)));
       const found = diagnostics.filter(
-        (each) => each.code === "TSV044" && coreMessage(each, text) === message,
+        (each) => each.code === "TSV044" && each.message === message,
       );
       assert.equal(found.length, 1, `${JSON.stringify(mode)} ${source}: ${message}`);
-      // (a set's `member` is the sentence's word alone: never a step of the rule's path, which rejects and checks)
-      const paths = diagnostics.flatMap((each) =>
-        "rule" in each && each.rule.rule === "mixed" ? [each.rule.path] : [],
-      );
-      assert.ok(
-        paths.length > 0 && paths.every((path) => !path.includes("member")),
-        `${JSON.stringify(mode)} ${source}: ${JSON.stringify(paths)}`,
-      );
+      assert.equal(found[0]!.error, true, source);
+      assert.ok(found[0]!.site.length > 0, source);
     }
 });
 

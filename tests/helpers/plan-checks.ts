@@ -4,6 +4,7 @@ import {
   type PartStep,
   type PlanSourceLocation,
   type PreparedFormShape,
+  type ReaderPlan,
   type StorageTypePlan,
   type TypePlan,
 } from "../../src/plan/model.js";
@@ -173,8 +174,15 @@ export function planCheckList(plan: InstructionPlan): PlanCheck[] {
         place: string;
         path: readonly PartStep[];
       }> | null;
-      // EVIDENCE: invariant: of those, only a type plan has a `kind`.
-      const plain = typeof described?.kind === "string" ? (check as TypePlan) : null;
+      // EVIDENCE: invariant: only a type plan has a kind, and only a reader has groups on these fields.
+      const plain =
+        typeof described?.kind === "string" ||
+        ((field === "expected" || field === "repair") &&
+          typeof described === "object" &&
+          described !== null &&
+          "byCall" in described)
+          ? (check as ReaderPlan)
+          : null;
       out.push({
         ...at,
         ...(plain !== null
@@ -199,8 +207,10 @@ export function planCheckList(plan: InstructionPlan): PlanCheck[] {
 }
 
 /** A checked type in full, its unions' members sorted: the plan's side of `derivedText`. */
-export function planText(type: TypePlan | null): string {
+export function planText(type: ReaderPlan | null): string {
   if (type === null) return "any";
+  if ("byCall" in type)
+    return type.byCall.map((g) => `[${g.numbers.join(",")}] ${planText(g.type)}`).join("; ");
   if (type.kind === "union") return type.members.map(planText).sort().join("|");
   if (type.kind === "list" || type.kind === "set" || type.kind === "dict")
     return `${type.kind}<${planText(type.element)}>`;

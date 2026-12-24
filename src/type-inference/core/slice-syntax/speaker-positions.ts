@@ -1,5 +1,4 @@
 import type {
-  AssignmentStatement,
   CallExpression,
   Expression,
   PropertyAccessExpression,
@@ -21,17 +20,15 @@ import {
   takes,
 } from "./positions.js";
 
-/** What a speaker arm reads beside a node: the slice's index, and which property stores it takes. */
+/** What a speaker arm reads beside a node. */
 export interface SpeakerContext {
   readonly index: SliceIndex;
-  /** Whether a property store is a `field` store with its place (`speakerStore`, `Program.fieldStores`). */
-  readonly fieldStore: (store: AssignmentStatement) => boolean;
 }
 
 /**
  * An arm that takes a speaker into a part of a value is marked `part`: a speaker at such an arm starts `toJson`'s walk
- * of its argument (`speakerParts`, `outsideAnswers`), which refuses one that may hold a speaker, as no start value of a
- * speaker's properties is checked (#4553).
+ * of its argument (`speakerParts`, `outsideAnswers`), which refuses one that may hold a speaker, as a speaker's start
+ * values are not all checked (#4553): of a custom property's, only a literal's cells are (`literalCellRule`, #4557).
  */
 type Mark = { readonly part?: true };
 export type SpeakerArm<N extends PositionNode = PositionNode> = PositionArm<N, SpeakerContext> &
@@ -63,8 +60,8 @@ const SAY: PositionRow<SpeakerArm<PositionNode & SayParts>> = {
 
 /**
  * Where the route takes a value that may be a speaker (V30 §37), by node kind and position: where V30 copies it naming
- * the same speaker, compares or tests it, shows it, or reads its member (`readsMember` judges the member), and a `field`
- * store's receiver. `toJson`'s argument is none: `outsideAnswers` refuses one that may hold a speaker (#4553).
+ * the same speaker, compares or tests it, shows it, or reads or writes its member.
+ * `outsideAnswers` refuses a `toJson` argument that may hold a speaker (#4553).
  */
 export const SPEAKER_POSITIONS: PositionTable<SpeakerContext, Mark> = {
   booleanLiteral: NONE,
@@ -133,22 +130,17 @@ export const SPEAKER_POSITIONS: PositionTable<SpeakerContext, Mark> = {
     "a plain store's value into a name": takes((node) =>
       node.operator === "=" && node.target.kind === "identifier" ? [node.value] : [],
     ),
-    "a plain store's value into an element or a dict value": intoPart((node) =>
-      node.operator === "=" && node.target.kind === "indexExpression" ? [node.value] : [],
+    "a plain store's value into a member": intoPart((node) =>
+      node.operator === "=" && node.target.kind !== "identifier" ? [node.value] : [],
     ),
     "another store's value": refuses((node) =>
-      node.operator === "=" && node.target.kind !== "propertyAccessExpression" ? [] : [node.value],
+      node.operator === "=" ? [] : [node.value],
     ),
-    "a field store's receiver": takes((node, { fieldStore }) =>
-      node.target.kind === "propertyAccessExpression" && fieldStore(node)
-        ? [node.target.object]
-        : [],
+    "a property store's receiver": takes((node) =>
+      node.target.kind === "propertyAccessExpression" ? [node.target.object] : [],
     ),
-    "another store's receiver": refuses((node, { fieldStore }) =>
-      node.target.kind === "identifier" ||
-      (node.target.kind === "propertyAccessExpression" && fieldStore(node))
-        ? []
-        : [node.target.object],
+    "another store's receiver": refuses((node) =>
+      node.target.kind === "indexExpression" ? [node.target.object] : [],
     ),
     "an element store's index": refuses((node) =>
       node.target.kind === "indexExpression" ? [node.target.index] : [],

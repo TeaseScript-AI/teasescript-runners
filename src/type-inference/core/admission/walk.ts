@@ -168,12 +168,12 @@ export function copySources(
   readonly binding: PlaceId;
   readonly strip: readonly string[];
   /**
-   * Whether the literal cells the copy passes through are all live, kept as one answer, not the cells:
+   * Whether the literal cells the copy passes through are all kept, given as one answer, not the cells:
    * a list of them per copy grew with the literal's depth, a source of every reference below it (16,384 references
    * 4,096 deep held about 780 MiB after a stop before admission settled, the fresh pass's copies beside the stopped
    * one's).
    */
-  readonly cellsLive: boolean;
+  readonly cellsKept: boolean;
   /** #2289: whether the copy passes through a literal's cell of more than one element (`Admission.literalLandings`). */
   readonly literal: boolean;
 }[] {
@@ -199,7 +199,7 @@ export function copySources(
     path: readonly string[];
     binding: PlaceId;
     strip: readonly string[];
-    cellsLive: boolean;
+    cellsKept: boolean;
     literal: boolean;
   }[] = [];
   // (a read of a wrapper's family carries its strip as a path of the arena kept in reverse, one step on in front per
@@ -210,7 +210,7 @@ export function copySources(
     [value, null, start, true, false],
   ];
   while (pending.length > 0) {
-    const [current, path, strip, cellsLive, literal] = pending.pop()!;
+    const [current, path, strip, cellsKept, literal] = pending.pop()!;
     program.work.charge("indexSteps");
     const binding = program.occurrenceOf.get(current);
     if (binding !== undefined) {
@@ -218,7 +218,7 @@ export function copySources(
         path: made(path),
         binding,
         strip: stripSteps(admission, strip),
-        cellsLive,
+        cellsKept,
         literal,
       });
       continue;
@@ -231,14 +231,14 @@ export function copySources(
         path: made(path),
         binding: result,
         strip: stripSteps(admission, strip),
-        cellsLive,
+        cellsKept,
         literal,
       });
       continue;
     }
     const receiver = admission.pass.values.copyReceiver(current);
     if (receiver !== null) {
-      pending.push([receiver, path, strip, cellsLive, literal]);
+      pending.push([receiver, path, strip, cellsKept, literal]);
       continue;
     }
     const next: [PlaceId, Steps | null, CopyStrip, boolean, boolean][] = [];
@@ -266,7 +266,7 @@ export function copySources(
                 d.value!,
                 child,
                 rest,
-                cellsLive && admission.pass.lists.live(d),
+                cellsKept && admission.pass.lists.kept(d),
                 literal || cell.length > 1,
               ]);
             }
@@ -276,7 +276,7 @@ export function copySources(
       for (const [carried, rest] of strip.kind === "steps"
         ? admission.carriersBy(current, strip)
         : admission.carriersBy(current, strip))
-        next.push([carried, path, rest, cellsLive, literal]);
+        next.push([carried, path, rest, cellsKept, literal]);
     for (let index = next.length - 1; index >= 0; index -= 1) pending.push(next[index]!);
   }
   admission.copies.set(value, out);

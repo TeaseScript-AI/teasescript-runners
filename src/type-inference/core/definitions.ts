@@ -385,15 +385,15 @@ function isOwnStore(d: Definition): boolean {
 
 /**
  * Each statement node's own store definition of `storeDefs`, where a statement's check reads its destination: its own
- * store (`isOwnStore`) before a definition its value makes, a live one before one admission rejected, else the
+ * store (`isOwnStore`) before a definition its value makes, a kept one before one admission rejected, else the
  * earliest.
  */
 export function statementStores(
   storeDefs: readonly Definition[],
-  live: (d: Definition) => boolean,
+  kept: (d: Definition) => boolean,
 ): Map<FlowNode, Definition> {
   const stores = new Map<FlowNode, Definition>();
-  for (const takes of [(d: Definition) => isOwnStore(d) && live(d), isOwnStore, live, () => true])
+  for (const takes of [(d: Definition) => isOwnStore(d) && kept(d), isOwnStore, kept, () => true])
     for (const d of storeDefs) if (!stores.has(d.node) && takes(d)) stores.set(d.node, d);
   return stores;
 }
@@ -484,7 +484,7 @@ function noValueSites(
   let end = false;
   for (const exit of program.flow.predecessors(region.void)) {
     program.work.charge("indexSteps");
-    if (!program.live(exit) || program.flow.isDeadEdge(exit, region.void)) continue;
+    if (!program.liveWay(exit, region.void)) continue;
     const statement = exit.statement;
     if (statement?.kind === "returnStatement" && exit.span !== null)
       sites.push({
@@ -646,6 +646,8 @@ export class DefinitionIndex {
       PlaceId,
       ReturnType<AnalysisInput["targetRoot"]> | null
     > = Retained.map("DefinitionIndex.storeTargets"),
+    /** Stores still judged at their site but left out of later reads in this pass (V30 §12). */
+    readonly rejected?: ReadonlyMap<number, unknown>,
   ) {
     const work = program.work;
     this.stored = new KeyTrie(
@@ -710,10 +712,11 @@ export class DefinitionIndex {
     this.ordinary = ordinary;
     for (const d of this.storeDefs) {
       work.charge("ownerSteps", d.path.length + 1);
-      const owner = program.flow.ownerOf(d.node.region);
+      const owner = program.callableAt(d.node);
       if (
         !program.live(d.node) ||
         owner === null ||
+        program.flow.regions[d.node.region]!.kind === "handler" ||
         owner === this.declaringCallable(d.place) ||
         !ordinary.has(owner)
       )
@@ -1579,8 +1582,8 @@ export class DefinitionLists {
 
   public constructor(
     readonly index: DefinitionIndex,
-    /** Whether a store takes part: not rejected by admission. */
-    readonly live: (d: Definition) => boolean,
+    /** Whether a store takes part: not rejected by admission. One in code that cannot run may take part too. */
+    readonly kept: (d: Definition) => boolean,
     /**
      * Whether a list `+`'s operand gives the join its elements: not rejected by admission (`joinElements`); by default
      * every operand (#1072 R26: captures nothing).
@@ -1624,7 +1627,7 @@ export class DefinitionLists {
     const work = program.work;
     const list = mine.filter(
       (d) =>
-        this.live(d.orig ?? d) &&
+        this.kept(d.orig ?? d) &&
         !this.index.answeredTransfer(d.orig ?? d) &&
         program.live(d.node) &&
         (d.orig === undefined || this.certain(d.orig)),
@@ -1806,7 +1809,7 @@ export class DefinitionLists {
     for (const below of [key, ...this.index.keysBelow(key)])
       for (const d of this.index.byKey.get(below) ?? []) {
         program.work.charge("eventSteps");
-        if (this.live(d) && program.live(d.node) && !program.inBlockCode(d.node))
+        if (this.kept(d) && program.live(d.node) && !program.inBlockCode(d.node))
           positions.push(program.position(d.node));
       }
     program.work.charge("eventSteps", sortCost(positions.length));

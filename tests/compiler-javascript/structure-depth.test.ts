@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import baseTest from "node:test";
 import { compileProject } from "../../src/compiler.js";
 import { generateJavaScript } from "../../src/compiler/javascript/generate.js";
-import { writeJson } from "../../src/compiler/javascript/json.js";
 import { skipping } from "../helpers/core-refusals.js";
+import { emittedSession, saidTexts } from "../helpers/type-core/emitted-build.js";
 
 const test = skipping(baseTest, import.meta.url);
 
@@ -235,8 +235,8 @@ const KINDS: readonly (readonly [
     line("say "),
   ],
   [
-    // The checked `otherwise`'s fallback is an `otherwise` too, which opens a block of its own.
-    "a checked otherwise's fallback",
+    // The check on the whole fallback must run even when h decides it.
+    "a checked fallback that needs its own block",
     62,
     (n) => ({
       "main.tease": `let item: integer? = g\n${wrap("repeat 1 {\n", "}\n", "say item otherwise (h otherwise 1), instant\n")(n)}exit`,
@@ -245,9 +245,9 @@ const KINDS: readonly (readonly [
     "host globals",
   ],
   [
-    // A checked `otherwise` as the operand of another opens a block of its own.
-    "a checked otherwise as an otherwise's operand",
-    62,
+    // Only h is checked. An exit on item can skip h and leave the shared block.
+    "a checked leaf in a shared otherwise block",
+    63,
     (n) => ({
       "main.tease": `let item: integer? = g\n${wrap("repeat 1 {\n", "}\n", "say (item otherwise h) otherwise 3, instant\n")(n)}exit`,
     }),
@@ -293,9 +293,18 @@ test("the deepest code of each kind compiles and generates; one unit more is TSC
   for (const [kind, deepest, source, place, hosts] of KINDS) {
     const admitted = compiled(source(deepest), hosts);
     assert.deepEqual(admitted.errors, [], kind);
-    if (hosts !== undefined) assert.ok(writeJson(admitted.plan).includes('"fallbackCheck"'), kind);
-    generateJavaScript(admitted.plan!);
-    generateJavaScript(admitted.plan!, { form: "debug" });
+    for (const form of ["release", "debug"] as const) {
+      if (hosts === undefined) {
+        generateJavaScript(admitted.plan!, form === "debug" ? { form } : {});
+        continue;
+      }
+      const play = (h: string | number) =>
+        emittedSession(admitted.plan!, form, { globals: { g: null, h } });
+      const bad = play("red");
+      assert.deepEqual(saidTexts(bad.run().events), [], kind);
+      assert.equal(bad.view().failure?.code, "TSR058", kind);
+      assert.deepEqual(saidTexts(play(4).run().events), ["4"], kind);
+    }
     const files = source(deepest + 1);
     const refused = compiled(files, hosts);
     assert.deepEqual(

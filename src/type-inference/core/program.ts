@@ -2,6 +2,7 @@ import type { Expression, FileTarget, Program, PropertyAccessExpression } from "
 import type { SourceSpan } from "../../source.js";
 import type { TypeAnalysisFile, TypeAnalysisRequest } from "../backend.js";
 import { collectGraph } from "../collector.js";
+import { listMethod } from "../../list-methods.js";
 import type {
   Constraint,
   ConstraintGraph,
@@ -53,6 +54,18 @@ export type CallMode =
   | { readonly kind: "retryWithoutEnvironments"; readonly previousWork: number }
   | { readonly kind: "regional"; readonly debit: Debit };
 
+/**
+ * An analysis the route runs after another of the same program: whether it still makes the outside-part obligations
+ * (#6463), whether it still leaves a default's `null` or absent field open (#8305), and the work before it, which it
+ * counts apart in its own allowance: the sum of all dispatches, base screens and retries included, each unit once. No
+ * third use may join before #2768 removes the second (`routeOutcome`'s row in `exceptions.tsv`).
+ */
+export interface LaterAnalysis {
+  readonly outsideParts: boolean;
+  readonly nullParts: boolean;
+  readonly earlierWork: number;
+}
+
 export interface CoreAnalysisRequest extends TypeAnalysisRequest {
   readonly files: readonly CoreFile[];
   /**
@@ -64,15 +77,18 @@ export interface CoreAnalysisRequest extends TypeAnalysisRequest {
   readonly leftSlice?: (site: SourceSite, what?: string) => never;
   /** Direct analyses start with environments, as the route does. */
   readonly callMode?: CallMode;
+  readonly later?: LaterAnalysis;
   /**
-   * Sum of the first route's dispatches, including base screens and retries, each unit
-   * once. This route runs without outside-part obligations and counts that sum apart (#6463).
+   * One object for the attempts of a route that differ only in how they answer calls: what does not depend on that is
+   * worked out once for them (`momentsOf`).
    */
-  readonly withoutOutsideParts?: number;
+  readonly attempts?: object;
   /** A region shares the enclosing attempt's decision and reports to the same root. */
   readonly outsideParts?: AnalysisInput["outsideParts"];
   /** The root attempt hears of a new obligation even when the analysis ends before returning answers. */
   readonly onOutsidePart?: (work: WorkLedger, store?: FlowNode) => void;
+  /** The root hears of a default's field it left open; a region admits no `load` (`region/eligible.ts`). */
+  readonly onNullPart?: () => void;
 }
 
 /** A projection of an owner value into a place (`project`): its step as its resolver gives it, and its node. */
@@ -113,7 +129,12 @@ export function joinOperands(c: ValueConstraint): readonly [PlaceId, PlaceId] | 
   const { family, name } = c.contract;
   if (family === "operator" && name === "+" && c.arguments.length === 2)
     return [c.arguments[0]!, c.arguments[1]!];
-  if (family === "method" && name === "union" && c.receiver !== null && c.arguments.length === 1)
+  if (
+    family === "method" &&
+    listMethod(name)?.elements === "both" &&
+    c.receiver !== null &&
+    c.arguments.length === 1
+  )
     return [c.receiver, c.arguments[0]!];
   return null;
 }
@@ -322,9 +343,12 @@ export class CoreProgram implements AnalysisInput {
   readonly nesting: number;
   /** Whether calls are answered in their callee's environment (`invocations/environments.ts`). */
   readonly environments: boolean;
+  /** `CoreAnalysisRequest.attempts`. */
+  readonly attempts: object | undefined;
   /** A region's request (`CallMode` `regional`): the compiler's own program around a function, not the creator's. */
   readonly regional: boolean;
   readonly outsideParts: AnalysisInput["outsideParts"];
+  readonly nullParts: AnalysisInput["nullParts"];
   /** The outermost blocks nested past the nesting limit, by file and start: the analysis is refused for them. */
   readonly deep: readonly SourceSite[];
   /**
@@ -354,7 +378,12 @@ export class CoreProgram implements AnalysisInput {
   readonly hasOf = new Map<PlaceId, HasConstraint[]>();
   readonly opOf = new Map<PlaceId, ValueConstraint>();
   readonly speakerPlaces = new Set<PlaceId>();
-  /** The place of the built-in field a store through a speaker's name writes, by the store's site (V30 §37). */
+  readonly speakers = new Set<string>();
+  copiesProfile = false;
+  readonly speakerReads = new Map<PlaceId, Extract<Constraint, { kind: "speakerRead" }>>();
+  /** The value that the source has where a reserved cell's store has a checked one (`#reserve`). */
+  readonly reservedFor = new Map<PlaceId, PlaceId>();
+  /** The place of the field a declaration or store through a speaker's name writes, by site (V30 §37). */
   readonly fieldStores = new Map<string, PlaceId>();
   /** Each `add`'s and `addAll`'s store into its receiver's element, the collector's call target, in the collector's order. */
   readonly addStores: Extract<Constraint, { readonly kind: "store" }>[] = [];
@@ -389,6 +418,7 @@ export class CoreProgram implements AnalysisInput {
     const callMode = asked.callMode ?? { kind: "environments" };
     this.environments = callMode.kind === "environments";
     this.regional = callMode.kind === "regional";
+    this.attempts = asked.attempts;
     this.work = ledgerFor(
       this.syntaxNodes,
       asked.options.typeAnalysisWorkLimit,
@@ -405,11 +435,20 @@ export class CoreProgram implements AnalysisInput {
     this.outsideParts =
       shared === undefined
         ? {
-            owed: asked.withoutOutsideParts === undefined,
+            owed: asked.later?.outsideParts ?? true,
             made: (store) => asked.onOutsidePart?.(this.work, store),
           }
         : // A region signals the attempt, but cannot claim a store in the original files.
           { owed: shared.owed, made: () => shared.made() };
+    let nullPartMet = false;
+    this.nullParts = {
+      open: asked.later?.nullParts ?? true,
+      met: () => {
+        nullPartMet = true;
+        asked.onNullPart?.();
+      },
+      wasMet: () => nullPartMet,
+    };
     this.#graph = collectGraph(request);
     this.flow = buildFlowGraph(request.files, this.#graph.switchReads, (node) =>
       this.identity.sourceOf(node),
@@ -470,6 +509,7 @@ export class CoreProgram implements AnalysisInput {
           break;
         }
         case "has": {
+          if (constraint.speaker !== undefined) this.speakers.add(constraint.speaker);
           const list = this.hasOf.get(constraint.place);
           if (list === undefined) this.hasOf.set(constraint.place, [constraint]);
           else list.push(constraint);
@@ -495,6 +535,7 @@ export class CoreProgram implements AnalysisInput {
         }
         case "speakerRead":
           this.speakerPlaces.add(constraint.occurrence);
+          this.speakerReads.set(constraint.occurrence, constraint);
           break;
         case "assign":
         case "mutate": {
@@ -523,6 +564,7 @@ export class CoreProgram implements AnalysisInput {
     for (const place of this.places) {
       this.work.charge("indexSteps");
       const kind = place.kind;
+      if (kind.kind === "value" && kind.node === "copyFrom") this.copiesProfile = true;
       if (reserve !== undefined) {
         // (a read of a host binding nothing writes, stored once into a cell or property)
         const binding = this.occurrenceOf.get(place.id);
@@ -668,6 +710,7 @@ export class CoreProgram implements AnalysisInput {
         role: original.role,
       };
       this.hasOf.set(value, [has]);
+      this.reservedFor.set(value, original.value);
       constraints[at] = { ...original, value };
       constraints.push(has);
       const consumers = this.consumersOf.get(original.value);
@@ -910,6 +953,11 @@ export class CoreProgram implements AnalysisInput {
    */
   public live(node: FlowNode): boolean {
     return !node.dead && this.reached(node);
+  }
+
+  /** Whether the checker follows the edge from `before` into `node`: `before` is live, and the edge is not a dead one. */
+  public liveWay(before: FlowNode, node: FlowNode): boolean {
+    return this.live(before) && !this.flow.isDeadEdge(before, node);
   }
 
   /**

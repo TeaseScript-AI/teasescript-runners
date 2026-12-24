@@ -52,9 +52,11 @@ export function* lowerUserFunctionCallTask(
   });
   const destinationTemporary = compiler.allocateTemporary();
   const callIndex = compiler.instructions.length;
+  const callNumber = compiler.coreChecks.calls?.numbers.get(expression);
   if (registered.id === null) compiler.project.foreignCalls.push({ instruction: callIndex, name });
   compiler.instructions.push({
     kind: "callFunction",
+    ...(callNumber === undefined ? {} : { callNumber }),
     functionId: registered.id ?? 0,
     arguments: planned,
     destinationTemporary,

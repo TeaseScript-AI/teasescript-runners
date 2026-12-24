@@ -62,6 +62,32 @@ const cases: readonly (readonly [
     `Give 'caption' of an element of 'loaded' a whole number (integer) in the default of 'load("prefs", default: [{volume: 5}])'.`,
     'let loaded = load("prefs", default: [{volume: 5, caption: 7}])\nlet prefs = loaded[0]\nprefs.caption = 2\nexit\n',
   ],
+  // (a default that leaves the collection on the way empty, also through a copy: no advice, as the only place it could
+  // name is an element the author never meant, #6048)
+  [
+    'let state = load("state", default: {names: []})\nstate.names = state.names + ["Mia"]\nexit\n',
+    'load("state", default: {names: []})',
+    "",
+    null,
+  ],
+  [
+    'let state = load("state", default: {rooms: dict{}})\nstate.rooms["hall"] = 1\nexit\n',
+    'load("state", default: {rooms: dict{}})',
+    "",
+    null,
+  ],
+  [
+    'let rows = load("rows", default: [])\nrows.add({name: "Mia"})\nexit\n',
+    'load("rows", default: [])',
+    "",
+    null,
+  ],
+  [
+    'let state = load("state", default: {names: []})\nlet copy = state\ncopy.names = copy.names + ["Mia"]\nexit\n',
+    "state",
+    "",
+    null,
+  ],
   // (a load the checker's definitions do not prove: a list literal, a selection around the read, a write by an index,
   // a mutator through a parenthesized receiver and callee; two ways from one load; an object's property named like a
   // selection; another binding of the name, a parameter; a second load of the
@@ -179,7 +205,7 @@ test("a store's property below the warned value is the property its fix names, a
     );
     assert.equal(warned.length, 1, `${source}: ${JSON.stringify(warned)}`);
     const { message } = warned[0]!;
-    assert.ok(message.endsWith(` ${STOPS} ${fix}`), `${source}: ${message}`);
+    assert.ok(message.endsWith(` ${STOPS} ${fix}`.trimEnd()), `${source}: ${message}`);
     const place = message.slice(0, message.indexOf(" holds "));
     if (followed === null) {
       assert.ok(!/check/i.test(fix), `${source}: no check is offered`);
