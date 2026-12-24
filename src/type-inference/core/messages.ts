@@ -21,16 +21,18 @@ import { assignedTypeCode, HANDLE_MEMBERS } from "../../handle-members.js";
 import { localCalendarOffsetMessage } from "../../duration.js";
 import { repeatCountFix, repeatCountMessage } from "../../loop-rules.js";
 import { negativeListIndexMessage } from "../../operand-rules.js";
+import { rangeCode } from "../../range-checks.js";
 import { cannotConvert, describeShownValue } from "../../runtime/values/value-types.js";
 import type { WorkLedger } from "./budget.js";
 import type { ItemTag } from "./items.js";
-import type {
-  CheckedDiagnostic,
-  CoreDiagnostic,
-  CoreCode,
-  DiagnosticRule,
-  StaticRule,
-  StoreStep,
+import {
+  type CheckedDiagnostic,
+  type CoreDiagnostic,
+  type CoreCode,
+  type DiagnosticRule,
+  ofWrittenRange,
+  type StaticRule,
+  type StoreStep,
 } from "./result.js";
 import {
   type Charge,
@@ -43,6 +45,7 @@ import {
   holds,
   changedBy,
   inTarget,
+  keptBeforeSame,
   type Landing,
   landingOf,
   ownerOf,
@@ -50,14 +53,28 @@ import {
   type MessageSource,
   UNGUARDED,
 } from "./messages/site.js";
-import { type CompactAsk, compactAsks } from "./messages/asks.js";
+import { type ProgramAsks, programAsks } from "./messages/asks.js";
+import { type NameUses, nameUses } from "./messages/name-uses.js";
 import { COUNT_RULES, ELEMENT_RULES, isLiteral, setsProperty } from "./messages/words.js";
 import { type Diagnosed } from "./messages/code-forms.js";
 import { numberBesideDuration } from "./messages/duration-numbers.js";
-import { errorSentence, writtenTypeMessage } from "./messages/errors.js";
-import { warningFix, warningSentence } from "./messages/warnings.js";
-import { contextSentence, originSentence, requiredSentence } from "./messages/causes.js";
+import { errorSentence, threeDotsAt, writtenTypeMessage } from "./messages/errors.js";
+import {
+  loopFix,
+  nullDefaultFix,
+  warnedNullMessage,
+  warningFix,
+  warningSentence,
+  type WarnedUse,
+} from "./messages/warnings.js";
+import {
+  contextSentence,
+  originSentence,
+  outsideProperty,
+  requiredSentence,
+} from "./messages/causes.js";
 import { storageMessage } from "./messages/storage.js";
+import { storeSubject } from "./messages/stores.js";
 import { literalCellMessage } from "./messages/literal-cells.js";
 import { startValueMessage } from "../../start-value-rules.js";
 import { unusedFallbackMessage } from "./check-result/otherwise.js";
@@ -145,20 +162,18 @@ export function messageSource(
   const statement = (use: SourceSite, read: SourceSite): SourceSite | null => {
     const found = statementsOf(use.file).get(line(use) - 1);
     if (found === undefined) return null;
-    // the innermost around the use: from the last that starts at or before it, out through those around that one
-    let low = 0;
-    let high = found.statements.length;
-    while (low < high) {
-      const middle = (low + high) >> 1;
-      if (found.statements[middle]!.span.start.offset <= use.start) low = middle + 1;
-      else high = middle;
-    }
-    let at = low - 1;
-    while (at !== -1 && !holds(found.statements[at]!.span, use)) at = found.around[at]!;
-    const held = at === -1 ? undefined : found.statements[at];
+    const held = innermost(found, use);
     return held === undefined || UNGUARDED.has(held.kind) || !checkBeforeCoversUse(held, use, read)
       ? null
       : { file: use.file, start: held.span.start.offset, end: held.span.end.offset };
+  };
+  // every statement of a file, on any number of lines, gathered once and uncharged, as the lines' are
+  const nested = new Map<number, LineStatements>();
+  const keptBefore = (use: SourceSite, read: SourceSite): boolean => {
+    let found = nested.get(use.file);
+    if (found === undefined) nested.set(use.file, (found = allStatements(programOf(use.file))));
+    const held = innermost(found, use);
+    return held !== undefined && keptBeforeSame(held, use, read);
   };
   // the values a statement changes in place and the receivers on their paths, each file's by site, gathered once as
   // shared setup, as the statements are (#2752)
@@ -269,11 +284,17 @@ export function messageSource(
   };
   const owner = (site: SourceSite, steps: readonly StoreStep[]): SourceSite =>
     metered((count) => ownerOf(givensOf(site.file), site, steps, count));
-  const asks = new Map<number, ReadonlyMap<string, CompactAsk>>();
-  const ask = (site: SourceSite): CompactAsk | null => {
-    let found = asks.get(site.file);
-    if (found === undefined) asks.set(site.file, (found = compactAsks(programOf(site.file))));
-    return found.get(`${site.start}:${site.end}`) ?? null;
+  const askedIn = new Map<number, ProgramAsks>();
+  const asksOf = (file: number): ProgramAsks => {
+    let found = askedIn.get(file);
+    if (found === undefined) askedIn.set(file, (found = programAsks(programOf(file))));
+    return found;
+  };
+  const uses = new Map<number, NameUses>();
+  const usesOf = (file: number): NameUses => {
+    let found = uses.get(file);
+    if (found === undefined) uses.set(file, (found = nameUses(programOf(file))));
+    return found;
   };
   return {
     freeName,
@@ -284,7 +305,11 @@ export function messageSource(
     landing,
     callableLanding,
     owner,
-    ask,
+    ask: (site) => asksOf(site.file).asks.get(`${site.start}:${site.end}`) ?? null,
+    inAsk: (site) => asksOf(site.file).places.get(`${site.start}:${site.end}`) ?? null,
+    takesUnion: (name, file) => !usesOf(file).refusing.has(name),
+    declaredKey: (key) => sources.some((_, file) => usesOf(file).keys.has(key)),
+    keptBefore,
     declared,
     target: (site) =>
       statementsOf(site.file)
@@ -314,23 +339,53 @@ function lineStatements(program: Program): Map<number, LineStatements> {
     }
     return false;
   });
-  for (const line of byLine.values()) {
-    line.statements.sort(
-      (a, b) => a.span.start.offset - b.span.start.offset || b.span.end.offset - a.span.end.offset,
-    );
-    // (statements nest: the next one around each is on the stack of those it starts inside)
-    const open: number[] = [];
-    line.statements.forEach((statement, index) => {
-      while (
-        open.length > 0 &&
-        line.statements[open.at(-1)!]!.span.end.offset < statement.span.end.offset
-      )
-        open.pop();
-      line.around.push(open.at(-1) ?? -1);
-      open.push(index);
-    });
-  }
+  for (const line of byLine.values()) nest(line);
   return found;
+}
+
+/** Every statement of a program's file and blocks, as `lineStatements` gives one line's. */
+function allStatements(program: Program): LineStatements {
+  const all: LineStatements = { statements: [], around: [] };
+  someNode(program, (node) => {
+    if (node.kind === "program" || node.kind === "block")
+      // EVIDENCE: invariant: a parser-owned node whose kind is `program` or `block` holds its statements.
+      for (const statement of (node as Program | Block).statements) all.statements.push(statement);
+    return false;
+  });
+  nest(all);
+  return all;
+}
+
+/** Puts statements in start order, the outer first, and finds the next one around each. */
+function nest({ statements, around }: LineStatements): void {
+  statements.sort(
+    (a, b) => a.span.start.offset - b.span.start.offset || b.span.end.offset - a.span.end.offset,
+  );
+  // (statements nest: the next one around each is on the stack of those it starts inside)
+  const open: number[] = [];
+  statements.forEach((statement, index) => {
+    while (open.length > 0 && statements[open.at(-1)!]!.span.end.offset < statement.span.end.offset)
+      open.pop();
+    around.push(open.at(-1) ?? -1);
+    open.push(index);
+  });
+}
+
+/** The innermost of nested statements around a site: from the last that starts at or before it, out. */
+function innermost(
+  { statements, around }: LineStatements,
+  site: SourceSite,
+): Statement | undefined {
+  let low = 0;
+  let high = statements.length;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if (statements[middle]!.span.start.offset <= site.start) low = middle + 1;
+    else high = middle;
+  }
+  let at = low - 1;
+  while (at !== -1 && !holds(statements[at]!.span, site)) at = around[at]!;
+  return at === -1 ? undefined : statements[at];
 }
 
 // what each diagnostic covers for `alone`: its site. Each file's in start order, with the furthest end among those
@@ -353,7 +408,10 @@ function siteIndex(diagnostics: readonly CheckedDiagnostic[], file: number): Ind
   const sorted = diagnostics
     .flatMap((diagnostic): Covered[] => {
       const covers = diagnostic.site;
-      return covers.file !== file ? [] : [{ diagnostic, start: covers.start, end: covers.end }];
+      // (a range warned about where it is written compiles the same where a fix quotes it)
+      return covers.file !== file || ofWrittenRange(diagnostic)
+        ? []
+        : [{ diagnostic, start: covers.start, end: covers.end }];
     })
     .sort((a, b) => a.start - b.start);
   const reach = [-1];
@@ -563,8 +621,9 @@ export function codeOf(rule: DiagnosticRule): CoreCode {
     case "json":
     case "absent":
     case "selection":
-    case "run-checked":
       return "TSV043";
+    case "run-checked":
+      return rule.warned === "range" ? "TSV010" : "TSV043";
   }
 }
 
@@ -630,14 +689,14 @@ export function staticCode(rule: StaticRule): CoreCode {
 }
 
 /** The text of a static diagnostic: its rule's sentence, the runtime check's where the runtime checks the same rule. */
-function staticMessage(rule: StaticRule, source: MessageSource): string {
+function staticMessage(rule: StaticRule, site: SourceSite, source: MessageSource): string {
   switch (rule.rule) {
     case "dict-key":
       return duplicateEntryMessage("dict", rule.key);
     case "changed-copy":
       return rule.message;
     case "literal-cell":
-      return literalCellMessage(rule);
+      return literalCellMessage(rule, source.keptBefore(site, site));
     case "repeat-count":
       return repeatCountMessage("this", describeShownValue(rule.value), repeatCountFix(rule.value));
     case "negative-index":
@@ -670,19 +729,23 @@ function staticMessage(rule: StaticRule, source: MessageSource): string {
       return rule.message;
     case "empty-range": {
       // (the current checker's sentence, V30 §6)
-      const { start, end, inclusive } = rule;
-      const operator = inclusive ? "..=" : "..";
+      const { start, end, inclusive, use } = rule;
+      const threeDots = threeDotsAt(end, { ...site, start: site.end - end.length }, source);
+      if (threeDots !== null) return `This range contains no numbers. ${threeDots}`;
       // (the single number by the bounds' values, as written, so `007..7` gets advice that holds: `007..=7`)
       const reason =
         Number(start) === Number(end)
-          ? `'${start}${operator}${end}' excludes its end. Write '${start}..=${end}' for the single number ${Number(start)}.`
-          : `a range never counts down. Write '${end}${operator}${start}' to count up.`;
-      const effect = {
-        loop: "the loop never runs",
-        list: "toList() returns []",
-        draw: "randomInteger(...) stops the script when it draws",
-      }[rule.use];
-      return `This range contains no numbers, so ${effect}: ${reason}`;
+          ? `'${rangeCode(start, end, false)}' excludes its end. Write '${rangeCode(start, end, true)}' for the single number ${Number(start)}.`
+          : `a range never counts down. Write '${rangeCode(end, start, inclusive)}' to count up.`;
+      const effect =
+        use === null
+          ? ""
+          : {
+              loop: ", so the loop never runs",
+              list: ", so toList() returns []",
+              draw: ", so randomInteger(...) stops the script when it draws",
+            }[use];
+      return `This range contains no numbers${effect}: ${reason}`;
     }
     case "unused-fallback":
       return unusedFallbackMessage(rule);
@@ -711,32 +774,38 @@ export function coreMessage(diagnostic: CheckedDiagnostic, source: MessageSource
       severity: "error",
       alone,
     });
-  if (diagnostic.kind === "static") return staticMessage(diagnostic.rule, source);
+  if (diagnostic.kind === "static") return staticMessage(diagnostic.rule, diagnostic.site, source);
   const text = source.text(diagnostic.site);
   const { rule, kinds } = diagnostic;
+  if (rule.rule === "run-checked" && rule.warned !== undefined)
+    return warnedNullMessage(text, rule.warned);
   const diagnosed = diagnosedOf(diagnostic, text, alone);
   // (the route rule's error: its first sentence, and the fix of the warning it stands in for)
   if (diagnostic.class === "compile-error" && diagnostic.requiredCheck !== undefined) {
     const { fits, provenance } = diagnostic.requiredCheck;
-    return [
-      requiredSentence(kinds, diagnostic.requiredCheck, source),
-      warningFix(
-        {
-          rule,
-          text,
-          kinds,
-          fits,
-          besides: [],
-          detail: provenance.detail,
-          context: provenance.context,
-          site: diagnostic.site,
-          expects: diagnostic.expects,
-        },
-        source,
-        // (its fix is the warning's, whose own reads its program performs where they stand, #1296)
-        { ...diagnosed, severity: "warning" },
-      ),
-    ]
+    const fix = warningFix(
+      {
+        rule,
+        text,
+        kinds,
+        fits,
+        besides: [],
+        detail: provenance.detail,
+        context: provenance.context,
+        site: diagnostic.site,
+        expects: diagnostic.expects,
+      },
+      source,
+      // (its fix is the warning's, whose own reads its program performs where they stand, #1296)
+      { ...diagnosed, severity: "warning" },
+    );
+    const nullDefault = nullDefaultFix(rule, kinds, text, diagnostic.site, source, diagnosed);
+    if (nullDefault !== null && rule.rule === "store")
+      return (
+        `${storeSubject(rule, source, diagnostic.site)}, but 'default: null' gives null when nothing is saved under ` +
+        `the key. ${nullDefault}`
+      ).trimEnd();
+    return [requiredSentence(kinds, diagnostic.requiredCheck, source), fix]
       .filter((sentence) => sentence !== "")
       .join(" ");
   }
@@ -755,7 +824,8 @@ export function coreMessage(diagnostic: CheckedDiagnostic, source: MessageSource
           : text;
   const sentences = [
     warningSentence(rule, text, kinds, source, diagnostic.site, context, detail),
-    runtimeWarningFix(diagnostic, text, source, diagnosed),
+    runtimeWarningFix(diagnostic, text, source, diagnosed) ||
+      loopFix(warnedUse(diagnostic, text), source, diagnosed),
   ];
   // a warning whose value has no word of its own (an exact value the rule still checks) has no cause; `later`'s first
   // sentence names the deciding line; and a member's missing property is its first sentence, which another rule's
@@ -782,10 +852,16 @@ export function coreMessage(diagnostic: CheckedDiagnostic, source: MessageSource
   )
     // a word that came with a value from another line speaks of that value's origin, never of this line's names
     sentences.push(
-      detail.direct
-        ? contextSentence(context, name, detail, rule.rule === "selection" ? ["empty"] : kinds)
-        : // (a member's `missing` is the member's own value, from a property read elsewhere)
-          originSentence(context, context === "missing" ? text : name),
+      context === "unknown" &&
+        rule.rule === "member" &&
+        rule.use === "read" &&
+        rule.member.startsWith(".") &&
+        source.alone(diagnostic, diagnostic.site, null)
+        ? outsideProperty(rule.receiver, rule.member.slice(1), text)
+        : detail.direct
+          ? contextSentence(context, name, detail, rule.rule === "selection" ? ["empty"] : kinds)
+          : // (a member's `missing` is the member's own value, from a property read elsewhere)
+            originSentence(context, context === "missing" ? text : name),
     );
   return sentences.filter((sentence) => sentence !== "").join(" ");
 }
@@ -840,22 +916,26 @@ function runtimeWarningFix(
   source: MessageSource,
   diagnosed: Diagnosed,
 ): string {
+  return warningFix(warnedUse(diagnostic, text), source, diagnosed);
+}
+
+/** What a runtime-check warning's fix is for (`WarnedUse`). */
+function warnedUse(
+  diagnostic: Extract<CoreDiagnostic, { readonly class: "warning-runtime-check" }>,
+  text: string,
+): WarnedUse {
   const { context, detail } = diagnostic.provenance;
-  return warningFix(
-    {
-      rule: diagnostic.rule,
-      text,
-      kinds: diagnostic.kinds,
-      fits: diagnostic.fits,
-      besides: diagnostic.besides,
-      detail,
-      context,
-      site: diagnostic.site,
-      expects: diagnostic.expects,
-    },
-    source,
-    diagnosed,
-  );
+  return {
+    rule: diagnostic.rule,
+    text,
+    kinds: diagnostic.kinds,
+    fits: diagnostic.fits,
+    besides: diagnostic.besides,
+    detail,
+    context,
+    site: diagnostic.site,
+    expects: diagnostic.expects,
+  };
 }
 
 /** The property names of objects, speakers, reads and arguments: no variable a fix declares can clash with them. */

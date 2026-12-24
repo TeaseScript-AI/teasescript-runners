@@ -67,6 +67,7 @@ import {
 } from "./type-inference/backend.js";
 import { analyzeTypes } from "./type-inference/index.js";
 import { CandidateOutsideSlice } from "./type-inference/core/backend.js";
+import { parkedOf } from "./type-inference/core/check-result/parked-faults.js";
 import { createSourcePosition, createSourceSpan } from "./source.js";
 import { DeadWays, placeKey } from "./way-facts.js";
 import {
@@ -501,16 +502,17 @@ function checkProject(
     const typed = types.diagnostics.map((diagnostics, index) => {
       const program = files[index]!.result.program;
       // A presentation value the compiler knows is checked as its literal is (V30 §37). The type check reports the
-      // problems of literals too, so each problem is kept once.
-      const reported = new Set(diagnostics.map(diagnosticKey));
+      // problems of literals and of a value's kind too, so each problem is kept once.
+      const reported = new Set(diagnostics.map(problemKey));
       const { stores } = types.speakerFlow;
       const reaches = ({ span }: PropertyAccessExpression) =>
         (stores.get(placeKey(index, span))?.speakers.length ?? 0) > 0;
       return [
         ...diagnostics,
-        ...knownPresentationDiagnostics(program, types.known, reaches).filter(
-          (diagnostic) => !reported.has(diagnosticKey(diagnostic)),
-        ),
+        ...knownPresentationDiagnostics(program, types.known, reaches, {
+          cannotRun: (span) => types.ways.cannotRun.has(placeKey(index, span)),
+          parked: parkedOf,
+        }).filter((diagnostic) => !reported.has(problemKey(diagnostic))),
         ...dayWaitWarnings(program, files[index]!.source),
         ...shortCircuitWarnings(program, files[index]!.source),
       ];
@@ -950,6 +952,11 @@ function errorInstruction({ path }: PlanValidationError): number | null {
 /** A diagnostic's code, place, and text, which two reports of one problem share. */
 function diagnosticKey({ code, span, message }: Diagnostic): string {
   return `${code} ${span.start.offset} ${span.end.offset} ${message}`;
+}
+
+/** A problem by its place and code, whether it is an error or, in code that cannot run, a warning in other words. */
+function problemKey({ code, span }: Diagnostic): string {
+  return `${code} ${span.start.offset} ${span.end.offset}`;
 }
 
 function hasErrors(diagnostics: readonly Diagnostic[]): boolean {

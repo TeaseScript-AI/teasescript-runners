@@ -148,7 +148,8 @@ export function readSpeakerProperty(
 ): NativeValue {
   const speaker = referencedSpeaker(reads, reference, span);
   const value = speakerProperty(reads, speaker, name, span);
-  if (value === undefined) throw noSpeakerProperty(speaker.identifier, name, span);
+  if (value === undefined)
+    throw noSpeakerProperty(speaker.identifier, name, speaker.properties.get("gender"), span);
   if (Array.isArray(value)) holdNameList(reads.heldNameLists, value, speaker, name);
   return value;
 }

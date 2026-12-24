@@ -62,8 +62,9 @@ const cases: readonly (readonly [
     `Give 'caption' of an element of 'loaded' a whole number (integer) in the default of 'load("prefs", default: [{volume: 5}])'.`,
     'let loaded = load("prefs", default: [{volume: 5, caption: 7}])\nlet prefs = loaded[0]\nprefs.caption = 2\nexit\n',
   ],
-  // (a default that leaves the collection on the way empty, also through a copy: no advice, as the only place it could
-  // name is an element the author never meant, #6048)
+  // (a default that leaves the collection on the way empty: no advice, as the only place it could name is an element
+  // the author never meant, #6048; also through copies, by a copied part's way in the default, whose own `names` is
+  // filled, #8638)
   [
     'let state = load("state", default: {names: []})\nstate.names = state.names + ["Mia"]\nexit\n',
     'load("state", default: {names: []})',
@@ -83,8 +84,48 @@ const cases: readonly (readonly [
     null,
   ],
   [
-    'let state = load("state", default: {names: []})\nlet copy = state\ncopy.names = copy.names + ["Mia"]\nexit\n',
+    'let first = load("state", default: {names: ["Bob"], club: {names: []}})\nlet club = first.club\nlet copy = club\ncopy.names = copy.names + ["Mia"]\nexit\n',
+    "club",
+    "",
+    null,
+  ],
+  // (after two copies, a store into the source at the list, around it or in it brings a value of its own: its advice
+  // stays)
+  [
+    'let first = load("state", default: {rows: []})\nfirst.rows = load("rows", default: [{volume: 5}])\nlet state = first\nlet again = state\nagain.rows[0].caption = 2\nexit\n',
     "state",
+    "Give 'caption' of an element of 'again.rows' a whole number (integer) where 'state' gets its value.",
+    'let first = load("state", default: {rows: []})\nfirst.rows = load("rows", default: [{volume: 5, caption: 7}])\nlet state = first\nlet again = state\nagain.rows[0].caption = 2\nexit\n',
+  ],
+  [
+    'let first = load("state", default: {club: {rows: []}})\nfirst.club = load("club", default: {rows: [{volume: 5}]})\nlet state = first\nlet again = state\nagain.club.rows[0].caption = 2\nexit\n',
+    "state",
+    "Give 'caption' of an element of 'again.club.rows' a whole number (integer) where 'state' gets its value.",
+    'let first = load("state", default: {club: {rows: []}})\nfirst.club = load("club", default: {rows: [{volume: 5, caption: 7}]})\nlet state = first\nlet again = state\nagain.club.rows[0].caption = 2\nexit\n',
+  ],
+  [
+    'let first = load("state", default: {rows: []})\nif first.rows.length > 0 {\n    first.rows[0] = load("row", default: {volume: 5})\n}\nlet state = first\nlet again = state\nagain.rows[0].caption = 2\nexit\n',
+    "state",
+    "Give 'caption' of an element of 'again.rows' a whole number (integer) where 'state' gets its value.",
+    null,
+  ],
+  // (a dict's value as a list's element, #8744: a filled dict's entry is there, also through a copied entry; a load
+  // stored into an entry leaves its own list empty)
+  [
+    'let rooms = load("rooms", default: dict{"hall": {volume: 5}})\nrooms["hall"].caption = 2\nexit\n',
+    'load("rooms", default: dict{"hall": {volume: 5}})',
+    `Give 'caption' of a value of 'rooms' a whole number (integer) in the default of 'load("rooms", default: dict{"hall": {volume: 5}})'.`,
+    'let rooms = load("rooms", default: dict{"hall": {volume: 5, caption: 7}})\nrooms["hall"].caption = 2\nexit\n',
+  ],
+  [
+    'let state = load("state", default: {rooms: dict{"hall": {volume: 5}}})\nlet hall = state.rooms["hall"]\nhall.caption = 2\nexit\n',
+    'state.rooms["hall"]',
+    `Give 'caption' of a value of 'state.rooms' a whole number (integer) in the default of 'load("state", default: {rooms: dict{"hall": {volume: 5}}})'.`,
+    'let state = load("state", default: {rooms: dict{"hall": {volume: 5, caption: 7}}})\nlet hall = state.rooms["hall"]\nhall.caption = 2\nexit\n',
+  ],
+  [
+    'let state = load("state", default: {rooms: dict{}})\nstate.rooms["attic"] = load("attic", default: {names: []})\nstate.rooms["attic"].names.add("Mia")\nexit\n',
+    'load("attic", default: {names: []})',
     "",
     null,
   ],
@@ -95,13 +136,13 @@ const cases: readonly (readonly [
   [
     `let prefs = ${load}\nlet items = [{volume: 5}, prefs]\nitems[1].caption = 2\nexit\n`,
     "[{volume: 5}, prefs]",
-    "Give 'caption' of an element of 'items' a whole number (integer) where '[{volume: 5}, prefs]' gets its value.",
+    "Give 'caption' of an element of 'items' a whole number (integer) where the value is made.",
     null,
   ],
   [
     `let saved = ${load}\nlet prefs = [saved, saved].random\nprefs.caption = 2\nexit\n`,
     "[saved, saved].random",
-    "Give 'prefs.caption' a whole number (integer) where '[saved, saved].random' gets its value.",
+    "Give 'prefs.caption' a whole number (integer) where the value is made.",
     null,
   ],
   ...["loaded[0] = hostValue", "(loaded).add(hostValue)", "(loaded.add)(hostValue)"].map(
@@ -116,13 +157,13 @@ const cases: readonly (readonly [
   [
     'let loaded = load("prefs", default: {left: {volume: 5}, right: {volume: 5}})\nlet prefs = [loaded.left, loaded.right].random\nprefs.caption = 2\nexit\n',
     "[loaded.left, loaded.right].random",
-    "Give 'prefs.caption' a whole number (integer) where '[loaded.left, loaded.right].random' gets its value.",
+    "Give 'prefs.caption' a whole number (integer) where the value is made.",
     null,
   ],
   [
     'let loaded = load("prefs", default: {first: {volume: 5}})\nlet prefs = loaded.first\nprefs.caption = 2\nexit\n',
     "loaded.first",
-    "Give 'prefs.caption' a whole number (integer) where 'loaded.first' gets its value.",
+    "Give 'prefs.caption' a whole number (integer) where the value is made.",
     null,
   ],
   [
@@ -140,7 +181,7 @@ const cases: readonly (readonly [
   [
     `let prefs = load("saved", default: {volume: 5})\nprefs = ${load}\nprefs.caption = 2\nexit\n`,
     load,
-    `Give 'prefs.caption' a whole number (integer) where '${load}' gets its value.`,
+    `Give 'prefs.caption' a whole number (integer) where the value is made.`,
     null,
   ],
   // (host data: no property check removes the warning)
@@ -165,7 +206,7 @@ const cases: readonly (readonly [
   [
     `let prefs = ${load}\nprefs.caption = [null, 2].random\nexit\n`,
     load,
-    `Give 'prefs.caption' a whole number (integer) or null where '${load}' gets its value.`,
+    `Give 'prefs.caption' a whole number (integer) or null where the value is made.`,
     null,
   ],
   [
@@ -288,7 +329,7 @@ test("TSV041's advice names the property an object literal types and its narrowe
     [
       `${other}\nlet holder = [{f: [1]}, other]\nsay "\${holder[0].f}"\nexit\n`,
       "[{f: [1]}, other]",
-      "Give 'f' of an element of 'holder' a list where '[{f: [1]}, other]' gets its value.",
+      "Give 'f' of an element of 'holder' a list where the value is made.",
       "",
     ],
   ];

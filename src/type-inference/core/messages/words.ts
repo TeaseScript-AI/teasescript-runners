@@ -1,4 +1,5 @@
 import type { Expression } from "../../../ast.js";
+import { expressionParts } from "../../../expression-children.js";
 import { MEDIA_REPEAT_COUNT_RULE } from "../../../handle-rules.js";
 import { parse } from "../../../parser.js";
 import {
@@ -90,6 +91,30 @@ export function variable(text: string): string | null {
 }
 
 /**
+ * How a message's later sentences name the value its first one names (at a sentence's start where `starts`): a variable
+ * by its name, any other code as "the value", so that a call or a path is read once (DIAGNOSTICS.md, #8079).
+ */
+export const valueAgain = (text: string, starts = false): string =>
+  variable(text) !== null ? `'${text}'` : starts ? "The value" : "the value";
+
+/**
+ * After "in a new variable", where nothing proves that right before the statement is the same
+ * (`MessageSource.keptBefore`, #8079): true of every order, a condition before the value and a loop's test.
+ */
+export const WHEN_REACHED = " only when the script gets to it,";
+
+/** Whether a value names `speaker`, which only a message's own text has (V30 §37): no other line can read it. */
+export function namesSpeaker(text: string): boolean {
+  const parsed = parsedExpression(text);
+  const pending = parsed === null ? [] : [parsed.expression];
+  for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
+    if (next.kind === "identifier" && next.name === "speaker") return true;
+    pending.push(...expressionParts(next));
+  }
+  return false;
+}
+
+/**
  * Whether a text is a stable path as written, on one line: a variable followed by properties, fixed
  * indexes or keys, or indexes and keys held in plain variables; not `.random`, a call or a computed index: code that
  * reads it again reads the same value (#1195).
@@ -133,6 +158,18 @@ export function isLiteral(text: string): boolean {
   return expression.kind === "unaryExpression"
     ? expression.operator === "-" && expression.operand.kind === "numberLiteral"
     : LITERALS.has(expression.kind);
+}
+
+/** Whether a text is a literal whose parts are literals too, so that nothing runs or is read in it. */
+export function fixedLiteral(text: string): boolean {
+  const parsed = parsedExpression(text);
+  if (parsed === null || !isLiteral(text)) return false;
+  const pending = [parsed.expression];
+  for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
+    if (!LITERALS.has(next.kind) && next.kind !== "unaryExpression") return false;
+    pending.push(...expressionParts(next));
+  }
+  return true;
 }
 
 /** The expressions a member may follow without parentheses. */
@@ -302,13 +339,14 @@ export function listCopyFix(text: string): string {
 
 /**
  * Whom a TSV029 sentence names: the operand, or the property a choice object it holds returns (`'w.value'`, the text
- * of an element of `'ws'`), never the object.
+ * of an element of `'ws'`), never the object; an element of a list or set the operand holds.
  */
 export function choiceSubject(
   rule: Extract<DiagnosticRule, { rule: "choice" }>,
   text: string,
 ): string {
-  if (rule.member === undefined) return `'${text}'`;
+  if (rule.member === undefined)
+    return rule.within === true ? `an element of '${text}'` : `'${text}'`;
   return rule.within === true
     ? `the ${rule.member} of an element of '${text}'`
     : `'${text}.${rule.member}'`;

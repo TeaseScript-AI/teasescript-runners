@@ -8,6 +8,7 @@ import { checkedResult } from "../../src/type-inference/core/check-result/check-
 import { coreRequest } from "../helpers/type-core-analysis.js";
 import { inMode, MODES, type Mode, publishedRoute } from "../helpers/type-core-oracles.js";
 import { runGlobals } from "../helpers/type-core-route.js";
+import { OUTSIDE_PROPERTY } from "../helpers/type-core/type-core-messages-setup.js";
 
 /*
  * #1436 (ADR 0021 1.4, 1.8, 1.10): an object's type, written or tested, says nothing of its properties. A read or store
@@ -570,7 +571,7 @@ test("a stored object's property its default lacks owes its member warning and c
       const sentence =
         use === "read"
           ? `'${receiver}' may not have property 'm' here. If it does not, the Tease stops with an error at this ` +
-            `line. '${receiver}' comes from outside the script, so its type is known only when the script runs.`
+            `line. ${OUTSIDE_PROPERTY(receiver, "m")}`
           : `'${receiver}' may hold an object without property 'm' here. If it does, the Tease stops with an error ` +
             "at this line.";
       for (const mode of MODES) {
@@ -712,7 +713,7 @@ test("an access whose receiver may be absent or unknown and whose object may lac
       const sentence =
         use === "read" && outside
           ? `'${subject}' may not have property '${property}' here. If it does not, the Tease stops with an error at ` +
-            `this line. '${subject}' comes from outside the script, so its type is known only when the script runs.`
+            `this line. ${OUTSIDE_PROPERTY(subject, property)}`
           : `'${subject}' may hold an object without property '${property}' here. If it does, the Tease stops with ` +
             "an error at this line.";
       const [first, ...others] = MODES.map((mode: Mode) => inMode(mode, () => decision(c)));

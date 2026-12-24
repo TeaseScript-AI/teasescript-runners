@@ -309,6 +309,11 @@ test("a known value's fault is a warning where code cannot run and an error wher
     ["a date's exact offset", "TSV043", 'let d = toDate("2026-08-11") + (1 calendar day + 2 h)'],
     ["a wait", "TSV011", "wait -5 s"],
     ["a repeat before its file", "TSV036", 'playAudio repeat "a.mp3"'],
+    [
+      "a finish on endless media",
+      "TSV036",
+      'playAudio async repeat "a.mp3" {\n    finish { say "x", instant }\n  }',
+    ],
     ["a dict key written twice", "TSV007", 'let d = dict{"a": 1, "a": 2}'],
     ["a pick no image matches", "TST002", 'showImage tagged "attic"'],
     ["a list from: no file", "TST006", 'let found = findScripts(from: "attic/*.tease")'],
@@ -320,6 +325,11 @@ test("a known value's fault is a warning where code cannot run and an error wher
     ["a built-in's domain", "TSV043", "say chance(101), instant"],
     ["a choice without buttons", "TSV029", "let a = askChoice []"],
     ["a message's markup colour", "TSC008", 'line.text = "[color=blu]x[/color]"', handle],
+    ["a say's markup colour", "TSC008", 'say "[color=blu]x[/color]", instant'],
+    ["a say's colour option", "TSC008", 'say prose(color: "blu") "x", instant'],
+    ["a question's alignment", "TSC008", 'let a = askText prose(align: "diagonal") "x"'],
+    ["a question's markup colour", "TSC008", 'let a = askText "[color=blu]x[/color]"'],
+    ["a colour stored into a speaker", "TSC008", 'player.color = "blu"'],
     [
       "a save its load does not take",
       "TSV041",
@@ -336,9 +346,12 @@ test("a known value's fault is a warning where code cannot run and an error wher
     assert.deepEqual([parked.errors, parked.parked], [[], [code]], what);
     assert.notEqual(parked.plan, null, what);
   }
+  // (the right side that a written `false` leaves out, in code that runs)
+  const right = compiled(main('let a = false and askBoolean("[color=blu]x[/color]")\nexit'));
+  assert.deepEqual([right.plan === null, right.errors, right.parked], [false, [], ["TSC008"]]);
 });
 
-test("what rule 1.11 keeps an error also where code cannot run: a default's check, a call's argument and a pattern inside a default, storage declarations, a start value, a transfer's from:, a from: that is no package path, a written type and a name", () => {
+test("what rule 1.11 keeps an error also where code cannot run: a default's check, a call's argument and a pattern inside a default, storage declarations, a start value, a transfer's from:, a from: that is no package path, a written type, a speaker's declaration and a name", () => {
   const pick = "function pick(n: integer): integer {\n  return n\n}\n";
   for (const [what, source] of [
     ["a default's check", 'function g(x: integer = "a") {\n  say x, instant\n}\nexit'],
@@ -362,7 +375,7 @@ test("what rule 1.11 keeps an error also where code cannot run: a default's chec
       "a from: inside a default",
       'function g(x = findScripts(from: "attic/*.tease")) {\n  say "a", instant\n}\nexit',
     ],
-    ["a written type", "exit\nlet u: integer[] | object = [1]"],
+    ["a speaker's colour", 'exit\nspeaker vera {\n  color: "blu"\n}'],
     ["a name", "exit\nnotYet(3)"],
   ] as const) {
     const { plan, errors, parked } = compiled(main(source));
@@ -373,6 +386,11 @@ test("what rule 1.11 keeps an error also where code cannot run: a default's chec
   // (beside a running error, a parked fault is still its warning)
   const both = compiled(main('let title: string = 5\nexit\nlet extra: integer = "no"'));
   assert.deepEqual([both.plan, both.errors, both.parked], [null, ["TSV041"], ["TSV041"]]);
+  // (a written type, which stops the analysis, so that nothing is said of the question beside it)
+  const stopped = compiled(
+    main('exit\nlet u: integer[] | object = [1]\nlet a = askText "[color=blu]x[/color]"'),
+  );
+  assert.deepEqual([stopped.plan, stopped.errors, stopped.parked], [null, ["TSV075"], []]);
   // (the same argument in the uncalled function's body is a fault where code cannot run)
   const body = compiled(main(`${pick}function story {\n  say pick("x"), instant\n}\nexit`));
   assert.deepEqual([body.plan === null, body.errors, body.parked], [false, [], ["TSV041"]]);

@@ -3,7 +3,7 @@ import type { SourceSite } from "../../graph.js";
 import { ANGLE_ARITHMETIC_ROUTE, angleUnit } from "../../../angle.js";
 import { choiceValueFix } from "../../../choice-values.js";
 import { unwritableJsonMessage, WRITABLE_JSON_FIX } from "../../../conversions.js";
-import { DICT_METHODS, DICT_PROPERTIES } from "../../../dict-operations.js";
+import { DICT_METHODS, DICT_PROPERTIES, dictMethod } from "../../../dict-operations.js";
 import { elapsedDurationUnit } from "../../../duration.js";
 import { assignedTypeMessage, handleMemberMessage } from "../../../handle-members.js";
 import { listMethod } from "../../../list-methods.js";
@@ -15,6 +15,7 @@ import {
   nameList,
   speakerStartValue,
 } from "../../../object-properties.js";
+import { threeDotsFix } from "../../../range-checks.js";
 import {
   EMPTY_INTERPOLATED_LIST_MESSAGE,
   INTERPOLATED_LIST_MESSAGE,
@@ -38,6 +39,7 @@ import {
 import { VALUE_KINDS } from "../../../values/value-kinds.js";
 import { BUILT_IN_SPEAKER_PROPERTIES } from "../../../speaker-terms.js";
 import { propertyName } from "../program.js";
+import { ungroupedCall } from "../program-syntax.js";
 import type { ItemTag } from "../items.js";
 import type { DiagnosticRule, SiteExpectation, WrittenTypeError } from "../result.js";
 import type { MessageSource } from "./site.js";
@@ -49,6 +51,7 @@ import {
   described,
   either,
   expressionKind,
+  fixedLiteral,
   isLiteral,
   known,
   type Known,
@@ -81,8 +84,10 @@ import {
   unlike,
   UNPROVED,
 } from "./code-forms.js";
-import { comparedAsk, joinedAsks } from "./asks.js";
+import { type AskPlace, comparedAsk, joinedAsks } from "./asks.js";
+import { dateSumFix } from "./date-sums.js";
 import { numberBesideDuration, unitFix } from "./duration-numbers.js";
+import { addedNumber, comparisonFix } from "./other-types.js";
 import { declaration, elementOf, storeFix, storeSubject, textOf, typeAt } from "./stores.js";
 import { transferMessage } from "./transfers.js";
 
@@ -577,7 +582,17 @@ function mixedSentence(
       `${collection === "dict" ? "value" : "element"}.`
     );
   }
-  const first = `${mixes} ${nested(rule.type, rule.optional?.type, rule.shown?.type)} and ${nested(kinds, rule.optional?.kinds, rule.shown?.kinds)}. ${holds}`;
+  const sides = `${mixes} ${nested(rule.type, rule.optional?.type, rule.shown?.type)} and ${nested(kinds, rule.optional?.kinds, rule.shown?.kinds)}`;
+  // (what a descriptor's options may be hangs on its `value:` and `type:`, which are not known here)
+  if (rule.options !== undefined && path.length === 0)
+    return (
+      `${sides}, but the options of a form field share one type. ` +
+      (rule.options === "descriptor"
+        ? "Use values of one type in it."
+        : "If the answer should be text, write them all as text, or write each as an object with its own text and a " +
+          "value, where the values have one type, as in '{ text: \"None\", value: 0 }'.")
+    );
+  const first = `${sides}. ${holds}`;
   if (rule.operator !== undefined) return `${first}${mixedJoinFix(rule, source, diagnosed)}`;
   const both = path.length === 0 ? typeText([...rule.type, ...kinds]) : null;
   if (both === null) return `${first} Use values of one type in it.`;
@@ -826,13 +841,9 @@ export function temporalFix(
 }
 
 /**
- * The current checker's fix of '+' between a list or a set and a value that is not one (V30 §4): a set's union or copy
- * into a list, in words; a range's numbers as a list; else the value in a list for a new one, or added to the list
- * itself on a line of its own (an `add` gives no list). Each code form stands in place of the diagnosed site,
- * the operation or the one operand it names, writes the list where it is a stable path and the value where its code is
- * on one line, and is offered where `codeAt` proves it there: the list's elements' type takes the value (`elements`),
- * and the new list fits what the site takes (`expects`); else the fix in words. Each side's type: the
- * operand's own at `site` and the other's place (`domain`), or the operation's `pair`.
+ * The fix of '+' between a list or a set and a value that is not one (V30 §4). Each code form stands in place of the
+ * diagnosed site, the operation or the one operand it names, where `codeAt` proves it there; else the fix in words. A
+ * side's type is the operand's own at `site` and the other's place (`domain`), or the operation's `pair`.
  */
 function listJoinFix(
   rule: Extract<DiagnosticRule, { rule: "operator" }>,
@@ -898,8 +909,7 @@ function listJoinFix(
       : ` Write '${code}' to add the numbers of the range.`;
   }
   const join = written(`[${value}]`);
-  // (an add, on a line of its own, where a statement takes any value, and the list itself then where the join stood:
-  // the list read again, before the line)
+  // (the list an add changes, read where the add stands: in the place of a `+=`)
   const itself =
     rule.elements === undefined
       ? null
@@ -917,8 +927,11 @@ function listJoinFix(
           },
           expects,
         );
+  // (the add in the place of a `+=` alone, which changes the list itself; and only of a value whose own evaluation
+  // changes nothing: `+=` reads the list before the value, an add after it)
+  const adds = source.target(leftSite) && (fixedLiteral(value) || stablePath(value));
   const add =
-    listLeft && stablePath(list) && ownText(value) && itself !== null
+    adds && listLeft && stablePath(list) && ownText(value) && itself !== null
       ? codeAt(
           {
             code: `${list}.add(${value})`,
@@ -942,9 +955,11 @@ function listJoinFix(
     (join === null
       ? " To add one element, put the element in brackets for a new list"
       : ` Write '${join}' for a new list`) +
-    (add === null
-      ? ", or call the add method on a line of its own."
-      : `, or add the element to '${list}' itself with '${add}' on a line of its own.`)
+    (!adds
+      ? "."
+      : add === null
+        ? ", or call the add method on a line of its own."
+        : `, or add the element to '${list}' itself with '${add}' on a line of its own.`)
   );
 }
 
@@ -1018,12 +1033,58 @@ function textListFix(
   );
 }
 
+/**
+ * Why a value is null, where a method gave it that changes what it is called on (V30 §16): `from`, the value stored, else
+ * the null value's own `text`. `null` for any other null. Given only where no other diagnostic but the warning of a
+ * written range that nothing reads in place touches the call, which may then be refused. Dicts have some of these methods
+ * too, which name no list then.
+ */
+function changedInPlace(
+  from: SourceSite | undefined,
+  text: string,
+  site: SourceSite,
+  source: MessageSource,
+  diagnosed: Diagnosed,
+): string | null {
+  if (!diagnosed.alone(from ?? site, null)) return null;
+  const code = from === undefined ? text : source.text(from);
+  const parsed = ownText(code) ? parsedExpression(code) : null;
+  if (parsed?.expression.kind !== "callExpression") return null;
+  const { callee } = ungroupedCall(parsed.expression);
+  if (callee.kind !== "propertyAccessExpression") return null;
+  const name = callee.property.name;
+  const method = listMethod(name);
+  if (method?.changes === undefined || method.result !== "null") return null;
+  const changed = dictMethod(name) === undefined ? `the ${either(method.receivers)}` : "what";
+  const line = from === undefined ? "" : ` on ${source.lineFrom(from, site.file)}`;
+  return ` '${code}'${line} gives null, as the ${name} method changes ${changed} it is called on.`;
+}
+
 /** Which operand types an operation that offends as a whole cannot combine. */
 function combined(
   rule: Extract<DiagnosticRule, { rule: "operator" }>,
   kinds: readonly ItemTag[],
 ): string {
   return `'${rule.operator}' cannot combine ${kinds.map((kind) => described([kind])).join(" and ")}.`;
+}
+
+/** The advice for `1...3` (`threeDotsFix`), where a range's end `text`, at `site`, is right after its two dots. */
+export function threeDotsAt(text: string, site: SourceSite, source: MessageSource): string | null {
+  return source.text({ ...site, start: site.start - 2 }) === `..${text}`
+    ? threeDotsFix(text)
+    : null;
+}
+
+/** The fix, from a space, for a number where `rule` counts whole numbers. */
+export function roundFix(
+  rule: Extract<DiagnosticRule, { rule: "count" }>,
+  text: string,
+  site: SourceSite,
+  source: MessageSource,
+): string {
+  const threeDots =
+    rule.use === "range" || rule.use === "randomInteger" ? threeDotsAt(text, site, source) : null;
+  return threeDots === null ? ROUND_COUNT_FIX : ` ${threeDots}`;
 }
 
 /** Today's sentence naming the store that makes the read place a `number` (ADR 0021 rule 1.2), and its other file. */
@@ -1097,8 +1158,13 @@ export function errorSentence(
       )
         return regexMemberMessage(method, "method");
       const noun = memberNoun(rule.member);
-      if (kinds.length > 0 && kinds.every((kind) => kind === "null"))
-        return `'${rule.receiver}' is null here, so it has no ${noun}. Give '${rule.receiver}' a value first.`;
+      if (kinds.length > 0 && kinds.every((kind) => kind === "null")) {
+        const changed = changedInPlace(rule.nullFrom, rule.receiver, site, source, diagnosed);
+        return (
+          `'${rule.receiver}' is null here, so it has no ${noun}.` +
+          (changed ?? ` Give '${rule.receiver}' a value first.`)
+        );
+      }
       if (kinds.includes("unknown"))
         return `'${rule.receiver}' has no ${noun}. Add it to the object first.`;
       return `${capitalized(described(kinds))} has no ${missingMember(rule, kinds)}, so '${text}' cannot be ${setsOwnProperty(rule, kinds) ? "set" : "used"}.${memberFix(rule, kinds, text, site, expects ?? UNPROVED, kinds, diagnosed)}`;
@@ -1130,12 +1196,14 @@ export function errorSentence(
     case "operator": {
       const join = joined(rule, text, kinds, [], source);
       if (join !== null)
-        return `'+' joins text only with other text, not with ${described(join.other)}. ${joinFix(join, site, !rule.operand, expects ?? UNPROVED, diagnosed)}`;
+        return `'+' joins text only with other text, not with ${described(join.other)}. ${joinFix(join, site, !rule.operand, expects ?? UNPROVED, diagnosed, source.inAsk(site))}`;
       if (numberBesideDuration(rule)) return `${combined(rule, kinds)}${unitFix(rule, source)}`;
       const fix =
         textListFix(rule, site, expects ?? UNPROVED, source, diagnosed) +
         temporalFix(rule, kinds, source, site, expects ?? UNPROVED, diagnosed) +
-        listJoinFix(rule, kinds, site, expects ?? UNPROVED, source, diagnosed);
+        dateSumFix(rule, kinds) +
+        listJoinFix(rule, kinds, site, expects ?? UNPROVED, source, diagnosed) +
+        comparisonFix(rule, source, site);
       return rule.operand
         ? `${operandRule(rule, text)}, but '${text}' is ${described(kinds)}.${fix}`
         : `${combined(rule, kinds)}${fix}`;
@@ -1154,7 +1222,9 @@ export function errorSentence(
       return (
         `${operandRule(rule, text)}, but '${text}' is ${wholeDescribed(kinds)}.` +
         widenedNote(rule, text, source) +
-        (kinds.includes("number") ? ROUND_COUNT_FIX : " Use a whole number here.")
+        (kinds.includes("number")
+          ? roundFix(rule, text, site, source)
+          : " Use a whole number here.")
       );
     case "boolean":
       return `${operandRule(rule, text)}, but '${text}' is ${described(kinds)}.${conditionFix(rule, text, kinds, site, source, diagnosed)}`;
@@ -1191,9 +1261,26 @@ export function errorSentence(
       const field = `the speaker's ${rule.field}`;
       return rule.list ? listInTextMessage(field) : unshownInTextMessage(field, value);
     }
-    case "iterable":
-      return `${operandRule(rule, text)}, but '${text}' is ${described(kinds)}.`;
+    case "iterable": {
+      const changed = kinds.every((kind) => kind === "null")
+        ? changedInPlace(rule.nullFrom, text, site, source, diagnosed)
+        : null;
+      return (
+        `${operandRule(rule, text)}, but '${text}' is ${described(kinds)}.${iterableFix(rule, kinds, site, source)}` +
+        (changed ?? "")
+      );
+    }
   }
+}
+
+/**
+ * What text is joined with: the other operand's kinds and code, and the text's own code where the operation is known to
+ * offend with these two kinds.
+ */
+interface TextJoin {
+  readonly other: readonly Known[];
+  readonly operand: string | null;
+  readonly text: string | null;
 }
 
 /**
@@ -1208,7 +1295,7 @@ export function joined(
   kinds: readonly ItemTag[],
   fits: readonly ItemTag[],
   source: MessageSource,
-): { readonly other: Known[]; readonly operand: string | null } | null {
+): TextJoin | null {
   if (rule.operator !== "+" || fits.length > 0 || rule.operands.length !== 2) return null;
   const texts = rule.operands.map((site) => source.text(site));
   // the combination the operation offends in, one kind per operand: the operand that is not text
@@ -1217,7 +1304,11 @@ export function joined(
     const kind = rule.pair[index];
     return index < 0 || kind === undefined || !TEXT_JOIN_KINDS.has(kind) || kind === "null"
       ? null
-      : { other: known([kind]), operand: texts[index] ?? null };
+      : {
+          other: known([kind]),
+          operand: texts[index] ?? null,
+          text: texts[rule.pair.indexOf("string")] ?? null,
+        };
   }
   const own = known(kinds);
   if (!rule.operand) return null;
@@ -1232,6 +1323,7 @@ export function joined(
   return {
     other,
     operand: own.includes("string") ? (texts.find((found) => found !== text) ?? null) : text,
+    text: null,
   };
 }
 
@@ -1242,11 +1334,12 @@ export function joined(
  * place takes (`expects`); else the sentence alone. The chain around it is kept: rebuilding it can change what it says.
  */
 export function joinFix(
-  join: { readonly other: readonly ItemTag[]; readonly operand: string | null },
+  join: TextJoin,
   at: SourceSite,
   whole: boolean,
   expects: SiteExpectation,
   diagnosed: Diagnosed,
+  place: AskPlace | null,
 ): string {
   const code =
     join.operand === null
@@ -1265,9 +1358,14 @@ export function joinFix(
           },
           expects,
         );
-  return code === null
-    ? "Put the value in the text instead."
-    : `Put the value in the text as '\${${join.operand!}}' instead.`;
+  const sum = !join.other.every((kind) => kind === "integer" || kind === "number")
+    ? ""
+    : addedNumber(join.text, place);
+  const shown = code === null ? "" : ` as '\${${join.operand!}}'`;
+  if (sum === "") return `Put the value in the text${shown} instead.`;
+  return place === "taken" && code === null
+    ? `${sum} To join text, put the value in the text, as in 'askText "Round \${turn}"'.`
+    : `${sum} To join text, put the value in the text${shown} instead.`;
 }
 
 /** The kinds other than text that `${...}` shows as text, not in a notation (as a script reference or a regex is). */
@@ -1293,6 +1391,39 @@ const LITERAL_OPERAND: ReadonlySet<Expression["kind"]> = new Set([
   "angleExpression",
   "booleanLiteral",
 ]);
+
+/**
+ * The way through a value of one type that a `for` loop does not go through: a range's numbers for a number, a text's
+ * parts, and a list's positions for a loop with two variables.
+ */
+function iterableFix(
+  rule: Extract<DiagnosticRule, { rule: "iterable" }>,
+  kinds: readonly ItemTag[],
+  at: SourceSite,
+  source: MessageSource,
+): string {
+  const types = named(kinds);
+  const kind = types.length === 1 ? types[0] : undefined;
+  if (rule.entries)
+    return kind === "list"
+      ? " To go through a list with its positions, write a range, as in 'for i in 0..names.length', and read each element as 'names[i]'. Keep the list unchanged during the loop."
+      : kind === "set"
+        ? " A set has no positions, so go through a set with one variable, as in 'for name in names'."
+        : kind === "range"
+          ? " Go through a range with one variable, as in 'for i in 1..5'."
+          : "";
+  if (kind === "integer" || kind === "number")
+    return " To count, write a range of whole numbers: '1..=5' counts from 1 to 5, and '0..5' from 0 to 4.";
+  if (kind !== "string") return "";
+  const text = source.text(at);
+  const split =
+    source.ask(at) !== null
+      ? '(askText "Names?").split'
+      : expressionKind(text) === "interactionExpression" || receiverText(text) === text
+        ? "names.split"
+        : "(first + last).split";
+  return ` To go through a text, split it: '${split}("")' gives its characters, and '${split}(",")' the parts between commas.`;
+}
 
 /**
  * A TSV029 fix of one known kind: a value no button returns is picked from the answer (the buttons return text or

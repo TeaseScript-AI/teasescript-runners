@@ -120,6 +120,10 @@ test("a check some outputs give, or with another payload, is the sentence at its
     site,
   );
   assert.deepEqual(
+    publish(BASE, answered(output(), output([[REGIONAL_STORE, INTEGER]])), never),
+    site,
+  );
+  assert.deepEqual(
     publish(
       BASE,
       answered(output([[REGIONAL_STORE, INTEGER]]), output([[REGIONAL_STORE, NUMBER]])),
@@ -145,6 +149,7 @@ test("an entry past the declaration, the generated call's, is never published", 
 test("a diagnostic or a refusal keeps the base's answer, in some outputs the sentence", () => {
   const inside = warning(STORE.span.start.offset - START, STORE.span.end.offset - START);
   assert.equal(publish(BASE, answered(output([], [inside]), output()), never).kind, "differs");
+  assert.equal(publish(BASE, answered(output(), output([], [inside])), never).kind, "differs");
   assert.equal(
     publish(BASE, answered(output([], [inside]), output([], [inside])), never).kind,
     "base",

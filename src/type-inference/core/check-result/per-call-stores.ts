@@ -1012,12 +1012,13 @@ function judgedStore(
       named: null,
     };
   } else return null;
-  // (a name stored into a name as written: the lowering's chosen check reads both, #7352)
   const read = bareOf(work, statement.value);
+  // (a name stored into a name on the source: the lowering's chosen check reads both, #7352)
+  const source = bareOf(work, program.identity.sourceOf(statement.value));
   const named = (valueBinding: PlaceId | null): Judged["named"] =>
-    place.named === null || valueBinding === null || read.kind !== "identifier"
+    place.named === null || valueBinding === null || source.kind !== "identifier"
       ? null
-      : { place: place.named, value: valueBinding, name: read.name };
+      : { place: place.named, value: valueBinding, name: source.name };
   // (the base gives no error where one of these has a store, one that cannot run included)
   const written = (id: PlaceId): boolean =>
     arrivals.writersOf(id).length > arrivals.runningWritersOf(id).length;

@@ -8,7 +8,9 @@ import { startValueOwner, type StartValueUse } from "../../../start-value-rules.
 import { writtenConstant } from "../../../written-constant.js";
 import type { Answers } from "../answers.js";
 import type { ItemTag } from "../items.js";
+import type { SourceSite } from "../../graph.js";
 import type { StaticDiagnostic } from "../result.js";
+import { parkedOperandError } from "./parked-faults.js";
 import {
   nodeOf,
   OutsideContract,
@@ -70,16 +72,25 @@ export function startValueUses(answers: Answers, index: SliceIndex): StaticDiagn
 /**
  * The first global's start value the slice refuses by name, else `null`: one of more than literals with no `enforced`
  * type, or one that leaves a part open (#4156 step 4 checks parts): the startup check's, or where the plan has none, the
- * type the analysis proved the value fits.
+ * type the analysis proved the value fits. Not one with an operand's error (`errors`) inside that leaves the script no
+ * plan, which is told instead; one that rule 1.11 parks leaves the plan, and with it the refusal.
  */
 export function startValueRefusal(
   answers: Answers,
   index: SliceIndex,
+  errors: ReadonlyMap<Expression, readonly { readonly site: SourceSite }[]>,
   enforced: (global: GlobalStatement) => TypePlan | null,
 ): OutsideContract | null {
+  const erred = new Set(
+    [...errors].flatMap(([operand, found]) =>
+      found.some(({ site }) => !parkedOperandError(answers, index, operand, site))
+        ? [index.storeOf(operand)]
+        : [],
+    ),
+  );
   for (const statement of index.statements) {
     if (statement.kind !== "globalStatement") continue;
-    if (ofLiterals(answers, statement.initial)) continue;
+    if (erred.has(statement) || ofLiterals(answers, statement.initial)) continue;
     const type = enforced(statement);
     if (type === null || leavesPartOpen(answers, type))
       return new OutsideContract(statement.initial, PART_CHECK_AT_START);

@@ -21,8 +21,9 @@ that. One trace is left: a function that only a block that cannot run calls, bes
 blocks run, so a stop may leave its variables wider.
 
 An answer is one of three words. **`not known`** proves nothing: ask elsewhere, and never read it as "any kind" or as
-"none". **`nothing`**: no value arrives, as at an element of an empty list. **`known`**: its kinds, and four marks beside
-them. The kinds of a list are those of the list alone: ask each part for its own answer, which may be `not known`.
+"none". **`nothing`**: no value arrives, as at an element of an empty list, or from an operator on kinds that it does
+not take. **`known`**: its kinds, and four marks beside them. The kinds of a list are those of the list alone: ask each
+part for its own answer, which may be `not known`.
 
 - `outside`: it may also be data from outside, which decides no kind.
 - `unsettled`: it is a copy of a written union's value. The kinds are all it may be of, and none of them is decided. The
@@ -47,8 +48,8 @@ a question adds it here.
 - an element that a test names by a key found only when the script runs;
 - a level of a value with more than `DEEPEST` levels below it: a long chain of objects loses the fields of its head, not
   those of its tail;
-- a variable that a node still finds changed after `PATIENCE` rounds, as one object of which each of more than 24
-  functions sets a field (#8586);
+- a variable that a node still finds changed after `PATIENCE` rounds: in a long chain of copies in a loop, in a long ring
+  of functions that each call the next, or in a long run of calls that goes back to functions called before in no order;
 - all code that no way leads to or that cannot run.
 
 A test that the walk does not follow, as one kept in a variable, leaves the answer as wide as before, without a word.
@@ -60,8 +61,14 @@ So does a copy of a list that is still empty: it takes along what its source com
   condition keeps two states, for true and for false (`FlowGraph.outcomeOf`), so no condition is walked by itself and a
   stop inside one ends what was tested before it. A test never closes a way: what rule 1.11 of ADR 0021 lets run is
   walked, also where no value passes the test. What a variable is there (`unmet`) ends where a way with a value joins.
-- **Calls.** A callee is entered with what its code names, and the caller goes on with what the callee may have
-  changed. Every call of a function enters the one body. A call costs as many steps as it has files to start or
+  What many functions, blocks and timers set in one object, each its own field, is one change to whoever reads it: a
+  visited node whose turn has passed waits until the sweeps over the others are done, then the calls that wait go on,
+  and then the nodes that read what a variable ever takes are asked again.
+- **Calls.** A callee is entered with what its code names, and the caller goes on with what the callee may have changed.
+  Each call, and each entry into a file, has its own variables (V30 §14, §29), and a state speaks only of the calls that
+  go on: the caller's own are as before the call, and what a call leaves behind when it is left counts for blocks alone.
+  Every call of a function enters the one body. The first few that enter it another way than before wait for what it
+  leaves then, the others go on with what it left so far. A call costs as many steps as it has files to start or
   parameters to fill, so n calls by a pattern that names n files cost n times n. The analysis reads most calls of a
   function that only gives back its argument as that argument (`identity-view.ts`), and those enter no body: where
   another call does enter it, the body holds what any call of it gives.
@@ -74,14 +81,15 @@ So does a copy of a list that is still empty: it takes along what its source com
   a block that is set only later counts too, and code after a label that a block's `goto` leads to counts as a block's.
   A wait inside a block counts as a stop where the other blocks run, though blocks run one at a time. A timer that was
   stopped still counts, and so does the block of a button that was removed and a timer that a `goto` of its file ended.
-  Of the values that a block stores in one variable each counts, not only the last. All this is too wide, never too
-  narrow. A block that a block sets begins before the stops are asked again, so that a story of screens, each opened by
-  a button of the one before, costs what its screens cost.
-- **Values** (`values.ts`, `maps.ts`, `steps.ts`). A value is made once and never changed, so two equal ones are one
-  object, and a join of two that were joined before is a lookup. That keeps the work in proportion to the script, but for
-  what the calls cost (above), a chain of copies in a loop, which costs up to `PATIENCE` rounds, and two shapes that come
-  near n times n: n keys that run code in one path, and n buttons, each set by the one before, whose blocks call one
-  helper that stops. Its own counter is `momentSteps`.
+  Of the values that a block stores in one variable each counts, not only the last. A block reads what any call of its
+  function held in a variable, also what a call gave it after the script's last stop. All this is too wide, never too
+  narrow. A block that a block sets begins before the visited nodes that wait, so that a story of screens, each opened
+  by a button of the one before, costs what its screens cost.
+- **Values** (`values.ts`, `maps.ts`, `pairs.ts`, `steps.ts`). A value is made once and never changed, so two equal ones
+  are one object, and a join of two that were joined before is a lookup. That keeps the work in proportion to the script,
+  but for what the calls cost (above), a chain of copies in a loop, a ring of functions and calls in no order, which cost
+  up to `PATIENCE` rounds, and n keys that run code in one path, which come near n times n. Its own counter is
+  `momentSteps`.
 - **Expressions** (`expressions.ts`, `types.ts`) say what each form gives, from the language's own tables
   (`operator-table.ts`, `../operation-rows/gives.ts`, `method-categories.ts`), and `script.ts` where in the script each
   thing stands.
@@ -101,3 +109,6 @@ for the expression that gives it and for the place that takes it. What it does n
 
 A script of the tests that hands a value on fails where its run compares none, but for those the test names. The test of
 the deciding scripts holds at how many places their runs compared a value, and why at the others they did not.
+
+A short script reaches what the walk does once it gives up on a variable only with `PATIENCE` lowered in a patched copy of
+`walk.ts`. A parameter for it would be a way into the walk that only tests use.

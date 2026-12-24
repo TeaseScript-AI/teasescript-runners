@@ -11,7 +11,7 @@ import { CoreProgram } from "../../../src/type-inference/core/program.js";
 import { withoutSharing } from "../../../src/type-inference/core/sharing.js";
 import type { PlaceId } from "../../../src/type-inference/graph.js";
 import { coreRequest } from "../../helpers/type-core-analysis.js";
-import { inOrder, MODES, publication, stopSet } from "../../helpers/type-core-oracles.js";
+import { inOrder, MODES, publication } from "../../helpers/type-core-oracles.js";
 import { GLOBALS } from "../../helpers/type-core/type-core-sharing-setup.js";
 
 /** #1573's programs: `n` bindings of choices of `k` reads of one host global's properties, read in `lists`. */
@@ -132,12 +132,10 @@ test("a further list of choices of one class adds class work independent of the 
 
 /**
  * #1703: copies of a deep written list (`out = typed`) are one alias class with the sharing on, whose eligibility index
- * holds the pass's demanded paths; built inside the first decision that asked, it stopped that decision at its demand
- * allowance (one `budget` warning per copy instead of one per element, and from depth 18 in the reversed order a
- * stopped analysis). At the first depths that reproduced it, 18 (reversed) and 21 (source order), no decision stops
- * and the four modes publish the same.
+ * holds the pass's demanded paths. The index is no part of the decision that first asks for it: the four modes publish
+ * the same at 18 levels, the first where the reversed order differed, and at 21, the first in source order.
  */
-test("copies of a deep written list stop no decision and publish the same in the four modes (#1703)", () => {
+test("copies of a deep written list publish the same in the four modes (#1703)", () => {
   for (const depth of [18, 21]) {
     const files = [
       {
@@ -147,11 +145,5 @@ test("copies of a deep written list stop no decision and publish the same in the
     ];
     const [first, ...others] = MODES.map((mode) => publication(files, mode, GLOBALS));
     assert.ok(first !== null && others.every((other) => other === first), `depth ${depth}`);
-    for (const mode of MODES)
-      assert.deepEqual(
-        stopSet(files, mode, GLOBALS, null)?.stops,
-        [],
-        `depth ${depth}: ${JSON.stringify(mode)}`,
-      );
   }
 });

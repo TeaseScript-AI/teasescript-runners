@@ -597,7 +597,10 @@ say as player "Ready."
 `wankedRubbed` `strokerMasturbator` · `petNames` `lovingNames` `degradingNames`
 
 - **Gives:** a term's own value; else, when `gender` is `"male"` or `"female"`, that half of its name (`heShe`:
-  `"he"` or `"she"`). Name lists are `string[]`; `"${s.petNames}"` picks one at random.
+  `"he"` or `"she"`). `"nonbinary"` gives `heShe` "they", `himHer` "them", `hisHer` "their" and `himselfHerself`
+  "themself", and no other term a word. "They" takes "are", also for one person: `"${s.heShe} is waiting"` goes wrong,
+  `"${s.heShe} waited"` and `"${s.hisHer} room"` go right. Name lists are `string[]`; `"${s.petNames}"` picks one at
+  random.
 - **Fails:** a term with no value and no gender default. A term must be text, and a name list a list of text: another
   value, `null` included, fails where it is set or stored, and so does an element added to a name list that is not text.
 - **Status:** Implemented · [gender](specifications/accepted-syntaxes-v30.md#gender-defaults-and-overrides)
@@ -607,6 +610,10 @@ player.gender = "female"
 player.heShe = "they"
 player.petNames = ["puppy", "toy"]
 say "${player.heShe}, my ${player.petNames}"
+
+mistress.gender = "nonbinary"
+say "${mistress.heShe} waited in ${mistress.hisHer} room." // they waited in their room.
+say "${mistress.heShe} are waiting for you." // they are waiting for you.
 ```
 
 ## Asking the player

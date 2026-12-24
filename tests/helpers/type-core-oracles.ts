@@ -48,7 +48,6 @@ export {
   decisionRecords,
 } from "./type-core-oracles-decisions.js";
 export type { DecisionRecords, DecisionRecordKind } from "./type-core-oracles-decisions.js";
-export { partProblems } from "./type-core-oracles-part-checks.js";
 export {
   analysisByLine,
   checkedByLine,
