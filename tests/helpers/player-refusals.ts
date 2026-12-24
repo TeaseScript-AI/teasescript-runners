@@ -16,7 +16,7 @@ const LISTED: readonly Held[] = [
   { file: "tests/player/button-backgrounds.test.ts", test: "invalid and transparent authored backgrounds fail statically or before publishing a computed interaction", issue: 2720 },
   { file: "tests/player/open-url.test.ts", test: "openUrl is a reserved statement whose web address the compiler checks", issue: 2720 },
   { file: "tests/player/permanent-buttons.test.ts", test: "a block a parameter default shows may change variables when the script waits", issue: 6140 },
-  { file: "tests/player/permanent-buttons.test.ts", test: "a choice that mixes a permanent button with another value suggests no unwritable type", issue: 4552 },
+  { file: "tests/player/permanent-buttons.test.ts", test: "a choice that mixes a permanent button with another value suggests no unwritable type", issue: 4552, kind: "differs" },
   { file: "tests/player/permanent-buttons.test.ts", test: "deeply nested button text is checked without exhausting the native stack", issue: 2720 },
   { file: "tests/player/permanent-buttons.test.ts", test: "permanent buttons need a block, shown text, and their own identifier", issue: 2720 },
   { file: "tests/player/player-generated-media-blocks.test.ts", test: "*", issue: 7362, kind: "differs" },

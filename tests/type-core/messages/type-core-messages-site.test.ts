@@ -62,8 +62,9 @@ const cases: readonly (readonly [
     `Give 'caption' of an element of 'loaded' a whole number (integer) in the default of 'load("prefs", default: [{volume: 5}])'.`,
     'let loaded = load("prefs", default: [{volume: 5, caption: 7}])\nlet prefs = loaded[0]\nprefs.caption = 2\nexit\n',
   ],
-  // (a default that leaves the collection on the way empty, also through a copy: no advice, as the only place it could
-  // name is an element the author never meant, #6048)
+  // (a default that leaves the collection on the way empty: no advice, as the only place it could name is an element
+  // the author never meant, #6048; also through copies, by a copied part's way in the default, whose own `names` is
+  // filled, #8638)
   [
     'let state = load("state", default: {names: []})\nstate.names = state.names + ["Mia"]\nexit\n',
     'load("state", default: {names: []})',
@@ -83,8 +84,48 @@ const cases: readonly (readonly [
     null,
   ],
   [
-    'let state = load("state", default: {names: []})\nlet copy = state\ncopy.names = copy.names + ["Mia"]\nexit\n',
+    'let first = load("state", default: {names: ["Bob"], club: {names: []}})\nlet club = first.club\nlet copy = club\ncopy.names = copy.names + ["Mia"]\nexit\n',
+    "club",
+    "",
+    null,
+  ],
+  // (after two copies, a store into the source at the list, around it or in it brings a value of its own: its advice
+  // stays)
+  [
+    'let first = load("state", default: {rows: []})\nfirst.rows = load("rows", default: [{volume: 5}])\nlet state = first\nlet again = state\nagain.rows[0].caption = 2\nexit\n',
     "state",
+    "Give 'caption' of an element of 'again.rows' a whole number (integer) where 'state' gets its value.",
+    'let first = load("state", default: {rows: []})\nfirst.rows = load("rows", default: [{volume: 5, caption: 7}])\nlet state = first\nlet again = state\nagain.rows[0].caption = 2\nexit\n',
+  ],
+  [
+    'let first = load("state", default: {club: {rows: []}})\nfirst.club = load("club", default: {rows: [{volume: 5}]})\nlet state = first\nlet again = state\nagain.club.rows[0].caption = 2\nexit\n',
+    "state",
+    "Give 'caption' of an element of 'again.club.rows' a whole number (integer) where 'state' gets its value.",
+    'let first = load("state", default: {club: {rows: []}})\nfirst.club = load("club", default: {rows: [{volume: 5, caption: 7}]})\nlet state = first\nlet again = state\nagain.club.rows[0].caption = 2\nexit\n',
+  ],
+  [
+    'let first = load("state", default: {rows: []})\nif first.rows.length > 0 {\n    first.rows[0] = load("row", default: {volume: 5})\n}\nlet state = first\nlet again = state\nagain.rows[0].caption = 2\nexit\n',
+    "state",
+    "Give 'caption' of an element of 'again.rows' a whole number (integer) where 'state' gets its value.",
+    null,
+  ],
+  // (a dict's value as a list's element, #8744: a filled dict's entry is there, also through a copied entry; a load
+  // stored into an entry leaves its own list empty)
+  [
+    'let rooms = load("rooms", default: dict{"hall": {volume: 5}})\nrooms["hall"].caption = 2\nexit\n',
+    'load("rooms", default: dict{"hall": {volume: 5}})',
+    `Give 'caption' of a value of 'rooms' a whole number (integer) in the default of 'load("rooms", default: dict{"hall": {volume: 5}})'.`,
+    'let rooms = load("rooms", default: dict{"hall": {volume: 5, caption: 7}})\nrooms["hall"].caption = 2\nexit\n',
+  ],
+  [
+    'let state = load("state", default: {rooms: dict{"hall": {volume: 5}}})\nlet hall = state.rooms["hall"]\nhall.caption = 2\nexit\n',
+    'state.rooms["hall"]',
+    `Give 'caption' of a value of 'state.rooms' a whole number (integer) in the default of 'load("state", default: {rooms: dict{"hall": {volume: 5}}})'.`,
+    'let state = load("state", default: {rooms: dict{"hall": {volume: 5, caption: 7}}})\nlet hall = state.rooms["hall"]\nhall.caption = 2\nexit\n',
+  ],
+  [
+    'let state = load("state", default: {rooms: dict{}})\nstate.rooms["attic"] = load("attic", default: {names: []})\nstate.rooms["attic"].names.add("Mia")\nexit\n',
+    'load("attic", default: {names: []})',
     "",
     null,
   ],

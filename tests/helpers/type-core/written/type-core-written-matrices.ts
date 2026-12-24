@@ -847,10 +847,13 @@ export const INFERRED_COPY_MATRIX: readonly WrittenCase[] = (() => {
             ]),
             globals: {},
             executable: true,
-            // (a copy taken after the `null`: its own store holds `null`, which decides nothing, and the host value
-            // nothing either, so its contract's kinds are published: a host value brought inline owes its boundary
-            // only, a named one, which another store brought, its check at the store too)
-            warned: widening === "null" && copied === "after" && host !== "named" ? [] : [hostLine],
+            // (a copy taken after the `null`: nothing decides its type, so its contract's kinds are published: a host
+            // value brought inline warns where it is stored whole (V30 §13, r4-570), not as a list's part (#6130), a
+            // named one, which another store brought, at any depth)
+            warned:
+              widening === "null" && copied === "after" && host !== "named" && depth > 0
+                ? []
+                : [hostLine],
             boundaries:
               host === "named"
                 ? [`h 0 [unknown] ${siteIn(source, "let h = hostValue", "hostValue")}`]

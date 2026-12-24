@@ -12,7 +12,7 @@ export interface StoreOrigin {
   readonly load: SourceSite;
   /** The variable holding it. */
   readonly holder: string;
-  /** The way from it to the place's property, as its key's steps (`element`, `entry`, a property's step). */
+  /** The way from it to the place's property, as a message words it (`pathPhrase`): a dict's value by `entry`. */
   readonly path: readonly string[];
 }
 

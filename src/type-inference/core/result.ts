@@ -15,7 +15,7 @@ import {
   type ItemTag,
   type Writer,
 } from "./items.js";
-import { propertyName } from "./program.js";
+import { propertyName, propertyStep } from "./program.js";
 
 /**
  * The transfer a whole store at a function's boundary is (V30 §§11, 17), recorded where its binding is made: the
@@ -313,6 +313,8 @@ export type DiagnosticRule =
        */
       readonly member?: "value" | "text";
       readonly within?: boolean;
+      /** The part is missing, from the object or from a read before it: the route refuses the button (#8484). */
+      readonly missing?: true;
     }
   /** C13: the iterable of a `for`, with a key and a value variable (`entries`) or one. */
   | { readonly rule: "iterable"; readonly entries: boolean }
@@ -347,8 +349,15 @@ export type DiagnosticRule =
     }
   /** C6: an element selection (`.first`, `.removeLast()`, `${...}`) of `collection`. */
   | { readonly rule: "selection"; readonly collection: string; readonly member: string }
-  /** An operand of the route's table that the run checks itself (`runCheckedPosition`), of the kinds it takes there. */
-  | { readonly rule: "run-checked"; readonly domain: readonly ItemTag[] }
+  /**
+   * An operand that the run checks itself, of the kinds it takes there: of the route's table (`runCheckedPosition`), or
+   * with `warned`, one outside it whose possible `null` only warns.
+   */
+  | {
+      readonly rule: "run-checked";
+      readonly domain: readonly ItemTag[];
+      readonly warned?: NullWarned;
+    }
   /**
    * ADR 0021 1.3, A8: a literal's elements, at `path` below them (key steps), of one type: the earliest element's; or a
    * run of joins' (`operator`, `+`, `+=` or `union()`), the earliest operand's elements (#1272).
@@ -435,6 +444,9 @@ export interface StoreRoot {
   /** The declaration as written: a variable's `let` or `global` statement, a parameter with its type and default. */
   readonly site: SourceSite | null;
 }
+
+/** An operand whose possible `null` only warns: an end of a range, which takes a number, or a `load`'s key, text. */
+export type NullWarned = "range" | "key";
 
 /** A variable or parameter with its own written type (#2289): its name, its declaration as written, its type. */
 export interface DeclaredBinding {
@@ -872,6 +884,14 @@ export function provenanceOf(item: Item, detail: ContextDetail): Provenance {
 export function elementStep(receiver: readonly ItemTag[]): "element" | "entry" {
   const kinds = receiver.filter((tag) => tag !== "empty");
   return kinds.length > 0 && kinds.every((tag) => tag === "dict") ? "entry" : "element";
+}
+
+/**
+ * A store's steps as a key has them, for a question to the analysis: every collection's value by `element`, a dict's
+ * too, whose `entry` is a message's word (`wordedPath`).
+ */
+export function keySteps(steps: readonly StoreStep[]): string[] {
+  return steps.map((step) => ("property" in step ? propertyStep(step.property) : "element"));
 }
 
 /**

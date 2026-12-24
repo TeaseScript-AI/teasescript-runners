@@ -485,6 +485,6 @@ test("deep written unions, type plans and stored literals are walked within the 
     "copy of a deep list compile-error",
     "copy of a deep union warning-runtime-check",
     "choice of a deep list compile-error",
-    "choice of a deep record compile-error",
+    "choice of a deep record warning-runtime-check",
   ]);
 });

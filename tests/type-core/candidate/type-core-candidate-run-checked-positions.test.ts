@@ -1647,3 +1647,51 @@ function storedFile(call: "fileToBase64" | "hashFile"): Witness {
     ],
   };
 }
+
+/** Scripts whose range end or load key may be `null`: the script, the operand warned at, and the warning's code. */
+const NULL_WARNINGS: readonly (readonly [string, string, "TSV010" | "TSV043"])[] = [
+  ['let n: integer? = load("n", default: null)\nwait (1..=n) ms\nexit\n', "n", "TSV010"],
+  ['let k: string? = load("k", default: null)\nsay load(k, default: 1)\nexit\n', "k", "TSV043"],
+  // (a value nobody knows, with a default of its own)
+  ['let id = 3\nlet n = load("n${id}", default: null)\nwait (n..=9) ms\nexit\n', "n", "TSV010"],
+  ["let n: integer? = null\nwait (1..=n) ms\nexit\n", "n", "TSV010"],
+  // (no cause is named: nothing changes the constant in the loop)
+  [
+    'const k: string? = load("k", default: null)\nrepeat 2 { say load(k, default: 1) }\nexit\n',
+    "k",
+    "TSV043",
+  ],
+];
+
+test("a possible null at a range's end or as a load's key warns with what the place needs and what a null used there does, and the run stops there (V30 §6, §13, §25, #8302)", () => {
+  for (const [source, at, code] of NULL_WARNINGS) {
+    const { plan, diagnostics } = candidate(source);
+    const needs =
+      code === "TSV010"
+        ? "A range needs a number at each end. If the Tease tries to make the range with null"
+        : "A load needs text (string) for its key. If the Tease tries to load with null as the key";
+    assert.deepEqual(
+      diagnostics.map((d) => [
+        d.severity,
+        d.code,
+        source.slice(d.span.start.offset, d.span.end.offset),
+        d.message,
+      ]),
+      [["warning", code, at, `'${at}' may be null here. ${needs}, it stops with an error.`]],
+      source,
+    );
+    const { session } = firstStop(plan!);
+    assert.equal(session.view().failure?.code, code === "TSV010" ? "TSR027" : "TSR054", source);
+  }
+});
+
+test("a range a for or randomInteger goes through keeps its own one answer (V30 §6, #8302)", () => {
+  for (const use of ["for i in 1..=n { say i }", "say randomInteger((1..=n))"])
+    assert.deepEqual(
+      candidate(`let n: integer? = load("n", default: null)\n${use}\nexit\n`).diagnostics.map(
+        (d) => [d.severity, d.code],
+      ),
+      [["error", "TSV010"]],
+      use,
+    );
+});

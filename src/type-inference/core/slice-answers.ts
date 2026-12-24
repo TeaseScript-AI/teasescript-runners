@@ -39,7 +39,7 @@ import {
 import { nullUseReads } from "./check-result/null-reads.js";
 import { mayRunAt, nodeOf, SliceIndex, SLICE_DEPTH } from "./check-result/slice-index.js";
 import { closedType, pastValueDepth, VALUE_DEPTH } from "./contract-descriptors.js";
-import type { CoreDiagnostic } from "./result.js";
+import type { CoreDiagnostic, NullWarned } from "./result.js";
 import { oneType } from "./consumers/kinds.js";
 import { REASON, type Item, type ItemTag, unknownNull } from "./items.js";
 import { type RunCheck, runCheckedWarning } from "./messages/run-checked.js";
@@ -146,6 +146,7 @@ const ROUTE_OPERAND_RULES: ReadonlySet<string> = new Set([
   "shown",
   "speakerField",
   "key",
+  "choice", // (what an `askChoice`'s buttons return, V30 §19, `choiceValues`)
 ]);
 
 /** C11's refusal of a partly shown list at `${…}`, unshown kinds beside an open unknown included (#5107). */
@@ -250,7 +251,11 @@ export function* outsideAnswers(
   for (const diagnostic of answers.diagnostics) {
     if (diagnostic.kind !== "operator") continue;
     const { rule } = diagnostic.rule;
-    if (!ROUTE_OPERAND_RULES.has(rule) || (rule === "key" && !index.isDictKey(diagnostic.site))) {
+    if (
+      !ROUTE_OPERAND_RULES.has(rule) ||
+      (diagnostic.rule.rule === "choice" && diagnostic.rule.missing === true) ||
+      (rule === "key" && !index.isDictKey(diagnostic.site))
+    ) {
       const refused = {
         file: diagnostic.site.file,
         span: at(diagnostic.site),
@@ -917,7 +922,7 @@ function unshownChoiceText(
  * Each operand of `node` (`positionsOf`), in source order, that its rule does not admit, or no rule (`outside` `null`), or
  * that is admitted but may hold outside data (`fromOutside`'s check). One the route plans past may stand before one it
  * refuses (#5691), the construct's first refused part. Left out: an operand with an error (`operandErrors`,
- * `nullOperands`) and `base64LetDefault`'s default.
+ * `buttonErred`, `nullOperands`) and `base64LetDefault`'s default.
  */
 function* runCheckedOperands(
   answers: Answers,
@@ -939,6 +944,7 @@ function* runCheckedOperands(
   for (const [position, operand] of positionsOf(node)) {
     const rule = rules[position];
     if (errors.has(operand) || base64LetDefault(answers, index, node, position, operand)) continue;
+    if (buttonErred(answers, index, position, operand)) continue;
     const answered = nulls.answers.get(operand);
     if (answered === "error") continue;
     if (answered !== undefined) {
@@ -990,7 +996,42 @@ export function nullOperands(answers: Answers, index: SliceIndex): NullOperands 
       if (diagnostic !== null && outside === null) made.push(diagnostic);
       found.set(operand, error ? "error" : (outside ?? "warning"));
     }
+  for (const { operand, place } of rowlessOperands(answers, index)) {
+    const at = nodeOf(answers, index, operand);
+    const items = answers.writtenUnionAt(at) ?? answers.at(at)?.items ?? [];
+    // (also an unknown value's own `default: null`, which V30 §13 warns of)
+    const item = items.find(({ tag }) => tag === "null");
+    if (item === undefined) continue;
+    const diagnostic = answers.warnedNull(at, item, ROWLESS_TAKES[place], place);
+    if (diagnostic !== null) made.push(diagnostic);
+  }
   return { answers: found, made };
+}
+
+/** An operand the run checks that the operand table has no row for. */
+interface RowlessOperand {
+  readonly operand: Expression;
+  readonly place: NullWarned;
+}
+
+/** The kinds the run's check takes at a `RowlessOperand`: a range needs numbers (V30 §6), a storage key text (V30 §25). */
+const ROWLESS_TAKES: Readonly<Record<NullWarned, readonly ItemTag[]>> = {
+  range: ["integer", "number"],
+  key: ["string"],
+};
+
+/**
+ * The operands of `RowlessOperand`: the bounds of each range but one whose bounds the graph judges as whole numbers (a
+ * `for`'s and `randomInteger`'s, `rangeUses`), which the run needs as numbers as it makes the range (V30 §6); and the
+ * key of each `load`, which it needs as text (V30 §25).
+ */
+function* rowlessOperands(answers: Answers, index: SliceIndex): Generator<RowlessOperand, void> {
+  const judged = new Set(answers.program().flow.rangeUses.map((use) => use.operand));
+  for (const range of index.expressions)
+    if (range.kind === "rangeExpression")
+      for (const operand of [range.start, range.end])
+        if (!judged.has(unwrap(operand))) yield { operand, place: "range" };
+  for (const load of index.loads) yield { operand: load.key, place: "key" };
 }
 
 /** Every node `outsideAnswers` reads operands of (`runCheckedOperands`), but a call of a function the script declares. */
@@ -1149,6 +1190,30 @@ function testedBelow(
     return false;
   const items = answers.valueContract(node, steps).filter((item) => item.tag !== "empty");
   return items.length > 0 && items.every((item) => takes.includes(item.tag));
+}
+
+/**
+ * Whether an `askChoice`'s button has its own error, exactly at it (V30 §19, `choiceValues`): one inside it says nothing
+ * of the button, and a required check's (`requiredCheck`) keeps the refusal (#8452).
+ */
+function buttonErred(
+  answers: Answers,
+  index: SliceIndex,
+  position: string,
+  operand: Expression,
+): boolean {
+  return (
+    position.startsWith("askChoice.") &&
+    diagnosticSites(answers)
+      .at(index.site(unwrap(operand)))
+      .some(
+        (found) =>
+          found.class === "compile-error" &&
+          found.kind === "operator" &&
+          found.rule.rule === "choice" &&
+          found.requiredCheck === undefined,
+      )
+  );
 }
 
 /**
