@@ -133,15 +133,16 @@ base's refusal.
 statement answered, then its published callees): an entry of the runtime checks or the six fields of `CoreRuntimeChecks`
 that every output gives, by node kind, span and payload, is published at the root's node of that kind and span in the
 part it stands in, beside every base check; an entry some outputs give and others do not, or another payload than the
-base's or another answer's at that node, is a difference. A diagnostic, known by its code, severity and span, or a
-refusal, known by its span, inside a published part in some outputs only is a difference; in all of them, or a refusal
-or an error past the published parts, the base's stands; a warning past them, in a stub, an outer `let` or at the
-generated call, is not the answer's to give. With none, the base's diagnostics inside each published part are dropped
-where a lifted refusal refused each of them, else the base's stands. The other fields of the result are the base's. Each
-answer is judged on its own, then against the others. The publisher returns no publication where an answer differs or
-the base's stands (`publishInvocations`' `differs` and `base`); the route then publishes the base's answer over all
-calls where each refusal's rule admits it (`../backend.ts`'s `overAllCalls`), else that refusal is the compile's, so
-which refusal a compile gives does not depend on the order of the answers or of the declarations.
+base's or another answer's at that node, is a difference. A diagnostic or a refusal inside a published part in some
+outputs only is a difference; in all of them, or a refusal or an error past the published parts, the base's stands; a
+warning past them, in a stub, an outer `let` or at the generated call, is not the answer's to give. With none, the
+base's diagnostics inside each published part are dropped where a lifted refusal refused each of them, else the base's
+stands. The other fields of the result are the base's. Each answer is judged on its own, then against the others. The
+publisher returns no
+publication where an answer differs or the base's stands (`publishInvocations`' `differs` and `base`); the route then
+publishes the base's answer over all calls where each refusal's rule admits it (`../backend.ts`'s `overAllCalls`), else
+that refusal is the compile's, so which refusal a compile gives does not depend on the order of the answers or of the
+declarations.
 
 A default no call takes is not checked against its function's body (#4556). A function copied into its owner's request
 takes the owner's call of it rather than its own applications: its default is checked where that call omits the
