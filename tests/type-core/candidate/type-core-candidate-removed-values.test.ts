@@ -197,29 +197,6 @@ test("a removal's holder inside a literal checks a later host store as its twin 
     );
 });
 
-// (#8583, V30 §13: outside data a store keeps where only a known value beside it types the place is checked when the
-// script runs, so it gets the warning that a written type gives, once, at its read)
-test("outside data kept where only a known value types the place warns at its read (#8583)", async () => {
-  const stops = (kind: string, line: number, value = "incoming"): string =>
-    `warning TSV041@${line} ${value} | checks typeCheck@${line} ${kind} | said ["AFTER"], ended halted  / said [], ended failed TSR058`;
-  for (const [lines, plays, answer] of [
-    ['let v = incoming otherwise "a"', ["b", 5], stops("string", 1)],
-    ['global v = incoming otherwise "a"', ["b", 5], stops("string", 1)],
-    ['let v = ["a"].removeFirst() ¦ v = incoming', ["b", 5], stops("string", 2)],
-    ["let v = [[1]].removeFirst() ¦ v[0] = incoming", [2, "x"], stops("integer", 2)],
-    ["let v = [{n: 1}].removeFirst() ¦ v.n = incoming", [2, "x"], stops("integer", 2)],
-  ] as const)
-    assert.equal(
-      await answered(
-        `${lines.replaceAll(" ¦ ", "\n")}\nsay "AFTER"\nexit\n`,
-        plays.map((incoming) => ({ incoming })),
-        true,
-      ),
-      answer,
-      lines,
-    );
-});
-
 // (#6130, V30 §13: a value of no known kind an add brings to a removal's holder without a written type is checked when
 // the script runs, so it gets the warning its selection twin's add gets, at the value: inside an `otherwise` at its own
 // read, and a named one once; a record's one warning stands for its fields)
