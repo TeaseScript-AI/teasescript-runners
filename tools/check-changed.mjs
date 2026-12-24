@@ -739,7 +739,7 @@ const KEPT_TEST = "dist/tests/type-core/type-core-kept.test.js";
  * names, in its syntax tree (an import, a re-export, an `import()` or a `require()`), a literal `node:` one. Not seen:
  * a module `createRequire`, a worker or a loader brings in.
  */
-async function quickRunsKept(files) {
+export async function quickRunsKept(files) {
   const source = "tests/type-core/type-core-kept.test.ts";
   if (
     !files.includes(KEPT_TEST) ||

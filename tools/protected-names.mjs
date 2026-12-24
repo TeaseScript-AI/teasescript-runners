@@ -3,7 +3,8 @@
 // The names a TeaseScript source may not declare (`TSV001`): `TEASESCRIPT_PROTECTED_NAMES` of src/language-facts.ts,
 // read from the source with no build, so a case is checked before a queue job builds its tree. It prints one name a
 // line; with NAME one line, `NAME is protected (TSV001)` with exit 0, or `NAME is not protected` with exit 1 (it does
-// not say whether NAME is a well-formed name). Exit 2: another usage.
+// not say whether NAME is a well-formed name, nor whether a case uses it already: `probe.mjs --syntax` reads a case's
+// own names). Exit 2: another usage.
 import { registerHooks } from "node:module";
 
 const args = process.argv.slice(2);
