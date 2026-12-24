@@ -190,19 +190,9 @@ and none of these diagnostics is published.
 | `TSL008` | Newline inside a single-line string | error | lexer |
 | `TSL009` | Unterminated regex | error | lexer |
 
-A script that compiles is read by the rules of the language alone. In one that does not, a word that starts a statement
-(`STATEMENT_WORDS`, `src/language-facts.ts`), and `else`, `case` and `default`, may have a capital first letter, as a
-phone gives the first word of a line. The script is then read once more with the small word, and one error says how
-TeaseScript writes its own word, which is true also where the script has the other as a name. Such a word stays a name
-where a statement reads with it as a name, as `Say("Hello")` does, and where the parser met its declaration, since the
-answer it had can mention the parentheses of a call; the parser may not reach every declaration in such a script. At the
-start of a statement it also stays one where the rest of its line does not fit the small word, as in `Wait for me`,
-unless a block of statements opens behind it, as in `If x = 3 {`, and the parser skips nothing before that block, as it
-does in `Function f(= 2) {`. The answer of the readings before stays whole where this one finds another regex, as in
-`If true { say prose /a+/ }`.
-
-A script that does not compile and may miss a quote is also read with each text without its closing quote ended at its
-line (`src/lexer-open-text.ts`), which usually leaves the lines below readable. What the script hears of its quotes:
+A script that compiles is read by the rules of the language alone. One that does not, and may miss a quote, is read a
+second time (`src/lexer-open-text.ts`): each text without its closing quote then ends at its line, which usually leaves
+the lines below readable. What the script hears of its quotes:
 
 - `TSL003` at the quote that opens the text. A bracket, a comma, the `{` of a block, or a comment that the text swallowed
   at the end of its line counts for what stands around the text. A `//` right behind a word or a colon, as in an address,

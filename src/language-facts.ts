@@ -75,7 +75,7 @@ export const RESERVED_WORDS = Object.freeze({
   wait: { token: TokenKind.KeywordWait, statement: "start", completion: null, engine: true },
 } as const satisfies Readonly<Record<string, ReservedWordFacts>>);
 
-export type ReservedWord = keyof typeof RESERVED_WORDS;
+type ReservedWord = keyof typeof RESERVED_WORDS;
 
 // Every token kind of a word has its row above: a new keyword token needs one, or the lexer never makes it.
 type UnlistedToken = Exclude<WordTokenKind, (typeof RESERVED_WORDS)[ReservedWord]["token"]>;
@@ -110,7 +110,7 @@ export const TEASESCRIPT_GRAMMAR_KEYWORDS: readonly GrammarKeyword[] = Object.fr
 );
 
 /** The words that the lexer reads as a token of their own, by spelling; every other word is an identifier. */
-export const KEYWORD_TOKENS: ReadonlyMap<string, WordTokenKind> = new Map(
+export const KEYWORD_TOKENS: ReadonlyMap<string, TokenKind> = new Map(
   Object.entries(RESERVED_WORDS).flatMap(([word, facts]) =>
     facts.token === null ? [] : [[word, facts.token] as const],
   ),
