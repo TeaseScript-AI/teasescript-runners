@@ -162,6 +162,18 @@ test("a diagnostic or a refusal keeps the base's answer, in some outputs the sen
   );
 });
 
+test("a diagnostic's wording charges no work, the code it marks does", () => {
+  const spent = (message: string, to: number): number => {
+    const work = ledgerFor(0);
+    const said = createDiagnostic(DiagnosticSeverity.Error, "TSV043", message, at(0, to));
+    publishInvocations(BASE, answered(output([], [said]), output([], [said])), never, work);
+    return work.total;
+  };
+  assert.equal(spent("Short.", 4), spent("A much longer sentence of the same error.", 4));
+  // (once for each of the two outputs)
+  assert.equal(spent("Short.", 9) - spent("Short.", 4), 10);
+});
+
 test("the base's diagnostics inside the declaration go only where a lifted refusal refused each", () => {
   const inside = warning(STORE.span.start.offset, STORE.span.end.offset);
   const outside = warning(TOP.span.start.offset, TOP.span.end.offset);

@@ -141,7 +141,7 @@ const LISTED: Readonly<Record<string, readonly [number, string]>> = {
   ],
   "check-result/invocation-checks.ts publishInvocations composite": [
     6,
-    "a regional output's entry's key, charged by its length where it is made, held for one publication (#2768)",
+    "a regional output's entry's key, charged where it is made by its length, a diagnostic's by the code it marks, held for one publication (#2768)",
   ],
   "check-result/store-contracts.ts takesNull spread": [
     2,
