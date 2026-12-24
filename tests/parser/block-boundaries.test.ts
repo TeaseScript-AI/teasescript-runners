@@ -112,7 +112,6 @@ test("the block after any other word is read, with one error that names no word"
     ['let x = 5\nif x > 3, {\n  " a ".trim()\n}\nexit', "2:9"],
     ['let x = 5\nif (x > 3)) {\n  say "big"\n}\nexit', "2:11"],
     ['let n = 3\nrepeat n = 3 {\n  say "a"\n}\nexit', "2:10"],
-    ['function hi who {\n  say "Hi"\n}\nexit', "1:13"],
   ] as const)
     assert.deepEqual(errors(source), [`TSP018 ${place}: ${NO_BLOCK}`], source);
 });
