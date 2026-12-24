@@ -90,7 +90,7 @@ const ROWS: readonly Row[] = [
     "let seed: integer[] = [1] | let xs = seed + [] | xs += [2.5] | say xs[1]",
     error("TSV041", "[2.5]", "TSV044"),
   ),
-  // an operand of a list's `+` that reads a binding with a written type gives its elements that type
+  // an operand of a list's `+` that reads a binding with a written type gives its elements that type (`writtenElements`)
   row(
     "a written open list of a fraction plus whole numbers, into an integer",
     "let a: list = [2.5] | let xs = a + [2] | let y: integer = xs[0] | say y",

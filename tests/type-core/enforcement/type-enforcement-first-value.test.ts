@@ -24,7 +24,7 @@ test("a variable that starts as null takes the type of its first non-null value 
     [
       "error",
       "TSV041",
-      "'best', declared on line 1, holds text (string) or null since line 2, so it cannot take a whole number (integer). To show '5' as text, write '\"${5}\"'.",
+      "'best' holds text (string) or null since line 2, so it cannot take a whole number (integer). To show '5' as text, write '\"${5}\"'.",
       "5",
     ],
   ]);
@@ -172,7 +172,7 @@ test("an empty list or set takes its element type from the first element, and nu
   assert.deepEqual(mismatches('let items = []\nitems.add(1)\nitems.add("x")\nexit'), [
     [
       "TSV041",
-      "'items', declared on line 1, holds whole numbers (integer[]) since line 2, so it cannot contain text (string). To allow both, declare it as 'let items: (integer | string)[] = []'.",
+      "'items' holds whole numbers (integer[]) since line 2, so it cannot contain text (string). To allow both, declare it as 'let items: (integer | string)[] = []'.",
       '"x"',
     ],
   ]);

@@ -652,14 +652,10 @@ design round 102466 and the coordinator's decisions 102187 and, on #6492, 102472
 a place that starts as no literal, #5505; a contributor the set leaves to the base, #6363), a literal whose type is
 inferred and that holds a value the analysis gives no type (#6406: such a value's domain is not known, so a check
 against its peers could stop a valid value), a carrier (`+`, `otherwise`, `union`, `take`, `toSet`, a dict's `values`, a
-default), a `for … in` collection, a transfer into an untyped parameter, an addition into an inferred list outside a
-written `let`, a cell whose kind only a storage key decides, or a later store outside a written `let` (#5945), and a
-cell whose warning the route refuses, its answer taken from a function's transfers, keep the base's answer; the
-published decision stays the base's (phase 2).
-**Changed by [r4-563](#r4-563)** for a cell a `load` gives: it no longer keeps the base's answer.
-**Changed by [r4-564](#r4-564)** for the start value of a speaker's custom property: it no longer keeps the base's
-answer.
-
+default), a `for … in` collection, a speaker's field, a transfer into an untyped parameter, an addition into an inferred
+list outside a written `let`, a cell whose kind only a storage key decides, or a later store outside a written `let`
+(#5945), a cell a `load` gives (its plan carries no cell's check), and a cell whose warning the route refuses, its
+answer taken from a function's transfers, keep the base's answer; the published decision stays the base's (phase 2).
 ### r4-506
 
 **A place that only a governed `otherwise` right types beside a written container's open part is open, as beside
@@ -683,12 +679,10 @@ field and multiplied its work twentyfold (#1572's join).
 
 **Bounded by.** A left of no written type and no type the compiler can know (a host value, an untyped parse, stored
 data, an unwritten call's result) is held to the fallback's type and checked when the script runs (ruling 63965 on
-#4217). A bare list's element typed from its function's returns, with V30 §12's compile error for a literal fallback of
-another type and a `string` check on a parsed fallback, stays the base's answer under #5835. An `otherwise` on a loop
-variable over a written list keeps the fallback's check: the binder has no written type of its own (V30 §23) and r4-476
-follows no named read through its stores.
-
-**Changed by [r4-570](#r4-570)** for the storing line: it has the warning now.
+#4217); its missing warning on the storing line is #6130's. A bare list's element typed from its function's returns,
+with V30 §12's compile error for a literal fallback of another type and a `string` check on a parsed fallback, stays
+the base's answer under #5835. An `otherwise` on a loop variable over a written list keeps the fallback's check: the
+binder has no written type of its own (V30 §23) and r4-476 follows no named read through its stores.
 
 ### r4-512
 
@@ -749,11 +743,9 @@ the coordinator's ruling 98301).
 **Source.** #6130 (#6120's ruling 92540 and rounds 1 and 6); #6343 (ruling 98301), 2026-12-11.
 
 **Bounded by.** Each keeps its check without the warning: outside data in a record literal's field, a batch beside
-named outside data, a batch's second inline value, and an outside field inside a fallback record (#6130). When both
-operands of an `otherwise` are outside reads, either arm can reach the same check without a warning (#6130).
-
-**Changed by [r4-570](#r4-570)** for a whole store's own outside data, into an element of such a place too: it gets the
-warning.
+named outside data, a batch's second inline value, and an outside field inside a fallback record (#6130); a whole
+store's own outside data into an element of such a place (`dest[0] = hostValue`, #6130). When both operands of an
+`otherwise` are outside reads, either arm can reach the same check without a warning (#6130).
 
 ### r4-525
 
@@ -1064,11 +1056,8 @@ lies over the admission.
 
 **Source.** #5754 (the prototype review, comment 149479, and the coordinator's decision 149501), 2026-12-22.
 
-**Bounded by:** a built-in's list argument and a key without a row (#6431, #7908); a parameter in a function that never
-returns (#7907).
-
-**Changed by [r4-570](#r4-570)** for a variable whose fallback decides its type (`let v = hostValue otherwise "a"`): it
-warns where the variable is given the value.
+**Bounded by:** a variable whose fallback decides its type (`let v = hostValue otherwise "a"`, #7852); a built-in's list
+argument and a key without a row (#6431, #7908); a parameter in a function that never returns (#7907).
 
 ### r4-552
 
@@ -1089,76 +1078,3 @@ show any value that text can show, #6308), so a form that is not named has nothi
 
 **Source.** #5754 (the prototype review's trial `t5`, comment 149479, and the coordinator's decision 149501, point 3),
 2026-12-22.
-
-### r4-563
-
-**A cell a `load` gives is checked as any other cell of a literal.**
-
-**Rule.** This changes [r4-509](#r4-509), which left such a cell as the base has it. A `load` with a `default:` whose
-value is not proved of the type its cell receives gets that rule's check and warning at the load, unless its default
-types it as a list, set, dict or record. A load under a computed key has no type (V30 §25), so it is checked whatever
-its default. The check runs once the load has its value, the stored one or the default's; where the default emits
-instructions, such as a question or a call to a script function, it runs when the literal is built, after the later
-parts that emit them. A `load` without a `default:` is an error already and gets neither.
-
-**Reason.** V30 §12 checks a value of unknown type, "such as untyped storage or host data", where a place of known type
-takes it. A `save` has no store check behind its literal, so `save [1, load("k", default: hostValue)] as "z"` stored a
-text beside a number with no warning. The exception stood only because plan validation refused a cell's check on a
-load's plan.
-
-**Source.** #8056's first reading (156085) and the coordinator's decision 156094, 2026-12-22.
-
-**Bounded by.** A load in a place r4-509 leaves to the base, such as a carrier or a list a parameter's value types, and
-one in a form #5195 refuses, keeps the base's answer. So does a load whose key or default comes from a parameter
-without a type: r4-509 drops its check with the warning the route refuses, and the load loses its own check (#8269).
-So does a load whose default types it as a collection or record, such as `[[2], load("k", default: [null])]`: the
-literal's type counts each cell's own kind and not what a load's default holds, so its check could stop that default.
-Where a literal decides its own type, a known collection or record in it that is not proved of the type its place
-gets, such as that load, also read through a variable, may hold a part that type misses. So a load at its place,
-inside it or around it keeps the base's answer too; one in another field is checked (#8334).
-The check that comes after the later parts is late by V30 §5, as at a call or a `get` with such a default (#8091).
-
-### r4-564
-
-**A cell of the literal that starts a speaker's custom property is checked where the literal alone shows the property's type.**
-
-**Rule.** This changes [r4-509](#r4-509), whose rule admits one more literal: the start value of a speaker's custom
-property, whose type is then the literal's own decision, with the checks, warnings and limits of r4-509 and
-[r4-563](#r4-563). The property keeps the base's answer where a later line may give it another type:
-
-- a store writes, or an add adds to, a property of its name, or a part below one, of a value that may be a speaker;
-- one of its cells copies a global whose other stores give that global a number or a `null` the literal does not take.
-
-A built-in field is not admitted: its setter checks its value.
-
-**Reason.** V30 §12 checks outside data that a place of known type takes, for a global when the session starts, and a
-speaker is set up with the globals (§37). A property behaves like a variable (§15): after `a.p[0] = 1.5` its whole
-numbers are numbers, so a check against the start value alone would stop a fraction V30 lets play. The analysis has no
-place for such a property, so the store is found by the property's name.
-
-**Source.** #4557, its first reading (166092) and the coordinator's decision 166187; review round 1 of #8470 (167063),
-2026-12-23.
-
-**Bounded by.** The value itself, as in `n: hostValue otherwise 3`, and a property the two limits leave out keep the
-base's answer until the property has a place (#4557, after #7933).
-
-### r4-570
-
-**A whole store's own outside data at its own level, into a place no contribution decides, gets its check's warning.**
-
-**Rule.** This extends [r4-507](#r4-507) from an add to what a `let`, a `global` or an assignment keeps, an assignment to
-an element or a field included. Where no contribution decides the place and no named outside data stands at the path,
-the store's own value of no known kind gets the store warning at that value's read, unless the proof query proves it
-fits: in `let c = hostValue otherwise "C"` it stands at `hostValue`. Nothing below the store's level warns. The check,
-the plan and every run stay as they were.
-
-**Reason.** V30 §13: where a check moves to the runtime, "the code compiles, the value is checked there when the script
-runs, and the compiler gives a warning that names the place and says how to let the compiler check it now". A written
-type, or a type another store decides, already gave this warning at the same value; where the fallback alone gave the
-type, the Tease stopped without it.
-
-**Source.** #8583 (the prototype's page 171808 and the coordinator's decision 172067), 2026-12-24.
-
-**Bounded by.** Each keeps the base's answer, without this warning: two outside values in one chain
-(`other otherwise hostValue otherwise "C"`) and a part of a literal (`{c: hostValue otherwise "C"}`), #6130 and #8075; a
-returned value, an argument, a parameter's default and a loop's variable, #8075.

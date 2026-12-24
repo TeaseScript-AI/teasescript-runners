@@ -677,16 +677,6 @@ export const FLOW_PROGRAMS: readonly FlowProgram[] = [
     files: 'say "A"\nswitch null { case null { say "B" } default { say "D" } }\nsay "Z"\nexit\n',
   },
   {
-    name: "switch-every-boolean",
-    files:
-      'let k = load "k1", default: false\nsay "A"\nswitch k { case true { say "B" } case false { say "C" } }\nsay "Z"\nexit\n',
-    refinements: {
-      reason:
-        "lowering only: the type check reads a boolean subject's two cases as taking every value",
-      differences: ["way main.tease:3 case 1 none: lowering=false graph=true"],
-    },
-  },
-  {
     name: "lazy-and-true",
     files:
       'function f { say "B"\n return true }\nlet k = load "k1", default: false\nlet n: integer? = load "n1", default: null\nsay "A"\nlet result = true and f()\nsay "Z"\nexit\n',
@@ -1098,11 +1088,30 @@ export const FLOW_PROGRAMS: readonly FlowProgram[] = [
     name: "may-run-literal-comparison",
     files:
       'say "A"\nif 1 == 2 { say "B" }\nif "x" != "x" { say "C" } else { say "D" }\nwhile 2 == 3 { say "E" }\nif not (1 == 1) or false { say "F" }\nif -2 * 3 > 1 + 1 { say "H" }\nsay "G"\nexit\n',
+    refinements: {
+      reason:
+        "ADR 0021 rule 1.11: a comparison of literals decides what may run; liveness and the lowering's ways read literals alone",
+      differences: [
+        "may run B: lowering=true graph=false",
+        "may run C: lowering=true graph=false",
+        "may run E: lowering=true graph=false",
+        "may run F: lowering=true graph=false",
+        "may run H: lowering=true graph=false",
+      ],
+    },
   },
   {
     name: "may-run-switch-statement",
     files:
-      'let off = false\nfunction later { switch off { case true { say "B" } default { say "C" } } }\nsay "A"\nlater()\nsay "D"\nexit\n',
+      'let off = false\nfunction later { switch off { case true { say "B" } case false { say "C" } } }\nsay "A"\nlater()\nsay "D"\nexit\n',
+    refinements: {
+      reason:
+        "ADR 0021 rule 1.11: a `switch` on a switch rules out its other cases (ruling 139041 on #7568); the lowering reads a boolean subject's two cases as taking every value",
+      differences: [
+        "may run B: lowering=true graph=false",
+        "way main.tease:2 case 1 none: lowering=false graph=true",
+      ],
+    },
   },
   {
     name: "may-run-switches",
@@ -1112,6 +1121,7 @@ export const FLOW_PROGRAMS: readonly FlowProgram[] = [
       reason:
         "ADR 0021 rule 1.11: a switch, a `let` or `global` that starts `true` or `false` and is written nowhere else, decides what may run, also in a function; the lowering rules the top level's ways out by the value its variable holds",
       differences: [
+        "may run B: lowering=true graph=false",
         "reach A->C: lowering=false graph=true",
         "reach A->E: lowering=false graph=true",
         "reach A->F: lowering=false graph=true",
