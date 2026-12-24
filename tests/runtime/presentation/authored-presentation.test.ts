@@ -233,6 +233,11 @@ test("a colour error names the rejected value and why, and each example it offer
         assert.deepEqual(colourErrors(source), expected, source);
         accepted(source, problem, said(`[${name}=#336699]`));
       }
+  // The opacity `none` is see-through, no unknown colour.
+  assert.match(
+    colourErrors('say bubble(color: "oklch(60% 0.1 50 / none)") "x"').join(),
+    /^A message's color must be opaque, not /u,
+  );
   // The value a variable holds, and a known null, which keeps the default colour.
   assert.deepEqual(colourErrors('let line = "[color=inherit]Kneel.[/color]"\nsay line'), [
     "'[color=inherit]' does not name a CSS colour. Use a CSS colour, as in '[color=#336699]'.",
