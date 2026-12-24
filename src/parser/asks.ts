@@ -18,6 +18,7 @@ import { KEYWORD_TOKENS, isIdentifierPart, isIdentifierStart } from "../language
 import { mayGiveGlobalStart, mayNameEnclosingPart, ownsNamesAfter } from "./ask-surroundings.js";
 import { parserDiagnosticCode } from "./diagnostic-codes.js";
 import { numberLiteral } from "./literals.js";
+import { afterPath } from "./bracket-recovery.js";
 import {
   copySpan,
   isAssignmentOperator,
@@ -174,6 +175,9 @@ export function* parseInteractionExpression(
               question !== null ||
               named.some((argument) => argument.name.name === "message"),
           );
+          // In a bracket the option may stand on the line below its comma, from where the rest is skipped.
+          if (parser.insideDelimiters)
+            for (let skipped = 0; skipped < (offset ?? 0); skipped += 1) parser.advance();
           parser.synchronizeStatement();
         }
         break;
@@ -261,7 +265,7 @@ export function* parseInteractionExpression(
           "askChoice takes one 'prefill:', after its options, as in 'askChoice 5, 10, prefill: 10'.",
           name.span,
         );
-        parser.skipInteractionRest();
+        parser.synchronizeStatement();
       } else if (
         !isInteractionChoiceTerminator(parser) &&
         !(parser.blockEndsCompactInteraction && parser.check(TokenKind.LeftBrace))
@@ -271,7 +275,7 @@ export function* parseInteractionExpression(
           "askChoice takes one 'prefill:', after its options, as in 'askChoice 5, 10, prefill: 10'.",
           parser.peek().span,
         );
-        parser.skipInteractionRest();
+        parser.synchronizeStatement();
       }
       break;
     }
@@ -694,15 +698,8 @@ function atQuestionPresentation(parser: Parser): boolean {
 
 /** Whether the line after the line break here assigns, as in `title = "x"`, `row.title = "x"` and `tags[0] += "x"`. */
 function assignsOnNextLine(parser: Parser): boolean {
-  let index: number | undefined = parser.shared.newlineRuns.ends[parser.current]!;
-  while (index !== undefined) {
-    const token: Token = parser.tokens[index]!;
-    if (token.kind === TokenKind.LeftBracket || token.kind === TokenKind.LeftParenthesis)
-      index = parser.closerOf(index);
-    else if (!isWord(token) && token.kind !== TokenKind.Dot) return isAssignmentOperator(token);
-    if (index !== undefined) index += 1;
-  }
-  return false;
+  const end = afterPath(parser, parser.shared.newlineRuns.ends[parser.current]!);
+  return end !== undefined && isAssignmentOperator(parser.tokens[end]!);
 }
 
 /**
