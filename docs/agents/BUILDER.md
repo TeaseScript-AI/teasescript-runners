@@ -28,10 +28,6 @@ writes code.
   one `sx-job wait <ids>` run as a background command. In T3 it wakes you when it ends only once registered with
   `t3_background_wait` (the `t3-agent-messaging` skill). Do not wait in short slices with `--max` in the foreground,
   and do not poll `sx-job status`, `sleep` or a log in between. While it runs, do other work or end the turn.
-  The jobs READY waits on may go first: submit them with `--for ready` (with `--checkout` also
-  `--merged-with main`, or the pull request's base), or raise queued ones with
-  `sx-job priority now --for ready <ids>`; a reviewer's own runs take `--for review`, and `--for lead` is a
-  coordinator's.
 - READY and waiting only for the final review, approval or the landing order, wait warm until the landing order
   arrives or the change lands (owner, 2026-11-30, 2026-12-02): `node tools/issues/pull-request.mjs landed '#N'` as a
   background command, registered as above; the coordinator's message with the order wakes you during it.
@@ -63,19 +59,18 @@ writes code.
   line is not unique; for one small change, the Edit tool. `apply_patch` refuses a patch whose context does not match; a
   replace script of your own does nothing, without a warning, when its text is missing.
 - Before the first queue job, run `node tools/check-changed.mjs --quick`: it runs the fast checks CI runs on your
-  changed files and the tool tests that load a tool you changed, and names the slow rest with their commands. Its last
-  line names, after `STILL NEEDED`, those your change calls for, such as the held tests it frees: run them before
-  READY, since what nobody runs fails first in the landing's CI run. On the LXC it hands itself to `focused-run`, which
-  runs it on the queue, but for a change of documents alone, whose document checks it runs here (its header); the
-  browser smoke runs there only as queue jobs, the whole of it with `node tools/player-smoke/queue-smoke.mjs`, and
-  scenarios of your own in Chromium, Firefox and WebKit, on one commit or several side by side, with
-  `node tools/player-smoke/three-engines.mjs` (their headers). To read your tree's type errors alone, run
+  changed files and the tool tests that load a tool you changed, and names the slow rest with their commands. Among
+  those are the suites your change can fail, such as the held tests it frees: run them before READY, since what nobody
+  runs fails first in the landing's CI run. On the LXC it hands itself to `focused-run`, which runs it
+  on the queue, but for a change of documents alone, whose document checks it runs here (its header); the browser smoke
+  runs there only as queue jobs, the whole of it with `node tools/player-smoke/queue-smoke.mjs` (its header). To read
+  your tree's type errors alone, run
   `focused-run node_modules/.bin/tsc --noEmit -p tsconfig.json`: about 10 s, here at low priority, never plainly; it
-  also runs where `node_modules` is a symlink, where `pnpm exec` refuses to run. The whole suite is not among them; it
-  runs in the landing's CI run.
-- Before a queue job, check a `--route` case file for syntax errors and `TSV001` (a declared name that is protected or
-  already in use, as a parameter named like a global) with `pnpm run probe --syntax --cases <file.json>`, and one name
-  against the protected ones with `node tools/protected-names.mjs [NAME]`; both read the source with no build.
+  also runs where `node_modules` is a symlink, where `pnpm exec` refuses to run.
+- A case meant to compile declares no protected name (`TSV001`; `TEASESCRIPT_PROTECTED_NAMES`, `src/language-facts.ts`):
+  check it before a queue job with `node tools/protected-names.mjs [NAME]`, which reads the source with no build.
+  Check a `--route` case file's syntax the same way, with `pnpm run probe --syntax --cases <file.json>`, which reads
+  each case through the parser alone.
 - Format once, at the end of an edit batch, with the repository's formatter on the files you changed, not after every
   edit: a reformat changes the text the next edit must match, so it forces a re-read first.
 - In evidence, cite functions and tests by name; a line number is only an approximate pointer beside the name. Exact
@@ -83,9 +78,9 @@ writes code.
 
 ## What reads the source
 
-Some tests read source text, and some hold one part of the compiler against another (`COMPARING_TESTS`), so a change can
-fail a test it does not name; `check-changed` runs those of them that `tools/test-runner/source-reader-tests.mjs` lists
-and the change can fail (`--quick` names those it leaves out, with the command that runs them), and `test-uses.test.mjs` beside it fails a
+Some tests read source text, so a change can fail a test it does not name; `check-changed` runs those of them that
+`tools/test-runner/source-reader-tests.mjs` lists and the change can fail (`--quick` only names
+them with the command that runs them), and `test-uses.test.mjs` beside it fails a
 new reader the list lacks, within the forms and exceptions `test-uses.mjs`'s header names. Read each of these, with the helpers it calls, before relying on it:
 
 - `tests/plan/handle-operations.test.ts` and `tests/compiler-javascript/names.test.ts`;
@@ -200,11 +195,9 @@ inputs, by spacing or comments alone too. One that moves it gets the landing rep
 
 READY of a change to `src/type-inference/core/**` carries the whole frozen survey at its head, unless
 `tools/same-code.mjs` shows each of its files there changed in spacing and plain comments only, run and counted as
-[Frozen retained state](../TESTING.md#frozen-retained-state) says. A change that touches only `core/messages/` and lands
-in a list whose top carries the survey needs none of its own: READY says so and names its files. The survey catches a
-write to what the core keeps between runs, and a message's words keep nothing. It runs whole once, at the head READY
-names, and again only where a later repair changes `src/type-inference/core/**` (a type-core test file that a repair
-adds or changes is surveyed alone); before that, run the focused tests or the frozen subset CI runs (`FROZEN_IN_CI`,
+[Frozen retained state](../TESTING.md#frozen-retained-state) says. It runs whole once, at the head READY names, and
+again only where a later repair changes `src/type-inference/core/**` (a type-core test file that a repair adds or
+changes is surveyed alone); before that, run the focused tests or the frozen subset CI runs (`FROZEN_IN_CI`,
 `tests/helpers/retained-subset.ts`).
 
 A count of the candidate route's refusals over a folder of packages, per sentence and form, as a READY gives it for a

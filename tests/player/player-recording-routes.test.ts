@@ -193,15 +193,8 @@ const ACTIVATION_FILES = [
   // `ownedSection`'s member call `clock.section`, followed into the clock's section and its observation (#1983).
   "player/vue/src/session/useRuntimeSceneClock.ts",
 ] as const;
-/**
- * In the clock, the section that `ownedSection` opens, its observation and that one's sending; the clock's own
- * scheduling acts for none.
- */
-const CLOCK_SECTION = [
-  "useRuntimeSceneClock > section",
-  "useRuntimeSceneClock > observeIn",
-  "useRuntimeSceneClock > sendObservation",
-];
+/** In the clock, the section that `ownedSection` opens and its observation; the clock's own scheduling acts for none. */
+const CLOCK_SECTION = ["useRuntimeSceneClock > section", "useRuntimeSceneClock > observeIn"];
 /**
  * In the session composable's files, the functions that act for an activation: its begin, its completions and its error
  * stop, and every function of those files they call, transitively (`reachable`).
@@ -346,10 +339,8 @@ const ACTIVATION_WAITS: Readonly<Record<string, string>> = {
     "the section's observation, before the caller's body: the activation work's body re-admits as it begins (`resolveDraw`, checked below)",
   "useRuntimeSceneClock.ts: useRuntimeSceneClock > section > bridgeOf(current).section:callback: await body":
     "a carried section's body, the answer's (`runInput`), which no activation's work runs; after it the clock only plans its wake",
-  "useRuntimeSceneClock.ts: useRuntimeSceneClock > observeIn: await sendObservation":
+  "useRuntimeSceneClock.ts: useRuntimeSceneClock > observeIn: await opened.send":
     "the section's observation, which shows only its own session's publication (`owned`); the body that acts for an activation re-admits first (`resolveDraw`)",
-  "useRuntimeSceneClock.ts: useRuntimeSceneClock > sendObservation: await section.send":
-    "after it the clock only notes, for the session it observed, the sleep the engine recorded",
   "draw.ts: resolveDrawFor > page.section:callback: await section.send": READMITS,
   "draw.ts: resolveDrawFor: catch resolved":
     "its failure goes only to the activation sink, which admits the origin itself",

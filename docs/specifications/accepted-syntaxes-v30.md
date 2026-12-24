@@ -142,9 +142,6 @@ let result = calculateDamage(
     weapon
 )
 
-say "A long line of text.",
-    2 s
-
 let music = playAudio(
     file: "music/track.mp3",
     async: true,
@@ -2664,8 +2661,6 @@ playVideo videos
 ```
 
 Those examples require an explicit element or `.random` where the receiving API permits the selected element type.
-[ADR 0034](../decisions/0034-a-website-is-a-link-in-a-message.md) removes the `openUrl(urls)` example when #8610 builds
-it.
 
 Runtime behavior:
 
@@ -5177,8 +5172,7 @@ Rules:
   the package, a missing file, a glob, and a `goto` to a file of declarations only are compile errors, also for another
   reference whose target the compiler can see. Any other reference is checked when a transfer uses it: a missing file,
   or a `goto` to a file of declarations only, is a runtime error, and a `goto` that may lead to such a file is a
-  warning (`TSV074`). A reference read back from storage is such a reference: it keeps the path it was saved with, also
-  when a later version of the package has no file at that path, and its file is checked only when a transfer uses it.
+  warning (`TSV074`).
 - Reading or assigning a variable of the file whose `let` has not run in this entry into the file, as in a function
   called before the `let`, is a runtime error. It is a compile error where the compiler can prove that the `let` has
   not run when the use runs.
@@ -5449,9 +5443,6 @@ openUrl("https://example.com")
 
 `openUrl(...)` performs navigation and returns no value.
 
-[ADR 0034](../decisions/0034-a-website-is-a-link-in-a-message.md) removes `openUrl(...)` and its options when #8610
-builds it: a website is a link in a message, `say "[Watch this](https://example.com/video)"`.
-
 Button text and a button that always shows:
 
 ```text
@@ -5464,8 +5455,6 @@ immediate, and when the browser needs a click from the player first, the Playroo
 `showButton` shows its button, without the URL. After a reload, a restore, or a replay the Playroom never opens the URL
 by itself: a restored waiting `openUrl(...)` shows the button. Only `http` and `https` URLs open: another URL is a
 compile error where the compiler can see it, as for a written one, and fails at runtime otherwise.
-[ADR 0034](../decisions/0034-a-website-is-a-link-in-a-message.md) replaces this paragraph when #8610 builds it: the
-script does not wait for a link. The limit to `http` and `https` stays for a link.
 
 Rules:
 
@@ -5476,9 +5465,6 @@ Rules:
   once after a recent click and shows the button only when the browser needs that click.
 - Either way the script goes on once the tab is open.
 - A wrong type or an unknown named argument is a compile error, as for other named arguments.
-
-[ADR 0034](../decisions/0034-a-website-is-a-link-in-a-message.md) removes these rules, and "opens the URL" in the next
-sentence, when #8610 builds it.
 
 How the browser internally stores or resolves references, handles permissions, or opens the URL is an engine implementation detail, not part of the language syntax.
 

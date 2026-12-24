@@ -1,4 +1,5 @@
-// The JSON line `drive.mjs` appends for each sample.
+// The JSON line `drive.mjs` appends for each sample, which `parseRow` (`records.mjs`) reads against its scenario's
+// shape.
 import { HOST_POLICY } from "./host.mjs";
 
 /**

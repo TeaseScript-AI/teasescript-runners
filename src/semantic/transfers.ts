@@ -24,7 +24,7 @@ import { semanticCode } from "./diagnostics.js";
 import { staticText, unwrap } from "../expression-children.js";
 import { interpolatedTexts } from "./expressions.js";
 import type { SemanticScope } from "./scope.js";
-import { otherTargetMessage, unknownFileMessage, unknownLabelMessage } from "./unknown-names.js";
+import { unknownFileMessage, unknownLabelMessage } from "./unknown-names.js";
 
 /**
  * Why a `goto` or `call` cannot name a label of a file, or a `script(...)` reference one (V30 §29): a file starts at its
@@ -57,21 +57,18 @@ export function validateTransferTarget(
   validator: SemanticValidator,
   target: LabelTarget | FileTarget,
   transfer: "gotoStatement" | "callFileStatement",
-  scope: SemanticScope,
 ): boolean {
   const path = validator.project.files[validator.file]!.path;
   if (target.kind === "labelTarget") {
     const label = target.label.name;
-    const isLabel = validator.labels.has(label);
     const problem =
-      (isLabel ? null : otherTargetMessage(validator, label, transfer, scope)) ??
-      (transfer === "callFileStatement"
+      transfer === "callFileStatement"
         ? `A call only starts a file, at its top, so 'call ${label}' cannot go to a label or function of this file. Write 'goto ${label}' to continue at a label, or '${label}()' to run a function.`
         : validator.globalFunction !== null
           ? `A global function can run in any file, so it cannot go to label '${label}' of '${path}'. Put the part after the label in a file of its own and 'goto' that file, or in a global function that does the work and returns.`
-          : isLabel
+          : validator.labels.has(label)
             ? null
-            : unknownLabelMessage(validator, label));
+            : unknownLabelMessage(validator, label);
     if (problem === null) return true;
     validator.report(
       transfer === "callFileStatement" ? semanticCode.invalidFileTarget : semanticCode.invalidLabel,

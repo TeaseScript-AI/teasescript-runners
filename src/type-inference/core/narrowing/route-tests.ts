@@ -429,7 +429,8 @@ export class RouteTests {
         "indexSteps",
         program.flow.predecessors(exit),
         (before) =>
-          program.liveWay(before, exit) &&
+          program.live(before) &&
+          !program.flow.isDeadEdge(before, exit) &&
           (before.statement?.kind === "breakStatement" || before.kind !== "branch"),
       )
     );

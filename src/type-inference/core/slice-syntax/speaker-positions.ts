@@ -30,8 +30,8 @@ export interface SpeakerContext {
 
 /**
  * An arm that takes a speaker into a part of a value is marked `part`: a speaker at such an arm starts `toJson`'s walk
- * of its argument (`speakerParts`, `outsideAnswers`), which refuses one that may hold a speaker, as a speaker's start
- * values are not all checked (#4553): of a custom property's, only a literal's cells are (`literalCellRule`, #4557).
+ * of its argument (`speakerParts`, `outsideAnswers`), which refuses one that may hold a speaker, as no start value of a
+ * speaker's properties is checked (#4553).
  */
 type Mark = { readonly part?: true };
 export type SpeakerArm<N extends PositionNode = PositionNode> = PositionArm<N, SpeakerContext> &

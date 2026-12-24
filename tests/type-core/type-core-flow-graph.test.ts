@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import baseTest from "node:test";
 
 import type { Statement } from "../../src/ast.js";
-import { staticText } from "../../src/expression-children.js";
 import { parse } from "../../src/parser.js";
 import { someNode } from "../../src/project-globals.js";
 import { buildFlowGraph } from "../../src/type-inference/core/flow-graph.js";
@@ -43,36 +42,6 @@ test("the flow graph agrees with the lowering on every program of the corpus", (
       );
   }
   assert.equal(failing, 0, `${failing} programs differ\n${report.join("\n")}`);
-});
-
-test("a graph that rules out the way a condition of literals or a switch name takes is found", () => {
-  // Also where the type check rules it out on the plan, as it would with the graph's own answer. The oracle does not
-  // read a join or an order of texts, which the runtime works out by its own rules, nor a range of a `case`.
-  const texts = 'if "a" + "b" == "ab" { say "B" }\nif "😀" > "Ａ" { say "D" }\nexit\n';
-  const range = 'switch 2 { case 1..3 { say "D" } default { say "E" } }\nexit\n';
-  const named = (name: string) => FLOW_PROGRAMS.find((program) => program.name === name)!;
-  for (const [program, runs, onPlan] of [
-    [named("may-run-literal-comparison"), "D", true],
-    [named("may-run-switches"), "G", true],
-    [named("may-run-switch-statement"), "C", true],
-    [{ name: "a join of texts", files: texts }, "B", false],
-    [{ name: "an order of texts", files: texts }, "D", false],
-    [{ name: "a range of a case", files: range }, "D", false],
-  ] as const)
-    for (const planToo of onPlan ? [false, true] : [false]) {
-      const found = flowDifferences(program, (graph, ways) => {
-        const marker = graph.nodes.find(
-          ({ statement }) =>
-            statement?.kind === "sayStatement" && staticText(statement.value) === runs,
-        )!;
-        // (neither way on from a branch or a loop: what is found stands on the oracle's reading alone)
-        const decided = ["true", "false", "iterate", "exhausted"];
-        const possible = (_: number, edge: string) => !decided.includes(edge);
-        if (planToo) Object.assign(ways, { possible });
-        return marker;
-      });
-      assert.ok(found.includes(`may run ${runs}: lowering=true graph=false`), program.name);
-    }
 });
 
 test("no marker that the flow graph finds dead, or that cannot run by ADR 0021 rule 1.11, runs", () => {

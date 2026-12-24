@@ -3,7 +3,6 @@ import type {
   Expression,
   ImportTextExpression,
   InteractionExpression,
-  SayParts,
   TagQueryExpression,
 } from "../../../ast.js";
 import {
@@ -14,8 +13,6 @@ import {
 } from "../../../argument-kind-rules.js";
 import { builtinCallProblems } from "../../../builtin-call-checks.js";
 import { CONVERSIONS, isConversion } from "../../../conversions.js";
-import { noPacingMessage } from "../../../delay-rules.js";
-import { handleMethod, isHandleKind, kindsWithMethod } from "../../../handle-members.js";
 import { prefillProblem } from "../../../prefill-rules.js";
 import { listInTextMessage, unshownInTextMessage } from "../../../shown-text-rules.js";
 import {
@@ -38,7 +35,6 @@ import { typeOfKinds } from "../contract-descriptors.js";
 import { argumentValueProblems, type WrittenValue } from "./argument-values.js";
 import { conversionDefaulted, conversionOperand } from "./conversion-operands.js";
 import type { CoreCode } from "../result.js";
-import { methodCategory } from "../method-categories.js";
 import { SHOWS } from "../slice-builtins.js";
 import { operandRules, positionsOf, type OperandRule } from "../slice-syntax/operand-rules.js";
 import { diagnosticSites } from "./diagnostic-sites.js";
@@ -48,7 +44,7 @@ import { nodeOf, type SliceIndex, unwrap } from "./slice-index.js";
  * The operand table's compile errors (#3971): an argument of a built-in, `takePhoto`, `askImage`, an ask
  * (`ASK_POSITIONS`), an import or a tag query's list each of whose kinds fails at its position, for every value or by
  * its type (ADR 0021 rules 1.8, 1.10: `fails`), in `ARGUMENT_KIND_RULES`' sentence where it has one, and the values its
- * own rule refuses where the call shows them (`argument-values.ts`); and a `say`'s pacing that gives nothing.
+ * own rule refuses where the call shows them (`argument-values.ts`).
  */
 
 /** An operand's error: its code, its sentence and its site. */
@@ -76,9 +72,9 @@ const ASK_POSITIONS: ReadonlySet<string> = new Set([
 const ERRORS = new WeakMap<Answers, ReadonlyMap<Expression, readonly OperandError[]>>();
 
 /**
- * The errors of each operand of the program's calls, asks, imports, tag queries and `say`s that this module gives, by
- * the operand; `types`, the facts' type of each expression, asked only where an operand fails, and `shown`, the
- * values the source shows.
+ * The errors of each operand of the program's calls, asks, imports and tag queries that this module gives, by the
+ * operand; `types`, the facts' type of each expression, asked only where an operand fails, and `shown`, the values
+ * the source shows.
  */
 export function operandErrors(
   answers: Answers,
@@ -140,53 +136,8 @@ export function operandErrors(
       if (error !== null) errors.set(operand, [{ ...error, site: index.site(operand) }]);
     }
   }
-  for (const say of [...index.statements, ...index.says]) {
-    if (say.kind !== "sayStatement" && say.kind !== "sayExpression") continue;
-    const { pacing } = say;
-    if (pacing === null || pacing === "instant" || !givesNothing(answers, index, pacing)) continue;
-    const site = index.site(pacing);
-    if (sites.erredStartingWithin(site)) continue;
-    errors.set(pacing, [
-      { code: "TSV043", message: noPacingMessage(commaLine(say, pacing)), site },
-    ]);
-  }
   ERRORS.set(answers, (found = errors));
   return found;
-}
-
-/**
- * Whether a value is `null` in every run that reaches it: by its kinds, a parameter's left to the run, as its callers
- * decide them; or as a call of a method whose contract gives `null`, on a handle or on an unknown value where only
- * handles have that method.
- */
-function givesNothing(answers: Answers, index: SliceIndex, value: Expression): boolean {
-  const present = (of: Expression): readonly Item[] =>
-    (answers.at(nodeOf(answers, index, of))?.items ?? []).filter((item) => item.tag !== "empty");
-  const own = present(value);
-  if (own.length > 0 && own.every((item) => item.tag === "null" && item.untypedParameter !== true))
-    return true;
-  const call = unwrap(value);
-  if (call.kind !== "callExpression" || call.callee.kind !== "propertyAccessExpression")
-    return false;
-  const { name } = call.callee.property;
-  const receiver = present(call.callee.object)
-    .map((item) => item.tag)
-    .filter((kind) => kind !== "null");
-  // (a parameter of a function that nothing calls has no kinds)
-  const open = receiver.length === 0 || receiver.includes("unknown");
-  if (open && methodCategory(name) !== undefined) return false;
-  const having = open ? kindsWithMethod(name) : receiver;
-  return (
-    having.length > 0 &&
-    having.every((kind) => isHandleKind(kind) && handleMethod(kind, name)?.result === "null")
-  );
-}
-
-/** The line that the comma before a pacing ends, or `null` where the pacing stands on it or the `say` is bounded. */
-function commaLine(say: SayParts, pacing: Expression): number | null {
-  const { end } = say.value.span;
-  const bounded = say.span.end.offset > pacing.span.end.offset;
-  return bounded || pacing.span.start.line === end.line ? null : end.line + 1;
 }
 
 /**

@@ -236,16 +236,9 @@ export async function key(cdp, name, { modifiers = 0, commands } = {}) {
     code,
     windowsVirtualKeyCode: /^[A-Za-z]$/u.test(name)
       ? name.toUpperCase().charCodeAt(0)
-      : {
-          Backspace: 8,
-          Tab: 9,
-          PageUp: 33,
-          PageDown: 34,
-          End: 35,
-          Home: 36,
-          ArrowUp: 38,
-          ArrowDown: 40,
-        }[name],
+      : { Backspace: 8, PageUp: 33, PageDown: 34, End: 35, Home: 36, ArrowUp: 38, ArrowDown: 40 }[
+          name
+        ],
     modifiers,
   };
   await cdp.call("Input.dispatchKeyEvent", {

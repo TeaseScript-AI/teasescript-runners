@@ -3,10 +3,7 @@ import test from "node:test";
 
 import { MessageUpdateAnnouncer } from "../../player/presentation/message-update-announcer.js";
 
-/**
- * An announcer on a manual clock: `advance` runs the scheduled flushes that come due. Messages of one ten, such as 10
- * and 11, show in one group.
- */
+/** An announcer on a manual clock: `advance` runs the scheduled flushes that come due. */
 function announcer() {
   let now = 0;
   let scheduled: { at: number; callback: () => void } | null = null;
@@ -21,7 +18,6 @@ function announcer() {
       };
     },
     announce: (text) => spoken.push([now, text]),
-    sameGroup: (heard, id) => Math.floor(heard / 10) === Math.floor(id / 10),
   });
   const advance = (to: number) => {
     while (scheduled !== null && scheduled.at <= to) {
@@ -120,63 +116,4 @@ test("reset forgets every change and cancels the next announcement", () => {
   assert.equal(pending(), false);
   advance(10_000);
   assert.deepEqual(spoken, []);
-});
-
-test("new messages that wait are spoken in one go, named where a group begins and closed where another follows", () => {
-  const { subject, spoken, advance } = announcer();
-  subject.add(11, "Vera", "Stand up");
-  subject.add(12, "Vera", 'Say "yes."');
-  subject.add(13, "Vera", "a belt\na rope");
-  subject.add(24, "You", "I promise it");
-  advance(100);
-  // The group goes on over two announcements, until a change is heard in between.
-  subject.add(35, "Coach", "One");
-  advance(1_100);
-  subject.add(36, "Coach", "Two");
-  subject.update(9, "Vera", "Strokes: 1", "Strokes: 2\nRest");
-  advance(3_500);
-  subject.add(37, "Coach", "Three");
-  advance(10_000);
-  assert.deepEqual(spoken, [
-    [0, 'Vera: Stand up. Say "yes." a belt. a rope. You: I promise it'],
-    [1_000, "Coach: One"],
-    [2_000, "Two"],
-    [3_000, "Vera: Strokes: 2. Rest"],
-    [4_000, "Coach: Three"],
-  ]);
-});
-
-test("a new message that changes before its turn is spoken once as it is then, and one that is removed or empty not at all", () => {
-  const { subject, spoken, advance, pending } = announcer();
-  subject.add(11, "Vera", "Strokes: 0");
-  subject.add(12, "Vera", "Never mind.");
-  subject.add(23, "Coach", "");
-  subject.update(11, "Vera", "Strokes: 0", "Strokes: 1");
-  subject.update(12, "Vera", "Never mind.", null);
-  advance(4_000);
-  assert.equal(pending(), false);
-  subject.update(11, "Vera", "Strokes: 1", "Strokes: 2");
-  advance(20_000);
-  assert.deepEqual(spoken, [
-    [0, "Vera: Strokes: 1"],
-    [5_000, "Vera: Strokes: 2"],
-  ]);
-});
-
-test("nothing is spoken in a quiet time, which a later call makes longer or ends", () => {
-  const { subject, spoken, advance } = announcer();
-  subject.quietUntil(1_500);
-  subject.add(11, "Vera", "Sit up.");
-  subject.update(2, "Coach", "a", "b");
-  advance(1_400);
-  subject.quietUntil(2_900);
-  advance(2_900);
-  subject.quietUntil(9_000);
-  advance(5_000);
-  subject.quietUntil(Number.NEGATIVE_INFINITY);
-  advance(5_000);
-  assert.deepEqual(spoken, [
-    [2_900, "Vera: Sit up."],
-    [5_000, "Coach: b"],
-  ]);
 });

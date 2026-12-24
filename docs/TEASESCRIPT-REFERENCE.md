@@ -390,8 +390,7 @@ function record(count: integer) { global attempts = count, default: 0 }
 `goto (expression)`
 
 - **Takes:** a path from the root of the Tease; all files compile together. `*` matches within one folder.
-  `script(path)` is a value that can be stored and compared. A saved one keeps its path, also when a new version no
-  longer has that file; only a `goto` or `call` to it fails then.
+  `script(path)` is a value that can be stored and compared.
 - **Gives:** `goto` continues at the top of the file; `call` returns after its `end`; a glob picks one file at random.
 - **Fails:** a missing target; `goto` to a file of declarations only; a label after the path; `call` of the running
   file.
@@ -476,8 +475,7 @@ say [1, 2]
 - **Gives:** without pacing, a time from the player's settings; with `D`, exactly `D`; `instant` or `0 s`, none. The
   next statement, also a `wait` or timer, starts after it. A skippable message can be clicked away; the default is the
   speaker's `defaultSaySkippable`, else skippable.
-- **Fails:** a number without a unit; a negative or calendar duration; a call that gives nothing, such as
-  `music.stop()` below a comma too many.
+- **Fails:** a number without a unit; a negative or calendar duration.
 - **Status:** Implemented · [ADR 0018](decisions/0018-first-standard-library-poc-contract.md#say)
 
 ```tease
@@ -1494,8 +1492,6 @@ players), #7578 (the profile's data, its changes and the player's history) ·
   waited; `openUrl` opens the page in a new tab, with a button when the browser needs a click; `exportText` offers the
   text to copy or download.
 - **Fails:** a URL that is not `http` or `https`.
-- [ADR 0034](decisions/0034-a-website-is-a-link-in-a-message.md) removes `openUrl` from this entry when #8610 builds
-  it: a website is a [link in a message](#message-markup).
 - **Status:** Implemented; `notify "message"` (a system notification) is not built (#7579) ·
   [§31](specifications/accepted-syntaxes-v30.md#31-popups-and-system-notifications),
   [§33](specifications/accepted-syntaxes-v30.md#33-browser-api-file-folder-camera-and-url-references)

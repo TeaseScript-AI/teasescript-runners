@@ -16,9 +16,8 @@ of `src/ast.ts`, with the parser's diagnostics.
   - `control-flow.ts`, `declarations.ts`: statements.
   - `blocks.ts`: where a statement block starts and ends after a mistake, and what the error says there.
   - `literals.ts`, `types.ts`, `units.ts`: expressions.
-  - `statement-end.ts`: how such a line is written, where it goes on after its statement or before the `{` of a block,
-    or where no statement starts with its first word: one table, whose rows each give one of its fixed sentences.
-  - `name-and-value.ts`: what each place says to a `=` where `:` belongs after a name.
+  - `statement-end.ts`: how such a line is written, where it goes on after its statement or before the `{` of a block:
+    one table, whose rows each give one of its fixed sentences.
   - `finite-literals.ts`: the error of a number or duration literal that is not finite.
   - `tokens.ts`: token classes and delimiters.
   - `syntax-nodes.ts`: every node of a parsed tree, in one walk.

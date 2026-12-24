@@ -28,7 +28,7 @@ import { blockAhead, findBlock, openAtEnd, type AtFollower } from "./blocks.js";
 import { parserDiagnosticCode } from "./diagnostic-codes.js";
 import { copySpan, isExpressionStart, isWord, spanFrom } from "./tokens.js";
 import { parseTaggedQuery } from "./tag-queries.js";
-import { notAType, parseTypeTask } from "./types.js";
+import { parseTypeTask } from "./types.js";
 import { parseStringLiteral } from "./literals.js";
 
 export function parseLabelStatement(parser: Parser): LabelStatement | null {
@@ -336,24 +336,11 @@ function* parseCaseTypeTestTask(parser: Parser): ParseTask<SwitchTypeTest | null
   const negated = parser.matchNot();
   parser.skipContinuationNewlines();
   if (parser.atComparedValue()) {
-    const word = parser.peek();
-    const after = parser.peek(1).kind;
-    const alone =
-      word.kind === TokenKind.Identifier &&
-      (after === TokenKind.LeftBrace ||
-        after === TokenKind.Comma ||
-        after === TokenKind.Newline ||
-        after === TokenKind.Colon ||
-        after === TokenKind.KeywordOr);
-    const subject = alone
-      ? notAType(word.lexeme).message
-      : `'case ${negated ? "is not" : "is"}' checks a type.`;
-    // Said of every value, since a case takes no variable and no computed value (V30 §32). Leaving out a range has no
-    // advice here: '!=' does not test whether it holds a number, and 'default' comes after every other case.
-    const advice = negated
-      ? `To leave out one text, number or variable, use 'if' and '!=' in place of the 'switch', as in 'if mood != "happy"' or 'if mood != favourite'.`
-      : `To compare with a fixed value, such as a text or a number, write it after 'case', or several with commas, as in 'case "open", "closed"'. To compare with a variable or a computed value, use 'if' and '=='.`;
-    parser.reportToken(parserDiagnosticCode.invalidType, `${subject} ${advice}`, word);
+    parser.reportToken(
+      parserDiagnosticCode.invalidType,
+      "'case is' checks a type. To compare with a value, write the value itself, as in 'case \"open\"'.",
+      parser.peek(),
+    );
     return null;
   }
   const type = yield* parseChild(parseTypeTask(parser, "typeTest"));

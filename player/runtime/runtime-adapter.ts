@@ -28,7 +28,6 @@ import {
   type RandomDrawRequest,
   type RandomDrawResolutionOutcome,
   textSha256,
-  validateObservation,
 } from "../../src/playback.js";
 import type { ProjectImageFile, ProjectSourceFile } from "../../src/index.js";
 import {
@@ -1082,23 +1081,14 @@ export function continuePlayerRuntimeSession(
 }
 
 /**
- * Observes scene time and media progress; a running medium without a report made none. `sleptMs`, how far the wall clock
- * ran on while scene time stood still, moves the Tease's clock on first. Both are taken or neither, so that `observed`
- * says that the clock followed: a waiting draw refuses each, and the observation is checked before the sleep is
- * recorded. Only a sleep past the year 9999 is refused alone.
+ * Observes scene time and the playback progress of the running media the Playroom plays. Include a report for every
+ * running media: an omitted report means no progress since its last one.
  */
 export function observePlayerRuntimeTime(
   session: PlayerRuntimeSession,
   currentSessionTimeMs: number,
   mediaReports: readonly MediaProgressReport[] = [],
-  sleptMs = 0,
 ): PlayerRuntimeControlResult<TimeObservationOutcome> {
-  if (sleptMs > 0 && validateObservation(currentSessionTimeMs, mediaReports).kind === "valid") {
-    const slept = session.engine.call(session, (runtime) =>
-      runtime.recordContinueCapture({ sleptMs }),
-    );
-    session = applyOperation(session, slept, null);
-  }
   const operation = session.engine.call(session, (runtime) =>
     runtime.observeTime(currentSessionTimeMs, mediaReports),
   );

@@ -36,7 +36,7 @@ const LISTED: readonly Held[] = [
   { file: "tests/runtime/time/timer-catch-up-plays.test.ts", test: "settled timers stay readable through every handle and expiry block that still reaches them", issue: 3706 },
   { file: "tests/semantic/reachability-differential.test.ts", test: "a loop keeps a narrowing that only a store of null in a branch its types rule out would end", issue: 6427, kind: "differs" },
   { file: "tests/semantic/reachability-differential.test.ts", test: "a loop keeps a narrowing that only a store of null in a switch default its cases leave out would end", issue: 6427, kind: "differs" },
-  { file: "tests/semantic/reachability-differential.test.ts", test: "a statement behind a test in a loop that a value never null decides is reported as never running", issue: 5711, kind: "differs" },
+  { file: "tests/semantic/reachability-differential.test.ts", test: "a statement reported as never running never runs, and one not reported runs on some way", issue: 5716, kind: "differs" },
   { file: "tests/semantic/reachability-differential.test.ts", test: "a store through a place that only a dead store makes a speaker keeps the speaker's property type", issue: 3965 },
   { file: "tests/semantic/reachability-differential.test.ts", test: "a type that a loop copies from a written union, which only code that never runs would widen, is decided afresh", issue: 6102 },
   { file: "tests/semantic/speaker-flow-differential.test.ts", test: "the flow check of speaker properties agrees with the runtime on every way through each construct", issue: 2819 },

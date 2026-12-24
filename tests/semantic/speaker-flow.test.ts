@@ -135,7 +135,7 @@ test("reading a custom property before anything assigns it is a compile error", 
     [
       "TSV043",
       "main.tease:1",
-      "Speaker 'player' has no 'points' yet here: nothing assigns it before this line runs. Line 2 assigns it, but only later. Assign 'player.points' before this line.",
+      "Speaker 'player' has no 'points' yet here: nothing assigns it before this line runs. Line 2 assigns it, but only later. Assign it before this line, as in 'player.points = ...'.",
     ],
   ]);
 });
@@ -417,7 +417,7 @@ test("reading a built-in field, term, or name list where no way gave it one is a
       [
         "TSV043",
         "main.tease:1",
-        "Speaker 'player' has no 'copy' yet here: nothing assigns it before this line runs. Line 3 assigns it, but only later. Assign 'player.copy' before this line.",
+        "Speaker 'player' has no 'copy' yet here: nothing assigns it before this line runs. Line 3 assigns it, but only later. Assign it before this line, as in 'player.copy = ...'.",
       ],
       [
         "TSV043",
@@ -857,7 +857,7 @@ test("a read that a proved way runs where no way gave the property is a compile 
   // A copy of the player profile gives no presentation field, so the error offers none.
   assert.match(
     compileProject(project("say player.color\nexit")).diagnostics[0]!.message,
-    /nothing assigns 'color' before this line runs\. Assign 'player\.color' before this line\.$/,
+    /nothing assigns 'color' before this line runs\. Assign it before this line, as in 'player\.color = \.\.\.'\.$/,
   );
   // Reads no proved way runs (a loop over an empty range, a skipped operand, an operand the run may skip) compile and
   // play as V30 says, failing only where a run reaches the read without the field.

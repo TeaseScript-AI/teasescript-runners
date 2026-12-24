@@ -1248,14 +1248,6 @@
         "pieces"
       ]
     },
-    "player/vue/src/transcript/TranscriptLink.vue": {
-      "control": [
-        "href",
-        "piece",
-        "rel",
-        "target"
-      ]
-    },
     "player/vue/src/transcript/TranscriptMarkup.vue": {
       "control": [
         "appearance",
@@ -2261,6 +2253,27 @@
           "fields": ["value", "kind"],
           "destinations": [
             "player/vue/src/debug/StorageValue.vue#Badge"
+          ]
+        }
+      ]
+    },
+    {
+      "file": "player/presentation/message-update-announcer.ts",
+      "owner": "MessageUpdateAnnouncer.#flush",
+      "expression": "change",
+      "description": "Pending message change retained in the announcement queue",
+      "issue": 5842,
+      "projections": [
+        {
+          "fields": ["speaker"],
+          "destinations": [
+            "player/presentation/message-update-announcer.ts#this.#options.announce"
+          ]
+        },
+        {
+          "fields": ["text"],
+          "destinations": [
+            "player/presentation/message-update-announcer.ts#this.#options.announce"
           ]
         }
       ]
@@ -5022,22 +5035,10 @@
       "expression": "piece",
       "description": "Transcript text run selected by the markup adapter",
       "issue": 5842,
-      "projections": [
-        {
-          "fields": ["text"],
-          "destinations": [
-            "player/vue/src/transcript/TranscriptLine.vue#span",
-            "player/vue/src/transcript/TranscriptLink.vue#a"
-          ]
-        },
-        {
-          "fields": ["address"],
-          "destinations": [
-            "player/vue/src/components/ui/tooltip/TooltipContent.vue#TooltipContent",
-            "player/vue/src/transcript/TranscriptLink.vue#TooltipContent @aria-label",
-            "player/vue/src/transcript/TranscriptLink.vue#span"
-          ]
-        }
+      "fields": ["text"],
+      "destinations": [
+        "player/vue/src/transcript/TranscriptLine.vue#a",
+        "player/vue/src/transcript/TranscriptLine.vue#span"
       ]
     },
     {
@@ -5419,9 +5420,6 @@
     }
   ],
   "originSites": {
-    "008408c8aee078f820b6": {
-      "[\"text\"]": ["794964362181de97faa5"]
-    },
     "0104bec700ae604a06c5": {
       "[\"reason\"]": ["70bb1a8037620c0bc383"]
     },
@@ -5712,10 +5710,6 @@
     "1d0cbf6c8e4a92fc44d1": {
       "[\"result\",\"lines\",\"[]\",\"segments\",\"[]\",\"text\"]": ["5d3aa3533257863841e7"]
     },
-    "1e8aa136f9a16c6320f9": {
-      "[\"address\"]": ["0e97a0f765e118006246", "17f0565a3f15ca97da17", "729277b9832ef4b7a129"],
-      "[\"text\"]": ["bc94b141776dd543973a"]
-    },
     "205bd29a335748446c29": {
       "[\"value\",\"[]\",\"text\"]": ["fd0441505ef1fdff1253"]
     },
@@ -5754,12 +5748,6 @@
     },
     "2764d9a1286ec7d0eba6": {
       "[\"detail\"]": ["a790eae5da56c40098f2"]
-    },
-    "2809ec13205df247d73c": {
-      "[]": ["5d59d9dfff84085c6bc6"]
-    },
-    "28be5b67e5ca478a4cc9": {
-      "[]": ["5d59d9dfff84085c6bc6"]
     },
     "296f220a4929fbd97820": {
       "[\"transcriptEntries\",\"[]\",\"text\"]": ["3f5eb4dabaac94d3086b"]
@@ -6007,7 +5995,7 @@
       "[]": ["ddac20c2e7ef9a1d3284"]
     },
     "2fac86de9333481a094d": {
-      "[]": ["abfc6f9ae880aefc2306"]
+      "[]": ["dbbb8f567616c4309545"]
     },
     "307d179762111d97606f": {
       "[]": ["c3f780e724b96aa42e99"]
@@ -6645,6 +6633,9 @@
     "8f8c13a2ccfcf160247e": {
       "[\"reason\"]": ["c686f2db056076a49855"]
     },
+    "90a7342851486c66e144": {
+      "[]": ["503804824b809e75d0a4"]
+    },
     "91861692f1be266a2039": {
       "[\"[]\"]": ["a15d7a41dc1c52999acb"]
     },
@@ -6780,9 +6771,6 @@
     },
     "ab4d9dcea96ee96d9ef7": {
       "[]": ["a15d7a41dc1c52999acb"]
-    },
-    "acba73fccb7eb85a5d56": {
-      "[]": ["5d59d9dfff84085c6bc6"]
     },
     "ad93423e0f70bf5fe37a": {
       "[\"author\"]": ["78a821ea71be176af02b"]
@@ -7034,11 +7022,17 @@
     "e078954ea1c88b48a73b": {
       "[\"value\",\"[]\",\"0\"]": ["9d2d69f328702b0328a8"]
     },
+    "e250a2fe8ec2e674c7ce": {
+      "[]": ["503804824b809e75d0a4"]
+    },
     "e257199fa4b2c0f98366": {
       "[]": ["0db3ca2f9358503e6300", "ab8c2ace8579f6370376", "fab90537ea6691178b20"]
     },
     "e6cd092f340a86aa05c1": {
       "[\"name\"]": ["5d8e77631e3139189188", "e24fc9027d73a7e32adf"]
+    },
+    "e759e19b9789a79bf946": {
+      "[\"text\"]": ["0342abfb891d34911811", "8cb1cd16394f7ba94943"]
     },
     "e790af4cdbd9431414ad": {
       "[\"hint\"]": [

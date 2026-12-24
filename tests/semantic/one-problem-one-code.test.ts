@@ -131,11 +131,7 @@ test("each argument rule has one text in both passes", () => {
       "'fromJson(text, default: value)' needs a 'default:' for text that is not valid JSON. Add one, such as 'default: null'.",
     ],
     // A value the callee needs, which named arguments leave out.
-    [
-      `${F}say h(b: 2)`,
-      "TSV024",
-      "h() needs a value for 'a'. Give that value by name, with 'a:' in front of it.",
-    ],
+    [`${F}say h(b: 2)`, "TSV024", "h() needs a value for 'a'. Add it by position or as 'a: ...'."],
     [
       'showPopup(buttonText: "Go")',
       "TSV024",
@@ -390,8 +386,7 @@ test("a start value problem has one text in both passes", () => {
   const speaker = "The properties of speaker 'anna' cannot";
   const set = "it is set at the start of the session, before the story runs.";
   const setUp = "a speaker is set up at the start of the session, before the story runs.";
-  const plain =
-    "Use literals, globals declared before it, operators, and 'load' with a 'default:'.";
+  const plain = "Use literals, globals declared before it, operators, and 'load ..., default:'.";
   const pick = "Pick the element in the story instead.";
   for (const [source, message] of [
     // A call, by the name pass; a random selection, which needs the value's type, by the type checker.

@@ -519,8 +519,6 @@ test("readOut puts first what no ledger holds: faults, sources in no ledger or u
     "in no packages ledger: packages: forward: questions: 1: 4",
     "given no ledger: #2: read their ledgers by hand",
   ]);
-  // (work alone in no ledger is no answer that differs)
-  assert.ok(!reading.lines.some((line) => line.includes(" apart p ")));
   assert.ok(reading.lines.includes("copies: k1: 2; #1 2/1"));
   assert.deepEqual(reading.lines.slice(1, 4), [
     "capped at 256: no size above 256 run, nor copies' shards 36-63 of 64 (its heap cases), nor 8 runs the daily comparison on main owes it",
@@ -775,13 +773,6 @@ test("readOut holds a set source only where the ledgers' own differences of it h
     `${another} (plan), not in #2: forward plan: 1: all:s1 111111111111`,
     `${another} (work), not in #1: forward trace: 1: all:s3 333333333333`,
   ]);
-  // (a source whose answer differs: the command that shows how, #8680)
-  const command = /^CASES_JSON=\S+ node tools\/compiler-replay\.mjs apart p --owner <owner>$/u;
-  assert.equal(
-    reading.lines.filter((line) => command.test(line)).length,
-    1,
-    reading.lines.join("\n"),
-  );
   assert.deepEqual(
     reading.lines.filter((line) => line.startsWith("set: ")),
     [

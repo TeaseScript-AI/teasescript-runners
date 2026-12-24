@@ -410,7 +410,7 @@ function termOf(frontier: Frontier, id: number): { leaves: number[]; next: numbe
     for (const member of node.members)
       for (const d of definitions.byKey.get(keyOf(member, node.path)) ?? []) {
         step(frontier);
-        if (!lists.kept(d)) continue;
+        if (!lists.live(d)) continue;
         if (d.kind !== "whole" || d.how === "argument" || d.how === "parameter default")
           throw new Decline("definition");
         value(d.value!);
@@ -656,7 +656,7 @@ function constrain(frontier: Frontier, node: number, shape: number): number {
 
 /**
  * #2005: a term goal's rules: a leaf or native value is its own term; a marked or held node its inner node's, marked
- * where marked; a key its kept whole stores' values' terms; a literal index node its terms' leaves, its reads' terms
+ * where marked; a key its live whole stores' values' terms; a literal index node its terms' leaves, its reads' terms
  * through their marks and its computed values. A value the graph declines is read natively, unless the decline left
  * goals of the build.
  */
@@ -708,7 +708,7 @@ function termRules(frontier: Frontier, goal: TermGoal): void {
     for (const member of node.members)
       for (const definition of definitions.byKey.get(keyOf(member, node.path)) ?? []) {
         step(frontier);
-        if (!lists.kept(definition)) continue;
+        if (!lists.live(definition)) continue;
         if (
           definition.kind !== "whole" ||
           definition.value === undefined ||

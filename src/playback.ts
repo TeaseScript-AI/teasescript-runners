@@ -157,7 +157,6 @@ export {
 export type { InteractionUpdateOutcome } from "./runtime/operations/update-interaction.js";
 export {
   runtimeTimedWork,
-  validateObservation,
   type MediaProgressReport,
   type RuntimeTimedWork,
 } from "./runtime/operations/observe-time.js";
