@@ -11,7 +11,7 @@ import { isKeyId, keyIdPlace } from "./key-ids.js";
 import { markFree } from "./levels.js";
 import { emptyIds, heldBelow, kindsPart, namesPart, pathOrder } from "./literal-index.js";
 import type { KeptClass, ReadClass, ValueClass } from "./model.js";
-import { operatorOf } from "./operations.js";
+import { operatorOf } from "../operation-rows/gives.js";
 import { defaultOf, writtenOf } from "./terms.js";
 import { Retained, retainedModule } from "../retained/retained.js";
 

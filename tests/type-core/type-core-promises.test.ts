@@ -207,6 +207,9 @@ const ADDS = script(
 const CHOSEN = script(
   'function f(x, y) {\n  wait 2 ms\n  x = y\n  say x\n}\nf(1, h)\nf("none", h)\nlet z: integer = 1\nz = k',
 );
+const FIRST = script(
+  'function f(x, y) {\n  x = y\n  say x\n}\nfunction g(x, y) {\n  x = y\n  say x\n}\nf(1, h)\nf("none", h)\ng(1.5, k)\ng(false, k)',
+);
 const FALLBACKS = script(
   "let n: number? = null\nsay n otherwise h\nlet t: string? = null\nsay t otherwise k",
 );
@@ -239,6 +242,10 @@ const one = (change: (part: PartCheckPlan) => PartCheckPlan | null, line = 6): P
 const kinds = (...now: readonly ("integer" | "number" | "string")[]): Partial<Compiler> =>
   core(({ chosenChecks }) => ({
     chosenChecks: on(chosenChecks, 3, (check) => ({ ...check, kinds: now })),
+  }));
+const firstKinds = (...kinds: readonly ("integer" | "number" | "string")[]): Partial<Compiler> =>
+  core(({ firstChecks }) => ({
+    firstChecks: on(firstChecks, 2, (check) => ({ ...check, kinds })),
   }));
 
 /** Each table of checks a compile publishes, by each change that can break its pair. */
@@ -364,6 +371,28 @@ const TABLE: Readonly<Record<Table, Readonly<Record<Change, Crossing>>>> = {
       ),
     ],
   },
+  // The guard reports both intact checks lost. Only removing a warning changes that report.
+  firstChecks: {
+    lost: [
+      "2 P LOST",
+      FIRST,
+      core(({ firstChecks }) => ({ firstChecks: on(firstChecks, 2, gone) })),
+    ],
+    narrowed: ["2 C UNTOLD, 2 P STRICTER", FIRST, firstKinds("integer")],
+    widened: ["2 C UNTOLD, 2 P WIDER", FIRST, firstKinds("number", "string")],
+    moved: [
+      "2 C UNTOLD, 2 P WIDER, 6 C UNTOLD, 6 P WIDER",
+      FIRST,
+      core(({ firstChecks }) => ({ firstChecks: exchanged(firstChecks, 2, 6) })),
+    ],
+    unwarned: ["2 C UNTOLD", FIRST, silent(2, "This may bring")],
+    // Widen the value check in the integer branch while keeping its test of the first value.
+    game: [
+      "2 OTHER IN THE GAME",
+      FIRST,
+      game((module) => module.replace('\\"integer\\"},\\"place\\":', '\\"number\\"},\\"place\\":')),
+    ],
+  },
   fallbackChecks: {
     lost: [
       "2 P LOST",
@@ -464,21 +493,24 @@ function breaksOf(given: Script, fault: Partial<Compiler>): string {
   return [...new Set(breaks)].sort().join(", ");
 }
 
-test("each table of checks shows each change that breaks its pair", () => {
+test("each table of checks shows each change that breaks its pair", async (t) => {
   const request = coreRequest([{ path: "main.tease", source: CHOSEN.source }], CHOSEN.globals);
   assert.ok(request !== null);
   const published = Object.keys(CORE_BACKEND.analyze(request).checked.coreChecks ?? {});
   assert.deepEqual([...published, "runtimeChecks"].sort(), Object.keys(TABLE).sort());
-  const got: string[] = [];
-  const wanted: string[] = [];
+  // A missing plan in one table must not hide the other tables' results.
   for (const [table, changes] of Object.entries(TABLE))
-    for (const [change, crossing] of Object.entries(changes)) {
-      if (typeof crossing === "string") continue;
-      const [finds, given, fault] = crossing;
-      got.push(`${table} ${change}: ${breaksOf(given, {})} > ${breaksOf(given, fault)}`);
-      wanted.push(`${table} ${change}:  > ${finds}`);
-    }
-  assert.deepEqual(got, wanted);
+    await t.test(table, () => {
+      const got: string[] = [];
+      const wanted: string[] = [];
+      for (const [change, crossing] of Object.entries(changes)) {
+        if (typeof crossing === "string") continue;
+        const [finds, given, fault] = crossing;
+        got.push(`${table} ${change}: ${breaksOf(given, {})} > ${breaksOf(given, fault)}`);
+        wanted.push(`${table} ${change}:  > ${finds}`);
+      }
+      assert.deepEqual(got, wanted);
+    });
 });
 
 test("a check that the lowering or the game's text does not show is a break", () => {

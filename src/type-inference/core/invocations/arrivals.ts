@@ -21,7 +21,7 @@ const STEPS = "arrivals";
 export type IncompleteReason =
   /** The call runs in a timer, media or button block. */
   | "block"
-  /** The chain returns to a function whose combinations it is still working out. */
+  /** The chain returns to a function whose combinations it is still working out, for a reader of certain calls. */
   | "cycle"
   /** The call is not made whenever its function runs: dead, or after a statement that may leave, branch or call. */
   | "reach"
@@ -30,7 +30,9 @@ export type IncompleteReason =
   /** A fact an argument or a default should prove is not proved. */
   | "fact"
   /** An argument binds no parameter, or one twice, or a parameter left out has no default. */
-  | "binding";
+  | "binding"
+  /** The chains bring more combinations than the reader goes through one by one (`reacher`'s `most`). */
+  | "many";
 
 /**
  * How a call binds one of its callee's parameters: the argument's value, and the caller's own parameter without a
@@ -61,7 +63,10 @@ export interface Arrival {
 /** One combination of facts at a function's parameters, and the calls whose arguments made it. */
 export interface Arrived<K extends string = FactKind> {
   readonly facts: ReadonlyMap<PlaceId, K>;
-  readonly calls: readonly CallSite[];
+  /** The first of these calls in the source. */
+  readonly first: CallSite;
+  /** All of them, listed anew each time: a function that many others hand on to would keep their calls again and again. */
+  readonly calls: () => readonly CallSite[];
 }
 
 /** The combinations every certain chain of calls brings, and why any other chain was not followed. */
@@ -91,7 +96,23 @@ const PLAIN: ReadonlySet<Expression["kind"]> = new Set<Expression["kind"]>([
   "binaryExpression",
 ]);
 
+/** How a reader follows every call that may run, by what it knows of the values that stand there (TRIAL). */
+export interface Follows<K extends string> {
+  /** The parameter without a written type that `value` is an unchanged copy of, or `null`. */
+  relay(value: PlaceId): PlaceId | null;
+  /** The same, but `null` for a part of one. */
+  whole(value: PlaceId): PlaceId | null;
+  /** What `value` is where the parameter it copies holds `fact`; `""` where it then brings nothing. */
+  through(value: PlaceId, fact: K): K | "";
+}
+
+/** What a reader's own following needs beside the facts. */
+type Relays = Pick<Follows<string>, "relay"> | null;
+
 const MEMOS = retainedModule<CoreProgram, Arrivals>("arrivals.MEMOS", "weakMap");
+
+const earlier = (a: CallSite, b: CallSite): CallSite =>
+  (a.call.site.file - b.call.site.file || a.call.site.start - b.call.site.start) <= 0 ? a : b;
 
 /** The program's relation, made once. */
 export function arrivalsOf(program: CoreProgram): Arrivals {
@@ -100,6 +121,16 @@ export function arrivalsOf(program: CoreProgram): Arrivals {
   if (made === undefined) memos.set(program, (made = new Arrivals(program)));
   return made;
 }
+
+/** Whether two answers of one key bring the same, in whatever order. */
+const isSame = (a: Reaching<string>, b: Reaching<string>): boolean => {
+  const groups = new Set<object>(b.arrived);
+  return (
+    a.incomplete.size === b.incomplete.size &&
+    a.arrived.length === groups.size &&
+    a.arrived.every((group) => groups.has(group))
+  );
+};
 
 export class Arrivals {
   readonly #into = Retained.map<FunctionId, Arrival[]>("Arrivals.into");
@@ -152,18 +183,24 @@ export class Arrivals {
    * For one reader, at `needed` of `fn`: each combination of facts a certain chain of calls brings (a value's by
    * `fact`, a left-out one's by its default), once, with each chain's outermost call that binds one from a value; any
    * other chain gives only its reason (`IncompleteReason`). The reader's questions share facts and answers; a fact is
-   * any kind its reader names (a scalar's `FactKind`, or a list's).
+   * any kind its reader names (a scalar's `FactKind`, or a list's). Of more than `most` combinations it gives none.
    */
   public reacher<K extends string = FactKind>(
-    fact: (value: PlaceId) => K | null,
+    fact: (value: PlaceId) => K | "" | null,
+    follows: Follows<K> | null = null,
+    most = Infinity,
   ): (fn: FunctionId, needed: readonly PlaceId[]) => Reaching<K> {
     const work = this.program.work;
     const memo = new Map<string, Reaching<K>>();
     // (each key whose callers are being answered: a caller among them is a cycle, answered by its reason)
     const open = new Set<string>();
     const cycle: Reaching<K> = { arrived: [], incomplete: new Set<IncompleteReason>(["cycle"]) };
-    const known = new Map<PlaceId, K | null>();
-    const factOf = (value: PlaceId): K | null => {
+    const nothing: Reaching<K> = { arrived: [], incomplete: new Set<IncompleteReason>() };
+    // (for the calls that may run: who asked for each key. A cycle brings no more than the calls into it, so each key
+    // starts with nothing, and those that asked before it was answered are answered again until none says more)
+    const askers = new Map<string, Map<string, { at: FunctionId; formals: readonly PlaceId[] }>>();
+    const known = new Map<PlaceId, K | "" | null>();
+    const factOf = (value: PlaceId): K | "" | null => {
       work.charge(STEPS);
       if (known.has(value)) return known.get(value)!;
       const kind = fact(value);
@@ -184,12 +221,13 @@ export class Arrivals {
       for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
         work.charge(STEPS);
         const key = lookup(next.at, next.formals);
-        if (memo.has(key)) continue;
+        const before = memo.get(key);
+        if (before !== undefined && !next.open) continue;
         if (!next.open) {
           const callers: { at: FunctionId; formals: readonly PlaceId[]; open: boolean }[] = [];
           for (const arrival of each(work, STEPS, this.callsOf(next.at))) {
-            if (this.#reasonAt(arrival, next.formals) !== null) continue;
-            const passed = this.#passed(arrival, next.formals);
+            if (this.#reasonAt(arrival, next.formals, follows) !== null) continue;
+            const passed = this.#passed(arrival, next.formals, follows);
             if (passed === null || arrival.caller === null) continue;
             const caller = lookup(arrival.caller, passed);
             if (!memo.has(caller) && !open.has(caller))
@@ -201,16 +239,30 @@ export class Arrivals {
             continue;
           }
         }
-        memo.set(
-          keptParts(work, next.at, next.formals.map(String)),
-          this.#reachingOf(
-            next.at,
-            next.formals,
-            factOf,
-            (at, formals) => memo.get(lookup(at, formals)) ?? cycle,
-          ),
+        const own = keptParts(work, next.at, next.formals.map(String));
+        const answer = this.#reachingOf(
+          next.at,
+          next.formals,
+          factOf,
+          (at, formals) => {
+            const caller = lookup(at, formals);
+            const known = memo.get(caller);
+            if (follows === null) return known ?? cycle;
+            let asked = askers.get(caller);
+            if (asked === undefined)
+              askers.set(keptParts(work, at, formals.map(String)), (asked = new Map()));
+            asked.set(own, next);
+            return known ?? nothing;
+          },
+          follows,
+          most,
+          before,
         );
+        memo.set(own, answer);
         open.delete(key);
+        if (follows !== null && !isSame(answer, before ?? nothing))
+          for (const [asker, { at, formals }] of each(work, STEPS, askers.get(key) ?? []))
+            if (memo.has(asker)) pending.push({ at, formals, open: true });
       }
       return memo.get(lookup(fn, needed))!;
     };
@@ -220,31 +272,54 @@ export class Arrivals {
   #reachingOf<K extends string>(
     fn: FunctionId,
     formals: readonly PlaceId[],
-    fact: (value: PlaceId) => K | null,
+    fact: (value: PlaceId) => K | "" | null,
     callerOf: (at: FunctionId, formals: readonly PlaceId[]) => Reaching<K>,
+    follows: Follows<K> | null,
+    most: number,
+    before: Reaching<K> | undefined,
   ): Reaching<K> {
     const work = this.program.work;
     work.charge(STEPS);
+    // (once more than are gone through, for good: what a cycle brings back would else come and go)
+    if (before?.incomplete.has("many") === true && before.arrived.length === 0) return before;
     const incomplete = new Set<IncompleteReason>();
-    const kept = new Map<string, { facts: Map<PlaceId, K>; calls: Set<CallSite> }>();
-    const keep = (facts: Map<PlaceId, K>, calls: Iterable<CallSite>): void => {
+    const kept = new Map<string, { facts: Map<PlaceId, K>; from: (CallSite | Arrived<K>)[] }>();
+    const keyOf = (facts: ReadonlyMap<PlaceId, K>): string => {
       work.charge(STEPS, facts.size + 1);
-      const key = keptParts(
+      return keptParts(
         work,
         formals.map((formal) => facts.get(formal)!),
       );
+    };
+    const keep = (facts: Map<PlaceId, K>, from: CallSite | Arrived<K>): void => {
+      const key = keyOf(facts);
       let entry = kept.get(key);
-      if (entry === undefined) kept.set(key, (entry = { facts, calls: new Set() }));
-      for (const call of each(work, STEPS, calls)) entry.calls.add(call);
+      if (entry === undefined) kept.set(key, (entry = { facts, from: [] }));
+      entry.from.push(from);
     };
     for (const arrival of each(work, STEPS, this.callsOf(fn))) {
-      const reason = this.#reasonAt(arrival, formals);
+      // (a call that cannot run brings nothing)
+      if (follows !== null && !arrival.live) continue;
+      // (one that hands its own parameters on as they came brings nothing new)
+      if (
+        follows !== null &&
+        arrival.caller === fn &&
+        arrival.bound !== null &&
+        formals.every((formal) => {
+          const bound = arrival.bound!.get(formal);
+          return bound !== undefined && follows.whole(bound.value) === formal;
+        })
+      )
+        continue;
+      const reason = this.#reasonAt(arrival, formals, follows);
       if (reason !== null) {
         incomplete.add(reason);
         continue;
       }
-      const passed = this.#passed(arrival, formals)!;
-      let sources: readonly Arrived<K>[] = [{ facts: new Map(), calls: [arrival.site] }];
+      const passed = this.#passed(arrival, formals, follows)!;
+      let sources: readonly Arrived<K>[] = [
+        { facts: new Map(), first: arrival.site, calls: () => [arrival.site] },
+      ];
       if (arrival.caller !== null) {
         const reaching = callerOf(arrival.caller, passed);
         for (const reason of each(work, STEPS, reaching.incomplete)) incomplete.add(reason);
@@ -253,60 +328,115 @@ export class Arrivals {
       for (const source of each(work, STEPS, sources)) {
         const facts = new Map<PlaceId, K>();
         let proved = true;
+        let comes = true;
         for (const formal of each(work, STEPS, formals)) {
           const bound = arrival.bound!.get(formal);
+          const relay = bound === undefined ? null : this.#relayOf(bound, follows);
+          const passes = relay === null ? undefined : source.facts.get(relay);
           const kind =
             bound === undefined
               ? fact(this.program.parameterDefaults.get(formal)!)
-              : bound.relay !== null
-                ? (source.facts.get(bound.relay) ?? null)
-                : fact(bound.value);
+              : relay === null
+                ? fact(bound.value)
+                : passes === undefined
+                  ? null
+                  : follows === null
+                    ? passes
+                    : follows.through(bound.value, passes);
           if (kind === null) {
             proved = false;
             break;
           }
+          if (kind === "") {
+            comes = false;
+            break;
+          }
           facts.set(formal, kind);
         }
+        if (!comes) continue;
         if (!proved) {
           incomplete.add("fact");
           continue;
         }
-        keep(facts, passed.length === 0 ? [arrival.site] : source.calls);
+        keep(facts, passed.length === 0 ? arrival.site : source);
       }
     }
     const arrived: Arrived<K>[] = [];
-    for (const { facts, calls } of each(work, STEPS, kept.values()))
-      arrived.push({ facts, calls: [...calls] });
+    if (kept.size > most) return { arrived, incomplete: incomplete.add("many") };
+    // (a combination that was there before stays the same group: those that asked for it hold it)
+    const groups = new Map((before?.arrived ?? []).map((group) => [keyOf(group.facts), group]));
+    for (const [key, { facts, from }] of each(work, STEPS, kept)) {
+      const first = from.map((one) => ("first" in one ? one.first : one)).reduce(earlier);
+      let group = groups.get(key);
+      if (group?.first !== first) {
+        const made: Arrived<K> = { facts, first, calls: () => this.#listed(made) };
+        group = made;
+      }
+      this.#from.set(group, from);
+      arrived.push(group);
+    }
     return { arrived, incomplete };
   }
 
+  /** What each group was made of: its own calls, and the groups of the functions that hand theirs on. */
+  readonly #from = new WeakMap<object, readonly (CallSite | object)[]>();
+
+  #listed(group: object): readonly CallSite[] {
+    const calls = new Set<CallSite>();
+    const met = new Set<object>([group]);
+    // (a set gives what is added while it is gone through)
+    for (const one of each(this.program.work, STEPS, met)) {
+      const from = this.#from.get(one);
+      if (from !== undefined) for (const part of from) met.add(part);
+      else calls.add(one as CallSite);
+    }
+    return [...calls];
+  }
+
   /** Why a call brings no combination at `formals`, or `null` where it brings its caller's. */
-  #reasonAt(arrival: Arrival, formals: readonly PlaceId[]): IncompleteReason | null {
+  #reasonAt(
+    arrival: Arrival,
+    formals: readonly PlaceId[],
+    follows: Relays,
+  ): IncompleteReason | null {
     this.program.work.charge(STEPS);
-    if (arrival.block) return "block";
+    if (follows === null && arrival.block) return "block";
     if (arrival.bound === null) return "binding";
-    if (!this.#certain(arrival)) return "reach";
+    if (follows === null && !this.#certain(arrival)) return "reach";
     for (const formal of each(this.program.work, STEPS, formals)) {
       const bound = arrival.bound.get(formal);
       if (bound === undefined && !this.program.parameterDefaults.has(formal)) return "binding";
-      if (bound !== undefined && bound.relay !== null && this.writersOf(bound.relay).length > 0)
+      if (
+        follows === null &&
+        bound !== undefined &&
+        bound.relay !== null &&
+        this.writersOf(bound.relay).length > 0
+      )
         return "relayed";
     }
     return null;
+  }
+
+  #relayOf(bound: Bound, follows: Relays): PlaceId | null {
+    return follows === null ? bound.relay : follows.relay(bound.value);
   }
 
   /**
    * The caller's parameters a call passes on into `formals`, each once in order (none where it passes none); `null`
    * where its arguments bind no parameter or one twice.
    */
-  #passed(arrival: Arrival, formals: readonly PlaceId[]): PlaceId[] | null {
+  #passed(
+    arrival: Arrival,
+    formals: readonly PlaceId[],
+    follows: Relays,
+  ): PlaceId[] | null {
     this.program.work.charge(STEPS);
     if (arrival.bound === null) return null;
     const passed: PlaceId[] = [];
     for (const formal of each(this.program.work, STEPS, formals)) {
       const bound = arrival.bound.get(formal);
-      if (bound !== undefined && bound.relay !== null && !passed.includes(bound.relay))
-        passed.push(bound.relay);
+      const relay = bound === undefined ? null : this.#relayOf(bound, follows);
+      if (relay !== null && !passed.includes(relay)) passed.push(relay);
     }
     return passed.sort((a, b) => a - b);
   }

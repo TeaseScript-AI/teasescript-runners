@@ -1,0 +1,1353 @@
+import type { PlaceId } from "../../graph.js";
+import { writtenOf } from "../contract.js";
+import type { DefinitionIndex } from "../definitions.js";
+import type { Callable, FlowNode, FlowRegion } from "../flow-graph/model.js";
+import { kindBits, NULL, WHOLE } from "../narrowing/kind-bits.js";
+import type { CoreProgram } from "../program.js";
+import { Retained } from "../retained/retained.js";
+import { Expressions, type Here } from "./expressions.js";
+import { find, type Tree } from "./maps.js";
+import { type Change, type Entering, Script, type Test } from "./script.js";
+import { below, changed, chosenBefore, placed, read } from "./steps.js";
+import { typeValue } from "./types.js";
+import {
+  COLLECTIONS,
+  OBJECT,
+  SUMMED,
+  UNMET,
+  type Value,
+  Values,
+} from "./values.js";
+import { WorkQueue } from "./work-queue.js";
+
+/*
+ * One forward walk over the flow graph: what each variable may hold at each node. Ways join, loops and calls repeat until
+ * nothing changes, a call takes over what its callee changed, and where the script stops the blocks set by then may have
+ * run (V30 §13). The table's README says what the walk answers and where it does not know.
+ */
+
+type Variables = Tree<Value> | null;
+
+/** What holds on a way. A variable missing from `variables` is one of which nothing is known at this moment. */
+interface State {
+  readonly variables: Variables;
+  /** The blocks set by then, by their regions. */
+  readonly blocks: Variables;
+  /**
+   * What tests showed of elements, by their paths' numbers (`Script.elementOf`): not known where something since may have
+   * undone it, and missing where some way tested nothing (V30 §13).
+   */
+  readonly shown: Variables;
+}
+
+/** A change with its path as the script resolved it. */
+interface Resolved extends Change {
+  /** It may land where the path led before, and leave the variable as it is. */
+  readonly elsewhere?: true;
+}
+
+/** What arrives at a node: apart, what holds where the condition that ends before it is true and where it is false. */
+interface Ways {
+  readonly yes: State | null;
+  readonly no: State | null;
+}
+
+/**
+ * How often a node or the blocks' changes take a changed state, and how often a node is asked again for a value it reads
+ * elsewhere, before what still changes counts as not known: a change that comes round once more for each variable or
+ * property of a ring ends here.
+ */
+const PATIENCE = 24;
+/** How often a function may have been entered another way for a call to wait until it is left again (`#enter`). */
+const WAITS = 3;
+const NOWHERE: State = { variables: null, blocks: null, shown: null };
+const PARTS = COLLECTIONS | OBJECT;
+/** What an element's owner may be, for a change of the element to be seen as one of the variable. */
+const HOLDERS = PARTS | NULL;
+
+/** What the walk found. */
+export interface Found {
+  /** What each expression gives where it stands, but for those no way leads to. */
+  readonly seen: ReadonlyMap<PlaceId, Value>;
+  /** What each variable, parameter and result ever took, or its written type. */
+  readonly took: ReadonlyMap<PlaceId, Value>;
+  /** The number a value's parts have a property's name by. */
+  readonly names: ReadonlyMap<string, number>;
+  /** What each expression gives, also where no way leads (TRIAL): for a default that every call replaces. */
+  readonly stood: ReadonlyMap<PlaceId, Value>;
+  /** Whether a way leads to a node (TRIAL): none does to what stands behind a call that always ends the script. */
+  readonly came: (node: FlowNode) => boolean;
+  /** Whether a value passes the tests before a node (TRIAL): code behind `else` has none where the test holds for each. */
+  readonly passes: (node: FlowNode) => boolean;
+  /** What a variable holds where a node begins (TRIAL); `undefined` where that is not known, or no way leads there. */
+  readonly heldAt: (node: FlowNode, place: PlaceId) => Value | undefined;
+  /** Whether a value stands for a call that hands it on as it is (TRIAL): that function's places widen what the walk says. */
+  readonly isRelayed: (value: PlaceId) => boolean;
+  /** What a parameter or a result holds of a value: its written type, with the parts that leaves open (TRIAL). */
+  readonly asWritten: (place: PlaceId, value: Value) => Value;
+  /** What works values out, for the verdict on one call (TRIAL). */
+  readonly values: Values;
+  /** What an operation gives of operands that are known better once the walk has ended (TRIAL). */
+  readonly again: (value: PlaceId, operand: (value: PlaceId) => Value) => Value;
+}
+
+/** Walks a program, once. `charge` counts what is asked of the table later too, for the attempt that asks it. */
+export function walk(
+  program: CoreProgram,
+  definitions: DefinitionIndex,
+  charge = (units = 1): void => program.work.charge("momentSteps", units),
+): Found {
+  const values = new Values(charge);
+  const script = new Script(program, definitions, values);
+  const walked = new Walk(program, definitions, values, script);
+  return {
+    ...walked.found(),
+    values,
+    again: (value, operand) => walked.again(value, operand),
+    came: (node) => walked.came(node),
+    passes: (node) => walked.passes(node),
+    heldAt: (node, place) => walked.heldAt(node, place),
+    isRelayed: (value) => script.relayedBy(value).length > 0,
+    asWritten: (place, value) => walked.asWritten(place, value),
+  };
+}
+
+class Walk {
+  readonly #expressions: Expressions;
+  /** What each expression gave where it stands, over every way there. */
+  readonly #seen = new Map<PlaceId, Value>();
+  /** What each place ever took. */
+  readonly #sums = new Map<PlaceId, Value>();
+  readonly #written = new Map<PlaceId, Value | null>();
+  readonly #in: (Ways | undefined)[] = [];
+  readonly #changes: Uint8Array;
+  /** What holds where a call or a transfer enters its callees. */
+  readonly #before = new Map<FlowNode, State>();
+  /** What holds where a function is left, and where a region's code ends the running file (`FlowGraph.endingsOf`). */
+  readonly #left = new Map<FlowRegion, State>();
+  readonly #ended = new Map<FlowRegion, State>();
+  readonly #endsAt = new Map<FlowNode, FlowRegion>();
+  /** The nodes from which the script went on in a file. */
+  readonly #startedFrom = new Map<FlowRegion, Set<FlowNode>>();
+  /** The calls that go on once their callee is left again (`#enter`). */
+  readonly #settling = new Set<FlowNode>();
+  readonly #results = new Map<FlowRegion, PlaceId>();
+  readonly #parameters = new Map<FlowRegion, readonly PlaceId[]>();
+  readonly #stops: FlowNode[] = [];
+  /** What blocks may have put in the variables they change, and the blocks they set. */
+  #late: State = NOWHERE;
+  #lateChanges = 0;
+  /** What holds where a block may begin. */
+  #meanwhile: State | null = null;
+  #meanwhileChanges = 0;
+  /** What a block of an earlier round, call or entry may still hold in a variable that was made anew since (V30 §14). */
+  #earlier: Variables = null;
+  /** The blocks that a block's code set and that have not begun yet. */
+  readonly #unbegun: number[] = [];
+  /** Whether a block, or a file its `goto` goes on in, may end the file that runs when it does. */
+  #blocksEnd = false;
+  /** The files a block's `goto` may go on in at a label, in place of the running one where they were left (V30 §29). */
+  readonly #enteredByBlock = new Set<FlowRegion>();
+  #lateChanged = false;
+  #meanwhileChanged = false;
+  /** Whether the code that may run but no way leads to is read by now, for what its stores give their places. */
+  #apart = false;
+  /** Whether what no value passes a test to counts for its place by now, and the nodes that stored such a value before. */
+  #unmetCounts = false;
+  readonly #unmet = new Set<FlowNode>();
+  /** The nodes to ask again: when a value they read from another node changes, and when a place's sum does. */
+  readonly #readers = new Map<PlaceId, Set<FlowNode>>();
+  readonly #askers = new Map<PlaceId, Set<FlowNode>>();
+  /** The places that took more since those that ask for their sum were told (`#tellAskers`). */
+  readonly #grown = new Set<PlaceId>();
+  /** How often a node was asked again because a value it read elsewhere or a place's sum had changed. */
+  readonly #asked: Uint8Array;
+  readonly #queue: WorkQueue;
+
+  public constructor(
+    private readonly program: CoreProgram,
+    definitions: DefinitionIndex,
+    private readonly values: Values,
+    private readonly script: Script,
+  ) {
+    this.#expressions = new Expressions(this.script, definitions, this.values);
+    const { flow } = program;
+    this.#changes = new Uint8Array(flow.nodes.length);
+    this.#asked = new Uint8Array(flow.nodes.length);
+    for (const { kind, from, inBlock, into } of flow.entrances)
+      if (kind === "label" && (inBlock || (from !== null && flow.blockCalled.has(from))))
+        for (const file of into) this.#enteredByBlock.add(file);
+    for (const region of flow.regions)
+      for (const node of flow.endingsOf(region)) this.#endsAt.set(node, region);
+    for (const { id, result, parameters } of program.functions) {
+      const region = program.functionRegion(id);
+      if (region === undefined) continue;
+      this.#results.set(region, result);
+      this.#parameters.set(region, parameters);
+    }
+    this.#queue = new WorkQueue(flow, (node) =>
+      script.rankOf(node.region < 0 ? null : flow.callableOf(node.region)),
+    );
+    for (const node of flow.nodes) if (script.stops(node) !== null) this.#stops.push(node);
+    this.#declareRest();
+    this.#run();
+  }
+
+  /** A variable that nothing in the script gives a value, as a media block's own handle, holds what the graph says. */
+  #declareRest(): void {
+    const { program } = this;
+    const values = this.values;
+    program.work.charge("momentSteps", program.places.length);
+    for (const { id, kind } of program.places) {
+      if (kind.kind !== "binding" || this.script.defined.has(id) || program.isHost(id)) continue;
+      let held = values.nothing;
+      for (const { type } of program.hasOf.get(id) ?? [])
+        held = values.join(held, typeValue(values, type));
+      this.#sums.set(id, held === values.nothing ? values.unknown : values.unchecked(held));
+    }
+  }
+
+  public came(node: FlowNode): boolean {
+    return this.#in[node.id] !== undefined;
+  }
+
+  public passes(node: FlowNode): boolean {
+    const ways = this.#in[node.id];
+    if (ways === undefined) return false;
+    return [ways.yes, ways.no].some((state) => {
+      const held = [...this.values.trees.entries(state?.variables ?? null)];
+      this.values.charge(held.length);
+      const none = ([, value]: readonly [number, Value]): boolean =>
+        value === this.values.nothing || (value.marks & UNMET) !== 0;
+      return state !== null && !held.some(none);
+    });
+  }
+
+  public heldAt(node: FlowNode, place: PlaceId): Value | undefined {
+    const ways = this.#in[node.id];
+    if (ways === undefined) return undefined;
+    const { nothing } = this.values;
+    const [yes, no] = [ways.yes, ways.no].map((state) =>
+      state === null ? nothing : find(state.variables, place),
+    );
+    return yes == null || no == null ? undefined : this.values.join(yes, no);
+  }
+
+  public found(): Omit<Found, "values" | "again" | "came" | "passes" | "heldAt" | "isRelayed" | "asWritten"> {
+    const seen = Retained.map<PlaceId, Value>("moments.seen");
+    for (const [value, given] of this.#seen)
+      if (this.#in[this.script.nodeOf(value)!.id] !== undefined) seen.set(value, given);
+    const took = Retained.map<PlaceId, Value>("moments.took");
+    for (const { id, kind } of this.program.places)
+      if (
+        (kind.kind === "binding" || kind.kind === "parameter" || kind.kind === "result") &&
+        this.#fills(id)
+      )
+        took.set(id, this.#readFrom(id, this.#took(id)));
+    return { seen, took, names: Retained.map("moments.names", this.values.names), stood: this.#seen };
+  }
+
+  /** What an operation gives of other operands than the walk's: the walk itself takes nothing of it. */
+  public again(value: PlaceId, operand: (value: PlaceId) => Value): Value {
+    const { values } = this;
+    return this.#expressions.valueOf(value, {
+      draft: false,
+      operand,
+      asked: operand,
+      receiver: operand,
+      variable: () => values.unknown,
+      returned: () => values.unknown,
+    });
+  }
+
+  /** Whether anything that may run gives a place a value. */
+  #fills(place: PlaceId): boolean {
+    return (
+      this.program.isHost(place) || this.#sums.has(place) || this.#writtenValue(place) !== null
+    );
+  }
+
+  /** What a place may hold at any moment. */
+  #took(place: PlaceId): Value {
+    if (this.program.isHost(place)) return this.values.outside;
+    return (
+      this.#contract(place) ??
+      this.#sums.get(place) ??
+      this.#writtenValue(place) ??
+      this.values.nothing
+    );
+  }
+
+  #run(): void {
+    const { trees, nothing } = this.values;
+    // (what a block reads is undeclared until it is declared, not unknown)
+    const read = [...trees.entries(this.script.blockNames)].map(([place]) => place);
+    const variables = trees.of(
+      read.filter((place) => !this.program.isHost(place)),
+      nothing,
+    );
+    this.#arrive(this.program.flow.program.entry, both({ ...NOWHERE, variables }));
+    for (;;) {
+      for (let node = this.#queue.next(); node !== undefined; node = this.#queue.next())
+        this.#visit(node);
+      if (
+        !this.#blocksBegan() &&
+        !this.#queue.again() &&
+        !this.#settled() &&
+        !this.#tellAskers() &&
+        !this.#blocksRan() &&
+        !this.#readApart() &&
+        !this.#countUnmet() &&
+        !this.#draftsRan()
+      )
+        return;
+    }
+  }
+
+  /** Lets the calls go on whose callee was left as before; whether there were any. */
+  #settled(): boolean {
+    if (this.#settling.size === 0) return false;
+    for (const callIn of this.#settling) this.#return(callIn, this.#entered.get(callIn)!);
+    return true;
+  }
+
+  /** The variables a check stood of wherever a block was set, by its region. */
+  readonly #checkedAt = new Map<number, Variables>();
+
+  /** What a block begins with, whichever stop it begins at. */
+  #begun(region: number): Variables {
+    const values = this.values;
+    const { trees } = values;
+    const all = this.#ofNoCall(trees.merge(this.#meanwhile!.variables, this.#earlier, values.laid));
+    const checked = this.#checkedAt.get(region) ?? null;
+    const around = values.begunChecked(trees.merge(all, checked, trees.within));
+    return trees.merge(values.begun(all), around, trees.over);
+  }
+
+  /**
+   * Lets the blocks begin that a block's code set, before the nodes that wait for `again`: a chain of them, each set by the
+   * one before it, is found link by link and what it changed is handed on once. Whether there was one.
+   */
+  #blocksBegan(): boolean {
+    if (this.#meanwhile === null || this.#unbegun.length === 0) return false;
+    const { trees, sum } = this.values;
+    const blocks = trees.merge(this.#meanwhile.blocks, this.#late.blocks, sum);
+    for (const region of this.#unbegun.splice(0))
+      this.#arrive(
+        this.program.flow.regions[region]!.entry,
+        both({ variables: this.#begun(region), blocks, shown: null }),
+      );
+    return true;
+  }
+
+  /** Hands on, once per sweep, what the blocks changed and what they may begin with; whether it asked a node again. */
+  #blocksRan(): boolean {
+    const { flow } = this.program;
+    if (this.#lateChanged) {
+      this.#lateChanged = false;
+      for (const node of this.#stops) if (this.#in[node.id] !== undefined) this.#queue.add(node);
+      for (const [callIn, entering] of this.#entered) this.#return(callIn, entering);
+    }
+    if (this.#meanwhileChanged) {
+      this.#meanwhileChanged = false;
+      const { blocks } = this.#meanwhile!;
+      for (const [region] of this.values.trees.entries(blocks))
+        this.#arrive(
+          flow.regions[region]!.entry,
+          both({ variables: this.#begun(region), blocks, shown: null }),
+        );
+    }
+    return this.#queue.waiting;
+  }
+
+  /** The calls entered so far, by their nodes. */
+  readonly #entered = new Map<FlowNode, Entering>();
+
+  #readApart(): boolean {
+    if (this.#apart) return false;
+    this.#apart = true;
+    for (const node of this.program.flow.nodes)
+      if (
+        node.mayRun &&
+        this.#in[node.id] === undefined &&
+        (this.script.valuesAt(node).length > 0 ||
+          this.script.changesAt(node).length > 0 ||
+          this.script.enteringAt(node) !== undefined)
+      )
+        this.#queue.add(node);
+    return this.#queue.waiting;
+  }
+
+  /**
+   * Asks the nodes again that store what no value passes a test to: nothing changes any more, so no call brings one that
+   * does, and a store no value reaches is a store all the same (V30 §12).
+   */
+  #countUnmet(): boolean {
+    if (this.#unmetCounts) return false;
+    this.#unmetCounts = true;
+    for (const node of this.#unmet) this.#queue.add(node);
+    return this.#queue.waiting;
+  }
+
+  /** Whether what is walked now is code that nothing runs: it gives nothing to the code that runs (TRIAL). */
+  #draft = false;
+
+  /**
+   * Walks each function that nothing calls by itself, once all that runs is settled: a parameter with a written type holds
+   * that, any other is not known, and a variable from outside holds what it ever takes, with no check around the body.
+   */
+  #draftsRan(): boolean {
+    if (this.#draft) return false;
+    this.#draft = true;
+    const values = this.values;
+    for (const callable of this.program.flow.callables) {
+      if (callable.kind !== "function" || callable.entry.mayRun) continue;
+      let variables: Variables = null;
+      for (const [place] of values.trees.entries(this.script.reachOf(callable).names))
+        if (!this.program.isHost(place))
+          variables = values.trees.set(variables, place, values.doubted(this.#took(place)));
+      variables = values.begun(variables);
+      for (const parameter of this.#parameters.get(callable) ?? [])
+        variables = values.trees.set(
+          variables,
+          parameter,
+          this.#writtenValue(parameter) ?? values.unknown,
+        );
+      this.#arrive(callable.entry, both({ variables, blocks: null, shown: null }));
+    }
+    return this.#queue.waiting;
+  }
+
+  // Ways
+
+  #joined(a: State | null, b: State | null): State | null {
+    if (a === null || b === null || a === b) return a ?? b;
+    const { trees, met, sum } = this.values;
+    const variables = trees.merge(a.variables, b.variables, met);
+    const blocks = trees.merge(a.blocks, b.blocks, sum);
+    const shown = trees.merge(a.shown, b.shown, met);
+    return variables === a.variables && blocks === a.blocks && shown === a.shown
+      ? a
+      : { variables, blocks, shown };
+  }
+
+  #arrive(node: FlowNode, ways: Ways): void {
+    // (code that cannot run changes nothing in the code that runs, ADR 0021 rule 1.11)
+    if (node.mayRun === this.#draft) return;
+    const known = this.#in[node.id];
+    if (known === undefined) this.#in[node.id] = ways;
+    else {
+      let yes = this.#joined(known.yes, ways.yes);
+      let no =
+        known.yes === known.no && ways.yes === ways.no ? yes : this.#joined(known.no, ways.no);
+      if (yes === known.yes && no === known.no) return;
+      // (what arrives before it is visited again counts as one change, as a function's many calls do)
+      if (!this.#queue.has(node)) this.#changes[node.id]! += this.#changes[node.id]! < 255 ? 1 : 0;
+      const changes = this.#changes[node.id]!;
+      if (changes > PATIENCE) {
+        const same = yes === no;
+        yes = this.#calmed(known.yes, yes, changes);
+        no = same ? yes : this.#calmed(known.no, no, changes);
+      }
+      this.#in[node.id] = { yes, no };
+    }
+    this.#queue.add(node);
+  }
+
+  /** A state without the variables that still change; past twice the patience, without any. */
+  #calmed(known: State | null, next: State | null, changes: number): State | null {
+    if (known === null || next === null) return next;
+    const { trees, calmed } = this.values;
+    const shown = trees.merge(known.shown, next.shown, calmed);
+    if (known.variables === next.variables) return shown === next.shown ? next : { ...next, shown };
+    const variables =
+      changes > 2 * PATIENCE ? null : trees.merge(known.variables, next.variables, trees.agreed);
+    return { ...next, variables, shown };
+  }
+
+  #visit(node: FlowNode): void {
+    this.program.work.charge("momentSteps");
+    const { flow } = this.program;
+    const script = this.script;
+    const ways = this.#in[node.id];
+    let state = ways === undefined ? NOWHERE : this.#joined(ways.yes, ways.no)!;
+    const test = script.testAt(node);
+    state = this.#doubtful(state, script.roundWrites.get(node) ?? null);
+    for (const failed of script.failedAt(node)) state = this.#shown(state, failed, true);
+    if (test !== undefined && flow.testAt(node) === null) state = this.#shown(state, test, true);
+    for (const value of script.valuesAt(node)) this.#read(value, state, node);
+    for (const change of script.changesAt(node))
+      state = this.#change(state, this.#resolved(change, node), node);
+    const entering = script.enteringAt(node);
+    if (ways === undefined) {
+      // (rule 1.11 counts the call before it as one that comes back, so what this one passes counts)
+      if (entering !== undefined) this.#accepted(entering, node);
+      return;
+    }
+    const { expression } = node;
+    // (a function of the host's own may change what is the host's)
+    if (expression?.kind === "callExpression" && expression.callee.kind === "identifier")
+      state = this.#hostRan(state);
+    state = this.#blocksSet(state, node);
+    if (script.stops(node) !== null) state = this.#stopped(state, node);
+    if (this.#endsAt.has(node)) this.#end(node, state);
+    const left = node.kind === "function-exit" ? flow.callableOf(node.region) : null;
+    if (left !== null) this.#leave(left, state, node);
+    if (entering !== undefined && this.#draft) {
+      // (what it calls is judged where it stands, not by a call that nothing makes)
+      this.#before.set(node, state);
+      this.#return(node, entering);
+      if (entering.site.callees.every((each) => !this.#left.has(each)))
+        this.#arrive(
+          entering.site.callOut,
+          both({ ...state, variables: this.#without(state, entering), shown: null }),
+        );
+    } else if (entering !== undefined) this.#enter(node, entering, state);
+    const jump = script.jumpAt(node);
+    if (jump?.kind === "file" && !this.#draft) this.#start(node, jump.files, state);
+    this.#goOn(node, this.#outcomes(node, ways, state, test));
+  }
+
+  /** What holds after a node where its value is true, and where it is false. */
+  #outcomes(node: FlowNode, ways: Ways, state: State, test: Test | undefined): Ways {
+    const { expression } = node;
+    if (test !== undefined && this.program.flow.testAt(node) !== null)
+      return { yes: this.#shown(state, test, true), no: this.#shown(state, test, false) };
+    if (node.kind !== "expression" || expression === undefined) return both(state);
+    // (the last node of a parameter's default also gives the parameter its value, and nothing branches on it)
+    if (this.script.changesAt(node).length > 0) return both(state);
+    if (expression.kind === "identifier" && this.script.savedTests.size > 0) {
+      // (a saved answer is a test of what it was asked of, whose kind is then not certain, whatever it was)
+      const { flow } = this.program;
+      const branches = flow.successors(node).some((next) => flow.outcomeOf(node, next) !== null);
+      const [value] = branches ? this.script.valuesAt(node) : [];
+      const root = value === undefined ? undefined : this.program.occurrenceOf.get(value);
+      const names = root === undefined ? undefined : this.script.savedTests.get(root);
+      if (names !== undefined) return both(this.#doubtful(state, names));
+    }
+    if (expression.kind === "unaryExpression" && expression.operator === "not")
+      return { yes: ways.no, no: ways.yes };
+    return passes(node) ? ways : both(state);
+  }
+
+  #goOn(node: FlowNode, ways: Ways): void {
+    const { flow } = this.program;
+    const entering = this.script.enteringAt(node);
+    const enters = entering !== undefined || this.script.jumpAt(node)?.kind === "file";
+    if (node.statement?.kind === "gotoStatement" && ways.yes !== null) {
+      // (the file's own code goes on, with the tests it made before the body it leaves was run)
+      const variables = this.values.asked(ways.yes.variables);
+      ways = both({ ...ways.yes, variables, shown: null });
+    }
+    for (const next of flow.successors(node)) {
+      if (flow.isDeadEdge(node, next) || next.kind === "handler-entry") continue;
+      if (enters && (next.kind === "function-entry" || next.kind === "file-entry")) continue;
+      if (next === entering?.site.callOut) continue;
+      const outcome = flow.outcomeOf(node, next);
+      if (outcome === null) this.#arrive(next, ways);
+      else {
+        const state = outcome ? ways.yes : ways.no;
+        if (state === null) continue;
+        // (the left operand decides an `and` or an `or` it skips the right one of)
+        const decides = passes(next);
+        this.#arrive(next, {
+          yes: decides && !outcome ? null : state,
+          no: decides && outcome ? null : state,
+        });
+      }
+    }
+  }
+
+  /** What a caller still knows after callees of which nothing is known. */
+  #without({ variables }: State, { site }: Entering): Variables {
+    const { trees } = this.values;
+    return site.callees.reduce(
+      (left, callee) => trees.merge(left, this.script.reachOf(callee).writes, trees.less),
+      variables,
+    );
+  }
+
+  // Calls
+
+  /** `state` where no kind of the variables `names` is certain. */
+  #doubtful(state: State, names: Variables): State {
+    if (names === null) return state;
+    const { trees } = this.values;
+    const own = this.values.doubtedAll(trees.merge(state.variables, names, trees.within));
+    const variables = trees.merge(state.variables, own, trees.over);
+    const elements = this.values.doubtedAll(
+      trees.merge(state.shown, this.script.elementsOf(names), trees.within),
+    );
+    const shown = trees.merge(state.shown, elements, trees.over);
+    return variables === state.variables && shown === state.shown
+      ? state
+      : { ...state, variables, shown };
+  }
+
+  /** `shown` after something that may have changed `names`: nothing that a test showed of an element whose path names one. */
+  #undone({ shown }: State, names: Variables): Variables {
+    return shown === null
+      ? null
+      : this.values.trees.merge(shown, this.script.elementsOf(names), this.values.undone);
+  }
+
+  #within(state: State, names: Variables): State {
+    const { trees } = this.values;
+    return {
+      variables: trees.merge(state.variables, names, trees.within),
+      blocks: state.blocks,
+      shown:
+        state.shown === null
+          ? null
+          : trees.merge(state.shown, this.script.elementsOf(names), trees.within),
+    };
+  }
+
+  /** Enters a call's callees with what their code names, a function's body with none of the tests around the call (V30 §13). */
+  #enter(node: FlowNode, entering: Entering, state: State): void {
+    this.#before.set(node, state);
+    this.#entered.set(node, entering);
+    const values = this.values;
+    const given = this.#accepted(entering, node);
+    let settles = false;
+    for (const callee of entering.site.callees) {
+      const { names, stops } = this.script.reachOf(callee);
+      let { variables, shown } = this.#within(state, names);
+      if (callee.kind === "function") {
+        variables = values.entered(variables);
+        shown = null;
+        const parameters = this.#parameters.get(callee) ?? [];
+        this.program.work.charge("momentSteps", parameters.length);
+        for (const parameter of parameters) {
+          // (one left out has its default, which its own node gives)
+          let brought = given.get(parameter) ?? values.nothing;
+          // (the calls that are read as their argument never enter the body: what they give may be there at any call)
+          if (this.script.relaying.has(parameter))
+            brought = this.#sum(parameter, node) ?? values.unknown;
+          const value =
+            brought === values.nothing ? brought : this.#ownOf(parameter, brought);
+          this.#madeAnew(parameter, state, node);
+          variables = values.trees.set(variables, parameter, value);
+          if (given.has(parameter)) this.#blockGave(parameter, value, node);
+        }
+      }
+      // (a callee that never stops runs no block, so what is set by now says nothing to it)
+      this.#arrive(callee.entry, both({ variables, blocks: stops ? state.blocks : null, shown }));
+      settles ||= this.#queue.has(callee.entry) && this.#changes[callee.entry.id]! <= WAITS;
+      // (a file that ended goes back below, with the others the call may start)
+      if (callee.kind === "function" && this.#ended.has(callee))
+        this.#endCaller(callee, node, entering);
+    }
+    // (what the callee left an earlier call would take back what was set since, and the calls after this one would hand
+    // that on, one a round; not for long, since of a helper that is called everywhere each call would then be a round)
+    if (settles) this.#settling.add(node);
+    else this.#return(node, entering);
+  }
+
+  /** What each parameter takes of a call's arguments. */
+  #accepted({ call }: Entering, node: FlowNode): ReadonlyMap<PlaceId, Value> {
+    const given = new Map<PlaceId, Value>();
+    call?.eachArgument((_, parameter, value) => {
+      if (parameter === undefined) return;
+      const copy = this.values.copied(this.#given(value, node));
+      given.set(parameter, this.#accept(parameter, copy));
+    });
+    return given;
+  }
+
+  /** Continues in other files, which end for the caller of this one. */
+  #start(node: FlowNode, files: readonly Callable[], state: State): void {
+    this.#before.set(node, state);
+    for (const file of files) {
+      ask(this.#startedFrom, file, node);
+      this.#arrive(file.entry, both(this.#within(state, this.script.reachOf(file).names)));
+      const ended = this.#ended.get(file);
+      if (ended !== undefined) this.#endAfter(node, ended, file);
+    }
+  }
+
+  /** The caller goes on with what its callees left, or those of them that left it another way than before. */
+  #return(callIn: FlowNode, { site }: Entering, left = site.callees): void {
+    const changed = this.#settling.delete(callIn) ? site.callees : left;
+    const before = this.#before.get(callIn)!;
+    if (this.program.flow.isDeadEdge(site.callIn, site.callOut)) return;
+    this.program.work.charge("momentSteps", changed.length);
+    let joined: State | null = site.callees.length === 0 ? before : null;
+    for (const callee of changed) {
+      const end = (callee.kind === "file" ? this.#ended : this.#left).get(callee);
+      if (end !== undefined)
+        joined = this.#joined(joined, this.#after(before, end, callee, site.caller));
+    }
+    if (joined !== null) this.#arrive(site.callOut, both(joined));
+  }
+
+  /**
+   * Variables as code that another call may have run before finds them: only those that each call has of its own are still
+   * copies of its parameters (V30 §14).
+   */
+  #ofNoCall(variables: Variables): Variables {
+    const { trees } = this.values;
+    const shared = trees.merge(variables, this.script.ofCalls, trees.less);
+    return trees.merge(variables, this.values.leftAll(shared), trees.over);
+  }
+
+  /** The caller's state after a callee: what the callee may have changed is as the callee left it. */
+  #after(before: State, end: State, callee: Callable, caller: number): State {
+    const values = this.values;
+    const { trees } = values;
+    const { flow } = this.program;
+    const reach = this.script.reachOf(callee);
+    // (a check in a called file counts, V30 §13)
+    if (callee.kind === "file") before = this.#doubtful(before, reach.names);
+    const result = this.#results.get(callee);
+    // (each entry into a file has its own variables, and what it called had theirs: V30 §29)
+    const isFile = callee.kind === "file";
+    const writes = isFile
+      ? trees.merge(reach.writes, this.script.own, trees.less)
+      : reach.writes;
+    const names = result === undefined ? writes : trees.set(writes, result, values.nothing);
+    let taken = trees.merge(
+      result === undefined ? null : trees.merge(end.variables, trees.of([result], values.nothing), trees.within),
+      values.doubtedAll(trees.merge(end.variables, writes, trees.within)),
+      trees.over,
+    );
+    // (what a function did not test itself says nothing against what a file's own code tested before the call)
+    if (flow.regions[caller]?.kind === "file") taken = values.asked(taken);
+    // (what the call left is no copy of a parameter of the caller's own call)
+    if (!isFile) taken = values.leftAll(taken);
+    const kept = trees.merge(before.variables, names, trees.less);
+    const variables = trees.merge(kept, taken, trees.over);
+    const left = this.#undone(before, writes);
+    // (a check in a called file counts after it, V30 §13, but for one of a variable that entry had for its own)
+    const seen = isFile
+      ? trees.merge(end.shown, this.script.elementsOf(this.script.own), trees.less)
+      : null;
+    const shown = trees.merge(left, seen, trees.over);
+    const after = { variables, blocks: trees.merge(before.blocks, end.blocks, values.sum), shown };
+    return reach.stops ? this.#ran(after) : after;
+  }
+
+  /** A function's body is left: each caller goes on from there. */
+  #leave(callee: Callable, state: State, node: FlowNode): void {
+    this.#left.set(callee, state);
+    this.#keep(callee, state, node);
+    for (const site of this.program.flow.sitesOf(callee)) {
+      const entering = this.#entered.get(site.callIn);
+      if (entering !== undefined) this.#return(site.callIn, entering, [callee]);
+    }
+  }
+
+  /** A call or an entry is left: a block it set keeps its variables as they are then, whatever another call does (V30 §14). */
+  #keep(callee: Callable, state: State, node: FlowNode): void {
+    if (this.#draft) return;
+    const { trees } = this.values;
+    const { keeps } = this.script.reachOf(callee);
+    this.#holds(trees.merge(state.variables, keeps, trees.within));
+    for (const [place] of trees.entries(trees.merge(keeps, state.variables, trees.less)))
+      this.#madeAnew(place, state, node);
+  }
+
+  /** The code of a node's region ends the running file there: the file's caller goes on, whatever called the region. */
+  #end(node: FlowNode, state: State): void {
+    if (this.#draft) return;
+    const pending: (readonly [FlowNode, State])[] = [[node, state]];
+    const { flow } = this.program;
+    for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
+      const [at, given] = next;
+      const ends = flow.regions[at.region]!;
+      if (ends.kind === "function" || ends.kind === "file") this.#keep(ends, given, at);
+      const known = this.#ended.get(ends) ?? null;
+      const joined = this.#joined(known, given)!;
+      if (joined === known) continue;
+      this.#ended.set(ends, joined);
+      if (!this.#blocksEnd && (ends.kind === "handler" || this.#enteredByBlock.has(ends))) {
+        this.#blocksEnd = true;
+        for (const stop of this.#stops) if (this.#in[stop.id] !== undefined) this.#queue.add(stop);
+      }
+      for (const site of flow.sitesOf(ends)) {
+        const entering = this.#entered.get(site.callIn);
+        if (entering !== undefined) this.#endCaller(ends, site.callIn, entering, pending);
+      }
+      if (ends.kind !== "file") continue;
+      for (const from of this.#startedFrom.get(ends) ?? [])
+        pending.push([from, this.#endOf(from, joined, ends)]);
+    }
+  }
+
+  /** The caller of a region that ended the running file: a file's goes on, a function's file has ended with it. */
+  #endCaller(
+    ends: FlowRegion,
+    callIn: FlowNode,
+    entering: Entering,
+    pending?: (readonly [FlowNode, State])[],
+  ): void {
+    if (ends.kind === "file") this.#return(callIn, entering, [ends]);
+    else if (ends.kind === "function") {
+      const state = this.#endOf(callIn, this.#ended.get(ends)!, ends);
+      if (pending === undefined) this.#end(callIn, state);
+      else pending.push([callIn, state]);
+    }
+  }
+
+  #endAfter(node: FlowNode, ended: State, callee: Callable): void {
+    this.#end(node, this.#endOf(node, ended, callee));
+  }
+
+  #endOf(node: FlowNode, ended: State, callee: Callable): State {
+    return this.#after(this.#before.get(node)!, ended, callee, node.region);
+  }
+
+  // Blocks
+
+  #blocksSet(state: State, node: FlowNode): State {
+    const { flow } = this.program;
+    const { trees, nothing } = this.values;
+    const set = flow
+      .successors(node)
+      .filter((next) => next.kind === "handler-entry" && !flow.isDeadEdge(node, next));
+    if (set.length === 0) return state;
+    if (this.#draft) {
+      const { variables } = state;
+      const around = this.values.begunChecked(
+        trees.merge(variables, this.values.checked(variables), trees.within),
+      );
+      const begun = trees.merge(this.values.begun(variables), around, trees.over);
+      for (const next of set)
+        this.#arrive(next, both({ variables: begun, blocks: null, shown: null }));
+      return state;
+    }
+    const checked = this.values.checked(state.variables);
+    for (const { region } of set)
+      this.#checkedAt.set(
+        region,
+        this.#checkedAt.has(region)
+          ? trees.merge(this.#checkedAt.get(region)!, checked, trees.within)
+          : checked,
+      );
+    const blocks = set.reduce((sum, { region }) => trees.set(sum, region, nothing), state.blocks);
+    if (this.program.blockReachable(node)) {
+      for (const { id, region } of set) if (this.#in[id] === undefined) this.#unbegun.push(region);
+      this.#blocksDid({ ...NOWHERE, blocks });
+    }
+    return blocks === state.blocks ? state : { ...state, blocks };
+  }
+
+  /** What the host may have changed while it ran is not known any more. */
+  #hostRan(state: State): State {
+    const { trees } = this.values;
+    const variables = trees.merge(state.variables, this.script.hosts, trees.less);
+    const shown = this.#undone(state, this.script.hosts);
+    return variables === state.variables && shown === state.shown
+      ? state
+      : { ...state, variables, shown };
+  }
+
+  /** What holds after the script stopped: what the blocks may change is as it was or as they left it. */
+  #ran(state: State): State {
+    const { trees, laid, sum } = this.values;
+    let after = this.#hostRan(state);
+    if (after.blocks === null) return after;
+    after = this.#doubtful(after, this.script.blockWrites);
+    const blocks = trees.merge(after.blocks, this.#late.blocks, sum);
+    const variables =
+      this.#lateChanges > PATIENCE
+        ? trees.merge(after.variables, this.#late.variables, trees.less)
+        : trees.merge(after.variables, this.#late.variables, laid);
+    const shown = this.#undone(after, this.#late.variables);
+    return variables === after.variables && blocks === after.blocks && shown === after.shown
+      ? after
+      : { variables, blocks, shown };
+  }
+
+  #stopped(state: State, node: FlowNode): State {
+    const after = this.#ran(state);
+    if (after.blocks === null || this.#draft) return after;
+    // (a block begins without the tests around it, V30 §13)
+    const seen = { ...this.#within(after, this.script.blockNames), shown: null };
+    const meanwhile = this.#joined(this.#meanwhile, seen)!;
+    if (meanwhile !== this.#meanwhile) {
+      this.#meanwhileChanges += this.#meanwhileChanged ? 0 : 1;
+      this.#meanwhileChanged = true;
+      this.#meanwhile =
+        this.#meanwhileChanges > PATIENCE * 2 ? { ...meanwhile, variables: null } : meanwhile;
+    }
+    const region = node.region < 0 ? undefined : this.program.flow.regions[node.region];
+    if (this.#blocksEnd && region !== undefined && region.kind !== "handler")
+      this.#end(node, after);
+    return after;
+  }
+
+  // Values
+
+  #read(value: PlaceId, state: State, node: FlowNode): void {
+    const values = this.values;
+    let given = this.#expressions.valueOf(value, this.#here(state, node));
+    // (a call of an identity function is read as its argument: the function's places take it all the same, V30 §11)
+    for (const place of this.script.relayedBy(value)) {
+      this.#add(place, values.stored(given));
+      given = this.#typed(place, given, node);
+    }
+    given = this.#tested(value, given, state, node);
+    if (this.#seen.get(value) === given) return;
+    this.#seen.set(value, given);
+    const runs = this.#in[node.id] !== undefined;
+    for (const reader of this.#readers.get(value) ?? [])
+      if (reader !== node && (runs || this.#in[reader.id] === undefined)) this.#askAgain(reader);
+  }
+
+  /** Asks a node again, but for one that was asked too often: what it reads elsewhere is not known by now. */
+  #askAgain(node: FlowNode): void {
+    if (this.#queue.has(node) || this.#tired(node)) return;
+    this.#asked[node.id]! += 1;
+    this.#queue.add(node);
+  }
+
+  #tired(node: FlowNode): boolean {
+    return this.#asked[node.id]! > PATIENCE;
+  }
+
+  #here(state: State, node: FlowNode): Here {
+    const script = this.script;
+    const operand = (value: PlaceId): Value => this.#operand(value, node);
+    return {
+      draft: this.#draft,
+      variable: (place) => this.#variable(place, state, node),
+      operand,
+      asked: (value) => this.#given(value, node),
+      // (what stood before code that ran since is a copy, or a place that is read again where its variable stands, V30 §5:
+      // which of the two is not asked, so it may be either)
+      receiver: (value) => {
+        const from = script.nodeOf(value);
+        if (from === undefined || !script.changedBetween(from, node)) return operand(value);
+        return this.values.join(operand(value), this.#path(value, state, node, chosenBefore));
+      },
+      returned: (result) => this.values.loose(this.#variable(result, state, node)),
+    };
+  }
+
+  /** What a variable or a part of one gives where it is read again, each part as a test before it showed it. */
+  #path(value: PlaceId, state: State, node: FlowNode, chosen?: typeof chosenBefore): Value {
+    const { program } = this;
+    const parts: PlaceId[] = [];
+    let at = value;
+    for (let step = program.projOf.get(at); step !== undefined; step = program.projOf.get(at)) {
+      parts.push(at);
+      at = step.owner;
+    }
+    parts.reverse();
+    const steps = parts.map((part) => this.script.stepOf(part));
+    const taken = chosen === undefined ? steps : chosen(steps);
+    let given = this.#variable(program.occurrenceOf.get(at) ?? at, state, node);
+    for (const [level, part] of parts.entries()) {
+      program.work.charge("momentSteps");
+      given = this.#tested(part, below(this.values, given, taken[level]!), state, node);
+    }
+    return given;
+  }
+
+  /**
+   * `given`, the value of the expression `value`, as a test of the same path before it showed it. Where something since
+   * may have undone that, which element is meant is not followed, but for one whose position the list itself knows.
+   */
+  #tested(value: PlaceId, given: Value, state: State, node: FlowNode): Value {
+    const { values } = this;
+    const element = this.script.elementOf(value);
+    const shown = element === undefined ? null : find(state.shown, element.id);
+    if (shown !== null && shown !== values.unknown) return shown;
+    if (shown === null) return given;
+    const { root, steps } = this.script.pathOf(value);
+    return placed(values, this.#variable(root, state, node), steps)
+      ? given
+      : values.with(given, { marks: given.marks | SUMMED });
+  }
+
+  /** What an operand gave at its own node; where that is another, this one is asked again when it changes. */
+  #operand(value: PlaceId, node: FlowNode): Value {
+    const at = this.script.nodeOf(value);
+    if (at === undefined) return this.values.unknown;
+    if (at !== node) {
+      if (this.#tired(node)) return this.values.unknown;
+      ask(this.#readers, value, node);
+    }
+    // (code no way leads to gives code that runs nothing)
+    const arrives = this.#in[at.id] !== undefined || this.#in[node.id] === undefined;
+    return (arrives ? this.#seen.get(value) : undefined) ?? this.values.nothing;
+  }
+
+  /** What a variable gives a read. */
+  #variable(place: PlaceId, state: State, node: FlowNode): Value {
+    // (of a result what is written is the contract, whatever the body gives today, and whether it returned yet)
+    if (this.program.place(place).kind.kind === "result") {
+      const contract = this.#contract(place);
+      if (contract !== null) return contract;
+      const given = this.#typed(place, this.#now(place, state, node), node);
+      return (given.marks & SUMMED) === 0 ? this.asWritten(place, given) : given;
+    }
+    return this.#readFrom(place, this.#typed(place, this.#now(place, state, node), node));
+  }
+
+  /** What a variable holds as a read of it gives it: what it checked says so by its name (`Values.checkedHere`). */
+  #readFrom(place: PlaceId, value: Value): Value {
+    return this.#checks(place) ? this.values.readFrom(value, place) : value;
+  }
+
+  /** Whether a place is a variable without a written type, which checks what comes from outside. */
+  #checks(place: PlaceId): boolean {
+    return (
+      this.program.place(place).kind.kind === "binding" &&
+      this.#writtenValue(place) === null &&
+      !this.program.isHost(place)
+    );
+  }
+
+  /** What a variable holds; what it ever took where this moment is not known. */
+  #now(place: PlaceId, state: State, node: FlowNode): Value {
+    const values = this.values;
+    const known = find(state.variables, place);
+    if (known !== null) return known;
+    if (this.program.isHost(place)) return values.outside;
+    const took = this.#sum(place, node);
+    if (took === null) return values.unknown;
+    // (not carried, so read as it ever was: what the graph alone gives, as a media block's handle, and a parameter whose
+    // calls never come back)
+    if (!this.script.defined.has(place)) return took;
+    return values.with(took, { marks: took.marks | SUMMED });
+  }
+
+  /** What a place ever took, for a node that is asked again when it takes more; `null` where that came too often. */
+  #sum(place: PlaceId, node: FlowNode): Value | null {
+    if (this.#contract(place) === null && this.#tired(node)) return null;
+    ask(this.#askers, place, node);
+    return this.#took(place);
+  }
+
+  /** A value as its place's type gives it: a written place's store has done that. */
+  #typed(place: PlaceId, value: Value, node: FlowNode): Value {
+    if (this.program.isHost(place) || this.#writtenValue(place) !== null) return value;
+    if ((value.kinds & (PARTS | WHOLE)) === 0) return value;
+    const sum = this.#sum(place, node);
+    return sum === null ? this.values.unknown : this.values.widened(value, sum);
+  }
+
+  #writtenValue(place: PlaceId): Value | null {
+    let known = this.#written.get(place);
+    if (known === undefined) {
+      const term = writtenOf(this.program.place(place).kind);
+      this.#written.set(place, (known = term === null ? null : typeValue(this.values, term)));
+    }
+    return known;
+  }
+
+  /**
+   * The written type of a place, where that says all of what it holds: of a parameter or a result whose type leaves parts
+   * open, those hold what the calls and the `return`s bring.
+   */
+  #contract(place: PlaceId): Value | null {
+    const written = this.#writtenValue(place);
+    return written === null ||
+      this.program.place(place).kind.kind === "binding" ||
+      !this.values.leavesOpen(written)
+      ? written
+      : null;
+  }
+
+  // Stores
+
+  /** What a store or a call hands on of an operand: a copy. */
+  #given(value: PlaceId, node: FlowNode): Value {
+    const operand = this.#operand(value, node);
+    const { root, steps } = this.script.pathOf(value);
+    const kind = this.program.place(root).kind.kind;
+    if ((kind !== "binding" && kind !== "parameter") || this.program.isHost(root))
+      return this.values.stored(operand);
+    const took = this.#sum(root, node);
+    const away = took === null ? null : read(this.values, this.#readFrom(root, took), steps);
+    return this.values.stored(this.values.unasked(operand, away));
+  }
+
+  /** What a place holds once it has taken `value`. */
+  #take(place: PlaceId, value: Value): Value {
+    const values = this.values;
+    const written = this.#writtenValue(place);
+    const taken = written === null ? value : values.fitted(value, written);
+    this.#add(place, taken);
+    return taken;
+  }
+
+  /**
+   * What a parameter holds of what its call gives, or a result of what is returned: what is written is the contract, and
+   * the parts it leaves open hold what is given there.
+   */
+  #accept(place: PlaceId, value: Value): Value {
+    const { values } = this;
+    if (this.program.place(place).kind.kind !== "parameter")
+      return this.#take(place, this.asWritten(place, value));
+    if (this.#writtenValue(place) === null) return this.#take(place, values.passed(value));
+    return this.#take(place, this.asWritten(place, values.handedOver(value)));
+  }
+
+  /** `value` as the written type of its place has it; where none is written, itself. */
+  public asWritten(place: PlaceId, value: Value): Value {
+    const written = this.#writtenValue(place);
+    return written === null || value === this.values.nothing
+      ? value
+      : this.values.filled(written, value);
+  }
+
+  /** A parameter in its own function, as a copy of what its call brings: but for one whose written type says all. */
+  #ownOf(place: PlaceId, value: Value): Value {
+    if (this.#contract(place) !== null) return value;
+    const { values } = this;
+    const typed = this.#writtenValue(place) !== null;
+    return values.with(typed ? value : values.doubted(value), { from: place });
+  }
+
+  /** The places that only code that nothing runs gives a value. */
+  readonly #drafted = new Set<PlaceId>();
+
+  /** Adds a value to what its place ever took. */
+  #add(place: PlaceId, value: Value): void {
+    if (this.#draft && this.#sums.has(place) && !this.#drafted.has(place)) return;
+    if (this.#draft) this.#drafted.add(place);
+    if (this.values.counted(value) !== value && this.#waits()) return;
+    const known = this.#sums.get(place) ?? this.values.nothing;
+    // (what every call puts in one place is a copy of no call's parameter)
+    const own = this.script.isOfCall(place) ? value : this.values.left(value);
+    const sum = this.values.join(known, this.values.timeless(own));
+    if (sum === known) return;
+    this.#sums.set(place, sum);
+    if (this.#askers.has(place)) this.#grown.add(place);
+  }
+
+  /** Asks the nodes again that read what a place ever takes, once for all that it took meanwhile; whether there were any. */
+  #tellAskers(): boolean {
+    for (const place of this.#grown) {
+      const askers = this.#askers.get(place)!;
+      // (each asks again where it reads the place again)
+      this.#askers.delete(place);
+      this.program.work.charge("momentSteps", askers.size);
+      for (const node of askers) this.#askAgain(node);
+    }
+    this.#grown.clear();
+    return this.#queue.waiting;
+  }
+
+  /**
+   * A change of a part as its path was resolved (V30 §5). Where code ran since its variable was named, the path may lead
+   * through a speaker that no longer stands there, so the change may leave the variable as it is.
+   */
+  #resolved(change: Change, node: FlowNode): Resolved {
+    const { start, steps } = change;
+    if (steps.length === 0 || !this.script.changedBetween(start, node)) return change;
+    return { ...change, steps: chosenBefore(steps), elsewhere: true };
+  }
+
+  /** Whether a value that passes may still come to the node being visited, which is then asked again (`#countUnmet`). */
+  #waits(): boolean {
+    if (!this.#unmetCounts) this.#unmet.add(this.#queue.at!);
+    return !this.#unmetCounts;
+  }
+
+  #change(state: State, change: Resolved, node: FlowNode): State {
+    const values = this.values;
+    const { trees } = values;
+    const { root, steps, does } = change;
+    const whole = steps.length === 0 && WHOLE_CHANGES.has(does);
+    if (whole && this.script.makes(node, root)) this.#madeAnew(root, state, node);
+    const written = this.#writtenValue(root) !== null;
+    const given = change.value === undefined ? values.nothing : this.#given(change.value, node);
+    const known = whole || find(state.variables, root) !== null;
+    const before = whole ? values.nothing : this.#now(root, state, node);
+    const made = this.#made(change, before, this.#checked(change, given, written), written);
+    // (what no value passes a test to is lost where it joins the others, but counts for the place)
+    const counted = values.counted(given);
+    if (counted !== given && !written && !this.#waits())
+      this.#add(root, this.#made(change, before, counted, written));
+    const taken =
+      does === "give"
+        ? this.#ownDefault(root, this.#accept(root, made))
+        : this.#take(root, made);
+    this.#blockGave(root, taken, node, steps);
+    const shown = this.#undone(state, state.shown === null ? null : trees.of([root], values.nothing));
+    if (!known) return shown === state.shown ? state : { ...state, shown };
+    return { ...state, variables: trees.set(state.variables, root, taken), shown };
+  }
+
+  /** What a store brings a variable without a written type, which checks what comes from outside. */
+  #checked({ root, steps, does }: Resolved, given: Value, written: boolean): Value {
+    if (written || !this.#checks(root)) return given;
+    const { values } = this;
+    const path = steps.map((step) => (step.op === "property" ? step.name : "element"));
+    if (does === "add") path.push("element");
+    return does === "put" || does === "add" || does === "addAll"
+      ? values.checkedHere(given, path)
+      : given;
+  }
+
+  /** A parameter's default is what its call brings it, as an argument is. */
+  #ownDefault(place: PlaceId, value: Value): Value {
+    return this.program.place(place).kind.kind === "parameter" ? this.#ownOf(place, value) : value;
+  }
+
+  /** What a variable holds after a change of it or of a part. */
+  #made(change: Resolved, before: Value, given: Value, written: boolean): Value {
+    const values = this.values;
+    const { steps, does, elsewhere } = change;
+    this.program.work.charge("momentSteps", steps.length);
+    const made = changed(values, before, steps, (at) => {
+      switch (does) {
+        case "put":
+        case "give":
+          return written ? given : values.copied(given);
+        case "add":
+          return values.added(at, written ? given : values.copied(given), true);
+        case "addAll": {
+          const element = values.element(given);
+          return values.unplaced(
+            values.added(at, written ? element : values.copied(element), false),
+          );
+        }
+        case "clear":
+          return values.emptied(at);
+        case "unplace":
+          return values.unplaced(at);
+        case "null":
+          return values.of(NULL);
+        case "text":
+          return values.of(kindBits("string"));
+      }
+    });
+    return elsewhere === true ? values.join(before, made) : made;
+  }
+
+  /** A variable is made anew: a block set before keeps the one it shares, with what it ever took where the walk gave up on it. */
+  #madeAnew(place: PlaceId, state: State, node: FlowNode): void {
+    if (find(this.script.kept, place) === null) return;
+    this.#holds(this.values.trees.set(null, place, this.#now(place, state, node)));
+  }
+
+  /** Adds what blocks set before may still hold. */
+  #holds(variables: Variables): void {
+    const { trees, sum } = this.values;
+    const earlier = trees.merge(this.#earlier, variables, sum);
+    if (earlier === this.#earlier) return;
+    this.#earlier = earlier;
+    this.#meanwhileChanged = this.#meanwhile !== null;
+  }
+
+  /** What a block's code gives a variable may be there at every later stop, also in a block that this code sets. */
+  #blockGave(place: PlaceId, value: Value, node: FlowNode, steps: Change["steps"] = []): void {
+    if (this.#draft || this.#in[node.id] === undefined || !this.program.blockReachable(node)) return;
+    const given = this.#partAlone(value, steps);
+    this.#blocksDid({ ...NOWHERE, variables: this.values.trees.set(null, place, given) });
+  }
+
+  /**
+   * Of a changed value only the property the change leads to, or the collection on the way there: joined with what the
+   * script holds, it leaves the other properties as they are.
+   */
+  #partAlone(value: Value, steps: Change["steps"]): Value {
+    const values = this.values;
+    const names: string[] = [];
+    let at = value;
+    for (const step of steps) {
+      const isObject = (at.kinds & ~NULL) === OBJECT && (at.marks & UNMET) === 0;
+      if (!isObject || (step.op !== "property" && step.op !== "selection")) break;
+      at = below(values, at, step);
+      names.push(step.name);
+    }
+    return names.reduceRight(
+      (part, name) => values.property(values.of(0), values.name(name), part),
+      at,
+    );
+  }
+
+  /** Adds what a block's code stored or set to what may have happened wherever the script stopped. */
+  #blocksDid({ variables, blocks }: State): void {
+    const { trees, sum } = this.values;
+    const late = {
+      variables: trees.merge(
+        this.#late.variables,
+        this.#ofNoCall(this.values.doubtedAll(variables)),
+        sum,
+      ),
+      blocks: trees.merge(this.#late.blocks, blocks, sum),
+      shown: null,
+    };
+    if (late.variables === this.#late.variables && late.blocks === this.#late.blocks) return;
+    this.#late = late;
+    this.#lateChanges += this.#lateChanged ? 0 : 1;
+    this.#lateChanged = true;
+  }
+
+  /** What a test shows of the path it names; of an element it is kept apart too, for a key may say which it was. */
+  #shown(state: State, test: Test, truth: boolean): State {
+    const values = this.values;
+    const { root, steps, type, negated, keyed, element } = test;
+    if (type === values.unknown || (keyed && element === undefined))
+      return this.#doubtful(state, values.trees.of([root], values.nothing));
+    if (find(state.variables, root) === null && !this.program.isHost(root)) return state;
+    const holds = truth !== negated;
+    const node = this.#queue.at!;
+    const before = this.#variable(root, state, node);
+    const passed = (at: Value): Value =>
+      holds ? values.passing(at, type) : values.failing(at, type);
+    const shown = changed(
+      values,
+      before,
+      steps,
+      passed,
+      true,
+    );
+    const left =
+      shown === before
+        ? state
+        : {
+            ...state,
+            variables: values.trees.set(
+              state.variables,
+              root,
+              this.#checks(root) ? values.heldBy(shown, root) : shown,
+            ),
+          };
+    if (element === undefined) return left;
+    const own = this.#follows(test, state, node)
+      ? passed(this.#path(test.tested!, state, node))
+      : values.unknown;
+    return { ...left, shown: values.trees.set(state.shown, element.id, own) };
+  }
+
+  /**
+   * Whether what a test shows of an element can be followed: its keys are plain, and what holds it is a list, a dict or an
+   * object, which nothing else names. A part of a speaker or of a value the walk does not know may change by another name.
+   */
+  #follows({ element, tested }: Test, state: State, node: FlowNode): boolean {
+    if (!element!.stable || tested === undefined) return false;
+    const { projOf } = this.program;
+    for (let step = projOf.get(tested); step !== undefined; step = projOf.get(step.owner)) {
+      const owner = this.#path(step.owner, state, node);
+      if (owner === this.values.unknown || (owner.kinds & ~HOLDERS) !== 0) return false;
+    }
+    return true;
+  }
+}
+
+const WHOLE_CHANGES: ReadonlySet<Change["does"]> = new Set(["put", "give", "null", "text"]);
+
+const both = (state: State): Ways => ({ yes: state, no: state });
+
+/** Whether a node's value is that of the condition before it, so that what each outcome shows passes through. */
+function passes({ kind, expression }: FlowNode): boolean {
+  return (
+    kind === "expression" &&
+    (expression?.kind === "parenthesizedExpression" ||
+      (expression?.kind === "binaryExpression" &&
+        (expression.operator === "and" || expression.operator === "or")))
+  );
+}
+
+function ask<K>(asked: Map<K, Set<FlowNode>>, key: K, node: FlowNode): void {
+  const nodes = asked.get(key);
+  if (nodes === undefined) asked.set(key, new Set([node]));
+  else nodes.add(node);
+}

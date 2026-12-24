@@ -260,7 +260,7 @@ function decisionOf(admission: Admission, asked: DecidedAt, lazily: boolean): De
       ...(definitions.byKey.get(keyOf(root, [])) ?? []),
       ...(definitions.deadArguments.get(keyOf(root, [])) ?? []),
     ])
-      if (lists.live(d) && d.kind === "whole")
+      if (lists.kept(d) && d.kind === "whole")
         candidates.set(keptParts(admission.work, d.uid, path!), { d, at: path! });
   for (const { key: prefix, rest: ref } of prefixes) {
     const stored = contract.prefixStores(prefix);
@@ -521,7 +521,7 @@ function computeDecided(admission: Admission, at: At, key: Key, inputs: Inputs):
     }
   }
   // a path whose contract holds no kind (an unknown, a null) has no definite contribution to decide it, and no store
-  // needs a scan (the contract holds every live store's kinds); a copy of a written binding on the path still decides,
+  // needs a scan (the contract holds every kept store's kinds); a copy of a written binding on the path still decides,
   // and a store rejected there is decided again, as is a tested part's landing (`provedLandings`, #4007)
   if (
     tags === null &&

@@ -6,6 +6,7 @@ import type {
   ShowPermanentButtonParts,
 } from "../../ast.js";
 import { createSourceSpan } from "../../source.js";
+import { firstName } from "../../type-inference/backend.js";
 import { wholeDuration } from "../../duration.js";
 import type { ExpressionPlan, DelayDisplay, MediaCuePlan } from "../../plan/model.js";
 import { compileChild, type CompileTask } from "../../compile-continuation.js";
@@ -204,7 +205,16 @@ export function* lowerMediaTask(
 /** The variables that blocks of one resource share with the code that creates it, in the order of first use. */
 function capturesOf(compiler: InstructionCompiler, blocks: readonly Block[]): string[] {
   const names = new Set<string>();
-  for (const block of blocks)
+  for (const block of blocks) {
     for (const name of compiler.captures.get(block) ?? []) names.add(name);
+    // (a block that stores into a variable whose first value decides shares that first value as well)
+    for (const [store, { declaration }] of compiler.coreChecks.firstChecks ?? [])
+      if (
+        names.has(declaration.name.name) &&
+        store.span.start.offset >= block.span.start.offset &&
+        store.span.end.offset <= block.span.end.offset
+      )
+        names.add(firstName(declaration.name.name));
+  }
   return [...names];
 }

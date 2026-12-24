@@ -22,7 +22,6 @@ import {
 } from "../../../src/type-inference/core/indexes/nesting.js";
 import { kindLevel } from "../../../src/type-inference/core/indexes/nesting/levels.js";
 import {
-  clockResult,
   conversionCategory,
   declaredElement,
   declaredMethod,
@@ -31,7 +30,6 @@ import {
   dictList,
   kindElement,
   measuresLength,
-  memberResult,
   methodCategory,
   selectsElement,
 } from "../../../src/type-inference/core/method-categories.js";
@@ -350,7 +348,7 @@ test("a property stored into one of two places that copy each other both ways is
     program,
     new DefinitionIndex(program),
     // (#1072 R26: captures nothing)
-    Retained.closure("NestingIndex.live", () => true),
+    Retained.closure("NestingIndex.kept", () => true),
     // (#1072 R26: captures the indexed program)
     Retained.closure("NestingIndex.operands", (value: PlaceId) => operandsOf(program, value)),
   );
@@ -416,8 +414,7 @@ test("no built-in's declared result holds declared elements but the range operat
     ...VALUE_KIND_NAMES.flatMap((kind) =>
       properties.flatMap((name) => declaredProperty(kind, name) ?? []),
     ),
-    ...properties.flatMap((name) => memberResult(name) ?? []),
-    ...Object.keys(CLOCK_CONTRACTS).flatMap((name) => clockResult(name) ?? []),
+    ...Object.values(CLOCK_CONTRACTS).map(({ result }) => result),
     ...Object.keys(CONVERSIONS).flatMap((name) => {
       const conversion = conversionCategory(name);
       return conversion?.kind === "converts" ? [conversion.result] : [];
@@ -894,7 +891,7 @@ test("the nesting index charges its sort's comparisons before it sorts, where po
     program,
     new DefinitionIndex(program),
     // (#1072 R26: captures nothing)
-    Retained.closure("NestingIndex.live", () => true),
+    Retained.closure("NestingIndex.kept", () => true),
     // (#1072 R26: captures the indexed program)
     Retained.closure("NestingIndex.operands", (value: PlaceId) => operandsOf(program, value)),
   );

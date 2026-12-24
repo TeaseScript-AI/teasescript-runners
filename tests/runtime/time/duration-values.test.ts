@@ -120,8 +120,7 @@ test("mixing plain numbers with durations fails instead of guessing a unit", () 
     ],
   ] as const) {
     const source = `${declaration}\nsay "\${${expression}}"\nexit`;
-    // #6416: duration and number combinations currently give TSV043.
-    assert.deepEqual(diagnostics(source), ["TSV043"], source);
+    assert.deepEqual(diagnostics(source), [expression === "d * d" ? "TSV043" : "TSV035"], source);
     const dynamic = `${declaration.replace(/= (.*)$/, "= dynamic($1)")}\nsay "\${${expression}}"\nexit`;
     const { failure } = playValid(
       dynamic,
@@ -137,7 +136,7 @@ test("mixing plain numbers with durations fails instead of guessing a unit", () 
       ["TSV043"],
       declaration,
     );
-  // #6416: the same code applies with literal operands.
+  // The same code applies with literal operands.
   for (const source of [
     'say "${1 s + 1}"',
     "wait 1 + 2 ms",
@@ -145,7 +144,7 @@ test("mixing plain numbers with durations fails instead of guessing a unit", () 
     'say "${1 / 1 s}"',
     'say "${-1 + 1 s}"',
   ]) {
-    assert.deepEqual(diagnostics(source), ["TSV043"], source);
+    assert.deepEqual(diagnostics(source), ["TSV035"], source);
   }
   assert.equal(playValid("wait (1 + 2) ms\nexit").session.view().foregroundAction?.kind, "delay");
   assert.deepEqual(sayTexts('say "${2 * 1 s} ${1 s * 2} ${1 s / 2} ${-(1 s) * 2}"\nexit'), [

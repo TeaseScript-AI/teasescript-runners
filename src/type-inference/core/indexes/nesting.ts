@@ -141,14 +141,14 @@ export class NestingIndex {
   readonly #state = Retained.record("NestingIndex.state", { built: false });
 
   /**
-   * `live` says which of the pass's definitions take effect (A6); `operands` is the carrier table, given so that this
+   * `kept` says which of the pass's definitions take effect (A6); `operands` is the carrier table, given so that this
    * index does not depend on the contract the table reads. Both are fixed for the pass, so the index is the same
    * whenever its first query builds it.
    */
   public constructor(
     readonly program: AnalysisInput,
     readonly definitions: DefinitionIndex,
-    readonly live: (d: Definition) => boolean,
+    readonly kept: (d: Definition) => boolean,
     readonly operands: (value: PlaceId) => readonly Operand[],
   ) {
     Retained.owner(this, "NestingIndex", (index) => ({
@@ -168,7 +168,7 @@ export class NestingIndex {
       this.#cut.clear();
       this.#wildcard.clear();
       const fixed = new Map<PlaceId, number>();
-      const original = routesOf(program, this.definitions, this.live, this.operands, fixed);
+      const original = routesOf(program, this.definitions, this.kept, this.operands, fixed);
       const own = (place: PlaceId): number => {
         const written = writtenAt(program, place);
         return written !== null

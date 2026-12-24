@@ -6,6 +6,8 @@ import {
   type Reservations,
 } from "./admission/literals/reserve.js";
 import type { SliceIndex } from "./check-result/slice-index.js";
+import { judgedStores } from "./check-result/store-verdicts.js";
+import type { Judged } from "./moments/verdict.js";
 import { drive } from "./inherited/inherited.js";
 import type { Expression, PropertyAccessExpression } from "../../ast.js";
 import type { HandleKind } from "../../handle-members.js";
@@ -33,6 +35,7 @@ import { Consumers, sameStores } from "./consumers.js";
 import { outsideParts } from "./consumers/reports/origins.js";
 import { keyLabel } from "./consumers/names.js";
 import type { Waiver } from "./consumers/stores/stepped-copies.js";
+import { nullAtOperand } from "./consumers/reports/warnings.js";
 import { hostFunctions, outsideSyntax } from "./slice-syntax.js";
 import { propertyNames, type PropertyNamesTask } from "./property-names.js";
 import { Admission } from "./admission.js";
@@ -197,8 +200,8 @@ function createPass(
   const lists = new DefinitionLists(
     definitions,
     // (#1072 R26: captures `rejected`, the pass's own, never written after it is given)
-    Retained.closure("DefinitionLists.live", (d: Definition) => !rejected.has(d.uid)),
-    // (#1072 R26: as `live`)
+    Retained.closure("DefinitionLists.kept", (d: Definition) => !rejected.has(d.uid)),
+    // (#1072 R26: as `kept`)
     Retained.closure(
       "DefinitionLists.joined",
       (operand: PlaceId) => !rejected.has(joinedOperand(operand)),
@@ -225,7 +228,7 @@ function createPass(
       input,
       definitions,
       // (#1072 R26: captures `rejected`, the pass's own, never written after it is given)
-      Retained.closure("NestingIndex.live", (d: Definition) => !rejected.has(d.uid)),
+      Retained.closure("NestingIndex.kept", (d: Definition) => !rejected.has(d.uid)),
       // (#1072 R26: captures the pass's view of the indexed program)
       Retained.closure("NestingIndex.operands", (value: PlaceId) => operandsOf(input, value)),
     ),
@@ -263,8 +266,8 @@ function environmentPass(
     root.definitions,
     // (#1072 R26: captures the root's own and the binding, never written after they are given)
     Retained.closure(
-      "DefinitionLists.live",
-      (d: Definition) => root.lists.live(d) && !binding.replaces(d),
+      "DefinitionLists.kept",
+      (d: Definition) => root.lists.kept(d) && !binding.replaces(d),
     ),
     root.lists.joined,
   );
@@ -701,6 +704,8 @@ export interface Answers {
   handleStore(node: FlowNode): HandleStoreSubject | null;
   /** The handle kind the store at a node reaches, where its receiver holds handles alone (`handleStoreOf`), else `null`. */
   handleKind(node: FlowNode): HandleKind | null;
+  /** The verdict on every store (`moments/verdict.ts`); what it calls wrong the answers leave out. */
+  judged(): readonly Judged[];
   /** Where the store at a node lands its value: `storedPlace`'s place at its definition's destination (`destinationOf`). */
   storedDestination(
     node: FlowNode,
@@ -722,6 +727,16 @@ export interface Answers {
   applied(node: FlowNode): boolean;
   /** The binding a read at `node` reads, or `null` where it is no read of one. */
   bindingAt(node: FlowNode): PlaceId | null;
+  /**
+   * What a possible `null` (`item`) owes at `node`, an operand of kinds `domain` that the run checks itself, beside the
+   * items that fit there: the error or warning any consumer's `null` gets (`nullAtOperand`); `null` for no value's node.
+   */
+  nullAtOperand(
+    node: FlowNode,
+    item: Item,
+    domain: readonly ItemTag[],
+    fits: readonly Item[],
+  ): CoreDiagnostic | null;
   /**
    * #2768: the function whose body holds `node`, where it has one live call site, answered in one and the same
    * environment wherever it runs (`Environments.reached`); a read there of a value other than its own parameters' is
@@ -748,13 +763,10 @@ export interface Answers {
   writtenUnionAt(node: FlowNode): readonly Item[] | null;
   /** The pass's indexed program: the per-call admission (`composeDirect`) reads its calls, places and records. */
   program(): CoreProgram;
+  /** The definitions of the pass, whose stores the verdict goes through (`moments/verdict.ts`). */
+  definitions(): DefinitionIndex;
   /** Whether a function's known returns must agree, whatever a call passes (`FunctionSummaries`). */
   returnsMustAgree(fn: FunctionId): boolean;
-  /**
-   * Whether the code at `site` cannot run by ADR 0021 rule 1.11 (`CoreProgram.mayRun`), by its expression's node, else
-   * its statement's; `false` where the graph has no node for it.
-   */
-  cannotRunAt(site: SourceSite): boolean;
   /**
    * The place the analysis's definition of an argument, a parameter's default or a returned value (`how`: `argument`,
    * `parameter default`, `return`; `dead argument`, a dead call's argument for a written parameter) stores the value
@@ -919,12 +931,12 @@ function analysedCore(
   if (ownershipWork > 0) program.work.record("ownershipAttempt", ownershipWork);
   if (
     request.callMode?.kind === "retryWithoutEnvironments" &&
-    (ownershipWork === 0 || request.withoutOutsideParts === undefined)
+    (ownershipWork === 0 || request.later === undefined)
   )
     program.work.record("environmentAttempt", request.callMode.previousWork);
-  // Only the first dispatch carries the other route. Retries already include it in their sum.
-  else if (request.withoutOutsideParts !== undefined && dispatches?.size === 0)
-    program.work.record("outsidePartsAttempt", request.withoutOutsideParts);
+  // Only the first dispatch carries the earlier analyses. Retries already include them in their sum.
+  else if (request.later !== undefined && dispatches?.size === 0)
+    program.work.record("earlierAnalyses", request.later.earlierWork);
   dispatches?.set(program.work, program.work.whole);
   let analysed: { readonly pass: CorePass; readonly consumers: Consumers } | null = null;
   let rejected: ReadonlyMap<number, ReadonlySet<Key>> = new Map();
@@ -985,7 +997,10 @@ function analysedCore(
       // (the targets the pass's admission gives, and whether it confirms the table, asked before its walk: new targets
       // start the passes again; a table it does not confirm ends them)
       const asked: { next: StoreTargets | null; base: boolean } = { next: null, base: false };
-      const consumers = new Consumers(pass, rejected, cycling, last, (admission, decide) => {
+      const ownTargets = (
+        admission: Admission,
+        decide: (root: PlaceId, path: readonly string[]) => void,
+      ): boolean => {
         if (table !== null && !confirmed(table, admission, decide, program.work)) {
           asked.base = true;
           return false;
@@ -996,7 +1011,14 @@ function analysedCore(
         if (used.has(targetsText(next))) return true;
         asked.next = next;
         return false;
-      });
+      };
+      const consumers = new Consumers(pass, rejected, cycling, last, ownTargets, (handles) =>
+        program.regional
+          ? []
+          : judgedStores(program, pass.definitions, handles, (fn) =>
+              pass.summaries.returnsMustAgree(fn),
+            ),
+      );
       analysed = { pass, consumers };
       consumers.check();
       if (asked.base) throw new SpeculativeRefusal(program.work.whole);
@@ -1190,6 +1212,13 @@ function demandWork(pass: CorePass, key: string): Work<readonly Item[]> {
     case "vdn": {
       const node = parts[1] === "-" ? null : (program.flow.nodes[Number(parts[1])] ?? null);
       return values.onlyNull(Number(parts[0]), node);
+    }
+    case "lih": {
+      const facts = [...pass.definitions.loopAdds.values()]
+        .flat()
+        .find((d) => d.loop?.loop.head.id === Number(parts[1]))?.loop;
+      if (facts === undefined) throw new Error(`No loop is written '${key}'.`);
+      return values.heldBy(facts, parts[0] === "contract" ? "contract" : "exact");
     }
     case "lp": {
       // (`Contract.gathered`: its kind, literal, range, node, flags, path and rest)
@@ -1655,6 +1684,25 @@ class CoreAnswers implements Answers {
     return value === null ? null : (this.#pass.program.occurrenceOf.get(value) ?? null);
   }
 
+  public nullAtOperand(
+    node: FlowNode,
+    item: Item,
+    domain: readonly ItemTag[],
+    fits: readonly Item[],
+  ): CoreDiagnostic | null {
+    const value = this.#valueOf(node);
+    const site = value === null ? null : (this.#pass.program.ownPlaces[value]?.site ?? null);
+    if (site === null) return null;
+    const own = this.at(node)?.items ?? [];
+    // (a read of outside data holds its written type's `null` as part of its unknown, ADR 0021 rule 1.7)
+    const arriving =
+      own.find(({ tag }) => tag === "null") ??
+      own.find(({ tag, reasons }) => tag === "unknown" && (reasons & REASON.external) !== 0);
+    return this.#consumers.withFacts(
+      nullAtOperand(this.#consumers, site, item, arriving, domain, fits),
+    );
+  }
+
   public oneEnvironment(node: FlowNode): number | null {
     const callable = this.#pass.program.callableAt(node);
     if (callable?.kind !== "function") return null;
@@ -1702,11 +1750,6 @@ class CoreAnswers implements Answers {
     return this.#program;
   }
 
-  public cannotRunAt(site: SourceSite): boolean {
-    const node = this.graph.expressionAt(site) ?? this.graph.statementAt(site);
-    return node !== undefined && !this.#program.mayRun(node);
-  }
-
   /** The store a statement makes, by its node: its own store definition there (`statementStores`). */
   public storedPlace(
     node: FlowNode,
@@ -1732,6 +1775,14 @@ class CoreAnswers implements Answers {
 
   public handleKind(node: FlowNode): HandleKind | null {
     return this.#consumers.handleKinds.get(node) ?? null;
+  }
+
+  public judged(): readonly Judged[] {
+    return this.#consumers.judged;
+  }
+
+  public definitions(): DefinitionIndex {
+    return this.#pass.definitions;
   }
 
   public transferPlace(
@@ -1762,7 +1813,7 @@ class CoreAnswers implements Answers {
 
   #storeAt(node: FlowNode): Definition | null {
     const { definitions, lists } = this.#pass;
-    this.#stores ??= statementStores(definitions.storeDefs, (d) => lists.live(d));
+    this.#stores ??= statementStores(definitions.storeDefs, (d) => lists.kept(d));
     return this.#stores.get(node) ?? null;
   }
 
@@ -1950,7 +2001,7 @@ class CoreAnswers implements Answers {
   public between(from: FlowNode, to: FlowNode): Corridor | null {
     if (!this.dominators.dominates(from, to)) return null;
     this.#corridors ??= corridorScratch(this.work);
-    return liveCorridor(this.graph, this.dominators, this.work, this.#corridors, from, to);
+    return liveCorridor(this.#program, this.work, this.#corridors, from, to);
   }
 
   public literalCell(node: FlowNode, path: readonly string[]): CellAnswer {

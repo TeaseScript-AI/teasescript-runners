@@ -60,8 +60,8 @@ test("general expression continuations parse valid and malformed nesting on a co
         assert.deepEqual(rejected.program.statements.map((s) => s.kind), ['letStatement', 'exitStatement'], name);
         continue;
       }
-      // Only the root diagnostic is fixed: the physical newline inside the
-      // innermost string, the closer or index of a set, call, or index left open,
+      // Only the root diagnostic is fixed: the innermost interpolation, which
+      // ends at its line, the closer or index of a set, call, or index left open,
       // which ends before the statement on the next line, or else the missing
       // value before 'exit'. Secondary unwinding may improve but must stay
       // structured, source-associated and deterministic.
@@ -69,7 +69,7 @@ test("general expression continuations parse valid and malformed nesting on a co
       const newline = malformed.indexOf('\\n');
       const exit = malformed.lastIndexOf('exit');
       const root = {
-        interpolation: ['TSL008', newline, newline + 1],
+        interpolation: ['TSL005', newline - 2, newline],
         sets: ['TSP017', newline, newline],
         calls: ['TSP017', newline, newline],
         index: ['TSP012', newline, newline],

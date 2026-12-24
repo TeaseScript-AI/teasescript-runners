@@ -32,6 +32,7 @@ import type { SourceSite, PlaceId } from "../../graph.js";
 import { type Answers, coreResult, outsidePart } from "../answers.js";
 import { BudgetExhausted } from "../budget.js";
 import { knownDurationErrors } from "./known-durations.js";
+import { unsearchableRegexErrors } from "./known-regexes.js";
 import { messageReceived } from "./message-text.js";
 import { speakerFlowInput } from "./speaker-flow-input.js";
 import {
@@ -74,16 +75,14 @@ import {
   statementPlace,
   unwrap,
 } from "./slice-index.js";
-import type { RunChecked } from "../slice-syntax.js";
-import type { LiftedAdds } from "./insertions.js";
 import type { WrittenValue } from "./argument-values.js";
 import { knownArgumentErrors } from "./known-arguments.js";
 import { choiceButtonErrors } from "./choice-buttons.js";
 import { ownHandlesRefused } from "./own-handles.js";
 import { runtimeChecks, settledOwed } from "./runtime-plan.js";
-import { literalCellChecks } from "./literal-cell-checks.js";
-import { literalCellRule, wholeRead } from "./literal-cell-rule.js";
-import { provesAtLeastAsStrict } from "./kept-checks.js";
+import type { LiteralCells } from "./literal-cell-checks.js";
+import { type literalCellRule, wholeRead } from "./literal-cell-rule.js";
+import { storeVerdicts } from "./store-verdicts.js";
 import { analysisRefusal } from "../stop-diagnostics.js";
 import { changedCopies } from "./changed-copies.js";
 import { constantWrites } from "./constant-writes.js";
@@ -145,7 +144,8 @@ function positionAt(source: MessageSource, file: number, offset: number): Source
 /**
  * What the compiler consumes of the analysis of a program inside the slice. Each of its own refusals goes to `refuse`,
  * which throws or goes on (`meet` in `outcomeOf`); a literal cell's region goes to `late`, met after every other gate.
- * `heard` hears each published diagnostic, with the core's it renders and their source (#5691).
+ * `heard` hears each published diagnostic, with the core's it renders and their source (#5691), those the screen made
+ * in place of its refusals (`nullOperands`) among them.
  */
 export function coreCheckResult(
   answers: Answers,
@@ -160,42 +160,27 @@ export function coreCheckResult(
     diagnostic: CheckedDiagnostic,
     source: MessageSource,
   ) => void = () => {},
-  lifted: LiftedAdds = new Map(),
-  warn: (outside: RunChecked) => void = () => {},
+  nullOperands: readonly CoreDiagnostic[] = [],
 ): TypeCheckResult {
   const diagnostics: Diagnostic[][] = request.files.map(() => []);
-  const { checks, core, places, waived } = runtimeChecks(
+  const { checks, core, places } = runtimeChecks(
     answers,
     index,
     request,
     (diagnostics) => reportedDiagnostics(answers, diagnostics),
     refuse,
-    lifted,
-    warn,
   );
   const expected = lookup(core.expected);
   const known = knownValues(answers, index, expected);
   const reserved = reservedCells(answers, index);
-  const cells = literalCellChecks(
-    answers,
-    index,
-    checks,
-    core.fallbackChecks,
-    known,
-    core.addChecks ?? new Map(),
-    reserved,
-  );
-  const rule = literalCellRule(
-    answers,
-    index,
-    request.options.written,
-    cells.checks,
-    (store, type) => {
-      const check = checks.get(store);
-      return check !== undefined && provesAtLeastAsStrict(check.type, type);
-    },
-    reserved,
-  );
+  const cells: LiteralCells = { checks: new Map(), refused: [] };
+  const rule: ReturnType<typeof literalCellRule> = { checks: new Map(), warnings: [] };
+  if (!answers.program().regional) {
+    const { cellChecks } = storeVerdicts(answers, index);
+    for (const cell of reserved.keys())
+      if (!cellChecks.has(unwrap(cell)))
+        refuse(new OutsideContract(cell, "a read that rests on a check of a cell that no store owes"));
+  }
   // (on known values of its own, so the known-value work its walk spends is not the checks')
   const own = knownValuesOf(answers, index, expected);
   for (const refused of knownAmountsRefused(index, own, request))
@@ -331,15 +316,15 @@ export function coreCheckResult(
     uses,
     knownArguments,
     ruleWarnings,
+    nullOperands,
   );
   const ways = {
     ...publishedWays(answers, index, initializerOf(answers, index), known, fallbacks),
     cannotRun: cannotRunWays(answers, index),
   };
   const unreachableExit = unreachableNoValue(answers, index, ways);
-  // (a selection's empty-check is the read's own check when it runs, which the route publishes no warning for; a
-  // waived warning goes with its path's check, #4024)
-  const left = new Set<CheckedDiagnostic>(waived);
+  // (a selection's empty-check is the read's own check when it runs, which the route publishes no warning for)
+  const left = new Set<CheckedDiagnostic>();
   const elsewhere = new Set<string>();
   // (only a reported store's warning stands for a value's: one in code that never runs is not shown, #4551)
   const storeWarnings = result.diagnostics.filter(
@@ -400,6 +385,7 @@ export function coreCheckResult(
     published,
     (base) => answers.keptName(base),
     (units) => answers.messageWork(units),
+    request.files.map((file) => file.path),
   );
   const shown = new Set(reportedDiagnostics(answers, published));
   // A literal may store several outside values at one site. For each writer, the value's own
@@ -922,6 +908,8 @@ function checkedOf(
   knownArguments: ReturnType<typeof knownArgumentErrors>,
   /** The warnings of the plan's literal-cell checks (`literalCellRule`), which `checkedResult`, without a plan, lacks. */
   cellWarnings: readonly StaticDiagnostic[],
+  /** Those the screen made in place of its refusals (`nullOperands`, slice-answers.ts). */
+  nullOperands: readonly CoreDiagnostic[] = [],
 ): CoreResult {
   const own = [
     ...storage,
@@ -933,6 +921,7 @@ function checkedOf(
     ...emptyPicks(index, options),
     ...knownOverflowErrors(answers, index),
     ...choiceButtonErrors(answers, index),
+    ...nullOperands,
   ];
   // (each in the analysis's site order, before the first diagnostic of a later site: a record's lists are in source
   // order; the duration check after the others, whose known values it leaves as they were)
@@ -947,6 +936,7 @@ function checkedOf(
   const found = [
     ...statics.filter((d) => d.class !== "compile-error" || !argued.has(at(d.site))),
     ...durations,
+    ...unsearchableRegexErrors(index),
     ...own,
     ...knownArguments.errors,
   ].sort((a, b) => siteOrder(a.site, b.site));
@@ -954,7 +944,9 @@ function checkedOf(
   // result, #5796, is one problem with one diagnostic: the analysis's own warning of the operation at that site goes)
   const decided = new Set(
     [
-      ...found.filter((d) => d.rule.rule === "calendar-offset" || d.code === "TSV050"),
+      ...found.filter(
+        (d) => ("rule" in d && d.rule.rule === "calendar-offset") || d.code === "TSV050",
+      ),
       ...durations,
     ].map((d) => at(d.site)),
   );
@@ -1067,9 +1059,10 @@ function staticDiagnostics(
   known: (expression: Expression) => KnownValue | undefined,
   fallbacks: FallbackUses,
 ): StaticDiagnostic[] {
-  const sited = new Set<string>();
+  // (every one, a warning or a selection's note that is never published, `readChecksItself`, included)
+  const analysisSites = new Set<string>();
   for (const diagnostic of answers.diagnostics)
-    sited.add(`${diagnostic.site.file}:${diagnostic.site.start}:${diagnostic.site.end}`);
+    analysisSites.add(`${diagnostic.site.file}:${diagnostic.site.start}:${diagnostic.site.end}`);
   const found: StaticDiagnostic[] = [];
   const report = (
     at: Expression | Statement,
@@ -1081,7 +1074,7 @@ function staticDiagnostics(
   for (const statement of index.statements)
     if (statement.kind === "repeatStatement") {
       const count = unwrap(statement.count);
-      if (sited.has(siteKey(index.fileOf(statement), count.span))) continue;
+      if (analysisSites.has(siteKey(index.fileOf(statement), count.span))) continue;
       const value = known(statement.count);
       if (typeof value === "number" && !isRepeatCount(value))
         report(statement.count, { rule: "repeat-count", value });
@@ -1102,7 +1095,7 @@ function staticDiagnostics(
       if (
         typeof value === "number" &&
         value < 0 &&
-        !sited.has(siteKey(index.fileOf(position), unwrap(position).span))
+        !analysisSites.has(siteKey(index.fileOf(position), unwrap(position).span))
       )
         report(position, {
           rule: "negative-index",
@@ -1112,7 +1105,7 @@ function staticDiagnostics(
     }
     // (an argument the analysis found a problem with is not read: its own diagnostic stands)
     const diagnosed = (argument: Expression): boolean =>
-      sited.has(siteKey(index.fileOf(argument), unwrap(argument).span));
+      analysisSites.has(siteKey(index.fileOf(argument), unwrap(argument).span));
     for (const found of knownTextArguments(answers, index, call, known, diagnosed))
       report(found.at, { rule: "text-argument", message: found.message });
   }
