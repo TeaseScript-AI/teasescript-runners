@@ -14,7 +14,7 @@ import type { Inputs } from "./model.js";
 import { inputsAt, scanAt, scanNullable } from "./scan.js";
 
 /**
- * The text or truth-value kind every store of outside data into a root with two live stores or more is checked against,
+ * The text or truth-value kind every store of outside data into a root with two kept stores or more is checked against,
  * where a read of the root takes it (`Values.#receivingItems`), with whether `null` is part of it; `null` where none is
  * proved (docs/specifications/type-inference-accepted-record/contract.md#r4-487).
  */
@@ -46,7 +46,7 @@ const COVERED: ReadonlySet<string> = new Set<StoreKind>([
   "property",
 ]);
 
-/** A key's checked read as one pass-local demand (`a6`), asked by a read of a root with two live stores or more. */
+/** A key's checked read as one pass-local demand (`a6`), asked by a read of a root with two kept stores or more. */
 export function checkedReadProof(
   admission: Admission,
   key: CanonicalKey,
@@ -125,7 +125,7 @@ function* checkedRead(
   work.charge("checks", inputs.direct.length + inputs.prefixes.length);
   for (const { d, at } of inputs.direct) {
     const rest = stepsArray(at);
-    if (!admission.pass.lists.live(d)) continue;
+    if (!admission.pass.lists.kept(d)) continue;
     if (!outside(yield* exact.defVal(d, rest))) continue;
     if (!covered(d, rest.length === 0)) return no;
     if (rest.length > 0) above.push(d);

@@ -1,9 +1,9 @@
 import type { Expression, PropertyAccessExpression } from "../../ast.js";
 import type { Constraint, PlaceId, SourceSite } from "../graph.js";
 import type { Consumers } from "./consumers.js";
-import { operatorOf } from "./contract/operations.js";
+import { operatorOf } from "./operation-rows/gives.js";
 import { type Key, keptKey, keyOf } from "./definitions.js";
-import type { FlowNode } from "./flow-graph.js";
+import type { FlowNode, NamingNode } from "./flow-graph.js";
 import { OPERATOR_ROWS } from "./operator-table.js";
 import { type CoreProgram, type Projection, siteKey, targetPath } from "./program.js";
 import type { ResolvedStep } from "./projection-steps.js";
@@ -399,6 +399,7 @@ export class OwnedInput implements AnalysisInput {
   readonly dom: AnalysisInput["dom"];
   readonly work: AnalysisInput["work"];
   readonly outsideParts: AnalysisInput["outsideParts"];
+  readonly nullParts: AnalysisInput["nullParts"];
   readonly scope: AnalysisInput["scope"];
   readonly identity: AnalysisInput["identity"];
   readonly ownPlaces: AnalysisInput["ownPlaces"];
@@ -431,6 +432,7 @@ export class OwnedInput implements AnalysisInput {
     this.dom = root.dom;
     this.work = root.work;
     this.outsideParts = root.outsideParts;
+    this.nullParts = root.nullParts;
     this.scope = root.scope;
     this.identity = root.identity;
     this.ownPlaces = root.ownPlaces;
@@ -506,7 +508,7 @@ export class OwnedInput implements AnalysisInput {
     return this.root.singleBinding(fn);
   }
 
-  public exprAt(site: SourceSite): FlowNode | null {
+  public exprAt(site: SourceSite): NamingNode | null {
     return this.root.exprAt(site);
   }
 
@@ -516,6 +518,10 @@ export class OwnedInput implements AnalysisInput {
 
   public readAt(site: SourceSite): FlowNode | null {
     return this.root.readAt(site);
+  }
+
+  public nameNode(read: PlaceId): NamingNode | null {
+    return this.root.nameNode(read);
   }
 
   public effectNode(site: SourceSite): FlowNode | null {
@@ -548,6 +554,10 @@ export class OwnedInput implements AnalysisInput {
 
   public live(node: FlowNode): boolean {
     return this.root.live(node);
+  }
+
+  public liveWay(before: FlowNode, node: FlowNode): boolean {
+    return this.root.liveWay(before, node);
   }
 
   public position(node: FlowNode): number {

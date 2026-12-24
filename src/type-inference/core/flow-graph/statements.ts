@@ -48,7 +48,7 @@ export function* blockTask(
       if (statement.kind === "labelStatement") {
         // A label after code that does not go on is reached only by a `goto`; until then it is dead code.
         const label = yield* compileChild(statementTask(builder, statement, context, null));
-        builder.link(lastLive, label, true);
+        builder.link(lastLive, label, "cannot-run");
         current = label;
         deadCursor = null;
         continue;
@@ -57,7 +57,7 @@ export function* blockTask(
       const next: FlowNode | null = yield* compileChild(
         statementTask(builder, statement, context, deadCursor),
       );
-      if (deadCursor === null) builder.joinDead(first, lastLive);
+      if (deadCursor === null) builder.joinDead(first, lastLive, "cannot-run");
       deadCursor = next;
       continue;
     }
@@ -137,10 +137,14 @@ function* statementTask(
             span: statement.target.span,
             operand: unwrap(statement.target.index),
           });
-        for (const part of expressionChildren(statement.target))
+        let receiver: FlowNode | null = null;
+        for (const part of expressionChildren(statement.target)) {
           cursor = yield* compileChild(expressionTask(builder, part, context, cursor));
+          receiver ??= cursor;
+        }
         prepared = builder.own("target-prepared", context, statement.target.span);
         builder.link(cursor, prepared);
+        builder.pathGoesOn(receiver, prepared, true);
         cursor = prepared;
       }
       cursor = yield* compileChild(expressionTask(builder, statement.value, context, cursor));

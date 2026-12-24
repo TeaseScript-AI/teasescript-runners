@@ -121,6 +121,6 @@ test("what the language reads as a duration, an argument or an object keeps its 
   ];
   for (const source of scripts) assert.deepEqual(errorsOf(`${source}\nexit`), [], source);
   assert.deepEqual(errorsOf('timer { "a": 1 }\nexit'), [
-    "TSP004 1:9 Expected an object property name.",
+    `TSP004 1:9 The names in an object stand without quotes, as in '{ size: 1 }'. A dict takes names in quotes, as in 'dict{ "tea": 2 }'.`,
   ]);
 });

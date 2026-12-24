@@ -11,17 +11,9 @@ import { error } from "../reports/diagnostics.js";
 import { defaultNull } from "./fallbacks.js";
 import { hasProperty, unsettledItem } from "../kinds.js";
 import type { Offending } from "../model.js";
-import {
-  keyLabel,
-  kindsOf,
-  ownSpan,
-  quietKinds,
-  receiverKinds,
-  shownLabel,
-  unlistedObject,
-} from "../names.js";
+import { keyLabel, kindsOf, ownSpan, quietKinds, shownLabel, unlistedObject } from "../names.js";
 import { consume } from "./operands.js";
-import { memberChecks } from "./receivers.js";
+import { kindsAtBothMoments, memberChecks } from "./receivers.js";
 import { obligation, propertiesOf, warning } from "../reports/warnings.js";
 
 // A projection's consumers: a `for` loop's iterable, an element selection, a member access.
@@ -90,7 +82,9 @@ export function projection(walk: Consumers, c: ProjectView, node: FlowNode): voi
       return;
     }
   }
-  const owners = receiverKinds(walk, c.owner, node);
+  const takes = (tag: ItemTag): boolean =>
+    tag === "object" ? !indexStep : hasProperty(tag, property);
+  const owners = kindsAtBothMoments(walk, c.owner, node, takes);
   const label = shownLabel(walk, keyLabel(walk, c.owner));
   if (
     step.op === "selection" &&
@@ -152,8 +146,6 @@ export function projection(walk: Consumers, c: ProjectView, node: FlowNode): voi
         : null);
     if (open !== undefined && open !== null) extra.push([open, `has .${property} before the read`]);
   }
-  const takes = (tag: ItemTag): boolean =>
-    tag === "object" ? !indexStep : hasProperty(tag, property);
   // (a list's `join` read: its elements' type, every value they may take, at its `element` step, which decides whether
   // the fix's call is valid; its current contents may be empty)
   const elements =

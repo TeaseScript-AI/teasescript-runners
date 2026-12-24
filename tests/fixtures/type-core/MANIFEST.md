@@ -649,3 +649,10 @@ They are `cp9-cells/F19/computed-key`, `cp9-cells/C9/external-ingress`, `cp9-cel
 `cp9-cells/provenance/external-opaque-merge` (three stores) and
 `cp9-cells/r7-bugs/numeric/{scalar-inferred,field-integer-first,field-number-first,list-integer-first,list-number-first}`.
 Only the `against` of these checks changed.
+
+## A store lands where its path leads after the right side (#8091)
+
+The #8091 builder (Opus) edited 1 record of `cells.jsonl` by script to the core's record, by V30 §5 ("applied where the
+path leads after the right side and the arguments have run"): in `cp9-cells/F4/prepared-property`, `box.n = replace()`
+stores 1.5 in the object `replace` made, so every run stops at `repeat box.n`, and the use is V30 §13's compile error
+instead of a warning with a check.

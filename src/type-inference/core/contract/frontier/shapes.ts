@@ -328,7 +328,7 @@ export function innerBelow(
 
 /**
  * #2005: whether the node whose rules run witnesses a record where a mark accepts past its holder's root: a literal
- * holding an object, or a key whose first store is a live whole copy of an object.
+ * holding an object, or a key whose first store is a kept whole copy of an object.
  */
 export function immediateSafe(frontier: Frontier): boolean {
   const id = frontier.ruleNode;
@@ -342,7 +342,7 @@ export function immediateSafe(frontier: Frontier): boolean {
     first !== undefined &&
     first.kind === "whole" &&
     first.value !== undefined &&
-    lists.live(first) &&
+    lists.kept(first) &&
     program.hasOf.get(first.value)?.[0]?.type.kind === "object"
   );
 }

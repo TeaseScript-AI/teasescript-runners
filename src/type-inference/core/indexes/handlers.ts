@@ -23,7 +23,8 @@ interface Registrations {
   first: number;
 }
 
-const offsetOf = (node: FlowNode): number => node.span?.start.offset ?? -1;
+/** Where a node completes: a call, a path and a registration stand in the order they end (V30 §5). */
+const offsetOf = (node: FlowNode): number => node.span?.end.offset ?? -1;
 
 export class HandlerIndex {
   /** The keys with a live definition in block code. */
@@ -137,8 +138,9 @@ export class HandlerIndex {
 
   /**
    * Whether a block may have been registered before `node` runs: its callable may run after a registration, has a
-   * label (a file) or is block code, a loop around the node holds a registration, or a registration event lies
-   * earlier in the callable's text.
+   * label (a file) or is block code, `node` is a block's own code, a loop around the node holds a registration, or a
+   * registration event is complete at the node: a store's right side that sets a timer ends where the store does. Only a
+   * call about to enter its callee does not count what that callee registers.
    */
   public afterSomeCreation(node: FlowNode): boolean {
     const callable = this.program.flow.callableOf(node.region);
@@ -151,6 +153,8 @@ export class HandlerIndex {
     )
       return true;
     if (node.loops.some((loop) => facts.loops.has(loop))) return true;
-    return facts.first < offsetOf(node);
+    if (this.program.handlerOf(node) !== null) return true;
+    const at = offsetOf(node);
+    return node.kind === "call-in" ? facts.first < at : facts.first <= at;
   }
 }

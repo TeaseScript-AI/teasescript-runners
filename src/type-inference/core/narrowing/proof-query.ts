@@ -2,7 +2,7 @@ import type { Statement } from "../../../ast.js";
 import type { CorePass } from "../answers.js";
 import type { WorkLedger } from "../budget.js";
 import { each, some } from "../charged-iteration.js";
-import type { FlowNode } from "../flow-graph.js";
+import type { FlowNode, NamingNode } from "../flow-graph.js";
 import type { ContextWord } from "../items.js";
 import type { Work } from "../solver.js";
 import { EVERY, tagBits, type Allowed } from "./kind-bits.js";
@@ -54,7 +54,7 @@ const NO_PART: ProofParts = { kind: "none" };
  */
 export function* provedThrough(
   pass: CorePass,
-  read: FlowNode,
+  read: NamingNode,
   rest: readonly string[],
   number: boolean,
 ): Work<Allowed | null> {
@@ -66,7 +66,7 @@ export function* provedThrough(
 /** `provedThrough` with the status of its answer (`ProofParts`): `unread` where it cannot read the path. */
 export function* provedThroughParts(
   pass: CorePass,
-  read: FlowNode,
+  read: NamingNode,
   rest: readonly string[],
   number: boolean,
 ): Work<ProofParts> {
@@ -81,7 +81,8 @@ export function* provedThroughParts(
     return UNREAD;
   for (const key of each(program.work, "eventSteps", selectionStoreKeys(path, program.work)))
     if (lists.eventList(key).length > 0) return UNREAD;
-  const store = yield* guards.narrowings(pass).events.reachingStore(path, read);
+  const at = program.flow.usedAt(read);
+  const store = yield* guards.narrowings(pass).events.reachingStore(path, at);
   if (store === null || store.word !== null) return NO_PART;
   const d = store.def;
   // (a place a `number` decides keeps it: an assignment never narrows a `number` to `integer`, V30 §13. Only a `let`
@@ -128,7 +129,7 @@ export function* provedThroughParts(
  */
 export function* provedAllowed(
   pass: CorePass,
-  read: FlowNode,
+  read: NamingNode,
   rest: readonly string[],
 ): Work<Allowed | null> {
   pass.program.work.charge("eventSteps");
@@ -138,14 +139,14 @@ export function* provedAllowed(
 
 /**
  * #5107: `provedAllowed` with the status of its parts: `unread` where it cannot read the path, `none` where no part
- * holds, else their conjoined mask. The parts are those at `read`, each checked where it must hold, `at`: a typed
- * call's default reads its call's snapshot (`validity`, #7239).
+ * holds, else their conjoined mask. The parts are those at `read`, the node naming the read, each checked where it must
+ * hold, `at`: where the read is used, or for a typed call's default its call's snapshot (`validity`, #7239).
  */
 export function* provedParts(
   pass: CorePass,
-  read: FlowNode,
+  read: NamingNode,
   rest: readonly string[],
-  at: FlowNode = read,
+  at: FlowNode = pass.program.flow.usedAt(read),
 ): Work<ProofParts> {
   pass.program.work.charge("eventSteps");
   const { program, guards, lists } = pass;
@@ -164,7 +165,7 @@ export function* provedParts(
 /** The parts of a read's proof that hold at `at` (`provedParts`), and with `lost` those that may (`mayHold`). */
 function* heldParts(
   pass: CorePass,
-  read: FlowNode,
+  read: NamingNode,
   rest: readonly string[],
   at: FlowNode,
   lost: boolean,
@@ -205,10 +206,10 @@ function mayHold(g: Narrowing, word: ContextWord, work: WorkLedger): boolean {
  */
 export function* testedKinds(
   pass: CorePass,
-  read: FlowNode,
+  read: NamingNode,
   rest: readonly string[],
 ): Work<Allowed | null> {
   pass.program.work.charge("eventSteps");
-  const parts = yield* heldParts(pass, read, rest, read, true);
+  const parts = yield* heldParts(pass, read, rest, pass.program.flow.usedAt(read), true);
   return parts.kind === "held" ? parts.allowed : null;
 }

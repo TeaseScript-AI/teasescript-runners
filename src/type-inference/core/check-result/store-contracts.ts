@@ -16,9 +16,9 @@ import { typeFromAnnotation } from "../../../static-types/annotations.js";
 import { typePlan } from "../../../type-plans.js";
 import { isHandleKind, kindsWithProperty } from "../../../handle-members.js";
 import { lazyDefaultArgument } from "../../../lazy-defaults.js";
-import { type ValueKind, VALUE_KIND_NAMES } from "../../../values/value-kinds.js";
+import { familyOf, type ValueKind, VALUE_KIND_NAMES } from "../../../values/value-kinds.js";
 import type { PlaceId, TypeTerm } from "../../graph.js";
-import { type Answers, type ValueAnswer, type AdmittedType } from "../answers.js";
+import { type Answers, type ValueAnswer, type AdmittedType, type PlaceAnswer } from "../answers.js";
 import { joinSteps } from "../budget.js";
 import { onStack } from "../explicit-stack.js";
 import {
@@ -686,7 +686,14 @@ export class Contracts {
     const found = this.answers.valueAt(at.node, path);
     // below a written `object` the default's own answer: a `null` field stays open there too
     const decision = at.keeps
-      ? defaultKinds(path, false, false, true, at.call.kind !== "loadExpression")
+      ? defaultKinds(
+          this.answers.program(),
+          path,
+          false,
+          false,
+          true,
+          at.call.kind !== "loadExpression",
+        )
       : null;
     const answer =
       decision === null
@@ -704,17 +711,24 @@ export class Contracts {
     if (held.has("number")) held.delete("integer");
     // an unknown, or an empty collection's elements, is open; a known `null` is the `null` type
     if (held.has("unknown") || held.size === 0) {
-      if (path.length === 0) return null;
-      if (at.landing !== null) {
-        // (a level the place admits every kind at, an unrestricted part, V30 §13, types nothing)
-        const { admitted } = this.answers.place(at.landing.id, [...at.landing.path, ...path]);
-        if (admitted.by !== "undecided" && !admitted.kinds.includes("unknown"))
-          throw new OutsideContract(
-            at.call,
-            "an open part of a typed parse's or load's default that its destination types",
-          );
-      }
-      return ANY_VALUE;
+      // (such a call has no type, so what it gives is checked where it is used. Where a default's open field gave the
+      // value, that would stop a script the base plays, and the route takes the base's answer, #8305)
+      const open = this.answers.program().nullParts.wasMet() && answer.items.some(asOpenField);
+      if (path.length === 0 && !open) return null;
+      const part =
+        at.landing === null ? null : { id: at.landing.id, path: [...at.landing.path, ...path] };
+      const place = part === null ? null : this.answers.place(part.id, part.path);
+      if (
+        part === null || place === null
+          ? path.length === 0
+          : typesLevel(place.admitted) &&
+            !(this.#emptyPart(at.call, path) && this.#oneKindBelow(part, place, at.call))
+      )
+        throw new OutsideContract(
+          at.call,
+          "an open part of a typed parse's or load's default that its destination types",
+        );
+      return path.length === 0 ? null : ANY_VALUE;
     }
     if (pastValueDepth(path.length)) throw new OutsideContract(at.call, VALUE_DEPTH);
     const members: TypePlan[] = [];
@@ -775,6 +789,39 @@ export class Contracts {
         );
       } else members.push(kindPlan(tag));
     return unionOf(members);
+  }
+
+  /**
+   * Whether a typed call's default gives no value at `path`, as at an element of `[]`: it types nothing there (V30
+   * §13), so the call reads any value and the store it lands in checks it (V30 §12).
+   */
+  #emptyPart(call: Expression, path: readonly string[]): boolean {
+    const fallback = typedDefault(call) ?? null;
+    if (fallback === null) return false;
+    const { items } = this.answers.valueAt(nodeOf(this.answers, this.index, fallback), path);
+    return items.every((item) => item.tag === "empty");
+  }
+
+  /**
+   * Whether a place's type at a part (`own`, its answer there), and at each level below it, is written, or of one kind
+   * without the transfer mark (r4-458). Any other is joined from several stores or calls, wider than V30 §11 and §12
+   * give one of them, so a check against it would pass a wrong value (r4-561).
+   */
+  #oneKindBelow(part: Landing, own: PlaceAnswer, at: Expression): boolean {
+    const plan = this.#contract(part.id, part.path, at);
+    return (
+      plan !== null &&
+      levelsOf(plan).every((level) => {
+        const { admitted, contract } =
+          level.length === 0 ? own : this.answers.place(part.id, joinSteps(part.path, level));
+        if (!typesLevel(admitted) || admitted.by === "written") return true;
+        const families = new Set<ValueKind>();
+        for (const kind of admitted.kinds)
+          if (kind !== "null" && kind !== "unknown" && kind !== "empty")
+            families.add(familyOf(kind));
+        return families.size <= 1 && !contract.kinds.some((item) => item.untypedParameter === true);
+      })
+    );
   }
 
   /** Whether the place a call lands in admits any object at `path` below it by its written type (`object`). */
@@ -869,6 +916,12 @@ export function stoppedItem(item: Item): boolean {
   return item.tag === "unknown" && (item.reasons & REASON.budget) !== 0;
 }
 
+/** Whether an item may come from outside the script and may be missing, as a default's open field (`nullOrAbsent`). */
+function asOpenField(item: Item): boolean {
+  const both = REASON.missing | REASON.external;
+  return item.tag === "unknown" && (item.reasons & both) === both;
+}
+
 /**
  * Whether `node`, inside a store's value, lands in what the store stores: always for a statement or a transfer; for an
  * add, where `node` is its argument or climbs to it through `landingStep`'s steps, so its check checks it (#3706). An
@@ -919,6 +972,13 @@ function landingStep(
     default:
       return null;
   }
+}
+
+/** Whether a place types a level: not where it admits every kind, an unrestricted part (V30 §13), or has no kind. */
+function typesLevel(
+  admitted: AdmittedType,
+): admitted is Exclude<AdmittedType, { by: "undecided" }> {
+  return admitted.by !== "undecided" && !admitted.kinds.includes("unknown");
 }
 
 /**

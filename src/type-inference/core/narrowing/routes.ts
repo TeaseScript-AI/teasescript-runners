@@ -5,15 +5,25 @@ import { joinParts, keepText, type WorkLedger } from "../budget.js";
 import {
   keptParent,
   keptPrefixes,
+  keyOf,
   keyPath,
   keyPlace,
   type Definition,
   type Key,
 } from "../definitions.js";
-import type { FlowLoop, FlowNode, FunctionRegion } from "../flow-graph.js";
+import type { FlowLoop, FlowNode, FunctionRegion, NamingNode } from "../flow-graph.js";
 import { REASON, type Item, type ItemTag } from "../items.js";
 import type { Work } from "../solver.js";
-import { copied, each, holds, mapped, some, sorted, steps } from "../charged-iteration.js";
+import {
+  concatenated,
+  copied,
+  each,
+  holds,
+  mapped,
+  some,
+  sorted,
+  steps,
+} from "../charged-iteration.js";
 import { locationOf, pathKey, peel, removes, stablePath, type StablePath } from "./narrowings.js";
 import { countIn, type TreeBlock, type TreeStatement } from "./statement-tree.js";
 import { LoopExits } from "./loop-exits.js";
@@ -28,7 +38,7 @@ import {
   type EntryPoint,
   type RouteWriter,
 } from "./route-entries.js";
-import { propertyName } from "../program.js";
+import { propertyName, siteKey } from "../program.js";
 import type { AnalysisInput } from "../region/input.js";
 
 /*
@@ -186,9 +196,9 @@ export class NarrowingRoutes extends RouteEntries {
 
   /**
    * The route rule (V30 §13) at a consumer's read of `value` whose items hold `tag`: the writer of a route that brings
-   * it there without a check, or `null` where the compiler proves none. Its producers and the program default's fence
-   * are r4-444's (`witness`, `defaultHolds`, `#plain`, `#ownLoad`); the ways into a use are r4-451's (`RouteEntries`),
-   * which alone a `flagged` use (its item carries a test's mark) asks outside a block's body.
+   * it there without a check, or `null` where the compiler proves none (r4-444, the ways into a use r4-451), at either
+   * moment of V30 §5: where the value is read, or a method's path is resolved. A `flagged` use (its item carries a
+   * test's mark) asks the ways in alone, outside a block's body.
    */
   public *required(
     value: PlaceId,
@@ -200,15 +210,39 @@ export class NarrowingRoutes extends RouteEntries {
     const program = this.pass.program;
     const site = program.ownPlaces[value]?.site ?? null;
     if (site === null) return null;
-    const node = program.exprAt(site);
+    const name = program.exprAt(site);
+    if (name === null) return yield* this.#routeTo(value, site, null, null, tag, others, flagged);
+    const used = program.flow.usedAt(name);
+    const found = yield* this.#routeTo(value, site, name, used, tag, others, flagged);
+    const resolved = program.flow.resolvedAt(used);
+    return found !== null || resolved === used
+      ? found
+      : yield* this.#routeTo(value, site, name, resolved, tag, others, flagged);
+  }
+
+  /** `required` for the value `name`'s expression reads at `node`. */
+  *#routeTo(
+    value: PlaceId,
+    site: SourceSite,
+    name: NamingNode | null,
+    node: FlowNode | null,
+    tag: ItemTag,
+    others: readonly ItemTag[],
+    flagged: boolean,
+  ): Work<RouteWriter | null> {
+    this.#work.charge("exactQueries");
+    const program = this.pass.program;
+    const expression = name?.expression;
     if ((yield* this.defaultHolds()) && this.feasible === null)
       this.feasible = yield* this.feasibility();
     if (flagged && (node === null || !this.inBody(node))) {
       const path =
-        node?.expression === undefined ? null : stablePath(program, node.file, node.expression);
+        node === null || expression === undefined
+          ? null
+          : stablePath(program, node.file, expression);
       return node === null || path === null ? null : yield* this.#entered(node, path, tag);
     }
-    if (node === null || node.expression === undefined) {
+    if (node === null || expression === undefined) {
       const c = program.opOf.get(value)?.kind;
       return (c === "call" || c === "get" || c === "load" || c === "fallback") &&
         (node === null || program.live(node)) &&
@@ -218,7 +252,6 @@ export class NarrowingRoutes extends RouteEntries {
         ? { writer: site, block: null, written: null }
         : null;
     }
-    const expression = node.expression;
     if (!program.live(node)) {
       const dead = tag === "null" ? stablePath(program, node.file, expression) : null;
       return dead === null || dead.steps.length > 0
@@ -266,18 +299,69 @@ export class NarrowingRoutes extends RouteEntries {
       const body = this.inBody(node);
       const from = body ? this.chainOf(d!.node) : null;
       const point = body ? this.pointOf(node) : null;
-      const name = body ? rootName(expression, program.work) : null;
+      const root = body ? rootName(expression, program.work) : null;
       if (
         body
           ? from !== null &&
             point !== null &&
-            name !== null &&
-            this.writerOpen(key, name, from, point)
+            root !== null &&
+            this.writerOpen(key, root, from, point)
           : !this.checked(node, this.text(site), tag, writer.start)
       )
         return { writer, block: null, written };
     }
     return yield* this.#entered(node, path, tag);
+  }
+
+  /**
+   * Whether `found` holds for the value read at `value`, or for one it copies on the chain that proves the error
+   * `required` gave there, or that chain ends unproved at a copied object's source; `writer`, that error's.
+   */
+  public *reaches(
+    value: PlaceId,
+    writer: SourceSite,
+    found: (value: PlaceId) => boolean,
+  ): Work<boolean> {
+    this.#work.charge("exactQueries");
+    if (found(value)) return true;
+    const read = this.#scalarRead(value);
+    if (read === null) return false;
+    let key = read.key;
+    // (a `null` through an entry, r4-451, has its writer's own store for its first link)
+    let d = (yield* this.witness(key, "null", read.node)) ?? this.#storing(key, writer);
+    for (const _ of steps(this.#work, "exactQueries", () => d?.value !== undefined)) {
+      const { value: stored, left } = this.#storedBelow(d!.value!, d!, key);
+      if (found(stored)) return true;
+      const source = yield* this.#ownCertificate(d!, key, "null", []);
+      if (source === false) return false;
+      // (a copied object certifies by what it holds: its source's own chain goes on below the copy)
+      const from = source !== true ? source : left.length === 0 ? null : this.#scalarRead(stored);
+      if (from === null) return false;
+      key =
+        source !== true
+          ? from.key
+          : keyOf(
+              keyPlace(from.key),
+              concatenated(this.#work, "exactQueries", [keyPath(from.key), left]),
+            );
+      d = yield* this.witness(key, "null", from.node);
+      if (source === true && d === null) return true;
+    }
+    return false;
+  }
+
+  /** The definition of `key`, or of a place above it, whose value stands at `writer`. */
+  #storing(key: Key, writer: SourceSite): Definition | null {
+    this.#work.charge("exactQueries");
+    const { program, definitions } = this.pass;
+    const places = concatenated(this.#work, "indexSteps", [[key], keptPrefixes(this.#work, key)]);
+    for (const at of each(this.#work, "indexSteps", places))
+      for (const d of each(this.#work, "indexSteps", definitions.byKey.get(at) ?? [])) {
+        if (d.value === undefined) continue;
+        const site = program.ownPlaces[d.value]?.site ?? null;
+        if (site !== null && siteKey(site) === siteKey(writer)) return d;
+      }
+    return null;
   }
 
   /**
@@ -512,28 +596,7 @@ export class NarrowingRoutes extends RouteEntries {
       (this.feasible !== null && d.how === "parameter default")
     )
       return false;
-    const full = keyPath(key);
-    program.work.charge("exactQueries", full.length);
-    const rest: string[] = [];
-    let step = d.path.length;
-    for (const _ of steps(program.work, "exactQueries", () => step < full.length)) {
-      rest.push(full[step]!);
-      step += 1;
-    }
-    let value: PlaceId = d.value;
-    let below = 0;
-    for (const _ of steps(program.work, "exactQueries", () => below < rest.length)) {
-      const property = this.#property(value, propertyName(rest[below]!));
-      if (property === undefined) break;
-      value = property;
-      below += 1;
-    }
-    const left: string[] = [];
-    for (const _ of steps(program.work, "exactQueries", () => below < rest.length)) {
-      left.push(rest[below]!);
-      below += 1;
-    }
-    program.work.charge("exactQueries", left.length);
+    const { value, left } = this.#storedBelow(d.value, d, key);
     if (left.length === 0) {
       const literal = literalTag(program, value);
       if (literal !== null)
@@ -905,6 +968,42 @@ export class NarrowingRoutes extends RouteEntries {
     return { key: pathKey(path, program.work), node };
   }
 
+  /**
+   * The value a definition of `key` stores at `key` itself: `whole`, its value, past the object literals written there;
+   * `left`, the steps no literal answers.
+   */
+  #storedBelow(
+    whole: PlaceId,
+    d: Definition,
+    key: Key,
+  ): { readonly value: PlaceId; readonly left: readonly string[] } {
+    this.#work.charge("exactQueries");
+    const program = this.pass.program;
+    const full = keyPath(key);
+    program.work.charge("exactQueries", full.length);
+    const rest: string[] = [];
+    let step = d.path.length;
+    for (const _ of steps(program.work, "exactQueries", () => step < full.length)) {
+      rest.push(full[step]!);
+      step += 1;
+    }
+    let value = whole;
+    let below = 0;
+    for (const _ of steps(program.work, "exactQueries", () => below < rest.length)) {
+      const property = this.#property(value, propertyName(rest[below]!));
+      if (property === undefined) break;
+      value = property;
+      below += 1;
+    }
+    const left: string[] = [];
+    for (const _ of steps(program.work, "exactQueries", () => below < rest.length)) {
+      left.push(rest[below]!);
+      below += 1;
+    }
+    program.work.charge("exactQueries", left.length);
+    return { value, left };
+  }
+
   /** An object literal's property's stored value, by name. */
   #property(literal: PlaceId, name: string): PlaceId | undefined {
     this.#work.charge("exactQueries");
@@ -1036,7 +1135,7 @@ export class NarrowingRoutes extends RouteEntries {
       if (
         (d.kind !== "whole" && d.kind !== "const") ||
         d.weak ||
-        !lists.live(d) ||
+        !lists.kept(d) ||
         !program.live(d.node) ||
         d.node.span === null ||
         d.node.statement === undefined
@@ -1113,7 +1212,7 @@ export class NarrowingRoutes extends RouteEntries {
     this.#work.charge("indexSteps");
     const regions = new Set<number>();
     for (const d of each(this.#work, "indexSteps", this.pass.definitions.byKey.get(key) ?? []))
-      if (this.pass.lists.live(d)) regions.add(d.node.region);
+      if (this.pass.lists.kept(d)) regions.add(d.node.region);
     return regions;
   }
 
