@@ -175,15 +175,6 @@ export async function forgeList(forge, fetch, path, valid = () => true) {
   }
 }
 
-/** The open milestone whose title is `title`, as `{ milestone }`; or `{ refusal }`, which names the open ones. */
-export async function openMilestone(forge, fetch, title) {
-  const open = await forgeList(forge, fetch, "/milestones?state=open");
-  const milestone = open.find((candidate) => candidate.title === title);
-  if (milestone !== undefined) return { milestone };
-  const titles = open.map((each) => `"${each.title}"`).join(", ");
-  return { refusal: `no open milestone "${title}"; the open ones: ${titles}` };
-}
-
 /** Whether `review`, of a pull request's reviews, has the fields the tools print. */
 const isReview = (review) =>
   Number.isSafeInteger(review?.id) &&
