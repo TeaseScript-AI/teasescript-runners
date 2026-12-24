@@ -73,8 +73,19 @@ export function findBlock(parser: Parser, missing: string, onItsLine = false): b
  * dict on the way, or what could be one, ends the search.
  */
 export function blockAhead(parser: Parser, from = parser.current): number | undefined {
+  const walked: number[] = [];
+  const brace = searchBlock(parser, from, walked);
+  for (const index of walked) parser.shared.blocksAhead.set(index, brace);
+  return brace;
+}
+
+/** The answer of `blockAhead`, which holds from each token `walked` to it as well. */
+function searchBlock(parser: Parser, from: number, walked: number[]): number | undefined {
   const { tokens } = parser;
+  const { blocksAhead } = parser.shared;
   for (let index = from; ; index += 1) {
+    if (blocksAhead.has(index)) return blocksAhead.get(index);
+    walked.push(index);
     const token = tokens[index]!;
     switch (token.kind) {
       case TokenKind.LeftBrace:

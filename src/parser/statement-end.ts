@@ -61,11 +61,15 @@ const SENTENCES = {
   timerEnd: `After its duration, a timer without parentheses takes only a label and then a block, with no comma. The label is one text between double quotes and can hold a number or a text from a variable, as in 'timer 5 s "Score: \${score}"'. The script waits for this timer and then goes on with the next line. A block needs 'async' after 'timer', as in 'timer async 5 s { say "Done" }', and then the script goes on while the timer runs.`,
   timerLabelFirst: `The label of a timer stands directly after the duration, as in 'timer 5 s "Tea"'.`,
   timerNames: `A timer takes names such as 'label:' and 'persist:' only in the form with parentheses, where every part has its name, as in 'timer(duration: 5 s, async: true, display: "hidden", label: "Tea", persist: true) { say "Done" }'. Without parentheses, the label is a text after the duration, as in 'timer 5 s "Tea"'.`,
+  twoNumbers: `No value is written as two numbers with ':' between them. A length of time has one unit, as in '90 s' for a minute and a half. A time of day is made from text, as in 'toTime("18:30")'. A ratio is a division, as in '16 / 9'.`,
   clock: `A length of time has no ':' in it. Write it in one unit, as in '90 s' for a minute and a half, or '90 min' for an hour and a half.`,
   chance: `'chance' takes a percentage as a plain number, without '%', as in 'chance(50)'.`,
   speakerLate: `In a 'say', 'as' and the speaker stand directly after 'say', as in 'say as vera "Good girl"'.`,
   speakerWithoutAs: `The name of a speaker takes 'as' before it, as in 'say as vera "Hello"'. To show a number from a variable in a text, write it as in 'say "Score: \${score}"'.`,
   filePath: `The path of a file stands between double quotes, as in 'goto "rooms/hall.tease"' or 'call "rooms/hall.tease"'.`,
+  fileOrLabel: `The path of a file stands between double quotes, as in 'goto "rooms/hall.tease"' or 'call "rooms/hall.tease"'. The name of a label is one word, without a sign such as '/' in it, as in 'goto darkRoom'.`,
+  labelQuotes: `The name of a label is one word without quotes, as in 'label darkRoom'. A 'goto' takes the same word, as in 'goto darkRoom'.`,
+  labelColon: `A label is only 'label' and its name, without ':' after it, as in 'label darkRoom'. The next statement starts on a new line.`,
   labelName: `The name of a label is one word, without a space or a sign such as '-' or '.' in it, as in 'label darkRoom'. A 'goto' takes the same word, as in 'goto darkRoom'.`,
   nameAlone: `This word is no command. If it should be one, check its spelling, capital letters included. A function runs only with parentheses after its name, as in 'openDoor()'.`,
   nameThenValue: `This word is no command. If it should be one, check its spelling, capital letters included. A function takes its values in parentheses, as in 'openDoor("main")', and a variable gets a value with '=', as in 'score = 20'.`,
@@ -76,6 +80,8 @@ const SENTENCES = {
   record: `An object has no 'record' before it, as in 'let result = { points: 4 }'. Its fields need no declaration.`,
   setVariable: `To give a variable a new value, leave out 'set', as in 'score = 20'. A new variable takes 'let', as in 'let score = 20'. Only a set of values has 'set' before it, as in 'let tags = set["red", "blue"]'.`,
   otherAssignment: `Only '+=' and '-=' calculate and store at once. For another calculation, write the variable again after '=', as in 'score = score * (2 + 1)'.`,
+  otherPropertyAssignment: `Only '+=' and '-=' calculate and store at once. For another calculation, write the property again after '=', as in 'box.size = box.size * (2 + 1)'.`,
+  powerPropertyAssignment: `Only '+=' and '-=' calculate and store at once. For a power, write the property again after '=', as in 'box.size = pow(box.size, 2)'.`,
   powerAssignment: `Only '+=' and '-=' calculate and store at once. For a power, write the variable again after '=', as in 'score = pow(score, 2)'.`,
   operatorFirst: `No statement starts with an operator, such as '+', '..' or 'and'. To go on with the value above, move the operator directly after that value, before any comment, ${PARENTHESES_OR_END}.`,
   andFirst: symbolFirst("and", "&&"),
@@ -89,7 +95,8 @@ const SENTENCES = {
   secondStatement: `Each statement stands on a line of its own. If this word starts a second one, start a new line before it.`,
 } as const;
 
-type Sentence = keyof typeof SENTENCES;
+/** Which sentence of the table a row gives. */
+export type Sentence = keyof typeof SENTENCES;
 
 type Row = (place: StatementPlace) => Sentence | null;
 
@@ -127,48 +134,107 @@ const START_ROWS: readonly Row[] = [
 
 /** How the line of `place` is written, or `null` where no row knows the slip. */
 export function statementEndMessage(place: StatementPlace): string | null {
-  return sentenceFor(END_ROWS, place);
+  return sentenceOf(firstOf(END_ROWS, place));
 }
 
 /** What to write where no statement starts with the token at `at`, or `null` where no row knows the slip. */
 export function statementStartMessage(tokens: readonly Token[], at: number): string | null {
-  return sentenceFor(START_ROWS, { tokens, at, start: at, startsStatement: false });
+  return sentenceOf(statementStartRow(tokens, at));
+}
+
+/** Which sentence `statementStartMessage` gives. */
+export function statementStartRow(tokens: readonly Token[], at: number): Sentence | null {
+  return firstOf(START_ROWS, { tokens, at, start: at, startsStatement: false });
+}
+
+export function sentenceOf(row: Sentence | null): string | null {
+  return row === null ? null : SENTENCES[row];
 }
 
 /**
- * What to write for `*=`, `/=`, `%=` and `**=`, whose first sign stands before `at`, after a name at the start of the
- * file or after a line break or a `{`, also inside an open list, where the advice is refused. Any other target may choose
- * anew when it is written twice, as `players.random` does: `null`.
+ * What to write for `*=`, `/=`, `%=` and `**=`, whose first sign stands before `at`, after a name or a path of names, as
+ * `box.lid.size`, at the start of the file or after a line break or a `{`, also inside an open list, where the advice is
+ * refused. Any other target may choose anew when it is written twice, as the element `random` of a list does: `null`.
  */
 export function otherAssignmentMessage(tokens: readonly Token[], at: number): string | null {
-  const before = tokens[at - 3]?.kind;
+  const property = isProperty(tokens, at - 2);
+  let name = at - 2;
+  while (isProperty(tokens, name)) {
+    if (!isWord(tokens[name]!) || isNamed(tokens[name], "random")) return null;
+    name -= 2;
+  }
+  const before = tokens[name - 1]?.kind;
   const starts =
     before === undefined || before === TokenKind.Newline || before === TokenKind.LeftBrace;
-  if (!starts || tokens[at - 2]!.kind !== TokenKind.Identifier) return null;
-  if (tokens[at]!.kind === TokenKind.Equal) return SENTENCES.otherAssignment;
-  return tokens[at - 1]!.kind === TokenKind.Star &&
-    tokens[at]!.kind === TokenKind.Star &&
-    tokens[at + 1]!.kind === TokenKind.Equal
-    ? SENTENCES.powerAssignment
+  if (!starts || tokens[name]?.kind !== TokenKind.Identifier) return null;
+  if (tokens[at]!.kind === TokenKind.Equal)
+    return property ? SENTENCES.otherPropertyAssignment : SENTENCES.otherAssignment;
+  if (
+    tokens[at - 1]!.kind !== TokenKind.Star ||
+    tokens[at]!.kind !== TokenKind.Star ||
+    tokens[at + 1]!.kind !== TokenKind.Equal
+  )
+    return null;
+  return property ? SENTENCES.powerPropertyAssignment : SENTENCES.powerAssignment;
+}
+
+/** What to write for `timer(duration: 1:30)`, whose call opens at `opener` and stops at the `:` at `at`. */
+export function timerClockMessage(
+  tokens: readonly Token[],
+  opener: number,
+  at: number,
+): string | null {
+  return isClock(tokens, at) &&
+    tokens[at - 2]!.kind === TokenKind.Colon &&
+    isNamed(tokens[at - 3], "duration") &&
+    isNamed(tokens[opener - 1], "timer")
+    ? SENTENCES.clock
     : null;
 }
 
-/** What to write for `chance(50%)`, where no value stands at `at` after the `%`. */
-export function percentageMessage(tokens: readonly Token[], at: number): string | null {
-  return tokens[at - 1]!.kind === TokenKind.Percent &&
-    tokens[at - 3]?.kind === TokenKind.LeftParenthesis &&
-    isNamed(tokens[at - 4], "chance") &&
-    !isProperty(tokens, at - 4)
-    ? SENTENCES.chance
-    : null;
+/** What to write for `label "cellar"`, where `next` stands behind the `label`. */
+export function quotedLabelMessage(next: Token): string | null {
+  return next.kind === TokenKind.StringStart ? SENTENCES.labelQuotes : null;
 }
 
-function sentenceFor(rows: readonly Row[], place: StatementPlace): string | null {
-  for (const row of rows) {
-    const sentence = row(place);
-    if (sentence !== null) return SENTENCES[sentence];
+/**
+ * What to write for `chance(50%)` and `chance(base * 2%)`, where no value stands at `at` after the `%`, whose innermost
+ * opener is `opener`.
+ */
+export function percentageMessage(
+  tokens: readonly Token[],
+  at: number,
+  opener: TokenKind | undefined,
+): string | null {
+  if (tokens[at - 1]!.kind !== TokenKind.Percent || opener !== TokenKind.LeftParenthesis)
+    return null;
+  let depth = 0;
+  for (let index = at - 2; index > 0; index -= 1) {
+    const { kind } = tokens[index]!;
+    // `chance` takes one value, mostly on one line, so no longer way back is walked.
+    if (kind === TokenKind.Newline || (kind === TokenKind.Comma && depth === 0)) return null;
+    if (kind === TokenKind.RightParenthesis) depth += 1;
+    if (kind !== TokenKind.LeftParenthesis) continue;
+    if (depth === 0)
+      return isNamed(tokens[index - 1], "chance") && !isProperty(tokens, index - 1)
+        ? SENTENCES.chance
+        : null;
+    depth -= 1;
   }
   return null;
+}
+
+function firstOf(rows: readonly Row[], place: StatementPlace): Sentence | null {
+  for (const row of rows) {
+    const sentence = row(place);
+    if (sentence !== null) return sentence;
+  }
+  return null;
+}
+
+/** For the statement word `word` with a capital first letter: a fact, which holds also where the script has that name. */
+export function capitalWordMessage(word: string): string {
+  return `TeaseScript's own word '${word}' starts with a small letter, not a capital.`;
 }
 
 /** The words where no row speaks: what stands wrongly after the statement. */
@@ -353,10 +419,12 @@ function isOpen(timer: TimerParts): boolean {
   return timer.form === "short" && timer.handler === null;
 }
 
-/** `timer 1:30` and `wait 1:30`. Without a number after it the `:` may start a block. */
+/** `timer 1:30`, `wait 1:30`, and `let rest = 1:30`. Without a number after it the `:` may start a block. */
 function clock({ tokens, at, start, timer }: StatementPlace): Sentence | null {
   if (tokens[at]!.kind !== TokenKind.Colon) return null;
   if (tokens[at + 1]!.kind !== TokenKind.NumberLiteral) return null;
+  if (start !== null && isClock(tokens, at) && tokens[at - 2]!.kind === TokenKind.Equal)
+    return "twoNumbers";
   const waits = start !== null && tokens[start]!.kind === TokenKind.KeywordWait;
   return waits || (timer !== undefined && isOpen(timer) && timer.label === null) ? "clock" : null;
 }
@@ -382,22 +450,27 @@ function speakerWithoutAs({ tokens, at, start }: StatementPlace): Sentence | nul
     : null;
 }
 
-/** `goto hall.tease` and `call rooms/hall.tease` (V30 §29), without a space up to the end of the line. */
+/** `goto dark hall.tease` and `call rooms/hall.tease` (V30 §29) up to the end of the line, and `goto rooms/hall`. */
 function filePath({ tokens, at, start }: StatementPlace): Sentence | null {
   if (start === null || at !== start + 2) return null;
   if (!isNamed(tokens[start], "goto") && !isNamed(tokens[start], "call")) return null;
   let end = at;
-  while (!endsLine(tokens[end]!)) {
-    if (!touches(tokens, end)) return null;
-    end += 1;
-  }
-  return isNamed(tokens[end - 1], "tease") && isProperty(tokens, end - 1) ? "filePath" : null;
+  while (isPathPart(tokens[end]!)) end += 1;
+  if (!endsLine(tokens[end]!)) return null;
+  if (isNamed(tokens[end - 1], "tease") && isProperty(tokens, end - 1)) return "filePath";
+  return tokens[at]!.kind === TokenKind.Slash ? "fileOrLabel" : null;
 }
 
-/** `label my room` and `label my-room` (V30 §26). */
+/** What a path without its quotes is read as. */
+function isPathPart(token: Token): boolean {
+  return isTextPart(token) || token.kind === TokenKind.Slash || token.kind === TokenKind.Minus;
+}
+
+/** `label my room`, `label my-room` and `label cellar:` (V30 §26). */
 function labelName({ tokens, at, start }: StatementPlace): Sentence | null {
   if (start === null || at !== start + 2 || !isNamed(tokens[start], "label")) return null;
   const here = tokens[at]!;
+  if (here.kind === TokenKind.Colon) return "labelColon";
   return isWord(here) || here.kind === TokenKind.NumberLiteral || here.kind === TokenKind.Minus
     ? "labelName"
     : null;
@@ -454,7 +527,13 @@ function otherWord({ tokens, at }: StatementPlace): Sentence | null {
   }
   const name = ["stop", "pause", "resume"].find((word) => isNamed(tokens[at], word));
   if (name === undefined) return null;
-  if (name === "pause" && (endsLine(next) || next.kind === TokenKind.NumberLiteral)) return "pause";
+  if (
+    name === "pause" &&
+    (endsLine(next) ||
+      next.kind === TokenKind.NumberLiteral ||
+      next.kind === TokenKind.LeftParenthesis)
+  )
+    return "pause";
   if (endsLine(next)) return name === "stop" ? "stopAlone" : "handle";
   return isWord(next) || next.kind === TokenKind.StringStart ? "handle" : null;
 }
@@ -505,6 +584,15 @@ function unknownName({ tokens, at }: StatementPlace): Sentence | null {
   return OPERAND_STARTS.has(next.kind) || next.kind === TokenKind.LeftBrace
     ? "nameThenValue"
     : null;
+}
+
+/** Whether the `:` at `at` stands between two numbers, as in `1:30`. */
+function isClock(tokens: readonly Token[], at: number): boolean {
+  return (
+    tokens[at]!.kind === TokenKind.Colon &&
+    tokens[at - 1]!.kind === TokenKind.NumberLiteral &&
+    tokens[at + 1]!.kind === TokenKind.NumberLiteral
+  );
 }
 
 function assigns(tokens: readonly Token[], at: number): boolean {
