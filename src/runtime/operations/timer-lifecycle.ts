@@ -9,7 +9,7 @@ import {
 import { formatDuration } from "../../duration.js";
 import type { SourceSpan } from "../../source.js";
 import { type RuntimeTimerSettlementSnapshot, type TimerActionOf } from "../actions/model.js";
-import { holdsCatchUp, interruptibleAction } from "../actions/interrupts.js";
+import { holdsCatchUp } from "../actions/interrupts.js";
 import type { ActionCompletedEvent, DeveloperWarningEvent } from "../events.js";
 import { sampleRangeInteger } from "../random/random-draws.js";
 import { nextXorShift32 } from "../random/random.js";
@@ -32,26 +32,13 @@ import {
   type ActionKind,
   assertEventSequenceCapacity,
   type OwingState,
+  type ParkedActions,
   owedCompletionEvents,
   settlementSequence,
   takeSequenceOwing,
 } from "./support.js";
 import { copySpan } from "../../plan/source-location.js";
 import type { CatchUpState } from "./catch-up-state.js";
-
-/**
- * Whether a queued block may start now in a session's catch-up state; `blockRunning` says whether a block runs now in
- * the state it is given. It takes the state so that a caller on the per-instruction path passes a function and builds
- * none. Where in the script the block starts is `blockStartsAt`'s (`../chain/blocks.ts`).
- */
-export function blockMayStart<Owner extends object, S extends CatchUpState<Owner>>(
-  state: S,
-  blockRunning: (state: S) => boolean,
-): boolean {
-  if (!timerHandlerQueuedAndUnblocked<Owner, S>(state, blockRunning)) return false;
-  const foreground = state.foregroundAction;
-  return foreground === null || interruptibleAction(foreground) !== null;
-}
 
 /**
  * A queued block waits for a foreground host step that `holdsCatchUp` says holds catch-up, also one made inside a
@@ -67,17 +54,6 @@ export function timerHandlerHoldsCatchUp<Owner extends object>(
     holdsCatchUp(snapshot.foregroundAction) &&
     snapshot.pendingTimerHandlers.length > 0
   );
-}
-
-function timerHandlerQueuedAndUnblocked<Owner extends object, S extends CatchUpState<Owner>>(
-  state: S,
-  blockRunning: (state: S) => boolean,
-): boolean {
-  if (state.pendingTimerHandlers.length === 0) return false;
-  if (state.status !== "ready" && state.status !== "running" && state.status !== "waiting")
-    return false;
-  if (blockRunning(state)) return false;
-  return state.interactionResultHandoff === null;
 }
 
 /**
@@ -106,8 +82,8 @@ export type TimerActionIn<S extends TimerState> = Extract<
  * (`../chain/creators.ts`).
  */
 export interface TimerHooks<S extends TimerState, A extends TimerAction> {
-  /** The action a running block of `state` interrupted, whose completion events stay reserved; `null` if none. */
-  parkedAction(state: S): ActionKind;
+  /** The actions the running blocks of `state` interrupted, whose completion events stay reserved. */
+  parkedActions(state: S): ParkedActions;
   /** After a timer settled or lost its queued blocks: the session drops what nothing needs any more. */
   released(state: S): void;
   /** Queues the block of `action`'s timer for a round that ended at `dueAtMs`. */
@@ -159,7 +135,7 @@ function settleTimerAction<S extends TimerState>(
   const completionEventSequence = settlementSequence(
     snapshot,
     action,
-    hooks.parkedAction(snapshot),
+    hooks.parkedActions(snapshot),
   );
   snapshot.backgroundActions.splice(snapshot.backgroundActions.indexOf(action), 1);
   snapshot.settledTimers.push(settledTimerRecord(action.timer));
@@ -290,7 +266,7 @@ export function expireTimerAction<S extends TimerState, Row extends RoundRow>(
   if (timer.state === "finished") settleTimerAction(snapshot, action, span, events, hooks);
 }
 
-/** A round's end noted on the running block's `interruption`. */
+/** A round's end noted on the innermost running block's `interruption`. */
 export function noteRoundEnd(
   interruption: TimerInterruptionOf<unknown>,
   timerId: number,
@@ -302,15 +278,28 @@ export function noteRoundEnd(
 }
 
 /**
+ * A block that ran over the one of `interruption` since `startedAtMs` returned at `nowMs`: where that took time, the
+ * current round of the timer below is not that block's alone.
+ */
+export function noteBlockAbove(
+  interruption: TimerInterruptionOf<unknown>,
+  startedAtMs: number,
+  nowMs: number,
+): void {
+  if ("timerId" in interruption && startedAtMs < nowMs) interruption.currentRoundInBlock = false;
+}
+
+/**
  * Developer warning `TSW018` as a timer's block returns normally, once per timer: a whole round of the timer ran out
- * inside the block. Blocks never interrupt each other, so while this repeats, the next round is due at every return and
- * the path the blocks interrupt cannot continue.
+ * inside the block, no time of it under another block. While this repeats, the next round is due at every return and the
+ * path the blocks interrupt cannot continue. `parked` is what the blocks below it interrupted, its own frame gone.
  */
 export function reportBlockOverrun<S extends TimerState>(
   plan: InstructionPlan,
   snapshot: S,
   interruption: TimerInterruptionOf<unknown>,
   events: { push(event: DeveloperWarningEvent): void },
+  parked: ParkedActions,
 ): void {
   if (!("timerId" in interruption)) return;
   const roundMs = interruption.endedRoundMs;
@@ -325,8 +314,8 @@ export function reportBlockOverrun<S extends TimerState>(
   events.push(
     Object.freeze({
       kind: "developerWarning",
-      // After the block's frame went, no action is parked; the warning discharges one owed completion.
-      sequence: takeSequenceOwing(snapshot, owedCompletionEvents(snapshot, null) - 1),
+      // The warning discharges one owed completion.
+      sequence: takeSequenceOwing(snapshot, owedCompletionEvents(snapshot, parked) - 1),
       severity: "warning",
       code: "TSW018" satisfies DeveloperWarningCode,
       message: `The timer at ${location} started its next round before its block had finished, because the block took at least as long as its period of ${formatDuration(roundMs)}. While this repeats, the script after the timer cannot continue. Make the block shorter than the period, or the period longer.`,

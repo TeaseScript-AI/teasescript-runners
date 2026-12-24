@@ -378,7 +378,7 @@ test("a stop has no foreground action; in a timer's block the waiting ask is sus
     {
       ...where(at.bridge, session),
       foreground: shown.state.foregroundAction,
-      suspended: shown.state.suspendedAction?.kind ?? null,
+      suspended: shown.state.interruptions[0]?.suspendedAction?.kind ?? null,
       currentMs: shown.state.currentSessionTimeMs,
       observedMs: shown.state.observedSessionTimeMs,
     },

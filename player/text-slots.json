@@ -2607,13 +2607,13 @@
           ]
         },
         {
-          "fields": ["session", "state", "suspendedAction", "display"],
+          "fields": ["session", "state", "interruptions", "[]", "suspendedAction", "display"],
           "destinations": [
             "player/vue/src/debug/DebugNow.vue#li"
           ]
         },
         {
-          "fields": ["session", "state", "suspendedAction", "label"],
+          "fields": ["session", "state", "interruptions", "[]", "suspendedAction", "label"],
           "destinations": [
             "player/vue/src/debug/DebugNow.vue#template"
           ]
@@ -3968,13 +3968,13 @@
           ]
         },
         {
-          "fields": ["state", "suspendedAction", "display"],
+          "fields": ["state", "interruptions", "[]", "suspendedAction", "display"],
           "destinations": [
             "player/vue/src/debug/DebugNow.vue#li"
           ]
         },
         {
-          "fields": ["state", "suspendedAction", "label"],
+          "fields": ["state", "interruptions", "[]", "suspendedAction", "label"],
           "destinations": [
             "player/vue/src/debug/DebugNow.vue#template"
           ]
@@ -4370,13 +4370,13 @@
           ]
         },
         {
-          "fields": ["state", "suspendedAction", "display"],
+          "fields": ["state", "interruptions", "[]", "suspendedAction", "display"],
           "destinations": [
             "player/vue/src/debug/DebugNow.vue#li"
           ]
         },
         {
-          "fields": ["state", "suspendedAction", "label"],
+          "fields": ["state", "interruptions", "[]", "suspendedAction", "label"],
           "destinations": [
             "player/vue/src/debug/DebugNow.vue#template"
           ]
@@ -5571,6 +5571,12 @@
         "9237cd89fa47e1a76c19",
         "f211479565ffdb76c7d4"
       ],
+      "[\"session\",\"state\",\"interruptions\",\"[]\",\"suspendedAction\",\"display\"]": [
+        "efcde16346737038cb7b"
+      ],
+      "[\"session\",\"state\",\"interruptions\",\"[]\",\"suspendedAction\",\"label\"]": [
+        "49734505afc67b9ba2ff"
+      ],
       "[\"session\",\"state\",\"media\",\"[]\",\"source\"]": ["ec365c28dbc951d8f43b"],
       "[\"session\",\"state\",\"permanentButtons\",\"[]\",\"text\"]": [
         "2f173e4433df97b123ca",
@@ -5600,8 +5606,6 @@
         "febb1a7fe13126c1a171"
       ],
       "[\"session\",\"state\",\"stage\",\"image\"]": ["3c8d994f6298917ce39e"],
-      "[\"session\",\"state\",\"suspendedAction\",\"display\"]": ["efcde16346737038cb7b"],
-      "[\"session\",\"state\",\"suspendedAction\",\"label\"]": ["49734505afc67b9ba2ff"],
       "[\"session\",\"state\",\"temporalPresentation\",\"date\"]": [
         "99aaa914eb3d991c1959",
         "c1f66aa6f9ec778d3a01",
@@ -5898,6 +5902,12 @@
         "9237cd89fa47e1a76c19",
         "f211479565ffdb76c7d4"
       ],
+      "[\"state\",\"interruptions\",\"[]\",\"suspendedAction\",\"display\"]": [
+        "efcde16346737038cb7b"
+      ],
+      "[\"state\",\"interruptions\",\"[]\",\"suspendedAction\",\"label\"]": [
+        "49734505afc67b9ba2ff"
+      ],
       "[\"state\",\"media\",\"[]\",\"source\"]": ["ec365c28dbc951d8f43b"],
       "[\"state\",\"permanentButtons\",\"[]\",\"text\"]": [
         "2f173e4433df97b123ca",
@@ -5925,8 +5935,6 @@
         "febb1a7fe13126c1a171"
       ],
       "[\"state\",\"stage\",\"image\"]": ["3c8d994f6298917ce39e"],
-      "[\"state\",\"suspendedAction\",\"display\"]": ["efcde16346737038cb7b"],
-      "[\"state\",\"suspendedAction\",\"label\"]": ["49734505afc67b9ba2ff"],
       "[\"state\",\"temporalPresentation\",\"date\"]": [
         "99aaa914eb3d991c1959",
         "c1f66aa6f9ec778d3a01",
@@ -6061,9 +6069,7 @@
         "2f173e4433df97b123ca",
         "9fc58ae2a656b095e199"
       ],
-      "[\"state\",\"stage\",\"image\"]": ["3c8d994f6298917ce39e"],
-      "[\"state\",\"suspendedAction\",\"display\"]": ["efcde16346737038cb7b"],
-      "[\"state\",\"suspendedAction\",\"label\"]": ["49734505afc67b9ba2ff"]
+      "[\"state\",\"stage\",\"image\"]": ["3c8d994f6298917ce39e"]
     },
     "3bfe0e796815ca77686f": {
       "[\"value\"]": ["de0c1378c339085fc9c1"]
@@ -6328,6 +6334,12 @@
         "9237cd89fa47e1a76c19",
         "f211479565ffdb76c7d4"
       ],
+      "[\"state\",\"interruptions\",\"[]\",\"suspendedAction\",\"display\"]": [
+        "efcde16346737038cb7b"
+      ],
+      "[\"state\",\"interruptions\",\"[]\",\"suspendedAction\",\"label\"]": [
+        "49734505afc67b9ba2ff"
+      ],
       "[\"state\",\"media\",\"[]\",\"source\"]": ["ec365c28dbc951d8f43b"],
       "[\"state\",\"permanentButtons\",\"[]\",\"text\"]": [
         "2f173e4433df97b123ca",
@@ -6355,8 +6367,6 @@
         "febb1a7fe13126c1a171"
       ],
       "[\"state\",\"stage\",\"image\"]": ["3c8d994f6298917ce39e"],
-      "[\"state\",\"suspendedAction\",\"display\"]": ["efcde16346737038cb7b"],
-      "[\"state\",\"suspendedAction\",\"label\"]": ["49734505afc67b9ba2ff"],
       "[\"state\",\"temporalPresentation\",\"date\"]": [
         "99aaa914eb3d991c1959",
         "c1f66aa6f9ec778d3a01",

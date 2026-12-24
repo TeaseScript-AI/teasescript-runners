@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { compileProject } from "../../../src/compiler.js";
 import { generateJavaScript } from "../../../src/compiler/javascript/generate.js";
 import type { ProjectImageFile } from "../../../src/image-catalog.js";
+import type { InstructionPlan } from "../../../src/plan/model.js";
 import { loadBuild, type ProgramFunction } from "../../../src/runtime/chain/build.js";
 import type { GeneratedLibrary } from "../../../src/runtime/entries/library.js";
 import { runtimeTimedWork } from "../../../src/runtime/operations/timed-work.js";
@@ -70,6 +71,12 @@ export function playValid(script: Script, options: PlayOptions = {}) {
 /** How a play across waits ends: as the test expects it, `halted` unless it says `failed`. */
 export interface ContinuedOptions extends PlayOptions {
   readonly ending?: "halted" | "failed";
+  /** The plan and program played for the compiled one, for a form no script gives (`withLevels`). */
+  readonly built?: (compiled: InstructionPlan) => {
+    readonly plan: InstructionPlan;
+    readonly module: string;
+    readonly table: object;
+  };
   /** Names the play in a failed assertion; by default the source's first line, or `main.tease` for a project. */
   readonly scenarioName?: string;
   /** How long each media the script loads plays; a script whose media is never loaded needs none. */
@@ -95,12 +102,13 @@ export async function playContinued(script: Script, options: ContinuedOptions = 
     scenarioName,
     mediaDurationMs,
     press,
+    built = (plan) => ({ plan, ...generateJavaScript(plan) }),
     ...fresh
   } = options;
   const name =
     scenarioName ?? (typeof script === "string" ? script.split("\n", 1)[0]! : "main.tease");
-  const plan = compiled(script, options);
-  const build = await loadPlay(plan, generateJavaScript(plan));
+  const { plan, ...program } = built(compiled(script, options));
+  const build = await loadPlay(plan, program);
   const play = (at: (session: GeneratedRuntimeSession) => GeneratedRuntimeSession) => {
     let session = createFreshGeneratedSession(
       build,
@@ -180,6 +188,7 @@ export async function playToEnd(script: Script, options: ContinuedOptions = {}) 
     scenarioName,
     mediaDurationMs: _media,
     press: _press,
+    built: _built,
     ...start
   } = options;
   const first = playValid(script, start);

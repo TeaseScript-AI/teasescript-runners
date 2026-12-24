@@ -3,7 +3,7 @@ import { interactionStringFits } from "../../interaction-limits.js";
 import { MAX_LOCK_PUBLIC_KEYS, parsePublicKey } from "../../public-keys.js";
 import { internalFault, RuntimeFault } from "../errors.js";
 import {
-  type ActionKind,
+  type ParkedActions,
   assertEventSequenceCapacity,
   type OwingState,
   owedCompletionEvents,
@@ -496,7 +496,7 @@ export function requestedLock<Owner extends object>(
   call: LockCall,
   step: Exclude<LockStep, { readonly result: unknown }>,
   owner: () => Owner,
-  parked: () => ActionKind,
+  parked: () => ParkedActions,
   span: SourceSpan | PlanSourceLocation,
 ): LockActionCore & Owner {
   if (!Number.isSafeInteger(state.nextActionId) || state.nextActionId >= Number.MAX_SAFE_INTEGER)
