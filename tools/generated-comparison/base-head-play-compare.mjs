@@ -20,6 +20,7 @@ export function comparePlays(cases, base, head) {
   const failures = [];
   const others = [];
   const work = [];
+  let moved;
   let differ = 0;
   let failed = 0;
   for (const c of cases) {
@@ -29,9 +30,11 @@ export function comparePlays(cases, base, head) {
     if (y.ways !== null) found.push(...answerDifferences(c, y.ways, "head", true));
     if (x.ways !== null) found.push(...answerDifferences(c, x.ways, "base", false));
     if (x.ways !== null && y.ways !== null) {
-      for (const way of WAYS)
-        for (const text of fieldChanges(x.ways[way], y.ways[way]))
-          found.push([c.want === null, way, text]);
+      for (const way of WAYS) {
+        const [a, b, numbers] = savesAlike(x.ways[way], y.ways[way]);
+        moved ??= numbers;
+        for (const text of fieldChanges(a, b)) found.push([c.want === null, way, text]);
+      }
     }
     if (c.count && x.ways !== null && y.ways !== null)
       for (const way of WAYS)
@@ -48,6 +51,11 @@ export function comparePlays(cases, base, head) {
   );
   return {
     lines: [
+      ...(moved === undefined
+        ? []
+        : [
+            `the generator's number moved, ${moved}: saves are compared without it and their checksum`,
+          ]),
       ...failures,
       ...others,
       ...counted,
@@ -55,6 +63,25 @@ export function comparePlays(cases, base, head) {
     ],
     failed: failed > 0,
   };
+}
+
+/** What a save's text (`save-envelope.ts`) holds before its generator's number, and that number. */
+const GENERATOR =
+  /^(\{"format":"teasescript-save","version":\d+,"code":\{"plan":"[^"]*","generator":)(\d+)/u;
+const CHECKSUM = /,"checksum":"sha256:[0-9a-f]{64}"\}$/u;
+
+/**
+ * The plays `a` and `b` of two trees; where their saves name two generators, without that number and the checksum taken
+ * over it, and with `N → M`, the two numbers: every save moves with it, whatever the change does.
+ */
+function savesAlike(a, b) {
+  const numbers = [a, b].map(({ save }) => GENERATOR.exec(save ?? "")?.[2]);
+  if (numbers.includes(undefined) || numbers[0] === numbers[1]) return [a, b, undefined];
+  const without = ({ save, ...play }) => ({
+    ...play,
+    save: save.replace(GENERATOR, "$1N").replace(CHECKSUM, ""),
+  });
+  return [without(a), without(b), numbers.join(" → ")];
 }
 
 /** Each [fails, text, ways] of `found`, one per text, with the ways that give it as ` [plain / forked]`. */

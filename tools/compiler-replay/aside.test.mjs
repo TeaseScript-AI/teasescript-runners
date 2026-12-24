@@ -40,7 +40,8 @@ test("aside: a declared pattern sets aside its own text only, and a declaration 
 });
 
 test("aside's job compares each row's plan byte for byte and its route with the declared text set aside, on two built trees, into a record of the plan, a set row's unit by its name and key; trees or a corpus not the plan's, a stored base of another identity, files not of their place's key or a corpus it cannot read are refused, exit 2 (#3304)", () => {
-  // (two stand-in built trees: the base's route says "60 checks", the head's "1 check"; the row `plan` differs in its plan)
+  // (two stand-in built trees: the base's route says "60 checks", the head's "1 check"; the row `plan` differs in its plan,
+  // every other in its plan's version alone, #8593)
   const trees = mkdtempSync(join(tmpdir(), "compiler-replay-trees-"));
   const tree = (name, count) => {
     const helpers = join(trees, name, "dist", "tests", "helpers");
@@ -48,12 +49,12 @@ test("aside's job compares each row's plan byte for byte and its route with the 
     writeFileSync(
       join(helpers, "type-core-oracles.js"),
       `export const inMode = (mode, run) => run();\nexport const jsonText = (value) => JSON.stringify(value);\n` +
-        `export const publishedRoute = (files) => ({ plan: { typeCheck: files[0].source === "plan" ? "${name}" : "t" }, ` +
+        `export const publishedRoute = (files) => ({ plan: { version: "${name}", typeCheck: files[0].source === "plan" ? "${name}" : "t" }, ` +
         `text: "Too large. ${count} while it plays instead. Most" });\n`,
     );
     writeFileSync(
       join(helpers, "plan-checks.js"),
-      "export const planChecks = (plan) => Object.keys(plan).length;\n",
+      "export const planChecks = ({ version, ...plan }) => Object.keys(plan).length;\n",
     );
     return join(trees, name);
   };

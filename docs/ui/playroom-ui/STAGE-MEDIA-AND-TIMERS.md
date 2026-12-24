@@ -73,6 +73,17 @@ stored files are no package files and are never reported. A stored file that is 
 Explicit transitions and custom stage rendering are not yet implemented in the Playroom; the development preview's Stage
 media picker can override the Stage for layout comparison.
 
+While the script waits for a sound, to load or to end, and the sound does not play on for ten seconds, the Playroom gives
+it up (#8567): the notice above shows and the script goes on. A sound on a slow line that needs longer before it plays is
+given up too; for one whose start the browser refused, the ten seconds begin when the player enables audio. Within the
+ten seconds a sound that the network lost before it had loaded, or for which the host answered an error of its own
+(5xx), is asked for again, as the browser is back online and at intervals of 1 s growing to 5 s (#8191); where the host
+has the file, it is asked for once more at once. A file the host does not have, or that fails twice while the host has
+it, is given up at once. After ten seconds were waited in vain, and until a sound has loaded, a load that fails is not
+asked for again, so a player without a network waits ten seconds once. For half a minute each further play of a sound
+given up after ten seconds fails at once, so that a beat whose file does not come leaves the question beside it
+standing.
+
 Standard image/video-like presentation:
 
 - defaults to `contain`, keeping the complete media visible within the allocated stage;

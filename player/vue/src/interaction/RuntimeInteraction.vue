@@ -156,9 +156,10 @@ const lockDialog = computed(() => {
 });
 const emit = defineEmits<{ "update:session": [session: PlayerSession] }>();
 // The question in view, also while the block that interrupted it only waits unseen.
-const actionId = computed(() =>
-  props.session ? playerShownInteraction(props.session.state)?.actionId : undefined,
+const shownInteraction = computed(() =>
+  props.session ? playerShownInteraction(props.session.state) : null,
 );
+const actionId = computed(() => shownInteraction.value?.actionId);
 /** Whether that question can be answered now. */
 const answerable = computed(
   () => !!props.session && activePlayerRuntimeInteraction(props.session.state) !== null,
@@ -168,13 +169,14 @@ const answerable = computed(
 const passwordResumes = computed(() =>
   props.session ? (activePlayerRuntimeInteraction(props.session.state)?.resumes ?? 0) : 0,
 );
-// An interaction's presentation is fixed for its lifetime. Keep one object per action so frequent time and media
-// observations do not re-render, and re-measure, the controls on every update.
+// An interaction's presentation is fixed for its lifetime, but for an import's text, which its stored draft replaces.
+// Keep one object until then, so frequent time and media observations do not re-render, and re-measure, the controls.
 // Action IDs restart per session; the plan instance and the host's reset count identify which session an ID belongs to.
 let presented: {
   readonly plan: string;
   readonly reset: number;
   readonly actionId: number;
+  readonly importDraft: string | null | undefined;
   readonly value: ReturnType<typeof playerRuntimeForeground>;
 } | null = null;
 /** The last interaction shown, which a button that stands between two beats still shows (`useStandingButton`). */
@@ -183,16 +185,20 @@ const foreground = computed(() => {
   const session = props.session;
   if (!session) return null;
   const id = actionId.value;
+  const importDraft = shownInteraction.value?.importDraft;
   if (
     presented?.plan === session.planToken &&
     presented.reset === props.reset &&
-    presented.actionId === id
+    presented.actionId === id &&
+    presented.importDraft === importDraft
   )
     return presented.value;
   const value = playerRuntimeForeground(session);
   if (value !== null) lastShown = value;
   presented =
-    id === undefined ? null : { plan: session.planToken, reset: props.reset, actionId: id, value };
+    id === undefined
+      ? null
+      : { plan: session.planToken, reset: props.reset, actionId: id, importDraft, value };
   return value;
 });
 // A form's answers change with each edit, unlike the rest of its presentation.
@@ -393,10 +399,10 @@ const importDraft = useImportDraft({
   publish: (session) => emit("update:session", session),
 });
 /**
- * The session and action an `importText` dialog presents. It keys the dialog, so another session's action of the same
- * number is another dialog, whose predecessor's pending reads end with it before they could write a draft.
+ * The session and action of the question in view. It keys an `importText` dialog, so another session's action of the
+ * same number is another dialog, whose predecessor's pending reads end with it before they could write a draft.
  */
-const importPresentation = computed(() =>
+const questionKey = computed(() =>
   props.session ? `${props.session.planToken}:${props.reset}:${actionId.value}` : "",
 );
 const importText = importDraft.text;
@@ -658,8 +664,12 @@ watch(
   },
 );
 
-/** The last answer given with one of the question's controls by key, and that control's place among them. */
-let pressed: { readonly record: PendingAnswer | null; readonly control: number } | null = null;
+/** The last answer given with one of a question's controls by key, that question, and the control's place in it. */
+let pressed: {
+  readonly record: PendingAnswer | null;
+  readonly question: string;
+  readonly control: number;
+} | null = null;
 /**
  * Records where focus belongs once an answer from a control is settled: a choice pressed from the keyboard keeps its
  * place in the next controls.
@@ -670,19 +680,23 @@ function fromControls(answer: () => void) {
       ? questionButtons().findIndex((button) => button === document.activeElement)
       : -1;
   restoreChoiceFocus = control !== -1;
+  const question = questionKey.value;
   answer();
-  pressed = { record: submission.pending.value, control };
+  pressed = { record: submission.pending.value, question, control };
   if (pressed.record === null) restoreChoiceFocus = false;
 }
 const questionButtons = () => [
   ...(root.value?.querySelectorAll<HTMLElement>("[data-foreground-controls] button") ?? []),
 ];
-/** The question of `record`, put back, shows again: focus on nothing goes to the control it was given with by key. */
+/** `record` was put back: focus on nothing goes to the control it was given with by key, while its question shows. */
 async function focusShownAgain(record: PendingAnswer) {
   await nextTick();
   if (document.activeElement !== null && document.activeElement !== document.body) return;
   if (!foreground.value || dialog.value) return;
-  const control = pressed?.record === record ? questionButtons()[pressed.control] : undefined;
+  const control =
+    pressed?.record === record && pressed.question === questionKey.value
+      ? questionButtons()[pressed.control]
+      : undefined;
   if (control) control.focus({ preventScroll: true });
   else if (defaultFocus()) focusByDefault();
 }
@@ -1114,7 +1128,7 @@ function escape() {
           />
           <ImportTextDialog
             v-else-if="dialog.kind === 'import-text'"
-            :key="importPresentation"
+            :key="questionKey"
             v-model:text="importText"
             :title="dialog.title"
             :modal="popupModal ?? true"
