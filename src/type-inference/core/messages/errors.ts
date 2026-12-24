@@ -9,6 +9,7 @@ import { assignedTypeMessage, handleMemberMessage } from "../../../handle-member
 import { listMethod } from "../../../list-methods.js";
 import { ROUND_COUNT_FIX } from "../../../loop-rules.js";
 import { misspelledPropertyHint, nameList } from "../../../object-properties.js";
+import { threeDotsFix } from "../../../range-checks.js";
 import {
   EMPTY_INTERPOLATED_LIST_MESSAGE,
   INTERPOLATED_LIST_MESSAGE,
@@ -22,8 +23,10 @@ import {
   TEMPORAL_FIELDS,
 } from "../../../temporal-builtins.js";
 import {
+  isRegexMethod,
   isTextMember,
   isTextMethod,
+  regexMemberMessage,
   TEXT_METHODS,
   textMemberSuggestion,
 } from "../../../text-operations.js";
@@ -40,10 +43,12 @@ import {
   described,
   either,
   expressionKind,
+  isLiteral,
   known,
   type Known,
   listCopyFix,
   memberNoun,
+  missingMember,
   mixedTypes,
   named,
   operandRule,
@@ -53,6 +58,7 @@ import {
   plural,
   POSTFIX,
   receiverText,
+  setsOwnProperty,
   SHOWN_RULE,
   SORT_ONE_TYPE,
   stablePath,
@@ -69,18 +75,18 @@ import {
   unlike,
   UNPROVED,
 } from "./code-forms.js";
+import { comparedAsk, joinedAsks } from "./asks.js";
+import { numberBesideDuration, unitFix } from "./duration-numbers.js";
 import { declaration, elementOf, storeFix, storeSubject, textOf, typeAt } from "./stores.js";
 import { transferMessage } from "./transfers.js";
 
 // An error's first sentence and its rules' fixes, and a written type's error.
 
 /**
- * A member's fix where its receiver's kind has no such member (the current checker's, `operation-checks.ts`). Each code
- * form stands in place of the member access the diagnostic sits on (`at`) and is offered where `codeAt` proves it
- * there: the receiver's kinds (`holder`: an error's own, a warning's whole receiver's, none where its facts are lost)
- * ones the member takes, a call's elements of a type it takes, and its value one the access's place takes (`site`);
- * else the member or the step in words. It names the receiver where it is a stable path; a conversion
- * shows another receiver converted in its place, where the whole access is proved (#1268). `text`, the access's code.
+ * A member's fix where its receiver's kind has no such member. Each code form stands in place of the member access the
+ * diagnostic sits on (`at`; `text`, its code) where `codeAt` proves it there (#1268), else words. `holder`: the
+ * receiver's kinds, an error's own, a warning's whole receiver's, none where its facts are lost; `site`: what the
+ * access's place takes.
  */
 export function memberFix(
   rule: Extract<DiagnosticRule, { rule: "member" }>,
@@ -123,7 +129,8 @@ export function memberFix(
     gives: readonly ItemTag[],
     also: readonly Takes[] = [],
   ) => (named ? access(code, takes, gives, also) : null);
-  if (!rule.member.startsWith(".")) return kind === "object" ? objectIndexFix(rule, text) : "";
+  if (!rule.member.startsWith("."))
+    return kind === "object" ? objectIndexFix(rule, text) : kind === "set" ? setIndexFix(rule) : "";
   const method = rule.member.endsWith("()");
   const name = method ? rule.member.slice(1, -2) : rule.member.slice(1);
   if (kind === "string") {
@@ -168,12 +175,14 @@ export function memberFix(
     // (a key's value is there only where the dict has the key when the script runs, which no fact here proves: the key
     // in words, for a read and a store)
     return rule.use === "store"
-      ? " To store a value by its key, write the key in brackets."
+      ? " To store a value by its key, write the key in brackets." +
+          (setsOwnProperty(rule, kinds) ? " To empty the dict, call the clear method." : "")
       : ` Use one of the dict's properties instead: ${either(Object.keys(DICT_PROPERTIES))}.` +
           ` To read a value by its key, write the key in brackets, where '${receiver}' has that key.`;
   }
   // (a property stored on a type without it: a read's repair is no place to store into)
-  if (!method && rule.use === "store") return "";
+  if (!method && rule.use === "store")
+    return setsOwnProperty(rule, kinds) ? readOnlyFix(kind, name) : "";
   const angle = method || kind !== "angle" ? undefined : angleUnit(name);
   if (angle !== undefined) {
     const conversion = angle === "deg" ? "toDeg" : "toRad";
@@ -193,13 +202,11 @@ export function memberFix(
       [{ subject: elements, takes: SHOWN_KINDS_ALL, held: false }],
     );
     if (code !== null) return ` Write '${code}' with parentheses.`;
-    const proved =
-      elements.length > 0 && elements.every((found) => found !== "unknown" && found !== "empty");
-    return !proved
-      ? " Call the join method with parentheses, on elements that can be shown as text."
+    return !elementsKnown(elements)
+      ? unknownJoinFix("call the join method with parentheses")
       : elements.every((found) => SHOWN_KINDS_ALL.includes(found))
         ? " Call the join method with parentheses."
-        : " The join method joins only elements that can be shown as text, so select an element or a property first.";
+        : UNSHOWN_JOIN_FIX;
   }
   if (!method && kind === "absoluteDateTime" && hasTemporalField("datetime", name)) {
     const code = on(
@@ -211,6 +218,8 @@ export function memberFix(
       ? ` Convert '${receiver}' with the toDateTime method first.`
       : ` Convert '${receiver}' first, as in '${code}'.`;
   }
+  if (method && kind === "regex" && regexOfText(name))
+    return ` ${regexMemberMessage(name, "method")}`;
   // (a property read whole; another receiver converted in its place, which keeps a call's own arguments; a method's
   // result is its own, which no fact here gives: words, #1268)
   if (kind !== "string" && VALUE_KINDS[kind].type === "scalar" && isTextMember(name)) {
@@ -224,12 +233,20 @@ export function memberFix(
         ? ` Convert '${receiver}' to text first, as in '${code}'.`
         : ` Convert '${receiver}' to text first with 'toString(${receiver})'.`;
   }
-  if (!method && kind === "duration") {
-    const unit = elapsedDurationUnit(name);
+  if (kind === "duration") {
+    // (a method by the unit it names, `toSeconds()`)
+    const called = method ? name.replace(/^(?:to|in|as|get)(?=[A-Z])/, "") : name;
+    const measured = called.charAt(0).toLowerCase() + called.slice(1);
+    const unit = elapsedDurationUnit(measured);
     if (unit !== undefined) {
-      const single = name.length > 2 && name.endsWith("s") ? name.slice(0, -1) : name;
-      // (the division in place of the access, grouped as the access's place takes it, #1268)
-      const code = access(`${operandText(receiver)} / 1 ${single}`, ["duration"], ["number"]);
+      const single =
+        measured.length > 2 && measured.endsWith("s") ? measured.slice(0, -1) : measured;
+      // (the division in place of the access, grouped as the access's place takes it, #1268; a call's arguments and a
+      // comment would be lost)
+      const code =
+        !ownText(text) || (method && !text.endsWith("()"))
+          ? null
+          : access(`${operandText(receiver)} / 1 ${single}`, ["duration"], ["number"]);
       return code === null
         ? ` Divide the duration by a unit of time, such as '1 ${single}'.`
         : named
@@ -249,6 +266,46 @@ export function memberFix(
 }
 
 /**
+ * Whether a method called on a regex is one the run's sentence helps with, which names the text's methods that take a
+ * regex: not a text method that takes none, whose fix converts the regex.
+ */
+function regexOfText(method: string): boolean {
+  return !isTextMember(method) || (isTextMethod(method) && isRegexMethod(method));
+}
+
+/** The way to a member of a set, which has no indexes (V30 §16): in words, as the index says nothing of what was meant. */
+function setIndexFix(rule: Extract<DiagnosticRule, { rule: "member" }>): string {
+  return rule.use === "store"
+    ? " To change the set, use the add and remove methods."
+    : ` To read an element by its number, copy '${rule.receiver}' into a list with the toList method first. To check ` +
+        "whether the set holds a value, use the contains method.";
+}
+
+/** What gives the change a store into a type's own property was after: in words, with an example of its own. */
+function readOnlyFix(kind: ItemTag, name: string): string {
+  switch (kind) {
+    case "list":
+    case "set":
+      return name === "length"
+        ? " The length follows the elements: add or remove elements instead, or call the clear method to remove all of them."
+        : " To change the set, use the add and remove methods.";
+    case "date":
+      return (
+        " Make a new date instead: write it out, as in 'toDate(\"2026-12-31\")', or move a date by calendar units, " +
+        "as in 'getDate() + 1 calendar year'."
+      );
+    case "time":
+      return " Make a new time instead, as in 'toTime(\"18:30\")'.";
+    case "datetime":
+      return ' Make a new date and time instead, as in \'toDateTime(toDate("2026-12-31"), toTime("18:30"))\'.';
+    case "calendarDuration":
+      return " Make a new calendar duration instead, as in '2 calendar days'.";
+    default:
+      return "";
+  }
+}
+
+/**
  * An object indexed, which V30 §15 forbids, with the current checker's fix: a dict looks up by a name, and a fixed name
  * written as text is the object's property where the object has it, which no fact here proves: in words,
  * naming the receiver where it is a stable path; `text`, the access.
@@ -262,19 +319,32 @@ function objectIndexFix(rule: Extract<DiagnosticRule, { rule: "member" }>, text:
 }
 
 /**
- * The fix of a value that is not true or false where a condition needs one (#1195's decided text): its advice always,
- * its example only of a stable path, in place of the value at `at`, where `codeAt` proves it
- * there: every known type of the value one the comparison takes, and true or false where the condition, or
- * the logic operator it is an operand of, takes it.
+ * The fix of a value that is not true or false where a condition needs one (#1195's decided text): its advice always, its
+ * example only of a stable path that `codeAt` proves in the value's place at `at`. An ask without parentheses gets a
+ * fixed example of them for its own kind, since a comparison written after it becomes a part of it (V30 §20, #3907).
  */
 export function conditionFix(
   rule: Extract<DiagnosticRule, { rule: "boolean" }>,
   text: string,
   kinds: readonly ItemTag[],
   at: SourceSite,
+  source: MessageSource,
   diagnosed: Diagnosed,
 ): string {
   const kind = known(kinds)[0];
+  const ask = source.ask(at);
+  if (ask !== null && ask.took !== null) {
+    const { start, end } = ask.took;
+    const took = source.text({ file: at.file, start: start.offset, end: end.offset });
+    // (the diagnostic stands at the first operand of the `and` or `or` the ask took, else at the ask)
+    const joins = at.start === start.offset && rule.operator !== null;
+    const shown = joins ? joinedAsks(ask, rule.operator) : comparedAsk(ask);
+    return (
+      " An ask without parentheses takes the rest of the expression" +
+      `${ownText(took) ? `, so '${took}' is part of it` : ""}. Put the ask in parentheses` +
+      `${shown === null ? "" : `, as in '${shown}'`}.`
+    );
+  }
   const example = (code: string, takes: readonly ItemTag[]): string => {
     const proved = stablePath(text)
       ? codeAt(
@@ -299,6 +369,11 @@ export function conditionFix(
       : null;
     return proved === null ? "." : `, as in '${proved}'.`;
   };
+  const comparable = kind === "integer" || kind === "number" || kind === "string";
+  if (ask !== null && comparable) {
+    const compared = comparedAsk(ask);
+    return ` Compare it instead, with the ask in parentheses${compared === null ? "" : `, as in '${compared}'`}.`;
+  }
   if (kind === "integer" || kind === "number")
     return ` Compare it instead${example(`${text} > 0`, ["integer", "number"])}`;
   if (kind === "string") return ` Compare it instead${example(`${text} != ""`, ["string"])}`;
@@ -848,6 +923,103 @@ function listJoinFix(
   );
 }
 
+/** The join method's fix for a list with an element that cannot be shown as text. */
+const UNSHOWN_JOIN_FIX =
+  " The join method joins only elements that can be shown as text, so select an element or a property first.";
+
+/** Whether every kind a list's elements can have is known. */
+function elementsKnown(elements: readonly ItemTag[]): boolean {
+  return elements.length > 0 && elements.every((kind) => kind !== "unknown" && kind !== "empty");
+}
+
+/** The join method's fix for a list whose elements are not known, true of each list: `step`, the way to the join. */
+function unknownJoinFix(step: string): string {
+  return ` If every element can be shown as text, ${step}. Otherwise, select an element or a property first.`;
+}
+
+/**
+ * The fix of text joined with a list on its right (V30 §4: interpolation or `add`): the list's elements joined into the
+ * text, never `${...}` of the list, which shows one random element; and a new list that starts with the text, for a list
+ * of texts. Each code form stands in place of its own operand, a stable path or a literal, proved as the operation it
+ * gives.
+ */
+function textListFix(
+  rule: Extract<DiagnosticRule, { rule: "operator" }>,
+  site: SourceSite,
+  expects: SiteExpectation,
+  source: MessageSource,
+  diagnosed: Diagnosed,
+): string {
+  if (rule.operator !== "+" || rule.pair[0] !== "string" || rule.pair[1] !== "list") return "";
+  const [text, list] = rule.operands.map((operand) => source.text(operand));
+  if (text === undefined || list === undefined) return "";
+  const elements = rule.elements ?? [];
+  const operation = (code: string, takes: Takes, gives: "string" | "list"): boolean =>
+    codeAt(
+      {
+        code,
+        takes: [takes],
+        diagnosed,
+        reads: "own",
+        holds: [site],
+        rulesOut: unlike([gives]),
+        gives: [gives],
+        elements: gives === "list" ? elements : [],
+        writes: false,
+      },
+      expects,
+    ) !== null;
+  const joinedList = `${receiverText(list)}.join(", ")`;
+  if (!elementsKnown(elements)) return unknownJoinFix("use the list's join method");
+  if (!elements.every((kind) => SHOWN_KINDS_ALL.includes(kind))) return UNSHOWN_JOIN_FIX;
+  const shown =
+    (stablePath(list) || expressionKind(list) === "listLiteral") &&
+    operation(
+      `${text} + ${joinedList}`,
+      { subject: elements, takes: SHOWN_KINDS_ALL, held: false },
+      "string",
+    );
+  const added =
+    (stablePath(text) || isLiteral(text)) &&
+    elements.every((kind) => kind === "string" || kind === "null") &&
+    operation(`[${text}] + ${list}`, { subject: ["string"], takes: elements, held: true }, "list");
+  return (
+    (shown
+      ? ` To put every element in the text, write '${joinedList}' instead of '${list}'.`
+      : " To put every element in the text, join the elements with the list's join method first.") +
+    (added
+      ? ` For a new list that starts with the text, write '[${text}]' instead of '${text}'.`
+      : "")
+  );
+}
+
+/** Which operand types an operation that offends as a whole cannot combine. */
+function combined(
+  rule: Extract<DiagnosticRule, { rule: "operator" }>,
+  kinds: readonly ItemTag[],
+): string {
+  return `'${rule.operator}' cannot combine ${kinds.map((kind) => described([kind])).join(" and ")}.`;
+}
+
+/** The advice for `1...3` (`threeDotsFix`), where a range's end `text`, at `site`, is right after its two dots. */
+export function threeDotsAt(text: string, site: SourceSite, source: MessageSource): string | null {
+  return source.text({ ...site, start: site.start - 2 }) === `..${text}`
+    ? threeDotsFix(text)
+    : null;
+}
+
+/** The fix, from a space, for a number where `rule` counts whole numbers. */
+export function roundFix(
+  rule: Extract<DiagnosticRule, { rule: "count" }>,
+  text: string,
+  site: SourceSite,
+  source: MessageSource,
+): string {
+  const threeDots =
+    rule.use === "range" || rule.use === "randomInteger" ? threeDotsAt(text, site, source) : null;
+  return threeDots === null ? ROUND_COUNT_FIX : ` ${threeDots}`;
+}
+
 /** Today's sentence naming the store that makes the read place a `number` (ADR 0021 rule 1.2), and its other file. */
 function widenedNote(
   rule: { readonly widened?: SourceSite; readonly widenedFile?: string },
@@ -881,13 +1053,13 @@ export function errorSentence(
       // ADR 0021 rule 1.1: a property that reached the place only through copies, at its first direct read or store
       if (rule.brought !== null)
         return (
-          `${storeSubject(rule, source)}, but '${source.text(rule.brought)}' on line ` +
-          `${source.line(rule.brought)} brings ${described(kinds)} into that property. Use a separate property for a ` +
+          `${storeSubject(rule, source, site)}, but '${source.text(rule.brought)}' on ` +
+          `${source.lineFrom(rule.brought, site.file)} brings ${described(kinds)} into that property. Use a separate property for a ` +
           "value of another type."
         );
       return (
         transferMessage(rule, kinds, text, site, source, diagnosed) ??
-        `${storeSubject(rule, source)}, so it cannot ${elementOf(rule) === null ? "take" : "contain"} ${described(kinds)}.${storeFix(rule, kinds, text, site, source, diagnosed)}`
+        `${storeSubject(rule, source, site)}, so it cannot ${elementOf(rule) === null ? "take" : "contain"} ${described(kinds)}.${storeFix(rule, kinds, text, site, source, diagnosed)}`
       );
     case "fallback": {
       // ADR 0021 rule 7.3: a written union of the place the value lands in directly holds both
@@ -908,12 +1080,20 @@ export function errorSentence(
       // (a handle without the method: the handle's own sentence, which names its methods, as the run's)
       if (rule.handle !== undefined)
         return handleMemberMessage(rule.handle, rule.member.replace(/^\.|\(\)$/g, ""), "call");
+      const method = rule.member.endsWith("()") ? rule.member.slice(1, -2) : null;
+      if (
+        method !== null &&
+        kinds.length > 0 &&
+        kinds.every((kind) => kind === "regex") &&
+        regexOfText(method)
+      )
+        return regexMemberMessage(method, "method");
       const noun = memberNoun(rule.member);
       if (kinds.length > 0 && kinds.every((kind) => kind === "null"))
         return `'${rule.receiver}' is null here, so it has no ${noun}. Give '${rule.receiver}' a value first.`;
       if (kinds.includes("unknown"))
         return `'${rule.receiver}' has no ${noun}. Add it to the object first.`;
-      return `${capitalized(described(kinds))} has no ${noun}, so '${text}' cannot be used.${memberFix(rule, kinds, text, site, expects ?? UNPROVED, kinds, diagnosed)}`;
+      return `${capitalized(described(kinds))} has no ${missingMember(rule, kinds)}, so '${text}' cannot be ${setsOwnProperty(rule, kinds) ? "set" : "used"}.${memberFix(rule, kinds, text, site, expects ?? UNPROVED, kinds, diagnosed)}`;
     }
     case "absent": {
       // (the properties it has, as the current checker names them: a misspelt name's fix, ADR 0021 rule 1.4)
@@ -927,8 +1107,8 @@ export function errorSentence(
       if (rule.store === null)
         return `'${rule.receiver}' has no property '${rule.property}'.${listed || ` Add '${rule.property}' to its object first.`}${hint}`;
       return (
-        `This object has no property '${rule.property}', so '${source.text(rule.store)}' on line ` +
-        `${source.line(rule.store)} cannot set '${rule.property}'.${listed}${hint} Add '${rule.property}' to this ` +
+        `This object has no property '${rule.property}', so '${source.text(rule.store)}' on ` +
+        `${source.lineFrom(rule.store, site.file)} cannot set '${rule.property}'.${listed}${hint} Add '${rule.property}' to this ` +
         "object."
       );
     }
@@ -942,12 +1122,14 @@ export function errorSentence(
       const join = joined(rule, text, kinds, [], source);
       if (join !== null)
         return `'+' joins text only with other text, not with ${described(join.other)}. ${joinFix(join, site, !rule.operand, expects ?? UNPROVED, diagnosed)}`;
+      if (numberBesideDuration(rule)) return `${combined(rule, kinds)}${unitFix(rule, source)}`;
       const fix =
+        textListFix(rule, site, expects ?? UNPROVED, source, diagnosed) +
         temporalFix(rule, kinds, source, site, expects ?? UNPROVED, diagnosed) +
         listJoinFix(rule, kinds, site, expects ?? UNPROVED, source, diagnosed);
       return rule.operand
         ? `${operandRule(rule, text)}, but '${text}' is ${described(kinds)}.${fix}`
-        : `'${rule.operator}' cannot combine ${kinds.map((kind) => described([kind])).join(" and ")}.${fix}`;
+        : `${combined(rule, kinds)}${fix}`;
     }
     case "shown": {
       if (rule.list === "empty") return EMPTY_INTERPOLATED_LIST_MESSAGE;
@@ -963,10 +1145,12 @@ export function errorSentence(
       return (
         `${operandRule(rule, text)}, but '${text}' is ${wholeDescribed(kinds)}.` +
         widenedNote(rule, text, source) +
-        (kinds.includes("number") ? ROUND_COUNT_FIX : " Use a whole number here.")
+        (kinds.includes("number")
+          ? roundFix(rule, text, site, source)
+          : " Use a whole number here.")
       );
     case "boolean":
-      return `${operandRule(rule, text)}, but '${text}' is ${described(kinds)}.${conditionFix(rule, text, kinds, site, diagnosed)}`;
+      return `${operandRule(rule, text)}, but '${text}' is ${described(kinds)}.${conditionFix(rule, text, kinds, site, source, diagnosed)}`;
     case "key":
       return `${operandRule(rule, text)}, but '${text}' is ${described(kinds)}.${keyFix(text, kinds, site, diagnosed)}`;
     case "argument":

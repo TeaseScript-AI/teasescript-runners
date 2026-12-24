@@ -7,6 +7,7 @@ import type { SemanticValidator } from "../semantic.js";
 import { PLAYER } from "../speaker-terms.js";
 import { isTemporalMethod } from "../temporal-builtins.js";
 import { isTextMethod } from "../text-operations.js";
+import type { FileNameKind } from "./project-names.js";
 import type { Binding, SemanticScope } from "./scope.js";
 
 type NamedKind =
@@ -112,11 +113,86 @@ function isMethod(name: string): boolean {
   );
 }
 
-export function unknownLabelMessage(validator: SemanticValidator, name: string): string {
-  const asked = question(
+export function functionValueMessage(name: string, startValue: boolean): string {
+  return startValue
+    ? `Function '${name}' is not a first-class runtime value.`
+    : `'${name}' is a function, not a value, so nothing can hold the function to run later. To run the function at this place and use what it returns, write parentheses directly after its name, with the values it takes between them. If the function ends without returning a value, the call gives null. To run it only for what it does, write the call on a line of its own.`;
+}
+
+/** Where the file declares the name itself, which is refused, the use means that and not the built-in. */
+export function builtinValueMessage(
+  validator: SemanticValidator,
+  name: string,
+  startValue: boolean,
+): string {
+  if (startValue || validator.project.declares(validator.file, name))
+    return `Builtin '${name}' is not a first-class runtime value.`;
+  return CALLED_COMMANDS.get(name) === false
+    ? `'${name}' is a command, not a value. It gives no value, so it stands on a line of its own.`
+    : `'${name}' is a built-in function, not a value, so nothing can hold the function to run later. To run the function at this place and use what it gives, write parentheses directly after its name, with the values it takes between them.`;
+}
+
+export function newVariableHelp(name: string, isProtected: boolean): string {
+  return `${
+    isProtected
+      ? ` '${name}' is a protected TeaseScript name, so a new variable needs another name.`
+      : ""
+  } For a new variable, write 'let' before its name once, with a start value after '=', on a line that runs before every use. Each time that line runs, the variable gets its start value again. Declared with 'global' instead, the variable keeps its value. A variable declared with 'let' inside a block or function is known only there.`;
+}
+
+/** What a name is where the file has a label of it: no transfer reaches a label from a global function. */
+export function labelHelp(validator: SemanticValidator, name: string): string {
+  return validator.globalFunction === null && validator.labels.has(name)
+    ? ` '${name}' is a label of this file. A 'goto' with only the name of the label, without quotes or parentheses, continues there and does not come back. For a part that comes back, use a function.`
+    : "";
+}
+
+export function fileNameHelp(
+  validator: SemanticValidator,
+  kind: FileNameKind,
+  name: string,
+): string {
+  const path = validator.project.otherFileWith(kind, name, validator.file);
+  if (path === null) return "";
+  return kind === "function"
+    ? ` '${path}' has a function '${name}' of its own, which no other file can call. To call that function here, declare it there as a 'global function', which cannot use the variables and functions that only its own file has.`
+    : ` '${path}' has a variable '${name}' of its own, which no other file can use. To use that variable here, declare it there with 'global'. A 'global' gets its start value once, when the session starts. A value that '${path}' sets each time it runs needs an assignment there, and other files read that value only after the assignment has run.`;
+}
+
+/**
+ * Why a `goto` or `call` cannot go to `name`, which is no label of the file but a variable or function in reach, or
+ * `null`. Whether the variable holds a reference or a path there is not known, so the message says what each needs.
+ */
+export function otherTargetMessage(
+  validator: SemanticValidator,
+  name: string,
+  transfer: "gotoStatement" | "callFileStatement",
+  scope: SemanticScope,
+): string | null {
+  const kind = scope.lookup(name)?.kind;
+  if (kind === undefined || kind === "speaker") return null;
+  const keyword = transfer === "gotoStatement" ? "goto" : "call";
+  const labels = keyword === "goto" && validator.globalFunction === null;
+  const problem =
+    keyword === "goto"
+      ? `This file has no label '${name}'.`
+      : "A 'call' starts another file, at its top.";
+  const what =
+    kind === "function"
+      ? ` '${name}' is a function. To run the function, write its name and parentheses without '${keyword}', with the values it takes between them. When the function returns, the script goes on after that call. To use a script reference that the function returns as the target, put the call in parentheses, as in '${keyword} (pick())'.`
+      : ` '${name}' is a variable. A script reference in a variable is written in parentheses, as in '${keyword} (next)'. The path of a file as text is written in 'script', as in '${keyword} script(path)'. A label cannot be kept in a variable.${labels ? " To choose between labels, write an 'if' with a 'goto' for each." : ""}`;
+  return `${problem}${labels ? labelQuestion(validator, name) : ""}${what}`;
+}
+
+function labelQuestion(validator: SemanticValidator, name: string): string {
+  return question(
     "label",
     validator.labelNames.nearest(name, () => true),
   );
+}
+
+export function unknownLabelMessage(validator: SemanticValidator, name: string): string {
+  const asked = labelQuestion(validator, name);
   return `This file has no label '${name}'.${
     asked === ""
       ? ` Add 'label ${name}' in the outer level of the file.`
@@ -140,7 +216,7 @@ export function unknownFileMessage(
     transfer === "gotoStatement" &&
     validator.globalFunction === null &&
     validator.labels.has(path)
-      ? question("label", path)
+      ? `${question("label", path)} A label is written without quotes.`
       : question("file", nearestTarget(validator, path, transfer));
   return problem === null
     ? `The project has no file '${path}'.${asked || ' Paths start at the package root, such as "rooms/hall.tease".'}`

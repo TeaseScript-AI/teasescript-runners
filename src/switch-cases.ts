@@ -1,8 +1,13 @@
 import type { OwnedDiagnosticCode } from "./diagnostic-codes.js";
 import { angleDegrees } from "./angle.js";
-import type { Expression, InteractionExpression, SwitchStatement } from "./ast.js";
+import type { Expression, InteractionExpression, RangeExpression, SwitchStatement } from "./ast.js";
 import { durationLiteralValue, durationParts, isCalendar, negateDuration } from "./duration.js";
-import { RANGE_CASE_BOUNDS } from "./range-checks.js";
+import {
+  MAYBE_THREE_DOTS_FIX,
+  RANGE_CASE_BOUNDS,
+  rangeCode,
+  threeDotsFix,
+} from "./range-checks.js";
 import type { SourceSpan } from "./source.js";
 import {
   isKnown,
@@ -121,13 +126,20 @@ function caseValue(
     }
     const text = `${start.text}${unwrapped.inclusive ? "..=" : ".."}${end.text}`;
     if (start.value > end.value || (start.value === end.value && !unwrapped.inclusive)) {
+      const threeDots = threeDotsIn(unwrapped);
+      const written = rangeCode(start.text, end.text, unwrapped.inclusive);
+      const maybe = !unwrapped.inclusive && end.text.startsWith(".") ? MAYBE_THREE_DOTS_FIX : null;
+      const lowerFirst = `the lower bound first, as in ${rangeCode(end.text, start.text, false)} or ${rangeCode(end.text, start.text, true)}.`;
       report(
         switchCaseCode.invalidCaseValue,
-        start.value === end.value
-          ? `The range ${text} excludes its end, so it contains no numbers. Write case ${start.text}, or ` +
-              `${start.text}..=${end.text} to include the end.`
-          : `The range ${text} contains no numbers: a range never counts down. Put the lower bound first, as in ` +
-              `${end.text}..${start.text} or ${end.text}..=${start.text}.`,
+        threeDots !== null
+          ? `This range contains no numbers. ${threeDots}`
+          : start.value === end.value
+            ? `The range ${written} excludes its end, so it contains no numbers. Write case ${start.text}, or ` +
+              `${rangeCode(start.text, end.text, true)} to include the end.${maybe === null ? "" : ` ${maybe}`}`
+            : maybe === null
+              ? `The range ${written} contains no numbers: a range never counts down. Put ${lowerFirst}`
+              : `The range ${written} contains no numbers. ${maybe} Otherwise, a range never counts down: put ${lowerFirst}`,
         expression.span,
       );
       return undefined;
@@ -249,6 +261,15 @@ export function caseLiteral(
 ): { readonly of: ValueKind; readonly key: string } | undefined {
   const literal = literalValue(unwrap(expression));
   return literal === undefined ? undefined : { of: literal.of, key: literal.key };
+}
+
+/** The advice for `1...3` (`threeDotsFix`), where nothing parts the two dots from the bounds; else `null`. */
+function threeDotsIn({ start, end, inclusive }: RangeExpression): string | null {
+  return !inclusive &&
+    end.kind === "numberLiteral" &&
+    end.span.start.offset === start.span.end.offset + 2
+    ? threeDotsFix(end.raw)
+    : null;
 }
 
 /**

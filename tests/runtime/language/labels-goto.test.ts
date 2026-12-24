@@ -193,7 +193,7 @@ test("every file says how it ends, and the project reaches an exit", () => {
     [
       "TSV058",
       2,
-      "If this loop starts, it has no way to stop. Add a condition with `break` to leave the loop, or use `exit` to finish the session.",
+      "If this loop starts, it has no way to stop. Add a condition with 'break' to leave the loop, or use 'exit' to finish the session.",
     ],
     [
       "TSV053",

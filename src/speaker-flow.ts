@@ -10,7 +10,7 @@ import { instructionExpressions } from "./plan/instruction-expressions.js";
 import type { Expression } from "./ast.js";
 import type { CompiledFunctionDefinition, ExpressionPlan, InstructionPlan } from "./plan/model.js";
 import type { SourceSpan } from "./source.js";
-import { missingSpeakerPropertyMessage } from "./object-properties.js";
+import { missingSpeakerPropertyMessage, unquotedStorageKeyMessage } from "./object-properties.js";
 import type { RandomFunctionName } from "./language-facts.js";
 import { staticNumber, unwrapParentheses } from "./static-number.js";
 import { PERSON_FIELDS, PLAYER } from "./speaker-terms.js";
@@ -112,6 +112,8 @@ interface Summary {
 interface Read {
   readonly info: SpeakerFlowRead;
   readonly key: string;
+  /** Whether it is the key of a `save`, `delete` or `load`, or the key is a property of its value. */
+  readonly storageKey: boolean;
   /** Whether it stands in an operand that a run may skip, so that reaching its instruction does not run it. */
   readonly speculative: boolean;
 }
@@ -237,7 +239,12 @@ class SpeakerFlow {
         this.#allStores |= stores;
       }
       for (const expression of instructionExpressions(instruction))
-        this.#collectReads(expression, file, index);
+        this.#collectReads(
+          expression,
+          file,
+          index,
+          instruction.kind === "storageWrite" && expression === instruction.key,
+        );
     }
   }
 
@@ -252,20 +259,21 @@ class SpeakerFlow {
   }
 
   /** The followed reads in an expression, leaving out a lazy operand that never runs, and marking one that may not. */
-  #collectReads(root: ExpressionPlan, file: number, index: number): void {
+  #collectReads(root: ExpressionPlan, file: number, index: number, isKey: boolean): void {
     const work: {
       readonly expression: ExpressionPlan;
+      readonly storageKey: boolean;
       readonly dead: boolean;
       readonly speculative: boolean;
-    }[] = [{ expression: root, dead: false, speculative: false }];
+    }[] = [{ expression: root, storageKey: isKey, dead: false, speculative: false }];
     while (work.length > 0) {
-      const { expression, dead, speculative } = work.pop()!;
+      const { expression, storageKey, dead, speculative } = work.pop()!;
       if (expression.kind === "property" && !dead) {
         const key = placeKey(file, expression.span);
         const info = this.#input.reads.get(key);
         if (info !== undefined) {
           const reads = this.#reads.get(index);
-          const read = { info, key, speculative };
+          const read = { info, key, storageKey, speculative };
           if (reads === undefined) this.#reads.set(index, [read]);
           else reads.push(read);
         }
@@ -278,6 +286,10 @@ class SpeakerFlow {
       for (const child of expressionPlanChildren(expression))
         work.push({
           expression: child,
+          storageKey:
+            expression.kind === "storageLoad"
+              ? child === expression.key
+              : storageKey && expression.kind === "property",
           dead: dead || (skipped && conditional.includes(child)),
           speculative: speculative || conditional.includes(child),
         });
@@ -788,7 +800,7 @@ class SpeakerFlow {
     const proved = this.#provedNodes();
     const reads = new Map<
       string,
-      { info: SpeakerFlowRead; node: number; file: number; runs: boolean; given: boolean }
+      { read: Read; node: number; file: number; runs: boolean; given: boolean }
     >();
     for (const [index, held] of this.#reads) {
       const file = this.#flow.fileOf(index);
@@ -797,7 +809,7 @@ class SpeakerFlow {
         for (const read of held) {
           let entry = reads.get(read.key);
           if (entry === undefined) {
-            entry = { info: read.info, node, file, runs: false, given: false };
+            entry = { read, node, file, runs: false, given: false };
             reads.set(read.key, entry);
           }
           if (may === null) continue;
@@ -809,14 +821,14 @@ class SpeakerFlow {
         }
       }
     }
-    for (const [key, { info, node, file, runs, given }] of reads)
+    for (const { read, node, file, runs, given } of reads.values())
       if (runs && !given)
         result[file]!.push(
           createDiagnostic(
             DiagnosticSeverity.Error,
             "TSV043",
-            this.#tooEarly(info, node, file, key),
-            info.span,
+            this.#tooEarly(read, node, file),
+            read.info.span,
           ),
         );
     for (const diagnostics of result)
@@ -935,13 +947,12 @@ class SpeakerFlow {
   }
 
   /**
-   * The message for a read that no way to it gives a source of the property first. Where a store exists, it names one:
-   * a copy of the player profile for a person field of the player, else an assignment of a source, preferring one that
-   * runs, and says whether it comes later, runs only on a way that does not reach the read, or never runs. A compound
-   * store's own store, whose target is the read's place `at`, never names itself: it gives the read no value (#2819).
+   * The message for a read that no way to it gives a source of the property first. It names a store that gives one
+   * elsewhere: a copy of the player profile for a person field of the player, else an assignment, preferring one that
+   * can run, then the first in the source. A compound store never names itself: it gives the read no value (#2819).
    */
-  #tooEarly(read: SpeakerFlowRead, node: number, file: number, at: string): string {
-    const { speaker, name, field, sources } = read;
+  #tooEarly({ info, key: at, storageKey }: Read, node: number, file: number): string {
+    const { speaker, name, field, sources } = info;
     const copy = speaker === PLAYER && PERSON_FIELDS.has(name) && this.#copies.length > 0;
     const stores = (source: string) => this.#storesOf.get(`${speaker}.${source}`) ?? [];
     const own = (index: number) => this.#storeTargets.get(index) === at;
@@ -971,6 +982,7 @@ class SpeakerFlow {
           : { ...first, runs: runs(first.index), reaching: this.#reaching(first.index) };
       this.#named.set(key, store);
     }
+    if (store === null && storageKey) return unquotedStorageKeyMessage(speaker, name);
     let named = "";
     if (store !== null) {
       const when = !store.runs ? "never" : store.reaching[node] === 1 ? "later" : "elsewhere";

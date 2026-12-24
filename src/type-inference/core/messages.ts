@@ -21,6 +21,7 @@ import { HANDLE_MEMBERS } from "../../handle-members.js";
 import { localCalendarOffsetMessage } from "../../duration.js";
 import { repeatCountFix, repeatCountMessage } from "../../loop-rules.js";
 import { negativeListIndexMessage } from "../../operand-rules.js";
+import { rangeCode } from "../../range-checks.js";
 import { cannotConvert, describeShownValue } from "../../runtime/values/value-types.js";
 import type { WorkLedger } from "./budget.js";
 import type { ItemTag } from "./items.js";
@@ -50,9 +51,11 @@ import {
   type MessageSource,
   UNGUARDED,
 } from "./messages/site.js";
+import { type CompactAsk, compactAsks } from "./messages/asks.js";
 import { COUNT_RULES, ELEMENT_RULES, isLiteral, setsProperty } from "./messages/words.js";
 import { type Diagnosed } from "./messages/code-forms.js";
-import { errorSentence, writtenTypeMessage } from "./messages/errors.js";
+import { numberBesideDuration } from "./messages/duration-numbers.js";
+import { errorSentence, threeDotsAt, writtenTypeMessage } from "./messages/errors.js";
 import { warningFix, warningSentence } from "./messages/warnings.js";
 import { contextSentence, originSentence, requiredSentence } from "./messages/causes.js";
 import { storageMessage } from "./messages/storage.js";
@@ -72,16 +75,17 @@ export { described, pathPhrase } from "./messages/words.js";
  */
 
 /**
- * The message source of a project's files and of their analysis's diagnostics: each file's text, its lines counted
- * once, its statements on one line by their line, each parsed once, and its diagnostics' sites in start order, each
- * on first need; `keptName`, the analysis's name for a kept value (`Answers.keptName`), else one surveyed here; `charge`,
- * where a landing's and an owner's walk count their work (`Answers.messageWork`), else nowhere.
+ * The message source of a project's files and their diagnostics, each fact of a file worked out once, on first need.
+ * `keptName`: the analysis's name for a kept value (`Answers.keptName`), else one surveyed here; `charge`: where the
+ * walks to a landing and an owner count their work, else nowhere; `paths`: the files' paths, without which a line of
+ * another file is named by its number alone.
  */
 export function messageSource(
   sources: readonly string[],
   diagnostics: readonly CheckedDiagnostic[],
   keptName?: (base: string) => string,
   charge?: Charge,
+  paths: readonly string[] = [],
 ): MessageSource {
   const starts = new Map<number, number[]>();
   const programs = new Map<number, Program>();
@@ -135,6 +139,10 @@ export function messageSource(
     return low;
   };
   const line = (site: SourceSite): number => lineIndex(site) + 1;
+  const lineFrom = (site: SourceSite, from: number): string => {
+    const path = site.file === from ? undefined : paths[site.file];
+    return `line ${line(site)}${path === undefined ? "" : ` of ${path}`}`;
+  };
   const statement = (use: SourceSite, read: SourceSite): SourceSite | null => {
     const found = statementsOf(use.file).get(line(use) - 1);
     if (found === undefined) return null;
@@ -197,12 +205,9 @@ export function messageSource(
     if (units > 0) charge?.(units);
     return value;
   };
-  // the values calls give their functions' parameters and storing methods their receivers, each file's gathered once,
-  // by the functions the project declares once (#1763)
-  // (the declarations, the arguments and `argumentsOf`'s sort and stack are shared setup work, made once per file
-  // whatever is asked and uncharged, as the statements' values above are; each landing's search is charged)
-  // (a call names its own file's function of that name, else the project's `global function`; a name declared twice
-  // there names none, #1817)
+  // the values calls give functions' parameters and storing methods' receivers (#1763): setup work made once per file and
+  // uncharged, as the statements' values above, where each landing's search is charged
+  // (a call names its own file's function, else the project's `global function`; one declared twice names none, #1817)
   let functions: Functions | undefined;
   const calls = new Map<number, Arguments>();
   const callsOf = (file: number): Arguments => {
@@ -265,6 +270,12 @@ export function messageSource(
   };
   const owner = (site: SourceSite, steps: readonly StoreStep[]): SourceSite =>
     metered((count) => ownerOf(givensOf(site.file), site, steps, count));
+  const asks = new Map<number, ReadonlyMap<string, CompactAsk>>();
+  const ask = (site: SourceSite): CompactAsk | null => {
+    let found = asks.get(site.file);
+    if (found === undefined) asks.set(site.file, (found = compactAsks(programOf(site.file))));
+    return found.get(`${site.start}:${site.end}`) ?? null;
+  };
   return {
     freeName,
     charge: (units) => {
@@ -274,6 +285,7 @@ export function messageSource(
     landing,
     callableLanding,
     owner,
+    ask,
     declared,
     target: (site) =>
       statementsOf(site.file)
@@ -281,6 +293,7 @@ export function messageSource(
         ?.statements.some((statement) => inTarget(statement, site)) === true,
     changedReceiver: (site) => changedOf(site.file).has(`${site.start}:${site.end}`),
     line,
+    lineFrom,
     column: (site) => site.start - linesOf(site.file)[lineIndex(site)]!,
     statement,
     alone: (self, held, rulesOut) => aloneIn(sitesOf(held.file), self, held, rulesOut),
@@ -341,7 +354,14 @@ function siteIndex(diagnostics: readonly CheckedDiagnostic[], file: number): Ind
   const sorted = diagnostics
     .flatMap((diagnostic): Covered[] => {
       const covers = diagnostic.site;
-      return covers.file !== file ? [] : [{ diagnostic, start: covers.start, end: covers.end }];
+      // (a range warned about where it is written compiles the same where a fix quotes it)
+      const quotable =
+        diagnostic.kind === "static" &&
+        diagnostic.rule.rule === "empty-range" &&
+        diagnostic.rule.use === null;
+      return covers.file !== file || quotable
+        ? []
+        : [{ diagnostic, start: covers.start, end: covers.end }];
     })
     .sort((a, b) => a.start - b.start);
   const reach = [-1];
@@ -506,7 +526,7 @@ function aloneIn(
   return true;
 }
 
-/** The code of a rule: its one code in the registry, an error where proved and a warning where checked. */
+/** The code of a rule: its one code in the registry, a warning's too; a proved error's is `errorCodeOf`. */
 export function codeOf(rule: DiagnosticRule): CoreCode {
   switch (rule.rule) {
     case "store":
@@ -550,6 +570,11 @@ export function codeOf(rule: DiagnosticRule): CoreCode {
     case "selection":
       return "TSV043";
   }
+}
+
+/** The code of a rule's proved error: `codeOf`'s, but a number beside a duration has a code of its own, for errors only. */
+export function errorCodeOf(rule: DiagnosticRule): CoreCode {
+  return rule.rule === "operator" && numberBesideDuration(rule) ? "TSV035" : codeOf(rule);
 }
 
 /**
@@ -609,7 +634,7 @@ export function staticCode(rule: StaticRule): CoreCode {
 }
 
 /** The text of a static diagnostic: its rule's sentence, the runtime check's where the runtime checks the same rule. */
-function staticMessage(rule: StaticRule, source: MessageSource): string {
+function staticMessage(rule: StaticRule, site: SourceSite, source: MessageSource): string {
   switch (rule.rule) {
     case "dict-key":
       return duplicateEntryMessage("dict", rule.key);
@@ -649,19 +674,23 @@ function staticMessage(rule: StaticRule, source: MessageSource): string {
       return rule.message;
     case "empty-range": {
       // (the current checker's sentence, V30 §6)
-      const { start, end, inclusive } = rule;
-      const operator = inclusive ? "..=" : "..";
+      const { start, end, inclusive, use } = rule;
+      const threeDots = threeDotsAt(end, { ...site, start: site.end - end.length }, source);
+      if (threeDots !== null) return `This range contains no numbers. ${threeDots}`;
       // (the single number by the bounds' values, as written, so `007..7` gets advice that holds: `007..=7`)
       const reason =
         Number(start) === Number(end)
-          ? `'${start}${operator}${end}' excludes its end. Write '${start}..=${end}' for the single number ${Number(start)}.`
-          : `a range never counts down. Write '${end}${operator}${start}' to count up.`;
-      const effect = {
-        loop: "the loop never runs",
-        list: "toList() returns []",
-        draw: "randomInteger(...) stops the script when it draws",
-      }[rule.use];
-      return `This range contains no numbers, so ${effect}: ${reason}`;
+          ? `'${rangeCode(start, end, false)}' excludes its end. Write '${rangeCode(start, end, true)}' for the single number ${Number(start)}.`
+          : `a range never counts down. Write '${rangeCode(end, start, inclusive)}' to count up.`;
+      const effect =
+        use === null
+          ? ""
+          : {
+              loop: ", so the loop never runs",
+              list: ", so toList() returns []",
+              draw: ", so randomInteger(...) stops the script when it draws",
+            }[use];
+      return `This range contains no numbers${effect}: ${reason}`;
     }
     case "unused-fallback":
       return unusedFallbackMessage(rule);
@@ -690,7 +719,7 @@ export function coreMessage(diagnostic: CheckedDiagnostic, source: MessageSource
       severity: "error",
       alone,
     });
-  if (diagnostic.kind === "static") return staticMessage(diagnostic.rule, source);
+  if (diagnostic.kind === "static") return staticMessage(diagnostic.rule, diagnostic.site, source);
   const text = source.text(diagnostic.site);
   const { rule, kinds } = diagnostic;
   const diagnosed = diagnosedOf(diagnostic, text, alone);
@@ -733,7 +762,7 @@ export function coreMessage(diagnostic: CheckedDiagnostic, source: MessageSource
           ? `${text}.${rule.member}`
           : text;
   const sentences = [
-    warningSentence(rule, text, kinds, source, context, detail),
+    warningSentence(rule, text, kinds, source, diagnostic.site, context, detail),
     runtimeWarningFix(diagnostic, text, source, diagnosed),
   ];
   // a warning whose value has no word of its own (an exact value the rule still checks) has no cause; `later`'s first

@@ -573,12 +573,13 @@ export type StaticRule =
       readonly duration: StoredCalendarDuration;
     }
   /**
-   * V30 §6: a range written with whole-number literals that holds no number, as a `for` loop's iterable (`loop`),
-   * `toList()`'s receiver (`list`) or `randomInteger`'s range (`draw`): its bounds as written, an ordinary warning.
+   * V30 §6: a range written with number literals that holds no number: its bounds as written, an ordinary warning. `use`
+   * is what reads it in place: a `for` loop (`loop`), `toList()` (`list`), `randomInteger` (`draw`), or `null` for
+   * anything else.
    */
   | {
       readonly rule: "empty-range";
-      readonly use: "loop" | "list" | "draw";
+      readonly use: "loop" | "list" | "draw" | null;
       readonly start: string;
       readonly end: string;
       readonly inclusive: boolean;
@@ -666,6 +667,7 @@ export type CoreCode =
   | "TSV020"
   | "TSV029"
   | "TSV034"
+  | "TSV035"
   | "TSV036"
   | "TSV037"
   | "TSV039"
