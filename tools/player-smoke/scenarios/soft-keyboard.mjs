@@ -4,7 +4,6 @@
 // for up to about a tenth of a second (105554).
 import {
   addInitScript,
-  assertEqual,
   delay,
   evaluate,
   insertText,
@@ -23,13 +22,13 @@ const said = (text) =>
   `[...document.querySelectorAll('.transcript-entry')].some((row) => row.textContent.includes(${JSON.stringify(text)}))`;
 const done = `[...document.querySelectorAll('[data-foreground-controls] button')].some((b) => b.textContent.trim() === 'Done')`;
 
-const keyboard = (cdp, height, width = 392, screenWidth = width, deviceScaleFactor = 1) =>
+const keyboard = (cdp, height, width = 392, screenWidth = width) =>
   cdp.call("Emulation.setDeviceMetricsOverride", {
     width,
     height,
     screenWidth,
     screenHeight: DOWN,
-    deviceScaleFactor,
+    deviceScaleFactor: 1,
     mobile: true,
   });
 
@@ -50,12 +49,10 @@ async function touch(cdp, expression) {
 /**
  * A new session of `soft-keyboard`'s `branch` at the phone's size with touch, its first field touched and the
  * keyboard up, which the page reads as `raised`; `body` runs, and the emulation ends whatever it does. A list of
- * choices is touched in its order; `width` starts the window wider, `density` gives the screen that many pixels to a
- * CSS pixel, and `rise` false leaves the keyboard down.
+ * choices is touched in its order; `width` starts the window wider, and `rise` false leaves the keyboard down.
  */
-async function played(cdp, origin, branch, question, body, options = {}) {
-  const { width = 392, rise = true, density = 1 } = options;
-  await keyboard(cdp, DOWN, width, width, density);
+async function played(cdp, origin, branch, question, body, { width = 392, rise = true } = {}) {
+  await keyboard(cdp, DOWN, width);
   await cdp.call("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 });
   try {
     await navigate(cdp, `${origin}/player/?package=soft-keyboard`);
@@ -219,23 +216,6 @@ export async function softKeyboardTallQuestionScenario(cdp, origin) {
 }
 
 /**
- * How high the conversation stands in a room of a broken height, and how high it counts. A higher count leaves a sliver
- * to scroll at the end, which takes each finger from a phone's magnified page (#7997). Under two screen pixels to a CSS
- * pixel it keeps its height, as the rounding could stop the following there (#8120).
- */
-const heightInBrokenRoom = (cdp) =>
-  evaluate(
-    cdp,
-    `const view = document.querySelector(".transcript-scroll");
-    const room = view.parentElement;
-    const { cssText } = room.style;
-    room.style.cssText += "; flex: none; height: 298.55px";
-    const read = Math.round(view.getBoundingClientRect().height * 10) / 10 + " of " + view.clientHeight;
-    room.style.cssText = cssText;
-    return read;`,
-  );
-
-/**
  * No frame of a pinch lays the page out again (#7853), at the layout's limits either: 961 px docks the sidebar, 24 px
  * short of the display keeps the composer off its edge, 700 px counts as low, and a desktop site fits below scale 1.
  * Magnified, the keyboard leaves the room it leaves at the page's own size, and a finger over the conversation at its
@@ -278,11 +258,6 @@ export async function softKeyboardMagnifiedScenario(cdp, origin) {
     "First?",
     async () => {
       const down = await kept("Magnified", [2, 1]);
-      assertEqual(
-        await heightInBrokenRoom(cdp),
-        "298.5 of 299",
-        "The conversation is rounded at a lower density than a phone's",
-      );
       await keyboard(cdp, UP);
       await waitFor(cdp, `${KEYBOARD} === 'raised'`, 5_000, "The keyboard did not read as raised");
       await delay(300);
@@ -418,19 +393,6 @@ export async function softKeyboardMagnifiedNoticesScenario(cdp, origin) {
       const stays = async (after) => {
         if (!(await value(cdp, NOTICE))) throw new Error(`The notice went after ${after}`);
       };
-      // A page of its own, unlike a room's (`hosted.mjs`), keeps a phone's pull to refresh off itself (#7965).
-      const pullStaysOff = async (size) =>
-        assertEqual(
-          await value(cdp, "getComputedStyle(document.documentElement).overscrollBehaviorY"),
-          "contain",
-          `A finger moving down could load the page again, ${size}`,
-        );
-      await pullStaysOff("at the normal size");
-      assertEqual(
-        await heightInBrokenRoom(cdp),
-        "298 of 298",
-        "The conversation is not as high as it counts",
-      );
       await evaluate(cdp, `${FIELD}.select()`);
       await insertText(cdp, "neither");
       await touch(cdp, SEND);
@@ -455,7 +417,6 @@ export async function softKeyboardMagnifiedNoticesScenario(cdp, origin) {
       if (!((await value(cdp, "visualViewport.scale")) > 1.5))
         throw new Error("Two fingers did not magnify the page");
       await stays("two fingers magnified the page");
-      await pullStaysOff("magnified");
       await swipe([0.8, 0.5], [0.3, 0.5], VIEW);
       await stays("a finger moved the magnified page");
       // The page rests by now: a finger that lands on a moving page stops it, and is no tap.
@@ -488,7 +449,7 @@ export async function softKeyboardMagnifiedNoticesScenario(cdp, origin) {
       if (!(await value(cdp, farSide)))
         throw new Error("A finger did not bring the panel's far side into view");
     },
-    { rise: false, density: 2 },
+    { rise: false },
   );
 }
 

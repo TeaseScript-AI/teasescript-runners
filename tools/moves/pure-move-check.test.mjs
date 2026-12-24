@@ -10,6 +10,20 @@ import { RESIDUAL } from "./pure-move-check.mjs";
 
 const tool = fileURLToPath(new URL("./pure-move-check.mjs", import.meta.url));
 
+test("a true pure split passes, and its shape is printed", { timeout: 60_000 }, () => {
+  const move = moveOf({ "a.ts": main }, split);
+  try {
+    const { status, out } = move.run("--renames", move.renames(splitFamily));
+    assert.equal(status, 0, out);
+    assert.match(
+      out,
+      /shape: moved \+\d+ -\d+; admitted import 1, export 2, whitespace \d+, header comment 0; declared 0; unadmitted 0/u,
+    );
+  } finally {
+    move.done();
+  }
+});
+
 test("a split with one changed statement fails and names the line", { timeout: 60_000 }, () => {
   const changed = { ...split, "b.ts": `export ${helper("weighted", " + 1")}\n` };
   const move = moveOf({ "a.ts": main }, changed);
@@ -64,7 +78,7 @@ test(
           reason: "the allowance follows the moved function",
         },
       ];
-      const declared = move.command(
+      const declared = move.run(
         "--declare",
         move.declare(entries),
         "--renames",
@@ -76,7 +90,7 @@ test(
         /declared: allow\.json:2 \(added\): the allowance follows the moved function/u,
       );
       assert.match(declared.out, /declared 2; unadmitted 0/u);
-      const stale = move.command(
+      const stale = move.run(
         "--declare",
         move.declare([
           ...entries,
@@ -102,7 +116,7 @@ test(
     const after = { "a.ts": "export const one = 1;\n", "b.ts": "const k = 1;\n" };
     const move = moveOf(before, after);
     try {
-      const { status, out } = move.command();
+      const { status, out } = move.run();
       assert.equal(status, 1, out);
       assert.match(out, /unadmitted: b\.ts:1 \(added\): const k = 1;/u);
       assert.ok(out.includes(RESIDUAL), out);
@@ -137,7 +151,7 @@ test(
       const bare = elsewhere.run();
       assert.equal(bare.status, 1, bare.out);
       assert.match(bare.out, /unadmitted: a\.ts:\d+ \(added\): \/\/ used below/u);
-      const declared = elsewhere.command(
+      const declared = elsewhere.run(
         "--renames",
         elsewhere.renames(splitFamily),
         "--declare",
@@ -175,7 +189,7 @@ test(
       );
       assert.equal(declared.status, 0, declared.out);
       assert.match(declared.out, /declared: allow\.json:3 \(added\): the allowance follows/u);
-      const numbered = shifted.command(
+      const numbered = shifted.run(
         "--declare",
         shifted.declare([{ file: "allow.json", side: "added", line: 3, reason }]),
       );
@@ -254,7 +268,7 @@ test(
     try {
       const plain = movedOnly.run();
       assert.equal(plain.status, 0, plain.out);
-      const named = movedOnly.command(
+      const named = movedOnly.run(
         "--declare",
         movedOnly.declare([entry("new/scene.tease", "added", "exit")]),
       );
@@ -377,7 +391,7 @@ test(
     const inside = moved(body, [...body.slice(0, 2), "", ...body.slice(2)]);
     try {
       // the template literal gains a line: its content, so unadmitted
-      const { status, out } = inside.command();
+      const { status, out } = inside.run();
       assert.equal(status, 1, out);
       assert.match(out, /^ {2}unadmitted: b\.ts:4 \(added\): $/mu);
       const declared = inside.run(
@@ -529,7 +543,7 @@ test(
       { "data.bin": Buffer.from([0, 9, 2, 3]) },
     );
     try {
-      const { status, out } = binary.command();
+      const { status, out } = binary.run();
       assert.equal(status, 2, out);
       assert.match(out, /a binary change cannot be inspected/u);
     } finally {
@@ -540,7 +554,7 @@ test(
       { 'src/quote"name.ts': null, 'src/new"quote.ts': "export const quoted = 1;\n" },
     );
     try {
-      const { status, out } = quoted.command();
+      const { status, out } = quoted.run();
       assert.equal(status, 2, out);
       assert.match(out, /a quoted file name Git wrote is not read/u);
     } finally {
@@ -785,7 +799,7 @@ test(
         execFileSync("git", args, { cwd: move.root, encoding: "utf8" }).trim();
       const base = git("rev-parse", "HEAD~1");
       const refused = (args, out) => {
-        const result = move.command(...args);
+        const result = move.run(...args);
         assert.deepEqual(result, { status: 2, out }, args.join(" "));
       };
       // An unknown option was once read as a path that limited the change to nothing: "moved +0 -0", exit 0.
@@ -811,7 +825,7 @@ test(
       // a run that compares something keeps its output
       const family = move.renames({ "src/a.ts": ["src/a.ts", "src/b.ts"] });
       const passed = (args) => {
-        const result = move.command("--renames", family, ...args);
+        const result = move.run("--renames", family, ...args);
         assert.deepEqual(
           result,
           {
@@ -902,7 +916,7 @@ test(
         assert.ok(refused.out.includes(sentence), `${sentence}\n${refused.out}`);
       }
       // (a map path spelled with `./` is the same path: #2589)
-      const alias = move.command(
+      const alias = move.run(
         "--renames",
         move.renames({ "./a.ts": ["./a.ts", "b.ts"] }),
         "--declare",
