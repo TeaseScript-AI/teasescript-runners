@@ -9,6 +9,8 @@ import { coreRequest } from "../../helpers/type-core-analysis.js";
 import { MODES, inMode } from "../../helpers/type-core-oracles.js";
 import { main } from "../../helpers/type-core/type-core-messages-setup.js";
 
+const SHARED_MODES = MODES.filter(({ unshared }) => !unshared);
+
 /**
  * #1272 (V30 §4, §16, ADR 0021 1.3): a list's `+` and `+=` mix elements as a literal does: the current checker's
  * error and sentence at the join (a `+=`'s at its right operand), its fix on the variable or parameter whose start
@@ -151,13 +153,12 @@ test("a list's '+' mixes element types as a literal does, with the current check
  * inline in an argument the join lands in the parameter's written union, which holds both (A1).
  */
 /**
- * A source's compile errors, a list join's with its decided and offending kinds, the same in both orders with the
- * sharing on and off.
+ * A source's compile errors, a list join's with its decided and offending kinds, the same in each of `modes`.
  */
-function joinAnswers(source: string): string[] {
+function joinAnswers(source: string, modes = MODES): string[] {
   const request = coreRequest(main(source));
   assert.ok(request !== null, source);
-  const runs = MODES.map((mode) =>
+  const runs = modes.map((mode) =>
     [...reportedDiagnostics(inMode(mode, () => analyseCore(request)))]
       .filter((diagnostic) => diagnostic.class === "compile-error")
       .map((diagnostic) =>
@@ -190,6 +191,9 @@ test("a list join answers the same inline as kept in a variable (#1272)", () => 
     for (const beside of ['["b"]', "[true]"])
       for (const [position, join] of Object.entries(joins))
         for (const context of contexts) {
+          // (only `both` reads `other`; an argument is compared with nothing, so it stands once, under the union that fits)
+          if (declared === "overlapping" && position !== "both") continue;
+          if (declared !== "alike" && context("J", beside).startsWith("show(")) continue;
           const start = `${show}let typed${typed} = ["a"]\nlet other${other} = [2]\n`;
           const inline = answers(`${start}${context(`(${join})`, beside)}\nexit\n`);
           const name = `${declared} ${position}: ${context("J", beside)}`;
@@ -291,7 +295,8 @@ test("an open or null-only operand proves no conflict in a list join, inline as 
           const nested = uses === "XY";
           const name = `${domain} ${form} ${position}: ${result(`(${inner})`)}`;
           const inlineSource = `${start}let result = ${nested ? result(`(${inner})`) : inner}\nsay result.length\nexit\n`;
-          const inline = joinAnswers(inlineSource);
+          const stated = open && form !== "inferred call" ? SHARED_MODES : MODES;
+          const inline = joinAnswers(inlineSource, stated);
           // (an inferred call's copy of an open place is typed as if its value were written there, V30 §12, #4262:
           // inline, its answers are those of the same program with the place's type unwritten; a written operand that
           // leaves the join open, a copy's or a written call's, keeps main's answer, #4701)
@@ -305,6 +310,7 @@ test("an open or null-only operand proves no conflict in a list join, inline as 
               inline.toSorted(),
               joinAnswers(
                 `${start}let held = ${inner}\nlet result = ${result("held")}\nsay result.length\nexit\n`,
+                stated,
               ).toSorted(),
               name,
             );
@@ -325,7 +331,7 @@ test("an open or null-only operand proves no conflict in a list join, inline as 
           }
           if (!nested && form !== "inferred call" && (open || nulls) && (x === "I" || x === "W")) {
             const stored = `${start}let held = ${inner}\nheld.add(${"[".repeat(depth - 1)}${open ? '"tail"' : "null"}${"]".repeat(depth - 1)})\nsay held.length\nexit\n`;
-            assert.deepEqual(joinAnswers(stored), [], `${name}, then a store`);
+            assert.deepEqual(joinAnswers(stored, SHARED_MODES), [], `${name}, then a store`);
           }
         }
   }

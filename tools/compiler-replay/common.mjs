@@ -218,6 +218,21 @@ export const gitIn = (root, ...args) => {
 export const git = (...args) => gitIn(ROOT, ...args);
 
 /**
+ * That a change raises the plan's version between the commits `base` and `head`, in one line, or null: the comparisons
+ * leave that field out (#8593), so no source tells it. Null too where this clone lacks a commit.
+ */
+export function planVersionText({ base, head }) {
+  const [was, is] = [base, head].map((commit) => {
+    const args = ["show", `${commit}:src/plan/model.ts`];
+    const { stdout } = spawnSync("git", args, { cwd: ROOT, encoding: "utf8" });
+    return /INSTRUCTION_PLAN_VERSION = (\d+)/u.exec(stdout ?? "")?.[1];
+  });
+  return was === undefined || is === undefined || was === is
+    ? null
+    : `the plan's version moved, ${was} → ${is}: plans are compared without it`;
+}
+
+/**
  * The tree of commit `at` with the checkout `root`'s `tests/families/` in its place, and its files `also`, tracked,
  * untracked and ignored files alike, written through a scratch index: the checkout's own index and refs are not touched.
  */

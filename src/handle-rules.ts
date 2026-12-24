@@ -11,10 +11,8 @@ export function isTimerDisplay(value: unknown): value is "visible" | "mystery" |
   return value === "visible" || value === "mystery" || value === "hidden";
 }
 
-export const TIMER_DISPLAY_RULE = 'Timer display must be "visible", "mystery", or "hidden"';
-
 export function timerDisplayMessage(shown: string): string {
-  return `${TIMER_DISPLAY_RULE}, but this is ${shown}.`;
+  return `Timer display must be "visible", "mystery", or "hidden", but this is ${shown}.`;
 }
 
 export function isCameraPlacement(value: unknown): value is "window" | "stage" {

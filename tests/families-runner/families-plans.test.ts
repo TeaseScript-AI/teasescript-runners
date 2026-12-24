@@ -101,7 +101,9 @@ export function compileProjectWithBackend(files) {
   const apart = import.meta.url.includes("/head/") && source.startsWith("apart")
     ? { demand: String(globalThis.demand), allowance: ledger().allowance }
     : {};
-  return { plan: { instructions: [], mode: globalThis.heldMode, ...apart }, diagnostics: [] };
+  // (the head's plans of a raised version, which no row counts, #8593)
+  const plan = { version: head ? 2 : 1, instructions: [], mode: globalThis.heldMode, ...apart };
+  return { plan, diagnostics: [] };
 }
 export const compileSourceWithBackend = (source) => compileProjectWithBackend([{ source }]);
 `,

@@ -29,6 +29,7 @@ import { bridgeOf, endsQuietly, type SessionSection } from "../../../runtime/pla
 import type { Origin } from "./activation/useActivationRun.js";
 import { BridgeRequestError } from "../../../engine-bridge/client.js";
 import { silence } from "../generatedAudio";
+import { askingAgain } from "../stage/askAgain";
 import type { SectionWork, useRuntimeSceneClock } from "./useRuntimeSceneClock";
 import type { RewindView } from "./useSessionRewind";
 
@@ -41,6 +42,22 @@ const SILENCE = silence(50);
 
 // While load reports wait for the runtime to take them, it is observed this often, so it runs until it can.
 const PENDING_LOAD_SAMPLE_MS = 100;
+
+/** The longest wait before a sound the network lost is asked for again. */
+const ASK_AGAIN_MS = 5_000;
+
+/** `MediaDeviceHost.hasFile`; what the page holds itself, a captured or stored file, is not asked for: none was lost. */
+async function hasFile(url: string): Promise<boolean | null> {
+  if (/^(?:blob|data):/u.test(url)) return false;
+  try {
+    // Past the browser's cache, which may hold this request back behind the element's own.
+    const answer = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(10_000) });
+    void answer.body?.cancel();
+    return answer.status < 500 ? answer.ok : null;
+  } catch {
+    return null;
+  }
+}
 
 /** What the session's media need from the Playroom's session composable. */
 interface SessionMediaHost {
@@ -178,6 +195,17 @@ export function useSessionMedia({
       const timer = setTimeout(expired, ms);
       return () => clearTimeout(timer);
     },
+    awaited: (mediaId) => {
+      const state = session.value?.state;
+      return (
+        !held.value &&
+        [state?.foregroundAction, state?.suspendedAction].some(
+          (action) => action?.kind === "mediaPlayback" && action.mediaId === mediaId,
+        )
+      );
+    },
+    hasFile,
+    askingAgain: (ask) => askingAgain(ask, ASK_AGAIN_MS),
     blockedChanged: (blocked) =>
       blocked
         ? notices.publish(playerNotices.audioBlocked(() => device.retryBlocked()))

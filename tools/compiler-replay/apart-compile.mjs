@@ -3,6 +3,8 @@
 //
 //   node apart-compile.mjs <base tree> <head tree> <sources.jsonl> <i/N> [<at once>]
 //
+//   node apart-compile.mjs <tree> - <sources.jsonl> <i/N> [<at once>]    (`apart --by-change`, `by-change.mjs`)
+//
 // Each line of the file whose number is i modulo N is a source, `{ part, place, files, globals, runs }`, each run `{ mode,
 // check, … }` to make on both trees; with `unknown: true`, one that uses names nothing gives it (`TSV002` on the base) has
 // each run a second time with those as globals too, its row `hosted` with them. Each source runs in a process of its own,
@@ -24,8 +26,11 @@
 // `errors and warnings`, `diagnostics` (every other field, as an order or a fix: of those that both trees give, by their
 // index among these; of one lost and one gained at the same place, by it; of any other lost or gained, whole; and their
 // order, where those both trees give or reword stand in another) and `stops`.
+// On one tree alone a run is `{ mode, check, outcome, unasked, parts }`: how it ended, that tree's unanswered nodes, and
+// a hash of each part. The plan is compared without its version field.
 // A source whose process fails is `{ part, place, failed }`. Exit 0 when each source has its line.
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -70,13 +75,13 @@ const partOf = (text) => {
   return own === null ? null : JSON.parse(own);
 };
 
-/** A published route as its parts: the plan, and its diagnostics as a reader sees them and whole. */
-function routeParts({ plan, diagnostics = [], outside }) {
+/** A published route as its parts: the plan without its version (#8593), and its diagnostics. */
+function routeParts({ plan: whole, diagnostics = [], outside }) {
   if (outside !== undefined) return { outcome: `declined: ${outside}`, parts: {} };
-  return {
-    outcome: plan === null || plan === undefined ? "errors" : "plan",
-    parts: { plan: plan ?? null, diagnostics },
-  };
+  if (whole == null) return { outcome: "errors", parts: { plan: null, diagnostics } };
+  // (taken out, not left undefined, as `placesApart` compares the order of the names)
+  const { version: _version, ...plan } = whole;
+  return { outcome: "plan", parts: { plan, diagnostics } };
 }
 
 /** One run on a tree: how it ended and its parts, each a value. */
@@ -294,10 +299,31 @@ const lineOf = (base, head, { part, place, files, globals, runs, unknown }) =>
     runs: runs.flatMap((run) => rowsOf(base, head, { files, globals }, run, unknown)),
   });
 
+const hashOf = (value) => createHash("sha256").update(jsonOf(value)).digest("hex").slice(0, 16);
+
+/** A source's line on one tree alone. */
+const lineOn = (tree, { part, place, files, globals, runs }) =>
+  JSON.stringify({
+    part,
+    place,
+    runs: runs.map(({ mode, check }) => {
+      const { outcome, parts, unasked } = made(tree, { files, globals }, { mode, check });
+      const { plan, diagnostics, ...values } = parts;
+      if (plan != null) Object.assign(values, { plan, checks: checksOf(plan) });
+      if (diagnostics !== undefined) {
+        values["errors and warnings"] = diagnostics.map(told).toSorted();
+        values.diagnostics = diagnostics.map((each) => [told(each), untold(each)]);
+      }
+      const hashes = Object.entries(values).map(([name, value]) => [name, hashOf(value)]);
+      return { mode, check, outcome: cut(outcome), unasked, parts: Object.fromEntries(hashes) };
+    }),
+  });
+
 if (process.argv[2] === "--one") {
   const { trees, sources } = JSON.parse(readFileSync(0, "utf8"));
-  const [base, head] = [await load(trees[0]), await load(trees[1])];
-  for (const source of sources) process.stdout.write(`${lineOf(base, head, source)}\n`);
+  const [base, head] = [await load(trees[0]), trees[1] === "-" ? null : await load(trees[1])];
+  for (const source of sources)
+    process.stdout.write(`${head === null ? lineOn(base, source) : lineOf(base, head, source)}\n`);
 } else {
   const [base, head, file, slot, batch = "1"] = process.argv.slice(2);
   const [i, n] = slot.split("/").map(Number);

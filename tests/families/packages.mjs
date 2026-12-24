@@ -326,7 +326,9 @@ function compiledBy(tree, mode, files, analyze) {
   const { error, kept } = observed(tree, () =>
     mode.run(() => {
       const result = tree.compiler.compileProjectWithBackend(files, { globals: GLOBALS }, backend);
-      made.plan = result?.plan == null ? null : digest(result.plan, JSON.stringify);
+      // (without its version, which a change raises in every plan alike, #8593)
+      const plan = result?.plan && { ...result.plan, version: undefined };
+      made.plan = plan == null ? null : digest(plan, JSON.stringify);
       made.diagnostics = digest(result.diagnostics, JSON.stringify);
       made.codes = codesOf(result.diagnostics);
     }),

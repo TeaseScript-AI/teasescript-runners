@@ -47,9 +47,9 @@
 //     reads a campaign `submit` queued, its classes as `collect` prints them
 //     e.g. node tools/compiler-replay.mjs sources i4321-replay --owner o4-i4321 --part joins --class "base plan | head compile error"
 //   node tools/compiler-replay.mjs apart <prefix> --owner <owner> [--part <part>] [--class <classes> | --place <place>]
-//     [--results <folder>] [--json <file>] [--dry]
-//     (what differs in each differing source, base beside head: it makes them again in queue jobs and waits for those;
-//     run it as a background command)
+//     [--results <folder>] [--by-change] [--json <file>] [--dry]
+//     (what differs in each differing source, base beside head, or with --by-change at which change of a landing's stack
+//     each moves: it makes them again in queue jobs and waits for those; run it as a background command)
 //     e.g. CASES_JSON=/path/to/corpus-cases.json node tools/compiler-replay.mjs apart i4321-replay --owner o4-i4321
 //   node tools/compiler-replay.mjs messages <base> <head> --owner <owner> [--json <file>] [--jobs <id,id,…>] [--dry]
 //     (the published errors and warnings, whole and by kind, that differ over every script of the corpus and of the
@@ -117,7 +117,7 @@
 //
 // The replay steps live in `tools/compiler-replay/` (`submit.mjs`, `collect.mjs`, `reruns.mjs`, `aside.mjs`,
 // the step each comparison job ends with, `facts.mjs`, the sources of a class of its places, `class-sources.mjs`, what
-// differs in each, `apart.mjs` with its job's `apart-compile.mjs`, the messages of every script, `messages.mjs`, and
+// differs in each, `apart.mjs` with its job's `apart-compile.mjs` and `by-change.mjs`, the messages of every script, `messages.mjs`, and
 // the evidence command for a change meant to keep behaviour, `evidence.mjs`, `evidence-inputs.mjs` and
 // `evidence-report.mjs`, and the landing replay's, `landing.mjs`, whose headers give their options and exit status);
 // `plan-checks` remains here.
@@ -160,6 +160,7 @@ const FLAGS = [
   "--full-sizes",
   "--capped",
   "--no-checks",
+  "--by-change",
 ];
 
 function parse(step, argv) {

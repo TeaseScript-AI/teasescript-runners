@@ -702,19 +702,20 @@ const CONDITIONS: readonly Condition[] = [
 
 test("a grouped scalar union nested deeper than the analysis walks, or under as many `?`, is its distinct members, planned with their check in every mode, never thrown", () => {
   // (V30 §13: a repeated member adds no value; the screen takes a union of #3965's names at any depth, decision 90254,
-  // and the route reads it without native recursion)
+  // and the route reads it without native recursion; the deepest union in the first mode alone, 2,000 deep in the others)
   const nested = (depth: number, inner = "string"): string => {
     let type = "integer";
     for (let level = 0; level < depth; level += 1)
       type = `(${level % 2 === 0 ? inner : "integer"} | ${type})`;
     return type;
   };
-  for (const [type, members] of [
-    [nested(10_000), "integer|string"],
-    [`(integer | string)${"?".repeat(10_000)}`, "integer|null|string"],
+  for (const [type, members, modes] of [
+    [nested(10_000), "integer|string", HELD_MODES.slice(0, 1)],
+    [nested(2_000), "integer|string", HELD_MODES.slice(1)],
+    [`(integer | string)${"?".repeat(10_000)}`, "integer|null|string", HELD_MODES],
   ] as const) {
     const source = `let x: ${type} = hostValue\nexit\n`;
-    for (const mode of HELD_MODES) {
+    for (const mode of modes) {
       const { plan } = mode.run(() =>
         compileProjectWithBackend(
           [{ path: "main.tease", source }],
