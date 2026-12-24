@@ -485,17 +485,13 @@ test("a block from each source interrupts each foreground action that is no host
         if ("resumesWith" in row) {
           // The block runs; the interrupted action is inert until it returns.
           assert.equal(story.view.foregroundAction?.kind, "delay", name);
-          assert.equal(
-            story.view.interruptions[0]?.suspendedAction?.actionId,
-            waiting.actionId,
-            name,
-          );
+          assert.equal(story.view.suspendedAction?.actionId, waiting.actionId, name);
           assert.equal(completion({ kind: "skip" }).outcome.kind, "suspendedAction", name);
           source.at(story, 3_000);
           assert.deepEqual(story.view.foregroundAction, { ...waiting, ...row.resumesWith }, name);
         } else {
           // The block waits until the host step settles, and then runs at once.
-          assert.equal(story.view.interruptions.length, 0, name);
+          assert.equal(story.view.suspendedAtMs, null, name);
           assert.equal(story.view.queuedBlocks, 1, name);
           assert.deepEqual(story.view.foregroundAction, waiting, name);
           assert.equal(
@@ -508,8 +504,8 @@ test("a block from each source interrupts each foreground action that is no host
           source.at(story, observedMs);
           // The block runs and interrupts nothing.
           assert.equal(story.view.foregroundAction?.kind, "delay", name);
-          assert.equal(story.view.interruptions.length, 1, name);
-          assert.equal(story.view.interruptions[0]!.suspendedAction, null, name);
+          assert.notEqual(story.view.suspendedAtMs, null, name);
+          assert.equal(story.view.suspendedAction, null, name);
           source.at(story, 4_000);
           assert.equal(story.said().at(-1), "Done.", name);
         }

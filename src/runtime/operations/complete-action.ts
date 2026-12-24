@@ -42,7 +42,7 @@ import { answerPresentation } from "../message-presentation.js";
 import { type RuntimeDebugContext } from "../debug/debug-trace.js";
 import {
   assertEventSequenceCapacity,
-  type ParkedActions,
+  type ActionKind,
   owedCompletionEvents,
   settlementSequence,
   takeSequenceOwing,
@@ -64,8 +64,8 @@ export interface ActionCompletionOptions {
 
 /** What finding an answer's action reads of a session whose actions carry `Owner`'s fields, besides its state. */
 export interface CompletionPositions<Owner extends object> {
-  /** The actions the running blocks parked, which an answer does not reach. */
-  parkedActions(): readonly { readonly actionId: number }[];
+  /** The action a running block parked, which an answer does not reach, or `null`. */
+  parkedAction(): { readonly actionId: number } | null;
   /** Whether a queued block may start now, which input then waits for. */
   blockMayStart(): boolean;
   /** What an `alreadySettled` outcome gives of the session's retained settlement. */
@@ -135,7 +135,7 @@ export function completionTarget<Owner extends object>(
       ? current.foregroundAction
       : (current.backgroundActions.find((action) => action.actionId === actionId) ?? null);
   if (active === null) {
-    if (positions.parkedActions().some((parked) => parked.actionId === actionId)) {
+    if (positions.parkedAction()?.actionId === actionId) {
       // An interrupted action is inert while a timer expiry block runs; it is not settled.
       return { outcome: { kind: "suspendedAction", actionId } };
     }
@@ -201,7 +201,7 @@ export function completeReadingTime<Owner extends object>(
   position: {
     readonly owner: Owner;
     readonly span: SourceSpan | PlanSourceLocation;
-    readonly parked: ParkedActions;
+    readonly parked: ActionKind;
   },
   continueAfter: () => void,
 ): Completed<Owner> {
@@ -263,8 +263,8 @@ function validRequestedActionKind(
  * in the trace where one runs; the frame stays at the await (`continueAfter` does nothing).
  */
 export interface InteractionOwnership<Owner extends object> {
-  /** The actions the running blocks parked, whose completion events stay reserved. */
-  readonly parked: ParkedActions;
+  /** The action a running block parked, whose completion events stay reserved; `null` when none. */
+  readonly parked: ActionKind;
   /** The span of the instruction the interaction belongs to, which its events name. */
   span(action: InteractionActionOf<Owner>): SourceSpan | PlanSourceLocation;
   /** The owner fields its settlement and its handoff carry. */

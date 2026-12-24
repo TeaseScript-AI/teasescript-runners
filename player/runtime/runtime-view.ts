@@ -265,11 +265,7 @@ export function playerRuntimeTimers(
   const timers: Array<PlayerTimerPresentation & { readonly actionId: number }> = [];
   const delays = [
     { action: state.foregroundAction, at: now, runs: true },
-    ...state.interruptions.map(({ suspendedAction, startedAtMs }) => ({
-      action: suspendedAction,
-      at: startedAtMs,
-      runs: false,
-    })),
+    { action: state.suspendedAction, at: state.suspendedAtMs ?? now, runs: false },
   ];
   for (const { action, at, runs } of delays) {
     if (action?.kind !== "delay" || action.display === "hidden") continue;
@@ -400,12 +396,11 @@ export function activePlayerRuntimeLock(state: PlayerCriticalState): LockActionO
   return action?.kind === "lock" ? action : null;
 }
 
-/** The questions that can still be answered: the presented one and those that running blocks suspended. */
+/** The questions that can still be answered: the presented one and one that a running block suspended. */
 export function playerRuntimeInteractionActionIds(state: PlayerCriticalState): readonly number[] {
-  return [
-    state.foregroundAction,
-    ...state.interruptions.map(({ suspendedAction }) => suspendedAction),
-  ].flatMap((action) => (action?.kind === "interaction" ? [action.actionId] : []));
+  return [state.foregroundAction, state.suspendedAction].flatMap((action) =>
+    action?.kind === "interaction" ? [action.actionId] : [],
+  );
 }
 
 /**
@@ -1244,15 +1239,13 @@ export function playerRuntimeDebugNow(
 
   const timers: PlayerDebugTimer[] = [];
   const delays = [
-    { action: foreground, suspended: false, at: now },
-    ...snapshot.interruptions.map(({ suspendedAction, startedAtMs }) => ({
-      action: suspendedAction,
-      suspended: true,
-      at: startedAtMs,
-    })),
+    ...(foreground === null ? [] : [{ action: foreground, suspended: false }]),
+    ...(snapshot.suspendedAction === null
+      ? []
+      : [{ action: snapshot.suspendedAction, suspended: true }]),
   ];
-  for (const { action, suspended, at } of delays) {
-    if (action?.kind !== "delay" || debugWaitKind(facts, action) !== "timer") continue;
+  for (const { action, suspended } of delays) {
+    if (action.kind !== "delay" || debugWaitKind(facts, action) !== "timer") continue;
     timers.push({
       actionId: action.actionId,
       blocking: true,
@@ -1260,7 +1253,10 @@ export function playerRuntimeDebugNow(
       label: action.label,
       repeat: false,
       state: suspended ? "suspended" : "running",
-      remainingMs: Math.max(0, action.deadlineMs - at),
+      remainingMs: Math.max(
+        0,
+        action.deadlineMs - (suspended ? (snapshot.suspendedAtMs ?? now) : now),
+      ),
       startedAt: debugLocation(ownerOf(facts, action.actionId)),
     });
   }

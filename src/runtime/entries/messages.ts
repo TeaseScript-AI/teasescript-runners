@@ -111,7 +111,7 @@ function session<S extends EntryState<S>>(state: SessionState<S>): MessageSessio
     takeSequence: () =>
       takeSequenceOwing(
         snapshot,
-        owedCompletionEvents(snapshot, state.execution.parkedActions(snapshot)),
+        owedCompletionEvents(snapshot, state.execution.parkedAction(snapshot)),
       ),
   };
 }

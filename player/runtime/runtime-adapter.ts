@@ -81,11 +81,8 @@ export type PlayerEvent = InterpreterEventOf<object, object>;
 /** `completeAction`'s outcome: its settlement carries the engine's owner fields, as `PlayerEvent`'s do. */
 export type PlayerCompletionOutcome = ActionCompletionOutcomeOf<SettlementOf<object>>;
 
-/** What a running block interrupted: a delay or reading time carries the engine's owner fields. */
-export type PlayerInterruption = Omit<
-  GeneratedSessionView["interruptions"][number],
-  "suspendedAction"
-> & { readonly suspendedAction: InterruptibleActionOf<object> | null };
+/** A suspended action: a delay or reading time carries the engine's owner fields. */
+type PlayerSuspendedAction = InterruptibleActionOf<object>;
 
 /**
  * Where a session stands, as its runner views it (`GeneratedSessionView`): its position is its top frame's place. Its
@@ -93,11 +90,11 @@ export type PlayerInterruption = Omit<
  */
 export type PlayerRunnerView = Omit<
   GeneratedSessionView,
-  "foregroundAction" | "backgroundActions" | "interruptions"
+  "foregroundAction" | "backgroundActions" | "suspendedAction"
 > & {
   readonly foregroundAction: ForegroundActionOf<object> | null;
   readonly backgroundActions: readonly PendingActionOf<object>[];
-  readonly interruptions: readonly PlayerInterruption[];
+  readonly suspendedAction: PlayerSuspendedAction | null;
 };
 
 /**

@@ -203,7 +203,9 @@ These sizes hold at the browser's default text size (100 %, 16 px), for which th
 is the goal. At larger text, such as 125 or 150 %, a screen that still looks good, or at least practical, is welcome,
 and screens are checked at 150 %; something odd at 150 or 200 % is repaired with the least effort, never at the cost of
 100 %, and larger text is not a goal in itself. On a larger screen a player can zoom in; with this much content, a
-screen that shows only a few letters at a time stops working somewhere (owner, 2026-12-20).
+screen that shows only a few letters at a time stops working somewhere (owner, 2026-12-20). A page a player magnifies,
+with the browser's zoom or with two fingers, is hardly supported: up to 150 % is acceptable, something odd there is
+repaired with the least effort, and it is never work to focus on (owner, 2026-12-20, 2026-12-24).
 
 ### Size layouts from the space
 

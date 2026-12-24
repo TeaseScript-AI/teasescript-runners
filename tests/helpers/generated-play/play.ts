@@ -84,7 +84,8 @@ export type PlayView = Pick<
   | "observedSessionTimeMs"
   | "foregroundAction"
   | "backgroundActions"
-  | "interruptions"
+  | "suspendedAction"
+  | "suspendedAtMs"
   | "randomDraw"
 >;
 
