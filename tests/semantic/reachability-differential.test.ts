@@ -66,9 +66,6 @@ const cases: readonly Case[] = [
         "if name != null {",
         "  say MARK",
         "}",
-        "while name == null {",
-        "  say MARK",
-        "}",
         "repeat 0 {",
         "  say MARK",
         "}",
@@ -98,6 +95,60 @@ const cases: readonly Case[] = [
         "  }",
         "}",
         "exit",
+      ].join("\n"),
+    },
+  },
+  {
+    name: "conditions that a comparison of literals or a switch decides",
+    knobs: 1,
+    files: {
+      "main.tease": [
+        KNOB,
+        "let off = false",
+        "function later {",
+        "  if off {",
+        "    say MARK",
+        "  }",
+        "  if 1 == 1 {",
+        "    return",
+        "  }",
+        "  say MARK",
+        "}",
+        "later()",
+        "if 1 == 2 {",
+        "  say MARK",
+        "}",
+        'if not ("x" != "x") or false {',
+        "  say MARK",
+        "} else {",
+        "  say MARK",
+        "}",
+        "while -2 * 3 > 1 + 1 {",
+        "  say MARK",
+        "}",
+        "switch off {",
+        "  case true {",
+        "    say MARK",
+        "  }",
+        "  default {",
+        "    say MARK",
+        "  }",
+        "}",
+        "if k {",
+        "  while true {",
+        "    if 1 == 2 {",
+        "      say MARK",
+        "      break",
+        "    }",
+        "    wait 1 s",
+        "  }",
+        "  say MARK",
+        "}",
+        "if not off {",
+        "  say MARK",
+        "  exit",
+        "}",
+        "say MARK",
       ].join("\n"),
     },
   },
@@ -197,14 +248,9 @@ const cases: readonly Case[] = [
     files: {
       "main.tease": [
         KNOB,
-        'let name: string? = "Ann"',
         "if k {",
         "  while true {",
         "    if false {",
-        "      say MARK",
-        "      break",
-        "    }",
-        "    if name == null {",
         "      say MARK",
         "      break",
         "    }",
@@ -358,6 +404,36 @@ const cases: readonly Case[] = [
   },
 ];
 
+/**
+ * Tests in a loop of a value that is never `null`: neither the test nor the code behind it is reported (#5711), nor what
+ * follows a loop that only such a test leaves (V30 §30).
+ */
+const nullTestsInLoops: Case = {
+  name: "while true whose only way out never runs, and a loop whose own condition is never true",
+  knobs: 1,
+  files: {
+    "main.tease": [
+      KNOB,
+      'let name: string? = "Ann"',
+      "if k {",
+      "  while true {",
+      "    if name == null {",
+      "      say MARK",
+      "      break",
+      "    }",
+      "    wait 1 s",
+      "  }",
+      "  say MARK",
+      "} else {",
+      "  while name == null {",
+      "    say MARK",
+      "  }",
+      "}",
+      "exit",
+    ].join("\n"),
+  },
+};
+
 interface Marker {
   readonly path: string;
   /** The 1-based line, which holds one marker. */
@@ -423,8 +499,8 @@ function reported(
   );
 }
 
-test("a statement reported as never running never runs, and one not reported runs on some way", () => {
-  for (const testCase of cases) {
+function assertReportsAgree(checked: readonly Case[]): void {
+  for (const testCase of checked) {
     const { files, markers } = marked(testCase.files);
     const knobs: FlowKnob[] = Array.from({ length: testCase.knobs ?? 0 }, (_, index) => ({
       key: `k${index + 1}`,
@@ -477,6 +553,14 @@ test("a statement reported as never running never runs, and one not reported run
           `${testCase.name}: ${diagnostic.path}:${diagnostic.span.start.line + 1} ${diagnostic.code} covers no marker`,
         );
   }
+}
+
+test("a statement reported as never running never runs, and one not reported runs on some way", () => {
+  assertReportsAgree(cases);
+});
+
+test("a statement behind a test in a loop that a value never null decides is reported as never running", () => {
+  assertReportsAgree([nullTestsInLoops]);
 });
 
 // `y` is known not to be null where the loop starts, and only code that never runs sets it to null.

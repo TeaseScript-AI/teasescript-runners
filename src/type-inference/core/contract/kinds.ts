@@ -4,6 +4,7 @@ import { hasIdentity, VALUE_KIND_NAMES, type ValueKind } from "../../../values/v
 import { SELECTED_TEXT, SELECTED_VALUE } from "../definitions.js";
 import { withoutEmpty } from "../exact-path.js";
 import {
+  DECLARED_EMPTY,
   EMPTY,
   makeItem,
   computedMarks,
@@ -17,18 +18,17 @@ import {
 } from "../items.js";
 import {
   dictList,
-  mediaKinds,
   memberStep,
   measuresLength,
-  personFieldKinds,
   selectsElement,
   toggleKinds,
   type ConversionCategory,
-  type MediaRequest,
 } from "../method-categories.js";
+import type { Gives } from "../operation-rows/gives.js";
 import { propertyTypeOn, type HandleKind } from "../../../handle-members.js";
 import { propertyName } from "../program.js";
 import type { ResolvedStep } from "../projection-steps.js";
+import type { AnalysisInput } from "../region/input.js";
 import type { Decision, Work } from "../solver.js";
 import { conversionKind } from "./terms.js";
 
@@ -185,25 +185,25 @@ export function convertedDefault(
 }
 
 /**
- * Whether a default's kinds say only "not known yet" (V30 §15): each a `null`, or, in a `fromJson`'s object below an
- * element (`parsed`), the absence of the field from another object. An object elsewhere, and a load's, keeps the type
- * `null` there: open, it is refused where the program types the field (`Contracts.#answerTask`).
+ * Whether a default's kinds say only "not known yet" (V30 §15) without agreeing on it: a field that is `null` in some
+ * objects it can give and absent from the others.
  */
-function onlyNulls(items: readonly Item[], rest: readonly string[], parsed: boolean): boolean {
-  const lacks = parsed && rest.includes("element");
+function nullOrAbsent(items: readonly Item[]): boolean {
   return (
     items.some((item) => item.tag === "null") &&
-    items.every((item) => item.tag === "null" || (lacks && item.reasons === REASON.missing))
+    items.some((item) => item.tag !== "null") &&
+    items.every((item) => item.tag === "null" || item.reasons === REASON.missing)
   );
 }
 
 /**
  * The kinds a `load` or `fromJson` takes from its default's completed kinds (the input): its own, `null`s ordinary
- * (r4-496); `unknown` where it has none or says only `null` (`onlyNulls`), then with the ingress `null` at the value
- * itself, the default's writer where `writer` asks, unless it is a `rejected` literal `null` (`rejectedNullDefault`).
- * `parsed` is a `fromJson`'s default (`parsesDefault`).
+ * (r4-496); `unknown` where it has none or only `null`, then with the ingress `null` at the value itself, the default's
+ * writer where `writer` asks, unless it is a `rejected` literal `null` (`rejectedNullDefault`); `unknown` beside its own
+ * `null` where it is `nullOrAbsent` (r4-565). `parsed` is a `fromJson`'s default (`parsesDefault`).
  */
 export function typedDefault(
+  { nullParts }: Pick<AnalysisInput, "nullParts">,
   rest: readonly string[],
   writer: boolean,
   rejected = false,
@@ -211,8 +211,18 @@ export function typedDefault(
   parsed = false,
 ): Decision {
   return {
-    choose: (input) =>
-      withoutEmpty(input).length === 0 ? "none" : onlyNulls(input, rest, parsed) ? "null" : "own",
+    choose: (input) => {
+      if (withoutEmpty(input).length === 0) return "none";
+      if (input.every((item) => item.tag === "null")) return "null";
+      if (!nullOrAbsent(withoutEmpty(input))) return "own";
+      // (typed `null` below an element of a parse, it would play a script the base refuses with the value lost; one
+      // from a collection that may be empty the base plays so)
+      if (parsed && rest.includes("element") && withoutEmpty(input).length === input.length)
+        return "nullOrAbsent";
+      if (!nullParts.open) return "own";
+      nullParts.met();
+      return "nullOrAbsent";
+    },
     // (#1668: the default's own kinds (`own`, or open) keep its input's items, so its inclusions, qualified; `none`
     // (no kinds) and `null` (only nulls, which it replaces) keep none of them)
     flow: (choice, inclusions) =>
@@ -224,6 +234,8 @@ export function typedDefault(
           })),
     answer: (choice, input) => {
       if (choice === "none") return [unknownItem(REASON.external), ...withoutEmpty(input)];
+      if (choice === "nullOrAbsent")
+        return [unknownItem(REASON.external), ...input.map(ordinaryNull)];
       // (an unknown or eligible `null` passed on is eligible, rule 7.4; `passedDefault` asks the settled types, a parse
       // of a text of known type none, `knownText`)
       if (choice !== "null") return input.map(eligibleNull);
@@ -243,6 +255,15 @@ export function typedDefault(
 export const ONLY_NULL: Decision = {
   choose: (input) => (input.every((item) => item.tag === "null") ? "null" : "other"),
   answer: (choice) => (choice === "null" ? [ingressNull()] : []),
+  // (#1668: its answer is made anew, its input's items in neither choice's)
+  flow: () => [],
+};
+
+/** A collection holds an element, on its completed elements: one at least, and no mark that it may be empty. */
+export const HELD: Decision = {
+  choose: (input) =>
+    input.length > 0 && !input.some((item) => item.tag === "empty") ? "held" : "other",
+  answer: (choice) => (choice === "held" ? [makeItem("boolean")] : []),
   // (#1668: its answer is made anew, its input's items in neither choice's)
   flow: () => [],
 };
@@ -319,6 +340,16 @@ export function handlePropertyKind(
   step: string,
 ): ValueKind | undefined {
   return propertyTypeOn(kinds, propertyName(step));
+}
+
+/**
+ * A handle's items at `rest` below it: its own property of one type (`handlePropertyKind`), `opaque` for any other read
+ * (a read below a property is that value's own member read).
+ */
+function handleItems(handle: HandleKind, rest: readonly string[], opaque: Item): Item[] {
+  if (rest.length === 0) return [makeItem(handle)];
+  const kind = rest.length === 1 ? handlePropertyKind([handle], rest[0]!) : undefined;
+  return [kind === undefined ? opaque : makeItem(kind)];
 }
 
 /**
@@ -420,25 +451,53 @@ export function toggleItems(
   );
 }
 
+/** The rows that alone answer their operation (`givesOf`), with no operand read. */
+type PlainGives = Extract<Gives, { kind: "value" | "handle" | "list" | "outside" | "open" }>;
+
+const PLAIN: Readonly<Record<PlainGives["kind"], true>> = {
+  value: true,
+  handle: true,
+  list: true,
+  outside: true,
+  open: true,
+};
+
+export function isPlain(gives: Gives): gives is PlainGives {
+  return Object.hasOwn(PLAIN, gives.kind);
+}
+
 /**
- * A media request's answer at a path (`mediaKinds`): the reference definite, `null` beside it a possibility (A8 in
- * `items.ts`'s `alternatives`: a `null` never decides, so the reference decides a place).
+ * The items at `rest` below the result of an operation with such a row, on the contract side or at its own node: they
+ * differ in the marks of a member nobody models and of an empty list, and below a row that is `open`.
  */
-export function mediaItems(request: MediaRequest, rest: { readonly length: number }): Item[] {
-  return mediaKinds(request, rest).map((kind) =>
-    makeItem(kind, null, kind === "null" ? { cert: "pos" } : {}),
-  );
-}
-
-/** A read of the player profile's person field at a path (`personFieldKinds`), or `null` for another name. */
-export function personFieldItems(
-  field: string,
-  rest: { readonly length: number; at(index: number): string | undefined },
-): Item[] | null {
-  return personFieldKinds(field, rest)?.map((kind) => makeItem(kind)) ?? null;
-}
-
-/** `importText`'s answer (V30 §31): its text definite, `null` beside it a possibility, as `mediaItems` gives. */
-export function importItems(rest: { readonly length: number }): Item[] {
-  return rest.length === 0 ? [makeItem("string"), makeItem("null", null, { cert: "pos" })] : [];
+export function plainItems(
+  gives: PlainGives,
+  rest: readonly string[],
+  side: "contract" | "value",
+): Item[] {
+  const opaque = side === "contract" ? unknownItem(REASON.opaque) : OPAQUE_MEMBER;
+  switch (gives.kind) {
+    case "value":
+      // (`null` beside another kind is a possibility: it never decides a place, A8 in `items.ts`'s `alternatives`)
+      return rest.length > 0
+        ? []
+        : gives.kinds.map((kind) =>
+            makeItem(kind, null, kind === "null" && gives.kinds.length > 1 ? { cert: "pos" } : {}),
+          );
+    case "handle":
+      return handleItems(gives.handle, rest, opaque);
+    case "list":
+      if (rest.length === 0)
+        return [makeItem("list", null, gives.mayBeEmpty ? { declaredList: gives.element } : {})];
+      if (rest.length > 1 || rest[0] !== "element") return [];
+      return gives.mayBeEmpty
+        ? [makeItem(gives.element), side === "contract" ? DECLARED_EMPTY : EMPTY]
+        : [makeItem(gives.element)];
+    case "outside":
+      return [unknownItem(REASON.external)];
+    case "open":
+      return [side === "contract" && rest.length > 0 ? opaque : unknownItem(REASON.external)];
+    default:
+      return gives satisfies never;
+  }
 }

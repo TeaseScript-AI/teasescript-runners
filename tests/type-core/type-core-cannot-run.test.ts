@@ -316,6 +316,7 @@ test("a known value's fault is a warning where code cannot run and an error wher
     ["a step without a result", "TSV050", "say 1e308 * 10, instant"],
     ["a calendar amount that is not whole", "TSV043", "let d = 1.5 calendar months"],
     ["a calendar amount too long to represent", "TSV050", "let d = 1e300 calendar months"],
+    ["a regex no search can use", "TSV064", 'say "b".contains(/(?:a??){500}/), instant'],
     ["a built-in's domain", "TSV043", "say chance(101), instant"],
     ["a choice without buttons", "TSV029", "let a = askChoice []"],
     ["a message's markup colour", "TSC008", 'line.text = "[color=blu]x[/color]"', handle],

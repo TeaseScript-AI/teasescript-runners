@@ -401,14 +401,21 @@ function operatorUse(
         operands.map((items) => items[0]!.tag),
       );
     else
-      for (const index of offending)
+      for (const index of offending) {
+        const beside = operands[1 - index];
         error(
           walk,
           "operator",
           operandSite(index),
-          rule(index, [], elements),
+          {
+            ...rule(index, [], elements),
+            ...(beside === undefined || compound(walk, c)
+              ? {}
+              : { beside: beside.map((item) => item.tag) }),
+          },
           operands[index]!.map((item) => item.tag),
         );
+      }
     return;
   }
   const owe = (

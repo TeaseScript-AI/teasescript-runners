@@ -631,7 +631,7 @@ function* elementsOf(
 
 /**
  * The definite-read condition on where a read stands (`contractRead`): in live code a parameter, a result, or a place
- * whose live declaration is reached and dominates the read; in dead code a declared place.
+ * whose kept declaration is reached and dominates the read; in dead code a declared place.
  */
 export function declaredBefore(contract: Contract, place: PlaceId, node: FlowNode): boolean {
   const { program, definitions, lists } = contract.pass;
@@ -641,7 +641,7 @@ export function declaredBefore(contract: Contract, place: PlaceId, node: FlowNod
     ? kind === "parameter" ||
         kind === "result" ||
         (declaration !== undefined &&
-          lists.live(declaration) &&
+          lists.kept(declaration) &&
           program.reached(declaration.node) &&
           program.dom.dominates(declaration.node, node))
     : declaration !== undefined;
@@ -968,7 +968,7 @@ function* contractAlong(
       out.push(...withWriter(bound, program.writer("parameter", program.ownPlaces[place]!.site!)));
     for (const d of definitions.byKey.get(prefix) ?? []) {
       program.work.charge("invSteps");
-      if (!lists.live(d)) continue;
+      if (!lists.kept(d)) continue;
       if (d.kind === "const") {
         out.push(...(d.items ?? []));
         continue;

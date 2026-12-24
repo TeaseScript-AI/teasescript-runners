@@ -196,7 +196,7 @@ export function groups(admission: Admission): readonly DecidedAt[] {
         tracked.add(key);
         admission.atCopies.add(key);
       }
-  // (and where a live group's members owe its meetings, `finishHeld`; the groups the discovery above made, so every
+  // (and where a kept group's members owe its meetings, `finishHeld`; the groups the discovery above made, so every
   // order of the consumers sees the same)
   for (const key of admission.groupMeetings) {
     work.charge("indexSteps");

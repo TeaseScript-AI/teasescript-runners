@@ -339,7 +339,7 @@ const ROWS: readonly Row[] = [
         start: 30,
         end: 33,
         sentence:
-          "'xs' holds whole numbers (integer[]) since line 2, so it cannot contain text (string). To allow both, declare it as 'let xs: (integer | string)[] = []'.",
+          "'xs', declared on line 1, holds whole numbers (integer[]) since line 2, so it cannot contain text (string). To allow both, declare it as 'let xs: (integer | string)[] = []'.",
       },
     ]),
   },

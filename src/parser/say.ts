@@ -14,7 +14,8 @@ import type { SourceSpan } from "../source.js";
 import { TokenKind, type Token } from "../token.js";
 import type { Parser } from "../parser.js";
 import { parserDiagnosticCode } from "./diagnostic-codes.js";
-import { copySpan, isWord, spanFrom } from "./tokens.js";
+import { EQUALS_FOR_COLON } from "./name-and-value.js";
+import { copySpan, isWord, PRESENTATION_MODES, SKIP_WORDS, spanFrom } from "./tokens.js";
 import { allowCalendarDuration, requireExactDuration } from "./units.js";
 
 export function parseSpeakerStatement(
@@ -132,7 +133,9 @@ function parseSpeakerProperty(parser: Parser): SpeakerProperty | null {
   if (!parser.match(TokenKind.Colon)) {
     parser.reportInsertion(
       parserDiagnosticCode.expectedColon,
-      "Expected ':' after the speaker property name.",
+      parser.check(TokenKind.Equal)
+        ? EQUALS_FOR_COLON.speaker
+        : "Expected ':' after the speaker property name.",
     );
     parser.synchronizeProperty();
     return null;
@@ -156,11 +159,10 @@ function parseSpeakerProperty(parser: Parser): SpeakerProperty | null {
 }
 
 /**
- * `say [as speaker] [bubble(options) | prose(options)] [skippable | unskippable] text [, pacing]`, or its bounded form
- * with the text and pacing in parentheses, `say("Waiting.", instant)`. A statement reads parentheses as the bounded
- * form only when a comma follows their first value; others group a value as before, as in `say (a) + b`. A value reads
- * them as the bounded form, so it ends at its `)`. Before that form a mode is written with its options, `say bubble() ("Plain", instant)`, while
- * `say bubble("x")` shows the value of a call; as a value, a skip word before parentheses is the modifier.
+ * A `say`, or its bounded form with the text and pacing in parentheses, `say("Waiting.", instant)`. A statement reads
+ * parentheses so only when a comma follows their first value, others group, as in `say (a) + b`; a value always does.
+ * Before that form a mode has its options, `say bubble() ("Plain", instant)`, while `say bubble("x")` shows the value of a
+ * call; as a value, a skip word before parentheses is the modifier.
  */
 export function* parseSayParts(parser: Parser, statement: boolean): ParseTask<SayParts | null> {
   const keyword = parser.advance();
@@ -176,20 +178,19 @@ export function* parseSayParts(parser: Parser, statement: boolean): ParseTask<Sa
 
   const presentation =
     parser.check(TokenKind.Identifier) &&
-    ["bubble", "prose"].includes(parser.peek().lexeme) &&
+    PRESENTATION_MODES.has(parser.peek().lexeme) &&
     (atSayModeBeforeBoundedText(parser) ||
-      !(yield* parseChild(
-        parser.canParseCompleteSayValue(statement, peekAfterSayMode(parser)?.kind),
-      )))
+      !(yield* parseChild(parser.canParseCompleteSayValue(statement, peekAfterSayMode(parser)))))
       ? yield* parseChild(parseSayPresentation(parser))
       : null;
 
   let skipPolicy: SayParts["skipPolicy"] = null;
   let skipPolicySpan: SourceSpan | null = null;
   if (
-    (parser.checkIdentifier("skippable") || parser.checkIdentifier("unskippable")) &&
+    parser.check(TokenKind.Identifier) &&
+    SKIP_WORDS.has(parser.peek().lexeme) &&
     ((!statement && parser.peek(1).kind === TokenKind.LeftParenthesis) ||
-      !(yield* parseChild(parser.canParseCompleteSayValue(statement, parser.peek(1).kind))))
+      !(yield* parseChild(parser.canParseCompleteSayValue(statement, parser.peek(1)))))
   ) {
     skipPolicy = parser.peek().lexeme === "skippable" ? "skippable" : "unskippable";
     skipPolicySpan = copySpan(parser.advance().span);
@@ -235,6 +236,7 @@ export function* parseSayParts(parser: Parser, statement: boolean): ParseTask<Sa
   let instantSpan: SourceSpan | null = null;
   let endSpan = value.span;
   if (parser.match(TokenKind.Comma)) {
+    yield* parseChild(parser.skipToSayPacing(statement));
     if (parser.canParseInstantPacingAlias(statement)) {
       endSpan = parser.advance().span;
       pacing = "instant";
@@ -384,9 +386,10 @@ export function* parseSayPresentation(parser: Parser, options = true): ParseTask
           `Duplicate presentation option '${name.name}'.`,
         );
       if (!parser.match(TokenKind.Colon)) {
+        const equals = parser.check(TokenKind.Equal);
         parser.reportInsertion(
           parserDiagnosticCode.expectedColon,
-          "Expected ':' after presentation option.",
+          equals ? EQUALS_FOR_COLON.message : "Expected ':' after presentation option.",
         );
         break;
       }
