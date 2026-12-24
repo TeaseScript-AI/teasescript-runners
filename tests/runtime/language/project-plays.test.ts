@@ -266,7 +266,7 @@ test("a global with default: starts with that value and assigns its value where 
       },
     ]),
     [
-      "Global 'attempts' needs a value from the start of the session, before the story runs, so it cannot start with 'localCount'. Add a start value, as in 'global attempts = localCount, default: 0', or write 'global attempts = 0' and later 'attempts = localCount'.",
+      "Global 'attempts' needs a value from the start of the session, before the story runs, so it cannot start with 'localCount'. Give 'attempts' a start value that suits every place that reads it before its new value comes. Do that with 'default:', as in 'global score = points, default: 0', or declare it with that value, as in 'global score = 0', and assign the new value on a later line, as in 'score = points'. Null suits only where the type allows it and those places handle null.",
     ],
   );
   // A compact ask takes the prefill, so the start value would ask the player; grouping gives a default to the global.
@@ -419,12 +419,15 @@ test("a global or property that starts as null takes its type from a store in an
   );
   const conflicting = (read: string): string[] =>
     messages([
-      { path: "main.tease", source: `global params = { level: null }\n${read}\nexit` },
-      { path: "a.tease", source: "params.level = 5\nexit" },
-      { path: "b.tease", source: 'params.level = "high"\nexit' },
+      {
+        path: "main.tease",
+        source: `global params = { level: null }\n${read}\ncall "a.tease"\ncall "b.tease"\nexit`,
+      },
+      { path: "a.tease", source: "params.level = 5\nend" },
+      { path: "b.tease", source: 'params.level = "high"\nend' },
     ]);
   assert.deepEqual(conflicting("let level = params.level"), [
-    "'params.level' holds a whole number (integer) or null since line 1 of a.tease, so it cannot be set to text (string). Use a separate property for a value of another type.",
+    "'params.level' holds a whole number (integer) or null since line 1 of a.tease, so it cannot take text (string). Use a separate property for a value of another type.",
   ]);
   assert.deepEqual(conflicting("let level = 0"), conflicting("let level = params.level"));
 });

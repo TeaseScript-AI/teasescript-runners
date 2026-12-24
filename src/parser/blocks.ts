@@ -1,4 +1,4 @@
-import { COMMANDS, commandFacts, FOREIGN_FORMS, RESERVED_WORDS } from "../language-facts.js";
+import { FOREIGN_FORMS, type RESERVED_WORDS, STATEMENT_WORDS } from "../language-facts.js";
 import type { Parser } from "../parser.js";
 import { TokenKind, type Token } from "../token.js";
 import { parserDiagnosticCode } from "./diagnostic-codes.js";
@@ -35,10 +35,7 @@ const CLOSE_YOURS =
 
 /** The words that start a statement or a clause, where the search for a block's `{` ends: a `{` after one is its own. */
 const STARTING_WORDS: ReadonlySet<string> = new Set([
-  ...Object.entries(RESERVED_WORDS).flatMap(([word, { statement }]) =>
-    statement === null ? [] : [word],
-  ),
-  ...Object.keys(COMMANDS).filter((word) => commandFacts(word)?.statement !== undefined),
+  ...STATEMENT_WORDS,
   ...[...FOREIGN_FORMS].flatMap(([word, { statement }]) => (statement === undefined ? [] : [word])),
   ...(["else", "case", "default"] satisfies (keyof typeof RESERVED_WORDS)[]),
 ]);

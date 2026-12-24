@@ -79,7 +79,7 @@ interface Values {
 
 const LITERALS = new Set(["listLiteral", "setLiteral", "dictLiteral", "objectLiteral"]);
 /** The kinds of the values a literal builds. */
-const BUILT: ReadonlySet<string> = new Set(["list", "set", "dict", "object"]);
+export const BUILT: ReadonlySet<string> = new Set(["list", "set", "dict", "object"]);
 const SCALAR_LITERALS = new Set(["numberLiteral", "booleanLiteral", "nullLiteral"]);
 const SCALAR_ATOMS: ReadonlySet<string> = new Set([
   "integer",
