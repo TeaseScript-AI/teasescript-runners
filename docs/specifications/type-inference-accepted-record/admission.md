@@ -910,9 +910,8 @@ operation the analysis does not model also marks its result as outside data (#29
 **Source.** #6791 (first reading 116897, ruling 116771, decision 116991), 2026-12-16.
 
 **Bounded by:** a known kind beside outside data that the operand does not take keeps its refusal, directly and
-through a `let` (#6928); a store keeps [r4-525](#r4-525)'s answers (#6790, #6900); a start of outside data in an
-`askForm` field without a written `type:` is refused, as nothing shows the field's kind, where one beside a written
-`type:` plans with the warning `TSV078`.
+through a `let` (#6928); a store keeps [r4-525](#r4-525)'s answers (#6790, #6900); `askForm`'s answer over outside data stays
+behind the form's own refusal of such a start.
 
 **Changed by [r4-551](#r4-551)** for an operand of outside data of a type nothing shows: it plans with the warning
 `TSV078`.
@@ -1152,9 +1151,6 @@ receiver that no variable holds gives one kind of handle and nothing else but `n
 nonempty literal text added to a timer's `display` is an error, and a warning where the code cannot run; and a store
 into a property that the one kind of handle does not have, or only lets a script read, is an error, where it kept the
 member's warning.
-
-**Changed by [r4-580](contract.md#r4-580)** for a text stored in a handle's property or added to it: one folded from
-what the store itself shows is judged as literal text is.
 
 ### r4-550
 

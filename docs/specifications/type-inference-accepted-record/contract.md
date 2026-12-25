@@ -2562,9 +2562,6 @@ runs. Opaque, the script only warned, or, where no variable holds the receiver, 
 decision 177067 and, for a type test in the script and a possible `null`, the design report 181422 and decision 181425
 on #8804, 2026-12-25.
 
-**Changed by [r4-580](#r4-580)** for text added to a timer's `display`: one folded from what the store itself shows is
-an error as literal text is.
-
 ### r4-567
 
 **A possible `null` at a range's end or as a load's key warns, and is no error yet.**
@@ -2645,26 +2642,3 @@ gives an error. Reading "accepts" as a type check does, which passes an object w
 its default's objects have: `[{ a: 1, b: 1 }, { b: 2 }]` agrees with `[{ a: 1 }]`, though the first load takes a value
 without `a` that the second repairs. Beside such a pair a further load that agrees with one of the two may go
 uncompared with the other.
-
-### r4-580
-
-**A timer's `display:`, a text stored in a handle's property and an `askForm` without a field are judged by the value the line shows; one through a variable is left to the run.**
-
-**Changes [r4-549](admission.md#r4-549)** for a text stored in a handle's property or added to it: one folded from what
-the store itself shows is judged as literal text is.
-
-**Changes [r4-577](#r4-577)** for text added to a timer's `display`: one folded from what the store itself shows is an
-error as literal text is.
-
-**Rule.** The value counts where the line shows it, written there or folded from constants: a text at a timer's
-`display:` that is no display (`TSV068`), a text stored in a timer's `display` or a camera view's `placement` that the
-property cannot hold, or a nonempty one added to it (`TSV034`, `TSV059`), and an `askForm` whose `fields:` is an object
-or a dict of no field (`TSV043`). Each is an error in the run's sentence, which at an added text stops before the value,
-and a warning where the code cannot run (ADR 0021 rule 1.11). The same value read through a variable compiles, and the
-run's check decides. A `display:` of another kind than text keeps its refusal (#2720).
-
-**Reason.** V30 §20, §22 and §27 call these values wrong, and §13 asks for the error where the compiler is certain. V30
-names only the empty dict; an object of no field is the same mistake, since `fields:` takes either (§20), and the run
-stops both alike. Through a variable the error can be false: a timer's block may jump past the line (#7439).
-
-**Source.** #8924 (the table, comment 184252, and the coordinator's ruling 184259), 2026-12-25.

@@ -951,8 +951,9 @@ export function authorFunctions(
 }
 
 /**
- * An `askForm` refused at the ask: where V30 §20 makes it a compile error (#2720), no `fields:`, or a descriptor written
- * in place with a property V30 does not give or a `type:` text naming no field kind. `null` for any other ask.
+ * An `askForm` refused at the ask: where V30 §20 makes it a compile error (#2720), no `fields:`, an object of no field
+ * written in place, a descriptor written in place with a property V30 does not give or a `type:` text naming no field
+ * kind. `null` for any other ask.
  */
 function formRefusal(ask: InteractionExpression): Visit | null {
   if (ask.interactionKind !== "form") return null;
@@ -960,7 +961,9 @@ function formRefusal(ask: InteractionExpression): Visit | null {
   if (fields === undefined) return refuse(ask.span, "this ask");
   const object = unwrapped(fields);
   if (object.kind !== "objectLiteral") return null;
-  const wrong = object.properties.some((field) => !descriptorShown(unwrapped(field.value)));
+  const wrong =
+    object.properties.length === 0 ||
+    object.properties.some((field) => !descriptorShown(unwrapped(field.value)));
   return wrong ? refuse(ask.span, "this ask") : null;
 }
 

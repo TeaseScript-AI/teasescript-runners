@@ -105,7 +105,6 @@ function setup({ keyed = false, start = {}, file = "a.txt" } = {}) {
   git(work, "add", ".");
   git(work, "commit", "-q", "-m", "Start");
   git(work, "push", "-q", bare, "main");
-  const started = git(work, "rev-parse", "HEAD");
   git(work, "switch", "-q", "-c", "fix/a");
   writeFileSync(join(work, file), "a, said\n");
   git(work, "commit", "-q", "-am", "Say a");
@@ -134,13 +133,7 @@ function setup({ keyed = false, start = {}, file = "a.txt" } = {}) {
   const waits = fakeCiWait(root);
   const forge = fakeForge({
     pulls: [
-      {
-        number: 101,
-        title: "Say a",
-        body: "Rounds: 1",
-        merge_base: started,
-        head: { ref: "fix/a", sha: change },
-      },
+      { number: 101, title: "Say a", body: "Rounds: 1", head: { ref: "fix/a", sha: change } },
     ],
     comments: [{ id: 500, on: 101, body: `Approved at ${change}` }],
     // the check land reads, green on every head: the stand-in ci-wait.py's exit says how the run ended
@@ -407,8 +400,7 @@ test("after a red run, cancelled, the list run again with its change corrected r
     state: "open",
     labels: [],
     base: { ref: "main", repo_id: 1 },
-    merge_base: repo.forge.state.pulls[0].merge_base,
-    head: { ref: BRANCH, sha: repo.forge.state.pulls[0].head.sha, repo_id: 2 },
+    head: { ref: BRANCH, sha: "f".repeat(40), repo_id: 2 },
   });
   // (ci-wait.py's exit 5: every check that did not pass was cancelled)
   const red = await chain(repo, { env: { CI_WAIT_STATUS: "5" } });

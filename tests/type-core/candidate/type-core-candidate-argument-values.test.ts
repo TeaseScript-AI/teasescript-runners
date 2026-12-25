@@ -32,16 +32,6 @@ test("a value a call shows and its argument's rule refuses is one error, written
     // a blank text prefill, but a literal one, which warns
     ['let r = importText(prefill: " " + " ")', 'TSV039 " " + " "'],
     ['let r = askText("Q", prefill: 1 + 2)', "TSV039 1 + 2"],
-    // an askForm without a field
-    ['let r = askForm("Q", fields: {})', "TSV043 {}"],
-    ['let r = askForm "Q", fields: null otherwise dict {}', "TSV043 null otherwise dict {}"],
-    // a timer's display, and a text stored in a handle's property
-    ['timer(duration: 1 s, display: "se" + "cret")', 'TSV068 "se" + "cret"'],
-    [
-      'let w = "stage"\nlet v = showCamera\nv.placement = "left" otherwise w',
-      'TSV059 "left" otherwise w',
-    ],
-    ['let t = timer async 1 s\nt.display += "a" + "b"', 'TSV034 "a" + "b"'],
   ] as const) {
     const source = `${body}\nexit\n`;
     answers(source, {
@@ -56,7 +46,7 @@ test("a bad value that no run brings to its argument is no error", () => {
     [`let p = ""\nif p != "" {\n  let r = ${NAME}\n}`],
     // (V30 §27: the timer's block ends the wait and leaves the ask behind)
     [
-      `timer async hidden 1 s {\n  goto finished\n}\nlet p = ""\nlet d = "loud"\nlet f = dict {}\nlet v = showCamera\nwait 4 s\nv.placement = d\nlet r = ${NAME}\nlet s = askForm("Q", fields: f)\nlabel finished`,
+      `timer async hidden 1 s {\n  goto finished\n}\nlet p = ""\nwait 4 s\nlet r = ${NAME}\nlabel finished`,
     ],
     // (V30 §13: text that does not fit gives the default; the run checks what was read)
     [

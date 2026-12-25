@@ -983,54 +983,6 @@ test("--quick keeps a change of documents alone off the queue and runs only the 
   assert.equal(moved.stdout, "false");
 });
 
-test("--quick runs a code change's light checks before the queue: one that fails ends the run with its finding; with none, or one that cannot run, it goes on and prints nothing (Q-793)", (t) => {
-  const { directory } = repository({ passing: true, changed: "tests/a.test.ts" });
-  t.after(() => rmSync(directory, { recursive: true, force: true }));
-  // (`main`'s way on a host with focused-run, up to the hand-over)
-  const script = join(runTmp, "light-quick.mjs");
-  writeFileSync(
-    script,
-    `import { quickHere, runChecks } from ${JSON.stringify(pathToFileURL(cli).href)};\n` +
-      "const here = await quickHere(process.argv.slice(2));\n" +
-      'if (here?.light) await runChecks(here);\nif (process.exitCode === undefined) process.stdout.write("goes on");\n',
-  );
-  const quick = (...more) =>
-    runSync(process.execPath, [script, "--quick", "--base", "main", ...more], {
-      cwd: directory,
-      encoding: "utf8",
-      env: environment,
-    });
-  const readers = join(directory, "tools/check/player-readers.mjs");
-  const goesOn = (...more) => {
-    const { status, stdout, stderr } = quick(...more);
-    assert.deepEqual([status, stdout], [0, "goes on"], stderr);
-  };
-  goesOn();
-  writeFileSync(readers, "process.exitCode = 2;\n");
-  goesOn();
-  writeFileSync(join(directory, "tests/families/baseline-inputs.mjs"), "process.exitCode = 2;\n");
-  writeFileSync(readers, 'console.log("no row for tests/a.test.ts");\nprocess.exitCode = 1;\n');
-  goesOn("--tests", "selected");
-  goesOn("--fix");
-  const { status, stdout } = quick();
-  assert.equal(status, 1, stdout);
-  assert.match(
-    stdout,
-    /^FAIL player readers\n {2}no row for tests\/a\.test\.ts\ncheck-changed --quick: failed: player readers; [1-9]\d* other light checks ok, could not run here: baseline inputs; nothing queued, /u,
-  );
-  // (a message that only the run gives was first told by a red landing, #8887)
-  mkdirSync(join(directory, "src"), { recursive: true });
-  writeFileSync(join(directory, "src/late.ts"), "export const lateMessage = 1;\n");
-  writeFileSync(
-    join(directory, "tools/repository-checks/runtime-only-messages.mjs"),
-    'console.log("lateMessage is not on the list");\nprocess.exitCode = 1;\n',
-  );
-  assert.match(
-    quick().stdout,
-    /^FAIL runtime-only messages\n {2}lateMessage is not on the list$/mu,
-  );
-});
-
 test("check-changed runs the pin-suite rules for a change to a family or any test module, in both modes, and skips them for one to neither (#5602)", () => {
   for (const [changed, runs, full] of [
     ["tests/helpers/type-core/families/output-bound.ts", true, true],

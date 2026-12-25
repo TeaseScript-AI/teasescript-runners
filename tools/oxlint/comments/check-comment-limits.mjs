@@ -731,32 +731,39 @@ export function checkChanged(root, base) {
     read += result.read;
     inUnits += comments.filter((comment) => !edited.has(comment) && touched.has(comment)).length;
   }
-  return { found, read, inUnits, kept, mergeBase, ...longComments(root, mergeBase) };
+  const exceptions = markersIn(treeTexts(root));
+  return {
+    found,
+    read,
+    inUnits,
+    kept,
+    mergeBase,
+    exceptions,
+    added: exceptions - markersIn(revisionTexts(root, mergeBase)),
+  };
 }
 
-/**
- * The long comments' markers in the files `checkAll` reads under `root` (`exceptions`), and how many more those are than
- * at `rev` (`added`). An unchanged file counts the same at both, so its text at `rev` is not read.
- */
-function longComments(root, rev) {
-  const count = (path, text) =>
-    text.includes(LONG_COMMENT) ? markers(commentGroups(path, text)) : 0;
+/** How many long comments' markers `texts` hold: the comment scanner reads each text that names the marker. */
+function markersIn(texts) {
+  let count = 0;
+  for (const [path, text] of texts)
+    if (text.includes(LONG_COMMENT)) count += markers(commentGroups(path, text));
+  return count;
+}
+
+/** Each file `checkAll` reads under `root`, with its text. */
+function* treeTexts(root) {
+  for (const path of checkedFiles(root)) yield [path, readFileSync(resolve(root, path), "utf8")];
+}
+
+/** Each linted file at `rev` that names the marker (`git grep`), with its text. */
+function* revisionTexts(root, rev) {
   const listed = git(root, ["grep", "-l", "-z", "-F", LONG_COMMENT, rev, "--"], [1]) ?? "";
-  const changed = new Set(
-    git(root, ["diff", "-z", "--name-only", "--no-renames", rev, "--"]).split("\0"),
-  );
-  const before = new Set(listed.split("\0").map((entry) => entry.slice(rev.length + 1)));
-  let exceptions = 0;
-  let added = 0;
-  for (const path of checkedFiles(root)) {
-    const held = count(path, readFileSync(resolve(root, path), "utf8"));
-    exceptions += held;
-    if (changed.has(path) || !before.has(path)) added += held;
+  for (const entry of listed.split("\0")) {
+    const path = entry.slice(rev.length + 1);
+    if (entry !== "" && isLinted(path))
+      yield [path, git(root, ["cat-file", "blob", `${rev}:${path}`])];
   }
-  for (const path of before)
-    if (changed.has(path) && isLinted(path))
-      added -= count(path, git(root, ["cat-file", "blob", `${rev}:${path}`]));
-  return { exceptions, added };
 }
 
 /** Every comment of every linted file under `root`, each refused case. */

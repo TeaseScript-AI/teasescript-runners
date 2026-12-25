@@ -35,15 +35,14 @@ import type { StaticErrorRule } from "../result.js";
 import type { Answers } from "../answers.js";
 import { withoutEmpty } from "../exact-path.js";
 import { handleStore, type PropertyStore } from "../slice-syntax/handle-positions.js";
-import type { WrittenValue } from "./argument-values.js";
-import { handleValueRule, timerDisplayRule } from "./handle-values.js";
+import { handleValueRule } from "./handle-values.js";
 import { mediaValueProblems } from "./media-values.js";
 import { nodeOf, type SliceIndex, unwrap } from "./slice-index.js";
 
 // The lengths a wait, a timer, a say's pacing or a show button's timeout cannot have, where the compiler knows them:
 // compile errors with the sentences of `delay-rules.ts` and `range-checks.ts`; a length not known keeps the run's check
-// (`TSR050`). Beside them a play's known values (`media-values.ts`), and a handle property's and a timer's `display:`
-// (`handle-values.ts`), each with its own run's check.
+// (`TSR050`). Beside them a play's known values (`media-values.ts`) and a handle property's (`handle-values.ts`), each
+// with its own run's check.
 
 /**
  * A range bound's kinds by the core's answer at it, and those its place is written or decided by where it reads one
@@ -79,12 +78,11 @@ const problem = (at: Expression, code: "TSV010" | "TSV011", message: string): Le
   rule: { rule: "length", code, message },
 });
 
-/** The known-value errors of the program's waits, timers, plays, handle properties, pacings and show button timeouts. */
+/** The known-value errors of the slice's waits, timers, plays, handle properties, pacings and show button timeouts. */
 export function knownLengthProblems(
   answers: Answers,
   index: SliceIndex,
   today: TodayValues,
-  written: WrittenValue,
 ): LengthProblem[] {
   const { known } = today;
   const found: LengthProblem[] = [];
@@ -133,7 +131,6 @@ export function knownLengthProblems(
         ...handleStoreProblems(
           statement,
           known,
-          written,
           exact,
           answers.handleKind(nodeOf(answers, index, statement)),
           answers.holdsTypeTest(),
@@ -144,12 +141,6 @@ export function knownLengthProblems(
     if (command.kind === "playMediaExpression")
       for (const media of mediaValueProblems(command, today, (operand) => kinds(operand).kinds))
         found.push({ at: command, ...media });
-  for (const timer of [...index.statements, ...index.commands]) {
-    if (timer.kind !== "timerStatement" && timer.kind !== "timerExpression") continue;
-    if (timer.display === null || typeof timer.display === "string") continue;
-    const rule = timerDisplayRule(timer.display, written);
-    if (rule !== null) found.push({ at: timer.display, span: timer.display.span, rule });
-  }
   // a `say`'s pacing, a statement's and a value's alike
   for (const say of [...index.statements, ...index.says]) {
     if (say.kind !== "sayStatement" && say.kind !== "sayExpression") continue;
@@ -206,7 +197,6 @@ function lengthProblems(
 function handleStoreProblems(
   statement: PropertyStore,
   known: TodayValues["known"],
-  written: WrittenValue,
   exact: (operand: Expression) => CheckedLength | undefined,
   kind: HandleKind | null,
   holdsTypeTest: boolean,
@@ -220,9 +210,7 @@ function handleStoreProblems(
   }
   const domain = property.assign!.domain;
   const rule =
-    domain === undefined
-      ? null
-      : handleValueRule(statement, kind, domain, known, written, holdsTypeTest);
+    domain === undefined ? null : handleValueRule(statement, kind, domain, known, holdsTypeTest);
   return rule === null ? [] : [{ at: value, span: value.span, rule }];
 }
 

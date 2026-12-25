@@ -163,55 +163,16 @@ export async function forgeList(forge, fetch, path, valid = () => true) {
     const pagePath = `${path}${join}limit=${PAGE}&page=${page}`;
     const { data, more } = await forgeRequest(forge, fetch, "GET", pagePath);
     if (data === null && more === false) return items;
-    items.push(...listed(forge, pagePath, data, valid));
+    if (!Array.isArray(data))
+      throw new ForgeError(`GET ${pagePath}: the forge did not answer with a list`);
+    const malformed = data.findIndex((item) => !valid(item));
+    if (malformed !== -1)
+      throw new ForgeError(
+        `GET ${pagePath}: item ${malformed + 1} is malformed: ${withoutToken(forge, JSON.stringify(data[malformed])).slice(0, 100)}`,
+      );
+    items.push(...data);
     if (data.length === 0 || more === false) return items;
   }
-}
-
-/** `data`, the answer to `path`, where it is a list whose items `valid` admits; else a ForgeError names what it is. */
-function listed(forge, path, data, valid) {
-  if (!Array.isArray(data))
-    throw new ForgeError(`GET ${path}: the forge did not answer with a list`);
-  const malformed = data.findIndex((item) => !valid(item));
-  if (malformed !== -1)
-    throw new ForgeError(
-      `GET ${path}: item ${malformed + 1} is malformed: ${withoutToken(forge, JSON.stringify(data[malformed])).slice(0, 100)}`,
-    );
-  return data;
-}
-
-/** How many open pull requests a page holds, how many pages are asked for at once, and how often the list is read. */
-const PULLS_PAGE = 10;
-const PULLS_AT_ONCE = 8;
-const PULLS_TRIES = 3;
-
-/**
- * The open pull requests, by number: small pages at once, as the forge takes a tenth of a second for each pull request
- * of a page, one after another (73 took 7 s in pages of 50, 2 s so). One that closes between two pages' answers moves
- * another off both: then the counts differ, and it reads the list again.
- */
-export async function openPulls(forge, fetch, tries = PULLS_TRIES) {
-  const pulls = new Map();
-  const totals = new Set();
-  for (let first = 1; ; first += PULLS_AT_ONCE) {
-    const pages = await Promise.all(
-      Array.from({ length: PULLS_AT_ONCE }, async (_, at) => {
-        const path = `/pulls?state=open&limit=${PULLS_PAGE}&page=${first + at}`;
-        const { data, total } = await forgeRequest(forge, fetch, "GET", path);
-        const valid = (pull) => Number.isSafeInteger(pull?.number) && pull.number > 0;
-        listed(forge, path, data, valid);
-        if (total === null) throw new ForgeError(`GET ${path}: the forge gave no count`);
-        totals.add(total);
-        return data;
-      }),
-    );
-    for (const pull of pages.flat()) pulls.set(pull.number, pull);
-    if (pages.at(-1).length === 0 || pulls.size >= Math.max(...totals)) break;
-  }
-  if (totals.size === 1 && totals.has(pulls.size))
-    return [...pulls.values()].sort((a, b) => a.number - b.number);
-  if (tries > 1) return openPulls(forge, fetch, tries - 1);
-  throw new ForgeError(`the list of open pull requests changed at each of ${PULLS_TRIES} readings`);
 }
 
 /** The open milestone whose title is `title`, as `{ milestone }`; or `{ refusal }`, which names the open ones. */

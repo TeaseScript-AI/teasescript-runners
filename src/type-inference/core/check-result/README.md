@@ -51,12 +51,9 @@ Governed by:
   the operand's admission and its error.
 - `lengths.ts`: the known lengths a wait, a timer, a say's pacing or a show button's timeout cannot have (TSV010,
   TSV011).
-- `argument-values.ts`: the values `takePhoto`'s tags, `askImage`'s filters, `askBooleans`' lists, an `askForm`'s
-  `fields:` and a text prefill cannot have, written in the call or folded from what is written there; one read through a
-  variable keeps the run's check, as a run may never bring it to the argument (TST004, TST005, TSV039, TSV043; V30 §20,
-  §41, #7439).
-- `handle-values.ts`: the known values a handle's own property and a timer's `display:` cannot have (TSV034, TSV037,
-  TSV059, TSV068).
+- `argument-values.ts`: the values `takePhoto`'s tags, `askImage`'s filters, `askBooleans`' lists and a text prefill
+  cannot have, written in the call or folded from what is written there; one read through a variable keeps the run's
+  check, as a run may never bring it to the argument (TST004, TST005, TSV039, TSV043; V30 §20, §41, #7439).
 - `media-values.ts`: the known values a play's options cannot have (TSV036).
 - `own-handles.ts`: the refusal of a play written as a value with a block whose variable has a written type or may
   hold more than its handle, which the blocks read as their own handle or as the variable as #6421 decides.
