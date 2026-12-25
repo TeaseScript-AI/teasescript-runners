@@ -615,6 +615,7 @@ if (mode === "count-child" || mode === "fields-child") {
     flags: [],
     valued: ["--deadline"],
     compare: () => [],
+    cutShort: ({ cut }) => (cut === undefined ? [] : [cut]),
   };
   process.exitCode = runMode(tool, mode, rest, usage);
 } else if (mode === "count") await count(rest);

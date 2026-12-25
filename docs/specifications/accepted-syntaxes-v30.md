@@ -1369,8 +1369,9 @@ picks.add("three")    // compile error
   compile error. The compiler infers no union. Where the value can be of more than one member beside `null`, as after
   `if flag { u = "x" }` or when `u` is filled from outside, the copy decides nothing yet: the first later store into the
   copy that settles a kind decides it, the copied value is checked against that kind when the script runs, at the copy,
-  and the copy gets a warning that advises writing the union (`let v: integer | string = u`). A copy that is only tested
-  with `is`, shown or passed on decides nothing and gets no warning.
+  and the copy gets a warning that advises writing the union (`let v: integer | string = u`).
+  [ADR 0021](../decisions/0021-static-types.md) rule 1.7 lets a `null` from outside pass that check when #7927 builds it.
+  A copy that is only tested with `is`, shown or passed on decides nothing and gets no warning.
 
   A copy of an object, a list or a dict whose written type leaves its parts open (`object`, a bare `list` or `dict`) is
   typed as if its value were written there. After `let items: object[] = [{price: 1}]` and `let item = items[0]`,
@@ -1380,6 +1381,8 @@ picks.add("three")    // compile error
 - A value whose type the compiler cannot know, such as untyped storage or host data, decides nothing and is not
   rejected at compile time. Where a place of known type takes it, also through a place that no other value decided,
   such as `let box = { t: null }` set only from such a value, it is checked when it runs.
+  [ADR 0021](../decisions/0021-static-types.md) rule 1.7 lets a `null` from outside pass here where the place has no
+  written type, when #7927 builds it.
   An arithmetic operator on such a value may also give a value of unknown type. A division whose left side is a number
   does not: it is a `number` whatever its right side, and a right side that turns out to be text or zero stops the
   script at the `/`, as in any division. After `let n = 2`, `n = n / x` therefore makes `n` a `number` as `n = n / 4`

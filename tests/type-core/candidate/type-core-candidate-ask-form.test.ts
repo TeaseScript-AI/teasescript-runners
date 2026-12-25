@@ -136,18 +136,10 @@ test("F1, askForm's operands: each written type, start and other operand, as V30
     else if (row.start === "other")
       if (row.kind.type === "integer") refusedAsToday(row.source, "TSV043", operand);
       else refusedWhereTodayPlans(row.source, operand);
-    // (blank text gives a typed field no start, so today's form opens it unset; a toggle's start is true or false, so
-    // today's form fails as it opens: played for an `integer` field and a toggle)
-    else if (row.start === "blank" && row.kind.type !== "text") {
+    // (blank text gives a typed field no start; a toggle's start is true or false, so its form fails as it opens)
+    else if (row.start === "blank" && row.kind.type === "boolean") {
       refusedWhereTodayPlans(row.source, operand);
-      if (row.kind.type === "boolean")
-        assert.match(answered(today(row.source).plan!, null), /^failed TSR052@/u, row.source);
-      else if (row.kind.type === "integer")
-        assert.match(
-          answered(today(row.source).plan!, null),
-          /^halted - after 1 \[.*\] \{-\/- \w+=null -\}$/u,
-          row.source,
-        );
+      assert.match(answered(today(row.source).plan!, null), /^failed TSR052@/u, row.source);
     }
     // (an integer start as `askInteger`'s prefill: a `load` written in place, or a call of a function that returns a
     // literal, is typed by more than its values)
@@ -260,9 +252,8 @@ const FORM_TYPES = ["boolean", "integer", "number", "text", "date", "time", "dat
 type FormType = (typeof FORM_TYPES)[number];
 
 /**
- * The kinds each typed field's start takes on the candidate route: V30 §20's, without the `null` start V30 gives an
- * unset field, which the route refuses (plan D5; it opens a blank `text` start unset, and refuses another's); its
- * expectation, not V30's alone.
+ * The kinds each written `type:`'s start takes (V30 §20), but the `null` that leaves a typed field empty
+ * (`COMPOSER_STARTS`).
  */
 const FORM_START_KINDS = {
   boolean: ["boolean"],
@@ -399,14 +390,15 @@ test("each askForm position's admitted kinds and its canonical operand agree", (
       position,
     );
     for (const [kind, { prelude = "", value }] of Object.entries(FORM_VALUES)) {
-      if (kind === "null" && COMPOSER_STARTS.includes(position)) continue; // (an empty start, #5799)
+      const plans =
+        admitted.includes(kind) || (kind === "null" && COMPOSER_STARTS.includes(position));
       const prefix = `${prelude}let r = `;
       const fixture = template.replace("%", admitted.includes(kind) ? value : '"b"');
       const start = prefix.length + fixture.indexOf("@");
       const source = `${prefix}${fixture.replace("@", value)}\nexit\n`;
       assert.deepEqual(
         formOutcome(source),
-        admitted.includes(kind) ? "plan" : notTakenAt(position, start, start + value.length),
+        plans ? "plan" : notTakenAt(position, start, start + value.length),
         `${position} ${kind}: ${source}`,
       );
     }
@@ -729,7 +721,7 @@ test("askForm plans computed and guarded starts, shorthand and a stored descript
     [
       `let x: integer? = hostValue\nif x != null {\n  let r = ${integerForm("x")}\n}`,
       true,
-      outside,
+      ["warning TSV041 «hostValue»"],
       [
         [1, HALTED],
         [null, HALTED],
@@ -801,14 +793,65 @@ test("askForm's field named first, last or random: its own field under the owner
 });
 
 test("an askForm start or operand V30 or the route's rules do not take is refused where today plans (V30 §20)", () => {
-  for (const [source, operand] of [
-    [`let r = askForm "Q", fields: { s: { type: "text", value: null } }`, "null"],
-    [
-      `let a = askForm "Q", fields: { n: { type: "text", value: "a" } }\nlet r = ${integerForm("a.n")}`,
-      "a.n",
-    ],
-  ] as const)
-    refusedWhereTodayPlans(`${source}\nexit\n`, `${NOT_TAKEN}: ${operand}`);
+  refusedWhereTodayPlans(
+    `let a = askForm "Q", fields: { n: { type: "text", value: "a" } }\nlet r = ${integerForm("a.n")}\nexit\n`,
+    `${NOT_TAKEN}: a.n`,
+  );
+});
+
+/** A form of one field `f` of `type`, started by `value`. */
+const startedForm = (type: string, value: string, options = "") =>
+  `let r = askForm "Q", fields: { f: { type: "${type}", value: ${value} } }${options}`;
+const TYPED_KINDS = FORM_KINDS.filter(({ type }) => type !== "boolean" && type !== "cycle");
+
+// V30 §20, #4794, #6581: a start that is `null` or blank gives no value, a warning where it is written so and an error
+// where it is otherwise known; the runs are `ask-form.test.ts`'s.
+test("a typed field's empty start: a warning written, nothing where it may be null, an error where known to be null", () => {
+  const states = (body: string, plan: boolean, ...diagnostics: readonly string[]): void => {
+    const source = `${body}\nexit\n`;
+    answers(source, { plan, diagnostics: sitedIn(source, ...diagnostics) });
+  };
+  for (const { type, fit, answer } of TYPED_KINDS) {
+    states(startedForm(type, "null"), true, "warning TSV039 «null»");
+    states(startedForm(type, '("  ")'), true, 'warning TSV039 «"  "»');
+    const may = `let s: ${answer}? = null\nif hostValue == 1 {\n  s = ${fit}\n}\n`;
+    states(`${may}${startedForm(type, "s")}`, true);
+    states(
+      `let s: ${answer}? = ${fit}\nif hostValue == 1 {\n  s = null\n} else {\n  s = null\n}\n${startedForm(type, "s")}`,
+      false,
+      "error TSV039 value: «s»",
+    );
+    // (the time limit submits the form as it stands, which stops the run where the field is empty)
+    states(
+      `${may}${startedForm(type, "s", ', timeout: 20 s, onTimeout: "submit"')}`,
+      true,
+      "warning TSV078 value: «s»",
+    );
+  }
+  // a value stored after the ask in the source and before it in a run
+  states(
+    `let s: string? = null\nfor i in 1..=2 {\n  ${startedForm("text", "s")}\n  s = r.f\n}`,
+    true,
+  );
+  // outside data its typed store checked: `null` still leaves a form that submits by itself without a value
+  const outside = "let s: string? = hostValue\n";
+  states(
+    `${outside}${startedForm("text", "s", ', timeout: 20 s, onTimeout: "submit"')}`,
+    true,
+    "warning TSV041 «hostValue»",
+    "warning TSV078 value: «s»",
+  );
+  states(
+    `${outside}${startedForm("text", "s", ', timeout: 20 s, onTimeout: "cancel"')}`,
+    true,
+    "warning TSV041 «hostValue»",
+  );
+  // (a check for `null` before the form leaves it a value)
+  states(
+    `${outside}if s == null { exit }\n${startedForm("text", "s", ', timeout: 20 s, onTimeout: "submit"')}`,
+    true,
+    "warning TSV041 «hostValue»",
+  );
 });
 
 const TEXT_FORM = 'askForm "Q", fields: { n: { type: "text", value: "Ada" } }';

@@ -1,6 +1,5 @@
 import { loweredOperand } from "../../operand-labels.js";
 import { mayChangeValue } from "../../plan/effect-facts.js";
-import { heldRoot, pathStep, type PathStepPlan } from "../../plan/expression-children.js";
 import type { ExpressionPlan, InstructionPlan, PlanSourceLocation } from "../../plan/model.js";
 import type { NameTarget } from "../../plan/names.js";
 import { referenceRead, slotRootCode, tracedReference } from "./trace-hooks.js";
@@ -53,9 +52,10 @@ interface PathRoot {
  * prepared path, whatever its root. Each node's answer is kept, so the index steps of one path ask in linear time.
  */
 export function keyChangeAfterStep(path: ExpressionPlan): boolean {
-  const open: PathStepPlan[] = [];
+  const open: ExpressionPlan[] = [];
+  let node = path;
   let found = false;
-  for (let node = pathStep(path); node !== null; node = pathStep(node.object)) {
+  for (; node.kind === "property" || node.kind === "index"; node = node.object) {
     const known = KEY_CHANGE_AFTER_STEP.get(node);
     if (known !== undefined) {
       found = known;
@@ -65,7 +65,7 @@ export function keyChangeAfterStep(path: ExpressionPlan): boolean {
   }
   for (const step of open.reverse()) {
     found ||=
-      step.kind !== "property" && mayChangeValue(step.index) && step.object.kind !== "identifier";
+      step.kind === "index" && mayChangeValue(step.index) && step.object.kind !== "identifier";
     KEY_CHANGE_AFTER_STEP.set(step, found);
   }
   return found;
@@ -89,11 +89,11 @@ export function referencePath(
   refused: (detail: string) => Error,
   site: (variant: string) => TraceSite,
 ): ReferencePath {
-  const nodes: PathStepPlan[] = [];
+  const nodes: (ExpressionPlan & { readonly kind: "property" | "index" })[] = [];
   let root = expression;
-  for (let step = pathStep(root); step !== null; step = pathStep(root)) {
-    nodes.push(step);
-    root = step.object;
+  while (root.kind === "property" || root.kind === "index") {
+    nodes.push(root);
+    root = root.object;
   }
   nodes.reverse();
   const earlier = root.kind === "preparedReference" ? context.earlier(root.temporaryId) : null;
@@ -104,8 +104,7 @@ export function referencePath(
   const first = nodes[0];
   // An earlier reference whose first key is more than a value already evaluated is walked again once that key is
   // complete, as V30 §5 resolves the step then (#3620).
-  const deferred =
-    earlier !== null && first !== undefined && first.kind !== "property" && !settled(first.index);
+  const deferred = earlier !== null && first?.kind === "index" && !settled(first.index);
   const parts: PathPart[] = [];
   const operand = (expression: ExpressionPlan): void => {
     parts.push({ kind: "operand", expression });
@@ -186,17 +185,16 @@ function pathRoot(
   }
   // `speaker`, which no declaration takes, is the contextual speaker: a value read where it is evaluated, as the walk
   // reads the name (`contextualSpeaker`), from which the path goes on.
-  const start = heldRoot(root);
-  if (start === null || start.kind === "preparedReference" || start.name === "speaker")
+  if (root.kind !== "identifier" || root.name === "speaker")
     return {
       value: root,
       statements: (handle, value) => [
         `${handle} = ${entryCode(pool, "prepareValue", prepare, place, value)};`,
       ],
     };
-  const read = context.reads.get(start.name);
-  if (read === undefined) throw new Error(`planNames lists no read of '${start.name}'.`);
-  const constant = { ...prepare, name: start.name };
+  const read = context.reads.get(root.name);
+  if (read === undefined) throw new Error(`planNames lists no read of '${root.name}'.`);
+  const constant = { ...prepare, name: root.name };
   if (read.kind === "global")
     return {
       value: null,
@@ -221,7 +219,7 @@ function pathRoot(
     statements: (handle) => [
       `${handle} = ${entryCode(pool, "prepareSlot", { ...constant, slot }, place, held)};`,
       ...(context.traced === true
-        ? [slotRootCode(site("slot root"), pool, place, start.name, owner, handle)]
+        ? [slotRootCode(site("slot root"), pool, place, root.name, owner, handle)]
         : []),
     ],
   };

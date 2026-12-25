@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { compileSource } from "../../src/compiler.js";
+import { runGlobals } from "../helpers/type-core-route.js";
 import { analyseCore } from "../../src/type-inference/core/answers.js";
 import { coreMessage, messageSource } from "../../src/type-inference/core/messages.js";
 import { CoreProgram } from "../../src/type-inference/core/program.js";
@@ -159,17 +161,31 @@ test("a literal of constants answers as the same elements named do, for every or
 test("a store into a literal's place meets the type its elements fit, not its earliest's (#2289)", () => {
   // (`[lives, 2.5]` holds numbers in either order, so a fraction fits and text does not; `[lives, 2]` holds the
   // declared integer in either order, without its strictness, so a fraction widens it: V30 §12, #4262)
-  const cases: readonly (readonly [string, string, boolean])[] = [
-    ["[lives, 2.5]", "xs.add(1.5)", true],
-    ["[2.5, lives]", "xs[0] = 1.5", true],
-    ["[lives, 2.5]", 'xs.add("s")', false],
-    ["[2, lives]", "xs.add(1.5)", true],
-    ["[lives, 2]", "xs[0] = 1.5", true],
+  const cases: readonly (readonly [string, string, string | null])[] = [
+    ["[lives, 2.5]", "xs.add(1.5)", "[3, 2.5, 1.5]"],
+    ["[2.5, lives]", "xs[0] = 1.5", "[1.5, 3]"],
+    ["[lives, 2.5]", 'xs.add("s")', null],
+    ["[2, lives]", "xs.add(1.5)", "[2, 3, 1.5]"],
+    ["[lives, 2]", "xs[0] = 1.5", "[1.5, 2]"],
   ];
-  for (const [literal, store, valid] of cases) {
-    const source = `${DECLARED}let xs = ${literal}\n${store}\nexit\n`;
-    const errors = answered(source, "xs", ["element"]).map((each) => each.includes("error"));
-    assert.deepEqual(errors, [!valid], source);
+  for (const [literal, store, expected] of cases) {
+    const source = `${DECLARED}let xs = ${literal}\n${store}\nsay xs\nexit\n`;
+    for (const mode of MODES) {
+      const { diagnostics, plan } = inMode(mode, () => compileSource(source));
+      if (expected === null) {
+        assert.equal(plan, null);
+        assert.deepEqual(
+          diagnostics.map((d) => [d.severity, d.code, d.span.start.offset]),
+          [["error", "TSV041", source.indexOf('"s"')]],
+          source,
+        );
+        continue;
+      }
+      assert.deepEqual(diagnostics, [], source);
+      assert.ok(plan, source);
+      const run = runGlobals(plan, {});
+      assert.deepEqual([run.status, run.said.map((s) => s.text)], ["halted", [expected]], source);
+    }
   }
 });
 
@@ -251,12 +267,28 @@ test("equal unions spelled with and without the whole number give one type in ei
 
 test("each copy of a misfitting element errs, the later ones its literal's body leaves out included (#2289 rule 3)", () => {
   // (the second `s` copies the first at one snapshot, so the literal's body describes the first only; the cell's
-  // misfits carry it to the second, which errs as the first does, not checked when the script runs)
+  // misfits carry it to the second, which errs as the first does, not checked when the script runs; `xs` still holds
+  // whole numbers, so the count gives nothing)
   const source =
-    'let s: string = "x"\nlet n: integer = 1\nlet xs = [n, s, s]\nlet ys = [s, n, n]\nexit\n';
+    'let s: string = "x"\nlet n: integer = 1\nlet xs = [n, s, s]\nlet ys = [s, n, n]\nrepeat xs[0] {}\nexit\n';
   const xs = source.indexOf("[n, s, s]");
   const ys = source.indexOf("[s, n, n]");
   const sites = [xs + 4, xs + 7, ys + 4, ys + 7];
-  for (const got of answered(source, "xs", ["element"]))
-    assert.equal(got, `strict integer, ${sites.map((at) => `error @${at}`).join(", ")}`, source);
+  for (const mode of MODES) {
+    const { diagnostics, plan } = inMode(mode, () => compileSource(source));
+    assert.equal(plan, null);
+    assert.deepEqual(
+      diagnostics.map((d) => [d.severity, d.code, d.span.start.offset, d.span.end.offset]),
+      sites.map((at) => ["error", "TSV044", at, at + 1]),
+      source,
+    );
+    const valid = source
+      .replace("[n, s, s]", "[n, n, n]")
+      .replace("[s, n, n]", "[s, s, s]")
+      .replace("exit", "say xs[2]\nsay ys[2]\nexit");
+    const twin = inMode(mode, () => compileSource(valid));
+    assert.ok(twin.plan);
+    const run = runGlobals(twin.plan, {});
+    assert.deepEqual([run.status, run.said.map((s) => s.text)], ["halted", ["1", "x"]]);
+  }
 });

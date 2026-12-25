@@ -42,6 +42,7 @@ export function* parseParenthesized(
   parser: Parser,
   start: Token,
 ): ParseTask<ParenthesizedExpression | null> {
+  const opener = parser.current - 1;
   parser.skipNewlines();
   if (parser.atGroupEnd(true)) {
     parser.reportMissingCloser(parserDiagnosticCode.expectedExpression, "Expected an expression.");
@@ -55,6 +56,7 @@ export function* parseParenthesized(
       parser.reportMissingCloser(
         parserDiagnosticCode.expectedDelimiter,
         parser.numberWithComma(parser.current + 1, message) ?? message,
+        opener,
       );
     }
     return null;
@@ -71,12 +73,14 @@ export function* parseCollectionLiteralElements(
   start: Token,
   kind: "listLiteral" | "setLiteral",
 ): ParseTask<ListLiteral | SetLiteral> {
+  const opener = parser.current - 1;
   const elements = yield* parseChild(parseDelimitedElements(parser, TokenKind.RightBracket));
   const end = parser.consumeClosingDelimiter(
     TokenKind.RightBracket,
     kind === "listLiteral"
       ? "Expected ']' after the list literal."
       : "Expected ']' after the set literal.",
+    opener,
   );
   return Object.freeze({
     kind,
@@ -170,6 +174,7 @@ function* parseBracedEntries<Key, Entry>(
   entry: (key: Key, keyStart: Token, value: Expression) => Entry,
   messages: Readonly<Record<"colon" | "equals" | "afterComma" | "close", string>>,
 ): ParseTask<{ readonly entries: readonly Entry[]; readonly end: SourceSpan }> {
+  const opener = parser.current - 1;
   const entries: Entry[] = [];
   parser.skipNewlines();
   while (!parser.check(TokenKind.RightBrace) && !parser.check(TokenKind.EndOfFile)) {
@@ -201,7 +206,7 @@ function* parseBracedEntries<Key, Entry>(
       break;
     }
   }
-  const end = parser.consumeClosingDelimiter(TokenKind.RightBrace, messages.close);
+  const end = parser.consumeClosingDelimiter(TokenKind.RightBrace, messages.close, opener);
   return { entries, end };
 }
 
@@ -233,6 +238,7 @@ function* parseDictKey(parser: Parser): ParseTask<Expression | null> {
   if (parser.match(TokenKind.StringStart))
     return yield* parseChild(parseStringLiteral(parser, token));
   if (parser.match(TokenKind.LeftBracket)) {
+    const opener = parser.current - 1;
     parser.skipNewlines();
     const key = yield* parseChild(parser.parseRequiredExpressionTask());
     if (key === null) return null;
@@ -241,6 +247,7 @@ function* parseDictKey(parser: Parser): ParseTask<Expression | null> {
       parser.reportInsertion(
         parserDiagnosticCode.expectedDelimiter,
         "Expected ']' after the computed dict key.",
+        opener,
       );
       return null;
     }
