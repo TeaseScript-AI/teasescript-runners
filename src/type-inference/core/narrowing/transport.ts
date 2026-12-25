@@ -2,9 +2,18 @@ import type { Expression } from "../../../ast.js";
 import type { PlaceId } from "../../graph.js";
 import type { CorePass } from "../answers.js";
 import { joinParts, keepText, keptParts } from "../budget.js";
-import { concatenated, each, joined, mapped, passing, sliced, some } from "../charged-iteration.js";
+import {
+  concatenated,
+  each,
+  joined,
+  mapped,
+  passing,
+  sliced,
+  some,
+  steps,
+} from "../charged-iteration.js";
 import { keyOf, type Definition } from "../definitions.js";
-import type { FlowNode } from "../flow-graph.js";
+import type { FlowNode, NamingNode } from "../flow-graph.js";
 import { projectionKind, siteKey } from "../program.js";
 import type { Work } from "../solver.js";
 import type { NarrowingEvents } from "./events.js";
@@ -72,6 +81,17 @@ interface Steps {
 /** No steps: a stretch's link whose source is its binding itself. */
 const NO_STEPS: Steps | null = null;
 
+/** A binding's literal asked at a node (`ProofTransport.#heldLiteral`), waiting on the ways of its join. */
+interface AskedLiteral {
+  readonly key: string;
+  readonly node: FlowNode;
+  readonly before: boolean;
+  /** The ways not yet agreed with, `null` until looked up. */
+  ways: AskedLiteral[] | null;
+  /** The literal the other ways hold, `null` before the first. */
+  agreed: string | null;
+}
+
 /**
  * #4006: the edges a type test's proof travels to a read (design round 1, comment 53163, clauses 1, 2 and 5): an
  * untouched stretch of copies once for every path below it, the dominating store of the path or a prefix, a literal's
@@ -95,11 +115,11 @@ export class ProofTransport {
   ) {}
 
   /**
-   * A read's own node, `null` where the place is no read of a stable path at its own expression: only a binding's
+   * The node naming a read, `null` where the place is no read of a stable path at its own expression: only a binding's
    * occurrence, an index's (`a[0]`, `a[i]`) or a property's or a selection's (`.last`) read is one; a loop's visit, a
    * dict's value, an element or a length borrows its owner's node and answers by itself (clause 1).
    */
-  public readNode(value: PlaceId): FlowNode | null {
+  public readNode(value: PlaceId): NamingNode | null {
     const { program } = this.pass;
     program.work.charge("eventSteps");
     const projection = program.projOf.get(value);
@@ -107,7 +127,7 @@ export class ProofTransport {
       const kind = projection.step.op === "index" ? "index" : projectionKind(projection.step);
       if (kind !== "index" && kind !== "property" && kind !== "selection") return null;
     }
-    const read = projection === undefined ? (program.occNode.get(value) ?? null) : projection.node;
+    const read = program.nameNode(value);
     const site = program.ownPlaces[value]?.site ?? null;
     const span = read?.expression?.span;
     if (read === null || read.span === null || site === null || span === undefined) return null;
@@ -116,7 +136,7 @@ export class ProofTransport {
 
   /** The path a read and a consumer's steps below it name (`NarrowingIndex.pathAt`), its held selectors read there. */
   public carry(
-    read: FlowNode,
+    read: NamingNode,
     below: { readonly length: number; at(index: number): string | undefined },
   ): Carried | null {
     const { work } = this.pass.program;
@@ -484,43 +504,75 @@ export class ProofTransport {
     return text;
   }
 
+  /** The key (`literalOf`) of the one literal the binding `place` holds as it is read at `read`, `null` for none. */
+  public heldAt(place: PlaceId, read: FlowNode): Work<string | null> {
+    this.pass.program.work.charge("eventSteps");
+    return this.#heldLiteral(place, read, true);
+  }
+
   /**
    * The literal `place` holds at `at` on every live way into it, `null` for none: its dominating store's (`before`: not
-   * at `at`) where no event of the binding comes between, else, where its last store is on one way, each live way's of
-   * the highest join after it, untouched from the join on; never a loop's way back. Once per binding and node.
+   * at `at`) where no event of the binding comes between, else the one each of a join's ways holds (`#ways`). Once per
+   * binding and node, on an explicit stack: the way a sibling condition leaves untouched reaches the join before it, so
+   * as many wait as the script has conditions in a row or nested. Each way ends before its join: none waits on itself.
    */
-  // DEPTH: one frame per join nested between the binding's dominating store and `at`
   *#heldLiteral(place: PlaceId, at: FlowNode, before: boolean): Work<string | null> {
-    const { program } = this.pass;
-    program.work.charge("eventSteps");
-    const key = keptParts(program.work, place, at.id, before ? "before" : "at");
-    const known = this.#literals.get(key);
-    if (known !== undefined) return known;
-    const path: StablePath = { root: place, steps: [] };
-    const store = yield* this.events.reachingStore(path, at, false, before);
-    let text: string | null = null;
-    if (store !== null && store.word === null) text = this.#literalText(store.def.value!);
-    else if (store !== null && store.word === "branch") {
-      const last = this.#lastStore(path, store.def.node, at);
-      const join = last === null ? null : this.#joinAfter(at, last);
-      if (join !== null && (yield* this.events.untouchedAfter(path, join, at))) {
-        let agreed: string | null | undefined;
-        for (const way of each(program.work, "eventSteps", program.flow.predecessors(join))) {
-          if (!program.liveWay(way, join)) continue;
-          const one = program.dom.dominates(join, way)
-            ? null
-            : yield* this.#heldLiteral(place, way, false);
-          if (one === null || (agreed !== undefined && agreed !== one)) {
-            agreed = null;
-            break;
-          }
-          agreed = one;
+    const { work } = this.pass.program;
+    const asked = (node: FlowNode, early: boolean): AskedLiteral => ({
+      key: keptParts(work, place, node.id, early ? "before" : "at"),
+      node,
+      before: early,
+      ways: null,
+      agreed: null,
+    });
+    const first = asked(at, before);
+    const pending = [first];
+    for (const _ of steps(work, "eventSteps", () => pending.length > 0)) {
+      const top = pending.at(-1)!;
+      if (this.#literals.has(top.key)) {
+        pending.pop();
+        continue;
+      }
+      if (top.ways === null) {
+        const held = yield* this.#storedOrWays(place, top.node, top.before);
+        if (held === null || typeof held === "string") {
+          this.#literals.set(top.key, held);
+          continue;
         }
-        text = agreed ?? null;
+        top.ways = mapped(work, "eventSteps", held, (way) => asked(way, false));
+      }
+      const way = top.ways.at(-1);
+      if (way === undefined) {
+        this.#literals.set(top.key, top.agreed);
+        continue;
+      }
+      const one = this.#literals.get(way.key);
+      if (one === undefined) pending.push(way);
+      else if (one === null || (top.agreed !== null && top.agreed !== one))
+        this.#literals.set(top.key, null);
+      else {
+        top.agreed = one;
+        top.ways.pop();
       }
     }
-    this.#literals.set(key, text);
-    return text;
+    return this.#literals.get(first.key) ?? null;
+  }
+
+  /**
+   * What `#heldLiteral` rests on at `at`: the literal of the binding's dominating store, the ways of the join that a
+   * store on one way meets, else `null`.
+   */
+  *#storedOrWays(
+    place: PlaceId,
+    at: FlowNode,
+    before: boolean,
+  ): Work<string | readonly FlowNode[] | null> {
+    const path: StablePath = { root: place, steps: [] };
+    const store = yield* this.events.reachingStore(path, at, false, before);
+    if (store === null) return null;
+    if (store.word === null) return this.#literalText(store.def.value!);
+    const supply = yield* this.#ways({ ...path, held: [] }, store, at);
+    return supply?.kind === "ways" ? supply.ways : null;
   }
 
   /** A store's value as a selector's text: an index or key literal's, else `null`. */

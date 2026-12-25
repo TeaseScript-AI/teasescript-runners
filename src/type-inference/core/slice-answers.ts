@@ -63,6 +63,7 @@ import {
   type OperandCheck,
   collectionLiteralOf,
   runCheckedPosition,
+  submitsByItself,
   unwrapped,
   writtenNull,
 } from "./slice-syntax/operand-rules.js";
@@ -958,6 +959,8 @@ function* runCheckedOperands(
     }
     const outside = fromOutside(answers, index, node, position, operand, rule);
     if (outside !== null) yield { operand, position, outside };
+    else if (rule.opensEmpty === true && mayLackSubmitValue(answers, index, node, operand))
+      yield { operand, position, outside: { check: "unfilled", value: operand } };
   }
 }
 
@@ -1057,7 +1060,7 @@ function onlyNull(
     (rule.form !== undefined && !rule.form(operand))
   )
     return null;
-  const takes = liftedDomain(answers, index, node, position, rule.takes);
+  const takes = liftedDomain(answers, index, node, position, rule);
   const whole = takesWholeAlone(node, takes, rule.elements);
   if (
     takes.includes("null") ||
@@ -1076,6 +1079,32 @@ function onlyNull(
     !placeFits(answers, index, operand, [], takes, whole)
     ? null
     : { item, fits, takes, rule };
+}
+
+/**
+ * Whether a form that submits by itself may open with no value from `operand`: `onTimeout: "submit"` "needs a value in
+ * every field from the start", which "the form checks … when it opens" where the compiler cannot (V30 §20).
+ */
+function mayLackSubmitValue(
+  answers: Answers,
+  index: SliceIndex,
+  node: Statement | Expression,
+  operand: Expression,
+): boolean {
+  if (!submitsByItself(node)) return false;
+  const at = nodeOf(answers, index, operand);
+  const answer = answers.at(at);
+  const read = answer?.place ?? null;
+  const admitted = read === null ? null : answers.place(read.id, read.path).admitted;
+  const proved = answers.provedAllowed(at);
+  const mayHoldNull =
+    admitted !== null &&
+    admitted.by !== "undecided" &&
+    admitted.kinds.includes("null") &&
+    (proved === null || (proved & tagBits("null")) !== 0);
+  return (answer?.items ?? []).some(
+    ({ tag }) => tag === "null" || (tag === "unknown" && mayHoldNull),
+  );
 }
 
 /** V30 §13's warning at an operand that may hold outside data, which the instruction checks as the script runs (#5754). */
@@ -1248,7 +1277,7 @@ function checkedAt(
   run: RunCheck,
 ): Outside {
   const rule = operandRules(node.kind)?.[position];
-  const takes = rule === undefined ? [] : liftedDomain(answers, index, node, position, rule.takes);
+  const takes = rule === undefined ? [] : liftedDomain(answers, index, node, position, rule);
   const lifted =
     nulls.answers.get(run.value) === "warning" ||
     (rule !== undefined &&
@@ -1301,7 +1330,7 @@ function heldBecause(
       : "a position no row lifts";
   }
   if (rule.form !== undefined && !rule.form(operand)) return "the row's form";
-  const takes = liftedDomain(answers, index, node, position, rule.takes);
+  const takes = liftedDomain(answers, index, node, position, rule);
   const at = nodeOf(answers, index, operand);
   const items = answers.writtenUnionAt(at) ?? judgedItems(answers, index, operand, []);
   if (!items.some((item) => item.tag !== "empty")) return "no kind";
@@ -1365,30 +1394,19 @@ function admittedBeforeLift(
   );
 }
 
-/** The prefills a `null` opens empty, so their domain holds it (V30 §20); `askBooleans`' stops the run (TSR052). */
-const NULL_PREFILLS: ReadonlySet<string> = new Set([
-  "askText.prefill",
-  "askNumber.prefill",
-  "askInteger.prefill",
-  "askForm.integerValue",
-]);
-
 /**
  * The kinds a position takes: its row's, but a whole number alone at `pow`'s exponent where the compiler sees its base is
  * negative (V30 §12: an `integer` is required there, a `number` a compile error, also one that holds a whole number),
- * and `null` too at a prefill it opens empty (V30 §20, `NULL_PREFILLS`).
+ * and `null` too at a start it leaves empty (V30 §20, `opensEmpty`).
  */
 function domainAt(
   answers: Answers,
   index: SliceIndex,
   node: Statement | Expression,
   position: string,
-  takes: readonly ItemTag[],
+  { takes, opensEmpty }: OperandRule,
 ): readonly ItemTag[] {
-  if (node.kind === "interactionExpression")
-    return NULL_PREFILLS.has(position) ? [...takes, "null"] : takes;
-  if (node.kind === "importTextExpression")
-    return position === "prefill" ? [...takes, "null"] : takes;
+  if (opensEmpty === true) return [...takes, "null"];
   if (node.kind !== "callExpression" || position !== "pow.exponent") return takes;
   const base = node.arguments[0];
   return base?.kind === "positionalArgument" && (knownNumber(answers, index, base.value) ?? 0) < 0
@@ -1405,11 +1423,11 @@ function liftedDomain(
   index: SliceIndex,
   node: Statement | Expression,
   position: string,
-  takes: readonly ItemTag[],
+  rule: OperandRule,
 ): readonly ItemTag[] {
   return position === "round.decimals"
     ? ["integer"]
-    : domainAt(answers, index, node, position, takes);
+    : domainAt(answers, index, node, position, rule);
 }
 
 /**
@@ -1675,7 +1693,7 @@ function operandAdmitted(
       index,
       operand,
       rule,
-      domainAt(answers, index, node, position, rule.takes),
+      domainAt(answers, index, node, position, rule),
     ) ||
     transferRead(answers, index, operand, rule) ||
     openForm(answers, index, operand, rule) !== null

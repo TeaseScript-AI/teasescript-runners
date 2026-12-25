@@ -233,6 +233,7 @@ function* parseNamedMedia(
   media: MediaKind,
 ): ParseTask<MediaParts | null> {
   const left = parser.advance();
+  const opener = parser.current - 1;
   const values: Partial<Record<(typeof MEDIA_ARGUMENTS)[number], Expression>> = {};
   let repeat: MediaRepeat | null = null;
   let async = false;
@@ -321,6 +322,7 @@ function* parseNamedMedia(
     parser.reportMissingCloser(
       parserDiagnosticCode.expectedDelimiter,
       `Expected ')' after the ${command.lexeme} arguments.`,
+      opener,
     );
     parser.synchronizeStatement(true);
     return null;

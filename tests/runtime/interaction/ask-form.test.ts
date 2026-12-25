@@ -347,6 +347,83 @@ test("typed fields take their answers in the composer, with their numeric kind, 
   assert.deepEqual(bindings.get("day"), { kind: "date", year: 2026, month: 10, day: 5 });
 });
 
+test("typed fields whose starts are null or blank open empty, say why where it is written so, and restore empty", async () => {
+  const fields = [
+    ["integer", "integer", "7", 7],
+    ["number", "number", "2.5", 2.5],
+    ["text", "string", '"Owl"', "Owl"],
+    ["date", "date", 'toDate("2026-10-05")', { kind: "date", year: 2026, month: 10, day: 5 }],
+  ] as const;
+  /** The answers of a form with these four fields, submitted as it opened, played on and restored at the form. */
+  const answered = async (
+    prelude: string,
+    start: (type: string) => string,
+    warnings: readonly string[],
+  ) => {
+    const written = fields.map(
+      ([type]) => `  f_${type}: { type: "${type}", optional: true, value: ${start(type)} }`,
+    );
+    const reads = fields.map(([type]) => `let a_${type} = r.f_${type}`);
+    const plan = await compiled(
+      `${prelude}let r = askForm fields: {\n${written.join(",\n")}\n}\n${reads.join("\n")}\nexit`,
+      warnings,
+    );
+    const { snapshot } = opened(plan);
+    const [live, restored] = [snapshot, roundTrip(plan, snapshot)].map((stop) => {
+      const { bindings } = submitted(plan, stop).finished.snapshot.chain[0]!;
+      return fields.map(([type]) => bindings.find(({ name }) => name === `a_${type}`)!.value);
+    });
+    assert.deepEqual(restored, live);
+    return live;
+  };
+  const empty = fields.map(() => null);
+  for (const start of ["null", '""', '" \\n"'])
+    assert.deepEqual(
+      await answered(
+        "",
+        () => start,
+        fields.map(() => "TSV039"),
+      ),
+      empty,
+      start,
+    );
+  // Each start is what a first play's `load` gives, or a value the script stored.
+  const loads = fields
+    .map(([type, written]) => `let last_${type}: ${written}? = load("${type}", default: null)\n`)
+    .join("");
+  const saves = fields.map(([type, , fit]) => `save ${fit} as "${type}"\n`).join("");
+  assert.deepEqual(await answered(loads, (type) => `last_${type}`, []), empty);
+  assert.deepEqual(
+    await answered(saves + loads, (type) => `last_${type}`, []),
+    fields.map(([, , , value]) => value),
+  );
+
+  const messages = (source: string) =>
+    compileSource(source).diagnostics.map(({ severity, message }) => `${severity}: ${message}`);
+  // A form that submits by itself stops the script at an empty field, so there the advice is a start value.
+  for (const [options, written, known] of [
+    [
+      "",
+      "null, so the field starts empty, as without 'value:'. Remove 'value:', or fill it in.",
+      "Remove 'value:' to start with an empty field.",
+    ],
+    [
+      ', timeout: 1 s, onTimeout: "submit"',
+      'null, but onTimeout: "submit" needs a value in every field, so the Tease stops with an error at this line. Give the field a start value.',
+      'Give the field a start value, because onTimeout: "submit" needs one in every field.',
+    ],
+  ] as const) {
+    const form = (value: string) =>
+      `let r = askForm fields: { pet: { type: "text", value: ${value} } }${options}\nexit`;
+    assert.deepEqual(messages(form("null")), [
+      `warning: The value of askForm field 'pet' is ${written}`,
+    ]);
+    assert.deepEqual(messages(`let last: string? = null\n${form("last")}`), [
+      `error: askForm field 'pet' cannot start from 'last', which holds null. ${known}`,
+    ]);
+  }
+});
+
 test("a cycle answer has the type of every option it may return", () => {
   const errors = (source: string) =>
     compileSource(`${source}\nexit`).diagnostics.map((diagnostic) => diagnostic.message);

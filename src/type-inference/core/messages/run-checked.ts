@@ -12,6 +12,8 @@ export type RunCheck =
   | { readonly check: "type"; readonly value: Expression }
   /** Outside data at an operand that nothing else warns at (V30 §13, #5754). */
   | { readonly check: "outside"; readonly value: Expression }
+  /** A field's start that may be `null` in a form that submits by itself, which needs a value in each (V30 §20). */
+  | { readonly check: "unfilled"; readonly value: Expression }
   | { readonly check: "member"; readonly value: Expression; readonly member: string }
   | { readonly check: "case"; readonly value: Expression }
   | { readonly check: "conversion"; readonly value: Expression; readonly call: string }
@@ -32,7 +34,7 @@ export type RunCheck =
  * `TSV078`'s sentence (V30 "Valid code"): the place and the check when the script runs. Only `outside` and `unwritten`
  * say why the value is open; the core's own warning at the site stands in for it (`withRunChecked`, #5691). Its fixes:
  * a type check, naming no type, which an argument or test beside it may rule out (`outside`, #7983), a `default:`
- * (V30 §13) and an `unwritten` store's written type (#2768).
+ * (V30 §13), an `unwritten` store's written type (#2768) and an `otherwise` for a start that may be `null` (`unfilled`).
  */
 export function runCheckedWarning(run: RunCheck): string {
   const label = expressionLabel(run.value);
@@ -52,6 +54,8 @@ export function runCheckedWarning(run: RunCheck): string {
     }
     case "member":
       return `The compiler cannot check here yet that ${name} has '${run.member}'; it is checked when the script runs.`;
+    case "unfilled":
+      return `${label === null ? "This value" : name} may be null here. If it is, the Tease stops with an error at this line, because onTimeout: "submit" needs a value in every field. Give a value for that case with 'otherwise'.`;
     case "case":
       return `The compiler cannot check here yet whether this case can match ${name}; it is compared when the script runs.`;
     case "conversion":

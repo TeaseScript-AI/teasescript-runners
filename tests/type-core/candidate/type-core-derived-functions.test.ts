@@ -1,13 +1,15 @@
-// The derived oracle's author functions (`derived-functions.ts`, #2667 step 4a-0): on sources whose functions owe no check
-// into an untyped parameter or result, the oracle's checked stores, its content and its runs are today's compiler's,
-// which checks the written ones as V30 §10, §11 and §17 say; a check into an untyped one is underivable, and so is a run
-// of another file's function that would read either file's entries by offset.
+// V30 §§10–11. The function calls with host data predict the first bad value and every
+// visible effect. The separate derived-oracle cases below exercise the test helper itself.
 
 import assert from "node:assert/strict";
 import test from "node:test";
 import { compileProject } from "../../../src/compiler.js";
+import { createSerializableList } from "../../../src/runtime/values/serializable-values.js";
+import type { SerializableRuntimeValue } from "../../../src/values/value-shapes.js";
 import { compactAnalysis, coreRequest } from "../../helpers/type-core-analysis.js";
+import { HOST_VALUES } from "../../helpers/type-core/declared-samples.js";
 import {
+  NOT_WHOLE,
   assignments,
   derivedContent,
   derivedStores,
@@ -15,6 +17,7 @@ import {
   plannedContent,
   plannedStores,
   runGlobals,
+  runNamed,
 } from "../../helpers/type-core-route.js";
 import { evaluateProject } from "../../helpers/type-core/derived/derived-transfers.js";
 import { derive } from "../../helpers/type-core/derived/type-core-derived-checks.js";
@@ -30,86 +33,123 @@ import { OPTIONS } from "../../helpers/type-core/type-core-candidate-setup.js";
 type Files = readonly { readonly path: string; readonly source: string }[];
 const one = (source: string): Files => [{ path: "main.tease", source }];
 
-/** Invented sources: each a function form, its places written where a value it does not know enters them. */
-const CASES: readonly [string, Files][] = [
+// For each host value that fits, name the lines in playback order. Site indices count
+// the say statements in source order across files, starting at zero. `place` is what the
+// author is told holds the type when a value does not fit; two where the words may differ.
+type Speech = readonly string[];
+type FunctionRun = {
+  place: Speech;
+  integer?: Speech;
+  absent?: Speech;
+  text?: Speech;
+  list?: Speech;
+  sites?: readonly number[];
+  absentSites?: readonly number[];
+  beforeFailure?: Speech;
+};
+const HOST_CASES: readonly [string, Files, FunctionRun][] = [
   [
     "an argument into a written parameter",
     one('function f(x: integer) {\n  say x\n}\nf(hostValue)\nsay "after"\nexit\n'),
+    { place: ["Parameter 'x' of 'f'"], integer: ["2", "after"] },
   ],
   [
     "a named argument, inside a `let`",
     one('function f(x: integer) {\n  return "done"\n}\nlet y = f(x: hostValue)\nsay y\nexit\n'),
+    { place: ["Parameter 'x' of 'f'"], integer: ["done"] },
   ],
   [
     "a list argument into a written list",
     one("function f(xs: integer[]) {\n  for x in xs {\n    say x\n  }\n}\nf(hostValue)\nexit\n"),
+    { place: ["Parameter 'xs' of 'f'"], list: ["2", "4"], sites: [0, 0] },
   ],
   [
     "an argument holding a call of another function",
     one(
       "function g(v: integer) {\n  return v\n}\nfunction f(w: integer) {\n  say w\n}\nf(g(hostValue))\nexit\n",
     ),
+    { place: ["Parameter 'v' of 'g'"], integer: ["2"] },
   ],
   [
     "a call of a function inside its own argument",
     one("function f(x: integer) {\n  return x\n}\nsay f(f(hostValue))\nexit\n"),
+    { place: ["Parameter 'x' of 'f'"], integer: ["2"] },
   ],
   [
     "a written default, supplied and not",
     one("function f(x: integer = hostValue) {\n  say x\n}\nf(1)\nf()\nexit\n"),
+    {
+      place: ["Parameter 'x' of 'f'", "'x'"],
+      integer: ["1", "2"],
+      sites: [0, 0],
+      beforeFailure: ["1"],
+    },
   ],
   [
     "a written default holding the host value in a list",
     one(
       "function f(xs: integer?[] = [hostValue, null, 7]) {\n  for x in xs {\n    say x\n  }\n}\nf()\nexit\n",
     ),
+    {
+      place: ["This literal cell", "An element of 'xs'"],
+      integer: ["2", "null", "7"],
+      absent: ["null", "null", "7"],
+      sites: [0, 0, 0],
+    },
+  ],
+  [
+    "a written default list",
+    one("function f(xs: integer[] = hostValue) {\n  for x in xs {\n    say x\n  }\n}\nf()\nexit\n"),
+    { place: ["Parameter 'xs' of 'f'", "'xs'"], list: ["2", "4"], sites: [0, 0] },
   ],
   [
     "a returned list holding the host value",
     one("function f: integer[] {\n  return [hostValue]\n}\nfor x in f() {\n  say x\n}\nexit\n"),
+    { place: ["This literal cell", "An element of 'f()'"], integer: ["2"] },
+  ],
+  [
+    "a returned list",
+    one("function f: integer[] {\n  return hostValue\n}\nfor x in f() {\n  say x\n}\nexit\n"),
+    { place: ["The result of 'f'", "'f()'"], list: ["2", "4"], sites: [0, 0] },
   ],
   [
     "a returned value into a written result",
     one("function f: integer {\n  return hostValue\n}\nsay f()\nexit\n"),
+    { place: ["The result of 'f'", "'f()'"], integer: ["2"] },
   ],
-  [
-    "a bare return of an optional result",
-    one(
-      "function f: integer? {\n  if hostValue == null {\n    return\n  }\n  return 1\n}\nsay f()\nexit\n",
-    ),
-  ],
-  ["a call before its function", one('say f("a")\nfunction f(v: string) {\n  return v\n}\nexit\n')],
   [
     "a parameter kept across a call of its own function",
     one(
       'function count(v: integer?) {\n  if v == null {\n    return "end"\n  }\n  say v\n  let inner = count(null)\n  say v\n  return inner\n}\nsay count(hostValue)\nexit\n',
     ),
+    {
+      place: ["Parameter 'v' of 'count'"],
+      integer: ["2", "2", "end"],
+      absent: ["end"],
+      absentSites: [2],
+    },
   ],
   [
     "a return from inside a `while` and a `switch`",
     one(
       'function f(x: integer): integer? {\n  while true {\n    switch x {\n      case 1 {\n        return hostValue\n      }\n      default {\n        break\n      }\n    }\n  }\n  say "left"\n  return null\n}\nsay f(1)\nsay f(2)\nexit\n',
     ),
+    {
+      place: ["The result of 'f'", "'f()'"],
+      integer: ["2", "left", "null"],
+      absent: ["null", "left", "null"],
+      sites: [1, 0, 2],
+    },
   ],
   [
     "a store into the file's variable from a function",
     one('let top = "a"\nfunction f(v: string) {\n  top = v\n}\nf(hostValue)\nsay top\nexit\n'),
-  ],
-  [
-    "a store into a written parameter",
-    one("function f(x: integer) {\n  x = hostValue\n  say x\n}\nf(1)\nexit\n"),
-  ],
-  [
-    "an untyped parameter that only known values fill",
-    one('function shown(v) {\n  say v\n}\nshown(1)\nshown("x")\nsay hostValue != null\nexit\n'),
-  ],
-  [
-    "an untyped parameter returned into a written `let`",
-    one("function keep(v) {\n  return v\n}\nlet n: integer = keep(hostValue)\nsay n\nexit\n"),
+    { place: ["Parameter 'v' of 'f'"], text: ["text"] },
   ],
   [
     "a function that ends without a return",
     one("function f(x: integer) {\n  say x\n}\nlet r = f(hostValue)\nsay r == null\nexit\n"),
+    { place: ["Parameter 'x' of 'f'"], integer: ["2", "true"] },
   ],
   [
     "a global function of another file",
@@ -121,6 +161,74 @@ const CASES: readonly [string, Files][] = [
         source: `// ${"-".repeat(40)}\nglobal function check(n: integer) {\n  say n\n}\n`,
       },
     ],
+    { place: ["Parameter 'n' of 'check'"], integer: ["2", "back"], sites: [1, 0] },
+  ],
+];
+
+for (const [name, files, expected] of HOST_CASES)
+  test(`a function checks host data: ${name}`, () => {
+    const { plan } = compileProject(files, OPTIONS);
+    assert.ok(plan, name);
+    const at = files[0]!.source.indexOf("hostValue");
+    assert.ok(at >= 0);
+    const sites = files.flatMap(({ source }) =>
+      [...source.matchAll(/\bsay /gu)].map((match) => match.index),
+    );
+    const play = (hostValue: SerializableRuntimeValue, lines?: Speech) => {
+      const order = hostValue === null ? (expected.absentSites ?? expected.sites) : expected.sites;
+      const said = (lines ?? expected.beforeFailure ?? []).map((text, index) => ({
+        text,
+        at: sites[order?.[index] ?? index],
+      }));
+      const { run, place } = runNamed(plan, { hostValue });
+      const shown = `${name} with ${JSON.stringify(hostValue)}`;
+      assert.deepEqual(
+        run,
+        {
+          status: lines ? "halted" : "failed",
+          failure: lines ? null : `TSR058@${at}:${at + "hostValue".length}`,
+          said,
+        },
+        shown,
+      );
+      if (!lines) assert.ok(place !== null && expected.place.includes(place), `${shown}: ${place}`);
+    };
+    const lines: Readonly<Record<string, Speech | undefined>> = {
+      integer: expected.integer,
+      string: expected.text,
+      null: expected.absent,
+      list: expected.list,
+    };
+    for (const [kind, value] of Object.entries({
+      ...HOST_VALUES,
+      list: createSerializableList([2, 4]),
+    }))
+      play(value, lines[kind]);
+    if (expected.list) {
+      for (const bad of NOT_WHOLE) play(createSerializableList([2, bad]));
+      play(createSerializableList([]), []);
+    }
+  });
+
+const CASES: readonly [string, Files][] = [
+  [
+    "a bare return of an optional result",
+    one(
+      "function f: integer? {\n  if hostValue == null {\n    return\n  }\n  return 1\n}\nsay f()\nexit\n",
+    ),
+  ],
+  ["a call before its function", one('say f("a")\nfunction f(v: string) {\n  return v\n}\nexit\n')],
+  [
+    "a store into a written parameter",
+    one("function f(x: integer) {\n  x = hostValue\n  say x\n}\nf(1)\nexit\n"),
+  ],
+  [
+    "an untyped parameter that only known values fill",
+    one('function shown(v) {\n  say v\n}\nshown(1)\nshown("x")\nsay hostValue != null\nexit\n'),
+  ],
+  [
+    "an untyped parameter returned into a written `let`",
+    one("function keep(v) {\n  return v\n}\nlet n: integer = keep(hostValue)\nsay n\nexit\n"),
   ],
 ];
 
@@ -237,20 +345,30 @@ test("the derived oracle refuses a check into an untyped parameter or result", (
   }
 });
 
-test("another file's function: each file's stores are its own, and a run that would read entries by offset is underivable", () => {
-  // a written result returned by another file's function, beside a store of the calling file; a body without checks
-  // whose `let` lies at the offsets of a store of the calling file, at its span and at its start only; a parse in a type
-  // test whose site is that of a parse the calling file's content holds, also with the calling file's store outside it;
-  // a written result's check in a call from a file without entries
-  for (const files of [
-    [
+// a written result returned by another file's function, beside a store of the calling file; a body without checks
+// whose `let` lies at the offsets of a store of the calling file, at its span and at its start only; a parse in a type
+// test whose site is that of a parse the calling file's content holds, also with the calling file's store outside it;
+// a written result's check in a call from a file without entries
+const OFFSET_CASES: readonly {
+  files: Files;
+  said: Speech;
+  /** What a check stopped names, as `FunctionRun`'s; none where no store is checked. */
+  place?: Speech;
+  beforeFailure?: Speech;
+}[] = [
+  {
+    files: [
       {
         path: "main.tease",
         source: "let a = 12345678901234\nlet m: integer = hostValue\nsay get()\nsay m\nexit\n",
       },
       { path: "helpers.tease", source: "global function get: integer {\n  return hostValue\n}\n" },
     ],
-    [
+    said: ["2", "2"],
+    place: ["'m'"],
+  },
+  {
+    files: [
       {
         path: "main.tease",
         source: "let a = 1\nlet b = 222222\nlet m: integer = hostValue\nshow()\nexit\n",
@@ -260,14 +378,23 @@ test("another file's function: each file's stores are its own, and a run that wo
         source: 'global function show {\n  let n = "aaaaaaaaaaaaaaaa"\n  say n\n}\n',
       },
     ],
-    [
+    said: ["a".repeat(16)],
+    place: ["'m'"],
+  },
+  {
+    files: [
       {
         path: "main.tease",
         source: `say "${"x".repeat(18)}"\nlet m: integer = hostValue\nshow()\nexit\n`,
       },
       { path: "helpers.tease", source: 'global function show {\n  let n = "x"\n  say n\n}\n' },
     ],
-    [
+    said: ["x".repeat(18), "x"],
+    place: ["'m'"],
+    beforeFailure: ["x".repeat(18)],
+  },
+  {
+    files: [
       {
         path: "main.tease",
         source: `${" ".repeat(11)}let m: integer? = fromJson("2"${" ".repeat(6)}, default: null)\nshow()\nexit\n`,
@@ -277,8 +404,11 @@ test("another file's function: each file's stores are its own, and a run that wo
         source: "global function show {\n  say fromJson(hostValue, default: null) is string\n}\n",
       },
     ],
-    // (the same parse, the calling file's store now starting before the function: only its content entry is inside)
-    [
+    said: ["false"],
+  },
+  // (the same parse, the calling file's store now starting before the function: only its content entry is inside)
+  {
+    files: [
       {
         path: "main.tease",
         source: 'let mmmmmmmmmmmmm: integer? = fromJson("2"      , default: null)\nshow()\nexit\n',
@@ -288,12 +418,57 @@ test("another file's function: each file's stores are its own, and a run that wo
         source: "\nglobal function show {\n  say fromJson(hostValue, default: null) is string\n}\n",
       },
     ],
-    // (a calling file without entries, and a written result's check inside the other file's function)
-    [
+    said: ["false"],
+  },
+  // (a calling file without entries, and a written result's check inside the other file's function)
+  {
+    files: [
       { path: "main.tease", source: "say get()\nexit\n" },
       { path: "helpers.tease", source: "global function get: integer {\n  return hostValue\n}\n" },
     ],
-  ]) {
+    said: ["2"],
+    place: ["The result of 'get'", "'get()'"],
+  },
+];
+
+test("equal offsets in different files keep their own checks and parse types", () => {
+  for (const { files, said, place, beforeFailure } of OFFSET_CASES) {
+    const { plan, diagnostics } = compileProject(files, OPTIONS);
+    assert.ok(plan, files[0]!.source);
+    const checked = files.filter(
+      (file) => file.source.includes("hostValue") && !file.source.includes("fromJson"),
+    );
+    assert.deepEqual(
+      diagnostics.map((d) => [d.severity, d.code, d.path, d.span.start.offset, d.span.end.offset]),
+      checked.map((file) => [
+        "warning",
+        "TSV041",
+        file.path,
+        file.source.indexOf("hostValue"),
+        file.source.indexOf("hostValue") + "hostValue".length,
+      ]),
+    );
+    const good = runGlobals(plan, { hostValue: 2 });
+    assert.deepEqual([good.status, good.said.map((m) => m.text)], ["halted", said]);
+    if (checked.length === 0) {
+      const text = runGlobals(plan, { hostValue: '"word"' });
+      assert.deepEqual([text.status, text.said.map((m) => m.text)], ["halted", ["true"]]);
+    } else {
+      const at = checked[0]!.source.indexOf("hostValue");
+      for (const hostValue of NOT_WHOLE) {
+        const { run: bad, place: named } = runNamed(plan, { hostValue });
+        assert.deepEqual(
+          [bad.status, bad.failure, bad.said.map((m) => m.text)],
+          ["failed", `TSR058@${at}:${at + "hostValue".length}`, beforeFailure ?? []],
+        );
+        assert.ok(named !== null && place?.includes(named), `${files[0]!.source}: ${named}`);
+      }
+    }
+  }
+});
+
+test("the derived oracle declines another file's overlapping entries", () => {
+  for (const { files } of OFFSET_CASES) {
     const name = files[1]!.source;
     const today = compileProject(files, OPTIONS);
     assert.ok(today.plan !== null, name);
@@ -434,14 +609,13 @@ test("a parse or a load whose default reads a written parameter takes the parame
 });
 
 // long-comment -- the order of a call this test enumerates, and why a run in any other order differs
-// The order of a call, enumerated (V30 §10, §11): every argument is evaluated in
-// source order before any is checked, the supplied ones are checked in source order and bound before an omitted default
-// runs, and the defaults run in parameter order, each checked and bound before the next. `f` takes three written
+// The order of a call, enumerated: every argument is evaluated in source order (V30 §5) and bound to its parameter, an
+// omitted one by its default in parameter order (V30 §10, §11). When a check runs is this test's to hold: the supplied
+// arguments' in source order once all are evaluated, each default's before the next default. `f` takes three written
 // parameters, each defaulting to a marker that says its own number, `c`'s reading `a`; every subset of them is supplied,
 // by name in every order, by position, and by position then by name in every order, each argument a marker with its own
 // number; and each call runs with every set of parameters whose argument or default fails its check (`pick` returns the
-// host value, untyped), so where two checks compete the first failure shows which ran first. The oracle's whole run,
-// what it says and where it fails, equals the plan's for every case and host value, so a run in any other order differs.
+// host value, untyped). Predict the effects and the failing expression from the supplied names and marker numbers.
 const ORDER_MARKERS =
   "function mark(x: integer, also: integer = 0): integer {\n  say x\n  return x\n}\n" +
   "function pick(x: integer, also: integer = 0) {\n  say x\n  return hostValue\n}\n";
@@ -474,9 +648,42 @@ const CALL_SHAPES: readonly CallShape[] = [
       ),
   ),
 ];
+function callOrder(
+  source: string,
+  order: readonly string[],
+  picks: readonly string[],
+  value: unknown,
+) {
+  const said: { text: string; at: number }[] = [];
+  const wrong = (name: string) =>
+    picks.includes(name) && !(typeof value === "number" && Number.isInteger(value));
+  const say = (name: string, number: number) => {
+    const at = picks.includes(name) ? source.lastIndexOf("say x") : source.indexOf("say x");
+    said.push({ text: String(number), at });
+  };
+  const stopped = (number: number) => {
+    const call = number === 3 ? "pick(3, a)" : `pick(${number})`;
+    const at = source.indexOf(call);
+    assert.ok(at >= 0);
+    return { status: "failed", failure: `TSR058@${at}:${at + call.length}`, said };
+  };
+  // All supplied expressions run, including those after the first bad one.
+  for (const name of order) say(name, PARAMETERS.indexOf(name) + 4);
+  const bad = order.find(wrong);
+  if (bad !== undefined) return stopped(PARAMETERS.indexOf(bad) + 4);
+  // A bad default stops the next default as well as the body.
+  for (const [i, name] of PARAMETERS.entries()) {
+    if (order.includes(name)) continue;
+    say(name, i + 1);
+    if (wrong(name)) return stopped(i + 1);
+  }
+  for (const text of ["body", "after"]) said.push({ text, at: source.indexOf(`say "${text}"`) });
+  return { status: "halted", failure: null, said };
+}
+
 for (const { order, positional } of CALL_SHAPES) {
   const shown = order.map((name, at) => (at < positional ? name : `${name}:`)).join(", ");
-  test(`the derived oracle's call order: f(${shown}), with every set of failing arguments and defaults`, () => {
+  test(`f(${shown}) checks arguments in source order and omitted defaults one at a time`, () => {
     for (const failing of subsets(PARAMETERS)) {
       const marker = (parameter: string, number: number, also = ""): string =>
         `${failing.includes(parameter) ? "pick" : "mark"}(${number}${also})`;
@@ -492,18 +699,10 @@ for (const { order, positional } of CALL_SHAPES) {
       const files = one(source);
       const today = compileProject(files, OPTIONS);
       assert.ok(today.plan !== null, source);
-      const request = coreRequest(files);
-      assert.ok(request !== null, source);
-      const syntax = syntaxOf(source);
-      const derived = {
-        path: "main.tease",
-        syntax,
-        ...derive(syntax, compactAnalysis(request), [syntax]),
-      };
       for (const inputs of assignments(["hostValue"]))
         assert.deepEqual(
-          evaluateProject([derived], inputs).run,
           runGlobals(today.plan, inputs),
+          callOrder(source, order, failing, inputs["hostValue"]),
           `${source} with ${JSON.stringify(inputs)}`,
         );
     }

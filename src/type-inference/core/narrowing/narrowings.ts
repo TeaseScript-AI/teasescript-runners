@@ -16,7 +16,7 @@ import type { PlaceId } from "../../graph.js";
 import { conditionShape } from "../../narrowing-shapes.js";
 import { joinParts, keepText, keptArray, keptParts, type WorkLedger } from "../budget.js";
 import { keyBelow, keyOf, type Key } from "../definitions.js";
-import type { Callable, FlowNode } from "../flow-graph.js";
+import type { Callable, FlowNode, NamingNode } from "../flow-graph.js";
 import {
   mergeItems,
   provedItem,
@@ -1594,7 +1594,7 @@ export class NarrowingIndex {
    * a step below names no tested path.
    */
   public pathAt(
-    node: FlowNode,
+    node: NamingNode,
     below: { readonly length: number; at(index: number): string | undefined } = NO_STEPS,
   ): StablePath | null {
     this.program.work.charge("eventSteps");
@@ -1625,7 +1625,7 @@ export class NarrowingIndex {
    * consumer's demand below the read (`${xs}`'s element, #1073; a copy's properties, #3844), each step charged.
    */
   public nearestAt(
-    node: FlowNode,
+    node: NamingNode,
     below: { readonly length: number; at(index: number): string | undefined } = NO_STEPS,
     owns: ((index: number) => boolean) | null = null,
   ): Narrowing | null {
