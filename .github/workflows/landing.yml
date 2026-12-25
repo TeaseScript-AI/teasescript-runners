@@ -15,6 +15,7 @@ on:
       start_by: { required: true, description: "Epoch seconds: a job that begins later runs nothing" }
       record: { required: false, default: "", description: "The commit here that holds what an earlier run's test files took in" }
       leave_out: { required: false, default: "", description: "1: a shard does not run its test files that this record fits" }
+      script: { required: false, default: "", description: "The commit here that holds main's github-job.mjs, for files from before one of its jobs" }
 
 permissions:
   contents: read
@@ -61,6 +62,7 @@ jobs:
         env:
           JOB: ${{ matrix.job }}
           RECORD: ${{ inputs.record }}
+          SCRIPT: ${{ inputs.script }}
           JOB_OUT: ${{ runner.temp }}/out
           NODE_COMPILE_CACHE: ${{ runner.temp }}/node-compile-cache
         run: |
@@ -70,6 +72,10 @@ jobs:
             git show FETCH_HEAD:record.json > "$RUNNER_TEMP/record.json"; then
             export TEST_RECORD="$RUNNER_TEMP/record.json"
             [ "${{ inputs.leave_out }}" != 1 ] || export TEST_LEAVE_OUT=1
+          fi
+          if [ -n "$SCRIPT" ]; then
+            git fetch -q --depth=1 origin "$SCRIPT"
+            git checkout -q FETCH_HEAD -- tools/check/github-job.mjs
           fi
           node tools/check/github-job.mjs "$JOB"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
