@@ -7,7 +7,8 @@
 // COMMIT, a pushed commit; waits for them; and judges what each played and how it ended (`smoke-parts.mjs`,
 // `partsVerdict`). Its last line is `player-browser-smoke: PASS …` or `FAIL …`, above it the reasons and the
 // results folder of each part that did not pass, with the command that queues it again. `--for` goes to `sx-job submit`,
-// whose help says who may use which value; `--for ready` takes only a COMMIT that holds `main`'s tip (#8745). It waits
+// whose help says who may use which value: `--for landing` for the smoke a landing waits for (Q-819); `--for ready`
+// takes only a COMMIT that holds `main`'s tip (#8745). It waits
 // once, at most 50 minutes: the queue ends all waits of one command after 55. Exit status: 0 for a pass; 1 for any other
 // verdict or where nothing is queued; 2 for a usage error; 3 where the wait ran out first: the jobs stay queued, and it
 // prints the command that waits on, as a command of its own:
@@ -138,6 +139,9 @@ function commitForReady(name) {
       };
 }
 
+const forLanding = (ids) =>
+  `where a landing waits for them: sx-job priority now --for landing ${ids.join(" ")}`;
+
 function main(argv) {
   const options = readOptions(argv);
   if (options === null) {
@@ -164,7 +168,9 @@ function main(argv) {
       );
       return 1;
     }
-    console.log(`player-browser-smoke: ${ids.length} parts queued: ${ids.join(" ")}`);
+    console.log(
+      `player-browser-smoke: ${ids.length} parts queued: ${ids.join(" ")}${options.who === undefined ? `; ${forLanding(ids)}` : ""}`,
+    );
   }
   const { owner, campaign } = options;
   const waited = spawnSync("sx-job", ["wait", ...ids, "--max", WAIT], { stdio: "ignore" });
@@ -173,7 +179,8 @@ function main(argv) {
   // A failed job's own status can be 3 or 4 too; the queue gives a job its results only as it ends.
   if (NOT_ENDED.includes(waited.status) && jobs.some(({ command }) => command === null)) {
     console.log(
-      `player-browser-smoke: NOT ENDED within the wait (${WAIT}); the jobs stay queued; to wait on, in a new command: node ${SELF} --owner ${owner} --campaign ${campaign} --wait ${ids.join(" ")}`,
+      `player-browser-smoke: NOT ENDED within the wait (${WAIT}); the jobs stay queued; ${forLanding(ids)}; ` +
+        `to wait on, in a new command: node ${SELF} --owner ${owner} --campaign ${campaign} --wait ${ids.join(" ")}`,
     );
     return 3;
   }

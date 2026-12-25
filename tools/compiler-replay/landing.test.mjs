@@ -46,7 +46,7 @@ function standInFill(file, fill) {
 
 /**
  * A folder with a bare remote, a repository cloned from it with one commit on main, which holds an area's file
- * (`landing-submit` compares the checkout's `tests/families/`), and a stand-in `sx-fill`.
+ * (`landing-submit` compares the checkout's `tests/families/`), a stand-in `sx-fill` and a queue that lists no job.
  */
 function fixture() {
   const root = mkdtempSync(join(tmpdir(), "landing-"));
@@ -63,7 +63,12 @@ function fixture() {
   return {
     root,
     work,
-    env: { ...ENV, SX_FILL: join(root, "sx-fill"), CASES_JSON: join(root, "cases.json") },
+    env: {
+      ...ENV,
+      SX_FILL: join(root, "sx-fill"),
+      SX_JOB: standInQueue(join(root, "sx-job-none"), []),
+      CASES_JSON: join(root, "cases.json"),
+    },
   };
 }
 
@@ -111,12 +116,7 @@ function standInQueue(file, jobs) {
 
 test("landing-submit pushes the batch, queues its replay, records it and sets only LIST's adopt and replayed; it refuses an incomplete main store and a prefix again; a step that fails with nothing queued records nothing and deletes the branch it pushed, and one that queued jobs stays recorded", () => {
   const { root, work, env: fixtureEnv } = fixture();
-  const env = {
-    ...fixtureEnv,
-    ...FORGE_ENV,
-    LANDING_LOG_DIR: join(root, "log"),
-    SX_JOB: standInQueue(join(root, "sx-job-none"), []),
-  };
+  const env = { ...fixtureEnv, ...FORGE_ENV, LANDING_LOG_DIR: join(root, "log") };
   try {
     const main = git(work, "rev-parse", "HEAD");
     const batch = commit(work, "batch");
@@ -189,8 +189,16 @@ test("landing-submit pushes the batch, queues its replay, records it and sets on
     assert.equal(git(work, "ls-remote", "origin", `refs/heads/replay/${prefix}`), "");
     assert.deepEqual(JSON.parse(readFileSync(list, "utf8")), listed);
 
-    const done = run({ packages: ["/p"] });
+    // (who makes the areas stands far above a step's last lines, and closes the whole)
+    const areas = "areas: run on our workers: landing 11111111111111: 3; its reason's second line";
+    const done = run({ packages: ["/p"] }, env, {
+      submit: {
+        stdout: `${areas.replace("; ", "\n    ")}\nplan: 1\njobs: 2\n3\ncampaigns: p-plan\n`,
+      },
+    });
     assert.equal(done.status, 0, done.out.text);
+    assert.ok(done.out.text.includes(`submit exit 0:\n${areas}\njobs: 2\n`), done.out.text);
+    assert.equal(done.out.text.trim().split("\n").at(-1), areas);
     assert.deepEqual(done.calls.slice(1), [
       [
         "compiler-replay.mjs",
@@ -272,21 +280,32 @@ test("landing-submit pushes the batch, queues its replay, records it and sets on
       JSON.stringify({ ...listed, changes: [listed.changes[0], { ...unapproved, approval }] }),
     );
 
-    const queued = {
-      ...env,
-      SX_JOB: standInQueue(join(root, "sx-job-some"), [{ id: "0".repeat(14) }]),
-    };
+    const queued = { ...env, SX_JOB: standInQueue(join(root, "sx-job-some"), []) };
     writeFileSync(
       join(root, "sx-job-unread"),
       "#!/bin/sh\necho 'cannot reach the queue' >&2\nexit 1\n",
     );
     chmodSync(join(root, "sx-job-unread"), 0o755);
     const unread = { ...env, SX_JOB: join(root, "sx-job-unread") };
-    for (const [campaign, fill] of [
-      ["q", queued],
-      ["u", unread],
+    // (unread before the submission: it stops with the reason and has pushed nothing)
+    assert.throws(
+      () => run({ campaign: "u" }, unread),
+      (error) =>
+        error instanceof Usage && /^the queue's jobs of u-\* .*: cannot reach/u.test(error.message),
+    );
+    assert.equal(git(work, "ls-remote", "origin", "refs/heads/replay/u"), "");
+    const some = join(root, "sx-job-some");
+    for (const [campaign, after] of [
+      ["q", () => standInQueue(some, [{ id: "0".repeat(14) }])],
+      ["u", () => writeFileSync(some, "#!/bin/sh\nexit 1\n")],
     ]) {
-      const failed = run({ campaign }, fill, { submit: { status: 1 } });
+      standInQueue(some, []);
+      const failed = run({ campaign }, queued, {
+        get submit() {
+          after();
+          return { status: 1 };
+        },
+      });
       assert.equal(failed.status, 1, failed.out.text);
       assert.equal(
         git(work, "ls-remote", "origin", `refs/heads/replay/${campaign}`).split("\t")[0],
@@ -305,6 +324,89 @@ test("landing-submit pushes the batch, queues its replay, records it and sets on
     assert.equal(there.calls.length, 1);
     assert.equal(git(work, "ls-remote", "origin", "refs/heads/replay/e").split("\t")[0], main);
   } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("landing-submit after a voided replay on the same main queues every part under a name that is free, refuses beside one not voided, and its last line names a step that failed (Q-818)", () => {
+  const { root, work, env: fixtureEnv } = fixture();
+  const home = process.env.HOME;
+  try {
+    // (where `evidence` keeps the names it used)
+    process.env.HOME = root;
+    const queue = (jobs) => ({
+      ...fixtureEnv,
+      ...FORGE_ENV,
+      LANDING_LOG_DIR: join(root, "log"),
+      SX_JOB: standInQueue(join(root, "sx-job"), jobs),
+    });
+    const main = git(work, "rev-parse", "HEAD");
+    const batch = commit(work, "batch");
+    git(work, "checkout", "-q", "--detach", main);
+    const list = join(root, "list.json");
+    const changes = [{ pull: 1, head: batch, approval: "x" }];
+    writeFileSync(list, JSON.stringify({ branch: "integration/o4-9", changes }));
+    const run = (out, { env = queue([]), steps = {}, ...options } = {}) => {
+      const made = contextOf(env, work, (script, args) =>
+        script === "integration.mjs"
+          ? { stdout: `${batch} on main ${main}, built here and not pushed:\n` }
+          : (steps[args[0]] ?? {}),
+      );
+      const status = landingSubmit(
+        {
+          positional: [list],
+          options: { owner: "o4-9", out: join(root, out), packages: ["/p"], ...options },
+        },
+        made.ctx,
+      );
+      const names = made.calls.slice(1).map((call) => call[call.indexOf("--campaign") + 1]);
+      return { status, names, text: made.out.text, last: made.out.text.trim().split("\n").at(-1) };
+    };
+    const remove = (prefix) => git(work, "push", "-q", "origin", `:refs/heads/replay/${prefix}`);
+    const first = `o4-9-${main.slice(0, 10)}`;
+    const parts = (prefix) => [prefix, `${prefix}-evidence`];
+
+    assert.deepEqual(run("a").names, parts(first));
+    const beside = run("a");
+    assert.deepEqual([beside.status, beside.names], [2, []]);
+    assert.match(beside.text, /^refused: origin already has replay\/.* --voided /mu);
+
+    // (voided, as `landing-cleanup` leaves it: the branch gone, its record and its evidence's name kept)
+    remove(first);
+    const second = run("a");
+    assert.deepEqual([second.status, second.names], [0, parts(`${first}.2`)], second.text);
+    assert.equal(JSON.parse(readFileSync(list, "utf8")).adopt, `${first}.2-*`);
+    remove(`${first}.2`);
+    mkdirSync(join(root, "work", "replay-evidence"), { recursive: true });
+    writeFileSync(join(root, "work", "replay-evidence", `${first}-evidence.json`), "{}");
+    assert.deepEqual(run("b").names, parts(`${first}.2`));
+    remove(`${first}.2`);
+    const named = run("b", { campaign: first });
+    assert.deepEqual([named.status, named.names], [2, []]);
+    assert.match(named.last, /-evidence\.json holds a replay .* already: leave --campaign out /u);
+    const queued = run("b", { campaign: "g", env: queue([{ id: "0".repeat(14) }]) });
+    assert.deepEqual([queued.status, queued.names], [2, []]);
+    assert.match(queued.last, /^refused: the queue holds a replay g already/u);
+
+    // (the evidence refused while the areas run on)
+    const failed = run("c", {
+      campaign: "e",
+      steps: {
+        get evidence() {
+          queue([{ id: "0".repeat(14) }]);
+          return { status: 2 };
+        },
+      },
+    });
+    assert.equal(failed.status, 2);
+    assert.match(
+      failed.last,
+      /^FAILED at evidence \(exit 2, above\): evidence not queued whole, LIST unchanged; to begin again: landing-cleanup .*c --voided e, then landing-submit without --campaign$/u,
+    );
+    // (another name beside one that is not voided)
+    assert.match(run("c").text, /^NOTE: e, on this main too, is not voided .* --voided e$/mu);
+  } finally {
+    process.env.HOME = home;
     rmSync(root, { recursive: true, force: true });
   }
 });

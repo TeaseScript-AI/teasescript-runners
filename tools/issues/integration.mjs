@@ -48,6 +48,7 @@ import {
   landedComment,
   redactingOutput,
   repositoryUrl,
+  openPulls,
 } from "./forge.mjs";
 import {
   baselineInputs,
@@ -228,8 +229,9 @@ check     before the approval, writing nothing; a change may list no "approval" 
 assemble  squash each head onto main's tip as one commit "<title> (#N)" (a title's "WIP:" or "[WIP]" prefix left
           out), refuse two changes touching one path unless the later one's head descends from the earlier one's (a
           stack: it adds what it holds beyond that head and the main it holds), and two changes, or one and main,
-          that give one number of the accepted record to two entries (drop too: its pages merge by union, so git
-          calls it no conflict; check's quick checks judge it on the same commits), push the branch, open the pull
+          that give one number of the accepted record to two entries or leave a pointer or index row of it wrong (drop
+          too: its pages merge by union, so git calls it no conflict; check's quick checks judge it on the same
+          commits), push the branch, open the pull
           request (refused, but with --dry-run or --local, where the screens of what lands do not hold as check judges them;
           pictures that are only not there yet, as where main moved since check, refuse nothing: it asks the queue for
           them as check does, or takes the job that runs, names it on its last line and goes on, and land judges them)
@@ -1161,7 +1163,7 @@ const describe = (commits) => commits.map(({ sha, subject }) => `  ${sha} ${subj
 
 /** The open pull request from this repository's `branch` into main, if any. */
 export async function openPull(ctx, branch) {
-  const open = await forgeList(ctx.forge, ctx.fetch, "/pulls?state=open");
+  const open = await openPulls(ctx.forge, ctx.fetch);
   return open.find(
     (pull) => pull.head?.ref === branch && pull.base?.ref === "main" && fromHere(pull),
   );
@@ -1303,12 +1305,15 @@ async function screensBeforePush(ctx, list, changes, commits, main) {
   };
 }
 
-/** What `built` of `changes` on `main` doubles in the accepted record (`doubledIn`), whose reader is loaded for that alone. */
-async function doubledRecord(ctx, changes, main, built) {
+/**
+ * What `built` of `changes` on `main` doubles in the accepted record (`doubledIn`), or else leaves wrong in its pointers
+ * and index (`misplacedIn`); their reader is loaded for that alone.
+ */
+async function wrongRecord(ctx, changes, main, built) {
   if (ctx.spawn(["diff", "--quiet", main, built.tip, "--", RECORD]).status === 0) return [];
-  let doubledIn;
+  let found;
   try {
-    ({ doubledIn } = await import("../accepted-record/doubled.mjs"));
+    found = await import("../accepted-record/doubled.mjs");
   } catch (error) {
     if (error.code !== "ERR_MODULE_NOT_FOUND") throw error;
     return [
@@ -1321,9 +1326,12 @@ async function doubledRecord(ctx, changes, main, built) {
       below === undefined
         ? ctx.git(["merge-base", main, head])
         : stackBase(ctx, `${sha}^`, head, below).base;
-    return { key, head, from };
+    return { key, head, from, sha };
   });
-  return doubledIn(ctx, { main, tip: built.tip, changes: own });
+  const doubled = found.doubledIn(ctx, { main, tip: built.tip, changes: own });
+  return doubled.length > 0
+    ? doubled
+    : found.misplacedIn(ctx, { main, tip: built.tip, changes: own });
 }
 
 async function assemble(ctx, list, changes) {
@@ -1359,8 +1367,8 @@ async function assemble(ctx, list, changes) {
   const built = build(ctx, changes, main);
   if (built.refusal !== undefined)
     return { refusals: [...(ctx.local ? [] : missing), built.refusal] };
-  const doubled = await doubledRecord(ctx, changes, main, built);
-  if (ctx.local && doubled.length > 0) return { refusals: doubled };
+  const wrong = await wrongRecord(ctx, changes, main, built);
+  if (ctx.local && wrong.length > 0) return { refusals: wrong };
   if (ctx.local) {
     ctx.out.write(
       `${built.tip} on main ${main}, built here and not pushed:\n${describe(built.commits)}` +
@@ -1370,7 +1378,7 @@ async function assemble(ctx, list, changes) {
   }
   // (after --local, which builds the landing replay's head before any head store can exist)
   const unadopted = unadoptable(ctx, list, main, built.tip);
-  const refused = [...missing, ...doubled, ...(unadopted === undefined ? [] : [unadopted])];
+  const refused = [...missing, ...wrong, ...(unadopted === undefined ? [] : [unadopted])];
   if (refused.length > 0) return { refusals: refused };
   const shas = built.commits.map(({ sha }) => sha);
   const screens = await screensBeforePush(ctx, list, changes, shas, main);
@@ -1446,8 +1454,8 @@ async function drop(ctx, list, changes, key, listPath) {
   if (refusals.length > 0) return { refusals };
   const built = build(ctx, kept, main);
   if (built.refusal !== undefined) return { refusals: [built.refusal] };
-  const doubled = await doubledRecord(ctx, kept, main, built);
-  if (doubled.length > 0) return { refusals: doubled };
+  const wrong = await wrongRecord(ctx, kept, main, built);
+  if (wrong.length > 0) return { refusals: wrong };
   const index = changes.findIndex((change) => change.key === key);
   const entries = list.changes.filter((_, at) => at !== index);
   if (ctx.dryRun) {
@@ -1709,6 +1717,7 @@ async function othersTouching(ctx, changes, files) {
   let errors = "";
   const status = await pullRequest({
     argv: ["touching", ...files],
+    cwd: ctx.cwd,
     env: ctx.env,
     fetch: ctx.fetch,
     stdout: { write: (chunk) => (text += chunk) },
@@ -2597,7 +2606,7 @@ async function cleanup(ctx, list, changes) {
     );
   let open;
   try {
-    open = await forgeList(ctx.forge, ctx.fetch, "/pulls?state=open");
+    open = await openPulls(ctx.forge, ctx.fetch);
   } catch (error) {
     say("failed", `the open pull requests, without which no branch is deleted: ${error.message}`);
   }

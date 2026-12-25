@@ -563,7 +563,8 @@ export const mode = (index, head = same) => ({
 /**
  * A stand-in `sx-job` in `bin` that runs a submitted job's command at once, as the queue does, on the trees `base` and
  * `head` of `home`, or the one named as the commit of a job on one tree alone, and keeps its result under `home`; `wait`
- * ends at once. Its calls, one a line, in `calls`.
+ * ends at once, `status` gives a job of the level `REPLAY_LEVEL`, and `priority` refuses where `HELD` is set. Its calls,
+ * `status` aside, one a line, in `calls`.
  */
 export function queueThatRuns(bin, home) {
   writeFileSync(
@@ -573,9 +574,17 @@ const { spawnSync } = require("child_process");
 const fs = require("fs");
 const words = (line) => spawnSync("bash", ["-c", "printf '%s\\\\0' " + line], { encoding: "utf8" }).stdout.split("\\0").slice(0, -1);
 const [step, ...rest] = process.argv.slice(2);
+if (step === "status") {
+  console.log(JSON.stringify([{ level: process.env.REPLAY_LEVEL ?? "campaign" }]));
+  process.exit();
+}
 const batch = step === "submit-batch" ? fs.readFileSync(rest[0], "utf8").trim().split("\\n").map(words) : [];
 for (const args of step === "submit-batch" ? batch : [[step, ...rest]]) {
   fs.appendFileSync("${bin}/calls", JSON.stringify(args) + "\\n");
+  if (step === "priority" && process.env.HELD) {
+    console.error("sx-job priority: the level landing is held by another");
+    process.exit(1);
+  }
   if (step !== "submit-batch") continue;
   const id = String(fs.readFileSync("${bin}/calls", "utf8").split("\\n").length).padStart(14, "0");
   const of = (name) => args.flatMap((arg, at) => (args[at - 1] === name ? [arg] : []));

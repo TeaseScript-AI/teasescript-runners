@@ -64,17 +64,17 @@ writes code.
   replace script of your own does nothing, without a warning, when its text is missing.
 - Before the first queue job, run `node tools/check-changed.mjs --quick`: it runs the fast checks CI runs on your
   changed files and the tool tests that load a tool you changed, and names the slow rest with their commands. Its last
-  line names, after `STILL NEEDED`, those your change calls for, such as the held tests it frees: run them before
-  READY, since what nobody runs fails first in the landing's CI run. On the LXC it hands itself to `focused-run`, which
-  runs it on the queue, but for a change of documents alone, whose document checks it runs here (its header); the
-  browser smoke runs there only as queue jobs, the whole of it with `node tools/player-smoke/queue-smoke.mjs`, and
-  scenarios of your own in Chromium, Firefox and WebKit, on one commit or several side by side, with
-  `node tools/player-smoke/three-engines.mjs` (their headers). The whole smoke that READY names runs on the head merged
-  with `main`, pushed as a commit of its own where the head lacks `main`'s tip: no CI run plays it, and two changes that
-  each pass alone can fail it together (#8745). To read your tree's type errors alone, run
-  `focused-run node_modules/.bin/tsc --noEmit -p tsconfig.json`: about 10 s, here at low priority, never plainly; it
-  also runs where `node_modules` is a symlink, where `pnpm exec` refuses to run. The whole suite is not among them; it
-  runs in the landing's CI run.
+  line names, after `STILL NEEDED`, those your change calls for, such as the held tests it frees: run them before READY,
+  since what nobody runs fails first in the landing's CI run. On the LXC it runs its light checks here, and queues
+  nothing where one fails; else it hands itself to `focused-run`, which runs it on the queue, but for a change of
+  documents alone, whose document checks it runs here (its header); the browser smoke runs there only as queue jobs, the
+  whole of it with `node tools/player-smoke/queue-smoke.mjs`, and scenarios of your own in Chromium, Firefox and WebKit,
+  on one commit or several side by side, with `node tools/player-smoke/three-engines.mjs` (their headers). The whole
+  smoke that READY names runs on the head merged with `main`, pushed as a commit of its own where the head lacks
+  `main`'s tip: no CI run plays it, and two changes that each pass alone can fail it together (#8745). To read your
+  tree's type errors alone, run `focused-run node_modules/.bin/tsc --noEmit -p tsconfig.json`: about 10 s, here at low
+  priority, never plainly; it also runs where `node_modules` is a symlink, where `pnpm exec` refuses to run. The whole
+  suite is not among them; it runs in the landing's CI run.
 - Before a queue job, check a `--route` case file for syntax errors, `TSV001` (a declared name that is protected or
   already in use, as a parameter named like a global) and `TSV052` (a case that can run past its end, so plays nothing)
   with `pnpm run probe --syntax --cases <file.json>`, and one name against the protected ones with
@@ -234,6 +234,10 @@ commits need the tool's listing reporter (#6812): for a branch from before it, g
 SHA`, SHA a main commit that has it.
 What each row of the screen's `DISPOSITIONS` walks, refuses and calls prints with `node tools/slice-conditions.mjs
 --rows [--row KIND]…`.
+What the walk's table of moments (`src/type-inference/core/moments/`) answers at a path in scripts of your own, on one or
+several commits, patches or copies of that folder side by side, and whether a run agrees: `node
+tools/moment-table/ask.mjs --cases FILE --version base=SHA --version head=SHA+PATCH`, not a script of your own (its
+header gives the cases' form and what fails). `run.mjs` beside it compares two commits' whole tables.
 
 ## Fixes and families
 

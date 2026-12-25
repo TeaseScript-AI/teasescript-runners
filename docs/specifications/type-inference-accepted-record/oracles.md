@@ -105,8 +105,8 @@ generic calls. A named syntactic boundary is checkable; extending a partial type
 **Source.** S8 part 2, the question-source scope ruling after Codex r26–r28 on PR #1063, 2026-10-28, following the same
 day's S8 ruling that listed host reads are trusted by their stated reasons.
 
-**Superseded by:** [r4.459](stops-and-finishing.md#r4-459): a stop publishes nothing, so the finishing read is removed
-and `check-question-sources` with it (#2801).
+**Changed by [r4-459](stops-and-finishing.md#r4-459)** as a whole: a stop publishes nothing, so the finishing read is
+removed, and `check-question-sources` with it (#2801).
 
 ### r4-182
 
@@ -173,6 +173,9 @@ fallback is the available proof.
 **Source.** The lead's rulings on Codex r4 B2 for PR #1597, replacing the finer reading in the 12:05 ruling, and on
 Sol's reconciliation sweep at `366a42d42`, 2026-11-02.
 
+**Changed by [r4-459](stops-and-finishing.md#r4-459)** for a stopped analysis: it publishes nothing, so no combined stop
+is left to compare.
+
 ### r4-322
 
 **A combined stop may label a key step more precisely than the demand-only reference (the owner's decision).**
@@ -194,9 +197,18 @@ a vaguer one is illogical. The third condition keeps a real compiler defect from
 **Bounded by:** the ruling's condition that demand-only runs show 0 differences stands, so the fallback is not added to
 demand-only runs.
 
+**Changed by [r4-363](#r4-363)** for the 17 rule variants whose sentence parts read a type: the exception holds for
+these parts too, under three conditions of the same kind.
+
+**Changed by [r4-459](stops-and-finishing.md#r4-459)** for a stopped analysis: it publishes nothing, so no difference
+after a stop is left to allow.
+
 ### r4-363
 
 **After a stop, a diagnostic's type-reading sentence parts may follow a proven type (the owner's decision).**
+
+**Changes [r4-322](#r4-322)** for the 17 rule variants whose sentence parts read a type: the exception holds for these
+parts too, under three conditions of the same kind.
 
 **Rule.** After a stop, a diagnostic's sentence parts that read a type (receiver, operands, arguments, elements,
 stores, fallbacks, choices) may differ from the demand-only reference only where all three hold:
@@ -216,3 +228,6 @@ and is filed as its own wording issue.
 **Source.** The owner's decision on #1708, 2026-11-05.
 
 **Bounded by:** no compiler change; the stop oracle applies the exception.
+
+**Changed by [r4-459](stops-and-finishing.md#r4-459)** for a stopped analysis: it publishes nothing, so no difference
+after a stop is left to allow.

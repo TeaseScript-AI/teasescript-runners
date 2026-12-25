@@ -126,6 +126,11 @@ test("apart --by-change names the change of a stack at which each differing sour
       jobs.map((job) => job[job.indexOf("--commit") + 1]),
       commits.map((commit) => `cut=${commit}`),
     );
+    // (a landing's, while another owner's holds the level: it goes on as it is, and says so)
+    const held = run(["--part", "rings"], { REPLAY_LEVEL: "landing", HELD: "1" });
+    assert.deepEqual([held.status, held.stdout], [1, all.stdout]);
+    assert.match(held.stderr, /^not raised to landing: .* is held by another$/mu);
+    assert.equal(calls().filter(([step]) => step === "priority").length, 1);
     const ids = /--jobs (\S+)/u.exec(all.stderr)[1];
     assert.match(all.stderr, / --by-change --jobs /u);
     const read = run(["--part", "rings", "--jobs", ids]);

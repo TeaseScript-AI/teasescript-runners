@@ -153,6 +153,9 @@ export const said = (answer) =>
         ...fieldsOf(answer).flatMap(([name]) => (["answer", "kinds"].includes(name) ? [] : [name])),
       ].join("|");
 
+/** What an answer has beside kinds (`Answer`, `moments.ts`). */
+export const MARKS = ["outside", "unsettled", "unasked", "unmet"];
+
 /** Whether whatever `few` allows, `many` allows too; data from outside is of any kind. */
 const within = (few, many) =>
   few.answer === "nothing" ||

@@ -6,3 +6,4 @@ dist/tests/semantic/diagnostic-codes.test.js
 dist/tests/runtime/language/foreign-forms.test.js
 dist/tests/language-tooling/language-facts.test.js
 dist/tests/type-core/candidate/type-core-accepted-record-names.test.js
+dist/tests/type-core/type-core-exceptions-list.test.js

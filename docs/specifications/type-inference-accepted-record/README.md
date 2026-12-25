@@ -19,17 +19,22 @@ page and anchor; a comment that only restates a rule cites nothing.
   `tests/type-core/candidate/type-core-accepted-record-names.test.ts`.
 - **Adding an entry:** the pull request that relies on a new rule takes the number
   `node tools/accepted-record/entry-numbers.mjs` prints (above every entry on `main` and on the open pull requests),
-  appends the entry with the same four parts to its topic's page, and appends its line to the index below. Git joins
-  two pull requests' appended entries (`merge=union` in `.gitattributes`), so pages and index stand in landing order;
+  appends the entry, a title in bold and the same four parts, to its topic's page, and runs
+  `node tools/accepted-record/pointers.mjs --write`, which writes its row in the index below from its title. Git joins two
+  pull requests' appended entries (`merge=union` in `.gitattributes`), so pages and index stand in landing order;
   it also keeps both sides of two edits of one line, so a change to this page's prose or labels is read again after it
   merges. After bringing `main` in, the builder reads the entries its change adds: two versions of one entry join into
   one without a conflict, and lines that the change takes out can stay or, in a rebase commit by commit, come back.
   `check-changed --quick` refuses a part that stands twice; `pull-request.mjs push --force-with-lease` names such
   lines, and a landing's `check` refuses them. A stacked branch is rebased with `--onto`.
-- **Changing an entry:** a changed rule is a new entry that names the one it changes; what an older entry decided is not
-  rewritten. A sentence of an older entry that no longer holds is taken out, and a line there that begins `Changed by`
-  links the newer entry and says in a few words what no longer holds. A sentence that was simply wrong is corrected in
-  place, and the pull request names it.
+- **Changing an entry:** a changed rule is a new entry; what an older entry decided is not rewritten. For each older entry
+  whose rule it changes, bounds, extends or replaces, the new one holds a paragraph of its own under its title:
+  `**Changes [r4-N](page.md#r4-N)** for WHAT: what holds instead.` `pointers.mjs --write` writes the same words under the
+  older entry as `**Changed by [r4-M](page.md#r4-M)** …`, which nobody edits by hand; the citation lint refuses a pointer
+  or a row of the index that is missing or differs. Where the new entry only builds on the older rule, it holds no such
+  paragraph; nor does an entry from before this rule (up to r4-572) that the older one names in its own text. A sentence
+  of the older entry that no longer holds is taken out by hand, and one that was simply wrong is corrected in place; the
+  pull request names either.
 
 Each entry gives the rule; the reason; the source (the review round or ruling, the issue or pull request, the date);
 and, where it applies, what superseded or bounded it.
@@ -309,27 +314,27 @@ reviewer ("Codex r2's B1", "#1422 B1", "the owner's reviewer's F1") is a review 
 | [r4-484](contract.md#r4-484) | contract | A fallback after a value with a written type takes that type, compared by type, whatever the value holds. |
 | [r4-488](stops-and-finishing.md#r4-488) | stops-and-finishing | No receiving completion runs. |
 | [r4-489](contract.md#r4-489) | contract | A call on a handle is judged by its kind's methods. |
-| [r4-492](contract.md#r4-492) | contract | The syntax screen admits a method's adds and copies; any add but a statement's on a name or one on a value no name holds meets the receiver rule. |
-| [r4-493](contract.md#r4-493) | contract | An add past its gate carries its receiver's complete element check at the call; copies and typed readers keep their gates. |
+| [r4-492](contract.md#r4-492) | contract | The syntax screen admits a method's adds and copies; an add the analysis does not answer meets the receiver rule. |
+| [r4-493](contract.md#r4-493) | contract | An add past its gate carries its receiver's complete element check at the call. |
 | [r4-496](contract.md#r4-496) | contract | A literal `default: null` beside no known kind is the unknown value's own `null`, never the route rule's. |
-| [r4-495](contract.md#r4-495) | contract | An add's element check stands on a receiver only ever holding its own literals, at an add in its `let`'s own body, and wherever the analysis settles its element over all calls. |
-| [r4-497](contract.md#r4-497) | contract | An add on a receiver only literals fill plans in any body; a use of a file's variable before its `let` is `TSR070`, never a host global. |
+| [r4-495](contract.md#r4-495) | contract | An add's element check stands on its receiver's own place wherever the analysis settles that element. |
+| [r4-497](contract.md#r4-497) | contract | An add on a receiver only literals fill plans in any body; a use before its `let` stops when the script runs. |
 | [r4-498](contract.md#r4-498) | contract | An add whose whole argument is one load plans past the reader gate; the add carries its element check at the call. |
-| [r4-499](contract.md#r4-499) | contract | An add plans past the receiver gate wherever the analysis settles its receiver's element over all its writes, a copy's and an answer's included. |
-| [r4-500](admission.md#r4-500) | admission | A whole variable's union read as a literal key's load default, also through an identity call, is judged at the load's consumer by its written kinds. |
-| [r4-502](admission.md#r4-502) | admission | A `let`'s own `number \| string` passes the screen; its reads pass at a text's `${…}` alone. |
-| [r4-501](contract.md#r4-501) | contract | A call's argument read from a collection's element binds its callee's environment by its values: the mark that no element may be found is no input. |
-| [r4-504](contract.md#r4-504) | contract | A return in a function whose parameters all have a written type takes its result's scalar check as a variable's, where every part of the value has an answer and none is unknown. |
+| [r4-499](contract.md#r4-499) | contract | An add plans past the receiver gate wherever the analysis settles its receiver's element over all its writes. |
+| [r4-500](admission.md#r4-500) | admission | A whole variable's union read as a literal key's load default is judged at the load's own consumer. |
+| [r4-502](admission.md#r4-502) | admission | A `let`'s own `number \| string` is read at a text's `${…}` alone. |
+| [r4-501](contract.md#r4-501) | contract | A call's argument read from a collection's element binds its callee's environment by its values. |
+| [r4-504](contract.md#r4-504) | contract | A return in a function whose parameters all have a written type takes its result's check as a variable's. |
 | [r4-509](admission.md#r4-509) | admission | A literal's cell is checked where it is built only where its receiving type is established at the cell's whole path. |
 | [r4-505](contract.md#r4-505) | contract | `askBooleans`' message, texts and cancel, `askForm`'s outro, submit and cancel, and a tag query's `all:`, `none:` and `any:` are judged by one table at compile time and, but for the message, when the script runs; a form button's label wherever it is written. |
 | [r4-506](admission.md#r4-506) | admission | A place that only a governed `otherwise` right types beside a written container's open part is open, as beside outside data. |
-| [r4-508](contract.md#r4-508) | contract | An add plans past the receiver gate where its receiver is stored from a call whose result is written `string[]`, each other store a call-free value the base proves is a text list, its only changes its own adds. |
+| [r4-508](contract.md#r4-508) | contract | An add plans past the receiver gate where its receiver is stored from a call whose result is written `string[]`. |
 | [r4-512](admission.md#r4-512) | admission | A positional argument may carry a written union through a parameter whose uses only observe it. |
 | [r4-511](contract.md#r4-511) | contract | A function's end and each bare return are judged separately by the same branch facts as the plan. |
 | [r4-507](admission.md#r4-507) | admission | An add's own outside data at its own level, into a place no contribution decides, gets its check's warning. |
 | [r4-513](contract.md#r4-513) | contract | An inferred add check may cover different element types in different calls, including nested collections. |
 | [r4-515](admission.md#r4-515) | admission | A read of a written union is used up as the value a `say` shows. |
-| [r4-514](contract.md#r4-514) | contract | An add to a part of a name's value plans past the receiver gate where its destination is written or settled and no step computes a copy. |
+| [r4-514](contract.md#r4-514) | contract | An add to a part of a name's value plans past the receiver gate where its destination is written or settled. |
 | [r4-516](contract.md#r4-516) | contract | An add to a name plans past the receiver gate where its type is written or its element settles over all calls. |
 | [r4-517](contract.md#r4-517) | contract | An add used as a value is the add as a statement, then `null`, where the walk proves its place. |
 | [r4-521](contract.md#r4-521) | contract | The syntax screen takes a type test whose whole written type only `null` fills. |
@@ -337,7 +342,7 @@ reviewer ("Codex r2's B1", "#1422 B1", "the owner's reviewer's F1") is a review 
 | [r4-519](contract.md#r4-519) | contract | A method call whose callee stands in parentheses is read as the direct method call. |
 | [r4-522](contract.md#r4-522) | contract | An add through a dict's `values` or `keys` is answered by its TSV067. |
 | [r4-520](contract.md#r4-520) | contract | A test of an identity call's result is read from the source: a call, so it narrows, proves and marks nothing. |
-| [r4-526](contract.md#r4-526) | contract | An add's root is also a loop variable, a registering function's written parameter, or a host global, which owes no element check. |
+| [r4-526](contract.md#r4-526) | contract | An add's root is also a loop variable, a written parameter of the function that registers its block, or a host global, which owes no element check. |
 | [r4-525](admission.md#r4-525) | admission | A read of outside data itself, standing directly as an operand, is admitted where a host value read by name is. |
 | [r4-528](contract.md#r4-528) | contract | A list joined into a parameter of a function called once uses one whole-list check for its items; its warning names the call. |
 | [r4-523](contract.md#r4-523) | contract | Within the analysis bound, a call drops a narrowing only where it may run a store of the narrowed path. |
@@ -346,11 +351,11 @@ reviewer ("Codex r2's B1", "#1422 B1", "the owner's reviewer's F1") is a review 
 | [r4-531](admission.md#r4-531) | admission | A value made at an instruction's operand, with no place of its own, is admitted where a host value read by name is. |
 | [r4-533](contract.md#r4-533) | contract | A conversion's `default:` written `null` plans: the result is optional, and the plan lets that `null` past the conversion's own check. |
 | [r4-534](admission.md#r4-534) | admission | A store into a message's `text` of a value a type test proved text owes its outside data's check against `string`. |
-| [r4-537](admission.md#r4-537) | admission | A `let`'s own `number` beside one other family is read where a use finishes it; a literal key loaded twice beside a union holds every such `let` but `number \| string`. |
+| [r4-537](admission.md#r4-537) | admission | A `let`'s own `number` beside one other family is read where a use finishes it. |
 | [r4-540](contract.md#r4-540) | contract | A store `old = fresh` of outside data into a parameter without a written type checks `fresh` against the family `old` holds before the store. |
 | [r4-539](admission.md#r4-539) | admission | A literal key loaded twice holds a `let`'s own `number` beside one other family only where one of its loads has no written receiver. |
 | [r4-542](admission.md#r4-542) | admission | An outside value guard P reserves in a literal of written numbers is checked there as its peers' kind, and reads as a written whole number wherever the literal is taken. |
-| [r4-543](admission.md#r4-543) | admission | A function's result of `number` beside other families is read where a use finishes it, as `number` beside more than one family at a `let` is; a call statement drops a read. |
+| [r4-543](admission.md#r4-543) | admission | A function's result of `number` beside other families is read where a use finishes it; a call statement drops a read. |
 | [r4-544](admission.md#r4-544) | admission | A `number` beside other families is read at an ordering where it is narrowed to one kind, and stored whole into an equal or wider such union. |
 | [r4-546](contract.md#r4-546) | contract | A selected fallback's check takes each level's collections from the kinds that reach it. |
 | [r4-548](contract.md#r4-548) | contract | An operation whose kinds the runtime takes, but whose values it checks, owes no warning. |
@@ -361,14 +366,14 @@ reviewer ("Codex r2's B1", "#1422 B1", "the owner's reviewer's F1") is a review 
 | [r4-559](contract.md#r4-559) | contract | An add checked against its list's earlier items warns only where one of them may be of another kind at a path both hold. |
 | [r4-560](contract.md#r4-560) | contract | An added value lands in the written element type of its list or set, in whatever form it is written. |
 | [r4-553](contract.md#r4-553) | contract | A typed parse or a load at any place of an add's argument plans past the reader gate; the add carries its element check at the call. |
-| [r4-556](contract.md#r4-556) | contract | Returns that disagree are V30 §17's error where no argument's type can choose between them; a returned variable gives its decided type. |
+| [r4-556](contract.md#r4-556) | contract | Returns that disagree are an error where no argument's type can choose between them. |
 | [r4-562](contract.md#r4-562) | contract | The type checker holds no objects query; a fold through a non-own read asks the place's own record. |
 | [r4-563](admission.md#r4-563) | admission | A cell a `load` gives is checked as any other cell of a literal. |
 | [r4-564](admission.md#r4-564) | admission | A cell of the literal that starts a speaker's custom property is checked where the literal alone shows the property's type. |
 | [r4-558](contract.md#r4-558) | contract | An operand the run checks itself, kept out by a possible `null` alone, gets the use's required check. |
 | [r4-561](contract.md#r4-561) | contract | An empty part of a typed load's or parse's default takes any value where the place's own type there is one kind's. |
 | [r4-565](contract.md#r4-565) | contract | A field that some objects of a default give as `null` and others leave out is not known yet. |
-| [r4-547](contract.md#r4-547) | contract | An add's element settles over several calls where every call that may run gives it one known kind, with no outside data beside it. |
+| [r4-547](contract.md#r4-547) | contract | An add's element settles over several calls where every call that may run gives it one known kind. |
 | [r4-541](contract.md#r4-541) | contract | A store into a shared place whose value a parameter without a written type brings is checked at the store where a call brings outside data. |
 | [r4-554](contract.md#r4-554) | contract | A read of a speaker's built-in field gives the field's type where the analysis names every speaker the receiver may be. |
 | [r4-577](contract.md#r4-577) | contract | A member that a handle never has is a compile error where the receiver holds handles alone. |
@@ -376,7 +381,8 @@ reviewer ("Codex r2's B1", "#1422 B1", "the owner's reviewer's F1") is a review 
 | [r4-570](admission.md#r4-570) | admission | A whole store's own outside data at its own level, into a place no contribution decides, gets its check's warning. |
 | [r4-569](admission.md#r4-569) | admission | An operand of outside data in a part that its place's written type leaves open is admitted, with the warning unless a test of it still holds. |
 | [r4-572](admission.md#r4-572) | admission | A storage key, and a message's `position`, `align` or `font`, has a row in the operand table: a kind it does not take is an error, a kind it may have is a warning. |
-| [r4-575](contract.md#r4-575) | contract | A start known to be `null` is an error where the input opens empty; one that may be `null` has no message. |
+| [r4-487](contract.md#r4-487) | contract | A read of an unwritten place after a checked store of outside data has the kind that check enforces. |
+| [r4-575](contract.md#r4-575) | contract | A start the analysis knows is `null` is an error where the input opens empty; one that may be `null` has no message. |
 | [r4-576](contract.md#r4-576) | contract | Loads of a key without a declared type agree where one is proved to accept every value of the other; any other pair is an error, and a declared key's loads are not compared. |
 | [r4-578](admission.md#r4-578) | admission | The start value of a speaker's custom property owes no check for outside data that a written type has checked. |
 | [r4-579](admission.md#r4-579) | admission | A conversion of a value that may not convert plans with V30 §13's warning, which suggests a `default:`; beside a `default:` a value that may be `null` plans too. |

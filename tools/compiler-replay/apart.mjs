@@ -9,11 +9,12 @@
 // (Q-777); one that is no differing source of the replay is named, and counts against the exit status.
 // `--by-change`: at which change of a landing's stack each source moves, in place of what differs (`by-change.mjs`).
 //
-// The records hold hashes alone, so it makes the differing runs again: it queues jobs of `apart-<prefix>`, each with both
-// built trees of the replay's plan job, which run `apart-compile.mjs` (its header: how a run is made and what its line
-// holds), waits for them, and prints. One run stands for a source's others of the same check and the same two recorded
-// hashes (an area's four modes), and names their modes. Run it as a background command with a timeout of 55 minutes: it
-// waits up to 50. Cut off, or at NOT ENDED, its jobs go on: the `--jobs` command it prints first reads them.
+// The records hold hashes alone, so it makes the differing runs again: it queues jobs of `apart-<prefix>`, each with
+// both built trees of the replay's plan job, which run `apart-compile.mjs` (its header: how a run is made and what its
+// line holds), raises them with the landing they are for (`raiseReading`), waits for them, and prints. One run stands
+// for a source's others of the same check and the same two recorded hashes (an area's four modes), and names their
+// modes. Run it as a background command with a timeout of 55 minutes: it waits up to 50. Cut off, or at NOT ENDED, its
+// jobs go on: the `--jobs` command it prints first reads them.
 //
 // First it prints in how many sources each part differs, and how many differ in each way that a creator would notice, or
 // in the analysis alone (`noticed.mjs`), an example of each and the command that lists one. `--kind` prints, and writes
@@ -42,7 +43,16 @@ import { treesOf } from "../count-run.mjs";
 import { queueBatch } from "./base-records.mjs";
 import { changesOf, linesByChange, madeIn, movesOf, queuedByChange } from "./by-change.mjs";
 import { differingIn, uncomparedIn, unitFiles } from "./class-sources.mjs";
-import { ROOT, Usage, inTemporaryFolder, jsonWriter, printDry, quoted, usage } from "./common.mjs";
+import {
+  ROOT,
+  Usage,
+  inTemporaryFolder,
+  jsonWriter,
+  printDry,
+  quoted,
+  raiseReading,
+  usage,
+} from "./common.mjs";
 import { kindName, kindsOf, linesNoticed } from "./noticed.mjs";
 import { campaignCoverage, jobsOf, lines, ranOut, resultsOf } from "./results.mjs";
 
@@ -388,6 +398,7 @@ function changesStep(
       submissions: (of, ...rest) => submissions(of, owner, ...rest),
     });
   if (ids === null) return 0;
+  if (options.jobs === undefined) raiseReading(prefix, owner, ids);
   if (ids.length !== cuts.length)
     throw new Usage(`--jobs: ${ids.length} jobs for the base and ${changes.length} changes`);
   const { ended, short } = endedOf(campaign, owner, ids, chosen, again(ids));
@@ -452,6 +463,7 @@ export async function apart({ positional: [prefix], options }) {
     return changesStep(prefix, owner, commits, sources, { options, again, json, print });
   ids ??= queued(`apart-${prefix}`, owner, commits, chosen, options);
   if (ids === null) return 0;
+  if (options.jobs === undefined) raiseReading(prefix, owner, ids);
   const made = rowsOf(`apart-${prefix}`, owner, ids, chosen, {
     again: again(ids),
     given: options.jobs !== undefined,

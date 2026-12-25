@@ -633,6 +633,12 @@ const SITES = [
     ['glob("end")', 'glob("exit")'],
   ],
   [
+    "tests/type-core/type-core-exceptions-list.test.ts",
+    false,
+    "the accepted record under docs/",
+    ["readdirSync(RECORD)"],
+  ],
+  [
     "tests/type-core/type-core-identity.test.ts",
     false,
     "src/type-inference/",

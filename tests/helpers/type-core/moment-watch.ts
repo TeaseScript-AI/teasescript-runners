@@ -27,8 +27,8 @@ import {
 } from "../../../src/type-inference/core/moments/moments.js";
 import { CoreProgram, placeAt } from "../../../src/type-inference/core/program.js";
 import { propertyStep } from "../../../src/type-inference/core/projection-steps.js";
-import type { PlaceId } from "../../../src/type-inference/graph.js";
-import { valueKindOf } from "../../../src/values/value-kinds.js";
+import type { PlaceId, TypeTerm } from "../../../src/type-inference/graph.js";
+import { type ValueKind, valueKindOf } from "../../../src/values/value-kinds.js";
 import type { SerializableRuntimeValue } from "../../../src/values/value-shapes.js";
 import { emittedBuild } from "./emitted-build.js";
 import type { SourceFile } from "../type-core-analysis.js";
@@ -83,6 +83,24 @@ const LABEL = "moment ";
 /** How long each sound and video plays. */
 const MEDIA_MS = 10_000;
 
+/** What else a caller sees of a run, or has done otherwise in it. */
+interface Watching {
+  /** In place of the type checker's own; `made` is the table that the run is set against. */
+  readonly analyze?: (
+    request: Parameters<TypeAnalysisBackend["analyze"]>[0],
+    made: { readonly program: CoreProgram; readonly moments: Moments },
+  ) => ReturnType<TypeAnalysisBackend["analyze"]>;
+  /**
+   * Hears of each value that a place of `storesOf` hands on, whatever the table knows: `now`, for the expression that gave
+   * it, and `ever`, for the place that takes it, of a written type too, once the value has passed the check there.
+   */
+  readonly arrived?: (
+    when: "now" | "ever",
+    place: PlaceId,
+    value: SerializableRuntimeValue,
+  ) => void;
+}
+
 /** What the player answers to an ask of `kind`; `null` where the run ends there. */
 function answerTo(kind: string) {
   switch (kind) {
@@ -105,8 +123,10 @@ function answerTo(kind: string) {
  */
 export function watchMoments(
   files: readonly SourceFile[],
-  options: CompileOptions & { readonly hostValues?: Record<string, SerializableRuntimeValue> } = {},
+  options: CompileOptions &
+    Watching & { readonly hostValues?: Record<string, SerializableRuntimeValue> } = {},
 ): Watched {
+  const { hostValues = {}, analyze, arrived, ...compile } = options;
   const given: Given[] = [];
   let noCheck = 0;
   let program: CoreProgram | null = null;
@@ -121,7 +141,7 @@ export function watchMoments(
       program = new CoreProgram({ ...request, files });
       program.index();
       moments = momentsOf(program, new DefinitionIndex(program));
-      const outcome = CORE_BACKEND.analyze(request);
+      const outcome = analyze?.(request, { program, moments }) ?? CORE_BACKEND.analyze(request);
       const { checked } = outcome;
       const runtimeChecks = new Map(checked.runtimeChecks);
       for (const handed of storesOf(program)) {
@@ -142,7 +162,6 @@ export function watchMoments(
       return { checked: { ...checked, runtimeChecks }, facts: () => outcome.facts() };
     },
   };
-  const { hostValues = {}, ...compile } = options;
   const unwatched = (refused: readonly string[]): Watched => ({
     handed: null,
     values: 0,
@@ -189,9 +208,15 @@ export function watchMoments(
           const real = toCanonical(value);
           const before = values;
           came.add(from);
+          arrived?.("now", from, real);
           set(at, real, (path) => moments!.now(from, path));
           const passed = own === undefined ? value : library.typeCheck(own, place, value);
-          if (into !== null) set(`${at}, stored`, real, (path) => moments!.mayHold(into, path));
+          if (into !== null) {
+            arrived?.("ever", into, real);
+            // (of a written type the plan's own check holds the place to it, and a lack there is no fault of the table)
+            if (writtenOf(program!, into) === null)
+              set(`${at}, stored`, real, (path) => moments!.mayHold(into, path));
+          }
           known.set(index, known.get(index) === true || values > before);
           return passed;
         },
@@ -270,6 +295,18 @@ export function watchMoments(
 
 type Ask = (path: readonly string[]) => HoldsNow | MayHold;
 
+/**
+ * Whether a value of `kind` may be there by `answer`.
+ *
+ * @public (`tools/moment-table/play.mjs` loads this file by a path it is given, not by an import)
+ */
+export function allows(answer: HoldsNow | MayHold, kind: ValueKind): boolean {
+  if (answer.answer !== "known") return answer.answer === "not known";
+  // (what no value passes a test to is there for the code alone: a value there is one too many)
+  const kinds = answer.unmet ? [] : answer.kinds;
+  return answer.outside || kinds.includes(kind) || (kind === "integer" && kinds.includes("number"));
+}
+
 /** How many of a value's parts have a known answer, and those of a kind the answer lacks. */
 function unlike(
   value: SerializableRuntimeValue,
@@ -279,13 +316,10 @@ function unlike(
   const answer = ask(path);
   if (answer.answer === "not known") return [0, []];
   const kind = valueKindOf(value);
-  // (what no value passes a test to is there for the code alone: a value there is one too many)
-  const kinds = answer.answer === "nothing" || answer.unmet ? [] : answer.kinds;
-  const allowed =
-    (answer.answer === "known" && answer.outside) ||
-    kinds.includes(kind) ||
-    (kind === "integer" && kinds.includes("number"));
-  if (!allowed) return [1, [[path, kind, kinds.join("|") || "nothing"]]];
+  if (!allows(answer, kind)) {
+    const kinds = answer.answer === "nothing" || answer.unmet ? [] : answer.kinds;
+    return [1, [[path, kind, kinds.join("|") || "nothing"]]];
+  }
   let count = 1;
   const refused: (readonly [readonly string[], string, string])[] = [];
   for (const [step, part] of partsOf(value)) {
@@ -296,7 +330,12 @@ function unlike(
   return [count, refused];
 }
 
-function partsOf(
+/**
+ * The parts of a value, each with the step that leads to it.
+ *
+ * @public (`tools/moment-table/play.mjs` loads this file by a path it is given, not by an import)
+ */
+export function partsOf(
   value: SerializableRuntimeValue,
 ): readonly (readonly [string, SerializableRuntimeValue])[] {
   if (typeof value !== "object" || value === null) return [];
@@ -310,9 +349,8 @@ function partsOf(
 
 /**
  * Each `let`, assignment to a whole variable, `return`, argument and parameter's default, with its value and the place
- * that takes it, `null` for a place of a written type; and `null` alone for a value handed on where no check can be laid:
- * a global's start value, a store into a part, an `add` or `addAll` and a `for`'s variable, whose checks the runtime makes
- * itself or not at all.
+ * that takes it; and `null` alone for a value handed on where no check can be laid: a global's start value, a store into
+ * a part, an `add` or `addAll` and a `for`'s variable, whose checks the runtime makes itself or not at all.
  */
 function* storesOf(
   program: CoreProgram,
@@ -393,15 +431,19 @@ function isUnchecked(site: RuntimeCheckSite): boolean {
   return callee.kind === "propertyAccessExpression" && /^add(All)?$/.test(callee.property.name);
 }
 
+/** What a whole variable, parameter or result has for a written type, `null` for none; `undefined` for another place. */
+function writtenOf(program: CoreProgram, place: PlaceId): TypeTerm | null | undefined {
+  const { kind } = program.place(place);
+  const whole = kind.kind === "binding" || kind.kind === "parameter" || kind.kind === "result";
+  return whole ? kind.written : undefined;
+}
+
 /** The variable, parameter or result that takes the whole of each value. */
 function takersOf(program: CoreProgram): ReadonlyMap<PlaceId, PlaceId> {
   const takers = new Map<PlaceId, PlaceId>();
   const take = (value: PlaceId | null, into: PlaceId | undefined): void => {
     if (value === null || into === undefined) return;
-    const { kind } = program.place(into);
-    const whole = kind.kind === "binding" || kind.kind === "parameter" || kind.kind === "result";
-    // (of a written type the plan's own check holds the place to it, and a lack there is no fault of the table)
-    if (whole && kind.written === null) takers.set(value, into);
+    if (writtenOf(program, into) !== undefined) takers.set(value, into);
   };
   for (const c of program.constraints) {
     if (c.kind === "store") take(c.value, c.into);
@@ -426,11 +468,7 @@ function relayedBy(
   const [argument] = call.arguments;
   if (argument === undefined || relay === undefined) return null;
   const parameter = relay.parameters[0]!;
-  const { kind } = program.place(parameter);
-  return {
-    argument,
-    parameter: kind.kind === "parameter" && kind.written === null ? parameter : null,
-  };
+  return { argument, parameter };
 }
 
 const textOf = (

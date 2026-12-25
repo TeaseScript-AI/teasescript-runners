@@ -12,6 +12,7 @@ import {
   FORECASTS,
   forecastsIn,
   labelsIn,
+  listedFiles,
   listedTextFindings,
   recordAnchors,
   recordEntries,
@@ -530,7 +531,7 @@ test("the TABLE citation check reads every file Git lists, by its exact path, an
       "tools/repository-checks/markdown.mjs",
       readFileSync(new URL("../../repository-checks/markdown.mjs", import.meta.url)),
     );
-    for (const file of ["entries.mjs", "lines-back.mjs"])
+    for (const file of ["entries.mjs", "lines-back.mjs", "pointers.mjs"])
       write(
         `tools/accepted-record/${file}`,
         readFileSync(new URL(`../../accepted-record/${file}`, import.meta.url)),
@@ -719,6 +720,15 @@ test("the TABLE citation check reads every file Git lists, by its exact path, an
       pathToFileURL(join(root, "tools/oxlint/comments/check-comment-forecasts.mjs")).href
     );
     const entryFindings = entry.checkCommentForecasts(root);
+    // (file by file it finds what it finds over all, each finding with its own file)
+    const written = (findings) => findings.map((finding) => JSON.stringify(finding)).sort();
+    const listed = listedFiles(root);
+    assert.deepEqual(
+      written(listed.flatMap((file) => entry.checkCommentForecasts(root, new Set([file])))),
+      written(entryFindings),
+    );
+    // (the record's pointers and index, `pointers.mjs`, whose findings are the lint's)
+    assert.deepEqual(at(entryFindings, "r4-41 has no title"), [`${record}/nested/entry.md:3`]);
     const reviewTitles = [
       ...Array.from({ length: 9 }, (_, index) => `tests/review-titles.test.ts:${index + 1}`),
       "tests/review-titles.test.ts:15",

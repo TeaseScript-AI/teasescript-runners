@@ -178,8 +178,8 @@ nested-selection and nested-choice decision products.
 
 **Source.** Merged PR #1423, G3 part 2, 2026-10-29.
 
-**Bounded by:** [r4.336](#r4-336) replaces the written-copy fallback outside decisions with group summaries, keeping
-decision scans unchanged.
+**Changed by [r4-336](#r4-336)** for the written-copy fallback outside decisions: group summaries answer there, and
+decision scans stay as they were.
 
 ### r4-202
 
@@ -212,12 +212,19 @@ insufficient: the typed-set case kept its kinds but changed its decider and inhe
 
 **Source.** The lead's decision after Sol prototype round 6 for #1444(b,c), directing round 7, 2026-10-31.
 
-**Bounded by:** The lead held #1444(b,c)'s proof bridge for its cost (2026-10-31); [r4.336](#r4-336) replaces its frame
-machinery with a decomposition needing no proof bridge. The decider and inherited-provenance requirement remains.
+**Bounded by:** The lead held #1444(b,c)'s proof bridge for its cost (2026-10-31). The decider and inherited-provenance
+requirement remains.
+
+**Changed by [r4-336](#r4-336)** for the frame machinery: a decomposition that needs no proof bridge replaces it.
 
 ### r4-336
 
 **Summarise written deciders only outside decisions, with forget epochs.**
+
+**Changes [r4-197](#r4-197)** for the written-copy fallback outside decisions: group summaries answer there, and
+decision scans stay as they were.
+
+**Changes [r4-234](#r4-234)** for the frame machinery: a decomposition that needs no proof bridge replaces it.
 
 **Rule.** Answer `earliestDecider` questions outside decisions from a rank-ordered fold of group regions, one summary
 per group, rest and masks, using written-copy representatives and a lazy first value. An open list join takes its
@@ -266,9 +273,18 @@ no stability argument for general receiving dependencies.
 
 **Source.** Sol's design round on F18 (comment 8155), and the lead's rulings (comment 8156), 2026-11-05.
 
+**Changed by [r4-377](#r4-377)** for what the service answers: it also proves the domain a copy carries, for admission,
+transfers, literal checks and numeric obligations.
+
+**Changed by [r4-472](#r4-472)** for the type a copy keeps: it takes its source's kinds, widens by its own later stores,
+and narrows within a union to the member its value has.
+
 ### r4-377
 
 **Copy deciders use a grounded carried-domain proof on the shared selection service.**
+
+**Changes [r4-375](#r4-375)** for what the service answers: it also proves the domain a copy carries, for admission,
+transfers, literal checks and numeric obligations.
 
 **Rule.** Extend [r4.375](#r4-375)'s solver-facing selection service with a grounded carried-domain proof consumed by
 admission, transfers, literal checking and numeric obligations. A copy retains its attached type rather than deciding
@@ -282,6 +298,9 @@ copies from a common origin, and constrained descendants of open incoming object
 
 **Source.** The lead's rulings on Sol's copy-decider family design (comment 8681, which names its five issues),
 2026-11-05.
+
+**Changed by [r4-472](#r4-472)** for the type a copy keeps: it takes its source's kinds, widens by its own later stores,
+and narrows within a union to the member its value has.
 
 ### r4-470
 
@@ -311,6 +330,12 @@ value), #4681 (a mixed emptiness), #4683 (two declared routes joined), #4309 (se
 ### r4-472
 
 **A copy inherits its source's kinds, not its strictness, and narrows within a union.**
+
+**Changes [r4-375](#r4-375)** for the type a copy keeps: it takes its source's kinds, widens by its own later stores,
+and narrows within a union to the member its value has.
+
+**Changes [r4-377](#r4-377)** for the type a copy keeps: it takes its source's kinds, widens by its own later stores,
+and narrows within a union to the member its value has.
 
 **Rule.** A copy's decision holds three facts apart: its source's domain at the projected source, the members its value
 has at this occurrence, and the check data reaching the copy owes. The copy takes the domain's kinds and then widens by
@@ -342,8 +367,9 @@ store of its own brings outside data (#4712); a copy of a written `null` before 
 warning at a variable's outside store where it trades copies with an unsettled copy (#5381). A selected `default:` that
 lands in a receiving store keeps `main`'s check, and a copy whose deciding store also brings a kind its copied type does
 not take keeps its strictness.
-**Changed by [r4-578](#r4-578)** for the start value of a speaker's custom property: outside data that a written type has
-checked is not checked again there.
+
+**Changed by [r4-578](#r4-578)** for the start value of a speaker's custom property: outside data that a written type
+has checked is not checked again there, where the kinds that type allows all fit the property.
 
 ### r4-476
 
@@ -389,7 +415,13 @@ point 5 and ruling 62797 point 5), and a list `+` of a written open list and an 
 So does a reader's result typed by a default that is an expression, as
 `load("missing", default: load("k", default: hidden))` (#5170, ruling 63474).
 
+**Changed by [r4-506](#r4-506)** for an open part of a written container: beside one, as beside outside data, a place
+that only a governed fallback types is open.
+
 ### r4-477
+
+**A text's or a collection's `length` in a stored value contributes a whole number, not what its owner's stores hold at
+`length`.**
 
 **Rule.** A `length` read whose owner's contract, after removing the emptiness marker and `null`, holds one or more
 kinds, all text, list, set or dict, is no copy of a key in admission's walk (`sourceOf`): where it stands in a stored
@@ -568,7 +600,10 @@ owner's clause for rule 6.2); #6154, 2026-12-10.
 
 **Bounded by.** A union holding a `number` keeps the base's refusal but at r4-502's one form and use (#6140). A read
 that is no whole variable (an element, a property), a computed key, and an identity call's argument anywhere else keep
-the hold (#3965); a read handed to another function's parameter without a written type stays #6102's.
+the hold (#3965).
+
+**Changed by [r4-512](#r4-512)** for an argument at a parameter without a written type: a union of scalars but `number`,
+with `null` or without, or of lists of these, passes where every use of the parameter only observes it.
 
 ### r4-502
 
@@ -585,9 +620,11 @@ number, and the read gate keeps every place V30 §12 requires one. Four rounds o
 
 **Source.** #6140's page (93304), the look 93405 and the coordinator's decision 93409; #6140, 2026-12-10.
 
-**Bounded by.** A parameter's, a global's and a result's `number | string`, `integer | number`, `number | boolean`,
-`number | string | null` and every nested form keep the answer they had before; every read but a text's `${…}` keeps
-its hold (#6140).
+**Bounded by.** A parameter's and a global's `number | string`, any `integer | number` and every nested form keep the
+answer they had before (#6140).
+
+**Changed by [r4-537](#r4-537)** for the forms and their uses: `number` beside one of `string`, `boolean` and `list`,
+with `null` or without, passes the screen, and is read wherever a use finishes it.
 
 ### r4-509
 
@@ -658,7 +695,12 @@ default), a `for … in` collection, a transfer into an untyped parameter, an ad
 written `let`, a cell whose kind only a storage key decides, or a later store outside a written `let` (#5945), and a
 cell whose warning the route refuses, its answer taken from a function's transfers, keep the base's answer; the
 published decision stays the base's (phase 2).
+
+**Changed by [r4-542](#r4-542)** for an outside value beside written numbers in a list or dict literal that is only read
+by element: where guard P reserves it, it is checked there as its peers' kind.
+
 **Changed by [r4-563](#r4-563)** for a cell a `load` gives: it no longer keeps the base's answer.
+
 **Changed by [r4-564](#r4-564)** for the start value of a speaker's custom property: it no longer keeps the base's
 answer.
 
@@ -666,6 +708,9 @@ answer.
 
 **A place that only a governed `otherwise` right types beside a written container's open part is open, as beside
 outside data.**
+
+**Changes [r4-476](#r4-476)** for an open part of a written container: beside one, as beside outside data, a place that
+only a governed fallback types is open.
 
 **Rule.** This widens [r4-476](#r4-476) past external data. Where no contribution decides a place and its key
 contract holds a concrete kind beside an `unknown` that is a written container's open part (`openPart`), the place is
@@ -690,11 +735,15 @@ another type and a `string` check on a parsed fallback, stays the base's answer 
 variable over a written list keeps the fallback's check: the binder has no written type of its own (V30 §23) and r4-476
 follows no named read through its stores.
 
-**Changed by [r4-570](#r4-570)** for the storing line: where the store is checked, it has the warning now.
+**Changed by [r4-570](#r4-570)** for a left of no written type, checked when the script runs: the stored value has the
+warning now.
 
 ### r4-512
 
 **A positional argument may carry a written union through a parameter whose uses only observe it.**
+
+**Changes [r4-500](#r4-500)** for an argument at a parameter without a written type: a union of scalars but `number`,
+with `null` or without, or of lists of these, passes where every use of the parameter only observes it.
 
 **Rule.** This narrows [r4-500](#r4-500)'s hold on arguments to parameters without a written type. The read may
 carry scalars or null, or lists of those at a fixed depth. Follow every read of the unmodified parameter. A scalar
@@ -734,6 +783,9 @@ cases held on page 105829 stay held.
 
 **An add's own outside data at its own level, into a place no contribution decides, gets its check's warning.**
 
+**Changes [r4-499](contract.md#r4-499)** for a receiver that a removal gives: the analysis gives an added value of no
+known kind its warning at the add's own level.
+
 **Rule.** Where no contribution decides a place and the key contract's kinds beside outside data publish it, as at a
 removal's holder without a written type, whose element stays possible ([r4-468](contract.md#r4-468)), and no named
 outside data stands at the path, a value of no known kind that an `add` brings itself as its value, or an `addAll` as
@@ -759,35 +811,49 @@ warning.
 
 ### r4-525
 
-**A read of outside data itself, standing directly as an operand, is admitted where a host value read by name is.** It
-extends [r4-496](contract.md#r4-496)'s unknown value of a `fromJson` or a `load` beside a literal `default: null` to the
-operand it stands at, and adds a person field of the player profile at an instruction's operand.
+**A read of outside data itself, standing directly as an operand, is admitted where a host value read by name is.**
+
+**Changes [r4-496](contract.md#r4-496)** for the operand such a value stands at directly: it is admitted where a host
+value read by name is.
 
 **Rule.**
 
-1. The reads are closed: a person field of the player profile; `fromJson` beside a `default:` written `null`
-   ([r4-496](contract.md#r4-496) rule 1's literal); a `load` beside one. Any other value is none.
+1. The reads are closed: `fromJson` beside a `default:` written `null` ([r4-496](contract.md#r4-496) rule 1's literal);
+   a `load` beside one. Any other value is none.
 2. At an instruction's operand where the route refuses it, such a read is admitted where the operand's own rule admits
    a host value read by name, and the run checks it as it checks that value. A position that plans the read past its
    gate with its own warning keeps that answer.
 3. As an operand of an operation stored into a place its stores decide, a parse or a load counts as a host value read
-   by name: the store is checked, and the place keeps its decided kind. A person field's read does not qualify a store
-   for this lift; the route's existing plans and refusals of such stores stand.
+   by name: the store is checked, and the place keeps its decided kind. A store over a parse or a load beside another
+   default keeps the route's answer.
 
 **Reason.** The route treats these direct reads like host reads at its last test of an external unknown (V30 §§13, 25
 and 37; ADR 0021 rule 7.4). A declared key can still give a type. V30 calls for a warning and a check where the kind
-is unknown (#5754, #1111). A person field's read names no ingress, so no boundary check covers a store over it; making
-it one dropped the element check of a copied name list that `main` keeps (the look on #6710).
+is unknown (#5754, #1111).
 
 **Source.** #6710 (page 112582, look 112607, decision 112616), 2026-12-15.
 
-**Bounded by:** an `otherwise`, a method, a `get`, a host built-in or a form's answer over outside data at an operand,
-and a store over a `let`'s copy of outside data, keep the route's existing answer (#6791, #6790); a parse or a load
-beside another default keeps its answer.
+**Bounded by:** a form's answer over outside data at an operand, and a store over a `let`'s copy of outside data, keep
+the route's existing answer (#6791, #6790).
+
+**Changed by [r4-531](#r4-531)** for an `otherwise`, a `get` beside a `default:`, a call, and a property or element of a
+value with no place: at an instruction's operand they are admitted too.
+
+**Changed by [r4-550](#r4-550)** for a person field of the player profile: its read gives text, or a list of texts, and
+is no outside data of an unknown type.
+
+**Changed by [r4-551](#r4-551)** for an operand of outside data of a type nothing shows: it plans with the warning
+`TSV078`.
+
+**Changed by [r4-552](#r4-552)** for the closed list of forms at an operand (rules 1 and 2): every value whose unknown
+has outside data for its only reason is admitted, whatever its form.
 
 ### r4-524
 
 **A store into a message's `text` of a value not shown to be text is a store into a written `string` place.**
+
+**Changes [r4-467](contract.md#r4-467)** for stores: a value not shown to be text is judged as a store into a written
+`string` place.
 
 **Rule.** This bounds [r4-467](contract.md#r4-467) for stores. A `=` or `+=` store into a message's `text` that is its
 statement's own store, whose receiver's kinds there are message handles and nothing else but `null` (a guard's
@@ -811,10 +877,18 @@ ruling 109468 point 5).
 asks, checked by the message alone: a store with no store of its own (#6816). A value a type test proved text:
 [r4-534](#r4-534).
 
+**Changed by [r4-534](#r4-534)** for a value a type test proved text: its store owes its outside data's check against
+`string`.
+
+**Changed by [r4-549](#r4-549)** for the other properties of a handle that a script may assign: a store into one is
+judged as one into a message's `text`.
+
 ### r4-531
 
-**A value made at an instruction's operand, with no place of its own, is admitted where a host value read by name
-is.** It extends [r4-525](#r4-525) to the operand's own outermost forms its bound left refused.
+**A value made at an instruction's operand, with no place of its own, is admitted where a host value read by name is.**
+
+**Changes [r4-525](#r4-525)** for an `otherwise`, a `get` beside a `default:`, a call, and a property or element of a
+value with no place: at an instruction's operand they are admitted too.
 
 **Rule.**
 
@@ -839,10 +913,18 @@ operation the analysis does not model also marks its result as outside data (#29
 through a `let` (#6928); a store keeps [r4-525](#r4-525)'s answers (#6790, #6900); `askForm`'s answer over outside data stays
 behind the form's own refusal of such a start.
 
+**Changed by [r4-551](#r4-551)** for an operand of outside data of a type nothing shows: it plans with the warning
+`TSV078`.
+
+**Changed by [r4-552](#r4-552)** for the closed list of forms (rule 1): every value whose unknown has outside data for
+its only reason is admitted, whatever its form.
+
 ### r4-534
 
 **A store into a message's `text` of a value a type test proved text owes its outside data's check against `string`.**
-It bounds [r4-524](#r4-524)'s sentence on a store whose value is shown to be text.
+
+**Changes [r4-524](#r4-524)** for a value a type test proved text: its store owes its outside data's check against
+`string`.
 
 **Rule.** A `=` or `+=` store into a message's `text` that is its statement's own store, whose receiver's kinds there are
 message handles and nothing else but `null`, and whose value's kinds there are all text, each one a type test proved
@@ -866,6 +948,9 @@ handle, a parameter without a written type whose function another call gives ano
 
 **A `let`'s own `number` beside one other family is read where a use finishes it.**
 
+**Changes [r4-502](#r4-502)** for the forms and their uses: `number` beside one of `string`, `boolean` and `list`, with
+`null` or without, passes the screen, and is read wherever a use finishes it.
+
 **Rule.** This changes [r4-502](#r4-502). A `let`'s own type written `number` beside exactly one of `string`, `boolean`
 and `list`, with `null` or without, as bare names in any order, passes the syntax screen. A whole read of that
 variable passes the read gate, through source parentheses but no identity call, where it is a `say`'s shown value (a
@@ -885,11 +970,24 @@ the gate could not judge its reads; the hold keeps the base's answer wherever th
 **Bounded by.** The hold over the union's own keys alone (#7118); a second load of a `number | string` key, whose reads
 no gate judges on `main` (#7119); a `default:` that reads a variable written `number` whose initializer the fold gives
 whole plans, as the base's `integer | string` does, where V30 §13 judges the default's static type (#5124); a
-`global`'s, a parameter's, a result's and every nested such union, and every other use, keep the base's answer (#6140).
+`global`'s, a parameter's and every nested such union, and every other use, keep the base's answer (#6140).
+
+**Changed by [r4-539](#r4-539)** for the hold on a key loaded twice: it stands only where one of the key's loads has no
+written receiver.
+
+**Changed by [r4-543](#r4-543)** for the forms: `number` beside more than one of `string`, `boolean` and `list` passes
+too, and so does a function's written result of such a form.
+
+**Changed by [r4-544](#r4-544)** for the uses: an ordering where the read is narrowed to one kind, and a whole store
+into an equal or wider such union, pass too.
 
 ### r4-539
 
-**A literal key loaded twice holds such a `let` only where one of its loads has no written receiver.**
+**A literal key loaded twice holds a `let`'s own `number` beside one other family only where one of its loads has no
+written receiver.**
+
+**Changes [r4-537](#r4-537)** for the hold on a key loaded twice: it stands only where one of the key's loads has no
+written receiver.
 
 **Rule.** This changes [r4-537](#r4-537). A `let`'s own `number` beside one other family keeps "this written type"
 where one key written as one string literal has, anywhere in the program, both a load whose receiver is a written
@@ -909,10 +1007,16 @@ that literal key, which V30 §25 counts as computed: there a key's spelling in t
 **Bounded by.** A key with a union receiver and a load without a written receiver keeps the hold, an unrelated
 `integer | string` key read twice, once into an untyped `let`, among them (#7118, waiting on #7119).
 
+**Changed by [r4-543](#r4-543)** for a function's result: where the hold keeps such a `let`, it keeps such a call's read
+too, but a `number | string` one at a text's `${…}`.
+
 ### r4-542
 
 **An outside value guard P reserves in a literal of written numbers is checked there as its peers' kind, and reads as a
 written whole number wherever the literal is taken.**
+
+**Changes [r4-509](#r4-509)** for an outside value beside written numbers in a list or dict literal that is only read by
+element: where guard P reserves it, it is checked there as its peers' kind.
 
 **Rule.** This changes [r4-509](#r4-509) for such a cell. Before any pass the analysis may reserve a cell of a list or
 dict literal whose value goes only to an element read: an index read of the literal itself (parentheses aside), or an
@@ -948,6 +1052,12 @@ literal beside a computed peer keeps the base's answer, the forms of #4551 and t
 
 **A function's result of `number` beside other families is read where a use finishes it; a call statement drops a read.**
 
+**Changes [r4-537](#r4-537)** for the forms: `number` beside more than one of `string`, `boolean` and `list` passes too,
+and so does a function's written result of such a form.
+
+**Changes [r4-539](#r4-539)** for a function's result: where the hold keeps such a `let`, it keeps such a call's read
+too, but a `number | string` one at a text's `${…}`.
+
 **Rule.** This changes [r4-537](#r4-537) and [r4-539](#r4-539). The forms r4-537 takes are `number` beside one or more
 of `string`, `boolean` and `list`, each once, with `null` or without, as bare names in any order, and a function's
 written result of such a form passes the syntax screen too. A whole call of such a function passes the read gate where
@@ -965,9 +1075,18 @@ other.
 **Bounded by.** A call's read stored whole into a written place, a selection of its result, a parameter's and a
 `global`'s such union, and every nested one keep the base's answer (#6140).
 
+**Changed by [r4-544](#r4-544)** for the uses of a call's read: an ordering gets the operator's compile error, and a
+whole store into an equal or wider such union passes.
+
 ### r4-544
 
 **A `number` beside other families is read at an ordering where it is narrowed to one kind, and stored whole into an equal or wider such union.**
+
+**Changes [r4-537](#r4-537)** for the uses: an ordering where the read is narrowed to one kind, and a whole store into
+an equal or wider such union, pass too.
+
+**Changes [r4-543](#r4-543)** for the uses of a call's read: an ordering gets the operator's compile error, and a whole
+store into an equal or wider such union passes.
 
 **Rule.** This changes [r4-537](#r4-537) and [r4-543](#r4-543). Where r4-539's hold is off, a whole read of a `let`, or
 a whole call of a function, of r4-537's forms also passes the read gate as an operand of `<`, `<=`, `>` or `>=` where it
@@ -992,6 +1111,12 @@ where the narrowed value fits, as a tested `number` in a `number` place, which V
 
 **A store into a property a handle can be assigned is a store into a place written with that property's type.**
 
+**Changes [r4-529](contract.md#r4-529)** for stores: one into a property a handle can be assigned is judged by that
+property's type and owes no member check.
+
+**Changes [r4-524](#r4-524)** for the other properties of a handle that a script may assign: a store into one is judged
+as one into a message's `text`.
+
 **Rule.** This bounds `F19a` (an access through a speaker or a handle is opaque and owes its own member check) and
 [r4-529](contract.md#r4-529) for stores, and extends [r4-524](#r4-524) from a message's `text` to every property
 `HANDLE_MEMBERS` lets a script assign: a timer's `remaining`, `display` and `repeatDuration`, media's `position`,
@@ -1000,7 +1125,6 @@ assigned the property and nothing else but `null`, the store owes no member chec
 as it is resolved and after its right side has run (V30 §5), and one answer decides the member check, the value's type
 and its domain. A type test before the store proves the path only where it stands, so it does not narrow them, as at any
 other store through a member. A parameter's mark of several call sites is no kind, as r4-529 has it.
-**Changed by [r4-577](contract.md#r4-577)** for a receiver no variable holds: its expression gives its kinds.
 
 A value whose kinds are not all of the property's type is judged as a store into a place declared with that type: each
 store by itself, not nullable, decided by no store, its sentences those of the handle's own check. As r4-524 has it,
@@ -1013,9 +1137,6 @@ A known value the property cannot hold is an error with the handle's code, and a
 0021 rule 1.11): literal text or a known number outside the domain, nonempty literal text added to a placement, and with
 `=` a known round length V30 §35 refuses. The runtime's check of every such store stays, and the plan holds no check
 beside it; a message's store keeps r4-524's. A receiver that may hold another kind keeps the member's warning.
-**Changed by [r4-577](contract.md#r4-577)**, in a script without a type test: nonempty literal text added to a timer's
-`display` is such an error too, and a property that can only be read and one the handle does not have no longer keep the
-member's warning.
 
 **Reason.** V30 §22 and §27 name these properties as assignable, so a right store owes no warning (§13), and values of
 the wrong type are rejected. The warning was also the only sign of a wrong value, so the value is judged in its place.
@@ -1025,9 +1146,18 @@ when the script runs, without a warning.
 **Source.** #7833 (entry 6 of the reading, comment 145196, and the coordinator's decision 145257), with #6466 and
 #6536, 2026-12-22.
 
+**Changed by [r4-577](contract.md#r4-577)** for stores in a script without a type test: where the expression of a
+receiver that no variable holds gives one kind of handle and nothing else but `null`, it gives the receiver's kinds;
+nonempty literal text added to a timer's `display` is an error, and a warning where the code cannot run; and a store
+into a property that the one kind of handle does not have, or only lets a script read, is an error, where it kept the
+member's warning.
+
 ### r4-550
 
 **A person field of the player profile is text, or for a name list a list of texts that holds at least one.**
+
+**Changes [r4-525](#r4-525)** for a person field of the player profile: its read gives text, or a list of texts, and is
+no outside data of an unknown type.
 
 **Rule.** This changes [r4-525](#r4-525), which took such a read for outside data of an unknown type: rule 1's list
 loses it, and rule 3's sentence on it falls away. A read of a person field gives its kind wherever it stands, below a
@@ -1043,6 +1173,15 @@ the field has no default, the read stops the run; a missing `alias` reads as emp
 ### r4-551
 
 **An operand that may hold outside data of a type nothing shows is admitted as before, with V30 §13's warning at it.**
+
+**Changes [r4-505](contract.md#r4-505)** for an operand of outside data of a type nothing shows: it plans with the
+warning `TSV078`.
+
+**Changes [r4-525](#r4-525)** for an operand of outside data of a type nothing shows: it plans with the warning
+`TSV078`.
+
+**Changes [r4-531](#r4-531)** for an operand of outside data of a type nothing shows: it plans with the warning
+`TSV078`.
 
 **Rule.**
 
@@ -1074,14 +1213,21 @@ lies over the admission.
 **Changed by [r4-570](#r4-570)** for a variable whose fallback decides its type (`let v = hostValue otherwise "a"`): it
 warns where the variable is given the value.
 
-**Changed by** [r4-569](#r4-569): at a part that a written type leaves open, a lost test takes no warning away.
+**Changed by [r4-569](#r4-569)** for a part that a written type leaves open: a lost test takes no warning away there.
 
-**Changed by** [r4-579](#r4-579): at a conversion, a place whose type is text shows nothing, as text may not convert.
+**Changed by [r4-579](#r4-579)** for rule 2 at a conversion: a place whose type is text shows nothing there, as text may
+not convert.
 
 ### r4-552
 
 **An operand of outside data with no place of its own is admitted whatever form it has, as a host value read by name
 is.**
+
+**Changes [r4-525](#r4-525)** for the closed list of forms at an operand (rules 1 and 2): every value whose unknown has
+outside data for its only reason is admitted, whatever its form.
+
+**Changes [r4-531](#r4-531)** for the closed list of forms (rule 1): every value whose unknown has outside data for its
+only reason is admitted, whatever its form.
 
 **Rule.** This replaces the closed lists of forms in [r4-525](#r4-525) rules 1 and 2 and [r4-531](#r4-531) rule 1 at an
 operand: every value there whose unknown has outside data for its only reason is admitted as those lists' members were,
@@ -1098,12 +1244,14 @@ show any value that text can show, #6308), so a form that is not named has nothi
 **Source.** #5754 (the prototype review's trial `t5`, comment 149479, and the coordinator's decision 149501, point 3),
 2026-12-22.
 
-**Changed by** [r4-569](#r4-569): a value that a place holds is admitted too, where the place's written type leaves it
-open.
+**Changed by [r4-569](#r4-569)** for a value that a place holds: it is admitted too, where the place's written type
+leaves it open.
 
 ### r4-563
 
 **A cell a `load` gives is checked as any other cell of a literal.**
+
+**Changes [r4-509](#r4-509)** for a cell a `load` gives: it no longer keeps the base's answer.
 
 **Rule.** This changes [r4-509](#r4-509), which left such a cell as the base has it. A `load` with a `default:` whose
 value is not proved of the type its cell receives gets that rule's check and warning at the load, unless its default
@@ -1133,6 +1281,8 @@ The check that comes after the later parts is late by V30 §5, as at a call or a
 
 **A cell of the literal that starts a speaker's custom property is checked where the literal alone shows the property's type.**
 
+**Changes [r4-509](#r4-509)** for the start value of a speaker's custom property: it no longer keeps the base's answer.
+
 **Rule.** This changes [r4-509](#r4-509), whose rule admits one more literal: the start value of a speaker's custom
 property, whose type is then the literal's own decision, with the checks, warnings and limits of r4-509 and
 [r4-563](#r4-563). The property keeps the base's answer where a later line may give it another type:
@@ -1156,6 +1306,15 @@ base's answer until the property has a place (#4557, after #7933).
 ### r4-570
 
 **A whole store's own outside data at its own level, into a place no contribution decides, gets its check's warning.**
+
+**Changes [r4-506](#r4-506)** for a left of no written type, checked when the script runs: the stored value has the
+warning now.
+
+**Changes [r4-507](#r4-507)** for a whole store's own outside data, into an element of such a place too: it gets the
+warning.
+
+**Changes [r4-551](#r4-551)** for a variable whose fallback decides its type (`let v = hostValue otherwise "a"`): it
+warns where the variable is given the value.
 
 **Rule.** This extends [r4-507](#r4-507) from an add to what a `let`, a `global` or an assignment keeps, an assignment to
 an element or a field included. Where no contribution decides the place and no named outside data stands at the path,
@@ -1184,6 +1343,11 @@ type, the Tease stopped without it.
 
 **An operand of outside data in a part that its place's written type leaves open is admitted, with the warning unless a
 test of it still holds.**
+
+**Changes [r4-551](#r4-551)** for a part that a written type leaves open: a lost test takes no warning away there.
+
+**Changes [r4-552](#r4-552)** for a value that a place holds: it is admitted too, where the place's written type leaves
+it open.
 
 **Rule.** This extends [r4-552](#r4-552) from a value with no place of its own to a part whose type `object`, a bare
 `list` or `dict`, or a list or dict of one of them leaves open: a field of an `object[]`'s element, an element of a
@@ -1235,6 +1399,9 @@ type, which warns (#2768); a read of a written union the route refuses (#3965); 
 
 **The start value of a speaker's custom property owes no check for outside data that a written type has checked.**
 
+**Changes [r4-472](#r4-472)** for the start value of a speaker's custom property: outside data that a written type has
+checked is not checked again there, where the kinds that type allows all fit the property.
+
 **Rule.** This changes [r4-472](#r4-472) for the value that a speaker's block gives a custom property, at each part of
 it: where the kinds that the written types on the value's way allow there all fit the property, the property owes that
 part no check and no warning. After `global prices: number[] = [1, hostValue]`, `speaker shop { prices: prices }` plays
@@ -1255,6 +1422,12 @@ the script.
 ### r4-579
 
 **A conversion of a value that may not convert plans with V30 §13's warning, which suggests a `default:`; beside a `default:` a value that may be `null` plans too.**
+
+**Changes [section-3-2-guarded](contract.md#section-3-2-guarded)** for "any other value" of its last case: one that may
+be text plans with a warning, without a `default:`.
+
+**Changes [r4-551](#r4-551)** for rule 2 at a conversion: a place whose type is text shows nothing there, as text may
+not convert.
 
 **Rule.**
 

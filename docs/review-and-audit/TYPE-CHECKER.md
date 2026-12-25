@@ -86,9 +86,11 @@ place the base plans is the base's: it holds the lift only where a converted scr
 **The exceptions list.** `src/type-inference/core/exceptions.tsv` lists the places found so far where the checker
 decides by how a value is written (its spelling, what stands beside it, how deep it is nested, how many calls a function
 has) where a rule for the whole operation or store would decide by the value. Each row names the issue whose rule
-replaces it, or the reason it stays. Its count is the measure of the milestone "Type checker 2.5": it goes to zero, or
-each row that stays has its reason (owner, 2026-12-19, #7424). A change that adds such a place adds its row in the same
-pull request; a new condition at a place that has a row changes that row. A change that builds the replacing rule
-removes the row, and one that builds part of it narrows the row's form. READY of a change that adds, removes or changes
-a row gives the count before and after. Whoever finds such a place without a row adds the row in the pull request at
-hand: it is repaired there, with no round of its own, and an older place is no fault of the change that found it.
+replaces it, or the reason it stays; `exceptions-entries.tsv` beside it names, by the row's id, the entries of the
+accepted record that state the place, or `none`. The list's count is the measure of the milestone "Type checker 2.5": it
+goes to zero, or each row that stays has its reason (owner, 2026-12-19, #7424). A change that adds such a place adds its
+row, and the row's line of entries, in the same pull request; a new condition at a place that has a row changes that
+row. A change that builds the replacing rule removes both, and one that builds part of it narrows the row's form. READY
+of a change that adds, removes or changes a row gives the count before and after. Whoever finds such a place without a
+row adds the row in the pull request at hand: it is repaired there, with no round of its own, and an older place is no
+fault of the change that found it.

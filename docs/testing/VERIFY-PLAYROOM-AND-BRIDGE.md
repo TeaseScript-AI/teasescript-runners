@@ -98,12 +98,13 @@ so it is not part of `pnpm run check`. Its READY names each scenario the change'
 of its base, made alongside it, fails, so that a failure only the change has stands out while another scenario is
 flaky. On the agents' queue, `node tools/player-smoke/queue-smoke.mjs --owner O --campaign C COMMIT` is the whole run of a
 pushed commit in six jobs side by side, and its last line says whether every scenario passed; run it as one background
-command. After a build, `node tools/player-browser-smoke.mjs` runs the smoke alone. On the LXC, where no queue job runs,
-both refuse, the package script before its build, naming the queue commands. The
-Playroom build it serves, `dist/player-app`, is written by `build:player` alone, never by `build:typescript` or
-`build:focused`; the smoke refuses it by name where it is missing, lacks a file its page loads, or is older than a file
-of `player/`, `src/`, `playground/` or their TypeScript output (`tools/player-smoke/playroom-build.mjs`). Then run
-`pnpm run build:tree`, which rebuilds the TypeScript output the smoke's server runs, then the Playroom.
+command, with `--for landing` where a landing waits for it. After a build, `node tools/player-browser-smoke.mjs` runs
+the smoke alone. On the LXC, where no queue job runs, both refuse, the package script before its build, naming the queue
+commands. The Playroom build it serves, `dist/player-app`, is written by `build:player` alone, never by
+`build:typescript` or `build:focused`; the smoke refuses it by name where it is missing, lacks a file its page loads, or
+is older than a file of `player/`, `src/`, `playground/` or their TypeScript output
+(`tools/player-smoke/playroom-build.mjs`). Then run `pnpm run build:tree`, which rebuilds the TypeScript output the
+smoke's server runs, then the Playroom.
 
 `PLAYER_SMOKE_ONLY=photoColour,camera` runs only the named scenarios (each scenario function's name without
 `Scenario`; the technical playground is `playground`); an unknown name fails and lists the known ones.

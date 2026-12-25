@@ -659,15 +659,11 @@ test("--quick prints a line per check, skipped ones with why, and a summary; a f
       "not run test:verification: pnpm run test:verification",
       "not run test:build:typescript: pnpm run test:build:typescript",
     ]);
-    assert.match(
-      notRun[3],
-      /^not run comment forecasts' cross-file rules \(.+\): (?:sx-job submit .* --worktree-onto [0-9a-f]{40} --merged-with main -- bash -c 'cd "\$SX_CHECKOUT" && )?node tools\/oxlint\/run\.mjs --checks comment-forecasts'?$/u,
-    );
     assert.equal(
-      notRun[4],
+      notRun[3],
       `not run the compiled test suite (CI runs it only at the landing): ${compiledCommand(directory, [])}`,
     );
-    assert.equal(notRun.length, 5, passing.stdout);
+    assert.equal(notRun.length, 4, passing.stdout);
     assert.ok(
       details.some((line) => line.startsWith("ok tools readme ")),
       passing.stdout,
@@ -681,7 +677,7 @@ test("--quick prints a line per check, skipped ones with why, and a summary; a f
     assert.match(
       lines.at(-1),
       new RegExp(
-        `^check-changed --quick: ${count("ok")} ok, failed: none; STILL NEEDED for this change, not run: test:verification; ${count("skipped")} skipped \\([^)]*\\bdesign lint\\b[^)]*\\); left by every quick run: test:lint, test:build:typescript, comment forecasts' cross-file rules, the compiled test suite \\(CI runs it only at the landing\\) \\(`,
+        `^check-changed --quick: ${count("ok")} ok, failed: none; STILL NEEDED for this change, not run: test:verification; ${count("skipped")} skipped \\([^)]*\\bdesign lint\\b[^)]*\\); left by every quick run: test:lint, test:build:typescript, the compiled test suite \\(CI runs it only at the landing\\) \\(`,
         "u",
       ),
     );
@@ -922,6 +918,35 @@ test("--quick on a head with no change skips each check and exits 0", () => {
   }
 });
 
+test("--quick names the whole citation check only where a heading or a label leaves the accepted record's pages, or what reads them changes", (t) => {
+  const { directory } = repository({ passing: true });
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const page = join(directory, "docs/specifications/type-inference-accepted-record/page.md");
+  const git = (...args) => runSync("git", args, { cwd: directory, encoding: "utf8" });
+  mkdirSync(dirname(page), { recursive: true });
+  writeFileSync(page, "### r4-1: a rule\n\nText.\n");
+  git("add", ".");
+  git("commit", "-q", "-m", "a page");
+  git("branch", "-f", "main");
+  const named = (file) => {
+    const { stdout } = runSync(process.execPath, [tool, "--quick", "--base", "main", file], {
+      cwd: directory,
+      encoding: "utf8",
+      env: environment,
+    });
+    return /^not run other files' citations of the accepted record: .*--checks comment-forecasts'?$/mu.test(
+      stdout,
+    );
+  };
+  writeFileSync(page, "### r4-1: a rule\n\nText.\n\n### r4-2: another\n");
+  assert.equal(named(page), false);
+  writeFileSync(page, "### r4-1: a rule reworded\n\nText.\n");
+  assert.equal(named(page), true);
+  const reader = join(directory, "tools/accepted-record/pointers.mjs");
+  writeFileSync(reader, "// changed\n");
+  assert.equal(named(reader), true);
+});
+
 test("--quick keeps a change of documents alone off the queue and runs only the document checks it selected, a file saved since too; a code file, a document another quick check reads, --commit, a missing --text or a document check that cannot start goes to focused-run (#6862)", (t) => {
   const { directory } = repository({ passing: true });
   t.after(() => rmSync(directory, { recursive: true, force: true }));
@@ -958,7 +983,7 @@ test("--quick keeps a change of documents alone off the queue and runs only the 
   assert.equal(run.status, 0, run.stdout + run.stderr);
   assert.deepEqual(
     [...run.stdout.matchAll(/^ok (.+?) [\d.]+s$/gmu)].map(([, name]) => name),
-    ["diff --check", "em dashes", "doc links", "readme paths", "accepted record"],
+    ["diff --check", "citations", "em dashes", "doc links", "readme paths", "accepted record"],
   );
   // (the brief's start fields need its tests, which the full run runs)
   assert.match(run.stdout, /^not run test:verification: pnpm run test:verification$/mu);
@@ -981,6 +1006,54 @@ test("--quick keeps a change of documents alone off the queue and runs only the 
   const moved = quick({}, "notes.md");
   assert.equal(moved.status, 0, moved.stderr);
   assert.equal(moved.stdout, "false");
+});
+
+test("--quick runs a code change's light checks before the queue: one that fails ends the run with its finding; with none, or one that cannot run, it goes on and prints nothing (Q-793)", (t) => {
+  const { directory } = repository({ passing: true, changed: "tests/a.test.ts" });
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  // (`main`'s way on a host with focused-run, up to the hand-over)
+  const script = join(runTmp, "light-quick.mjs");
+  writeFileSync(
+    script,
+    `import { quickHere, runChecks } from ${JSON.stringify(pathToFileURL(cli).href)};\n` +
+      "const here = await quickHere(process.argv.slice(2));\n" +
+      'if (here?.light) await runChecks(here);\nif (process.exitCode === undefined) process.stdout.write("goes on");\n',
+  );
+  const quick = (...more) =>
+    runSync(process.execPath, [script, "--quick", "--base", "main", ...more], {
+      cwd: directory,
+      encoding: "utf8",
+      env: environment,
+    });
+  const readers = join(directory, "tools/check/player-readers.mjs");
+  const goesOn = (...more) => {
+    const { status, stdout, stderr } = quick(...more);
+    assert.deepEqual([status, stdout], [0, "goes on"], stderr);
+  };
+  goesOn();
+  writeFileSync(readers, "process.exitCode = 2;\n");
+  goesOn();
+  writeFileSync(join(directory, "tests/families/baseline-inputs.mjs"), "process.exitCode = 2;\n");
+  writeFileSync(readers, 'console.log("no row for tests/a.test.ts");\nprocess.exitCode = 1;\n');
+  goesOn("--tests", "selected");
+  goesOn("--fix");
+  const { status, stdout } = quick();
+  assert.equal(status, 1, stdout);
+  assert.match(
+    stdout,
+    /^FAIL player readers\n {2}no row for tests\/a\.test\.ts\ncheck-changed --quick: failed: player readers; [1-9]\d* other light checks ok, could not run here: baseline inputs; nothing queued, /u,
+  );
+  // (a message that only the run gives was first told by a red landing, #8887)
+  mkdirSync(join(directory, "src"), { recursive: true });
+  writeFileSync(join(directory, "src/late.ts"), "export const lateMessage = 1;\n");
+  writeFileSync(
+    join(directory, "tools/repository-checks/runtime-only-messages.mjs"),
+    'console.log("lateMessage is not on the list");\nprocess.exitCode = 1;\n',
+  );
+  assert.match(
+    quick().stdout,
+    /^FAIL runtime-only messages\n {2}lateMessage is not on the list$/mu,
+  );
 });
 
 test("check-changed runs the pin-suite rules for a change to a family or any test module, in both modes, and skips them for one to neither (#5602)", () => {
