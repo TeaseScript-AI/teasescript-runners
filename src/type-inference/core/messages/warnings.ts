@@ -4,6 +4,7 @@ import { parse } from "../../../parser.js";
 import { oneType } from "../written.js";
 import { testedTypeOutside } from "../slice-syntax.js";
 import type { SourceSite } from "../../graph.js";
+import { CHOICE_PROPERTIES_RULE, CHOICE_TEXT_RULE } from "../../../choice-rules.js";
 import { WRITABLE_JSON_FIX } from "../../../conversions.js";
 import { dictMethod } from "../../../dict-operations.js";
 import { handleMemberMessage } from "../../../handle-members.js";
@@ -33,6 +34,7 @@ import {
   capitalized,
   choiceSubject,
   described,
+  either,
   isLiteral,
   namesSpeaker,
   valueAgain,
@@ -252,6 +254,12 @@ export function warningSentence(
     case "json":
       return `'${text}' may ${rule.nested ? "hold" : "be"} ${described(kinds)} here, which toJson(...) cannot write. If it ${rule.nested ? "does" : "is"}, ${STOPS}`;
     case "choice":
+      if (rule.extra !== undefined)
+        return `${CHOICE_PROPERTIES_RULE}, but ${choiceSubject(rule, text)} may have ${either(rule.extra.map((name) => `'${name}'`))} here. If it does, ${STOPS}`;
+      if (rule.lacks !== undefined)
+        return `${CHOICE_TEXT_RULE}, but ${choiceSubject(rule, text)} may have none here. If it has none, ${STOPS}`;
+      if (rule.labelled === true)
+        return `This choice option has a value before ':', and ${choiceSubject(rule, text)} may have a 'value' of its own here. If it does, ${STOPS}`;
       return `${operandRule(rule, text)}, but ${choiceSubject(rule, text)} ${may}`;
     case "speakerField":
       // (a name list judged by its elements, `list`)

@@ -14,6 +14,7 @@ import {
 import type { FreshRuntimeOptions } from "../../../src/runtime/snapshot/state.js";
 import {
   createSerializableList,
+  createSerializableObject,
   createSerializableSet,
 } from "../../../src/runtime/values/serializable-values.js";
 import type { SerializableRuntimeValue } from "../../../src/values/value-shapes.js";
@@ -555,12 +556,17 @@ test("a choice of durations is a duration where the compiler checks numbers and 
 });
 
 test("choice options known only at runtime are checked before the choice opens", async () => {
-  // A list `o` from outside the script is checked when the choice opens (V30 §11: an identity call would type it).
+  // A value `o` from outside the script is checked when the choice opens (V30 §11: an identity call would type it).
   const outside = "let x = askChoice o\nexit";
+  const labelled = "let x = askChoice k: o\nexit";
+  const withValue = createSerializableObject([
+    { name: "text", value: "A" },
+    { name: "value", value: "a" },
+  ]);
   const cases: readonly (readonly [
     source: string,
     ending: string,
-    o?: SerializableRuntimeValue,
+    o: SerializableRuntimeValue,
     warnings?: readonly string[],
   ])[] = [
     [
@@ -568,15 +574,7 @@ test("choice options known only at runtime are checked before the choice opens",
       "A choice list element must be a choice value or a choice object { value?, text, background? }, not a list or set.",
       createSerializableList(["a", createSerializableList(["b"])]),
     ],
-    ['let o = { text: "A", value: "a" }\nlet x = askChoice k: o\nexit', "Keep one."],
-    [
-      'function options {\n    return [{ text: "A", value: "a" }]\n}\nlet x = askChoice k: options()\nexit',
-      "Keep one.",
-    ],
-    [
-      'let o = [{ value: "a" }]\nlet x = askChoice o\nexit',
-      "A choice object needs a 'text' property to label its button.",
-    ],
+    [labelled, "Keep one.", createSerializableList([withValue])],
     [outside, "not a list or set.", createSerializableList([createSerializableSet([1])])],
     [
       outside,
@@ -591,12 +589,7 @@ test("choice options known only at runtime are checked before the choice opens",
     ],
   ];
   for (const [source, ending, o, warnings] of cases) {
-    const { pending } = await start(
-      source,
-      o === undefined ? {} : { globals: { o } },
-      o === undefined ? [] : ["o"],
-      warnings ?? (o === undefined ? [] : ["TSV078"]),
-    );
+    const { pending } = await start(source, { globals: { o } }, ["o"], warnings ?? ["TSV078"]);
     assert.equal(pending.session.view().status, "failed", source);
     assert.equal(pending.session.view().failure?.code, "TSR052", source);
     assert.ok(pending.session.view().failure?.message.endsWith(ending), source);
@@ -613,6 +606,62 @@ test("choice options known only at runtime are checked before the choice opens",
   ).pending.session.view().failure;
   assert.equal(tooMany?.code, "TSR052");
   assert.equal(tooMany?.message, "A choice can show at most 4096 buttons.");
+});
+
+test("a held choice object with a wrong property is an error, and a warning in a list, which may be empty when the choice opens", () => {
+  // V30 §19, ADR 0021 rule 1.8: an error only where the compiler proves it.
+  const only = "A choice object can only have 'value', 'text', and 'background', but";
+  const stops = "If it does, the Tease stops with an error at this line.";
+  const cases = [
+    [
+      // (`index` is a step of the checker's own too)
+      '{ index: 1, text: "A", price: 5 }',
+      "askChoice o",
+      `${only} 'o' has 'index' and 'price'. Remove them, or offer a new object that has only these, as in '{ text: ... }'.`,
+      `${only} an element of 'o' may have 'index' or 'price' here. ${stops} Remove them, or fill a new list with objects that have only these, as in 'buttons.add({ text: ... })'.`,
+    ],
+    [
+      '{ value: "a" }',
+      "askChoice o",
+      "A choice object needs a 'text' property to label its button.",
+      "A choice object needs a 'text' property to label its button, but an element of 'o' may have none here. If it has none, the Tease stops with an error at this line.",
+    ],
+    [
+      '{ text: "A", value: "a" }',
+      "askChoice k: o",
+      "This choice option has two values, one before ':' and one in its value property. Keep one.",
+      `This choice option has a value before ':', and an element of 'o' may have a 'value' of its own here. ${stops} Keep one.`,
+    ],
+  ] as const;
+  const told = (source: string) =>
+    compileSource(source).diagnostics.map(({ severity, code, message }) => [
+      severity,
+      code,
+      message,
+    ]);
+  for (const [object, ask, error, warning] of cases) {
+    const one = `let o = ${object}\nlet x = ${ask}, z: "None"\nexit`;
+    assert.deepEqual(told(one), [["error", "TSV029", error]], one);
+    const filled = `let n = askInteger "?"\nlet o = []\nfor i in 0..n {\n    o.add(${object})\n}\nlet x = ${ask}, z: "None"\nexit`;
+    const [found, ...more] = told(filled);
+    assert.deepEqual(more, [], filled);
+    assert.deepEqual(found?.slice(0, 2), ["warning", "TSV029"], filled);
+    assert.ok(found?.[2]?.startsWith(warning), `${filled}\n${found?.[2]}`);
+  }
+  // A labelled list's elements are what its buttons show: a regex is, a list is not.
+  compileValidPlan("let o = [/x/]\nlet x = askChoice k: o\nexit", {}, []);
+  compileValidPlan("let o = [[1]]\nlet x = askChoice k: o\nexit", {}, ["TSV029"]);
+});
+
+test("a button that took its value from a read that may find nothing has the warning of that read alone", async () => {
+  // The read stops the script where it finds nothing (V30 §13), so a button that is made has its `value`.
+  const { plan, pending } = await start(
+    'let people = [{ name: "Ada" }, { nick: "Bo" }]\nfunction button(one) {\n    return { text: "Go", value: one.name }\n}\nsay toJson(askChoice button(people[0]))\nexit',
+    {},
+    [],
+    ["TSV043"],
+  );
+  assert.deepEqual(sayTexts(select(plan, pending.session, 0).finished), ['"Ada"']);
 });
 
 test("a computed list of choice objects returns their values, and a literal option list holds one type", async () => {
