@@ -82,8 +82,6 @@ a copy of a tested outside value lands in, so a later store of outside data into
 undecided is a known deviation (#4611). The language text holds for both, and this entry is authority for neither
 outcome.
 
-**Changed by** [r4-579](admission.md#r4-579): without a default, any other value that may be text plans with a warning.
-
 ## Rules of the port's designs
 
 ### section-diagnostic-sites

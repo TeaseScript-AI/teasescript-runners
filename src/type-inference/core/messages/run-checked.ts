@@ -1,8 +1,6 @@
 import type { Expression } from "../../../ast.js";
 import { unwrap } from "../../../expression-children.js";
 import { expressionLabel } from "../../../operation-check-support.js";
-import type { SourceSpan } from "../../../source.js";
-import { ASK_NAMES } from "../slice-syntax/operand-rules.js";
 import { WHEN_REACHED } from "./words.js";
 
 /**
@@ -56,51 +54,12 @@ export function runCheckedWarning(run: RunCheck): string {
       return `The compiler cannot check here yet that ${name} has '${run.member}'; it is checked when the script runs.`;
     case "case":
       return `The compiler cannot check here yet whether this case can match ${name}; it is compared when the script runs.`;
-    case "conversion": {
-      const closed = closedQuestion(run.value);
-      const question =
-        closed === null
-          ? ""
-          : `, and put the question in parentheses, as in '${run.call}(${closed}, default: ...)'`;
-      return `The compiler cannot check here yet that ${run.call}(...) converts ${name}; it is checked when the script runs. Give a fallback with 'default:' if the value may not convert${question}.`;
-    }
+    case "conversion":
+      return `The compiler cannot check here yet that ${run.call}(...) converts ${name}; it is checked when the script runs. Give a fallback with 'default:' if the value may not convert.`;
     case "settled": {
       const list = run.list === null ? "the list" : `'${run.list}'`;
       const from = run.from === "" ? "" : `, for ${run.from}`;
       return `The compiler cannot check here yet that ${name} has the types the earlier items of ${list} give it; it is checked when the script runs${from}.`;
     }
   }
-}
-
-/**
- * The question that `value` ends with, written so that a `default:` after it is the call's, or `null` where one after
- * it is so already. An open question takes a `default:` for its own: an error, or at `askChoice` one more button.
- */
-function closedQuestion(value: Expression): string | null {
-  let last = value;
-  for (;;) {
-    if (last.kind === "binaryExpression") last = last.right;
-    else if (last.kind === "unaryExpression") last = last.operand;
-    else if (last.kind === "loadExpression" && endsAt(last, last.defaultValue))
-      last = last.defaultValue;
-    else break;
-  }
-  if (last.kind !== "interactionExpression") return null;
-  const { interactionKind: kind, presentation, speaker } = last;
-  if (kind === "choice") return '(askChoice "...", "...")';
-  // (these three have no `default:` of an earlier form, `removedPrefillName`)
-  if (kind === "password" || kind === "form" || kind === "booleans") return null;
-  const texts = last.formArguments.map((argument) => argument.value);
-  const parts = [speaker, presentation, last.question, last.hint, last.prefill, ...texts];
-  if (!parts.some((part) => endsAt(last, part))) return null;
-  const plain = kind === "text" && presentation === null && speaker === null;
-  return plain ? 'askText("...")' : `(${ASK_NAMES[kind]} "...")`;
-}
-
-/** Whether `whole` ends with `part`: past its last part, as in `askText("Age?")`, stand its own parentheses. */
-function endsAt<Part extends { readonly span: SourceSpan }>(
-  whole: Expression,
-  part: Part | null,
-): part is Part {
-  return part !== null && part.span.end.offset === whole.span.end.offset;
 }

@@ -30,7 +30,7 @@ import {
   transferAt,
 } from "./check-result/slice-index.js";
 import { knownNumber } from "./check-result/check-result.js";
-import { conversionDefaulted, failsOnText } from "./check-result/conversion-operands.js";
+import { conversionDefaulted } from "./check-result/conversion-operands.js";
 import { Observations, scalarDepth } from "./check-result/observations.js";
 import { Contracts } from "./check-result/store-contracts.js";
 import { termAt, typeKinds, writtenOf } from "./contract/terms.js";
@@ -401,19 +401,8 @@ export function* unionReads(reads: Reads): Refused {
     const outside = { file: index.fileOf(read), span: read.span, what: UNION_READ };
     if (consumer === false) yield outside;
     // (a run-checked row whose domain may refuse a member: the warning and the check at the use, not the initializer's)
-    else if (consumer === "warn") {
-      // (a conversion without a `default:`, which its warning suggests, V30 §13)
-      const call = index.parentOf(outermost(reads, read).outer);
-      yield call?.kind === "callExpression" &&
-      call.callee.kind === "identifier" &&
-      isConversion(call.callee.name)
-        ? runChecked(
-            outside,
-            runCheckedWarning({ check: "conversion", value: read, call: call.callee.name }),
-            "creator can act",
-          )
-        : runChecked(outside, runCheckedWarning({ check: "type", value: read }));
-    }
+    else if (consumer === "warn")
+      yield runChecked(outside, runCheckedWarning({ check: "type", value: read }));
   }
 }
 
@@ -557,12 +546,13 @@ function consumed(reads: Reads, read: Expression, carried: Carried): boolean | "
     // else a kind the read holds outside the row's kinds, or text at a conversion that may fail on it)
     if (parent.kind === "callExpression" && conversionDefaulted(parent)) return true;
     const takes = operandRules(parent.kind)?.[position]?.takes ?? [];
-    const textMayFail =
+    const failsOnText =
       parent.kind === "callExpression" &&
       parent.callee.kind === "identifier" &&
-      failsOnText(parent.callee.name);
+      isConversion(parent.callee.name) &&
+      parent.callee.name !== "toString";
     const members = carried.tags ?? ["unknown"];
-    return members.some((tag) => !takes.includes(tag) || (textMayFail && tag === "string"))
+    return members.some((tag) => !takes.includes(tag) || (failsOnText && tag === "string"))
       ? "warn"
       : true;
   }
