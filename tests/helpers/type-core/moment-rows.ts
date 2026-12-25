@@ -9,7 +9,7 @@ export interface MomentRow {
   readonly claim: string;
   readonly script: string;
   readonly got: Readonly<Record<string, string>>;
-  /** What a variable or parameter of the script may ever hold, by its name. */
+  /** What a variable or parameter of the script may ever hold, or a part of it, by its path: `found.element.price`. */
   readonly ever?: Readonly<Record<string, string>>;
   /** Other files, by their names. */
   readonly files?: Readonly<Record<string, string>>;
@@ -27,7 +27,7 @@ export const ROW_HOST_VALUES: Readonly<Record<string, SerializableRuntimeValue>>
 };
 
 /** A value that a timer's block hands one variable further on each round, more rounds than the walk goes. */
-const HANDED = Array.from({ length: 26 }, (_, at) => 26 - at);
+const HANDED = Array.from({ length: 80 }, (_, at) => 80 - at);
 
 /** Where the script stops, and what a block does there (V30 §13). */
 const STOPS: readonly MomentRow[] = [
@@ -166,9 +166,9 @@ let a0: integer? = null
 ${HANDED.map((at) => `let a${at}: integer? = 1`).join("\n")}
 timer(duration: 1 ms, async: true, repeat: true, display: "hidden") {
 ${HANDED.map((at) => `  a${at} = a${at - 1}`).join("\n")}
-  show(a26)
+  show(a80)
 }
-wait 80 ms
+wait 160 ms
 exit`,
     got: { got: "not known" },
   },
@@ -397,15 +397,15 @@ const inLine = (count: number): string =>
   lines(count, (at) => `let x${at}: integer? = ${at === count - 1 ? "null" : at}`);
 const handOn = (count: number): string => lines(count - 1, (at) => `  x${at} = x${at + 1}`);
 /** So many that a round for each is more than the walk goes along with. */
-const MANY = 32;
+const MANY = 96;
 
 /**
  * The shapes in which it gives up (README): how many variables, the functions, what hands the `null` on to `x0`, and how
  * long that takes.
  */
 const GIVING_UP: readonly (readonly [string, number, string, string, number])[] = [
-  ["a chain of copies in a loop", MANY, "", `repeat 35 {\n${handOn(MANY)}\n}`, 0],
-  ...[MANY, 49].map((count): readonly [string, number, string, string, number] => [
+  ["a chain of copies in a loop", MANY, "", `repeat 99 {\n${handOn(MANY)}\n}`, 0],
+  ...[MANY, 145].map((count): readonly [string, number, string, string, number] => [
     `a ring of ${count} functions`,
     count,
     `let fuel = 0
@@ -422,10 +422,10 @@ ${lines(
   ]),
   [
     "a run of calls in no order",
-    33,
-    lines(32, (at) => `function r${at} { x${at} = x${at + 1} }`),
-    `${lines(66, (at) => `r${(at * 7919 + 13 * (at >> 2)) % 32}()`)}
-${lines(32, (at) => `r${31 - at}()`)}`,
+    97,
+    lines(96, (at) => `function r${at} { x${at} = x${at + 1} }`),
+    `${lines(198, (at) => `r${(at * 7919 + 13 * (at >> 2)) % 96}()`)}
+${lines(96, (at) => `r${95 - at}()`)}`,
     0,
   ],
   [
@@ -433,9 +433,9 @@ ${lines(32, (at) => `r${31 - at}()`)}`,
     MANY,
     `function hand {\n${handOn(MANY)}\n}`,
     `let t = timer(duration: 1 ms, async: true, repeat: true, display: "hidden") { hand() }
-wait 40 ms
+wait 110 ms
 t.stop()`,
-    40,
+    110,
   ],
 ];
 
@@ -445,7 +445,7 @@ const LIMITS: readonly MomentRow[] = [
     claim:
       "a variable that a loop still changes after the last round the walk goes along with is not known",
     script: `${inLine(MANY)}
-repeat 35 {
+repeat 99 {
 ${handOn(MANY)}
 }
 let got = x0
@@ -467,12 +467,12 @@ exit`,
   },
   {
     claim: "and a number that every property widens, one a round",
-    script: `let held = { ${names(31)
-      .map((name, at) => `${name}: ${at === 31 - 1 ? "2.5" : at}`)
+    script: `let held = { ${names(MANY)
+      .map((name, at) => `${name}: ${at === MANY - 1 ? "2.5" : at}`)
       .join(", ")} }
 let early = held
-repeat 35 {
-${names(30)
+repeat 99 {
+${names(MANY - 1)
   .map((name, at) => `  held.${name} = held.x${at + 1}`)
   .join("\n")}
 }
@@ -505,7 +505,7 @@ function hold(v) {
   k += 1
   if k > 1 { return }
   timer async hidden 1 ms { let see = v }
-  repeat 35 {
+  repeat 99 {
 ${handOn(MANY)}
   }
   v = x0
@@ -517,6 +517,26 @@ hold(1)
 exit`,
     got: { see: "not known", after: "not known" },
     ever: { v: "integer|null" },
+  },
+  {
+    claim:
+      "but a number below a part that grows is known, whatever another part once took that is not",
+    script: `global speaker vera { lines: { mild: ["Well done."] } }
+let room = { next: 1, kept: [] }
+let card = { hand: { back: vera.lines.mild.first } }
+function put(to, held) {
+  to.next = held
+  let got = to.next[0].next
+  card.next = to
+}
+repeat 3 {
+  put(room, [room])
+  card.hand.back = card
+  room.next = { back: card }
+}
+exit`,
+    got: { got: "integer|object" },
+    noPlan: "the checker covers no check at a parameter without a written type yet",
   },
 ];
 
@@ -1355,6 +1375,626 @@ function silent(p): integer? { say p, instant }
 let ended = silent(1)
 exit`,
     got: { inside: "integer|null", got: "integer|null", ended: "integer|null" },
+  },
+  {
+    claim:
+      "a value that a loop puts in one like it is known at every level, also by a loop that walks it",
+    script: `let first = null
+repeat 4 { first = { label: "card", next: first } }
+let at = first
+let seen = "none"
+while at != null {
+  seen = at.label
+  at = at.next
+}
+let word = seen
+exit`,
+    got: { word: "string" },
+    ever: { "first.next.next.next.next.label": "string" },
+  },
+  {
+    claim: "so is a list that a loop adds to a new one, which no other store puts anywhere",
+    script: `let tree = []
+repeat 20 {
+  let next = []
+  next.add(tree)
+  tree = next
+}
+exit`,
+    got: {},
+    ever: { [`tree${".element".repeat(20)}`]: "list" },
+    noPlan: "the checker does not cover an add to such a list yet",
+  },
+  {
+    claim:
+      "also where it is read from a variable that once took what is not known, which may have been a fraction",
+    script: `global speaker vera { lines: { mild: ["Well done."] } }
+let first = null
+repeat 4 { first = { size: 1, next: first } }
+let kept = first
+if gift == "x" { kept = vera.lines.mild }
+kept = first
+let size = kept.next.next.next.size
+exit`,
+    got: { size: "not known" },
+    noPlan: "the checker has no plan for a variable that takes a speaker's lines and an object",
+  },
+  {
+    claim: "and of what came from outside no part is known, however deep in it",
+    script: `let tree: object = { next: null }
+repeat 4 {
+  let extra = gift
+  if extra is object {
+    extra.back = tree
+    tree = { next: extra }
+  }
+}
+let deep = tree.next.back.next.back.next.other
+exit`,
+    got: { deep: "not known" },
+    noPlan: "the checker does not cover a copy cycle that puts a tested part ever deeper yet",
+  },
+  {
+    claim: "a body finds what stands in it untested, however deep, as it does any value (V30 §13)",
+    script: `let first = null
+repeat 4 { first = { label: "card", next: first } }
+function look {
+  if first != null and first.next != null and first.next.next != null {
+    let word = first.next.next.label
+  }
+}
+look()
+exit`,
+    got: { word: "string|unasked" },
+  },
+  {
+    claim: "a failed test for a list takes away no list that is deeper than its type",
+    script: `let all = []
+repeat 4 { all = [all] }
+if all is integer[][][] { let same = all } else { let rest = all }
+exit`,
+    got: { rest: "list" },
+  },
+  {
+    claim: "what was read of a list that a loop built stays known where the script loads it later",
+    script: `let head = { value: 1, next: { value: 1, next: null } }
+repeat 3 { head = { value: 1, next: head } }
+let got = head
+let near = got.next.next
+let deep = near.next
+let far = deep.next
+head = load("list", default: head)
+exit`,
+    got: { got: "object", near: "object", deep: "object|null", far: "object|null" },
+    noPlan: "the checker's analysis passes its work limit on such a list yet",
+  },
+  {
+    claim: "also an empty list of it that a later turn of the loop fills",
+    script: `let team = load("team", default: null)
+team = { members: [] }
+repeat 2 {
+  let held = team
+  team.members.add({ name: "Ann" })
+}
+exit`,
+    got: { held: "object" },
+    ever: { "held.members.element": "object" },
+    noPlan: "the checker does not cover an add to such a list yet",
+  },
+  {
+    claim: "and what nothing fills is not known, as its elements' type is not",
+    script: `let tree = { some: [], next: null }
+repeat 3 { tree = { some: [], next: tree } }
+for part in tree.next.next.some { let held = part }
+tree = load("tree", default: tree)
+exit`,
+    got: { held: "not known" },
+    noPlan: "the checker's analysis passes its work limit on such a list yet",
+  },
+  {
+    claim: "a read fills an empty list with its variable's elements, and with their stores",
+    script: `let grid = [[]]
+repeat 20 {
+  let row = grid
+  grid = [[row]]
+  grid = [[]]
+}
+let got = grid
+exit`,
+    got: { got: "list" },
+  },
+  {
+    claim: "what a store puts in one box of a list that grew stays known through the next box",
+    script: `let head = { value: 1, next: { value: 1, next: { value: 1, next: { value: 1, next: null } } } }
+repeat 3 { head = { value: 1, next: head } }
+head.next.next.next.value = "x"
+let got = head.next.next.next.value
+head = { value: 1, next: head }
+let after = head.next.next.next.next.value
+exit`,
+    got: { got: "string", after: "string" },
+    noPlan: "the checker takes no text in such a part",
+  },
+  {
+    claim:
+      "and a number deep in it is a `number` where a variable that takes it has a fraction (V30 §12)",
+    script: `let box = { n: 1, more: [] }
+repeat 5 { box = { n: 1, more: [box] } }
+let other = box
+let deep = other.more[0].more[0].n
+other = { n: 1, more: [{ n: 1, more: [{ n: 0.5, more: [] }] }] }
+exit`,
+    got: { deep: "number" },
+  },
+  {
+    claim: "whichever store puts the fraction there",
+    script: `let box = { n: 1, in: { n: 1, in: { n: 1, in: null } } }
+repeat 3 { box = { n: 1, in: box } }
+let early = box
+let other = { n: 2.5, in: null }
+repeat 3 { other = { n: 2.5, in: other } }
+let deep = early.in.in.n
+early = other
+exit`,
+    got: { deep: "number" },
+  },
+  {
+    claim: "also where a fraction is known to come there only after that was read",
+    script: `let box = { n: 1, in: { n: 1, in: { n: 1, in: null } } }
+let got = box.in.in.n
+let size = { n: 1 }
+let late = size.n
+repeat 3 { box = { n: late, in: box } }
+size = { n: 2.5 }
+exit`,
+    got: { got: "number" },
+  },
+  {
+    claim:
+      "also below variables of which each holds the one before, and that grow one after another",
+    script: `${lines(12, (at) => `global box${at} = { at: ${at} }`)}
+${lines(12, (at) => `timer async hidden 1 ms { box${at} = { in: box${Math.max(0, at - 1)} } }`)}
+${lines(12, (at) => `timer async hidden 1 ms { box${at} = { own: box${at}, in: box${Math.max(0, at - 1)} } }`)}
+wait 5 ms
+let first = box11.own${".in".repeat(12)}
+exit`,
+    got: { first: "object" },
+  },
+  {
+    claim: "two empty lists of one object each get what their own place ever held",
+    script: `let room = { notes: [], visits: [], before: null }
+function enter(from) {
+  return { notes: [{ of: "me" }], visits: [{ of: 1 }], before: from }
+}
+room = enter(room)
+room = { notes: [], visits: [], before: room }
+if room.before != null and room.before.before != null {
+  let back = room.before.before
+  back.visits.add({ of: 2 })
+  let visit = back.visits[0].of
+  back.notes.add({ of: "you" })
+  let note = back.notes[0].of
+}
+exit`,
+    got: { visit: "integer", note: "string" },
+  },
+  {
+    claim: "what a variable's place takes says nothing of another that the same store filled",
+    script: `let room = { size: 1, tags: [], before: { size: 1, tags: [], before: { size: 1, tags: [], before: null } } }
+let shown = room
+repeat 5 {
+  room = { size: 2, tags: [], before: room }
+  let size = room.before.before.size
+  let tags = room.before.before.tags
+  tags.add(1)
+  shown = room
+  let seen = shown.before.before.size
+  shown.before.before.size = 0.5
+  shown.before.before.tags.add("seen")
+}
+exit`,
+    got: { size: "integer", seen: "number" },
+    ever: { "tags.element": "integer" },
+  },
+  {
+    claim: "nor does a changed copy of it, also where the script keeps that in a history",
+    script: `let last = { size: 1, before: { size: 1, before: { size: 1, before: null } } }
+let pages = { of: null, back: null }
+repeat 5 {
+  last = { size: 2, before: last }
+  last.before.before.before = null
+  let shown = last
+  shown.before.before.size = "big"
+  pages = { of: shown, back: pages }
+}
+let size = last.before.before.size
+exit`,
+    got: { size: "integer" },
+    noPlan: "the checker reads no property of a part that an earlier turn made `null`",
+  },
+  {
+    claim: "a test that no value passes yet leaves nothing of its type in what a store put in",
+    script: `let card = { note: null }
+let history = { before: { before: null } }
+repeat 5 {
+  if card.note is object {
+    history = { card: card, before: history }
+    history.before.before.before = null
+  }
+  card = { note: { text: "Well done" } }
+}
+let text = history.before.before.card.note.text
+exit`,
+    got: { text: "string" },
+    noPlan: "the checker has no plan for a history of what a test let in yet",
+  },
+  {
+    claim: "each of two things that one helper made is as wide as its own place",
+    script: `function garment { return { size: 3, stains: [] } }
+function outfit { return { top: garment(), shoes: garment() } }
+function person { return { wears: outfit() } }
+let scene = { ann: person(), bob: person() }
+let spots = scene.ann.wears.shoes.stains.length + scene.bob.wears.shoes.stains.length
+let size = scene.ann.wears.shoes.size
+scene.bob.wears.shoes.size = 4.5
+scene.bob.wears.shoes.stains.add("mud")
+scene.ann.wears.shoes.stains.add("wine")
+exit`,
+    got: { size: "integer" },
+  },
+  {
+    claim:
+      "where the walk has one name for a part of both, what only the other took is not known, and never too wide",
+    script: `let bike = { laps: 3, pace: 1, tags: [], wins: [] }
+let garage = { bike: bike }
+let team = { garage: garage }
+let race = { red: team, blue: team }
+let laps = race.red.garage.bike.laps
+let pace = race.blue.garage.bike.pace
+let tags = race.red.garage.bike.tags
+let wins = race.red.garage.bike.wins
+race = {
+  red: { garage: { bike: { laps: 2, pace: 1.5, tags: ["new"], wins: [{ at: "May", by: null }] } } },
+  blue: { garage: { bike: { laps: 2.5, pace: 1, tags: [2], wins: [{ at: 5, by: gift, of: 1 }] } } }
+}
+exit`,
+    got: { laps: "integer or not known", pace: "integer or not known" },
+    ever: {
+      "tags.element": "string or not known",
+      "wins.element": "object",
+      "wins.element.at": "string or not known",
+      "wins.element.by": "null or not known",
+      "wins.element.of": "not known",
+    },
+  },
+  {
+    claim: "nor is what only the other took in a tree that a loop built",
+    script: `let near = { n: 1, next: null }
+repeat 3 { near = { n: 1, next: near } }
+let far = { n: 2.5, next: null }
+repeat 3 { far = { n: 2.5, next: far } }
+let bike = { log: { n: 1, next: { n: 1, next: { n: 1, next: null } } } }
+let garage = { bike: bike }
+let team = { garage: garage }
+let race = { red: team, blue: team }
+let red = race.red.garage.bike.log
+let blue = race.blue.garage.bike.log
+race = { red: { garage: { bike: { log: near } } }, blue: { garage: { bike: { log: far } } } }
+exit`,
+    got: { red: "object", blue: "object" },
+    ever: { "red.next.next.n": "integer or not known" },
+  },
+  {
+    claim: "nor is what a later line gives the variable that only the other came from",
+    script: `let small = { size: 1, tags: [] }
+let large = { size: 1, tags: [] }
+let near = { bag: small }
+let far = { bag: large }
+let bike = { log: { bag: { size: 1, tags: [] } } }
+let garage = { bike: bike }
+let team = { garage: garage }
+let race = { red: team, blue: team }
+let red = race.red.garage.bike.log
+let blue = race.blue.garage.bike.log
+race = { red: { garage: { bike: { log: near } } }, blue: { garage: { bike: { log: far } } } }
+near = { bag: { size: 2.5, tags: ["new"] } }
+far = { bag: { size: 1, tags: [2] } }
+exit`,
+    got: { red: "object", blue: "object" },
+    ever: {
+      "blue.bag.size": "integer or not known",
+      "red.bag.tags.element": "string or not known",
+      "blue.bag.tags.element": "integer or not known",
+    },
+  },
+  {
+    claim: "nor does what was read of one part come back to it as what the other took",
+    script: `let bike = { laps: 3, pace: 1 }
+let garage = { bike: bike }
+let team = { garage: garage }
+let race = { red: team, blue: team }
+let laps = race.red.garage.bike.laps
+let pace = race.blue.garage.bike.pace
+race = {
+  red: { garage: { bike: { laps: 2, pace: 1.5 } } },
+  blue: { garage: { bike: { laps: 2.5, pace: 1 } } }
+}
+race.red.garage.bike.laps = laps
+race.blue.garage.bike.pace = pace
+exit`,
+    got: { laps: "integer or not known", pace: "integer or not known" },
+  },
+  {
+    claim:
+      "what a literal gives one of two equal trees stays that one's where a loop builds with both",
+    script: `let route = { cost: null, back: null }
+repeat 3 { route = { cost: null, back: route } }
+let trip = { north: route, south: route }
+if gift == "from outside" {
+  trip = {
+    north: { cost: 2, back: { cost: 2, back: null } },
+    south: { cost: 2, back: { cost: 2, back: null } }
+  }
+}
+let page = { trip: trip, prev: null }
+repeat 3 {
+  page = { trip: trip, prev: page }
+  if gift == 4 {
+    trip = {
+      north: { cost: 2.5, back: { cost: 2.5, back: null } },
+      south: { cost: 2, back: { cost: 2, back: null } }
+    }
+  }
+}
+let north = page.prev.trip.north
+let south = page.prev.trip.south
+exit`,
+    got: { north: "object", south: "object" },
+    ever: { "north.back.cost": "number|null", "south.back.cost": "integer|null" },
+  },
+  {
+    claim: "what a list written in place makes of a part stays out of every other list",
+    script: `let bag = { size: 1, tags: [] }
+let one = [bag, { size: 1, tags: ["new"] }]
+let two = [bag, { size: 2.5, tags: [5] }]
+let red = one[0]
+let blue = two[0]
+exit`,
+    got: { red: "object", blue: "object" },
+    ever: {
+      "red.size": "integer",
+      "red.tags.element": "string",
+      "blue.size": "number",
+      "blue.tags.element": "integer",
+    },
+  },
+  {
+    claim: "an empty list that two variables held gets the elements of both",
+    script: `let bag = { tags: [] }
+let first = { bag: bag }
+let second = { from: first }
+let got = second.from.bag
+first = { bag: { tags: ["old"] } }
+second = { from: { bag: { tags: [5, "new"] } } }
+exit`,
+    got: { got: "object" },
+    ever: { "got.tags.element": "integer|string" },
+    noPlan: "the checker refuses a list of two kinds",
+  },
+  {
+    claim: "what a script adds to a copy of a tree that a loop built stays out of the tree",
+    script: `let tree = { all: [] }
+repeat 3 {
+  let all = [tree]
+  tree = { all: all }
+}
+let copy = tree
+copy.all.add("leaf")
+let top = { of: copy, up: null }
+repeat 3 { top = { of: copy, up: top } }
+let deep = tree.all[0].all
+exit`,
+    got: { deep: "list" },
+    ever: { "deep.element": "object", "top.of.all.element": "string|object" },
+    noPlan: "the checker does not cover an add to such a list yet",
+  },
+  {
+    claim: "what a literal wrote keeps the steps that made it where a loop builds with it",
+    script: `let card = { next: { rows: [] } }
+let made = { rows: [] }
+let all = [card]
+repeat 3 {
+  if all is string[][] { made = { next: made, rows: all } }
+  if made.next is object { card = made.next }
+}
+let first = all[0]
+exit`,
+    got: { first: "object" },
+    ever: { "first.next.rows.element.element": "nothing" },
+    noPlan: "the checker does not cover such a copy cycle yet",
+  },
+  {
+    claim: "and what a test let in deep in a tree is still the loop's that built the tree",
+    script: `let turn = 0
+let card = {}
+function join(some, owner) {
+  let held = some
+  some.owner = owner
+  return some
+}
+repeat 3 {
+  if turn == 1 and card.owner {
+    if card.owner.owner {
+      if card.owner.owner.owner != null { say "deep" }
+    }
+  }
+  if gift != 4 { card = join(card, card) }
+  turn = 1
+}
+exit`,
+    got: { held: "object" },
+    ever: { "held.owner.owner.owner.owner": "object|null" },
+  },
+  {
+    claim: "a test for a kind alone leaves what stands below as it was",
+    script: `let tree = { all: [] }
+let none = []
+function grow {
+  if tree.all is list { tree.all.addAll(none) }
+  tree = { all: [tree] }
+}
+grow()
+exit`,
+    got: { tree: "object" },
+    ever: { "tree.all.element": "object", "tree.all.element.all.element": "nothing" },
+    noPlan: "the checker does not cover an add to such a list yet",
+  },
+  {
+    claim:
+      "what a test says of the lists in a list is said of them alone where a loop puts it in another",
+    script: `let rows = []
+repeat 3 {
+  if rows is string[][] { rows = [rows] }
+}
+let got = rows
+exit`,
+    got: { got: "list" },
+    ever: { "got.element.element.element": "string" },
+  },
+  {
+    claim: "in two variables they are apart",
+    script: `let bike = { laps: 3, pace: 1 }
+let garage = { bike: bike }
+let team = { garage: garage }
+let red = team
+let blue = team
+let laps = red.garage.bike.laps
+let pace = blue.garage.bike.pace
+red = { garage: { bike: { laps: 2, pace: 1.5 } } }
+blue = { garage: { bike: { laps: 2.5, pace: 1 } } }
+exit`,
+    got: { laps: "integer", pace: "integer" },
+  },
+  {
+    claim:
+      "a number in what a store put in is not known where its place once took what is not, and known in the like part beside it",
+    script: `let bike = { laps: 3 }
+let garage = { bike: bike }
+let race = { red: garage, blue: garage }
+let red = race.red.bike.laps
+let blue = race.blue.bike.laps
+if race.blue.bike.laps is number { let tested = race.blue.bike.laps }
+race.blue.bike.laps = load("laps", default: race.blue.bike.laps)
+exit`,
+    got: { red: "integer", blue: "not known", tested: "number" },
+  },
+  {
+    claim: "a test starts from what its variable holds, as wide as the place ever is",
+    script: `let box = { size: 1 }
+let other = 1
+if box.size is integer { let whole = box.size } else { other = box.size }
+box.size = 2.5
+let gold = 5
+if gold is number { let twice = gold * 2 }
+gold = load("gold", default: gold)
+exit`,
+    got: { whole: "integer", twice: "number" },
+    ever: { other: "number" },
+  },
+  {
+    claim: "and leaves it so, for a list that the script fills after it",
+    script: `let bag = { size: 1, more: [] }
+if bag.size is integer { let size = bag.size }
+bag.more.add("rope")
+let first = bag.more[0]
+bag = { size: 1, more: [5] }
+exit`,
+    got: { first: "string" },
+    noPlan: "the checker takes no element of such a list yet",
+  },
+  {
+    claim: "and an empty list of which it shows the elements has those from then on",
+    script: `let card = { count: 1, names: [] }
+if card.names is string[] { let same = card.names }
+let names = card.names
+card = load("card", default: card)
+exit`,
+    got: { names: "list" },
+    ever: { "names.element": "string" },
+  },
+  {
+    claim: "a part of a variable is as wide as the variable that it came from",
+    script: `let lamp = { tags: [], price: 1 }
+let shelf = { holds: lamp }
+let room = { has: shelf }
+shelf = { holds: { tags: ["old"], price: 2.5 } }
+room = { has: { holds: { tags: [], price: 3 } } }
+let tags = room.has.holds.tags
+let price = room.has.holds.price
+exit`,
+    got: { price: "number" },
+    ever: { "tags.element": "string" },
+  },
+  {
+    claim:
+      "what a literal writes and a loop then puts in stays apart from what the loop itself wrote",
+    script: `let room = { size: 2, from: { from: { size: null } } }
+repeat 2 { room.from = { size: room.size, from: room.from } }
+repeat 2 { room.from = { from: room.from } }
+let size = room.from.from.from.size
+exit`,
+    got: { size: "integer" },
+  },
+  {
+    claim: "an element that a change came to before there was one is of its place's type (V30 §12)",
+    script: `let bag = { items: [] }
+if bag.items.length > 0 { bag.items[0].last = "cut" }
+let held = bag
+bag.items.add({ uses: 1, last: "worn" })
+let inn = { rooms: [] }
+if inn.rooms.length > 0 { inn.rooms[0].things.add("lamp") }
+let plan = inn
+inn.rooms.add({ things: ["mat"] })
+exit`,
+    got: { held: "object", plan: "object" },
+    ever: {
+      "held.items.element": "object",
+      "held.items.element.uses": "integer",
+      "held.items.element.last": "string",
+      "plan.rooms.element": "object",
+      "plan.rooms.element.things.element": "string",
+    },
+    noPlan: "the checker does not cover an add to such a list yet",
+  },
+  {
+    claim:
+      "and what the script puts in one tree stays out of the next one that the same helper builds",
+    script: `function grow(n: integer) {
+  let kids = []
+  if n > 0 { kids.add(grow(n - 1)) }
+  return { label: "x", kids: kids }
+}
+let tree = grow(3)
+tree.kids[0].kids.clear()
+tree.kids[0].kids.add({ label: 7, kids: [] })
+let apart = grow(3).kids[0].label
+exit`,
+    got: { apart: "string" },
+    noPlan: "the checker refuses types that nest so deep",
+  },
+  {
+    claim: "as does what stands in a part that two stores fill, of what one of them alone puts in",
+    script: `let left = { n: 1, in: { n: 1, in: { n: 1, in: { n: 1, in: null } } } }
+repeat 4 { left = { n: 1, in: left } }
+let got = left.in.in.in.n
+let right = { n: 2.5, in: null }
+repeat 4 { right = { n: 2.5, in: right } }
+let both = left
+if gift == "tea" { both = right }
+let pile = null
+repeat 3 { pile = { top: both, rest: pile } }
+exit`,
+    got: { got: "integer" },
   },
   {
     claim: "`otherwise` gives its right side only where its left is null",

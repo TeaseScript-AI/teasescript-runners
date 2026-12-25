@@ -135,9 +135,15 @@ export interface Audit {
   readonly compared: Readonly<Record<Rule, number>>;
 }
 
-/** Whether every value of `value` is one of `among`, as a read of either gives it (`Values`). */
-function within(values: Values, value: Value, among: Value): boolean {
+/**
+ * Whether every value of `value` is one of `among`, as a read of either gives it (`Values`). A tree that the script builds
+ * of its own result has no last level: a pair that is being compared above holds here too (`met`).
+ */
+function within(values: Values, value: Value, among: Value, met = new Set<string>()): boolean {
   if (value === among || value === values.nothing) return true;
+  const pair = `${value.id}.${among.id}`;
+  if (met.has(pair)) return true;
+  met.add(pair);
   if (((among.marks & UNKNOWN) | (value.marks & UNMET)) !== 0) return true;
   if ((among.marks & UNMET) !== 0) return false;
   // (data from outside decides no kind, as little as what is not known)
@@ -145,18 +151,18 @@ function within(values: Values, value: Value, among: Value): boolean {
   if (!open && ((value.marks & (OUTSIDE | UNKNOWN)) !== 0 || (value.kinds & ~among.kinds) !== 0))
     return false;
   if ((value.kinds & COLLECTIONS) !== 0)
-    if (!within(values, values.element(value), values.element(among))) return false;
+    if (!within(values, values.element(value), values.element(among), met)) return false;
   // (a property that neither names is not known of an open object, and of another it is not there)
   const closed = !open && (among.marks & PARTIAL) === 0 && (among.kinds & ~(OBJECT | NULL)) === 0;
   if (closed && (value.marks & PARTIAL) !== 0) return false;
   for (const parts of [value.parts, among.parts])
     for (const [name] of values.trees.entries(parts))
-      if (!within(values, values.part(value, name), values.part(among, name))) return false;
+      if (!within(values, values.part(value, name), values.part(among, name), met)) return false;
   // (a list whose places are known apart)
   if ((value.kinds & LIST) === 0 || !values.placed(among, 0)) return true;
   if (value.length !== among.length) return false;
   for (const [at] of values.trees.entries(among.cells))
-    if (!within(values, values.cell(value, at), values.cell(among, at))) return false;
+    if (!within(values, values.cell(value, at), values.cell(among, at), met)) return false;
   return true;
 }
 

@@ -399,6 +399,12 @@ const SITES = [
     ["import(audited)"],
   ],
   [
+    "tests/helpers/type-core/moment-patience.ts",
+    false,
+    "the built src/type-inference/core/moments/walk.js, with a count added",
+    ["import(counted)"],
+  ],
+  [
     "tests/helpers/type-core/rewording/rewording.ts",
     false,
     "src/, for the texts its types name",

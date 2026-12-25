@@ -1,4 +1,4 @@
-import { Pairs } from "./pairs.js";
+import { type PairMemory, Pairs } from "./pairs.js";
 
 /*
  * Maps from whole numbers to values, never changed once made: a binary radix tree on the keys' low bits, one object per
@@ -29,10 +29,16 @@ type Side<V extends Held> = (tree: Tree<V>) => Tree<V> | null;
 export interface Merge<V extends Held> {
   readonly left: Side<V>;
   readonly right: Side<V>;
-  readonly both: (left: V, right: V) => V | null;
+  readonly both: (left: V, right: V, key: number) => V | null;
   /** What a map gives with itself. */
   readonly same: Side<V>;
-  readonly known: Pairs<Tree<V> | null>;
+  readonly known: PairMemory<Tree<V> | null>;
+}
+
+/** What is known of maps or of values, by their numbers. */
+export interface Memory<T> {
+  get(id: number): T | undefined;
+  set(id: number, made: T): void;
 }
 
 const LEAF = 32;
@@ -92,7 +98,7 @@ export class Trees<V extends Held> {
   public each(
     tree: Tree<V> | null,
     change: (value: V) => V | null,
-    known: Map<number, Tree<V> | null>,
+    known: Memory<Tree<V> | null>,
   ): Tree<V> | null {
     if (tree === null) return null;
     let made = known.get(tree.id);
@@ -127,7 +133,7 @@ export class Trees<V extends Held> {
     if (((left.key ^ right.key) & below(bit)) !== 0)
       return this.#apart(by.left(left), by.right(right));
     if (bit === LEAF) {
-      const value = by.both(left.value!, right.value!);
+      const value = by.both(left.value!, right.value!, left.key);
       if (value === left.value) return left;
       if (value === right.value) return right;
       return value === null ? null : this.#leaf(left.key, value);

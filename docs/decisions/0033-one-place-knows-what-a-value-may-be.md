@@ -56,6 +56,8 @@ wide as its place ever is, also before the store that widens it (V30 §12).
 
 It does not answer:
 
+- **which moment** a part comes from, below a part that a script builds again and again of its own result: one answer
+  holds there for every moment. And the elements of an empty list are as wide as each place that the list stands at;
 - **which store or call** brought a kind, so it can word no message that names one;
 - **what one call brings.** Today every call enters the one body, so a function's parameter holds what all its calls
   give (#2768; "Next", below). But each call and each entry into a file keeps its own variables: what one of them did to
