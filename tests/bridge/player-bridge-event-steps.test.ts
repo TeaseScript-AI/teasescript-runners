@@ -903,6 +903,34 @@ const BATCHES: Readonly<Record<string, Batch>> = {
     events: ["say:A", "actionCompleted"],
     ends: "statement@5",
   },
+  // The question a lock's default asks has the block the lock held back due over it: the page offers no question the
+  // engine would refuse an answer to, but the block's own stop first (#8580).
+  "R3c, a question with a held-back block queued": {
+    files: main(
+      "timer async 1 ms {",
+      '  say "A", instant',
+      "}",
+      'let text = decryptText("bG9jaw==", password: "p", default: askText("Which?"))',
+      "say text, instant",
+      "exit",
+    ),
+    from: 2,
+    reach: async (at) => {
+      const session = await debugStart(at);
+      await send(at, session, "debugRun", null);
+      await send(at, session, "debugStep", null);
+      await observe(at, session, 9);
+      const { actionId } = latest(at, session).state.foregroundAction!;
+      await send(at, session, "answerLock", {
+        actionId,
+        answer: { kind: "notOpened" },
+        held: null,
+      });
+      return session;
+    },
+    events: ["say:A"],
+    ends: "waiting",
+  },
 };
 
 for (const [name, batch] of Object.entries(BATCHES))

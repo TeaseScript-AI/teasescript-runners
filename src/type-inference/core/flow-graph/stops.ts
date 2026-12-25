@@ -171,6 +171,11 @@ function ownStop(node: FlowNode): Stop {
   return null;
 }
 
+/** A step no block interrupts: one due meanwhile begins once the step's result is taken (`takersOfHeldResults`). */
+function holdsBlocks(expression: Expression): boolean {
+  return isTakePhotoCall(expression) || isFileStoreCall(expression) || isLockCall(expression);
+}
+
 /**
  * Every node where a block may run, with why. One that an expression made due begins only once what the expression is a
  * part of is done, after its store, its choice or its way into a callee (`blockStartAfter`). Which values on the way
@@ -185,7 +190,8 @@ export function stopsOf(
     const stop = ownStop(node);
     if (stop === null) continue;
     stops.set(node, stop);
-    if (stop === "due" && node.kind === "expression") pending.push(node);
+    if (node.kind !== "expression" || node.expression === undefined) continue;
+    if (stop === "due" || holdsBlocks(node.expression)) pending.push(node);
   }
   const entering = new Set(flow.sites.map(({ callIn }) => callIn));
   const met = new Set<FlowNode>();

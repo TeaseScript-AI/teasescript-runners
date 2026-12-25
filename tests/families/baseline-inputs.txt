@@ -100,6 +100,7 @@ src/plan/dataflow.ts
 src/plan/effect-facts.ts
 src/plan/expression-children.ts
 src/plan/freeze.ts
+src/plan/held-results.ts
 src/plan/instruction-expressions.ts
 src/plan/instruction-stream-analyses.ts
 src/plan/instruction-stream-analyses/execution-regions.ts

@@ -185,6 +185,8 @@ export interface GeneratedBuild<Library> {
   readonly rows: ResumeRows;
   /** The slot of the play's handle by each place of `rows.unstored`. */
   readonly unstoredHandles: ReadonlyMap<ResumePlace, number>;
+  /** The unit rows' places before an instruction of `rows.untaken`. */
+  readonly untakenUnits: ReadonlySet<number>;
   /**
    * The variables each block shares, by its handler's plan function ID: one per name of its `startTimer`'s,
    * `showPermanentButton`'s or `playMedia`'s `captures`, in that order, each its creator's (`sharedBy`); every block of
@@ -450,6 +452,11 @@ export function loadBuild<Library>(
     calls,
     rows,
     unstoredHandles,
+    untakenUnits: new Set(
+      (debug?.units ?? []).flatMap(({ instruction, place }) =>
+        rows.untaken.has(instruction) ? place : [],
+      ),
+    ),
     captured,
     regionSlots: slotsOf,
   };

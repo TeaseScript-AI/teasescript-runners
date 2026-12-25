@@ -210,7 +210,10 @@ boundary `Q = 2(i + 1)` is `if (rt.due(Q)) { SAVE(Q); return rt.YIELD; }` and `c
 `while`'s head too, which then dispatch. Where the statement binds or assigns the handle of the timer it starts, the
 boundary stands after that store instead, past the clears of the timer's operands, so the timer's block reads the new
 timer by its name, field or element (#7873). The store of a play with blocks has a boundary too (#8388); a play of
-video keeps its own before it, for the video it replaced. After an author call, a value return or a computed file `call` or `goto` there
+video keeps its own before it, for the video it replaced. A photo's, a file conversion's or a lock's result is handed
+to the instruction that takes it before a block that became due meanwhile starts (`takersOfHeldResults`,
+`src/plan/held-results.ts`, #8580): the step's own boundary is then `rt.releaseHandoff(Q);` alone, without a case, and
+the taker has the boundary. After an author call, a value return or a computed file `call` or `goto` there
 is no boundary, only the instruction's own code: where the driver runs the queue after the transition, the block starts
 above the destination it installs, before the next instruction there (the callee's entry, the caller's completed call,
 the file's root); a running block delays it, and a `goto` that leaves the file entry drops

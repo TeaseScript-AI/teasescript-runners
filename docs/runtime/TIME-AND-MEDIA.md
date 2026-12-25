@@ -368,7 +368,8 @@ accepted only when the trusted host's `ActionCompletionOptions.capturedMedia.hol
 so a well-formed string from anywhere else never becomes a captured photo; the engine does not inspect the reference's
 private spelling. An unavailable camera yields `null` and one `TSW015` developer warning, and the script continues.
 A settled capture is retained as `lastSettlement`, so a repeated completion replays as `alreadySettled`. Captures are
-not interrupted: a due timer expiry block runs once the capture settles. They emit no transcript.
+not interrupted: a due block runs once the capture settles and
+[its result is taken](../specifications/accepted-syntaxes-v30.md#expiry-blocks). They emit no transcript.
 
 ## Camera view
 

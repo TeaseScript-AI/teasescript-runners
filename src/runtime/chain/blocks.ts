@@ -58,15 +58,16 @@ export function nextBlock(
 
 /**
  * Whether `queued`, which may start now (`nextBlock`), starts at the resume place `place` of the top frame `frame`:
- * not where it is of a play whose handle that frame has still to store. Such a one, due while another block ran over
- * the play's wait, starts at the boundary after the store (V30, Cues; #8388).
+ * not where it is of a play whose handle that frame has still to store (V30, Cues; #8388), nor at a unit row before the
+ * result of a step that held it back is taken (V30, Expiry blocks; #8580). It starts at the boundary after.
  */
 export function blockStartsAt(
-  build: Pick<GeneratedBuild<unknown>, "unstoredHandles">,
+  build: Pick<GeneratedBuild<unknown>, "unstoredHandles" | "untakenUnits">,
   queued: Queued,
   frame: ChainFrame,
   place: number = frame.place,
 ): boolean {
+  if (build.untakenUnits.has(place)) return false;
   const slot = heldAt(build.unstoredHandles, place);
   if (slot === undefined || !("mediaId" in queued)) return true;
   const handle = frame.slots[slot];

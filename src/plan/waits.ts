@@ -1,5 +1,6 @@
 import { DURATION_UNIT_MILLISECONDS, wholeDuration } from "../duration.js";
 import { expressionPlanChildren } from "./expression-children.js";
+import { takersOfHeldResults } from "./held-results.js";
 import { instructionExpressions } from "./instruction-expressions.js";
 import type {
   DurationUnitPlan,
@@ -18,11 +19,16 @@ export interface PlanWaits {
   waitsAt(index: number): boolean;
   /**
    * The instruction at `index` may make a block of this plan due while the script runs (`blocksItMayStart`), so that the
-   * block starts without a wait, where `blockStartAfter` puts it. Sound, not exact: every block counts, also one that
-   * cannot wait. A waiting instruction's catch-up is not marked (`waitsAt`), so `false` does not mean that no block can
-   * start there.
+   * block starts without a wait, where `blockStartAfter` puts it; or it takes the result of a step that held due blocks
+   * back (`takerOfHeldResult`). Sound, not exact: every block counts. A waiting instruction's catch-up is not marked
+   * (`waitsAt`), so `false` does not mean that no block can start there.
    */
   mayStartBlockWithoutWaitingAt(index: number): boolean;
+  /**
+   * The instruction after which the blocks start that the step at `index` held back (`takersOfHeldResults`); `null`
+   * where they start right after the step, for any other instruction, and in a plan without blocks.
+   */
+  takerOfHeldResult(index: number): number | null;
 }
 
 /** What of an instruction decides whether it waits by itself: its kind, and a `say`'s pacing. */
@@ -238,6 +244,10 @@ export function planWaits(plan: InstructionPlan): PlanWaits {
   const hasTimerOrMediaBlock = plan.functions.some(
     (definition) => definition.handler === "timer" || definition.handler === "media",
   );
+  const takers = plan.functions.some((definition) => definition.handler !== null)
+    ? takersOfHeldResults(instructions)
+    : new Map<number, number>();
+  const taking = new Set(takers.values());
   /** `mayStartBlockWithoutWaitingAt` by instruction, worked out once: 0 not yet, 1 no, 2 yes. */
   const startsBlock = new Uint8Array(instructions.length);
   const startsBlockOf = (
@@ -245,6 +255,7 @@ export function planWaits(plan: InstructionPlan): PlanWaits {
     { ownBlock, timerOrMediaBlocks }: ReturnType<typeof blocksItMayStart>,
   ): boolean => {
     const starts =
+      taking.has(index) ||
       (ownBlock !== null && functionIds.has(ownBlock)) ||
       (timerOrMediaBlocks && hasTimerOrMediaBlock);
     startsBlock[index] = starts ? 2 : 1;
@@ -261,6 +272,9 @@ export function planWaits(plan: InstructionPlan): PlanWaits {
       if (instruction === undefined) return false;
       const known = startsBlock[index]!;
       return known === 0 ? startsBlockOf(index, blocksItMayStart(instruction)) : known === 2;
+    },
+    takerOfHeldResult(index: number): number | null {
+      return takers.get(index) ?? null;
     },
   });
 }

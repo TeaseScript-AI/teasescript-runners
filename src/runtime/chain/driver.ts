@@ -163,6 +163,7 @@ export interface DrivenSession {
     | "awaits"
     | "reentries"
     | "unstoredHandles"
+    | "untakenUnits"
   >;
   readonly files: readonly Region[];
   readonly functions: Readonly<Record<number, Region>>;
@@ -388,10 +389,12 @@ export function drive(session: DrivenSession): void {
     if (transfer !== null && result !== GOTO)
       throw new Error(`A region at place ${frame.place} transferred without returning rt.GOTO.`);
     if (stopped) {
-      // Nothing can start a block between a boundary's `rt.due` and the mark after it, so a stop is taken running.
+      // Nothing can start a block between a boundary's `rt.due` and the mark after it, so a stop is taken running, with
+      // a block due only where it starts later (`blockStartsAt`).
+      const due = session.execution.nextBlock(state.snapshot);
       if (
         state.snapshot.status !== "running" ||
-        session.execution.nextBlock(state.snapshot) !== null
+        (due !== null && blockStartsAt(session.build, due, frame))
       )
         throw new Error(
           `A region stopped at place ${frame.place} with the session ${state.snapshot.status}, or where a block may start.`,

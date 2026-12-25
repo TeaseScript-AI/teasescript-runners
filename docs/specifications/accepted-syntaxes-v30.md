@@ -4898,6 +4898,10 @@ the block runs, so there are never two active story paths:
 A `goto` from the block, also from a function that the block calls, discards the interrupted action and instruction
 in the same way.
 
+A step that no block interrupts (a photo, a file's conversion or store, a lock's work) first hands its result to the
+instruction that asked for it, and only then does a due block run: in `photo = takePhoto()` the block sees the photo, and
+a `goto` out of it does not lose it.
+
 While a block runs, what the main path waits on stands still, and after a normal return it continues with the time it
 had left: a `wait`, a blocking timer and its visible countdown, a message's reading time, and the timeout of
 `showButton` or `askForm`. The elapsed time a `showButton` returns leaves out the time the block ran. Asynchronous

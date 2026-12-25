@@ -157,7 +157,7 @@ export interface EventStopView {
 export function generatedEventStop(
   state: GeneratedState,
   chain: readonly ChainFrame[],
-  build: Pick<GeneratedBuild<unknown>, "plan" | "events" | "unstoredHandles">,
+  build: Pick<GeneratedBuild<unknown>, "plan" | "events" | "unstoredHandles" | "untakenUnits">,
   execution: Pick<CatchUpExecution<GeneratedState>, "nextBlock">,
 ): EventStopView | null {
   const place = chain.at(-1)?.place;

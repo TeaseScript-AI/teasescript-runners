@@ -319,6 +319,11 @@ export function releaseHandoffCode(place: ResumePlace): string[] {
   return yieldIf(`rt.releaseHandoff(${at})`, at);
 }
 
+/** The same release where a block due starts after a later instruction (`PlanWaits.takerOfHeldResult`). */
+export function releaseWithoutBoundaryCode(place: ResumePlace): string {
+  return `rt.releaseHandoff(${String(place)});`;
+}
+
 function yieldIf(condition: string, at: string): string[] {
   return [
     `if (${condition}) {`,

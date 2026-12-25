@@ -496,6 +496,8 @@ test("the analysis gives every instruction kind its row's class", () => {
       (definition) => definition.handler === "timer" || definition.handler === "media",
     );
     assert.ok(blocks, JSON.stringify(files));
+    // What takes a held step's result makes no block due: the block that waited for it starts after it.
+    const takers = new Set(plan.instructions.map((_, index) => waits.takerOfHeldResult(index)));
     plan.instructions.forEach((instruction, index) => {
       seen.add(instruction.kind);
       const row: { readonly query: InstructionClass } = INSTRUCTION_ROWS[instruction.kind];
@@ -517,7 +519,7 @@ test("the analysis gives every instruction kind its row's class", () => {
                 : false;
       assert.equal(
         waits.mayStartBlockWithoutWaitingAt(index),
-        expected,
+        expected || takers.has(index),
         `${instruction.kind} at ${index}: ${row.query}`,
       );
       if (row.query.startsWith("waits")) assert.equal(waits.waitsAt(index), true, instruction.kind);

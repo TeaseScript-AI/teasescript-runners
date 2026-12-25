@@ -93,6 +93,11 @@ export interface ResumeRows {
    * temporary that holds the handle until then: no block of that play starts there (V30, Cues; #8388).
    */
   readonly unstored: ReadonlyMap<ResumePlace, number>;
+  /**
+   * The instructions after a step that held due blocks back, up to the one that takes its result: before none of them
+   * may such a block start (`PlanWaits.takerOfHeldResult`).
+   */
+  readonly untaken: ReadonlySet<number>;
 }
 
 /** The resume places of a plan with their roles, places ascending: the one enumeration of where a frame is saved. */
@@ -121,9 +126,11 @@ export function resumePlaces(
       add(beforePlace(index), own.call);
       add(beforePlace(index + 1), "completedCall");
     }
-    if (own.releases) add(beforePlace(index + 1), "boundary");
-    if (own.handoff && consumerReleases(plan.instructions[index + 1]))
-      add(beforePlace(index + 2), "boundary");
+    if (waits.takerOfHeldResult(index) === null) {
+      if (own.releases) add(beforePlace(index + 1), "boundary");
+      if (own.handoff && consumerReleases(plan.instructions[index + 1]))
+        add(beforePlace(index + 2), "boundary");
+    }
     if (instruction.kind === "exit" && rootRegion[index] === true) add(beforePlace(index), "exit");
     const start = blockStartAfter(plan.instructions, index, waits);
     if (start === "boundary") add(beforePlace(index + 1), "boundary");
@@ -145,7 +152,13 @@ export function resumeRows(plan: InstructionPlan, waits: PlanWaits): ResumeRows 
     );
   }
   const unstored = new Map<ResumePlace, number>();
+  const untaken = new Set<number>();
+  // Up to where `untaken` is filled: the steps of one choice end at one instruction.
+  let filled = 0;
   plan.instructions.forEach((instruction, index) => {
+    const taker = waits.takerOfHeldResult(index);
+    if (taker !== null)
+      for (filled = Math.max(filled, index + 1); filled <= taker; filled += 1) untaken.add(filled);
     if (instruction.kind !== "playMedia" || instruction.destinationTemporary === null) return;
     const store = storeOfPlay(plan.instructions, index);
     if (store === null) return;
@@ -153,7 +166,7 @@ export function resumeRows(plan: InstructionPlan, waits: PlanWaits): ResumeRows 
       for (const place of [startedPlace(at), beforePlace(at + 1)])
         if (places.has(place)) unstored.set(place, instruction.destinationTemporary);
   });
-  return { places, unstored };
+  return { places, unstored, untaken };
 }
 
 /**

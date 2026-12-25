@@ -470,7 +470,7 @@ export type RuntimeLockOutcome =
 
 /**
  * In its `work` phase the Playroom locks or opens with what it has, without the player; nothing interrupts it, so a due block
- * runs once it settles. In its `ask` phase the Playroom's dialog asks the player first, like an interaction: a due block
+ * runs once its result is taken. In its `ask` phase the Playroom's dialog asks the player first, like an interaction: a due block
  * interrupts it, and it is presented again afterwards. Each answer is handed off to the instruction, which runs again,
  * either to give the result or to wait in the next phase, so its continuation is itself.
  */

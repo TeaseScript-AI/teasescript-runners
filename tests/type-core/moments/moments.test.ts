@@ -116,6 +116,7 @@ const COMPARES_NOTHING: ReadonlySet<string> = new Set([
   "blocks-due-before-the-statement-is-done",
   "popup-value",
   "take-photo",
+  "held-results",
   "lock-password-field",
   "file-store-hash",
   "dead-suffix",

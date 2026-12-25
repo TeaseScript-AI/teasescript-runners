@@ -40,6 +40,7 @@ import { functionRanges, type RegionRange, rootRanges } from "./structure-depth.
 import {
   awaitCode,
   releaseHandoffCode,
+  releaseWithoutBoundaryCode,
   booleanCheck,
   type ConstantPool,
   copyCode,
@@ -850,8 +851,7 @@ function rootCode(
             : visitCode(generation, RUN_VISIT, index)),
           ...instructionCode(generation, instructions[index]!, index, depth),
         ];
-        if (boundary !== undefined)
-          return [...code, ...releaseHandoffCode(boundary), ...resumeCase(generation, boundary)];
+        if (boundary !== undefined) return [...code, ...released(generation, index - 1, boundary)];
         // In the debug form an event hold stands before the boundary's due question (`eventEdges`).
         if (due === null) return code;
         const held = heldAt(generation, generation.events?.boundaries.get(index));
@@ -1362,9 +1362,18 @@ function reentryCode(
     taken,
     ...resultWrite(generation, instruction.destinationTemporary, index),
     ...resultWrite(generation, instruction.defaultTemporary, index),
-    ...releaseHandoffCode(boundary),
-    ...resumeCase(generation, boundary),
+    ...released(generation, index, boundary),
   ];
+}
+
+/**
+ * The release at `boundary` of what instruction `step` handed off: a boundary, or the release alone where the blocks
+ * the step held back start after a later instruction (`PlanWaits.takerOfHeldResult`).
+ */
+function released(generation: Generation, step: number, boundary: ResumePlace): string[] {
+  return generation.waits.takerOfHeldResult(step) === null
+    ? [...releaseHandoffCode(boundary), ...resumeCase(generation, boundary)]
+    : [releaseWithoutBoundaryCode(boundary)];
 }
 
 /**
