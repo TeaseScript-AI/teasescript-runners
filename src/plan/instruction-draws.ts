@@ -22,10 +22,41 @@ export function instructionDraws(instruction: Instruction): readonly Instruction
       const node = pending.pop()!;
       const kind = drawKind(node);
       if (kind !== null) draws.push({ kind, span: node.span });
-      if (node.kind === "template")
-        for (const part of node.parts)
-          if (part.kind === "expression")
-            draws.push({ kind: "interpolation", span: part.expression.span });
+      switch (node.kind) {
+        case "template":
+          for (const part of node.parts)
+            if (part.kind === "expression")
+              draws.push({ kind: "interpolation", span: part.expression.span });
+          break;
+        case "literal":
+        case "regex":
+        case "duration":
+        case "calendarDuration":
+        case "identifier":
+        case "debugMode":
+        case "playerProfileField":
+        case "temporary":
+        case "preparedReference":
+        case "list":
+        case "set":
+        case "object":
+        case "dict":
+        case "group":
+        case "property":
+        case "index":
+        case "call":
+        case "unary":
+        case "unit":
+        case "angleUnit":
+        case "typeTest":
+        case "binary":
+        case "range":
+        case "storageLoad":
+        case "tagQuery":
+          break;
+        default:
+          node satisfies never;
+      }
       for (const child of evaluatedChildren(node)) pending.push(child);
     }
   }

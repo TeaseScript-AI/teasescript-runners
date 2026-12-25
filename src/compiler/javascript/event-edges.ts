@@ -36,11 +36,42 @@ function emits(expression: ExpressionPlan): boolean {
   // Walked with a list: valid source may nest deeper than the call stack.
   const pending = [expression];
   for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
-    if (next.kind === "storageLoad") return true;
-    if (next.kind === "call") {
-      const { callee } = next;
-      if (callee.kind === "property" && EMITTING_METHODS.has(callee.name)) return true;
-      if (callee.kind === "identifier" && callee.name === "fromJson") return true;
+    switch (next.kind) {
+      case "storageLoad":
+        return true;
+      case "call": {
+        const { callee } = next;
+        if (callee.kind === "property" && EMITTING_METHODS.has(callee.name)) return true;
+        if (callee.kind === "identifier" && callee.name === "fromJson") return true;
+        break;
+      }
+      case "literal":
+      case "regex":
+      case "duration":
+      case "calendarDuration":
+      case "identifier":
+      case "debugMode":
+      case "playerProfileField":
+      case "temporary":
+      case "preparedReference":
+      case "list":
+      case "set":
+      case "object":
+      case "dict":
+      case "group":
+      case "template":
+      case "property":
+      case "index":
+      case "unary":
+      case "unit":
+      case "angleUnit":
+      case "typeTest":
+      case "binary":
+      case "range":
+      case "tagQuery":
+        break;
+      default:
+        next satisfies never;
     }
     for (const child of expressionPlanChildren(next)) pending.push(child);
   }
