@@ -102,8 +102,9 @@ the property tool's own tests.
 
 ### Sampled sweeps
 
-CI runs `pnpm run check` as two jobs side by side, `check-1` and `check-2`, one for each runner, each meant to stay at
-least 3 minutes under its 15-minute limit at the slow end of runner variance (#1638, #1978): each builds and runs half of
+CI runs `pnpm run check` as two jobs side by side, `check-1` and `check-2`, one for each runner, each meant to end within
+12 minutes at the slow end of runner variance (#1638, #1978); their limit, 15 minutes on GitHub and 25 on our own
+runners, which a loaded host slows, is for a hang. Each builds and runs half of
 the compiled tests (`pnpm test --shard=i/2`; `check-1` builds without the Playroom's type check, which `check-2` runs),
 `check-2` also the checks before them (`pnpm run check:pretest`); a pull request of
 documents only runs `check-2` alone, with the tests that read documents, and one of the Playroom's files with the
