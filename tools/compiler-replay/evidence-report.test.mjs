@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -1219,11 +1218,11 @@ test("evidence-report: a package is named by its label and a root by its ordinal
       { encoding: "utf8" },
     );
     assert.equal(ran.status, 3, ran.stderr + ran.stdout);
-    // (each the first 12 hex digits of its name's sha256: a row's, and an owed one not received)
-    assert.match(ran.stdout, /^packages: differs: package dab915597b82: forward: answers$/mu);
+    // (each the first 12 hex digits of its id's sha256: a row's, and an owed one not received)
+    assert.match(ran.stdout, /^packages: differs: package 7eaf59e0a696: forward: answers$/mu);
     assert.match(
       ran.stdout,
-      /^not run: packages: shard 0\/1: missing package e29308776d06 forward$/mu,
+      /^not run: packages: shard 0\/1: missing package 8b9da328be55 forward$/mu,
     );
     assert.match(ran.stdout, /^packages: root 1, root 2$/mu);
     assert.match(ran.stdout, /^not run: packages: root 2: read at revisions none /mu);
@@ -1247,7 +1246,7 @@ test("evidence-report: an owed list's refusal names a package by its label", () 
   try {
     const r = evidenceReport(loadInputs(file, root));
     assert.ok(
-      r.notRun.includes("packages: the owed list holds package dab915597b82 twice"),
+      r.notRun.includes("packages: the owed list holds package 7eaf59e0a696 twice"),
       r.notRun.join("\n"),
     );
     assert.doesNotMatch(JSON.stringify(r), /Rainy Garden/u);
@@ -1256,11 +1255,13 @@ test("evidence-report: an owed list's refusal names a package by its label", () 
   }
 });
 
-test("evidence-report: a package is named by its folder name's hash, as `sx-ask` names it, and matched by its id, never by that label: one of an owed one's name in another root is foreign, and shows all 64 digits of its id's", () => {
-  const hash = createHash("sha256").update("a").digest("hex").slice(0, 12);
-  const [owed, other] = [0, 1].map((root) => JSON.stringify([root, "a"]));
+test("evidence-report: a package is matched by its id, never by its label: one whose label's 12 digits are an owed one's is foreign, and each shows all 64", () => {
+  // (two ids whose sha256s begin with the same 12 hex digits)
+  const [owed, other] = ["Review Fixture 11497847", "Review Fixture 21662630"].map((name) =>
+    JSON.stringify([0, name]),
+  );
   const { root, file } = evidenceResults({
-    packages: [pkg("a", packageRun(), undefined, 1)],
+    packages: [pkg("Review Fixture 21662630", packageRun())],
     manifest: manifest({
       set: false,
       owed: owedLines("packages", [owed], [[owed]]),
@@ -1270,8 +1271,10 @@ test("evidence-report: a package is named by its folder name's hash, as `sx-ask`
   try {
     const r = evidenceReport(loadInputs(file, root));
     assert.equal(r.status, 3, r.notRun.join("\n"));
-    const [a, b] = [`package ${hash}`, packageLabels([owed, other])[other]];
-    assert.match(b, /^package [0-9a-f]{64}$/u);
+    const [a, b] = [owed, other].map(
+      (id) => /^package [0-9a-f]{64}$/u.exec(packageLabels([owed, other])[id])?.[0],
+    );
+    assert.ok(a !== undefined && b !== undefined && a !== b, `${a} ${b}`);
     assert.ok(r.notRun.includes(`packages: shard 0/1: missing ${a} forward`), r.notRun.join("\n"));
     assert.ok(r.notRun.includes(`packages: shard 0/1: foreign ${b} forward`), r.notRun.join("\n"));
   } finally {

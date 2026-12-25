@@ -17,7 +17,6 @@ import {
   type WorkCounter,
   type WorkLedger,
 } from "./budget.js";
-import { isHandleKind } from "../../handle-members.js";
 import type { Callable, CallSite, FlowLoop, FlowNode, FunctionRegion } from "./flow-graph.js";
 import {
   makeItem,
@@ -569,12 +568,6 @@ export class DefinitionIndex {
   >("DefinitionIndex.candidates");
   /** The stores and adds into places; and the returns, arguments and parameter defaults (`transferDefs`). */
   readonly storeDefs: Definition[] = [];
-  /**
-   * The stores into or below a property of a play's own handle in its blocks (V30 §22): that name's place holds its
-   * kind by itself, so no reader of `storeDefs` may take them for what a variable is given.
-   * None in a script that holds a type test (r4-577).
-   */
-  readonly ownHandleStores: Definition[] = [];
   readonly transferDefs: Definition[] = [];
   /** A dead call's arguments for written parameters, by the parameter's key: candidates, never definitions. */
   readonly deadArguments = Retained.map<Key, Definition[]>("DefinitionIndex.deadArguments");
@@ -920,18 +913,7 @@ export class DefinitionIndex {
       },
       cell,
     );
-    if (cell) {
-      const kinds = program.hasOf.get(target.root) ?? [];
-      if (
-        !program.holdsTypeTest &&
-        !add &&
-        path.length > 0 &&
-        program.place(target.root).kind.kind === "binding" &&
-        kinds.some(({ type }) => type.kind === "atom" && isHandleKind(type.name))
-      )
-        this.ownHandleStores.push(d);
-      return;
-    }
+    if (cell) return;
     if (
       constraint.how === "initializer" ||
       constraint.how === "start value" ||

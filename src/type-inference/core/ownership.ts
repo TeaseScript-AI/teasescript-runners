@@ -402,7 +402,6 @@ export class OwnedInput implements AnalysisInput {
   readonly nullParts: AnalysisInput["nullParts"];
   readonly scope: AnalysisInput["scope"];
   readonly identity: AnalysisInput["identity"];
-  readonly holdsTypeTest: boolean;
   readonly ownPlaces: AnalysisInput["ownPlaces"];
   readonly constraints: AnalysisInput["constraints"];
   readonly functions: AnalysisInput["functions"];
@@ -437,7 +436,6 @@ export class OwnedInput implements AnalysisInput {
     this.nullParts = root.nullParts;
     this.scope = root.scope;
     this.identity = root.identity;
-    this.holdsTypeTest = root.holdsTypeTest;
     this.ownPlaces = root.ownPlaces;
     this.constraints = root.constraints;
     this.functions = root.functions;

@@ -181,7 +181,7 @@ export function setSpeakerProperty(
   value: NativeValue,
   span: SourceSpan,
 ): void {
-  checkSpeakerProperty(speaker.identifier, name, value, span, toCanonical, null);
+  checkSpeakerProperty(speaker.identifier, name, value, span, toCanonical);
   speaker.properties.set(name, copyNativeValue(value));
 }
 
@@ -197,10 +197,7 @@ export function setUpSpeakerProperty(
   if (speaker.properties.has(property.name))
     throw speakerPropertyTwice(speaker.identifier, property.name, property.span);
   const value = copyNativeValue(evaluate());
-  checkSpeakerProperty(speaker.identifier, property.name, value, property.span, toCanonical, {
-    kind: "speaker",
-    name: speaker.identifier,
-  });
+  checkSpeakerProperty(speaker.identifier, property.name, value, property.span, toCanonical);
   speaker.properties.set(property.name, value);
 }
 

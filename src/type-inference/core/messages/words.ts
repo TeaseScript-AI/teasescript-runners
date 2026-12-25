@@ -139,17 +139,6 @@ export function stablePath(text: string): boolean {
   return parsed !== null && ownText(text) && stable(parsed.expression);
 }
 
-/**
- * Whether a text ends in a selection of a list's or a set's element, as `x.first`, by its name alone (an object may have
- * a property of that name): a type test of it proves nothing of a second read, only of a variable that keeps it.
- */
-export function selectionLast(text: string): boolean {
-  const expression = parsedExpression(text)?.expression;
-  return (
-    expression?.kind === "propertyAccessExpression" && selectsElement(expression.property.name)
-  );
-}
-
 /** The literals whose type is their own: a number (also negated), text, `true`/`false`, null, a quantity, a regex. */
 const LITERALS: ReadonlySet<Expression["kind"]> = new Set([
   "numberLiteral",

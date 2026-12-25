@@ -39,8 +39,8 @@
 // `(value)`: an index as `#`, and a key not of the form `[a-z][A-Za-z]*` as `*`. No object of the answers is keyed by
 // package text (names stand in values, as `place.path`, an obligation's `target`, a rule's `into`), and values never
 // print; the form guards against a key that is. A cut-off child names the modes not given.
-// Without `--names`, a package is `package ` and the first 12 hex digits of its name's sha256, as the landing replay's
-// evidence report and `sx-ask` name it (`packageLabels`), and a file `file N`, its index in `paths` (`-` for a path outside
+// Without `--names`, a package is `package ` and 12 hex digits of the sha256 of `[0, name]` as JSON, as the landing
+// replay's evidence report labels it (`packageLabels`), and a file `file N`, its index in `paths` (`-` for a path outside
 // them); with `--names`, the package's name and the path, as JSON where it holds `|`, `"` or a control character. The
 // output holds these, codes, offsets and counts alone; an error names a rows file by its index, its path with `--names`.
 // On the queue, the rows in the job (`refusal-count.mjs` says how to run a patched tree):
@@ -55,6 +55,7 @@
 // folder as `refusal-count.mjs` refuses it, a tree not built or without the modules named here, a `--package` that names
 // no package or several, a `--shard` not of integers, a line of a rows file that is no row, or a package twice on a
 // side); else 0.
+import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { constants } from "node:os";
 import { join, resolve } from "node:path";
@@ -520,8 +521,13 @@ async function fields(input) {
   const packages = folderPackages(folder, withNames, "analysis-sites");
   const names = packages.map(({ name }) => name);
   const labels = labelsOf(names, false);
+  const digest = (name) =>
+    createHash("sha256")
+      .update(JSON.stringify([0, name]))
+      .digest("hex");
   const found = packages.filter(
-    ({ name }) => name === wanted || labels.get(name) === `package ${wanted}`,
+    ({ name }) =>
+      name === wanted || labels.get(name) === `package ${wanted}` || digest(name) === wanted,
   );
   if (found.length !== 1)
     usage(`--package names ${found.length === 0 ? "no package" : "several packages"} of ${folder}`);

@@ -5,11 +5,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import {
-  compileProjectWithBackend,
-  type CompileOptions,
-  type ProjectSourceFile,
-} from "../../../src/compiler.js";
+import { compileProjectWithBackend, type ProjectSourceFile } from "../../../src/compiler.js";
 import type { ProjectImageFile } from "../../../src/image-catalog.js";
 import { CORE_BACKEND } from "../../../src/type-inference/core/backend.js";
 import { HELD_MODES } from "../../helpers/type-core-held-host.js";
@@ -68,10 +64,10 @@ const ERRED: readonly { readonly body: string; readonly code: string }[] = [
   },
 ];
 
-const compiled = (files: readonly ProjectSourceFile[], options: CompileOptions = OPTIONS) =>
+const compiled = (files: readonly ProjectSourceFile[]) =>
   HELD_MODES.map((mode) => ({
     mode: mode.name,
-    result: mode.run(() => compileProjectWithBackend(files, options, CORE_BACKEND)),
+    result: mode.run(() => compileProjectWithBackend(files, OPTIONS, CORE_BACKEND)),
   }));
 
 test("a list query plans alike in the four modes, of each catalog, and its arguments run in the order the source writes them: the bound's call, then the tags' (V30 §41)", () => {
@@ -111,25 +107,6 @@ test("each image pick is judged by its own tags: one no package image has is TST
       [["TST002", attic]],
       mode,
     );
-});
-
-test("a pick is no TST002 where an image's tags are unknown, for they may match: not read, its path wrong too, or the file or folder not loaded, unless that is a script (V30 §41, #8416)", () => {
-  const files = [{ path: "main.tease", source: 'showImage tagged "attic"\nexit\n' }];
-  const unread = { keywords: [], tagsProblem: "The file is damaged." };
-  const reason = "The file cannot be opened.";
-  for (const [options, codes] of [
-    [{ images: [...IMAGES, { path: "images/z.jpg", ...unread }] }, ["TST007"]],
-    [{ images: [{ path: "images/z*.jpg", ...unread }] }, ["TSC009"]],
-    [{ images: IMAGES, unreadableFiles: [{ path: "images/z.jpg", reason }] }, ["TSC011"]],
-    [{ images: IMAGES, unreadableFiles: [{ path: "z.tease", folder: true, reason }] }, ["TSV065"]],
-    [{ images: IMAGES, unreadableFiles: [{ path: "z.tease", reason }] }, ["TSC011", "TST002"]],
-  ] as const)
-    for (const { mode, result } of compiled(files, options))
-      assert.deepEqual(
-        result.diagnostics.map((found) => found.code),
-        codes,
-        mode,
-      );
 });
 
 test("a from: names its files by a glob whose first name may hold `*`, and one naming only files of declarations is TST006 (V30 §41)", () => {

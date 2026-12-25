@@ -232,6 +232,12 @@ const TEMPLATES: Readonly<Record<string, Template>> = {
     lines: iso,
   },
   "stringLiteral:interpolation": { operation: (x) => `"\${${x}}"`, site: "read" },
+  "openUrlStatement:buttonText": {
+    operation: (x) => `openUrl("https://example.com", buttonText: ${x}, alwaysButton: true)`,
+    lines: alone,
+    site: "statement",
+    request: { kind: "url", shows: (action, text) => action.ui?.buttonText === text },
+  },
   "exportTextStatement:title": {
     operation: (x) => `exportText("data", title: ${x})`,
     lines: alone,

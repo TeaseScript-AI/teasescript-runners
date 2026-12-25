@@ -522,16 +522,6 @@ test("probe --route gives each compile the case's package images, which a tagged
   }
 });
 
-test("probe --route --shard gives a part of the case file's cases, and the parts together one run's records", () => {
-  const cases = ["a", "b", "c"].map((name) => ({ name, source: `say "${name}"\nexit\n` }));
-  const whole = probeLines(cases, ["--run"]);
-  const [first, second] = ["0/2", "1/2"].map((part) =>
-    probeLines(cases, ["--run", "--shard", part]),
-  );
-  assert.deepEqual(first, [whole[0], whole[2]]);
-  assert.deepEqual(second, [whole[1]]);
-});
-
 test("probe --route declares a case's and an input's host functions to the compile and the run; an undeclared one is unknown", () => {
   // (the store `runtime-type-checks.test.ts`'s `storedObject` plays, its `pick` giving back its argument)
   const held =

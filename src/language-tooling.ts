@@ -80,6 +80,7 @@ import { askOptionNames, requiredAskOptionNames } from "./ask-options.js";
 import {
   EXPORT_TEXT_OPTIONS,
   IMPORT_TEXT_OPTIONS,
+  OPEN_URL_OPTIONS,
   PERMANENT_BUTTON_OPTIONS,
   SHOW_BUTTON_OPTIONS,
   SHOW_POPUP_OPTIONS,
@@ -190,6 +191,7 @@ const OPTION_VALUES: Readonly<Record<string, string>> = {
   texts: "list",
   fields: "object",
   buttonText: "text",
+  alwaysButton: "boolean",
   title: "text",
   fileName: "text",
   duration: "duration",
@@ -210,6 +212,7 @@ const STATEMENT_COMPLETIONS: Readonly<Record<Exclude<StatementCommand, GrammarKe
   showImage: "Show an image on the Stage",
   hideImage: "Hide the Stage image",
   hideCamera: "Hide every camera view",
+  openUrl: "Offer a link to a web page",
   exportText: "Offer text to copy or download",
   stopAudio: "Stop every sound",
   timer: "Start a timer",
@@ -360,6 +363,12 @@ const COMMAND_HELP: Readonly<Record<OtherCommand, CommandHelp>> = Object.freeze(
     "Hides every camera view. It takes no arguments.",
     "hideCamera",
     [],
+  ),
+  openUrl: commandHelp(
+    "openUrl",
+    "Opens an http or https web address in a new tab and waits until it is open. When the browser needs a click first, the Playroom shows a button, whose text is buttonText, Open link by default; with alwaysButton: true it always shows the button and waits for the click.",
+    `openUrl(url${optionalOptions(OPEN_URL_OPTIONS)})`,
+    ["url", ...OPEN_URL_OPTIONS],
   ),
   exportText: commandHelp(
     "exportText",
@@ -1758,6 +1767,7 @@ function visitStatement(statement: Statement, visitor: Visitor, children: VisitI
       children.push({ kind: "expression", node: statement.image });
       return;
     case "showPopupStatement":
+    case "openUrlStatement":
     case "exportTextStatement":
       for (const argument of statement.arguments)
         children.push({ kind: "expression", node: argument.value });

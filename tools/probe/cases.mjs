@@ -42,19 +42,6 @@ export function caseList(text, fail) {
   return casesOf(parsed(text, "--cases", fail), fail);
 }
 
-/**
- * The cases `--shard I/N`'s `shard` leaves of `cases`, every Nth from the Ith (from 0), or `fail`'s end where I and N
- * are out of range or leave none; all of them without a `shard`.
- */
-export function shardOf(cases, shard, fail) {
-  if (shard === undefined) return cases;
-  const [, part, parts] = /^(\d+)\/(\d+)$/u.exec(shard)?.map(Number) ?? [];
-  if (!(part < parts)) fail(`--shard is I/N with 0 <= I < N, not ${shard}.`);
-  if (part >= cases.length)
-    fail(`--shard ${shard} has no case: --cases holds ${cases.length}, so N is at most that.`);
-  return cases.filter((_, index) => index % parts === part);
-}
-
 function parsed(text, option, fail) {
   try {
     return JSON.parse(text);

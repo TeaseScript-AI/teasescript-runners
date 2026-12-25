@@ -21,10 +21,10 @@ import type { CoreProgram } from "../../../src/type-inference/core/program.js";
 import type { PlaceId } from "../../../src/type-inference/graph.js";
 
 /*
- * The finished walk against itself, with no run: does the start of a block, or where an owner goes on, lack a value that a
- * live variable holds (but for what a stop's own node stores), and does the walk find anything else when it runs on? It
- * leans on the built walk's line `class Walk {`, the names in `STATES` and the fields of its states: a rename there fails
- * the load or the first audit.
+ * The finished walk against itself, with no run: whether a value that some live variable holds is missing where a block
+ * may begin, or where its owner goes on; but not what the node of a stop itself stores. It leans on the line `class Walk {`
+ * of the built walk, on the names of the walk in `STATES`, `PATIENCE` among them, and on its states' fields. A change of the
+ * walk that renames one changes it here too: until then loading the walk, or its first audit, fails.
  */
 
 type Variables = Tree<Value> | null;
@@ -47,8 +47,6 @@ interface States {
   readonly late: Variables;
   readonly parameters: ReadonlyMap<FlowRegion, readonly PlaceId[]>;
   readonly took: (place: PlaceId) => Value;
-  /** Runs the walk on over every node: how many places its table held, and each place it answers otherwise, or only now. */
-  readonly again: () => { readonly held: number; readonly changed: readonly PlaceId[] };
 }
 
 const STATES = `
@@ -63,17 +61,6 @@ const STATES = `
       late: this.#lateChanges > PATIENCE ? null : this.#late.variables,
       parameters: this.#parameters,
       took: (place) => this.#took(place),
-      again: () => {
-        const table = () => {
-          const { seen, took } = this.found();
-          return [...seen, ...took];
-        };
-        const before = new Map(table());
-        for (const node of this.program.flow.nodes) if (node.mayRun) this.#queue.add(node);
-        this.#run();
-        const changed = table().filter(([place, value]) => before.get(place) !== value);
-        return { held: before.size, changed: changed.map(([place]) => place) };
-      },
     };
   }
 `;
@@ -109,7 +96,7 @@ export async function auditedWalk(without?: string): Promise<StatesOf> {
   }
 }
 
-/** What is held against what: each is among what blocks may begin with, but for the last three. */
+/** What is held against what: each is among what blocks may begin with, but for `back` and `ever`. */
 export const RULES = [
   /** What a call or an entry leaves in a variable of its own. */
   "left",
@@ -123,8 +110,6 @@ export const RULES = [
   "back",
   /** What a variable holds anywhere is among all it ever took. */
   "ever",
-  /** What the walk found of a place is what it finds once more. */
-  "again",
 ] as const;
 type Rule = (typeof RULES)[number];
 
@@ -166,7 +151,7 @@ export function audit(program: CoreProgram, definitions: DefinitionIndex, states
   const { flow } = program;
   const { trees } = values;
   const found: string[] = [];
-  const compared = { left: 0, anew: 0, stop: 0, late: 0, back: 0, ever: 0, again: 0 };
+  const compared = { left: 0, anew: 0, stop: 0, late: 0, back: 0, ever: 0 };
   const hold = (
     rule: Rule,
     place: PlaceId,
@@ -241,9 +226,5 @@ export function audit(program: CoreProgram, definitions: DefinitionIndex, states
         hold("back", place, node, find(variables, place) ?? took(place), value);
     }
   }
-  // (last, as it runs the walk on)
-  const { held, changed } = states.again();
-  compared.again = held;
-  for (const place of changed) found.push(`again: ${program.place(place).label}`);
   return { found, compared };
 }

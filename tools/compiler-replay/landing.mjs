@@ -43,12 +43,12 @@
 // first: what no ledger can hold (a changed cases digest, a failed job, a part run short, a run's exceptions,
 // unanswered, uncompared or uncharged sources, sources cut by memory on both sides (#5561), each unparsed one but those
 // this checkout's generators of its area name (`meantUnparsed`, a note), stalls, unread records or facts, a source a tree threw on or failed or skipped in its
-// facts, or whose base tree was not made, an aside row apart, packages evidence not whole), each differing source no ledger
+// facts, an aside row apart, packages evidence not whole), each differing source no ledger
 // names, by part, class and what differs, one a ledger names under another class, a set source with a part apart in a
 // mode where no ledger has that part apart (`unrecorded`: a plan where each has the questions), each package line no
 // packages ledger names, and each change given no ledger. A source is its part and place (`rowPlace`): identities only,
 // never source text. What differs is the set's `setDifference`, an area's first differing part (`apartIn`); where an
-// answer no ledger holds does, or a base tree was not made, it prints the `apart` command, which shows both trees' (#8680), and with
+// answer no ledger holds does, it prints the `apart` command, which shows both trees' (#8680), and with
 // `--by-change` the change where each moves. Of several
 // ledgers, a class names the first in LIST's order whose replay has each source apart at all ("first apart at"): the
 // layer to look at, not a claim that it holds this difference; a source in no ledger has no layer on record. A
@@ -84,7 +84,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
-import { DRY_COUNTS, ROOT, Usage, casesFile, usage } from "./common.mjs";
+import { ROOT, Usage, casesFile, usage } from "./common.mjs";
 import { cappedText, dailyLines } from "./collect.mjs";
 import { PACKAGES_LACK } from "./evidence-report.mjs";
 import { jobsOf, resultsOf } from "./results.mjs";
@@ -190,15 +190,6 @@ const digestOf = (file) => {
 };
 
 const lastLines = (text, n = 3) => text.trim().split("\n").slice(-n).join("\n");
-
-/** A step's last lines, below a dry run's line of job counts where they leave it out. */
-function toldBy(said) {
-  const last = lastLines(said).split("\n");
-  const counts = said
-    .split("\n")
-    .filter((line) => line.startsWith(DRY_COUNTS) && !last.includes(line));
-  return [...counts, ...last].join("\n");
-}
 
 function forgeOf(env) {
   try {
@@ -402,7 +393,7 @@ export function landingSubmit({ positional: [list], options }, ctx = context()) 
     const ran = node(ctx, tool, [...args, ...(dry ? ["--dry"] : [])]);
     const said = `${ran.stdout ?? ""}${ran.stderr ?? ""}`;
     if (!dry) writeFileSync(path.join(options.out, `${prefix}-${step}.txt`), said);
-    ctx.out.write(`${step} exit ${ran.status}:\n${toldBy(said)}\n`);
+    ctx.out.write(`${step} exit ${ran.status}:\n${lastLines(said)}\n`);
     if (ran.status !== 0) {
       ctx.out.write(`stopped at ${step}\n`);
       if (!dry) unrecord(ctx, { remote, folder: options.out, file, record, replay, log });
@@ -822,8 +813,7 @@ function smallerSizeOf(p, sized) {
   for (const [pull, sizes] of sized) {
     const smaller = (sizes.get(key(p.part, of.stem)) ?? []).filter(({ size }) => size < of.size);
     const largest = smaller.reduce((a, b) => (b.size > a.size ? b : a), smaller[0]);
-    if (largest !== undefined && sameClass(largest.classes, p.classes))
-      return { pull, size: largest.size };
+    if (largest?.classes === p.classes) return { pull, size: largest.size };
   }
   return undefined;
 }
@@ -832,14 +822,6 @@ const groupOf = (p) =>
   `${p.part}: ${classText(p.classes)}${p.what.length === 0 ? "" : ` (${p.what.join(", ")})`}`;
 /** A class in which a tree threw, failed, or the facts step skipped the source. */
 const BROKEN = /(?:^|\| )(?:base|head) (?:threw |failed \()|^skipped \(/u;
-/** A class in which the base's tree could not be made (`collect.mjs`, `unmadeOf`), as a report saved before Q-806 too. */
-const UNMADE = /^base (?:tree not made \(|failed \(sx-tree )/u;
-/** Whether a source's classes in two reports can be one: the head's alone where a report's base tree was not made. */
-const sameClass = (a, b) => {
-  if (a === b || a === null || b === null || ![a, b].some((c) => UNMADE.test(c))) return a === b;
-  const [headA, headB] = [a, b].map((c) => c.split(" | head ").at(-1));
-  return headA === headB;
-};
 const AREA_FAULTS = ["exceptions", "unanswered", "uncompared", "uncharged"];
 
 /** An evidence report's lines a packages ledger can hold: each part's moved and differing cells, and work alone. */
@@ -856,7 +838,7 @@ const PACKAGE = /package ([0-9a-f]+): /u;
 
 /**
  * A line of report `r` with its package by its input (`labelInputs`), where `r` gives that input, else undefined: a
- * saved report's label can hash its root's position among the run's folders too, as every label did before Q-806 (#5520).
+ * label hashes its root's position among the run's folders (#5520).
  */
 const byInput = (r, line) => {
   const label = PACKAGE.exec(line)?.[1];
@@ -974,9 +956,7 @@ export function readOut({
     if (of.without > 0) cannot.push(`${part}: ${of.without} differing sources without facts`);
     if (of.unread > 0) cannot.push(`${part}: ${of.unread} fact lines unread`);
     for (const [classes, n] of Object.entries(of.classes))
-      if (UNMADE.test(classes))
-        cannot.push(`${part}: ${n} sources ${classes}: \`apart\` below makes it and compiles them`);
-      else if (BROKEN.test(classes)) cannot.push(`${part}: ${n} sources ${classes}`);
+      if (BROKEN.test(classes)) cannot.push(`${part}: ${n} sources ${classes}`);
   }
   for (const a of batch.aside ?? [])
     if (!a.planEqual || !a.asideEqual)
@@ -1014,7 +994,7 @@ export function readOut({
     }
     for (const [pull, own] of holders) {
       const there = own.get(key(p.part, p.place)).classes;
-      if (p.classes !== null && !sameClass(there, p.classes))
+      if (p.classes !== null && there !== p.classes)
         reclassed.push(`${p.part}: ${p.classes} (#${pull}: ${classText(there)})`);
     }
     if (p.part !== "set" || holders.length === 0) continue;
@@ -1082,8 +1062,7 @@ export function readOut({
     lines.push("", "Reruns (each failed shard alone, then landing-read again):", ...reruns);
   // (work and questions alone are no answer: `apart` leaves them out)
   const answers = ({ what }) => what.some((each) => each !== "work" && each !== "questions");
-  const unmade = [...places.values()].some(({ classes }) => UNMADE.test(classes ?? ""));
-  if (unheld.some(answers) || beyond.length > 0 || unmade)
+  if (unheld.some(answers) || beyond.length > 0)
     lines.push(
       "",
       "What differs in each source, base beside head; the same with --by-change, at which change of the list each moves (background commands, which queue jobs and wait for them):",
