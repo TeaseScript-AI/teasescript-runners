@@ -527,10 +527,6 @@ export const FLOW_PROGRAMS: readonly FlowProgram[] = [
   { name: "ask-choice", files: 'say "A"\nlet value = askChoice "B", "C"\nsay "Z"\nexit\n' },
   { name: "take-photo", files: 'say "A"\nlet photo = takePhoto()\nsay "Z"\nexit\n' },
   {
-    name: "held-results",
-    files: `${'timer async 1 s { say "T" }'}\nlet photo = takePhoto() otherwise askText("Which?")\nphoto = takePhoto() otherwise "none"\nsave takePhoto() as "photo"\nlet photos: string[] = []\nphotos.add(takePhoto() otherwise takePhoto() otherwise "none")\nsay "photo \${takePhoto()}", instant\nshowImage takePhoto()\nshowPermanentButton toJson({ a: 1 }) { say "B" }\nlet text = decryptText("x", password: "p", default: fileFromBase64("YWJj", default: "none"))\nplayAudio decryptFile(text, password: "p", default: null)\nsay "Z"\nexit\n`,
-  },
-  {
     name: "lock-password-field",
     files:
       'say "A"\nlet locked = encryptText("text", password: askPassword "B", publicKey: false, timeLock: false)\nsay "C"\nlet opened = decryptText(locked, password: askPassword "D", default: "fallback")\nsay "Z"\nexit\n',

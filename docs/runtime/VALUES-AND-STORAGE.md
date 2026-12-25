@@ -301,8 +301,7 @@ hands the answer off. The instruction then runs again with it, before any block,
 Base64, the hash, the JSON with its data URLs, or the value read with its references. When the host could not store
 the files, `fileFromBase64` and `fromJson` give their default with developer warning `TSW019`; when it could not read
 them, `fileToBase64`, `hashFile`, and `toJson` fail with `TSR085`. A file store is not interrupted: a due block runs
-once it settles and [its result is taken](../specifications/accepted-syntaxes-v30.md#expiry-blocks). It survives
-checkpoint and restore, waiting or with its answer handed off, and a replay of recorded
+once it settles. It survives checkpoint and restore, waiting or with its answer handed off, and a replay of recorded
 completions needs no store: a read's answer holds the Base64, a hash's answer the hash, and a store's admission answers
 are recorded.
 
@@ -371,8 +370,7 @@ stored file), the written `password` text or `null`, the written `publicKeys`, e
 the written `key` or `null` (decrypt only), the written time lock's `timeLockMs` (encrypt only), the `choices`, and a
 `phase`, and waits with the instruction itself as its continuation:
 
-- `work`: the Playroom locks or opens with what it has. Nothing interrupts it: a due block runs once it settles and
-  its result is taken, as for a file store.
+- `work`: the Playroom locks or opens with what it has. Nothing interrupts it: a due block runs once it settles.
 - `ask`: the Playroom's dialog asks the player first. An encrypt call with `choices` starts here, with `timeLockMs` the
   moment the dialog suggests for a chosen time lock; a decrypt call without `password:` and `key:` comes here when its
   `work` step answers `ask`, with an optional `notice`. A call with a password field starts here too, its field asking

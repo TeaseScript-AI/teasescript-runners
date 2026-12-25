@@ -826,9 +826,9 @@ const WORKFLOWS_READS = (path) =>
   path === "tools/repository-checks/workflows.mjs";
 /** CI's check that the families' baseline inputs list is current: any file but a document can join it by an import. */
 const BASELINE_INPUTS_CHECK = [process.execPath, ["tests/families/baseline-inputs.mjs", "--check"]];
-/** CI's check that the player path's list of readers is current: any file but a document can add a reader. */
 /** The check of the messages that only the run gives, and beside it its list, without their endings. */
 const RUNTIME_ONLY_MESSAGES = "tools/repository-checks/runtime-only-messages";
+/** CI's check that the player path's list of readers is current: any file but a document can add a reader. */
 const PLAYER_READERS_CHECK = [process.execPath, ["tools/check/player-readers.mjs", "--check"]];
 
 /**
@@ -876,16 +876,21 @@ const TYPE_CORE_READS = {
   "written-constants": (path) => path.startsWith("src/"),
 };
 /**
- * The lint's own cross-file rules `--quick` leaves to the full run: the comment forecasts' over the repository took 57 s
- * on an idle worker (2026-11-20), 76 s here (2026-11-25). Their one-file rules run in the oxlint line, which runs the
- * whole lint, these included, for a change to the lint's own files.
+ * The comment forecasts' rules over every file, a minute or two: `--quick` judges the changed files by them (its oxlint
+ * and citations lines, #8909), and names the whole only where a file left alone can come to cite wrongly
+ * (`breaksCitations`). A change to the lint's own files runs the whole lint.
  */
 const COMMENT_FORECASTS = {
-  name: "comment forecasts' cross-file rules",
-  detail:
-    "allowed-list entries no longer found, citation counts, the accepted record's anchors, entries and glossary, and unlinted files' citations",
+  name: "other files' citations of the accepted record",
   command: "node tools/oxlint/run.mjs --checks comment-forecasts",
 };
+/** The modules by which that check reads the record's pages. */
+const READS_RECORD = /^tools\/(?:accepted-record\/[^/]+|repository-checks\/markdown)\.mjs$/u;
+/** Whether the change takes a heading or a table's label from a page of the accepted record, or changes how it is read. */
+const breaksCitations = (mergeBase, touched) =>
+  touched.some((path) => READS_RECORD.test(path)) ||
+  (touched.some((path) => path.startsWith(ACCEPTED_RECORD)) &&
+    /^-(?:#|\| `)/mu.test(git("diff", "-U0", mergeBase, "--", ACCEPTED_RECORD)));
 /**
  * The project checks (`PROJECTS`) `--quick` runs as the full run does, each under a minute here (2026-11-25: tsc 10 s,
  * typecheck:player 25 s, test:lint:design 11 s, test:families 9 s); those its design lint line (over every source when
@@ -936,6 +941,7 @@ const DOCUMENT_CHECKS = new Set([
   "entries readme",
   "tools readme",
   "accepted record",
+  "citations",
 ]);
 
 /**
@@ -1287,6 +1293,7 @@ async function lightPlan({ mergeBase, touched, changed, texts }) {
   ]);
   const formatted = changed.filter((path) => FORMATTED.test(path));
   const linted = changed.filter(isLinted);
+  const unlinted = touched.filter((path) => !linted.includes(path));
   // (a change to what a check reads besides the files, its configuration, a rule or a stylesheet, checks every file)
   const formatAll = named(".prettierrc.json", ".prettierignore");
   const lintAll = lintsAll(touched);
@@ -1320,6 +1327,15 @@ async function lightPlan({ mergeBase, touched, changed, texts }) {
           ? node("tools/oxlint/run.mjs", "--files", ...linted)
           : "no linted file changed",
       lintAll,
+    ],
+    // (what the oxlint line cannot name: documents and other text, and what the lint's lists say of a deleted file)
+    [
+      "citations",
+      lintAll
+        ? "the oxlint line reads every file"
+        : unlinted.length > 0
+          ? node("tools/oxlint/comments/check-comment-forecasts.mjs", ...unlinted)
+          : "no other file changed",
     ],
     [
       "comments",
@@ -1514,10 +1530,9 @@ async function quickPlan({ mergeBase, touched, changed, texts, named: onlyThese 
     files: mentioning,
     detail: `${mentioning.length} files: ${series([...diagnostics.codes, ...(diagnostics.words.length > 0 ? ["words it no longer writes"] : [])])}`,
   });
-  if (!lintAll)
+  if (!lintAll && breaksCitations(mergeBase, touched))
     notRun.push({
       ...COMMENT_FORECASTS,
-      always: true,
       command: queuedChange(COMMENT_FORECASTS.command, mergeBase),
     });
   notRun.push(

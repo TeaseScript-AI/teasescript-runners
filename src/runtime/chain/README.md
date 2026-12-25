@@ -121,12 +121,10 @@ instruction's operands, from their slots or the plan's literals, never the sourc
 step settled. A completion runs no code: it settles the step, its answer in the handoff `{actionKind, actionId, place:
 R, result}`, the frame at `R`, the destination unset, and the next run calls the entry again, which applies it. What
 the completed entry gives is `FileStoreEntries.fileStore`'s and `LockEntries.lock`'s; then
-`if (rt.releaseHandoff(Q)) { SAVE(Q); return rt.YIELD; }` at `Q = 2(i + 1)` and `case Q:`, or, where a later
-instruction takes the result (`PlanWaits.takerOfHeldResult`), `rt.releaseHandoff(Q);` alone, after which the default's
+`if (rt.releaseHandoff(Q)) { SAVE(Q); return rt.YIELD; }` at `Q = 2(i + 1)` and `case Q:`, after which the default's
 instructions run. A save stands at `R`, waiting or at the step's settlement with its handoff; a failed session's top
 frame at `2i` holds the handoff of the answer its fault was applying. A block that becomes due while the step waits
-stays queued (`interruptibleAction`), and no block starts while the answer is held: it starts at the boundary after the
-instruction that takes the result, else at `Q`. A photo's release (**An ask**) does the same.
+stays queued (`interruptibleAction`), and no block starts while the answer is held: it starts at `Q`.
 
 **A lock** stands at its re-entry as a file conversion does, `rt.lock(K, P, …)` with its six operands, and may take
 several steps there: a step answered with the next one to take (the dialog, the password field, or work with what the
@@ -165,8 +163,7 @@ holds**).
 
 **A block** runs in a frame of its own (`kind: "block"`), entered at its region's entry place with every slot unset
 but its region's record ("Shared variables") and a media block's own handle, `fr.activation` the activation of the
-code that started its timer, showed its button or played its media. At a `boundary` row `Q = 2(i + 1)` after an
-instruction that may start a block or takes the result of a step that held blocks back
+code that started its timer, showed its button or played its media. At a `boundary` row `Q = 2(i + 1)` after an instruction that may start a block
 (`mayStartBlockWithoutWaitingAt(i)`), or after the store of the handle of a timer that may start one or of a play with
 blocks, generated code runs
 `if (rt.due(Q)) { SAVE(Q); return rt.YIELD; }` and then `case Q:`. After an `if`'s or a `while`'s test, and after a
