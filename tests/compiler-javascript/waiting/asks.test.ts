@@ -10,8 +10,8 @@ const test = skipping(baseTest, import.meta.url);
 
 // Asks on generated code (`askCode` in `generate.ts`), each answered by its control (`asked`, `played-rows.ts`): its
 // request, its answer and the value's consumer (V30 §20). A request's control (`ui`) is made from the plan's
-// (`src/plan/model.ts`) and its operands, a choice's options expanded; its accessible name is the lowering's default
-// (`src/compiler/lowering/asks.ts`).
+// (`src/plan/model.ts`) and its operands, a choice's options expanded and a link normalized; its accessible name is the
+// lowering's default (`src/compiler/lowering/asks.ts`).
 
 /** A control, a payload or a result as plain data. */
 type Plain = Readonly<Record<string, unknown>>;
@@ -261,12 +261,13 @@ const NESTED: readonly (readonly [
     ],
     false,
   ],
-  // The prepared UI kinds but the import, prepared by a variable operand, in an if way of a loop's rounds; the say of
+  // Each of the eleven prepared UI kinds, prepared by a variable operand, in an if way of a loop's rounds; the say of
   // `"{a} {b} {c} {d} {e}"` is that text (V30 §8).
   [
-    "ten prepared UI kinds",
+    "every prepared UI kind",
     [
       'let t = "x"',
+      'let u = "https://example.com"',
       "for n in [1, 2] {",
       "  if n > 0 {",
       "    showButton t",
@@ -277,6 +278,7 @@ const NESTED: readonly (readonly [
       '    let e = askChoice t, "N"',
       '    say "{a} {b} {c} {d} {e}", instant',
       "    showPopup t",
+      "    openUrl(u, buttonText: t)",
       "    exportText(t, title: t)",
       '    let f = askImage("Q?", hint: t)',
       '    let g = askForm "Q?", fields: { rope: false }, hint: t',
@@ -285,7 +287,7 @@ const NESTED: readonly (readonly [
       "}",
       "exit",
     ].join("\n"),
-    [...tenKinds(1), ...tenKinds(2), closing()],
+    [...everyKind(1), ...everyKind(2), closing()],
     true,
   ],
   // An ask last in a way, a scope block and a loop's body: its consumer and the release still precede the construct's
@@ -313,10 +315,10 @@ const NESTED: readonly (readonly [
 ];
 
 /**
- * A round of "ten prepared UI kinds": each control prepared with `x`, answered as `asked` answers it; the
+ * A round of "every prepared UI kind": each control prepared with `x` (`u`, the link), answered as `asked` answers it; the
  * image the round's fresh reference, held among the files; the form's one field selected at its first option, which it holds already.
  */
-function tenKinds(round: number): string[] {
+function everyKind(round: number): string[] {
   const password = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08";
   const form = {
     kind: "form",
@@ -361,6 +363,14 @@ function tenKinds(round: number): string[] {
       accessibleName: named("continue"),
     }),
     ...answered("popup", { kind: "activate" }, null, null),
+    request("url", "none", {
+      kind: "url",
+      url: "https://example.com/",
+      buttonText: "x",
+      alwaysButton: false,
+      accessibleName: named("continue"),
+    }),
+    ...answered("url", { kind: "opened" }, null, null),
     request("export", "none", {
       kind: "export",
       text: "x",

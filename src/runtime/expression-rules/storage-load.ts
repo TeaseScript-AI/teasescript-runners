@@ -1,6 +1,5 @@
 import type { PlanSourceLocation, TypePlan } from "../../plan/model.js";
 import type { SourceSpan } from "../../source.js";
-import type { StartValueOwner } from "../../start-value-rules.js";
 import {
   findScriptStorageEntry,
   type RuntimeScriptStorageEntrySnapshot,
@@ -54,7 +53,7 @@ export function storedForLoad(
 /**
  * A `load`'s default once evaluated, in the stored value's place: it fits the load's `type`, or is `null` (`TSR058` at
  * `span`, naming `key`), then repairs `record`, the stored value its load kept (ADR 0021 rule 6.5), with `TSW016` given
- * to `warn` (`repairedLoad`). `start`: whose start value runs, else `null` (`TypeChecks`).
+ * to `warn` (`repairedLoad`).
  */
 export function acceptedLoadDefault(
   key: string,
@@ -64,14 +63,12 @@ export function acceptedLoadDefault(
   span: SourceSpan | PlanSourceLocation,
   warn: (message: string) => void,
   stores: () => readonly StoreChecks[],
-  start: StartValueOwner | null,
 ): SerializableRuntimeValue {
   if (type === null) return fallback;
   assertValueType(
     fallback,
     { type: { kind: "union", members: [type, { kind: "null" }] }, place: storageKeyPlace(key) },
     span,
-    start,
   );
   return record === null ? fallback : repairedLoad(key, type, record, fallback, warn, stores);
 }

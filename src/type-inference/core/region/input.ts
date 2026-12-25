@@ -49,8 +49,6 @@ export interface AnalysisInput {
   readonly scope: ItemScope;
   /** The view of the request the pass reads: each call of an identity function read as its argument (#2493). */
   readonly identity: IdentityView;
-  /** Whether the script holds a type test (`CoreProgram.holdsTypeTest`). */
-  readonly holdsTypeTest: boolean;
   /** The places the pass analyses, by id: the root's are every place of the program. */
   readonly ownPlaces: readonly Place[];
   readonly constraints: readonly CoreConstraint[];

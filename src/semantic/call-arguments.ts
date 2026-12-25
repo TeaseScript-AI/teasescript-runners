@@ -13,12 +13,14 @@ import type {
   FunctionDeclaration,
   ImportTextExpression,
   NamedArgument,
+  OpenUrlStatement,
   ShowPopupParts,
 } from "../ast.js";
 import { IMAGE_REQUEST_OPTIONS } from "../image-input.js";
 import {
   EXPORT_TEXT_OPTIONS,
   IMPORT_TEXT_OPTIONS,
+  OPEN_URL_OPTIONS,
   SHOW_POPUP_OPTIONS,
 } from "../parser/buttons-and-popups.js";
 import type { SemanticValidator } from "../semantic.js";
@@ -210,13 +212,33 @@ function validateLeadingMessage(
 }
 
 /**
- * `exportText` takes one text without a name, first, and the optional `title:` and `fileName:` (V30 §31). A repeated
- * name is reported with the others; a text given as `text:` only as the missing first argument.
+ * `openUrl` takes one web address without a name, first, and the optional `buttonText:` and `alwaysButton:` (V30
+ * §33); `exportText` one text, and the optional `title:` and `fileName:` (V30 §31). `named` is the name a script may
+ * wrongly give that argument: where the positional one is missing or misplaced, only that error is reported for it.
  */
-export function validateExportTextArguments(
+const LEADING_ARGUMENT = {
+  openUrlStatement: {
+    command: "openUrl",
+    argument: "one web address",
+    example: 'openUrl("https://example.com", buttonText: "Open the page")',
+    options: OPEN_URL_OPTIONS,
+    named: "url",
+  },
+  exportTextStatement: {
+    command: "exportText",
+    argument: "one text",
+    example: 'exportText("Day 1: done", title: "Your report")',
+    options: EXPORT_TEXT_OPTIONS,
+    named: "text",
+  },
+} as const;
+
+/** The arguments of `openUrl` or `exportText` (`LEADING_ARGUMENT`). A repeated name is reported with the others. */
+export function validateLeadingArgument(
   validator: SemanticValidator,
-  statement: ExportTextStatement,
+  statement: OpenUrlStatement | ExportTextStatement,
 ): void {
+  const { command, argument: expected, example, options, named } = LEADING_ARGUMENT[statement.kind];
   validateDistinctNamedArguments(validator, statement);
   const positional = statement.arguments.filter(
     (argument) => argument.kind === "positionalArgument",
@@ -225,22 +247,18 @@ export function validateExportTextArguments(
   if (!given)
     validator.report(
       semanticCode.argumentCount,
-      leadingArgumentMessage(
-        "exportText",
-        "one text",
-        'exportText("Day 1: done", title: "Your report")',
-      ),
+      leadingArgumentMessage(command, expected, example),
       statement.span,
     );
   for (const argument of statement.arguments)
     if (
       argument.kind === "namedArgument" &&
-      !EXPORT_TEXT_OPTIONS.includes(argument.name.name) &&
-      (given || argument.name.name !== "text")
+      !options.includes(argument.name.name) &&
+      (given || argument.name.name !== named)
     )
       validator.report(
         semanticCode.unknownNamedArgument,
-        unknownNamedArgumentMessage("exportText", argument.name.name, EXPORT_TEXT_OPTIONS),
+        unknownNamedArgumentMessage(command, argument.name.name, options),
         argument.name.span,
       );
 }

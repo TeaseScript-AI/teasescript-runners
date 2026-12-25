@@ -84,6 +84,7 @@ const SESSION_OPS: Readonly<
   cancelForm: "runs through sessionForOperation",
   skipImage: "runs through sessionForOperation",
   answerImage: "runs through sessionForOperation",
+  openUrl: "runs through sessionForOperation",
   closePopup: "runs through sessionForOperation",
   closeExport: "runs through sessionForOperation",
   importText: "runs through sessionForOperation",

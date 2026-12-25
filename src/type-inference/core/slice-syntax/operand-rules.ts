@@ -51,6 +51,7 @@ import { staticVisibleText } from "../../../static-evaluation.js";
 import { staticNumber } from "../../../static-number.js";
 import { isWidestFunction, NUMERIC_CONTRACTS } from "../../../numeric-functions.js";
 import { RANDOM_CONTRACTS } from "../../../random-functions.js";
+import { canonicalWebUrl } from "../../../web-url.js";
 import type { ItemTag } from "../items.js";
 import type { CoreCode } from "../result.js";
 import { VALUE_KIND_NAMES, VALUE_KINDS } from "../../../values/value-kinds.js";
@@ -615,6 +616,16 @@ export const OPERAND_POSITIONS = {
       open: ["read", "call", "element"],
     },
   },
+  openUrlStatement: {
+    url: {
+      takes: ["string"],
+      form: knownText((text) => canonicalWebUrl(text) !== null),
+      today: ["TSV043"],
+      check: UI_CHECK,
+    },
+    buttonText: shown(SHOWN_TEXT),
+    alwaysButton: { takes: ["boolean"], today: ["TSV043"], check: UI_CHECK },
+  },
   exportTextStatement: {
     text: { takes: ["string"], today: ["TSV043"], check: UI_CHECK },
     title: shown(SHOWN_TEXT),
@@ -934,12 +945,15 @@ export function runCheckedPosition(kind: string, position: string): boolean {
     case "showButtonStatement":
     case "showButtonExpression":
       return decided(kind, position, { label: SHOWN, background: true, timeout: true });
-    // (the text `exportText` shows and its file name: the UI's checks before the dialog)
+    // (the text `exportText` shows, its file name, `openUrl`'s address and its `alwaysButton:`: the UI's checks before
+    // the dialog or the button)
     case "exportTextStatement":
       return decided(kind, position, { text: true, title: SHOWN, fileName: true });
     // (the prefill `interactionPrefill` tests as the field opens, as `askText`'s)
     case "importTextExpression":
       return decided(kind, position, { title: SHOWN, prefill: true });
+    case "openUrlStatement":
+      return decided(kind, position, { url: true, buttonText: SHOWN, alwaysButton: true });
     // (a storage key: its row takes text, which `storageKey` tests before anything is stored)
     case "saveStatement":
     case "deleteStatement":
@@ -1064,7 +1078,7 @@ const ASK_NAMES = {
 
 /**
  * A statement's, an ask's or another expression's operands by the table's positions (`OPERAND_POSITIONS`), in source
- * order: at its row's positions, and an operand read by the source's own name (a popup's or
+ * order: at its row's positions, and an operand read by the source's own name (a popup's, `openUrl`'s or
  * `exportText`'s argument) at that name, rule or none; a built-in's argument only at a position its row has.
  */
 export function positionsOf(
@@ -1107,11 +1121,14 @@ export function positionsOf(
       return read(node.kind, [["key", node.key]]);
     case "showPopupStatement":
     case "showPopupExpression":
+    case "openUrlStatement":
     case "exportTextStatement": {
       const first =
         node.kind === "showPopupStatement" || node.kind === "showPopupExpression"
           ? ("message" satisfies RowPosition<typeof node.kind>)
-          : ("text" satisfies RowPosition<typeof node.kind>);
+          : node.kind === "openUrlStatement"
+            ? ("url" satisfies RowPosition<typeof node.kind>)
+            : ("text" satisfies RowPosition<typeof node.kind>);
       // (by the arguments' own names: a named argument with no rule is refused, `runCheckedOperands`)
       return readByName(
         node.kind,
@@ -1238,11 +1255,16 @@ function read<K extends OperandRow, const T extends Entries>(
 }
 
 /**
- * A case that reads operands by the source's own names (a popup's and `exportText`'s arguments, a
+ * A case that reads operands by the source's own names (a popup's, `openUrl`'s and `exportText`'s arguments, a
  * built-in's), each of which may have no rule: its names must be any string, not a list of names a reader could miss.
  */
 function readByName<
-  K extends "showPopupStatement" | "showPopupExpression" | "exportTextStatement" | "callExpression",
+  K extends
+    | "showPopupStatement"
+    | "showPopupExpression"
+    | "openUrlStatement"
+    | "exportTextStatement"
+    | "callExpression",
   const T extends readonly (readonly [string, Expression])[],
 >(
   _row: K,

@@ -19,7 +19,7 @@
 //     or `SX_OUT` with `--dry`) `turns.json` (each page's record and the driver's inputs) and `phone-turns.log` (the
 //     summary tables, and the turns counted by their `visibility`). MODE is one of:
 //     play     answers whatever the session asks until it ends or `--minutes` (5) pass: a popup's button, a form's
-//              submit, a photo request's skip, a typed answer ("seven", or a number from 1 up to 3 that moves
+//              submit, a photo request's skip, a link, a typed answer ("seven", or a number from 1 up to 3 that moves
 //              on when the same question comes back, sent with the keyboard up), else
 //              the foreground's buttons in turn; `--press-permanent` also presses a permanent button once in each wait;
 //              `--keyboard down|up|alternate` (down) says whether a tap after a typed answer closes the keyboard first;
@@ -313,7 +313,7 @@ const OFFER = `(() => {
   };
   const base = { asked, state, ended: !!document.querySelector("[data-session-end-dialog]"), permanent: all("[data-permanent-button]").length > 0 };
   const offer = (how, selector, list) => ({ ...base, how, selector, count: list.length, labels: list.map((b) => b.textContent.trim().slice(0, 30)) });
-  const pairs = [["popup", "[data-popup-dialog] [data-popup-button]"], ["form", "[data-form-actions] button"], ["skip", "[data-image-skip]"]];
+  const pairs = [["popup", "[data-popup-dialog] [data-popup-button]"], ["form", "[data-form-actions] button"], ["skip", "[data-image-skip]"], ["link", "[data-open-url]"]];
   for (const [how, selector] of pairs) { const list = all(selector); if (list.length) return offer(how, selector, list); }
   const composer = document.querySelector("[data-composer-input]");
   if (["text", "number", "integer", "password"].includes(asked) && composer && !composer.disabled) return offer("type", "[data-composer-input]", [composer]);
@@ -604,6 +604,9 @@ async function play(run, pkg, { minutes, keyboard, pressPermanent }) {
       answer,
       state: { ...offer.state, keyboardUp: run.phone.keyboardShown() },
     });
+    if (offer.how === "link")
+      for (const other of run.page.page.context().pages())
+        if (other !== run.page.page) await other.close();
   }
   run.log(`TURNS ${turns}${Date.now() >= deadline ? " (time up)" : ""}`);
 }

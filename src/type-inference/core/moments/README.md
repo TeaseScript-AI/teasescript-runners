@@ -94,8 +94,7 @@ So does a copy of a list that is still empty: it takes along what its source com
   (`operator-table.ts`, `../operation-rows/gives.ts`, `method-categories.ts`), and `script.ts` where in the script each
   thing stands.
 
-No function here calls itself over the source; those that call themselves go down a value, `DEEPEST` levels at most, or
-to another value of the same node (`Walk.#read`).
+No function here calls itself over the source; those that call themselves go down a value, `DEEPEST` levels at most.
 
 `tests/helpers/type-core/moment-watch.ts` sets the table against real runs: each value that a `let`, a `return`, an
 argument, a parameter's default or an assignment to a whole variable (`+=` too) hands on must be one the table allows,

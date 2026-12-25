@@ -1168,8 +1168,8 @@ test("after a script error, a Back shows its point, and Return the failed sessio
     'say "one", instant',
     'let first = askChoice "One", "Two"',
     'say "first ${first}", instant',
-    "let items = [1]",
-    'say "${items[randomInteger(5..=9)]}", instant',
+    'let address = "ftp://example.com"',
+    "openUrl(address)",
     "exit",
   ].join("\n");
   const seeks = standInSeeks();
@@ -1242,7 +1242,7 @@ test("Back while Clear writes, at a session the script's error stopped, is refus
   browser(context);
   const failing = SCRIPT.replace(
     "wait 60 s",
-    'let items = [1]\nsay "${items[randomInteger(5..=9)]}", instant',
+    'let address = "ftp://example.com"\nopenUrl(address)',
   );
   const seeks = standInSeeks();
   const { host, storage, bridge } = await mount(context, seeks, undefined, failing, "normal");

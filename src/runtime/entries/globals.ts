@@ -69,8 +69,7 @@ export function globalEntries<S extends EntryState<S>>(state: SessionState<S>): 
     declareGlobal: ({ name, check }, place, value) =>
       atPlace(state, place, () => {
         state.startValue = null;
-        if (check !== null)
-          VIEW_TYPES.assertValueType(value, check, state.span(place), { kind: "global", name });
+        if (check !== null) VIEW_TYPES.assertValueType(value, check, state.span(place));
         state.globals.set(name, copyNativeValue(value));
         // The global's record, of the copy it holds (#3027 step 7).
         state.trace?.globalWritten("declaration", name, state.globals.get(name)!);

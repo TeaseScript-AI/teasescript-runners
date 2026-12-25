@@ -170,7 +170,8 @@ it is on. Auto-skip starts off. Jumps are ordinary observations (see
 Playroom stays responsive; playing audio seeks along, and browser video seeking waits for video playback. A jump pressed
 in a running session advances scene time by its whole amount across the clock's own work, saves, deletes, photos, and
 draws (#6573): the real time the host takes to answer counts toward it, and what the script shows keeps the order it
-has without the jump. The creator's own input ends a jump early; a jump through the script's exit is #6589. Each jump adds
+has without the jump. The creator's own input ends a jump early, and so does a link the
+Playroom opens by itself (#6600); a jump through the script's exit is #6589. Each jump adds
 a line to the panel's **Debug log** ("⏩ 30 s skipped", newest first), which an invisible live region also announces
 while the panel is closed; these lines are local UI state, never transcript entries, notices, or checkpoint data. The
 explanations of Auto-skip and the jumps open from their labels. While Debug runs, `playerRuntimeDebugCountdown` selects

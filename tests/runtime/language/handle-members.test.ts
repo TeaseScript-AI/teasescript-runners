@@ -31,7 +31,7 @@ const HANDLES: Readonly<Record<HandleKind, string>> = {
   permanentButton: 'let h = showPermanentButton "B" { }',
 };
 
-/** A function that hands its value back, so that a member is reached through a call's result. */
+/** A function of unknown result type, so the compiler does not know what a member of its result is. */
 const PICK = "function pick(value) {\n    return value\n}\n";
 
 const SAMPLES: Readonly<Record<HandleValueType, readonly (string | number)[]>> = {
@@ -60,11 +60,10 @@ function diagnostics(source: string): (readonly [string, string, string])[] {
 }
 
 /**
- * The state after running `source`, which compiles with no diagnostic but `warnings`, while the Playroom loads any media
- * it plays.
+ * The state after running `source`, which compiles without diagnostics, while the Playroom loads any media it plays.
  */
-function finalState(source: string, warnings: readonly string[] = []) {
-  const { session } = playValid(`${source}\nexit`, { warnings });
+function finalState(source: string) {
+  const { session } = playValid(`${source}\nexit`);
   for (let step = 0; step < 10; step += 1) {
     const { state } = session.inspectState();
     const unloaded = state.backgroundActions.find(
@@ -77,18 +76,9 @@ function finalState(source: string, warnings: readonly string[] = []) {
   return session.view();
 }
 
-function failure(
-  source: string,
-  warnings: readonly string[] = [],
-): readonly [string, string] | null {
-  const fault = finalState(source, warnings).failure;
+function failure(source: string): readonly [string, string] | null {
+  const fault = finalState(source).failure;
   return fault === null ? null : [fault.code, fault.message];
-}
-
-/** The failure of `use` on `x` in a helper that an object with `property` reaches first, so that the compiler warns. */
-function failureBesideObject(kind: HandleKind, property: string, use: string) {
-  const helper = `function go(x) {\n    ${use}\n}`;
-  return failure(`${helper}\n${HANDLES[kind]}\ngo({ ${property} })\ngo(h)`, ["TSV043"]);
 }
 
 function contract(kind: HandleKind): HandleContract {
@@ -125,37 +115,12 @@ test("every method of a handle takes no arguments and gives null", () => {
     }
 });
 
-test("a property that a handle does not have or cannot assign fails with one text when compiled and when run", () => {
+test("a member that a handle does not have or cannot assign fails with one text when compiled and when run", () => {
   for (const kind of HANDLE_KINDS) {
     const { code, properties } = contract(kind);
     const read = handleMemberMessage(kind, "missing", "read");
-    assert.deepEqual(diagnostics(`${HANDLES[kind]}\nsay h.missing`), [[code, read, "h.missing"]]);
-    assert.deepEqual(failureBesideObject(kind, "missing: 1", "let seen = x.missing"), [
-      "TSR017",
-      read,
-    ]);
-    // A property that cannot be assigned, and one that it does not have.
-    const fixed = Object.entries(properties).flatMap(([name, property]) =>
-      property.assign === undefined ? [[name, valueOf(property.type, property)]] : [],
-    );
-    for (const [name, value] of [...fixed, ["missing", "1"]]) {
-      const assign = handleMemberMessage(kind, name!, "assign");
-      assert.deepEqual(diagnostics(`${HANDLES[kind]}\nh.${name} = ${value}`), [
-        [code, assign, `h.${name}`],
-      ]);
-      // A kind without any property to assign fails before it is asked for one.
-      if (fixed.length < Object.keys(properties).length)
-        assert.deepEqual(failureBesideObject(kind, `${name}: ${value}`, `x.${name} = ${value}`), [
-          code,
-          assign,
-        ]);
-    }
-  }
-});
-
-test("a method that a handle does not have fails with one text when compiled and when run", () => {
-  for (const kind of HANDLE_KINDS) {
-    const { code } = contract(kind);
+    assert.deepEqual(diagnostics(`${HANDLES[kind]}\nsay h.missing`), [[code, read, "missing"]]);
+    assert.deepEqual(failure(`${PICK}${HANDLES[kind]}\nsay pick(h).missing`), ["TSR017", read]);
     // Where the compiler does not know the receiver, a method that no value has is an error of its own, so the runtime
     // is asked for a method of another kind of handle, and for a list's, also where the receiver is checked before an
     // argument that waits.
@@ -168,9 +133,7 @@ test("a method that a handle does not have fails with one text when compiled and
       ["contains", "(1)"],
     ] as const) {
       const call = handleMemberMessage(kind, name, "call");
-      assert.deepEqual(diagnostics(`${HANDLES[kind]}\nh.${name}${args}`), [
-        [code, call, `h.${name}${args}`],
-      ]);
+      assert.deepEqual(diagnostics(`${HANDLES[kind]}\nh.${name}${args}`), [[code, call, name]]);
       if (name !== "missing")
         assert.deepEqual(failure(`${PICK}${HANDLES[kind]}\npick(h).${name}${args}`), [
           "TSR016",
@@ -181,6 +144,22 @@ test("a method that a handle does not have fails with one text when compiled and
       "TSR016",
       handleMemberMessage(kind, "contains", "call"),
     ]);
+    // A property that cannot be assigned, and one that it does not have.
+    const fixed = Object.entries(properties).flatMap(([name, property]) =>
+      property.assign === undefined ? [[name, valueOf(property.type, property)]] : [],
+    );
+    for (const [name, value] of [...fixed, ["missing", "1"]]) {
+      const assign = handleMemberMessage(kind, name!, "assign");
+      assert.deepEqual(diagnostics(`${HANDLES[kind]}\nh.${name} = ${value}`), [
+        [code, assign, name],
+      ]);
+      // A kind without any property to assign fails before it is asked for one.
+      if (fixed.length < Object.keys(properties).length)
+        assert.deepEqual(failure(`${PICK}${HANDLES[kind]}\npick(h).${name} = ${value}`), [
+          code,
+          assign,
+        ]);
+    }
   }
 });
 

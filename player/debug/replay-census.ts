@@ -37,6 +37,7 @@ export const REPLAY_CENSUS = {
   activateButton: "command",
   cancelForm: "command",
   skipImage: "command",
+  openUrl: "command",
   closePopup: "command",
   closeExport: "command",
   cancelImport: "command",

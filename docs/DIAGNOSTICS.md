@@ -122,12 +122,11 @@ A message names the cause the checker already has, and its words never change th
 (#8079). A value that may be null and is never true or false is compared with null, not given a fallback, as a condition,
 beside `and` and after `not`; beside `or` it may be meant as the value itself, so the message still names `otherwise`. A
 null that a method gave which changes its list names that call, where the message can quote it and no other diagnostic
-touches the call, which may then be refused; one stored in a variable, only where the variable has at most one store
-after its start value and that store is the last in the source, which proves that no other brought it. Options of two
-types that stand in a form field itself are not told to declare a type. A property read from outside data says that its
-type is open too, where no other warning touches the read. Two warnings do not count here, nor against code that a fix
-quotes, since what they warn about compiles the same where the fix quotes it: the one of a written range that nothing
-reads in place, and the one of a possible null at a range's end or as a `load`'s key (#8821).
+but the warning of a written range that nothing reads in place touches the call, which may then be refused; one stored
+in a variable, only where the variable has at most one store after its start value and that store is the last in the
+source, which proves that no other brought it. Options of two types that stand in a form field itself are not told to
+declare a type. A property read from outside data says that its type is open too, where no other warning touches the
+read.
 
 After an error, or when a form adds a read at a new site or evaluates a receiver again, presence is proved or the advice
 is words. A warning's form that only wraps the diagnosed read at the same site may keep that read's runtime behavior
@@ -148,16 +147,9 @@ Text beside a number, a date or a time names another ask alone only where the op
 shown with `default:`, since that text may not convert. Text in an ask's question is no answer: nothing advises to
 convert it, and at most the parentheses that end the ask before the operator are named (#8114).
 
-A start value takes no `let`, no test and no call, and in a speaker's block no written type, so advice for one must work
-without them. The warning of a literal's outside value sends that value to the story, behind a test of its type, and the
-runtime sends a rounding or a conversion there and names `otherwise` for null. The story cannot assign a constant, so
-what is sent there comes with the change of `global const` to `global`: from the runtime at every global as a condition,
-since the plan does not say which one is a constant (#8504).
-
-A kept value uses `value`, else the first free `value2`, `value3`, and so on, and a value kept with the type its literal
-holds uses `checked` the same way. Avoid identifier spellings across every project file, before or after the use,
-including functions, parameters, paired names, identifiers within text or property expressions, host globals, and
-built-ins; property names alone do not reserve the name (2026-11-04, #1715).
+A kept value uses `value`, else the first free `value2`, `value3`, and so on. Avoid identifier spellings across every
+project file, before or after the use, including functions, parameters, paired names, identifiers within text or
+property expressions, host globals, and built-ins; property names alone do not reserve the name (2026-11-04, #1715).
 
 When an assignment types an object's property but checks the value the object comes from, TSV041's advice names the
 property and where the narrowest expression owning it gets its value, in words. Advise giving the property its type in a
@@ -479,7 +471,7 @@ list index that is not a whole number. Two problems need a code each.
   - name pass: a property name that a speaker declaration or an object literal gives twice (`duplicateEntryMessage`)
   - type checker: the same rule with the same text for a key whose text a dict literal writes twice; a key from a variable is not compared
 - `TSV020`
-  - name pass: calls of the script's functions and of the commands it knows by name, such as `load` without `default:`, `askImage`, `showPopup`, `exportText`, and `takePhoto`, with the messages of `argument-rules.ts`
+  - name pass: calls of the script's functions and of the commands it knows by name, such as `load` without `default:`, `askImage`, `showPopup`, `openUrl`, `exportText`, and `takePhoto`, with the messages of `argument-rules.ts`
   - type checker: the same rules with the same texts for method calls, `script(...)`, the functions of the current date and time, and the other built-ins
 - `TSV022`
   - name pass: calls of the script's functions and of the commands it knows by name (`unknownNamedArgumentMessage`)

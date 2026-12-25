@@ -553,6 +553,7 @@ function resultBuiltByRuntime(kind: InteractionKind): void {
     case "image":
     case "form":
     case "popup":
+    case "url":
     case "export":
     case "import":
       return;

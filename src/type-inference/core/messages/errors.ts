@@ -68,13 +68,11 @@ import {
   plural,
   POSTFIX,
   receiverText,
-  selectionLast,
   setsOwnProperty,
   SHOWN_RULE,
   SORT_ONE_TYPE,
   stablePath,
   typeText,
-  WHEN_REACHED,
   wholeDescribed,
 } from "./words.js";
 import {
@@ -123,29 +121,6 @@ function undeclaredField(
 }
 
 // An error's first sentence and its rules' fixes, and a written type's error.
-
-/**
- * The way out where a parameter brings one kind of handle to a property another kind has: the type test V30 §13 counts,
- * around the use; for a last selection of an element, whose test reaches no second read, of a new variable that keeps it.
- */
-function handleTestFix(
-  { receiver, use, tests }: Extract<DiagnosticRule, { rule: "member" }>,
-  site: SourceSite,
-  source: MessageSource,
-): string {
-  if (tests === undefined || !stablePath(receiver)) return "";
-  const kept = selectionLast(receiver) ? source.freeName("selected") : null;
-  const code = alternatives(tests.map((kind) => `if ${kept ?? receiver} is ${kind} { … }`));
-  const uses = use === "store" ? "set" : "read";
-  if (kept === null)
-    return ` Where '${receiver}' may be ${described(tests)}, ${uses} the property inside ${code}.`;
-  const start = site.start + source.text(site).indexOf(receiver);
-  const same = source.keptBefore(site, { file: site.file, start, end: start + receiver.length });
-  return (
-    ` Where '${receiver}' may be ${described(tests)}, keep it in a new variable${same ? "," : WHEN_REACHED} ` +
-    `as in 'let ${kept} = ${receiver}', and ${uses} that variable's property inside ${code}.`
-  );
-}
 
 /**
  * A member's fix where its receiver's kind has no such member. Each code form stands in place of the member access the
@@ -1070,8 +1045,9 @@ function textListFix(
 
 /**
  * Why a value is null, where a method gave it that changes what it is called on (V30 §16): `from`, the value stored, else
- * the null value's own `text`. `null` for any other null. Given only where no other diagnostic but those `alone` leaves
- * out touches the call, which may then be refused. Dicts have some of these methods too, which name no list then.
+ * the null value's own `text`. `null` for any other null. Given only where no other diagnostic but the warning of a
+ * written range that nothing reads in place touches the call, which may then be refused. Dicts have some of these methods
+ * too, which name no list then.
  */
 function changedInPlace(
   from: SourceSite | undefined,
@@ -1180,15 +1156,9 @@ export function errorSentence(
     case "member": {
       // (a kind with the method that does not take the call's arguments: its contract's sentence, as the run's)
       if (rule.arguments !== undefined) return rule.arguments;
-      // (a handle without the member: the handle's own sentence, which names what it has, as the run's)
+      // (a handle without the method: the handle's own sentence, which names its methods, as the run's)
       if (rule.handle !== undefined)
-        return (
-          handleMemberMessage(
-            rule.handle,
-            rule.member.replace(/^\.|\(\)$/g, ""),
-            rule.use === "store" ? "assign" : rule.use,
-          ) + handleTestFix(rule, site, source)
-        );
+        return handleMemberMessage(rule.handle, rule.member.replace(/^\.|\(\)$/g, ""), "call");
       const method = rule.member.endsWith("()") ? rule.member.slice(1, -2) : null;
       if (
         method !== null &&

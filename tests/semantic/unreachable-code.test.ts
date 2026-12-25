@@ -83,11 +83,6 @@ test("code that never runs is a warning that says why, and the script still comp
       `${KNOB}switch k {\n    case true { say "yes" }\n    case false { say "no" }\n    default { say "never" }\n}\nexit`,
       "5 TSV065 This code never runs, because the cases of the 'switch' on line 2 take every value. Remove the 'default', or change the cases.",
     ],
-    // (an empty list gives no button, so its written value is never the answer, V30 §19)
-    [
-      'const none = []\nlet a = askChoice win: "Door 1", lose: none\nswitch a {\n    case "win" { say "yes" }\n    case "lose" { say "never" }\n}\nexit',
-      "5 TSV065 This code never runs, because no value reaches the case on line 5. Remove it, or change the case.",
-    ],
   ] as const) {
     const compiled = compileSource(source);
     assert.deepEqual(reportOf(compiled), [message], source);

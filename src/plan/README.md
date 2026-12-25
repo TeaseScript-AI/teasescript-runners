@@ -120,12 +120,9 @@ code keeps it.
 - The other analyses need none. `slot-order.ts` and `resume-rows.ts` came from the runtime lane in #2871, with the
   compiler coordinator's line.
 - `planNames` and `regionSlots` are what the generator resolves names and numbers a frame's slots by
-  (`slot-order.ts`'s header, `src/compiler/javascript/generate.ts`). Its version, `GENERATOR_VERSION`, "moves when a
-  form's output changes for a plan that form generated before" (`src/compiler/javascript/model.ts`), so a change to
-  either order moves it. So does a change of an answer that `regionSlots` reads, of `temporary-uses.ts` (a slot's
-  order), `continuation-analysis.ts` (which temporaries are prepared references, and whether each keeps its root) or
-  `names.ts` (the declarations), or that `blockStartAfter` reads, of `waits.ts` (the resume places); each also changes
-  what a save holds.
+  (`slot-order.ts`'s header, `src/compiler/javascript/generate.ts`). Its version, `GENERATOR_VERSION`, "changes
+  whenever its output for some plan changes" (`src/compiler/javascript/model.ts`), so a change to either order is such
+  a change.
 
 **What governs it:**
 
