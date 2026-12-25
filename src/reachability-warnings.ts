@@ -1,17 +1,15 @@
 // The source warnings that follow from the solved reachability: a `while true` or a `goto` loop with no way out
 // (TSV058), and each run of statements that never runs (TSV065, TSV066).
 
-import type { Block, CallExpression, Expression, Program, Statement } from "./ast.js";
-import { isAskImageCall, isTakePhotoCall } from "./capture-call.js";
+import type { Block, Expression, Program, Statement } from "./ast.js";
 import { createDiagnostic, DiagnosticSeverity, type Diagnostic } from "./diagnostics.js";
 import {
   expressionParts,
   handlerBlocks,
   nestedStatements,
   statementExpressions,
-  unwrap,
 } from "./expression-children.js";
-import { CORE_RUNTIME_BUILTINS, PLATFORM_STANDARD_LIBRARY_PRELUDE } from "./language-facts.js";
+import { CORE_RUNTIME_BUILTINS } from "./language-facts.js";
 import { createSourceSpan, type SourceSpan } from "./source.js";
 import type { DeadWays } from "./way-facts.js";
 
@@ -26,9 +24,9 @@ function noWayOutMessage(loop: "while" | "goto"): string {
 
 /**
  * Warns about each loop with no way out once it starts (#578): a `while true`, and a top-level `goto` back to an
- * earlier label of its file. V30 §30 names the ways out; which calls are one, `callMayLeave` says. A timer, media or
- * permanent button block may run during any loop, so one with a way out that can run silences all; a loop that cannot
- * run is not reported. Gives each file's warnings, and the loops.
+ * earlier label of its file. V30 §30 names the ways out; here each call counts but one of an engine function by its
+ * bare name, a built-in method's too. A timer, media or permanent button block may run during any loop, so one with a
+ * way out that can run silences all; a loop that cannot run is not reported. Gives each file's warnings, and the loops.
  */
 export function closedLoops(
   programs: readonly Program[],
@@ -65,7 +63,11 @@ export function closedLoops(
         enter(block.statements, null, true);
       if ("expression" in item) {
         const expression = item.expression;
-        if (expression.kind === "callExpression" && callMayLeave(expression)) wayOut(loop, handler);
+        if (
+          expression.kind === "callExpression" &&
+          !(expression.callee.kind === "identifier" && ENGINE_FUNCTIONS.has(expression.callee.name))
+        )
+          wayOut(loop, handler);
         // The right side of an `and`, `or`, or `otherwise` that never runs has no way out.
         const skipped =
           expression.kind === "binaryExpression" && ways.skipsRight(file, expression.span)
@@ -141,28 +143,8 @@ const LOOP_EXITS: ReadonlySet<Statement["kind"]> = new Set([
   "callFileStatement",
 ]);
 
-/** Whether a call of each Standard Library function can end the session (V30 §30). */
-const PRELUDE_MAY_LEAVE: Readonly<
-  Record<(typeof PLATFORM_STANDARD_LIBRARY_PRELUDE)[number], boolean>
-> = { escapeMarkup: false };
-
-/** The engine's own functions and those of the Standard Library that only compute a value. */
-const COMPUTING_FUNCTIONS: ReadonlySet<string> = new Set<string>([
-  ...CORE_RUNTIME_BUILTINS,
-  ...PLATFORM_STANDARD_LIBRARY_PRELUDE.filter((name) => !PRELUDE_MAY_LEAVE[name]),
-]);
-
-/**
- * Whether a call may leave the loop it stands in: `askImage(...)`, `takePhoto()` and a function that only computes
- * cannot, nor can a method, which is always the engine's own, since no value holds a function (TSV028). The calls in its
- * receiver and arguments are asked apart.
- */
-function callMayLeave(call: CallExpression): boolean {
-  if (isAskImageCall(call) || isTakePhotoCall(call)) return false;
-  const callee = unwrap(call.callee);
-  if (callee.kind === "propertyAccessExpression") return false;
-  return !(callee.kind === "identifier" && COMPUTING_FUNCTIONS.has(callee.name));
-}
+/** The engine functions, which only compute a value; a call of any other function may leave a loop. */
+const ENGINE_FUNCTIONS: ReadonlySet<string> = new Set(CORE_RUNTIME_BUILTINS);
 
 /** A `while true` loop, and whether its body has a way out. */
 interface EndlessLoop {
@@ -183,6 +165,11 @@ function isWhileTrue(
   if (statement.kind !== "whileStatement") return false;
   const condition = unwrap(statement.condition);
   return condition.kind === "booleanLiteral" && condition.value;
+}
+
+export function unwrap(expression: Expression): Expression {
+  while (expression.kind === "parenthesizedExpression") expression = expression.expression;
+  return expression;
 }
 
 type IfStatement = Extract<Statement, { kind: "ifStatement" }>;
