@@ -17,7 +17,6 @@ import type { DiagnosticRule, RequiredKind } from "../../result.js";
 import { choiceValues } from "../../checks/interactions.js";
 import { error } from "../reports/diagnostics.js";
 import { typedCallWritten } from "../../contract/value-kinds.js";
-import { isSpeakerText } from "../../contract/terms.js";
 import { keyDeclaration, storageKeyIndex } from "../../storage/key-index.js";
 import { jsonArgument, methodArguments, methodElements } from "./signatures.js";
 import { domainFamily, fallbackFits } from "./fallbacks.js";
@@ -240,8 +239,6 @@ function operation(
   if (family === "interpolation") {
     const value = c.arguments[0];
     if (value === undefined) return;
-    const binding = walk.pass.program.occurrenceOf.get(value);
-    if (binding !== undefined && isSpeakerText(walk.pass.program.place(binding).kind)) return;
     const kinds = kindsOf(walk, value, node);
     // (an object's first property, which its sentence shows instead)
     const property = kinds.some((item) => item.tag === "object")
@@ -404,21 +401,14 @@ function operatorUse(
         operands.map((items) => items[0]!.tag),
       );
     else
-      for (const index of offending) {
-        const beside = operands[1 - index];
+      for (const index of offending)
         error(
           walk,
           "operator",
           operandSite(index),
-          {
-            ...rule(index, [], elements),
-            ...(beside === undefined || compound(walk, c)
-              ? {}
-              : { beside: beside.map((item) => item.tag) }),
-          },
+          rule(index, [], elements),
           operands[index]!.map((item) => item.tag),
         );
-      }
     return;
   }
   const owe = (

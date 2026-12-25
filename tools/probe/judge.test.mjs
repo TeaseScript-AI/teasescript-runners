@@ -506,8 +506,8 @@ test("runs played on paths are judged each: one answer holds every path, so a fo
     `"paths" [${ALL}]: as expected`,
   );
   assert.equal(
-    judged({ paths: { ...own, "step live": ["say: a"] } }),
-    `"paths" [${ALL}]: [0 (release fork)] no expected run; [0 (step live)] no runs`,
+    judged({ paths: { ...own, "debug fork": ["say: a"] } }),
+    `"paths" [${ALL}]: [0 (release fork)] no expected run; [0 (debug fork)] no runs`,
   );
   assert.throws(() => judged({ paths: { "release rewind": ["say: a"] } }), /not one of/u);
 });

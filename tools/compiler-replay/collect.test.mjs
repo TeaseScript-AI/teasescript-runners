@@ -81,38 +81,6 @@ test("collect says first that a replay's areas come from two finished stores, an
   }
 });
 
-test("collect says in one line that the plan's version moved between its commits, and from which to which (#8593)", () => {
-  const root = results("p", () => ({}));
-  const bin = mkdtempSync(join(tmpdir(), "collect-git-"));
-  // (each commit asked for its plan's model gives the next version, or with `SAME` one version)
-  writeFileSync(
-    join(bin, "git"),
-    `#!/bin/sh
-case "$2" in *:src/plan/model.ts) ;; *) exit 1 ;; esac
-[ -n "$SAME" ] || echo x >> "${bin}/asked"
-echo "export const INSTRUCTION_PLAN_VERSION = $((110 + $(cat "${bin}/asked" 2>/dev/null | wc -l)));"
-`,
-    { mode: 0o755 },
-  );
-  const lines = (more) => {
-    const printed = spawnSync(process.execPath, [tool, "collect", "p", "--results", root], {
-      encoding: "utf8",
-      env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, ...more },
-    });
-    assert.equal(printed.status, 0, printed.stderr);
-    return printed.stdout.split("\n").filter((line) => line.includes("version"));
-  };
-  try {
-    assert.deepEqual(lines({ SAME: "1" }), []);
-    assert.deepEqual(lines({}), [
-      "the plan's version moved, 111 → 112: plans are compared without it",
-    ]);
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-    rmSync(bin, { recursive: true, force: true });
-  }
-});
-
 test("collect counts per area the sources a run of which both sides left unanswered for memory, once a source however many shards name it, and no source cut on one side alone; its verdict fails on them, never reading them as compared (#5429, #5561)", () => {
   const cut = (head) => [
     {

@@ -19,24 +19,12 @@ import { TokenKind, type Token } from "../token.js";
 import type { Parser } from "../parser.js";
 import { findBlock, type AtFollower } from "./blocks.js";
 import { parserDiagnosticCode } from "./diagnostic-codes.js";
-import { EQUALS_FOR_COLON } from "./name-and-value.js";
 import { copySpan, isExpressionStart, isWord, spanFrom } from "./tokens.js";
 import { requireExactDuration } from "./units.js";
 import { parseTaggedQuery } from "./tag-queries.js";
 
 /** The named arguments of the named form of `playAudio` and `playVideo`, which needs `file:` (V30 §22). */
 export const MEDIA_ARGUMENTS = ["file", "async", "repeat", "startAt", "endAt", "volume"] as const;
-
-const EXAMPLE_FILE = { audio: "sounds/bell.mp3", video: "videos/intro.mp4" } as const;
-
-/** The tokens of a plain option value: `0`, `-1`, `1 s`, `3 times`, `true`, a name. */
-const OPTION_VALUE_PARTS: ReadonlySet<TokenKind> = new Set([
-  TokenKind.NumberLiteral,
-  TokenKind.Minus,
-  TokenKind.Identifier,
-  TokenKind.KeywordTrue,
-  TokenKind.KeywordFalse,
-]);
 
 /** `showImage <file>` uses command syntax; the V30 parenthesized layered-image form is not supported. */
 export function parseShowImageStatement(parser: Parser): ShowImageStatement | null {
@@ -171,22 +159,6 @@ export function* parseMediaParts(parser: Parser): ParseTask<MediaParts | null> {
   parser.recordCommand(command, file.span.end.offset, true);
   const handlers = yield* parseChild(parseMediaHandlers(parser));
   if (handlers === false) return null;
-  parser.noteOptionWithEquals(MEDIA_ARGUMENTS, EQUALS_FOR_COLON[`${media}Command`]);
-  if (parser.isNameWithEquals(file) && MEDIA_ARGUMENTS.some((name) => name === file.name))
-    parser.noteAtEnd(EQUALS_FOR_COLON[`${media}Command`]);
-  // `repeat: true` without `async: true` is refused (V30 §22), so no example shows it.
-  if (
-    (async || repeat === null) &&
-    optionValueAfter(parser, 0) !== null &&
-    parser.keptNote() === undefined
-  ) {
-    const words = `${async ? "async: true, " : ""}${repeat === null ? "" : "repeat: true, "}`;
-    parser.noteAtEnd(() =>
-      optionHasDecimalComma(parser)
-        ? `'${command.lexeme}' takes named options only in parentheses, where the file has a name too, as in '${command.lexeme}(file: "${EXAMPLE_FILE[media]}", ${words}volume: 0.5)'. A number has no comma in it: a decimal has a dot, as in '0.5'.`
-        : undefined,
-    );
-  }
   return {
     media,
     form: "short",
@@ -200,30 +172,6 @@ export function* parseMediaParts(parser: Parser): ParseTask<MediaParts | null> {
     commandSpan: copySpan(command.span),
     span: spanFrom(command.span, handlers === null ? file.span : mediaHandlersSpan(handlers)),
   };
-}
-
-/** Where the value of a named option stands after the `,` at `offset`, as in `playAudio "a.mp3", volume: 1`. */
-function optionValueAfter(parser: Parser, offset: number): number | null {
-  if (parser.peek(offset).kind !== TokenKind.Comma) return null;
-  let name = offset + 1;
-  while (parser.peek(name).kind === TokenKind.Newline) name += 1;
-  const { lexeme } = parser.peek(name);
-  return MEDIA_ARGUMENTS.some((argument) => argument === lexeme) &&
-    parser.peek(name + 1).kind === TokenKind.Colon
-    ? name + 2
-    : null;
-}
-
-/** Whether one of the named options from here on has a value as in `volume: 0,5`, after options with plain values. */
-function optionHasDecimalComma(parser: Parser): boolean {
-  let value = optionValueAfter(parser, 0);
-  while (value !== null) {
-    let end = value;
-    while (OPTION_VALUE_PARTS.has(parser.peek(end).kind)) end += 1;
-    if (parser.numberWithComma(parser.current + end + 1) !== null) return true;
-    value = optionValueAfter(parser, end);
-  }
-  return false;
 }
 
 /** `repeat:` also accepts `<count> times`. */
@@ -240,13 +188,10 @@ function* parseNamedMedia(
   parser.skipNewlines();
   while (!parser.check(TokenKind.RightParenthesis) && !parser.check(TokenKind.EndOfFile)) {
     if (!isWord(parser.peek()) || parser.peek(1).kind !== TokenKind.Colon) {
-      const equals = parser.atNameWithEquals() ? EQUALS_FOR_COLON[media] : undefined;
-      const named = `The parenthesized ${command.lexeme} form uses named arguments, such as '${command.lexeme}(file: "${EXAMPLE_FILE[media]}")'.`;
-      const decimal = parser.numberWithComma(parser.current, named);
-      const value = yield* parseChild(parser.parseRequiredExpressionTask(equals));
+      const value = yield* parseChild(parser.parseRequiredExpressionTask());
       parser.reportSpan(
         parserDiagnosticCode.invalidMediaForm,
-        (value === null ? undefined : equals) ?? decimal ?? named,
+        `The parenthesized ${command.lexeme} form uses named arguments, such as '${command.lexeme}(file: "${media === "audio" ? "sounds/bell.mp3" : "videos/intro.mp4"}")'.`,
         value?.span ?? parser.peek().span,
       );
       valid = false;
@@ -380,15 +325,14 @@ function* parseMediaHandlerBlock(parser: Parser): ParseTask<MediaHandlers | fals
         parser.peek(),
       );
     }
-    let statement: Statement | null = null;
     if (cueStart) {
       const cue = yield* parseChild(parseMediaCue(parser));
       if (cue !== null) cues.push(cue);
     } else {
-      statement = yield* parseChild(parser.parseStatement());
+      const statement = yield* parseChild(parser.parseStatement());
       if (statement !== null) statements.push(statement);
     }
-    parser.endStatement(statement, startIndex, diagnosticCount, true);
+    parser.endStatement(startIndex, diagnosticCount, true);
   }
   if (!parser.closeBlock(leftBrace)) return false;
   const span = spanFrom(leftBrace.span, parser.previous().span);

@@ -16,21 +16,24 @@ function errors(source: string): string[] {
   );
 }
 
-test("a single or curly quote in a word says what a text needs, once for its line", () => {
+test("a single or curly quote says what a text needs, once for its line", () => {
+  for (const [source, character, place] of [
+    ["say 'Kneel'\nexit", "'", "1:5"],
+    ["say „Kneel”\nexit", "„", "1:5"],
+    ["let a = [‘b’, ‘c’]\nexit", "‘", "1:10"],
+    ["let a = 1\nif a == 1 { say “x” }\nexit", "“", "2:17"],
+  ] as const)
+    assert.deepEqual(errors(source), [`${place} ${quote(character)}`], source);
   // Each line has its own, and a mistake below is still reported.
-  const heard = errors("say Don't and can't stop\nsay It’s time\nlet = 5\nexit");
-  assert.deepEqual(
-    heard.filter((error) => error.includes("The quote")),
-    [`1:8 ${quote("'")}`, `2:7 ${quote("’")}`],
-  );
-  assert.ok(heard.some((error) => error.startsWith("3:")));
-  // Around a text they say the same, once for the text.
-  for (const [open, close] of ["‘’", "„“"])
-    assert.deepEqual(errors(`say ${open}Kneel${close}\nexit`), [`1:5 ${quote(open!)}`]);
+  assert.deepEqual(errors("say 'Kneel\nsay 'Stay'\nlet = 5\nexit").slice(0, 2), [
+    `1:5 ${quote("'")}`,
+    `2:5 ${quote("'")}`,
+  ]);
+  assert.ok(errors("say Don't stop\nlet = 5\nexit").some((error) => error.startsWith("2:")));
 });
 
 test("quotes and invisible characters inside a text are part of it", () => {
-  const source = "say \"Don't say 'yes', “no”, ‘pet’…\u00a0\u200b\"\nexit";
+  const source = 'say "Don\'t say “no”, ‘pet’…\u00a0\u200b"\nexit';
   assert.deepEqual(errors(source), []);
 });
 

@@ -495,7 +495,7 @@ test("the compiler shares the variables visible where a block is created, and ch
     [
       [
         "TSV001",
-        "'x' is already declared on line 2. To give it another value, leave out 'let'. For a second variable, choose another name.",
+        "'x' already names a variable of the code that created this button, which the block shares. Rename the block's variable.",
       ],
     ],
   );

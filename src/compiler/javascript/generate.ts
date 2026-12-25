@@ -152,6 +152,8 @@ export interface Generation {
   readonly openers: ReadonlyMap<number, string>;
   /** Each block, by its ID, with the variables it shares (one row for all blocks of a play). */
   readonly shares: ReadonlyMap<number, SharedRow>;
+  /** Whether the plan has a timer's, media or button block, so a stop may run author code. */
+  readonly blocks: boolean;
   readonly waits: PlanWaits;
   /** Where each slot's lifetime ends (`slotLifetimes`), the plan's fact by which generated code unsets slots. */
   readonly lifetimes: SlotLifetimes;
@@ -324,7 +326,12 @@ interface PlanAnalyses {
 function planAnalyses(plan: InstructionPlan): PlanAnalyses {
   const flow = new PlanControlFlow(plan);
   const names = planNames(plan, flow);
-  return { flow, names, waits: planWaits(plan), held: new Set(heldRootWrites(plan, flow, names)) };
+  return {
+    flow,
+    names,
+    waits: planWaits(plan, flow),
+    held: new Set(heldRootWrites(plan, flow, names)),
+  };
 }
 
 /**
@@ -383,6 +390,7 @@ function generated(
   const destinations = destinationPlaces(plan, waits);
   const shared = {
     shares,
+    blocks: shares.size > 0,
     waits,
     events: stops === null ? null : eventEdges(plan, waits, flow),
     holdsWritten: new Set<number>(),
@@ -390,7 +398,7 @@ function generated(
     destinationPositions: new Set([...destinations].map((place) => positions.of(place))),
     plan,
     names,
-    table: new ProgramTable(plan, validatedPlanSha256(plan), flow, release?.places),
+    table: new ProgramTable(plan, validatedPlanSha256(plan), flow, waits, release?.places),
     labels: new OperandLabels(plan),
     constants,
     constantIndexes: new Map(constants.map((value, at) => [writeJson(value), at])),

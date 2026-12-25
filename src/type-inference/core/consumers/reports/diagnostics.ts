@@ -1,11 +1,10 @@
 import type { Expression } from "../../../../ast.js";
 import { expressionParts } from "../../../../expression-children.js";
-import type { PlaceId, SourceSite } from "../../../graph.js";
+import type { SourceSite } from "../../../graph.js";
 import type { Consumers } from "../../consumers.js";
-import { keyOf } from "../../definitions.js";
 import { transferOf } from "../../result.js";
-import { REASON, type Item, type ItemTag } from "../../items.js";
-import { errorCodeOf } from "../../messages.js";
+import { REASON, type ItemTag } from "../../items.js";
+import { codeOf } from "../../messages.js";
 import { siteKey } from "../../program.js";
 import type { CoreDiagnostic, DiagnosticKind, DiagnosticRule, Presence } from "../../result.js";
 import { expected } from "./expected.js";
@@ -48,29 +47,6 @@ export function siteOf(site: SourceSite): SourceSite {
   return { file: site.file, start: site.start, end: site.end };
 }
 
-/** Above 0 where `a` stands after `b` in the source, 0 at its place, below 0 before it. */
-const after = (a: SourceSite, b: SourceSite): number => a.file - b.file || a.start - b.start;
-
-/**
- * The value stored in a variable that made `value`, a read of it, null, as an error's rule names it (`nullFrom`). A null
- * keeps the earliest of the stores that give it (`firstWriter`), so it is that store's alone where the variable has no
- * later one in the source. Asked only of a variable changed once at most after its start, so that no list is walked.
- */
-export function nullSource(
-  walk: Consumers,
-  item: Item | undefined,
-  value: PlaceId | undefined,
-): { readonly nullFrom?: SourceSite } {
-  const { program, definitions } = walk.pass;
-  const writer = item?.tag === "null" ? item.writer : null;
-  const binding = value === undefined ? undefined : program.occurrenceOf.get(value);
-  if (writer === null || binding === undefined) return {};
-  const [first, second, more] = definitions.byKey.get(keyOf(binding, [])) ?? [];
-  if (first === undefined || more !== undefined) return {};
-  const last = second !== undefined && after(second.site, first.site) > 0 ? second : first;
-  return after(last.site, writer) === 0 ? { nullFrom: siteOf(writer) } : {};
-}
-
 /**
  * An error of `rule` at `site`, the offending value's kinds `kinds` (the rule gives its sentence and code); a member's
  * read or call and an operation, whose fixes write code in place of the value at `site`, with what that value's place
@@ -91,7 +67,7 @@ export function error(
   const diagnostic: CoreDiagnostic = {
     class: "compile-error",
     kind,
-    code: errorCodeOf(rule),
+    code: codeOf(rule),
     site: whole && transferOf(site) !== undefined ? site : siteOf(site),
     rule,
     kinds: [...new Set(kinds)],

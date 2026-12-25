@@ -13,7 +13,6 @@ import {
   CLOSING_LAYER_FILES,
 } from "./scenarios/closing-layers.mjs";
 import { pressBehindScenario } from "./scenarios/press-behind.mjs";
-import { reducedMotionScenario } from "./scenarios/reduced-motion.mjs";
 import { debugMenuOffScenario, debugRoomScenario } from "./scenarios/debug-room.mjs";
 import { debugRecordingScenario } from "./scenarios/debug-recording.mjs";
 import { debugRecoveryScenario } from "./scenarios/debug-recovery.mjs";
@@ -82,7 +81,6 @@ import { formLayoutScenario } from "./scenarios/form-layout.mjs";
 import { rootMarksScenario, tapRestyleScenario } from "./scenarios/restyle.mjs";
 import { PHOTO_ASPECT_FILES, photoAspectScenario } from "./scenarios/photo-aspect.mjs";
 import { playroomWorkScenario } from "./scenarios/work-sources.mjs";
-import { RAIL_STOPS_FILES, railStopsScenario } from "./scenarios/rail-stops.mjs";
 import { screenEdgeScenario } from "./scenarios/screen-edge.mjs";
 import { clockDueScenario } from "./scenarios/clock-due.mjs";
 import { TIMER_RING_FILES, timerRingScenario } from "./scenarios/timer-ring.mjs";
@@ -90,7 +88,6 @@ import {
   softKeyboardBlurScenario,
   softKeyboardComposerGrowthScenario,
   softKeyboardFormAnswerScenario,
-  softKeyboardFormFieldScenario,
   softKeyboardMagnifiedScenario,
   softKeyboardMagnifiedNoticesScenario,
   softKeyboardNarrowedScenario,
@@ -102,10 +99,8 @@ import {
 } from "./scenarios/soft-keyboard.mjs";
 import { composerStatesScenario, instantAnswersScenario } from "./scenarios/answers.mjs";
 import { freshPressScenario } from "./scenarios/fresh-press.mjs";
-import { questionStaysScenario } from "./scenarios/question-stays.mjs";
 import { readExtra } from "./extra.mjs";
 import { leftOutText, listedEntries, runListed } from "./core-refusals.mjs";
-import { NOT_PLAYED, notPlayed } from "./changed-build.mjs";
 import { playScenarios, ScenariosFailed, stopAtFirstOption } from "./scenario-run.mjs";
 import { NEEDS, PART_RECORD, partOption, splitNames } from "./smoke-parts.mjs";
 import { scriptRefusal } from "./script-refusal.mjs";
@@ -140,11 +135,7 @@ import {
 import { followAtHeightsScenario, smartFollowScenario } from "./scenarios/smart-follow.mjs";
 import { conversationWheelScenario } from "./scenarios/conversation-wheel.mjs";
 import { transcriptMovesScenario } from "./scenarios/transcript-moves.mjs";
-import {
-  defaultFocusScenario,
-  keyboardScenario,
-  lostFocusScenario,
-} from "./scenarios/keyboard.mjs";
+import { defaultFocusScenario, keyboardScenario } from "./scenarios/keyboard.mjs";
 import { dialogActionsScenario } from "./scenarios/dialog-actions.mjs";
 import { dialogsAtLargeTextScenario, LONG_WORDS } from "./scenarios/dialogs-at-large-text.mjs";
 import {
@@ -174,7 +165,6 @@ import {
   photoFadeBackgroundScenario,
   photoFormatsScenario,
   photoVignetteScenario,
-  soundWithoutNetworkScenario,
   viewfinderScenario,
 } from "./scenarios/media.mjs";
 import {
@@ -271,12 +261,10 @@ async function main() {
         ["pacingSkipScroll", () => pacingSkipScrollScenario(cdp, origin)],
         ["pacingSkipCamera", () => pacingSkipCameraScenario(cdp, origin)],
         ["freshPress", () => freshPressScenario(cdp, origin)],
-        ["questionStays", () => questionStaysScenario(cdp, origin)],
         ["smartFollow", () => smartFollowScenario(cdp, origin)],
         ["followAtHeights", () => followAtHeightsScenario(cdp, origin)],
         ["keyboard", () => keyboardScenario(cdp, origin)],
         ["defaultFocus", () => defaultFocusScenario(origin)],
-        ["lostFocus", () => lostFocusScenario(origin)],
         ["hostedDefaultFocus", () => hostedDefaultFocusScenario()],
         ["dialogActions", () => dialogActionsScenario(cdp, origin)],
         [
@@ -371,24 +359,6 @@ async function main() {
         ],
         ["pressBehind", () => pressBehindScenario(origin, debugPort)],
         [
-          "railStops",
-          () =>
-            withPackageCopy(
-              "work-sources",
-              (copy) => railStopsScenario(cdp, copy),
-              RAIL_STOPS_FILES,
-            ),
-        ],
-        [
-          "reducedMotion",
-          () =>
-            withPackageCopy(
-              "rewind-stage",
-              (copy) => reducedMotionScenario(cdp, copy),
-              CLOSING_LAYER_FILES,
-            ),
-        ],
-        [
           "recordingSpace",
           () =>
             withPackageCopy(
@@ -465,7 +435,6 @@ async function main() {
         ["debugHistoryStorage", () => debugHistoryStorageScenario(cdp, origin)],
         ["photoColour", () => photoColourScenario(cdp, origin, profile)],
         ["photoFormats", () => photoFormatsScenario(cdp, origin)],
-        ["soundWithoutNetwork", () => soundWithoutNetworkScenario(cdp, origin)],
         ["destructiveText", () => destructiveTextScenario(cdp, origin, profile)],
         ["photoVignette", () => photoVignetteScenario(cdp, origin)],
         ["photoFadeBackground", () => photoFadeBackgroundScenario(cdp, origin)],
@@ -501,7 +470,6 @@ async function main() {
         ["softKeyboardBlur", () => softKeyboardBlurScenario(cdp, origin)],
         ["softKeyboardPicker", () => softKeyboardPickerScenario(cdp, origin)],
         ["softKeyboardFormAnswer", () => softKeyboardFormAnswerScenario(cdp, origin)],
-        ["softKeyboardFormField", () => softKeyboardFormFieldScenario(cdp, origin)],
         ["softKeyboardTallQuestion", () => softKeyboardTallQuestionScenario(cdp, origin)],
         ["softKeyboardNarrowed", () => softKeyboardNarrowedScenario(cdp, origin)],
         ["softKeyboardMagnified", () => softKeyboardMagnifiedScenario(cdp, origin)],
@@ -623,11 +591,6 @@ async function main() {
           `player-browser-smoke: FAIL no selected scenario played${leftOutText(leftOut)}`,
         );
         process.exitCode = 1;
-      } else if (notPlayed.length > 0) {
-        console.log(
-          `player-browser-smoke: NOT PLAYED in full on this locally changed build: ${notPlayed.join(", ")}; nothing failed in the ${ran.length - leftOutNames.size} scenarios that ran; exit ${NOT_PLAYED}, no pass: build a clean commit to play them${leftOutText(leftOut)}`,
-        );
-        process.exitCode = NOT_PLAYED;
       } else if (part !== null)
         console.log(
           `player-browser-smoke: PASS part ${part.part}/${part.parts}: ${ran.length - leftOutNames.size} of its ${ran.length} scenarios, of ${all.length} in all${leftOutText(leftOut)}`,

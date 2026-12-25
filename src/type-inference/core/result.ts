@@ -15,7 +15,7 @@ import {
   type ItemTag,
   type Writer,
 } from "./items.js";
-import { propertyName, propertyStep } from "./program.js";
+import { propertyName } from "./program.js";
 
 /**
  * The transfer a whole store at a function's boundary is (V30 §§11, 17), recorded where its binding is made: the
@@ -219,15 +219,8 @@ export type DiagnosticRule =
       readonly widened?: SourceSite;
       readonly widenedFile?: string;
     }
-  /**
-   * C3: a condition (`operator` null), or an operand of `and`, `or`, `not`; `holds`, every kind of a value that may be
-   * null, the null and an unknown among them.
-   */
-  | {
-      readonly rule: "boolean";
-      readonly operator: string | null;
-      readonly holds?: readonly ItemTag[];
-    }
+  /** C3: a condition (`operator` null), or an operand of `and`, `or`, `not`. */
+  | { readonly rule: "boolean"; readonly operator: string | null }
   /**
    * C4: an operand of an operator, with the kinds it takes there, or the operation where no operand alone offends; the
    * operation's operands, which a fix rewrites (a date and time through a conversion), and where the operation offends as
@@ -242,8 +235,6 @@ export type DiagnosticRule =
       readonly pair: readonly ItemTag[];
       /** An error's list operand of `+`: its elements' type's kinds, which a fix's list must hold. */
       readonly elements?: readonly ItemTag[];
-      /** An error's other operand's kinds, where the two could stand in the other order: none in a compound assignment. */
-      readonly beside?: readonly ItemTag[];
       /**
        * An error that one operand's own kinds prove, which no row takes on its side (#4455): whether the operation is a
        * compound assignment's, whose error stands at its value (TSV041).
@@ -322,36 +313,21 @@ export type DiagnosticRule =
        */
       readonly member?: "value" | "text";
       readonly within?: boolean;
-      /** The part is missing, from the object or from a read before it: the route refuses the button (#8484). */
-      readonly missing?: true;
     }
-  /**
-   * C13: the iterable of a `for`, with a key and a value variable (`entries`) or one; `nullFrom`, the value that made it
-   * null, where it is; `leavesOutUnknown` where the value may also be of an unknown type, which a warning of a known one
-   * does not say (#8079).
-   */
-  | {
-      readonly rule: "iterable";
-      readonly entries: boolean;
-      readonly nullFrom?: SourceSite;
-      readonly leavesOutUnknown?: true;
-    }
+  /** C13: the iterable of a `for`, with a key and a value variable (`entries`) or one. */
+  | { readonly rule: "iterable"; readonly entries: boolean }
   /** C5a–c, F19a, ADR 1.5: a member of `receiver` (`.n`, `.add()`, `[...]`) at a read, a call or a store. */
   | {
       readonly rule: "member";
       readonly receiver: string;
       readonly member: string;
       readonly use: "read" | "call" | "store";
-      /** The speakers `receiver` may be whose blocks do not declare the property, where it may be only speakers. */
-      readonly lacking?: readonly string[];
       /** A list's `join` read: its elements' type's kinds, which decide whether a fix's call is valid. */
       readonly elements?: readonly ItemTag[];
       /** A call's receiver kinds without the method, where they are one kind of handle: its code and its sentence. */
       readonly handle?: HandleKind;
       /** Where they are one kind with the method that does not take the call's arguments: its contract's sentence. */
       readonly arguments?: string;
-      /** A null receiver's error: the value a store made it null with, where one did. */
-      readonly nullFrom?: SourceSite;
     }
   /**
    * C5c, ADR 1.4: a property no source of `receiver` has: a read's at the read; a store's at the object that lacks it,
@@ -364,20 +340,9 @@ export type DiagnosticRule =
       readonly store: SourceSite | null;
       /** The properties the receiver's objects have, which a read's sentence names (ADR 1.8). */
       readonly properties: readonly string[];
-      /** The speakers `receiver` may be, where none of their blocks declares the property (V30 §37). */
-      readonly speakers?: readonly string[];
     }
   /** C6: an element selection (`.first`, `.removeLast()`, `${...}`) of `collection`. */
   | { readonly rule: "selection"; readonly collection: string; readonly member: string }
-  /**
-   * An operand that the run checks itself, of the kinds it takes there: of the route's table (`runCheckedPosition`), or
-   * with `warned`, one outside it whose possible `null` only warns.
-   */
-  | {
-      readonly rule: "run-checked";
-      readonly domain: readonly ItemTag[];
-      readonly warned?: NullWarned;
-    }
   /**
    * ADR 0021 1.3, A8: a literal's elements, at `path` below them (key steps), of one type: the earliest element's; or a
    * run of joins' (`operator`, `+`, `+=` or `union()`), the earliest operand's elements (#1272).
@@ -413,8 +378,6 @@ export type DiagnosticRule =
        * other's (`kinds`); absent where both are `path`.
        */
       readonly shown?: MixedSteps;
-      /** The options of an `askForm` field written in place (V30 §20): the field itself, or its descriptor's `options:`. */
-      readonly options?: "field" | "descriptor";
     }
   /**
    * V30 §19: an `askChoice` whose buttons return values of more than one type (the diagnostic's kinds), stored in
@@ -456,19 +419,13 @@ export interface SiteExpectation {
  */
 export type Presence = true | "unproved";
 
-/**
- * A store's root (`DiagnosticRule` `store`): how it is declared, its name, and its declaration, which a fix rewrites. A
- * speaker's field has its speaker as root, and the field as its first step.
- */
+/** A store's root (`DiagnosticRule` `store`): how it is declared, its name, and its declaration, which a fix rewrites. */
 export interface StoreRoot {
-  readonly kind: "let" | "global" | "parameter" | "result" | "speaker";
+  readonly kind: "let" | "global" | "parameter" | "result";
   readonly name: string;
   /** The declaration as written: a variable's `let` or `global` statement, a parameter with its type and default. */
   readonly site: SourceSite | null;
 }
-
-/** An operand whose possible `null` only warns: an end of a range, which takes a number, or a `load`'s key, text. */
-export type NullWarned = "range" | "key";
 
 /** A variable or parameter with its own written type (#2289): its name, its declaration as written, its type. */
 export interface DeclaredBinding {
@@ -552,9 +509,9 @@ export type StaticRule =
   | { readonly rule: "start-value"; readonly owner: StartValueOwner; readonly use: StartValueUse }
   /**
    * An argument of a built-in, `takePhoto`, `askImage` or an ask each of whose kinds fails at its position
-   * (`check-result/operand-errors.ts`, #3971), an operation on known durations the runtime refuses
-   * (`known-durations.ts`, #4914), a regex no search can use (`known-regexes.ts`, #8090) or a known value a handle's own
-   * property refuses (`handle-values.ts`): the code and sentence of its check.
+   * (`check-result/operand-errors.ts`, #3971), or an operation on known durations the runtime refuses
+   * (`check-result/known-durations.ts`, #4914): today's checker's code and sentence. Or a known value a handle's own
+   * property refuses (`check-result/handle-values.ts`), with its own check's.
    */
   | { readonly rule: "operand"; readonly code: CoreCode; readonly message: string }
   /**
@@ -616,13 +573,12 @@ export type StaticRule =
       readonly duration: StoredCalendarDuration;
     }
   /**
-   * V30 §6: a range written with number literals that holds no number: its bounds as written, an ordinary warning. `use`
-   * is what reads it in place: a `for` loop (`loop`), `toList()` (`list`), `randomInteger` (`draw`), or `null` for
-   * anything else.
+   * V30 §6: a range written with whole-number literals that holds no number, as a `for` loop's iterable (`loop`),
+   * `toList()`'s receiver (`list`) or `randomInteger`'s range (`draw`): its bounds as written, an ordinary warning.
    */
   | {
       readonly rule: "empty-range";
-      readonly use: "loop" | "list" | "draw" | null;
+      readonly use: "loop" | "list" | "draw";
       readonly start: string;
       readonly end: string;
       readonly inclusive: boolean;
@@ -710,10 +666,8 @@ export type CoreCode =
   | "TSV020"
   | "TSV029"
   | "TSV034"
-  | "TSV035"
   | "TSV036"
   | "TSV037"
-  | "TSV038"
   | "TSV039"
   | "TSV040"
   | "TSV041"
@@ -726,7 +680,6 @@ export type CoreCode =
   | "TSV055"
   | "TSV059"
   | "TSV062"
-  | "TSV064"
   | "TSV067"
   | "TSV075"
   | "TST002"
@@ -829,18 +782,6 @@ export function readChecksItself(diagnostic: CheckedDiagnostic): boolean {
   return "rule" in diagnostic && diagnostic.rule.rule === "selection";
 }
 
-/**
- * The warning of a written range that nothing reads in place (`empty-range`): its literals alone give it, so it needs no
- * answer of the analysis, and a fix that quotes the range compiles as the range does.
- */
-export function ofWrittenRange(diagnostic: CheckedDiagnostic): boolean {
-  return (
-    diagnostic.kind === "static" &&
-    diagnostic.rule.rule === "empty-range" &&
-    diagnostic.rule.use === null
-  );
-}
-
 export interface CoreResult {
   readonly outcome: CoreOutcome;
   readonly diagnostics: readonly CheckedDiagnostic[];
@@ -920,14 +861,6 @@ export function provenanceOf(item: Item, detail: ContextDetail): Provenance {
 export function elementStep(receiver: readonly ItemTag[]): "element" | "entry" {
   const kinds = receiver.filter((tag) => tag !== "empty");
   return kinds.length > 0 && kinds.every((tag) => tag === "dict") ? "entry" : "element";
-}
-
-/**
- * A store's steps as a key has them, for a question to the analysis: every collection's value by `element`, a dict's
- * too, whose `entry` is a message's word (`wordedPath`).
- */
-export function keySteps(steps: readonly StoreStep[]): string[] {
-  return steps.map((step) => ("property" in step ? propertyStep(step.property) : "element"));
 }
 
 /**

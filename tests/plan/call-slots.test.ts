@@ -22,7 +22,7 @@ function slotsOf(
 ) {
   const flow = new PlanControlFlow(plan);
   const names = planNames(plan, flow);
-  return callSlots(plan, resumeRows(plan, planWaits(plan)), (region: PlanRegion) =>
+  return callSlots(plan, resumeRows(plan, planWaits(plan, flow)), (region: PlanRegion) =>
     edit(regionSlots(plan, names, region)),
   );
 }

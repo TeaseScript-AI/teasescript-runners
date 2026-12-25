@@ -165,8 +165,11 @@ test("a read's route is the path its answer took", () => {
   };
   // the exact path's definition answers
   assert.equal(route("let box = {left: 1}\nsay box.left\nexit", "box.left"), "exact");
-  // F19a: a member of a reference the analysis does not name is opaque before the exact path
-  assert.equal(route("let alias = player\nsay alias.mood\nexit", "alias.mood"), "contract");
+  // F19a: a reference's member is opaque before the exact path
+  assert.equal(
+    route('speaker vera { mood: "calm" }\nlet alias = vera\nsay alias.mood\nexit', "alias.mood"),
+    "contract",
+  );
   // F5a: a loop add over an iterable that may hold no element takes the contract
   assert.equal(
     route(
@@ -254,11 +257,11 @@ test("a handle's own length is the runtime's member, its consumer's check kept (
     "contract: unknown; integer-use warning-runtime-check, member-read warning-runtime-check; integer-check, null-check";
   assert.deepEqual(
     [
-      read("let alias = player", "alias.length"),
+      read("speaker vera { length: 2 }\nlet alias = vera", "alias.length"),
       read("let alias = timer async hidden 1 s {}", "alias.length"),
       read('let alias = say "hi"', "alias.length"),
       // the ordinary member: the same
-      read("let alias = player", "alias.custom"),
+      read("speaker vera { custom: 2 }\nlet alias = vera", "alias.custom"),
     ],
     [opaque, opaque, opaque, opaque],
   );
@@ -298,7 +301,7 @@ test("a receiver that may be a reference answers by F19a before its exact value"
       // a function's result that may be the speaker or a list: no integer beside the member
       read(`${vera}${maybeVera}repeat h().length {}\nexit`, "h().length"),
       // the pure reference, and a method of a written union
-      read("let alias = player\nrepeat alias.length {}\nexit", "alias.length"),
+      read(`${vera}let alias = vera\nrepeat alias.length {}\nexit`, "alias.length"),
       read(
         `${vera}let alias: string|speaker = "abc"\nsay alias.uppercase()\nexit`,
         "alias.uppercase()",
@@ -895,8 +898,7 @@ test("a written union of one type repeated answers as that type does (V30 §13, 
 test("each option's nested choice selects what its own objects hold (#1233)", () => {
   // (the two options' nested lists hold the same kinds at each property, but the second's selected `text` may be a
   // text: the store into `n` would warn of it with its check, never counted with the first option as one; an object as
-  // the outer choice's button value is TSV029 (V30 §19), a warning in a list the ask only reads (#8549), so the answer
-  // holds no list to choose from)
+  // the outer choice's button value is TSV029's error (V30 §19), so the answer holds no list to choose from)
   const { answers } = analysed(
     [
       'let options = [{text: "a", value: {choices: [{value: 1, text: "x"}, {text: null}]}}, {text: "b", value: {choices: [{value: 1, text: null}, {text: "x"}]}}]',
@@ -913,7 +915,7 @@ test("each option's nested choice selects what its own objects hold (#1233)", ()
       answers.diagnostics.map((d) => [d.class, d.code]),
       answers.checks.map((c) => c.kind),
     ],
-    ["warning-runtime-check", [["warning-runtime-check", "TSV029"]], ["operand"]],
+    ["compile-error", [["compile-error", "TSV029"]], []],
   );
 });
 

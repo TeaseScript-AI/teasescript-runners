@@ -11,7 +11,7 @@ import {
   type DiagnosticRule,
   type ObligationKind,
 } from "../../result.js";
-import { error, nullSource } from "../reports/diagnostics.js";
+import { error } from "../reports/diagnostics.js";
 import { provedFits } from "../reports/proved.js";
 import { TEXT } from "../kinds.js";
 import {
@@ -29,30 +29,25 @@ import { obligation, warnGroups, warning } from "../reports/warnings.js";
 
 const INTEGER: ReadonlySet<ItemTag> = new Set(["integer"]);
 
-/** What an operand's use takes and how its check is said (`consume`'s policy, one per call). */
+/**
+ * What an operand's use takes and how its check is said (`consume`'s policy, one per call): `need`, the kinds that fit,
+ * and `against`, what a check of a misfit requires; `what`, the use as its check names it; `kind` (by default
+ * `operator`) and `rule`, its diagnostic's. `whole`: a whole-number use, asking `writtenNumberUse` first (a read of a
+ * place written `number` that no test of its key narrows errs), unless `soft`. `owes`: what a misfit other than a null
+ * owes, the operand's own check (by default) or a whole number's, both said as the use's (`wholeNumberCheck`). `rest`:
+ * the path read below the operand. `soft`: never an error (true), or the possible receiver's item whose key obligation
+ * is owed whether or not the key fits (`indexUse`).
+ */
 interface OperandPolicy {
-  /** The kinds that fit. */
   readonly need: ReadonlySet<ItemTag>;
-  /** What a check of a misfit requires. */
   readonly against: readonly ItemTag[];
-  /** The use as its check names it. */
   readonly what: string;
   readonly rule: DiagnosticRule;
-  /** By default `operator`. */
   readonly kind?: DiagnosticKind;
-  /**
-   * A whole-number use, asking `writtenNumberUse` first (a read of a place written `number` that no test of its key
-   * narrows errs), unless `soft`.
-   */
   readonly whole?: boolean;
-  /** What a misfit other than a null owes: the operand's own check (by default) or a whole number's. */
   readonly owes?: "operand" | "integer-check";
-  /** The path read below the operand. */
   readonly rest?: readonly string[];
-  /** Never an error (true), or the possible receiver's item whose key obligation is owed also where the key fits. */
   readonly soft?: Item | boolean;
-  /** Only the operand's known kinds are judged here: an unknown beside them is another use's to judge (`addedList`). */
-  readonly known?: boolean;
 }
 
 /** The sentence of a whole-number use's check (`what`: "repeat count", "index"): its value not null, or whole. */
@@ -107,9 +102,7 @@ export function consume(
   )
     return;
   const bad = items.filter((item) =>
-    item.tag === "unknown"
-      ? policy.known !== true && (isOpaque(item) || isExternal(item))
-      : !need.has(item.tag),
+    item.tag === "unknown" ? isOpaque(item) || isExternal(item) : !need.has(item.tag),
   );
   if (bad.length === 0 && owedBy === null) return;
   const at = ownSpan(walk, value, site);
@@ -130,9 +123,7 @@ export function consume(
       walk,
       kind,
       at,
-      rule.rule === "iterable" && items.length === 1
-        ? { ...rule, ...nullSource(walk, items[0], value) }
-        : rule,
+      rule,
       items.map((item) => item.tag),
     );
     return;
@@ -145,16 +136,7 @@ export function consume(
         ? `check that ${text} is not null at ${what}`
         : `check the operand ${text} at ${what} when it runs`;
   const required = against.map((tag) => requiredKind(tag));
-  const offending = bad.filter((item) => item.tag !== "null");
-  const knownMisfits = offending.filter((item) => item.tag !== "unknown");
-  // (a `for` loop's warning says that it leaves out an unknown type: only its message's way out reads it, `loopFix`)
-  const warnedRule =
-    rule.rule === "iterable" &&
-    knownMisfits.length > 0 &&
-    items.some((item) => item.tag === "unknown")
-      ? { ...rule, leavesOutUnknown: true as const }
-      : rule;
-  const owe = (item: Item, obliged: ObligationKind, said: DiagnosticRule = warnedRule): boolean => {
+  const owe = (item: Item, obliged: ObligationKind): boolean => {
     const text = label();
     return warning(
       walk,
@@ -168,19 +150,16 @@ export function consume(
         required,
         on(obliged, text),
       ),
-      said,
+      rule,
       items.filter((item) => need.has(item.tag)),
     );
   };
   const nullItem = bad.find((item) => item.tag === "null");
-  if (nullItem !== undefined)
-    owe(
-      nullItem,
-      "null-check",
-      rule.rule === "boolean" ? { ...rule, holds: items.map((item) => item.tag) } : warnedRule,
-    );
+  if (nullItem !== undefined) owe(nullItem, "null-check");
   // (built-in arguments, keys and iterables: beside a known misfit, an unknown owes no second warning at the site, its
-  // check the same one; a `for` loop's warning says so, `leavesOutUnknown`)
+  // check the same one)
+  const offending = bad.filter((item) => item.tag !== "null");
+  const knownMisfits = offending.filter((item) => item.tag !== "unknown");
   const warned =
     knownMisfits.length > 0 &&
     (rule.rule === "argument" || rule.rule === "key" || rule.rule === "iterable")

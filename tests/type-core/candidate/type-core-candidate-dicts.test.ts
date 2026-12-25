@@ -29,12 +29,16 @@ const test = skipping(baseTest, import.meta.url);
 const OPERAND = "this operand";
 const WRITTEN_TYPE = "this written type";
 
-/** A row: its source, with `exit`, its pair, the differences it names and the runs that decide it. */
+/**
+ * A row: its source, with `exit`, its pair, the differences it names and the runs that decide it; a generated row's
+ * `id`, its place in its table's product (see `PRODUCTS`).
+ */
 interface Row {
   readonly source: string;
   readonly pair: Pair;
   readonly named: readonly string[];
   readonly runs?: readonly Run[];
+  readonly id?: string;
 }
 
 /** A run's outcome: the texts said, or the failure's code and its span by text (see `spanIn`). */
@@ -84,7 +88,12 @@ function duplicated(earlier: (typeof KEY_FORMS)[number], later: (typeof KEY_FORM
     earlier.literal && later.literal
       ? [error("TSV007", at(source, later.span), DUPLICATE("a"))]
       : [];
-  return { source, pair: { today: answered(items), candidate: answered(items) }, named: [] };
+  return {
+    source,
+    pair: { today: answered(items), candidate: answered(items) },
+    named: [],
+    id: `duplicate ${earlier.key} ${later.key}`,
+  };
 }
 
 // --- The key rule (C12) of each kind of key at a literal's key and at the rule's other sites
@@ -99,7 +108,7 @@ const OUTSIDE_KEY = (name: string): string =>
   `${KEY} '${name}' may be a value of another type here. ${STOPS} Check that '${name}' is text (string) first. ${OUTSIDE(name)}`;
 const NO_DEFAULT = (key: string): string =>
   `'load("${key}", default: value)' needs a 'default:' for a key that has not been saved. Add one, such as 'default: 0', or 'default: null' to check for a missing value with '!= null'.`;
-const LOADED_KEY = `${KEY} 'load("a")' may be a value of another type here. ${STOPS} Keep the value in a new variable and check that it is text (string) first. ${OUTSIDE('load("a")')}`;
+const LOADED_KEY = `${KEY} 'load("a")' may be a value of another type here. ${STOPS} Keep 'load("a")' in a new variable and check that it is text (string) first. ${OUTSIDE('load("a")')}`;
 
 /** A kind of key, its sentence today and the core's at a literal's key (`null`: none), and the difference named. */
 const KEY_KINDS: readonly {
@@ -153,7 +162,7 @@ const KEY_KINDS: readonly {
       'This value must be checked for null before it is used here. Keep it in a variable and check it first, as in: if value != null { ... }, or give a fallback: value otherwise ""',
     candidate: [
       "warning",
-      `${KEY} 'keys[0]' may be null here. If it is, the Tease stops with an error at this line. Keep the value in a new variable and check that it is not null first, or give a fallback, as in 'keys[0] otherwise ""'. The value is a list element, and any element of the list may be null.`,
+      `${KEY} 'keys[0]' may be null here. If it is, the Tease stops with an error at this line. Keep 'keys[0]' in a new variable and check that it is not null first, or give a fallback, as in 'keys[0] otherwise ""'. 'keys[0]' is a list element, and any element of the list may be null.`,
     ],
     named: "#3920",
   },
@@ -170,15 +179,26 @@ const KEY_KINDS: readonly {
 
 /** The rule's sites around the key; at all but a literal's key the core's diagnostic refuses the program (#3712, #3706). */
 const KEY_SITES: readonly {
+  readonly name: string;
   readonly before: string;
   readonly after: string;
   readonly named?: string;
 }[] = [
-  { before: "let e = dict{ [", after: "]: 1 }" },
-  { before: "let d = dict{ a: 1 }\nlet n = d[", after: "]", named: "#3712" },
-  { before: "let d = dict{ a: 1 }\nlet n = d.get(", after: ", default: 0)", named: "#3712" },
-  { before: "let d = dict{ a: 1 }\nlet c = d.contains(", after: ")", named: "#3712" },
-  { before: "let d = dict{ a: 1 }\nd[", after: "] = 2", named: "#3706" },
+  { name: "literal", before: "let e = dict{ [", after: "]: 1 }" },
+  { name: "index", before: "let d = dict{ a: 1 }\nlet n = d[", after: "]", named: "#3712" },
+  {
+    name: "get",
+    before: "let d = dict{ a: 1 }\nlet n = d.get(",
+    after: ", default: 0)",
+    named: "#3712",
+  },
+  {
+    name: "contains",
+    before: "let d = dict{ a: 1 }\nlet c = d.contains(",
+    after: ")",
+    named: "#3712",
+  },
+  { name: "store", before: "let d = dict{ a: 1 }\nd[", after: "] = 2", named: "#3706" },
 ];
 
 /** The kinds tried in parentheses: at a literal's key text, an error and a warning; at the other sites the error. */
@@ -199,22 +219,26 @@ function keyed(
   const written = grouped ? { start: span.start - 1, end: span.end + 1 } : span;
   const today = answered(kind.today === null ? [] : [error("TSV043", written, kind.today)]);
   const named = grouped && kind.today !== null ? ["parentheses"] : [];
-  if (kind.candidate === null) return { source, pair: { today, candidate: answered([]) }, named };
+  const id = `key ${kind.key} ${site.name} ${grouped ? "grouped" : "bare"}`;
+  if (kind.candidate === null)
+    return { source, pair: { today, candidate: answered([]) }, named, id };
   if (site.named !== undefined)
     return {
       source,
       pair: { today, candidate: { refused: OPERAND, ...span } },
       named: [...named, site.named],
+      id,
     };
   const [severity, sentence] = kind.candidate;
   return {
     source,
     pair: { today, candidate: answered([{ ...error("TSV043", span, sentence), severity }]) },
     named: [...named, kind.named ?? "words"],
+    id,
   };
 }
 
-// --- The written types the slice takes, at each store and each type test (see `generatedRows` for the combinations)
+// --- The written types the slice takes, at each store and each type test (see `PRODUCTS` for the combinations)
 
 /**
  * A written type: a value that fits and one that does not, with the part of it that does not (`bad`), host values of
@@ -381,16 +405,27 @@ const FORMS: readonly Form[] = [
   },
 ];
 
-/** The stores a written type is tried at: a value that fits at each, one that does not at a `let` (`generatedRows`). */
-const STORES: readonly { readonly make: (type: string, value: string) => string }[] = [
-  { make: (type, value) => `let d: ${type} = ${value}` },
-  { make: (type, value) => `function f(d: ${type}) { return 1 }\nlet r = f(${value})` },
-  { make: (type, value) => `function f: ${type} { return ${value} }\nlet r = f()` },
+/** The stores a written type is tried at: a value that fits at each, one that does not at a `let` (see `PRODUCTS`). */
+const STORES: readonly {
+  readonly name: string;
+  readonly make: (type: string, value: string) => string;
+}[] = [
+  { name: "let", make: (type, value) => `let d: ${type} = ${value}` },
+  {
+    name: "argument",
+    make: (type, value) => `function f(d: ${type}) { return 1 }\nlet r = f(${value})`,
+  },
+  { name: "return", make: (type, value) => `function f: ${type} { return ${value} }\nlet r = f()` },
 ];
 
 function fitted(form: Form, store: (typeof STORES)[number]): Row {
   const source = `${store.make(form.type, form.fit)}\nexit\n`;
-  return { source, pair: { today: answered([]), candidate: answered([]) }, named: [] };
+  return {
+    source,
+    pair: { today: answered([]), candidate: answered([]) },
+    named: [],
+    id: `store ${form.type} ${store.name} fits`,
+  };
 }
 
 function misfitted(form: Form, store: (typeof STORES)[number]): Row {
@@ -403,23 +438,28 @@ function misfitted(form: Form, store: (typeof STORES)[number]): Row {
       candidate: answered([error("TSV041", span, form.candidate)]),
     },
     named: ["words"],
+    id: `store ${form.type} ${store.name} misfits`,
   };
 }
 
 /** The type tests of an outside value, each with what a value that fits and one that does not say (ADR 0021 rule 4.2). */
 const TESTS: readonly {
+  readonly name: string;
   readonly make: (type: string) => string;
   readonly says: readonly [string, string];
 }[] = [
   {
+    name: "is",
     make: (type) => `if hostValue is ${type} { say "yes" } else { say "no" }`,
     says: ["yes", "no"],
   },
   {
+    name: "is not",
     make: (type) => `if hostValue is not ${type} { say "yes" } else { say "no" }`,
     says: ["no", "yes"],
   },
   {
+    name: "case is",
     make: (type) =>
       `switch hostValue {\n  case is ${type} { say "yes" }\n  default { say "no" }\n}`,
     says: ["yes", "no"],
@@ -635,7 +675,7 @@ const WITNESSES: readonly Witnessed[] = [
         "warning",
         "TSV041",
         'd["a"]',
-        `'s' is declared as text (string), but 'd["a"]' may be null here. ${STOPS} Keep the value in a new variable and check that it is not null first, or give a fallback, as in 'd["a"] otherwise ""'. The value is a dict value, and any value of the dict may be null.`,
+        `'s' is declared as text (string), but 'd["a"]' may be null here. ${STOPS} Keep 'd["a"]' in a new variable and check that it is not null first, or give a fallback, as in 'd["a"] otherwise ""'. 'd["a"]' is a dict value, and any value of the dict may be null.`,
       ],
     ],
   },
@@ -711,7 +751,7 @@ const WITNESSES: readonly Witnessed[] = [
         "warning",
         "TSV041",
         'd["b"]',
-        `'n' is declared as a whole number (integer), but 'd["b"]' may be a value of another type here. ${STOPS} Keep the value in a new variable and check that it is a whole number (integer) first. ${OUTSIDE('d["b"]')}`,
+        `'n' is declared as a whole number (integer), but 'd["b"]' may be a value of another type here. ${STOPS} Keep 'd["b"]' in a new variable and check that it is a whole number (integer) first. ${OUTSIDE('d["b"]')}`,
       ],
     ],
     runs: [
@@ -782,7 +822,7 @@ const WITNESSES: readonly Witnessed[] = [
         "warning",
         "TSV041",
         "dict{ a: d }",
-        `'e' holds texts (string dict) because of line 3, but 'dict{ a: d }' may be a value of another type here. ${STOPS} Keep the value in a new variable and check that every value of it is text (string) first.`,
+        `'e' holds texts (string dict) because of line 3, but 'dict{ a: d }' may be a value of another type here. ${STOPS} Keep 'dict{ a: d }' in a new variable and check that every value of it is text (string) first.`,
       ],
     ],
     runs: [[2, ["x"], { fails: "TSR058", at: "dict{ a: d }" }]],
@@ -807,7 +847,7 @@ const WITNESSES: readonly Witnessed[] = [
         "warning",
         "TSV043",
         "k()",
-        `A dict key is text (string), but 'k()' may be a value of another type here. ${STOPS} Keep the value in a new variable and check that it is text (string) first. ${OUTSIDE("k()")}`,
+        `A dict key is text (string), but 'k()' may be a value of another type here. ${STOPS} Keep 'k()' in a new variable and check that it is text (string) first. ${OUTSIDE("k()")}`,
       ],
     ],
     runs: [["a", ["key", "value"]]],
@@ -1000,14 +1040,11 @@ function ran(source: string, runs: readonly Run[]): string[] {
   return failures;
 }
 
-/** Every generated row, with each test's runs: each table's whole product, but for what its loop leaves out. */
+/** Every generated row, with each test's runs. */
 function generatedRows(): Row[] {
   const rows: Row[] = [];
   for (const earlier of KEY_FORMS)
     for (const later of KEY_FORMS) rows.push(duplicated(earlier, later));
-  // Left out at a site but a literal's key: text, which gives no diagnostic there, and the other kinds, for which 1 and
-  // `hostValue` stand (the core refuses the program); grouped, every kind but 1. Left out grouped at a literal's
-  // key: every kind but `"a"`, 1 and `hostValue`, since parentheses move only the site.
   for (const kind of KEY_KINDS)
     for (const site of KEY_SITES)
       if (site === KEY_SITES[0] || OTHER_SITES.includes(kind.key))
@@ -1017,16 +1054,13 @@ function generatedRows(): Row[] {
             (GROUPED.includes(kind.key) && (site === KEY_SITES[0] || kind.key === "1"))
           )
             rows.push(keyed(kind, site, grouped));
-  // Left out: `dict` alone fitting at a `let`, which the witness rows' later stores and `PLAIN` hold; a misfit at an
-  // argument or a return, which refuses the program (#2686) and whose error `type-core-function-places` holds.
   for (const form of FORMS)
     for (const store of STORES) {
       if (form.type !== "dict" || store !== STORES[0]) rows.push(fitted(form, store));
       if (store === STORES[0]) rows.push(misfitted(form, store));
     }
-  // Left out: `is not` and `case is` of a type but `EVERY_TEST`, which reach the type through the same test as `is`.
   for (const form of FORMS)
-    for (const { make, says } of form.type === EVERY_TEST ? TESTS : TESTS.slice(0, 1)) {
+    for (const { name, make, says } of form.type === EVERY_TEST ? TESTS : TESTS.slice(0, 1)) {
       const source = `${make(form.type)}\nexit\n`;
       rows.push({
         source,
@@ -1036,13 +1070,162 @@ function generatedRows(): Row[] {
           [form.hosts[0], [says[0]]],
           [form.hosts[1], [says[1]]],
         ],
+        id: `test ${form.type} ${name}`,
       });
     }
   return rows;
 }
 
+/**
+ * The generated tables' axes, as declared here apart from the tables that build the rows: the key forms, the key kinds,
+ * the key sites, the written types, the stores and the type tests, each by its name (`PRODUCTS`).
+ */
+const AXES = {
+  keyForms: ["a", '"a"', '["a"]', "[k]", '["" + "a"]', '"${t}"'],
+  keyKinds: ['"a"', "1", "2.5", "true", "null", "[1]", "dict{ b: 1 }", "k", "keys[0]", "hostValue"],
+  keySites: ["literal", "index", "get", "contains", "store"],
+  types: [
+    "integer dict",
+    "integer? dict",
+    "integer dict?",
+    "integer[] dict",
+    "integer dict[]",
+    "integer dict dict",
+    "(integer | string) dict",
+    "(integer | string)? dict",
+    "(integer | string | boolean) dict",
+    "(integer | string | null) dict",
+    "(integer[] | null) dict",
+    "dict",
+  ],
+  stores: ["let", "argument", "return"],
+  tests: ["is", "is not", "case is"],
+} as const;
+
 /** The written type tried with every type test; the others with `is` alone. */
 const EVERY_TEST = "integer dict";
+
+/**
+ * Each generated table's product, from `AXES` alone: every identity a row may hold, and the exclusions, each named with
+ * its reason and the row or mutant that covers its obligation instead, no identity taken by two. A row holds an
+ * identity of its table's product that no exclusion takes, each one once. The identities are the rows' places, not
+ * their sources: each row's builder makes its source and its identity from the same table entry.
+ */
+const PRODUCTS: readonly {
+  readonly table: string;
+  readonly identities: readonly string[];
+  readonly exclusions: readonly {
+    readonly name: string;
+    readonly excludes: (identity: string) => boolean;
+  }[];
+}[] = [
+  {
+    table: "a key shown twice: earlier form × later form",
+    identities: AXES.keyForms.flatMap((earlier) =>
+      AXES.keyForms.map((later) => `duplicate ${earlier} ${later}`),
+    ),
+    exclusions: [],
+  },
+  {
+    table: "the key rule: kind × site × bare or grouped",
+    identities: AXES.keyKinds.flatMap((kind) =>
+      AXES.keySites.flatMap((site) =>
+        ["bare", "grouped"].map((grouping) => `key ${kind} ${site} ${grouping}`),
+      ),
+    ),
+    exclusions: [
+      {
+        // at the other sites text gives no diagnostic and the other known kinds an error alike: the core's diagnostic
+        // refuses the program whatever its kind (ruling 1), and 1 and hostValue give its error and its warning;
+        // mutant `c4b-site`
+        name: "bare at a site but a literal's key, a kind but 1 and hostValue",
+        excludes: (identity) =>
+          !/ literal /u.test(identity) &&
+          identity.endsWith(" bare") &&
+          !/^key (1|hostValue) /u.test(identity),
+      },
+      {
+        // the parentheses move only the site: text, an error and a warning, each answered as bare; mutant `c4c-grouped`
+        name: 'grouped at a literal\'s key, a kind but "a", 1 and hostValue',
+        excludes: (identity) =>
+          identity.endsWith(" literal grouped") && !/^key ("a"|1|hostValue) /u.test(identity),
+      },
+      {
+        // the site refuses inside the parentheses, which grouped 1 at each site shows; mutant `c4b-site`
+        name: "grouped at a site but a literal's key, a kind but 1",
+        excludes: (identity) =>
+          !/ literal /u.test(identity) &&
+          identity.endsWith(" grouped") &&
+          !identity.startsWith("key 1 "),
+      },
+    ],
+  },
+  {
+    table: "the written types: form × store × fits or misfits",
+    identities: AXES.types.flatMap((type) =>
+      AXES.stores.flatMap((store) =>
+        ["fits", "misfits"].map((value) => `store ${type} ${store} ${value}`),
+      ),
+    ),
+    exclusions: [
+      {
+        // the witness rows' later stores and `PLAIN`'s fit `dict` at a `let`
+        name: "dict alone fitting at a let",
+        excludes: (identity) => identity === "store dict let fits",
+      },
+      {
+        // a misfit at a function's place refuses the program (#2686, a base gate): such a row only freezes a refusal;
+        // `type-core-function-places`' transfer cells cover the error at an argument and a returned value
+        name: "a misfit at an argument or a return",
+        excludes: (identity) => / (argument|return) misfits$/u.test(identity),
+      },
+    ],
+  },
+  {
+    table: "the written types: form × test",
+    identities: AXES.types.flatMap((type) => AXES.tests.map((each) => `test ${type} ${each}`)),
+    exclusions: [
+      {
+        // the form reaches `is not` and `case is` only through the type test, which `is` decides for every form;
+        // each of the two keeps its own branch, decided for `integer dict`
+        name: "is not and case is of a form but integer dict",
+        excludes: (identity) =>
+          / (is not|case is)$/u.test(identity) &&
+          identity !== "test integer dict is not" &&
+          identity !== "test integer dict case is",
+      },
+    ],
+  },
+];
+
+test("each generated table holds its product, but for the exclusions named, each identity once", () => {
+  // the tables that build the rows hold the axes' entries, each once
+  for (const [axis, names] of [
+    ["keyForms", KEY_FORMS.map((form) => form.key)],
+    ["keyKinds", KEY_KINDS.map((kind) => kind.key)],
+    ["keySites", KEY_SITES.map((site) => site.name)],
+    ["types", FORMS.map((form) => form.type)],
+    ["stores", STORES.map((store) => store.name)],
+    ["tests", TESTS.map((each) => each.name)],
+  ] as const)
+    assert.deepEqual([...names].sort(), [...AXES[axis]].sort(), axis);
+  const held = generatedRows().map((row) => row.id);
+  const expected: string[] = [];
+  for (const { table, identities, exclusions } of PRODUCTS) {
+    assert.equal(new Set(identities).size, identities.length, `${table}: its axes' identities`);
+    for (const exclusion of exclusions)
+      assert.ok(identities.some(exclusion.excludes), `${table}: ${exclusion.name} takes one`);
+    for (const identity of identities)
+      assert.ok(
+        exclusions.filter((each) => each.excludes(identity)).length <= 1,
+        `${table}: ${identity} taken by two exclusions`,
+      );
+    expected.push(
+      ...identities.filter((identity) => !exclusions.some((each) => each.excludes(identity))),
+    );
+  }
+  assert.deepEqual([...held].sort(), expected.sort());
+});
 
 test("each dict literal's and written dict type's answers are its row's pair, alike in the four modes", (t) => {
   const rows = [

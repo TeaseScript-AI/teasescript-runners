@@ -1,17 +1,11 @@
 import { parseChild, runParse, type ParseTask } from "../parse-continuation.js";
 import type { TypeAnnotation, TypeName } from "../ast.js";
-import {
-  KEYWORD_TOKENS,
-  RENAMED_TYPES,
-  TEASESCRIPT_PROTECTED_TYPE_NAMES,
-} from "../language-facts.js";
-import { nearestEngineName } from "../nearest-name.js";
+import { KEYWORD_TOKENS } from "../language-facts.js";
 import { VALUE_KIND_NAMES, VALUE_KINDS } from "../values/value-kinds.js";
 import { TokenKind, type Token } from "../token.js";
 import type { Parser } from "../parser.js";
 import { parserDiagnosticCode } from "./diagnostic-codes.js";
-import { isWord, spanFrom } from "./tokens.js";
-import { emptyAfterIs, isEmptyWord } from "./value-after-is.js";
+import { spanFrom } from "./tokens.js";
 
 /**
  * How a type continues (V30 §1): a statement type ends at a newline; inside `()`, a newline may also precede `|` or
@@ -69,17 +63,24 @@ function* parsePostfixTypeTask(
     }
     type = inner;
   } else {
-    let name = typeName(first);
+    const name = typeName(first);
     if (name === undefined) {
-      const word = first.kind === TokenKind.Identifier ? notAType(first.lexeme) : null;
       parser.reportToken(
         parserDiagnosticCode.invalidType,
-        word?.message ?? `Expected a type ${SOME_TYPES}.`,
+        first.kind === TokenKind.Identifier
+          ? `'${first.lexeme}' is not a type. Use a type such as string, integer, number, boolean, duration, or a list type such as string[].`
+          : "Expected a type such as string, integer, number, boolean, duration, or a list type such as string[].",
         first,
       );
-      if (word?.meant === undefined || !isTypeWord(first)) return null;
-      name = word.meant;
+      return null;
     }
+    const renamed = RENAMED_TYPE_NAMES.get(first.lexeme);
+    if (first.kind === TokenKind.Identifier && renamed !== undefined)
+      parser.reportToken(
+        parserDiagnosticCode.invalidType,
+        `'${first.lexeme}' is not a type. Use '${renamed}'.`,
+        first,
+      );
     parser.advance();
     type = Object.freeze({ kind: "namedType", name, span: first.span });
   }
@@ -149,84 +150,26 @@ function matchTypeOperator(
   return true;
 }
 
-/** Every kind that an annotation writes. */
-const TYPE_NAMES: readonly TypeName[] = VALUE_KIND_NAMES.filter(
-  (kind): kind is TypeName => VALUE_KINDS[kind].written,
-);
-
-/** Those that the lexer reads as no token of their own, as it does `speaker`, `set`, and `null` (`typeName`). */
+/**
+ * The type names that are identifiers: every kind that an annotation writes (`VALUE_KINDS`), but those that the lexer
+ * reads as a token of their own, `speaker`, `set`, and `null` (`typeName`).
+ */
 const IDENTIFIER_TYPE_NAMES: ReadonlyMap<string, TypeName> = new Map(
-  TYPE_NAMES.filter((name) => !KEYWORD_TOKENS.has(name)).map((name) => [name, name]),
+  VALUE_KIND_NAMES.filter(
+    (kind): kind is TypeName => VALUE_KINDS[kind].written && !KEYWORD_TOKENS.has(kind),
+  ).map((name) => [name, name]),
 );
 
-const SOME_TYPES =
-  "such as string, integer, number, boolean, duration, or a list type such as string[]";
-
-/** The advice for a renamed type that a declaration mostly writes in another way than by its name alone. */
-const RENAMED_ADVICE: ReadonlyMap<TypeName, string> = new Map([
-  ["list", "Use 'list', or a list type such as string[]."],
-  [
-    "null",
-    "Use 'is null' for a missing value and 'is not null' for a present one, and write '?' after the type of a value that may be null, as in 'string?'.",
-  ],
+/** The earlier names of types, which are compile errors that name the fix (ADR 0026). */
+const RENAMED_TYPE_NAMES: ReadonlyMap<string, TypeName> = new Map([
+  ["timestamp", "absoluteDateTime"],
 ]);
 
-/** Our name of a type that has another in another language, which may also write it with a capital, as in `Int`. */
-function renamedType(word: string): TypeName | undefined {
-  return RENAMED_TYPES.get(word) ?? RENAMED_TYPES.get(word.charAt(0).toLowerCase() + word.slice(1));
-}
-
-/** Why `word` is no type, the type it was meant as, where one is known, and whether `word` is a known name of that type. */
-export function notAType(word: string): {
-  readonly message: string;
-  readonly meant?: TypeName;
-  readonly renamed?: true;
-} {
-  const renamed = renamedType(word);
-  if (renamed !== undefined) {
-    const advice = RENAMED_ADVICE.get(renamed) ?? `Use '${renamed}'.`;
-    return { message: `'${word}' is not a type. ${advice}`, meant: renamed, renamed: true };
-  }
-  const nearest = nearestEngineName(word, TYPE_NAMES);
-  const near = TYPE_NAMES.find((name) => name === nearest);
-  return near === undefined
-    ? { message: `'${word}' is not a type. Use a type ${SOME_TYPES}.` }
-    : { message: `'${word}' is not a type. Did you mean the type '${near}'?`, meant: near };
-}
-
-/**
- * What `word` hears alone after `is` or `is not`, where it may be a value too: the comparison comes first, but for
- * `empty` and a name that other languages give a type.
- */
-export function notATypeAfter(test: "is" | "is not", word: string): string {
-  if (isEmptyWord(word)) return emptyAfterIs(test, word);
-  const operator = test === "is" ? "==" : "!=";
-  // Both examples: a variable's name in quotes compiles, and compares its spelling instead of its value.
-  const compare = `use '${operator}', as in 'mood ${operator} "happy"' with a text or 'mood ${operator} favourite' with a variable.`;
-  const { message, meant, renamed } = notAType(word);
-  if (renamed) return `${message} To compare instead, ${compare}`;
-  const type =
-    meant === undefined
-      ? `For a type, use one ${SOME_TYPES}.`
-      : `Did you mean the type '${meant}'?`;
-  return `'${test}' checks a type, and '${word}' is not one. To compare, ${compare} ${type}`;
-}
-
-/** Whether `token` names a type, or is a protected earlier name of one, which no variable can have. */
-export function isTypeWord(token: Token): boolean {
-  return typeName(token) !== undefined || TEASESCRIPT_PROTECTED_TYPE_NAMES.includes(token.lexeme);
-}
-
-/** Whether `token` names a type here or in another language, as `int` does. */
-export function namesType(token: Token): boolean {
-  return isTypeWord(token) || (isWord(token) && renamedType(token.lexeme) !== undefined);
-}
-
 /** `speaker`, `set`, and `null` are keywords elsewhere. */
-function typeName(token: Token): TypeName | undefined {
+export function typeName(token: Token): TypeName | undefined {
   switch (token.kind) {
     case TokenKind.Identifier:
-      return IDENTIFIER_TYPE_NAMES.get(token.lexeme);
+      return IDENTIFIER_TYPE_NAMES.get(token.lexeme) ?? RENAMED_TYPE_NAMES.get(token.lexeme);
     case TokenKind.KeywordSpeaker:
       return "speaker";
     case TokenKind.KeywordSet:

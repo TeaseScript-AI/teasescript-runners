@@ -91,30 +91,6 @@ async function pasteText(cdp, selector, text) {
 }
 
 /**
- * Asserts that the masked password field `selector` gives nothing to copy, cut or drag: it keeps its text, and a paste
- * over it brings what the clipboard held before, not its dots, which would become the password (#8634). Leaves it empty.
- */
-async function assertNothingCopied(cdp, selector) {
-  const field = `document.querySelector(${JSON.stringify(selector)})`;
-  const text = `${field}.value`;
-  await pasteText(cdp, selector, "held before");
-  await typeInto(cdp, selector, "masked text");
-  await key(cdp, "a", { modifiers: 2, commands: ["selectAll"] });
-  await key(cdp, "c", { modifiers: 2, commands: ["copy"] });
-  await key(cdp, "x", { modifiers: 2, commands: ["cut"] });
-  assertEqual(await value(cdp, text), "masked text", "A masked password was cut");
-  await key(cdp, "v", { modifiers: 2, commands: ["paste"] });
-  assertEqual(await value(cdp, text), "held before", "A masked password was copied");
-  const drag = "new DragEvent('dragstart', { bubbles: true, cancelable: true })";
-  assertEqual(
-    await value(cdp, `${field}.dispatchEvent(${drag})`),
-    false,
-    "A masked password drags",
-  );
-  await typeInto(cdp, selector, "");
-}
-
-/**
  * The `locks` package's dialogs (V30 §13, docs/ui/playroom-ui/ANSWER-AND-USE-DIALOGS.md
  * "Foreground interaction presentation"), coarsely: the lock dialog
  * shows the openers the player chooses and locks with a password, which opens it in the unlock dialog; a dialog for a
@@ -200,8 +176,6 @@ export async function lockScenario(cdp, origin) {
     await waitFor(cdp, dialog("lock"), 8_000, "The lock dialog did not open");
     assertEqual(await value(cdp, openers), "time,password", "The lock dialog's openers");
     await lockWith("corner pass", "Locked.");
-    await waitFor(cdp, dialog("unlock"), 8_000, "The unlock dialog did not open");
-    await assertNothingCopied(cdp, "[data-unlock-password] [data-password-input]");
     await openWith("corner pass", "Opened: A secret note");
 
     // `password: true, timeLock: false`: the dialog asks for the password alone.
@@ -297,25 +271,12 @@ export async function passwordScenario(cdp, origin) {
 
     // A password has one line: one pasted with a line break answers without it.
     await waitFor(cdp, fieldOpen("Your code?"), 8_000, "askPassword did not open a password field");
-    await assertNothingCopied(cdp, "[data-composer-input]");
     await pasteText(cdp, "[data-composer-input]", "corner\n");
     assertEqual(
       await value(cdp, `${field}.value`),
       "corner",
       "A pasted line break stayed in the password",
     );
-    // With the eye button on, the text is in clear, and it copies and cuts as any text does.
-    await physicalClick(cdp, "[data-composer-password-toggle]");
-    await typeInto(cdp, "[data-composer-input]", "in clear");
-    await key(cdp, "a", { modifiers: 2, commands: ["selectAll"] });
-    await key(cdp, "c", { modifiers: 2, commands: ["copy"] });
-    await key(cdp, "Backspace");
-    await key(cdp, "v", { modifiers: 2, commands: ["paste"] });
-    assertEqual(await value(cdp, `${field}.value`), "in clear", "A shown password was not copied");
-    await key(cdp, "a", { modifiers: 2, commands: ["selectAll"] });
-    await key(cdp, "x", { modifiers: 2, commands: ["cut"] });
-    assertEqual(await value(cdp, `${field}.value`), "", "A shown password was not cut");
-    await typeInto(cdp, "[data-composer-input]", "corner");
     await pressEnter(cdp);
     await waitFor(cdp, said("Same: true"), 8_000, "askPassword did not give the typed text's hash");
 

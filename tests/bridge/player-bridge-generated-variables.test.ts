@@ -7,8 +7,7 @@ import { decodeMessage } from "../../player/engine-bridge/transport.js";
 import type { DebugViewRequest } from "../../player/debug/debug-view.js";
 import { isRecord } from "../../src/values/records.js";
 import { untypedClient } from "../helpers/bridge/untyped.js";
-import { type Answer, variableRows, writeVariables } from "../helpers/bridge/frozen-record.js";
-import { RECORD_FROZEN, recordAgain, writeOnExit } from "../helpers/frozen-files.js";
+import { variableRows } from "../helpers/bridge/frozen-record.js";
 import { clockTicket } from "../helpers/clock-ticket.js";
 import { nodeWorkerPort } from "../../player/engine-bridge/node-client.js";
 import { type PrepareResult } from "../../player/engine-bridge/player-ops.js";
@@ -52,46 +51,25 @@ const test = skipping(baseTest, import.meta.url);
 const BUILD = { commit: null, dirty: null, mode: null, appVersion: null };
 const PLAYER_WORKER = new URL("../../player/engine-bridge/node-worker.js", import.meta.url);
 
-const RECORDS = "tests/bridge/expected/player-bridge-generated-variables.json";
-/** Each case's stops with their answers: the file's, or in a record run those played so far. */
-const ROWS: Record<string, { label: string; answer: Answer }[]> = RECORD_FROZEN
-  ? {}
-  : variableRows(readFileSync(RECORDS, "utf8"));
-if (RECORD_FROZEN) {
-  const names = Object.keys(VARIABLES_CASES);
-  writeOnExit(
-    RECORDS,
-    () => {
-      const absent = names.filter((name) => !Object.hasOwn(ROWS, name));
-      return absent.length > 0 ? `${absent.length} case(s) not played, as ${absent[0]}` : null;
-    },
-    () =>
-      writeVariables(
-        RECORDS,
-        new Map(Object.entries(ROWS)),
-        names,
-        "node tools/test-runner/record-frozen.mjs dist/tests/bridge/player-bridge-generated-variables.test.js, after a build",
-      ),
-  );
-}
+const ROWS = variableRows(
+  readFileSync(
+    new URL(
+      "../../../tests/bridge/expected/player-bridge-generated-variables.json",
+      import.meta.url,
+    ),
+    "utf8",
+  ),
+);
 
 // Checked at load, so that a name filter cannot skip it: a row for every case and a case for every row, and each block
 // owner in each phase shown by some case at a stop it has.
-if (!RECORD_FROZEN)
-  assert.deepEqual(
-    Object.keys(ROWS).sort(),
-    Object.keys(VARIABLES_CASES).sort(),
-    `rows and cases${recordAgain()}`,
-  );
-/** Asserts that each stop whose owners case `name` states is among its rows. */
-const assertOwnersStops = (name: string) => {
-  for (const label of Object.keys(VARIABLES_CASES[name]!.owners ?? {}))
+assert.deepEqual(Object.keys(ROWS).sort(), Object.keys(VARIABLES_CASES).sort(), "rows and cases");
+for (const [name, source] of Object.entries(VARIABLES_CASES))
+  for (const label of Object.keys(source.owners ?? {}))
     assert.ok(
       ROWS[name]!.some((row) => row.label === label),
       `${name} has no stop ${label}`,
     );
-};
-Object.keys(ROWS).forEach(assertOwnersStops);
 const shown = new Set(
   Object.values(VARIABLES_CASES).flatMap((source) => Object.values(source.owners ?? {}).flat()),
 );
@@ -322,21 +300,13 @@ for (const [name, source] of Object.entries(VARIABLES_CASES))
     test(`Debug's Variables view of generated code, ${name}: each stop's answer is its row${RESTORED.has(name) ? ", also after a keep restored on a fresh connection" : ""}, and each owner phase it names is its save's, ${worker ? "on a Node Worker" : "in-process"}`, async () => {
       const side = generatedSide(worker);
       const names = new KeyNames();
+      const rows = ROWS[name]!;
       const { stops, connection } = await playVariables(side, source, names);
       try {
-        // (a record run's first play of a case is its rows, which its play on a Worker must give again)
-        if (RECORD_FROZEN && !Object.hasOwn(ROWS, name)) {
-          ROWS[name] = stops.map(({ label, view }) => ({
-            label,
-            answer: view === null ? null : projected(view.variables!, names),
-          }));
-          assertOwnersStops(name);
-        }
-        const rows = ROWS[name]!;
         assert.deepEqual(
           stops.map((stop) => stop.label),
           rows.map((row) => row.label),
-          `the stops${recordAgain()}`,
+          "the stops",
         );
         assertCaptured(stops, name);
         assertPhases(source, stops, name);
@@ -348,7 +318,7 @@ for (const [name, source] of Object.entries(VARIABLES_CASES))
             continue;
           }
           assertUntraced(stop.view!, stop.session, where);
-          assert.deepEqual(projected(stop.view!.variables!, names), answer, where + recordAgain());
+          assert.deepEqual(projected(stop.view!.variables!, names), answer, where);
           // A session that ended restores as `ended` (`player-bridge-generated.test.ts`, the call view's restores).
           if (!RESTORED.has(name) || ended(stop.session.state.status)) continue;
           if (stop.keep.kind !== "captured") continue;

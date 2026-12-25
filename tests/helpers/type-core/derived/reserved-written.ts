@@ -18,7 +18,7 @@ export function reservedAsWritten(
 ): { readonly written: CoreAnalysisRequest; readonly cells: readonly string[] } | null {
   const index = new SliceIndex(request.files.map((file) => file.program));
   // (the index the candidate route gives the analysis, where literal cells may be reserved)
-  const answers = analyseCore(request, true, undefined, true, index);
+  const answers = analyseCore(request, true, 0, undefined, true, index);
   if (!answers.reservesCells) return null;
   const sources = request.files.map((file) => file.source);
   const cells: string[] = [];

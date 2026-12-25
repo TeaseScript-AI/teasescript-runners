@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import baseTest from "node:test";
 
@@ -214,32 +213,14 @@ test("a prepared say a called file's abandoned say comes between warns of its ow
   }
 });
 
-test("a message with more rejected markup tags than a call takes arguments shows with each warning", () => {
-  // On a small stack a call takes few arguments, so 2 ** 14 tags are enough. It also refuses correct code that passes
-  // 50,000 events in one call.
-  const source =
-    'let c = load "c", default: "blu"\nlet body = "[bg=${c}]a[/bg]"\nrepeat 14 { body += body }\nsay body, instant\nexit';
-  const helper = new URL("../../helpers/runtime/emitted-play.js", import.meta.url).href;
-  const script = `import { playValid } from ${JSON.stringify(helper)};
-const { events, failure, said } = playValid(${JSON.stringify(source)});
-const codes = events.map((event) => (event.kind === "developerWarning" ? event.code : event.kind));
-const counts = {};
-for (const code of codes) counts[code] = (counts[code] ?? 0) + 1;
-const colours = events.filter(({ kind }) => kind === "say").map(({ presentation, speaker }) =>
-  ["say", presentation.color, presentation.background, speaker?.color ?? null].map(String).join(" "));
-console.log(JSON.stringify({ counts, said, colours, failure }));`;
-  const run = spawnSync(
-    process.execPath,
-    ["--stack-size=100", "--input-type=module", "--eval", script],
-    { encoding: "utf8" },
+test("a message with more rejected markup tags than a call takes arguments shows with each warning", async () => {
+  const { warned, published, texts, failed } = await play(
+    'let c = load "c", default: "blu"\nlet body = "[bg=${c}]a[/bg]"\nrepeat 17 { body += body }\nsay body, instant\nexit',
   );
-  assert.equal(run.status, 0, run.stderr);
-  assert.deepEqual(JSON.parse(run.stdout), {
-    counts: { TSW021: 2 ** 14, say: 1, exit: 1 },
-    said: ["a".repeat(2 ** 14)],
-    colours: [SAY()],
-    failure: null,
-  });
+  assert.deepEqual(
+    [warned.length, published, texts, failed],
+    [2 ** 17, [SAY()], ["a".repeat(2 ** 17)], null],
+  );
 });
 
 /** A valid password answer, the SHA-256 of `corner`. */

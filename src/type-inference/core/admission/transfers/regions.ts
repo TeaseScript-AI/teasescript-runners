@@ -17,7 +17,7 @@ import { withoutEmpty } from "../../exact-path.js";
 import type { ItemTag } from "../../items.js";
 import { sharing } from "../../sharing.js";
 import { deciding } from "../kinds.js";
-import { chooses, liveValue, snapshotOf } from "../links.js";
+import { chooses, live, snapshotOf } from "../links.js";
 import type { Expansion, Part } from "../model.js";
 import type { Reads } from "../../inherited/reads.js";
 import { partOfRead, TYPED_ROLES } from "../walk.js";
@@ -531,7 +531,7 @@ export function asksType(
   return !(
     entry.deep &&
     end &&
-    !(entry.single && group.members[entry.member]!.surely && liveValue(admission, entry.task.value))
+    !(entry.single && group.members[entry.member]!.surely && live(admission, entry.task.value))
   );
 }
 

@@ -23,9 +23,9 @@ const failed = {
   status: "failed",
   summary: "failed",
   events: [
-    "say at 1000 ms: one",
+    "say: one",
     "requested: text",
-    "say at 1500 ms: two",
+    "say: two",
     "runtime failure TSR058 at room one.tease:5:5: 'n' holds a whole number (integer).",
   ],
 };
@@ -75,7 +75,7 @@ const routeRecord = {
 test("a route line per group of modes gives the outcome, codes, places, checks with their parts, run ends, what runs said and refusals", () => {
   const lines = [
     '"written" | route forward | errors; diagnostics error TSV041 main.tease:5:5',
-    `"written" | route reversed | plan; diagnostics none; checks main.tease:5 typeCheck integer 'n', main.tease:5 typeCheck integer 'n' .name[]; runs 2.5: failed TSR058 room one.tease:5:5 «'n' holds a whole number (integer).» said 1000 ms: one + 1500 ms: two, 3: halted said a + ${"b".repeat(196)}…, 4: halted said , x: threw Error: y`,
+    `"written" | route reversed | plan; diagnostics none; checks main.tease:5 typeCheck integer 'n', main.tease:5 typeCheck integer 'n' .name[]; runs 2.5: failed TSR058 room one.tease:5:5 «'n' holds a whole number (integer).» said one + two, 3: halted said a + ${"b".repeat(196)}…, 4: halted said , x: threw Error: y`,
     '"written" | route forward, unshared | refused: this written type at main.tease:3:9 «integer |\\nnumber»; items [{"kind":"expression","route":"contract"}]',
     '"written" | route reversed, unshared | threw: TypeError: x',
   ];

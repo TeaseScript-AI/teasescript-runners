@@ -127,9 +127,9 @@ test("a length check's fix checks the selection the read takes, under every seed
     assert.ok(message !== undefined, source);
     // (the fix as its message writes it, in place of the read's statement, its `let` on a line before; #1268)
     const read = source.split("\n").find((line) => line.includes(collection))!;
-    const checked = /Check its length first, as in '(if [^']*)'\./.exec(message);
+    const checked = /Check '[^']*' first, as in '(if [^']*)'\./.exec(message);
     const kept =
-      /Keep the value in a new variable, as in '(let value = [^']*)', and check its length, as in '(if [^']*)'\./.exec(
+      /Keep '[^']*' in a new variable, as in '(let value = [^']*)', and check its length, as in '(if [^']*)'\./.exec(
         message,
       );
     assert.equal(checked !== null, stable, message);
@@ -176,10 +176,7 @@ const cases: readonly (readonly [string, string])[] = [
     "let ss = [set[1]]\nsay ss.random.indexOf(1)\nexit\n",
     "Copy 'ss.random' into a list with the toList method first.",
   ],
-  [
-    "let rack = [player, hostValue]\nsay rack.random.title\nexit\n",
-    "Assign the property before this line.",
-  ],
+  ["let rack = [player]\nsay rack.random.rank\nexit\n", "Assign the property before this line."],
   [
     'speaker sage { title: "Sage" }\nlet value = sage\nsay value.get(0, default: 3)\nexit\n',
     "A speaker has no methods. Use one of its properties instead.",
@@ -236,7 +233,7 @@ const cases: readonly (readonly [string, string])[] = [
   // a null check of a value not on one line
   [
     "let xs = [7, null]\nsay (xs /* c */ [0]) + 1\nexit\n",
-    "Keep the value in a new variable and check that it is not null first.",
+    "Keep 'xs /* c */ [0]' in a new variable and check that it is not null first.",
   ],
   // the text join where the operand that is not text spans lines or holds a comment
   ['let n = 1\nsay "Sum: " + (n\n+2)\nexit\n', "Put the value in the text instead."],
@@ -257,7 +254,7 @@ const cases: readonly (readonly [string, string])[] = [
   // (a selection that is no stable path, its text not code on one line: kept first, without the example)
   [
     "let groups: integer[][] = [[], [21]]\nsay (groups /* any */ .random).last\nexit\n",
-    "Keep the value in a new variable only when the script gets to it, and check its length first.",
+    "Keep 'groups /* any */ .random' in a new variable and check its length first.",
   ],
   ["say (1 s + 2 s).seconds\nexit\n", "Divide '1 s + 2 s' by a unit, such as '1 second'."],
   [
@@ -325,11 +322,11 @@ const cases: readonly (readonly [string, string])[] = [
   ],
   [
     "let xs = [1]\nfor v in xs + 2 {\n  say v\n}\nexit\n",
-    "To add one element, put the element in brackets for a new list.",
+    "To add one element, put the element in brackets for a new list, or call the add method on a line of its own.",
   ],
   [
     'let xs = [{n: 1}]\nsay xs + {n: "x"}\nexit\n',
-    "To add one element, put the element in brackets for a new list.",
+    "To add one element, put the element in brackets for a new list, or call the add method on a line of its own.",
   ],
   [
     "let ds = [dict{a: 1}]\nds.random.b = 2\nexit\n",
@@ -341,7 +338,7 @@ const cases: readonly (readonly [string, string])[] = [
   ],
   [
     'let ls = [["A"]]\nsay ls.random + "B"\nexit\n',
-    "To add one element, put the element in brackets for a new list.",
+    "To add one element, put the element in brackets for a new list, or call the add method on a line of its own.",
   ],
   ["let ls = [[1]]\nsay 2 + ls.random\nexit\n", "Put the element in brackets for a new list."],
   // (a join of elements whose type it cannot show, also of a list cleared or filled later, of
@@ -363,7 +360,7 @@ const cases: readonly (readonly [string, string])[] = [
   ),
   [
     "let items = [hostValue]\nsay items.join\nexit\n",
-    "If every element can be shown as text, call the join method with parentheses. Otherwise, select an element or a property first.",
+    "Call the join method with parentheses, on elements that can be shown as text.",
   ],
   [
     'function show(x: string | integer) {\n  say x.trim\n}\nshow("a")\nshow(1)\nexit\n',
@@ -389,11 +386,11 @@ const cases: readonly (readonly [string, string])[] = [
   // the list or the operand a list or a conversion fix reads, either way; an element as a receiver)
   [
     'let d = dict{found: [1]}\nsay d["absent"] + 2\nexit\n',
-    "To add one element, put the element in brackets for a new list.",
+    "To add one element, put the element in brackets for a new list, or call the add method on a line of its own.",
   ],
   [
     "let ls = [[1]]\nsay ls[0] + 2\nexit\n",
-    "To add one element, put the element in brackets for a new list.",
+    "To add one element, put the element in brackets for a new list, or call the add method on a line of its own.",
   ],
   [
     'let d = dict{found: 2}\nlet v: duration = d["absent"]\nsay v\nexit\n',
@@ -420,7 +417,7 @@ const cases: readonly (readonly [string, string])[] = [
   ],
   [
     'let boxes = [{text: "hi", items: [1]}, null]\nlet box = boxes[1]\nsay box.items + 2\nexit\n',
-    "To add one element, put the element in brackets for a new list.",
+    "To add one element, put the element in brackets for a new list, or call the add method on a line of its own.",
   ],
   // (#1296: an operand that may be null, nested in arithmetic)
   [
@@ -482,7 +479,7 @@ const cases: readonly (readonly [string, string])[] = [
     (source) =>
       [
         source,
-        "ive a fallback after 'otherwise' that does not lead to a division by zero.",
+        "or give a fallback after 'otherwise' that does not lead to a division by zero.",
       ] as const,
   ),
 ];

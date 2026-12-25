@@ -44,7 +44,7 @@ function mismatches(source: string): [string, string, string][] {
   ]);
 }
 
-test("a speaker gets the defaults its gender supplies, and explicit terms win (V30 §37)", async () => {
+test("a speaker's gender gives the default of every term, and a term set explicitly wins (V30 §37)", async () => {
   const all = TERMS.map(([term]) => `\${vera.${term}}`).join("|");
   for (const [gender, column] of [
     ["male", 1],
@@ -52,15 +52,11 @@ test("a speaker gets the defaults its gender supplies, and explicit terms win (V
   ] as const) {
     const result = playValid(
       `speaker vera {\n    displayName: "Vera"\n    gender: "${gender}"\n}\nsay "${all}"\nexit`,
+      { warnings: TERMS.flatMap(() => ["TSV042", "TSV043"]) },
     );
     assert.equal(result.failure, null);
     assert.deepEqual(result.said, [TERMS.map((term) => term[column]).join("|")], gender);
   }
-  // Nonbinary gives only the pronouns a word (ADR 0035), live and restored.
-  const nonbinary = await playContinued(
-    'speaker vera {\n    gender: "nonbinary"\n}\nwait 1 ms\nsay "${vera.heShe} ${vera.himHer} ${vera.hisHer} ${vera.himselfHerself}"\nexit',
-  );
-  assert.deepEqual(nonbinary.said, ["they them their themself"]);
   // Changing the gender changes only the terms that were not set; a term set in the declaration or later wins.
   const source = [
     "speaker vera {",
@@ -75,7 +71,10 @@ test("a speaker gets the defaults its gender supplies, and explicit terms win (V
     'say as vera "${speaker.boyGirl}"',
     "exit",
   ].join("\n");
-  const played = playValid(source);
+  const played = playValid(source, {
+    // Each read in a say gives the pair.
+    warnings: Array.from({ length: 7 }, () => ["TSV042", "TSV043"]).flat(),
+  });
   assert.equal(played.status, "halted");
   assert.deepEqual(played.said, ["they her clit", "they him clit", "boy"]);
   // The state holds only what the script set: a default is read from the gender.
@@ -146,106 +145,14 @@ test("a receiver on a speaker's property is read where its path leads after its 
   }
 });
 
-test("a term that a speaker's gender gives no word is an error, or stops the Tease where a run decides (V30 §37)", () => {
-  // Nonbinary gives only the pronouns a word (ADR 0035).
-  const pronouns = ["heShe", "himHer", "hisHer", "himselfHerself"];
-  const others = TERMS.map(([term]) => term).filter((term) => !pronouns.includes(term));
-  const reads = TERMS.map(([term]) => `say vera.${term}\n`).join("");
-  assert.deepEqual(
-    mismatches(`speaker vera {\n    gender: "nonbinary"\n}\n${reads}exit`),
-    others.map((term) => [
-      "TSV043",
-      `Speaker 'vera' has no '${term}' here: only a gender of "male" or "female" gives one, and 'vera' has neither at this line. Assign 'vera.${term}' before this line.`,
-      term,
-    ]),
+test("a gender other than male or female gives no term defaults", () => {
+  const result = playValid(
+    'speaker vera {\n    displayName: "Vera"\n    gender: "nonbinary"\n    hisHer: "their"\n}\nsay vera.hisHer\nsay vera.heShe\nexit',
+    { warnings: ["TSV043", "TSV043"] },
   );
-  assert.deepEqual(mismatches('speaker vera {}\nvera.gender = "robot"\nsay vera.heShe\nexit'), [
-    [
-      "TSV043",
-      "Speaker 'vera' has no 'heShe' here: only a gender of \"male\", \"female\", or \"nonbinary\" gives one, and 'vera' has none of them at this line. Assign 'vera.heShe' before this line.",
-      "heShe",
-    ],
-  ]);
-  // After another gender the run decides: the pronouns need no warning, the other terms get one.
-  const changed = (gender: string) =>
-    `speaker vera {\n    gender: "female"\n}\nvera.gender = "${gender}"\n`;
-  for (const [source, said, term, gender, giving] of [
-    [
-      `${changed("nonbinary")}say vera.heShe\nsay vera.boyGirl\nexit`,
-      ["they"],
-      "boyGirl",
-      "nonbinary",
-      '"male" and "female"',
-    ],
-    [
-      `${changed("woman")}say vera.heShe\nexit`,
-      [],
-      "heShe",
-      "woman",
-      '"male", "female", and "nonbinary"',
-    ],
-  ] as const) {
-    const result = playValid(source, { warnings: ["TSV043"] });
-    assert.deepEqual(result.said, said);
-    assert.equal(result.failure?.code, "TSR017");
-    assert.equal(
-      result.failure.message,
-      `Speaker 'vera' has no '${term}': its gender is "${gender}", and only the genders ${giving} give '${term}' a word. When this line reads '${term}', 'vera' needs one of these genders or a '${term}' of its own.`,
-    );
-  }
-  // After a copy of the player profile too: the copy takes explicit terms and the gender that supplies defaults.
-  assert.deepEqual(
-    compileSource(
-      'player.copyFrom(playerProfile)\nsay player.heShe\nplayer.gender = askChoice "male", "other"\nsay player.heShe\nexit',
-    ).diagnostics.map(({ code, span }) => [code, span.start.line]),
-    [["TSV043", 3]],
-  );
-});
-
-test("a nonbinary player and player profile are they, live and restored (ADR 0035)", async () => {
-  const played = await playContinued(
-    [
-      'player.gender = "nonbinary"',
-      "wait 1 ms",
-      "say player.heShe",
-      'player.gender = "male"',
-      "player.copyFrom(playerProfile)",
-      "wait 1 ms",
-      'say "${player.himHer} ${playerProfile.hisHer}"',
-      "exit",
-    ].join("\n"),
-    { playerProfile: { gender: "nonbinary" } },
-  );
-  assert.deepEqual(played.said, ["they", "them their"]);
-});
-
-test("a copy of the player profile takes away a term given before it (V30 §37)", () => {
-  const given = 'player.heShe = "xe"\n';
-  const copy = "player.copyFrom(playerProfile)\n";
-  const other = 'player.gender = "robot"\n';
-  const read = "say player.heShe, instant\n";
-  const maybe = `if load("copy", default: false) { ${copy.trim()} }\n`;
-  for (const [source, warned] of [
-    [`${given}${copy}${other}${read}`, true],
-    [`${given}${maybe}${other}${read}`, true],
-    // (on every way to the read the term is given again)
-    [`${copy}${given}${other}${read}`, false],
-    [`${given}if load("copy", default: false) {\n${copy}${given}}\n${other}${read}`, false],
-    // In a function, before a block that was created earlier runs, and in a block that interrupts.
-    [
-      `function give {\n${given}return 1\n}\nfunction reset(n = give()) { ${copy.trim()} }\nreset()\n${other}${read}`,
-      true,
-    ],
-    [`function reset { ${copy.trim()} }\n${given}reset()\n${other}${read}`, true],
-    [`${given}timer async 1 s { ${read.trim()} }\n${copy}${other}wait 2 s\n`, true],
-    [`timer async 1 s { ${copy.trim()} }\n${given}wait 2 s\n${other}${read}`, true],
-    [`${given}timer async 1 s { ${read.trim()} }\n${other}wait 2 s\n`, false],
-  ] as const)
-    assert.deepEqual(
-      mismatches(`${source}exit`).map(([code, , place]) => [code, place]),
-      warned ? [["TSV043", "player.heShe"]] : [],
-      source,
-    );
+  assert.deepEqual(result.said, ["their"]);
+  assert.equal(result.failure?.code, "TSR017");
+  assert.equal(result.failure?.message, "Speaker 'vera' has no property 'heShe'.");
 });
 
 test("reading a field, term, or name list that no declaration or assignment gives a speaker is a compile error", () => {
@@ -389,8 +296,7 @@ test("a speaker without a displayName of its own reads the name its messages sho
       "say vera.displayName",
       "exit",
     ].join("\n"),
-    // (a parameter's speaker is known only when the script runs)
-    { warnings: ["TSV043"] },
+    { warnings: ["TSV043", "TSV043", "TSV042", "TSV043", "TSV043", "TSV043"] },
   );
   assert.deepEqual(result.said, [
     "Mistress Vera",
@@ -407,8 +313,8 @@ test("a speaker without a displayName of its own reads the name its messages sho
   );
   // A speaker that only some paths give a field is checked when the script reads the name.
   const unnamed = playValid(
-    'speaker vera {\n    color: "red"\n}\nspeaker anna {\n    firstName: "Anna"\n}\nlet current = anna\nsay current.displayName\nif load("vera", default: true) { current = vera }\nsay current.displayName\nexit',
-    { warnings: ["TSV043"] },
+    'speaker vera {\n    color: "red"\n}\nspeaker anna {\n    firstName: "Anna"\n}\nlet current = anna\nsay current.displayName\ncurrent = vera\nsay current.displayName\nexit',
+    { warnings: ["TSV043", "TSV043"] },
   );
   assert.deepEqual(unnamed.said, ["Anna"]);
   assert.equal(unnamed.failure?.message, "Speaker 'vera' has no property 'displayName'.");

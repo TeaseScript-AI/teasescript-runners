@@ -348,9 +348,6 @@ const ROUTE_TESTS: ReadonlyMap<string, readonly string[]> = new Map(
 );
 const routeTests = (record: string): readonly string[] => ROUTE_TESTS.get(record) ?? [];
 
-/** The check in words of a value where it stands: a value that is no variable is not named again (#8079). */
-const IN_PLACE = /Check that it is [^.']+ first\./;
-
 const INTENDED: readonly Intended[] = [
   {
     rule:
@@ -395,8 +392,10 @@ const INTENDED: readonly Intended[] = [
       "S9b's G2 (the sentence review of #1437): a compound assignment's target that is no variable is checked where " +
       "it stands, in words, never kept in a new variable, which would take the change instead",
     matches: ({ message, named }) =>
-      !/^[A-Za-z_]\w*$/.test(named.subject) && IN_PLACE.test(message),
-    replacement: () => IN_PLACE,
+      !/^[A-Za-z_]\w*$/.test(named.subject) &&
+      new RegExp(`Check that '${escaped(named.subject)}' is [^.']+ first\\.`).test(message),
+    replacement: ({ named }) =>
+      new RegExp(`Check that '${escaped(named.subject)}' is [^.']+ first\\.`),
     count: 1,
   },
   {
@@ -679,15 +678,18 @@ test("each member, conversion and list fix of the current checker is kept on the
     ],
     [
       "let xs = [1]\nlet s: string = xs + 2\nexit\n",
-      "To add one element, put the element in brackets for a new list.",
+      "To add one element, put the element in brackets for a new list, or call the add method on a line of its own.",
     ],
-    ["let xs = [1]\nsay xs + 2\nexit\n", "Write 'xs + [2]' for a new list."],
+    [
+      "let xs = [1]\nsay xs + 2\nexit\n",
+      "Write 'xs + [2]' for a new list, or add the element to 'xs' itself with 'xs.add(2)' on a line of its own.",
+    ],
     // (a value no constraint consumes: what `say` shows, but nothing proved where a command the core does not model
     // takes it)
     [`${T}wait t.size\nexit\n`, "Use the length property."],
     [
       'let xs = [1]\nsay xs + "x"\nexit\n',
-      "To add one element, put the element in brackets for a new list.",
+      "To add one element, put the element in brackets for a new list, or call the add method on a line of its own.",
     ],
     [
       'let a = {n: 1}\nsay a["missing"]\nexit\n',

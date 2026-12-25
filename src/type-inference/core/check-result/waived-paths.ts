@@ -6,7 +6,7 @@ import type { SourceSite } from "../../graph.js";
 import type { TypePlan, TypePropertyPlan } from "../../../plan/model.js";
 import type { Answers } from "../answers.js";
 import { propertyStep } from "../program.js";
-import { keySteps, type CoreDiagnostic, type Obligation } from "../result.js";
+import type { CoreDiagnostic, Obligation } from "../result.js";
 
 /** The paths left out below one level of a plan: each step's paths below it, and whether a path ends at the step. */
 interface Trie {
@@ -44,7 +44,9 @@ function trieOf(
 /** A store diagnostic's relative destination path, from its rule's steps, or `null` if it has no store rule. */
 export function pathOf(diagnostic: CoreDiagnostic): readonly string[] | null {
   if (!("rule" in diagnostic) || diagnostic.rule.rule !== "store") return null;
-  return keySteps(diagnostic.rule.steps);
+  return diagnostic.rule.steps.map((step) =>
+    "property" in step ? propertyStep(step.property) : "element",
+  );
 }
 
 /** Whether any waiver can stand in the analysis's answers: not after a stop or a stopped decision. */

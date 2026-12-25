@@ -280,7 +280,8 @@ const WORDED: readonly (readonly [string, string])[] = [
   // a check before the statement would not hold there, and a kept value would be read too early
   [
     "let ns = [1, null]\nfunction change {\n  ns[0] = 9\n  return 1\n}\nsay change() + ⟦ns[0]⟧\nexit\n",
-    "Give a fallback, as in '(ns[0] otherwise 0)'.",
+    "Keep 'ns[0]' in a new variable and check that it is not null first, or give a fallback, as in " +
+      "'(ns[0] otherwise 0)'.",
   ],
   [
     "let ns = [1, null]\nlet n = ns[0]\nfunction change {\n  n = 9\n  return 1\n}\nsay change() + ⟦n⟧\nexit\n",
@@ -291,21 +292,23 @@ const WORDED: readonly (readonly [string, string])[] = [
     "Check the length of 'xs' first.",
   ],
   [
-    'let ns = [1, null]\nlet n = ns[0]\nif (askBoolean "go") or ⟦n⟧ > 0 { say 1 }\nexit\n',
+    'let ns = [1, null]\nlet n = ns[0]\nif askBoolean "go" or ⟦n⟧ > 0 { say 1 }\nexit\n',
     "Check that 'n' is not null first, or give a fallback, as in '(n otherwise 0)'.",
   ],
   [
     "let n = 1\nlet ns = [1, null]\nfunction read {\n  n = 9\n  return ns[0]\n}\nsay n + ⟦read()⟧\nexit\n",
-    "Give a fallback, as in '(read() otherwise 0)'.",
+    "Keep 'read()' in a new variable and check that it is not null first, or give a fallback, as in " +
+      "'(read() otherwise 0)'.",
   ],
   [
     'let ns = [1, 2, null, 3]\nsay "${[10, 20]} ${⟦ns.random⟧ + 1}"\nexit\n',
-    "Give a fallback, as in '(ns.random otherwise 0)'.",
+    "Keep 'ns.random' in a new variable and check that it is not null first, or give a fallback, as in " +
+      "'(ns.random otherwise 0)'.",
   ],
   // a kept value the statement reads twice: a check of one read leaves the other
   [
     "let ns = [1, null]\nsay ⟦ns[0]⟧ + ns[0]\nexit\n",
-    "Keep the value in a new variable and check that it is not null first, or give a fallback, as in " +
+    "Keep 'ns[0]' in a new variable and check that it is not null first, or give a fallback, as in " +
       "'(ns[0] otherwise 0)'.",
   ],
   // another problem where the code would stand: a whole number joined with text, a duration or
@@ -322,15 +325,15 @@ const WORDED: readonly (readonly [string, string])[] = [
   // a type test and a length check in a declaration
   [
     'let us: (integer | string)[] = [1, "a"]\nlet m = us[0] + 1\nexit\n',
-    "Keep the value in a new variable and check that it is a whole number (integer) first.",
+    "Keep 'us[0]' in a new variable and check that it is a whole number (integer) first.",
   ],
   [
     "let groups: integer[][] = [[], [21]]\nlet x = groups[1].last\nexit\n",
-    "Check its length first.",
+    "Check the length of 'groups[1]' first.",
   ],
   [
     "let groups: integer[][] = [[], [21]]\nlet x = groups.random.last\nexit\n",
-    "Keep the value in a new variable and check its length first.",
+    "Keep 'groups.random' in a new variable and check its length first.",
   ],
   // after an error, a form that reads a call's or an index read's result into another operation: a
   // shown object's property, a date and time conversion

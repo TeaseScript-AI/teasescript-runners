@@ -121,11 +121,6 @@ export const ENTRIES: Readonly<Record<string, readonly [Policy, readonly string[
     "clock: audioEnded",
     ["BridgeClient.request"],
   ],
-  // A sound that stands still is given up (#8567), which reaches the clock as every other failure does.
-  "player/media/media-device.ts MediaDevice > #nextSecond > startDeadline:callback": [
-    "clock: audioEnded",
-    ["BridgeClient.request"],
-  ],
   "player/media/media-device.ts MediaDevice > #create > listen:callback#1": [
     "clock: audioEnded",
     ["BridgeClient.request"],

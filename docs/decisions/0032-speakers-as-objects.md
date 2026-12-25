@@ -1,7 +1,6 @@
 # ADR 0032: Speakers are objects kept by reference, who sends a message, and what a save keeps
 
-**Status:** Accepted; built: `global speaker` (decision 2) and a declared speaker's custom fields in its block only
-(decision 6); the rest not yet
+**Status:** Accepted; built: `global speaker` (decision 2); the rest not yet
 **Decision source:** the owner's decisions of 17, 21 and 22 December 2026, which his assistant wrote from his words in
 comments on #7203, cited by number at each clause: **142290**, **142350**, **143790**, **143802**, **143835**,
 **143862** and **143954**, and later on 22 December **149937**, **150002**, **150007**, **150031**, **150169**,
@@ -46,7 +45,7 @@ global wins = loadAndAutosave(default: 0)
 
 ### 1. A speaker is an object
 
-Not built: #7203, and #6611 for what decision 6 still names
+Not built: #7203, and #6611 for custom fields
 
 - 17 December: "Het enige verschil is dat het een reference is in plaats van een kopie op het moment dat je kopieert.
   […] Voor de rest trek ik het in principe gelijk. […] Maar dan hoeven in de toekomst hier ook geen vragen meer over
@@ -213,8 +212,7 @@ refused (143835), and a function defined elsewhere speaks as the speaker of the 
 
 ### 6. Custom fields are declared in the block only
 
-Not built: #6611, but for a declared speaker's own fields; the player's, and the error for a list whose speakers' fields
-differ in type, are not
+Not built: #6611
 
 When #6611 was put to him again, his answer was decision 1, so a custom field is declared in the speaker's block only
 (143862). The assistant spelled out what that means:

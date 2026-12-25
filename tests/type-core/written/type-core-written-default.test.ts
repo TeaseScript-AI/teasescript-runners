@@ -357,7 +357,7 @@ test("literals that share the literals below them: the walk pays each reference 
 
 test("a default's written type is none outside the forms the rule admits, the default then read as it holds at the call (#1072 step 0)", () => {
   const sources: readonly (string | readonly [string, readonly (readonly string[])[]])[] = [
-    // a default that starts as `null`, and whose later copy holds `null` too: neither settles a kind (V30 §12)
+    // #2307's open residual: a default that starts as `null` and takes its type from a later copy
     "let w: integer? = null\nlet fb = null\nfb = w\n@",
     // cells that disagree, by syntax or by their written types
     "let w: number = 0\nlet fb = [w, 1]\n@",
@@ -366,20 +366,12 @@ test("a default's written type is none outside the forms the rule admits, the de
     // source (V30 §12, ADR 0021 rule 1.3)
     ["let w: list = [1]\nlet fb = w\n@", [["element"]]],
     ["let w: list = [1]\nlet fb = [w]\n@", [["element", "element"]]],
-    // an unwritten parameter
-    "function f(fb) {\n  @\n}\nf(0)",
-  ];
-  // (a loop variable, a part of a written list and an `otherwise` are copies of a number: `number`, V30 §12, or none as
-  // long as the rule does not reach them, #2307; no other type)
-  for (const text of [
+    // a loop variable, a part of a written list, a computed default, an unwritten parameter
     "let xs: number[] = [0]\nfor fb in xs {\n  @\n}",
     "let xs: number[] = [0]\nlet fb = xs[0]\n@",
     "let w: number? = 0\nlet fb = w otherwise 1\n@",
-  ])
-    for (const reversed of [false, true]) {
-      assert.deepEqual(ruleAt(text, [], reversed).items ?? ["number def"], ["number def"], text);
-      assert.equal(ruleAt(text, ["element"], reversed).items, null, text);
-    }
+    "function f(fb) {\n  @\n}\nf(0)",
+  ];
   for (const source of sources) {
     // (a source without its levels is read at its root and one level down)
     const [text, rests] = typeof source === "string" ? [source, [[], ["element"]]] : source;

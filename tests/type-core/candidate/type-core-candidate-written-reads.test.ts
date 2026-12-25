@@ -234,9 +234,7 @@ test("a use the written kind makes certainly wrong is a compile error at the use
       const compiled = candidate(source);
       return { errors: sited(compiled).filter((d) => d.startsWith("error")), plan: compiled.plan };
     });
-    // (`m + 1` of a duration: a number beside a duration)
-    const code = kind.name === "duration" ? "TSV035" : "TSV043";
-    assert.deepEqual(result.errors, [`error ${code}@${source.indexOf(kind.wrong)}`], source);
+    assert.deepEqual(result.errors, [`error TSV043@${source.indexOf(kind.wrong)}`], source);
     assert.equal(result.plan, null, source);
   }
   assert.deepEqual([...ran].sort(), [...CELLS].sort());

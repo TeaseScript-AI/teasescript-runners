@@ -9,7 +9,7 @@ import type { FlowSink } from "./contributions.js";
 import { WIDE } from "./choices.js";
 import { gatherAt, gatherCount, selectionPiece } from "./gather.js";
 import { OPAQUE_MEMBER, unknownItem } from "./kinds.js";
-import { lackingAt, nodeAt, pathAt, termItem } from "./literal-index.js";
+import { lackingAt, nodeAt, pathAt } from "./literal-index.js";
 import type { GatherSite, IndexNode, IndexSite, LiteralIndex } from "./model.js";
 import {
   restPart,
@@ -64,7 +64,7 @@ export function* indexItems(
     paths.push({ id: pathAt(contract, above.id, rest.at(length)), at });
   }
   for (const [tag, token] of paths[rest.length]?.at.terms ?? []) {
-    out.push(termItem(paths[rest.length]!.at, tag, token));
+    out.push(makeItem(tag, token));
     sources += 1;
   }
   let elementAbove = inElement;
@@ -172,10 +172,11 @@ export function* indexItems(
 }
 
 /**
- * V30 §19: the button values of the options a literal holds at `path`, read at `after` below them, with the number of
- * alternatives, each a contribution of the read: a record's `value` (`byValue`), or its `text` where it has none; a
- * value that is no record is its own button's value; a record of unknown keys, or a reference, has the runtime's (both
- * with the `value`s).
+ * V30 §19: the button values of the options a literal holds at `path`, read at `after` below them,
+ * per record alternative: the `value` of a record that has the key (`byValue`), the `text` of one that has none (the
+ * property's own cell, its sources kept); a value that is no record is its own button's value, and a record whose keys
+ * are unknown, or a reference, has the runtime's (both with the `value`s). With the number of alternatives it chooses
+ * among, whichever key it reads: each is a contribution of the read.
  */
 function* selectedAt(
   contract: Contract,
@@ -195,7 +196,7 @@ function* selectedAt(
   const reference = here?.reference === true;
   const sources = terms.length + objects.length + (reference ? 1 : 0);
   if (byValue && after.length === 0)
-    for (const [tag, token] of terms) out.push(termItem(here!, tag, token));
+    for (const [tag, token] of terms) out.push(makeItem(tag, token));
   if (byValue && reference) out.push(exact ? OPAQUE_MEMBER : unknownItem(REASON.opaque));
   const selection = selectionOf(contract, literal, index, path, byValue, below, exact);
   const pieces = selectionPieces(contract, selection, after);

@@ -3,26 +3,14 @@ import { type Diagnostic, DiagnosticSeverity } from "../../../diagnostics.js";
 import { type CoreRuntimeChecks, NO_CORE_CHECKS, type TypeCheckResult } from "../../backend.js";
 import type { WorkLedger } from "../budget.js";
 
-/**
- * Whether an answer lacks a key of `keyed`, itself one of `given` and asked in their order: once every answer has the
- * first's keys, one that some answer lacks is one the first lacks, so the work grows with the keys, not their square.
- */
-function lacked(
-  given: readonly ReadonlyMap<string, unknown>[],
-  keyed: ReadonlyMap<string, unknown>,
-  key: string,
-): boolean {
-  const first = given[0]!;
-  return keyed === first ? given.some((other) => !other.has(key)) : !first.has(key);
-}
-
-/** The fields of a result the publisher reads. */
-type ReadFields = Pick<TypeCheckResult, "diagnostics" | "runtimeChecks" | "coreChecks">;
-
 /** What one regional request gave, in its own positions (the driver's `RegionalOutput`). */
 export interface RegionOutput {
-  readonly checked: ReadFields;
-  readonly refusals: readonly { readonly start: number; readonly end: number }[];
+  readonly checked: TypeCheckResult;
+  readonly refusals: readonly {
+    readonly what: string;
+    readonly start: number;
+    readonly end: number;
+  }[];
 }
 
 /**
@@ -191,10 +179,10 @@ export function publishInvocations(
     let outside = false;
     const said = fn.outputs.map((output) => {
       const keys = new Map<string, readonly [number, number]>();
-      // (without its words, whose length would be work: where they alone differ, too, no answer is lifted)
       const note = (said: string, from: number, to: number): void => {
-        work.charge("regionSteps");
-        if (from < copied) keys.set(`${said}|${from}|${to}`, [from, to]);
+        const key = `${said}|${from}|${to}`;
+        work.charge("regionSteps", key.length);
+        if (from < copied) keys.set(key, [from, to]);
       };
       // (a warning past the published parts, in a stub, an outer `let` or the generated call, is not the answer's to
       // give: the base's stands there)
@@ -205,19 +193,20 @@ export function publishInvocations(
         )
           outside = true;
         note(
-          `${diagnostic.code}|${diagnostic.severity}`,
+          `${diagnostic.code}|${diagnostic.severity}|${diagnostic.message}`,
           diagnostic.span.start.offset,
           diagnostic.span.end.offset,
         );
       }
       for (const refusal of output.refusals) {
         if (refusal.start >= copied) outside = true;
-        note("refusal", refusal.start, refusal.end);
+        note(`refusal|${refusal.what}`, refusal.start, refusal.end);
       }
       return keys;
     });
     for (const keys of said)
-      for (const [key, [from, to]] of keys) if (lacked(said, keys, key)) return differs(from, to);
+      for (const [key, [from, to]] of keys)
+        if (said.some((other) => !other.has(key))) return differs(from, to);
     if (outside || said.some((keys) => keys.size > 0)) return { kind: "base" };
     for (const part of parts) {
       const inFile = sorted[part.file] ?? [];
@@ -259,7 +248,7 @@ export function publishInvocations(
       });
       for (const keyed of given)
         for (const [key, { from, to, value }] of keyed) {
-          if (lacked(given, keyed, key)) return differs(from, to);
+          if (given.some((other) => !other.has(key))) return differs(from, to);
           const part = partOf(from);
           if (part === undefined) return { kind: "base" };
           const shift = part.start - part.at;
@@ -275,7 +264,7 @@ export function publishInvocations(
 }
 
 /** A field's entries, each node with its payload (`true` for a set's member). */
-function entriesOf(checked: ReadFields, field: Merged): Iterable<readonly [Node, unknown]> {
+function entriesOf(checked: TypeCheckResult, field: Merged): Iterable<readonly [Node, unknown]> {
   const core = checked.coreChecks ?? NO_CORE_CHECKS;
   switch (field) {
     case "runtimeChecks":

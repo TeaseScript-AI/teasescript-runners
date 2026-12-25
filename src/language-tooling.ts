@@ -70,10 +70,8 @@ import {
   timerOperands,
 } from "./expression-children.js";
 import type { Diagnostic } from "./diagnostics.js";
-import { SKIP_WORDS } from "./parser/tokens.js";
-import { parserDiagnosticCode } from "./parser/diagnostic-codes.js";
 import type { ProjectImageFile } from "./image-catalog.js";
-import { lex, type LexResult } from "./lexer.js";
+import { lex } from "./lexer.js";
 import { MESSAGE_PRESENTATION_OPTIONS } from "./message-presentation.js";
 import { parse, type ParseResult, type StatementRange } from "./parser.js";
 import { askOptionNames, requiredAskOptionNames } from "./ask-options.js";
@@ -471,7 +469,9 @@ export function languageCompletions(
 ): readonly LanguageCompletionItem[] {
   const offset = position.offset;
   if (offset < 0 || offset > document.text.length) return Object.freeze([]);
-  const tokens = tokensWithin(document.text, parseDocument(document.text), 0, offset).filter(
+  const prefix = document.text.slice(0, offset);
+  const regexStarts = regexStartsWithin(parseDocument(document.text).regexStarts, 0, offset);
+  const tokens = lex(prefix, regexStarts).tokens.filter(
     (token) => token.kind !== TokenKind.EndOfFile,
   );
   const significant = tokens.filter((token) => token.kind !== TokenKind.Newline);
@@ -505,7 +505,7 @@ export function languageCompletions(
     );
   }
 
-  const compact = askImageContext(document.text, tokens) ?? compactCommandContext(lineTokens);
+  const compact = compactCommandContext(lineTokens);
   if (compact !== null) {
     if (compact.stage === "afterCommand") {
       items.push(keyword("as", "Optional speaker clause"));
@@ -591,7 +591,7 @@ export function languageSignatureHelp(
       located.command,
       located.range.start.offset,
       position.offset,
-      parseDocument(document.text),
+      parseDocument(document.text).regexStarts,
     ),
     parameters,
   });
@@ -650,35 +650,6 @@ function isExpressionCompletionContext(
 }
 
 type CompactStage = "afterCommand" | "afterAs" | "afterComma" | "other";
-
-/**
- * `askImage` or `askImage as` before the cursor, as the first word of a statement or directly after a `return` or the `=`
- * of a declaration or an assignment, where the parser misses a speaker after its `as`.
- */
-function askImageContext(
-  text: string,
-  tokens: readonly Token[],
-): { command: "askImage"; stage: CompactStage } | null {
-  const afterAs = tokens.at(-1)?.kind === TokenKind.KeywordAs;
-  const at = tokens.length - (afterAs ? 2 : 1);
-  const named = tokens[at];
-  if (named?.kind !== TokenKind.Identifier || named.lexeme !== "askImage") return null;
-  const { start, end } = named.span;
-  const first = statementStartAt(parseDocument(text).statementRanges, start.offset);
-  const before = tokens[at - 1]?.kind;
-  if (
-    first !== start.offset &&
-    before !== TokenKind.KeywordReturn &&
-    (before !== TokenKind.Equal ||
-      tokens.find((token) => token.span.start.offset === first)?.kind === TokenKind.KeywordFunction)
-  )
-    return null;
-  const takesSpeaker = parseDocument(`${text.slice(0, end.offset)} as`).diagnostics.some(
-    ({ code, span }) =>
-      code === parserDiagnosticCode.expectedSpeakerAfterAs && span.start.offset > end.offset,
-  );
-  return takesSpeaker ? { command: "askImage", stage: afterAs ? "afterAs" : "afterCommand" } : null;
-}
 
 function compactCommandContext(
   tokens: readonly Token[],
@@ -866,7 +837,7 @@ function statementTokens(document: LanguageDocument, offset: number): readonly T
   const parsed = parseDocument(document.text);
   const statement = statementRangeAt(parsed.statementRanges, offset);
   if (statement === null) return null;
-  return lexDocument(document.text, parsed).tokens.filter(
+  return lex(document.text, parsed.regexStarts).tokens.filter(
     (token) =>
       token.span.start.offset >= statement.start &&
       token.span.start.offset < statement.end &&
@@ -1219,7 +1190,10 @@ function callParameters(
 ): { readonly parameters: readonly string[]; readonly activeParameter: number } {
   const start = call.opener + 1;
   const end = Math.max(start, offset);
-  const tokens = tokensWithin(document.text, parseDocument(document.text), start, end).filter(
+  const tokens = lex(
+    document.text.slice(start, end),
+    regexStartsWithin(parseDocument(document.text).regexStarts, start, end),
+  ).tokens.filter(
     (token) => token.kind !== TokenKind.EndOfFile && token.kind !== TokenKind.Newline,
   );
   let depth = 0;
@@ -1316,16 +1290,9 @@ function locateCompactCommand(
       };
     },
   });
-  // Only the reading with ended texts ends a text that has no closing quote.
-  if (best !== null && parsed.endedTexts === null) return best;
-  const tokens = lexDocument(document.text, parsed).tokens;
-  // Where a text is still open at the cursor, as in `say "${askText("Q", hint: `, the program may hold only its start.
-  const textIsOpen = tokens.some(
-    ({ kind, lexeme, span }) =>
-      kind === TokenKind.StringEnd && lexeme === "" && span.start.offset === offset,
-  );
-  if (best !== null && !textIsOpen) return best;
+  if (best !== null) return best;
 
+  const tokens = lex(document.text, parsed.regexStarts).tokens;
   for (const token of tokens) {
     const command = tokenToCompactCommand(token);
     if (command !== null && offset >= token.span.start.offset && offset <= token.span.end.offset) {
@@ -1419,16 +1386,16 @@ function nearestOpenCompactCommand(
 }
 
 /**
- * The position of the `(` that opens an ask's or a button's own arguments, as the parser reads it: at `after`, the
- * token right after the ask, or after its `as speaker` and the question's mode with its parentheses, as in
- * `askText prose() (`. It is -1 for another command or an ask without parentheses.
+ * The position of the `(` that opens an ask's own arguments, as the parser reads it: at `after`, the token right after
+ * the ask, or after its `as speaker` and the question's mode with its parentheses, as in `askText prose() (`. It is -1
+ * for another command or an ask without parentheses.
  */
 function askArgumentsOpener(
   command: CompactCommand,
   tokens: readonly Token[],
   after: number,
 ): number {
-  if (command === "say" || command === "askChoice") return -1;
+  if (command === "say" || command === "showButton" || command === "askChoice") return -1;
   let opener =
     tokens[after]?.kind === TokenKind.KeywordAs && tokens[after + 1]?.kind === TokenKind.Identifier
       ? after + 2
@@ -1561,10 +1528,13 @@ function activeParameterFor(
   command: CompactCommand,
   start: number,
   offset: number,
-  parsed: ParseResult,
+  regexStarts: ReadonlySet<number>,
 ): number {
   const end = Math.max(start, offset);
-  const tokens = tokensWithin(source, parsed, start, end).filter(
+  const tokens = lex(
+    source.slice(start, end),
+    regexStartsWithin(regexStarts, start, end),
+  ).tokens.filter(
     (token) => token.kind !== TokenKind.EndOfFile && token.kind !== TokenKind.Newline,
   );
   const tail = tokens.slice(1);
@@ -1590,10 +1560,6 @@ function activeParameterFor(
       else if (CLOSING_DELIMITERS.has(token.kind)) {
         if (depth === 0) break;
         depth -= 1;
-      } else if (depth === 0 && token.kind === TokenKind.Comma) {
-        // In the parentheses of a button, a second value without a name is the timeout (V30 §21).
-        if (command === "showButton" && argumentsStart > 0 && active === 1)
-          active = namedOptionParameter(command, "timeout") ?? active;
       } else if (
         depth === 0 &&
         token.kind === TokenKind.Identifier &&
@@ -1854,46 +1820,9 @@ export function regexStartsWithin(
   return within;
 }
 
-/** The tokens of `text` as `parsed`, its parse, read them: kept from its second reading, else read again. */
-export function lexDocument(text: string, parsed: ParseResult): LexResult {
-  return parsed.endedTexts ?? lex(text, parsed.regexStarts);
-}
-
-/**
- * The tokens of `text` from `start` up to `end`, the cursor, with their offsets counted from `start`. They are those of the
- * second reading of `parsed`, the parse of the whole, with a text or regex that `end` stands in whole and the part before
- * `end` of another token; where it has none, the part up to `end` is read again on its own.
- */
-function tokensWithin(
-  text: string,
-  parsed: ParseResult,
-  start: number,
-  end: number,
-): readonly Token[] {
-  if (parsed.endedTexts === null)
-    return lex(text.slice(start, end), regexStartsWithin(parsed.regexStarts, start, end)).tokens;
-  const tokens: Token[] = [];
-  const add = (token: Token, by: number) => {
-    const { start: from, end: to } = token.span;
-    const span = createSourceSpan(
-      createSourcePosition(from.offset - by, from.line, from.column),
-      createSourcePosition(to.offset - by, to.line, to.column),
-    );
-    tokens.push({ ...token, span });
-  };
-  for (const token of parsed.endedTexts.tokens) {
-    const { offset } = token.span.start;
-    if (offset < start) continue;
-    if (offset >= end) break;
-    const whole = token.kind === TokenKind.StringText || token.kind === TokenKind.RegexLiteral;
-    if (whole || token.span.end.offset <= end) add(token, start);
-    else if (token.kind !== TokenKind.StringEnd)
-      for (const part of lex(text.slice(offset, end)).tokens)
-        if (part.kind !== TokenKind.EndOfFile) add(part, start - offset);
-  }
-  return tokens;
-}
-
 export function tokenIsSayModifier(token: Token): boolean {
-  return token.kind === TokenKind.Identifier && SKIP_WORDS.has(token.lexeme);
+  return (
+    token.kind === TokenKind.Identifier &&
+    (token.lexeme === "skippable" || token.lexeme === "unskippable")
+  );
 }

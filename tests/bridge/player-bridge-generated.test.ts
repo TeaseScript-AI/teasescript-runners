@@ -84,13 +84,7 @@ import {
   untypedBridge,
   untypedClient,
 } from "../helpers/bridge/untyped.js";
-import {
-  recordFile,
-  recordingCases,
-  recordOf,
-  sharedRecords,
-} from "../helpers/bridge/frozen-record.js";
-import { RECORD_FROZEN, recordAgain } from "../helpers/frozen-files.js";
+import { recordFile, recordOf, sharedRecords } from "../helpers/bridge/frozen-record.js";
 import { compileValidPlan } from "../helpers/compile-valid-plan.js";
 import { FIXTURE_COMPILE_OPTIONS, waitingPlan } from "../helpers/generated-waiting/waiting-side.js";
 import { skipping } from "../helpers/core-refusals.js";
@@ -266,11 +260,6 @@ const EXCLUSIONS = [
     role: "state",
     field: "place",
     reason: "generated code's position, which today's engine has none of",
-  },
-  {
-    role: "state",
-    field: "flowBreaks",
-    reason: "how often the flow broke, which today's engine does not count",
   },
   {
     role: "facts",
@@ -688,22 +677,15 @@ function compared(step: Capture) {
 }
 
 /*
- * What the engine did at the commit each file names, kept to notice a change that nobody meant; no longer an answer to
- * what is right. `provenance`: the interpreter's steps; `recorded`: generated code's, recorded again by `recordAgain`'s
- * command, never by hand, once the difference is understood. `corrected`: fields changed by hand before that command.
+ * The interpreter's steps at `847d5b028a`. Use the recorder in each file's `provenance` and certify the staged bytes
+ * against the reference (its README). Never record generated code's run. Never edit by hand, but for the fields a decided
+ * change of behaviour moves, each named in the record (`corrected`). After a rebase, recertify every case that reads a
+ * file changed on main. A reader or format change requires recertifying every case and the codec forms.
  */
 const RECORDS = "tests/bridge/expected/player-bridge-generated";
-const RECORDED_HOW =
-  "node tools/test-runner/record-frozen.mjs dist/tests/bridge/player-bridge-generated.test.js, after a build";
 
 /** Every case this file's tests declare, as each is defined. */
 const INVENTORY = new Set<string>();
-
-/** A record run's plays (`tools/test-runner/record-frozen.mjs`), which it writes instead of comparing. */
-const RECORDING = RECORD_FROZEN
-  ? recordingCases(RECORDS, () => [...INVENTORY], OMITTED, RECORDED_HOW)
-  : null;
-RECORDING?.writeOnExit();
 
 /** The replay case keys `keys`, each declared once in the file. */
 function cases<const K extends readonly string[]>(...keys: K): K {
@@ -713,10 +695,6 @@ function cases<const K extends readonly string[]>(...keys: K): K {
   }
   return keys;
 }
-
-/** `steps` as a record holds them. */
-const frozenSteps = (steps: readonly Capture[]) =>
-  steps.map((step) => ({ label: step.label, value: compared(step) }));
 
 /**
  * The replay of a test's cases `keys`: `replay(steps, key)` compares a play's steps with the record of case `key`,
@@ -730,22 +708,14 @@ function replaying(keys: readonly string[]) {
       `${key}: a case this test declares, compared once`,
     );
     done.add(key);
-    if (RECORDING !== null) {
-      RECORDING.play(key, frozenSteps(steps));
-      return;
-    }
     const record = recordOf(RECORDS, key, OMITTED);
     assert.deepEqual(
       steps.map((step) => step.label),
       record.map((step) => step.label),
-      `${key}: the record's steps${recordAgain()}`,
+      `${key}: the record's steps`,
     );
     steps.forEach((step, index) =>
-      assert.deepStrictEqual(
-        compared(step),
-        record[index]!.value,
-        `${key}: ${step.label}${recordAgain()}`,
-      ),
+      assert.deepStrictEqual(compared(step), record[index]!.value, `${key}: ${step.label}`),
     );
   };
   return Object.assign(replay, {
@@ -2279,8 +2249,7 @@ async function waiting() {
 
 test("a kept session of generated code is not restored as kept with today's plan JSON of its script, nor against a build of another plan of its package, made by one edit of its script", async () => {
   const { bridge, plan, session, text, steps } = await waiting();
-  const played = "kept-restored/in-process";
-  const [start] = RECORDING?.steps(played) ?? recordOf(RECORDS, played, OMITTED);
+  const [start] = recordOf(RECORDS, "kept-restored/in-process", OMITTED);
   assert.deepEqual(
     steps.map(({ label }) => label),
     [start!.label],
@@ -3142,11 +3111,8 @@ test("the record holds exactly the cases this file's tests declare", () => {
   assert.deepEqual(sharedRecords, shared);
   const physical = [...INVENTORY].filter((key) => !shared.has(key));
   for (const target of shared.values()) assert.ok(physical.includes(target), target);
-  // (a record run writes a new case's file as it ends)
-  if (RECORDING !== null) return;
   assert.deepEqual(
     readdirSync(RECORDS).sort(),
     physical.map((key) => recordFile(RECORDS, key).slice(RECORDS.length + 1)).sort(),
-    `${RECORDS}: not its cases' files; one that no case declares is removed by hand${recordAgain()}`,
   );
 });

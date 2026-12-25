@@ -72,10 +72,11 @@ exit`,
   },
   {
     name: "a text without its closing quote",
+    poor: "#8114 step 2a",
     slip: `say "Stand up
 say "Sit down"
 exit`,
-    hears: ["stands on one line", "write its closing '\"' on the line where it begins"],
+    hears: "closing",
     line: 1,
     errors: 1,
     from: '"Stand up',
@@ -87,6 +88,7 @@ exit`,
   },
   {
     name: "a text over two lines",
+    poor: "#8114 step 2a",
     slip: `say "Stand up
 and sit down"
 say "Good"
@@ -108,10 +110,11 @@ exit`,
   },
   {
     name: "a text with two closing quotes",
+    poor: "#8114 step 2a",
     slip: `say "Hello""
 say "Good"
 exit`,
-    hears: "A text begins and ends with one '\"'",
+    hears: "too many",
     line: 1,
     errors: 1,
     from: '"Hello""',
@@ -373,7 +376,7 @@ exit`,
     slip: `let box = { size = 1 }
 say "\${box.size}"
 exit`,
-    hears: "In an object, ':' stands between a name and its value, not '='",
+    hears: "Expected ':'",
     line: 1,
     errors: 1,
     from: "size =",
@@ -533,7 +536,7 @@ exit`,
 label rest
 say "Rest"
 exit`,
-    hears: "Write 'goto rest' to continue at the label",
+    hears: "Write 'goto rest' to continue at a label",
     line: 1,
     errors: 1,
     from: "call rest",

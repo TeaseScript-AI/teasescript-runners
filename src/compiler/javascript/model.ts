@@ -6,7 +6,7 @@ import type { DebugMarkRow, DebugUnitRow } from "../../runtime/debug/statement-s
 export const GENERATED_TABLE_FORMAT = "teasescript-generated-table";
 export const GENERATED_TABLE_VERSION = 1;
 /** The generator's version: it moves when a form's output changes for a plan that form generated before (#4485). */
-export const GENERATOR_VERSION = 96;
+export const GENERATOR_VERSION = 92;
 
 /**
  * What the stage gives for a compilation's plan: for one form and generator version, byte-equal for two with the same
@@ -55,6 +55,7 @@ export interface GeneratedTable {
     readonly file: number;
     readonly entry: PlaceId;
     readonly global: boolean;
+    readonly mayWait: boolean;
   }[];
   /** Timer, media and button blocks, by plan function ID; `createdBy` are the instructions that register them. */
   readonly blocks: readonly {
@@ -63,6 +64,7 @@ export interface GeneratedTable {
     readonly file: number;
     readonly entry: PlaceId;
     readonly createdBy: readonly PlaceId[];
+    readonly mayWait: boolean;
   }[];
   readonly speakers: readonly {
     readonly name: string;

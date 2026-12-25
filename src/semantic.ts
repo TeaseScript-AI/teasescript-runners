@@ -94,14 +94,7 @@ import {
 } from "./semantic/transfers.js";
 import {
   assignmentQuestion,
-  builtinValueMessage,
-  declaredElsewhere,
-  fileNameHelp,
   functionQuestion,
-  functionValueMessage,
-  labelHelp,
-  nameInUseMessage,
-  newVariableHelp,
   speakerQuestion,
   variableQuestion,
 } from "./semantic/unknown-names.js";
@@ -278,10 +271,6 @@ export class SemanticValidator {
 
   readonly #protectedNames: ReadonlySet<string>;
 
-  public isProtected(name: string): boolean {
-    return this.#protectedNames.has(name);
-  }
-
   /** The file's own names: its top-level variables and functions, under the project's names. */
   readonly #root: SemanticScope;
 
@@ -325,8 +314,6 @@ export class SemanticValidator {
   readonly #sayStatementValues = new WeakSet<Expression>();
   /** The questions of asks, whose call of an unknown `prose` or `bubble` is a mode written with its question. */
   readonly #askQuestions = new WeakSet<Expression>();
-  /** The names called in parentheses, as in `(x)()`, which no declaration makes right. */
-  readonly #groupedCallees = new WeakSet<Expression>();
 
   /** The `script(...)` call that a transfer statement being checked names directly, as in `goto script("a.tease")`. */
   #directTarget: {
@@ -441,8 +428,7 @@ export class SemanticValidator {
     }
     for (let index = 0; index < this.#pendingHandlers.length; index += 1) {
       const handler = this.#pendingHandlers[index]!;
-      const { block, owner, origin, created } = handler;
-      this.#context = { kind: "handler", block, owner, origin, created };
+      this.#context = { kind: "handler", origin: handler.origin, created: handler.created };
       this.#handler = handler;
       this.#validateHandler(handler);
     }
@@ -490,7 +476,6 @@ export class SemanticValidator {
     for (let current: SemanticScope | null = scope; current !== null && current !== outer;) {
       for (const [name, binding] of current.bindings)
         if (!captures.bindings.has(name)) captures.bindings.set(name, binding);
-      for (const name of current.refusedVariables) captures.refusedVariables.add(name);
       current = current.parent;
     }
     return captures;
@@ -698,7 +683,7 @@ export class SemanticValidator {
         } else {
           this.validateExpression(statement.initializer, scope, null);
         }
-        if (this.#declare(statement.name.name, "variable", statement.name.span, scope, statement)) {
+        if (this.#declare(statement.name.name, "variable", statement.name.span, scope)) {
           scope.bindings.get(statement.name.name)!.site = statement;
           this.letScopes.set(statement, scope);
         }
@@ -939,7 +924,7 @@ export class SemanticValidator {
           }
           return;
         }
-        if (!validateTransferTarget(this, target, statement.kind, scope)) return;
+        if (!validateTransferTarget(this, target, statement.kind)) return;
         if (target.kind === "fileTarget") {
           if (statement.kind === "callFileStatement")
             this.fileCalls.set(statement, {
@@ -1117,7 +1102,7 @@ export class SemanticValidator {
         if (!this.#reportFileName(target.name, target.span))
           this.report(
             semanticCode.unknownAssignment,
-            `Cannot assign to unknown variable '${target.name}'.${assignmentQuestion(target.name, scope)}${fileNameHelp(this, "variable", target.name)}${declaredElsewhere(this, target.name, target.span)}${newVariableHelp(target.name, this.isProtected(target.name))}`,
+            `Cannot assign to unknown variable '${target.name}'.${assignmentQuestion(target.name, scope)}`,
             target.span,
           );
       } else if (binding.kind === "function") {
@@ -1279,11 +1264,6 @@ export class SemanticValidator {
         const binding = scope.resolve(expression.name);
         this.#recordRootAccess(expression.name, binding, expression.span);
         if (binding === undefined) {
-          // The declaration that was refused the name has the error.
-          const refused =
-            scope.isRefused(expression.name) &&
-            !this.#groupedCallees.has(expression) &&
-            !this.#inSessionDeclaration;
           if (
             this.#builtins.has(expression.name) ||
             expression.name === "takePhoto" ||
@@ -1292,29 +1272,21 @@ export class SemanticValidator {
             expression.name === "openUrl" ||
             expression.name === "exportText"
           ) {
-            if (!refused)
-              this.report(
-                semanticCode.functionValue,
-                builtinValueMessage(this, expression.name, this.#inSessionDeclaration),
-                expression.span,
-              );
+            this.report(
+              semanticCode.functionValue,
+              `Builtin '${expression.name}' is not a first-class runtime value.`,
+              expression.span,
+            );
           } else if (
             !this.#reportFileName(expression.name, expression.span) &&
-            !this.#reportForeignName(expression.name, expression.span) &&
-            !refused
+            !this.#reportForeignName(expression.name, expression.span)
           ) {
             const renamed = RENAMED_VALUES.get(expression.name);
             this.report(
               semanticCode.unknownVariable,
               `Unknown variable '${expression.name}'.${
                 renamed === undefined
-                  ? variableQuestion(expression.name, scope, this.#inSessionDeclaration) +
-                    (this.#inSessionDeclaration
-                      ? ""
-                      : labelHelp(this, expression.name) +
-                        declaredElsewhere(this, expression.name, expression.span) +
-                        (fileNameHelp(this, "variable", expression.name) ||
-                          fileNameHelp(this, "function", expression.name)))
+                  ? variableQuestion(expression.name, scope, this.#inSessionDeclaration)
                   : ` Use '${renamed}'.`
               }`,
               expression.span,
@@ -1323,7 +1295,7 @@ export class SemanticValidator {
         } else if (binding.kind === "function") {
           this.report(
             semanticCode.functionValue,
-            functionValueMessage(expression.name, this.#inSessionDeclaration),
+            `Function '${expression.name}' is not a first-class runtime value.`,
             expression.span,
           );
         }
@@ -1411,7 +1383,6 @@ export class SemanticValidator {
           scope.resolve(expression.callee.name)?.declaration !== undefined;
         // Only an author function's parameters are known here; for every other callee a repeated name is still an error.
         if (!authorFunction) validateDistinctNamedArguments(this, expression);
-        let argumentSpeaker = contextualSpeaker;
         // Grouping a method does not detach it from its receiver: `(text.trim)()` calls `text.trim()`.
         const method = unwrap(expression.callee);
         // A list or dict of the player profile changes in place as one of anything else does, also when a list is
@@ -1461,11 +1432,11 @@ export class SemanticValidator {
                 );
           } else if (isAskImageCall(expression)) {
             validateAskImageArguments(this, expression);
-            // `speaker` in its mode and in every argument is the asking speaker, as in a basic ask.
-            argumentSpeaker = this.#contextualSpeaker(expression.speaker ?? null, scope);
+            // `askImage` has no `as`, so the default speaker asks: `speaker` in its mode and in every argument is that
+            // speaker, as in a basic ask.
             if (expression.presentation !== undefined)
               yield* compileChild(
-                this.#validateExpressionTask(expression.presentation, scope, argumentSpeaker),
+                this.#validateExpressionTask(expression.presentation, scope, "speaker"),
               );
           } else if (name === "openUrl" || name === "exportText") {
             // A statement of its own is an `openUrlStatement` or an `exportTextStatement`.
@@ -1527,9 +1498,7 @@ export class SemanticValidator {
                   ? ` To show the question as ${name}, write the question after '${name}' without parentheses around it, as in '${name} "Name?"', or give '${name}' its own parentheses first, as in '${name}() ("Name?")'.`
                   : this.#inSessionDeclaration
                     ? ""
-                    : functionQuestion(name, scope, this.#builtins) +
-                      labelHelp(this, name) +
-                      fileNameHelp(this, "function", name);
+                    : functionQuestion(name, scope, this.#builtins);
             this.report(
               semanticCode.unknownFunction,
               `Unknown function '${name}'.${hint}`,
@@ -1537,9 +1506,15 @@ export class SemanticValidator {
             );
           }
         } else if (method.kind === "propertyAccessExpression") {
-          yield* compileChild(
-            this.#validateExpressionTask(method.object, scope, contextualSpeaker),
-          );
+          const object = method.object;
+          // `console.log(...)` of another language, where no declaration takes `console`.
+          if (!(
+            object.kind === "identifier" &&
+            scope.resolve(object.name) === undefined &&
+            this.#root.resolve(object.name) === undefined &&
+            this.#reportForeignName(`${object.name}.${method.property.name}`, method.span, true)
+          ))
+            yield* compileChild(this.#validateExpressionTask(object, scope, contextualSpeaker));
           // No value has a method by an earlier name, so its call names the fix whatever the value is.
           const renamed = RENAMED_METHODS.get(method.property.name);
           if (renamed !== undefined)
@@ -1549,7 +1524,6 @@ export class SemanticValidator {
               method.property.span,
             );
         } else {
-          if (method.kind === "identifier") this.#groupedCallees.add(method);
           yield* compileChild(
             this.#validateExpressionTask(expression.callee, scope, contextualSpeaker),
           );
@@ -1575,6 +1549,7 @@ export class SemanticValidator {
             );
           }
         }
+        const argumentSpeaker = isAskImageCall(expression) ? "speaker" : contextualSpeaker;
         for (const argument of expression.arguments) {
           // `copyFrom` takes the player profile as a whole; the type check reports any other form of it.
           if (
@@ -1737,17 +1712,14 @@ export class SemanticValidator {
     kind: BindingKind,
     span: SourceSpan,
     scope: SemanticScope,
-    declaration?: FunctionDeclaration | LetStatement,
+    declaration?: FunctionDeclaration,
   ): boolean {
     if (this.#protectedNames.has(name)) {
       this.report(PROTECTED_NAME_CODE, protectedNameMessage(name, "other"), span);
-      if (kind === "variable") scope.refusedVariables.add(name);
       return false;
     }
-    const statement = declaration?.kind === "letStatement" ? declaration : null;
-    const binding: Binding =
-      declaration?.kind === "functionDeclaration" ? { kind, declaration } : { kind };
-    if (scope.declare(name, binding)) return true;
+    if (scope.declare(name, declaration === undefined ? { kind } : { kind, declaration }))
+      return true;
     const project = scope.resolve(name)?.project;
     if (project !== undefined) {
       this.project.reportClash(
@@ -1768,7 +1740,9 @@ export class SemanticValidator {
     }
     this.report(
       semanticCode.duplicateDeclaration,
-      nameInUseMessage(name, scope.lookup(name)!, span, statement),
+      scope.isShared(name)
+        ? `'${name}' already names a variable of the code that created this ${this.#handlerOwner}, which the block shares. Rename the block's variable.`
+        : `Declaration '${name}' duplicates a visible name.`,
       span,
     );
     return false;
@@ -1915,9 +1889,7 @@ function visitExpression(
                 current.label,
                 ...showButtonOptions(current).map((option) => option.value),
               ]
-            : current.kind === "callExpression" && current.speaker !== undefined
-              ? [current.speaker, ...expressionChildren(current)]
-              : expressionChildren(current);
+            : expressionChildren(current);
     for (let i = children.length - 1; i >= 0; i--) work.push(children[i]!);
   }
 }

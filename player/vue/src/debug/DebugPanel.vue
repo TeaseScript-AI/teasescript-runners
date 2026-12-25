@@ -232,7 +232,7 @@ const nextLabels: Record<Exclude<DebugRandomNext, "ask">, string> = {
           <div class="h-64 rounded-md border">
             <ScrollArea
               class="size-full"
-              :viewport-attrs="{ role: 'region', 'aria-labelledby': 'debug-log' }"
+              :viewport-attrs="{ tabindex: 0, role: 'region', 'aria-labelledby': 'debug-log' }"
             >
               <ol class="grid gap-0.5 p-2 font-mono text-muted-foreground" data-debug-log>
                 <li v-for="line in log.lines.value" :key="line.id">{{ line.text }}</li>

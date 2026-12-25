@@ -120,8 +120,6 @@ say prose(color: option("red"), align: option("left")) option("text"), 0 s
 say calls, instant
 exit
 `,
-    // The compiler cannot check here yet the type of `option`'s answer at `align:`, as its calls share one answer.
-    { warnings: ["TSV078"] },
   );
   assert.equal(result.status, "halted");
   const messages = result.events.filter((event) => event.kind === "say");
@@ -146,33 +144,6 @@ test("rejects invalid constant colours and presentation options at compile time"
     ['speaker vera { prose: { background: "not-a-color" } }', "TSC008", '"not-a-color"'],
     ['say "[color=not-a-color]x[/color]"', "TSC008", '"[color=not-a-color]x[/color]"'],
     ['let text = "[color=not-a-color]x[/color]"\nsay text', "TSC008", "text"],
-    ['let a = askText "[color=not-a-color]x[/color]"', "TSC008", '"[color=not-a-color]x[/color]"'],
-    ['let a = askBoolean(message: "[bg=not-a-color]x[/bg]")', "TSC008", '"[bg=not-a-color]x[/bg]"'],
-    [
-      'let a = askImage("[color=not-a-color]x[/color]")',
-      "TSC008",
-      '"[color=not-a-color]x[/color]"',
-    ],
-    [
-      'let a = askForm "Q", fields: { f: { type: "text", description: "[bg=not-a-color]x[/bg]" } }',
-      "TSC008",
-      '"[bg=not-a-color]x[/bg]"',
-    ],
-    [
-      'let a = askForm "Q", fields: { f: false }, outro: "[bg=not-a-color]x[/bg]"',
-      "TSC008",
-      '"[bg=not-a-color]x[/bg]"',
-    ],
-    [
-      'let k = "k"\nlet a = askForm "Q", fields: dict { [k]: { value: true }, "f": { value: true, description: "[bg=not-a-color]x[/bg]" }, "g": { value: true } }',
-      "TSC008",
-      '"[bg=not-a-color]x[/bg]"',
-    ],
-    [
-      'let k = "k"\nlet a = askForm "Q", fields: dict { [k]: { value: true, description: "[bg=not-a-color]x[/bg]" } }',
-      "TSC008",
-      '"[bg=not-a-color]x[/bg]"',
-    ],
     [
       'let line = say "x"\nline.text = "[color=not-a-color]x[/color]"',
       "TSC008",
@@ -185,73 +156,6 @@ test("rejects invalid constant colours and presentation options at compile time"
     assertLocatedRejection(source, code, located);
   }
   assert.notEqual(compileSource('say "`[color=invalid]literal[/color]`"\nexit').plan, null);
-});
-
-/** A form of each way the compiler reads a mode's options, the mode at `_`. */
-const MODE_FORMS = [
-  'say _ "a"',
-  'let m = say _ ("a", instant)',
-  'let r = askText _ "Q?"',
-  'let r = askForm _ ("Q?", fields: { n: { type: "text" } })',
-  'let r = askBooleans _ "Q?", texts: ["a", "b"], prefill: [true, false]',
-  'let r = askImage _ ("Q?")',
-];
-
-test("a position, align or font whose every value is of a kind it does not take is one compile error in each form (V30 §37)", () => {
-  const side = (name: string) => `A message's ${name} must be "left", "center", or "right".`;
-  const font = "A message's font must be text (string).";
-  for (const [form, mode, value, message] of [
-    // (a handle, which no known value shows, so that the operand's row alone gives the error)
-    ...MODE_FORMS.map(
-      (form) => [form, "prose(align: _)", "timer async 1 s", side("align")] as const,
-    ),
-    [MODE_FORMS[0]!, "prose(position: _)", "[1]", side("position")],
-    [MODE_FORMS[0]!, "prose(align: _)", "5", side("align")],
-    [MODE_FORMS[0]!, "bubble(font: _)", "5", font],
-    [MODE_FORMS[0]!, "bubble(font: _)", '["Georgia"]', font],
-  ] as const) {
-    const source = `${form.replace("_", mode.replace("_", value))}\nexit`;
-    assert.deepEqual(
-      compileSource(source).diagnostics.map((d) => [
-        d.severity,
-        d.code,
-        d.message,
-        d.span.start.offset,
-      ]),
-      [["error", "TSC008", message, source.indexOf(value)]],
-      source,
-    );
-  }
-});
-
-test("in code that cannot run, an option of a wrong kind is one warning (ADR 0021 rule 1.11)", () => {
-  for (const mode of ["prose(align: 5)", "bubble(font: 5)"]) {
-    const { plan, diagnostics } = compileSource(`say "ok", instant\nexit\nsay ${mode} "a"`);
-    assert.notEqual(plan, null, mode);
-    assert.deepEqual(
-      diagnostics.map(({ severity, code }) => `${severity} ${code}`).sort(),
-      ["warning TSC008", "warning TSV065"],
-      mode,
-    );
-  }
-});
-
-test("an option of a wrong kind that a function hands on has one diagnostic, at the call (V30 §37)", () => {
-  const relay = "function relay(v) { return v }";
-  for (const [use, severity, options] of [
-    ['say prose(align: relay(6)) "a"', "error", ["align"]],
-    ['say prose(align: relay(6), position: relay(7)) "a"', "error", ["align", "position"]],
-    ['function unused { say prose(align: relay(6)) "a" }', "warning", ["align"]],
-  ] as const) {
-    const source = `${relay}\n${use}\nexit`;
-    assert.deepEqual(
-      compileSource(source)
-        .diagnostics.filter(({ code }) => code === "TSC008")
-        .map((d) => [d.severity, d.span.start.offset]),
-      options.map((name) => [severity, source.indexOf(`${name}: relay(`) + name.length + 2]),
-      source,
-    );
-  }
 });
 
 test("a colour error names the rejected value and why, and each example it offers compiles there", () => {
@@ -278,11 +182,6 @@ test("a colour error names the rejected value and why, and each example it offer
     ['say prose(background: #) "x"', "background"],
     ["speaker vera { color: # }", "color"],
     ["speaker vera { prose: { background: # } }", "background"],
-    ["speaker vera {}\nlet lead = vera\nlead.color = #", "color"],
-    [
-      "speaker vera {}\nspeaker nora {}\nlet lead = vera\nif chance(50) { lead = nora }\nlead.bubble = { background: # }",
-      "background",
-    ],
     ['let a = askBoolean prose(color: #) "Sure?"', "color"],
   ] as const;
   for (const [site, name] of options)
@@ -334,11 +233,6 @@ test("a colour error names the rejected value and why, and each example it offer
         assert.deepEqual(colourErrors(source), expected, source);
         accepted(source, problem, said(`[${name}=#336699]`));
       }
-  // The opacity `none` is see-through, no unknown colour.
-  assert.match(
-    colourErrors('say bubble(color: "oklch(60% 0.1 50 / none)") "x"').join(),
-    /^A message's color must be opaque, not /u,
-  );
   // The value a variable holds, and a known null, which keeps the default colour.
   assert.deepEqual(colourErrors('let line = "[color=inherit]Kneel.[/color]"\nsay line'), [
     "'[color=inherit]' does not name a CSS colour. Use a CSS colour, as in '[color=#336699]'.",
@@ -347,21 +241,6 @@ test("a colour error names the rejected value and why, and each example it offer
     compileSource('let c: string? = null\nsay bubble(color: c) "x"\nexit').plan,
     null,
   );
-  // A setting that its own test keeps out of the question is no fault (V30 §13).
-  assert.deepEqual(
-    colourErrors(
-      'let accent = "none"\nif accent != "none" {\n  let a = askText "[color=${accent}]x[/color]"\n}',
-    ),
-    [],
-  );
-  // A field that a later equal key replaces is never said (V30 §40).
-  for (const keys of [
-    ['"size"', "[k]"],
-    ["[k]", '"size"'],
-  ]) {
-    const source = `let k = "size"\nlet a = askForm "Q", fields: dict { ${keys[0]}: { value: false, description: "[bg=nope]x[/bg]" }, ${keys[1]}: { value: true } }`;
-    assert.ok(compiles(source), source);
-  }
 });
 
 test("a presentation option without a value is reported instead of dropped", () => {

@@ -443,6 +443,7 @@ test("plan validation rejects forged prepared say fields and lifetimes", () => {
     );
   }
 
+  // Here and below, the contextual speaker's title is a speaker's property, known only when the script runs.
   const contextual = plan(
     [
       'speaker vera { title: "Captain" }',
@@ -450,6 +451,8 @@ test("plan validation rejects forged prepared say fields and lifetimes", () => {
       'say as vera "${speaker.title}", pace()',
       "exit",
     ].join("\n"),
+    {},
+    ["TSV042", "TSV043"],
   );
   const contextualSpeakerPreparation = contextual.instructions.findIndex(
     (instruction) => instruction.kind === "prepareSaySpeaker",
@@ -496,9 +499,11 @@ test("plan validation rejects forged prepared say fields and lifetimes", () => {
         [
           'speaker vera { title: "Captain" }',
           "function pace { return 1 s }",
-          'say as vera "${true and speaker.title == "Captain"}", pace()',
+          'say as vera "${true and speaker.title}", pace()',
           "exit",
         ].join("\n"),
+        {},
+        ["TSV043", "TSV043"],
       ),
     ],
     [
@@ -510,6 +515,8 @@ test("plan validation rejects forged prepared say fields and lifetimes", () => {
           "say as vera use(speaker), instant",
           "exit",
         ].join("\n"),
+        {},
+        ["TSV043"],
       ),
     ],
     [
@@ -577,6 +584,8 @@ test("plan validation rejects forged prepared say fields and lifetimes", () => {
       'say as vera "${(askText hint: hint)}: ${speaker.title}", instant',
       "exit",
     ].join("\n"),
+    {},
+    ["TSV042", "TSV043"],
   );
   const askIndex = nestedAsk.instructions.findIndex(
     (instruction) => instruction.kind === "interaction",
@@ -626,6 +635,8 @@ test("plan validation rejects forged prepared say fields and lifetimes", () => {
       'say as vera "${(askText hint: hint)}: ${speaker.title}", instant',
       "exit",
     ].join("\n"),
+    {},
+    ["TSV042", "TSV043", "TSV042", "TSV043"],
   );
   const kindAt = (kind: Instruction["kind"]): number =>
     reads.instructions.findIndex((instruction) => instruction.kind === kind);

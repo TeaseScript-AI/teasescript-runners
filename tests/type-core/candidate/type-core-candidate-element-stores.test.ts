@@ -339,7 +339,7 @@ const ROWS: readonly Row[] = [
         start: 30,
         end: 33,
         sentence:
-          "'xs', declared on line 1, holds whole numbers (integer[]) since line 2, so it cannot contain text (string). To allow both, declare it as 'let xs: (integer | string)[] = []'.",
+          "'xs' holds whole numbers (integer[]) since line 2, so it cannot contain text (string). To allow both, declare it as 'let xs: (integer | string)[] = []'.",
       },
     ]),
   },
@@ -485,7 +485,7 @@ const ROWS: readonly Row[] = [
         start: 80,
         end: 83,
         sentence:
-          "'i' is declared as a whole number (integer), but 'o.n' may be a number here. If it is, the Tease stops with an error at this line. Round the number with the floor, round or ceil function first. The value is set inside an 'if' or another branch, so which value reaches this line depends on which branch runs.",
+          "'i' is declared as a whole number (integer), but 'o.n' may be a number here. If it is, the Tease stops with an error at this line. Round the number with the floor, round or ceil function first. 'o.n' is set inside an 'if' or another branch, so which value reaches this line depends on which branch runs.",
       },
     ]),
     difference:
@@ -502,7 +502,7 @@ const ROWS: readonly Row[] = [
         start: 80,
         end: 85,
         sentence:
-          "'i' is declared as a whole number (integer), but 'xs[0]' may be a number here. If it is, the Tease stops with an error at this line. Round the number with the floor, round or ceil function first. The value is set inside an 'if' or another branch, so which value reaches this line depends on which branch runs.",
+          "'i' is declared as a whole number (integer), but 'xs[0]' may be a number here. If it is, the Tease stops with an error at this line. Round the number with the floor, round or ceil function first. 'xs[0]' is set inside an 'if' or another branch, so which value reaches this line depends on which branch runs.",
       },
     ]),
     difference:
@@ -518,7 +518,7 @@ const ROWS: readonly Row[] = [
         start: 42,
         end: 47,
         sentence:
-          "'i' is declared as a whole number (integer), but 'xs[0]' may be a number here. If it is, the Tease stops with an error at this line. Round the number with the floor, round or ceil function first. The value is a list element, and any element of the list may be a number.",
+          "'i' is declared as a whole number (integer), but 'xs[0]' may be a number here. If it is, the Tease stops with an error at this line. Round the number with the floor, round or ceil function first. 'xs[0]' is a list element, and any element of the list may be a number.",
       },
     ]),
     difference:
@@ -534,7 +534,7 @@ const ROWS: readonly Row[] = [
         start: 35,
         end: 40,
         sentence:
-          "A repeat count must be a whole number (integer) of at least 0, but 'xs[1]' may be a number here. If it is, the Tease stops with an error at this line. Round the number with the floor, round or ceil function first. The value is a list element, and any element of the list may be a number.",
+          "A repeat count must be a whole number (integer) of at least 0, but 'xs[1]' may be a number here. If it is, the Tease stops with an error at this line. Round the number with the floor, round or ceil function first. 'xs[1]' is a list element, and any element of the list may be a number.",
       },
     ]),
     difference:
@@ -550,7 +550,7 @@ const ROWS: readonly Row[] = [
         start: 45,
         end: 50,
         sentence:
-          "'i' is declared as a whole number (integer), but 'xs[1]' may be a number here. If it is, the Tease stops with an error at this line. Round the number with the floor, round or ceil function first. The value is a list element, and any element of the list may be a number.",
+          "'i' is declared as a whole number (integer), but 'xs[1]' may be a number here. If it is, the Tease stops with an error at this line. Round the number with the floor, round or ceil function first. 'xs[1]' is a list element, and any element of the list may be a number.",
       },
     ]),
     difference:

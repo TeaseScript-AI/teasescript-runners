@@ -26,7 +26,6 @@ import {
 import { BOUND_SECONDS, bounded, runSync, slowReader, waitFor } from "./runner-test-support.mjs";
 import {
   cli,
-  compiledCommand,
   environment,
   leftovers,
   repository,
@@ -297,59 +296,53 @@ test("a change to the type core, plain and merged, a deletion and a move out of 
 });
 
 test("a deleted path and both sides of a move select their projects as a changed one does, plain and merged; documentation still none (#2431)", () => {
-  const tool_ = "tools/test-runner/test-file-counts.mjs";
-  const move = ["player/vue/b.ts", "src/b.ts"];
-  // (named as they are: Git's other output quotes two of them, `"docs/\303\251.md"`, which is no documentation path)
-  const documents = ["docs/c.md", "docs/é.md", 'docs/a"quote.md'];
-  // (under --merged the documents alone, whose misread name or empty list shows, and the others at once, each project
-  // but test:lint's selected by one path only, so that a path left out shows)
-  for (const [name, merged, deleted, [source, destination] = [], projects] of [
-    ["a deleted tool", false, [tool_], undefined, "oxlint-rules, tools"],
-    ["a deleted source", false, ["src/a.ts"], undefined, "typescript, oxlint-rules"],
-    ["a move out of the Playroom", false, [], move, "typescript, player-vue, oxlint-rules"],
-    ["deleted documentation", false, documents, undefined, "none"],
-    ["deleted documentation", true, documents, undefined, "none"],
-    [
-      "the others at once",
-      true,
-      [tool_, "src/a.ts"],
-      ["player/vue/b.ts", "tests/families/b.mjs"],
-      "typescript, families, player-vue, oxlint-rules, tools",
+  const changes = {
+    "a deleted tool": [
+      ["rm", "-q", "tools/test-runner/test-file-counts.mjs"],
+      "oxlint-rules, tools",
     ],
-  ]) {
-    const { directory } = repository({ passing: true });
-    const git = (...args) => runSync("git", args, { cwd: directory, encoding: "utf8" });
-    try {
-      const paths = [...deleted, ...(source ? [source, destination] : [])];
-      for (const path of paths) mkdirSync(dirname(join(directory, path)), { recursive: true });
-      for (const path of paths)
-        if (path !== destination) writeFileSync(join(directory, path), "export {};\n");
-      git("add", ".");
-      git("commit", "-q", "-m", "the path the change deletes or moves");
-      git("branch", "-q", "base");
-      if (deleted.length > 0) git("rm", "-q", ...deleted);
-      if (source) {
-        mkdirSync(dirname(join(directory, destination)), { recursive: true });
-        git("mv", source, destination);
+    "a deleted source": [["rm", "-q", "src/a.ts"], "typescript, oxlint-rules"],
+    "a move out of the Playroom": [
+      ["mv", "player/vue/b.ts", "src/b.ts"],
+      "typescript, player-vue, oxlint-rules",
+    ],
+    "deleted documentation": [["rm", "-q", "docs/c.md"], "none"],
+    // (named as they are: Git's other output quotes them, `"docs/\303\251.md"`, which is no documentation path)
+    "deleted documentation with a non-ASCII name": [["rm", "-q", "docs/é.md"], "none"],
+    "deleted documentation with a quote in its name": [["rm", "-q", 'docs/a"quote.md'], "none"],
+  };
+  for (const merged of [false, true])
+    for (const [name, [change, projects]] of Object.entries(changes)) {
+      const { directory } = repository({ passing: true });
+      const git = (...args) => runSync("git", args, { cwd: directory, encoding: "utf8" });
+      try {
+        const [source, destination] = change.slice(change[0] === "mv" ? 1 : 2);
+        mkdirSync(dirname(join(directory, source)), { recursive: true });
+        writeFileSync(join(directory, source), "export {};\n");
+        if (destination !== undefined)
+          mkdirSync(dirname(join(directory, destination)), { recursive: true });
+        git("add", ".");
+        git("commit", "-q", "-m", "the path the change deletes or moves");
+        git("branch", "-q", "base");
+        git(...change);
+        git("commit", "-q", "-m", name);
+        const result = runSync(
+          process.execPath,
+          [tool, ...(merged ? ["--merged"] : []), "--base", "base"],
+          { cwd: directory, encoding: "utf8", env: environment },
+        );
+        assert.match(
+          result.stdout,
+          new RegExp(
+            `^check-changed: ${change[0] === "mv" ? 2 : 1} changed files since base \\([0-9a-f]{9}\\); projects: ${projects}$`,
+            "mu",
+          ),
+          `${merged ? "merged" : "plain"}, ${name}: ${result.stdout}${result.stderr}`,
+        );
+      } finally {
+        rmSync(directory, { recursive: true, force: true });
       }
-      git("commit", "-q", "-m", name);
-      const result = runSync(
-        process.execPath,
-        [tool, ...(merged ? ["--merged"] : []), "--base", "base"],
-        { cwd: directory, encoding: "utf8", env: environment },
-      );
-      assert.match(
-        result.stdout,
-        new RegExp(
-          `^check-changed: ${paths.length} changed files since base \\([0-9a-f]{9}\\); projects: ${projects}$`,
-          "mu",
-        ),
-        `${merged ? "merged" : "plain"}, ${name}: ${result.stdout}${result.stderr}`,
-      );
-    } finally {
-      rmSync(directory, { recursive: true, force: true });
     }
-  }
 });
 
 test("an untracked path is read as it is named: a quoted or non-ASCII name selects as its path does (#2431)", () => {
@@ -621,7 +614,7 @@ test("--quick starts its checks in order, no more at once than the shared step g
       assert.match(
         refused.stdout.trimEnd().split("\n").at(-1),
         args.length > 0
-          ? /^check-changed --quick: not finished: 0 ok, failed: none; 0 skipped \([\d.]+ s\)$/u
+          ? /^check-changed --quick: not finished: 0 ok, 0 skipped, failed: none \([\d.]+ s\)$/u
           : /^check-changed: ran: none; failed: none; not run: every check$/u,
       );
       assert.equal(existsSync(events), false);
@@ -661,11 +654,12 @@ test("--quick prints a line per check, skipped ones with why, and a summary; a f
     ]);
     assert.match(
       notRun[3],
-      /^not run comment forecasts' cross-file rules \(.+\): (?:sx-job submit .* --worktree-onto [0-9a-f]{40} --merged-with main -- bash -c 'cd "\$SX_CHECKOUT" && )?node tools\/oxlint\/run\.mjs --checks comment-forecasts'?$/u,
+      /^not run comment forecasts' cross-file rules \(.+\): (?:sx-job submit .* --worktree-onto [0-9a-f]{40} -- bash -c 'cd "\$SX_CHECKOUT" && )?node tools\/oxlint\/run\.mjs --checks comment-forecasts'?$/u,
     );
     assert.equal(
       notRun[4],
-      `not run the compiled test suite (CI runs it only at the landing): ${compiledCommand(directory, [])}`,
+      "not run the compiled test suite (CI runs it only at the landing): pnpm run --silent build:focused && " +
+        "node tools/test-output-filter.mjs",
     );
     assert.equal(notRun.length, 5, passing.stdout);
     assert.ok(
@@ -681,7 +675,7 @@ test("--quick prints a line per check, skipped ones with why, and a summary; a f
     assert.match(
       lines.at(-1),
       new RegExp(
-        `^check-changed --quick: ${count("ok")} ok, failed: none; STILL NEEDED for this change, not run: test:verification; ${count("skipped")} skipped \\([^)]*\\bdesign lint\\b[^)]*\\); left by every quick run: test:lint, test:build:typescript, comment forecasts' cross-file rules, the compiled test suite \\(CI runs it only at the landing\\) \\(`,
+        `^check-changed --quick: ${count("ok")} ok, ${count("skipped")} skipped \\([^)]*\\bdesign lint\\b[^)]*\\), failed: none; not run: test:lint, test:verification, test:build:typescript, comment forecasts' cross-file rules, the compiled test suite \\(CI runs it only at the landing\\) \\(`,
         "u",
       ),
     );
@@ -947,18 +941,13 @@ test("--quick keeps a change of documents alone off the queue and runs only the 
       writeFileSync(join(directory, path), "text\n");
     }
   };
-  const documents = [
-    "notes.md",
-    "docs/agents/start-fields.json",
-    "docs/brand/mark.svg",
-    "docs/specifications/type-inference-accepted-record/page.md",
-  ];
+  const documents = ["notes.md", "docs/agents/start-fields.json", "docs/brand/mark.svg"];
   write(...documents);
   const run = quick({ LATE: "1" });
   assert.equal(run.status, 0, run.stdout + run.stderr);
   assert.deepEqual(
     [...run.stdout.matchAll(/^ok (.+?) [\d.]+s$/gmu)].map(([, name]) => name),
-    ["diff --check", "em dashes", "doc links", "readme paths", "accepted record"],
+    ["diff --check", "em dashes", "doc links", "readme paths"],
   );
   // (the brief's start fields need its tests, which the full run runs)
   assert.match(run.stdout, /^not run test:verification: pnpm run test:verification$/mu);

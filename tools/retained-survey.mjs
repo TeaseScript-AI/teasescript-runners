@@ -10,15 +10,14 @@
 //   node tools/retained-survey.mjs FOLDER...
 //   node tools/retained-survey.mjs --items
 //
-// `--items` prints, one a line as `dist/tests/…/x.test.js`, the files a survey of this tool's own checkout runs, wherever
-// it is started, and says so where that is another folder (Q-736): the ones the count expects, so a file
-// `tests/helpers/core-refusals.ts` leaves out of the suite whole is neither run nor expected (#5851); it exits 0.
+// `--items` prints, one a line as `dist/tests/…/x.test.js`, the files a survey runs: the ones the count expects, so a
+// file `tests/helpers/core-refusals.ts` leaves out of the suite whole is neither run nor expected (#5851); it exits 0.
 //
 // The count's exit: 0, every type-core test file surveyed, no refusal and no frozen write; 1: any of them missing or
 // noted, or folders whose lists differ, which are not of one commit; 2: usage. Whether the tests passed is not in these
 // files: the runs' own exits say it.
-import { readdirSync, readFileSync, realpathSync } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { readdirSync, readFileSync } from "node:fs";
+import { basename, join } from "node:path";
 import { suiteTestFiles } from "./test-runner/test-shards.mjs";
 
 /**
@@ -51,10 +50,6 @@ const folders = process.argv.slice(2);
 const typeCoreFiles = () =>
   suiteTestFiles("tests", ".test.ts").filter((path) => path.startsWith("type-core/"));
 if (folders.length === 1 && folders[0] === "--items") {
-  const own = dirname(import.meta.dirname);
-  if (realpathSync(".") !== realpathSync(own))
-    process.stderr.write(`the files of ${own}, not of this folder\n`);
-  process.chdir(own);
   const items = typeCoreFiles().map((path) => `dist/tests/${path.replace(/\.ts$/u, ".js")}\n`);
   // (exit only once the list is written: an exit drops what a pipe has not taken yet)
   await new Promise((resolve) => process.stdout.write(items.join(""), resolve));

@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import baseTest from "node:test";
 
 import { compileProject, compileSource, type ProjectSourceFile } from "../../../src/compiler.js";
-import { MAX_INTERACTION_AGGREGATE_UTF8_BYTES } from "../../../src/interaction-limits.js";
 import type { InstructionPlan } from "../../../src/plan/model.js";
 import { validateInstructionPlan } from "../../../src/plan/validation.js";
 import { playValid } from "../../helpers/runtime/emitted-play.js";
@@ -255,11 +254,14 @@ test("plan validation checks the file table and keeps calls inside their file", 
 });
 
 test("a plan that validation refuses gives its error at the refused statement, in that statement's file", () => {
-  // Only plan validation refuses a button's label that is over its size.
-  const label = "x".repeat(MAX_INTERACTION_AGGREGATE_UTF8_BYTES + 1);
+  // A `finish` block on media that repeats without end, which only plan validation refuses (V30 §22).
   const { plan, diagnostics: found } = compileProject([
     { path: "main.tease", source: 'call "part2.tease"\nexit' },
-    { path: "part2.tease", source: `say "a", instant\nshowButton "${label}"\nend` },
+    {
+      path: "part2.tease",
+      source:
+        'say "a", instant\nplayAudio async repeat "a.mp3" {\n  finish { say "b", instant }\n}\nend',
+    },
   ]);
   assert.equal(plan, null);
   assert.deepEqual(

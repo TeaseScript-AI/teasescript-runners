@@ -10,8 +10,16 @@ export type StartValueUse =
   /** A command that says, asks, waits, or plays media. */
   | { readonly kind: "effect" }
   | { readonly kind: "call" }
-  /** A local variable `name`; `defaulted`: in the global's `default:`, as in `global g = value, default: name`. */
-  | { readonly kind: "local"; readonly name: string; readonly defaulted: boolean }
+  /**
+   * A local variable `name`; `assigned` is how the global's value is written, for the fix, and `defaulted` whether the
+   * start value is the global's `default:`, as in `global g = value, default: 0`.
+   */
+  | {
+      readonly kind: "local";
+      readonly name: string;
+      readonly assigned: string;
+      readonly defaulted: boolean;
+    }
   /** A global or speaker `name` that is set up after this one. */
   | { readonly kind: "later"; readonly name: string }
   /** The global itself. */
@@ -36,6 +44,7 @@ export function startValueOwner(owner: GlobalStatement | SpeakerDeclaration): St
   };
 }
 
+/** The message for a start value of `owner`, a global or the properties of a speaker, that uses `use`. */
 export function startValueMessage(owner: StartValueOwner, use: StartValueUse): string {
   const name = owner.name;
   const speaker = owner.kind === "speaker";
@@ -44,23 +53,16 @@ export function startValueMessage(owner: StartValueOwner, use: StartValueUse): s
     ? `The properties of speaker '${name}'`
     : `The start value of ${constant ? "constant" : "global"} '${name}'`;
   const before = `${speaker ? "a speaker is set up" : "it is set"} at the start of the session, before the story runs`;
-  const plain =
-    "Use literals, globals declared before it, operators, and 'load' with a 'default:'.";
-  // (who reads the global before its new value comes does not show here, so no value is named for it)
-  const start = `Give '${name}' a start value that suits every place that reads it before its new value comes.`;
-  const later =
-    "it with that value, as in 'global score = 0', and assign the new value on a later line, as in 'score = points'. A value that is chosen once needs a line that runs once. Null suits only where the type allows it and those places handle null.";
+  const plain = "Use literals, globals declared before it, operators, and 'load ..., default:'.";
   // (a later assignment, which the global's fixes name, is an error for a constant, V30 §12)
-  const constantFix =
-    "Use a value that is available then. For a later value, change 'global const' to 'global'.";
-  const assignedFix = `${constant ? `${constantFix} ` : ""}${start} Declare ${later}`;
+  const constantFix = `Give it a value that exists then, or declare '${name}' with 'global' instead of 'global const'.`;
   switch (use.kind) {
     case "effect":
-      return `${subject} cannot say, ask the player, wait, or play media: ${before}.${speaker ? "" : ` ${assignedFix}`}`;
+      return `${subject} cannot say, ask the player, wait, or play media: ${before}.${speaker ? "" : constant ? ` ${constantFix}` : ` Give it a plain start value, and assign the answer later, as in '${name} = ...'.`}`;
     case "call":
-      return `${subject} cannot call a function: ${before}. ${speaker ? plain : assignedFix}`;
+      return `${subject} cannot call a function: ${before}. ${constant ? constantFix : plain}`;
     case "random":
-      return `${subject} cannot select a random element with '.random': ${before}. ${constant ? assignedFix : "Pick the element in the story instead."}`;
+      return `${subject} cannot select a random element with '.random': ${before}. ${constant ? constantFix : "Pick the element in the story instead."}`;
     case "shownList":
       return `${subject} cannot show a list in '\${...}', which selects a random element: ${before}. Show one element, as in '\${items[0]}'.`;
     case "itself":
@@ -73,9 +75,9 @@ export function startValueMessage(owner: StartValueOwner, use: StartValueUse): s
       if (speaker)
         return `${subject} cannot use '${use.name}': a speaker is set up at the start of the session, before '${use.name}' has a value. ${plain}`;
       if (constant)
-        return `Constant '${name}' cannot start with '${use.name}': ${before}, and '${use.name}' has no value yet. ${assignedFix}`;
+        return `Constant '${name}' cannot start with '${use.name}': ${before}, and '${use.name}' has no value yet. ${constantFix}`;
       if (use.defaulted)
         return `The default of global '${name}' cannot use '${use.name}': it is the value '${name}' has from the start of the session, before '${use.name}' has one. Use a literal or a global declared before it.`;
-      return `Global '${name}' needs a value from the start of the session, before the story runs, so it cannot start with '${use.name}'. ${start} Do that with 'default:', as in 'global score = points, default: 0', or declare ${later}`;
+      return `Global '${name}' needs a value from the start of the session, before the story runs, so it cannot start with '${use.name}'. Add a start value, as in 'global ${name} = ${use.assigned}, default: 0', or write 'global ${name} = 0' and later '${name} = ${use.assigned}'.`;
   }
 }

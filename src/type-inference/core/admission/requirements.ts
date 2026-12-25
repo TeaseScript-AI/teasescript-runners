@@ -57,7 +57,7 @@ function initialCopy(
   const { program, definitions, lists } = admission.pass;
   const work = admission.work;
   const start = definitions.declOf.get(place);
-  if (start === undefined || start.how !== "initializer" || !lists.kept(start)) return null;
+  if (start === undefined || start.how !== "initializer" || !lists.live(start)) return null;
   let spines = SPINES.get(program);
   if (spines === undefined) SPINES.set(program, (spines = new Map()));
   let spine = spines.get(place);

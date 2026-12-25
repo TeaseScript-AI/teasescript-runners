@@ -390,8 +390,7 @@ function record(count: integer) { global attempts = count, default: 0 }
 `goto (expression)`
 
 - **Takes:** a path from the root of the Tease; all files compile together. `*` matches within one folder.
-  `script(path)` is a value that can be stored and compared. A saved one keeps its path, also when a new version no
-  longer has that file; only a `goto` or `call` to it fails then.
+  `script(path)` is a value that can be stored and compared.
 - **Gives:** `goto` continues at the top of the file; `call` returns after its `end`; a glob picks one file at random.
 - **Fails:** a missing target; `goto` to a file of declarations only; a label after the path; `call` of the running
   file.
@@ -476,8 +475,7 @@ say [1, 2]
 - **Gives:** without pacing, a time from the player's settings; with `D`, exactly `D`; `instant` or `0 s`, none. The
   next statement, also a `wait` or timer, starts after it. A skippable message can be clicked away; the default is the
   speaker's `defaultSaySkippable`, else skippable.
-- **Fails:** a number without a unit; a negative or calendar duration; a call that gives nothing, such as
-  `music.stop()` below a comma too many.
+- **Fails:** a number without a unit; a negative or calendar duration.
 - **Status:** Implemented · [ADR 0018](decisions/0018-first-standard-library-poc-contract.md#say)
 
 ```tease
@@ -502,7 +500,6 @@ say "No pause.", instant
 global speaker mistress {
     title: "Mistress"
     color: "#9b59b6"
-    punishmentPoints: 0
 }
 speaker mistress
 say "I am your ${speaker.title}."
@@ -514,17 +511,18 @@ say "I am your ${speaker.title}."
 `presentation` `bubble` `prose` `defaultSaySkippable` · custom fields
 
 - **Gives:** the chat name is `displayName`, else title, first and last name, else the identifier; an unset
-  `displayName` reads as title, first and last name. `title` and `shortTitle` stand in for each other. A custom field is
-  declared in the speaker's block, where its start value fixes its type; `player` takes one from its first assignment.
-- **Fails:** reading or setting a custom field the speaker's block does not declare; reading a custom field of `player`
-  that some path to the read has not set, or a built-in field that no path has set. A built-in field set on only some
-  paths is checked at runtime. `alias` is always text. It reads `""` when unset, including on paths that leave it unset.
-  A non-text store fails. Use `""` for no alias. Any other built-in field but `color` and `gender` set to a value it
-  does not take, such as a list as a name or a number as a font, fails where it is set.
+  `displayName` reads as title, first and last name. `title` and `shortTitle` stand in for each other. A custom field's
+  first assignment fixes its type.
+- **Fails:** reading a custom field that some path to the read has not set, or a built-in field that no path has
+  set. A built-in field set on only some paths is checked at runtime. `alias` is always text. It reads `""` when unset,
+  including on paths that leave it unset. A non-text store fails. Use `""` for no alias. Any other built-in field
+  but `color` and `gender` set to a value it does not take, such as a list as a name or a number as a font, fails where
+  it is set.
 - **Status:** Implemented · [names](specifications/accepted-syntaxes-v30.md#names-titles-and-presentation)
 
 ```tease
 mistress.shortTitle = "Miss"
+mistress.punishmentPoints = 0
 mistress.punishmentPoints += 1
 ```
 
@@ -597,10 +595,7 @@ say as player "Ready."
 `wankedRubbed` `strokerMasturbator` · `petNames` `lovingNames` `degradingNames`
 
 - **Gives:** a term's own value; else, when `gender` is `"male"` or `"female"`, that half of its name (`heShe`:
-  `"he"` or `"she"`). `"nonbinary"` gives `heShe` "they", `himHer` "them", `hisHer` "their" and `himselfHerself`
-  "themself", and no other term a word. "They" takes "are", also for one person: `"${s.heShe} is waiting"` goes wrong,
-  `"${s.heShe} waited"` and `"${s.hisHer} room"` go right. Name lists are `string[]`; `"${s.petNames}"` picks one at
-  random.
+  `"he"` or `"she"`). Name lists are `string[]`; `"${s.petNames}"` picks one at random.
 - **Fails:** a term with no value and no gender default. A term must be text, and a name list a list of text: another
   value, `null` included, fails where it is set or stored, and so does an element added to a name list that is not text.
 - **Status:** Implemented · [gender](specifications/accepted-syntaxes-v30.md#gender-defaults-and-overrides)
@@ -610,10 +605,6 @@ player.gender = "female"
 player.heShe = "they"
 player.petNames = ["puppy", "toy"]
 say "${player.heShe}, my ${player.petNames}"
-
-mistress.gender = "nonbinary"
-say "${mistress.heShe} waited in ${mistress.hisHer} room." // they waited in their room.
-say "${mistress.heShe} are waiting for you." // they are waiting for you.
 ```
 
 ## Asking the player
@@ -706,7 +697,7 @@ let settings = askForm "Settings?", fields: { enabled: false, level: ["Low", "Hi
 
 ### `askImage`
 
-**Syntax:** `askImage [as speaker] ("question", hint: t, allowCamera: b, allowFile: b, types: list, mime: list, allowSkip: b)`
+**Syntax:** `askImage("question", hint: t, allowCamera: b, allowFile: b, types: list, mime: list, allowSkip: b)`
 
 - **Gives:** a stored image reference; a `string?` when skipping may be allowed.
 - **Fails:** no parentheses; both sources off.
@@ -719,13 +710,12 @@ let picture = askImage("Show me your setup", allowSkip: true) otherwise "images/
 ### `showButton`
 
 **Syntax:** `showButton "Text"` · `showButton as speaker "Text", background: c, timeout: D` ·
-`showButton("Text", D)` · `showButton(text: "Text", timeout: D)` · `let waited = showButton …`
+`let waited = showButton …`
 
 - **Gives:** waits until the player clicks, types the label or presses Space; as a value, the time waited. A timeout
-  ends the wait without a message. When the same statement immediately repeats the same label, a last-moment press can
-  count on the next beat. A number may change if the label contains a letter and nothing was said between beats.
+  ends the wait without a message.
 - **Fails:** a timeout without a unit or not above 0.
-- **Status:** Partly built: an option before `text:` in the parentheses is not built (#7574) ·
+- **Status:** Partly built: `showButton(…)` with parentheses is not built (#7574) ·
   [§21](specifications/accepted-syntaxes-v30.md#21-blocking-button)
 
 ```tease
@@ -1502,8 +1492,6 @@ players), #7578 (the profile's data, its changes and the player's history) ·
   waited; `openUrl` opens the page in a new tab, with a button when the browser needs a click; `exportText` offers the
   text to copy or download.
 - **Fails:** a URL that is not `http` or `https`.
-- [ADR 0034](decisions/0034-a-website-is-a-link-in-a-message.md) removes `openUrl` from this entry when #8610 builds
-  it: a website is a [link in a message](#message-markup).
 - **Status:** Implemented; `notify "message"` (a system notification) is not built (#7579) ·
   [§31](specifications/accepted-syntaxes-v30.md#31-popups-and-system-notifications),
   [§33](specifications/accepted-syntaxes-v30.md#33-browser-api-file-folder-camera-and-url-references)
@@ -1553,15 +1541,17 @@ mistakes from other languages; most errors name the replacement.
 | `;` | nothing: one statement per line |
 | `# note` | `// note` |
 | `` `text ${x}` `` | `"text ${x}"` |
+| `f"text {x}"` | `"text ${x}"` |
 | `"Score: " + 5` | `"Score: ${5}"` |
 | `if count { }` | `if count > 0 { }` |
 | `&&`, `\|\|`, `!`, `??` | `and`, `or`, `not`, `otherwise` |
 | `===`, `!==`; `i++`, `i--` | `==`, `!=`; `i += 1`, `i -= 1` |
 | `a ~= b` | `a != b` |
-| `var` | `let` |
+| `def`, `fn`, `func`, `fun`; `var`, `local` | `function`; `let` |
 | `elif`; `for (let i = 0; i < 3; i++)` | `else if`; `for i in 0..3` |
 | `for i in range(3)` | `for i in 0..3` |
-| `print(x)` | `say x` |
+| `if a:` and an indented block | `if a {`, the block, and `}` |
+| `print(x)`, `console.log(x)`, `console.error(x)`, `console.warn(x)` | `say x` |
 | `None`, `nil`, `undefined`; `True`, `False` | `null`; `true`, `false` |
 | `1 < x < 5` | `1 < x and x < 5` |
 | `set x = 1`, `procedure`, `record` | `x = 1`, `function`, an object literal |

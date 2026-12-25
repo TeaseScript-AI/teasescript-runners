@@ -17,7 +17,7 @@ Which tool answers which question:
 | Which receiving-context class (A, R, R+, L, I; #1072) has each typed call of a list of cases, with its fixed points?                                           | `receiving.mjs` (its header)                                                     |
 | A compiler pull request's whole replay of base against head                                                                                                    | `tools/compiler-replay.mjs`                                                      |
 | The evidence for a change meant to keep behaviour: the set, the converted packages and the checks, as one report (the areas: `compiler-replay collect`, #2844) | `tools/compiler-replay.mjs evidence`                                             |
-| Do the converted packages' analysis and compile, through every gate of the route, differ between two trees?                                                   | `packages.mjs` (its header)                                                      |
+| Do the converted packages' analysis and research-route compile differ between two trees?                                                                       | `packages.mjs` (its header)                                                      |
 
 ## The runner's contract
 
@@ -638,10 +638,9 @@ A record is `{name, case, core, candidate}`; with `--no-core` (#5960), for a rea
 `core` and its other bytes are the same:
 
 - each mode of `candidate` that is not refused: `diagnostics` (severity, code, path, one-based line and column,
-  offsets, message), `plan` (`null`, or its `hash`, the first 32 hex digits of the sha256 of the plan's `jsonText`
-  without its `version`, as `plans.mjs` hashes a plan (a record from before #8593 has it in: make that one again),
-  and `checks`, `planCheckList` in `tests/helpers/plan-checks.ts`: each check's field, path, line, offsets and,
-  where it names them, type, place and part), and `runs` where the case names some and there is a
+  offsets, message), `plan` (`null`, or its `hash`, the first 32 hex digits of the sha256 of `jsonText(plan)`, as
+  `plans.mjs` hashes a plan, and `checks`, `planCheckList` in `tests/helpers/plan-checks.ts`: each check's field, path,
+  line, offsets and, where it names them, type, place and part), and `runs` where the case names some and there is a
   plan (`{globals, storage?, status, failure, said}`, `storage` where the case names it);
 - a refused mode of `candidate` is `{mode, outside}` with the refusal's text and no diagnostics;
 - `core` is `{unparsed: true}` where the files do not parse or resolve, else each mode's `outcome`, `diagnostics` (class,

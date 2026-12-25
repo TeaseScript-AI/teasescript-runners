@@ -15,9 +15,8 @@
 // given in place of `--work-limit`'s, with neither the compiler's own, so that a case file sweeps allowances as cases
 // of one source, each played with its inputs' host values as any other case. A domain file is a JSON array of inputs
 // `{ "label"?, "globals"?: { NAME: value }, "storage"?: [{ "key", "value" }], "answers"?: [payload],
-// "hostFunctions"?, "readingMs"? }`: `readingMs` the time each message without a written one is read, in whole
-// milliseconds, none without it; values in the runtime's encoding (`2.5`, a list `{ "kind": "list", "items": [...] }`,
-// never a bare JSON array or object, which the runtime refuses as `not a JSON-safe runtime value`), each answer the
+// "hostFunctions"? }`: values in the runtime's encoding (`2.5`, a list `{ "kind": "list", "items": [...] }`, never a
+// bare JSON array or object, which the runtime refuses as `not a JSON-safe runtime value`), each answer the
 // `payload` of the completion of the next action that waits for one, an ask's or a button's (`{ "kind":
 // "submittedText", "submittedText": "x" }`), a capture's, a lock's step or dialog (`{ "kind": "opened", "text": "x" }`,
 // `{ "kind": "submitted" }`) or a file store's (`{ "kind": "read", "files": ["/9j/"] }`), with the payloads of
@@ -25,12 +24,11 @@
 // another form in that case or run alone. An answer `{ "press": "TEXT" }` instead presses the shown permanent button
 // of that text (the first such that takes a click), at the first wait where one does, before the clock moves on; a run
 // that ends or stops before then refuses it, `summary` naming the button and why (`not shown`, `busy` or `not
-// pressed`); a press is never passed on as a payload. With `"at": MS` beside it the press waits for that script time,
-// to which the clock moves on, past an ask it leaves open too. A case's own `inputs` replace the domain's; without
-// either, one run with no values. The host globals declared are `--globals`' names, a case's `globals` and every name
-// its inputs give; the host functions declared to each compile are the names its case's and its inputs' `hostFunctions`
-// give, and a run has its case's and its input's, the input's for a name both give. `--time` reads a domain file's
-// inputs but not their `hostFunctions`.
+// pressed`); a press is never passed on as a payload. A case's own `inputs` replace the domain's; without either, one
+// run with no values. The host globals declared are `--globals`' names, a case's `globals` and every name its inputs give; the host
+// functions declared to each compile are the names its case's and its inputs' `hostFunctions` give, and a run has its
+// case's and its input's, the input's for a name both give. `--time` reads a domain file's inputs but not their
+// `hostFunctions`.
 //
 // Each case gives one record, which `print` prints (as one JSON line, or as `--summary`'s lines):
 // - `name`, `globals` (those declared), `hostFunctions` (those declared) where it declares one, and `workLimit` where
@@ -64,17 +62,6 @@
 //   or `debug`, its debug form) with a continuation at every wait (`restore` from the run's own save, as without the
 //   option; `live`, the session itself; `fork`, `session.fork()`), each run also giving its `build` and
 //   `continuation` after its `input`, `checkpoints` counting the restores or forks; without it a run has neither.
-//   With --stepped, each input is played once per path in `STEPPED_PATHS`' order (after `PATHS`' with both options),
-//   its `build` `step`, the debug form played with Debug's Step, which stops before each statement, or `event`, with its
-//   Step to event, which stops where the next command can start after an event (the session's command alone, without the
-//   `run` the Playroom gives after it, which stops before the next statement too); its `continuation` `live` or `restore`,
-//   from the run's own save at every such stop and every wait. So `--compare-route`, `--judge` and `--summary` name
-//   such a run `<input> (step live)`. Time moves only at a wait where no block can start. A run of 2,000 commands is
-//   stopped as one that runs on.
-//   With --message-times, each message of a run is `say at 1500 ms: <text>` in `events` in place of `say: <text>`, the
-//   script time it was said at in whole milliseconds, on every path; the record is otherwise the same. `--judge` takes
-//   an expected `say` so written. Without it a block that starts late in the same order shows only where it moves the
-//   run's end.
 // With --at, a case whose compile in the first mode has errors or warnings whose span does not hold that place (a span
 // ends before its end place; one without a span holds none) also writes one line to standard error after its record,
 // `"<case>": elsewhere: 1 error (TSV002), 2 warnings (TSV046 ×2)`, its name as a JSON string, so that a probe of one
@@ -367,9 +354,4 @@ export function hostBuiltins(hostFunctions) {
 /** The paths `--every-path` plays each input on (the header), today's single run's first. */
 export const PATHS = ["release", "debug"].flatMap((build) =>
   ["restore", "live", "fork"].map((continuation) => ({ build, continuation })),
-);
-
-/** The paths `--stepped` plays each input on (the header). */
-export const STEPPED_PATHS = ["step", "event"].flatMap((build) =>
-  ["live", "restore"].map((continuation) => ({ build, continuation })),
 );

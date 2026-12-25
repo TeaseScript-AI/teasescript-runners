@@ -14,7 +14,6 @@ import {
   keepHeld,
   RECORD_COMMIT,
   RECORD_FROZEN,
-  recordAgainAs,
   recordingCommit,
   writeOnExit,
 } from "../frozen-files.js";
@@ -406,7 +405,6 @@ async function playNext(input: PlayInput): Promise<ExpectedTrace> {
     row,
     dataOf(state.data)!.recorded.start,
     where(state.title, position, input),
-    dataOf(state.data)!.recorded.how,
   );
 }
 
@@ -516,8 +514,7 @@ async function playFixtureEntry(
     return played;
   }
   const row = expectedRow(title, FIXTURES, rowsOf(FIXTURES, title), 0);
-  const { start, how } = dataOf(FIXTURES)!.recorded;
-  return playRow(input, build, row, start, where, how);
+  return playRow(input, build, row, dataOf(FIXTURES)!.recorded.start, where);
 }
 
 /**
@@ -763,22 +760,14 @@ function where(title: string, position: number, input: PlayInput): string {
   return `'${title}', row ${position} (${JSON.stringify(input.source).slice(0, 80)})`;
 }
 
-/**
- * `input` played on `build` with `row`'s operations and checked against it, and its continued plays when asked; `how`
- * its file is recorded again, for a row of a file.
- */
+/** `input` played on `build` with `row`'s operations and checked against it, and its continued plays when asked. */
 function playRow(
   input: PlayInput,
   build: Awaited<ReturnType<typeof loadPlay>>,
   row: PlayedRow,
   start: PlainData,
   where: string,
-  how?: string,
 ): ExpectedTrace {
-  const again =
-    how === undefined
-      ? ""
-      : `${recordAgainAs(how)}; a field added to every state or a raised number moves by one stated rule instead (docs/runtime/FORMATS.md)`;
   if (row.source !== input.source || !sameValue(row.fresh, plain(input.fresh)))
     throw new Error(`${where}: the row is of another play (its source or fresh options differ).`);
   if (("holds" in row ? row.holds : undefined) !== input.holds)
@@ -790,10 +779,10 @@ function playRow(
     fresh: input.fresh,
     ...(input.operations === undefined && input.more === undefined
       ? { operations: row.operations.map((each) => each.operation) }
-      : given(input, row, where, again)),
+      : given(input, row, where)),
     ...hostOf(input),
   });
-  checkRow(where, row, trace, start, again);
+  checkRow(where, row, trace, start);
   const operations = trace.operations.map((each) => each.operation);
   if (input.continued === true)
     for (const continued of [
@@ -801,7 +790,7 @@ function playRow(
       { restoreAtStops: true, forkRestored: true },
       { forkAtStops: true },
     ] as const) {
-      const continuedTrace = playTrace({
+      const again = playTrace({
         build,
         fresh: input.fresh,
         operations,
@@ -810,7 +799,7 @@ function playRow(
       });
       const compared = compareStructures(
         trace.operations.map((each) => ({ ...each })),
-        continuedTrace.operations.map((each) => ({ ...each })),
+        again.operations.map((each) => ({ ...each })),
       );
       if (!compared.equal)
         throw new Error(
@@ -828,13 +817,12 @@ function given(
   input: PlayInput,
   row: PlayedRow,
   where: string,
-  again: string,
 ): Pick<Parameters<typeof playTrace>[0], "operations" | "more"> {
   const stated = (index: number, operation: PlayOperation): PlayOperation => {
     const expected = row.operations[index]?.operation;
     if (expected === undefined || canonicalText(expected) !== canonicalText(operation))
       throw new Error(
-        `${where}, operation ${index}: the play gives ${JSON.stringify(operation)?.slice(0, 300)}, its row ${JSON.stringify(expected)?.slice(0, 300) ?? "none"}${again}.`,
+        `${where}, operation ${index}: the play gives ${JSON.stringify(operation)?.slice(0, 300)}, its row ${JSON.stringify(expected)?.slice(0, 300) ?? "none"}.`,
       );
     return operation;
   };
@@ -974,13 +962,7 @@ function endsAs(ending: PlayTrace["ending"], ended: string): boolean {
 }
 
 /** Checks `trace` against `row`, and for a row that holds state the whole projected state after each operation. */
-function checkRow(
-  where: string,
-  row: PlayedRow,
-  trace: PlayTrace,
-  start: PlainData,
-  again: string,
-): void {
+function checkRow(where: string, row: PlayedRow, trace: PlayTrace, start: PlainData): void {
   const fail = (
     operation: number | null,
     path: string,
@@ -989,7 +971,7 @@ function checkRow(
   ): never => {
     const show = (value: unknown) => JSON.stringify(value)?.slice(0, 600);
     throw new Error(
-      `${where}${operation === null ? "" : `, operation ${operation}`}: ${path} differs from its expected row${again}.\nexpected: ${show(expected)}\nactual:   ${show(actual)}`,
+      `${where}${operation === null ? "" : `, operation ${operation}`}: ${path} differs from its expected row.\nexpected: ${show(expected)}\nactual:   ${show(actual)}`,
     );
   };
   const same = (operation: number | null, path: string, expected: PlainData, actual: PlainData) => {

@@ -157,7 +157,7 @@ const ROWS: readonly Row[] = [
     name: "outside data in a cell of a list",
     source: "let r = findImages(all: [hostValue])\nexit\n",
     warnings: [`TSV078@24:35 (${ACTS}: an operand its instruction does not take)`],
-    fix: "Keep the value in a new variable only when the script gets to it, and check its type first.",
+    fix: "Keep this value in a new variable and check its type first.",
     runs: [[5, "TSR081@24"]],
   },
   {
@@ -198,20 +198,6 @@ const ROWS: readonly Row[] = [
     name: "outside data at an operand that cannot run",
     source: "if false {\n  exportText(hostValue)\n}\nexit\n",
     warnings: ["TSV065@13:34"],
-    runs: [],
-  },
-  {
-    name: "outside data in the default of a function nobody calls",
-    source:
-      'function rest(count = round(hostValue)) {\n  say "${count}", instant\n}\nsay "hello", instant\nexit\n',
-    warnings: [],
-    runs: [],
-  },
-  {
-    name: "outside data in the default of a function that runs",
-    source:
-      'rest()\nexit\nfunction rest(count = round(hostValue)) {\n  say "${count}", instant\n}\n',
-    warnings: [`TSV078@40:49 (${ACTS}: an argument that its built-in checks)`],
     runs: [],
   },
   {

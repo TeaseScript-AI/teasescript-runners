@@ -7,7 +7,6 @@
 // field), the store is a fixed requirement only where the written type is one scalar kind (`decides`), which leaves
 // nothing for the value to decide in later reads, and `unsupported` otherwise.
 import type { Expression, Statement } from "../../../ast.js";
-import { SPEAKER_FIELD_DOMAINS } from "../../../speaker-terms.js";
 import type { Constraint, FunctionId, PlaceId, SourceSite, TypeTerm } from "../../graph.js";
 import { writtenOf } from "../contract/terms.js";
 import { type Consumption, type CoreProgram, siteKey } from "../program.js";
@@ -48,6 +47,8 @@ interface Derivation {
   readonly stores: ReadonlyMap<PlaceId, number>;
   /** The call each author function's argument is passed to. */
   readonly calls: ReadonlyMap<PlaceId, Call>;
+  /** The values a store through a speaker's name puts into a built-in field with a domain (#2848). */
+  readonly fields: ReadonlySet<PlaceId>;
   /** The assignments to each parameter (a default is no assignment: it runs only where a call leaves it out). */
   readonly assigned: ReadonlyMap<
     PlaceId,
@@ -65,6 +66,7 @@ function derivation(program: CoreProgram): Derivation {
   program.index();
   const stores = new Map<PlaceId, number>();
   const calls = new Map<PlaceId, Call>();
+  const fields = new Set<PlaceId>();
   const assigned = new Map<PlaceId, Extract<Constraint, { readonly kind: "store" }>[]>();
   const named = new Map<PlaceId, string>();
   const elements = new Map<PlaceId, Set<PlaceId>>();
@@ -78,6 +80,7 @@ function derivation(program: CoreProgram): Derivation {
       }
       stores.set(constraint.into, (stores.get(constraint.into) ?? 0) + 1);
       const into = program.places[constraint.into]?.kind;
+      if (into?.kind === "speakerProperty" && into.written !== null) fields.add(constraint.value);
       if (into?.kind === "parameter" && constraint.how !== "parameter default") {
         const list = assigned.get(constraint.into);
         if (list === undefined) assigned.set(constraint.into, [constraint]);
@@ -92,7 +95,7 @@ function derivation(program: CoreProgram): Derivation {
         named.set(argument.value, argument.name);
       }
   }
-  return { program, stores, calls, assigned, named, elements, commands: new Map() };
+  return { program, stores, calls, fields, assigned, named, elements, commands: new Map() };
 }
 
 /** The requirements of one parameter of `fn`: its reads, then what depends on them, each place once. */
@@ -252,6 +255,8 @@ function use(
       // (at the value itself, where the instruction that uses it refuses it, as the consumers' `ownSpan`)
       return at({ form: "use", what: consumption.what });
     case "other":
+      // (a store through a speaker's name into a field with a domain: its store's record stands for it)
+      if (d.fields.has(value)) return null;
       // (a saved value too: its save checks it against its key's type across the program, which this index does not hold)
       return at(unsupported(consumption));
     case "read":
@@ -292,8 +297,6 @@ function store(
       }
       return at({ form: "relational", into });
     case "speakerProperty":
-      // (an own field takes its type from its stores, as an object's property)
-      if (!SPEAKER_FIELD_DOMAINS.has(kind.name)) return at({ form: "relational", into });
       // (at the store's statement: the field's instruction checks the value where it sets the field)
       return kind.written === null || !decides(kind.written)
         ? at(unsupported(consumption))

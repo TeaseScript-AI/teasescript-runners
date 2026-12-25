@@ -319,35 +319,6 @@ test("a regex literal is checked when the script compiles, with an explanation",
   assert.deepEqual(diagnostics(`let r = /${"(a)".repeat(MAX_REGEX_GROUPS)}/\nexit`), []);
 });
 
-test("a regex literal that no search can use is refused, and one that some text can use is not", () => {
-  // Words with 600 different beginnings, which RE2 cannot join: each is one more way at the same place.
-  const words = Array.from(
-    { length: 600 },
-    (_, index) => `${String.fromCodePoint(0x4e00 + index)}a`,
-  );
-  const list = words.join("|");
-  const errors = (regex: string) =>
-    diagnostics(`say "\${"b".contains(${regex})}", instant\nexit`).map(([code, , at]) => [
-      code,
-      at,
-    ]);
-  for (const regex of [`/${list}/`, `/^(?:${list})$/`, "/(?:a??){500}/"])
-    assert.deepEqual(errors(regex), [["TSV064", regex]]);
-  for (const regex of [
-    `/${words.slice(0, 300).join("|")}/`,
-    `/x(?:${list})/`,
-    `/\\b(?:${list})\\b/`,
-    // Finds "_" and a word of the list after it, though the four tried texts stop the search.
-    `/^(?:\\B|[a-z]+?|_)(?:${words.slice(0, 500).join("|")})/`,
-    // Each starts within the limit in one place alone: at the end, a line break, a word character and any other one.
-    "/\\A(?:\\z|(?:q??){2})(?:x??){498}\\z/",
-    "/\\A(?:\\z|)(?:$|(?:q??){2})(?:x??){498}.k/ims",
-    "/^(?:\\B|)(?:x??){499}./s",
-    "/\\A(?:\\b|$|)(?:x??){499}k/im",
-  ])
-    assert.deepEqual(errors(regex), []);
-});
-
 test("a replacement that refers to a group the regex does not have is a compile or runtime error", () => {
   assert.deepEqual(diagnostics('let t = "ab".replace(/(a)/, "$2")\nexit'), [
     [
@@ -426,7 +397,8 @@ test("the regex methods and a regex's members are checked", () => {
   assert.deepEqual(diagnostics('let r = /a/\nlet ok = r.matches("a")\nexit'), [
     [
       "TSV043",
-      "A regex has no method 'matches'. Call a method of the text with the regex instead, such as text.contains(regex) or text.matches(regex).",
+      // #6410: the remedy to call a method of the text with the regex is gone.
+      "A regex has no method 'matches', so 'r.matches(\"a\")' cannot be used. Convert the value to text first with the toString function.",
       'r.matches("a")',
     ],
   ]);

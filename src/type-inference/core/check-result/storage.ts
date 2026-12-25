@@ -495,24 +495,13 @@ function acceptsEach(suggested: StaticType, readers: readonly StaticType[]): boo
  * written type among its literal parts holds a collection whose written element levels do (`writtenKind`); a read's own
  * level is its narrowed value's, and an untyped variable is read by its value only. A plain literal is not asked.
  */
-export function sessionDefaults(
-  answers: Answers,
-  index: SliceIndex,
-  /** `checkedResult`'s: a default the slice does not follow has no error of its own, where it is refused otherwise. */
-  outside = false,
-): StaticDiagnostic[] {
+export function sessionDefaults(answers: Answers, index: SliceIndex): StaticDiagnostic[] {
   const found: StaticDiagnostic[] = [];
   for (const load of index.loads) {
     if (load.defaultValue === null || plainLiteral(load.defaultValue)) continue;
-    let kind: ValueKind | null;
-    try {
-      kind =
-        writtenKind(answers, index, load, load.defaultValue) ??
-        sessionKind(answers, index, load, load.defaultValue);
-    } catch (error) {
-      if (!outside || !(error instanceof OutsideContract)) throw error;
-      continue;
-    }
+    const kind =
+      writtenKind(answers, index, load, load.defaultValue) ??
+      sessionKind(answers, index, load, load.defaultValue);
     if (kind === null) continue;
     const rule: StaticErrorRule = { rule: "storage-session-default", kind };
     const at = load.defaultValue;

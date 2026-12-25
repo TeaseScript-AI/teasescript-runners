@@ -371,7 +371,7 @@ test("a name a cue or a compact block declares is read there (V30 §14, §22)", 
   }
 });
 
-test("an askChoice's computed prefill plans; a date prefill plans known, and it and onTimeout: hold an unknown (V30 §19, §20)", () => {
+test("an askChoice's computed prefill plans; a date prefill, a cue's position and onTimeout: plan known and hold an unknown (V30 §19, §20, §22)", () => {
   // (a button of the value preselected, none where no button has it, V30 §19)
   assert.deepEqual(
     plansAndRuns('let r = askChoice 1, 2, prefill: hostValue\nsay "${r}"\nexit\n', [
@@ -386,6 +386,11 @@ test("an askChoice's computed prefill plans; a date prefill plans known, and it 
     'let day: date? = load("day", default: null)\nlet d = askDate "Which day?", prefill: day\nsay "${d}"\nexit\n',
   );
   refusedAt('let d = askDate "When?", prefill: hostValue\nexit\n', NOT_TAKEN, "hostValue");
+  refusedAt(
+    'playAudio "a.mp3" {\n  at hostValue {\n    say "c"\n  }\n}\nexit\n',
+    NOT_TAKEN,
+    "hostValue",
+  );
   refusedAt(
     'let a = askForm "q", fields: { on: false }, timeout: 1 s, onTimeout: hostValue\nexit\n',
     NOT_TAKEN,

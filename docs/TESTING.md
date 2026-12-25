@@ -102,9 +102,8 @@ the property tool's own tests.
 
 ### Sampled sweeps
 
-CI runs `pnpm run check` as two jobs side by side, `check-1` and `check-2`, one for each runner, each meant to end within
-12 minutes at the slow end of runner variance (#1638, #1978); their limit, 15 minutes on GitHub and 25 on our own
-runners, which a loaded host slows, is for a hang. Each builds and runs half of
+CI runs `pnpm run check` as two jobs side by side, `check-1` and `check-2`, one for each runner, each meant to stay at
+least 3 minutes under its 15-minute limit at the slow end of runner variance (#1638, #1978): each builds and runs half of
 the compiled tests (`pnpm test --shard=i/2`; `check-1` builds without the Playroom's type check, which `check-2` runs),
 `check-2` also the checks before them (`pnpm run check:pretest`); a pull request of
 documents only runs `check-2` alone, with the tests that read documents, and one of the Playroom's files with the
@@ -122,11 +121,10 @@ first, and `tools/test-runner/test-shards.mjs` shares the files out so that the 
 before the tests. Their costliest sweeps
 that claim something at every member of a list visit of each list the first, the last and two evenly between
 (`sampled`, `tests/helpers/sweep.ts`), and `type-core-sharing-differential` runs its fixture and matrix programs in the source order
-alone, `type-core-candidate-checked-operands` plays its wrapped operands, `type-core-candidate-records` its compiles on the one-file route and `WRITTEN_COPY_MATRIX` its host forms by turns, `type-core-candidate-own-fields` visits one cell of an object that holds itself and is invalidated, and `type-core-nesting-levels`'s growth gate measures every row at 64 in the forward mode and its growth clauses on three rows; a search for a member where something happens keeps its list. `TEASESCRIPT_SWEEP=full` makes every sampled list
+alone, and `type-core-nesting-levels`'s growth gate measures every row at 64 in the forward mode and its growth clauses on three rows; a search for a member where something happens keeps its list. `TEASESCRIPT_SWEEP=full` makes every sampled list
 whole and runs those programs in both orders: `TEASESCRIPT_SWEEP=full pnpm run test:compiled`, after `pnpm run build`,
-is the sweeps' queue evidence, which the builder of a change that can move where a limit refuses, or how an operand, a
-wrapper around it or a host value is read, runs on a worker before a type-core review round, beside the generator areas
-above.
+is the sweeps' queue evidence, which the builder of a change that can move where a limit refuses runs on a worker before
+a type-core review round, beside the generator areas above.
 
 ### Frozen retained state
 

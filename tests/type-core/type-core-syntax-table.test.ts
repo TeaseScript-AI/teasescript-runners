@@ -15,6 +15,8 @@ import { CandidateOutsideSlice, CORE_BACKEND } from "../../src/type-inference/co
 import {
   DISPOSITIONS,
   outsideSyntax,
+  speakerNames,
+  speakerStore,
   syntaxRefusals,
   type SyntaxKind,
   type SyntaxRefusal,
@@ -702,20 +704,19 @@ const CONDITIONS: readonly Condition[] = [
 
 test("a grouped scalar union nested deeper than the analysis walks, or under as many `?`, is its distinct members, planned with their check in every mode, never thrown", () => {
   // (V30 §13: a repeated member adds no value; the screen takes a union of #3965's names at any depth, decision 90254,
-  // and the route reads it without native recursion; the deepest union in the first mode alone, 2,000 deep in the others)
+  // and the route reads it without native recursion)
   const nested = (depth: number, inner = "string"): string => {
     let type = "integer";
     for (let level = 0; level < depth; level += 1)
       type = `(${level % 2 === 0 ? inner : "integer"} | ${type})`;
     return type;
   };
-  for (const [type, members, modes] of [
-    [nested(10_000), "integer|string", HELD_MODES.slice(0, 1)],
-    [nested(2_000), "integer|string", HELD_MODES.slice(1)],
-    [`(integer | string)${"?".repeat(10_000)}`, "integer|null|string", HELD_MODES],
+  for (const [type, members] of [
+    [nested(10_000), "integer|string"],
+    [`(integer | string)${"?".repeat(10_000)}`, "integer|null|string"],
   ] as const) {
     const source = `let x: ${type} = hostValue\nexit\n`;
-    for (const mode of modes) {
+    for (const mode of HELD_MODES) {
       const { plan } = mode.run(() =>
         compileProjectWithBackend(
           [{ path: "main.tease", source }],
@@ -861,8 +862,12 @@ const FORMS: { readonly [K in SyntaxKind]: Forms } = {
     open: ["^global & = @, default: @", "^global & = @"],
   },
   assignmentStatement: {
-    refused: ['let s~ = playAudio async "a.mp3" {\n  at 1 s {\n    ^s~ = @\n    @\n  }\n}'],
-    open: ["^(@)[@] = @", "^(@).alias = @", "^(@).alias += @"],
+    refused: ["speaker s~ {\n  mood: 1\n}¦^s~.own = @"],
+    open: [
+      "^(@)[@] = @",
+      "speaker r~ {\n  mood: 1\n}¦^r~.alias = @",
+      "speaker u~ {\n  mood: 1\n}¦^u~.alias += @",
+    ],
   },
   ifStatement: { open: ["^if @ #\nelse if @ #\nelse #"] },
   switchStatement: {
@@ -1049,7 +1054,8 @@ function holdings(
 }
 
 // (the positions no row walks: a name a construct declares or reads by, a call's named callee, a duration's amount,
-// a presentation's mode, which the parser writes as a property of its word alone, and a store's target that is a name)
+// a presentation's mode, which the parser writes as a property of its word alone, and a store's target that is a
+// global's own or a speaker's)
 const NAMES =
   /(^|\.)(name|property|speaker|variable|valueVariable)$|^target\.label$|^options\[\d+\]\.value$/;
 
@@ -1058,11 +1064,14 @@ const NAMES =
  */
 function shortfalls(
   node: AnyNode,
+  owner: string | null,
   markers: ReadonlySet<number>,
+  speakers: ReadonlySet<string>,
   found: { readonly gaps: string[] },
 ): void {
   const lists: string[] = [];
-  const store = isAssignment(node) && node.target.kind === "identifier";
+  const store =
+    isAssignment(node) && (owner === "globalStatement" || speakerStore(node, speakers) !== null);
   for (const [path, held] of holdings(node, "", lists)) {
     const where = `${node.kind} at ${node.span.start.offset}, ${path}`;
     if (
@@ -1089,7 +1098,7 @@ function shortfalls(
       continue;
     }
     if (holdings(held, "", []).length === 0) found.gaps.push(`${where}: ${held.kind}`);
-    else shortfalls(held, markers, found);
+    else shortfalls(held, node.kind, markers, speakers, found);
   }
   for (const list of lists)
     found.gaps.push(`${node.kind} at ${node.span.start.offset}, ${list}: a list of one`);
@@ -1184,11 +1193,12 @@ test("past a refusal the walk refuses each position a construct holds once, file
     return { path: `part${index}.tease`, program: parsed.program, source, picks: new Map() };
   });
   // every position of each form's node holds a marker, at any depth
+  const speakers = speakerNames(files);
   for (const [file, start, kind, refused] of nodes) {
     const node = nodeAt(files[file]!.program, kind, start);
     assert.ok(node !== null, `${kind} at ${start} in file ${file}`);
     const found: { readonly gaps: string[] } = { gaps: [] };
-    shortfalls(node, markerStarts[file]!, found);
+    shortfalls(node, null, markerStarts[file]!, speakers, found);
     assert.deepEqual(found.gaps, [], `${kind}${refused ? ", refused" : ""}`);
   }
   const refusals = [...syntaxRefusals(files, globals)];

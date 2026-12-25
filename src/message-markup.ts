@@ -943,30 +943,21 @@ function delimiterBalance(
   return balance;
 }
 
-/** The address of `[label](target)`; each unescaped parenthesis in `units` has its partner (`matchClosingParentheses`). */
 function validLinkTarget(units: readonly InputUnit[]): string | null {
   if (
     units.length === 0 ||
     units.some(
       (unit) =>
         unit.escaped ||
+        unit.character === "(" ||
+        unit.character === ")" ||
         unit.character === "\\" ||
-        // oxlint-disable-next-line no-control-regex -- EVIDENCE: invariant: a link target holds spaces, no other whitespace, C0 control or DEL.
-        /[^\S ]|[\u0000-\u001f\u007f]/u.test(unit.character),
+        // oxlint-disable-next-line no-control-regex -- EVIDENCE: invariant: a link target holds no space, C0 control or DEL.
+        /[\s\u0000-\u001f\u007f]/u.test(unit.character),
     )
   )
     return null;
-  const target = unitsText(units, 0, units.length);
-  return endsInTitle(target) ? null : canonicalWebUrl(target);
-}
-
-/** Whether `target` ends as Markdown's `address "title"` or `address 'title'` does, which the markup does not have. */
-function endsInTitle(target: string): boolean {
-  const written = target.trimEnd();
-  const quote = written.at(-1);
-  if (quote !== '"' && quote !== "'") return false;
-  const opening = written.indexOf(` ${quote}`);
-  return opening !== -1 && opening + 2 < written.length;
+  return canonicalWebUrl(unitsText(units, 0, units.length));
 }
 
 function nextUnescapedIndexes(

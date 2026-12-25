@@ -1,6 +1,6 @@
 import { type SyntaxKind } from "../../../src/type-inference/core/slice-syntax.js";
 import { operandRules } from "../../../src/type-inference/core/slice-syntax/operand-rules.js";
-import { ASK_OPERANDS, presentationTemplates } from "./ask-templates.js";
+import { ASK_OPERANDS } from "./ask-templates.js";
 
 /** A file of a project the guard compiles: its path and its whole source. */
 export interface TemplateFile {
@@ -587,15 +587,11 @@ export const OPERAND_TEMPLATES: Readonly<
     timeout: ['let d = showButton "Go", timeout: hostValue'],
   },
   sayStatement: {
-    color: ['say bubble(color: hostValue) "a"'],
-    ...presentationTemplates((mode) => `say ${mode} "a"`),
+    presentation: ['say bubble(color: hostValue) "a"', 'say prose(align: hostValue) "a"'],
     value: ["say hostValue"],
     pacing: ['say "a", hostValue'],
   },
-  sayExpression: {
-    ...presentationTemplates((mode) => `let said = say ${mode} "a"`),
-    pacing: ['let said = say "a", hostValue'],
-  },
+  sayExpression: { pacing: ['let said = say "a", hostValue'] },
   gotoStatement: { target: ["goto (hostValue)"] },
   callFileStatement: { target: ["call (hostValue)"] },
   interactionExpression: ASK_OPERANDS,
@@ -624,7 +620,6 @@ export const CONVERSION_INPUTS: Readonly<Record<string, string>> = {
 const EXPRESSION_OPERANDS: Readonly<
   Partial<Record<SyntaxKind, Readonly<Record<string, readonly string[]>>>>
 > = {
-  loadExpression: { key: ["let x = load(hostValue, default: 0)"] },
   callExpression: {
     ...Object.fromEntries(
       Object.entries(CONVERSION_INPUTS).flatMap(([name, text]) => [
@@ -668,7 +663,6 @@ const EXPRESSION_OPERANDS: Readonly<
     "takePhoto.tags": ["let r = takePhoto(tags: hostValue)"],
     "randomWeighted.weight": ["let r = randomWeighted([{ w: 1 }], weight: hostValue)"],
     "askImage.message": ["let r = askImage(hostValue)", "let r = askImage(message: hostValue)"],
-    ...presentationTemplates((mode) => `let r = askImage ${mode} ("Q")`),
     "askImage.hint": ['let r = askImage("Q", hint: hostValue)'],
     "askImage.allowCamera": ['let r = askImage("Q", allowCamera: hostValue)'],
     "askImage.allowFile": ['let r = askImage("Q", allowFile: hostValue)'],
@@ -764,10 +758,10 @@ const FORM_ARGUMENT_OPERANDS: Readonly<Record<string, readonly string[]>> = {
 };
 
 /**
- * The positions no row cites, each with the host global there: a cue's position, and those that refuse an unknown
- * (#5691): a date or time prefill, `askForm`'s `onTimeout:` and a field's `optional:` (#5799).
+ * The positions that hold an unknown (#5691): a cue's position, a date or time prefill, `askForm`'s `onTimeout:` and a
+ * field's `optional:` (#5799), each with the host global there, which they refuse.
  */
-const UNCITED_OPERANDS = {
+const HELD_OPERANDS = {
   playMediaStatement: {
     at: ['playAudio "a.mp3" {\n  at hostValue {\n    say "c"\n  }\n}'],
     beforeEnd: ['playAudio "a.mp3" {\n  beforeEnd hostValue {\n    say "c"\n  }\n}'],
@@ -791,24 +785,24 @@ const UNCITED_OPERANDS = {
 
 /**
  * Every operand position the declared positions sample: the guard's (`OPERAND_TEMPLATES`), a choice object's, a form
- * argument's, one no row cites, a built-in's argument and a unit's amount.
+ * argument's, a held one's, a built-in's argument and a unit's amount.
  */
 export const SAMPLED_TEMPLATES: typeof OPERAND_TEMPLATES = {
   ...OPERAND_TEMPLATES,
   ...EXPRESSION_OPERANDS,
   playMediaStatement: {
     ...OPERAND_TEMPLATES.playMediaStatement,
-    ...UNCITED_OPERANDS.playMediaStatement,
+    ...HELD_OPERANDS.playMediaStatement,
   },
   playMediaExpression: {
     ...OPERAND_TEMPLATES.playMediaExpression,
-    ...UNCITED_OPERANDS.playMediaExpression,
+    ...HELD_OPERANDS.playMediaExpression,
   },
   interactionExpression: {
     ...ASK_OPERANDS,
     ...CHOICE_OBJECT_OPERANDS,
     ...FORM_ARGUMENT_OPERANDS,
-    ...UNCITED_OPERANDS.interactionExpression,
+    ...HELD_OPERANDS.interactionExpression,
   },
 };
 

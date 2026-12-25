@@ -21,7 +21,6 @@ import {
   redactingOutput,
   withoutToken,
 } from "./forge.mjs";
-import { linesBack } from "../accepted-record/lines-back.mjs";
 import { pullEvents } from "./forge-events.mjs";
 import { textRefusal } from "./issue-text.mjs";
 import {
@@ -65,11 +64,11 @@ const USAGE = `usage:
   ${RUN} ready '#N' --by NAME
   ${RUN} rerun '#N' --by NAME
   ${RUN} retarget '#N' --base BRANCH
-  ${RUN} push '#N' --by NAME [--force-with-lease] [--other-branch]
+  ${RUN} push '#N' --by NAME [--force-with-lease]
   ${RUN} edit '#N' [--title TITLE] [--body-file FILE|-]
   ${RUN} comments '#N'
   ${RUN} landed '#N' [--minutes M]
-  ${RUN} touching PATH [PATH …]
+  ${RUN} touching PATH…
 
 open      open a pull request from the pushed BRANCH into --base (main unless given) as a draft: its title begins
           "WIP: ", so CI runs no check for it; then print "limit: " and the review rounds its own files' level allows
@@ -144,13 +143,8 @@ push      push this checkout's HEAD to its branch, and for a ready pull request 
           ready does. While a ready, rerun or push of NAME's still waits for the pull request's check, push says so
           and queues behind it: it pushes once that check has ended and the turn is its own (#7713). A draft
           or a closed one takes a push at any time, without a wait. --force-with-lease replaces only
-          the head the forge gives, as after a rebase, and names the lines of the accepted record that the replaced
-          head's commits had taken out and this one holds again, as its pages merge by union without a conflict (Q-773).
-          A merge head not yet on the forge is refused for a ready one,
-          as its quick check runs from the forge: make it a draft (edit --title 'WIP: …'), push, then ready.
-          HEAD is pushed from the pull request's own branch, or detached on top of its head, as a repair for somebody
-          else is, with no other open pull request's head in between; any other is refused, naming both branches,
-          unless --other-branch says it is meant
+          the head the forge gives, as after a rebase. A merge head not yet on the forge is refused for a ready one,
+          as its quick check runs from the forge: make it a draft (edit --title 'WIP: …'), push, then ready
 edit      replace its title, keeping a draft a draft, or making a ready one a draft with a title that begins "WIP:"
           (CI then fails its check at once, and push needs no turn; ready makes it ready again), or its whole body,
           or both
@@ -196,7 +190,6 @@ const OPTIONS = {
   "body-file": { type: "string" },
   by: { type: "string" },
   "force-with-lease": { type: "boolean" },
-  "other-branch": { type: "boolean" },
   minutes: { type: "string" },
   help: { type: "boolean", default: false },
 };
@@ -206,7 +199,7 @@ const COMMANDS = {
   ready: [["by"], []],
   rerun: [["by"], []],
   retarget: [["base"], []],
-  push: [["by"], ["force-with-lease", "other-branch"]],
+  push: [["by"], ["force-with-lease"]],
   edit: [[], ["title", "body-file"]],
   comments: [[], []],
   landed: [[], ["minutes"]],
@@ -245,25 +238,6 @@ export function mergesAfter(git, sha, base) {
   return from === ""
     ? 0
     : Number(git("rev-list", "--merges", "--count", `${from}..${sha}`).stdout.trim());
-}
-
-/**
- * Why the commit `head` of the branch `on` (empty: a detached HEAD's) is not pull request `pull`'s, by `git(...args)`;
- * undefined where it is. One on a branch is that branch's, by name. A detached one tells by its history: it holds the
- * pull request's head, and after it no head of another open one (`openPulls()`), as a change stacked on it would.
- */
-async function foreignHead(git, pull, { on, head }, openPulls) {
-  const { ref, sha } = pull.head;
-  if (head === sha) return undefined;
-  if (on !== "") return on === ref ? undefined : `HEAD is on branch ${on}, not on ${ref}`;
-  const detached = `HEAD ${head.slice(0, 10)} is detached and`;
-  if (git("merge-base", "--is-ancestor", sha, head).status !== 0)
-    return `${detached} does not hold ${ref}'s head ${sha?.slice(0, 10)}`;
-  const added = new Set(git("rev-list", `${sha}..${head}`).stdout.split("\n"));
-  const other = (await openPulls()).find(
-    (each) => each.number !== pull.number && added.has(each.head?.sha),
-  );
-  return other && `${detached} holds the head of #${other.number}, ${other.head.ref}`;
 }
 
 const JOB = /^[0-9a-z]{6,40}$/u;
@@ -633,10 +607,9 @@ export async function run({
   }
 
   // (the line that queues for the turn runs this command again)
-  const pushOptions = ["force-with-lease", "other-branch"].filter((name) => values[name]);
   const then = {
     rerun: `rerun '#${number}' --by ${values.by}`,
-    push: [`push '#${number}' --by ${values.by}`, ...pushOptions].join(" --"),
+    push: `push '#${number}' --by ${values.by}${values["force-with-lease"] ? " --force-with-lease" : ""}`,
   }[command];
   // (the name this command holds the turn under: NAME alone where turn.sh runs it so, turnName's once it took it)
   let turnAs = values.by;
@@ -1095,14 +1068,10 @@ export async function run({
       }
       // (a draft's check fails at once, and a closed pull request runs none)
       const ready = pull.state === "open" && draft === undefined;
-      const git = (...args) => spawnSync("git", args, { cwd, env, encoding: "utf8" });
-      // (pushed by its SHA, so that the push and the wait name one commit; read from the branch HEAD is on, as another
-      // agent may switch a shared checkout in between)
-      const onRef = git("symbolic-ref", "-q", "HEAD").stdout.trim();
-      const on = onRef.replace(/^refs\/heads\//u, "");
+      // (pushed by its SHA, so that the push and the wait name one commit)
       let head;
       try {
-        head = execFileSync("git", ["rev-parse", "--verify", `${onRef || "HEAD"}^{commit}`], {
+        head = execFileSync("git", ["rev-parse", "--verify", "HEAD^{commit}"], {
           cwd,
           env,
           encoding: "utf8",
@@ -1112,20 +1081,6 @@ export async function run({
         stderr.write(`#${number} unchanged: no HEAD here: ${String(error.stderr).trim()}\n`);
         return 2;
       }
-      const foreign = values["other-branch"]
-        ? undefined
-        : await foreignHead(git, pull, { on, head }, () =>
-            forgeList(forge, fetch, "/pulls?state=open"),
-          );
-      if (foreign !== undefined) {
-        const folder = git("for-each-ref", "--format=%(worktreepath)", `refs/heads/${branch}`);
-        const place = folder.stdout.trim();
-        stderr.write(
-          `#${number} unchanged: ${foreign}. Push from ${branch}'s checkout${place && ` (${place})`}; where this ` +
-            `HEAD is meant for #${number}:\n  ${RUN} ${then} --other-branch\n`,
-        );
-        return 2;
-      }
       if (ready) {
         const refusal = ciWaitRefusal(env);
         if (refusal !== undefined) {
@@ -1133,6 +1088,7 @@ export async function run({
           return 2;
         }
         // (a merge head's quick check runs from the forge, where only this push would put it: #6971)
+        const git = (...args) => spawnSync("git", args, { cwd, env, encoding: "utf8" });
         if (git("cat-file", "-e", `${baseOf(pull)}^{commit}`).status !== 0)
           git("fetch", "-q", "--no-tags", "origin", baseOf(pull));
         if (head !== pull.head.sha && mergesAfter(git, head, baseOf(pull)) > 0) {
@@ -1178,23 +1134,6 @@ export async function run({
           `#${number}: the push failed: ${pushed.error?.message ?? `exit ${pushed.status}`}\n`,
         );
         return 1;
-      }
-      if (values["force-with-lease"] && head !== pull.head.sha) {
-        const base = baseOf(pull);
-        for (const sha of [base, pull.head.sha])
-          if (sha !== "" && git("cat-file", "-e", `${sha}^{commit}`).status !== 0)
-            git("fetch", "-q", "--no-tags", "origin", sha);
-        const again =
-          base === "" ? [] : linesBack({ cwd, env }, { base, old: pull.head.sha, head });
-        if (again.length > 0)
-          stdout.write(
-            `#${number}: the accepted record holds lines again that commits up to ${pull.head.sha.slice(0, 10)} had ` +
-              "taken out: its pages merge by union, which brings them back in a rebase commit by commit. Read the " +
-              "entries around them, and take them out where they are this change's (each place they stand):\n" +
-              again
-                .map(({ page, line, text }) => `  ${page}:${line} ${text.slice(0, 100)}\n`)
-                .join(""),
-          );
       }
       if (!ready) {
         stdout.write(`#${number} pushed to ${branch}\n`);

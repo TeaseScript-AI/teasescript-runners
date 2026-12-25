@@ -7,10 +7,9 @@
 // COMMIT, a pushed commit; waits for them; and judges what each played and how it ended (`smoke-parts.mjs`,
 // `partsVerdict`). Its last line is `player-browser-smoke: PASS …` or `FAIL …`, above it the reasons and the
 // results folder of each part that did not pass, with the command that queues it again. `--for` goes to `sx-job submit`,
-// whose help says who may use which value; `--for ready` takes only a COMMIT that holds `main`'s tip (#8745). It waits
-// once, at most 50 minutes: the queue ends all waits of one command after 55. Exit status: 0 for a pass; 1 for any other
-// verdict or where nothing is queued; 2 for a usage error; 3 where the wait ran out first: the jobs stay queued, and it
-// prints the command that waits on, as a command of its own:
+// whose help says who may use which value. It waits once, at most 50 minutes: the queue ends all waits of one command
+// after 55. Exit status: 0 for a pass; 1 for any other verdict or where the queue takes no job; 2 for a usage error; 3
+// where the wait ran out first: the jobs stay queued, and it prints the command that waits on, as a command of its own:
 //
 //   node tools/player-smoke/queue-smoke.mjs --owner O --campaign C --wait ID...
 //
@@ -79,7 +78,6 @@ export function submitArgs({ owner, campaign, parts, who, commit }) {
     "--name",
     "smoke-{i1}-of-{n}",
     ...(who === undefined ? [] : ["--for", who]),
-    ...(who === "ready" ? ["--unmerged", "the commit holds main's tip"] : []),
     "--checkout",
     commit,
     "--",
@@ -120,24 +118,6 @@ export function readJob(folder) {
   };
 }
 
-/**
- * The full SHA of `name` as the `commit` to play for READY, or why it may not be played (`lacks`): two changes that each
- * pass alone can fail the smoke together, so it holds `main`'s tip. The queue would look a branch's name up on the forge.
- */
-function commitForReady(name) {
-  const git = (...args) => spawnSync("git", args, { encoding: "utf8" });
-  const fetched = git("fetch", "--quiet", "origin", "main");
-  if (fetched.status !== 0) return { lacks: `main could not be fetched: ${fetched.stderr}` };
-  const read = git("rev-parse", "--verify", `${name}^{commit}`);
-  if (read.status !== 0) return { lacks: `git does not know ${name}: ${read.stderr}` };
-  const commit = read.stdout.trim();
-  return git("merge-base", "--is-ancestor", "FETCH_HEAD", commit).status === 0
-    ? { commit }
-    : {
-        lacks: `${name} lacks main's tip, which --for ready needs: merge origin/main into your branch and push the resulting commit`,
-      };
-}
-
 function main(argv) {
   const options = readOptions(argv);
   if (options === null) {
@@ -146,13 +126,7 @@ function main(argv) {
   }
   let { ids } = options;
   if (ids === undefined) {
-    const { commit = options.commit, lacks } =
-      options.who === "ready" ? commitForReady(options.commit) : {};
-    if (lacks !== undefined) {
-      console.error(`player-browser-smoke: nothing queued: ${lacks}`);
-      return 1;
-    }
-    const submitted = spawnSync("sx-job", submitArgs({ ...options, commit }), {
+    const submitted = spawnSync("sx-job", submitArgs(options), {
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],
     });

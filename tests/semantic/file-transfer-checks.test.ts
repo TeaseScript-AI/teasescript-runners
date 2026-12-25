@@ -25,7 +25,7 @@ test("a call starts another file, so a label or a call that can start the runnin
     [
       "main.tease",
       "TSV057",
-      "A call only starts a file, at its top, so 'call greeting' cannot go to label 'greeting' of this file. Write 'goto greeting' to continue at the label, which does not come back. For a part that comes back, use a function.",
+      "A call only starts a file, at its top, so 'call greeting' cannot go to a label or function of this file. Write 'goto greeting' to continue at a label, or 'greeting()' to run a function.",
     ],
   ]);
   const ownFile =
@@ -45,43 +45,6 @@ test("a call starts another file, so a label or a call that can start the runnin
     ],
     ["main.tease", "TSV072", ownFile],
   ]);
-  // Whoever calls the function it stands in. One that only a block calls runs later, so its call only warns, and
-  // switching the block off is no error.
-  const visit = 'function visit { call "main.tease" }\nfunction other { visit() }\n';
-  const unnamed = 'function visit(name) { call script("${name}.tease") }\n';
-  const home = 'let home = script("main.tease")\n';
-  const room = 'function visit(name) { call script("rooms/${name}.tease") }\nsay "a"\nend';
-  const calls: readonly (readonly [string, readonly string[], string?])[] = [
-    [`${visit}exit`, ["TSV072"]],
-    [`${visit}other()\nexit`, ["TSV072"]],
-    [`${visit}timer async 1 s { other() }\nwait 2 s\nexit`, ["TSV073"]],
-    [`${visit}if false { timer async 1 s { other() } }\nexit`, []],
-    [`${visit}timer async 1 s { other() }\nother()\nexit`, ["TSV072"]],
-    // Where nothing calls the function, only a file that the source names is certain, however few the project has.
-    ['function visit { call script("main.tease") }\nexit', ["TSV072"]],
-    ['call "rooms/a.tease"\nexit', ["TSV072"], 'function visit { call "rooms/*.tease" }\nend'],
-    [
-      'call "rooms/a.tease"\nexit',
-      ["TSV072"],
-      '---\ntags: "scene"\n---\nfunction visit { call tagged "scene" }\nsay "a"\nend',
-    ],
-    [`${unnamed}say "Welcome", instant\nexit`, []],
-    [`${unnamed}let score = 1\nsay "Welcome \${score}", instant\nexit`, []],
-    [`${unnamed}if false { visit("a") }\nexit`, []],
-    ['call "rooms/a.tease"\nexit', [], room],
-    [`${home}function visit(room) { call (room) }\nexit`, []],
-    [`${home}function visit(room) { if room != home { call (room) } }\nexit`, []],
-    [`${home}function visit(rooms) { call (rooms[0]) }\nexit`, []],
-    [`${home}function visit { call (home) }\nexit`, []],
-  ];
-  for (const [main, codes, others] of calls)
-    assert.deepEqual(
-      diagnostics(project(main, others === undefined ? {} : { "rooms/a.tease": others }))
-        .filter(([, each]) => each !== "TSV065")
-        .map(([, each]) => each),
-      codes,
-      `${main}\n${others}`,
-    );
   const rooms = { "rooms/a.tease": "exit", "rooms/b.tease": "exit" };
   assert.deepEqual(
     diagnostics(

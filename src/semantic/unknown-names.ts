@@ -1,16 +1,13 @@
-import type { LetStatement } from "../ast.js";
 import { isDictMethod } from "../dict-operations.js";
 import { isAnyHandleMethod } from "../handle-members.js";
 import { COMMANDS } from "../language-facts.js";
 import { isListMethod } from "../list-methods.js";
 import { nearestEngineName } from "../nearest-name.js";
 import type { SemanticValidator } from "../semantic.js";
-import type { SourceSpan } from "../source.js";
 import { PLAYER } from "../speaker-terms.js";
 import { isTemporalMethod } from "../temporal-builtins.js";
 import { isTextMethod } from "../text-operations.js";
-import type { FileNameKind } from "./project-names.js";
-import { isConstant, type Binding, type SemanticScope } from "./scope.js";
+import type { Binding, SemanticScope } from "./scope.js";
 
 type NamedKind =
   "variable" | "function" | "speaker" | "label" | "file" | "command" | "profile" | "value";
@@ -115,144 +112,11 @@ function isMethod(name: string): boolean {
   );
 }
 
-export function functionValueMessage(name: string, startValue: boolean): string {
-  return startValue
-    ? `Function '${name}' is not a first-class runtime value.`
-    : `'${name}' is a function, not a value, so nothing can hold the function to run later. To run the function at this place and use what it returns, write parentheses directly after its name, with the values it takes between them. If the function ends without returning a value, the call gives null. To run it only for what it does, write the call on a line of its own.`;
-}
-
-/** A refused declaration makes advice to call the built-in ambiguous (#8114). */
-export function builtinValueMessage(
-  validator: SemanticValidator,
-  name: string,
-  startValue: boolean,
-): string {
-  if (startValue || validator.project.declares(validator.file, name))
-    return `Builtin '${name}' is not a first-class runtime value.`;
-  return CALLED_COMMANDS.get(name) === false
-    ? `'${name}' is a command, not a value. It gives no value, so it stands on a line of its own.`
-    : `'${name}' is a built-in function, not a value, so nothing can hold the function to run later. To run the function at this place and use what it gives, write parentheses directly after its name, with the values it takes between them.`;
-}
-
-export function newVariableHelp(name: string, isProtected: boolean): string {
-  return `${
-    isProtected
-      ? ` '${name}' is a protected TeaseScript name, so a new variable needs another name.`
-      : ""
-  } For a new variable, write 'let' before its name once, with a start value after '=', on a line that runs before every use. Each time that line runs, the variable gets its start value again. Declared with 'global' instead, the variable keeps its value. A variable declared with 'let' inside a block or function is known only there.`;
-}
-
-export const PART_THAT_COMES_BACK = "For a part that comes back, use a function.";
-
-function onLine(declared: SourceSpan, use: SourceSpan): string {
-  return declared.start.line === use.start.line
-    ? "on this line"
-    : `on line ${declared.start.line + 1}`;
-}
-
-function holds({ span }: { readonly span: SourceSpan }, place: SourceSpan): boolean {
-  return span.start.offset <= place.start.offset && place.start.offset < span.end.offset;
-}
-
-/** Whether the declaration becomes an assignment without its `let`. */
-function isPlainLet({ constant, typeAnnotation }: LetStatement): boolean {
-  return !constant && typeAnnotation === null;
-}
-
-/** Where the file declares the variable `name`, once and out of reach at `use`, and why `use` does not know it. */
-export function declaredElsewhere(
-  validator: SemanticValidator,
-  name: string,
-  use: SourceSpan,
-): string {
-  const declared = validator.project.onlyDeclaration(validator.file, name);
-  // The declaration of a protected name has an error of its own.
-  if (declared === null || validator.isProtected(name)) return "";
-  const { node, span, block } = declared;
-  const line = onLine(span, use);
-  if (node.kind === "letStatement" && (block === null || holds(block, use)))
-    return ` '${name}' is declared ${line}${holds(node, use) ? "" : ", below this line"}. Only what stands below its declaration knows it.`;
-  // A default can use an earlier parameter, so the function's body is not all that knows it.
-  if (node.kind === "functionDeclaration" && holds(node, use)) return "";
-  return ` '${name}' is declared ${line}, and only the block, loop or function around it knows it.`;
-}
-
-/** Why a declaration at `place` cannot take `name`, which `first` has there; `statement` is its `let` or `const`. */
-export function nameInUseMessage(
-  name: string,
-  first: Binding,
-  place: SourceSpan,
-  statement: LetStatement | null,
-): string {
-  const declared = first.site ?? first.declaration;
-  // A host's global and the handle that a media block has of its own media have no line.
-  if (declared === undefined) return `Declaration '${name}' duplicates a visible name.`;
-  const { span } =
-    declared.kind === "identifier"
-      ? declared
-      : declared.kind === "forStatement"
-        ? declared.variable
-        : declared.name;
-  return `'${name}' is already declared ${onLine(span, place)}. ${
-    first.kind === "variable" && !isConstant(first) && statement !== null && isPlainLet(statement)
-      ? "To give it another value, leave out 'let'. For a second variable, choose another name."
-      : "Choose another name."
-  }`;
-}
-
-/** What a name is where the file has a label of it: no transfer reaches a label from a global function. */
-export function labelHelp(validator: SemanticValidator, name: string): string {
-  return validator.globalFunction === null && validator.labels.has(name)
-    ? ` '${name}' is a label of this file. A 'goto' with only the name of the label, without quotes or parentheses, continues there and does not come back. ${PART_THAT_COMES_BACK}`
-    : "";
-}
-
-export function fileNameHelp(
-  validator: SemanticValidator,
-  kind: FileNameKind,
-  name: string,
-): string {
-  const path = validator.project.otherFileWith(kind, name, validator.file);
-  if (path === null) return "";
-  return kind === "function"
-    ? ` '${path}' has a function '${name}' of its own, which no other file can call. To call that function here, declare it there as a 'global function' with a name that no other variable, parameter, function or speaker in the project uses. It cannot use the variables and functions that only its own file has.`
-    : ` '${path}' has a variable '${name}' of its own, which no other file can use. To use that variable here, declare it there with 'global' and a name that no other variable, parameter, function or speaker in the project uses. A 'global' gets its start value once, when the session starts. A value that '${path}' sets each time it runs needs an assignment there, and other files read that value only after the assignment has run.`;
-}
-
-/**
- * Why a `goto` or `call` cannot go to `name`, which is no label of the file but a variable or function in reach, or
- * `null`. Whether the variable holds a reference or a path there is not known, so the message says what each needs.
- */
-export function otherTargetMessage(
-  validator: SemanticValidator,
-  name: string,
-  transfer: "gotoStatement" | "callFileStatement",
-  scope: SemanticScope,
-): string | null {
-  const kind = scope.lookup(name)?.kind;
-  if (kind === undefined || kind === "speaker") return null;
-  const keyword = transfer === "gotoStatement" ? "goto" : "call";
-  const labels = keyword === "goto" && validator.globalFunction === null;
-  const problem =
-    keyword === "goto"
-      ? `This file has no label '${name}'.`
-      : "A 'call' starts another file, at its top.";
-  const what =
-    kind === "function"
-      ? ` '${name}' is a function. To run the function, write its name and parentheses without '${keyword}', with the values it takes between them. When the function returns, the script goes on after that call. To use a script reference that the function returns as the target, put the call in parentheses, as in '${keyword} (pick())'.`
-      : ` '${name}' is a variable. If it holds the path of a file, write it in 'script', as in '${keyword} script(path)'. If it holds a script reference, write it in parentheses, as in '${keyword} (next)'. A label cannot be kept in a variable.${labels ? " To choose between labels, write an 'if' with a 'goto' for each." : ""}`;
-  return `${problem}${labels ? labelQuestion(validator, name) : ""}${what}`;
-}
-
-function labelQuestion(validator: SemanticValidator, name: string): string {
-  return question(
+export function unknownLabelMessage(validator: SemanticValidator, name: string): string {
+  const asked = question(
     "label",
     validator.labelNames.nearest(name, () => true),
   );
-}
-
-export function unknownLabelMessage(validator: SemanticValidator, name: string): string {
-  const asked = labelQuestion(validator, name);
   return `This file has no label '${name}'.${
     asked === ""
       ? ` Add 'label ${name}' in the outer level of the file.`
@@ -276,7 +140,7 @@ export function unknownFileMessage(
     transfer === "gotoStatement" &&
     validator.globalFunction === null &&
     validator.labels.has(path)
-      ? `${question("label", path)} A label is written without quotes.`
+      ? question("label", path)
       : question("file", nearestTarget(validator, path, transfer));
   return problem === null
     ? `The project has no file '${path}'.${asked || ' Paths start at the package root, such as "rooms/hall.tease".'}`

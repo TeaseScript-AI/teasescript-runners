@@ -16,7 +16,6 @@ import {
   visited,
   writeFrozen,
 } from "../../helpers/type-core/per-call-route.js";
-import { RECORD_FROZEN } from "../../helpers/frozen-files.js";
 import { publishedRoute } from "../../helpers/type-core-oracles.js";
 import { CLOSURES, regionRows } from "../../helpers/type-core/region-family.js";
 import { valueDependent } from "../../helpers/type-core/region-requests.js";
@@ -138,12 +137,7 @@ test("recording the frozen plays again replaces the file with the plays a check 
     writeFrozen(recording);
     assert.deepEqual(
       readPlays(file),
-      // (a record run's plays are to differ from the committed ones: it would keep itself from the file, #8756)
-      Object.fromEntries(
-        [...recording.keys]
-          .sort()
-          .map((k) => [k, (RECORD_FROZEN ? recording.plays : committed)[k]]),
-      ),
+      Object.fromEntries([...recording.keys].sort().map((k) => [k, committed[k]])),
     );
   } finally {
     rmSync(dir, { recursive: true });

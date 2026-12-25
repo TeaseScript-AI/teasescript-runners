@@ -100,13 +100,7 @@ interface PackageRun {
     readonly units: number;
     readonly allowance: number;
   };
-  readonly compile: CompileRun & { readonly text: string | null; readonly analysed: boolean };
-  readonly route?: CompileRun;
-}
-interface CompileRun {
-  readonly outside: string | null;
-  readonly error: string | null;
-  readonly plan: string | null;
+  readonly route: { readonly outside: string | null; readonly error: string | null };
 }
 interface PackageRecord {
   readonly name: string;
@@ -298,40 +292,22 @@ export const compileSourceWithBackend = (source, options, backend) =>
 /**
  * A built tree for the packages' runner: its analysis stops for a package whose main file says `stops`, exits with 3
  * for `exits`, never ends for `hang`; its files give no request for `unparsed`; an answer throws when first asked for
- * `lazy`; its route refuses outside its slice for `refused` and at a limit for `limited`; the head's answers differ for
- * `apart`. Each answer names the mode it ran in, so modes paired by position would differ.
+ * `lazy`; its route refuses at a limit for `refused`; the head's answers differ for `apart`. Each answer names the mode
+ * it ran in, so modes paired by position would differ.
  */
 const packageModules = (head: boolean): Record<string, string> => ({
   "src/type-inference/core/budget.js": LEDGER,
   "src/compiler.js": `export function compileProjectWithBackend(files, options, backend) {
   const outcome = backend.analyze({ files });
-  // (the head's plans of a raised version, which no row counts, #8593)
-  return { plan: { version: ${head ? 2 : 1}, instructions: [] }, diagnostics: outcome.checked.diagnostics };
+  return { plan: { instructions: [] }, diagnostics: outcome.checked.diagnostics };
 }
 `,
   "src/type-inference/core/backend.js": `${OUTSIDE}
 export function coreOutcome(request, answers) {
-  if (answers !== "past") {
-    gated(request);
-  }
+  if (answers !== "past") throw new Error("not the research route");
+  if (request.files[0].source.includes("refused")) throw new Outside(true);
   return { checked: { diagnostics: [] }, facts: () => ({ types: new Map([["a", 1]]) }) };
 }
-const gated = (request) => {
-  const { source } = request.files[0];
-  if (source.includes("limited")) throw new Outside(true);
-  if (source.includes("refused")) throw new Outside(false);
-};
-export const CORE_BACKEND = {
-  name: "core",
-  analyze(request) {
-    try {
-      return coreOutcome(request, "refused");
-    } catch (error) {
-      if (error.proved === undefined) throw error;
-      return { checked: error.proved, facts: () => null };
-    }
-  },
-};
 `,
   "src/type-inference/core/answers.js": `import { WorkLedger } from "./budget.js";
 class Answers {
@@ -371,7 +347,7 @@ export function analyseCore(request) {
     "export const checkedResult = () => ({ checks: [] });\n",
 });
 
-test("the packages' runner compares each package's analysis, its compile as a creator gets it and, where that is refused, its research route per mode by name, one process a package, and records hashes, counts and names alone (#2796, #7360)", (t) => {
+test("the packages' runner compares each package's analysis and route per mode by name, one process a package, and records hashes, counts and names alone (#2796)", (t) => {
   const folder = mkdtempSync(join(tmpdir(), "families-evidence-"));
   t.after(() => rmSync(folder, { recursive: true, force: true }));
   const [base, head] = [false, true].map((isHead) =>
@@ -408,7 +384,6 @@ test("the packages' runner compares each package's analysis, its compile as a cr
   pack(root, "fine one", "plain");
   pack(root, "stops", "stops");
   pack(root, "refused", "refused");
-  pack(root, "limited", "limited");
   pack(root, "apart", "apart");
   pack(root, "unparsed", "unparsed");
   pack(root, "lazy", "lazy");
@@ -422,7 +397,7 @@ test("the packages' runner compares each package's analysis, its compile as a cr
   assert.equal(ran.status, 1, ran.stderr);
   assert.deepEqual(summary(ran.stdout), {
     packages: "0/1",
-    sources: 8,
+    sources: 7,
     differing: 1,
     incomplete: 1,
     timeout: 60,
@@ -442,7 +417,7 @@ test("the packages' runner compares each package's analysis, its compile as a cr
   // (nothing of a package's text leaves its process)
   assert.doesNotMatch(text, /secret|plain/);
   const lines = jsonLines<PackageRecord>(text);
-  assert.equal(lines.length, 9);
+  assert.equal(lines.length, 8);
   const records = new Map(lines.map((r) => [r.name, r]));
   // (a failed package's own record, and the packages after it in the sorted run still compared)
   assert.deepEqual(records.get("exits"), {
@@ -467,7 +442,7 @@ test("the packages' runner compares each package's analysis, its compile as a cr
     fine.modes.map((m) => [m.mode, m.same]),
     NAMES.map((name) => [name, true]),
   );
-  const { analysis, compile, route } = fine.modes[0]!.base;
+  const { analysis, route } = fine.modes[0]!.base;
   assert.deepEqual(
     [
       analysis.error,
@@ -475,29 +450,23 @@ test("the packages' runner compares each package's analysis, its compile as a cr
       analysis.stopped,
       analysis.units,
       analysis.allowance,
-      [compile.outside, compile.error, compile.text, compile.analysed],
-      route,
+      route.outside,
+      route.error,
     ],
-    [null, { TSV043: 1 }, null, 500, 2000, [null, null, null, true], undefined],
+    [null, { TSV043: 1 }, null, 500, 2000, null, null],
   );
   assert.equal(records.get("stops")!.modes[0]!.base.analysis.stopped, "work");
-  // (what a refusal hides, compiled past it)
-  for (const [name, outside] of [
-    ["refused", "slice"],
-    ["limited", "limit"],
-  ] as const) {
-    const ran = records.get(name)!.modes[0]!.base;
-    assert.deepEqual(
-      [ran.compile.outside, ran.compile.error, ran.compile.plan],
-      [outside, "CandidateOutsideSlice at gated (src/type-inference/core/backend.js)", null],
-    );
-    assert.match(ran.compile.text!, /^[0-9a-f]{16}$/);
-    assert.deepEqual([ran.route?.outside, ran.route?.plan], [null, compile.plan]);
-  }
+  assert.deepEqual(
+    [
+      records.get("refused")!.modes[0]!.base.route.outside,
+      records.get("refused")!.modes[0]!.base.route.error,
+    ],
+    ["limit", "CandidateOutsideSlice at coreOutcome (src/type-inference/core/backend.js)"],
+  );
   // (no request: nothing analysed, the compile still compared)
   const unparsed = records.get("unparsed")!.modes[0]!.base;
   assert.deepEqual(
-    [unparsed.analysis, unparsed.compile.error],
+    [unparsed.analysis, unparsed.route.error],
     [{ analysed: false, error: null, stopped: null, units: 0, allowance: 0 }, null],
   );
   // (an answer that throws when its digest asks it is the analysis's throw, never a digest)
@@ -627,6 +596,10 @@ async function reportOf(
   return { ...report, runner: ran.status, lines: report.stdout.trim().split("\n") };
 }
 
+/** What each verdict over packages includes: what their compile passes, so no comparison of them shows (#7905). */
+const LACK =
+  "the packages compare the research route alone, not the syntax screen, some gates' refusals and warnings, or the store checks and errors of single calls, which can change a plan";
+
 /** `packageModules(false)` with a compiler that gives a package whose files do not parse no plan and `code`. */
 const unparsedGets = (code: string): Record<string, string> => ({
   ...packageModules(false),
@@ -648,7 +621,7 @@ test("a package's returned parse diagnostic changed on the head, through the pac
   // (`broken`, as the report shows it: `packageLabels`)
   assert.deepEqual(
     lines.filter((line) => line.startsWith("packages: differs:")),
-    NAMES.map((mode) => `packages: differs: package 367bf7cece12: ${mode} compile: diagnostics`),
+    NAMES.map((mode) => `packages: differs: package 367bf7cece12: ${mode} route: diagnostics`),
   );
   // (the control completed on both trees, nothing else apart or missing)
   assert.ok(
@@ -661,7 +634,7 @@ test("a package's returned parse diagnostic changed on the head, through the pac
     [lines.filter((line) => line.startsWith("not run:")), lines[0]],
     [
       [],
-      "apart: sources moved 0, apart in a result 1, in the questions asked alone 0, in their work alone 0",
+      `apart: sources moved 0, apart in a result 1, in the questions asked alone 0, in their work alone 0; ${LACK}`,
     ],
   );
 });
@@ -689,7 +662,7 @@ test("a package whose analysis charges more on the head, its answers equal, is e
   assert.equal(report.status, 0, report.stderr + report.stdout);
   assert.equal(
     report.lines[0],
-    "equal but for work: the results equal; sources apart in their work alone (counts, trace) 1",
+    `equal but for work: the results equal; sources apart in their work alone (counts, trace) 1; ${LACK}`,
   );
   assert.deepEqual(
     report.lines.filter((line) => line.startsWith("work differs: ")),
@@ -697,236 +670,19 @@ test("a package whose analysis charges more on the head, its answers equal, is e
   );
 });
 
-test("a gate's answer changed on the head, a refusal on the head alone, another sentence or span of one both give, or what one hides, is apart through the packages' runner and the evidence report, and quotes nothing (#7360)", async (t) => {
+test("a gate of the route's last step that refuses on the head alone, which the packages' compile passes, leaves no difference, and the report's verdict names what it did not compare (#7905)", async (t) => {
   const folder = mkdtempSync(join(tmpdir(), "families-evidence-report-"));
   t.after(() => rmSync(folder, { recursive: true, force: true }));
-  // (the trees differ only in what this gate, which the research route passes, answers)
-  const gate = "gated(request);";
-  // (a refusal's fields, an ordinary error's message, or a gate that passes)
-  const gated = (
-    name: string,
-    answer: (isHead: boolean) => object | string | null,
-    facts = false,
-  ) =>
-    reportOf(join(folder, name), (isHead) => {
-      const modules = unparsedGets("TSP001");
-      const backend = modules["src/type-inference/core/backend.js"]!;
-      if (!backend.includes(gate))
-        throw new Error("the fixture's route no longer has the gate this test changes");
-      const refusal = answer(isHead);
-      const said = JSON.stringify(refusal);
-      const thrown =
-        typeof refusal === "string"
-          ? `throw new Error(${said});`
-          : `throw Object.assign(new Outside(false), ${said});`;
-      const gates = backend.replace(gate, refusal === null ? "" : thrown);
-      return {
-        ...modules,
-        "src/type-inference/core/backend.js":
-          facts && isHead ? gates.replace('["a", 1]', '["a", 2]') : gates,
-      };
-    });
-  const fine = "package c39d03b0c0d5";
-  const refusal = { message: "refused", what: "a form", site: { file: 0, start: 3, end: 4 } };
-  const alone = await gated("alone", (isHead) => (isHead ? refusal : null));
-  assert.equal(alone.status, 1, alone.stderr + alone.stdout);
-  assert.equal(
-    alone.lines[0],
-    "apart: sources moved 1, apart in a result 0, in the questions asked alone 0, in their work alone 0",
-  );
-  assert.deepEqual(
-    alone.lines.filter((line) => line.startsWith("packages: moved: ")),
-    NAMES.map(
-      (mode) =>
-        `packages: moved: ${fine}: ${mode} compile: completed with a result → refused by the route`,
-    ),
-  );
-  assert.ok(
-    alone.lines.includes(
-      "packages, each mode compiled as a creator compiles: base 4 completed with a result, 4 no analysis; head 4 no analysis, 4 refused by the route",
-    ),
-    alone.stdout,
-  );
-  const differing = (report: { lines: string[] }) =>
-    report.lines.filter((line) => line.startsWith("packages: differs: "));
-  for (const [name, head] of [
-    ["message", { ...refusal, message: "refused otherwise" }],
-    // (the span's end, which no message holds)
-    ["span", { ...refusal, site: { ...refusal.site, end: 5 } }],
-  ] as const) {
-    const report = await gated(name, (isHead) => (isHead ? head : refusal));
-    assert.equal(report.status, 1, report.stderr + report.stdout);
-    assert.deepEqual(
-      differing(report),
-      NAMES.map((mode) => `packages: differs: ${fine}: ${mode} compile: text`),
-    );
-  }
-  // (a gate that answers alike leaves nothing apart, but what it hides, compared past it)
-  const alike = await gated("alike", () => refusal);
-  assert.deepEqual([alike.status, alike.lines[0]], [0, "equal"], alike.stdout);
-  const hidden = await gated("hidden", () => refusal, true);
-  assert.deepEqual(
-    [hidden.status, differing(hidden)],
-    [1, NAMES.map((mode) => `packages: differs: ${fine}: ${mode} route: facts`)],
-  );
-  // (a message that quotes a source in a line that reads as a stack's frame)
-  const quoting = "stopped\n    at PRIVATE_TEXT (private.tease:1:2)";
-  const quoted = await gated("quoting", (isHead) => (isHead ? quoting : null));
-  assert.equal(quoted.status, 1);
-  assert.doesNotMatch(
-    quoted.stdout +
-      readFileSync(
-        join(folder, "quoting", "results", "p-packages", "c0000000000000", "out", "packages.jsonl"),
-        "utf8",
-      ),
-    /PRIVATE_TEXT|private\.tease/u,
-  );
-});
-
-test("a compile without a plan is read and compared by all it gives: a limit's error, another error at one place, a refusal that errors are told in place of, a checker reached without a core request, or one reached on one tree alone (#7360)", async (t) => {
-  const folder = mkdtempSync(join(tmpdir(), "families-evidence-report-"));
-  t.after(() => rmSync(folder, { recursive: true, force: true }));
-  const BACKEND = "src/type-inference/core/backend.js";
-  // (the compiler, as `compile` writes its body, and the gate, which the research route passes, as `gate` does)
-  const report = (
-    name: string,
-    compile: (isHead: boolean) => string,
-    gate: (isHead: boolean) => string,
-  ) =>
-    reportOf(join(folder, name), (isHead) => {
-      const modules = packageModules(false);
-      const backend = modules[BACKEND]!;
-      if (!backend.includes("gated(request);"))
-        throw new Error("the fixture's route no longer has the gate this test changes");
-      return {
-        ...modules,
-        [BACKEND]: backend.replace("gated(request);", gate(isHead)),
-        "src/compiler.js": `export function compileProjectWithBackend(files, options, backend) {
-  ${compile(isHead)}
-}
-`,
-      };
-    });
-  const parsed = `if (files[0].source.includes("unparsed")) return { plan: null, diagnostics: [] };`;
-  const analysed = `const { checked } = backend.analyze({ files });
-  return { plan: checked.errors ? null : { instructions: [] }, diagnostics: checked.diagnostics };`;
-  const differing = ({ lines }: { lines: string[] }) =>
-    lines.filter((line) => line.startsWith("packages: differs: "));
-  const inEach = (what: string) =>
-    NAMES.map((mode) => `packages: differs: package c39d03b0c0d5: ${mode} ${what}`);
-  const refusal = (what: string, more = "") =>
-    `throw Object.assign(new Outside(false), { what: "${what}"${more} });`;
-
-  // (a limit: the compiler tells its own error, and the checker gave nothing)
-  const limited = (code: string) => `${parsed}
-  try {
-    ${analysed}
-  } catch {
-    return { plan: null, diagnostics: [{ code: "${code}" }] };
-  }`;
-  const nested = () => `throw new Error("a limit");`;
-  const limit = await report("limit", () => limited("TSC012"), nested);
-  assert.deepEqual([limit.status, limit.lines[0]], [0, "equal"], limit.stdout);
-  const limits = await report("limits", (isHead) => limited(isHead ? "TSC013" : "TSC012"), nested);
-  assert.deepEqual([limits.status, differing(limits)], [1, inEach("compile: diagnostics")]);
-  // (a limit met only when the facts are made, after the checked result)
-  const late = await report(
-    "late",
-    () => limited("TSC012"),
-    () => `return { checked: { diagnostics: [] }, facts() { throw new Error("a limit"); } };`,
-  );
-  assert.deepEqual([late.status, late.lines[0]], [0, "equal"], late.stdout);
-
-  // (an error of one class from one place)
-  const compiled = () => `${parsed}\n  ${analysed}`;
-  const said = await report(
-    "said",
-    compiled,
-    (isHead) => `throw new Error("${isHead ? "head" : "base"} says this");`,
-  );
-  assert.deepEqual([said.status, differing(said)], [1, inEach("compile: text")], said.stdout);
-
-  // (the refusal itself never leaves the backend: the errors it proved do)
-  const proved = ", proved: { errors: true, diagnostics: [{ code: 'TSV043' }] }";
-  const same = await report("same", compiled, () => refusal("a form", proved));
-  assert.deepEqual([same.status, same.lines[0]], [0, "equal"], same.stdout);
-  const told = await report("told", compiled, (isHead) =>
-    refusal(isHead ? "another form" : "a form", proved),
-  );
-  assert.deepEqual([told.status, differing(told)], [1, inEach("compile: refused")], told.stdout);
-
-  // (`broken`, for which the test helper gives no request, reaches the checker, which refuses it)
-  const unrequested = await report(
-    "unrequested",
-    () => analysed,
-    () => refusal("a form"),
-  );
-  assert.deepEqual([unrequested.status, unrequested.lines[0]], [0, "equal"], unrequested.stdout);
-
-  // (one error from one place, before the checker on the base and after it on the head)
-  const reached = await report(
-    "reached",
-    (isHead) => `${parsed}
-  ${isHead ? "backend.analyze({ files });" : ""}
-  throw new Error("stopped");`,
-    () => "",
-  );
-  assert.equal(reached.status, 1, reached.stdout);
-  assert.ok(
-    differing(reached).every((line) => line.endsWith(" compile: analysed")),
-    reached.stdout,
-  );
-  assert.equal(differing(reached).length, NAMES.length);
-
-  // (two plans that the runner cannot hash: its own failure, never the compile's throw alike on both trees)
-  const deep = await report(
-    "deep",
-    (isHead) => `${parsed}
-  backend.analyze({ files });
-  return { plan: { of: ${isHead}, unwritable: 1n }, diagnostics: [] };`,
-    () => "",
-  );
-  const unhashed = /package c39d03b0c0d5.*a value could not be hashed/u;
-  assert.equal(deep.status, 3, deep.stdout);
-  assert.ok(
-    deep.lines.some((line) => unhashed.test(line)),
-    deep.stdout,
-  );
-  // (nor the analysis's, where the tree's own text of the answers overflows; another `RangeError` is the tree's throw)
-  for (const [message, status] of [
-    ["Maximum call stack size exceeded", 3],
-    ["Invalid string length", 3],
-    // (threw alike, so nothing completed)
-    ["a range of the compiler's", 1],
-  ] as const) {
-    const answers = await reportOf(join(folder, `answers ${message.length}`), () => ({
-      ...unparsedGets("TSP001"),
-      "tests/helpers/type-core-oracles-answers.js": `export function everyAnswer() {
-  throw new RangeError(${JSON.stringify(message)});
-}
-`,
-    }));
-    assert.equal(answers.status, status, answers.stdout);
-    assert.equal(
-      answers.lines.some((line) => unhashed.test(line)),
-      status === 3,
-      answers.stdout,
-    );
-  }
-});
-
-test("a throw's place quotes nothing of what was thrown: a value that is no error, and an error whose message its stack does not hold, give the class alone (#7360)", async () => {
-  const { throwPlace }: { throwPlace(thrown: unknown): string } = await import(
-    pathToFileURL(resolve("tests/families/thrown.mjs")).href
-  );
-  const quoting = "PRIVATE\n    at PRIVATE_TEXT (private.tease:1:2)";
-  // (its stack read, so made, before its message changes)
-  const changed = new RangeError(quoting);
-  assert.match(changed.stack!, /PRIVATE_TEXT/u);
-  changed.message = "another";
-  assert.deepEqual(
-    ["PRIVATE: text", quoting, null, { message: quoting }, changed].map(throwPlace),
-    ["thrown", "thrown", "thrown", "thrown", "RangeError"],
-  );
-  assert.match(throwPlace(new TypeError(quoting)), /^TypeError at .*families-evidence-records/u);
+  // (this gate runs unless `answers` is `past`, as the packages' compile gives it)
+  const passed = `if (answers !== "past") throw new Error("not the research route");`;
+  const report = await reportOf(folder, (isHead) => {
+    const modules = unparsedGets("TSP001");
+    const backend = modules["src/type-inference/core/backend.js"]!;
+    if (!backend.includes(passed))
+      throw new Error("the fixture's route no longer reads its answers as this test expects");
+    const gate = isHead ? `if (answers !== "past") throw new Outside(false);` : "";
+    return { ...modules, "src/type-inference/core/backend.js": backend.replace(passed, gate) };
+  });
+  assert.equal(report.status, 0, report.stderr + report.stdout);
+  assert.equal(report.lines[0], `equal; ${LACK}`);
 });

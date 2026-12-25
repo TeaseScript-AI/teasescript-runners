@@ -15,7 +15,6 @@ import { emptyRangeProblem, rangeStartProblem } from "../range-checks.js";
 import { TokenKind, type Token } from "../token.js";
 import type { Parser } from "../parser.js";
 import { parserDiagnosticCode } from "./diagnostic-codes.js";
-import { WAIT_OPTION } from "./name-and-value.js";
 import { copySpan, spanFrom } from "./tokens.js";
 import { knownAmount, requireExactDuration } from "./units.js";
 import { parseStringLiteral } from "./literals.js";
@@ -60,8 +59,6 @@ export function parseWaitStatement(parser: Parser): WaitStatement | null {
     return null;
   }
   parser.recordCommand(keyword, duration.span.end.offset, false);
-  parser.noteOptionWithEquals([], WAIT_OPTION, WAIT_OPTION);
-  if (parser.isNameWithEquals(duration)) parser.noteAtEnd(WAIT_OPTION);
   requireExactDuration(parser, duration, "A wait");
   const { duration: delay, unit } = timerDuration(parser, duration, "wait");
   return Object.freeze({
@@ -101,19 +98,12 @@ function* readBlockWithoutDuration(parser: Parser): ParseTask<void> {
   else parser.synchronizeStatement();
 }
 
-/** Reads a timer (see `readTimer`) and keeps it by the place where it ends. */
-export function* parseTimerParts(parser: Parser, statement = false): ParseTask<TimerParts | null> {
-  const parts = yield* parseChild(readTimer(parser, statement));
-  if (parts !== null) parser.shared.timers.set(parser.current, parts);
-  return parts;
-}
-
 /**
  * Parses `timer [async] [visible|mystery|hidden] <duration> [unit] ["label"] [{ ... }]` or
  * `timer(name: value, ...) [{ ... }]`. The modifiers are contextual words directly after `timer`. `statement` says that
  * the timer is a statement of its own, and no value.
  */
-function* readTimer(parser: Parser, statement: boolean): ParseTask<TimerParts | null> {
+export function* parseTimerParts(parser: Parser, statement = false): ParseTask<TimerParts | null> {
   const command = parser.advance();
   if (startsCallForm(command, parser.peek())) {
     return yield* parseChild(parser.withinDelimiters(parseNamedTimer(parser, command)));
@@ -211,7 +201,7 @@ function* parseShortDuration(parser: Parser, form: ShortTimer): ParseTask<Expres
 
 type TimerWord = "async" | TimerDisplay;
 
-export function isTimerWord(word: string): word is TimerWord {
+function isTimerWord(word: string): word is TimerWord {
   return word === "async" || TIMER_DISPLAYS.some((display) => display === word);
 }
 

@@ -46,8 +46,6 @@ export const CORE_INVENTORY_TESTS = {
     "the cursor modules' listed texts, read in their source, and the array sites a run makes",
   "type-core/type-core-public-fields.test.ts":
     "the closed list of Admission's and Contract's public instance fields and accessors",
-  "type-core/type-core-empty-answers.test.ts":
-    "the scripts whose empty answers the core explains, tells or is known to lose, each by its issue",
   "compiler-javascript/calls.test.ts": "calls compiled through the core, their plans played",
   "compiler-javascript/generate.test.ts":
     "a plan the core compiled, which alone generates, and one whose part the backend can still change",

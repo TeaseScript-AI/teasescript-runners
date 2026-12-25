@@ -1,5 +1,4 @@
-import type { SourceSite, StoreKind } from "../../../graph.js";
-import { SPEAKER_FIELD_DOMAINS } from "../../../../speaker-terms.js";
+import type { SourceSite } from "../../../graph.js";
 import {
   concrete,
   contributes,
@@ -55,17 +54,6 @@ type StoreRule = Extract<DiagnosticRule, { readonly rule: "store" }>;
 const BELOW_NULL = "a value that does not fit, below a value that may be null";
 const NO_ITEMS: readonly Item[] = [];
 
-/**
- * The whole stores that owe a warning for their own outside data (r4-570): what a `let`, a `global` or an assignment
- * keeps. A compound assignment stores an operation's result, not the outside data itself.
- */
-const KEEPING: ReadonlySet<string> = new Set<StoreKind>([
-  "initializer",
-  "assignment",
-  "element",
-  "property",
-]);
-
 const writerRank = (writer: Writer | null): number =>
   writer === null ? Infinity : writer.file * 1e9 + writer.start;
 
@@ -85,13 +73,6 @@ function quietSidesOf(walk: Consumers): Set<string> {
  */
 function boundaryData(item: Item): boolean {
   return isExternal(item) || item.fromExternal === true;
-}
-
-/** Where a store's warning about outside data stands: at the read that brings the item, else at the stored value. */
-function outsideSite(walk: Consumers, d: Definition, at: Steps, item: Item): SourceSite {
-  return d.kind === "whole"
-    ? walk.admission.ingressSiteOf(d, at, item)
-    : walk.admission.contributionSited(d.site, item, d);
 }
 
 /**
@@ -163,11 +144,8 @@ export function admittedStores(walk: Consumers): void {
   const binding = declaredRead(walk);
   function* decided(): Generator<readonly [DecidedAt, Decision]> {
     for (const group of walk.order<DecidedAt>(admission.groups())) {
-      // (a speaker's built-in field takes what its domain takes, no type its first store decides: `speakerField`; what
-      // several speakers' fields give is judged at each field)
-      const field = program.place(group.root).kind;
-      if (field.kind === "speakerProperties") continue;
-      if (field.kind === "speakerProperty" && SPEAKER_FIELD_DOMAINS.has(field.name)) continue;
+      // (a speaker's built-in field takes what its domain takes, no type its first store decides: `speakerFields`)
+      if (program.place(group.root).kind.kind === "speakerProperty") continue;
       const decision = decide(walk, group);
       // (its decision ended: what a stop forgets by is kept for its place only while another can stop it, #1599)
       walk.pass.contract.decided(group.root);
@@ -229,10 +207,9 @@ export function admittedStores(walk: Consumers): void {
           // (a class's representative proves its members: its site is the class's proof, each member a visit)
           program.work.charge(index === 0 ? "quietProofs" : "c1Visits");
           const site = admission.namedExternalSite(d, at);
-          // (r4-507, r4-570: with no named data there, a store's own outside data at the store's own level, an
+          // (r4-507: with no named data there, an add's own outside data at the add's own level, its value or an
           // `addAll`'s list at its element, owes its check's warning, as at a decided place)
-          const tells = d.kind === "add" || (d.kind === "whole" && KEEPING.has(d.how));
-          if (site === null && tells && at.length === (d.how === "elements" ? 1 : 0)) {
+          if (site === null && d.kind === "add" && at.length === (d.how === "elements" ? 1 : 0)) {
             const value = admission.valueAt(d, stepsRest(at));
             const own = value.filter(
               (item) => isExternal(item) && admission.ownIngress(item, d, at),
@@ -245,7 +222,7 @@ export function admittedStores(walk: Consumers): void {
             ))
               for (const { item } of offendingKinds(own)) {
                 const against = admission.admitted(root, path());
-                const where = outsideSite(walk, d, at, item);
+                const where = admission.contributionSited(d.site, item, d);
                 storeWarning(walk, where, label(), item, against, rule(), value.filter(fitting));
               }
             continue;
@@ -579,7 +556,11 @@ export function admittedStores(walk: Consumers): void {
         const parts: Obligation[] | undefined = part ? [] : undefined;
         storeWarning(
           walk,
-          isExternal(item) ? outsideSite(walk, d, at, item) : d.site,
+          !isExternal(item)
+            ? d.site
+            : d.kind === "whole"
+              ? admission.ingressSiteOf(d, at, item)
+              : admission.contributionSited(d.site, item, d),
           label(),
           later(item),
           target.type,

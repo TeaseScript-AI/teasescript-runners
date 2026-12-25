@@ -12,7 +12,6 @@ import type { SerializableRuntimeValue } from "../../../src/values/value-shapes.
 import { playGenerated } from "../../helpers/generated-play/generated-play.js";
 import { MODES, inMode, publishedRoute, typeCheckPlaces } from "../../helpers/type-core-oracles.js";
 import { emittedSession } from "../../helpers/type-core/emitted-build.js";
-import type { Mode } from "../../helpers/type-core-oracles-modes.js";
 import { type FamilyRow, familyRows, walkRows } from "../../helpers/type-core/insertions-family.js";
 
 const GLOBALS = ["hostValue", "hostFlag", "hostOther"];
@@ -202,17 +201,6 @@ const ROWS: readonly Row[] = [
     "K18 a copy read after the adds",
     "let xs = [] | xs.add(1) | let ys = xs | say ys[0], instant",
     plays(NONE, ["1"]),
-  ),
-  // (the copy takes its element type from the list the loop surely filled, not from its own later store, #8074)
-  row(
-    "K18a a store into a copy of a list a loop filled",
-    'let xs = [] | for v in [3, 4] { xs.add(v) } | let ys = xs | ys[0] = "three"',
-    error("TSV041"),
-  ),
-  row(
-    "K18b an add to a copy of a list a loop filled",
-    'let xs = [] | for v in [3, 4] { xs.add(v) } | let ys = xs | ys.add("three")',
-    error("TSV041"),
   ),
   row(
     "K19 receiver in parentheses",
@@ -848,28 +836,6 @@ const ROWS: readonly Row[] = [
     "function put(v) { | let xs = [] | xs.addAll([v, v]) | say xs.length, instant | } | put(null) | put(null)",
     plays(NONE, ["2", "2"]),
   ),
-  // (r4-547: several calls that pass a parameter one known kind settle the element as one call does; not where they
-  // differ, `null` included, nor beside outside data, which decides nothing in the call that brings it, V30 §§11-12)
-  row(
-    "SC1 calls that agree, beside an element store (#3706)",
-    'let marks = [] | function keep(mark) { | marks.add(mark) | marks[0] = mark | } | keep("red") | keep("blue") | say marks.join(), instant',
-    plays(NONE, ["blue, blue"]),
-  ),
-  row(
-    "SC2 a list a helper's result replaces twice (#3706)",
-    'function without(items, gone) { | let kept = [] | for item in items { | if item != gone { kept.add(item) } | } | return kept | } | let bag = ["rope", "key", "hat"] | bag = without(bag, "key") | bag.add("lamp") | bag = without(bag, "hat") | say bag.join(), instant',
-    plays(NONE, ["rope, lamp"]),
-  ),
-  row(
-    "SC3 an empty list at one call, whose result takes another kind (#3706)",
-    'function copy(items) { | let kept = [] | for item in items { kept.add(item) } | return kept | } | let texts = copy(["a"]) | let bag = copy([]) | bag.add(5) | say bag[0], instant',
-    refused(RECEIVER),
-  ),
-  row(
-    "SC4 a stored value in one call's list (#3706)",
-    'function put(items) { | let xs = [] | xs.add(items[0]) | xs[0] = items[0] | } | let key = "kept" | let kept = load(key, default: 0) | put([kept]) | put([1])',
-    refused(RECEIVER),
-  ),
   row(
     "F1 a batch returned from a non-list argument carries the nested item into the list (#6475)",
     "function part(p) { | if p is list { return p } | return [p] | } | let xs = [] | xs.addAll(part({v: [1]})) | say toJson(xs), instant",
@@ -1291,17 +1257,14 @@ test("a value no name holds: its receiver's error names the call, as a named met
   }
 });
 
-/** Each generated row's route answer in the modes `modesOf` gives, as its judge states it; a plan played as its runs say. */
-async function judged(
-  rows: readonly FamilyRow[],
-  modesOf: (at: number) => readonly Mode[] = () => MODES,
-): Promise<void> {
-  for (const [at, { name, source, answer }] of rows.entries()) {
+/** Each generated row's route answer in the four modes, as its judge states it; a plan played as its runs say. */
+async function judged(rows: readonly FamilyRow[]): Promise<void> {
+  for (const { name, source, answer } of rows) {
     const files = [{ path: "main.tease", source }];
-    const each = modesOf(at).map((mode) => inMode(mode, () => publishedRoute(files, GLOBALS)));
+    const each = MODES.map((mode) => inMode(mode, () => publishedRoute(files, GLOBALS)));
     assert.ok(
       each.every((one) => one.text === each[0]!.text),
-      `${name}: its modes publish apart`,
+      `${name}: the four modes publish apart`,
     );
     const { plan, diagnostics, outside } = each[0]!;
     if ("refused" in answer) {
@@ -1335,13 +1298,9 @@ test("the family: a list's method × operand × state × placement, whole, and a
   await judged(rows);
 });
 
-test("the walk's family: method × producer × step × leaf × depth, whole, each row in two modes by turns as its judge states", async () => {
+test("the walk's family: method × producer × step × leaf × depth, whole, each row as its judge states", async () => {
   const rows = walkRows();
   // 2 methods × 11 producer placings (directly, 5 below one literal, 5 below two) × 15 steps × 3 leaves
   assert.equal(new Set(rows.map((r) => r.name)).size, 2 * 11 * 15 * 3);
-  // (each row in the compiler's own mode and one other, turning over the leaves, the steps and the producers)
-  await judged(rows, (at) => [
-    MODES[0]!,
-    MODES[1 + ((at + Math.floor(at / 3) + Math.floor(at / 45)) % 3)]!,
-  ]);
+  await judged(rows);
 });

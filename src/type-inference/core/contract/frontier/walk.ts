@@ -4,12 +4,12 @@
 import type { PlaceId } from "../../../graph.js";
 import { joinParts, keep, keptSteps } from "../../budget.js";
 import { keyOf, keyPath, keyPlace } from "../../definitions.js";
-import { REASON } from "../../items.js";
+import { makeItem, REASON } from "../../items.js";
 import { positions } from "../../positions.js";
 import { ingressLeafOf } from "../ingress.js";
 import { isKeyId } from "../key-ids.js";
 import { holdsBelow, unknownItem } from "../kinds.js";
-import { lackingAt, pathAt, termItem } from "../literal-index.js";
+import { lackingAt, pathAt } from "../literal-index.js";
 import { markStep } from "../marks.js";
 import type { PrefixEntry } from "../model.js";
 import { amend, Retained } from "../../retained/retained.js";
@@ -410,7 +410,7 @@ function termOf(frontier: Frontier, id: number): { leaves: number[]; next: numbe
     for (const member of node.members)
       for (const d of definitions.byKey.get(keyOf(member, node.path)) ?? []) {
         step(frontier);
-        if (!lists.kept(d)) continue;
+        if (!lists.live(d)) continue;
         if (d.kind !== "whole" || d.how === "argument" || d.how === "parameter default")
           throw new Decline("definition");
         value(d.value!);
@@ -418,9 +418,7 @@ function termOf(frontier: Frontier, id: number): { leaves: number[]; next: numbe
   } else {
     for (const [tag, token] of node.at.terms)
       leaves.push(
-        leafNode(frontier, joinParts("t", node.literal, node.id, tag), () =>
-          termItem(node.at, tag, token),
-        ),
+        leafNode(frontier, joinParts("t", node.literal, node.id, tag), () => makeItem(tag, token)),
       );
     for (const read of node.at.reads) value(read.value, routeOf(frontier, read, []));
     for (const other of node.at.others) leaves.push(nativeNode(frontier, other.value));
@@ -658,7 +656,7 @@ function constrain(frontier: Frontier, node: number, shape: number): number {
 
 /**
  * #2005: a term goal's rules: a leaf or native value is its own term; a marked or held node its inner node's, marked
- * where marked; a key its kept whole stores' values' terms; a literal index node its terms' leaves, its reads' terms
+ * where marked; a key its live whole stores' values' terms; a literal index node its terms' leaves, its reads' terms
  * through their marks and its computed values. A value the graph declines is read natively, unless the decline left
  * goals of the build.
  */
@@ -710,7 +708,7 @@ function termRules(frontier: Frontier, goal: TermGoal): void {
     for (const member of node.members)
       for (const definition of definitions.byKey.get(keyOf(member, node.path)) ?? []) {
         step(frontier);
-        if (!lists.kept(definition)) continue;
+        if (!lists.live(definition)) continue;
         if (
           definition.kind !== "whole" ||
           definition.value === undefined ||
@@ -724,9 +722,7 @@ function termRules(frontier: Frontier, goal: TermGoal): void {
   }
   for (const [tag, token] of node.at.terms)
     into(
-      leafNode(frontier, joinParts("t", node.literal, node.id, tag), () =>
-        termItem(node.at, tag, token),
-      ),
+      leafNode(frontier, joinParts("t", node.literal, node.id, tag), () => makeItem(tag, token)),
     );
   for (const read of node.at.reads) value(read.value, routeOf(frontier, read, []));
   for (const other of node.at.others) into(nativeNode(frontier, other.value));

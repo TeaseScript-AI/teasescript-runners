@@ -7,7 +7,7 @@ import type {
 } from "../../../ast.js";
 import { DiagnosticSeverity } from "../../../diagnostics.js";
 import type { TypeCheckResult } from "../../backend.js";
-import type { FunctionSignature, HandlerId, SourceSite } from "../../graph.js";
+import type { FunctionSignature, SourceSite } from "../../graph.js";
 import type { CoreConstraint } from "../program.js";
 import {
   copied as copiedItems,
@@ -53,10 +53,7 @@ const STEPS = "regionSteps";
 
 /** What one regional request gave: its checked result with its own refusals listed, as the route would meet them. */
 export interface RegionalOutput {
-  /** Without `known`, which holds the request's whole analysis: each output is held until all functions' are compared. */
-  readonly checked: Required<
-    Pick<TypeCheckResult, "diagnostics" | "runtimeChecks" | "coreChecks">
-  > & { readonly known?: never };
+  readonly checked: TypeCheckResult;
   /** Its refusals: each sentence and site, in the request's own positions. */
   readonly refusals: readonly {
     readonly what: string;
@@ -69,8 +66,8 @@ export interface RegionalOutput {
 
 /**
  * The route's analysis of a regional request with its refusals listed, its every charge debited to the compile's
- * ledger; `null` where the region itself ends at a refusal the listing cannot pass: the function keeps the base's
- * answer. A stop the debit raises is thrown as the compile's own.
+ * ledger; `null` where the region itself ends (a refusal the listing cannot pass, its own allowance): the function keeps
+ * the base's answer. A stop the debit raises is thrown as the compile's own.
  */
 export type RunRegion = (request: RegionalRequest, debit: Debit) => RegionalOutput | null;
 
@@ -134,6 +131,14 @@ export function specialize(
   );
   // (each unit a region counts is the compile's too: a stop there is the compile's own, rethrown as it was raised)
   const { debit, rethrow } = regionalDebit(work);
+  // (one pass, a unit per constraint: each function's own, which its screen alone walks)
+  const owned = new Map<FunctionSignature["id"], CoreConstraint[]>();
+  for (const c of each(work, STEPS, program.constraints)) {
+    if (c.region.kind !== "function") continue;
+    const list = owned.get(c.region.fn);
+    if (list === undefined) owned.set(c.region.fn, [c]);
+    else list.push(c);
+  }
   // (the constraints outside every function by file, by site, once a root statement is tried: found by a search)
   let rooted: CoreConstraint[][] | null = null;
   const rootedIn = (file: number): readonly CoreConstraint[] => {
@@ -154,32 +159,6 @@ export function specialize(
     const region = program.functionRegion(signature.id);
     if (region !== undefined)
       signatureOf.set(program.identity.sourceOf(region.declaration), signature);
-  }
-  // (one pass, a unit per constraint: each function's own and its blocks', which its screen alone walks, #7958)
-  const owned = new Map<FunctionSignature["id"], CoreConstraint[]>();
-  const blocks = new Map<HandlerId, CoreConstraint[]>();
-  const listed = <K>(lists: Map<K, CoreConstraint[]>, key: K, c: CoreConstraint): void => {
-    work.charge(STEPS);
-    const list = lists.get(key);
-    if (list === undefined) lists.set(key, [c]);
-    else list.push(c);
-  };
-  for (const c of each(work, STEPS, program.constraints))
-    if (c.region.kind === "function") listed(owned, c.region.fn, c);
-    else if (c.region.kind === "handler") listed(blocks, c.region.handler, c);
-  // (a block's code is its creator's, `callableAt`, asked at its first expression: a block without one stores nothing)
-  for (const constraints of each(work, STEPS, blocks.values())) {
-    let creator: ReturnType<CoreProgram["callableAt"]> = null;
-    for (const c of each(work, STEPS, constraints)) {
-      const node = program.exprAt(c.site);
-      if (node === null) continue;
-      creator = program.callableAt(node);
-      break;
-    }
-    if (creator?.kind !== "function") continue;
-    const signature = signatureOf.get(program.identity.sourceOf(creator.declaration));
-    if (signature === undefined) continue;
-    for (const c of each(work, STEPS, constraints)) listed(owned, signature.id, c);
   }
   let answered = new Map<FunctionSignature | Statement, Specialized | string>();
   // (each function tried once, whichever holder reaches it: each climb's end kept for every function it passed)

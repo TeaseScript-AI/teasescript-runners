@@ -1,14 +1,14 @@
 # Forgejo's copy of .github/workflows/ci.yml, used only by the temporary Forgejo (agents.home.arpa:3000) while GitHub
 # hides the organization; Forgejo reads .forgejo/workflows/ instead of .github/workflows/ when this folder exists, and
-# GitHub ignores it. It differs in six ways: Forgejo does not serve the artifact API that upload-artifact v4+ requires,
+# GitHub ignores it. It differs in five ways: Forgejo does not serve the artifact API that upload-artifact v4+ requires,
 # so the failure logs' upload may fail and each test job prints its files' seconds in its log instead; a push to main
 # runs nothing, because main moves only by merging a pull request whose head contains main's tip and passed this check
 # (branch protection), so a run on main would repeat that run on the same tree; the jobs `classify` and `check` run on
 # their own runner label (`gather`), where `classify` uses the runner's Node instead of `.nvmrc`'s; its job `github` has
-# a full run done on GitHub's free runners where it can be, and check-1 and check-2 run where not; those two have a
-# higher time limit (its reason is at check-1); and it has no `permissions:` block, which Forgejo ignores with a warning
-# on every job. Delete this folder when the repository is back on GitHub; until then a change to ci.yml is made in both
-# files, and one to what a full run runs also in `tools/check/github-job.mjs`.
+# a full run done on GitHub's free runners where it can be, and check-1 and check-2 run where not; and it has no
+# `permissions:` block, which Forgejo ignores with a warning on every job. Delete this folder when the repository is
+# back on GitHub; until then a change to ci.yml is made in both files, and one to what a full run runs also in
+# `tools/check/github-job.mjs`.
 name: CI
 
 on:
@@ -143,10 +143,7 @@ jobs:
     # Shard labels: the laptop's runner is about 1.5x slower than the desktop's (5 test files at once, not 7) and carries
     # `shard-light` only, so it takes check-2, whose shard holds the fewest test seconds; the other runners take any shard.
     runs-on: shard-heavy
-    # A limit that only a hang reaches: on a desktop that also runs the queue (load 60 to 70) a test job took up to 14:11,
-    # and one was stopped at 15 minutes with no test red (2026-12-25). It stays under the 28 minutes that a landing reads
-    # its run at most (`tools/issues/turn.mjs`, CHECK_MINUTES), so that a hang mostly still ends there as a failed job.
-    timeout-minutes: 25
+    timeout-minutes: 15
     steps:
       - name: Check out repository
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -205,8 +202,7 @@ jobs:
     needs: [classify, github]
     if: ${{ needs.github.outputs.run == 'here' && (needs.classify.outputs.path == 'full' || needs.classify.outputs.path == 'short' || needs.classify.outputs.path == 'player') }}
     runs-on: shard-light
-    # (as check-1's)
-    timeout-minutes: 25
+    timeout-minutes: 15
     steps:
       - name: Check out repository
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6

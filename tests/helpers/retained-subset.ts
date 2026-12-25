@@ -29,7 +29,7 @@ export const FROZEN_IN_CI: ReadonlyMap<string, string> = new Map<string, string>
   ],
   [
     "type-core-labels.test",
-    "5 first: function DefinitionLists.joined (definitions.ts), function DefinitionLists.kept (tests/helpers/type-core/type-core-narrowing.ts) and 3 more",
+    "5 first: function DefinitionLists.joined (definitions.ts), function DefinitionLists.live (tests/helpers/type-core/type-core-narrowing.ts) and 3 more",
   ],
   [
     "type-core-plus-index.test",
@@ -45,9 +45,9 @@ export const FROZEN_IN_CI: ReadonlyMap<string, string> = new Map<string, string>
   ],
   ["type-core-items.test", "1 first: record IngressCell (items.ts)"],
   [
-    "type-core-cells-records.test",
-    "27 first, measured at #8639, where it took the place of type-core-discharge: map tries.prefixUnions[], map " +
-      "tries.prefixViews[] (contract/prefix-index/tries.ts) and 25 more",
+    // (measured at #2417's head as `Contract.prefixUnions[]` and `Contract.prefixViews[]`, the tables' names then)
+    "type-core-discharge.test",
+    "8 first: map tries.prefixUnions[] (contract/prefix-index/tries.ts), map tries.prefixViews[] (contract/prefix-index/tries.ts) and 6 more",
   ],
   [
     "type-core-written-decider.test",
@@ -84,7 +84,8 @@ export const FROZEN_IN_CI: ReadonlyMap<string, string> = new Map<string, string>
 ]);
 
 // long-comment -- the retained sites the CI subset leaves to the whole survey, with why, which the list cannot show
-// What the subset does not exercise, by site; the whole survey covers all but the last (made by no test):
+// What the subset does not exercise, by site; the whole survey covers all but the last two (the one before the last
+// unmeasured since #2957, the last made by no test):
 // - maps `ExactPath.copies.exits[]` and `.markSeveral[]`, and the sets `.markSeveral[][]` (`exact-path.ts`): only
 //   `type-core-work-b` and `work/type-core-work-carriers` (split from `work-a` on main) exercise all three; `work-a`
 //   would have cost about 40 s of each CI shard, past the 10 minutes of a slow runner, and `work-carriers` is not
@@ -93,5 +94,10 @@ export const FROZEN_IN_CI: ReadonlyMap<string, string> = new Map<string, string>
 //   and `work/` exercise it (measured at #2417's 893cd3c4); `type-core-signatures`, before main split it, cost 77 s
 //   frozen in CI against main's 25, and with it a CI shard took 10.1 minutes at #2417's `25ece341`, so it left the
 //   subset;
+// - weak map `form-answers.FORM_FIELD_STEPS` and its maps `form-answers.FORM_FIELD_STEPS[]` (`contract/form-answers.ts`,
+//   #4139): only the `askForm` tests `type-core-candidate-ask-form` and `-instruction-forms` exercise them;
 // - function `test.subAt` (`tests/type-core/contract/type-core-contract.test.ts`): a test's probe, exercised only by that file;
+// - map `Contract.#belowStop[]` (`contract.ts`) and set `SubLayer.own[]` (`contract/prefix-index/layers.ts`): their
+//   first in the subset, `type-core-lost-check`, was deleted in #2957; whether any file still exercises them is not
+//   measured since;
 // - set `SubSource.defs` (`contract/prefix-index/layers.ts`, `relevantSubs`): a source two found layers bring.

@@ -1,7 +1,7 @@
 import type { Expression, PropertyAccessExpression } from "../../ast.js";
 import type { Constraint, PlaceId, SourceSite } from "../graph.js";
 import type { Consumers } from "./consumers.js";
-import { operatorOf } from "./operation-rows/gives.js";
+import { operatorOf } from "./contract/operations.js";
 import { type Key, keptKey, keyOf } from "./definitions.js";
 import type { FlowNode } from "./flow-graph.js";
 import { OPERATOR_ROWS } from "./operator-table.js";
@@ -399,7 +399,6 @@ export class OwnedInput implements AnalysisInput {
   readonly dom: AnalysisInput["dom"];
   readonly work: AnalysisInput["work"];
   readonly outsideParts: AnalysisInput["outsideParts"];
-  readonly nullParts: AnalysisInput["nullParts"];
   readonly scope: AnalysisInput["scope"];
   readonly identity: AnalysisInput["identity"];
   readonly ownPlaces: AnalysisInput["ownPlaces"];
@@ -415,8 +414,7 @@ export class OwnedInput implements AnalysisInput {
   readonly hasOf: AnalysisInput["hasOf"];
   readonly opOf: AnalysisInput["opOf"];
   readonly speakerPlaces: AnalysisInput["speakerPlaces"];
-  readonly reachedFields: AnalysisInput["reachedFields"];
-  readonly speakerValues: boolean;
+  readonly fieldStores: AnalysisInput["fieldStores"];
   readonly addStores: readonly Extract<Constraint, { readonly kind: "store" }>[];
   readonly cellOwner: AnalysisInput["cellOwner"];
   readonly callSites: AnalysisInput["callSites"];
@@ -433,7 +431,6 @@ export class OwnedInput implements AnalysisInput {
     this.dom = root.dom;
     this.work = root.work;
     this.outsideParts = root.outsideParts;
-    this.nullParts = root.nullParts;
     this.scope = root.scope;
     this.identity = root.identity;
     this.ownPlaces = root.ownPlaces;
@@ -449,8 +446,7 @@ export class OwnedInput implements AnalysisInput {
     this.hasOf = root.hasOf;
     this.opOf = root.opOf;
     this.speakerPlaces = root.speakerPlaces;
-    this.reachedFields = root.reachedFields;
-    this.speakerValues = root.speakerValues;
+    this.fieldStores = root.fieldStores;
     this.addStores = root.addStores;
     this.cellOwner = root.cellOwner;
     this.callSites = root.callSites;
@@ -552,10 +548,6 @@ export class OwnedInput implements AnalysisInput {
 
   public live(node: FlowNode): boolean {
     return this.root.live(node);
-  }
-
-  public liveWay(before: FlowNode, node: FlowNode): boolean {
-    return this.root.liveWay(before, node);
   }
 
   public position(node: FlowNode): number {

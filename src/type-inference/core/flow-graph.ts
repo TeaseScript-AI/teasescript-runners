@@ -22,13 +22,7 @@ import {
   decideReturns,
   joinUnentered,
 } from "./flow-graph/liveness.js";
-import {
-  admittedSource,
-  decideMayRun,
-  listedTruth,
-  type ListedWord,
-  type SourceOf,
-} from "./flow-graph/may-run.js";
+import { admittedSource, decideMayRun, listedTruth, type SourceOf } from "./flow-graph/may-run.js";
 import type {
   Callable,
   CallSite,
@@ -155,6 +149,7 @@ export class FlowGraphBuilder {
   public readonly regions: FlowRegion[] = [];
   public readonly regionSites: CallSite[][] = [];
   public readonly callableOf: (Callable | null)[] = [];
+  readonly #ownerOf: (Callable | null)[] = [];
   public readonly sites: CallSite[] = [];
   public readonly jumps: Jump[] = [];
   readonly #edges = new Set<number>();
@@ -176,8 +171,6 @@ export class FlowGraphBuilder {
   /** Where each statement of a statement list stands in its region's flow (see `FlowGraph.placeOf`). */
   public readonly places = new Map<string, FlowNode | null>();
   public readonly loopBindings = new Map<string, BuildNode>();
-  public readonly targetNodes = new Map<string, BuildNode>();
-  readonly #messageStarts = new Map<string, FlowNode>();
   public readonly labels = new Map<string, BuildNode>();
   public readonly functions = new Map<string, FunctionRegion>();
   public readonly globalFunctions = new Map<string, FunctionRegion>();
@@ -281,8 +274,6 @@ export class FlowGraphBuilder {
     const startupNodes = this.#startupNodes;
     const places = this.places;
     const loopBindings = this.loopBindings;
-    const targetNodes = this.targetNodes;
-    const messageStarts = this.#messageStarts;
     const snapshots = this.#snapshotsOf();
     const valueDefaults = this.#valueDefaults;
     const deadEdges = this.deadEdges;
@@ -290,11 +281,13 @@ export class FlowGraphBuilder {
     const endings = fileEndings(this);
     const sourceOf = this.sourceOf;
     const callableOf = this.callableOf;
+    const ownerOf = this.#ownerOf;
     const nodes = this.nodes;
     const regionSites = this.regionSites;
     // (#1072 R61: the builder, whose collections the graph's functions read, given to the program's walk with its
     // private fields and the snapshots those functions capture)
     Retained.programPart(this, (builder) => ({
+      ownerOf: builder.#ownerOf,
       edges: builder.#edges,
       startupNodes: builder.#startupNodes,
       defaults: builder.#defaults,
@@ -302,7 +295,6 @@ export class FlowGraphBuilder {
       orphans: builder.#orphans,
       listedTruths: builder.#listedTruths,
       admitted: builder.#admitted,
-      messageStarts: builder.#messageStarts,
       snapshots,
       outcomes: builder.#outcomes,
       endings,
@@ -345,23 +337,16 @@ export class FlowGraphBuilder {
       predecessors: (node) => nodes[node.id]!.predecessors,
       sitesOf: (region) => regionSites[region.id]!,
       callableOf: (region) => callableOf[region] ?? null,
+      ownerOf: (region) => ownerOf[region] ?? null,
       expressionAt: (site) => expressionNodes.get(siteKey(site.file, site.start, site.end)),
       syntaxAt: (site) => expressionSyntax.get(siteKey(site.file, site.start, site.end)),
       statementAt: (site) => statementNodes.get(siteKey(site.file, site.start, site.end)),
       startupAt: (site) => startupNodes.get(siteKey(site.file, site.start, site.end)),
       placeOf: (site) => places.get(siteKey(site.file, site.start, site.end)),
       loopBindingAt: (site) => loopBindings.get(siteKey(site.file, site.start, site.end)),
-      listedTruth: (condition) => this.listedTruth(condition),
-      targetAt: (site) => targetNodes.get(siteKey(site.file, site.start, site.end)),
-      messageAt: (site) => messageStarts.get(siteKey(site.file, site.start, site.end)),
       snapshotOf: (node) => snapshots.get(node) ?? node,
       snapshotNeedsValue: (node) => valueDefaults.has(snapshots.get(node) ?? node),
     };
-  }
-
-  /** The message at `span` starts at `first`, the first node its operands made. */
-  public messageFrom(first: number, file: number, span: SourceSpan): void {
-    this.#messageStarts.set(siteKey(file, span.start.offset, span.end.offset), this.nodes[first]!);
   }
 
   /**
@@ -457,8 +442,8 @@ export class FlowGraphBuilder {
     return node;
   }
 
-  /** An edge, once; one with a word of rule 1.11's list is dead: never taken. */
-  public link(from: FlowNode | null, to: FlowNode | null, dead: ListedWord | null = null): void {
+  /** An edge, once; a dead one is never taken. */
+  public link(from: FlowNode | null, to: FlowNode | null, dead = false): void {
     if (from === null || to === null) return;
     const key = edgeKey(from, to);
     if (this.#edges.has(key)) return;
@@ -467,20 +452,22 @@ export class FlowGraphBuilder {
     const target = this.built(to);
     source.successors.push(target);
     target.predecessors.push(source);
-    if (dead !== null) this.deadEdges.add(key);
-    if (dead === "may-run") this.passedEdges.add(key);
+    if (dead) this.deadEdges.add(key);
   }
 
   /**
    * Joins the code built from node `first` on that nothing leads to, such as the statements after a `return`, to `from`
-   * with dead edges, so that it has dominators; `listed` is what rule 1.11's list says of that code.
+   * with dead edges, so that it has dominators; with `mayRun`, code rule 1.11's list lets run (see `passedEdges`).
    */
-  public joinDead(first: number, from: FlowNode | null, listed: ListedWord): void {
+  public joinDead(first: number, from: FlowNode | null, mayRun = false): void {
     if (from === null) return;
     // Each node is looked at by the innermost join after it is made, never again by the joins around it.
     while (this.#orphans.length > 0 && this.#orphans.at(-1)! >= first) {
       const node = this.nodes[this.#orphans.pop()!]!;
-      if (node.predecessors.length === 0) this.link(from, node, listed);
+      if (node.predecessors.length === 0) {
+        this.link(from, node, true);
+        if (mayRun) this.passedEdges.add(edgeKey(from, node));
+      }
     }
   }
 
@@ -528,7 +515,7 @@ export class FlowGraphBuilder {
 
   /** An edge of a choice with both its decisions: liveness's (`dead`) and rule 1.11's list's (`listed`, see `settle`). */
   public choose(from: FlowNode | null, to: FlowNode | null, dead: boolean, listed: boolean): void {
-    this.link(from, to, dead ? (listed ? "cannot-run" : "may-run") : null);
+    this.link(from, to, dead);
     this.settle(from, to, dead, listed);
   }
 
@@ -541,6 +528,7 @@ export class FlowGraphBuilder {
     this.regionSites.push(sites);
     const own = region.kind === "file" || region.kind === "function" ? region : null;
     this.callableOf.push(own ?? (region.parent === null ? null : this.callableOf[region.parent]!));
+    this.#ownerOf.push(own);
   }
 
   /** The node with the id of `node`, as the builder holds it. */

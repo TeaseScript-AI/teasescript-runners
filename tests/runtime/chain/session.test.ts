@@ -661,7 +661,7 @@ test("no resume row stands inside the startup in the single-file fixtures or thr
   for (const [label, compile] of compiled) {
     const plan = compile();
     const flow = new PlanControlFlow(plan);
-    for (const place of resumeRows(plan, planWaits(plan)).places.keys()) {
+    for (const place of resumeRows(plan, planWaits(plan, flow)).places.keys()) {
       const instruction = Math.floor(place / 2);
       const file = plan.files[flow.fileOf(Math.min(instruction, plan.instructions.length - 1))]!;
       assert.ok(instruction >= file.entryInstruction, `place ${place} in ${JSON.stringify(label)}`);

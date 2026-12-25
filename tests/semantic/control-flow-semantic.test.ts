@@ -35,14 +35,8 @@ test("validates loop sources and body identifiers", () => {
 
 test("rejects statically known non-iterable loop sources", () => {
   for (const [source, value] of [
-    [
-      "for item in 1 { say item }",
-      "'1' is a whole number (integer). To count, write a range of whole numbers: '1..=5' counts from 1 to 5, and '0..5' from 0 to 4.",
-    ],
-    [
-      'for item in "text" { say item }',
-      `'"text"' is text (string). To go through a text, split it: 'names.split("")' gives its characters, and 'names.split(",")' the parts between commas.`,
-    ],
+    ["for item in 1 { say item }", "'1' is a whole number (integer)"],
+    ['for item in "text" { say item }', `'"text"' is text (string)`],
   ] as const) {
     const result = compileSource(source);
     assert.equal(result.plan, null);
@@ -50,7 +44,7 @@ test("rejects statically known non-iterable loop sources", () => {
       result.semanticDiagnostics
         .filter((item) => item.code === "TSV012")
         .map((item) => item.message),
-      [`A 'for' loop goes through a list, set, dict, or range, but ${value}`],
+      [`A 'for' loop goes through a list, set, dict, or range, but ${value}.`],
     );
   }
 });

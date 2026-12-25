@@ -33,13 +33,14 @@ const run = (args: readonly string[]) => {
 };
 
 // (forms the screen refuses at this writing: a change that opens one picks another; 257 nested blocks pass the
-// analysis's depth limit, and a 5,000-term sum is deep for a recursive walk)
+// analysis's depth limit, and a 5,000-term sum is deep for a recursive walk; a store through a speaker's name is read
+// with the project's speakers)
 const DEEP = 257;
 const WIDE = 5000;
 const PACKAGES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   clean: { "main.tease": 'player.alias = "x"\nsay "hi"\nexit\n' },
   nested: {
-    "main.tease": `let m = playAudio async "a.mp3" {\n  m = m\n  let s = ${refusedExpression()}\n  say s\n}\nlet xs = [1]\nlet r = xs.size()\nlet t = 1${" + 1".repeat(WIDE)}\nlet f = askForm "q", fields: {}\nlet c = askText "q", prefill: 2\nexit\n`,
+    "main.tease": `let m = playAudio async "a.mp3" {\n  m = m\n  let s = ${refusedExpression()}\n  say s\n}\nlet xs = [1]\nlet r = xs.size()\nplayer.foo = 1\nlet t = 1${" + 1".repeat(WIDE)}\nlet f = askForm "q", fields: {}\nlet c = askText "q", prefill: 2\nexit\n`,
   },
   operand: { "main.tease": 'playAudio(volume: "loud", file: null)\nexit\n' },
   choice: { "main.tease": "let x = askChoice [{text: [1], value: 1}]\nexit\n" },
@@ -82,9 +83,10 @@ test("the refusal count gives packages per sentence and form, past a refused con
     [9, 1, 1, 1, { own: 4, forced: 4 }, 1],
   );
   // the screen goes on past a store into a play's own name (the marker; its own `s` is no unknown name), a global's
-  // values and a button's block, walks an image request's presentation, and
+  // values, a speaker store (its receiver no name) and a button's block, walks an image request's presentation, and
   // after them in the file gives each form with what it is: a callee, a row's part, an ask's name and its prefill's kind
   assert.deepEqual(last.screen, {
+    "a store into a speaker's own property | assignmentStatement": 1,
     "the name (name) | identifier": 1,
     "this call expression | callExpression (computed callee)": 1,
     "this call expression | callExpression (method)": 1,
@@ -800,10 +802,10 @@ test("--gates: each gate the analysis meets in source order, the first held gate
       'function f(x) {\n  return x + 1\n}\nsay f(load("d", default: 1))\nlet a = load("k", default: { left: 0 })\nlet b = load("k", default: { right: "x" })\nlet c = askText(askChoice [1, "a"])\nexit\n',
     // (an add's refusal names its reason, #3706, and an operand's, #5691)
     "zr-copy": 'let ys = []\nlet xs = [2]\nxs = ys\nys.add("a")\nxs.add(3)\nexit\n',
-    // (an operand held by a kind outside its domain, the function's own `null` and not its parameter's `true`, beside a
-    // proved `default:`)
+    // (operands held by a kind outside their domain, the function's own `null` and not its parameter's `true`, beside
+    // a proved `default:` too)
     "zr-null":
-      'function f(v, fallback = true) {\n  if v == 1 {\n    return null\n  }\n  if v == 0 {\n    return fallback\n  }\n  return v\n}\nsay "${toInteger(f(3), default: 10)}"\nexit\n',
+      'function f(v, fallback = true) {\n  if v == 1 {\n    return null\n  }\n  if v == 0 {\n    return fallback\n  }\n  return v\n}\nsay "${round(f(2))}"\nsay "${toInteger(f(3), default: 10)}"\nexit\n',
     // (a diagnostic taken from a function's transfers that the answer over all calls cannot stand in for: held, beside
     // zg-two's, which it can)
     "zh-held":
@@ -837,7 +839,7 @@ test("--gates: each gate the analysis meets in source order, the first held gate
   const ownNull = `a kind outside its domain: null | called | return@0:${nullAt}-${nullAt + "null".length}`;
   assert.deepEqual(
     gates("zr-null").met.map((gate: { because?: string }) => gate.because),
-    [ownNull],
+    [ownNull, ownNull],
   );
   const PLACE =
     "a check or a diagnostic at a function's parameter or result without a written type";
@@ -1230,37 +1232,6 @@ test("a folder of links to packages, or a cases file of them, counts as the pack
     assert.equal(compared.status, 0, `${given[0]}: ${compared.stdout}${compared.stderr}`);
   }
 
-  // (the packages with a text that matches, in each form of the input, divided into shards after that)
-  const [partRow] = counted.stdout.split("\n").filter((line) => line.includes('"zq-part"'));
-  const matching = ["--matching", "^switch "];
-  const partRows = join(folder, "part.jsonl");
-  for (const given of [
-    ["--packages", packages],
-    ["--cases", cases],
-  ]) {
-    const some = run(["count", "--modes", ...given, ...matching, "--shard", "0/2"]);
-    assert.deepEqual(
-      JSON.parse(some.stdout),
-      { ...JSON.parse(partRow!), matching: matching[1] },
-      `${given[0]}: ${some.stderr}`,
-    );
-    writeFileSync(partRows, some.stdout);
-  }
-  const matched = ["compare", "--modes", "--packages", packages, partRows, partRows];
-  const parted = run(matched);
-  assert.equal(parted.status, 0, parted.stdout + parted.stderr);
-  assert.match(
-    parted.stdout,
-    /^packages: base 1, head 1; [^\n]*\nonly the packages with a text that matches \^switch \n/,
-  );
-  assert.match(run(["summary", partRows]).stdout, /^packages per --matching: \^switch  1$/m);
-  const mixed = run(["compare", rows, partRows]);
-  assert.equal(mixed.status, 2, mixed.stdout);
-  assert.match(
-    mixed.stderr,
-    /several parts \(every package 3, \^switch  1\): count both sides alike/,
-  );
-
   /** A folder of packages, `sources`', with `change` made to it, or a cases file of `text`. */
   let made = 0;
   const folderWith = (change: (at: string) => void) => {
@@ -1309,11 +1280,6 @@ test("a folder of links to packages, or a cases file of them, counts as the pack
       /: case 0 has not exactly one of a source and files of \{ path, source \}\.$/m,
     ],
     [casesOf(JSON.stringify([{ files: [file] }])), /: case 0 has no name\.$/m],
-    [
-      ["--packages", packages, "--matching", "no such text"],
-      /^refusal-count: none of the 3 packages matches \/no such text\/m$/m,
-    ],
-    [["--packages", packages, "--matching", "("], /: --matching takes a regular expression, /],
     [["--hash-nmaes", ...casesOf("[]")], /^refusal-count: count does not take --hash-nmaes$/m],
   ] as const) {
     for (const mode of compared ? [["count"], ["compare", "--modes"]] : [["count"]]) {

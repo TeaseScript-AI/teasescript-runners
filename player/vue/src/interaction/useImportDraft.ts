@@ -23,7 +23,7 @@ export function useImportDraft(host: {
   /** The session's activation token (`usePlayerSession`'s `epoch`): a draft stored after it moved is not published. */
   readonly epoch: () => number;
   readonly inputSection: () => InputSectionHost | undefined;
-  /** While true, drafts stay local, as a form's do (`useComposerState`). */
+  /** While true, drafts stay local, as a form's do for a state Debug's rewind restored. */
   readonly holdDrafts: () => boolean;
   readonly publish: (session: PlayerSession) => void;
   /** The pause after typing before a draft is stored, in milliseconds. */

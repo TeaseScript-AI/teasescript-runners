@@ -81,7 +81,7 @@ export const publishedRoute = (files) => {
     return { plan: "outside", text: JSON.stringify({ outside: "a construct" }) };
   if (source.includes("ERROR"))
     return { plan: null, text: JSON.stringify({ plan: null, diagnostics: [${diagnostic('"TSV001"', "error")}] }) };
-  const plan = { version: 1, ...${PLAN} };
+  const plan = ${PLAN};
   return { plan, text: JSON.stringify({ plan, diagnostics: [${diagnostic('"TSV0" + globalThis.MODE', "warning")}] }) };
 };
 `,
@@ -244,7 +244,7 @@ test("the differential record keeps every case's columns, its four modes, refusa
       place: "'n'",
     },
   ]);
-  // (the hash: the first 32 hex digits of the SHA-256 of the plan's JSON, without its version, #8593)
+  // (the hash: the first 32 hex digits of the SHA-256 of the plan's JSON)
   assert.equal(
     fourth.plan!.hash,
     createHash("sha256").update(JSON.stringify(PLAN_VALUE)).digest("hex").slice(0, 32),

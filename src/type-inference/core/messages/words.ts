@@ -1,5 +1,4 @@
 import type { Expression } from "../../../ast.js";
-import { expressionParts } from "../../../expression-children.js";
 import { MEDIA_REPEAT_COUNT_RULE } from "../../../handle-rules.js";
 import { parse } from "../../../parser.js";
 import {
@@ -7,15 +6,13 @@ import {
   CHOICE_OPTION_RULE,
   CHOICE_VALUE_RULE,
 } from "../../../choice-rules.js";
-import { dictProperty } from "../../../dict-operations.js";
-import { listProperty, SORT_RULE } from "../../../list-methods.js";
+import { SORT_RULE } from "../../../list-methods.js";
 import { FOR_SOURCE_RULE, REPEAT_COUNT_RULE } from "../../../loop-rules.js";
 import { LIST_INDEX_RULE, logicalOperandRule } from "../../../operand-rules.js";
 import { JOIN_RULE } from "../../../shown-text-rules.js";
 import { SKIP_DEFAULT_RULE } from "../../../speaker-terms.js";
 import { argumentFix } from "../../../text-operations.js";
 import { VALUE_KINDS } from "../../../values/value-kinds.js";
-import { declaredProperty, measuresLength, selectsElement } from "../method-categories.js";
 import { propertyName } from "../program.js";
 import type { ItemTag } from "../items.js";
 import type { CoreCode, CountUse, DiagnosticRule } from "../result.js";
@@ -91,30 +88,6 @@ export function variable(text: string): string | null {
 }
 
 /**
- * How a message's later sentences name the value its first one names (at a sentence's start where `starts`): a variable
- * by its name, any other code as "the value", so that a call or a path is read once (DIAGNOSTICS.md, #8079).
- */
-export const valueAgain = (text: string, starts = false): string =>
-  variable(text) !== null ? `'${text}'` : starts ? "The value" : "the value";
-
-/**
- * After "in a new variable", where nothing proves that right before the statement is the same
- * (`MessageSource.keptBefore`, #8079): true of every order, a condition before the value and a loop's test.
- */
-export const WHEN_REACHED = " only when the script gets to it,";
-
-/** Whether a value names `speaker`, which only a message's own text has (V30 §37): no other line can read it. */
-export function namesSpeaker(text: string): boolean {
-  const parsed = parsedExpression(text);
-  const pending = parsed === null ? [] : [parsed.expression];
-  for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
-    if (next.kind === "identifier" && next.name === "speaker") return true;
-    pending.push(...expressionParts(next));
-  }
-  return false;
-}
-
-/**
  * Whether a text is a stable path as written, on one line: a variable followed by properties, fixed
  * indexes or keys, or indexes and keys held in plain variables; not `.random`, a call or a computed index: code that
  * reads it again reads the same value (#1195).
@@ -158,18 +131,6 @@ export function isLiteral(text: string): boolean {
   return expression.kind === "unaryExpression"
     ? expression.operator === "-" && expression.operand.kind === "numberLiteral"
     : LITERALS.has(expression.kind);
-}
-
-/** Whether a text is a literal whose parts are literals too, so that nothing runs or is read in it. */
-export function fixedLiteral(text: string): boolean {
-  const parsed = parsedExpression(text);
-  if (parsed === null || !isLiteral(text)) return false;
-  const pending = [parsed.expression];
-  for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
-    if (!LITERALS.has(next.kind) && next.kind !== "unaryExpression") return false;
-    pending.push(...expressionParts(next));
-  }
-  return true;
 }
 
 /** The expressions a member may follow without parentheses. */
@@ -248,45 +209,6 @@ export function memberNoun(member: string): string {
 }
 
 /**
- * Whether the language's tables give a type the property `name`: the consumers' `hasProperty`, which the messages may
- * not import, for the types whose stores a message words (no handle's).
- */
-function hasOwnProperty(kind: ItemTag, name: string): boolean {
-  if (kind === "list" || kind === "set") return listProperty(name) !== undefined;
-  if (kind === "dict") return dictProperty(name) !== undefined;
-  return kind === "string" ? measuresLength(name) : declaredProperty(kind, name) !== undefined;
-}
-
-/**
- * Whether a member's use sets a built-in property one of `kinds` has, which can only be read: a list's `length`, a
- * date's `year`. Not a list's `first`, `last` or `random`, which V30 §5 lets a store set (#1140).
- */
-export function setsOwnProperty(
-  rule: Extract<DiagnosticRule, { rule: "member" }>,
-  kinds: readonly ItemTag[],
-): boolean {
-  if (!setsProperty(rule)) return false;
-  const name = rule.member.slice(1);
-  return (
-    !(kinds.includes("list") && selectsElement(name)) &&
-    kinds.some((kind) => hasOwnProperty(kind, name))
-  );
-}
-
-/**
- * The member `kinds` lack, as its sentence names it, true of each of them: a property that can only be read lacks its
- * store, and a set, which holds elements, their numbers.
- */
-export function missingMember(
-  rule: Extract<DiagnosticRule, { rule: "member" }>,
-  kinds: readonly ItemTag[],
-): string {
-  const noun = memberNoun(rule.member);
-  if (!rule.member.startsWith(".") && kinds.includes("set")) return `numbered ${noun}`;
-  return setsOwnProperty(rule, kinds) ? `${noun} that can be set` : noun;
-}
-
-/**
  * Whether a member's use sets a property: a store of a property (`.name`), not of a method that changes its value nor
  * of an element, which a store's `use` also marks.
  */
@@ -339,14 +261,13 @@ export function listCopyFix(text: string): string {
 
 /**
  * Whom a TSV029 sentence names: the operand, or the property a choice object it holds returns (`'w.value'`, the text
- * of an element of `'ws'`), never the object; an element of a list or set the operand holds.
+ * of an element of `'ws'`), never the object.
  */
 export function choiceSubject(
   rule: Extract<DiagnosticRule, { rule: "choice" }>,
   text: string,
 ): string {
-  if (rule.member === undefined)
-    return rule.within === true ? `an element of '${text}'` : `'${text}'`;
+  if (rule.member === undefined) return `'${text}'`;
   return rule.within === true
     ? `the ${rule.member} of an element of '${text}'`
     : `'${text}.${rule.member}'`;

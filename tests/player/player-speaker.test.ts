@@ -179,7 +179,7 @@ test("the player and the player profile have compile errors that name the form t
       ],
       [
         "TSV043",
-        "Speaker 'player' has no custom properties, so it has no 'mood'. Assign 'player.mood' before this line.",
+        "Speaker 'player' has no custom properties, so it has no 'mood'. Assign it before this line, as in 'player.mood = ...'.",
         "mood",
       ],
     ],

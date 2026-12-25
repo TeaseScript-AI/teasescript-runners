@@ -34,7 +34,6 @@
 //   node tools/compiler-replay.mjs evidence <base> <head> --owner <owner> [--areas set|""] [--packages <folder>]...
 //     [--two-trees] [--no-checks] [--priority <level>] …
 //     (the set and the packages read the base from an earlier run's results where they fit, but with --two-trees, #7779)
-//     (the converted Teases to give --packages: ~/work/importer-corpus/README.md names the current set's folder first)
 //     e.g. CASES_JSON=/path/to/corpus-cases.json node tools/compiler-replay.mjs evidence main 9f3c2e1 --owner o4-i4321 --campaign i4321-evidence --dry
 //   node tools/compiler-replay.mjs evidence-report <prefix> --owner <owner> [--json <file>]
 //     reads a campaign `evidence` queued
@@ -46,22 +45,10 @@
 //     [--json <file>] [--replace <job>=<job>]...
 //     reads a campaign `submit` queued, its classes as `collect` prints them
 //     e.g. node tools/compiler-replay.mjs sources i4321-replay --owner o4-i4321 --part joins --class "base plan | head compile error"
-//   node tools/compiler-replay.mjs apart <prefix> --owner <owner> [[--part <part>] [--class <classes> | --place <place>] | --sources <file>]
-//     [--results <folder>] [--kind <kinds> | --by-change] [--json <file>] [--dry]
-//     (what differs in each differing source, base beside head, and how many differ in what a creator would notice or in
-//     the analysis alone, --kind for those of one line of these, as printed; or with --by-change at which change of a
-//     landing's stack each moves. --sources: those of a file that --json wrote. It makes them again in queue jobs and
-//     waits for those; run it as a background command)
-//     e.g. CASES_JSON=/path/to/corpus-cases.json node tools/compiler-replay.mjs apart i4321-replay --owner o4-i4321
-//   node tools/compiler-replay.mjs messages <base> <head> --owner <owner> [--json <file>] [--jobs <id,id,…>] [--dry]
-//     (the published errors and warnings, whole and by kind, that differ over every script of the corpus and of the
-//     checkout; run it as a background command)
-//     e.g. node tools/compiler-replay.mjs messages origin/main HEAD --owner o4-i4321
 //   node tools/compiler-replay.mjs landing-submit LIST --owner <owner> --out <folder> [--packages <folder>]...
 //     [--campaign <prefix>] [--remote <remote>] [--dry]
 //     (where the batch changes tests/families/, it submits from a checkout of the batch it makes; it prints the
-//     sx-job wait, bound at 55m, to start again in a new background command on NOT ENDED; it can take over ten minutes
-//     itself: run it as a background command too)
+//     sx-job wait, bound at 55m, to start again in a new background command on NOT ENDED)
 //     e.g. CASES_JSON=/path/to/corpus-cases.json node tools/compiler-replay.mjs landing-submit /path/to/list.json --owner o4-227 --out ~/work/evidence/o4-227/landing --remote forgejo --dry
 //   node tools/compiler-replay.mjs landing-read <folder> [--ledger '#N'=<owner>/<prefix>|<collect.json>]...
 //     [--packages-ledger '#N'=<owner>/<prefix>|<evidence-report.json>]... [--notes '#N'=<markdown ledger>]...
@@ -118,11 +105,10 @@
 //   0 may still hold differences (`submit.mjs`' `resultEnding`): `collect` is where they show.
 //
 // The replay steps live in `tools/compiler-replay/` (`submit.mjs`, `collect.mjs`, `reruns.mjs`, `aside.mjs`,
-// the step each comparison job ends with, `facts.mjs`, the sources of a class of its places, `class-sources.mjs`, what
-// differs in each, `apart.mjs` with its job's `apart-compile.mjs`, `by-change.mjs` and `noticed.mjs`, the messages of
-// every script, `messages.mjs`, and the evidence command for a change meant to keep behaviour, `evidence.mjs`,
-// `evidence-inputs.mjs` and `evidence-report.mjs`, and the landing replay's, `landing.mjs`, whose headers give their
-// options and exit status); `plan-checks` remains here.
+// the step each comparison job ends with, `facts.mjs`, the sources of a class of its places, `class-sources.mjs`, and
+// the evidence command for a change meant to keep behaviour, `evidence.mjs`, `evidence-inputs.mjs` and
+// `evidence-report.mjs`, and the landing replay's, `landing.mjs`, whose headers give their options and exit status);
+// `plan-checks` remains here.
 //
 // `plan-checks` prints each plan file's checks (`tests/helpers/plan-checks.ts`'s `planChecks`, from the built `dist/`).
 //
@@ -139,13 +125,11 @@ import { submit } from "./compiler-replay/submit.mjs";
 import { collect } from "./compiler-replay/collect.mjs";
 import { runShards } from "./compiler-replay/bundles.mjs";
 import { rerunShard, rerunStalls } from "./compiler-replay/reruns.mjs";
-import { apart } from "./compiler-replay/apart.mjs";
 import { aside, asideRun } from "./compiler-replay/aside.mjs";
 import { evidence } from "./compiler-replay/evidence.mjs";
 import { evidenceReportStep } from "./compiler-replay/evidence-inputs.mjs";
 import { facts, factsCompile } from "./compiler-replay/facts.mjs";
 import { classSources } from "./compiler-replay/class-sources.mjs";
-import { messages } from "./compiler-replay/messages.mjs";
 import { landingCleanup, landingRead, landingSubmit } from "./compiler-replay/landing.mjs";
 
 /** The options that may be given more than once, each a list. */
@@ -162,7 +146,6 @@ const FLAGS = [
   "--full-sizes",
   "--capped",
   "--no-checks",
-  "--by-change",
 ];
 
 function parse(step, argv) {
@@ -211,8 +194,6 @@ const STEPS = {
   facts,
   "facts-compile": factsCompile,
   sources: classSources,
-  apart,
-  messages,
   "landing-submit": (step) => landingSubmit(step),
   "landing-read": (step) => landingRead(step),
   "landing-cleanup": (step) => landingCleanup(step),

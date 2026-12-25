@@ -121,7 +121,7 @@ const CONSTANT = [
   ...core("type-inference/core/definitions.ts", [
     "DefinitionIndex.declaringCallable",
     "DefinitionIndex.keysBelow",
-    "DefinitionLists.kept",
+    "DefinitionLists.live",
     "DefinitionLists.spanBetween",
   ]),
   ...core("type-inference/core/flow-graph/dominators.ts", [
@@ -135,6 +135,7 @@ const CONSTANT = [
   ]),
   ...core("type-inference/core/flow-graph/model.ts", [
     "FlowGraph.isDeadEdge",
+    "FlowGraph.ownerOf",
     // (a map read by a statement's site)
     "FlowGraph.placeOf",
     // (an array read: a node's edges, which the caller walks charged)
@@ -158,13 +159,10 @@ const CONSTANT = [
   // (lookups: `CoreProgram` gives them for the whole program)
   ...core("type-inference/core/region/input.ts", [
     "AnalysisInput.accessStep",
-    // (an array read: whose activation runs a node's code)
-    "AnalysisInput.callableAt",
     "AnalysisInput.effectNode",
     "AnalysisInput.exprAt",
     "AnalysisInput.functionRegion",
     "AnalysisInput.live",
-    "AnalysisInput.liveWay",
     "AnalysisInput.place",
     "AnalysisInput.position",
     "AnalysisInput.positionEnd",
@@ -458,8 +456,6 @@ const REGION_BOUNDARIES = [
     ...core("type-inference/core/method-categories.ts", ["methodCategory"]),
     ...core("type-inference/core/operator-table.ts", ["operatorRow"]),
     ...core("type-inference/core/program.ts", [
-      "CoreProgram.callableAt",
-      "CoreProgram.exprAt",
       "CoreProgram.functionRegion",
       "CoreProgram.live",
       "CoreProgram.place",
