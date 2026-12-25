@@ -1,7 +1,8 @@
 // Under `TEASESCRIPT_LISTED=plain` (#5802), per test a named entry of a held list lists (`tests/helpers/core-refusals.ts`
 // or `player-refusals.ts`, `HELD_LISTS`), per top-level test of a whole-file entry, and per such file failing outside
-// its tests: `listed #N passes|fails|fails in a hook|is skipped: FILE › NAME[: its error's first non-blank line, or its
-// first failing child's]`, from Node's result,
+// its tests: `listed #N passes|fails|fails in a hook|fails by a timeout|is skipped: FILE › NAME[: its error's first
+// non-blank line, or its first failing child's]`, from Node's result (a timeout: the test's own limit, or its child
+// process's where the error says ETIMEDOUT),
 // FILE the entry's in the list; in `run-test-files.mjs`, and as a reporter for named files (`test-output-filter.mjs`).
 // A named entry is matched by its test file's source, or by the entry record the list's wrapper writes for a test
 // registered outside a test file, as `expected-play.ts` registers its plays (`write` in `core-refusals.ts`).
@@ -51,9 +52,11 @@
 // - `TEASESCRIPT_LISTED_SHARD=I/N`: the full suite's run runs only the files that can hold a listed test, shard I of N of
 //   them (`listed-files.mjs`, #7457); a run of named files does not read it. For `main-listing.mjs`.
 // The check of `refusals` (#7288): an entry the list holds as refused (no `kind: "differs"`) that fails having met no
-// refusal gets `listed #N refused, met no refusal: FILE › NAME` (`(the whole file)` for a whole file's), and the end
-// `listed check: K entries held as refused met no refusal`, which fails the run; the record's `unrefused` holds them,
-// each `{ issue, file, test }`. A named entry meets the refusals its body met, each child process's first too, and
+// refusal gets `listed #N refused, met no refusal: FILE › NAME` (`(the whole file)` for a whole file's), where it fails
+// now and what to do (`toRepair`), and the end `listed check: K entries held as refused met no refusal`, which fails the
+// run; the record's `unrefused` holds them, each `{ issue, file, test, line }`, `line` null outside `dist/tests/`. One
+// that a timeout ended before any refusal shows nothing of it, as load alone can do that (#8248): it gets `listed #N
+// refused, ended by a timeout: …` and an end line of its own, is in the record's `timedOut`, and fails nothing. A named entry meets the refusals its body met, each child process's first too, and
 // where it fails in a hook also its file's outside a listed test (of which the list's wrapper records the first alone,
 // `recordRefusals` in `core-refusals.ts`); a whole file's, any its file met.
 
@@ -86,6 +89,11 @@ const FIELDS = [
   "text",
   "line",
 ];
+/** A failure's text that a timeout gives: the limit of the test, a subtest or a hook, or `spawnSync`'s or `nodeChild`'s. */
+const TIMED_OUT = /\bETIMEDOUT\b|^test timed out after \d+ms/u;
+/** Where an entry held as refused that met no refusal fails now, at `line`, and what to do: it may still be refused. */
+export const toRepair = (line) =>
+  `it fails at ${line ?? "a line outside dist/tests/"}; correct the test there, or the row's kind or issue, and keep the row while its test fails`;
 /** A map key of `parts`, each of which may hold any character, a title's tab too: their JSON. */
 const keyOf = (...parts) => JSON.stringify(parts);
 
@@ -308,6 +316,7 @@ export function trackListed(
   const outside = new Set();
   const wholeFailing = new Map();
   const unrefused = [];
+  const timedOut = [];
   const sourceOf = (file) => {
     const compiled = /^dist[\\/](tests[\\/].*)\.js$/u.exec(relative(root, file))?.[1];
     return compiled === undefined ? undefined : `${compiled.replaceAll("\\", "/")}.ts`;
@@ -322,6 +331,12 @@ export function trackListed(
   // per test file, its output past its last line end (`test:stdout` comes in chunks, which may end inside a record)
   const partial = new Map();
   let unattributed = false;
+  // (the line of an entry held as refused that met no refusal, kept for the check and the record)
+  const unmet = ({ line, ...entry }, at, timeout) => {
+    if (timeout) timedOut.push(entry);
+    else unrefused.push({ ...entry, line });
+    return `listed #${entry.issue} refused, ${timeout ? `ended by a timeout: ${at}: this says nothing of its refusal; run its test file again` : `met no refusal: ${at}: ${toRepair(line)}`}\n`;
+  };
   const listener = (passed) => (data) => {
     // (a result without its test file, as under an isolation the switch could not see: the run fails, once said)
     const fileEntry =
@@ -349,6 +364,7 @@ export function trackListed(
         : {
             message: firstLine(error?.cause?.message ?? error?.message ?? ""),
             error: error?.cause ?? error,
+            timeout: TIMED_OUT.test(error?.cause?.message ?? error?.message ?? ""),
           };
     if (!passed) below[data.nesting] ??= failure;
     const ownEntry = data.entryFile === undefined;
@@ -400,17 +416,26 @@ export function trackListed(
           ? "passes"
           : error?.failureType === "hookFailed"
             ? "fails in a hook"
-            : "fails";
+            : failure.timeout
+              ? "fails by a timeout"
+              : "fails";
     let lines = `listed #${issue} ${outcome}: ${at}${passed ? "" : `: ${failure.message}`}\n`;
     const [recordFile, recordTest] = JSON.parse(key);
     recorded.push({ issue, file: recordFile, test: recordTest, outcome });
     const failing = !passed && outcome !== "is skipped";
     const wholeFile = listedName === undefined && entry === undefined;
-    if (refusals && failing && wholeFile)
-      wholeFailing.set(source, { issue, kind: held.kind, file: recordFile });
+    const line = failing ? failingLine(failure.error, root) : null;
+    // (of a whole file, its first failure that is no timeout, else a timeout)
+    if (refusals && failing && wholeFile && (wholeFailing.get(source)?.timeout ?? true))
+      wholeFailing.set(source, {
+        issue,
+        kind: held.kind,
+        file: recordFile,
+        line,
+        timeout: failure.timeout,
+      });
     if (refusals && entry !== undefined && failing) {
       const own = { issue, file: recordFile, test: recordTest };
-      const line = found.length === 0 ? (failingLine(failure.error, root) ?? null) : undefined;
       lines +=
         found.length === 0
           ? `listed #${issue} no refusal: ${at}: ${line ?? "(no line under dist/tests/)"}\n`
@@ -434,8 +459,7 @@ export function trackListed(
     // (a named entry whose test registers without the list's wrapper, so with no record of what it met, met none)
     const metOne = found.length > 0 || (outcome === "fails in a hook" && outside.has(source));
     if (refusals && failing && !wholeFile && held.kind === "refused" && !metOne) {
-      lines += `listed #${issue} refused, met no refusal: ${at}\n`;
-      unrefused.push({ issue, file: recordFile, test: recordTest });
+      lines += unmet({ issue, file: recordFile, test: recordTest, line }, at, failure.timeout);
     }
     if (failing && options.failures) lines += failureLines(issue, at, failure.error, 1, 1, root);
     write(lines);
@@ -482,22 +506,22 @@ export function trackListed(
   });
   return (unfinished = 0) => {
     let lines = "";
-    for (const [source, { issue, kind, file }] of wholeFailing)
-      if (kind === "refused" && !metIn.has(source)) {
-        lines += `listed #${issue} refused, met no refusal: ${file} › (the whole file)\n`;
-        unrefused.push({ issue, file, test: "*" });
-      }
+    for (const [source, { issue, kind, file, line, timeout }] of wholeFailing)
+      if (kind === "refused" && !metIn.has(source))
+        lines += unmet({ issue, file, test: "*", line }, `${file} › (the whole file)`, timeout);
     if (unrefused.length > 0) {
       lines += `listed check: ${unrefused.length} entries held as refused met no refusal\n`;
       process.exitCode = 1;
     }
+    if (timedOut.length > 0)
+      lines += `listed check: ${timedOut.length} entries held as refused ended by a timeout before any refusal\n`;
     if (options.record !== null)
       writeFileSync(
         options.record,
         `${JSON.stringify({
           complete: !unattributed && unfinished === 0,
           outcomes: recorded,
-          ...(refusals ? { refusals: rows, unrefused } : {}),
+          ...(refusals ? { refusals: rows, unrefused, timedOut } : {}),
         })}\n`,
       );
     if (since !== null) {
