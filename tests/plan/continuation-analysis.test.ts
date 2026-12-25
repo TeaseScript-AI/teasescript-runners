@@ -8,7 +8,6 @@ import { regionSlots, temporaryKind } from "../../src/plan/slot-order.js";
 import { closing, says, stack, waited } from "../compiler-javascript/played.js";
 import { wrongRow } from "../compiler-javascript/waiting/played-rows.js";
 import { generatedBuild, playStops, type StopFrame } from "./generated-stops.js";
-import { CHILD_BOUND_MS } from "../helpers/child-bound.js";
 import { skipping } from "../helpers/core-refusals.js";
 
 const test = skipping(baseTest, import.meta.url);
@@ -239,7 +238,7 @@ test("a wide list in a prepared reference is analysed without exhausting the nat
   const child = spawnSync(
     process.execPath,
     ["--stack-size=256", "--input-type=module", "-e", script],
-    { encoding: "utf8", timeout: CHILD_BOUND_MS },
+    { encoding: "utf8", timeout: 60_000 },
   );
   assert.equal(child.status, 0, child.stderr || String(child.error));
 });
