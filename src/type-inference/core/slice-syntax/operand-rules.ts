@@ -115,6 +115,11 @@ export interface OperandRule {
    * proves `null` is the operand's error (`operand-errors.ts`'s `knownNull`).
    */
   readonly opensEmpty?: true;
+  /**
+   * A prefill where a wrong value of a kind it takes passes without a word: a blank text opens the field empty, where
+   * V30 §20 makes a known one an error. At every other prefill the run stops at a value the input does not take.
+   */
+  readonly silentBlank?: true;
   /** Today's compile errors for a value the route does not admit. */
   readonly today: readonly string[];
   /** Where the runtime handles a value the position does not take, whatever the plan says. */
@@ -287,7 +292,7 @@ const prefillRule = (
  * (`emptyLiteralPrefill`).
  */
 const PREFILL_RULES = {
-  text: prefillRule(["string"], "interactionPrefill"),
+  text: { ...prefillRule(["string"], "interactionPrefill"), silentBlank: true },
   number: prefillRule(["integer", "number"], "interactionPrefill"),
   integer: prefillRule(["integer"], "interactionPrefill", (operand) => {
     const value = staticNumber(operand);

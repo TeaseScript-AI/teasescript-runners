@@ -77,6 +77,7 @@ import {
   statementPlace,
   unwrap,
 } from "./slice-index.js";
+import { NULL } from "../narrowing/kind-bits.js";
 import type { RunChecked } from "../slice-syntax.js";
 import type { LiftedAdds } from "./insertions.js";
 import type { WrittenValue } from "./argument-values.js";
@@ -980,18 +981,19 @@ function checkedOf(
 }
 
 /**
- * V30 §18 (#1072): each chain of `otherwise` with the first link whose left side is never `null` (`provesNonNull` of
- * the core's answer at that read, through the one read route, `Answers.at`), `null` for none: the one decision the
- * warning that its fallbacks are never used (TSV062) and the ways the plan's checks follow (`publishedWays`) both read,
- * made once. A link's left side is read only while no earlier link proved its own: a chain is decided at its first.
+ * V30 §18 (#1072): each chain of `otherwise` with the first link whose left side is never `null`, whatever call comes
+ * (`Answers.at`, `ofAnyCall`), `null` for none: made once, for the warning at unused fallbacks (TSV062) and for the ways
+ * the plan's checks follow (`publishedWays`). A left side is read only while no earlier link proved its own.
  */
 function fallbackUses(answers: Answers, index: SliceIndex): FallbackUses {
   return otherwiseChains(index.expressions)
     .map((chain) => ({
       chain,
-      first: chain.findIndex((link) =>
-        provesNonNull(answers.at(nodeOf(answers, index, link.left))?.items ?? null),
-      ),
+      first: chain.findIndex(({ left }) => {
+        const node = nodeOf(answers, index, left);
+        const items = answers.at(node)?.items ?? null;
+        return provesNonNull(items) && ((answers.ofAnyCall(node, items ?? []) ?? 0) & NULL) === 0;
+      }),
     }))
     .map(({ chain, first }) => ({ chain, first: first < 0 ? null : first }));
 }

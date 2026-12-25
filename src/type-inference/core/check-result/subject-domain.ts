@@ -3,6 +3,7 @@ import { members, resolved, valueKindOfType, type StaticType } from "../../../st
 import { VALUE_KIND_NAMES, type ValueKind } from "../../../values/value-kinds.js";
 import { keep, textUnits, type WorkLedger } from "../budget.js";
 import type { ItemTag } from "../items.js";
+import { type Allowed, KINDS } from "../narrowing/kind-bits.js";
 
 /*
  * What a tested value can still be (#2660): the parts of its domain a test takes whole or not at all, each open (any
@@ -28,6 +29,11 @@ export function bucketsOfTag(tag: ItemTag): readonly Bucket[] {
   if (tag === "unknown") return ALL;
   if (tag === "empty") return [];
   return tag === "number" ? ["whole", "fraction"] : [bucketOf(tag)];
+}
+
+/** The buckets of a proof's kinds, where `number` stands for the numbers that are not whole. */
+export function bucketsOfKinds(kinds: Allowed): Bucket[] {
+  return KINDS.filter((_, at) => (kinds & (1 << at)) !== 0).map((kind) => bucketOf(kind));
 }
 
 /** The values of each bucket a producer lists, made once per producer and shared by every domain that starts from it. */

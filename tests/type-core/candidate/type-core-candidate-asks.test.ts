@@ -581,6 +581,44 @@ test("an askInteger prefill of a number is V30's TSV039 error", () => {
   }
 });
 
+test("a prefill whose own test leaves it none of today's values plans where that test proves its kind and the run stops at a wrong value (#8144)", () => {
+  const codes = (test: string, ask: string, start = "null"): string[] =>
+    compileProject([
+      {
+        path: "main.tease",
+        source: `function f(x = ${start}) {\n  if ${test} {\n    let r = ${ask}\n  }\n}\nf()\nexit\n`,
+      },
+    ]).diagnostics.map(({ code }) => code);
+  for (const [kind, ask] of [
+    ["integer", "askInteger(prefill: x)"],
+    ["number", "askNumber(prefill: x)"],
+    ["date", "askDate(prefill: x)"],
+    ["string", 'askForm("q", fields: { a: { type: "text", value: x } })'],
+  ] as const)
+    assert.deepEqual(codes(`x is ${kind}`, ask), [], ask);
+  // (a blank text opens the field empty without a word, where V30 §20 makes a known one an error; no test proves the
+  // others a whole number, which a half need not be)
+  for (const [test, ask] of [
+    ["x is string", "askText(prefill: x)"],
+    ["x is number", "askInteger(prefill: x)"],
+    ["x is integer", "askInteger(prefill: x / 2)"],
+  ] as const)
+    assert.deepEqual(codes(test, ask), ["TSC014"], `${test}: ${ask}`);
+  assert.deepEqual(codes("x is integer?", "askInteger(prefill: x)", '"a"'), ["TSC014"]);
+});
+
+test("a value the analysis loses on its way to a tested prefill stops the run as the input opens, with no warning yet (#8089)", () => {
+  const { diagnostics, plan } = compileProject([
+    {
+      path: "main.tease",
+      source:
+        "function f(x) {\n  if x is integer {\n    say askInteger(prefill: x)\n  }\n  exit\n}\nf(100000000000000000000)\nexit\n",
+    },
+  ]);
+  assert.deepEqual(diagnostics, []);
+  assert.match(answered(plan!, null), /^failed TSR052@/u);
+});
+
 // V30 §20: a prefill "known at compile time to be `null`" is an error, and one that may be `null` is ordinary.
 test("a prefill that is null on every way to the ask is V30's TSV039 error; one that may be null has no message", () => {
   for (const [ask, type, value] of [

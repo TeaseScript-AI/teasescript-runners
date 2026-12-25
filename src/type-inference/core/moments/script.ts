@@ -101,6 +101,8 @@ export class Script {
   kept: Names = null;
   /** The variables of a call or of an entry into a file. */
   own: Names = null;
+  /** The script's own variables outside functions that a function's code names or changes. */
+  outer: Names = null;
 
   public constructor(
     readonly program: CoreProgram,
@@ -309,7 +311,7 @@ export class Script {
     for (const node of flow.nodes) {
       const test = flow.testAt(node);
       if (test === null || !node.mayRun) continue;
-      const type = test.kind === "null" ? ofNull : this.#asked(test.node.type);
+      const type = test.kind === "null" ? ofNull : this.asked(test.node.type);
       this.#test(node, node, test.tested, type, test.negated);
     }
     for (const { condition, file, cases, branches } of flow.switchUses) {
@@ -321,13 +323,14 @@ export class Script {
             branches[at]!,
             from,
             program.identity.sourceOf(condition),
-            this.#asked(typeTest.type),
+            this.asked(typeTest.type),
             typeTest.negated,
           );
     }
   }
 
-  #asked(type: TypeAnnotation): Value {
+  /** The value of a type that a test names. */
+  public asked(type: TypeAnnotation): Value {
     return typeValue(this.values, typeTerm(type));
   }
 
@@ -422,6 +425,7 @@ export class Script {
     const writes = new Map<Callable, PlaceId[]>();
     const stopping = new Set<Callable>();
     const blockNames = new Set<PlaceId>();
+    const outer = new Set<PlaceId>();
     for (const node of flow.nodes) {
       const named: PlaceId[] = [];
       for (const value of this.valuesAt(node)) {
@@ -438,6 +442,10 @@ export class Script {
       for (const place of [...named, ...changed]) {
         if (own !== null) append(names, own, place);
         if (inBlock) blockNames.add(place);
+        const kind = program.place(place).kind.kind;
+        const declaring = definitions.declaringCallable(place);
+        const outside = kind === "binding" && declaring?.kind !== "function";
+        if (own?.kind === "function" && outside && !program.isHost(place)) outer.add(place);
       }
       for (const place of changed) {
         const local = own?.kind === "function" && definitions.declaringCallable(place) === own;
@@ -457,6 +465,7 @@ export class Script {
     this.blockNames = all(blockNames);
     this.kept = all([...kept.values()].flat());
     this.own = all([...declared.values()].flat());
+    this.outer = all(outer);
     for (const callable of flow.callables) {
       this.#reach.set(callable, {
         names: all(names.get(callable)),

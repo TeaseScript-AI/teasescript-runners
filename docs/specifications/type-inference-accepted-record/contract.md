@@ -2283,6 +2283,45 @@ its read still holds a `null` (#6833), where a block or a function reads it, and
 type has a `?`, though its body returns `x otherwise 7` (V30 §17). When an edit is safe to name is #8615. When #6774
 judges the ends of every range, it takes over that half of this rule.
 
+### r4-573
+
+**A function's own code is judged for every call that may come, however many calls there are.**
+
+**Rule.** The published ways, and the word that a fallback is never used, read a value as the analysis answers it for
+today's calls, with every kind added that only another call can bring: what the one table (ADR 0033) holds when each
+function is entered as any call may enter it, and does not hold for today's calls. There a parameter without a written
+type may be anything, one with a type whatever that type leaves open, and an outer variable whatever it ever holds. The
+table takes no kind from an analysis that knows the value; where the analysis does not know it, the table alone answers.
+A call that passes what it passes today brings nothing new: the analysis answers for its result and for what it stores.
+
+**Reason.** ADR 0021 rule 1.11 counts "code behind a parameter that every call passes as `false`" as code that may run.
+With one call the analysis reads a parameter as exactly what that call passes, so an option that no call used yet was
+called code that never runs, with the advice to remove it, and a second call ended the warning. In the same way one call
+hid that a function with a written result can end without a value (V30 §17).
+
+**Source.** #8235 (design 182073, decision 182088; decision 158320 on #8144, point 2, for no warning at the test
+itself), 2026-12-25.
+
+**Bounded by:** a value the script itself fixes still rules out a way (#5006, #5711), also one that a call with fixed
+arguments gives back or stores; an outer variable read through such a call of a function that has a parameter (#2768).
+
+### r4-574
+
+**A prefill whose own test leaves it none of today's values is taken where that test proves its kind and the run stops
+at a wrong value.**
+
+**Rule.** Where no value of today's calls or stores is left at a prefill, the tests that hold there decide: it is taken
+where they leave it a kind the input takes and no other, `null` neither. The prefill of `askText` and `importText` stays
+refused: a blank text opens the field empty without a word, where V30 §20 makes a known one an error.
+
+**Reason.** The values a script has today say nothing about whether such a prefill fits; only its test does. At the
+other fourteen positions the run checks the value as the input opens (`TSR052`).
+
+**Source.** #8144 (prototype 163564, ruling 163681; three builds that asked the values, #8268, closed unlanded),
+2026-12-25.
+
+**Bounded by:** a value the test itself fixes and the input does not take, as `x == 50` at `max: 10`, is no error yet
+(#7439); a wrong value the analysis loses stops the run with no warning (#8089); a computed prefill stays refused (#8301).
 ### r4-575
 
 **A start the analysis knows is `null` is an error where the input opens empty; one that may be `null` has no message.**
