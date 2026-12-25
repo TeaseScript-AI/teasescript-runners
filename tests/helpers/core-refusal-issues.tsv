@@ -39,6 +39,7 @@ after	an argument that its built-in checks	2720	a known argument or kind V30 cal
 after	this call expression	5767	a call of linearRegression with a y: or x: whose text the compiler does not know
 after	an operand its instruction does not take	2720	a kind the script's own code brings, where V30 gives a compile error
 after	an operand its instruction does not take	6584	a sum or difference of an unknown value and a duration, where only a duration fits
+after	an operand its instruction does not take	6581	an askForm text field's start value null
 after	an operand its instruction does not take	6582	an askChoice button's background
 after	an operand its instruction does not take	6583	an askChoice option from a call or a parameter
 after	this add to a value no name holds	3706
@@ -69,7 +70,7 @@ diagnostic	TSV020	6431	min or max of one value the compiler sees is no list, or 
 diagnostic	TSV049	6416	a code the registry gives the type checker, which does not report it (it answers TSV078)
 diagnostic	TSV036	6848	a cue's position the compiler knows, which plans and stops when the script runs
 diagnostic	TSV038	6847	a key the compiler sees is no text behind a sign, which plans and stops with TSR054
-diagnostic	TSV039	3810	a computed askInteger prefill V30 calls wrong: a number
+diagnostic	TSV039	3810	a computed askInteger prefill V30 calls wrong: a number, or a value known to be null
 diagnostic	TSV041	2768	a value a call's own answer types (V30 §11), which warns or passes where V30 gives its error
 diagnostic	TSV041	6398	one outside value warned twice at the place it is stored into
 diagnostic	TSV041	8512	a loaded list warned of again at a later join or read, after the load's check has stopped a wrong one
@@ -111,6 +112,7 @@ diagnostic	TSV043	6656	a store of a property no object at its place has, through
 diagnostic	TSV043	6657	askForm's time-limit operands V30 calls wrong, which compile with no diagnostic
 diagnostic	TSV043	6669	a test whose answer differs from V30's, still to be read against it (once under #5699)
 diagnostic	TSV043	7932	a read of a speaker's field that no way gives, after a call of a file, which warns where V30 gives the error
+diagnostic	TSV043	8381	a storage key without quotes, where the type checker speaks first and does not say that a key needs them
 diagnostic	TSV044	6704	a mixed list or set literal: one error per misfitting element, each naming another union
 diagnostic	TSV045	7126	a list index the compiler can see is negative, which compiles and stops when the script runs
 diagnostic	TSV046	5711	a test whose answer differs in this code

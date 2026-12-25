@@ -2,10 +2,8 @@ import type { Expression, Statement } from "../../../ast.js";
 import type { SpeakerFlowInput, SpeakerFlowRead, SpeakerFlowStore } from "../../../speaker-flow.js";
 import type { SourceSpan } from "../../../source.js";
 import { fieldSources, SPEAKER_FIELD_DOMAINS } from "../../../speaker-terms.js";
-import { storageKeyReads } from "../../../storage-key-reads.js";
 import { placeKey } from "../../../way-facts.js";
 import type { Answers } from "../answers.js";
-import { givenFields, type GivesField } from "./given-fields.js";
 import { flowNodeAt, type SliceIndex } from "./slice-index.js";
 
 /**
@@ -24,10 +22,7 @@ export function mayBeSpeaker(answers: Answers, index: SliceIndex, receiver: Expr
  * own field through a speaker's name; each store with the speakers it names, and each store into a property through any
  * other receiver that may be a speaker; and each `speaker` that is a message's default speaker.
  */
-export function speakerFlowInput(
-  answers: Answers,
-  index: SliceIndex,
-): { readonly input: SpeakerFlowInput; readonly gives: GivesField } {
+export function speakerFlowInput(answers: Answers, index: SliceIndex): SpeakerFlowInput {
   const program = answers.program();
   const named = new Set<Statement>();
   const stores = new Map<string, SpeakerFlowStore>();
@@ -66,7 +61,6 @@ export function speakerFlowInput(
           name: c.property,
           field,
           sources,
-          unquotedKey: false,
           span: read.property.span,
           access: field && c.reached !== undefined ? read.span : null,
         });
@@ -86,14 +80,5 @@ export function speakerFlowInput(
         name: statement.target.property.name,
       });
   }
-  const gives = givenFields(index, stores.values());
-  for (const list of [index.statements, index.loads])
-    for (const node of list)
-      for (const { span } of storageKeyReads(node)) {
-        const place = placeKey(index.fileOf(node), span);
-        const read = reads.get(place);
-        if (read !== undefined && !gives(read.speakers, read.name))
-          reads.set(place, { ...read, unquotedKey: true });
-      }
-  return { input: { reads, stores, defaults }, gives };
+  return { reads, stores, defaults };
 }

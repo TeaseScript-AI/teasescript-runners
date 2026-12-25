@@ -9,11 +9,7 @@ import { dictMethod } from "../../../dict-operations.js";
 import { handleMemberMessage } from "../../../handle-members.js";
 import { listMethod } from "../../../list-methods.js";
 import { JOIN_FIX } from "../../../shown-text-rules.js";
-import {
-  alternatives,
-  speakerStartValue,
-  UNQUOTED_STORAGE_KEY_FIX,
-} from "../../../object-properties.js";
+import { alternatives, speakerStartValue } from "../../../object-properties.js";
 import { PERSON_FIELDS, PLAYER, SPEAKER_FIELD_DOMAINS } from "../../../speaker-terms.js";
 import { isTemporalKind } from "../../../temporal-builtins.js";
 import { hasIdentity, VALUE_KIND_NAMES, VALUE_KINDS } from "../../../values/value-kinds.js";
@@ -1174,8 +1170,7 @@ function changesKept(
 
 /**
  * A member warning's fix: a type test for a receiver of another kind beside kinds that have the member, the member's
- * own fix where none has it; for a speaker's property the current checker's: assign it, or copy the player profile, or
- * put quotes around a storage key.
+ * own fix where none has it; for a speaker's property the current checker's: assign it, or copy the player profile.
  */
 function memberWarningFix(
   rule: Extract<DiagnosticRule, { rule: "member" }>,
@@ -1199,12 +1194,6 @@ function memberWarningFix(
       // (no property named: a speaker has those its script gives it)
       return "A speaker has no methods. Use one of its properties instead.";
     if (rule.use !== "read") return "";
-    // (all that the receiver may be, not `fits`, which leaves out a value of unknown type that may have the property)
-    if (
-      detail.receiver?.kinds.every((kind) => kind === "speaker") === true &&
-      source.unquotedKey(site, [rule.receiver], name)
-    )
-      return UNQUOTED_STORAGE_KEY_FIX;
     // (the value to assign is the author's own: no placeholder, #1268; the copy on a line of its own, where the player
     // and the player profile are always there)
     const copy =

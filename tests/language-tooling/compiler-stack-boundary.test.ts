@@ -31,28 +31,6 @@ test("large flat chains complete full compilation with source provenance", () =>
   );
 });
 
-test("a value kept through thousands of sibling conditions is known without a native frame per condition", () => {
-  const conditions = (store: string) =>
-    Array.from({ length: 3_200 }, (_, item) => `if itemId == ${item} { ${store} }`).join("\n");
-  const codes = (source: string) =>
-    compileSource(source, { globals: ["itemId", "w", "u", "x"] }).diagnostics.map(
-      ({ code, severity }) => `${severity} ${code}`,
-    );
-  // A start that is null on every way (V30 §20), and a selector whose every store writes the same key.
-  assert.deepEqual(
-    codes(
-      `let v: string? = null\n${conditions("v = null")}\nlet r = askText("q", prefill: v)\nexit`,
-    ),
-    ["error TSV039"],
-  );
-  assert.deepEqual(
-    codes(
-      `let a = w\nif a.p is string {\nlet b = [a, u]\nlet k = 0\n${conditions("k = 0")}\nlet c = b[k].p\nc = x\nsay c\n}\nexit`,
-    ),
-    ["warning TSV043", "warning TSV043", "warning TSV041"],
-  );
-});
-
 test("flat, parenthesis, collection, object, and block compilation remain iterative with a constrained host stack, a collection past the value depth refused with TSC012", () => {
   const source = `${flatChain(1_024)}\nexit`;
   const nestedSource = `let value = ${"(".repeat(1_024)}1${")".repeat(1_024)}\nexit`;

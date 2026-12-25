@@ -7,7 +7,7 @@ import {
   type Definition,
 } from "../../../src/type-inference/core/definitions.js";
 import { ExactPath } from "../../../src/type-inference/core/exact-path.js";
-import type { FlowNode, NamingNode } from "../../../src/type-inference/core/flow-graph.js";
+import type { FlowNode } from "../../../src/type-inference/core/flow-graph.js";
 import { GuardIndex } from "../../../src/type-inference/core/indexes/guards.js";
 import { operandsOf } from "../../../src/type-inference/core/carriers.js";
 import { NestingIndex } from "../../../src/type-inference/core/indexes/nesting.js";
@@ -115,8 +115,7 @@ export function narrowingAt(
   pass: CorePass,
   node: FlowNode,
 ): { readonly g: Narrowing; readonly fails: ContextWord | null } | null {
-  // EVIDENCE: invariant: the callers give a read's own node, found by its expression.
-  const g = pass.guards.narrowing.nearestAt(node as NamingNode);
+  const g = pass.guards.narrowing.nearestAt(node);
   if (g === null) return null;
   const kinds = filteredKinds(pass, g);
   const { events } = pass.guards.narrowings(pass);

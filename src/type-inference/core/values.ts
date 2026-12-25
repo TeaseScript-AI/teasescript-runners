@@ -87,7 +87,7 @@ import {
   withoutEmpty,
   withWriter,
 } from "./exact-path.js";
-import type { FlowNode, NamingNode } from "./flow-graph.js";
+import type { FlowNode } from "./flow-graph.js";
 import { marked } from "./indexes/guards.js";
 import {
   declaredResult,
@@ -537,9 +537,13 @@ export class Values {
   }
 
   /**
-   * The nearest narrowing a read of a stable path takes by its name, `null` for none, once per read. A selection at any
-   * step (`xs.first`, `rows.first.last`) reads its element's, which proves its kinds, never its emptiness (#1073), each
-   * selected owner's own selection beside it (`#narrowedChain`); an iteration, a length or a member step has none.
+   * The narrowing a read takes, `null` for none. A read of a stable path at its own path (a binding's occurrence, or a
+   * chain of its properties and indexes), stored or read by a consumer (#1073), takes the nearest narrowing definition
+   * its node finds. A selection at any step
+   * (`xs.first`, `rows[0].random`, `rs.first.f`, `rows.first.last`) reads its element's (#1073: an element's narrowing
+   * proves its kinds, never its emptiness, which a selection's check asks of the owner), each selected owner's own
+   * selection beside it (`#narrowedChain`); an iteration, a length or a member step answers by itself (a narrowing
+   * proves kinds only). Once per read.
    */
   #narrowingOf(value: PlaceId): NarrowedRead | null {
     const known = this.#narrowings.get(value);
@@ -554,7 +558,7 @@ export class Values {
     // narrowing definition and builds no narrowing index (#1251); else the index's lookup, the stored values and the
     // tested paths)
     if (binding !== null && !guards.testless && guards.narrowing.tests(binding)) {
-      const g = guards.narrowing.nearestAt(program.nameNode(value)!);
+      const g = guards.narrowing.nearestAt(read!);
       if (g !== null) {
         const { steps, root, node } = this.#chainOf(value);
         found = {
@@ -836,7 +840,7 @@ export class Values {
     if (known !== undefined) return known;
     // (a member's name below the read is its receiver's property where the pass's table owns it there, #3979)
     const above = path.length - rest.length;
-    const g = guards.narrowing.nearestAt(program.nameNode(value)!, rest, (index) =>
+    const g = guards.narrowing.nearestAt(read, rest, (index) =>
       program.ownsAt(binding, path, above + index),
     );
     const found: NarrowedRead | null =
@@ -848,13 +852,14 @@ export class Values {
   }
 
   /**
-   * #4440: the node naming a place (`nameNode`) whose binding a test names, or one a whole store copies a tested
-   * binding into (#4545, `#copyTargets`), the proof query's read (`provedAllowed`, `provedThrough`), else `null`: asked
-   * before the solver's demand, so a read that gate refuses costs no demand.
+   * #4440: the read node of a place whose binding a test names, or one a whole store copies a tested binding into
+   * (#4545, `#copyTargets`), the proof query's read (`provedAllowed`, `provedThrough`), else `null`: asked before the
+   * solver's demand, so a read that gate refuses costs no demand.
    */
-  public provedRead(value: PlaceId): NamingNode | null {
+  public provedRead(value: PlaceId): FlowNode | null {
     const { program, guards } = this.pass;
-    const read = program.nameNode(value);
+    const outer = program.projOf.get(value);
+    const read = outer === undefined ? (program.occNode.get(value) ?? null) : outer.node;
     if (read === null || read.span === null || guards.testless) return null;
     const binding = this.#stableBinding(value);
     return binding === null ||

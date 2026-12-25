@@ -31,18 +31,15 @@ export interface StorageKey {
 /** The literal storage keys of a program, each with its loads. */
 export type StorageKeyIndex = ReadonlyMap<string, StorageKey>;
 
-/** Each analysed program's index, by its flow graph's nodes, which its answers keep (`Answers.graph`). */
-const INDEXES = retainedModule<AnalysisFlow["nodes"], StorageKeyIndex>(
-  "key-index.INDEXES",
-  "weakMap",
-);
+/** Each analysed program's index, by its flow graph, which its answers keep (`Answers.graph`). */
+const INDEXES = retainedModule<AnalysisFlow, StorageKeyIndex>("key-index.INDEXES", "weakMap");
 
 /**
  * The program's literal storage keys, made once per program with a unit charged for each load indexed; the consumers'
  * first stage makes it (`operations`), before a load's default is checked against its key's declaration.
  */
 export function storageKeyIndex(program: AnalysisInput): StorageKeyIndex {
-  const made = INDEXES().get(program.flow.nodes);
+  const made = INDEXES().get(program.flow);
   if (made !== undefined) return made;
   const loads = new Map<string, KeyLoad[]>();
   for (const constraint of program.constraints) {
@@ -61,13 +58,13 @@ export function storageKeyIndex(program: AnalysisInput): StorageKeyIndex {
       declaration: list.find((load) => load.constraint.receiver !== null) ?? null,
     });
   }
-  INDEXES().set(program.flow.nodes, index);
+  INDEXES().set(program.flow, index);
   return index;
 }
 
 /** The index the analysis of the program of `graph` made (`storageKeyIndex`). */
 export function analysedKeyIndex(graph: FlowGraph): StorageKeyIndex {
-  const index = INDEXES().get(graph.nodes);
+  const index = INDEXES().get(graph);
   if (index === undefined) throw new Error("The analysis made no index of its storage keys.");
   return index;
 }

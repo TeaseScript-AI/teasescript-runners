@@ -16,13 +16,12 @@ import { builtinCallProblems } from "../../../builtin-call-checks.js";
 import { CONVERSIONS, isConversion } from "../../../conversions.js";
 import { noPacingMessage } from "../../../delay-rules.js";
 import { handleMethod, isHandleKind, kindsWithMethod } from "../../../handle-members.js";
-import { nullStartMessage, prefillProblem } from "../../../prefill-rules.js";
+import { prefillProblem } from "../../../prefill-rules.js";
 import { listInTextMessage, unshownInTextMessage } from "../../../shown-text-rules.js";
 import {
   isKnown,
   members,
   nonNullType,
-  NULL_TYPE,
   resolved,
   type StaticType,
   union,
@@ -30,26 +29,18 @@ import {
   valueKindOfType,
 } from "../../../static-types.js";
 import { describeKind, describeValue } from "../../../static-types/type-names.js";
-import { scalarKey } from "../../../switch-cases.js";
 import { textOperandMessage } from "../../../text-operand-rules.js";
 import type { SourceSite } from "../../graph.js";
 import type { ValueKind } from "../../../values/value-kinds.js";
 import type { Answers } from "../answers.js";
 import type { Item, ItemTag } from "../items.js";
-import { tagBits } from "../narrowing/kind-bits.js";
 import { typeOfKinds } from "../contract-descriptors.js";
 import { argumentValueProblems, type WrittenValue } from "./argument-values.js";
 import { conversionDefaulted, conversionOperand } from "./conversion-operands.js";
 import type { CoreCode } from "../result.js";
 import { methodCategory } from "../method-categories.js";
 import { SHOWS } from "../slice-builtins.js";
-import {
-  operandRules,
-  positionsOf,
-  startedFields,
-  submitsByItself,
-  type OperandRule,
-} from "../slice-syntax/operand-rules.js";
+import { operandRules, positionsOf, type OperandRule } from "../slice-syntax/operand-rules.js";
 import { diagnosticSites } from "./diagnostic-sites.js";
 import { operandNodes } from "./operand-nodes.js";
 import { nodeOf, type SliceIndex, unwrap } from "./slice-index.js";
@@ -68,10 +59,7 @@ interface OperandError {
   readonly site: SourceSite;
 }
 
-/**
- * The asks' positions that give an error for a kind they do not take: `askBooleans`' and `askForm`'s rules and these
- * prefills. A start known to be `null` gives one at each position it leaves empty (`knownNull`).
- */
+/** The asks' positions that give an error: each prefill the table holds, and `askBooleans`' and `askForm`'s rules. */
 const ASK_POSITIONS: ReadonlySet<string> = new Set([
   "askText.prefill",
   "askNumber.prefill",
@@ -109,7 +97,6 @@ export function operandErrors(
   for (const node of operandNodes(index)) {
     const rules = operandRules(node.kind);
     if (rules === undefined) continue;
-    let fields: ReadonlyMap<Expression, string> | null = null;
     for (const [position, operand] of positionsOf(node)) {
       const rule = rules[position];
       if (rule === undefined) continue;
@@ -131,8 +118,7 @@ export function operandErrors(
         node.kind !== "importTextExpression"
       )
         continue;
-      const empty = rule.opensEmpty === true && knownNull(answers, index, operand);
-      if (node.kind === "interactionExpression" && !empty && !ASK_POSITIONS.has(position)) continue;
+      if (node.kind === "interactionExpression" && !ASK_POSITIONS.has(position)) continue;
       if (node.kind === "importTextExpression" && position !== "prefill") continue;
       if (
         node.kind === "callExpression" &&
@@ -143,15 +129,6 @@ export function operandErrors(
       if (node.kind === "tagQueryExpression" && position !== "list") continue;
       // (one problem, one diagnostic: an operand the analysis has an error starting in keeps its refusal)
       if (sites.erredStartingWithin(index.site(operand))) continue;
-      if (
-        empty &&
-        (node.kind === "interactionExpression" || node.kind === "importTextExpression")
-      ) {
-        if (node.kind === "interactionExpression") fields ??= startedFields(node);
-        const problem = nullStart(node, operand, fields?.get(operand) ?? null);
-        if (problem !== null) errors.set(operand, [{ ...problem, site: index.site(operand) }]);
-        continue;
-      }
       const label = labelTextError(answers, index, position, operand);
       if (label !== null) {
         errors.set(operand, [label]);
@@ -260,46 +237,6 @@ function definite(items: readonly Item[]): readonly Item[] | null {
     )
     ? null
     : present;
-}
-
-/**
- * Whether an operand is `null` in every run that reaches it (V30 §20's "known at compile time to be `null`"): by its
- * kinds, not one a call brings, as `definite` leaves it out; by the literal each way there stores; or by a type test
- * that leaves only the `null` of a written type, which its stores check.
- */
-function knownNull(answers: Answers, index: SliceIndex, operand: Expression): boolean {
-  const node = nodeOf(answers, index, operand);
-  const answer = answers.at(node);
-  const items = answer?.items ?? [];
-  if (
-    items.length > 0 &&
-    items.every(
-      (item) => item.tag === "null" && item.called !== true && item.untypedParameter !== true,
-    )
-  )
-    return true;
-  const read = answer?.place ?? null;
-  if (read === null || items.length === 0) return false;
-  if (answers.heldLiteral(node) === scalarKey(null).key) return true;
-  const { admitted } = answers.place(read.id, read.path);
-  const allowed = answers.provedAllowed(node);
-  return (
-    admitted.by === "written" &&
-    allowed !== null &&
-    admitted.kinds.every((kind) => (kind === "null") === ((tagBits(kind) & allowed) !== 0))
-  );
-}
-
-/** The error of a start known to be `null`: `field`'s, or a prefill's in its ask's or the import's words. */
-function nullStart(
-  node: InteractionExpression | ImportTextExpression,
-  operand: Expression,
-  field: string | null,
-): { readonly code: CoreCode; readonly message: string } | null {
-  if (field !== null)
-    return { code: "TSV039", message: nullStartMessage(field, operand, submitsByItself(node)) };
-  const kind = node.kind === "interactionExpression" ? node.interactionKind : "import";
-  return kind === "choice" ? null : prefillProblem(kind, operand, NULL_TYPE, () => "");
 }
 
 /**

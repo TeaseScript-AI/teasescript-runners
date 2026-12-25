@@ -128,19 +128,6 @@ export function prefillProblem(
     : error(`The prefill of ${asking} must be text${holds}.${fix}`);
 }
 
-/**
- * The sentence for the start of a form field, `field` as messages name it, known to be `null` but not written so;
- * `submits`: its form submits by itself, so an empty field would stop the script.
- */
-export function nullStartMessage(field: string, start: Expression, submits: boolean): string {
-  const value = start.kind === "identifier" ? `from '${start.name}', which holds null` : "as null";
-  return `${field} cannot start ${value}. ${
-    submits
-      ? `Give the field a start value, because onTimeout: "submit" needs one in every field.`
-      : "Remove 'value:' to start with an empty field."
-  }`;
-}
-
 /** The sentence for a text prefill known to be blank, but a literal one, which warns (`emptyLiteralPrefill`). */
 export function blankPrefillMessage(asking: "askText" | "importText"): string {
   return `The prefill of ${asking} must contain a non-whitespace character.${EMPTY_FIELD_FIX}`;

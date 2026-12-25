@@ -1,21 +1,23 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { compileSource } from "../../../src/compiler.js";
 import type { TypeCheckResult } from "../../../src/type-inference/backend.js";
+import { analyseCore } from "../../../src/type-inference/core/answers.js";
 import { CandidateOutsideSlice, CORE_BACKEND } from "../../../src/type-inference/core/backend.js";
+import { checkedResult } from "../../../src/type-inference/core/check-result/check-result.js";
+import { coreRecord } from "../../../src/type-inference/core/result.js";
 import { analyzeTypes } from "../../../src/type-inference/index.js";
 import { toMonacoMarkers } from "../../../src/editor/monaco-mapping.js";
 import { coreRequest } from "../../helpers/type-core-analysis.js";
-import { NOT_WHOLE } from "../../helpers/type-core-route.js";
 import { REFUSED_SENTENCE, refusedExpression } from "../../helpers/type-core/refused-marker.js";
 import { inMode, MODES } from "../../helpers/type-core-oracles.js";
 import {
-  OPTIONS,
   candidate,
   sited,
   inBothOrders,
+  inBothOrdersAs,
   runWith,
+  checksOf,
 } from "../../helpers/type-core/type-core-candidate-setup.js";
 
 // The coarse core on its route: source, compile, plan, runtime.
@@ -77,27 +79,64 @@ test("the candidate's side outputs follow the flow graph's literal facts and the
   assert.deepEqual(sited(candidate('say "[color=bad]x[/color]"\nexit\n')), ["error TSC008@4"]);
 });
 
-test("static errors keep their spans beside a checked host store (#1072)", () => {
+/**
+ * #1072: a check that owes the runtime nothing is a diagnostic of its own kind,
+ * published in the core's record with its site alone and no obligation, its sentence composed from its rule, and read
+ * alike by the record and the compiler: the record's every diagnostic is the compiler's, at the same span and severity,
+ * with the sentence `coreMessage` gives it; a warning with a runtime check beside it keeps its obligation and its check.
+ */
+test("a check that owes the runtime nothing is published in the record and by the compiler alike, with no obligation (decision 3 on #1072)", () => {
   const source =
     'let n = toInteger("-2", default: 0)\nlet m: number = hostValue\nrepeat n {}\nsay toNumber("1,5")\nexit\n';
-  const { diagnostics, plan } = inBothOrders(() => compileSource(source, OPTIONS));
-  assert.equal(plan, null);
-  const compiled = diagnostics.map(({ severity, code, span }) => [
-    severity,
-    code,
-    span.start.offset,
-    span.end.offset,
-  ]);
+  const request = coreRequest([{ path: "main.tease", source }], ["hostValue"]);
+  assert.ok(request !== null);
+  const { record, compiled } = inBothOrdersAs(
+    () => ({
+      record: coreRecord(checkedResult(analyseCore(request), request), ["main.tease"]),
+      compiled: candidate(source),
+    }),
+    ({ record, compiled }) => ({
+      record,
+      compiled: compiled.diagnostics.map((d) => [
+        d.severity,
+        d.code,
+        d.span.start.offset,
+        d.span.end.offset,
+      ]),
+    }),
+  )[1];
   const at = (text: string, from = 0): readonly [number, number] => {
     const start = source.indexOf(text, from);
     return [start, start + text.length];
   };
+  assert.equal(record.outcome, "compile-error");
+  assert.deepEqual(
+    record.diagnostics.map((d) => [d.class, d.kind, d.site.offset, d.site.end, "obligation" in d]),
+    [
+      // (the analysis's own diagnostics first, then the checks that owe nothing, each in its source order)
+      ["warning-runtime-check", "written-target", ...at("hostValue"), true],
+      ["compile-error", "static", ...at("n", source.indexOf("repeat")), false],
+      ["compile-error", "static", ...at('"1,5"'), false],
+    ],
+  );
+  assert.deepEqual(
+    record.runtimeChecks.map((check) => [
+      check.kind,
+      check.target,
+      check.boundary === true,
+      check.site.offset,
+    ]),
+    [
+      ["copy-type", "m", false, source.indexOf("hostValue")],
+      ["copy-type", "m", true, source.indexOf("hostValue")],
+    ],
+  );
   assert.deepEqual(compiled, [
     ["warning", "TSV041", ...at("hostValue")],
     ["error", "TSV011", ...at("n", source.indexOf("repeat"))],
     ["error", "TSV043", ...at('"1,5"')],
   ]);
-  const messages = diagnostics.map((d) => d.message);
+  const messages = candidate(source).diagnostics.map((d) => d.message);
   assert.equal(
     messages[1],
     "A repeat count must be a whole number (integer) of at least 0, but this is -2. Check that it is at least 0 first.",
@@ -106,28 +145,36 @@ test("static errors keep their spans beside a checked host store (#1072)", () =>
     messages[2]!,
     /^toNumber\(\.\.\.\) cannot convert text \(string\) "1,5" to a number/,
   );
-  const valid = source.replace('"-2"', '"2"').replace('"1,5"', '"1.5"');
-  const twin = compileSource(valid, OPTIONS);
-  assert.ok(twin.plan);
-  assert.deepEqual(runWith(twin.plan, 2.5), { status: "halted", failure: null, says: ["1.5"] });
-  const host = valid.indexOf("hostValue");
-  for (const bad of NOT_WHOLE.filter((value) => value !== 2.5))
-    assert.deepEqual(runWith(twin.plan, bad), {
-      status: "failed",
-      failure: `TSR058@${host}:${host + "hostValue".length}`,
-      says: [],
-    });
 });
 
-test("an empty range warns and skips the body while a later host store still checks its value (#1072)", () => {
+/**
+ * The seam's ordinary warning (decision 3 on #1072): a check that owes the runtime nothing but warns, here V30 §6's
+ * written range that holds no number, is a warning in the record and the compiler alike, the outcome `warning` alone and
+ * a runtime check's warning beside it the worse; it owes no check, so the plan's checks are the other warning's, and the
+ * editor marks it a warning as any other.
+ */
+test("an ordinary warning owes no check: its record, its compile, its plan and its editor marker (decision 3 on #1072)", () => {
   const alone = "for i in 3..1 {\n  say i\n}\nexit\n";
-  const empty = inBothOrders(() => compileSource(alone, OPTIONS));
-  assert.deepEqual(sited(empty), ["warning TSV046@9"]);
-  assert.equal(empty.diagnostics[0]!.span.end.offset, 13);
-  assert.ok(empty.plan);
-  assert.deepEqual(runWith(empty.plan, "bad"), { status: "halted", says: [], failure: null });
+  const request = coreRequest([{ path: "main.tease", source: alone }]);
+  assert.ok(request !== null);
+  const record = coreRecord(checkedResult(analyseCore(request), request), ["main.tease"]);
+  assert.deepEqual(record, {
+    outcome: "warning",
+    diagnostics: [
+      { class: "warning", kind: "static", site: { file: "main.tease", offset: 9, end: 13 } },
+    ],
+    runtimeChecks: [],
+  });
   const beside = `${alone.replace("exit\n", "")}let m: integer = hostValue\nsay "after"\nexit\n`;
-  const compiled = inBothOrders(() => compileSource(beside, OPTIONS));
+  const besideRequest = coreRequest([{ path: "main.tease", source: beside }]);
+  assert.ok(besideRequest !== null);
+  const both = coreRecord(checkedResult(analyseCore(besideRequest), besideRequest), ["main.tease"]);
+  assert.equal(both.outcome, "warning-runtime-check");
+  assert.deepEqual(
+    both.runtimeChecks.map((check) => `${check.kind} ${check.target}`),
+    ["copy-type m", "copy-type m"],
+  );
+  const compiled = inBothOrders(() => candidate(beside));
   assert.deepEqual(sited(compiled), [
     "warning TSV046@9",
     `warning TSV041@${beside.indexOf("hostValue")}`,
@@ -136,15 +183,14 @@ test("an empty range warns and skips the body while a later host store still che
     compiled.diagnostics[0]!.message,
     "This range contains no numbers, so the loop never runs: a range never counts down. Write '1..3' to count up.",
   );
-  assert.ok(compiled.plan);
-  const at = beside.indexOf("hostValue");
-  for (const bad of NOT_WHOLE)
-    assert.deepEqual(runWith(compiled.plan, bad), {
-      status: "failed",
-      says: [],
-      failure: `TSR058@${at}:${at + "hostValue".length}`,
-    });
-  assert.deepEqual(runWith(compiled.plan, 2), { status: "halted", says: ["after"], failure: null });
+  assert.deepEqual(checksOf(compiled.plan!), [
+    `${beside.indexOf("let m")}:${beside.indexOf("\nsay")} integer`,
+  ]);
+  assert.deepEqual(runWith(compiled.plan!, 2), {
+    status: "halted",
+    says: ["after"],
+    failure: null,
+  });
   assert.deepEqual(
     toMonacoMarkers(compiled.diagnostics, { Error: 8, Warning: 4, Info: 2 }).map(
       (marker) => `${marker.code} ${marker.severity}`,

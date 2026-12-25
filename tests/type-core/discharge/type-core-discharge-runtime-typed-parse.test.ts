@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import test from "node:test";
 
-import { compileSource, compileSourceWithBackend } from "../../../src/compiler.js";
+import { compileSourceWithBackend } from "../../../src/compiler.js";
 import type { InstructionPlan, TypeCheckPlan } from "../../../src/plan/model.js";
 import { validateInstructionPlan } from "../../../src/plan/validation.js";
 import type { GeneratedEvent } from "../../../src/runtime/chain/session.js";
@@ -19,7 +19,6 @@ import {
   typeText,
   contentOf,
   candidatePlan,
-  publicPlan,
   summary,
   runWith,
   halted,
@@ -144,33 +143,51 @@ test("a typed parse's known value is the one its run gets: a known bad count is 
   assert.deepEqual(ran(runWith(candidatePlan(repaired), null)).said, ["AFTER"]);
 });
 
-test("parses and loads keep nullable list elements and repair misfitting ones at the call", () => {
-  // a `null` element of the default is one of its values (ADR 0021 2.6), on both lowerings; the load reads its stored
-  // value as the same type
-  for (const call of [
-    "fromJson(hostValue, default: [null, 1])",
-    "fromJson(hostValue, default: [null, 1], files: false)",
-    'load("k", default: [null, 1])',
-  ]) {
-    const source = `let out = ${call}\nsay out[0]\nsay "AFTER"\nexit\n`;
-    const plan = publicPlan(source);
-    const warning = `${call.startsWith("load") ? "TSW016" : "TSW020"}@${at(source, call)}`;
-    for (const [first, said, repaired] of [
-      [null, "null", false],
-      [3, "3", false],
-      ["bad", "null", true],
-    ] as const)
-      assert.deepEqual(
-        ran(runWith(plan, JSON.stringify([first, 2]), [{ key: "k", value: stored([first, 2]) }])),
-        halted([said, "AFTER"], repaired ? [warning] : []),
-        `${source} with ${first}`,
-      );
+test("a typed parse's or load's expected type is the core's own answer at the call, which its store's check holds, in three layers, in both orders", () => {
+  // a `null` element of the default is one of its values (ADR 0021 2.6), on both lowerings
+  for (const files of ["", ", files: false"]) {
+    const source = `let out = fromJson(hostValue, default: [null, 1]${files})\nsay out[0]\nsay "AFTER"\nexit\n`;
+    const parse = at(source, `fromJson(hostValue, default: [null, 1]${files})`);
+    assert.ok(
+      decision(source).checks.some((check) => check.endsWith(`boundary @${parse}`)),
+      source,
+    );
+    const plan = candidatePlan(source);
+    assert.deepEqual(checkedStores(plan), ["'out' list<integer|null>"], source);
+    assert.ok(
+      contentOf(plan).some((entry) => entry.endsWith(`@${parse} list<integer|null>`)),
+      JSON.stringify(contentOf(plan)),
+    );
+    assert.deepEqual(
+      ran(runWith(plan, '["bad", 2]')),
+      halted(["null", "AFTER"], [`TSW020@${parse}`]),
+      source,
+    );
+    assert.deepEqual(ran(runWith(plan, "[3, 2]")), halted(["3", "AFTER"]), source);
   }
+  // the load reads its stored value as the same type
+  const load = 'let out = load("k", default: [null, 1])\nsay out[0]\nsay "AFTER"\nexit\n';
+  const loaded = candidatePlan(load);
+  assert.deepEqual(checkedStores(loaded), ["'out' list<integer|null>"]);
+  const list = (...items: SerializableRuntimeValue[]): SerializableRuntimeValue => ({
+    kind: "list",
+    items,
+  });
+  assert.deepEqual(
+    ran(runWith(loaded, null, [{ key: "k", value: list("bad", 2) }])),
+    halted(["null", "AFTER"], [`TSW016@${at(load, 'load("k", default: [null, 1])')}`]),
+  );
+  assert.deepEqual(
+    ran(runWith(loaded, null, [{ key: "k", value: list(3, 2) }])),
+    halted(["3", "AFTER"]),
+  );
   // the records of a list default settle one family: a field's numbers read as numbers
   const records =
     'let out = fromJson(hostValue, default: [{n: 1}, {n: 1.5}], files: false)\nsay out[0].n\nsay "AFTER"\nexit\n';
   const parse = at(records, "fromJson(hostValue, default: [{n: 1}, {n: 1.5}], files: false)");
-  const read = publicPlan(records);
+  const read = candidatePlan(records);
+  assert.deepEqual(checkedStores(read), ["'out' list<{n: number}>"]);
+  assert.deepEqual(contentOf(read), [`expected call@${parse} list<{n: number}>`]);
   assert.deepEqual(ran(runWith(read, '[{"n": 2.5}]')), halted(["2.5", "AFTER"]));
   assert.deepEqual(ran(runWith(read, '[{"n": "x"}]')), halted(["1", "AFTER"], [`TSW020@${parse}`]));
   // a record 128 deep repairs its leaf; 255 deep, its known leaf a level too, stops at the value depth (TSC012)
@@ -179,10 +196,10 @@ test("parses and loads keep nullable list elements and repair misfitting ones at
     `say out${".f".repeat(depth)}\nsay "AFTER"\nexit\n`;
   const followed = deep(128);
   assert.deepEqual(
-    ran(runWith(publicPlan(followed), `${'{"f":'.repeat(128)}"bad"${"}".repeat(128)}`)),
+    ran(runWith(candidatePlan(followed), `${'{"f":'.repeat(128)}"bad"${"}".repeat(128)}`)),
     halted(["0", "AFTER"], [`TSW020@10:${followed.indexOf("\n")}`]),
   );
-  const deepest = compileSource(deep(255), OPTIONS);
+  const deepest = compileSourceWithBackend(deep(255), OPTIONS, CORE_BACKEND);
   assert.deepEqual([deepest.plan, deepest.diagnostics.map(({ code }) => code)], [null, ["TSC012"]]);
 });
 
@@ -322,7 +339,7 @@ test("a typed parse's or load's contract stays the one the core decided, or its 
   ]);
 });
 
-test("a parse or load into a written object keeps extra keys and repairs named fields individually (#1223)", () => {
+test("a typed parse or load into a written `object` keeps every key and takes each property its default names from it per field, plain, nested, optional or as a list's element, in three layers, in both orders (#1223)", () => {
   // the written type stays the store's (`{}`); the call reads the default's properties with their types, every other
   // key kept: a missing or wrong one is the default's, named by its warning, never the whole value, and JSON or a stored
   // value of another kind gives the whole default
@@ -380,7 +397,17 @@ test("a parse or load into a written object keeps extra keys and repairs named f
       const source = `let p: ${type} = ${call}\nsay ${said}\nexit\n`;
       const where = at(source, call);
       const parse = call.startsWith("fromJson");
-      const plan = publicPlan(source);
+      const plan = candidatePlan(source);
+      if (type === "object" && fallback === "{n: 0}") {
+        assert.deepEqual(checkedStores(plan), ["'p' {}"], source);
+        assert.deepEqual(
+          contentOf(plan),
+          parse
+            ? [`expected call@${where} {n: integer, ...}`]
+            : [`repair storageLoad@${where}`, `type storageLoad@${where} {n: integer, ...}`],
+          source,
+        );
+      }
       for (const [input, value, says, fields] of cases) {
         const storage = parse ? [] : [{ key: "k", value: stored(JSON.parse(input)) }];
         const result = runWith(plan, parse ? input : null, storage);
@@ -404,18 +431,18 @@ test("a parse or load into a written object keeps extra keys and repairs named f
     }
   // `null` JSON into `object?` is `null`
   const optional = "let p: object? = fromJson(hostValue, default: {n: 0}, files: false)\nexit\n";
-  const marked = publicPlan(optional);
-  assert.equal(bound(runWith(marked, "null").snapshot, "p"), null);
+  assert.equal(bound(runWith(candidatePlan(optional), "null").snapshot, "p"), null);
   // an object default without a written type still leaves the other keys of JSON out, its stored record keeps them
   const inferred = runWith(
-    publicPlan("let p = fromJson(hostValue, default: {n: 0}, files: false)\nexit\n"),
+    candidatePlan("let p = fromJson(hostValue, default: {n: 0}, files: false)\nexit\n"),
     '{"n": "text", "m": 1}',
   );
   assert.deepEqual(bound(inferred.snapshot, "p"), stored({ n: 0 }));
   const kept = [{ key: "k", value: stored({ n: "text", m: 1 }) }];
-  const loaded = runWith(publicPlan('let p = load("k", default: {n: 0})\nexit\n'), null, kept);
+  const loaded = runWith(candidatePlan('let p = load("k", default: {n: 0})\nexit\n'), null, kept);
   assert.deepEqual(bound(loaded.snapshot, "p"), stored({ n: 0, m: 1 }));
   // a marker of another value fails the plan's validation
+  const marked = candidatePlan(optional);
   const malformed = structuredClone(marked);
   const marker = planNodes(malformed).find((node) => node["keepExtra"] === true);
   assert.ok(marker !== undefined);

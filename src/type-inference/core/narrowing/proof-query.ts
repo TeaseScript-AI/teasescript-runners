@@ -2,7 +2,7 @@ import type { Statement } from "../../../ast.js";
 import type { CorePass } from "../answers.js";
 import type { WorkLedger } from "../budget.js";
 import { each, some } from "../charged-iteration.js";
-import type { FlowNode, NamingNode } from "../flow-graph.js";
+import type { FlowNode } from "../flow-graph.js";
 import type { ContextWord } from "../items.js";
 import type { Work } from "../solver.js";
 import { EVERY, tagBits, type Allowed } from "./kind-bits.js";
@@ -54,7 +54,7 @@ const NO_PART: ProofParts = { kind: "none" };
  */
 export function* provedThrough(
   pass: CorePass,
-  read: NamingNode,
+  read: FlowNode,
   rest: readonly string[],
   number: boolean,
 ): Work<Allowed | null> {
@@ -66,7 +66,7 @@ export function* provedThrough(
 /** `provedThrough` with the status of its answer (`ProofParts`): `unread` where it cannot read the path. */
 export function* provedThroughParts(
   pass: CorePass,
-  read: NamingNode,
+  read: FlowNode,
   rest: readonly string[],
   number: boolean,
 ): Work<ProofParts> {
@@ -128,7 +128,7 @@ export function* provedThroughParts(
  */
 export function* provedAllowed(
   pass: CorePass,
-  read: NamingNode,
+  read: FlowNode,
   rest: readonly string[],
 ): Work<Allowed | null> {
   pass.program.work.charge("eventSteps");
@@ -143,7 +143,7 @@ export function* provedAllowed(
  */
 export function* provedParts(
   pass: CorePass,
-  read: NamingNode,
+  read: FlowNode,
   rest: readonly string[],
   at: FlowNode = read,
 ): Work<ProofParts> {
@@ -164,7 +164,7 @@ export function* provedParts(
 /** The parts of a read's proof that hold at `at` (`provedParts`), and with `lost` those that may (`mayHold`). */
 function* heldParts(
   pass: CorePass,
-  read: NamingNode,
+  read: FlowNode,
   rest: readonly string[],
   at: FlowNode,
   lost: boolean,
@@ -205,7 +205,7 @@ function mayHold(g: Narrowing, word: ContextWord, work: WorkLedger): boolean {
  */
 export function* testedKinds(
   pass: CorePass,
-  read: NamingNode,
+  read: FlowNode,
   rest: readonly string[],
 ): Work<Allowed | null> {
   pass.program.work.charge("eventSteps");
