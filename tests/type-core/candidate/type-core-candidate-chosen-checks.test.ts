@@ -5,7 +5,7 @@ import { compileProject, compileProjectWithBackend } from "../../../src/compiler
 import { generateJavaScript } from "../../../src/compiler/javascript/generate.js";
 import { validateInstructionPlan } from "../../../src/plan/validation.js";
 import {
-  type ChosenCheck,
+  type CallChecks,
   NO_CORE_CHECKS,
   type TypeAnalysisBackend,
 } from "../../../src/type-inference/backend.js";
@@ -23,35 +23,37 @@ import {
 } from "../../compiler-javascript/played.js";
 import { wrongRow } from "../../compiler-javascript/waiting/played-rows.js";
 
-// A store `old = fresh` into a parameter without a written type whose check `old`'s value chooses (#2768, accepted
-// record r4-540): each family is tested in turn and the last false test is a stop, so a value of `old` of none of them
-// stops before the store even where `fresh` fits the last family.
-
-/** The guard on `old = score` of a script the core plans, as the core publishes one for two families. */
+/** A check supplied only for the other call. Even a value that would pass that check must stop. */
 const GUARDED: TypeAnalysisBackend = {
   name: "core",
   analyze(request) {
     const outcome = CORE_BACKEND.analyze(request);
-    const store = request.files[0]!.program.statements[1]!;
+    const [fn, use] = request.files[0]!.program.statements;
+    assert.ok(fn?.kind === "functionDeclaration" && use?.kind === "expressionStatement");
+    assert.equal(use.expression.kind, "callExpression");
+    const store = fn.body.statements[0]!;
     assert.equal(store.kind, "assignmentStatement");
-    const chosen: ChosenCheck = { kinds: ["integer", "string"], place: "'old'" };
-    const core = outcome.checked.coreChecks ?? NO_CORE_CHECKS;
-    return {
-      ...outcome,
-      checked: {
-        ...outcome.checked,
-        coreChecks: { ...core, chosenChecks: new Map([[store, chosen]]) },
-      },
+    const calls: CallChecks = {
+      kinds: new Map([[fn, 2]]),
+      numbers: new Map([[use.expression, 1]]),
+      checks: new Map([
+        [
+          store.value,
+          { byCall: [{ numbers: [0], check: { type: { kind: "string" }, place: "'old'" } }] },
+        ],
+      ]),
     };
+    const core = outcome.checked.coreChecks ?? NO_CORE_CHECKS;
+    return { ...outcome, checked: { ...outcome.checked, coreChecks: { ...core, calls } } };
   },
 };
 
-const GUARDED_SOURCE = "let old = before\nold = score\nsay old, instant\nexit";
+const GUARDED_SOURCE = 'function f(old) {\nold = score\nsay old, instant\n}\nf("x")\nexit';
 
-test("a chosen check stops where the old value is of none of its families, even where the new one fits the last", async () => {
+test("a missing call group stops before the store and the say", async () => {
   const { plan } = compileProjectWithBackend(
     [{ path: "main.tease", source: GUARDED_SOURCE }],
-    { globals: ["before", "score"] },
+    { globals: ["score"] },
     GUARDED,
   );
   assert.ok(plan !== null);
@@ -59,11 +61,10 @@ test("a chosen check stops where the old value is of none of its families, even 
   const build = await loadPlay(plan, generateJavaScript(plan));
   const trace = playTrace({
     build,
-    fresh: { seed: 7, globals: { before: null, score: "Star" } },
+    fresh: { seed: 7, globals: { score: "Star" } },
     operations: [{ kind: "run" }],
   });
-  // (the stop at the last false test, before the store and the say)
-  const lines = [fault("TSR058", "store", "«old» = score")];
+  const lines = [fault("TSR102", "store", "old = «score»"), stack(["f", 'f("x")'])];
   assert.equal(wrongLines(trace, { "main.tease": GUARDED_SOURCE }, lines), null);
 });
 
@@ -129,7 +130,7 @@ const HELPERS: readonly (readonly [
   ],
 ];
 
-test("a helper's store whose check its parameter's value chooses plans with one warning at the store and gives what V30 gives, plain, restored at its wait and forked, in both forms", async () => {
+test("a helper's per-call store plans with one warning and gives what V30 gives, plain, restored at its wait and forked, in both forms", async () => {
   const wrong: string[] = [];
   for (const [name, source, plays] of HELPERS) {
     const { plan, diagnostics } = compileProject([{ path: "main.tease", source }], {
@@ -267,16 +268,41 @@ test("a store whose check the calls that run settle plans with one warning at th
   assert.deepEqual(wrong, []);
 });
 
-// The ingress proof's guard that each leaf is a host read the walk entered (r4-540): the calls' own host reads for
-// `temp` stay in `old`'s contract beside the one `temp = score` brings, and a call that never runs makes `count` a
-// number in every call (V30 §12), so V30 calls this script wrong at the `repeat` (final review 131279 on #7400).
-test("a store whose old value a host read outside its walk may bring, beside a call that never runs, has no plan", () => {
-  const source =
-    'function record(count, temp, old = 1) {\n  wait 1 ms\n  temp = score\n  old = temp\n  say old, instant\n  repeat count { say "go", instant }\n}\nrecord(1, initial)\nrecord(1, old: "p", temp: initial)\nif false { record(0.5, initial) }\nexit';
-  const { plan } = compileProject([{ path: "main.tease", source }], {
+// The calls that may run alone type a parameter (ADR 0021 rule 1.11), so the `0.5` that never comes leaves `count` a
+// whole number at the `repeat`, and `old` has the type of each call that does run (final review 131279 on #7400).
+test("a store whose old value a host read outside its walk may bring plans beside a call that never runs, and stops what does not fit its call", async () => {
+  const first = "record(1, initial)";
+  const second = 'record(1, old: "p", temp: initial)';
+  const source = `function record(count, temp, old = 1) {\n  wait 1 ms\n  temp = score\n  old = temp\n  say old, instant\n  repeat count { say "go", instant }\n}\n${first}\n${second}\nif false { record(0.5, initial) }\nexit`;
+  const { plan, diagnostics } = compileProject([{ path: "main.tease", source }], {
     globals: ["initial", "score"],
   });
-  assert.equal(plan, null);
+  assert.deepEqual(
+    diagnostics.map((d) => `${d.code} ${d.span.start.line + 1}:${d.span.start.column + 1}`),
+    ["TSV041 4:9", "TSV065 10:12"],
+  );
+  assert.ok(plan !== null);
+  const waits = (call: string, ms: number): Expected[] => [
+    waited(ms)[0],
+    stack(["record", call]),
+    ...waited(ms).slice(1),
+  ];
+  const stop = fault("TSR058", "store", "old = «temp»");
+  for (const [score, lines] of [
+    [2, [...waits(first, 1), ...says("2"), ...says("go"), ...waits(second, 2), stop]],
+    ["b", [...waits(first, 1), stop]],
+  ] as const)
+    assert.equal(
+      await wrongRow({
+        files: source,
+        plan,
+        fresh: { seed: 7, globals: { initial: 1, score } },
+        lines,
+        ways: ["-"],
+      }),
+      null,
+      `score ${score}`,
+    );
 });
 
 /**

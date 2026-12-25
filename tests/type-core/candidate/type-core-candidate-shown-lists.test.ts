@@ -407,7 +407,7 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   [
     "null-only literal cell control",
     'let entry: object? = hostValue\nif entry == null { say "${[entry]}" }',
-    { refused: "a literal cell whose complete type is not established", at: ["entry", 1], c11: [] },
+    "plan",
   ],
   [
     "whole type test allows only null in else",
@@ -819,11 +819,7 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   [
     "conjoined proof at scalar cell",
     'let d: (string | object) dict = hostValue\nif d["a"] is string and d["a"] is not object { say "${[d["a"]]}" }',
-    {
-      refused: "a literal cell whose complete type is not established",
-      at: ['d["a"]', 1],
-      c11: [],
-    },
+    "plan",
   ],
   [
     "guarded return supplies a selected value",
@@ -986,7 +982,7 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   [
     "copy/literal/null",
     'let x: object[]? = hostValue\nlet b: boolean = true\nif x is not list {\n  let y: object[]? = null\n  if b { y = x }\n  if y == null {\n    say "${[y]}"\n  }\n}',
-    { refused: "a literal cell whose complete type is not established", at: ["y", 1], c11: [] },
+    "plan",
   ],
   [
     "dict view with 1 object properties named values",

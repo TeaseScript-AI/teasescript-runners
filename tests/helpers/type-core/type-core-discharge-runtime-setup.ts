@@ -118,6 +118,32 @@ export function candidatePlan(source: string): InstructionPlan {
   return plan;
 }
 
+/**
+ * What is published of the value at `site` that a store, a default or a fallback takes: whether a warning stands there,
+ * and the types the plan checks that value against as it is given (`cellCheck`).
+ */
+export function publishedAt(source: string, site: string): { warned: boolean; checks: string[] } {
+  return inBothOrders(() => {
+    const { plan, diagnostics } = compileSourceWithBackend(source, OPTIONS, CORE_BACKEND);
+    assert.ok(plan !== null, source);
+    return {
+      warned: diagnostics.some(
+        ({ code, span }) => code === "TSV041" && `${span.start.offset}:${span.end.offset}` === site,
+      ),
+      checks: planNodes(plan).flatMap((node) => {
+        // EVIDENCE: invariant: a plan node's span is its plan location, and its `cellCheck` here a check for every call.
+        const { span, cellCheck } = node as {
+          span?: { readonly so: number; readonly eo: number };
+          cellCheck?: { readonly type: TypePlan };
+        };
+        return cellCheck !== undefined && `${span?.so}:${span?.eo}` === site
+          ? [typeText(cellCheck.type)]
+          : [];
+      }),
+    };
+  });
+}
+
 export interface Ran {
   readonly status: string;
   readonly said: readonly string[];

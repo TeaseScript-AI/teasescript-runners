@@ -111,8 +111,10 @@ export type WorkCounter =
   // #7245: the per-call relation (`invocations/arrivals.ts`): each call bound, each statement and expression read for
   // reach, each writer lookup, each combination followed and kept
   | "arrivals"
-  // #6463: the first route's units, counted apart when the route also analyses without outside parts
-  | "outsidePartsAttempt";
+  // #7927: the moment table's walk (`moments/`): each node visited, each value and map made, each fact indexed for it
+  | "momentSteps"
+  // the units of the route's analyses before this one, counted apart in it (`LaterAnalysis`)
+  | "earlierAnalyses";
 
 /**
  * The units a kept text of `length` UTF-16 code units costs: about its size in 8-byte words, a header of
@@ -146,9 +148,14 @@ export function keep(work: WorkLedger, units: number): void {
   if (units > 0) work.charge("literalUnits", units);
 }
 
+/** The units of a kept text of `length` code units that the step which makes it does not cover (see `SHORT`). */
+export function unitsBeyond(length: number): number {
+  return length > SHORT ? (length - SHORT + 7) >> 3 : 0;
+}
+
 /** Charges a text of `length` code units about to be kept (see `SHORT`). */
 export function keepText(work: WorkLedger, length: number): void {
-  if (length > SHORT) keep(work, (length - SHORT + 7) >> 3);
+  keep(work, unitsBeyond(length));
 }
 
 /** Charges an array of `length` elements about to be kept (see `SHORT`). */

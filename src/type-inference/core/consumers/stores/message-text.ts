@@ -14,6 +14,10 @@ import { ownLabel } from "../names.js";
  * recorded in `walk.handleStores`: the store contracts make a message's check (`Contracts.stored`), and any other handle
  * checks its own when the script runs (`Contracts.handlePropertyStore`).
  */
+export function findHandleStores(walk: Consumers): void {
+  for (const _ of handleStoreDecisions(walk));
+}
+
 export function* handleStoreDecisions(walk: Consumers): Generator<readonly [DecidedAt, Decision]> {
   const { program, definitions } = walk.pass;
   for (const d of definitions.storeDefs) {
@@ -30,7 +34,7 @@ export function* handleStoreDecisions(walk: Consumers): Generator<readonly [Deci
     const object = judged.statement.target.object;
     const at = { file: d.node.file, start: object.span.start.offset, end: object.span.end.offset };
     const receiver = program.textAt(at);
-    const handleStore = { kind: judged.kind, name, receiver };
+    const handleStore = { kind: judged.kind, name, receiver, takes: judged.type };
     walk.handleStores.set(d.node, handleStore);
     yield [
       { root: d.place, path: d.path },

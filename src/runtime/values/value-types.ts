@@ -32,7 +32,7 @@ import {
   isObject,
   isSet,
 } from "../../values/value-predicates.js";
-import { describeValue, VALUE_KINDS } from "../../values/value-kinds.js";
+import { describeValue, VALUE_KIND_NAMES, VALUE_KINDS } from "../../values/value-kinds.js";
 import { ROUND_COUNT_FIX } from "../../loop-rules.js";
 import type { FieldPath, FieldStep, JsonMisfit, MissingField } from "./expected-reading.js";
 import { copySpan } from "../../plan/source-location.js";
@@ -163,8 +163,27 @@ function valueTypeMismatch<V>(
       ? describeShownParts(parts(value))
       : `${describeParts(parts(value))} with ${describeMisfit(parts, mismatch.value)} at ${mismatch.path}`;
   const fix = expression && mismatch.path === "" ? typeFix(mismatch) : "";
-  return `${capitalize(check.place)} holds ${describeType(check.type)}, so it cannot take ${taken}.${fix}`;
+  const loop = /^what ('[^']+') goes through$/.exec(check.place);
+  if (loop !== null) {
+    const source = unionMembers(check.type).find((type) => "element" in type);
+    if (source !== undefined && "element" in source && source.element !== null) {
+      const holds = unionMembers(source.element).map((type) => {
+        if (type.kind === "never") return "no values";
+        const { plural, written } = VALUE_KINDS[type.kind];
+        return written ? `${plural} (${typeName(type)})` : plural;
+      });
+      return `${loop[1]} holds ${[...new Set(holds)].join(" or ")}, so this loop cannot go through ${taken}.`;
+    }
+  }
+  const holds = isOfAnyKind(check.type)
+    ? `${describeType(mismatch.type)} at ${mismatch.path}`
+    : describeType(check.type);
+  return `${capitalize(check.place)} holds ${holds}, so it cannot take ${taken}.${fix}`;
 }
+
+/** Whether a type lets a value of any kind through and says only what stands in a part of it, as no written type does. */
+const isOfAnyKind = (type: TypePlan): boolean =>
+  type.kind === "union" && type.members.length >= VALUE_KIND_NAMES.length;
 
 function checkValueType<V>(
   parts: (value: V) => TypeParts<V>,

@@ -6,7 +6,6 @@ import test from "node:test";
 import { isDeepStrictEqual } from "node:util";
 
 import type { SerializableRuntimeValue } from "../../../src/values/value-shapes.js";
-import { CandidateOutsideSlice } from "../../../src/type-inference/core/backend.js";
 import { inMode, MODES, publicationParts } from "../../helpers/type-core-oracles.js";
 import {
   candidate,
@@ -14,14 +13,8 @@ import {
   runWith,
 } from "../../helpers/type-core/type-core-candidate-setup.js";
 
-/** What a row gives, from V30: a plan whose run says this (warnings unpinned), compile errors, or a refusal by name. */
-type Expect =
-  | { readonly says: readonly string[] }
-  | { readonly errors: readonly string[] }
-  | { readonly refused: string };
-
-const LOOP_CHECK = "a check of a loop variable";
-const OUTSIDE_STORE = "a store of outside data that the analysis cannot show fits its place";
+/** What a row gives, from V30: a plan whose run says this (warnings unpinned), or compile errors or a run's stop. */
+type Expect = { readonly says: readonly string[] } | { readonly errors: readonly string[] };
 
 const list = (...items: SerializableRuntimeValue[]): SerializableRuntimeValue => ({
   kind: "list",
@@ -109,7 +102,7 @@ const USES: Readonly<Record<string, Use>> = {
     body: "v = [9]\n  say v.join()",
     original: 'say d["a"].join()',
     known: { says: ["9"] },
-    unknown: { refused: LOOP_CHECK },
+    unknown: { says: ["9"] },
   },
   "an element stored into the value": {
     body: "v[0] = 5\n  say v.join()",
@@ -129,7 +122,7 @@ const USES: Readonly<Record<string, Use>> = {
     body: "v.n += 2\n  say v.n",
     object: true,
     known: { says: ["3"] },
-    unknown: { refused: LOOP_CHECK },
+    unknown: { says: ["3"] },
   },
 };
 
@@ -162,12 +155,18 @@ const ROWS: readonly Row[] = [
       Object.keys(USES).flatMap((use) => row(form, source, use, known) ?? []),
     ),
   ),
-  // a compound store of outside data into the key: #2727's refusal, as for any text variable; tested as text, it runs
+  // a compound store of outside data into the key, as into any text variable: what the join gives is checked
   {
     name: "outside data added to the key",
-    source: 'let d = dict{"a": 1}\nfor k, v in d {\n  k += hostValue\n}\nexit\n',
+    source: 'let d = dict{"a": 1}\nfor k, v in d {\n  k += hostValue\n  say k\n}\nexit\n',
     hostValue: "z",
-    expect: { refused: OUTSIDE_STORE },
+    expect: { says: ["az"] },
+  },
+  {
+    name: "a number from outside added to the key",
+    source: 'let d = dict{"a": 1}\nfor k, v in d {\n  k += hostValue\n  say k\n}\nexit\n',
+    hostValue: 2,
+    expect: { errors: ["TSR009"] },
   },
   {
     name: "outside data tested as text added to the key",
@@ -182,20 +181,20 @@ const ROWS: readonly Row[] = [
     name: "a list stored into the value, over outside data",
     source: "let d = hostValue\nfor k, v in d {\n  v = [9]\n  say v.join()\n}\nexit\n",
     hostValue: dict(list(1)),
-    expect: { refused: LOOP_CHECK },
+    expect: { says: ["9"] },
   },
   {
     name: "a list stored into the value, over a host value",
     source: "for k, v in hostValue {\n  v = [9]\n  say v.join()\n}\nexit\n",
     hostValue: dict(list(1)),
-    expect: { refused: LOOP_CHECK },
+    expect: { says: ["9"] },
   },
   {
     name: "a list stored into the value, over an untyped parameter of outside data",
     source:
       "function f(d) {\n  for k, v in d {\n    v = [9]\n    say v.join()\n  }\n}\nf(hostValue)\nexit\n",
     hostValue: dict(list(1)),
-    expect: { refused: LOOP_CHECK },
+    expect: { says: ["9"] },
   },
   {
     name: "a fallback stored into the value's field, under is dict",
@@ -206,19 +205,14 @@ const ROWS: readonly Row[] = [
   },
 ];
 
-/** The row's answer in one compile: its plan's run, its errors, or the refusal's text. */
+/** The row's answer in one compile: its plan's run, or its errors. */
 function answer(r: Row): Expect {
-  try {
-    const result = candidate(r.source);
-    const errors = result.diagnostics.filter((d) => d.severity === "error").map((d) => d.code);
-    if (result.plan === null) return { errors };
-    assert.deepEqual(errors, [], r.name);
-    const ran = runWith(result.plan, r.hostValue);
-    return ran.failure === null ? { says: ran.says } : { errors: [ran.failure.split("@")[0]!] };
-  } catch (error) {
-    if (error instanceof CandidateOutsideSlice) return { refused: error.what };
-    throw error;
-  }
+  const result = candidate(r.source);
+  const errors = result.diagnostics.filter((d) => d.severity === "error").map((d) => d.code);
+  if (result.plan === null) return { errors };
+  assert.deepEqual(errors, [], r.name);
+  const ran = runWith(result.plan, r.hostValue);
+  return ran.failure === null ? { says: ran.says } : { errors: [ran.failure.split("@")[0]!] };
 }
 
 test("a two-variable for binds its key as text and its value as a copy of the dict's value, over a known dict and outside data, in every held mode (#3839, V30 §23)", () => {

@@ -396,12 +396,8 @@ test("a kept value's variable takes a name free in the project, and the fix comp
   for (const { setup, use } of uses)
     for (const [name, before, after, expected] of taken) {
       const source = [setup, ...before, use, ...after, "exit", ""].join("\n");
-      const request = coreRequest([{ path: "main.tease", source }]);
-      assert.ok(request !== null, source);
-      const { diagnostics } = analyseCore(request);
-      const text = messageSource([source], diagnostics);
-      const fix = diagnostics
-        .map((diagnostic) => coreMessage(diagnostic, text))
+      const fix = reported(main(source))
+        .map(({ message }) => message)
         .map((message) =>
           /as in '(let [^']*)', and check (?:it|its length), as in '(if [^']*)'/.exec(message),
         )
@@ -411,24 +407,17 @@ test("a kept value's variable takes a name free in the project, and the fix comp
       assert.ok(keep!.startsWith(`let ${expected}`), `${name}: ${keep}`);
       assert.ok(new RegExp(`\\b${expected}\\b`).test(check!), `${name}: ${check}`);
       const pasted = source.replace(`${use}\n`, `${keep}\n${check}\n`);
-      const fixed = coreRequest([{ path: "main.tease", source: pasted }]);
-      assert.ok(fixed !== null, `${name}: the pasted names resolve: ${pasted}`);
       assert.deepEqual(
-        analyseCore(fixed).diagnostics.filter((d) => d.class === "compile-error"),
+        reported(main(pasted)).filter(({ error }) => error),
         [],
         `${name}: ${pasted}`,
       );
     }
-  // (a host global the script never names is reserved too, as the compile reads the analysis: `coreCheckResult`, the
-  // one that forwards the request's globals and built-ins to its message source)
+  // A host global the script never names is reserved too.
   const source = "let xs = [7, null]\nsay xs[0] + 1\nexit\n";
-  const request = coreRequest([{ path: "main.tease", source }], ["hostValue", "value"])!;
-  const checked = coreCheckResult(
-    analyseCore(request),
-    new SliceIndex(request.files.map((file) => file.program)),
-    request,
-  );
-  const messages = checked.diagnostics.flat().map((diagnostic) => diagnostic.message);
+  const messages = compileProject(main(source), {
+    globals: ["hostValue", "value"],
+  }).diagnostics.map(({ message }) => message);
   assert.ok(
     messages.some((message) => message.includes("as in 'let value2 = xs[0]'")),
     JSON.stringify(messages),

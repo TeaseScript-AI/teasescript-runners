@@ -1,4 +1,5 @@
 import { type ResumePlace, startedPlace } from "../../plan/instruction-places.js";
+import type { TypePlan } from "../../plan/model.js";
 import { awaitResumePlace } from "../../plan/resume-rows.js";
 import { copySpan } from "../../plan/source-location.js";
 import {
@@ -49,6 +50,7 @@ export interface FileStoreEntries {
     place: PlaceId,
     value: NativeValue,
     files?: NativeValue,
+    reader?: TypePlan,
   ): Yield | NativeValue | DefaultPair;
 }
 
@@ -63,7 +65,7 @@ function fileStoreEntries(
   build: Pick<GeneratedBuild<unknown>, "plan" | "places" | "reentries">,
 ): FileStoreEntries {
   return {
-    fileStore: (constant, place, value, files) =>
+    fileStore: (constant, place, value, files, reader) =>
       atPlace(state, place, () => {
         const index = build.places[place]?.instruction;
         const instruction = index === undefined ? undefined : build.plan.instructions[index];
@@ -99,13 +101,21 @@ function fileStoreEntries(
         };
         const answer: FileStoreAnswer | undefined =
           handoff === null ? undefined : fileStoreAnswer(handoff.result, span);
-        const step = fileStoreStep(instruction, operands, answer, {
-          storedFiles: snapshot.storedFiles,
-          speakerProperties: (speaker, at) =>
-            canonicalSpeaker(speakerWithId(state.speakers, speaker.speakerId, at)).properties,
-          // Each of the rules' warnings is at the instruction's span.
-          warn: (code, message) => warn(state, code, message, span),
-        });
+        const { expected, ...rest } = instruction;
+        const type = expected && "byCall" in expected ? reader : expected;
+        if (expected !== undefined && type === undefined) throw new Error("Missing JSON reader.");
+        const step = fileStoreStep(
+          type === undefined ? rest : { ...rest, expected: type },
+          operands,
+          answer,
+          {
+            storedFiles: snapshot.storedFiles,
+            speakerProperties: (speaker, at) =>
+              canonicalSpeaker(speakerWithId(state.speakers, speaker.speakerId, at)).properties,
+            // Each of the rules' warnings is at the instruction's span.
+            warn: (code, message) => warn(state, code, message, span),
+          },
+        );
         if ("work" in step) {
           const action = requestedFileStore<PlaceOwner>(
             snapshot,

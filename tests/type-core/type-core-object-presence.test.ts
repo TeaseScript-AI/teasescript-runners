@@ -225,19 +225,18 @@ test("the access stops an object without the property before the next effect and
       const lacks =
         c.origin.absent === "possible" && (value === undefined || c.origin.defaulted === true);
       // V30 §12: the later store decides text at the copy. A literal's field holding
-      // hostValue receives the entire host object, even when that object is empty.
+      // hostValue receives the entire host object, even when that object is empty. A `null` from outside goes in.
       const raw = c.origin === ORIGINS["host data"];
       const incompatible =
         c.origin === ORIGINS["a literal with the property, host data"] ||
-        (c.origin.absent === "possible" && !lacks && typeof value !== "string");
+        (c.origin.absent === "possible" && !lacks && value !== null && typeof value !== "string");
       if (c.use === "store" && incompatible && (raw || c.carrier !== "direct")) {
         if (c.carrier === "direct") continue; // #5505 holds the three wrong values at their own entry.
         if (!raw && c.carrier === "an enclosing object") continue; // #5945
         if (!raw && c.carrier === "a list's element") continue; // #6363
-        const expression = CARRIERS[c.carrier]!.declare.split(" = ")[1]!.trimEnd();
-        const at = c.source.lastIndexOf(expression, c.start - 1);
+        const at = c.source.lastIndexOf("seed", c.start - 1);
         if (
-          result.failure !== `TSR058@${at}:${at + expression.length}` ||
+          result.failure !== `TSR058@${at}:${at + "seed".length}` ||
           !isDeepStrictEqual(said, ["BEFORE"])
         )
           wrong.push(

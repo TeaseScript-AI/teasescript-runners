@@ -10,7 +10,7 @@ import { mayChangeHeld, mayChangeValue } from "../../plan/effect-facts.js";
 import { expressionPlanChildren } from "../../plan/expression-children.js";
 import { instructionExpressions } from "../../plan/instruction-expressions.js";
 import type { ExpressionPlan, Instruction, InstructionPlan } from "../../plan/model.js";
-import { booleanCheck, copyCode, entryCode, releaseCode } from "./entries.js";
+import { booleanCheck, copyCode, entryCode, readerArgument, releaseCode } from "./entries.js";
 import { owned } from "./expression-steps.js";
 import { slotName } from "./expressions.js";
 import { indexFacts, referencePath, type PathContext } from "./reference-paths.js";
@@ -671,7 +671,7 @@ export function temporaryCode(
       ...(instruction.repair === undefined
         ? {}
         : {
-            repair: instruction.repair,
+            ...("byCall" in instruction.repair ? {} : { repair: instruction.repair }),
             call: openerPlace(
               generation,
               defaultOpener(generation, instruction.temporaryId, index),
@@ -685,6 +685,7 @@ export function temporaryCode(
       place(),
       slot,
       value.value,
+      ...readerArgument(generation, instruction.repair, place()),
     );
     return [
       "{",
@@ -704,6 +705,8 @@ export function temporaryCode(
     ];
   }
   if (instruction.repair !== undefined) {
+    if ("byCall" in instruction.repair)
+      throw new GenerationRefused("instruction:storeTemporary:repair", index);
     // The slot holds the load's value or `null`; the entry repairs the value from the default it checks, and warns
     // at the load, naming its key.
     const opener = defaultOpener(generation, instruction.temporaryId, index);

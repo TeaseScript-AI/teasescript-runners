@@ -22,7 +22,13 @@ import {
   decideReturns,
   joinUnentered,
 } from "./flow-graph/liveness.js";
-import { admittedSource, decideMayRun, listedTruth, type SourceOf } from "./flow-graph/may-run.js";
+import {
+  admittedSource,
+  decideMayRun,
+  listedTruth,
+  type ListedWord,
+  type SourceOf,
+} from "./flow-graph/may-run.js";
 import type {
   Callable,
   CallSite,
@@ -149,7 +155,6 @@ export class FlowGraphBuilder {
   public readonly regions: FlowRegion[] = [];
   public readonly regionSites: CallSite[][] = [];
   public readonly callableOf: (Callable | null)[] = [];
-  readonly #ownerOf: (Callable | null)[] = [];
   public readonly sites: CallSite[] = [];
   public readonly jumps: Jump[] = [];
   readonly #edges = new Set<number>();
@@ -278,16 +283,15 @@ export class FlowGraphBuilder {
     const valueDefaults = this.#valueDefaults;
     const deadEdges = this.deadEdges;
     const outcomes = this.#outcomes;
+    const { parkedEdges } = this;
     const endings = fileEndings(this);
     const sourceOf = this.sourceOf;
     const callableOf = this.callableOf;
-    const ownerOf = this.#ownerOf;
     const nodes = this.nodes;
     const regionSites = this.regionSites;
     // (#1072 R61: the builder, whose collections the graph's functions read, given to the program's walk with its
     // private fields and the snapshots those functions capture)
     Retained.programPart(this, (builder) => ({
-      ownerOf: builder.#ownerOf,
       edges: builder.#edges,
       startupNodes: builder.#startupNodes,
       defaults: builder.#defaults,
@@ -333,11 +337,11 @@ export class FlowGraphBuilder {
       },
       outcomeOf: (from, to) => outcomes.get(edgeKey(from, to)) ?? null,
       isDeadEdge: (from, to) => deadEdges.has(edgeKey(from, to)),
+      isListedOut: (from, to) => parkedEdges.has(edgeKey(from, to)),
       successors: (node) => nodes[node.id]!.successors,
       predecessors: (node) => nodes[node.id]!.predecessors,
       sitesOf: (region) => regionSites[region.id]!,
       callableOf: (region) => callableOf[region] ?? null,
-      ownerOf: (region) => ownerOf[region] ?? null,
       expressionAt: (site) => expressionNodes.get(siteKey(site.file, site.start, site.end)),
       syntaxAt: (site) => expressionSyntax.get(siteKey(site.file, site.start, site.end)),
       statementAt: (site) => statementNodes.get(siteKey(site.file, site.start, site.end)),
@@ -442,8 +446,8 @@ export class FlowGraphBuilder {
     return node;
   }
 
-  /** An edge, once; a dead one is never taken. */
-  public link(from: FlowNode | null, to: FlowNode | null, dead = false): void {
+  /** An edge, once; one with a word of rule 1.11's list is dead: never taken. */
+  public link(from: FlowNode | null, to: FlowNode | null, dead: ListedWord | null = null): void {
     if (from === null || to === null) return;
     const key = edgeKey(from, to);
     if (this.#edges.has(key)) return;
@@ -452,22 +456,20 @@ export class FlowGraphBuilder {
     const target = this.built(to);
     source.successors.push(target);
     target.predecessors.push(source);
-    if (dead) this.deadEdges.add(key);
+    if (dead !== null) this.deadEdges.add(key);
+    if (dead === "may-run") this.passedEdges.add(key);
   }
 
   /**
    * Joins the code built from node `first` on that nothing leads to, such as the statements after a `return`, to `from`
-   * with dead edges, so that it has dominators; with `mayRun`, code rule 1.11's list lets run (see `passedEdges`).
+   * with dead edges, so that it has dominators; `listed` is what rule 1.11's list says of that code.
    */
-  public joinDead(first: number, from: FlowNode | null, mayRun = false): void {
+  public joinDead(first: number, from: FlowNode | null, listed: ListedWord): void {
     if (from === null) return;
     // Each node is looked at by the innermost join after it is made, never again by the joins around it.
     while (this.#orphans.length > 0 && this.#orphans.at(-1)! >= first) {
       const node = this.nodes[this.#orphans.pop()!]!;
-      if (node.predecessors.length === 0) {
-        this.link(from, node, true);
-        if (mayRun) this.passedEdges.add(edgeKey(from, node));
-      }
+      if (node.predecessors.length === 0) this.link(from, node, listed);
     }
   }
 
@@ -515,7 +517,7 @@ export class FlowGraphBuilder {
 
   /** An edge of a choice with both its decisions: liveness's (`dead`) and rule 1.11's list's (`listed`, see `settle`). */
   public choose(from: FlowNode | null, to: FlowNode | null, dead: boolean, listed: boolean): void {
-    this.link(from, to, dead);
+    this.link(from, to, dead ? (listed ? "cannot-run" : "may-run") : null);
     this.settle(from, to, dead, listed);
   }
 
@@ -528,7 +530,6 @@ export class FlowGraphBuilder {
     this.regionSites.push(sites);
     const own = region.kind === "file" || region.kind === "function" ? region : null;
     this.callableOf.push(own ?? (region.parent === null ? null : this.callableOf[region.parent]!));
-    this.#ownerOf.push(own);
   }
 
   /** The node with the id of `node`, as the builder holds it. */

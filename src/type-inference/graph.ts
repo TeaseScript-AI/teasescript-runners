@@ -166,9 +166,8 @@ export type ProjectionStep =
   "element" | "entry" | "index" | "iteration" | { readonly property: string };
 
 export type ContractFamily =
-  /** A method or property of the receiver's kind. */
+  /** A method of the receiver's kind. */
   | "method"
-  | "member"
   | "operator"
   | "unary"
   | "comparison"
@@ -219,9 +218,19 @@ export type SyntaxEvidence =
   | { readonly kind: "toggleDict"; readonly cancellable: boolean }
   | { readonly kind: "image"; readonly skippable: boolean };
 
-/** An `askForm` field written in place, as its source shows it (V30 §20). */
-export interface FormFieldSyntax {
+/** An `askForm` field written in place, as its source shows it (V30 §20): what it has is read only where it is known. */
+export type FormFieldSyntax = KnownField | NotKnownField;
+
+/** Its value is no descriptor or list written there, as a start or a variable: that value decides (`fieldDecision`). */
+export interface NotKnownField {
   readonly name: string;
+  readonly known: false;
+}
+
+/** Its descriptor, or its list of options, is written there: what it does not show, the field does not have. */
+export interface KnownField {
+  readonly name: string;
+  readonly known: true;
   /** Its descriptor's `type:` written as text; `null` where it has none, or one not written as text (`typed`). */
   readonly type: string | null;
   /** Whether its descriptor has `type:`. */
@@ -235,9 +244,7 @@ export interface FormFieldSyntax {
 }
 
 /** An `askForm` field written in place, with the place of its value: its start, its descriptor or its options. */
-export interface FormFieldEvidence extends FormFieldSyntax {
-  readonly value: PlaceId;
-}
+export type FormFieldEvidence = FormFieldSyntax & { readonly value: PlaceId };
 
 /** One written element of a choice: the place of its expression, and a written choice object's `value` and `text`. */
 export interface ChoiceElementEvidence {
@@ -283,7 +290,7 @@ export type NamedPlace = { readonly name: string; readonly value: PlaceId };
 export type Constraint = Origin &
   /** Known evidence about a place: a literal, a fixed built-in result, a written type's own contribution. */
   (
-    | { readonly kind: "has"; readonly place: PlaceId; readonly type: TypeTerm }
+    | { readonly kind: "has"; readonly place: PlaceId; readonly type: TypeTerm; readonly speaker?: string }
     /**
      * The value flows into the place as a copy taken where the value stands (ADR 0014). A `call`'s arguments, a
      * `return`'s value and a `fallback`'s operands are copy boundaries too; a `read` and a `project` are not.

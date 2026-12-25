@@ -2,7 +2,6 @@
 # `tools/armed-test.mjs`' header says what each `@@ expect` line means and what to do when one no longer holds. The list may
 # only shrink.
 === 2768 wrong 1
-@@ expect store 2 (#2768)
 @@ globals {"hostValue": 2.5, "flag": 2.5}
 function putIn(a, b) {
   let x = a
@@ -13,11 +12,7 @@ putIn(hostValue, "z")
 putIn(3, 4)
 exit
 === 7018 wrong 1
-@@ expect read 3 kept (#7018)
-@@ expect read 3 n (#7018)
-@@ expect store 3 (#7018)
-@@ expect read 4 kept (#7018)
-@@ expect read 4 n (#7018)
+@@ expect error 3 TSV041 (#7018)
 global kept: integer = 0
 function leave(n) {
   kept = n
@@ -53,21 +48,7 @@ label done
 say "${xs[1]}", instant
 exit
 === 7018 wrong 4
-@@ expect read 5 c (#7018)
-@@ expect read 5 p (#7018)
-@@ expect read 6 c (#7018)
-@@ expect read 6 k (#7018)
-@@ expect read 6 p (#7018)
-@@ expect store 6 (#7018)
-@@ expect read 7 c (#7018)
-@@ expect read 7 k (#7018)
-@@ expect read 7 p (#7018)
-@@ expect read 8 c (#7018)
-@@ expect read 8 k (#7018)
-@@ expect read 8 p (#7018)
-@@ expect read 9 c (#7018)
-@@ expect read 9 k (#7018)
-@@ expect read 9 p (#7018)
+@@ expect error 6 TSV041 (#7018)
 global kept = ""
 global whole: integer = 0
 global turns = 0
@@ -121,7 +102,6 @@ exit
 === 7018 wrong 7
 @@ expect read 2 k (#7018)
 @@ expect read 2 x (#7018)
-@@ expect store 2 (#7018)
 @@ expect read 3 k (#7018)
 @@ expect read 3 x (#7018)
 @@ expect read 4 k (#7018)
@@ -148,11 +128,7 @@ function f(x) {
 f(0)
 exit
 === 7018 wrong 9
-@@ expect read 3 kept (#7018)
-@@ expect read 3 n (#7018)
-@@ expect store 3 (#7018)
-@@ expect read 4 kept (#7018)
-@@ expect read 4 n (#7018)
+@@ expect error 3 TSV041 (#7018)
 global kept: integer = 0
 function inner(n) {
   kept = n
@@ -173,18 +149,8 @@ f(5)
 label done
 exit
 === 7018 wrong 11
-@@ expect read 2 v (#7018)
-@@ expect read 2 x (#7018)
-@@ expect read 2 y (#7018)
-@@ expect read 3 v (#7018)
-@@ expect read 3 x (#7018)
-@@ expect read 3 y (#7018)
-@@ expect read 4 v (#7018)
-@@ expect read 4 x (#7018)
-@@ expect read 4 y (#7018)
-@@ expect read 5 v (#7018)
-@@ expect read 5 x (#7018)
-@@ expect read 5 y (#7018)
+@@ expect error 10 TSV041 (#7018)
+@@ expect error 12 TSV041 (#7018)
 function put(x, y) {
     let v = x
     v = y
@@ -200,18 +166,8 @@ if n == 2 {
 }
 exit
 === 7018 wrong 12
-@@ expect read 2 v (#7018)
-@@ expect read 2 x (#7018)
-@@ expect read 2 y (#7018)
-@@ expect read 3 v (#7018)
-@@ expect read 3 x (#7018)
-@@ expect read 3 y (#7018)
-@@ expect read 4 v (#7018)
-@@ expect read 4 x (#7018)
-@@ expect read 4 y (#7018)
-@@ expect read 5 v (#7018)
-@@ expect read 5 x (#7018)
-@@ expect read 5 y (#7018)
+@@ expect error 7 TSV041 (#7018)
+@@ expect error 8 TSV041 (#7018)
 @@ answers ["No"]
 function put(x, y) {
   let v = x
@@ -223,23 +179,7 @@ if askBoolean "One?" { put(1, "q") }
 put("p", 2)
 exit
 === 7018 wrong 13
-@@ expect read 5 y (#7018)
-@@ expect read 6 y (#7018)
-@@ expect read 9 r (#7018)
-@@ expect read 9 x (#7018)
-@@ expect read 10 k (#7018)
-@@ expect read 10 r (#7018)
-@@ expect read 10 x (#7018)
-@@ expect store 10 (#7018)
-@@ expect read 11 k (#7018)
-@@ expect read 11 r (#7018)
-@@ expect read 11 x (#7018)
-@@ expect read 12 k (#7018)
-@@ expect read 12 r (#7018)
-@@ expect read 12 x (#7018)
-@@ expect read 13 k (#7018)
-@@ expect read 13 r (#7018)
-@@ expect read 13 x (#7018)
+@@ expect error 10 TSV041 (#7018)
 global kept = ""
 global whole: integer = 0
 global turns = 0
@@ -260,7 +200,6 @@ exit
 === 7018 wrong 14
 @@ expect read 12 k (#7018)
 @@ expect read 12 x (#7018)
-@@ expect store 12 (#7018)
 @@ expect read 13 k (#7018)
 @@ expect read 13 x (#7018)
 let v = 3
@@ -298,15 +237,7 @@ label done
 say "${n}", instant
 exit
 === 7018 wrong 16
-@@ expect read 5 whole (#7018)
-@@ expect read 5 x (#7018)
-@@ expect store 5 (#7018)
-@@ expect read 6 whole (#7018)
-@@ expect read 6 x (#7018)
-@@ expect read 7 whole (#7018)
-@@ expect read 7 x (#7018)
-@@ expect read 13 whole (#7018)
-@@ expect read 14 whole (#7018)
+@@ expect error 5 TSV041 (#7018)
 global kept = ""
 global whole: integer = 0
 global turns = 0
@@ -332,8 +263,7 @@ function f(x) {
 f(2)
 exit
 === 7018 wrong 18
-@@ expect read 3 x (#7018)
-@@ expect untold 3 (#7018)
+@@ expect error 3 TSV041 (#7018)
 let xs = ["a"]
 function f(x) {
   xs.add(x)
@@ -356,13 +286,7 @@ label done
 say "${n}", instant
 exit
 === 7018 wrong 20
-@@ expect read 2 score (#7018)
-@@ expect read 2 text (#7018)
-@@ expect store 2 (#7018)
-@@ expect read 3 score (#7018)
-@@ expect read 3 text (#7018)
-@@ expect read 4 score (#7018)
-@@ expect read 4 text (#7018)
+@@ expect error 2 TSV041 (#7018)
 function stop(score) {
     let text: string = score
     say text, instant
@@ -371,18 +295,7 @@ function stop(score) {
 stop(4)
 exit
 === 7018 wrong 21
-@@ expect read 2 a (#7018)
-@@ expect read 2 b (#7018)
-@@ expect read 2 x (#7018)
-@@ expect read 3 a (#7018)
-@@ expect read 3 b (#7018)
-@@ expect read 3 x (#7018)
-@@ expect read 4 a (#7018)
-@@ expect read 4 b (#7018)
-@@ expect read 4 x (#7018)
-@@ expect read 5 a (#7018)
-@@ expect read 5 b (#7018)
-@@ expect read 5 x (#7018)
+@@ expect error 7 TSV041 (#7018)
 @@ globals {"hostValue": 1}
 function putIn(a, b) {
   let x = a
@@ -398,7 +311,6 @@ exit
 @@ expect read 6 c (#7018)
 @@ expect read 6 k (#7018)
 @@ expect read 6 p (#7018)
-@@ expect store 6 (#7018)
 @@ expect read 7 c (#7018)
 @@ expect read 7 k (#7018)
 @@ expect read 7 p (#7018)
@@ -455,7 +367,6 @@ exit
 === 7018 wrong 26
 @@ expect read 5 k (#7018)
 @@ expect read 5 x (#7018)
-@@ expect store 5 (#7018)
 @@ expect read 6 k (#7018)
 @@ expect read 6 x (#7018)
 @@ expect read 7 k (#7018)
@@ -476,11 +387,7 @@ f(h)
 say kept, instant
 exit
 === 7018 wrong 27
-@@ expect read 3 total (#7018)
-@@ expect read 3 x (#7018)
-@@ expect store 3 (#7018)
-@@ expect read 4 total (#7018)
-@@ expect read 4 x (#7018)
+@@ expect error 3 TSV041 (#7018)
 let total = 1
 function done(x) {
   total = x
@@ -547,14 +454,7 @@ f(true)
 label done
 exit
 === 7018 wrong 32
-@@ expect read 2 x (#7018)
-@@ expect read 3 t (#7018)
-@@ expect read 3 x (#7018)
-@@ expect store 3 (#7018)
-@@ expect read 4 t (#7018)
-@@ expect read 4 x (#7018)
-@@ expect read 5 t (#7018)
-@@ expect read 5 x (#7018)
+@@ expect error 3 TSV041 (#7018)
 @@ answers ["a"]
 function f(x) {
   let t = 1
@@ -565,7 +465,6 @@ function f(x) {
 f("a")
 exit
 === 7944 wrong 1
-@@ expect store 3 (#7944)
 @@ globals {"hostValue": "red"}
 function putIn(a, b) {
   let x = a
@@ -577,7 +476,6 @@ putIn(3, hostValue)
 exit
 putIn("b", "c")
 === 7944 wrong 2
-@@ expect store 4 (#7944)
 @@ globals {"flag": "red", "hostValue": "red"}
 function putIn(a, b) {
   let x = a
@@ -589,7 +487,6 @@ putIn(1, 2)
 putIn(3, hostValue)
 exit
 === 7944 wrong 3
-@@ expect store 4 (#7944)
 @@ globals {"flag": "red", "hostValue": "red"}
 function putIn(a, b) {
   let x = a
@@ -602,7 +499,6 @@ putIn(1, 2)
 putIn(3, hostValue)
 exit
 === 7944 wrong 4
-@@ expect store 8 (#7944)
 @@ globals {"flag": true, "hostValue": true}
 function putIn(a, b) {
   let x = a
@@ -618,7 +514,6 @@ putIn(1, 2)
 putIn(3, hostValue)
 exit
 === 7944 wrong 5
-@@ expect store 3 (#7944)
 @@ globals {"h": "red"}
 function put(a, b = h) {
   let x = a
@@ -629,7 +524,6 @@ put(1, 2)
 put(1)
 exit
 === 7944 wrong 6
-@@ expect store 3 (#7944)
 @@ globals {"h": 2.5}
 function put(a, b) {
   let x = a
@@ -647,7 +541,6 @@ relay(1, h, 1)
 relay("a", "b", 1)
 exit
 === 7944 wrong 7
-@@ expect store 3 (#7944)
 @@ globals {"flag": "red", "hostValue": "red"}
 function putIn(a, b) {
   let x = a
@@ -662,7 +555,6 @@ outer(1, 2)
 outer(3, hostValue)
 exit
 === 7944 wrong 8
-@@ expect store 3 (#7944)
 @@ globals {"flag": true, "hostValue": true}
 function putIn(a, b) {
   let x = a
@@ -679,7 +571,6 @@ outer(1, 2)
 outer(3, hostValue)
 exit
 === 7944 wrong 9
-@@ expect store 4 (#7944)
 @@ globals {"flag": "red", "hostValue": "red"}
 function putIn(a, b) {
   let x = a
@@ -691,7 +582,6 @@ putIn(1, 2)
 putIn(3, hostValue)
 exit
 === 7944 wrong 10
-@@ expect store 6 (#7944)
 @@ globals {"flag": "red", "hostValue": "red"}
 function putIn(a, b) {
   let x = a
@@ -705,7 +595,6 @@ putIn(1, 2)
 putIn(3, hostValue)
 exit
 === 7944 wrong 11
-@@ expect store 3 (#7944)
 @@ globals {"flag": "red", "hostValue": "red"}
 function putIn(a, b) {
   let x = a
@@ -723,7 +612,6 @@ outer(1, 2, 1)
 outer(3, hostValue, 1)
 exit
 === 7944 wrong 12
-@@ expect store 4 (#7944)
 @@ globals {"flag": "red", "hostValue": "red"}
 function putIn(a, b) {
   let x = a
@@ -735,7 +623,6 @@ putIn(1, 2)
 putIn(3, hostValue)
 exit
 === 7944 wrong 13
-@@ expect store 3 (#7944)
 @@ globals {"h": "red"}
 function put(a, b) {
   let x = a
@@ -747,7 +634,6 @@ put(1, 2)
 put(1, h)
 exit
 === 7944 wrong 14
-@@ expect store 3 (#7944)
 @@ globals {"hostValue": 2.5, "flag": 2.5}
 function putIn(a, b) {
   let x = a
@@ -758,7 +644,6 @@ putIn(1, 3)
 putIn("b", hostValue)
 exit
 === 7944 wrong 15
-@@ expect store 3 (#7944)
 @@ globals {"h": "red"}
 function put(a, b) {
   let x = a
@@ -770,7 +655,6 @@ timer async hidden 1 s { put(1, h) }
 wait 2 s
 exit
 === 7944 wrong 16
-@@ expect store 3 (#7944)
 @@ globals {"hostValue": "red", "flag": "red"}
 function putIn(a, b) {
   let x = a
@@ -781,7 +665,6 @@ putIn(0.5, 3)
 putIn(1, hostValue)
 exit
 === 7944 wrong 17
-@@ expect store 4 (#7944)
 @@ globals {"flag": "red", "hostValue": "red"}
 function putIn(a, b) {
   let x = a
@@ -793,7 +676,6 @@ putIn(1, 2)
 putIn(3, hostValue)
 exit
 === 7944 wrong 18
-@@ expect store 11 (#7944)
 @@ globals {"h": 2.5}
 @@ answers ["Yes", "Yes", "Yes", "Yes", "Yes"]
 let s = 1
@@ -814,7 +696,6 @@ put("p", "q")
 put(1, h)
 exit
 === 7944 wrong 19
-@@ expect store 4 (#7944)
 @@ globals {"hostValue": "text", "flag": true}
 function putIn(a, b) {
   let x = a
@@ -826,7 +707,6 @@ putIn(1, 3)
 putIn(2, hostValue)
 exit
 === 7944 wrong 20
-@@ expect store 4 (#7944)
 @@ globals {"h": "red"}
 @@ answers ["Yes"]
 let yes = askBoolean "Go?"
@@ -844,7 +724,6 @@ put(1, 2)
 outer(h)
 exit
 === 7944 wrong 21
-@@ expect store 3 (#7944)
 @@ globals {"hostValue": "red", "flag": "red"}
 function putIn(a, b) {
   let x = a
@@ -858,7 +737,6 @@ outer(1, 2)
 outer(3, hostValue)
 exit
 === 7944 wrong 22
-@@ expect store 3 (#7944)
 @@ globals {"h": "red"}
 function put(a, v) {
   let x = {n: a}
@@ -869,7 +747,6 @@ put(1, 2)
 put(3, h)
 exit
 === 7944 wrong 23
-@@ expect store 3 (#7944)
 @@ globals {"hostValue": "text", "flag": true}
 function putIn(a, b) {
   let x = a
@@ -886,7 +763,6 @@ outer(1, 2)
 outer(3, hostValue)
 exit
 === 7944 wrong 24
-@@ expect store 6 (#7944)
 @@ globals {"hostValue": "text", "flag": true}
 function putIn(a, b) {
   let x = a
@@ -900,7 +776,6 @@ putIn(1, 2)
 putIn(3, hostValue)
 exit
 === 7944 wrong 25
-@@ expect store 3 (#7944)
 @@ globals {"flag": true, "h": "red"}
 function put(x, y) {
   let v = x
@@ -911,7 +786,6 @@ put(1, h)
 put(2, 3)
 exit
 === 7978 wrong 1
-@@ expect store 3 (#7978, #7509)
 @@ globals {"hostValue": "red", "hostTwo": "red", "flag": "red"}
 global score = null
 function keep(x) {
@@ -926,7 +800,6 @@ say "s ${score}", instant
 o.n = 2.5
 exit
 === 7978 wrong 2
-@@ expect store 2 (#7978, #7509)
 @@ globals {"h": "red"}
 global score = null
 function put(x) { score = x }
@@ -937,7 +810,6 @@ put(h)
 say "done", instant
 exit
 === 7978 wrong 3
-@@ expect store 3 (#7978, #7509)
 @@ globals {"hostValue": "red", "hostTwo": "red", "flag": "red"}
 global score = null
 function keep(x) {
@@ -951,7 +823,6 @@ keep(hostValue)
 say "s ${score}", instant
 exit
 === 7978 wrong 4
-@@ expect store 3 (#7978, #7509)
 @@ globals {"hostValue": "red", "hostTwo": "red", "flag": "red"}
 global score = null
 function keep(x) {
@@ -967,7 +838,6 @@ keep(hostValue)
 say "s ${score}", instant
 exit
 === 7978 wrong 5
-@@ expect store 3 (#7978, #7509)
 @@ globals {"hostValue": "red", "flag": "red"}
 global total = null
 function put(v) {
@@ -979,7 +849,6 @@ put(n)
 put(h)
 exit
 === 7978 wrong 6
-@@ expect store 6 (#7978, #7509)
 @@ globals {"hostValue": "red", "flag": "red"}
 global total = null
 function put(v) {
@@ -993,7 +862,7 @@ put(hostValue)
 say total
 exit
 === 7978 wrong 7
-@@ expect store 3 (#7978, #7509)
+@@ expect error 3 TSV041 (#7978, #7509)
 @@ globals {"h": 2.5}
 global score = null
 function keep(x) {
@@ -1007,7 +876,7 @@ keep(h)
 say score, instant
 exit
 === 7978 wrong 8
-@@ expect store 3 (#7978, #7509)
+@@ expect error 3 TSV041 (#7978, #7509)
 @@ globals {"h": 2.5}
 global score = null
 function keep(x) {
@@ -1020,7 +889,6 @@ keep(h)
 say score, instant
 exit
 === 7978 wrong 9
-@@ expect store 4 (#7978, #7509)
 @@ globals {"h": "red"}
 global total = null
 function put(x) {
@@ -1035,7 +903,6 @@ save total as "k"
 say "REACHED", instant
 exit
 === 7978 wrong 10
-@@ expect store 3 (#7978, #7509)
 @@ globals {"hostValue": "red", "hostTwo": "red", "flag": "red"}
 global score = null
 function keep(x) {
@@ -1046,7 +913,6 @@ keep(hostValue)
 say "s ${score}", instant
 exit
 === 7978 wrong 11
-@@ expect store 4 (#7978, #7509)
 @@ globals {"h": "red"}
 global score = null
 function keep(x) {
@@ -1059,7 +925,6 @@ keep(h)
 say "REACHED ${score}", instant
 exit
 === 7978 wrong 12
-@@ expect store 3 (#7978, #7509)
 @@ globals {"hostValue": "red", "flag": "red"}
 global total = null
 function put(v) {
@@ -1075,7 +940,6 @@ outer(1)
 outer(hostValue)
 exit
 === 7978 wrong 13
-@@ expect store 3 (#7978, #7509)
 @@ globals {"hostValue": "red", "hostTwo": "red", "flag": "red"}
 global score = null
 function keep(x) {
@@ -1091,7 +955,6 @@ keep(hostValue)
 say "s ${score}", instant
 exit
 === 7978 wrong 14
-@@ expect store 3 (#7978, #7509)
 @@ globals {"hostValue": "red", "hostTwo": "red", "flag": "red"}
 global score = null
 function keep(x) {
@@ -1105,7 +968,6 @@ keep(hostValue)
 say "s ${score}", instant
 exit
 === 7978 wrong 15
-@@ expect store 6 (#7978, #7509)
 @@ globals {"hostValue": "red", "flag": "red"}
 global total = null
 function put(v) {
@@ -1119,7 +981,6 @@ put(hostValue)
 say total
 exit
 === 7978 wrong 16
-@@ expect store 3 (#7978, #7509)
 @@ globals {"h": "red"}
 global score = null
 function keep(x) {
@@ -1133,7 +994,6 @@ keep(h)
 say "REACHED ${score}", instant
 exit
 === 7978 wrong 17
-@@ expect store 3 (#7978, #7509)
 @@ globals {"h": "red"}
 global score = null
 function keep(x) {
@@ -1144,7 +1004,6 @@ keep(h)
 say "REACHED ${score}", instant
 exit
 === 7978 wrong 18
-@@ expect store 3 (#7978, #7509)
 @@ globals {"hostValue": "red"}
 global shared = null
 function put(p) {
@@ -1155,7 +1014,6 @@ put(hostValue)
 say "${shared}"
 exit
 === 7978 wrong 19
-@@ expect store 3 (#7978, #7509)
 @@ globals {"h": "red"}
 global score = null
 function keep(x) {
@@ -1168,7 +1026,6 @@ keep(h)
 say score, instant
 exit
 === 7978 wrong 20
-@@ expect store 4 (#7978, #7509)
 @@ globals {"h": "red"}
 global state = {mood: null}
 let one = 1
@@ -1180,7 +1037,6 @@ put(h)
 say "REACHED ${state.mood}", instant
 exit
 === 7978 wrong 21
-@@ expect store 3 (#7978, #7509)
 @@ globals {"hostValue": "red", "hostTwo": "red", "flag": "red"}
 global score = null
 function keep(x) {
@@ -1192,7 +1048,6 @@ keep(hostValue)
 say "s ${score}", instant
 exit
 === 7978 wrong 22
-@@ expect store 3 (#7978, #7509)
 @@ globals {"h": "red"}
 global state = {mood: null}
 function put(x) {
@@ -1204,7 +1059,6 @@ wait 2 s
 say "REACHED ${state.mood}", instant
 exit
 === 7978 wrong 23
-@@ expect store 3 (#7978, #7509)
 @@ globals {"h": "red"}
 global score = null
 function remember(v) {
@@ -1216,7 +1070,6 @@ remember(h)
 remember(points)
 exit
 === 7978 wrong 24
-@@ expect store 3 (#7978, #7509)
 @@ globals {"hostValue": "red", "hostTwo": "red", "flag": "red"}
 global score = null
 function keep(x) {
@@ -1231,7 +1084,6 @@ keep(hostValue)
 say "s ${score}", instant
 exit
 === 7978 wrong 25
-@@ expect store 4 (#7978, #7509)
 @@ globals {"outer": "txt"}
 let v = null
 function fill(y) {
@@ -1243,7 +1095,6 @@ fill(outer)
 say v, instant
 exit
 === 7978 wrong 26
-@@ expect store 3 (#7978, #7509)
 @@ globals {"h": "red"}
 @@ answers ["Yes"]
 global score = null
@@ -1257,7 +1108,7 @@ wait 2 s
 say "REACHED ${score}", instant
 exit
 === 7978 wrong 27
-@@ expect store 4 (#7978, #7509)
+@@ expect error 9 TSV041 (#7978, #7509)
 @@ globals {"h": "red"}
 @@ answers ["Yes", "Yes"]
 let v = null
@@ -1271,7 +1122,6 @@ put(h)
 say "${v otherwise "-"}", instant
 exit
 === 7978 wrong 28
-@@ expect store 3 (#7978, #7509)
 @@ globals {"old": "many"}
 global best = null
 function keep(x) {
@@ -1284,7 +1134,6 @@ save best as "best"
 say "REACHED ${best}", instant
 exit
 === 7978 wrong 29
-@@ expect store 3 (#7978)
 @@ globals {"h": null}
 function put(x, y) {
   let v = x
@@ -1296,7 +1145,6 @@ put(0.5, 1)
 put("a", "b")
 exit
 === 7978 wrong 30
-@@ expect store 3 (#7978, #7509)
 @@ globals {"hostValue": 2.5, "hostTwo": 2, "hostText": "fox"}
 global score = null
 function keep(x) {
@@ -1310,7 +1158,6 @@ keep(hostValue)
 say "s ${score}", instant
 exit
 === 7978 wrong 31
-@@ expect store 3 (#7978, #7509)
 @@ globals {"hostValue": "red", "hostTwo": "red", "hostText": "red"}
 global score = null
 function keep(x) {
@@ -1327,7 +1174,6 @@ keep(hostValue)
 say "s ${score}", instant
 exit
 === 8076 wrong 1
-@@ expect store 3 (#8076)
 @@ globals {"h": "red", "score": "red", "badge": "red"}
 global total = null
 function put(x) {
@@ -1345,7 +1191,6 @@ announce("New", badge)
 say "REACHED", instant
 exit
 === 8076 wrong 2
-@@ expect store 3 (#8076)
 @@ globals {"h": "red", "score": "red"}
 global total = null
 function put(x) {
@@ -1362,8 +1207,7 @@ announce(1, score)
 say "REACHED", instant
 exit
 === 8094 wrong 1
-@@ expect read 4 x (#8094, #7958)
-@@ expect store 4 (#8094, #7958)
+@@ expect error 4 TSV041 (#8094, #7958)
 let x = 1
 function put(v) {
   timer async hidden 1 ms {
@@ -1376,8 +1220,7 @@ put("a")
 say "after", instant
 exit
 === 8094 wrong 2
-@@ expect read 5 x (#8094, #7958)
-@@ expect store 5 (#8094, #7958)
+@@ expect error 5 TSV041 (#8094, #7958)
 let x = 1
 function put(v) {
   let w = v

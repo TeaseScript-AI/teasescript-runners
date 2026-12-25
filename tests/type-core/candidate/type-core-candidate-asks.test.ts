@@ -904,6 +904,34 @@ test("choice objects with displayable or unknown text run as today's", () => {
     asToday(`${source}\nexit\n`);
 });
 
+test("a button without a value returns its text, also beside a store into another object's value (V30 §19)", () => {
+  const far = "let level = { value: 1 }\nlevel.value += 1\n";
+  answers(
+    `${far}let options = [{ text: "A" }, { text: "B" }]\nsay askChoice options\nexit\n`,
+    { plan: true, diagnostics: [] },
+    (plan) => {
+      const action = firstStop(plan).session.view().foregroundAction;
+      assert.ok(action?.kind === "interaction" && action.ui.kind === "choice");
+      assert.deepEqual(
+        action.ui.options.map(({ text, value }) => [text, value]),
+        [
+          ["A", "A"],
+          ["B", "B"],
+        ],
+      );
+    },
+  );
+  // (never let through without a word: a button that may have neither part, and one whose value may be missing or from
+  // outside)
+  for (const wrong of [
+    'let one = { text: "A" }\nif askBoolean "?" {\n  one = { background: "red" }\n}',
+    'let one = { text: "A" }\nif askBoolean "?" {\n  one = { text: "A", value: hostValue }\n}',
+  ]) {
+    const { answer } = routed(`${far}${wrong}\nsay askChoice one, "C"\nexit\n`);
+    assert.notDeepEqual(answer, { plan: true, diagnostics: [] }, wrong);
+  }
+});
+
 test("an ask refuses a request's value after saying its question, as today's runtime does", () => {
   // a hint the runtime checks as the field opens: today's plan and the route's both say the question, then fail at the
   // ask, opening no field

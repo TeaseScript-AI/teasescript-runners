@@ -289,13 +289,16 @@ test("probe --route prints each case's answers in each of the route's modes, and
 test("probe --route gives each refusal's reason, the syntax screen's, its gate's or none named, and the errors a creator also reads, in its record and its line (#7834)", () => {
   const cases = [
     { name: "screen", source: `let a = ${refusedExpression()}\nexit\n` },
-    { name: "gate", source: 'let s = "a"\ns += hostValue\nexit\n' },
-    { name: "none named", source: 'let x = askText(askChoice [1, "a"])\nexit\n' },
+    { name: "gate", source: 'playAudio(volume: "loud", file: null)\nexit\n' },
+    {
+      name: "none named",
+      source: 'let shape = { name: { type: "text" } }\nlet c = askForm "Q", fields: shape\nexit\n',
+    },
     BESIDE,
   ];
   const reasons = {
     screen: "(the syntax screen)",
-    gate: "an operation with an operand neither host data nor an unmarked integer (compound into let binding)",
+    gate: "a kind outside its domain: string | unmarked | literal@0:18-24",
     "none named": "(none named)",
     beside: "(none named)",
   };

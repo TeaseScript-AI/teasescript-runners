@@ -785,7 +785,7 @@ test("--quick prints a line per check, skipped ones with why, and a summary; a f
     assert.equal(core.status, 1, core.stdout + core.stderr);
     assert.match(
       core.stdout,
-      /^FAIL type core\n {2}charged-iteration message-words obligation-inventory recursion retained-state site-keys written-constants$/mu,
+      /^FAIL type core\n {2}charged-iteration message-words not-known obligation-inventory recursion retained-state site-keys written-constants$/mu,
     );
     assert.match(
       core.stdout,

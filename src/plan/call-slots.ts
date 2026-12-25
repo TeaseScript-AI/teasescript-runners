@@ -1,14 +1,11 @@
 import type { ResumePlace } from "./instruction-places.js";
 import type { InstructionPlan } from "./model.js";
-import type { PlanRegion, ResumeRows } from "./resume-rows.js";
+import type { CallRow, PlanRegion, ResumeRows } from "./resume-rows.js";
 import type { RegionSlot } from "./slot-order.js";
 
 /** An author call at its call place `2i`, `place`: the callee, the parameters it supplies, and its destination's slot. */
-export interface CallSlot {
+export interface CallSlot extends CallRow {
   readonly place: ResumePlace;
-  readonly functionId: number;
-  /** The indexes of the parameters the call supplies, ascending, as its resume row gives them. */
-  readonly supplied: readonly number[];
   /** The slot of the call's destination in its caller's region. */
   readonly destination: number;
 }
@@ -55,11 +52,10 @@ export function callSlots(
     // row carries `call`.
     for (const row of list) {
       if (row.call === undefined) continue;
-      const { functionId, supplied, destination: temporary } = row.call;
-      const destination = indexOf(row.region).temporaries.get(temporary);
+      const destination = indexOf(row.region).temporaries.get(row.call.destination);
       if (destination === undefined)
         throw new Error(`regionSlots lists no slot for the destination of the call at ${place}.`);
-      calls.set(place, { place, functionId, supplied, destination });
+      calls.set(place, { place, ...row.call, destination });
     }
   const parameters = new Map<number, readonly (number | null)[]>();
   for (const definition of plan.functions) {

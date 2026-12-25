@@ -77,10 +77,6 @@ const LISTED: Readonly<Record<string, readonly [number, string]>> = {
     1,
     "a speaker field's name as a store's check labels it (`player.firstName`), once per store, after the analysis",
   ],
-  "consumers/operations/uses.ts speakerField step": [
-    1,
-    "a refused speaker field store's label in its obligation, two names of the source, once per store",
-  ],
   "check-result/store-contracts.ts #answerTask spread": [
     4,
     "paths below a parse's call, cut at SLICE_DEPTH; lookups of its landing below",
@@ -101,7 +97,10 @@ const LISTED: Readonly<Record<string, readonly [number, string]>> = {
     1,
     "the static check after the analysis: a link's path below its nearest read on a change's chain (a store's target or a method's receiver), one per link",
   ],
-  "check-result/store-contracts.ts expected spread": [1, "a lookup of a landing's level, not kept"],
+  "check-result/store-contracts.ts #reader spread": [
+    1,
+    "a lookup of the admitted level below a landing, not kept",
+  ],
   "check-result/literal-cell-checks.ts literalCellChecks spread": [
     2,
     "a lookup path below a literal cell's value, whether its type is proved, not kept",
@@ -115,10 +114,6 @@ const LISTED: Readonly<Record<string, readonly [number, string]>> = {
     "a C10 target's element steps read from its text, not kept",
   ],
   "check-result/store-contracts.ts fieldOrder spread": [1, "field names, no path"],
-  "check-result/runtime-plan.ts belowDestination split": [
-    1,
-    "a destination label's steps below its root, once per obligation not reserved, not kept",
-  ],
   "check-result/runtime-plan.ts partOf split": [
     1,
     "a destination's root and steps for a part's place in a message",
@@ -225,6 +220,137 @@ const LISTED: Readonly<Record<string, readonly [number, string]>> = {
   ],
   "messages/errors.ts errorSentence step": [9, "a sentence's period before its fix, no path"],
   "messages/transfers.ts transferMessage step": [1, "a sentence's period before its fix, no path"],
+  "moments/expressions.ts #operator join": [
+    1,
+    "a memo key: an operator and the kinds of its one or two operands, no path",
+  ],
+  "moments/expressions.ts #operator step": [
+    1,
+    "a memo key: an operator and the kinds of its one or two operands, no path",
+  ],
+  "check-result/store-verdicts.ts isCovered spread": [
+    1,
+    "a lookup of the part a covering check admits, not kept",
+  ],
+  "check-result/store-verdicts.ts verdicts spread": [
+    2,
+    "the path of a part for the label of its check, not kept",
+  ],
+  "messages/verdict-facts.ts #changed spread": [
+    2,
+    "a read and the steps below it scanned for a changed part, not kept",
+  ],
+  "messages/verdict-facts.ts #firstCell spread": [
+    2,
+    "a lookup of the store that decided the part of the literal, not kept",
+  ],
+  "messages/verdict-facts.ts #landing spread": [
+    2,
+    "a path up through a literal for one search for its destination",
+  ],
+  "messages/verdict-facts.ts #levelsOf spread": [
+    1,
+    "the prefixes of a join inspected for a message, not kept",
+  ],
+  "messages/verdict-facts.ts apart join": [
+    1,
+    "which part a row tells of, a key among the few rows of one site",
+  ],
+  "messages/verdict-facts.ts apart spread": [
+    3,
+    "a lookup of each part of a store, and its path in the row of that part's own message",
+  ],
+  "messages/verdict-facts.ts into spread": [
+    2,
+    "the way to a landing's element, worded for one message, not kept",
+  ],
+  "messages/verdict-facts.ts partOfPlan spread": [
+    1,
+    "the remaining steps of a lookup in a type plan, not kept",
+  ],
+  "messages/verdict-facts.ts said spread": [1, "a list of messages, no path"],
+  "messages/verdict-facts.ts told spread": [
+    2,
+    "a lookup below the whole value in a message, and one into the elements of a name list, not kept",
+  ],
+  "messages/verdicts.ts allowBoth spread": [1, "a reversed copy of the message steps, not kept"],
+  "messages/verdicts.ts placeWords spread": [
+    1,
+    "a path into a collection for its description, not kept",
+  ],
+  "messages/verdicts.ts placeWords step": [1, "a handle property in a message, no lookup key"],
+  "messages/verdicts.ts ruleOf spread": [1, "the steps of one message, no path"],
+  "messages/warnings.ts wholeCheck spread": [1, "a scan of the steps of a warning, not kept"],
+  "moments/branches.ts #below spread": [
+    1,
+    "a store's path less its first step, for one lookup, not kept",
+  ],
+  "moments/branches.ts #broughtTo spread": [1, "an add's element path for one lookup, not kept"],
+  "moments/levels.ts commonFields spread": [
+    1,
+    "a work stack path through a value's fields, bounded by DEEPEST",
+  ],
+  "moments/levels.ts #partsTask spread": [
+    1,
+    "a decided part's path from each level above it, made once a level: a step for each step of a written store path",
+  ],
+  "moments/script.ts shownAt spread": [
+    1,
+    "a lookup with fixed positions in place of variable indices, not kept",
+  ],
+  "moments/takes.ts storeOf spread": [
+    1,
+    "an add's element path, one step past its definition's, which was charged",
+  ],
+  "moments/values.ts #childOf spread": [1, "a reference path of at most DEEPEST steps"],
+  "moments/verdict.ts #belowOwn spread": [
+    1,
+    "a lookup of the deciding cell at a depth bounded by DEEPEST",
+  ],
+  "moments/verdict.ts #besideIn spread": [
+    1,
+    "a lookup of the element level below the path, not kept",
+  ],
+  "moments/verdict.ts #cellsOf spread": [
+    1,
+    "a cell's path, one step past the store's of its literal, which was charged",
+  ],
+  "moments/verdict.ts #laterLap spread": [
+    5,
+    "a conflict's path in an object that is stored into itself: the store's, which was charged, and at most DEEPEST steps",
+  ],
+  "moments/verdict.ts #landing spread": [
+    2,
+    "steps from a literal to the part it lands in for one type lookup",
+  ],
+  "moments/verdict.ts #met spread": [
+    2,
+    "a misfit's path, once an answer: its place's and at most DEEPEST steps",
+  ],
+  "moments/verdict.ts #needsOf spread": [
+    2,
+    "the list of a type's steps, and a need's path from each level above it, made once a level, each need charged",
+  ],
+  "moments/verdict.ts from spread": [
+    1,
+    "a misfit location below a compared value, bounded by DEEPEST",
+  ],
+  "moments/verdict.ts planAt concat": [1, "a lookup below the prefix of a type plan, not kept"],
+  "moments/verdict.ts pathIn spread": [
+    1,
+    "an add's element path, one step past its definition's, which was charged",
+  ],
+  "moments/views.ts #broughtBy spread": [
+    1,
+    "an add's element path in the list passed to ofStores, dropped after the call",
+  ],
+  "moments/values.ts of step": [
+    13,
+    "a fixed tuple of numbers with an optional writer id, charged when the value is made",
+  ],
+  "moments/values.ts partFrom spread": [1, "a parameter's path, at most four steps"],
+  "moments/sources.ts broughtBy spread": [2, "a lookup below the receiver before a read, not kept"],
+  "moments/work-queue.ts asTheyRun spread": [1, "the graph's nodes that no way reaches, no path"],
   "check-result/operand-errors.ts givesDefault step": [
     1,
     "a conversion's value position as the operand table names it, `callee.parameter`, compared, no path",
@@ -401,6 +527,22 @@ const KEPT_CALLEE = /^(?:kept\w*|#kept)$/;
 
 /** The plain-made texts stored uncharged, by file, member and name: how many stores, and why they need no charge. */
 const STORED: Readonly<Record<string, readonly [number, string]>> = {
+  "check-result/conversion-operands.ts conversionOperand classed": [
+    1,
+    "a conversion class and the existing items that fail it, no path or key",
+  ],
+  "invocations/arrivals.ts #reachingOf key": [1, "the local keyOf charges with keptParts"],
+  "moments/levels.ts #level key": [1, "two kind tags, flags and ids, charged on insertion"],
+  "moments/levels.ts changed key": [2, "a numeric step id on the stack and in a tree, not text"],
+  "moments/levels.ts record inline": [1, "a numeric step id in a tree, not text"],
+  "moments/script.ts #number slice": [
+    1,
+    "a suffix of a stable path of at most DEEPEST steps, numbered once",
+  ],
+  "moments/verdict.ts #asksOf inline": [
+    1,
+    "a check's text, charged whole where `#keyOf` makes it, in a map dropped on return",
+  ],
   "admission/decision.ts decisionOf at": [
     1,
     "a candidate's path, its decision read once by the consumer and then dropped",

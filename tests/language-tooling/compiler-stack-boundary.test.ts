@@ -188,14 +188,15 @@ test("flat, parenthesis, collection, object, and block compilation remain iterat
 test("type checking follows long function, default, and property chains, wide literals, and wide unions with a constrained host stack", () => {
   const compilerUrl = new URL("../../src/compiler.js", import.meta.url).href;
   // The child builds the sources itself: they are larger than an environment variable may be.
-  // The work allowance and, on this stack, its walk's depth bound the store's path: 448 steps give TSC007 (#7322).
   const script = `
     const { compileSource } = await import(${JSON.stringify(compilerUrl)});
     const chain = (link) => Array.from({ length: 512 }, (_, index) => link(index, index === 511 ? "1" : "f" + (index + 1) + "()"));
     const sources = [
       chain((index, next) => "function f" + index + " { return " + next + " }").join("\\n") + "\\nlet result = f0()\\nexit",
       chain((index, next) => "function f" + index + "(x = " + next + ") { return x }").join("\\n") + "\\nlet result = f0()\\nexit",
+      chain((index) => "function f" + index + "(x = 1) { let y = " + (index === 511 ? "x" : "f" + (index + 1) + "(x)") + "\\nreturn y }").join("\\n") + "\\nlet result = f0()\\nexit",
       "function f(obj) { obj" + ".x".repeat(256) + ".p = 1 }\\nexit",
+      "function id(x) { return x }\\nlet result = " + "id(".repeat(512) + "1" + " + 1)".repeat(512) + "\\nexit",
       "let wide = [" + "1, ".repeat(32767) + "1]\\nexit",
       'let passed = (load "" + "v", default: null) is ' + Array.from({ length: 65536 }, (_, index) => (index % 2 === 0 ? "integer" : "string")).join(" | ") + "\\nexit",
     ];
@@ -212,7 +213,7 @@ test("type checking follows long function, default, and property chains, wide li
   assert.equal(child.status, 0, child.stderr);
   assert.deepEqual(
     JSON.parse(child.stdout),
-    Array.from({ length: 5 }, () => ({ codes: [], plan: true })),
+    Array.from({ length: 7 }, () => ({ codes: [], plan: true })),
   );
 });
 

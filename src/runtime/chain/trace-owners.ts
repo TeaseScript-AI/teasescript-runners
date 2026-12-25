@@ -107,6 +107,9 @@ export const ENTRY_OWNERS = {
     },
   },
   capture: none("its answer's input and the tagged photos are `completeAction`'s"),
+  checkByCall: CHECK,
+  readByCall: none("the call number selects a JSON type without reading a script value"),
+  checkCallNumber: CHECK,
   contextualSpeaker: entry("the read of the contextual speaker's state, as a whole", "stateRead"),
   copy: VALUE,
   copyPlayerProfile: entry(

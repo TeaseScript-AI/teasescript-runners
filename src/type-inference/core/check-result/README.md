@@ -23,8 +23,7 @@ Governed by:
 - `literal-cell-checks.ts`: a collection literal's unproved cell checked where the literal is built when a form loses
   its value (V30 §12, ADR 0021 rules 1.3 and 1.7; #4461), and the regions refused where such a cell gets no place
   (`literalCellChecks`).
-- `literal-cell-forms.ts`: the expression forms a literal cell's check may stand on (`CARRIED`, `ORDERED`), shared
-  with the reservation before any pass (`../admission/literals/reserve.ts`), so that its imports do not reach the rules.
+- `literal-cell-forms.ts`: the expression forms a literal cell's check may stand on (`CARRIED`, `ORDERED`).
 - `kept-checks.ts`: whether an obligation's check is lost at its store.
 - `insertions.ts`: the refusals of an `add` or `addAll` whose list, element type or argument the route does not follow
   (#3706).
@@ -60,6 +59,7 @@ Governed by:
 - `query-from.ts`: a script query's `from:` that names no file that runs something (TST006, V30 §41).
 - `tag-picks.ts`: a `showImage tagged` no package image can match (TST002, V30 §41).
 - `dict-keys.ts`: a dict literal's keys shown twice (TSV007).
+- `known-regexes.ts`: a regex literal that no search can use (TSV064, V30 §8).
 - `start-values.ts`: a start value's `TSV055` where the analysis proves a list shown in `${…}` or a random element's
   receiver a list or set, a global's or a speaker property's (V30 §12, #5939), told with an operator's proved errors
   (`provedErrors`) and in place of the part refusal; and the start value refused by name by the type its startup check

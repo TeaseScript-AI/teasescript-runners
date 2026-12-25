@@ -6,10 +6,11 @@ import type { Consumers } from "../consumers.js";
 import { error } from "../consumers/reports/diagnostics.js";
 import { domainItems, ownSpan, quietKinds } from "../consumers/names.js";
 import { obligation, warning } from "../consumers/reports/warnings.js";
+import { isMissing, withoutMissing } from "../contract/choices.js";
 import { SELECTED_TEXT, SELECTED_VALUE } from "../definitions.js";
 import { withoutEmpty } from "../exact-path.js";
 import type { FlowNode } from "../flow-graph.js";
-import { REASON, type Item, type ItemTag } from "../items.js";
+import type { ItemTag } from "../items.js";
 import type { ValueConstraint } from "../program.js";
 import { offendingKinds, type DiagnosticRule } from "../result.js";
 
@@ -23,10 +24,6 @@ const OPTIONS: readonly ItemTag[] = [...CHOICE_VALUES, "object", "list", "set"];
 
 /** An element of a list or set option: a choice value or a choice object. */
 const ELEMENTS: readonly ItemTag[] = [...CHOICE_VALUES, "object"];
-
-/** A property read that found no such property (a record without the key). */
-const isMissing = (item: Item): boolean =>
-  item.tag === "unknown" && (item.reasons & REASON.missing) !== 0;
 
 /**
  * TSV029 (V30 §19): what every button of an `askChoice` returns is a choice value: a written choice object's `value`,
@@ -50,6 +47,7 @@ export function choiceValues(
     rest: readonly string[] = [],
     possible = false,
     member: { readonly member: "value" | "text"; readonly within: boolean } | null = null,
+    otherwise: readonly string[] | null = null,
   ): void => {
     if (value === null) return;
     const quiet = quietKinds(walk, value, rest);
@@ -58,7 +56,12 @@ export function choiceValues(
       return;
     }
     program.work.charge("checks");
-    const items = domainItems(walk, value, node, rest);
+    const read = domainItems(walk, value, node, rest);
+    // (a missing part is no misfit where what the button returns in its place, at `otherwise`, is always there)
+    const items =
+      otherwise !== null && !walk.valueItems(value, node, otherwise).some(isMissing)
+        ? withoutMissing(read)
+        : read;
     const misfits = items.filter((item) =>
       item.tag === "unknown"
         ? part === "value" && (isOpaque(item) || isExternal(item))
@@ -117,6 +120,7 @@ export function choiceValues(
       joinSteps(at, [stored.value ? "value" : SELECTED_VALUE]),
       false,
       { member: "value", within },
+      stored.value ? joinSteps(at, ["text"]) : null,
     );
     if (!stored.text) {
       check(value, CHOICE_VALUES, "value", joinSteps(at, [SELECTED_TEXT]), false, {

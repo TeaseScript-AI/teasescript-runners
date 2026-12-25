@@ -152,7 +152,7 @@ export async function lookOver(dist, moveMs = MOVE_MS) {
   /**
    * What `files` show with `inputs` over their runs: a find has its `question`, `path`, `line` from 0, `text`, `why`,
    * `perCall` and the `run` that showed it. `missed` says why a script was not played, or what of it was not, `[]` for one
-   * played whole. `counts` grows.
+   * played whole; `errors` names the compile errors of one that has any. `counts` grows.
    */
   return function look(files, inputs, { fault = NO_FAULT, counts = newCounts(), runs } = {}) {
     counts.scripts += 1;
@@ -164,7 +164,18 @@ export async function lookOver(dist, moveMs = MOVE_MS) {
     if (plain.made?.plan == null) {
       const { diagnostics = [] } = plain.made ?? {};
       const refused = diagnostics.length === 0 || diagnostics.some(({ code }) => code === "TSC014");
-      return passedOver(refused ? "the compiler refuses it by name" : "it has a compile error");
+      if (refused) return passedOver("the compiler refuses it by name");
+      const errors = diagnostics
+        .filter(({ severity }) => severity === "error")
+        .map((told) =>
+          nameOf({
+            question: "error",
+            path: pathOf(told),
+            line: told.span.start.line,
+            text: told.code,
+          }),
+        );
+      return { ...passedOver("it has a compile error"), errors };
     }
     const missed = new Set();
     let withRead = null;
@@ -218,10 +229,11 @@ export async function lookOver(dist, moveMs = MOVE_MS) {
     return { finds: [...finds.values()].sort(inOrder), missed: [...missed] };
   };
 }
-/** A find as a list names it: `store 4`, `read 5 x`, `untold b.tease:7`, its line from 1. */
+/** A find as a list names it: `store 4`, `read 5 x`, `untold b.tease:7`, `error 6 TSV041`, its line from 1. */
 export function nameOf({ question, path, line, text }) {
   const file = path === "main.tease" ? "" : `${path}:`;
-  return `${question} ${file}${line + 1}${question === "read" ? ` ${text}` : ""}`;
+  const more = question === "read" || question === "error" ? ` ${text}` : "";
+  return `${question} ${file}${line + 1}${more}`;
 }
 const placeKey = (file, { start, end }) => `${file}:${start.offset}:${end.offset}`;
 const pathOf = ({ path }) => path ?? "main.tease";

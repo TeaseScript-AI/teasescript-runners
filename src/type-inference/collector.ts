@@ -181,12 +181,7 @@ class Collector {
   readonly #handlers: Handler[] = [];
   /** Each read of a switch (`Entry.switch`) with its start, in any code that sees it. */
   readonly #switchReads = new Map<Identifier, Expression>();
-  /**
-   * The speaker fields (V30 §37): each built-in field's place by `speaker.name`, the stores through a speaker's name into
-   * one, the speaker names that are a property's or a copy's receiver, and the speakers used as values (`null` for a
-   * `speaker` the name pass could not tell). A speaker used as a value may be stored through anything that holds it, so
-   * its fields get no place (#2819): its stores stay as every speaker's were, and the field stores are added at the end.
-   */
+  /** One place per speaker and property, also where another name can reach it (V30 §37). */
   readonly #fieldPlaces = new Map<string, PlaceId>();
   readonly #fieldStores: {
     readonly origin: Origin;
@@ -195,8 +190,6 @@ class Collector {
     readonly value: PlaceId;
     readonly how: StoreKind;
   }[] = [];
-  readonly #speakerReceivers = new WeakSet<Expression>();
-  readonly #speakerValues = new Set<string | null>();
   /** The code the walk is in, which every constraint names. */
   #region: RegionRef = { kind: "start" };
   /**
@@ -319,17 +312,14 @@ class Collector {
     };
   }
 
-  /** The stores into the fields of the speakers never used as values, each into its field's one place. */
   #speakerFields(): void {
-    if (this.#speakerValues.has(null)) return;
     for (const { origin, speaker, name, value, how } of this.#fieldStores) {
-      if (this.#speakerValues.has(speaker)) continue;
       const label = `${speaker}.${name}`;
       let place = this.#fieldPlaces.get(label);
       if (place === undefined) {
-        const domain = SPEAKER_FIELD_DOMAINS.get(name)!;
+        const domain = SPEAKER_FIELD_DOMAINS.get(name);
         const written: TypeTerm | null =
-          domain.kind === "takes"
+          domain?.kind === "takes"
             ? domain.kinds.length === 1
               ? { kind: "atom", name: domain.kinds[0]! }
               : {
@@ -572,6 +562,13 @@ class Collector {
     }
     for (const property of declaration.properties) {
       const value = yield* compileChild(this.#expression(property.value, this.#project));
+      this.#fieldStores.push({
+        origin: this.#origin(property.value, "start value"),
+        speaker: name,
+        name: property.name.name,
+        value,
+        how: "initializer",
+      });
       this.#add({
         ...this.#origin(property.value, "start value"),
         kind: "speakerStore",
@@ -829,10 +826,7 @@ class Collector {
       return;
     }
     const speaker = this.#speakerName(target.object, scope);
-    if (target.kind === "propertyAccessExpression" && speaker !== undefined) {
-      // (a store through a `speaker` the name pass could not tell may reach any speaker's field)
-      if (speaker === null) this.#speakerValues.add(null);
-      this.#speakerReceivers.add(unwrap(target.object));
+    if (target.kind === "propertyAccessExpression" && speaker != null) {
       yield* compileChild(this.#expression(target.object, scope));
       let value: PlaceId;
       if (compound) {
@@ -854,14 +848,13 @@ class Collector {
         property: target.property.name,
         value,
       });
-      if (speaker !== null && SPEAKER_FIELD_DOMAINS.has(target.property.name))
-        this.#fieldStores.push({
-          origin: this.#origin(statement.value, role),
-          speaker,
-          name: target.property.name,
-          value,
-          how: compound ? "compound" : "assignment",
-        });
+      this.#fieldStores.push({
+        origin: this.#origin(statement.value, role),
+        speaker,
+        name: target.property.name,
+        value,
+        how: compound ? "compound" : "assignment",
+      });
       return;
     }
     // A store through an element or property reaches the place in its owner, and changes the root variable in place.
@@ -1028,7 +1021,6 @@ class Collector {
         const name = expression.property.name;
         const speaker = this.#speakerName(expression.object, scope);
         if (speaker !== undefined) {
-          this.#speakerReceivers.add(unwrap(expression.object));
           yield* compileChild(this.#expression(expression.object, scope));
           const place = this.#value(expression, "target");
           this.#add({
@@ -1283,11 +1275,14 @@ class Collector {
       return place;
     }
     if (entry?.kind === "speaker" || (entry === undefined && expression.name === "speaker")) {
-      if (!this.#speakerReceivers.has(expression))
-        this.#speakerValues.add(
-          entry?.kind === "speaker" ? entry.name : (this.#speakers.get(expression) ?? null),
-        );
-      this.#has(place, { kind: "atom", name: "speaker" }, expression, "read");
+      const speaker = this.#speakerName(expression, scope);
+      this.#add({
+        ...this.#origin(expression, "read"),
+        kind: "has",
+        place,
+        type: { kind: "atom", name: "speaker" },
+        ...(speaker == null ? {} : { speaker }),
+      });
       return place;
     }
     if (entry?.kind === "function") return place;
@@ -1407,7 +1402,6 @@ class Collector {
     const method = callee.property.name;
     const speaker = this.#speakerName(callee.object, scope);
     if (method === "copyFrom" && speaker === PLAYER) {
-      this.#speakerReceivers.add(unwrap(callee.object));
       yield* compileChild(this.#expression(callee.object, scope));
       yield* compileChild(this.#arguments(expression, scope));
       const result = this.#value(expression);

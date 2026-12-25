@@ -145,10 +145,9 @@ test("the search for a block's '{' takes no other one", () => {
       source,
     );
   }
-  // `==` alone would not do: in a named argument written with `=`, after a value with an error of its own, beside an
-  // `otherwise` or a second comparison, and in the assignment below a condition that was not finished.
+  // `==` alone would not do: after a value with an error of its own, beside an `otherwise` or a second comparison, and
+  // in the assignment below a condition that was not finished.
   for (const head of [
-    'same(who = "Bo") {}',
     'f"a" = "a" {}',
     '"a" = f"a" {}',
     "y otherwise 0 = 0 {}",

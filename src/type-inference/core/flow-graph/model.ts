@@ -269,6 +269,8 @@ export interface FlowGraph {
    */
   outcomeOf(from: FlowNode, to: FlowNode): boolean | null;
   isDeadEdge(from: FlowNode, to: FlowNode): boolean;
+  /** Whether a condition that rule 1.11's list decides leaves out an edge that is live (`decideMayRun`). */
+  isListedOut(from: FlowNode, to: FlowNode): boolean;
   /** The nodes an edge leads to from `node`. */
   successors(node: FlowNode): readonly FlowNode[];
   /** The nodes an edge leads from to `node`. */
@@ -284,8 +286,6 @@ export interface FlowGraph {
   snapshotNeedsValue(node: FlowNode): boolean;
   /** The function or file whose activation runs the region's code: a block's creator's; `null` for the startup. */
   callableOf(region: number): Callable | null;
-  /** As {@link callableOf}, but `null` for a block's code, which a handler runs. */
-  ownerOf(region: number): Callable | null;
   /** The node of the expression at `site`. */
   expressionAt(site: SourceSite): FlowNode | undefined;
   /** The expression at `site` as the analysis's view writes it, whatever node stands for it there. */

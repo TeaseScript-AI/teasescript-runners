@@ -17,13 +17,12 @@ test("the armed test sees each fault it plants in itself, and says so of one it 
   for (const fault of unseen) assert.match(fault, /NOT SEEN/);
 });
 
-// (`xs[0]` changes while its place is worked out, #4650: once that is repaired, take another script of the lists)
-const STOPS = `let xs: (integer | string)[] = [1, 2]
-function change {
-  xs[0] = "text"
-  return 0
+// (the difference leaves only null, #4309: once that is repaired, take another script of the lists)
+const STOPS = `let ys = [null, 1]
+let a = 1
+if true {
+  a = ys.difference([1])[0]
 }
-let t: integer = xs.removeAt(change())
 exit
 `;
 // (a timer's `display` checks its own store and warns)
@@ -50,14 +49,17 @@ hold("Sure")
 use(hold(hostValue))
 exit
 `;
-// (a built-in function called twice gives no type for each call, #7986, nor does a loop's variable of the same name)
+// (a built-in called twice and a loop's variable of the same name give no per-call type to the store, #4309)
 const BUILT_IN = `=== built-in
 function hold(value) { return value }
 hold("Sure")
 for whole in [hold(1)] { say whole, instant }
-let rows = [{ a: 1, b: 1.5 }, { a: 2, b: 2.5 }]
-let both = [max(rows, by: "a"), max(rows, by: "b")]
-let whole: integer = both[1]
+let rows = [{ a: 1, b: 1 }, { a: 1, b: 1 }]
+let ys = [null, max(rows, by: "a")]
+let whole = max(rows, by: "b")
+if true {
+  whole = ys.difference([1])[0]
+}
 exit
 `;
 const ENDS = `=== ends
@@ -79,9 +81,9 @@ const heldText = (text: string): string[] => heldToList(look, "a list", text);
 const PLAIN = "=== plain\nlet x = 1\nsay x, instant\nexit\n";
 
 test("a list fails on a stop it lacks, on one that comes no more and where nothing was watched", () => {
-  assert.deepEqual(heldText(`=== known\n@@ expect store 6 (#4650)\n${STOPS}${right}`), []);
+  assert.deepEqual(heldText(`=== known\n@@ expect store 4 (#4309)\n${STOPS}${right}`), []);
   const [added, ...others] = heldText(`=== new\n${STOPS}${PLAIN}`);
-  assert.match(added!, /^new: NEW: store 6: /);
+  assert.match(added!, /^new: NEW: store 4: /);
   assert.deepEqual(others, []);
   assert.deepEqual(heldText(PLAIN.replace("\n", "\n@@ expect store 1 (#4650)\n")), [
     "plain: listed, but stops no more: store 1",
@@ -99,6 +101,16 @@ test("a list fails on a stop it lacks, on one that comes no more and where nothi
     "NOTHING WAS WATCHED: reads reached: 0",
   ]);
   assert.match(heldText("=== broken\nlet x = \nexit\n")[0]!, /^broken: not played whole: /);
+  const wrong = (listed: string) =>
+    `=== wrong\n@@ expect error ${listed} (#7978)\nlet x = 1\nx = "a"\nexit\n${right}`;
+  assert.deepEqual(heldText(wrong("2 TSV041")), []);
+  assert.deepEqual(heldText(wrong("1 TSV041")), [
+    "wrong: another error: error 2 TSV041",
+    "wrong: listed, but no more: error 1 TSV041",
+  ]);
+  assert.deepEqual(heldText(wrong("2 TSV041").replace('"a"', "2")), [
+    "wrong: listed, but stops no more: error 2 TSV041",
+  ]);
   assert.deepEqual(heldText(`=== long\nrepeat 999 { wait 1 ms }\nexit\n${PLAIN}`), [
     "long: not played whole: a play of it was cut off after 200 moves",
   ]);
@@ -110,7 +122,7 @@ test("a play that does not end is said, and keeps the wrong value it met before"
   const { finds, missed } = hurried([{ path: "main.tease", source }], { globals: { on: true } });
   assert.deepEqual(
     finds.map(({ question, line }: { question: string; line: number }) => [question, line]),
-    [["store", 5]],
+    [["store", 3]],
   );
   assert.deepEqual(missed, ["a play of it does not end"]);
 });

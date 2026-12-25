@@ -94,8 +94,6 @@ test("an operand of the closed list's positions keeps its refusal where a value 
     // V30 §20, and a list read from a place, which may be empty, at every list position)
     ['let t = "2"\nlet r = askNumber("q", prefill: t)', `${OPERAND}: t`],
     ['let p = [1]\nlet r = askBooleans("Q?", texts: ["A"], prefill: p)', `${OPERAND}: p`],
-    // (a conversion's `default:` itself: the call gives its default, ADR 0021 rule 7, V30 §13)
-    ['let n = toInteger("1", default: "x")', `${ARGUMENT}: "x"`],
     // (a conversion's value beside a `default:` that may be outside data, whose `null` #3791 leaves open: today's error,
     // decision 55284 on #4943)
     ["let n = toInteger(true, default: hostValue)", `${ARGUMENT}: true`],
@@ -115,6 +113,11 @@ test("an operand of the closed list's positions keeps its refusal where a value 
     assert.equal(today(source).plan, null, source);
     for (const mode of MODES) assert.equal(routed(source, mode), refused, source);
   }
+  // (V30 §13: a `default:` has the conversion's result type or is `null`, also where the value converts)
+  for (const mode of MODES)
+    assert.deepEqual(routed('let n = toInteger("1", default: "x")\nexit\n', mode), [
+      'error TSV041 «"x"»',
+    ]);
   // (`fromJson`'s text takes any value: one that is no text gives the default with no warning, V30 §13, 112406)
   for (const mode of MODES)
     assert.deepEqual(routed("let v = fromJson(3, default: 0)\nexit\n", mode), []);

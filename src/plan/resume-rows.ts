@@ -72,6 +72,7 @@ export function awaitResumePlace(place: ResumePlace): AwaitResumePlace {
 /** An author call's row at its call place: the callee, the parameters it supplies, and where its result goes. */
 export interface CallRow {
   readonly functionId: number;
+  readonly callNumber?: number | readonly number[];
   /** The indexes of the parameters the call supplies, ascending; the others are omitted. */
   readonly supplied: readonly number[];
   readonly destination: number;
@@ -406,6 +407,7 @@ function callRow(
   const names = new Set(instruction.arguments.map((argument) => argument.parameterName));
   return {
     functionId: instruction.functionId,
+    ...(instruction.callNumber === undefined ? {} : { callNumber: instruction.callNumber }),
     supplied: (definition?.parameters ?? [])
       .filter((parameter) => names.has(parameter.name))
       .map((parameter) => parameter.index),

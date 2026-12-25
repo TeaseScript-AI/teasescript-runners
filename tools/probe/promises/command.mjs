@@ -8,9 +8,8 @@
 //    has none; `OTHER IN THE GAME`: one whose path or type is not the plan's; `UNREAD IN THE GAME`: one that stands
 //    outside the module's pool of constants, or in a pool this cannot read; `NO GAME`: a plan the generator refuses).
 //    Not a typed load's, whose plan holds its type and no place. Not seen: a check lost in one of two copies of its
-//    code; of a chosen check (`chosenChecks`), the last of its branches missing, even in a single copy, the final stop
-//    for a value of any other kind among them; and two writes through constants (`constantWrites`) that have each
-//    other's entry in the game.
+//    code; call kinds exchanged by the checker where no direct literal argument tells them apart; and two writes
+//    through constants (`constantWrites`) that have each other's entry in the game.
 //
 // SOURCES.json is a list of `{ "name", "source" | "files": [{ "path", "source" }], "globals"?, "builtins"? }`; without
 // `globals`, every name the compiler does not know is declared a host global. `--part I/N` takes every Nth of them, from

@@ -133,6 +133,10 @@ const BASE_TEMPLATES: Readonly<Partial<Record<SyntaxKind, readonly Template[]>>>
       `let x = 2 ${operator} hostValue`,
     ]),
     "let x: integer = hostValue * 2",
+    'let t = "a" + hostValue',
+    'let t = "a" + "b"',
+    "let xs = [1] + hostValue",
+    "let xs = [1] + [2]",
     ...["and", "or"].flatMap((operator) => [
       `let b = hostValue == 1 ${operator} true`,
       `let b = true ${operator} hostValue == 2`,
@@ -207,6 +211,7 @@ const BASE_TEMPLATES: Readonly<Partial<Record<SyntaxKind, readonly Template[]>>>
     "function f(x: integer = hostValue) {\n  say x\n}\nf(1)\nf()",
     "function f(xs: integer?[] = [hostValue, null, 7]) {\n  for x in xs {\n    say x\n  }\n}\nf()",
     'function shown(v) {\n  say v\n}\nshown(1)\nshown("x")',
+    "function f(p) {\n  p.n = hostValue\n  say p.n\n}\nf({n: 1})",
     "function f(p: object) {\n  p.n = hostValue\n  say p.n\n}\nf({n: 1})",
     "function f(p: object) {\n  p.a.n = hostValue\n  say p.a.n\n}\nf({a: {n: 1}})",
     "function f(p: object[]) {\n  p[0].n = hostValue\n  say p[0].n\n}\nf([{n: 1}])",
@@ -331,6 +336,11 @@ const BASE_TEMPLATES: Readonly<Partial<Record<SyntaxKind, readonly Template[]>>>
       "mood",
     ].map((field) => spoken(declaration(field, "hostValue"))),
     spoken(declaration("color", '"#336699"')),
+    spoken(declaration("presentation", '"bubble"')),
+    spoken(declaration("bubble", '{background: "#334455"}')),
+    spoken(declaration("prose", '{align: "left"}')),
+    spoken(declaration("font", '"Georgia"')),
+    spoken(declaration("avatar", '"a.jpg"')),
     spoken(declaration("alias", '"pet"')),
     spoken(declaration("gender", '"female"')),
     `if hostValue == null {\n  speaker boss {\n    displayName: "Boss"\n  }\n}\nsay as boss "a"`,
@@ -475,13 +485,25 @@ export function spoken(declared: string): string {
 
 /**
  * Sources the guard requires the route to give this compile error and no plan: a `say as` of a name that declares no
- * speaker (TSV005, V30 §37), a case value that is no literal and one that overlaps an earlier (TSV047, TSV048,
- * V30 §32), and a function named like a call `sliceCall` reads (TSV001, a protected name, V30 §38), so that no call
- * the route reads as a built-in names a function of the script.
+ * speaker (TSV005, V30 §37), a speaker's field of a kind it does not take (TSV043, V30 §37), a case value that is no
+ * literal and one that overlaps an earlier (TSV047, TSV048, V30 §32), and a function named like a call `sliceCall`
+ * reads (TSV001, a protected name, V30 §38), so that no call the route reads as a built-in names a function of the
+ * script.
  */
 export const COMPILE_ERROR_SOURCES: readonly (readonly [source: string, code: string])[] = [
   ['say as nobody "a"', "TSV005"],
   ['let x = 1\nsay as x "a"', "TSV005"],
+  ...[
+    ["presentation", "[1]"],
+    ["bubble", '"x"'],
+    ["prose", '"x"'],
+    ["font", "5"],
+    ["avatar", "5"],
+    ["alias", "5"],
+    ["alias", "null"],
+    ["gender", "5"],
+    ["gender", "null"],
+  ].map(([field, value]) => [spoken(declaration(field!, value!)), "TSV043"] as const),
   ['switch 1 {\n  case hostValue {\n    say "h"\n  }\n}', "TSV047"],
   [
     'switch hostValue {\n  case 1 {\n    say "a"\n  }\n  case 0..3 {\n    say "b"\n  }\n}',

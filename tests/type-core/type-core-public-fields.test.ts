@@ -34,7 +34,6 @@ const PUBLIC: Readonly<
       boundaries: "shared by `admission/boundaries.ts`, `answers.ts`",
       readChecks:
         "shared by `admission/boundaries.ts`, `answers.ts`, `consumers.ts`, `consumers/stores/stores.ts`",
-      unprovedOutside: "shared by `admission/decision.ts`, `answers.ts`",
       cycleStores: "shared by `admission/groups.ts`, `answers.ts`",
       retaken: "shared by `admission/decision.ts`, `admission/groups.ts`, `consumers.ts`",
       nullable: "shared by `admission/admitted.ts`, `admission/decision.ts`",
@@ -76,8 +75,8 @@ const PUBLIC: Readonly<
       atCopies: "shared by `admission/groups.ts`, `admission/held.ts`",
       provedLandings: "shared by `admission/groups.ts`, `admission/decision.ts`",
       groupMeetings: "shared by `admission/groups.ts`, `admission/held.ts`",
-      liveStores: "shared by `admission/held.ts`, `admission/own.ts`",
-      deadOnly: "shared by `admission/own.ts`, `admission/touches.ts`",
+      keptStores: "shared by `admission/held.ts`, `admission/own.ts`",
+      rejectedOnly: "shared by `admission/own.ts`, `admission/touches.ts`",
       rejections: "shared by `admission/literals/join.ts`, `consumers/stores/stores.ts`",
     },
     accessors: {
@@ -103,7 +102,7 @@ const PUBLIC: Readonly<
       cycleLandings: RECEIVING,
       cycleMembers: RECEIVING,
       seedIndex: RECEIVING,
-      liveCopies: RECEIVING,
+      keptCopies: RECEIVING,
       dirty: "a trie over `#rejectedKeys` and the copy landings, read by `admission/decision.ts`",
       stored:
         "a trie over the stores, read by `admission/scan.ts` and `consumers/stores/enclosing.ts`",

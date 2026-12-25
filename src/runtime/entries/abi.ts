@@ -3,4 +3,4 @@
  * generated before cannot meet it, or code generated after relies on what an earlier runtime refuses. A generated table
  * names the level it was generated for (`runtimeAbi`), and a save the level of the code it continues on.
  */
-export const RUNTIME_ABI = 17;
+export const RUNTIME_ABI = 18;

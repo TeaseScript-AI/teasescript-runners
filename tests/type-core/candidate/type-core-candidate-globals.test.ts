@@ -214,12 +214,11 @@ test("main.tease starts with the start values, another file with what the stores
       'let t: string = g\n#file b.tease\nglobal g: string? = "s"',
       "plan",
     ],
-    // (V30 §13, Type tests and narrowing: a check holds where every route into the place establishes it, also in called
-    // files)
+    // (V30 §12: every route into the file leaves text there, so nothing is checked)
     [
       "another file after a store",
       'global g: string? = "s"\ng = "x"\ngoto "b.tease"\n#file b.tease\nlet t: string = g\nsay t',
-      "plan, checked at «let t: string = g» in b.tease",
+      "plan",
     ],
     [
       "another file after a store of null",
@@ -290,8 +289,8 @@ test("outside data stored into a global keeps today's check, in its file and ano
     [
       "after a tested outside value decided it in another file",
       'global g = null\ngoto "b.tease"\n#file b.tease\nif hostValue is string {\n  g = hostValue\n}\ng = hostValue',
-      // (the tested store is proved text; its check, as a `let`'s, runs the same)
-      "plan, checked at «g = hostValue» in b.tease, checked at «g = hostValue» in b.tease",
+      // (the tested store is proved text and needs no check: the later one's alone)
+      "plan, checked at «g = hostValue» in b.tease",
     ],
   ]);
 });

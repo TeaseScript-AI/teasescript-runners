@@ -23,16 +23,12 @@ interface Row {
 
 /** The rows that go wrong today, each by the issue, or the step of #8091, that mends it. */
 const KNOWN: readonly (readonly [rows: RegExp, mendedBy: string])[] = [
-  // a change in place counts at the end of its statement, not at its call
-  [/\| (removeFirst|removeAt|remove|reverse), then the read \| arguments$/, "#8091 step 2"],
   // a path is read where its name stands, not after its last key or its method's arguments
   [/\| (cleared|cleared by a timer) \| (a key|contains|get)$/, "#8091 step 5b"],
   [/^known \| cleared \| (add|\+=|=|= of a sum)$/, "#8091 step 5b"],
   [/^known \| cleared by a timer \| (add|\+?=.*)$/, "#8091 step 5b"],
   // no test counts for what a store or a method goes into
   [/^loaded \| unchanged \| (add|\+?=.*)$/, "#8091 steps 6 and 7"],
-  // an emptied list is read as if it held something
-  [/\| clear, then the read \| arguments$/, "#3748"],
   // a `clear` after which the list's kind is known less is refused
   [/^loaded \| the read, then clear \| and$/, "#3706"],
 ];

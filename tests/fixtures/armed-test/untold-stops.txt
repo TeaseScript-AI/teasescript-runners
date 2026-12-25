@@ -1,12 +1,17 @@
 # Scripts that stop today on a value of a wrong kind at a line without a warning (V30 §13): `tools/armed-test.mjs`' header
 # says what each `@@ expect` line means and what to do when one no longer holds. The list may only shrink.
 === 4353 untold 1
-@@ expect untold 1 (#4353)
+@@ expect error 1 TSV043 (#4353)
 global speaker vera { heShe: 3 }
 say "x"
 exit
+=== 7852 untold 1
+@@ storage [{"key": "k", "value": {"kind": "list", "items": ["wrong"]}}]
+let box = [load("k", default: []), [1]]
+save box as "seen"
+say "kept", instant
+exit
 === 7986 untold 1
-@@ expect untold 3 (#7986)
 @@ storage [{"key": "a", "value": 4}, {"key": "b", "value": 2.5}]
 let a: integer = load("a", default: 1)
 let b: number = load("b", default: 1)
@@ -40,7 +45,7 @@ let n: integer = picked
 say n, instant
 exit
 === 7986 untold 5
-@@ expect untold 3 (#7986)
+@@ expect error 3 TSV044 (#7986)
 @@ storage [{"key": "score", "value": 4}, {"key": "nick", "value": "Bo"}]
 let score: integer = load("score", default: 0)
 let nick: string = load("nick", default: "x")
@@ -49,14 +54,12 @@ let out: integer? = both[1]
 say "${out}", instant
 exit
 === 7995 untold 1
-@@ expect untold 2 (#7995)
 @@ storage [{"key": "a", "value": "text"}]
 let k = "a"
 let n = [1, load(k, default: 0)][1]
 say "n ${n}", instant
 exit
 === 8007 untold 1
-@@ expect untold 3 (#8007, #8084)
 @@ globals {"w": {"kind": "object", "properties": [{"name": "p", "value": "ok"}, {"name": "clean", "value": 5}]}, "v": 7}
 function show(x) {
 let n = x.p
@@ -68,7 +71,6 @@ b = seed
 show(b) }
 exit
 === 8007 untold 2
-@@ expect untold 8 (#8007, #8084)
 @@ globals {"w": "ok", "u": true, "v": 7}
 let seed = {p: w, clean: 1}
 if seed.p is string {
@@ -82,7 +84,6 @@ say m
 }
 exit
 === 8007 untold 3
-@@ expect untold 2 (#8007, #8084)
 @@ globals {"w": "", "z": "red", "v": {"kind": "list", "items": [1, "a"]}}
 function inner(x) { let c = x
 c.p = v
@@ -92,7 +93,6 @@ outer({p: w})
 outer({p: z})
 exit
 === 8072 untold 1
-@@ expect untold 5 (#8072)
 @@ answers ["a"]
 function keep(x) {
   let y = x
@@ -102,7 +102,6 @@ let n: integer = askChoice keep(1), keep("a")
 say "${n + 1}"
 exit
 === 8072 untold 2
-@@ expect untold 7 (#8072)
 function pass(v) {
   let w = v
   return w
@@ -116,7 +115,7 @@ for x in xs {
 }
 exit
 === 8072 untold 3
-@@ expect untold 4 (#8072)
+@@ expect error 4 TSV041 (#8072)
 @@ globals {"hostValue": "s"}
 let x = hostValue
 let xs = [0]
@@ -127,7 +126,6 @@ let n: integer = xs.last
 say "${n}", instant
 exit
 === 8075 untold 1
-@@ expect untold 4 (#8075, #6130)
 @@ globals {"hostValue": {"kind": "list", "items": [null]}, "other": "word"}
 let raw: list = hostValue
 let x = null
@@ -136,14 +134,12 @@ x = other
 say "${x}", instant
 exit
 === 8075 untold 2
-@@ expect untold 2 (#8075, #6130)
 @@ globals {"hostA": 1, "hostB": 2, "hostC": "text"}
 let made = hostA < 3
 made = hostC
 say "${made}"
 exit
 === 8075 untold 3
-@@ expect untold 3 (#8075)
 @@ globals {"hostValue": "abc"}
 let src = [{n: 1, tag: "a"}]
 let one = src.removeAt(0)
@@ -151,7 +147,6 @@ one.n = hostValue
 say "x"
 exit
 === 8075 untold 4
-@@ expect untold 8 (#8075, #6130)
 @@ globals {"hostValue": "red"}
 let kept = null
 function keep(x) {
@@ -167,14 +162,12 @@ g(2)
 g(2.5)
 exit
 === 8075 untold 5
-@@ expect untold 1 (#8075, #6130)
 @@ globals {"hostValue": "red"}
 let v = hostValue otherwise 1
 let w = [1, v].last
 say "past"
 exit
 === 8075 untold 6
-@@ expect untold 4 (#8075, #6130)
 @@ globals {"hostValue": "text"}
 let names = ["a", "b"]
 let o = {k: null}
@@ -184,7 +177,6 @@ save o as "o"
 say "saved"
 exit
 === 8075 untold 7
-@@ expect untold 2 (#8075, #6130)
 @@ globals {"hostValue": 2.5}
 function f(x, flag) {
   let y = hostValue
@@ -202,7 +194,6 @@ let d: integer = b
 say d
 exit
 === 8075 untold 8
-@@ expect untold 6 (#8075, #6130)
 @@ globals {"one": "seed", "two": "also", "third": 7}
 let v = one
 let w = two
@@ -214,29 +205,24 @@ if v is string {
 }
 exit
 === 8075 untold 9
-@@ expect untold 1 (#8075, #6130)
 @@ globals {"hostIn": "word"}
 let v = hostIn otherwise 1
 save v as "out"
 exit
 === 8075 untold 10
-@@ expect untold 1 (#8075, #6130)
 @@ globals {"hostValue": 4}
 let a=hostValue otherwise {a:1}
 let b=hostValue otherwise {a:1}
 let xs=[a,b]
 exit
 === 8075 untold 11
-@@ expect untold 1 (#8075, #6130)
-@@ expect untold 2 (#8075, #6130)
 @@ globals {"hostValue": 1, "other": "red"}
 let lives = hostValue otherwise 1
 lives = other
 say "after", instant
 exit
 === 8075 untold 12
-@@ expect untold 1 (#8075, #6130)
-@@ expect untold 2 (#8075, #6130)
+@@ expect error 2 TSV041 (#8075, #6130)
 @@ globals {"hostValue": 2.5, "otherValue": 2.5}
 let x = hostValue otherwise 3
 x = otherValue otherwise "a"
@@ -244,8 +230,7 @@ let n: integer = x
 say n
 exit
 === 8075 untold 13
-@@ expect untold 1 (#8075, #6130)
-@@ expect untold 2 (#8075, #6130)
+@@ expect error 2 TSV041 (#8075, #6130)
 @@ globals {"hostValue": 2.5, "hostOther": 2.5}
 let o = {v: hostValue otherwise 3}
 o.v = hostOther otherwise "a"
@@ -261,7 +246,6 @@ best.p = hostValue
 say "done"
 exit
 === 8089 untold 1
-@@ expect untold 1 (#8089)
 @@ globals {"hostValue": "x"}
 let n = [1, hostValue].length
 say "${n}", instant
@@ -279,19 +263,16 @@ let a = askText gift, hint: gift
 say a, instant
 exit
 === 8089 untold 4
-@@ expect untold 1 (#8089)
 @@ globals {"incoming": "red"}
 let chosen = [incoming,-1.5][1]
 say "${chosen}", instant
 exit
 === 8089 untold 5
-@@ expect untold 1 (#8089)
 @@ globals {"hostValue": "red"}
 let has = [1, hostValue].contains(1)
 say "${has}", instant
 exit
 === 8089 untold 6
-@@ expect untold 1 (#8089)
 @@ globals {"h": "red"}
 if [h, 7].contains(7) { say "yes", instant }
 exit
@@ -320,7 +301,6 @@ n = box.t
 say "n ${n}"
 exit
 === 8089 untold 9
-@@ expect untold 1 (#8089)
 @@ globals {"h": "bad"}
 if [[h, 1]].contains([1, 1]) { say "yes" }
 say "end"
@@ -337,18 +317,15 @@ exit
 let v = toNumber(hostValue)
 exit
 === 8089 untold 12
-@@ expect untold 1 (#8089)
 @@ globals {"h": "bad"}
 if [h, 1].contains(1) { say "y" }
 say "end"
 exit
 === 8089 untold 13
-@@ expect untold 1 (#8089)
 @@ globals {"hostValue": "text"}
 if [1, hostValue] == [1, 2] { say "same" } else { say "other" }
 exit
 === 8089 untold 14
-@@ expect untold 1 (#8089)
 @@ globals {"h": "red"}
 if [h, 7] is integer[] { say "numbers", instant } else { say "mixed", instant }
 exit
@@ -377,7 +354,6 @@ delete hostValue
 say "after", instant
 exit
 === 8089 untold 19
-@@ expect untold 2 (#8089)
 @@ globals {"hostValue": "red"}
 let typed: integer = 1
 let xs = [[hostValue]].get(0, default: [typed])
@@ -390,7 +366,6 @@ let n: integer = load("k", default: 1)
 say "${n}"
 exit
 === 8089 untold 21
-@@ expect untold 1 (#8089)
 @@ globals {"h": "bad"}
 let n = ([h, 1] + [2])[2]
 say "${n}"
@@ -411,48 +386,39 @@ if v is integer {
 }
 say n
 exit
-=== 8089 untold 24
-@@ expect untold 2 (#8089)
-let toys = dict{cuffs: ["rope"]}
-for toy in toys[0] { say toy }
-exit
 === 8089 untold 25
 @@ globals {"hostValue": {"kind": "dict", "entries": [{"key": "a", "value": 1}]}}
 let t = askText "?", hint: hostValue
 exit
 === 8089 untold 26
-@@ expect untold 1 (#8089)
 @@ globals {"hostValue": "x"}
 let left = [1, hostValue].difference([1])
 say "${left.length}", instant
 exit
 === 8089 untold 27
-@@ expect untold 1 (#8089)
 @@ globals {"hostValue": 4}
 let v = ["a", hostValue][0]
 let e: string = v
 say "${e}"
 exit
 === 8089 untold 28
-@@ expect untold 1 (#8089)
 @@ globals {"h": "red"}
 say [h, 7].length, instant
 exit
 === 8089 untold 29
-@@ expect untold 3 (#8089)
+@@ expect error 3 TSV041 (#8089)
 @@ storage [{"key": "k", "value": "x"}]
 function show(n: number) { say "${n}" }
 let a: integer = load "k", default: 1
 show(load "k", default: 2.5)
 exit
 === 8089 untold 30
-@@ expect untold 2 (#8089)
 @@ globals {"hostValue": "red"}
 let typed: integer[] = [1]
 let xs = [[hostValue]].get(0, default: typed)
 exit
 === 8091 untold 1
-@@ expect untold 10 (#8091)
+@@ expect error 10 TSV041 (#8091)
 let x: integer | string = 1
 function swap {
     x = "two"
@@ -539,7 +505,6 @@ if name != null {
 }
 exit
 === 8091 untold 9
-@@ expect untold 7 (#8091)
 let xs: integer?[] = [1, 1]
 function swap {
   xs = [null, 1]
@@ -551,7 +516,6 @@ if xs[0] != null {
 }
 exit
 === 8091 untold 10
-@@ expect untold 1 (#8091)
 function show(a, n: integer) { say "n is ${n + 1}" }
 let xs: integer?[] = [1, null]
 if xs[0] != null {
@@ -572,7 +536,6 @@ if n != null {
 }
 exit
 === 8091 untold 12
-@@ expect untold 1 (#8091)
 function show(a, n: integer) { say "n is ${n + 1}" }
 let xs: integer?[] = [1, null]
 if xs[0] != null {
@@ -591,7 +554,7 @@ if names != null {
 }
 exit
 === 8094 untold 1
-@@ expect untold 4 (#8094, #7958)
+@@ expect error 4 TSV041 (#8094, #7958)
 let scores: integer[] = [1]
 function f(p) {
   timer async hidden 5 ms {
@@ -603,7 +566,6 @@ wait 1 s
 say "scores ${scores}", instant
 exit
 === 8094 untold 2
-@@ expect untold 4 (#8094, #7958)
 global total = 0
 function f(p) {
   timer async hidden 5 ms {
@@ -616,7 +578,6 @@ wait 1 s
 say "n ${total}", instant
 exit
 === 8094 untold 3
-@@ expect untold 6 (#8094, #7958)
 let box = {n: 1}
 function f(p) {
   let c = p + p

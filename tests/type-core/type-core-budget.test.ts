@@ -374,10 +374,10 @@ test("a compile past its work limit is refused with one TSC012 at the heaviest f
   for (const source of [TWO_FUNCTIONS, heavyFirst]) {
     const files = main(source);
     const least = leastLimit(files);
-    // at the limit it compiles; below it, once the consumers' work has begun (which counts to its function), refused
-    // there
+    // at the limit it compiles; below it, once the work that counts to a function has begun (the judge of the stores and
+    // the consumers, past eight tenths here), refused there
     assert.ok(compiledWith(files, least).plan !== null);
-    for (const limit of [least - 1, Math.floor(least / 2)])
+    for (const limit of [least - 1, Math.floor(least * 0.9)])
       assert.deepEqual(
         refusalOf(compiledWith(files, limit)),
         {
@@ -678,7 +678,7 @@ test("a temporary add's receiver walk charges each projection to its root (#4719
  */
 test("the diagnostics' site index charges its build and each question it answers (#4321)", () => {
   const source =
-    'let a: integer = "a"\nsay hostValue + 1\nsay hostValue + 2\nsay hostValue + 3\nexit\n';
+    'repeat "a" {}\nsay hostValue + 1\nsay hostValue + 2\nsay hostValue + 3\nexit\n';
   const request = coreRequest([{ path: "main.tease", source }]);
   assert.ok(request !== null);
   const answers = analyseCore(request);

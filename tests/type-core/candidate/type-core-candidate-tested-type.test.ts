@@ -217,12 +217,12 @@ test("a test of an identity call's result checks no path: it narrows, proves and
       ends: ["said 2", "said"],
     },
     {
-      // (the last: no test is entered within an outer logical, so the argument's check stays)
+      // (the last: the test to its left holds for the argument within an outer logical too)
       name: "a null test guarding a read inside the call's argument, and one inside a tested logical within an outer and",
       source: `${optional}function takeIt(x: integer): boolean { return x == 1 }\nif id(n != null and n > 0) { say 1 }\nif n != null and id(n > 0) { say n + 1 }\nif w == 2 and (n != null and takeIt(id(n))) is boolean { say 3 }\nexit\n`,
       globals: ["w"],
       runs: [{ w: 1 }, { w: 2 }],
-      checks: ["7 integer"],
+      checks: [],
       ends: ["said", "said 1, 2, 3"],
     },
   ];

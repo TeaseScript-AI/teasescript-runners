@@ -243,12 +243,21 @@ test("a ring of whole copies read through a projection reaches its check in four
           check.site.start === start &&
           check.site.end === start + "hostValue".length,
       );
-      // The ring seeds f from the written object `typed`. The store and the ingress each owe that domain.
-      assert.deepEqual(checks.map((check) => check.boundary).sort(), [false, true], label);
-      for (const check of checks) {
-        assert.equal(check.kind, "copy-type", label);
-        assert.deepEqual(new Set(check.against), new Set(["object"]), label);
-      }
+      // The ring seeds f from the written object `typed`. The ingress owes that domain here, the store in its verdict,
+      // where a `null` from outside goes in too (V30 §12).
+      assert.deepEqual(
+        checks.map(({ boundary, kind, against }) => [boundary, kind, [...new Set(against)]]),
+        [[true, "copy-type", ["object"]]],
+        label,
+      );
+      assert.deepEqual(
+        answers
+          .judged()
+          .filter(({ site }) => site.start === start && site.end === start + "hostValue".length)
+          .map(({ word, check }) => [word, check?.kind]),
+        [["owed", "union"]],
+        label,
+      );
       assert.ok(
         all.some((facts) => facts.reads > 0) && all.every((facts) => facts.declines.size === 0),
         source,

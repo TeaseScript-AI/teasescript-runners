@@ -12,6 +12,7 @@ import { coreMessage, messageSource } from "../../../src/type-inference/core/mes
 import { coreRequest } from "../../helpers/type-core-analysis.js";
 import { firstStop, saidTexts } from "../../helpers/type-core/emitted-build.js";
 import { escaped, SAME_TYPE } from "../../helpers/type-core/type-core-message-ports.js";
+import { main, reported } from "../../helpers/type-core/type-core-messages-setup.js";
 import { skipping } from "../../helpers/core-refusals.js";
 
 const test = skipping(baseTest, import.meta.url);
@@ -62,12 +63,8 @@ const FALLBACKS: readonly (readonly [string, boolean, readonly string[]])[] = [
 test("a null check's fallback compiles where it is pasted, grouped as written, and runs (#1268)", () => {
   for (const [marked, grouped, says] of FALLBACKS) {
     const source = marked.replace(/[⟦⟧]/g, "");
-    const request = coreRequest([{ path: "main.tease", source }]);
-    assert.ok(request !== null, source);
-    const analysed = analyseCore(request).diagnostics;
-    const text = messageSource([source], analysed);
-    const suggested = analysed
-      .map((diagnostic) => /fallback, as in '([^']*)'/.exec(coreMessage(diagnostic, text))?.[1])
+    const suggested = reported(main(source))
+      .map(({ message }) => /fallback, as in '([^']*)'/.exec(message)?.[1])
       .find((found) => found !== undefined);
     assert.ok(suggested !== undefined, `a fallback: ${source}`);
     assert.equal(suggested.startsWith("("), grouped, suggested);
@@ -94,13 +91,8 @@ test("a null check's fallback compiles where it is pasted, grouped as written, a
       [],
       fixed,
     );
-    // (the fallback leaves no possible null for the new checker either)
-    const repaired = coreRequest([{ path: "main.tease", source: fixed }]);
-    assert.ok(repaired !== null, fixed);
     assert.deepEqual(
-      analyseCore(repaired).diagnostics.filter(
-        (found) => found.kind === "written-type" || found.kinds.includes("null"),
-      ),
+      diagnostics.filter(({ message }) => /\bnull\b/.test(message)),
       [],
       fixed,
     );
@@ -112,13 +104,9 @@ test("a null check's fallback compiles where it is pasted, grouped as written, a
     "let rows = [[1], null]\nsay rows[1].length\nexit\n",
     'let us: (integer | string | null)[] = [1, "a", null]\nsay us[2] + 1\nexit\n',
   ]) {
-    const request = coreRequest([{ path: "main.tease", source }]);
-    assert.ok(request !== null, source);
-    const { diagnostics } = analyseCore(request);
-    const text = messageSource([source], diagnostics);
-    const fixes = diagnostics
-      .filter((found) => found.kind !== "written-type" && found.kinds.includes("null"))
-      .map((found) => coreMessage(found, text));
+    const fixes = reported(main(source))
+      .map(({ message }) => message)
+      .filter((message) => /\bnull\b/.test(message));
     assert.equal(fixes.length, 1, source);
     assert.match(fixes[0]!, new RegExp(`, ${escaped(SAME_TYPE)}`), source);
     assert.doesNotMatch(fixes[0]!, / otherwise /, source);
@@ -135,11 +123,7 @@ test("a null check's fallback compiles where it is pasted, grouped as written, a
       "Select one value with a key, or show every value with the values and join methods.",
     ],
   ] as const) {
-    const request = coreRequest([{ path: "main.tease", source }]);
-    assert.ok(request !== null, source);
-    const { diagnostics } = analyseCore(request);
-    const text = messageSource([source], diagnostics);
-    const found = diagnostics.map((diagnostic) => coreMessage(diagnostic, text));
+    const found = reported(main(source)).map(({ message }) => message);
     assert.ok(
       found.some((message) => message.endsWith(` ${words}`)),
       `${source}: ${found.join(" | ")}`,
@@ -151,11 +135,7 @@ test("a null check's fallback compiles where it is pasted, grouped as written, a
   }
   // a property stored on a type without it: no read's repair, which is no place to store into
   for (const source of ["let d = 2 s\nd.seconds = 3\nexit\n", "let n = 12\nn.length = 3\nexit\n"]) {
-    const request = coreRequest([{ path: "main.tease", source }]);
-    assert.ok(request !== null, source);
-    const { diagnostics } = analyseCore(request);
-    const text = messageSource([source], diagnostics);
-    const found = diagnostics.map((diagnostic) => coreMessage(diagnostic, text));
+    const found = reported(main(source)).map(({ message }) => message);
     assert.equal(found.length, 1, source);
     assert.doesNotMatch(found[0]!, /as in '|with '/, source);
   }
@@ -292,7 +272,7 @@ const WORDED: readonly (readonly [string, string])[] = [
     "Check the length of 'xs' first.",
   ],
   [
-    'let ns = [1, null]\nlet n = ns[0]\nif askBoolean "go" or ⟦n⟧ > 0 { say 1 }\nexit\n',
+    'let ns = [1, null]\nlet n = ns[0]\nif (askBoolean "go") or ⟦n⟧ > 0 { say 1 }\nexit\n',
     "Check that 'n' is not null first, or give a fallback, as in '(n otherwise 0)'.",
   ],
   [
@@ -359,11 +339,7 @@ const WORDED: readonly (readonly [string, string])[] = [
 test("a use no check may hold as written gets the check in words, with no block or placeholder (#1268)", () => {
   for (const [marked, words] of WORDED) {
     const source = marked.replace(/[⟦⟧]/g, "");
-    const request = coreRequest([{ path: "main.tease", source }]);
-    assert.ok(request !== null, source);
-    const { diagnostics } = analyseCore(request);
-    const text = messageSource([source], diagnostics);
-    const found = diagnostics.map((diagnostic) => coreMessage(diagnostic, text));
+    const found = reported(main(source)).map(({ message }) => message);
     assert.ok(
       found.some((message) => message.includes(words)),
       `${source}: ${found.join(" | ")}`,

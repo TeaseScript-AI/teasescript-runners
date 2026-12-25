@@ -8,12 +8,9 @@ import test from "node:test";
 
 import type { InstructionPlan } from "../../../src/plan/model.js";
 import { validateInstructionPlan } from "../../../src/plan/validation.js";
-import { parse } from "../../../src/parser.js";
+import { compileSource } from "../../../src/compiler.js";
 import type { InterpreterEvent } from "../../../src/runtime/events.js";
-import { mayReserve } from "../../../src/type-inference/core/admission/literals/reserve.js";
 import { WorkLedger } from "../../../src/type-inference/core/budget.js";
-import { checkingP } from "../../../src/type-inference/core/program.js";
-import { SliceIndex } from "../../../src/type-inference/core/check-result/slice-index.js";
 import { ORDERED_METHODS } from "../../../src/type-inference/core/check-result/literal-cell-checks.js";
 import { ORDERED } from "../../../src/type-inference/core/check-result/literal-cell-forms.js";
 import type { SerializableRuntimeValue } from "../../../src/values/value-shapes.js";
@@ -421,10 +418,7 @@ async function played(
 /** The route's plan of a row, alike in the four modes, or the sentence it refuses the row by. */
 function routed(source: string): { readonly plan: InstructionPlan } | { readonly refused: string } {
   const files = [{ path: "main.tease", source }];
-  const publish = () => publishedRoute(files, GLOBALS);
-  const each = MODES.map((mode, at) =>
-    inMode(mode, () => (at === 0 ? checkedP(source, publish) : publish())),
-  );
+  const each = MODES.map((mode) => inMode(mode, () => publishedRoute(files, GLOBALS)));
   assert.ok(
     each.every((one) => one.text === each[0]!.text),
     `${source}: the four modes publish apart`,
@@ -494,12 +488,8 @@ test("a read of a written place owes no cell's check; a literal an author's writ
   await judged(PROVED_ROWS);
 });
 
-/**
- * #4551 (V30 §12): a list an element read takes, at once or through an untyped `let`, holding an outside value beside
- * written numbers alone, checks the outside value once where the list is built, by the kind its peers give. A literal
- * with any other peer (ruling 140490, #7496), an identity call's (#3856) among them, keeps the base's answer.
- */
-const RESERVED_ROWS: readonly Row[] = [
+/** A list an element read takes, at once or through an untyped `let`, checks its outside value once, where it is built. */
+const READ_AT_ONCE_ROWS: readonly Row[] = [
   row(
     "a selected list beside a written fraction",
     "let y = [hostValue, 2.5][0] | say y, instant",
@@ -532,27 +522,16 @@ const RESERVED_ROWS: readonly Row[] = [
   ),
 ];
 
-test("#4551: a list an element read takes checks its outside value once where it is built, by its peers' kind", async () => {
-  await judged(RESERVED_ROWS);
+test("a list an element read takes checks its outside value once where it is built, by its peers' kind", async () => {
+  await judged(READ_AT_ONCE_ROWS);
 });
-
-/** `publish`'s result, where guard P leaves out no literal the checker would reserve (design report 137938). */
-function checkedP<T>(source: string, publish: () => T): T {
-  const { result, leftOut } = checkingP(publish);
-  assert.deepEqual(
-    leftOut.filter((stores) => stores > 0),
-    [],
-    `${source}: guard P leaves out a literal the checker reserves`,
-  );
-  return result;
-}
 
 /** The TSV041 warnings of a source written as lines joined by " | ". */
 function cellWarnings(lines: string) {
   const source = `${lines.split(" | ").join("\n")}\nexit\n`;
-  return checkedP(source, () =>
-    publishedRoute([{ path: "main.tease", source }], GLOBALS),
-  ).diagnostics.filter((d) => d.code === "TSV041");
+  return publishedRoute([{ path: "main.tease", source }], GLOBALS).diagnostics.filter(
+    (d) => d.code === "TSV041",
+  );
 }
 
 test("#4551: a reserved cell's warning names the value, its list's kind and the outside source, with a fix that keeps it checked; any other cell's keeps the general sentence", () => {
@@ -609,17 +588,6 @@ test("#4551: a literal an identity call stands in keeps the base's answer: the l
     },
     // (as `main` gives it: the list's store check, the cell's warning and the warning where `k` indexes)
     { diagnostics: ["warning TSV041@1", "warning TSV043@3"], stores: ["31:60 list<integer>"] },
-  );
-});
-
-test("#4551: a source without a host value's read, or without a list an element read takes at once or an untyped `let` starts with, is not scanned for reserved cells", () => {
-  const scanned = (lines: string): boolean => {
-    const { program } = parse(`${lines.split(" | ").join("\n")}\nexit\n`);
-    return mayReserve(new SliceIndex([program]), new Set(GLOBALS));
-  };
-  assert.deepEqual(
-    ["let y = [1, 2][0] | say y, instant", "say [1, hostValue], instant"].map(scanned),
-    [false, false],
   );
 });
 
@@ -728,9 +696,45 @@ const RULE_ROWS: readonly Row[] = [
     ],
   ),
   row(
-    "a speaker's field keeps the base's answer",
-    'speaker guide { tags: [7, hostValue] } | say "built", instant',
+    "a speaker's custom property, beside a store into an object's property of its name (#4557)",
+    'speaker guide { tags: [7, hostValue] } | let bag = { tags: [7] } | bag.tags[0] = 1.5 | say "built", instant',
+    [
+      [host(3), ["built"]],
+      [host("x"), FAULT()],
+    ],
+  ),
+  row(
+    "a speaker's custom property that copies a global a later store widens keeps the base's answer (V30 §12)",
+    'global low = 7 | speaker guide { tags: [low, hostValue] } | say "built", instant | low = 1.5',
+    [[host(2.5), ["built"]]],
+  ),
+  row(
+    "a speaker's built-in name list, which its setter checks",
+    'speaker guide { petNames: ["pet", hostValue] } | say "built", instant',
     [[host("x"), ["built"]]],
+    undefined,
+    0,
+  ),
+  ...[
+    ["below it", "[7, hostValue]", "guide.tags[0] = 1.5"],
+    [
+      "through the result of a function that gives a bare list",
+      "[7, hostValue]",
+      "function team: list { | return [guide] | } | let who = team()[0] | who.tags[0] = 1.5",
+    ],
+    ["into a part", "{ low: [7, hostValue] }", "guide.tags.low = [1.5]"],
+  ].map(([name, start, store]) =>
+    row(
+      `a speaker's custom property a later store widens keeps the base's answer: ${name} (V30 §15)`,
+      `speaker guide { tags: ${start} } | ${store} | say "built", instant`,
+      [[host(2.5), ["built"]]],
+    ),
+  ),
+  row(
+    "a speaker's custom property a later add widens keeps the base's answer (V30 §15)",
+    'speaker guide { tags: [7, hostValue] } | guide.tags.add(1.5) | say "built", instant',
+    [[host(2.5), ["built"]]],
+    "an add to a list or set other than one started empty and changed only by its own adds",
   ),
   row(
     "a value the analysis does not model keeps the base's answer: a copy of `remove`'s `null`",
@@ -750,10 +754,101 @@ const RULE_ROWS: readonly Row[] = [
       [slot("x"), [READ]],
     ],
   ),
+  row(
+    "a load whose default is outside data, beside a number (#8056)",
+    'say "first", instant | save [1, load("k", default: hostValue)] as "r" | say "saved", instant',
+    [
+      [host(2), ["first", "saved"]],
+      [host("x"), ["first", "TSR058@load("]],
+    ],
+  ),
+  row(
+    "a load whose default holds a value the analysis does not model leaves another field's check (#8056)",
+    'let xs: list = [null] | let cached = xs + [5] | save {scores: [1, hostValue], parts: [[2], load("k", default: [cached[0]])]} as "r" | say "saved", instant',
+    [
+      [host(3), ["saved"]],
+      [host("x"), FAULT()],
+    ],
+  ),
+  row(
+    "a load whose default holds a known null beside a list of numbers keeps the base's answer (#8056)",
+    'save {scores: [1, hostValue], parts: [[2], load("k", default: [null])]} as "r" | say "saved", instant',
+    [
+      [host(3), ["saved"]],
+      [host("x"), FAULT()],
+    ],
+  ),
+  row(
+    "a duration in code that cannot run, beside outside data in a list of numbers (#8056)",
+    'if false { | let xs: number[] = [hostValue, 5 s] | } | say "played", instant',
+    [[host("x"), ["played"]]],
+  ),
+  row(
+    "a load under a computed key is checked, also where its default is a known list (#8056)",
+    'let id = "a" | save [[2], load("toys.${id}", default: [hostValue])] as "r" | say "saved", instant',
+    [
+      [host(3), ["saved"]],
+      [host("x"), ["TSR058@load("]],
+    ],
+  ),
+  row(
+    "a load under a computed key beside a load whose default holds a known null keeps the base's answer (#8334)",
+    'let id = "a" | save [[3], load("k", default: [null]), load(id, default: [null])] as "r" | say "saved", instant',
+    [[host(3), ["saved"]]],
+  ),
+  row(
+    "a load inside a list beside a load whose default holds a known null keeps the base's answer (#8334)",
+    'let id = "a" | save [[3, load(id, default: hostValue)], load("k", default: [null])] as "r" | say "saved", instant',
+    [[host(null), ["saved"]]],
+  ),
+  row(
+    "a load around a load whose default holds a known null keeps the base's answer (#8334)",
+    'let id = "a" | save [[[3], load("k", default: [null])], load(id, default: [[null]])] as "r" | say "saved", instant',
+    [[host(3), ["saved"]]],
+  ),
+  row(
+    "a load beside a variable that holds such a load gets no check, and the variable keeps its own (#8334)",
+    'let id = "a" | let p = load("k", default: [null]) | save [[3], p, load(id, default: [null])] as "r"',
+    [[host(3), ["TSR058@p, load("]]],
+    undefined,
+    1,
+  ),
+  row(
+    "a load in another field than such a load is checked (#8056)",
+    'let id = "a" | save {a: [[3], load("k", default: [null])], b: [1, load(id, default: hostValue)]} as "r" | say "saved", instant',
+    [
+      [host(3), ["saved"]],
+      [host("x"), ["TSR058@load(id, default: hostValue)"]],
+    ],
+  ),
+  row(
+    "a load beside a variable whose list the literal's type proves is checked (#8056)",
+    'let id = "a" | let p = [4] | save [[3], p, load(id, default: [hostValue])] as "r" | say "saved", instant',
+    [
+      [host(3), ["saved"]],
+      [host("x"), ["TSR058@load("]],
+    ],
+  ),
+  row(
+    "in a written place, whose type no peer decides, a load beside such a variable is checked (#8056)",
+    'let id = "a" | let p = load("k", default: []) | let xs: integer[][] = [[3], p, load(id, default: [hostValue])] | say "saved", instant',
+    [
+      [host(3), ["saved"]],
+      [host("x"), ["TSR058@load(id"]],
+    ],
+  ),
 ];
 
 test("the cell rule checks a cell only where its receiving type is established at its whole path (r4-509)", async () => {
   await judged(RULE_ROWS);
+});
+
+test("a load without its default in a literal keeps its one error (#8056)", () => {
+  const { diagnostics } = compileSource('save [1, load("k")] as "r"\nexit\n');
+  assert.deepEqual(
+    diagnostics.map(({ code }) => code),
+    ["TSV020"],
+  );
 });
 
 const NPOOL = "let pool: (number|string|null) dict = hostFirst";
@@ -771,9 +866,9 @@ const slots = (a: SerializableRuntimeValue, b: SerializableRuntimeValue): Global
 });
 
 /**
- * A literal `let` other code writes (#6363, V30 §12): its writes' literals and written numbers decide its type, and each
- * occurrence of outside data a write brings, alone or in a record copy, stops on a misfit where its path is decided; a
- * write or value outside that set, a source read elsewhere, or a written declaration, keeps the base's answer.
+ * A literal `let` other code writes (#6363, V30 §12): what it and its writes may bring decides its type, a fraction or a
+ * `null` that `pool`'s written type lets in widening it, and each occurrence of outside data a write brings, alone or in
+ * a record copy, stops on a misfit where its path is decided; a written declaration keeps its own check.
  */
 const PLACE_ROWS: readonly Row[] = [
   row(
@@ -795,7 +890,8 @@ const PLACE_ROWS: readonly Row[] = [
       `${NPOOL} | let out = ${start} | ${SAVED}${store} | say "stored", instant`,
       [
         [slot(2.5), ["stored"]],
-        [slot(null), [READ]],
+        [slot(null), ["stored"]],
+        [slot("x"), [READ]],
       ],
     ),
   ),
@@ -805,7 +901,7 @@ const PLACE_ROWS: readonly Row[] = [
       `${NPOOL} | let out = [${beside}, pool["slot"]] | out.reverse() | ${SAVED}say "stored", instant`,
       [
         [slot(3), ["stored"]],
-        [slot(2.5), [READ]],
+        [slot(2.5), ["stored"]],
         [slot("x"), [READ]],
       ],
     ),
@@ -829,8 +925,9 @@ const PLACE_ROWS: readonly Row[] = [
     `${NPOOL} | let out = {xs: [7, pool["a"]], ys: [8, pool["b"]]} | ${SAVED}out.xs = [1.5] | say "stored", instant`,
     [
       [slots(2.5, 3), ["stored"]],
-      [slots(null, 3), ['TSR058@pool["a"]']],
-      [slots(3, 2.5), ['TSR058@pool["b"]']],
+      [slots(null, 2.5), ["stored"]],
+      [slots("x", 3), ['TSR058@pool["a"]']],
+      [slots(3, "x"), ['TSR058@pool["b"]']],
     ],
   ),
   row(
@@ -846,21 +943,25 @@ const PLACE_ROWS: readonly Row[] = [
     `${NPOOL} | let out = [7] | out.add(pool["slot"]) | ${SAVED}say "stored", instant`,
     [
       [slot(3), ["stored"]],
-      [slot(2.5), [READ]],
+      [slot(2.5), ["stored"]],
+      [slot("x"), [READ]],
     ],
   ),
   row(
     "a removal and a reorder bring no value",
     `${NPOOL} | let out = [7, pool["slot"], 8] | ${SAVED}out.removeAt(0) | out.reverse() | say "stored", instant`,
-    [[slot(2.5), [READ]]],
+    [
+      [slot(2.5), ["stored"]],
+      [slot("x"), [READ]],
+    ],
   ),
   row(
     "each occurrence of outside data is checked",
     `${NPOOL} | let out = [7, pool["a"]] | out.add(pool["b"]) | ${SAVED}say "stored", instant`,
     [
       [slots(3, 4), ["stored"]],
-      [slots(2.5, 4), ['TSR058@pool["a"]']],
-      [slots(3, 2.5), ['TSR058@pool["b"]']],
+      [slots("x", 4), ['TSR058@pool["a"]']],
+      [slots(3, "x"), ['TSR058@pool["b"]']],
     ],
   ),
   row(
@@ -881,7 +982,8 @@ const PLACE_ROWS: readonly Row[] = [
     `${NPOOL} | let out = [7, pool["slot"]] | ${SAVED}out.add(hostValue) | say "stored", instant`,
     [
       [{ ...slot(3), hostValue: 4 }, ["stored"]],
-      [{ ...slot(2.5), hostValue: 4 }, [READ]],
+      [{ ...slot(2.5), hostValue: 4 }, ["stored"]],
+      [{ ...slot("x"), hostValue: 4 }, [READ]],
     ],
   ),
   row(

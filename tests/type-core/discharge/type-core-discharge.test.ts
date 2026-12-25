@@ -2,10 +2,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import type { CallExpression, Expression } from "../../../src/ast.js";
+import { compileSource } from "../../../src/compiler.js";
 import { lazyDefaultArgument } from "../../../src/lazy-defaults.js";
 import { analyseCore } from "../../../src/type-inference/core/answers.js";
 import type { Obligation } from "../../../src/type-inference/core/result.js";
 import { coreRequest } from "../../helpers/type-core-analysis.js";
+import { planCheckList } from "../../helpers/plan-checks.js";
 import { readFixture } from "../../helpers/type-core/type-core-fixture.js";
 
 /**
@@ -74,15 +76,16 @@ function enclosing(program: unknown, start: number, end: number): Expression[] {
   );
 }
 
-/** The row of a check, by its kind and where it stands; `null` where none fits. */
-function rowOf(check: Obligation, program: unknown): Row | null {
+/** The row of a check, by its kind and where it stands; `null` where none fits (F18's stands in the plan alone). */
+function rowOf(
+  check: Pick<Obligation, "kind" | "site" | "target" | "against" | "on" | "boundary">,
+  program: unknown,
+): Row | null {
   const unknown = check.against.length === 1 && check.against[0] === "unknown";
-  if (check.boundary) {
-    if (unknown) return "C9: a boundary against unknown";
-    return check.target === "fromJson.result"
-      ? "F18: a fromJson's expected type where it is read"
+  if (check.boundary)
+    return unknown
+      ? "C9: a boundary against unknown"
       : "C9: a boundary against the destination's contract";
-  }
   const chain = enclosing(program, check.site.start, check.site.end);
   const site = chain.findLast(
     (node) =>
@@ -180,7 +183,24 @@ test("every check the core emits has a row of the discharge map, which names its
     const request = coreRequest(record.files);
     assert.ok(request !== null, record.name);
     const answers = analyseCore(request);
-    for (const check of answers.checks) {
+    // (a value that a store, a default or a fallback takes has its check from the verdict on the stores)
+    const stores = answers
+      .judged()
+      .flatMap(({ word, site }) =>
+        word === "owed"
+          ? [
+              {
+                kind: "copy-type",
+                site,
+                target: "a store",
+                against: [],
+                on: "",
+                boundary: false,
+              } as const,
+            ]
+          : [],
+      );
+    for (const check of [...answers.checks, ...stores]) {
       const row = rowOf(check, request.files[check.site.file]!.program);
       if (row === null)
         unplaced.push(`${record.name}: ${check.kind} ${check.target} @${check.site.start}`);
@@ -188,6 +208,13 @@ test("every check the core emits has a row of the discharge map, which names its
     }
   }
   assert.deepEqual(unplaced, []);
+  const { plan } = compileSource("let n: integer = fromJson(hostValue, default: 0)\nexit", {
+    globals: ["hostValue"],
+  });
+  assert.ok(
+    planCheckList(plan!).some(({ field, type }) => field === "expected" && type === "integer"),
+  );
+  witnessed.set("F18: a fromJson's expected type where it is read", 1);
   // every row has a record of the set that emits its check
   assert.deepEqual(
     ROWS.map(([row]) => row).filter((row) => !witnessed.has(row)),

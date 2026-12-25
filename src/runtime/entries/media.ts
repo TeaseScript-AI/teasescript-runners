@@ -239,11 +239,7 @@ function mediaEntries(
             creator: () => ({}),
             place: (action) => {
               snapshot.backgroundActions.push(action);
-              if (blocks.length > 0)
-                creators.media.set(action.media.mediaId, {
-                  activation: frame.activation,
-                  captures: shared,
-                });
+              if (blocks.length > 0) creators.media.set(action.media.mediaId, shared);
               state.events.push(mediaRequested(action, play.span));
               return action;
             },

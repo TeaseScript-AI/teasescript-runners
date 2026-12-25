@@ -21,6 +21,7 @@ import {
   stablePath,
   type Narrowing,
 } from "../../../src/type-inference/core/narrowing/narrowings.js";
+import { FieldReads } from "../../../src/type-inference/core/moments/field-reads.js";
 import { CoreProgram, type CoreAnalysisRequest } from "../../../src/type-inference/core/program.js";
 import { ReceivingDomain } from "../../../src/type-inference/core/inherited/receiving-domain.js";
 import { Retained } from "../../../src/type-inference/core/retained/retained.js";
@@ -36,7 +37,7 @@ export function narrowingPass(request: CoreAnalysisRequest): CorePass {
   const lists = new DefinitionLists(
     definitions,
     // (#1072 R26: captures nothing)
-    Retained.closure("DefinitionLists.live", () => true),
+    Retained.closure("DefinitionLists.kept", () => true),
   );
   const guards = new GuardIndex(program);
   const parts = {
@@ -59,13 +60,14 @@ export function narrowingPass(request: CoreAnalysisRequest): CorePass {
       program,
       definitions,
       // (#1072 R26: captures nothing)
-      Retained.closure("NestingIndex.live", () => true),
+      Retained.closure("NestingIndex.kept", () => true),
       // (#1072 R26: captures the indexed program)
       Retained.closure("NestingIndex.operands", (value: PlaceId) => operandsOf(program, value)),
     ),
     solver: withWorkRecords(() => new Solver(program.scope)),
     receivingDomain: new ReceivingDomain(),
     writtenDefaults: new WrittenDefaults(program, definitions),
+    speakerFields: new FieldReads(program, definitions),
     // (read only by the consumers, which this pass never runs)
     outsideSliceSyntax: false,
   };

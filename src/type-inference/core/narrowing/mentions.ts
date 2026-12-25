@@ -18,7 +18,7 @@ import { peel, shapeOf, type NarrowingIndex } from "./narrowings.js";
  * operand (`shapeOf`); else nothing. Each kind is named, so a kind added to the syntax fails the type check here until it
  * is classed; a record of no statement's or expression's kind, a block or a case, names nothing.
  */
-function testedBy(syntax: Statement | Expression, work: WorkLedger): Expression | null {
+export function testedBy(syntax: Statement | Expression, work: WorkLedger): Expression | null {
   work.charge("indexSteps");
   switch (syntax.kind) {
     case "switchStatement":
@@ -123,30 +123,6 @@ export function testMentions(narrowing: Pick<NarrowingIndex, "program">): Readon
   });
   MENTIONS().set(program.occurrenceOf, mentions);
   return mentions;
-}
-
-/**
- * `testMentions`' walk, not kept: for a reader before the program's index ends (`reserveCells`, #4551), whose
- * occurrences the retained state cannot hold yet. `keepMentions` keeps its answer once the index ends.
- */
-export function walkedMentions(narrowing: Pick<NarrowingIndex, "program">): ReadonlySet<PlaceId> {
-  narrowing.program.work.charge("indexSteps");
-  const work = narrowing.program.work;
-  return work.shared(() => {
-    work.charge("indexSteps");
-    return inventory(narrowing);
-  });
-}
-
-/** Keeps `mentions`, `walkedMentions`' answer, as the program's (`testMentions`), unless it has one. */
-export function keepMentions(
-  narrowing: Pick<NarrowingIndex, "program">,
-  mentions: ReadonlySet<PlaceId>,
-): void {
-  narrowing.program.work.charge("indexSteps");
-  const program = narrowing.program;
-  if (MENTIONS().get(program.occurrenceOf) === undefined)
-    MENTIONS().set(program.occurrenceOf, mentions);
 }
 
 /** One walk of every record of each file as written (`syntaxNodes`), each test's subject's root marked. */

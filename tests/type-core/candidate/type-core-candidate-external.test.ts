@@ -125,8 +125,8 @@ test("admission's decided types and C9's boundary checks compile and run on the 
     ['let a: integer[] = []\nlet b = a\nb = ["bad"]\nexit\n', ["error TSV041@37"], null, []],
     ["let b = 1\nlet a: integer = 2\nb = a\nexit\n", [], [], []],
     // C9: external data in an inferred collection, checked at its store against the elements' admitted type, at any
-    // depth, never by an element check of no type; a reserved cell (#4551) reads as its written twin, `[1, 2]`, so
-    // neither the store nor the count is checked beside it
+    // depth, never by an element check of no type; the cell's check alone, so that neither the store nor the count is
+    // checked beside it
     [
       'let xs = [1, hostValue]\nsay "after ingress"\nrepeat xs[0] {}\nexit\n',
       ["warning TSV041@13"],
@@ -139,10 +139,10 @@ test("admission's decided types and C9's boundary checks compile and run on the 
     [
       "let xs = [[1, hostValue]]\nrepeat xs[0][0] {}\nexit\n",
       ["warning TSV011@33", "warning TSV041@14"],
-      ["0:25 list<list<integer>>"],
+      [],
       [
         [2, null],
-        ["bad", "TSR058@9:25"],
+        ["bad", "TSR058@14:23"],
       ],
     ],
     // V30 §12: a copy of a written integer widens to `number` by its own store of a number, and a later store of host
@@ -173,7 +173,7 @@ test("admission's decided types and C9's boundary checks compile and run on the 
     ],
     [
       'let typed: integer[] = [1]\nlet copy = typed\ncopy = [[1], [2.5]][0]\ncopy = hostValue\nsay "after store"\nexit\n',
-      ["warning TSV041@74", "warning TSV041@74"],
+      ["warning TSV041@74"],
       ["67:83 list<number>"],
       [
         [list(1), null],
@@ -198,13 +198,13 @@ test("admission's decided types and C9's boundary checks compile and run on the 
     // A8: a named list in a literal brings its elements' type, as a literal one does; whole numbers
     // with numbers
     ['let a = [1]\nlet b = ["bad"]\nlet xs = [a, b]\nexit\n', ["error TSV044@41"], null, []],
-    ['let a = [1]\nlet b = ["bad"]\nlet xs = [[a], [b]]\nexit\n', ["error TSV044@43"], null, []],
+    ['let a = [1]\nlet b = ["bad"]\nlet xs = [[a], [b]]\nexit\n', ["error TSV044@44"], null, []],
     ['let a = [1]\nlet b = ["bad"]\nlet xs = a\nxs = b\nexit\n', ["error TSV041@44"], null, []],
     ['let a = [1]\nlet b = [2.5]\nlet xs = [a, b]\nsay "after"\nexit\n', [], [], [[2, null]]],
     // C9: external data stored whole into a written collection, checked there with its elements
     [
       "let pool: integer[] = hostValue\nexit\n",
-      ["warning TSV041@22", "warning TSV041@22"],
+      ["warning TSV041@22"],
       ["0:31 list<integer>"],
       [
         [list(1, 2), null],
@@ -242,14 +242,13 @@ test("admission's decided types and C9's boundary checks compile and run on the 
 });
 
 test("external data a literal carries is warned and checked at its store before any later effect, read or not (the owner's F1)", () => {
-  // per program C1's warning at the host expression, the store checks and, per host value, the run's messages and
-  // failure: no consumer reads the list (the first and the third program are also sample cells, their decided list
-  // element and decided nested list element inline, checked here with its fraction too)
-  for (const [source, warnings, checked, runs] of [
+  // per program C1's warning at the host expression and, per host value, the run's messages and failure at the cell,
+  // whose check stands alone: the store has none. No consumer reads the list (the first and the third program are also
+  // sample cells, their decided list element and decided nested list element inline, with its fraction too)
+  for (const [source, warnings, runs] of [
     [
       'let xs = [1, hostValue]\nsay "AFTER"\nexit\n',
       ["warning TSV041@13"],
-      ["0:23 list<integer>"],
       [
         [2, ["AFTER"], null],
         ["bad", [], "TSR058@13:22"],
@@ -259,7 +258,6 @@ test("external data a literal carries is warned and checked at its store before 
     [
       'let xs = [hostValue, 1]\nsay "AFTER"\nexit\n',
       ["warning TSV041@10"],
-      ["0:23 list<integer>"],
       [
         [2, ["AFTER"], null],
         [1.5, [], "TSR058@10:19"],
@@ -268,17 +266,15 @@ test("external data a literal carries is warned and checked at its store before 
     [
       'let xs = [[1], [hostValue]]\nsay "AFTER"\nexit\n',
       ["warning TSV041@16"],
-      ["0:27 list<list<integer>>"],
       [
         [2, ["AFTER"], null],
-        ["bad", [], "TSR058@16:25"],
-        [2.5, [], "TSR058@16:25"],
+        ["bad", [], "TSR058@15:26"],
+        [2.5, [], "TSR058@15:26"],
       ],
     ],
     [
       'let ys = [1, hostValue]\nlet xs = ys\nsay "AFTER"\nexit\n',
       ["warning TSV041@13"],
-      ["0:23 list<integer>"],
       [
         [2, ["AFTER"], null],
         ["bad", [], "TSR058@13:22"],
@@ -287,8 +283,7 @@ test("external data a literal carries is warned and checked at its store before 
     // named, the same
     [
       'let a = hostValue\nlet xs = [1, a]\nsay "AFTER"\nexit\n',
-      ["warning TSV041@27"],
-      ["18:33 list<integer>"],
+      ["warning TSV041@31"],
       [
         [2, ["AFTER"], null],
         ["bad", [], "TSR058@31:32"],
@@ -296,7 +291,7 @@ test("external data a literal carries is warned and checked at its store before 
       ],
     ],
     // host data alone admits no type: nothing to check it against
-    ['let xs = [hostValue, hostValue]\nsay "AFTER"\nexit\n', [], [], [["bad", ["AFTER"], null]]],
+    ['let xs = [hostValue, hostValue]\nsay "AFTER"\nexit\n', [], [["bad", ["AFTER"], null]]],
   ] as const) {
     const [{ plan }, compiled] = inBothOrdersAs(
       () => candidate(source),
@@ -305,7 +300,7 @@ test("external data a literal carries is warned and checked at its store before 
         checked: result.plan === null ? null : checksOf(result.plan),
       }),
     );
-    assert.deepEqual(compiled, { diagnostics: warnings, checked }, source);
+    assert.deepEqual(compiled, { diagnostics: warnings, checked: [] }, source);
     assert.ok(plan !== null, source);
     for (const [value, says, failure] of runs)
       assert.deepEqual(
@@ -651,7 +646,7 @@ test("a dead store of host data into a written place is checked against its writ
  * r4-509 checks one, else at the store.
  */
 test("a sample of the slice's cells checks host data in the plan and stops a bad value before the next effect", () => {
-  // (`cell`: the literal's cell a bad value stops at, its own check first, r4-509; `null`, the store's value)
+  // (`cell`: the literal's cell a bad value stops at, whose check stands alone, r4-509; `null`, the store's value)
   const sample: readonly (readonly [
     name: string,
     body: string,
@@ -715,7 +710,7 @@ test("a sample of the slice's cells checks host data in the plan and stops a bad
       () => candidate(source),
       (compiled) => (compiled.plan === null ? null : checksOf(compiled.plan)),
     );
-    assert.deepEqual(checks, [`${start}:${end} ${type}`], name);
+    assert.deepEqual(checks, cell === null ? [`${start}:${end} ${type}`] : [], name);
     const plan = result.plan!;
     assert.deepEqual(
       runWith(plan, good),

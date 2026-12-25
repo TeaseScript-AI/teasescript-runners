@@ -92,15 +92,15 @@ export function constructLevels(
 }
 
 /**
- * Whether the operand on `side` of an `and`, `or` or `otherwise` shares its block: an operation of the same operator
- * without a fallback check does, unless it is the fallback of a checked `otherwise`, whose check must follow every way
- * out of it. Any other `and`, `or` or `otherwise` operand opens a block of its own.
+ * A short-circuit exit jumps to the end of the shared block. Keep a separate block when the operand's result
+ * must still be checked, or when either operation has a fallback check that the jump could skip.
  */
 export function sharesBlock(parent: BinaryExpressionPlan, side: "left" | "right"): boolean {
   const operand = parent[side];
   return (
     operand.kind === "binary" &&
     operand.operator === parent.operator &&
+    operand.cellCheck === undefined &&
     operand.fallbackCheck === undefined &&
     (side === "left" || parent.fallbackCheck === undefined)
   );

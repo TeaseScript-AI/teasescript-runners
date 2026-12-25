@@ -240,17 +240,11 @@ test("two calls that cross a list of numbers and a list of texts get their error
 test("a store a call that calls itself reaches has the check its old value chooses, one warning, and V30's runs", async () => {
   const STOP: Expected = fault("TSR058", "store", "v = «y»");
   const WARNED = [`${DiagnosticSeverity.Warning} TSV041 3`];
-  // (each row: the calls, the diagnostics, the run)
-  const rows: readonly (readonly [string, readonly string[], readonly Expected[]])[] = [
-    [
-      'relay(1, "q", 1)\nrelay("p", 2, 1)',
-      WARNED,
-      [
-        STOP,
-        stack(["relay", 'relay(1, "q", 1)'], ["relay", "relay(a, b, n - 1)"], ["put", "put(a, b)"]),
-      ],
-    ],
-    ['relay(1, 2, 1)\nrelay("p", "q", 1)', WARNED, [...says("2", "q"), closing()]],
+  // (each row: the calls, the diagnostics, the run with `hostValue` "x" or `null` where the script has an error, at the
+  // store that every call makes wrong, V30 §12)
+  const rows: readonly (readonly [string, readonly string[], readonly Expected[] | null])[] = [
+    ['relay(1, "q", 1)\nrelay("p", 2, 1)', [`${DiagnosticSeverity.Error} TSV041 3`], null],
+    ['relay(1, 2, 1)\nrelay("p", "q", 1)', [], [...says("2", "q"), closing()]],
     [
       'relay(1, 2, 1)\nrelay(3, "q", 1)',
       WARNED,
@@ -260,6 +254,19 @@ test("a store a call that calls itself reaches has the check its old value choos
         stack(["relay", 'relay(3, "q", 1)'], ["relay", "relay(a, b, n - 1)"], ["put", "put(a, b)"]),
       ],
     ],
+    [
+      'relay("p", hostValue, 1)\nrelay(3, hostValue, 1)',
+      WARNED,
+      [
+        ...says("x"),
+        STOP,
+        stack(
+          ["relay", "relay(3, hostValue, 1)"],
+          ["relay", "relay(a, b, n - 1)"],
+          ["put", "put(a, b)"],
+        ),
+      ],
+    ],
     ["relay(1, 2, 1)\nrelay(3, 4, 1)", [], [...says("2", "4"), closing()]],
   ];
   const wrong: string[] = [];
@@ -267,7 +274,7 @@ test("a store a call that calls itself reaches has the check its old value choos
     const source = `${CYCLE}${calls}\nexit`;
     const { plan, diagnostics } = compileProjectWithBackend(
       [{ path: "main.tease", source }],
-      {},
+      { globals: ["hostValue"] },
       CORE_BACKEND,
     );
     assert.deepEqual(
@@ -275,14 +282,24 @@ test("a store a call that calls itself reaches has the check its old value choos
       said,
       calls,
     );
+    if (lines === null) {
+      assert.equal(plan, null, calls);
+      continue;
+    }
     assert.ok(plan !== null, calls);
-    const message = await wrongRow({ files: source, plan, lines: [...lines], ways: ["-"] });
+    const message = await wrongRow({
+      files: source,
+      plan,
+      fresh: { seed: 7, globals: { hostValue: "x" } },
+      lines: [...lines],
+      ways: ["-"],
+    });
     if (message !== null) wrong.push(`${calls}: ${message}`);
   }
   assert.deepEqual(wrong, []);
 });
 
-test("a copy given back the parameter that decides it gets no check of its own through a call that calls itself", () => {
+test("a copy given what fits each call, then back the parameter that decides it, gets no warning through a call that calls itself", () => {
   const source =
     "function put(x, y) {\n    let v = x\n    v = y\n    say v, instant\n    v = x\n    say v, instant\n}\n" +
     'function relay(a, b, n) {\n    if n > 0 { relay(a, b, n - 1) } else { put(a, b) }\n}\nrelay(1, 2, 1)\nrelay("p", "q", 1)\nexit';
@@ -293,7 +310,7 @@ test("a copy given back the parameter that decides it gets no check of its own t
   );
   assert.deepEqual(
     diagnostics.map((d) => `${d.severity} ${d.code} ${d.span.start.line + 1}`),
-    [`${DiagnosticSeverity.Warning} TSV041 3`],
+    [],
   );
 });
 
@@ -383,7 +400,7 @@ test("a warning on a global helper names each call in another file by its file a
       "put(1, 2)",
       'relay("p", 2, 1)',
     ),
-    ["the calls on line 7 and line 1 of main.tease"],
+    ["the calls on line 1 of main.tease and line 7"],
   );
 });
 

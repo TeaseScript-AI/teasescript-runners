@@ -255,22 +255,35 @@ test("a join no run reaches plans: it never runs, and a join it holds that is ce
   }
 });
 
-test("a join of lists that may hold an object is refused until the core compares objects' properties there (#2924)", () => {
-  // (the witnesses: a shared property of another type passes the join unchecked, #2924)
+test("a join of lists with objects whose shared property has two types is an error at the join, and one the core does not compare is refused (#2924)", () => {
+  // (V30 §16: a list holds one type)
   for (const [source, join] of [
     ['let left = [{n: 3}]\nlet right = [{n: "a"}]\nlet result = left + right', "left + right"],
     [
       'let result = [{p: {q: 1}}] + ([{p: {q: "bad"}}] + [])',
       '[{p: {q: 1}}] + ([{p: {q: "bad"}}] + [])',
     ],
+    ['let left = [[{n: 3}]]\nlet right = [[{n: "a"}]]\nlet result = left + right', "left + right"],
+    ["let left = [[{n: 3}]]\nlet right = [[1]]\nlet result = right + left", "right + left"],
+  ] as const) {
+    const files = [{ path: "main.tease", source: `${source}\nexit\n` }];
+    const start = files[0]!.source.indexOf(join);
+    for (const mode of HELD_MODES) {
+      const route = mode.run(() => compileProjectWithBackend(files, OPTIONS, CORE_BACKEND));
+      assert.deepEqual(
+        route.diagnostics.map((d) => [d.code, d.severity, d.span.start.offset, d.span.end.offset]),
+        [["TSV044", "error", start, start + join.length]],
+        `${source} [${mode.name}]`,
+      );
+    }
+  }
+  for (const [source, join] of [
     ['let xs = [{n: 3}]\nlet ys = [{n: "a"}]\nxs += ys', "xs += ys"],
     ['let o = {items: [{n: 3}]}\nlet ys = [{n: "a"}]\no.items += ys', "o.items += ys"],
-    ['let left = [[{n: 3}]]\nlet right = [[{n: "a"}]]\nlet result = left + right', "left + right"],
     // (an object beside anything but an unknown or empty side, in either order)
     ["let left = [{n: 3}]\nlet right = [null]\nlet result = left + right", "left + right"],
     ["let left = [{n: 3}]\nlet right = [null]\nlet result = right + left", "right + left"],
     ["let xs = [{n: 3}]\nxs += [null]", "xs += [null]"],
-    ["let left = [[{n: 3}]]\nlet right = [[1]]\nlet result = right + left", "right + left"],
   ] as const) {
     const files = [{ path: "main.tease", source: `${source}\nexit\n` }];
     for (const mode of HELD_MODES) {
@@ -292,8 +305,8 @@ test("a join of lists that may hold an object is refused until the core compares
       );
     }
   }
-  // (an unknown side is checked where the joined list is stored, ADR 0021 rule 1.7, where today's plan lets it through:
-  // a wrong object fails there and a fitting one runs on; a join without objects meets none)
+  // (an unknown side is checked, ADR 0021 rule 1.7, a list written in place at itself: a wrong object fails there and a
+  // fitting one runs on; a join without objects meets none)
   const object = (n: SerializableRuntimeValue): SerializableRuntimeValue => ({
     kind: "object",
     properties: [{ name: "n", value: n }],
@@ -302,13 +315,13 @@ test("a join of lists that may hold an object is refused until the core compares
     kind: "list",
     items: [item],
   });
-  for (const [source, join, wrong, fitting] of [
-    ["let result = [{n: 3}] + [hostValue]", "[{n: 3}] + [hostValue]", object("a"), object(4)],
+  for (const [source, side, wrong, fitting] of [
+    ["let result = [{n: 3}] + [hostValue]", "[hostValue]", object("a"), object(4)],
     ["let xs = [{n: 3}]\nxs += hostValue", "xs += hostValue", list(object("a")), list(object(4))],
-    ["let xs = [1]\nlet result = xs + [hostValue]", "xs + [hostValue]", "a", 2],
+    ["let xs = [1]\nlet result = xs + [hostValue]", "[hostValue]", "a", 2],
   ] as const) {
     const files = [{ path: "main.tease", source: `${source}\nsay "after"\nexit\n` }];
-    const start = files[0]!.source.indexOf(join);
+    const start = files[0]!.source.indexOf(side);
     const said = [{ text: "after", at: files[0]!.source.indexOf('say "after"') }];
     for (const mode of HELD_MODES) {
       const route = mode.run(() => compileProjectWithBackend(files, OPTIONS, CORE_BACKEND));
@@ -319,7 +332,7 @@ test("a join of lists that may hold an object is refused until the core compares
           runGlobals(route.plan, { hostValue: fitting }),
         ],
         [
-          { status: "failed", failure: `TSR058@${start}:${start + join.length}`, said: [] },
+          { status: "failed", failure: `TSR058@${start}:${start + side.length}`, said: [] },
           { status: "halted", failure: null, said },
         ],
         `${source} [${mode.name}]`,

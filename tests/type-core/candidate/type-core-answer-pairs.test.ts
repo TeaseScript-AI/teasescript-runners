@@ -39,13 +39,14 @@ const lines = (seed: string): string =>
     "let copy = hostInit",
     "copy.open = seed",
     "copy = hostOther",
+    'call "other.tease"',
     "exit",
     "",
   ].join("\n");
 const METHOD = lines("getAbsoluteDateTime().toSeconds()");
 const OTHER = {
   path: "other.tease",
-  source: 'function other {\n  let o: integer = hostOther\n  say "${o}"\n}\n',
+  source: 'let o: integer = hostOther\nsay "${o}"\nend\n',
 };
 
 type Files = readonly { readonly path: string; readonly source: string }[];

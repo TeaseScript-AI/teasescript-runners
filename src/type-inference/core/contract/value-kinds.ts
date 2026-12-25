@@ -3,7 +3,7 @@ import type { CorePass } from "../answers.js";
 import { joinParts, joinSteps, keepText, keptSteps, type WorkLedger } from "../budget.js";
 import type { Contract } from "../contract.js";
 import { heldAsIs, type FlowSink } from "./contributions.js";
-import { keyOf, writtenInsertion, type Definition } from "../definitions.js";
+import { keyOf, writtenInsertion, type Definition, type DefinitionIndex } from "../definitions.js";
 import { belowSelected, carriedKinds, completes, decides, withoutEmpty } from "../exact-path.js";
 import { marked } from "../indexes/guards.js";
 import { EMPTY, makeItem, mergeItems, REASON, spelledBy, STOPPED, type Item } from "../items.js";
@@ -66,16 +66,16 @@ export interface Landing {
   readonly added: boolean;
 }
 
-/** Each contract's value kind memos, kept as long as the contract (a pass's). */
-const VALUE_KIND_MEMOS = retainedModule<Contract, ValueKindMemos>(
+/** Only syntax enters a landing. The walk and the contracts share it for one definition index. */
+const VALUE_KIND_MEMOS = retainedModule<DefinitionIndex, ValueKindMemos>(
   "value-kinds.VALUE_KIND_MEMOS",
   "weakMap",
 );
 
-function valueKindMemosOf(contract: Contract): ValueKindMemos {
-  let memos = VALUE_KIND_MEMOS().get(contract);
+function valueKindMemosOf(definitions: DefinitionIndex): ValueKindMemos {
+  let memos = VALUE_KIND_MEMOS().get(definitions);
   if (memos === undefined)
-    VALUE_KIND_MEMOS().set(contract, (memos = { lands: Retained.map("value-kinds.lands") }));
+    VALUE_KIND_MEMOS().set(definitions, (memos = { lands: Retained.map("value-kinds.lands") }));
   return memos;
 }
 
@@ -839,9 +839,25 @@ function* contractOwnersMember(
  * a parse's, the written type of the place its value lands in directly (V30 §12); `null` without one.
  */
 export function typedCallWritten(contract: Contract, c: ValueConstraint): TypeTerm | null {
+  return destination(contract.pass.definitions, c);
+}
+
+function destination(definitions: DefinitionIndex, c: ValueConstraint): TypeTerm | null {
   return c.kind === "load"
-    ? (c.receiver ?? storedTerm(keyDeclaration(contract.pass.program, c)))
-    : contract.landsIn(c.result, []);
+    ? (c.receiver ?? storedTerm(keyDeclaration(definitions.program, c)))
+    : (landing(definitions, c.result, [])?.term ?? null);
+}
+
+/** A written destination precedes a default's own annotation. A computed key has no reader (V30 §§13, 25). */
+export function writtenReader(definitions: DefinitionIndex, c: ValueConstraint): TypeTerm | null {
+  if (c.kind === "load" && c.key === null) return null;
+  const term = destination(definitions, c);
+  if (term !== null) return term;
+  const fallback = c.kind === "load" ? c.fallback : defaultOf(c);
+  if (fallback == null) return null;
+  const { program } = definitions;
+  const variable = program.occurrenceOf.get(fallback);
+  return variable === undefined ? null : writtenOf(program.place(variable).kind);
 }
 
 /**
@@ -1049,6 +1065,7 @@ export function* defaultKinds(
     // #1668: the typed default's run: literal data passes the run's flow, a read the value side's (opaque)
     make: () => snapshotKinds(contract, fallback, rest),
     decision: typedDefault(
+      contract.pass.program,
       rest,
       false,
       rejectedNullDefault(contract.pass.program, fallback),
@@ -1125,12 +1142,12 @@ export function* onlyNull(contract: Contract, fallback: PlaceId): Work<readonly 
  * A stop leaves only finished answers in `lands`.
  */
 export function landing(
-  contract: Contract,
+  definitions: DefinitionIndex,
   value: PlaceId,
   path: readonly string[],
 ): Landing | null {
-  const memos = valueKindMemosOf(contract);
-  const { program, definitions } = contract.pass;
+  const memos = valueKindMemosOf(definitions);
+  const { program } = definitions;
   // (each path met is some element steps, then the asked path's other steps, `rest`: a climb from a cell to its
   // literal adds an element step in front, a climb to an operation none; a lookup is keyed by their count, so its key
   // does not grow with the depth it is met at)
@@ -1153,7 +1170,7 @@ export function landing(
     const key = joinParts(at, elements, rest);
     if (memos.lands.has(key)) return memos.lands.get(key)!;
     if (open.has(key)) throw new Error(`A landing's lookup met itself at '${key}'.`);
-    keepText(contract.work, key.length);
+    keepText(program.work, key.length);
     open.add(key);
     const stores = definitions.byValue.get(at) ?? [];
     lookups.push({ key, value: at, elements, stores, next: 0, upward: false });
@@ -1173,7 +1190,7 @@ export function landing(
       const written = whole ? writtenOf(program.place(d.place).kind) : writtenInsertion(program, d);
       if (written !== null) {
         const elements = Array<string>(lookup.elements).fill("element");
-        const term = termAt(written, keptSteps(contract.work, whole ? d.path : [], elements, rest));
+        const term = termAt(written, keptSteps(program.work, whole ? d.path : [], elements, rest));
         found = term === null ? null : { term, added: !whole };
       }
       const owner = program.cellOwner.get(d.place);

@@ -52,6 +52,7 @@ const print = (diagnostic) =>
 const TYPE_CORE = [
   "charged-iteration",
   "message-words",
+  "not-known",
   "obligation-inventory",
   "recursion",
   "retained-state",
@@ -114,6 +115,7 @@ const OWN = {
     (await import("./comments/check-comment-declarations.mjs")).checkCommentDeclarations,
   "message-words": async () =>
     (await import("./type-core/check-message-words.mjs")).checkMessageWords,
+  "not-known": async () => (await import("./type-core/check-not-known.mjs")).checkNotKnown,
   "obligation-inventory": async () =>
     (await import("./type-core/check-obligation-inventory.mjs")).checkObligationInventory,
   recursion: async () => (await import("./type-core/check-recursion.mjs")).checkRecursion,

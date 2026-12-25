@@ -360,7 +360,7 @@ const cases: readonly (readonly [string, string])[] = [
   ),
   [
     "let items = [hostValue]\nsay items.join\nexit\n",
-    "Call the join method with parentheses, on elements that can be shown as text.",
+    "If every element can be shown as text, call the join method with parentheses. Otherwise, select an element or a property first.",
   ],
   [
     'function show(x: string | integer) {\n  say x.trim\n}\nshow("a")\nshow(1)\nexit\n',
@@ -490,11 +490,9 @@ const cases: readonly (readonly [string, string])[] = [
  */
 test("a fix whose subject is no stable path, or not on one line, keeps its advice without an example (#1195)", () => {
   for (const [source, fix] of cases) {
-    const request = coreRequest([{ path: "main.tease", source }]);
-    assert.ok(request !== null, source);
-    const { diagnostics } = analyseCore(request);
-    const text = messageSource([source], diagnostics);
-    const messages = diagnostics.map((diagnostic) => coreMessage(diagnostic, text));
+    const messages = compileProject([{ path: "main.tease", source }], {
+      globals: ["hostValue"],
+    }).diagnostics.map(({ message }) => message);
     assert.ok(
       messages.some((message) => message.includes(fix)),
       `${source}: ${messages.join(" | ")}`,

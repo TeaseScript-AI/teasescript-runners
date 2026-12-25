@@ -210,7 +210,7 @@ export class NarrowingProofs {
   }
 
   /**
-   * A join's live ways in (dead edges and dead ways aside, `isDeadEdge`) with the definitions of the demand's scopes
+   * A join's live ways in (`liveWay`) with the definitions of the demand's scopes
    * that hold each way's last node and have their entries in the join's branches, and the inner join on the way; `null`
    * where a way has neither (it proves nothing: the join's proof is the one around it).
    */
@@ -236,7 +236,7 @@ export class NarrowingProofs {
       readonly inner: FlowNode | null;
     }[] = [];
     for (const at of each(work, "eventSteps", program.flow.predecessors(join))) {
-      if (!program.live(at) || program.flow.isDeadEdge(at, join)) continue;
+      if (!program.liveWay(at, join)) continue;
       const found: Narrowing[] = [];
       for (const location of each(work, "eventSteps", demand.scopes))
         for (const g of each(work, "eventSteps", this.index.enclosing(location, at, after)))

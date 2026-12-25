@@ -1,7 +1,6 @@
 import type { Expression, InteractionExpression } from "../../../ast.js";
-import type { Answers, FieldDecision, FieldRead } from "../answers.js";
-import { joinSteps } from "../budget.js";
-import { dictEntryNames, formFieldSyntax } from "../../syntax-evidence.js";
+import type { Answers, FieldDecision } from "../answers.js";
+import { dictEntryNames } from "../../syntax-evidence.js";
 import { nodeOf, type SliceIndex, unwrap } from "./slice-index.js";
 
 /**
@@ -24,50 +23,24 @@ export function formDecisions(
 ): FormDecisions {
   const fields = ask.formArguments.find((argument) => argument.name.name === "fields")?.value;
   if (fields === undefined) return { shape: "unknown", fields: [], dict: null, unproved: null };
-  // (each read a step of the answers' work after the analysis, as a clear's, `messageWork`)
-  const read = (expression: Expression, below: readonly string[], path: readonly string[]) => {
-    answers.messageWork(1);
-    return answers.valueContract(nodeOf(answers, index, expression), joinSteps(below, path));
-  };
-  const reader = (expression: Expression, below: readonly string[]): FieldRead =>
-    function* (path) {
-      return read(expression, below, path);
-    };
+  const decided = answers.formAt(nodeOf(answers, index, ask));
+  if (decided.shape === "unknown")
+    return { shape: "unknown", fields: [], dict: null, unproved: { at: fields, name: null } };
+  const at = decided.unproved;
   const written = unwrap(fields);
-  if (written.kind === "objectLiteral") {
-    let unproved: FormDecisions["unproved"] = null;
-    const decided = written.properties.map((property) => {
-      const decision = answers.fieldDecision(
-        reader(property.value, []),
-        formFieldSyntax(property.name.name, property.value),
-      );
-      if (decision.unproved) unproved ??= { at: property.value, name: property.name.name };
-      return { name: property.name.name, decision };
-    });
-    return { shape: "object", fields: decided, dict: null, unproved };
-  }
-  const whole = read(fields, [], []);
-  if (whole.length > 0 && whole.every((item) => item.tag === "dict")) {
-    const keys = written.kind === "dictLiteral" ? dictEntryNames(written) : null;
-    if (written.kind === "dictLiteral" && keys !== null) {
-      let unproved: FormDecisions["unproved"] = null;
-      const decisions = written.entries.map((entry, at) => {
-        const decision = answers.fieldDecision(
-          reader(entry.value, []),
-          formFieldSyntax(keys[at]!, entry.value),
-        );
-        if (decision.unproved) unproved ??= { at: entry.value, name: keys[at]! };
-        return decision;
-      });
-      return { shape: "dict", fields: [], dict: answers.joinedDecision(decisions), unproved };
-    }
-    const dict = answers.fieldDecision(reader(fields, ["element"]), null);
+  if (decided.shape === "object") {
+    const field = written.kind === "objectLiteral" ? written.properties[at] : undefined;
     return {
-      shape: "dict",
-      fields: [],
-      dict,
-      unproved: dict.unproved ? { at: fields, name: null } : null,
+      shape: "object",
+      fields: decided.fields,
+      dict: null,
+      unproved: field === undefined ? null : { at: field.value, name: field.name.name },
     };
   }
-  return { shape: "unknown", fields: [], dict: null, unproved: { at: fields, name: null } };
+  let unproved: FormDecisions["unproved"] = at < 0 ? null : { at: fields, name: null };
+  if (at >= 0 && written.kind === "dictLiteral") {
+    const name = dictEntryNames(written)?.[at];
+    if (name !== undefined) unproved = { at: written.entries[at]!.value, name };
+  }
+  return { shape: "dict", fields: [], dict: decided.dict, unproved };
 }

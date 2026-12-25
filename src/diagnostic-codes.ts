@@ -397,7 +397,16 @@ export const DIAGNOSTIC_CODES = {
   TSV061: entry(["compiler"], "warning", "Wait or timer written in days or weeks", DOCS.values),
   TSV062: entry(["type checker"], "warning", "Fallback that is never used", DOCS.values),
   TSV063: entry(["name pass"], "error", "`speaker` without a speaker", DOCS.values),
-  TSV064: entry(["name pass"], "error", "Invalid regex", DOCS.values),
+  TSV064: {
+    ...entry(["name pass", "type checker"], "error", "Invalid regex", DOCS.values),
+    shared: {
+      parts: [
+        "a regex literal whose flags or pattern do not compile, among them one over the size limits",
+        "a regex literal that compiles, but with which every search of a text would stop at its start " +
+          "(`regex.nfa-nesting` in `docs/RESOURCE-LIMITS.md`)",
+      ],
+    },
+  },
   TSV065: entry(["plan analysis"], "warning", "Code that never runs", DOCS.values),
   TSV066: entry(["plan analysis"], "warning", "`exit` that never runs", DOCS.values),
   TSV067: entry(["type checker"], "error", "Change of a copy that no variable holds", DOCS.values),
@@ -678,6 +687,7 @@ export const DIAGNOSTIC_CODES = {
     retired: true,
   },
   TSR101: entry(["runtime"], "error", "Invalid runtime snapshot", DOCS.runtime),
+  TSR102: entry(["runtime"], "error", "Invalid function state", DOCS.runtime),
 
   TSW001: entry(
     ["runtime"],

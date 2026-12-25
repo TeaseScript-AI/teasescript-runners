@@ -163,9 +163,16 @@ const FAMILY: readonly (readonly [group: string, body: string, ...cases: Case[]]
   [
     "json",
     "say toJson([h, 1], files: false), instant",
-    saying("a", 1, '["a",1]'),
     saying(2, 1, "[2,1]"),
+    // (V30 §12: the `1` makes it a list of whole numbers, which a value from outside has to fit; a `null` goes in)
+    ["a", 1, [fault("TSR058", "store", "[«h», 1]")]],
     saying(null, 1, "[null,1]"),
+  ],
+  [
+    "json",
+    "say toJson([h], files: false), instant",
+    saying("a", 1, '["a"]'),
+    saying(null, 1, "[null]"),
   ],
   [
     "json",
@@ -225,25 +232,33 @@ const FAMILY: readonly (readonly [group: string, body: string, ...cases: Case[]]
     [-4, 0, [...says("0", "-90°"), failed("TSR036", "sqrt(h)")]],
     [20, "x", [...says("10"), failed("TSV043", "atan2(h, g)")]],
   ],
-  // Statistics over a list, which fail on values of other or mixed kinds (V30 §16, Statistics).
+  // Statistics over a list, which fail on values of other or mixed kinds (V30 §16, Statistics); a list written beside a
+  // known number holds numbers, so a value from outside that is none stops at its cell before the call, but a `null`,
+  // which goes in and stops at the call (V30 §12).
   [
     "lists",
     "say sum([1, h]), instant\nsay average([h, 2]), instant\nsay min([h, 3]), instant",
     saying(4, 1, "5", "3", "3"),
-    ["x", 1, [failed("TSV043", "sum([1, h])")]],
+    ["x", 1, [fault("TSR058", "store", "sum([1, «h»])")]],
     [null, 1, [failed("TSV043", "sum([1, h])")]],
+  ],
+  [
+    "lists",
+    "say sum(h), instant",
+    [{ kind: "list", items: [1, "x"] }, 1, [failed("TSV043", "sum(h)")]],
+    [{ kind: "list", items: [null] }, 1, [failed("TSV043", "sum(h)")]],
   ],
   [
     "lists",
     "say percentile([1, 2, h], 50), instant\nsay median([h]), instant",
     saying(9, 1, "2", "9"),
-    ["x", 1, [failed("TSV043", "percentile([1, 2, h], 50)")]],
+    ["x", 1, [fault("TSR058", "store", "[1, 2, «h»]")]],
   ],
   [
     "lists",
     'say sum([{a: 1}, {a: h}], by: "a"), instant',
     saying(2, 1, "3"),
-    ["x", 1, [failed("TSV043", 'sum([{a: 1}, {a: h}], by: "a")')]],
+    ["x", 1, [fault("TSR058", "store", "{a: h}")]],
   ],
   // The engine reads no clock (V30 §35, Current values; TSR064).
   [

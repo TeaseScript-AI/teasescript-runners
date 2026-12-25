@@ -19,7 +19,11 @@ import { readFixture } from "../helpers/type-core/type-core-fixture.js";
 
 /** What a script's empty answers come to: each explained or told, none empty (`answered`), or the losses named. */
 type Holds =
-  NoRun | "told" | "answered" | { readonly lost: readonly string[]; readonly issue: number };
+  | NoRun
+  | "told"
+  | "answered"
+  | readonly [NoRun, "told"]
+  | { readonly lost: readonly string[]; readonly issue: number };
 
 const lost = (issue: number, ...what: string[]): Holds => ({ lost: what, issue });
 
@@ -136,18 +140,18 @@ const WITNESSES: readonly (readonly [string, string, Holds])[] = [
   [
     "an argument to a function that leaves by goto",
     `global n = 0\n${RETURNS}  n = k\n  goto done\n}\nf(2.5)\nlabel done\nsay "\${n}"\nexit\n`,
-    lost(7018, "3: contract of f.x", "4: contract of f.x", "7: argument of f.x"),
+    lost(7018, "7: argument of f.x"),
   ],
   [
     "a store after a call that never returns",
     `function stop {\n  exit\n}\nfunction f(x) {\n  stop()\n  let k: integer = x\n}\nf(2.5)\nexit\n`,
-    lost(7018, "6: contract of f.x", "8: argument of f.x"),
+    lost(7018, "8: argument of f.x"),
   ],
   // (ADR 0021 rule 1.11 counts a call as returning, so the call after it owes its error, though no run gets there)
   [
     "an argument of a call after one that never returns",
     'function stop {\n  exit\n}\nfunction g(x) {\n  let k: integer = x\n}\nstop()\ng("a")\nexit\n',
-    lost(8088, "5: contract of g.x"),
+    ["never returns", "told"],
   ],
   [
     "a wrong value in a function's timer",
@@ -222,7 +226,7 @@ test("each witness's empty answers are explained, spoken of, or lost as its issu
     return [name, [...noRun.keys(), ...(told > 0 ? ["told"] : [])]];
   });
   const expected = WITNESSES.map(([name, , holds]) => {
-    if (typeof holds === "object") return [name, holds.lost];
+    if (typeof holds === "object") return [name, "lost" in holds ? holds.lost : holds];
     return [name, holds === "answered" ? [] : [holds]];
   });
   assert.deepEqual(found, expected);
@@ -285,7 +289,7 @@ const FAULTS: readonly {
     },
     source:
       'function f(x) {\n  let k: integer = x\n}\ntimer async 1 s {\n  f("a")\n}\nwait 2 s\nexit\n',
-    lost: "2: contract of f.x",
+    lost: "5: argument of f.x",
   },
 ];
 

@@ -202,6 +202,17 @@ const ROWS: readonly Row[] = [
     "let xs = [] | xs.add(1) | let ys = xs | say ys[0], instant",
     plays(NONE, ["1"]),
   ),
+  // (the copy takes its element type from the list the loop surely filled, not from its own later store, #8074)
+  row(
+    "K18a a store into a copy of a list a loop filled",
+    'let xs = [] | for v in [3, 4] { xs.add(v) } | let ys = xs | ys[0] = "three"',
+    error("TSV041"),
+  ),
+  row(
+    "K18b an add to a copy of a list a loop filled",
+    'let xs = [] | for v in [3, 4] { xs.add(v) } | let ys = xs | ys.add("three")',
+    error("TSV041"),
+  ),
   row(
     "K19 receiver in parentheses",
     "let xs = [] | (xs).add(1) | (xs).add(2.5) | say xs[1], instant",
@@ -1041,10 +1052,9 @@ test("a lifted addAll carries its element check and judges every member before i
   }
 });
 
-// (#3706 design round 1: the argument's walk takes an ask's operands as `askParts` gives them; at each, a form with no
-// complete operand row, a tag query, keeps the add from lifting, refused at `main`'s first gate, the receiver of a
-// literal start; a typed parse, which reads by the place it stands in, lifts (#5771))
-test("each ask operand holding an unenumerated form keeps the add refused, and one holding a typed parse does not", async () => {
+// (#3706 design round 1: the argument's walk takes an ask's operands as `askParts` gives them; what an operand holds, a
+// tag query or a typed parse, which reads by the place it stands in (#5771), says nothing of the answer that is added)
+test("an add of an ask's answer plans whatever the ask's operands hold", async () => {
   const operands: readonly (readonly [string, string, (text: string) => string])[] = [
     ["the question", "let xs = [false]", (text) => `xs.add(askBoolean(${text}))`],
     ["a named value", "let xs = [false]", (text) => `xs.add(askBoolean("q", yesText: ${text}))`],
@@ -1058,14 +1068,15 @@ test("each ask operand holding an unenumerated form keeps the add refused, and o
     ["the prefill", 'let xs = [""]', (text) => `xs.add(askText("q", prefill: ${text}))`],
     ["an addAll's list", "let xs = [false]", (text) => `xs.addAll([askBoolean(${text})])`],
   ];
-  const held = refused(RECEIVER);
   for (const [where, start, at] of operands) {
-    const source = `${start}\n${at('"${findImages(where: "a").length}"')}\nexit\n`;
-    assert.deepEqual(await answered(source, held), held, where);
+    for (const inner of [
+      'findImages(where: "a").length',
+      'fromJson(hostValue, default: "center")',
+    ]) {
+      const source = `${start}\n${at(`"${"$"}{${inner}}"`)}\nexit\n`;
+      assert.deepEqual(await answered(source, plays([])), { runs: [] }, `${where}: ${inner}`);
+    }
   }
-  const parse =
-    'let xs = [false]\nxs.add(askBoolean("${fromJson(hostValue, default: "center")}"))\nexit\n';
-  assert.deepEqual(await answered(parse, held), "a plan");
 });
 
 test("a lifted add carries its element check, and its value one warning, the analysis's own, where it may fail (#3706)", () => {
@@ -1122,16 +1133,14 @@ test("a fresh list takes one element type per call, widening integers beside num
   ].join("\n");
   const flat =
     'function put(v) {\nlet xs = []\nxs.add({label: v})\nxs.add({label: v})\n}\nput(1)\nput("a")\nexit\n';
-  for (const [source, checks] of [
-    [rows, ["an element of 'xs' list"]],
-    [flat, ["an element of 'xs' object", "an element of 'xs' object"]],
-  ] as const) {
+  // (each call has a list of its own, so what one call adds is checked against nothing of another, V30 §11)
+  for (const source of [rows, flat]) {
     for (const mode of MODES) {
       const { plan, diagnostics } = inMode(mode, () =>
         publishedRoute([{ path: "main.tease", source }], GLOBALS),
       );
       assert.ok(plan !== null && plan !== "outside", source);
-      assert.deepEqual(typeCheckPlaces(plan), checks, source);
+      assert.deepEqual(typeCheckPlaces(plan), [], source);
       assert.deepEqual(diagnostics, [], source);
       if (source === rows && mode === MODES[0])
         assert.deepEqual(await played(plan, {}), ["[[1]]", '[["a"]]', "[[1],[2.5]]"]);
@@ -1267,10 +1276,6 @@ async function judged(rows: readonly FamilyRow[]): Promise<void> {
       `${name}: the four modes publish apart`,
     );
     const { plan, diagnostics, outside } = each[0]!;
-    if ("refused" in answer) {
-      assert.deepEqual([plan, outside], ["outside", answer.refused], name);
-      continue;
-    }
     if (plan === "outside") assert.fail(`${name}: refused, ${outside}`);
     const errors = diagnostics
       .filter((d) => d.severity === "error")

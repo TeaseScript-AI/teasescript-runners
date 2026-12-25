@@ -463,17 +463,26 @@ test("6.2, a declared type governs \"every load\" of its key: a save's error and
   }
 });
 
-test("6.5: a save under a key whose one load reads a type the analysis did not settle leaves the slice by name; without a save that can write the key, the load is planned", () => {
-  const load = 'function f(p) {\n  let v = load("k", default: p)\n}\nf(1)\nf("x")\n';
-  for (const save of ['save hostValue as "k"\n', 'let key = "j"\nsave hostValue as key\n']) {
-    const outcome = compiled(`${load}${save}exit\n`);
-    assert.ok(
-      "refused" in outcome &&
-        outcome.refused.includes("a storage key whose load's type the analysis did not settle"),
-      JSON.stringify(outcome),
-    );
-  }
-  planOf(`${load}save hostValue as "j"\nexit\n`);
+test("6.2 and 6.5: a load whose calls bring defaults of two types is an error at the later call, whatever the saves; with one type, a save under its key is checked against it", () => {
+  const load = 'function f(p) {\n  let v = load("k", default: p)\n}\nf(1)\n';
+  for (const save of [
+    'save hostValue as "k"\n',
+    'let key = "j"\nsave hostValue as key\n',
+    'save hostValue as "j"\n',
+  ])
+    assert.deepEqual(compiled(`${load}f("x")\n${save}exit\n`), { errors: ["TSV041@5"] }, save);
+  const plan = planOf(`${load}f(2)\nsave hostValue as "k"\nsay "after"\nexit\n`);
+  assert.deepEqual(
+    [7, 2.5, "x"].map((hostValue) => {
+      const { said, failure } = ran(plan, hostValue, ABSENT);
+      return [said, failure];
+    }),
+    [
+      [["after"], null],
+      [[], "TSR058"],
+      [[], "TSR058"],
+    ],
+  );
 });
 
 test("6.5: a load whose default reads a speaker's or a handle's property is planned beside a save of its key (#6851)", () => {

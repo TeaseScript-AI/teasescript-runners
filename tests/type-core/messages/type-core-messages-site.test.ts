@@ -5,8 +5,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { compileProject } from "../../../src/compiler.js";
 import { analyseCore } from "../../../src/type-inference/core/answers.js";
-import { coreCheckResult } from "../../../src/type-inference/core/check-result/check-result.js";
 import { SliceIndex } from "../../../src/type-inference/core/check-result/slice-index.js";
+import { storeVerdicts } from "../../../src/type-inference/core/check-result/store-verdicts.js";
 import { coreMessage, messageSource } from "../../../src/type-inference/core/messages.js";
 import {
   type Given,
@@ -61,6 +61,32 @@ const cases: readonly (readonly [
     "loaded[0]",
     `Give 'caption' of an element of 'loaded' a whole number (integer) in the default of 'load("prefs", default: [{volume: 5}])'.`,
     'let loaded = load("prefs", default: [{volume: 5, caption: 7}])\nlet prefs = loaded[0]\nprefs.caption = 2\nexit\n',
+  ],
+  // (a default that leaves the collection on the way empty, also through a copy: no advice, as the only place it could
+  // name is an element the author never meant, #6048)
+  [
+    'let state = load("state", default: {names: []})\nstate.names = state.names + ["Mia"]\nexit\n',
+    'load("state", default: {names: []})',
+    "",
+    null,
+  ],
+  [
+    'let state = load("state", default: {rooms: dict{}})\nstate.rooms["hall"] = 1\nexit\n',
+    'load("state", default: {rooms: dict{}})',
+    "",
+    null,
+  ],
+  [
+    'let rows = load("rows", default: [])\nrows.add({name: "Mia"})\nexit\n',
+    'load("rows", default: [])',
+    "",
+    null,
+  ],
+  [
+    'let state = load("state", default: {names: []})\nlet copy = state\ncopy.names = copy.names + ["Mia"]\nexit\n',
+    "state",
+    "",
+    null,
   ],
   // (a load the checker's definitions do not prove: a list literal, a selection around the read, a write by an index,
   // a mutator through a parenthesized receiver and callee; two ways from one load; an object's property named like a
@@ -179,7 +205,7 @@ test("a store's property below the warned value is the property its fix names, a
     );
     assert.equal(warned.length, 1, `${source}: ${JSON.stringify(warned)}`);
     const { message } = warned[0]!;
-    assert.ok(message.endsWith(` ${STOPS} ${fix}`), `${source}: ${message}`);
+    assert.ok(message.endsWith(` ${STOPS} ${fix}`.trimEnd()), `${source}: ${message}`);
     const place = message.slice(0, message.indexOf(" holds "));
     if (followed === null) {
       assert.ok(!/check/i.test(fix), `${source}: no check is offered`);
@@ -434,7 +460,7 @@ test("a message's walk and owner index charge their work, to the analysis and no
   // (through the compile's consumer: what the messages charge is the analysis's, beside the same compile whose messages
   // charge nothing; a demand's records as they were)
   const compiled = (k: number, charging: boolean) => {
-    const program = `${Array.from({ length: k }, (_, at) => `let w${at} = {inner: [{volume: 5}, hostValue].random}\n`).join("")}exit\n`;
+    const program = `${Array.from({ length: k }, (_, at) => `let w${at} = load("k${at}", default: {volume: 5})\nw${at}.caption = 2\n`).join("")}exit\n`;
     const request = coreRequest([{ path: "main.tease", source: program }])!;
     const answers = withWorkRecords(() => analyseCore(request));
     const before = answers.budget;
@@ -450,19 +476,13 @@ test("a message's walk and owner index charge their work, to the analysis and no
       charged += more;
       counts(charging ? more : 0);
     };
-    // (the route refuses this cell's region under #4551, a literal of records; the messages are what this test reads)
-    const checked = coreCheckResult(
+    const stores = storeVerdicts(
       answers,
       new SliceIndex(request.files.map((file) => file.program)),
-      request,
-      (refused) => {
-        throw refused;
-      },
-      () => {},
     );
-    const owned = checked.diagnostics
+    const owned = stores.diagnostics
       .flat()
-      .filter((diagnostic) => diagnostic.message.includes("where 'hostValue' gets its value"));
+      .filter((diagnostic) => diagnostic.message.includes("gets its value"));
     assert.equal(owned.length, k, `k = ${k}`);
     assert.deepEqual(answers.budget.demands, demands, `k = ${k}`);
     assert.deepEqual(answers.budget.decisions, decisions, `k = ${k}`);

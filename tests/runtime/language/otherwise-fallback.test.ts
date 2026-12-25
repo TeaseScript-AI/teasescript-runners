@@ -444,8 +444,7 @@ test("a null check removes the null of a copy of a place that took null first", 
       `${target}\nfor x in out {\n    if x == null {\n        x = "z"\n    }\n    ${store}\n}`,
     ]) {
       const source = `let out = []\nout.add(null)\n${copy}\nlet kept: string = ${read}\nsay kept\nexit`;
-      // The warning that the checked copy may still be null is #6411's (V30 §13).
-      assert.deepEqual(sayTexts(source, [], ["TSV041"]), ["z"], source);
+      assert.deepEqual(sayTexts(source), ["z"], source);
     }
   // Without the check, the copy may still be null.
   assert.deepEqual(

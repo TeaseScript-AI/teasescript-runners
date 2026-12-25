@@ -831,6 +831,7 @@ function listedInputs(touched, mergeBase) {
 const TYPE_CORE_READS = {
   "charged-iteration": (path) => path.startsWith(CORE),
   "message-words": (path) => path.startsWith("src/") && !path.startsWith("src/runtime/"),
+  "not-known": (path) => path.startsWith(CORE),
   "obligation-inventory": (path) => path.startsWith(CORE),
   recursion: (path) =>
     path.startsWith(CORE) ||

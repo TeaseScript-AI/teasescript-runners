@@ -466,7 +466,14 @@ function slotFacts(
       references.set(index, slot.holds.keepsRoot);
     else if (slot.kind === "record") records.set(index, slot);
   });
-  return { size: slots.length, sources, references, records };
+  const callNumber = slots.findIndex((slot) => slot.kind === "callNumber");
+  return {
+    size: slots.length,
+    sources,
+    references,
+    records,
+    ...(callNumber < 0 ? {} : { callNumber }),
+  };
 }
 
 /** Where `self`, a media block's own handle, lives among its region's `slots` (`BlockRegion.self`). */

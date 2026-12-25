@@ -41,6 +41,9 @@ import { ReceivingDomain } from "../../src/type-inference/core/inherited/receivi
 import { PathSteps } from "../../src/type-inference/core/contract/key-ids.js";
 import { ContractCounters, SupportIds } from "../../src/type-inference/core/contract/model.js";
 import { IngressGraph } from "../../src/type-inference/core/items.js";
+import { FieldReads } from "../../src/type-inference/core/moments/field-reads.js";
+import { Moments } from "../../src/type-inference/core/moments/moments.js";
+import { Values } from "../../src/type-inference/core/moments/values.js";
 import { CoreProgram } from "../../src/type-inference/core/program.js";
 import {
   retainedCopy,
@@ -91,6 +94,18 @@ const IDENTITY_CLASSES: ReadonlyMap<unknown, string> = new Map<unknown, string>(
   [
     ReceivingDomain,
     "A4's receiving domain, which admission makes and writes: its retained state is #1072 step 1b part ii's to record",
+  ],
+  [
+    Moments,
+    "the table of what a value may be, one for each pass's definitions: what the walk found is whole before it is kept, and its views and readers are only filled in, alike for whoever asks",
+  ],
+  [
+    FieldReads,
+    "a reader of `Moments`: of its own it holds only the names that the program tests, read once from the source",
+  ],
+  [
+    Values,
+    "the walk's intern tables, as the item scope's: a value is plain data, made once for its content, and every memo of them gives the same again",
   ],
   [InstrumentProbe, "a negative control's own marker, never changed"],
 ]);

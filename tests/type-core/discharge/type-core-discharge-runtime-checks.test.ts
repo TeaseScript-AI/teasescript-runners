@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import baseTest from "node:test";
+import { compileSource } from "../../../src/compiler.js";
 import type { InstructionPlan } from "../../../src/plan/model.js";
 import { validateInstructionPlan } from "../../../src/plan/validation.js";
 import {
@@ -24,6 +25,7 @@ import {
   object,
   ran,
   planNodes,
+  publishedAt,
   STORED,
   bound,
 } from "../../helpers/type-core/type-core-discharge-runtime-setup.js";
@@ -79,19 +81,28 @@ test("a store of a property its object may lack requires it, in three layers, in
 });
 
 test("a copy that brings another type into a cycle of whole copies is checked where it meets the place, before what follows, in three layers, in both orders (A2, #1293)", () => {
-  // `c` relays `b` and then `a` inside the cycle `c = b`, `c = a`, `b = c`, `a = b`: its own second store brings the
-  // text `a.inner.inner.n` holds where `c.inner.inner.n` holds a whole number, read or not
+  // `c` relays `b` and then `a` inside the cycle `c = b`, `c = a`, `b = c`: its own second store brings the outside
+  // value `a.inner.inner.n` holds where `c.inner.inner.n` holds a whole number, read or not
   const source =
-    'let good = {n: 1}\nlet bad = {n: "x"}\nlet a = {inner: {inner: bad}}\nlet b = {inner: {inner: good}}\n' +
-    'let c = b\nc = a\nsay "AFTER"\nb = c\na = b\nexit\n';
+    "let good = {n: 1}\nlet bad = {n: hostValue}\nlet a = {inner: {inner: bad}}\nlet b = {inner: {inner: good}}\n" +
+    'let c = b\nc = a\nsay "AFTER"\nb = c\nexit\n';
   // (the copied `a` of `c = a`)
   const start = source.indexOf("c = a") + "c = ".length;
   const copy = `${start}:${start + 1}`;
-  const known = decision(source);
-  assert.ok(known.diagnostics.includes(`warning-runtime-check written-target @${copy}`));
-  assert.ok(known.checks.includes(`copy-type c.inner.inner.n [integer] @${copy}`));
+  assert.ok(publishedAt(source, copy).warned);
   // the copy stops the run with its check's error before the message that follows it
-  assert.deepEqual(ran(runWith(candidatePlan(source), 0)), failed(`TSR058@${copy}`));
+  assert.deepEqual(ran(runWith(candidatePlan(source), "x")), failed(`TSR058@${copy}`));
+  assert.deepEqual(ran(runWith(candidatePlan(source), 2)), halted(["AFTER"]));
+  // (a known text there is the copy's compile error, V30 §12)
+  const text = source.replace("hostValue", '"x"');
+  assert.ok(
+    compileSource(text).diagnostics.some(
+      ({ severity, code, span }) =>
+        severity === "error" &&
+        code === "TSV041" &&
+        span.start.offset === text.indexOf("c = a") + 4,
+    ),
+  );
 });
 
 test("each read of a property one conditional replacement lacks is checked where it reads, in three layers, in both orders (C5c, #1167)", () => {
@@ -158,28 +169,13 @@ test("an otherwise's selected fallback is checked against the value's family, in
     'let amount = [1, null][1]\nlet result = amount otherwise hostValue\nsay "AFTER"\nexit\n';
   const lowered =
     'let amount = [1, null][1]\nlet result = amount otherwise fromJson(hostValue, default: null)\nsay "AFTER"\nexit\n';
-  for (const [source, fallback, node, fits, bad, value] of [
-    [direct, "hostValue", "binary", 3, "text", at(direct, "amount otherwise hostValue")],
-    [
-      lowered,
-      "fromJson(hostValue, default: null)",
-      "storeTemporary",
-      "5",
-      '"x"',
-      at(lowered, "fromJson(hostValue, default: null)"),
-    ],
+  for (const [source, fallback, fits, bad] of [
+    [direct, "hostValue", 3, "text"],
+    [lowered, "fromJson(hostValue, default: null)", "5", '"x"'],
   ] as const) {
     const site = at(source, fallback);
-    const known = decision(source);
-    assert.ok(known.diagnostics.includes(`warning-runtime-check written-target @${site}`), source);
-    assert.ok(known.checks.includes(`copy-type ${fallback} [integer, number] @${site}`), source);
+    assert.deepEqual(publishedAt(source, site), { warned: true, checks: ["integer|null"] }, source);
     const plan = candidatePlan(source);
-    assert.ok(
-      contentOf(plan).includes(
-        `fallbackCheck ${node}@${node === "binary" ? value : site} integer|number`,
-      ),
-      `${source}: ${JSON.stringify(contentOf(plan))}`,
-    );
     assert.deepEqual(ran(runWith(plan, fits)), halted(["AFTER"]), source);
     assert.deepEqual(ran(runWith(plan, bad)), failed(`TSR058@${site}`), source);
   }
@@ -199,11 +195,8 @@ test("an otherwise's selected fallback is checked against the value's family, in
     const fallback = `fromJson(${json}, default: {n: fromJson("17", default: null, files: false), photo: ""}).n`;
     const photo = `let amount = [1, null][1]\nlet result = amount otherwise ${fallback}\nsay "AFTER"\nexit\n`;
     const site = at(photo, fallback);
+    assert.deepEqual(publishedAt(photo, site).checks, ["integer|null"], photo);
     const plan = candidatePlan(photo);
-    assert.ok(
-      contentOf(plan).some((entry) => entry.startsWith(`fallbackCheck storeTemporary@${site} `)),
-      photo,
-    );
     const payload = { kind: "stored", references: [STORED] };
     const saved = throughFileStore(plan, "", payload, true);
     assert.deepEqual(saved, throughFileStore(plan, "", payload, false), photo);
@@ -219,13 +212,10 @@ test("an otherwise's selected fallback is checked against the value's family, in
 test("a fallback of a list of whole numbers or null keeps the check plan it publishes (C10, #3074)", () => {
   const source =
     'let amount = [[1, null], null][1]\nlet result = amount otherwise hostValue\nsay "AFTER"\nexit\n';
-  const plan = candidatePlan(source);
-  assert.ok(
-    contentOf(plan).includes(
-      `fallbackCheck binary@${at(source, "amount otherwise hostValue")} list<integer|number|null>`,
-    ),
-    JSON.stringify(contentOf(plan)),
-  );
+  assert.deepEqual(publishedAt(source, at(source, "hostValue")), {
+    warned: true,
+    checks: ["list<integer|null>|null"],
+  });
 });
 
 /**
@@ -264,11 +254,8 @@ test("the default of fileFromBase64, decryptText and decryptFile is checked wher
   ]) {
     const source = `let value = ${call}, default: hostValue)\nsay "AFTER"\nexit\n`;
     const site = at(source, "hostValue");
-    const known = decision(source);
-    assert.ok(known.diagnostics.includes(`warning-runtime-check written-target @${site}`), source);
-    assert.ok(known.checks.includes(`copy-type hostValue [string] @${site}`), source);
+    assert.deepEqual(publishedAt(source, site), { warned: true, checks: ["string|null"] }, source);
     const plan = candidatePlan(source);
-    assert.ok(contentOf(plan).includes(`fallbackCheck storeTemporary@${site} string`), source);
     // `decryptFile` opens a stored file: the Playroom cannot, so the default is selected
     const play = call.startsWith("decryptFile")
       ? notOpened
@@ -281,42 +268,32 @@ test("the default of fileFromBase64, decryptText and decryptFile is checked wher
 
 test("a get's selected default is checked against the result's family, a conversion's by its own runtime check against its result type, null included, in three layers, in both orders (C10, S3, #2251, #4189)", () => {
   // (the input is loaded, so the conversion fails at run time and selects the default, #1105)
-  for (const [source, fits, bad, conversion] of [
-    ['let v = [1].get(5, default: hostValue)\nsay "AFTER"\nexit\n', 5, "text", false],
+  for (const [source, fits, bad, checks] of [
+    ['let v = [1].get(5, default: hostValue)\nsay "AFTER"\nexit\n', 5, "text", ["integer|null"]],
+    // (the one conversion that gives its default without a look at it)
+    [
+      'let v = fromBase64("!", default: hostValue)\nsay "AFTER"\nexit\n',
+      "text",
+      5,
+      ["string|null"],
+    ],
     [
       'let n = toInteger(load("t", default: "x"), default: hostValue)\nsay "AFTER"\nexit\n',
       5,
       "text",
-      true,
+      [],
     ],
   ] as const) {
     const site = at(source, "hostValue");
-    const known = decision(source);
     const plan = candidatePlan(source);
-    const call = source.slice(8, source.indexOf("\n"));
     // (a conversion's default carries no check of its own, which would let `null` through: its runtime check is the
     // boundary, #4189)
-    const owed = !conversion;
-    assert.equal(
-      known.diagnostics.includes(`warning-runtime-check written-target @${site}`),
-      owed,
-      source,
-    );
-    assert.equal(
-      known.checks.includes(`copy-type hostValue [integer, number] @${site}`),
-      owed,
-      source,
-    );
-    assert.equal(
-      contentOf(plan).includes(`fallbackCheck call@${at(source, call)} integer|number`),
-      owed,
-      source,
-    );
+    assert.deepEqual(publishedAt(source, site), { warned: true, checks }, source);
     assert.deepEqual(ran(runWith(plan, fits)), halted(["AFTER"]), source);
     assert.deepEqual(ran(runWith(plan, bad)), failed(`TSR058@${site}`), source);
     // (V30 §13: `toInteger`'s default is a whole number; a host `null` stops there too, ruling 66346 on #4189, apart from
     // a written `default: null`; one not selected is not checked)
-    if (conversion) {
+    if (checks.length === 0) {
       assert.deepEqual(ran(runWith(plan, 1.5)), failed(`TSR058@${site}`), source);
       assert.deepEqual(ran(runWith(plan, null)), failed(`TSR058@${site}`), source);
       const converts = [{ key: "t", value: "6" }];

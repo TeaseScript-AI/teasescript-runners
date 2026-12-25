@@ -5,7 +5,7 @@ import test from "node:test";
 
 import { compileSource, compileSourceWithBackend } from "../../../src/compiler.js";
 import { MODES, inMode } from "../../helpers/type-core-oracles.js";
-import { CandidateOutsideSlice, coreOutcome } from "../../../src/type-inference/core/backend.js";
+import { coreOutcome } from "../../../src/type-inference/core/backend.js";
 import { analyseCore } from "../../../src/type-inference/core/answers.js";
 import { coreRequest } from "../../helpers/type-core-analysis.js";
 import {
@@ -279,9 +279,9 @@ test("a dead call's argument of host data for a written parameter plans", () => 
   assert.equal(answers.transferPlace(site, "argument"), null);
 });
 
-// #2667 R1: a store below a parameter without a written type is a check into it, refused at its value as
-// `CandidateOutsideSlice` whatever the target's path below the parameter (`targetRoot`).
-test("a store below an untyped parameter is refused as a check into it, through properties, elements and parentheses", () => {
+// (V30 §11: inside each call's use of the body the parameter follows §12 for that call's argument, so its property holds
+// what the call gave it; a `null` from outside goes in, V30 §12)
+test("a store below an untyped parameter is checked against what its call gave, through properties, elements and parentheses", () => {
   for (const [target, argument] of [
     ["p.n", "{n: 1}"],
     ["p.a.n", "{a: {n: 1}}"],
@@ -290,18 +290,21 @@ test("a store below an untyped parameter is refused as a check into it, through 
     ["(p).a.n", "{a: {n: 1}}"],
   ]) {
     const source = `function f(p) {\n  ${target} = hostValue\n  say "a"\n}\nf(${argument})\nexit\n`;
+    const at = source.indexOf("hostValue");
+    const stop = `TSR058@${at}:${at + "hostValue".length}`;
     for (const mode of MODES) {
-      let refused: unknown = null;
-      try {
-        inMode(mode, () => candidate(source));
-      } catch (error) {
-        refused = error;
-      }
-      assert.ok(refused instanceof CandidateOutsideSlice, `${target} in ${JSON.stringify(mode)}`);
-      assert.equal(
-        refused.what,
-        "a check or a diagnostic at a function's parameter or result without a written type",
-        target,
+      const result = inMode(mode, () => candidate(source));
+      assert.deepEqual(sited(result), [`warning TSV041@${at}`], target);
+      assertRuns(
+        result.plan!,
+        `${target} in ${JSON.stringify(mode)}`,
+        ["a"],
+        [
+          [2, null],
+          [2.5, stop],
+          ["x", stop],
+          [null, null],
+        ],
       );
     }
   }

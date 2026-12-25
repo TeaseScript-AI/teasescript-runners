@@ -595,9 +595,15 @@ function push(session: DrivenSession, caller: ChainFrame, request: CallRequest |
       `The call at place ${caller.place} gives ${request.args.length} arguments for ${call.supplied.length} supplied parameters.`,
     );
   const callee = session.build.functions.get(call.functionId)!;
-  // Every slot but a supplied parameter's and the region record's is unset, an omitted parameter's too: the callee's own
-  // code binds its default.
+  // The number is available to defaults too. An omitted parameter stays unset until the callee binds it.
   const slots = new Array<SlotValue>(callee.slots.size).fill(undefined);
+  if (callee.slots.callNumber !== undefined) {
+    const edge = call.callNumber;
+    const from = regionFacts(session.build, caller).callNumber;
+    const number = from === undefined ? undefined : caller.slots[from];
+    slots[callee.slots.callNumber] =
+      typeof edge === "number" ? edge : typeof number === "number" ? edge?.[number] : undefined;
+  }
   const recordSlot = regionRecordSlot(callee.slots);
   const record = recordSlot === null ? null : createScopeRecord();
   if (recordSlot !== null) slots[recordSlot] = record!;

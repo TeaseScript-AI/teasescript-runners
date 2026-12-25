@@ -55,7 +55,6 @@ export interface Cell {
 
 const UNTYPED_PLACE =
   "a check or a diagnostic at a function's parameter or result without a written type";
-const DERIVED = "a diagnostic that depends on an answer taken from a function's transfers";
 
 /** A cell's stated diagnostics, and the place whose check its plan keeps. */
 const stated = (diagnostics: readonly Shown[] = [], checked?: string): Outcome => ({
@@ -703,22 +702,20 @@ export interface DerivedRow {
   readonly form: string;
   readonly use: string;
   readonly source: string;
-  /** The decline's reason; `null` for a control the route publishes. */
-  readonly declined: string | null;
-  /** A published control's diagnostics, `code:severity`, in the route's order. */
+  /** Its diagnostics, `code:severity`, in the route's order. */
   readonly published: readonly string[];
 }
 
 /**
  * A diagnostic that depends on an answer taken from a function's transfers (an untyped parameter, a copy of one, the
- * part a written type leaves open): over all calls where that answer stands in (#2768), else declined. Forms x {read,
- * store} x {an error, a warning}; a present member of an `object` takes any store with no diagnostic, so its stores use
- * an absent one, V30's compile error (ADR 0021 rule 1.4).
+ * part a written type leaves open): over all calls (#2768). Forms x {read, store} x {an error, a warning}; a present
+ * member of an `object` takes any store with no diagnostic, so its stores use an absent one, V30's compile error (ADR
+ * 0021 rule 1.4).
  */
 export const DERIVED_ROWS: readonly DerivedRow[] = (
   [
     // [form, parameter, before, read, store target, wrap, answers: [read error, read warning, store error, store
-    // warning], each a decline's reason or the published `code:severity`]
+    // warning], each the published `code:severity`]
     [
       "untyped",
       "v",
@@ -726,7 +723,7 @@ export const DERIVED_ROWS: readonly DerivedRow[] = (
       "v.n",
       "v.n",
       "{n: X}",
-      [["TSV011:error"], UNTYPED_PLACE, ["TSV041:error"], UNTYPED_PLACE],
+      [["TSV011:error"], ["TSV011:warning"], ["TSV041:error"], ["TSV041:warning"]],
     ],
     [
       "a copy of an untyped one",
@@ -735,7 +732,7 @@ export const DERIVED_ROWS: readonly DerivedRow[] = (
       "c.n",
       "c.n",
       "{n: X}",
-      [["TSV011:error"], UNTYPED_PLACE, ["TSV041:error"], DERIVED],
+      [["TSV011:error"], ["TSV011:warning"], ["TSV041:error"], ["TSV041:warning"]],
     ],
     [
       "an object's member",
@@ -775,13 +772,11 @@ export const DERIVED_ROWS: readonly DerivedRow[] = (
       ["store, a warning", "1", `${target} = hostValue`],
     ] as const
   ).map(([use, value, body], at) => {
-    const answer = answers[at]!;
     return {
       form,
       use,
       source: `function f(${parameter}) {\n  ${before}${body}\n}\nf(${wrap.replace("X", value)})\nexit\n`,
-      declined: typeof answer === "string" ? answer : null,
-      published: typeof answer === "string" ? [] : answer,
+      published: answers[at]!,
     };
   }),
 );
@@ -805,6 +800,5 @@ export const SPELLED_CONTROLS: readonly DerivedRow[] = (
   form: parameter,
   use,
   source: `function f(${parameter}) {\n  ${body}\n}\nf(${value})\nexit\n`,
-  declined: null,
   published,
 }));

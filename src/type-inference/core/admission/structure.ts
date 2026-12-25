@@ -195,7 +195,7 @@ function keyStructure(admission: Admission, key: Key): Structure {
   // above it (the rest of the path read into it), or beside it (none)
   const root = (d: Definition, below: readonly string[], strip: readonly string[]): void => {
     program.work.charge("indexSteps");
-    if (!((d.kind === "whole" || d.kind === "add") && d.value !== undefined && lists.live(d)))
+    if (!((d.kind === "whole" || d.kind === "add") && d.value !== undefined && lists.kept(d)))
       return;
     const at =
       d.kind === "add" && d.how !== "elements"

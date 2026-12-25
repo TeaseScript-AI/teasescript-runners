@@ -177,12 +177,6 @@ const LISTED_READS = [
   ],
   ["newlyRejected", ".get", "fresh.ts", "whether a store was rejected: a test"],
   [
-    "unprovedOutside",
-    ".values",
-    "answers.ts",
-    "#2727: the stores the candidate route refuses (class R), published for its refusal: creates none",
-  ],
-  [
     "cycleStores",
     ".values",
     "answers.ts",

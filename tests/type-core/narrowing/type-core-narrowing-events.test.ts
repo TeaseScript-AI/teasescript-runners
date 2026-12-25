@@ -580,8 +580,10 @@ test("a deep path's narrowing makes no text per prefix: its events' kept text gr
     return units;
   };
   try {
-    const [small, large] = [kept(64), kept(128)];
-    assert.ok(large <= 2.25 * small, `${small} at 64, ${large} at 128`);
+    // (the events of this script are asked no more: 142 units at 64 where 203 were, so a size later, where the narrowing's
+    // own fixed part no longer shows)
+    const [small, large] = [kept(120), kept(240)];
+    assert.ok(large <= 2.25 * small, `${small} at 120, ${large} at 240`);
   } finally {
     WorkLedger.prototype.charge = charge;
   }

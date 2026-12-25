@@ -398,7 +398,7 @@ test("an integer-only use of a written number place is the current checker's err
       .map((d) => ("kinds" in d ? d.kinds : null)),
     [["null"]],
   );
-  // (a written type without `number` asks no key for the rule: main's counters, so no stop moves)
+  // The store walk adds work, but the written integer still needs no extra check for this rule.
   const integer = coreRequest([
     { path: "main.tease", source: 'let p: integer = 1\nrepeat p { say "X" }\nexit\n' },
   ]);
@@ -408,7 +408,7 @@ test("an integer-only use of a written number place is the current checker's err
       const { budget } = analyseCore(integer);
       return [budget.total, budget.counts.get("checks")];
     });
-    assert.deepEqual(units, [197, 17], JSON.stringify(mode));
+    assert.deepEqual(units, [254, 17], JSON.stringify(mode));
   }
 });
 

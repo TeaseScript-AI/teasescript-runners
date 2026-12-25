@@ -52,7 +52,7 @@ interface LayerMemos {
   readonly projectedLayers: Map<string, SubLayer | null>;
   /** The layers made, by their numbers (`SubLayer.id`); their tries' nodes are `tries.ts`' own. */
   readonly layersById: SubLayer[];
-  /** Per source, the relative paths of its live keys below it (`ownPaths`). */
+  /** Per source, the relative paths of its kept keys below it (`ownPaths`). */
   readonly subPaths: Map<Key, ReadonlySet<string>>;
   /** Per such relative path, the sources holding it. */
   readonly subsByPath: Map<string, Set<Key>>;
@@ -122,7 +122,7 @@ export function aliasLayer(
 }
 
 /**
- * The layer a projected copy of `place` at `projection` takes: the place's own live stores below the path, once, from
+ * The layer a projected copy of `place` at `projection` takes: the place's own kept stores below the path, once, from
  * the keys below the path alone (never the place's whole key set per copy).
  */
 export function projectedLayer(
@@ -140,7 +140,7 @@ export function projectedLayer(
   const own = Retained.map<string, Set<Key>>("SubLayer.own");
   for (const below of definitions.keysBelow(sub)) {
     program.work.charge("invSteps");
-    if ((definitions.byKey.get(below) ?? []).some((d) => lists.live(d))) {
+    if ((definitions.byKey.get(below) ?? []).some((d) => lists.kept(d))) {
       // (a step below the projection, its text charged where the layer first keeps it)
       const step = keyPath(below)[projection.length]!;
       if (!own.has(step)) keepText(contract.work, step.length);
@@ -261,7 +261,7 @@ function below(layer: SubLayer): readonly SubLayer[] {
   return layer.parent === null ? layer.joins : [layer.parent, ...layer.joins];
 }
 
-/** The relative paths of a source's live keys below it, once per source, from the keys below it alone. */
+/** The relative paths of a source's kept keys below it, once per source, from the keys below it alone. */
 function ownPaths(contract: Contract, sub: Key): ReadonlySet<string> {
   const { subPaths, subsByPath } = layerMemosOf(contract);
   const known = subPaths.get(sub);
@@ -271,7 +271,7 @@ function ownPaths(contract: Contract, sub: Key): ReadonlySet<string> {
   const base = keyPath(sub);
   for (const below of definitions.keysBelow(sub)) {
     program.work.charge("invSteps");
-    if ((definitions.byKey.get(below) ?? []).some((d) => lists.live(d)))
+    if ((definitions.byKey.get(below) ?? []).some((d) => lists.kept(d)))
       paths.add(keptText(contract.work, keyPath(below).slice(base.length)));
   }
   for (const path of paths) {

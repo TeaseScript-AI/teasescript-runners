@@ -78,7 +78,7 @@ function* wholeOfRead(admission: Admission, key: Key, add: boolean): Reads<Defin
     program.work.charge("indexSteps", stores.length);
     list = stores.filter(
       (d) =>
-        lists.live(d) &&
+        lists.kept(d) &&
         !hostRead(admission, d.value) &&
         (add
           ? d.kind === "add"
@@ -471,7 +471,8 @@ function representatives(admission: Admission, list: readonly Definition[]): Def
 }
 
 /**
- * The stores that brought a prefix's source, as candidates: live, no multi-site argument (a return, a parameter default
+ * long-comment -- invariant: which stores of a prefix's source are candidates
+ * The stores that brought a prefix's source, as candidates: kept, no multi-site argument (a return, a parameter default
  * and a single-site argument are stores into the result or the parameter), and a read of a host value only against a
  * written type (a read of one below its store owes nothing at a decided type: a whole external store's check covers
  * what lies below it, which leaves it the boundary check its own path's candidate owes, and it holds no kind and no
@@ -496,7 +497,7 @@ export function takeable(
     if (
       d !== null &&
       (byWritten || !hostRead(admission, d.value)) &&
-      lists.live(d) &&
+      lists.kept(d) &&
       (d.how !== "argument" || admission.pass.summaries.singleSite(d.fn)) &&
       !admission.besideDefault(d)
     )

@@ -11,8 +11,8 @@ import { runGlobals } from "../../helpers/type-core-route.js";
 
 // A copy cycle through a projection (`a = a.inner`) bringing a list of another element kind (#5305) answers in bounds,
 // where it unrolled a level a demand to the work limit, with today's guard: the copy's check and the stop at the copy
-// (#4024 keeps collection paths). It answers alike in every order, diagnostics included, though a deeper lap holds
-// two sources of its own (the deeper-lap rows).
+// (#4024 keeps collection paths), or the error at a copy whose first lap brings it (V30 §12). It answers alike in every
+// order, diagnostics included, though a deeper lap holds two sources of its own (the deeper-lap rows).
 
 const LIST = 'let a = {xs: [1], inner: {inner: {xs: ["bad"]}}}';
 const LOOP = "repeat 2 {\n  a = a.inner\n}\n";
@@ -22,8 +22,9 @@ const CALL =
 const ROWS: readonly {
   readonly name: string;
   readonly source: string;
+  /** The copy the run stops at, or that is the error where the row has no checks. */
   readonly copy: string;
-  readonly checks: readonly string[];
+  readonly checks: readonly string[] | null;
   /** A diagnostic's last sentence: the copy's reason the read keeps, as growth proves no several sources. */
   readonly word?: string;
 }[] = [
@@ -51,10 +52,7 @@ const ROWS: readonly {
       'let a = {x: {y: {xs: [1], step: {deep: {xs: ["bad"]}}}}}\nlet b = {z: {xs: [1], step: {deep: {xs: ["bad"]}}}}\n' +
       'repeat 2 {\n  a.x.y = b.z\n  b.z = a.x.y.step.deep\n}\nsay "${a.x.y.xs[0]}"\nexit\n',
     copy: "  b.z = «a.x.y.step.deep»",
-    checks: [
-      "4 {xs: list<integer>, step: {deep: {xs: list<string>}}}",
-      "5 {xs: list<integer>, step: {deep: {xs: list<string>}}}",
-    ],
+    checks: null,
   },
   {
     name: "two sources on a deeper lap, in one literal",
@@ -87,17 +85,33 @@ for (const row of ROWS)
       ),
     );
     const answers = compiled.map((result) => ({
-      diagnostics: result.diagnostics.map(({ code, message, span }) => ({ code, message, span })),
+      diagnostics: result.diagnostics.map(({ code, severity, message, span }) => ({
+        code,
+        severity,
+        message,
+        span,
+      })),
       checks: result.plan === null ? null : planCheckList(result.plan),
     }));
     assert.deepEqual(
-      answers[0]!.checks?.map(({ line, field, type }) => `${line} ${type ?? field}`),
+      answers[0]!.checks?.map(({ line, field, type }) => `${line} ${type ?? field}`) ?? null,
       row.checks,
     );
     for (const other of answers.slice(1)) assert.deepEqual(other, answers[0]);
     if (row.word !== undefined)
       assert.ok(answers[0]!.diagnostics.some(({ message }) => message.endsWith(` ${row.word}`)));
     const copy = spanIn(row.source, row.copy);
+    if (row.checks === null) {
+      assert.deepEqual(
+        answers[0]!.diagnostics.map(({ code, severity, span }) => [
+          code,
+          severity,
+          span.start.offset,
+        ]),
+        [["TSV041", "error", copy.start]],
+      );
+      return;
+    }
     for (const result of compiled) {
       const ran = runGlobals(result.plan!, {});
       assert.deepEqual(

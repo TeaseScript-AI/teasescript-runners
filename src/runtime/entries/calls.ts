@@ -70,7 +70,7 @@ export interface DefaultConstant {
   readonly typeCheck?: TypeCheckPlan;
   readonly fallbackCheck?: TypeCheckPlan;
   readonly repair?: TypePlan;
-  /** Present exactly where `repair` is. */
+  /** Present for a repair, including one selected by call number. */
   readonly call?: PlaceId;
 }
 
@@ -106,6 +106,7 @@ export interface CallEntries {
     constant: CallConstant,
     place: PlaceId,
     args: readonly NativeValue[],
+    reader?: TypePlan,
   ): NativeValue | DefaultPair;
   /**
    * The default `fallback` a call needed, evaluated only then, as a canonical copy checked by `acceptedDefault`,
@@ -117,6 +118,7 @@ export interface CallEntries {
     place: PlaceId,
     record: NativeValue,
     fallback: NativeValue,
+    reader?: TypePlan,
   ): NativeValue;
   /**
    * long-comment -- The order of a host call's argument read, lookup, call and return checks is this entry's alone.
@@ -149,10 +151,16 @@ export interface CallEntries {
 /** The call entries for the session `state` is. */
 export function callEntries<S extends EntryState<S>>(state: SessionState<S>): CallEntries {
   return {
-    builtin: (constant, place, args) =>
+    builtin: (constant, place, args, reader) =>
       atPlace(state, place, () => {
         const { positional, named } = callArguments(constant, args);
-        const result = builtinValue(state, constant, positional, named, place);
+        const result = builtinValue(
+          state,
+          reader === undefined ? constant : { ...constant, expected: reader },
+          positional,
+          named,
+          place,
+        );
         if (constant.defaulted !== true) {
           if (result instanceof Owed)
             throw new Error(`'${constant.name}' needs a default it has not.`);
@@ -162,7 +170,7 @@ export function callEntries<S extends EntryState<S>>(state: SessionState<S>): Ca
           ? [fromCanonical(result.record), true]
           : [fromCanonical(result), false];
       }),
-    acceptDefault: (constant, place, record, fallback) =>
+    acceptDefault: (constant, place, record, fallback, reader) =>
       atPlace(state, place, () => {
         const span = state.span(place);
         const { operation, typeCheck, fallbackCheck } = constant;
@@ -173,7 +181,7 @@ export function callEntries<S extends EntryState<S>>(state: SessionState<S>): Ca
           span,
           fallbackCheck,
         );
-        const { repair, call } = constant;
+        const { repair = reader, call } = constant;
         if (repair === undefined || record === null) return fromCanonical(value);
         if (call === undefined) throw new Error("A default that repairs names its call's place.");
         const at = state.span(call);

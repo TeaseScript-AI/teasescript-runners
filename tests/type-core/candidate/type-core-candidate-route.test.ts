@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { compileSource } from "../../../src/compiler.js";
+import { DiagnosticSeverity } from "../../../src/diagnostics.js";
 import type { TypeCheckResult } from "../../../src/type-inference/backend.js";
 import { analyseCore } from "../../../src/type-inference/core/answers.js";
 import { CandidateOutsideSlice, CORE_BACKEND } from "../../../src/type-inference/core/backend.js";
@@ -282,19 +283,33 @@ test("the candidate's facts list every binding, read and value of the program wi
   );
 });
 
-test("the analysis stops with TSC012 where its capture meets the value depth, at the store whose contract passes it, and a deep program still plans (#1073, #6874)", () => {
-  // (graph/251 of the corpus behind a store whose contract the capture finds first: the capture's second request leaves
-  // the slice's depth at the store `a=b`, where the route now refuses, about 28 million units in, before the walk; the
-  // lowering would have refused at `let b=foreign`'s read after the whole analysis, about 58 million. In the first mode
-  // alone in CI: every mode is #1920's queue evidence)
-  const source =
-    'let n:integer=1\nn=hostValue\nlet typed:object={x:1}\nlet num:integer=1\nlet text:string="x"\nlet root={f:typed,g:num}\nlet foreign={f:hostValue,g:text}\nlet a=root\nlet b=foreign\nlet c=root\na.q=b\nif hostValue is integer {a=b}\nb=a\nb=a\nlet out={p:c}\nexit\n';
-  const stopped = candidate(source);
-  assert.equal(stopped.plan, null);
-  assert.deepEqual(
-    stopped.diagnostics.map(({ code, span }) => `${code}@${span.start.offset}`),
-    [`TSC012@${source.indexOf("a=b}") + 2}`],
+test("a copy cycle that would put its objects ever deeper gets V30's errors or a refusal by name, a list past the value depth TSC012 at its variable, and a deep program still plans (#1073, #6874)", () => {
+  // (graph/251 of the corpus: `b.g` is text where `a.g` is a number, so each copy between them is an error, V30 §12)
+  const graph = (text: string): string =>
+    `let n:integer=1\nn=hostValue\nlet typed:object={x:1}\nlet num:integer=1\nlet text${text}\nlet root={f:typed,g:num}\nlet foreign={f:hostValue,g:text}\nlet a=root\nlet b=foreign\nlet c=root\na.q=b\nif hostValue is integer {a=b}\nb=a\nb=a\nlet out={p:c}\nexit\n`;
+  const errors = (source: string): string[] => {
+    const { plan, diagnostics } = candidate(source);
+    assert.equal(plan, null, source);
+    return diagnostics
+      .filter(({ severity }) => severity === DiagnosticSeverity.Error)
+      .map(({ code, span }) => `${code}@${span.start.offset}`);
+  };
+  const wrong = graph(':string="x"');
+  const [first, second] = [wrong.indexOf("\nb=a") + 3, wrong.lastIndexOf("\nb=a") + 3];
+  assert.deepEqual(errors(wrong), [
+    `TSV041@${wrong.indexOf("a=b}") + 2}`,
+    `TSV041@${first}`,
+    `TSV041@${second}`,
+  ]);
+  // (a number there lets the copies go round, each time a level deeper)
+  assert.throws(
+    () => candidate(graph(":integer=2")),
+    (error) =>
+      error instanceof CandidateOutsideSlice &&
+      error.what === "a copy cycle that puts a tested part ever deeper",
   );
+  const list = `let a=${"[".repeat(255)}1${"]".repeat(255)}\nlet b=[a]\nexit\n`;
+  assert.deepEqual(errors(list), [`TSC012@${list.indexOf("b=")}`]);
   // (no refusal at a work count: the deep control, 169 syntax nodes, plans at about 1.4 million units, far past any
   // proportional cap of its size, in every mode, with `out` written or not: since #2801 no demand allowance of its own
   // stops a read, which in reverse order had stopped the analysis at its work allowance)

@@ -9,7 +9,7 @@ import { spanRef } from "../../../src/type-inference/core/contract/key-ids.js";
 import type { Definition } from "../../../src/type-inference/core/definitions.js";
 import { MODES } from "../../helpers/type-core-oracles.js";
 import {
-  atElements,
+  atLastDecision,
   ownDisagreements,
   routed,
   scanned,
@@ -41,7 +41,7 @@ const cold = (admission: Admission, d: Definition, path: Asked): Answer => {
 
 /** Whether the pass rejects none of the definitions an admission reads its previous rejections for. */
 const rejectsNone = ({ pass }: Admission): boolean =>
-  [...pass.definitions.byKey.values()].every((list) => list.every((d) => pass.lists.live(d)));
+  [...pass.definitions.byKey.values()].every((list) => list.every((d) => pass.lists.kept(d)));
 
 const PATHS: readonly (readonly string[])[] = [
   [],
@@ -133,7 +133,7 @@ test("outside a decision the written decider's summary answers each question as 
   for (const k of [1, 2, 3])
     for (const source of k === 1 ? [...sources(k), ...WITNESSES] : sources(k))
       for (const mode of MODES)
-        atElements(source, mode, (admission) => {
+        atLastDecision(source, mode, (admission) => {
           for (const d of valued(admission))
             for (const steps of PATHS)
               for (const path of [
@@ -231,7 +231,7 @@ test("a decision never reads the written decider's summary, so it charges what i
   try {
     for (const source of sources(3))
       for (const mode of MODES)
-        atElements(source, mode, (admission) => {
+        atLastDecision(source, mode, (admission) => {
           for (const d of valued(admission)) for (const path of PATHS) routed(admission, d, path);
         });
   } finally {
@@ -311,7 +311,7 @@ test("after a stop on the same admission the written decider answers from what i
   for (const shape of STOPS)
     for (const mode of MODES) {
       let done = false;
-      atElements(
+      atLastDecision(
         shape.source,
         mode,
         (admission) => {

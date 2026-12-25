@@ -133,6 +133,7 @@ function formCancellable(expression: InteractionExpression): boolean {
 export function formFieldSyntax(name: string, value: Expression): FormFieldSyntax {
   const written = unwrap(value);
   const descriptor = written.kind === "objectLiteral" ? written : null;
+  if (descriptor === null && written.kind !== "listLiteral") return { name, known: false };
   const property = (key: string) =>
     descriptor?.properties.find((candidate) => candidate.name.name === key)?.value;
   const type = property("type");
@@ -141,6 +142,7 @@ export function formFieldSyntax(name: string, value: Expression): FormFieldSynta
   const options = written.kind === "listLiteral" ? written : property("options");
   return {
     name,
+    known: true,
     type: type === undefined ? null : (staticText(type) ?? null),
     typed: type !== undefined,
     options: options !== undefined,

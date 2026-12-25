@@ -543,12 +543,12 @@ const CASES: readonly Case[] = [
   },
   {
     name: "a null test on a carried optional",
-    // r4-462: the read's own `!= null` removes the carried `null`, so storing a `null` fails
+    // r4-462: the read's own `!= null` removes the carried `null`; a `null` from outside still passes (V30 §12)
     source:
       "let a = w\nif a[0] is string? {\nlet b = a\nif b[0] != null {\nlet c = b[0]\nc = v\nsay c\n}\n}",
     globals: ["v", "w"],
     runs: [
-      [{ w: { kind: "list", items: ["seed"] }, v: null }, "TSR058@6"],
+      [{ w: { kind: "list", items: ["seed"] }, v: null }, "said:null"],
       [{ w: { kind: "list", items: ["seed"] }, v: "fit" }, "said:fit"],
       [{ w: { kind: "list", items: [null] }, v: 7 }, "said:"],
     ],
@@ -594,7 +594,7 @@ const CASES: readonly Case[] = [
   },
   {
     name: "a store that replaces the path ends its null test",
-    // V30 §13: `b = z` ends the null test, so `z[0]`'s `string?` keeps `null` and decides nothing (#4903): any store fits
+    // V30 §§12, 13: `b = z` ends the null test, so `c` copies `z[0]`, text or `null` by its own test, and takes no number
     source:
       "let a = w\nlet z = x\nif a[0] is string? {\nif z[0] is string? {\nlet b = a\nif b[0] != null {\nb = z\nlet c = b[0]\nc = v\nsay c\n}\n}\n}",
     globals: ["v", "w", "x"],
@@ -609,7 +609,7 @@ const CASES: readonly Case[] = [
       ],
       [
         { w: { kind: "list", items: ["seed"] }, x: { kind: "list", items: [null] }, v: 7 },
-        "said:7",
+        "TSR058@9",
       ],
     ],
   },
@@ -634,7 +634,7 @@ const CASES: readonly Case[] = [
           u: { kind: "object", properties: [{ name: "p", value: 4 }] },
           v: null,
         },
-        "TSR058@8",
+        "said:null",
       ],
       [
         {
@@ -667,7 +667,7 @@ const CASES: readonly Case[] = [
           u: { kind: "object", properties: [{ name: "p", value: 4 }] },
           v: null,
         },
-        "TSR058@9",
+        "said:null",
       ],
       [
         {
@@ -702,7 +702,7 @@ const CASES: readonly Case[] = [
           flag: true,
           v: null,
         },
-        "TSR058@7",
+        "said:null",
       ],
       [
         {
@@ -736,7 +736,7 @@ const CASES: readonly Case[] = [
           u: { kind: "object", properties: [{ name: "p", value: 4 }] },
           v: null,
         },
-        "TSR058@8",
+        "said:null",
       ],
       [
         {
@@ -771,7 +771,7 @@ const CASES: readonly Case[] = [
           key: "spare",
           v: null,
         },
-        "TSR058@5",
+        "said:null",
       ],
       [
         {
@@ -850,7 +850,7 @@ const CASES: readonly Case[] = [
           u: { kind: "object", properties: [{ name: "p", value: 4 }] },
           v: null,
         },
-        "TSR058@7",
+        "said:null",
       ],
       [
         {
@@ -883,7 +883,7 @@ const CASES: readonly Case[] = [
           u: { kind: "object", properties: [{ name: "p", value: 4 }] },
           v: null,
         },
-        "TSR058@8",
+        "said:null",
       ],
       [
         {
@@ -916,7 +916,7 @@ const CASES: readonly Case[] = [
           u: { kind: "object", properties: [{ name: "p", value: 4 }] },
           v: null,
         },
-        "TSR058@7",
+        "said:null",
       ],
       [
         {
@@ -949,7 +949,7 @@ const CASES: readonly Case[] = [
           u: { kind: "object", properties: [{ name: "p", value: 4 }] },
           v: null,
         },
-        "TSR058@7",
+        "said:null",
       ],
       [
         {
@@ -984,7 +984,7 @@ const CASES: readonly Case[] = [
           flag: true,
           v: null,
         },
-        "TSR058@9",
+        "said:null",
       ],
       [
         {
@@ -1005,7 +1005,7 @@ const CASES: readonly Case[] = [
     globals: ["v", "w"],
     runs: [
       [{ w: { kind: "object", properties: [{ name: "p", value: "seed" }] }, v: 7 }, "TSR058@8"],
-      [{ w: { kind: "object", properties: [{ name: "p", value: "seed" }] }, v: null }, "TSR058@8"],
+      [{ w: { kind: "object", properties: [{ name: "p", value: "seed" }] }, v: null }, "said:null"],
       [{ w: { kind: "object", properties: [{ name: "p", value: "seed" }] }, v: "fit" }, "said:fit"],
     ],
   },
@@ -1122,7 +1122,7 @@ const CASES: readonly Case[] = [
   },
   {
     name: "a store on an arm that exits carries no proof past it",
-    // r4-462: the exiting arm's store counts as reaching the read, so the copy takes no kind and 7 fits (#4904)
+    // (V30 §13: only `a` reaches the read, whose first element is text, so the copy holds text)
     source:
       "let a = w\nif a[0] is string {\nlet b = a\nif f {\nb = s\nexit\n}\nlet c = b[0]\nc = v\nsay c\n}",
     globals: ["f", "s", "v", "w"],
@@ -1134,7 +1134,7 @@ const CASES: readonly Case[] = [
           f: false,
           v: 7,
         },
-        "said:7",
+        "TSR058@9",
       ],
       [
         {

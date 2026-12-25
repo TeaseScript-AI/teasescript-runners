@@ -6,9 +6,8 @@ import test from "node:test";
 import { compileProject } from "../../../src/index.js";
 import { analyseCore } from "../../../src/type-inference/core/answers.js";
 import { checkedResult } from "../../../src/type-inference/core/check-result/check-result.js";
-import { coreMessage, messageSource } from "../../../src/type-inference/core/messages.js";
 import { coreRequest } from "../../helpers/type-core-analysis.js";
-import { main } from "../../helpers/type-core/type-core-messages-setup.js";
+import { main, reported } from "../../helpers/type-core/type-core-messages-setup.js";
 
 const cases: readonly (readonly [string, string, readonly string[]])[] = [
   [
@@ -429,20 +428,14 @@ const cases: readonly (readonly [string, string, readonly string[]])[] = [
 
 /**
  * S9b's sentences word for word (#1437): every new or changed sentence
- * of the checks that owe the runtime nothing, TSV029, C13's consumers and G2, as the compiler reads them (`checkedResult`:
- * the analysis's diagnostics with the static ones, a known calendar offset one diagnostic), each source's diagnostics
- * in order.
+ * of the checks that owe the runtime nothing, TSV029, C13's consumers and G2, in compiler order.
  */
 test("S9b's sentences read word for word, each source's diagnostics in order (#1437)", () => {
   const differing: string[] = [];
   for (const [name, source, expected] of cases) {
-    const request = coreRequest(main(source));
-    assert.ok(request !== null, name);
-    const { diagnostics } = checkedResult(analyseCore(request), request);
-    const text = messageSource([source], diagnostics);
-    const got = diagnostics.map(
-      (diagnostic) =>
-        `${diagnostic.class === "compile-error" ? "E" : "W"} ${diagnostic.code}: ${coreMessage(diagnostic, text)}`,
+    const script = source.trimEnd().endsWith("exit") ? source : `${source}\nexit\n`;
+    const got = reported(main(script)).map(
+      ({ error, code, message }) => `${error ? "E" : "W"} ${code}: ${message}`,
     );
     if (JSON.stringify(got) !== JSON.stringify(expected))
       differing.push(`${name}:\n  ${got.join("\n  ")}`);

@@ -12,6 +12,7 @@ import { keptSlice, keptSteps, keptText } from "../budget.js";
 import { levelWalk, SLICE_DEPTH, SliceDepth } from "../contract-descriptors.js";
 import { termAt, writtenOf } from "../contract/terms.js";
 import { REASON, type Item, type ItemTag } from "../items.js";
+import { momentsOf } from "../moments/moments.js";
 import { propertyName, propertyStep, siteKey } from "../program.js";
 import type { CoreDiagnostic } from "../result.js";
 import type { Outside } from "../slice-syntax.js";
@@ -199,6 +200,7 @@ export function* temporaryAddRefusals(
   const sites = diagnosticSites(answers);
   for (const call of index.temporaryAdds)
     if (
+      !momentsOf(answers.program(), answers.definitions()).calls.fields.addToField(call) &&
       !lost.has(siteKey(index.site(call.callee.object))) &&
       !sites.at(index.site(call)).some(methodError)
     )
@@ -613,10 +615,15 @@ export function* insertionRefusals(
     }
     const argument = call.arguments[0].value;
     const walk = argumentWalk(argument, answers, index);
+    // (a `null` is no reason: its use says it, `addedList`)
     const notList =
       call.callee.property.name === "addAll" &&
       (answers.at(nodeOf(answers, index, argument))?.items ?? []).some(
-        (item) => item.tag !== "list" && item.tag !== "unknown" && item.tag !== "empty",
+        (item) =>
+          item.tag !== "list" &&
+          item.tag !== "null" &&
+          item.tag !== "unknown" &&
+          item.tag !== "empty",
       );
     if (proved && !elements.has(binding)) elements.set(binding, elementSettled(answers, binding));
     // (the first gate in `main`'s order, the receiver, the element, a reader, a known non-list, an owed check: the add's

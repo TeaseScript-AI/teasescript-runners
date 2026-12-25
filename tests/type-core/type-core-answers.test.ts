@@ -165,10 +165,10 @@ test("a read's route is the path its answer took", () => {
   };
   // the exact path's definition answers
   assert.equal(route("let box = {left: 1}\nsay box.left\nexit", "box.left"), "exact");
-  // F19a: a reference's member is opaque before the exact path
+  // (a speaker's own property is a place: its stores answer, V30 §37)
   assert.equal(
     route('speaker vera { mood: "calm" }\nlet alias = vera\nsay alias.mood\nexit', "alias.mood"),
-    "contract",
+    "exact",
   );
   // F5a: a loop add over an iterable that may hold no element takes the contract
   assert.equal(
@@ -245,16 +245,28 @@ test("a property named as an internal step keeps its name in the answers", () =>
   );
 });
 
+/** What an analysis says beside its answers: its diagnostics, its checks, and the stores its verdict owes a check. */
+function saidBeside(answers: Answers): string {
+  const stores = answers.judged().flatMap(({ word, how }) => (word === "owed" ? [how] : []));
+  return [
+    answers.diagnostics.map((d) => `${d.kind} ${d.class}`),
+    answers.checks.map((check) => check.kind),
+    ...(stores.length === 0 ? [] : [stores]),
+  ]
+    .map((list) => list.sort().join(", "))
+    .join("; ");
+}
+
 test("a handle's own length is the runtime's member, its consumer's check kept (F14, F19a)", () => {
   const read = (setup: string, text: string): string => {
     const { answers, node } = analysed(`${setup}\nrepeat ${text} {}\nexit`);
     const at = answers.at(node(text));
-    const diagnostics = answers.diagnostics.map((d) => `${d.kind} ${d.class}`).sort();
-    const checks = answers.checks.map((check) => check.kind).sort();
-    return `${at?.route}: ${at?.items.map((item) => item.tag).join(",")}; ${diagnostics.join(", ")}; ${checks.join(", ")}`;
+    return `${at?.route}: ${at?.items.map((item) => item.tag).join(",")}; ${saidBeside(answers)}`;
   };
   const opaque =
     "contract: unknown; integer-use warning-runtime-check, member-read warning-runtime-check; integer-check, null-check";
+  // (a speaker's own property is a place whose value the script gives, so its read owes nothing)
+  const known = "exact: integer; ; ";
   assert.deepEqual(
     [
       read("speaker vera { length: 2 }\nlet alias = vera", "alias.length"),
@@ -263,7 +275,7 @@ test("a handle's own length is the runtime's member, its consumer's check kept (
       // the ordinary member: the same
       read("speaker vera { custom: 2 }\nlet alias = vera", "alias.custom"),
     ],
-    [opaque, opaque, opaque, opaque],
+    [known, opaque, opaque, known],
   );
 });
 
@@ -271,9 +283,7 @@ test("a receiver that may be a reference answers by F19a before its exact value"
   const read = (source: string, text: string): string => {
     const { answers, node } = analysed(source);
     const at = answers.at(node(text));
-    const diagnostics = answers.diagnostics.map((d) => `${d.kind} ${d.class}`).sort();
-    const checks = answers.checks.map((check) => check.kind).sort();
-    return `${at?.route}: ${at?.items.map((item) => item.tag).join(",")}; ${diagnostics.join(", ")}; ${checks.join(", ")}`;
+    return `${at?.route}: ${at?.items.map((item) => item.tag).join(",")}; ${saidBeside(answers)}`;
   };
   const vera = "speaker vera { length: 2 }\n";
   const opaque =
@@ -310,12 +320,13 @@ test("a receiver that may be a reference answers by F19a before its exact value"
     [
       `contract: ${opaque}`,
       `contract: ${opaque}`,
-      // the late store's own checks against the list the place is decided by (C1): one for the speaker, one for the
+      // the late store's own check against the list the place is decided by (C1), for the speaker and for the
       // unrestricted dict's value, which may be any value (#1501)
-      "contract: unknown; integer-use warning-runtime-check, member-read warning-runtime-check, written-target warning-runtime-check, written-target warning-runtime-check; copy-type, copy-type, integer-check, null-check",
+      `contract: ${opaque}; assignment`,
       // (the member's check for the speaker, and for the dict's value, #1501)
       "value: unknown; integer-use warning-runtime-check, member-read warning-runtime-check, member-read warning-runtime-check; integer-check, null-check, null-check",
-      `contract: ${opaque}`,
+      // (its own property's value is known)
+      "exact: integer; ; ",
       // (a fixed result is its method's kind whatever the receiver, r4-463; the receiver's own checks stay)
       "value: string; member-read warning-runtime-check; null-check",
     ],
@@ -340,17 +351,14 @@ test("a `get` on a receiver that may be a reference is the runtime's, no default
       );
       assert.ok(node !== undefined, call);
       const at = answers.at(node);
-      const diagnostics = answers.diagnostics.map((d) => `${d.kind} ${d.class}`).sort();
-      const checks = answers.checks.map((check) => check.kind).sort();
-      return `${at?.route}: ${at?.items.map((item) => item.tag).join(",")}; ${diagnostics.join(", ")}; ${checks.join(", ")}`;
+      return `${at?.route}: ${at?.items.map((item) => item.tag).join(",")}; ${saidBeside(answers)}`;
     });
   const opaque =
     "value: unknown; integer-use warning-runtime-check, member-read warning-runtime-check; integer-check, null-check";
-  // a late store that may be the speaker owes its own check against the list the place is decided by (C1), and one for
-  // the unrestricted dict's value, which may be any value (#1501); a definite speaker there would be admission's error
-  // and be ignored (A6)
-  const late =
-    "value: unknown; integer-use warning-runtime-check, member-read warning-runtime-check, written-target warning-runtime-check, written-target warning-runtime-check; copy-type, copy-type, integer-check, null-check";
+  // a late store that may be the speaker owes its own check against the list the place is decided by (C1), as the
+  // unrestricted dict's value does, which may be any value (#1501); a definite speaker there would be an error and be
+  // ignored (A6)
+  const late = `${opaque}; assignment`;
   const got: string[] = [];
   const want: string[] = [];
   // (a list or the speaker: a value of an unrestricted dict, as in the test before)
@@ -695,9 +703,10 @@ test("a field read of computed-key loads holds every load's leaf, as each load r
       // each default that does not fit the written type keeps its own compile error, at that default
       if (errors !== undefined)
         assert.deepEqual(
-          answers.diagnostics
-            .filter((diagnostic) => diagnostic.class === "compile-error")
-            .map((diagnostic) => diagnostic.site.start),
+          answers
+            .judged()
+            .filter(({ word }) => word === "wrong")
+            .map(({ site }) => site.start),
           errors.map((text) => source.indexOf(text)),
           source,
         );

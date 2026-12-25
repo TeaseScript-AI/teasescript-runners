@@ -1,4 +1,5 @@
 import type { ResumePlace } from "../../plan/instruction-places.js";
+import type { ReaderPlan } from "../../plan/model.js";
 // The generator's output is calls to the runtime library's entries, so their interface is imported, types only, and
 // `entryCode` checks a call against it, within the bound its comment states.
 import type { GeneratedLibrary } from "../../runtime/entries/library.js";
@@ -63,6 +64,9 @@ const ENTRIES = [
   "assignGlobal",
   "declare",
   "typeCheck",
+  "checkCallNumber",
+  "checkByCall",
+  "readByCall",
   "fallbackCheck",
   "partChecks",
   "notBoolean",
@@ -149,6 +153,18 @@ type Exact<C, T> = false extends (
 
 /** What adds a JSON-safe constant to the module's pool and gives the code that reads it, `K[n]`. */
 export type ConstantPool = (value: unknown) => string;
+
+/** Fixed readers stay in their constants. A grouped read or repair gets its type from this frame. */
+export function readerArgument(
+  context: { readonly pool: ConstantPool; readonly frameSlots: ReadonlyMap<string, string> },
+  reader: ReaderPlan | undefined,
+  place: PlaceId,
+): [] | [string] {
+  if (reader === undefined || !("byCall" in reader)) return [];
+  const number = context.frameSlots.get("callNumber");
+  if (number === undefined) throw new Error("A JSON reader has no call number.");
+  return [entryCode(context.pool, "readByCall", reader, place, number)];
+}
 
 /**
  * `rt.<name>(K, P, values…)`, without its `;`: the constant from `pool`, a `null` one written as `null`, the place,

@@ -47,12 +47,7 @@ import { dictStepsRead, spellsValues } from "./structure.js";
 import { inputsAt, inputsOf, provedFit, scanAt, scanNullable } from "./scan.js";
 import { receivingProof } from "./inferred-read.js";
 import { judgedHandleStore } from "./message-text.js";
-import {
-  candidateRouteAnalysis,
-  outsideCensus,
-  storesBring,
-  type Brought,
-} from "./outside-stores.js";
+import { storesBring, type Brought } from "./outside-stores.js";
 import { compareKeys, stopsOf, writtenSource } from "./walk.js";
 
 interface DecisionMemos {
@@ -260,7 +255,7 @@ function decisionOf(admission: Admission, asked: DecidedAt, lazily: boolean): De
       ...(definitions.byKey.get(keyOf(root, [])) ?? []),
       ...(definitions.deadArguments.get(keyOf(root, [])) ?? []),
     ])
-      if (lists.live(d) && d.kind === "whole")
+      if (lists.kept(d) && d.kind === "whole")
         candidates.set(keptParts(admission.work, d.uid, path!), { d, at: path! });
   for (const { key: prefix, rest: ref } of prefixes) {
     const stored = contract.prefixStores(prefix);
@@ -409,35 +404,17 @@ function computeDecided(admission: Admission, at: At, key: Key, inputs: Inputs):
   const { direct, prefixes } = inputs;
   // #2727: a number the contract marks as possible only through external data counts as such (`marks`) only where
   // every contribution that brings a marked kind is an operation at its store (`storesBring`), read only where a
-  // reading's kinds have one. In `candidateRouteAnalysis` alone, each `unproved` store leaves the route
-  // (`unprovedOutside`), with its reason and this decision's place for the census (#6900)
-  const route = candidateRouteAnalysis(program);
+  // reading's kinds have one
   let found: Brought | undefined;
-  const scanned = (): Brought => {
-    if (found !== undefined) return found;
-    found = readNow(storesBring(admission, direct, prefixes, route));
-    if (route)
-      for (const { d, reason } of found.unproved) {
-        const record = admission.unprovedOutside.get(d.uid) ?? { site: d.site, census: new Set() };
-        record.census.add(outsideCensus(reason, d, place.kind, depth > 0));
-        admission.unprovedOutside.set(d.uid, record);
-      }
-    return found;
-  };
+  const scanned = (): Brought => (found ??= readNow(storesBring(admission, direct, prefixes)));
   let brought: Brought | null | undefined;
   const marks = (items: readonly Item[]): Brought | null => {
     if (brought !== undefined) return brought;
-    if (route && items.some((item) => item.extOnly === true && concrete(item))) scanned();
     if (!items.some((item) => item.extOnly === true && item.tag === "number")) return null;
-    brought = scanned().unproved.length > 0 ? null : scanned();
+    brought = scanned().unproved ? null : scanned();
     return brought;
   };
-  // (the key's contract's kinds, each read noted for the route where it holds a marked concrete kind)
-  const held = (): Item[] => {
-    const kinds = withoutEmpty(admission.run(contract.contractOf(key)));
-    if (route && kinds.some((item) => item.extOnly === true && concrete(item))) scanned();
-    return kinds;
-  };
+  const held = (): Item[] => withoutEmpty(admission.run(contract.contractOf(key)));
   const ruled = (items: readonly Item[]): boolean =>
     items.some((item) => item.extOnly === true) && marks(items) !== null;
   const owned = (items: readonly Item[]): Item[] => {
@@ -521,7 +498,7 @@ function computeDecided(admission: Admission, at: At, key: Key, inputs: Inputs):
     }
   }
   // a path whose contract holds no kind (an unknown, a null) has no definite contribution to decide it, and no store
-  // needs a scan (the contract holds every live store's kinds); a copy of a written binding on the path still decides,
+  // needs a scan (the contract holds every kept store's kinds); a copy of a written binding on the path still decides,
   // and a store rejected there is decided again, as is a tested part's landing (`provedLandings`, #4007)
   if (
     tags === null &&

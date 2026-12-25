@@ -311,18 +311,6 @@ export const DECLARED_REFUSALS: readonly {
   readonly gate: string;
   readonly text: string;
 }[] = [
-  // (the operators' stores of outside data that the analysis cannot show to fit their place: R, #2977)
-  ...[
-    ['let t = "a" + hostValue', 'let t = "a" + "b"'],
-    ["let xs = [1] + hostValue", "let xs = [1] + [2]"],
-  ].map(([refused, admitted], at) => ({
-    row: "binaryExpression" as const,
-    position: `a join or a text \`+\` of host data, ${at}`,
-    refused: refused!,
-    admitted: admitted!,
-    gate: "outcomeOf, after every other refusal (src/type-inference/core/backend.ts)",
-    text: "a store of outside data that the analysis cannot show fits its place",
-  })),
   {
     row: "unitExpression",
     position: "the amount, text",
@@ -355,8 +343,8 @@ export const DECLARED_REFUSALS: readonly {
       text: "an operand its instruction does not take",
     })),
   // (a built-in speaker field's value of a kind it does not take, or unknown where no runtime check is cited; a
-  // `defaultSaySkippable` of any known kind but a truth value is today's compile error, and a `color` takes every
-  // value, which falls back, so neither has an entry here)
+  // field whose known kinds say that the value is wrong gives that compile error, `COMPILE_ERROR_SOURCES`, and a `color`
+  // takes every value, which falls back, so neither has an entry here)
   ...(
     [
       ["displayName", "/a/", '"Vera"'],
@@ -364,15 +352,6 @@ export const DECLARED_REFUSALS: readonly {
       ["shortTitle", "/a/", '"Vera"'],
       ["firstName", "/a/", '"Vera"'],
       ["lastName", "/a/", '"Vera"'],
-      ["presentation", "[1]", '"bubble"'],
-      ["bubble", '"x"', '{background: "#334455"}'],
-      ["prose", '"x"', '{align: "left"}'],
-      ["font", "5", '"Georgia"'],
-      ["avatar", "5", '"a.jpg"'],
-      ["alias", "5", '"pet"'],
-      ["alias", "null", '"pet"'],
-      ["gender", "5", '"female"'],
-      ["gender", "null", '"female"'],
     ] as const
   ).map(([field, refused, admitted]) => ({
     row: "speakerDeclaration" as const,
@@ -382,17 +361,6 @@ export const DECLARED_REFUSALS: readonly {
     gate: "outsideAnswers (src/type-inference/core/slice-answers.ts)",
     text: "this speaker property",
   })),
-  // (a check into a parameter or a result without a written type, whose contract the core reads from every call: the
-  // route publishes none there, #2667's R1; the twin writes the type. A parameter every use of which takes each call's
-  // own argument owes none, #2686: `type-core-candidate-direct.test.ts`)
-  {
-    row: "functionDeclaration",
-    position: "a property of an untyped parameter that the host value fills in the body",
-    refused: "function f(p) {\n  p.n = hostValue\n  say p.n\n}\nf({n: 1})",
-    admitted: "function f(p: object) {\n  p.n = hostValue\n  say p.n\n}\nf({n: 1})",
-    gate: "runtimeChecks (src/type-inference/core/check-result/runtime-plan.ts)",
-    text: "a check or a diagnostic at a function's parameter or result without a written type",
-  },
   // (a play's handle, `let m = …`, which the `null` ingress's own `m` declares again: TSV001 before its written type)
   ...samples()
     .filter(
@@ -541,27 +509,32 @@ export const DECLARED_RUN_FAILURES: readonly {
     at: "hostValue",
   },
   // undecided (#2536): which span TSR058 stands at when the value arrives through a call's default
-  ...[
-    'let v: integer = fromJson("bad", default: hostValue)',
-    'let t: string = decryptText("x", password: "pw", default: hostValue)',
-  ].map((template) => ({
-    template,
+  {
+    template: 'let v: integer = fromJson("bad", default: hostValue)',
     basis: { issue: 2536 },
-    field: "fallbackCheck",
+    field: "cellCheck",
     checkAt: "hostValue",
     code: "TSR058",
     at: "hostValue",
-  })),
+  },
+  {
+    template: 'let t: string = decryptText("x", password: "pw", default: hostValue)',
+    basis: { issue: 2536 },
+    field: "typeCheck",
+    checkAt: 'let t: string = decryptText("x", password: "pw", default: hostValue)',
+    code: "TSR058",
+    at: 'decryptText("x", password: "pw", default: hostValue)',
+  },
   {
     template: "let a: integer? = null\nlet x: integer = a otherwise hostValue",
     basis: {
       record:
-        "r4-484, a fallback after a value with a written type takes that type: a written left's fallback is checked against its type at the fallback",
+        "V30 §18, a fallback has the type of its left without null (r4-484): the place it lands in takes no more, so that place's check holds it",
     },
-    field: "fallbackCheck",
-    checkAt: "a otherwise hostValue",
+    field: "typeCheck",
+    checkAt: "let x: integer = a otherwise hostValue",
     code: "TSR058",
-    at: "hostValue",
+    at: "a otherwise hostValue",
   },
 ];
 

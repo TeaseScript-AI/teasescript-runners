@@ -1,5 +1,4 @@
 import type { TypeAnnotation } from "../../ast.js";
-import { isHandleKind, type HandleKind } from "../../handle-members.js";
 import type { ValueKind } from "../../values/value-kinds.js";
 import type { PlaceId, TypeTerm } from "../graph.js";
 import type { CorePass } from "./answers.js";
@@ -17,20 +16,18 @@ import {
   heldReference,
   hostAt,
   ingressNull,
-  mediaItems,
-  handlePropertyKind,
+  isPlain,
+  plainItems,
+  HELD,
   ONLY_NULL,
   OPAQUE_MEMBER,
-  operatorOf,
   passedDefault,
-  personFieldItems,
   plusElements,
   propertyOnly,
   REFERENCE,
   selectedFallback,
   toggleItems,
   formAnswerItems,
-  importItems,
   ineligible,
   knownText,
   typedDefault,
@@ -44,7 +41,12 @@ import {
   writtenOf,
   type ChoicePart,
 } from "./contract.js";
-import { declaredListField, declaredPlus, kindedCallOf, UNITED } from "./contract/operations.js";
+import {
+  declaredListField,
+  declaredPlus,
+  kindedCallOf,
+  ownCollection,
+} from "./contract/operations.js";
 import { weightedOrLineItems, weightedOrLineOf } from "./contract/weighted-line-results.js";
 import { joinParts, joinSteps, keepText, keptParts } from "./budget.js";
 import {
@@ -88,27 +90,22 @@ import {
 import type { FlowNode } from "./flow-graph.js";
 import { marked } from "./indexes/guards.js";
 import {
-  builtinResult,
-  clockResult,
-  contractKind,
-  conversionCategory,
   declaredResult,
   declaredMethod,
   declaredElement,
   fixedDeclaredResult,
   declaredProperty,
   dictList,
-  interactionCategory,
   kindElement,
-  mediaRequest,
   memberStep,
-  memberResult,
   type MethodCategory,
   methodCategory,
-  shownResult,
-  tagQueryElement,
-  tagQueryPick,
 } from "./method-categories.js";
+import {
+  givesOf,
+  type MethodConstraint,
+  type OperationConstraint,
+} from "./operation-rows/gives.js";
 import {
   alternatives,
   EMPTY,
@@ -161,8 +158,16 @@ const COLLECTIONS: ReadonlySet<string> = new Set(["list", "set", "dict", "object
 /** #4006: `#supplied`'s sentinel where no supplying edge proves a kind, which `#filtered` passes as it is. */
 const UNPROVED: readonly Item[] = Object.freeze([unknownItem(REASON.opaque)]);
 
-/** The receiver kinds a copy of their elements is not. */
-const COPIED: ReadonlySet<ItemTag> = new Set(["list", "set", "range"]);
+/** The items of a written type's kinds (`typeTags`), an open part's unknown. */
+const writtenItems = (tags: readonly ItemTag[]): Item[] =>
+  tags.map((tag) => (tag === "unknown" ? unknownItem(REASON.opaque) : makeItem(tag)));
+
+/** Whether a written type's kinds hold numbers that need not be whole. */
+const writesNumbers = (tags: readonly ItemTag[] | null): tags is readonly ItemTag[] =>
+  tags !== null && tags.includes("number") && !tags.includes("integer");
+
+/** The receiver kinds a copy of their elements is not: a `null`'s copy gives nothing, as the call then fails. */
+const COPIED: ReadonlySet<ItemTag> = new Set(["list", "set", "range", "null"]);
 
 /** Which path answered a read: the exact path's definition, or the contract (the host or reference answer included). */
 export type ReadRoute = "exact" | "contract";
@@ -208,11 +213,11 @@ function passesPath(step: ResolvedStep): boolean {
 }
 
 /**
- * A narrowing definition's items' demand key (`Values.narrowingValue`); its input's stable path, with the element
- * steps, is its location.
+ * A narrowing definition's items' demand key (`Values.narrowingValue`), the location it tests in it: an operand may hold
+ * several.
  */
 export function narrowingKey(g: Narrowing): string {
-  return joinParts("gv", g.node.id, g.input.id, g.form.kind, g.elements);
+  return joinParts("gv", g.node.id, g.input.id, g.form.kind, g.elements, g.location);
 }
 
 /**
@@ -348,12 +353,12 @@ export class Values {
     );
   }
 
-  /** Such a root with one live store, its initializer, which a read of it takes that proof from (`#receivingItems`). */
+  /** Such a root with one kept store in live code, its initializer, whose proof a read takes (`#receivingItems`). */
   public canReadReceivingDecision(key: CanonicalKey): boolean {
     const { program, lists, definitions } = this.pass;
     if (key !== keyOf(keyPlace(key), []) || !this.canProveReceivingDecision(key)) return false;
-    // (the stores a run can reach found once per key, so unreachable ones cost no read; a rejection ends a store's
-    // liveness during the pass, so the live one is counted per read, stopping at a second)
+    // (the stores in live code found once per key, so others cost no read; the pass may reject a store after that, so
+    // the kept ones are counted per read, stopping at a second)
     let reached = this.#reachedStores.get(key);
     if (reached === undefined) {
       const defs = definitions.byKey.get(key) ?? [];
@@ -364,7 +369,7 @@ export class Values {
     let store: Definition | null = null;
     for (const d of reached) {
       program.work.charge("checks");
-      if (!lists.live(d)) continue;
+      if (!lists.kept(d)) continue;
       if (store !== null) return false;
       store = d;
     }
@@ -378,9 +383,9 @@ export class Values {
 
   /**
    * #4007 (report 53475 clause 4, ruling 55510): a read's outside unknown takes the kind a test's proof settles for its
-   * root's one live initializer (`receivingProof`), where every kind beside it is that one; with two live stores or
-   * more, the text or truth-value kind each store of outside data is checked against (`checkedReadProof`, #5272), `null`
-   * beside it where that kind admits one.
+   * root's one kept initializer in live code (`receivingProof`), where every kind beside it is that one; with two such
+   * stores or more, the text or truth-value kind each store of outside data is checked against (`checkedReadProof`,
+   * #5272), `null` beside it where that kind admits one.
    */
   *#receivingItems(key: CanonicalKey, items: readonly Item[]): Work<readonly Item[]> {
     const { program, guards, solver } = this.pass;
@@ -753,12 +758,13 @@ export class Values {
     return { term, items };
   }
 
-  /** The receiver of an `intersection` or `difference`, whose elements the result copies; else `null`. */
+  /** The receiver of a method that gives some of its elements (`difference`, `intersection`), `null` for any other value. */
   public copyReceiver(value: PlaceId): PlaceId | null {
     const operation = this.pass.program.opOf.get(value);
     if (operation?.kind !== "operation" || operation.contract.family !== "method") return null;
-    const name = operation.contract.name;
-    return name === "intersection" || name === "difference" ? operation.receiver : null;
+    return methodCategory(operation.contract.name)?.gives.kind === "filtered"
+      ? operation.receiver
+      : null;
   }
 
   /**
@@ -1348,20 +1354,41 @@ export class Values {
    * contract or by the exact value, as a selection's non-emptiness is tested.
    */
   *#iterableHeld(facts: ForLoopFacts): Work<boolean> {
-    const { contract } = this.pass;
-    const elements = yield* contract.contractOfValueAt(facts.value, ["element"]);
-    if (
-      elements.length > 0 &&
-      !elements.some((item) => item.tag === "empty") &&
-      !(yield* contract.contractOfValue(facts.value)).some((item) => item.tag === "unknown")
-    )
-      return true;
-    const read = yield* this.valueItems(facts.value, facts.node, ["element"]);
     return (
-      withoutEmpty(read).length > 0 &&
-      !read.some((item) => item.tag === "empty") &&
-      !(yield* this.valueItems(facts.value, facts.node, [])).some((item) => item.tag === "unknown")
+      (yield* this.heldBy(facts, "contract")).length > 0 ||
+      (yield* this.heldBy(facts, "exact")).length > 0
     );
+  }
+
+  /**
+   * Whether one way shows it (`HELD`), a demand per loop: each read past a loop asks it, so in a chain of loops, each
+   * filling a list from the one before, an answer not kept is made anew twice per loop.
+   */
+  public *heldBy(facts: ForLoopFacts, way: "contract" | "exact"): Work<readonly Item[]> {
+    return yield {
+      key: joinParts("lih", way, facts.loop.head.id),
+      kind: "value",
+      file: facts.node.file,
+      offset: facts.node.span?.start.offset ?? -1,
+      make: () => this.#heldElements(facts, way),
+      decision: HELD,
+    };
+  }
+
+  /** The iterable's elements as `way` gives them, with the mark `EMPTY` where the iterable itself may be anything. */
+  *#heldElements(facts: ForLoopFacts, way: "contract" | "exact"): Work<readonly Item[]> {
+    const { contract } = this.pass;
+    const { value, node } = facts;
+    const elements =
+      way === "contract"
+        ? yield* contract.contractOfValueAt(value, ["element"])
+        : yield* this.valueItems(value, node, ["element"]);
+    if (elements.length === 0 || elements.some((item) => item.tag === "empty")) return elements;
+    const whole =
+      way === "contract"
+        ? yield* contract.contractOfValue(value)
+        : yield* this.valueItems(value, node, []);
+    return whole.some((item) => item.tag === "unknown") ? [...elements, EMPTY] : elements;
   }
 
   /**
@@ -1741,6 +1768,8 @@ export class Values {
     if (!this.pass.solver.enterRead()) return STOPPED;
     try {
       const { program, contract } = this.pass;
+      const field = this.pass.speakerFields.itemsAt(value, rest);
+      if (field !== undefined) return field;
       if (program.speakerPlaces.has(value))
         return [makeItem("unknown", null, { reasons: REASON.opaque, context: "unmodelled" })];
       // a read takes its narrowing (a consumer's descendant demand of it, `consumerItems`); a selection at any step its
@@ -1905,6 +1934,7 @@ export class Values {
       projection = program.projOf.get(owner);
       if (rest === null || projection === undefined) continue;
       if (program.speakerPlaces.has(owner) || program.occurrenceOf.has(owner)) break;
+      if (this.pass.speakerFields.has(owner)) break;
       if (!passesPath(projection.step)) break;
       property &&= propertyOnly(step.key);
       if (property && positions() && this.#rooted(owner, step.key))
@@ -2226,6 +2256,14 @@ export class Values {
       ];
     const kinds = withoutEmpty(receiver);
     const declared = kinds.some((item) => kindElement(item.tag) !== undefined);
+    const elements = kinds.some((item) => kindElement(item.tag) === undefined)
+      ? yield* this.valueItems(
+          owner,
+          at,
+          // (the copy's element step stands for the receiver's: a path that starts with it is the receiver's own)
+          rest.at(0) === "element" ? stepsRest(rest) : stepsAfter(["element"], stepsFrom(rest, 1)),
+        )
+      : [];
     return [
       // a kind's declared elements may be none (a range's bounds decide): the copy's element step keeps that mark
       ...(declared && rest.length === 1 ? [EMPTY] : []),
@@ -2245,18 +2283,78 @@ export class Values {
                 ];
           })
         : []),
-      ...(kinds.some((item) => kindElement(item.tag) === undefined)
-        ? yield* this.valueItems(
-            owner,
-            at,
-            // (the copy's element step stands for the receiver's: a path that starts with it is the receiver's own)
-            rest.at(0) === "element"
-              ? stepsRest(rest)
-              : stepsAfter(["element"], stepsFrom(rest, 1)),
-          )
-        : []),
+      ...(yield* this.#copiedElements(owner, rest, elements)),
       ...(copy.mayHoldNone && rest.length === 1 ? [EMPTY] : []),
     ];
+  }
+
+  /** The kinds the written type of the binding `operand` reads has at `rest`, `null` where none is written there. */
+  #writtenTags(operand: PlaceId, rest: Steps): readonly ItemTag[] | null {
+    const { program } = this.pass;
+    const binding = program.occurrenceOf.get(operand);
+    const written = binding === undefined ? null : writtenOf(program.place(binding).kind);
+    const term = written === null ? null : termAt(written, rest);
+    return term === null ? null : typeTags(term);
+  }
+
+  /**
+   * The kinds of the elements at `rest` of `operand`, a list written as numbers (`writesNumbers`) that holds `held`
+   * there, under a test that proves every one of them (`if xs is integer[]`), by its contract; `null` under no such test.
+   */
+  *#provedNumbers(
+    operand: PlaceId,
+    rest: Steps,
+    held: readonly Item[],
+  ): Work<readonly Item[] | null> {
+    if (!held.some((item) => item.guarded === true)) return null;
+    const proved = withoutEmpty(
+      yield* this.pass.contract.contractOfValueAt(operand, stepsArray(rest)),
+    );
+    return proved.length > 0 && proved.every((item) => item.proved === true) ? proved : null;
+  }
+
+  /**
+   * The elements a copy of `operand` has at `rest`, where `operand` holds `held` there: its own, but numbers, whole or
+   * not, where its written type says `number` and no test proves them whole (V30 §12). What `operand` holds of unknown
+   * kind stays so.
+   */
+  *#copiedElements(operand: PlaceId, rest: Steps, held: readonly Item[]): Work<readonly Item[]> {
+    const tags = rest.at(0) === "element" ? this.#writtenTags(operand, rest) : null;
+    if (!writesNumbers(tags) || held.some((item) => item.tag === "unknown")) return held;
+    const proved = yield* this.#provedNumbers(operand, rest, held);
+    if (proved !== null) return [...proved, ...held.filter((item) => item.tag === "empty")];
+    const numbers = tags.every((tag) => tag === "number" || tag === "null");
+    return held.map((item) => {
+      if (!numbers) return item.tag === "integer" ? { ...item, tag: "number" } : item;
+      if (item.tag !== "integer" && item.tag !== "number") return item;
+      const { guarded: _guard, ...own } = item;
+      return { ...own, tag: "number", cert: "def" };
+    });
+  }
+
+  /**
+   * The elements at `rest` of the collection a `+` or a `union` makes of its operands (`plusElements`): an operand's as
+   * its written type has them, or whole where tests prove that of every number an operand brings (V30 §12).
+   */
+  *#joined(
+    operands: readonly PlaceId[],
+    at: FlowNode | null,
+    rest: readonly string[],
+  ): Work<Item[]> {
+    const written: (readonly Item[])[] = [];
+    const tested: (readonly Item[])[] = [];
+    for (const operand of operands) {
+      if (!this.pass.lists.joined(operand)) continue;
+      const tags = this.#writtenTags(operand, rest);
+      const items = tags === null ? yield* this.valueItems(operand, at, rest) : writtenItems(tags);
+      written.push(items);
+      const proved = writesNumbers(tags)
+        ? yield* this.#provedNumbers(operand, rest, yield* this.valueItems(operand, at, rest))
+        : null;
+      tested.push(proved ?? items);
+    }
+    const numbers = tested.some((items) => items.some((item) => item.tag === "number"));
+    return [...plusElements(numbers ? written : tested, rest, this.pass)];
   }
 
   /**
@@ -2398,6 +2496,7 @@ export class Values {
       offset: site?.start ?? -1,
       make: () => this.#defaultRun(fallback, at, rest),
       decision: typedDefault(
+        this.pass.program,
         rest,
         true,
         rejectedNullDefault(this.pass.program, fallback),
@@ -2438,77 +2537,129 @@ export class Values {
   }
 
   /** An operation's value at a node and a path, by its family. */
-  *#operation(
-    c: Extract<ValueConstraint, { readonly kind: "operation" }>,
-    at: FlowNode | null,
-    rest: readonly string[],
-  ): Work<Item[]> {
+  *#operation(c: OperationConstraint, at: FlowNode | null, rest: readonly string[]): Work<Item[]> {
     const { program, contract } = this.pass;
-    const { family, name } = c.contract;
-    const out: Item[] = [];
-    // a method whose contract fixes its result: a value of that kind made anew, whatever the receiver (its checks are
-    // the receiver's own consumers')
-    const fixed =
-      family === "method" && c.receiver !== null ? fixedDeclaredResult(name) : undefined;
-    if (fixed !== undefined) return rest.length === 0 ? [makeItem(fixed)] : [];
-    // a reference's method is opaque, by the receiver's contract before its exact value
-    // (docs/specifications/type-inference-accepted-record/solver-and-work.md#r4-44)
-    if (
-      family === "method" &&
-      c.receiver !== null &&
-      heldReference(yield* contract.valueReceiver(c.receiver))
-    )
-      return [OPAQUE_MEMBER];
-    if (family === "interpolation") return rest.length === 0 ? [makeItem("string")] : [];
-    const person = family === "speakerField" ? personFieldItems(name, rest) : null;
-    if (person !== null) return person;
-    // a tag query's list of its matches, which may hold none (V30 §41); nothing below its element
-    const listed = family === "tagQuery" ? tagQueryElement(name) : undefined;
-    if (listed !== undefined)
-      return rest.length === 0
-        ? [makeItem("list", null, { declaredList: listed })]
-        : rest.length === 1 && rest[0] === "element"
-          ? [makeItem(listed), EMPTY]
-          : [];
-    // a tag query's pick, one match (V30 §41)
-    const picked = family === "tagQuery" ? tagQueryPick(name) : undefined;
-    if (picked !== undefined) return rest.length === 0 ? [makeItem(picked)] : [];
-    // a say value's own `text`, and each handle's own property of one type below (`ownProperty`,
-    // docs/specifications/type-inference-accepted-record/contract.md#r4-529); a read below it is that value's own
-    // member read
-    const ownProperty = (handle: HandleKind): Item[] => {
-      if (rest.length === 0) return [makeItem(handle)];
-      const kind = rest.length === 1 ? handlePropertyKind([handle], rest[0]!) : undefined;
-      return kind === undefined ? [OPAQUE_MEMBER] : [makeItem(kind)];
-    };
-    if (family === "say") return ownProperty("messageHandle");
-    // `2 s`, `1 calendar day`, `20 deg`
-    if (family === "unit" || family === "angle")
-      return rest.length > 0
-        ? []
-        : [
-            makeItem(
-              family === "angle"
-                ? "angle"
-                : name.startsWith("calendar ")
-                  ? "calendarDuration"
-                  : "duration",
-            ),
-          ];
-    // the builtins' declared results (`script(...)`, the text functions); a host function's is outside data
-    if (family === "builtin") {
-      const result = builtinResult(name);
-      if (result === undefined) return [unknownItem(REASON.external)];
+    const row = givesOf(c);
+    if (isPlain(row)) return plainItems(row, rest, "value");
+    if (row.kind === "method") return yield* this.#method(row.call, at, rest);
+    if (row.kind === "builtin") {
       if (rest.length > 0) return [];
       const fallback = defaultOf(c);
       return [
-        makeItem(result),
+        makeItem(row.result),
         ...(fallback === undefined ? [] : yield* this.valueItems(fallback, at, [])),
       ];
     }
-    const method = family === "method" && c.receiver !== null ? methodCategory(name) : undefined;
-    if (method !== undefined && c.receiver !== null && method.gives.kind !== "copy") {
-      const gives = method.gives;
+    if (row.kind === "operator") {
+      if (rest.length === 0) {
+        const operands: (readonly Item[])[] = [];
+        for (const argument of c.arguments)
+          operands.push(withoutEmpty(yield* this.valueItems(argument, at, [])));
+        const items = operationItems(row.operator, operands, program.scope, c.site);
+        return row.operator === "+" ? declaredPlus(c.arguments, operands, items, this.pass) : items;
+      }
+      if (row.operator !== "+") return [];
+      // #1384: an indexed run's terms holding the property, and those between them
+      const indexed = yield* indexedPlus(this.pass, c.result, rest, true, (term) =>
+        this.valueItems(term, at, rest),
+      );
+      if (indexed !== null) return indexed;
+      // (docs/specifications/type-inference-accepted-record/sharing.md#r4-87): a `+` fourth or later in a run of terms
+      // answers below its root as the run's third
+      const repeated = contract.plusRepeatOf(c.result, true);
+      if (repeated !== c.result) return [...(yield* this.valueItems(repeated, at, rest))];
+      return yield* this.#joined(c.arguments, at, rest);
+    }
+    if (row.kind === "rows") {
+      // a call whose result's kind its arguments decide, as an operator's: of one list, by its compared values
+      const kinded = kindedCallOf(c, program);
+      if (kinded === null) return plainItems({ kind: "open" }, rest, "value");
+      if (rest.length > 0) return [];
+      const operands: (readonly Item[])[] = [];
+      if (kinded.compared !== null) {
+        const list = c.arguments[0]!;
+        operands.push(
+          withoutEmpty([
+            ...(yield* this.valueItems(list, at, [])).filter((item) => item.tag === "unknown"),
+            ...(yield* this.valueItems(list, at, kinded.compared)),
+          ]),
+        );
+      } else
+        for (const argument of c.arguments)
+          operands.push(withoutEmpty(yield* this.valueItems(argument, at, [])));
+      return callItems(kinded.name, operands, program.scope, c.site);
+    }
+    if (row.kind === "weighted or line") {
+      const chosen = weightedOrLineOf(c, program);
+      if (chosen === null) return plainItems({ kind: "open" }, rest, "value");
+      return yield* weightedOrLineItems(
+        chosen,
+        c.arguments,
+        rest,
+        (value, path) => this.valueItems(value, at, path),
+        program.scope,
+        c.site,
+        null,
+      );
+    }
+    if (row.kind === "conversion") {
+      if (rest.length > 0) return [];
+      const conversion = row.to;
+      const kind = conversionKind(conversion.result);
+      const fallback = defaultOf(c);
+      if (fallback !== undefined)
+        return [
+          makeItem(kind),
+          ...convertedDefault(conversion, yield* this.valueItems(fallback, at, [])),
+        ];
+      return conversion.optional
+        ? [makeItem(kind, null, { cert: "pos" }), makeItem("null", null, { cert: "pos" })]
+        : [makeItem(kind)];
+    }
+    if (row.kind === "parse") {
+      const expected = yield* contract.expectedOf(c, rest);
+      if (expected !== null) return [...expected];
+      const fallback = defaultOf(c);
+      if (fallback === undefined) return [unknownItem(REASON.external)];
+      const items = yield* this.defaultKinds(fallback, at, rest);
+      const known =
+        items.some((item) => item.eligible === true) &&
+        (yield* knownText(c.arguments[0], (text) => contract.contractOfValueAt(text, [])));
+      return [...(known ? items.map(ineligible) : items), ...emptyAt(rest)];
+    }
+    if (row.kind === "toggles") return toggleItems(c, rest);
+    if (row.kind === "form") return yield* formAnswerItems(contract, c, rest);
+    // V30 §19: askChoice's answer, per option its label, or each of its buttons' values
+    if (row.kind === "options") {
+      const options = contract.choiceOptions(c, true);
+      // (a wide choice's options as a tree of demands, `choiceRange`)
+      if (options.length > WIDE)
+        return [...(yield* this.choiceRange(c, at, rest, 0, options.length))];
+      return yield* choiceItems(
+        c,
+        rest,
+        this.#choiceRead(at),
+        contract.choiceKeysStored(),
+        options,
+        this.#choiceWide(c, at),
+      );
+    }
+    return row satisfies never;
+  }
+
+  /** A method's value at a node and a path, by its receiver's kinds and its category. */
+  *#method(c: MethodConstraint, at: FlowNode | null, rest: readonly string[]): Work<Item[]> {
+    const { name } = c.contract;
+    // a method whose contract fixes its result: a value of that kind made anew, whatever the receiver (its checks are
+    // the receiver's own consumers')
+    const fixed = fixedDeclaredResult(name);
+    if (fixed !== undefined) return rest.length === 0 ? [makeItem(fixed)] : [];
+    // a reference's method is opaque, by the receiver's contract before its exact value
+    // (docs/specifications/type-inference-accepted-record/solver-and-work.md#r4-44)
+    if (heldReference(yield* this.pass.contract.valueReceiver(c.receiver))) return [OPAQUE_MEMBER];
+    const gives = methodCategory(name)?.gives;
+    if (gives?.kind === "declared" || gives?.kind === "removed") {
+      const out: Item[] = [];
       for (const item of withoutEmpty(yield* this.valueItems(c.receiver, at, []))) {
         if (gives.kind === "declared") {
           const kinds = declaredResult(name, gives.kinds, item.tag);
@@ -2541,220 +2692,63 @@ export class Values {
       }
       return out;
     }
-    if (method !== undefined && c.receiver !== null && method.gives.kind === "copy")
-      return yield* this.#copied(method.gives, c.receiver, at, rest);
-    // (a new list's operand that reads a binding with a written type gives its elements the type they have there, V30
-    // §§12, 16)
-    const writtenElements = (operand: PlaceId): Item[] | null => {
-      const binding = program.occurrenceOf.get(operand);
-      const written = binding === undefined ? null : writtenOf(program.place(binding).kind);
-      const term = written === null ? null : termAt(written, rest);
-      return term === null
-        ? null
-        : typeTags(term).map((tag) =>
-            tag === "unknown" ? unknownItem(REASON.opaque) : makeItem(tag),
-          );
-    };
-    if (
-      family === "method" &&
-      c.receiver !== null &&
-      (name === "difference" || name === "intersection")
-    ) {
+    if (gives?.kind === "copy") return yield* this.#copied(gives, c.receiver, at, rest);
+    if (gives?.kind === "filtered") {
       const receiver = yield* this.valueItems(c.receiver, at, []);
       if (rest.length === 0) return [...receiver];
       const from = withoutEmpty(yield* this.valueItems(c.receiver, at, rest));
-      const observed = from.length === 0 ? (writtenElements(c.receiver) ?? []) : from;
+      const observed =
+        from.length === 0 ? writtenItems(this.#writtenTags(c.receiver, rest) ?? []) : from;
       return [...observed, ...emptyAt(rest)];
-    }
-    if (family === "operator" && name === "+" && rest.length > 0) {
-      // #1384: an indexed run's terms holding the property, and those between them
-      const indexed = yield* indexedPlus(this.pass, c.result, rest, true, (term) =>
-        this.valueItems(term, at, rest),
-      );
-      if (indexed !== null) return indexed;
-      // (docs/specifications/type-inference-accepted-record/sharing.md#r4-87): a `+` fourth or later in a run of terms
-      // answers below its root as the run's third
-      const repeated = contract.plusRepeatOf(c.result, true);
-      if (repeated !== c.result) return [...(yield* this.valueItems(repeated, at, rest))];
-      const operands: (readonly Item[])[] = [];
-      for (const argument of c.arguments)
-        if (this.pass.lists.joined(argument))
-          operands.push(writtenElements(argument) ?? (yield* this.valueItems(argument, at, rest)));
-      return [...plusElements(operands, rest, this.pass)];
     }
     // a collection's `union`: a new collection of the receiver's kind, its elements joined as `+` joins them
     // (docs/specifications/type-inference-accepted-record/contract.md#r4-479)
-    const united = family === "method" ? joinOperands(c) : null;
+    const united = gives?.kind === "joined" ? joinOperands(c) : null;
     if (united !== null) {
       if (rest.length === 0)
-        return withoutEmpty(yield* this.valueItems(united[0], at, [])).map((item) =>
-          item.tag === "unknown"
-            ? item
-            : UNITED.has(item.tag)
-              ? carried({ ...makeItem(item.tag, item.writer), cert: item.cert }, [item])
-              : OPAQUE_MEMBER,
-        );
+        return ownCollection(yield* this.valueItems(united[0], at, []), "value");
       if (rest[0] !== "element") return [OPAQUE_MEMBER];
-      const operands: (readonly Item[])[] = [];
-      for (const operand of united)
-        if (this.pass.lists.joined(operand))
-          operands.push(writtenElements(operand) ?? (yield* this.valueItems(operand, at, rest)));
-      return [...plusElements(operands, rest, this.pass)];
+      return yield* this.#joined(united, at, rest);
     }
-    const operator = operatorOf(c);
-    if (operator !== null) {
-      if (rest.length > 0) return [];
-      const operands: (readonly Item[])[] = [];
-      for (const argument of c.arguments)
-        operands.push(withoutEmpty(yield* this.valueItems(argument, at, [])));
-      const items = operationItems(operator, operands, program.scope, c.site);
-      return operator === "+" ? declaredPlus(c.arguments, operands, items, this.pass) : items;
-    }
-    if (family === "logic" || family === "comparison" || family === "typeTest")
-      return rest.length > 0 ? [] : [makeItem("boolean")];
-    // a call whose result's kind its arguments decide, as an operator's: of one list, by its compared values
-    const kinded = kindedCallOf(c, program);
-    if (kinded !== null) {
-      if (rest.length > 0) return [];
-      const operands: (readonly Item[])[] = [];
-      if (kinded.compared !== null) {
-        const list = c.arguments[0]!;
-        operands.push(
-          withoutEmpty([
-            ...(yield* this.valueItems(list, at, [])).filter((item) => item.tag === "unknown"),
-            ...(yield* this.valueItems(list, at, kinded.compared)),
-          ]),
-        );
-      } else
-        for (const argument of c.arguments)
-          operands.push(withoutEmpty(yield* this.valueItems(argument, at, [])));
-      return callItems(kinded.name, operands, program.scope, c.site);
-    }
-    // a weighted choice's or a line's, from its argument's items (#5779)
-    const chosen = weightedOrLineOf(c, program);
-    if (chosen !== null)
-      return yield* weightedOrLineItems(
-        chosen,
-        c.arguments,
-        rest,
-        (value, path) => this.valueItems(value, at, path),
-        program.scope,
-        c.site,
-        null,
-      );
-    const conversion = family === "conversion" ? conversionCategory(name) : undefined;
-    if (conversion?.kind === "converts") {
-      if (rest.length > 0) return [];
-      const kind = conversionKind(conversion.result);
-      const fallback = defaultOf(c);
-      if (fallback !== undefined)
-        return [
-          makeItem(kind),
-          ...convertedDefault(conversion, yield* this.valueItems(fallback, at, [])),
-        ];
-      return conversion.optional
-        ? [makeItem(kind, null, { cert: "pos" }), makeItem("null", null, { cert: "pos" })]
-        : [makeItem(kind)];
-    }
-    if (conversion?.kind === "parses") {
-      const expected = yield* contract.expectedOf(c, rest);
-      if (expected !== null) return [...expected];
-      const fallback = defaultOf(c);
-      if (fallback === undefined) return [unknownItem(REASON.external)];
-      const items = yield* this.defaultKinds(fallback, at, rest);
-      const known =
-        items.some((item) => item.eligible === true) &&
-        (yield* knownText(c.arguments[0], (text) => contract.contractOfValueAt(text, [])));
-      return [...(known ? items.map(ineligible) : items), ...emptyAt(rest)];
-    }
-    const interaction = family === "interaction" ? interactionCategory(name) : undefined;
-    if (interaction?.kind === "asks")
-      return rest.length === 0 ? [makeItem(interaction.result)] : [];
-    if (interaction?.kind === "toggles") return toggleItems(c, rest);
-    if (interaction?.kind === "import") return importItems(rest);
-    if (interaction?.kind === "form") return yield* formAnswerItems(contract, c, rest);
-    const media = mediaRequest(family, name, c.evidence);
-    if (media !== undefined) return mediaItems(media, rest);
-    // a clock read gives its declared kind, as an ask does
-    const clock = family === "clock" ? clockResult(name) : undefined;
-    if (clock !== undefined) return rest.length === 0 ? [makeItem(clock)] : [];
-    // a function of numbers or a random draw whose contract gives one kind for any arguments
-    const kind =
-      family === "numeric" || family === "random"
-        ? contractKind(
-            name,
-            c.arguments.length,
-            c.named.map((argument) => argument.name),
-          )
-        : undefined;
-    if (kind !== undefined) return rest.length === 0 ? [makeItem(kind)] : [];
-    // V30 §19: askChoice's answer, per option its label, or each of its buttons' values
-    if (interaction?.kind === "options") {
-      const options = contract.choiceOptions(c, true);
-      // (a wide choice's options as a tree of demands, `choiceRange`)
-      if (options.length > WIDE)
-        return [...(yield* this.choiceRange(c, at, rest, 0, options.length))];
-      return yield* choiceItems(
-        c,
-        rest,
-        this.#choiceRead(at),
-        contract.choiceKeysStored(),
-        options,
-        this.#choiceWide(c, at),
-      );
-    }
-    const member = family === "member" ? memberResult(name) : undefined;
-    if (member !== undefined) return member.map((kind) => makeItem(kind));
-    if (family === "timer" || family === "media") return ownProperty(family);
-    const shown = shownResult(name);
-    if (shown !== undefined)
-      return isHandleKind(shown) ? ownProperty(shown) : rest.length === 0 ? [makeItem(shown)] : [];
-    // a range: its elements are its kind's (`kindElement`), nothing stands below it by path
-    if (family === "range") return rest.length === 0 ? [makeItem("range")] : [];
     // A receiver without items yet is a provisional bottom, no answer: the method's result stays the bottom, which the
     // solver completes (docs/specifications/type-inference-accepted-record/solver-and-work.md#r4-44), never an
     // `unknown` with a reason of its own
-    if (family === "method" && c.receiver !== null) {
-      const receiver = withoutEmpty(yield* this.valueItems(c.receiver, at, []));
-      return receiver.flatMap((item) => {
-        if (item.tag === "unknown") return [item];
-        const declared = declaredMethod(item.tag, name);
-        if (declared === undefined) return [OPAQUE_MEMBER];
-        // a list of text's element (`declaredElement`), with none where it may hold none; nothing below it
-        if (rest.length > 0) {
-          const element =
-            rest.length === 1 && rest[0] === "element"
-              ? declaredElement(item.tag, name)
-              : undefined;
-          if (element === undefined) return [];
-          return [
-            ...element.kinds.map((tag) =>
-              carried(
-                {
-                  ...makeItem(tag, item.writer, { context: item.context }),
-                  cert: element.kinds.length === 1 ? item.cert : ("pos" as const),
-                },
-                [item],
-              ),
+    const receiver = withoutEmpty(yield* this.valueItems(c.receiver, at, []));
+    return receiver.flatMap((item) => {
+      if (item.tag === "unknown") return [item];
+      const declared = declaredMethod(item.tag, name);
+      if (declared === undefined) return [OPAQUE_MEMBER];
+      // a list of text's element (`declaredElement`), with none where it may hold none; nothing below it
+      if (rest.length > 0) {
+        const element =
+          rest.length === 1 && rest[0] === "element" ? declaredElement(item.tag, name) : undefined;
+        if (element === undefined) return [];
+        return [
+          ...element.kinds.map((tag) =>
+            carried(
+              {
+                ...makeItem(tag, item.writer, { context: item.context }),
+                cert: element.kinds.length === 1 ? item.cert : ("pos" as const),
+              },
+              [item],
             ),
-            ...(element.mayHoldNone ? [EMPTY] : []),
-          ];
-        }
-        return declared.map((tag) =>
-          carried(
-            {
-              ...makeItem(tag, item.writer, {
-                context: item.context,
-                ...(tag === "list" ? declaredListField(item.tag, name) : {}),
-              }),
-              cert: declared.length === 1 ? item.cert : ("pos" as const),
-            },
-            [item],
           ),
-        );
-      });
-    }
-    return [unknownItem(REASON.external)];
+          ...(element.mayHoldNone ? [EMPTY] : []),
+        ];
+      }
+      return declared.map((tag) =>
+        carried(
+          {
+            ...makeItem(tag, item.writer, {
+              context: item.context,
+              ...(tag === "list" ? declaredListField(item.tag, name) : {}),
+            }),
+            cert: declared.length === 1 ? item.cert : ("pos" as const),
+          },
+          [item],
+        ),
+      );
+    });
   }
 }
 

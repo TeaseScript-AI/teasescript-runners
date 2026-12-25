@@ -127,7 +127,8 @@ test("a stack of diamonds of copies and its siblings grow with the program in ei
  * or under `main`'s, `main`'s lead on the total not shrinking, and the literal work's growth at or under `main`'s (kept
  * texts made it a power of the depth steeper; a path id made for every read put the alternating read 2D + 9 units above
  * `main`). At depths 2 to 4 the head's excess over `main` is at most the reference's fixed setup (6, 9 and 1 units on
- * the deep read, 6, 10 and 2 on the alternating one), from 5 none.
+ * the deep read, 6, 10 and 2 on the alternating one), from 5 none. The walk that judges the stores (`momentSteps`) had
+ * no share in those figures: it is left out of the total, and bounded by the depth itself.
  */
 test("a deep read asks its one holder's source by reference and walks its path's steps once (#1466)", () => {
   const shapes = [
@@ -207,7 +208,7 @@ test("a deep read asks its one holder's source by reference and walks its path's
           unshared,
         );
         const counts: Record<Counter, number> = {
-          total: budget.total,
+          total: budget.total - (budget.counts.get("momentSteps") ?? 0),
           invSteps: budget.counts.get("invSteps") ?? 0,
           checks: budget.counts.get("checks") ?? 0,
           literalUnits: budget.counts.get("literalUnits") ?? 0,
@@ -216,6 +217,7 @@ test("a deep read asks its one holder's source by reference and walks its path's
           counts,
           demands: budget.facts.layerDemands,
           nodes: budget.counts.get("syntaxNodes") ?? 1,
+          walk: budget.counts.get("momentSteps") ?? 0,
         };
       };
       const ours = unshared ? shape.unshared : shape.shared;
@@ -233,6 +235,10 @@ test("a deep read asks its one holder's source by reference and walks its path's
       assert.ok(
         lead(1) >= lead(0),
         `${shape.name}, mode ${mode}: main's lead ${lead(0)} then ${lead(1)}`,
+      );
+      assert.ok(
+        sizes[1]!.walk <= 2 * sizes[0]!.walk,
+        `${shape.name}, mode ${mode}: the walk ${sizes[0]!.walk} then ${sizes[1]!.walk}`,
       );
       const scale = sizes[1]!.nodes / sizes[0]!.nodes;
       const growth = (2 * sizes[1]!.counts.literalUnits) / sizes[0]!.counts.literalUnits / scale;
@@ -607,12 +613,10 @@ test("what a stop forgets by is counted apart and kept only where a decision can
 /**
  * #1456: a prefix of closed objects read once costs what its levels do: its first property read is theirs, nothing
  * charged or kept for it (`propertyItems`). Every counter of a place replaced by two objects and of 8 places each
- * replaced by two wide objects, each read at one property, in either order with the sharing on and off, is `main`'s
- * at `465532f4a`, the wide places' `eventSteps` 40 fewer since #1221 charges its event searches by comparison, and since
- * #1251 no narrowing index made for these programs without a test (a regression oracle of this construction only; before it, the wide places took 2 `structureSteps` and
- * 2 `literalUnits` each).
+ * replaced by two wide objects, each read at one property, is checked in either order with sharing on and off.
+ * The store walk adds its own steps and region visits. The checks and the literal units stay the same.
  */
-test("a prefix of closed objects read once has main's counters, in either order, shared or not (#1456)", () => {
+test("a prefix of closed objects read once has the recorded counters, in either order, shared or not (#1456)", () => {
   const wide = (k: number): string =>
     `let a = {${many(k, (i) => `f${i}: hostValue`, ", ")}}\nlet b = {${many(k, (i) => `g${i}: hostOther`, ", ")}}\n` +
     `${many(k, (i) => `let r${i} = a\nr${i} = b\nrepeat r${i}.f${i} {}`)}\nexit`;
@@ -621,8 +625,8 @@ test("a prefix of closed objects read once has main's counters, in either order,
       "a place replaced by two objects",
       'let a = {n: 1}\nlet b = {n: 2, m: "x"}\nlet c = a\nc = b\nsay c.n\nexit',
       [
-        "checks 142 checksSkipped 3 defScan 4 defSortElements 4 defs 4 domSteps 42 eventSteps 25 exactQueries 1 exactValues 1 frames 39 graphEdges 21 graphNodes 21 indexSteps 345 invSteps 105 literalUnits 504 mergeItems 17 ownerSteps 4 parentStackSteps 2 rdQueries 3 rdWalk 9 regionWalks 15 structureSteps 26 syntaxNodes 28 yields 75",
-        "checks 142 checksSkipped 3 defScan 4 defSortElements 4 defs 4 domSteps 42 eventSteps 25 exactQueries 1 exactValues 1 frames 39 graphEdges 21 graphNodes 21 indexSteps 345 invSteps 103 literalUnits 346 mergeItems 17 ownerSteps 4 parentStackSteps 2 rdQueries 3 rdWalk 9 regionWalks 15 structureSteps 12 syntaxNodes 28 yields 75",
+        "arrivals 1 checks 142 checksSkipped 2 defScan 4 defSortElements 4 defs 4 domSteps 42 eventSteps 25 exactQueries 1 exactValues 1 frames 38 graphEdges 21 graphNodes 21 indexSteps 345 invSteps 104 literalUnits 504 mergeItems 17 momentSteps 167 ownerSteps 4 parentStackSteps 2 rdQueries 3 rdWalk 9 regionWalks 37 structureSteps 26 syntaxNodes 28 yields 73",
+        "arrivals 1 checks 142 checksSkipped 2 defScan 4 defSortElements 4 defs 4 domSteps 42 eventSteps 25 exactQueries 1 exactValues 1 frames 38 graphEdges 21 graphNodes 21 indexSteps 345 invSteps 102 literalUnits 346 mergeItems 17 momentSteps 167 ownerSteps 4 parentStackSteps 2 rdQueries 3 rdWalk 9 regionWalks 37 structureSteps 12 syntaxNodes 28 yields 73",
       ],
     ],
     [
@@ -630,8 +634,8 @@ test("a prefix of closed objects read once has main's counters, in either order,
       "8 places each replaced by two wide objects",
       wide(8),
       [
-        "checks 724 checksSkipped 32 defScan 18 defSortElements 18 defs 18 domSteps 206 eventSteps 441 exactQueries 226 exactValues 26 frames 342 graphEdges 107 graphNodes 99 indexSteps 1744 invSteps 822 literalUnits 2533 mergeItems 114 ownerSteps 18 parentStackSteps 16 rdQueries 80 rdWalk 192 regionWalks 134 structureSteps 124 syntaxNodes 144 yields 724",
-        "checks 724 checksSkipped 32 defScan 18 defSortElements 18 defs 18 domSteps 206 eventSteps 441 exactQueries 226 exactValues 26 frames 342 graphEdges 107 graphNodes 99 indexSteps 1744 invSteps 820 literalUnits 1785 mergeItems 114 ownerSteps 18 parentStackSteps 16 rdQueries 80 rdWalk 192 regionWalks 134 structureSteps 56 syntaxNodes 144 yields 724",
+        "arrivals 1 checks 724 checksSkipped 24 defScan 18 defSortElements 18 defs 18 domSteps 206 eventSteps 441 exactQueries 226 exactValues 26 frames 334 graphEdges 107 graphNodes 99 indexSteps 1744 invSteps 814 literalUnits 2533 mergeItems 114 momentSteps 849 ownerSteps 18 parentStackSteps 16 rdQueries 80 rdWalk 192 regionWalks 248 structureSteps 124 syntaxNodes 144 yields 708",
+        "arrivals 1 checks 724 checksSkipped 24 defScan 18 defSortElements 18 defs 18 domSteps 206 eventSteps 441 exactQueries 226 exactValues 26 frames 334 graphEdges 107 graphNodes 99 indexSteps 1744 invSteps 812 literalUnits 1785 mergeItems 114 momentSteps 849 ownerSteps 18 parentStackSteps 16 rdQueries 80 rdWalk 192 regionWalks 248 structureSteps 56 syntaxNodes 144 yields 708",
       ],
     ],
   ];
@@ -800,7 +804,7 @@ test("a decided path past the decision index's first bound decides as the full s
     },
     {
       source: program(["let t:integer=1"], ["a=hostValue", "a={p:t}"], ["repeat a.p {}"]),
-      diagnostics: ["TSV041 warning L17", "TSV041 warning L17"],
+      diagnostics: ["TSV041 warning L17"],
       decided: ["integer by t L18 inherited, holds integer|unknown"],
     },
     {

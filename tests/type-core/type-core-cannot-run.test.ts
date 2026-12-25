@@ -316,6 +316,7 @@ test("a known value's fault is a warning where code cannot run and an error wher
     ["a step without a result", "TSV050", "say 1e308 * 10, instant"],
     ["a calendar amount that is not whole", "TSV043", "let d = 1.5 calendar months"],
     ["a calendar amount too long to represent", "TSV050", "let d = 1e300 calendar months"],
+    ["a regex no search can use", "TSV064", 'say "b".contains(/(?:a??){500}/), instant'],
     ["a built-in's domain", "TSV043", "say chance(101), instant"],
     ["a choice without buttons", "TSV029", "let a = askChoice []"],
     ["a message's markup colour", "TSC008", 'line.text = "[color=blu]x[/color]"', handle],
@@ -388,8 +389,8 @@ test("a parked fault decides nothing for the code that runs: it gets the checks 
     [
       "the running code's own refusal",
       false,
-      "function one: number {\n  return 1\n}\nlet y = [one(), hostValue][0]\nsay y, instant\nexit\nlet t: string = 5",
-      "function one: number {\n  return 1\n}\nlet y = [one(), hostValue][0]\nsay y, instant\nexit",
+      'let items = [{other: 1}, hostValue]\nitems[1].n = "stored"\nsay "S", instant\nexit\nlet t: string = 5',
+      'let items = [{other: 1}, hostValue]\nitems[1].n = "stored"\nsay "S", instant\nexit',
     ],
   ] as const) {
     const withFault = compiled(main(parked), ["hostValue"]);
@@ -447,8 +448,8 @@ test("a form the checker does not cover is a warning in a draft that nothing sta
   }
 });
 
-test("a form the checker does not cover hides no later one that runs, and stays refused in a declaration, where the analysis ends at it, or where code that runs needs what it stands for", () => {
-  for (const [what, files] of [
+test("a form the checker does not cover hides no later one that runs, nor an error or a check in code that runs, and stays refused in a declaration or where the analysis ends at it", () => {
+  for (const [what, files, codes = ["TSC014"]] of [
     [
       "a play after a play",
       main(
@@ -476,22 +477,28 @@ test("a form the checker does not cover hides no later one that runs, and stays 
       main(
         'function f {\n  let a = { inner: { n: 1 } }\n  a = a.inner\n  let bad = { n: "text" }\n  let c = a\n  if false { return c.n }\n  c = bad\n  let total: integer = c.n\n  say "${total}", instant\n}\nf()\nexit',
       ),
+      // (V30 §12: after `let c = a` the store `c = b` is an error where `b.n` is text)
+      ["TSV041"],
     ],
     [
       "a list's check that a call beside it takes away, where only the call cannot run",
       main(
         "function bonus: boolean { return false }\nlet enabled = false\nlet ok = (enabled and bonus()) or (([1, hostValue] + [2])[0] == 1)\nsay ok, instant\nexit",
       ),
+      [],
     ],
     [
       "a variable's check that a store of outside data takes away, where only that store cannot run",
       main(
         'let count = 6\ncount += hostValue\nsay "count ${count}", instant\nexit\nfunction side {\n  let half = hostValue - 1\n  count = half\n}',
       ),
+      [],
     ],
-  ] as const) {
+  ] as readonly (readonly [string, Files, string[]?])[]) {
     const { plan, errors } = compiled(files, ["hostValue"]);
-    assert.deepEqual([plan, errors], [null, ["TSC014"]], what);
+    assert.deepEqual([plan === null, errors], [codes.length > 0, codes], what);
+    // (what comes from outside is checked where the code that runs holds it)
+    if (plan !== null) assert.notDeepEqual(planCheckList(plan), [], what);
   }
 });
 

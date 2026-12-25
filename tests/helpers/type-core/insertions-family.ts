@@ -23,14 +23,11 @@ const OPERANDS: Readonly<Record<Method, readonly Operand[]>> = {
 /** A run's end: what it said, or the code it stopped with. */
 export type RunEnd = readonly string[] | { readonly fails: string };
 
-const OWED = "an add whose argument check cannot be published where it is owed";
-
 export interface FamilyRow {
   readonly name: string;
   readonly source: string;
-  /** V30's answer: a compile error's code and 1-based line, or each run's host values and end; or the refusal. */
+  /** V30's answer: a compile error's code and 1-based line, or each run's host values and end. */
   readonly answer:
-    | { readonly refused: string }
     | { readonly error: string; readonly line: number }
     | {
         readonly runs: readonly {
@@ -114,11 +111,6 @@ function row(
   const name = `${receiver === "set" ? "set " : ""}${method} ${operand} ${state} ${placement}`;
   const lineOf = (text: string, from = 0): number => lines.indexOf(text, from) + 1;
   const kind = KIND[operand];
-  // (an outside value of no known kind inside an `addAll`'s list as the list's first content: past its gate the plan has
-  // no element check to carry, so the gate's refusal stands, #5780; in a function body of no parameter the element is
-  // one type in every call, r4-495)
-  if (method === "addAll" && operand === "outside" && state === "first")
-    return { name, source, answer: { refused: OWED } };
   // a known conflict: text beside the integer `1`, at the later of the two stores (ADR 0021 rule 1.1)
   if (kind === "string" && state !== "first") {
     const opLine = lineOf(op);
@@ -207,19 +199,19 @@ const PICK = "function pick(n: integer): integer {\n  return n\n}";
 /**
  * G3's operations on the way: what each says for a leaf `2`; `call`, an author call, whose function the source declares;
  * `direct`, an outside leaf directly in an `add`: its end per `HOST_SAYS` value (said, or its operation's own fault:
- * TSR027 a number's, TSR009 a comparison's, TSV043 a built-in's argument), or the sentence that refuses it.
+ * TSR027 a number's, TSR009 a comparison's, TSV043 a built-in's argument).
  */
 const STEPS: readonly {
   readonly name: string;
   readonly text: (leaf: string) => string;
   readonly says: string;
   readonly call?: true;
-  readonly direct?: readonly [RunEnd, RunEnd, RunEnd, RunEnd] | string;
+  readonly direct?: readonly [RunEnd, RunEnd, RunEnd, RunEnd];
 }[] = [
   { name: "bare", text: (l) => l, says: "2" },
   { name: "parentheses", text: (l) => `(${l})`, says: "2" },
   { name: "unary", text: (l) => `-${l}`, says: "-2", direct: [["-2"], ["-2.5"], NUMBER, NUMBER] },
-  { name: "arithmetic", text: (l) => `${l} + 1`, says: "3", direct: "a check that no store takes" },
+  { name: "arithmetic", text: (l) => `${l} + 1`, says: "3" },
   {
     name: "interpolation",
     text: (l) => `"${"$"}{${l}}"`,
@@ -262,8 +254,6 @@ const STEPS: readonly {
   { name: "author call", text: (l) => `"${"$"}{pick(${l})}"`, says: "2", call: true },
   { name: "conversion", text: (l) => `toInteger(${l})`, says: "2" },
 ];
-/** The steps whose result is an outside leaf's value of no known kind. */
-const OWN_VALUE = new Set(["bare", "parentheses", "unary", "index", "member"]);
 
 const PRODUCE: Readonly<Record<Producer, (inner: string) => string>> = {
   list: (inner) => `[${inner}]`,
@@ -282,9 +272,8 @@ const READ: Readonly<Record<Producer, string>> = {
 };
 
 /**
- * G3, the argument walk's family (#3706): method × producer × step × leaf × depth, each answer stated first: an
- * operation's own refusal where it is the add's operand (`direct`); the owed gate's where the list's only content is an
- * outside value of no known kind behind it (`OWN_VALUE`, r4-493); else V30's runs, a dict key's placeholder showing any.
+ * G3, the argument walk's family (#3706): method × producer × step × leaf × depth, each answer stated first as V30's
+ * runs, a dict key's placeholder showing any.
  */
 export function walkRows(): FamilyRow[] {
   const rows: FamilyRow[] = [];
@@ -322,29 +311,12 @@ function walkRow(
   ];
   const name = `${method} depth ${depth} ${producer} ${step.name} ${leaf}`;
   const source = `${lines.join("\n")}\nexit\n`;
-  const direct = step.direct;
-  const placed = depth > 0 && producer === "dict key";
-  if (leaf === "outside" && typeof direct === "string" && !placed)
-    return { name, source, answer: { refused: direct } };
-  if (
-    leaf === "outside" &&
-    depth === 0 &&
-    OWN_VALUE.has(step.name) &&
-    (method === "addAll" || step.name === "index" || step.name === "member")
-  )
-    return { name, source, answer: { refused: OWED } };
-  // (#5780: an element holding a list, a set or a dict, a collection producer or a level more, gets no published check
-  // at a lifted add, an outside leaf's or an owed call's, so the add keeps its refusal)
-  const nested = depth > 1 || (depth === 1 && producer !== "record");
-  if (nested && (leaf === "outside" || step.name === "author call" || step.name === "conversion"))
-    return { name, source, answer: { refused: OWED } };
   if (leaf !== "outside")
     return { name, source, answer: { runs: [{ globals: {}, end: [counted ? "1" : step.says] }] } };
   // (the list's only add, its value's outside level settling nothing: the run says what the step gives for each host
   // value, or stops where the step does; a list a dict or a set holds is counted)
   const ends: readonly RunEnd[] =
-    OUTSIDE_ENDS[step.name] ??
-    (typeof direct === "object" ? direct : HOST_SAYS.map(([, says]) => [says]));
+    OUTSIDE_ENDS[step.name] ?? step.direct ?? HOST_SAYS.map(([, says]) => [says]);
   return {
     name,
     source,
@@ -359,7 +331,7 @@ function walkRow(
 
 /** An outside leaf's end per `HOST_SAYS` value where the step is no `direct` row's: a check or a result of its own. */
 const OUTSIDE_ENDS: Readonly<Record<string, readonly [RunEnd, RunEnd, RunEnd, RunEnd]>> = {
-  // (`h + 1`, as a dict key's placeholder shows it: text plus a number stops with TSR009, `null` with TSR027)
+  // (`h + 1`: text plus a number stops with TSR009, `null` with TSR027)
   arithmetic: [["3"], ["3.5"], COMPARE, NUMBER],
   // (`[h].contains(2)`)
   "method receiver": [["true"], ["false"], ["false"], ["false"]],

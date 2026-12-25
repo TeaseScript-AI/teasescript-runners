@@ -103,18 +103,52 @@ export function missingSpeakerPropertyMessage(
   }
   const { properties, names } = gap;
   const one = properties.length === 1;
-  let found: string;
-  if (speaker === null)
-    found =
-      properties.length === 0
+  const found =
+    speaker !== null
+      ? withoutProperty(speaker, name, properties)
+      : properties.length === 0
         ? `Speakers have no custom properties, so none has '${name}'.`
         : `No speaker has a property '${name}'. The custom ${one ? "property of speakers is" : "properties of speakers are"} ${nameList(properties)}.`;
-  else
-    found =
-      properties.length === 0
-        ? `Speaker '${speaker}' has no custom properties, so it has no '${name}'.`
-        : `Speaker '${speaker}' has no property '${name}'. Its ${one ? "only custom property is" : "custom properties are"} ${nameList(properties)}.`;
   return found + (misspelledPropertyHint(name, names) || fix);
+}
+
+/** That `speaker`, which has these custom `properties`, has no `name`. */
+function withoutProperty(speaker: string, name: string, properties: readonly string[]): string {
+  return properties.length === 0
+    ? `Speaker '${speaker}' has no custom properties, so it has no '${name}'.`
+    : `Speaker '${speaker}' has no property '${name}'. Its ${properties.length === 1 ? "only custom property is" : "custom properties are"} ${nameList(properties)}.`;
+}
+
+/** A speaker and the custom properties that its block declares. */
+export interface DeclaredSpeaker {
+  readonly speaker: string;
+  readonly properties: readonly string[];
+}
+
+/**
+ * The message (TSV043) for a store into a property that `first` and `others` do not declare: a declaration alone gives
+ * a speaker other than `player` a property (V30 §37). `receiver` is how the source spells the speaker, or `null`, and
+ * `all` says that it can be no speaker that has the property.
+ */
+export function undeclaredPropertyMessage(
+  receiver: string | null,
+  name: string,
+  [first, ...others]: readonly [DeclaredSpeaker, ...DeclaredSpeaker[]],
+  all: boolean,
+): string {
+  const fix = `Give '${name}' a start value in the 'global speaker ${first.speaker}' block.`;
+  if (all && others.length === 0) {
+    const names = [...first.properties, ...BUILT_IN_SPEAKER_PROPERTIES];
+    return (
+      withoutProperty(first.speaker, name, first.properties) +
+      (misspelledPropertyHint(name, names) || ` ${fix}`)
+    );
+  }
+  const whom = receiver === null ? "The speaker" : `'${receiver}'`;
+  const may = `${whom} may be ${alternatives([first, ...others].map(({ speaker }) => speaker))} here`;
+  if (all)
+    return `${may}, and ${others.length === 1 ? "neither" : "none of them"} has a property '${name}'. ${fix}`;
+  return `${may}, which has no property '${name}'. If it is, the Tease stops with an error at this line. ${fix}`;
 }
 
 /** A property that the script gives the speaker first, then a built-in one, as `title` for `titel`. */
@@ -125,11 +159,19 @@ function nearestSpeakerProperty(name: string, given: readonly string[]): string 
     : own;
 }
 
+/**
+ * The message (TSV043) for a storage key such as `player.score`, written without the quotes of a fixed name (V30 §25),
+ * where `speaker` has no property `name`.
+ */
+export function unquotedStorageKeyMessage(speaker: string, name: string): string {
+  return `This storage key has no quotes, so it reads the property '${name}' of speaker '${speaker}', which has no value here. A key is text. A fixed name stands in quotes, as in 'save points as "score"'. For a key that changes, use a value that holds text before this line.`;
+}
+
 /** How to give the speaker of `read` the property before the read. */
 function speakerPropertyFix({ speaker, name, sources, example }: SpeakerPropertyRead): string {
   if (speaker === PLAYER)
     return sources.length === 0 || !PERSON_FIELDS.has(name)
-      ? `Assign it before this line, as in 'player.${name} = ...'.`
+      ? `Assign 'player.${name}' before this line.`
       : `Copy the player profile before this line, as in 'player.copyFrom(playerProfile)' at the start of the script, or assign ${sources.includes("gender") ? `'player.gender' or 'player.${name}'` : `'player.${name}'`} first.`;
   const whom = speaker === null ? "a speaker" : "it";
   return sources.includes("gender")

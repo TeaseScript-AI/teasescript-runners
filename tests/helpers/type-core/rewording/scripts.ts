@@ -36,31 +36,21 @@ const ROWS: readonly Row[] = [
     globals: ["score", "badge"],
     listed: true,
   },
-  // decided by a message's words, a check's label or an object's identity today
+  // Keep the former label and identity failures as controls, alongside the remaining wording hold.
   {
     source:
       'let matrix: integer[][]? = left\nmatrix = null\nlet r = (matrix otherwise [[replacement]])[0][0]\nsay "${r}"\nexit\n',
     globals: ["gate", "replacement", "left"],
-    held: { step: "3a", labels: ["another plan"] },
   },
   {
     source:
       "let o = {v: 0}\nfunction fill(w: object) {\n  o = w\n}\nfill(raw)\nsay o.v, instant\nexit\n",
     globals: ["score", "badge", "h", "raw", "out"],
-    held: { step: "4", "copied checks": ["lost: main.tease 48-49 TSV041 warning", "another plan"] },
   },
   {
     source:
       'function r(v) {\n  let found = hostValue\n  if v is string {\n    return v + "!"\n  }\n  return v * 2\n}\nsay "${r(2)}"\nfunction take(n: integer) {\n  say "${n}"\n}\ntake(r("a"))\nexit\n',
     globals: ["hostValue"],
-    held: {
-      step: "5c",
-      labels: [
-        "refused: no => a check or a diagnostic at a function's parameter or result without a written type at main.tease 91-96",
-        "lost: main.tease 161-167 TSV041 error",
-        "lost: main.tease 91-96 TSV078 warning creator can act",
-      ],
-    },
   },
   {
     source: 'let out = hostValue.get(0, default: [1])\nout = [1]\nsay "AFTER"\nexit\n',

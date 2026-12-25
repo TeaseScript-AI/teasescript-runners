@@ -94,10 +94,11 @@
 // place's gate it went past where there is one, lifted or not. Listed and gone past: each gate of the answers (a
 // construct's first refused part alone, as of a command's operands or a choice's texts), the known values' first
 // refusal of each kind, each check `runtimeChecks` refuses, each save, each diagnostic at a function's places, each
-// store of outside data, and each literal cell's refusal (`literalCellChecks`). Any other refusal (one thrown in a
-// gate's helper, the capture's exit) ends the list as its last gate, as the allowance ends it. `met` gives each gate's
-// sentence, stage (`capture`, `answers`, `publication`, `outside data`, `copy cycles`, `literal cells`), site (file
-// path and offsets) and `order`, its place in the route's order, in source order; a function place's gate that the
+// store of outside data, each literal cell's refusal (`literalCellChecks`), and each store the verdict cannot judge
+// (`storeVerdicts`, in a script without an error). Any other refusal (one thrown in a gate's helper, the capture's
+// exit) ends the list as its last gate, as the allowance ends it. `met` gives each gate's sentence, stage (`capture`,
+// `answers`, `publication`, `outside data`, `copy cycles`, `literal cells`, `stores`), site (file path and offsets)
+// and `order`, its place in the route's order, in source order; a function place's gate that the
 // answer over all calls stands in for, which the route goes on past, its `lift` (`checked`, `named` or `unowed`,
 // `CoreGate`'s), and every other gate `lift: "held"` (a function place's held there is lifted only where the route's
 // answers per call plan the package, as its `route` shows); and a gate's `because` where the route names which of its

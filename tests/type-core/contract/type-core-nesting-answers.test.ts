@@ -268,16 +268,19 @@ test("a wrapping chain of 4, 16 or 32 calls demands no contract key below the cu
 
 /**
  * #2771: a recursive function that fills a written `dict` with its own result nests it without end below the `dict`'s
- * level: below an open element the contract reads the stores, and below a closed one (`string dict`) a copy reads them
- * too, since the store has a runtime check (#2814). `asList`, called on the elements of its own result, reads one level
- * deeper on each turn. Before the written place took its routes, each level was a new key and the analysis ran to the
- * allowance; now the analysis settles in every mode, and `value` is unknown a level below what the cut keeps.
+ * level: below an open element the contract reads the stores. A `string dict` takes no `dict`, so its store is an error
+ * and brings nothing (V30 §12). `asList`, called on the elements of its own result, reads one level deeper on each
+ * turn. Before the written place took its routes, each level was a new key and the analysis ran to the allowance; now
+ * the analysis settles in every mode, and `value` is unknown a level below what the cut keeps.
  */
 regressionCase(
   "a recursive function filling a written dict with its own result, read a level deeper on each turn, settles (#2771)",
   { pr: 2794, atBase: /a recursive loader into a written dict: the analysis settles in .+/ },
   () => {
-    for (const written of ["dict", "string dict"]) {
+    for (const [written, context] of [
+      ["dict", "unmodelled"],
+      ["string dict", null],
+    ] as const) {
       const source =
         "function loadValue(key) {\n  let value = load key, default: null\n  if value == null {\n" +
         `    let names: string[] = []\n    if names.length > 0 {\n      let entries: ${written} = dict{}\n` +
@@ -305,7 +308,7 @@ regressionCase(
       );
       assert.deepEqual(
         below!.map((item) => [item.tag, item.context]),
-        [["unknown", "unmodelled"]],
+        [["unknown", context]],
         written,
       );
     }

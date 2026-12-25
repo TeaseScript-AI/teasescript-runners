@@ -7,7 +7,7 @@ import type { DateFields, DateTimeFields, TimeFields } from "../temporal.js";
 import type { PlainKind, ScalarKind } from "../values/value-kinds.js";
 
 export const INSTRUCTION_PLAN_FORMAT = "teasescript-instruction-plan";
-export const INSTRUCTION_PLAN_VERSION = 111;
+export const INSTRUCTION_PLAN_VERSION = 112;
 
 /** Compact serialized instruction-plan representation of a source range. */
 export interface PlanSourceLocation {
@@ -105,6 +105,8 @@ export interface CompiledFunctionParameter {
 
 export interface CompiledFunctionDefinition {
   readonly id: number;
+  /** Size of this region's call-number domain. Handlers inherit their creator's domain. */
+  readonly callKinds?: number;
   /**
    * A parameterless timer expiry block, media cue block, or permanent button block; it is entered only by the runtime
    * as an interrupt, never by `callFunction`. `null` for a user function.
@@ -346,7 +348,7 @@ export interface StoreTemporaryInstruction extends InstructionBase {
    * `CallExpressionPlan.expected`): the type the value in `temporaryId`, which the call or load left there, is
    * repaired against by field, each part it lacks taken from the default; without a value there, the default itself.
    */
-  readonly repair?: TypePlan;
+  readonly repair?: ReaderPlan;
 }
 
 /** Captures the resolved output speaker before later say operands run. */
@@ -398,6 +400,8 @@ export interface CallArgumentPlan {
 
 export interface CallFunctionInstruction extends InstructionBase {
   readonly kind: "callFunction";
+  /** The callee's number, constant or indexed by the caller's number. */
+  readonly callNumber?: number | readonly number[];
   readonly functionId: number;
   readonly arguments: readonly CallArgumentPlan[];
   readonly destinationTemporary: number;
@@ -1023,7 +1027,7 @@ export interface FileStoreInstruction extends InstructionBase {
   readonly files: ExpressionPlan | null;
   readonly destinationTemporary: number;
   /** For `fromJson`: the type it reads the JSON as (see `CallExpressionPlan.expected`). */
-  readonly expected?: TypePlan;
+  readonly expected?: ReaderPlan;
 }
 
 /** The calls that lock and open text and stored files, which `lock` instructions run (V30 §13). */
@@ -1155,9 +1159,24 @@ export type ExpressionPlan =
   | TypeTestExpressionPlan;
 
 interface ExpressionPlanBase {
-  readonly cellCheck?: TypeCheckPlan;
+  readonly cellCheck?: TypeCheckPlan | CallCheckPlan;
   readonly span: PlanSourceLocation;
 }
+
+/** Disjoint groups of zero-based call numbers. Only an explicit null omits a check. */
+export interface CallCheckPlan {
+  readonly byCall: readonly {
+    readonly numbers: readonly number[];
+    readonly check: TypeCheckPlan | null;
+  }[];
+}
+
+/** A JSON read and its lazy repair use the same type. A group cannot skip the read. */
+export interface CallReaderPlan {
+  readonly byCall: readonly { readonly numbers: readonly number[]; readonly type: TypePlan }[];
+}
+
+export type ReaderPlan = TypePlan | CallReaderPlan;
 
 export interface LiteralExpressionPlan extends ExpressionPlanBase {
   readonly kind: "literal";
@@ -1438,7 +1457,7 @@ export interface CallExpressionPlan extends ExpressionPlanBase {
    * missing or wrong one taken from the default, with `TSW020` naming it, and the JSON's other keys left out unless the
    * type keeps them (`keepExtra`). Only the coarse core emits it.
    */
-  readonly expected?: TypePlan;
+  readonly expected?: ReaderPlan;
 }
 
 /** `value is T` or `value is not T`: whether the value fits the type, by the matcher of the runtime type checks. */

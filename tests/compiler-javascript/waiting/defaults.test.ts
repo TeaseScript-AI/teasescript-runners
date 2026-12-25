@@ -387,11 +387,11 @@ test("a checked otherwise's fallback or call's default that runs instructions ru
       null,
       name,
     );
-  // The check fails before the store: the result's slot holds `null` (for the call, the probe's record).
+  // The check fails at the value, before its store: the result's slot holds `null` (for the call, the probe's record).
   for (const source of [ASKS_AFTER, DEFAULT_ASKS_AFTER]) {
     const plan = candidate(source);
     const store = plan.instructions.find(
-      (each) => each.kind === "storeTemporary" && each.fallbackCheck !== undefined,
+      (each) => each.kind === "storeTemporary" && each.value.cellCheck !== undefined,
     );
     assert.ok(store?.kind === "storeTemporary");
     const slot = regionSlots(plan, planNames(plan), { kind: "root", file: 0 }).findIndex(

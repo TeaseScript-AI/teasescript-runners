@@ -27,9 +27,8 @@ import { PARKED_KINDS } from "./waiting-kinds.js";
 
 /**
  * Starts the first queued block: its expiry, cue or click is taken, the foreground action parked and the session
- * runs. Its frame stands on `chain` at its region's entry, every slot unset but its region
- * record, opened now, and a media block's own handle (`BlockRegion.self`), in its creator's activation, with the
- * records that creator shares.
+ * runs. Its frame starts with its creator's call number if any, the region record and a media block's own
+ * handle (`BlockRegion.self`), in its creator's activation, with the records that creator shares.
  */
 export function startChainBlock(
   state: GeneratedState,
@@ -55,6 +54,7 @@ export function startChainBlock(
     PARKED_KINDS.includes(action.kind) ? interruptibleAction(action) : null,
   );
   const slots = new Array<SlotValue>(region.slots.size).fill(undefined);
+  if (region.slots.callNumber !== undefined) slots[region.slots.callNumber] = creator!.callNumber;
   const record = regionRecordSlot(region.slots);
   if (record !== null) slots[record] = createScopeRecord();
   const { self } = region;

@@ -144,13 +144,15 @@ const WRITTEN_DEFAULTS: readonly {
     ],
   },
   {
-    name: "an unwritten default a later copy decides (#2307's unchanged)",
+    // (`d` is a number wherever the fraction comes from, also before the store that may bring it, V30 §12)
+    name: "an unwritten default that a later copy of a number widens (#2307's unchanged)",
     source: "let a: number = 0\nlet d = 0\nlet v = @\nsay v\nd = a",
     fallback: "d",
-    reader: "integer",
+    reader: "number",
     runs: [
-      ["2.5", "0"],
+      ["2.5", "2.5"],
       ["2", "2"],
+      ['"x"', "0"],
     ],
   },
 ];
