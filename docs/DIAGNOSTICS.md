@@ -122,11 +122,12 @@ A message names the cause the checker already has, and its words never change th
 (#8079). A value that may be null and is never true or false is compared with null, not given a fallback, as a condition,
 beside `and` and after `not`; beside `or` it may be meant as the value itself, so the message still names `otherwise`. A
 null that a method gave which changes its list names that call, where the message can quote it and no other diagnostic
-but the warning of a written range that nothing reads in place touches the call, which may then be refused; one stored
-in a variable, only where the variable has at most one store after its start value and that store is the last in the
-source, which proves that no other brought it. Options of two types that stand in a form field itself are not told to
-declare a type. A property read from outside data says that its type is open too, where no other warning touches the
-read.
+touches the call, which may then be refused; one stored in a variable, only where the variable has at most one store
+after its start value and that store is the last in the source, which proves that no other brought it. Options of two
+types that stand in a form field itself are not told to declare a type. A property read from outside data says that its
+type is open too, where no other warning touches the read. Two warnings do not count here, nor against code that a fix
+quotes, since what they warn about compiles the same where the fix quotes it: the one of a written range that nothing
+reads in place, and the one of a possible null at a range's end or as a `load`'s key (#8821).
 
 After an error, or when a form adds a read at a new site or evaluates a receiver again, presence is proved or the advice
 is words. A warning's form that only wraps the diagnosed read at the same site may keep that read's runtime behavior

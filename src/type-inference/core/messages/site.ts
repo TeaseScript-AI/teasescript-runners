@@ -89,7 +89,7 @@ export interface MessageSource {
   /**
    * Whether no diagnostic but `self` lies in the author's text at `held`, nor a "not checked (budget)" mark whose region
    * reaches into it (a stop's own warning claims none); apart from one at `self`'s site whose every type `rulesOut`
-   * rules out, and a range's warning that nothing reads in place. `codeAt`'s "no other diagnostic" fact.
+   * rules out, and a warning that quoting leaves as it is (`siteIndex`). `codeAt`'s "no other diagnostic" fact.
    */
   readonly alone: (
     self: CheckedDiagnostic,
