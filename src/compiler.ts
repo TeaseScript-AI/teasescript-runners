@@ -43,7 +43,7 @@ import {
   type StorageTypePlan,
   type TypeCheckPlan,
 } from "./plan/model.js";
-import { imageCatalog, type CatalogImage, type ProjectImageFile } from "./image-catalog.js";
+import { imageCatalog, type ProjectImageFile } from "./image-catalog.js";
 import { capturesTaggedPhotos } from "./capture-call.js";
 import {
   compareProjectPaths,
@@ -91,7 +91,7 @@ export interface CompileOptions extends SemanticValidationOptions {
 
 /** What every file of a project is checked with: the options, the built-ins, and the image catalog when given. */
 interface ProjectCheckOptions extends CompileOptions {
-  readonly imageCatalog?: readonly CatalogImage[];
+  readonly imageCatalog?: readonly PlanImage[];
   readonly capturesTaggedPhotos?: boolean;
   readonly scriptCatalog?: readonly {
     readonly path: string;
@@ -241,12 +241,11 @@ function compileProjectFiles(
     throw new RangeError("typeAnalysisWorkLimit must be a positive whole number.");
   const unreadable = options.unreadableFiles ?? [];
   const inventory = checkProjectFiles(sources, unreadable);
-  const catalog = imageCatalog(options.images ?? [], unreadable);
+  const catalog = imageCatalog(options.images ?? []);
   const validationOptions: ProjectCheckOptions = {
     ...options,
     builtins: Object.freeze([...CORE_RUNTIME_BUILTINS, ...(options.builtins ?? [])]),
-    // (an image whose path is an error counts here as it will once the path is right, and one that could not be loaded
-    // as one that may match)
+    // (an image whose path is an error counts here as it will once the path is right)
     ...(options.images === undefined
       ? {}
       : { imageCatalog: [...catalog.images, ...catalog.leftOut] }),

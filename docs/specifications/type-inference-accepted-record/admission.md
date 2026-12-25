@@ -342,8 +342,6 @@ store of its own brings outside data (#4712); a copy of a written `null` before 
 warning at a variable's outside store where it trades copies with an unsettled copy (#5381). A selected `default:` that
 lands in a receiving store keeps `main`'s check, and a copy whose deciding store also brings a kind its copied type does
 not take keeps its strictness.
-**Changed by [r4-578](#r4-578)** for the start value of a speaker's custom property: outside data that a written type has
-checked is not checked again there.
 
 ### r4-476
 
@@ -1000,7 +998,6 @@ assigned the property and nothing else but `null`, the store owes no member chec
 as it is resolved and after its right side has run (V30 §5), and one answer decides the member check, the value's type
 and its domain. A type test before the store proves the path only where it stands, so it does not narrow them, as at any
 other store through a member. A parameter's mark of several call sites is no kind, as r4-529 has it.
-**Changed by [r4-577](contract.md#r4-577)** for a receiver no variable holds: its expression gives its kinds.
 
 A value whose kinds are not all of the property's type is judged as a store into a place declared with that type: each
 store by itself, not nullable, decided by no store, its sentences those of the handle's own check. As r4-524 has it,
@@ -1012,10 +1009,8 @@ are the operator's.
 A known value the property cannot hold is an error with the handle's code, and a warning where the code cannot run (ADR
 0021 rule 1.11): literal text or a known number outside the domain, nonempty literal text added to a placement, and with
 `=` a known round length V30 §35 refuses. The runtime's check of every such store stays, and the plan holds no check
-beside it; a message's store keeps r4-524's. A receiver that may hold another kind keeps the member's warning.
-**Changed by [r4-577](contract.md#r4-577)**, in a script without a type test: nonempty literal text added to a timer's
-`display` is such an error too, and a property that can only be read and one the handle does not have no longer keep the
-member's warning.
+beside it; a message's store keeps r4-524's. A receiver that may hold another kind, a property that can only be read and
+one the handle does not have keep the member's warning.
 
 **Reason.** V30 §22 and §27 name these properties as assignable, so a right store owes no warning (§13), and values of
 the wrong type are rejected. The warning was also the only sign of a wrong value, so the value is judged in its place.
@@ -1091,7 +1086,7 @@ the position does not take still refuses it. [r4-525](#r4-525) rule 3, on stores
 **Reason.** The lists kept a form out until its silence was played. With [r4-551](#r4-551) such an operand no longer
 plans in silence, and the instruction checks the value whatever made it (`askBooleans`' question and form texts still
 show any value that text can show, #6308), so a form that is not named has nothing left to hide, and a script such as
-`exportText(load("page${n}", default: "none"))` plans as V30 §13 asks.
+`openUrl(load("page${n}", default: "https://a.example"))` plans as V30 §13 asks.
 
 **Source.** #5754 (the prototype review's trial `t5`, comment 149479, and the coordinator's decision 149501, point 3),
 2026-12-22.
@@ -1228,24 +1223,3 @@ only some values fail.
 type, which warns (#2768); a read of a written union the route refuses (#3965); an option of a speaker's `bubble` or
 `prose`, and a colour (#4559); a speaker's own `font` or `presentation` (#4353). A text that is no side, such as
 `"middle"`, is a value and not a kind: the compiler reports the one it knows, and the run checks the rest.
-
-### r4-578
-
-**The start value of a speaker's custom property owes no check for outside data that a written type has checked.**
-
-**Rule.** This changes [r4-472](#r4-472) for the value that a speaker's block gives a custom property, at each part of
-it: where the kinds that the written types on the value's way allow there all fit the property, the property owes that
-part no check and no warning. After `global prices: number[] = [1, hostValue]`, `speaker shop { prices: prices }` plays
-with the one warning at `hostValue`. Outside data that no written type has checked leaves the property without a type of
-its own, as before, except in a literal that [r4-564](#r4-564) admits, and a store into the property later in the story
-keeps its check.
-
-**Reason.** V30 §12 checks outside data against a global's type when the session starts, and a speaker is set up with the
-globals, in their order (§37), so nothing changes the global between its check and the copy. The plan has no place for a
-check of a copied value at a speaker's property (a literal's own cell has one, r4-564), so a second check there refused
-the script.
-
-**Source.** #8867, 2026-12-25.
-
-**Bounded by.** A copy into another variable, such as `global copy = prices`, keeps the check and the warning of
-[r4-472](#r4-472).

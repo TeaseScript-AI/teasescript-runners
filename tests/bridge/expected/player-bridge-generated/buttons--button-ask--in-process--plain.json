@@ -217,6 +217,7 @@
     },
     "read": {
      "foreground": null,
+     "url": null,
      "timers": [],
      "buttons": [
       {
@@ -525,6 +526,7 @@
       "accessibleName": "Answer",
       "hint": "Type your response…"
      },
+     "url": null,
      "timers": [],
      "buttons": [
       {
@@ -884,6 +886,7 @@
       "accessibleName": "Answer",
       "hint": "Type your response…"
      },
+     "url": null,
      "timers": [],
      "buttons": [
       {
@@ -1146,6 +1149,7 @@
       "accessibleName": "Answer",
       "hint": "Type your response…"
      },
+     "url": null,
      "timers": [],
      "buttons": [
       {
@@ -1559,6 +1563,7 @@
       "accessibleName": "Answer",
       "hint": "Type your response…"
      },
+     "url": null,
      "timers": [],
      "buttons": [
       {
@@ -1989,6 +1994,7 @@
     },
     "read": {
      "foreground": null,
+     "url": null,
      "timers": [],
      "buttons": [],
      "calls": null

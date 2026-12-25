@@ -36,8 +36,9 @@ const problem = (at: { readonly span: SourceSpan }, message: string): MediaProbl
 });
 
 /**
- * The known-value errors of one play. `kinds` gives the kinds of the values an operand may hold (none, in an arm whose
- * test no value of it passes): a volume is judged only where it may hold a number, a count where it may be whole.
+ * The known-value errors of one play, in the order today's checker checks them. `kinds` gives the kinds of the values
+ * an operand may hold: a volume or a count is judged only where it may hold a number, or a whole one, as today's
+ * checker judges one only of that type (none, in an arm whose test no value of it passes).
  */
 export function mediaValueProblems(
   play: MediaParts,

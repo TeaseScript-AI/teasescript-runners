@@ -358,8 +358,7 @@ class Walk {
     let state = ways === undefined ? NOWHERE : this.#joined(ways.yes, ways.no)!;
     const test = script.testAt(node);
     if (test !== undefined && flow.testAt(node) === null) state = this.#tested(state, test, true);
-    const unread = new Set(script.valuesAt(node));
-    for (const value of unread) this.#read(value, state, node, unread);
+    for (const value of script.valuesAt(node)) this.#read(value, state, node);
     for (const change of script.changesAt(node))
       state = this.#change(state, this.#resolved(change, node), node);
     const entering = script.enteringAt(node);
@@ -662,11 +661,9 @@ class Walk {
 
   // Values
 
-  /** Reads a value where it stands, and before it those of the node's `unread` ones that it asks for. */
-  #read(value: PlaceId, state: State, node: FlowNode, unread: Set<PlaceId>): void {
+  #read(value: PlaceId, state: State, node: FlowNode): void {
     const values = this.#values;
-    unread.delete(value);
-    let given = this.#expressions.valueOf(value, this.#here(state, node, unread));
+    let given = this.#expressions.valueOf(value, this.#here(state, node));
     // (a call of an identity function is read as its argument: the function's places take it all the same, V30 §11)
     for (const place of this.#script.relayedBy(value)) {
       this.#add(place, values.stored(given));
@@ -693,14 +690,9 @@ class Walk {
     return this.#asked[node.id]! > PATIENCE;
   }
 
-  #here(state: State, node: FlowNode, unread: Set<PlaceId>): Here {
+  #here(state: State, node: FlowNode): Here {
     const script = this.#script;
-    const operand = (value: PlaceId): Value => {
-      // (a change wakes other nodes only, so what stands at this one is read first: `bubble` before a message is an object
-      // and its text at one node)
-      if (unread.has(value)) this.#read(value, state, node, unread);
-      return this.#operand(value, node);
-    };
+    const operand = (value: PlaceId): Value => this.#operand(value, node);
     return {
       variable: (place) => this.#variable(place, state, node),
       operand,

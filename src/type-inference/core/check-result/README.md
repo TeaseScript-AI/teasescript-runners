@@ -25,7 +25,7 @@ Governed by:
   (`literalCellChecks`).
 - `literal-cell-forms.ts`: the expression forms a literal cell's check may stand on (`CARRIED`, `ORDERED`), shared
   with the reservation before any pass (`../admission/literals/reserve.ts`), so that its imports do not reach the rules.
-- `kept-checks.ts`: whether one type plan takes every value of another, as a kept check or a load of the same key does.
+- `kept-checks.ts`: whether an obligation's check is lost at its store.
 - `insertions.ts`: the refusals of an `add` or `addAll` whose list, element type or argument the route does not follow
   (#3706).
 - `call-items.ts`: the proof that a receiver's initial items and inserts fit its inferred check in each call (#6475).
@@ -57,8 +57,6 @@ Governed by:
 - `media-values.ts`: the known values a play's options cannot have (TSV036).
 - `own-handles.ts`: the refusal of a play written as a value with a block whose variable has a written type or may
   hold more than its handle, which the blocks read as their own handle or as the variable as #6421 decides.
-- `answer-comparisons.ts`: an `askChoice` answer compared with a value no button returns (TSV046, V30 §19);
-  `stored-asks.ts`: every `askChoice` stored into a variable that holds nothing else.
 - `query-from.ts`: a script query's `from:` that names no file that runs something (TST006, V30 §41).
 - `tag-picks.ts`: a `showImage tagged` no package image can match (TST002, V30 §41).
 - `dict-keys.ts`: a dict literal's keys shown twice (TSV007).
@@ -70,5 +68,4 @@ Governed by:
   literals with neither, or with one that leaves a part open (#4156's step 4).
 - `storage.ts`: the errors of ADR 0021 rules 6.2 to 6.4 over the loads and saves of each literal storage key, and each
   key's type (`storageKeyDiagnostics`).
-- `reader-differences.ts`: the properties in which two loads of a key that do not agree differ, for that error.
 - `check-result.ts`: what the compiler consumes of the analysis (`coreCheckResult`).

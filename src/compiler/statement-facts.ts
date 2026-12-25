@@ -47,6 +47,7 @@ function classOf(statement: Statement): StatementClass | null {
     case "showCameraStatement":
     case "hideCameraStatement":
     case "showPopupStatement":
+    case "openUrlStatement":
     case "exportTextStatement":
     case "showPermanentButtonStatement":
     case "playMediaStatement":

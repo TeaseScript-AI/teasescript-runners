@@ -29,8 +29,6 @@ export interface ProgramSyntax {
   readonly grouped: boolean;
   /** Whether a written type holds a union `A | B`, which a read of a written root union needs (`screenReads`). */
   readonly union: boolean;
-  /** Whether it holds a type test, `is T` in an expression or after `case`, wherever it stands (r4-577). */
-  readonly typeTest: boolean;
   /** The asks that name a selection field (`namesSelectionField`), by their spans. */
   readonly named: readonly { readonly start: number; readonly end: number }[];
 }
@@ -48,7 +46,6 @@ export function programSyntax(program: Program): ProgramSyntax {
   let nesting = 0;
   let grouped = false;
   let union = false;
-  let typeTest = false;
   const deep: { readonly start: number; readonly end: number }[] = [];
   const named: { readonly start: number; readonly end: number }[] = [];
   const pending: {
@@ -72,8 +69,6 @@ export function programSyntax(program: Program): ProgramSyntax {
     const call = fields["kind"] === "callExpression" ? (value as CallExpression) : null;
     if (call !== null && ungroupedCall(call) !== call) grouped = true;
     if (fields["kind"] === "unionType") union = true;
-    if (fields["kind"] === "typeTestExpression" || fields["kind"] === "switchTypeTest")
-      typeTest = true;
     // EVIDENCE: invariant: a parsed node of this kind is an interaction expression with its span.
     const ask =
       fields["kind"] === "interactionExpression" ? (value as InteractionExpression) : null;
@@ -100,7 +95,7 @@ export function programSyntax(program: Program): ProgramSyntax {
       });
     }
   }
-  const measured: ProgramSyntax = { nodes, nesting, deep, grouped, union, typeTest, named };
+  const measured: ProgramSyntax = { nodes, nesting, deep, grouped, union, named };
   MEASURED().set(program, measured);
   return measured;
 }

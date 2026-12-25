@@ -325,7 +325,7 @@ export function requiredSentence(
       ? `'${required.subject}' can be ${described(kinds)} here.`
       : `'${required.subject}' can be ${described(kinds)} here because of ${inFile(required, source.line(writer))}.`;
   // (a block's body that inherits no check, with no store of its own: the first clause alone; a written type that lets
-  // the null in: that type and its line, #2287, #2888)
+  // the null in, its type and line, as the current checker names it, #2287, #2888)
   const cause =
     writtenCause(required, source) ??
     (writer === null ? null : nullCause({ ...required, writer }, source));

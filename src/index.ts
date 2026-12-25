@@ -94,6 +94,7 @@ export type {
   TimerStatement,
   ShowImageStatement,
   ShowPopupStatement,
+  OpenUrlStatement,
   ExportTextStatement,
   HideImageStatement,
   MediaCue,

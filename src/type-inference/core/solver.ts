@@ -20,8 +20,7 @@ import { itemsSignature, STOPPED, type IngressCell, type Item, type ItemScope } 
 import { retainedRecorder } from "./retained/retained.js";
 
 /*
- * long-comment -- invariant: an answer depends on a component's member set, never on the order of discovery
- * The core's demand solver. A demand is one answer the
+ * The demand solver of the coarse core. A demand is one answer the
  * analysis needs (a key's contract, the value at a definition, a value at a node); what it reads is discovered while
  * it runs, as other demands it yields. Demands run on an explicit frame stack, never the native one, and Tarjan's
  * algorithm finds the strongly connected components among them as they run: a demand that reads an unfinished one

@@ -64,7 +64,7 @@ export function missingDefaultMessage(
 
 /**
  * A command that takes `what` first, without a name, and every other argument by name, such as `showPopup` or
- * `exportText`, called another way; `example` is a call of the right form.
+ * `openUrl`, called another way; `example` is a call of the right form.
  */
 export function leadingArgumentMessage(callee: string, what: string, example: string): string {
   return `${callee}() takes ${what} first, without a name, and every other argument by name, as in '${example}'.`;

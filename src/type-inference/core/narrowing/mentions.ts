@@ -39,6 +39,7 @@ function testedBy(syntax: Statement | Expression, work: WorkLedger): Expression 
     case "showCameraStatement":
     case "hideCameraStatement":
     case "showPopupStatement":
+    case "openUrlStatement":
     case "exportTextStatement":
     case "showPermanentButtonStatement":
     case "playMediaStatement":

@@ -346,10 +346,8 @@ export type DiagnosticRule =
       readonly lacking?: readonly string[];
       /** A list's `join` read: its elements' type's kinds, which decide whether a fix's call is valid. */
       readonly elements?: readonly ItemTag[];
-      /** The one kind of handle a receiver holds that has no such method or property: its code and its sentence. */
+      /** A call's receiver kinds without the method, where they are one kind of handle: its code and its sentence. */
       readonly handle?: HandleKind;
-      /** The kinds of handle that have the property `handle` lacks and that a type test of `receiver` may still find. */
-      readonly tests?: readonly HandleKind[];
       /** Where they are one kind with the method that does not take the call's arguments: its contract's sentence. */
       readonly arguments?: string;
       /** A null receiver's error: the value a store made it null with, where one did. */
@@ -538,7 +536,6 @@ type StaticWarningRule = Extract<
     readonly rule:
       | "literal-cell"
       | "empty-range"
-      | "answer-comparison"
       | "unused-fallback"
       | "empty-prefill"
       | "checked-constant-write";
@@ -630,8 +627,6 @@ export type StaticRule =
       readonly end: string;
       readonly inclusive: boolean;
     }
-  /** V30 §19: an answer compared with a value that no button returns (`answerComparisons`), an ordinary warning. */
-  | { readonly rule: "answer-comparison"; readonly message: string }
   /**
    * V30 §18 (#1072): the fallbacks of a chain of `otherwise` from its first link whose left side is never `null`, which
    * never run: that side and each fallback as code (`null` where a message cannot show it), and for an element read by
@@ -667,14 +662,13 @@ export type StaticRule =
   /** ADR 0021 rule 6.2: "without a declared type for the key, `default: null` is an error that names the fix". */
   | { readonly rule: "storage-null-default"; readonly key: string }
   /**
-   * ADR 0021 rule 6.3, "the later load in source order … is an error that names the earlier one": the later load's type
-   * without `null` (`loaded`), the earlier's, and the properties they differ in, where a property decides; `suggest`:
-   * their union, or with `differences` the one written type of them all, accepts every load's type.
+   * ADR 0021 rule 6.3: of two load types without a declared type neither accepts every value of the other, "the later
+   * load in source order … is an error that names the earlier one, and its file when that is another one": the later
+   * load's type, without `null` (`loaded`), and the earlier's; `suggest`: their union accepts every load's type.
    */
   | ({
       readonly rule: "storage-agreement";
       readonly loaded: TypePlan;
-      readonly differences: readonly ReaderDifference[];
       readonly suggest: boolean;
     } & StorageEarlier)
   /**
@@ -696,16 +690,6 @@ export type StaticRule =
     } & StorageEarlier)
   /** V30 §25: handles and speaker references "cannot be saved, including when nested inside lists or objects (`TSV043`)". */
   | { readonly rule: "storage-session-save"; readonly kind: ValueKind };
-
-/** What a load of a storage key reads at a property: a type, any (`"any"`), or its default lacks it (`"absent"`). */
-export type ReaderPart = TypePlan | "any" | "absent";
-
-/** A property, by its steps from the stored value, that two loads of a key read differently. */
-export interface ReaderDifference {
-  readonly path: readonly string[];
-  readonly earlier: ReaderPart;
-  readonly loaded: ReaderPart;
-}
 
 /** The earlier load of a storage key a storage rule's error names: its key, type, site, and file where another one. */
 export interface StorageEarlier {
@@ -861,19 +845,6 @@ export function ofWrittenRange(diagnostic: CheckedDiagnostic): boolean {
     diagnostic.kind === "static" &&
     diagnostic.rule.rule === "empty-range" &&
     diagnostic.rule.use === null
-  );
-}
-
-/**
- * The warning of a possible `null` at a range's end or as a `load`'s key (`NullWarned`): the run checks the read, and it
- * still only warns in the start value, fallback or comparison a fix quotes it into. As the range written in a `for` or a
- * `randomInteger`, it is an error (V30 §6).
- */
-export function ofPossibleNull(diagnostic: CheckedDiagnostic): boolean {
-  return (
-    "rule" in diagnostic &&
-    diagnostic.rule.rule === "run-checked" &&
-    diagnostic.rule.warned !== undefined
   );
 }
 

@@ -134,6 +134,7 @@ export const KINDS: Readonly<Record<Statement["kind"], KindRow>> = {
   showCameraStatement: plain("showCamera"),
   hideCameraStatement: plain("hideCamera"),
   showPopupStatement: plain('showPopup "P"'),
+  openUrlStatement: plain('openUrl("https://example.com")'),
   exportTextStatement: plain('exportText("x")'),
   // Its one instruction spans the command and its text, not its block (`lowerPermanentButtonTask`).
   showPermanentButtonStatement: {

@@ -108,7 +108,7 @@ export function publishedWays(
           ? []
           : node.kind === "interactionExpression"
             ? node.interactionKind === "choice"
-              ? choiceButtons(node, fold)?.map((button) => button.value)
+              ? choiceButtons(node, fold)
               : undefined
             : wrap(fold.scalar(node));
       listing =
