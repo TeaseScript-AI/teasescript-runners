@@ -6,7 +6,7 @@
 //     [--packages <folder>]... [--package-shards 16] [--timeout 3600] [--memory 6500] [--tests <dist/….js,…>]
 //     [--two-trees] [--no-checks] [--priority <level>] [--dry]
 //   node tools/compiler-replay.mjs evidence-report <prefix> --owner <o> [--results <folder>] [--manifest <file>]
-//     [--json <file>]
+//     [--json <file>] [--by-change [--jobs <id,id,…>] [--dry]]
 //
 // `<base>` and `<head>` are any commits origin serves (another branch's head too, for a stacked change), resolved to
 // their SHAs. `evidence` queues the plan job (`<prefix>-plan`), the set (`<prefix>-set`, as `submit` queues it) and its
@@ -36,6 +36,8 @@
 // `NODE_OPTIONS` are not in the key.
 // `--priority` sets every job's level (`sx-job submit --priority`), as `landing-submit` asks `landing` (#7818); without
 // it each job goes in at its campaign's.
+// Each packages shard ends by compiling its packages whose diagnostics differ once more, on both trees: their errors and
+// warnings, whole, which the report counts (`package-messages.mjs`, Q-833).
 // It runs no mutants and no stop-position search: neither `--stops` nor `--demands`.
 import { mkdirSync, readdirSync, rmSync, statSync, writeFileSync, existsSync } from "node:fs";
 import path from "node:path";
@@ -54,6 +56,7 @@ import {
   quoted,
 } from "./common.mjs";
 import { manifestPath } from "./evidence-inputs.mjs";
+import { messagesCommand } from "./package-changes.mjs";
 import { baseRecords, queueBatch, recordsLine, staleList, withRecord } from "./base-records.mjs";
 import { areasAt, levelOf, planSubmission, resultEnding, shardOf, submissions } from "./submit.mjs";
 
@@ -112,6 +115,19 @@ const job = (name, campaign, { owner, prefix, trees, mem, timeout }, command) =>
   "-c",
   command,
 ];
+
+/**
+ * The step a packages shard ends with (`package-messages.mjs`), the head's own; a head from before it has none. Its
+ * status is not the shard's: the report says whose errors and warnings it lacks.
+ */
+const messagesStep = (folders, bound) =>
+  '[ ! -f "$SX_TREE_head/tools/compiler-replay/package-messages.mjs" ] || ' +
+  `${messagesCommand(
+    '"$SX_OUT/packages.jsonl"',
+    folders,
+    ["base", "head"].map((tree) => [tree, tree]),
+    bound,
+  )}; `;
 
 /** `evidence`: queue the run and record what it queued. */
 export function evidence({ positional: [base, head], options }) {
@@ -200,7 +216,7 @@ export function evidence({ positional: [base, head], options }) {
           `${folders.map((folder) => `--root ${quoted(folder)}`).join(" ")} --shard ${i}/${packageShards} ` +
           `--timeout ${timeout} --memory ${memory} --out "$SX_OUT/packages.jsonl" > "$SX_OUT/packages.log" ` +
           `2>"$SX_OUT/packages.err" < /dev/null; rc=$?; tail -1 "$SX_OUT/packages.log"; ` +
-          `${resultEnding("$SX_OUT/packages.log", "packages")}exit $rc`,
+          `${resultEnding("$SX_OUT/packages.log", "packages")}${messagesStep(folders, { timeout, memory })}exit $rc`,
       ),
     );
   const steps = [

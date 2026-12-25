@@ -2,7 +2,8 @@
 // and its lines. Its loader (`evidence-inputs.mjs`, the `evidence-report` step) reads the manifest, the owed lists, each
 // shard's records through the one normalisation (`records.mjs`) and the checks, and hands them over as data, every
 // value parsed and checked: this module, and those it imports, parse nothing (no `JSON.parse`, no `split`: an owed id's
-// name is the loader's, a unit's id and mode are kept beside it), and it imports only `outcome.mjs` and `owed.mjs`.
+// name is the loader's, a unit's id and mode are kept beside it), and it imports only `outcome.mjs`, `owed.mjs` and
+// `told.mjs`.
 // That is a rule on the text, not a sandbox.
 //
 // One path: each shard's rows against the units its part owes (`owed.mjs`, `assembled`): a part's owed list missing or
@@ -17,7 +18,8 @@
 // the moves, each cell by mode and role with both observations; the malformed cells; the differences, each cell's part
 // apart (`apartAt`: a result part before a work part), those in the questions asked alone and those in a work part alone
 // apart, and the count of the differing cells by every field they differ in, the questions and the units with whether
-// the head has fewer or more (#7843); the sources that threw alike,
+// the head has fewer or more (#7843); the errors and warnings of the packages' compiles that are new, gone or reworded,
+// by code and package, and by change where that is asked (`told.mjs`, Q-833); the sources that threw alike,
 // by place; the research-route exclusions (a slice refusal, a limit
 // refusal or a throw alike), each listed; the sources with no analysis, refused or stopped on both trees; the heaviest
 // share of the limit per tree, with every source above half of it, each against the allowance the code gives it and the
@@ -39,7 +41,8 @@
 //   equal                nothing compared differs
 // each with what the run did not cover: the checks where `--no-checks` left them out, and `PACKAGES_LACK` where the head's
 // runner made no creator's compile. Discovered differences are listed whatever the status, those in the questions alone
-// as `questions alone: …` and those in work alone as `work differs: …`.
+// as `questions alone: …` and those in work alone as `work differs: …`, a package's that say the same in several modes as
+// one line (`foldedModes`); `--json` keeps a line a mode.
 //
 // What the packages prove (#7905, #7360): `packages.mjs` compiles each as a creator's compile does, so a change to the
 // syntax screen, to a gate of the route (`outcomeOf` in `src/type-inference/core/backend.ts`) or to the store checks and
@@ -65,6 +68,7 @@ import {
 } from "./outcome.mjs";
 import { planVersionText } from "./common.mjs";
 import { coverage, unitOf } from "./owed.mjs";
+import { packagesTold, toldLines } from "./told.mjs";
 
 /** The work limit #2801 fixes for every script, beside which each share is also given. */
 export const FIXED_LIMIT = 30_000_000;
@@ -346,7 +350,8 @@ export function partSummary(sources) {
 
 /**
  * The report of `loadInputs`'s value (its last lines give the form); each part `{ owed (as owedList read it, or why
- * none), names, shown?, shards: [{ at, name, rows, unavailable (why no rows, else null) }], unavailable, inputs? }`.
+ * none), names, shown?, shards: [{ at, name, rows, unavailable (why no rows, else null) }], unavailable, inputs?,
+ * messages? }`, the last `packagesTold`'s first argument.
  * `setNotRun` holds those of `notRun` that leave the set not whole, by which `landing-read` admits it (#7801).
  */
 export function evidenceReport({
@@ -369,7 +374,7 @@ export function evidenceReport({
   for (const [
     name,
     // (`shown`, where given, how a gap shows an id: `assembled`)
-    { owed: found, names, shown, shards, unavailable: why = [], inputs },
+    { owed: found, names, shown, shards, unavailable: why = [], inputs, messages },
   ] of Object.entries(given)) {
     for (const reason of why) missing(name, `${name}: ${reason}`);
     const owed = typeof found === "string" ? { refused: found } : found;
@@ -390,6 +395,12 @@ export function evidenceReport({
     );
     for (const gap of gaps) missing(name, `${name}: ${gap}`);
     parts[name] = partSummary(sources);
+    if (messages !== undefined) {
+      const apart = shards
+        .flatMap((s) => s.rows ?? [])
+        .filter(({ modes }) => modes.some((m) => m.beside.compile?.fields.includes("diagnostics")));
+      parts[name].messages = packagesTold(messages, new Set(apart.map((row) => row.name)));
+    }
     // (each shown id's input by its label: a landing's read-out matches a package by it, #5520)
     if (inputs !== undefined && shown !== undefined)
       parts[name].labelInputs = Object.fromEntries(
@@ -477,6 +488,23 @@ export function evidenceReport({
   };
 }
 
+/** A package's line as its reason or its work names it: what stands before its mode, the mode, and the rest. */
+const OF_MODE =
+  /^(.*?package [0-9a-f]+: )((?:forward|reversed)(?:, unshared)?)((?: compile| route)?: .*)$/su;
+/** `lines` with those of one package that say the same in several modes as one, the modes counted, or named where not all. */
+export function foldedModes(lines) {
+  const by = Map.groupBy(lines, (line) => {
+    const [, before, , rest] = OF_MODE.exec(line) ?? [];
+    return before === undefined ? line : `${before}\0${rest}`;
+  });
+  return [...by.values()].flatMap((of) => {
+    const [, before, , rest] = OF_MODE.exec(of[0]) ?? [];
+    if (before === undefined) return of;
+    const modes = of.map((line) => OF_MODE.exec(line)[2]);
+    return [`${before}${modes.length === 4 ? "all 4 modes" : modes.join(" and ")}${rest}`];
+  });
+}
+
 const percent = (x) => `${(100 * x).toFixed(1)} %`;
 const shareText = (s) =>
   `${s.name}: ${s.units.toLocaleString("en")} units, ${percent(s.today)} of its ${s.allowance.toLocaleString("en")}, ${percent(s.fixed)} of the fixed ${FIXED_LIMIT.toLocaleString("en")}`;
@@ -554,6 +582,8 @@ export function reportLines(r) {
           .join(", ")}`,
       );
     for (const line of compileLines(p.compiles)) out.push(`${name}${line}`);
+    for (const line of p.messages === undefined ? [] : toldLines(p.messages))
+      out.push(`${name} ${line}`);
     for (const t of p.threwAlike) out.push(`${name} ${CLASS.threw.name} alike on both trees: ${t}`);
     if (p.exclusions.length > 0)
       out.push(
@@ -592,7 +622,5 @@ export function reportLines(r) {
   out.push(
     `checks: ${manifest?.checks === false ? "not asked" : r.checks === null ? "nothing read" : r.checks.map((s) => `${s.step} ${s.status === 0 ? "passed" : `exited ${s.status}`}`).join(", ")}`,
   );
-  for (const reason of r.reasons) out.push(reason);
-  for (const w of r.work) out.push(w);
-  return out;
+  return [...out, ...foldedModes(r.reasons), ...foldedModes(r.work)];
 }

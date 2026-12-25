@@ -648,7 +648,7 @@ test("a package's returned parse diagnostic changed on the head, through the pac
   // (`broken`, as the report shows it: `packageLabels`)
   assert.deepEqual(
     lines.filter((line) => line.startsWith("packages: differs:")),
-    NAMES.map((mode) => `packages: differs: package f526795c9539: ${mode} compile: diagnostics`),
+    [`packages: differs: package f526795c9539: all 4 modes compile: diagnostics`],
   );
   // (the control completed on both trees, nothing else apart or missing)
   assert.ok(
@@ -693,7 +693,7 @@ test("a package whose analysis charges more on the head, its answers equal, is e
   );
   assert.deepEqual(
     report.lines.filter((line) => line.startsWith("work differs: ")),
-    NAMES.map((mode) => `work differs: packages: package d14a58bae804: ${mode}: counts`),
+    [`work differs: packages: package d14a58bae804: all 4 modes: counts`],
   );
 });
 
@@ -736,10 +736,9 @@ test("a gate's answer changed on the head, a refusal on the head alone, another 
   );
   assert.deepEqual(
     alone.lines.filter((line) => line.startsWith("packages: moved: ")),
-    NAMES.map(
-      (mode) =>
-        `packages: moved: ${fine}: ${mode} compile: completed with a result → refused by the route`,
-    ),
+    [
+      `packages: moved: ${fine}: all 4 modes compile: completed with a result → refused by the route`,
+    ],
   );
   assert.ok(
     alone.lines.includes(
@@ -756,10 +755,7 @@ test("a gate's answer changed on the head, a refusal on the head alone, another 
   ] as const) {
     const report = await gated(name, (isHead) => (isHead ? head : refusal));
     assert.equal(report.status, 1, report.stderr + report.stdout);
-    assert.deepEqual(
-      differing(report),
-      NAMES.map((mode) => `packages: differs: ${fine}: ${mode} compile: text`),
-    );
+    assert.deepEqual(differing(report), [`packages: differs: ${fine}: all 4 modes compile: text`]);
   }
   // (a gate that answers alike leaves nothing apart, but what it hides, compared past it)
   const alike = await gated("alike", () => refusal);
@@ -767,7 +763,7 @@ test("a gate's answer changed on the head, a refusal on the head alone, another 
   const hidden = await gated("hidden", () => refusal, true);
   assert.deepEqual(
     [hidden.status, differing(hidden)],
-    [1, NAMES.map((mode) => `packages: differs: ${fine}: ${mode} route: facts`)],
+    [1, [`packages: differs: ${fine}: all 4 modes route: facts`]],
   );
   // (a message that quotes a source in a line that reads as a stack's frame)
   const quoting = "stopped\n    at PRIVATE_TEXT (private.tease:1:2)";
@@ -812,8 +808,7 @@ test("a compile without a plan is read and compared by all it gives: a limit's e
   return { plan: checked.errors ? null : { instructions: [] }, diagnostics: checked.diagnostics };`;
   const differing = ({ lines }: { lines: string[] }) =>
     lines.filter((line) => line.startsWith("packages: differs: "));
-  const inEach = (what: string) =>
-    NAMES.map((mode) => `packages: differs: package d14a58bae804: ${mode} ${what}`);
+  const inEach = (what: string) => [`packages: differs: package d14a58bae804: all 4 modes ${what}`];
   const refusal = (what: string, more = "") =>
     `throw Object.assign(new Outside(false), { what: "${what}"${more} });`;
 
@@ -872,11 +867,7 @@ test("a compile without a plan is read and compared by all it gives: a limit's e
     () => "",
   );
   assert.equal(reached.status, 1, reached.stdout);
-  assert.ok(
-    differing(reached).every((line) => line.endsWith(" compile: analysed")),
-    reached.stdout,
-  );
-  assert.equal(differing(reached).length, NAMES.length);
+  assert.deepEqual(differing(reached), inEach("compile: analysed"), reached.stdout);
 
   // (two plans that the runner cannot hash: its own failure, never the compile's throw alike on both trees)
   const deep = await report(

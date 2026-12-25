@@ -1,4 +1,4 @@
-// `evidence-report <prefix> --owner <o> [--results <folder>] [--manifest <file>] [--json <file>]` (#2796): the report
+// `evidence-report <prefix> --owner <o> [--results <folder>] [--manifest <file>] [--json <file>] [--by-change]` (#2796): the report
 // of an `evidence` run (`evidence.mjs`), for the set and the packages. This module is its loader: it reads the manifest
 // `evidence` wrote and the jobs it names, and hands them to the report (`evidence-report.mjs`, its header the report and
 // its exit status) as plain data; it classifies, compares and counts nothing.
@@ -38,10 +38,15 @@
 //       here, and the report receives each one's name, made here from its parts, never text to parse; a package's is its
 //       label (`packageLabels`), which the report also shows in place of its id, so that no folder name reaches its lines.
 //   (3) Every file is read through `load`, which turns any failure into a reason.
+// Beside that the report counts the errors and warnings that differ in the packages (`package-messages.mjs`), which
+// decide nothing: a shard's file of them that is missing or malformed is said, and leaves the evidence as whole as it is.
+// Their places and words are the packages' text: the step writes them to `<--json's file, else the manifest>` with
+// `.messages.txt` for `.json`, and nowhere else. For a landing's list it names the change that moves them where one alone
+// touches `src/`, else the command that asks it (`--by-change`, `package-changes.mjs`, its jobs' ids with `--jobs`).
 // A missing manifest, or no prefix, is a usage error: 2; so is a manifest path the system cannot resolve (a link loop).
 // So is a manifest of another run than the prefix asked: its report would be that run's (#8049).
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
@@ -52,7 +57,9 @@ import { evidenceReport, reportLines } from "./evidence-report.mjs";
 import { DOMAINS, FORMS, faultOf } from "./forms.mjs";
 import { owedList } from "./owed.mjs";
 import { jsonLinesOf, readPackages, readSet } from "./records.mjs";
+import { byChangeCommand, listed, madeByChange } from "./package-changes.mjs";
 import { ranOut, resultsOf, scriptOf, slotIn } from "./results.mjs";
+import { placesText } from "./told.mjs";
 
 /** Where `evidence` keeps what `prefix` queued. */
 export const manifestPath = (prefix) =>
@@ -312,6 +319,38 @@ function shardsOf(manifest, results, entries, read, file, log, form, used) {
   });
 }
 
+/** The lines of `package-messages.mjs` in a job's folder `out`, by label, or null where it has no file of them. */
+function linesIn(out, labels) {
+  const file = path.join(out, "messages.jsonl");
+  if (!existsSync(file)) return null;
+  const rows = {};
+  for (const row of jsonLines(file)) {
+    const label = labels[JSON.stringify([row?.root, row?.name])];
+    // (a fault would name the value, which can be the package's text)
+    const { fault } = faultOf(FORMS["package messages"], row);
+    if (label !== undefined)
+      rows[label] = fault === null ? row : { failed: "its line is not of its form" };
+  }
+  return rows;
+}
+
+/** Those of the packages' shard jobs `used`; for a package of `shards` whose shard has none that can be read, why. */
+function messagesIn(used, shards, labels) {
+  return Object.assign(
+    {},
+    ...used.map(({ name, out }) => {
+      const { value, reason } = load(name, () => linesIn(out, labels));
+      if (value !== undefined && value !== null) return value;
+      const failed =
+        reason !== undefined
+          ? "its shard's file of them does not read"
+          : "its shard made none: it was queued before `evidence` did, or its head has no package-messages.mjs";
+      const own = shards.find((shard) => shard.name === name)?.rows ?? [];
+      return Object.fromEntries(own.map(({ id }) => [labels[id], { failed }]));
+    }),
+  );
+}
+
 function planOf(manifest, results, entries, used) {
   if (entries.length !== 1) return { why: "no plan job recorded" };
   const job = jobOf(manifest, results, entries[0]);
@@ -462,6 +501,11 @@ export function loadInputs(file, results) {
         ...revisions(used, manifest.packages),
       ],
       inputs: manifest.inputs.packages,
+      messages: {
+        changes: [],
+        rows: messagesIn(used, shards, labels),
+        outs: used.map(({ out }) => out),
+      },
     };
   }
   let checks = checked ? "no checks job recorded" : null;
@@ -509,6 +553,27 @@ export function loadInputs(file, results) {
   };
 }
 
+/**
+ * Puts what the packages whose messages differ say at each change (`madeByChange`) into `inputs`, for the report to be
+ * made again: the ids of the jobs that did not end well as `short`, or null for `--dry`.
+ */
+function askedByChange(prefix, file, inputs, r, options) {
+  const { shown: labels, messages } = inputs.parts.packages ?? {};
+  const { packages = [], missing = {} } = r.parts.packages?.messages ?? {};
+  const apart = [...packages.map((each) => each.package), ...Object.values(missing).flat()];
+  if (apart.length === 0) return { short: [] };
+  const wants = (name, root) => apart.includes(labels[JSON.stringify([root, name])]);
+  const made = madeByChange(prefix, json(file), messages.outs, wants, options);
+  if (made === null) return null;
+  messages.changes = made.changes;
+  if (made.changes.length > 1) {
+    const failed = "in no job of its changes that ended well";
+    messages.rows = Object.fromEntries(apart.map((label) => [label, { failed }]));
+    for (const out of made.outs) Object.assign(messages.rows, linesIn(out, labels));
+  }
+  return made;
+}
+
 /** `evidence-report`: print the report; with `--json`, write it. */
 export function evidenceReportStep({ positional: [prefix], options }) {
   if (prefix === undefined || (options.owner === undefined && options.results === undefined))
@@ -524,12 +589,32 @@ export function evidenceReportStep({ positional: [prefix], options }) {
   const inputs = loadInputs(file, results);
   if (inputs.manifest !== null && inputs.manifest.prefix !== prefix)
     throw new Usage(`${file} records the run ${inputs.manifest.prefix}, not ${prefix}`);
-  const r = evidenceReport(inputs);
+  let r = evidenceReport(inputs);
+  let late = false;
+  if (options["by-change"]) {
+    const made = askedByChange(prefix, file, inputs, r, options);
+    if (made === null) return 0;
+    late = made.short.length > 0;
+    r = evidenceReport(inputs);
+  }
+  const messages = r.parts.packages?.messages;
+  if (messages?.packages.length > 0 && !options["by-change"]) {
+    const list = listed(inputs.manifest);
+    if (list.length === 1) messages.changes = [list[0].name];
+    if (list.length > 1) messages.ask = { list: list.length, by: byChangeCommand(prefix, options) };
+  }
+  const places = `${(options.json ?? file).replace(/\.json$/u, "")}.messages.txt`;
+  if (messages?.packages.length > 0) {
+    const own = messages.packages.map(({ package: label }) => label);
+    const { rows } = inputs.parts.packages.messages;
+    writeFileSync(places, placesText(own.map((label) => [label, rows[label]])));
+    messages.file = path.resolve(places);
+  } else rmSync(places, { force: true });
   process.stdout.write(
     reportLines(r)
       .map((line) => `${line}\n`)
       .join(""),
   );
   json(r);
-  return r.status;
+  return late ? 3 : r.status;
 }

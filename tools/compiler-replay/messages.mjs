@@ -31,6 +31,7 @@ import path from "node:path";
 import { repositoryScripts } from "../armed-test/repository.mjs";
 import { queued, rowsOf } from "./apart.mjs";
 import { CORPUS_CASES, ROOT, Usage, casesFile, git, jsonWriter, quoted, usage } from "./common.mjs";
+import { paired } from "./told.mjs";
 
 /** The scripts of one job, and of one of its processes. */
 const [PER_JOB, AT_ONCE] = [3000, 100];
@@ -70,31 +71,17 @@ function scripts() {
   return [...found.values()];
 }
 
-/** A message as `apart-compile.mjs` tells it: where it starts, its code, and its kind. */
-function read(text) {
-  const [, severity, code, start, said] = /^(\S+) (\S+) (.*?:\d+:\d+) (.*)$/su.exec(text);
-  const kind = said.replace(/'[^'\n]*'/gu, "'…'").replace(/\d+/gu, "N");
-  return { text, code, start, kind: `${severity} ${code} ${kind}` };
-}
+/** The kind of a message (`told.mjs`' `read`): its words without names and numbers. */
+const kindOf = ({ severity, code, said }) =>
+  `${severity} ${code} ${said.replace(/'[^'\n]*'/gu, "'…'").replace(/\d+/gu, "N")}`;
 
 /** A script's messages that differ, each once whichever of its runs show it: `[lost, gained]`, one of them or both. */
 function changesOf({ runs }) {
   const changes = new Map();
   for (const { apart } of runs) {
     const { lost = [], gained = [] } = apart["errors and warnings"] ?? {};
-    const [gone, left] = [lost.map(read), gained.map(read)];
-    const add = (was, is) => changes.set(JSON.stringify([was?.text, is?.text]), [was, is]);
-    // (one of the same code before any other at that start)
-    for (const alike of [(was, is) => is.code === was.code, () => true])
-      for (const was of gone.slice()) {
-        const is = left.find((each) => each.start === was.start && alike(was, each));
-        if (is === undefined) continue;
-        gone.splice(gone.indexOf(was), 1);
-        left.splice(left.indexOf(is), 1);
-        add(was, is);
-      }
-    for (const was of gone) add(was, undefined);
-    for (const is of left) add(undefined, is);
+    for (const [was, is] of paired(lost, gained))
+      changes.set(JSON.stringify([was?.text, is?.text]), [was, is]);
   }
   return [...changes.values()];
 }
@@ -107,7 +94,7 @@ function kindsOf(rows) {
   for (const row of rows)
     for (const [was, is] of changesOf(row)) {
       const change = was === undefined ? "gained" : is === undefined ? "lost" : "reworded";
-      const key = JSON.stringify([was?.kind, is?.kind]);
+      const key = JSON.stringify([was, is].map((each) => each && kindOf(each)));
       if (!kinds.has(key))
         kinds.set(key, { change, count: 0, lost: was?.text, gained: is?.text, scripts: [] });
       const kind = kinds.get(key);
