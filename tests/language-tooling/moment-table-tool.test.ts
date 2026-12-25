@@ -215,3 +215,194 @@ the audit of the head, 1 package: FINDINGS in 1 package; by rule, of the values 
     assert.deepEqual([refused.status, refused.stdout], [3, ""]);
   }
 });
+
+/** A walk that answers otherwise about an expression, by its text and the path asked of it. */
+const FAULTY = `
+import { momentsOf as made } from ${real(`${CORE}/moments/moments.js`)};
+const known = (...kinds) => ({ answer: "known", kinds, outside: false, unsettled: false, unasked: false, unmet: false });
+const FAULTS = {
+  '"lost" ': { answer: "not known" },
+  '"wrong" ': known("integer"),
+  '"wider" ': known("null", "string"),
+  '{ index: "aside" } \\'index': known("integer"),
+};
+export const momentsOf = (program, definitions) => {
+  const moments = made(program, definitions);
+  const now = moments.now.bind(moments);
+  moments.now = (place, path = []) => {
+    const { site } = program.place(place);
+    const asked = \`\${site === null ? "" : program.textAt(site)} \${path.join(".")}\`;
+    return asked in FAULTS ? { when: "now", ...FAULTS[asked] } : now(place, path);
+  };
+  return moments;
+};`;
+/** A queue that answers at once: on this build, or on the faulty one where the patch says so. */
+const QUEUE = `#!${process.execPath}
+const { spawnSync } = require("node:child_process");
+const { copyFileSync, mkdtempSync, readFileSync } = require("node:fs");
+const { basename, join } = require("node:path");
+const words = process.argv.slice(2);
+while (words.length > 0) {
+  const end = words.indexOf("and");
+  const question = words.splice(0, end < 0 ? words.length : end + 1).filter((word) => word !== "and");
+  const [files, args] = [question.slice(1, question.indexOf("--on")), question.slice(question.indexOf("--") + 1)];
+  const patch = question[question.indexOf("--patch") + 1];
+  const faulty = patch !== "none" && readFileSync(patch, "utf8").includes("+// faulty");
+  const [cwd, out] = ["asked-", "out-"].map((name) => mkdtempSync(join(process.env.QUEUE, name)));
+  for (const file of files) copyFileSync(file, join(cwd, basename(file)));
+  const env = { ...process.env, SX_TREE: faulty ? join(process.env.QUEUE, "faulty") : ${JSON.stringify(root)}, OUT: out };
+  const ran = spawnSync(process.execPath, [basename(files[0]), ...args], { cwd, env, stdio: "inherit" });
+  if (ran.status !== 0) process.exit(5);
+  console.log(\`Files in \${out} (kept 2 days): rows.json\`);
+}
+`;
+
+test("each version's answer to a question stands beside what the run brought, and an answer that is lost or that the run contradicts fails", (t) => {
+  const folder = mkdtempSync(join(tmpdir(), "moment-table-"));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  const write = (path: string, text: string) => {
+    mkdirSync(dirname(join(folder, path)), { recursive: true });
+    writeFileSync(join(folder, path), text);
+  };
+  write("faulty/package.json", '{ "type": "module" }');
+  for (const path of [
+    "src/compiler.js",
+    "src/expression-children.js",
+    "src/runtime/chain/session.js",
+    "src/runtime/native/values/codec.js",
+    "src/runtime/operations/timed-work.js",
+    "src/values/value-kinds.js",
+    `${CORE}/backend.js`,
+    `${CORE}/definitions.js`,
+    `${CORE}/program.js`,
+    `${CORE}/projection-steps.js`,
+    `${HELPERS}/emitted-build.js`,
+  ])
+    write(`faulty/dist/${path}`, `export * from ${real(path)};`);
+  write(`faulty/dist/${CORE}/moments/moments.js`, FAULTY);
+  mkdirSync(join(folder, "bin"));
+  writeFileSync(join(folder, "bin/sx-ask"), QUEUE, { mode: 0o755 });
+
+  // (the repository: its walk, then a commit that changes how a plan is loaded, which needs a build of its own)
+  const git = (...args: readonly string[]) => {
+    const who = ["-c", "user.name=test", "-c", "user.email=test@localhost"];
+    const ran = spawnSync("git", [...who, ...args], {
+      cwd: join(folder, "repo"),
+      encoding: "utf8",
+    });
+    assert.equal(ran.status, 0, ran.stderr);
+    return ran.stdout;
+  };
+  write(`repo/${CORE}/moments/moments.ts`, "// the walk\n");
+  git("init", "--quiet");
+  git("add", ".");
+  git("commit", "--quiet", "--message=one");
+  write(`repo/${CORE}/moments/moments.ts`, "// faulty\n");
+  write("faulty.patch", git("diff"));
+  git("checkout", "--quiet", ".");
+  write(`repo/${HELPERS}/emitted-build.ts`, "// loads a plan\n");
+  git("add", ".");
+  git("commit", "--quiet", "--message=two");
+  write("walk/moments.ts", "// faulty\n");
+  write(
+    "cases.mjs",
+    `export const HOST = { gift: "tea" };
+export const cases = [
+  {
+    name: "cards",
+    script: 'let first = "lost"\\nlet second = "wrong"\\nlet third = "wider"\\nlet fourth = { index: "aside" }\\nlet fifth: string = gift\\nexit',
+    ask: [["now", "first", "", "string"], ["now", "second"], ["now", "third"], ["ever", "fifth", "", "string|null / string|unasked"], ["ever", "fourth", "index", "integer"], ["now", "sixth"]],
+  },
+  { name: "no script", script: "let = 1", ask: [["now", "first"]] },
+];`,
+  );
+  write(
+    "cases.json",
+    JSON.stringify([
+      {
+        name: "calls",
+        source:
+          "function same(x) { return x }\nfunction other(x) { return x }\nlet got = same(given)\nexit",
+        // (a second host value gives the places of that compile other numbers)
+        inputs: [{ globals: { given: 1 } }, { globals: { given: "a", second: 2 } }],
+        ask: [
+          ["result", "same"],
+          ["ever", "x"],
+        ],
+      },
+    ]),
+  );
+  write(
+    "misspelt.json",
+    '[{ "name": "misspelt", "source": "let a = 1", "ask": [["now", "a", "", "integr"]] }]',
+  );
+  const ask = (cases: string, ...versions: readonly string[]) =>
+    spawnSync(
+      process.execPath,
+      [
+        join(tools, "ask.mjs"),
+        "--cases",
+        join(folder, cases),
+        ...versions.flatMap((version) => ["--version", version]),
+      ],
+      {
+        cwd: join(folder, "repo"),
+        encoding: "utf8",
+        env: {
+          ...process.env,
+          QUEUE: folder,
+          PATH: `${join(folder, "bin")}${delimiter}${process.env.PATH}`,
+        },
+      },
+    );
+
+  const [one, two] = ["HEAD~1", "HEAD"].map((name) => git("rev-parse", name).slice(0, 10));
+  const patch = `patch=HEAD~1+${join(folder, "faulty.patch")}`;
+  const walk = `folder=${join(folder, "walk")}`;
+  const whole = ask("cases.mjs", "base=HEAD~1", patch, walk, "watch=HEAD");
+  assert.equal(
+    whole.stdout,
+    `base: on ${one}
+patch: on ${one} with a change laid on it
+folder: on ${one} with a change laid on it
+watch: on ${two}
+2 scripts, 7 questions
+base: 1 WRONG, 1 NO SUCH VALUE, 4 known, 1 open, 1 of 2 scripts played
+patch: 2 WRONG, 1 LOST, 1 NO SUCH VALUE, 1 OTHER, 1 known, 1 open, 1 WRONG at places not asked, 1 of 2 scripts played
+folder: 2 WRONG, 1 LOST, 1 NO SUCH VALUE, 1 OTHER, 1 known, 1 open, 1 WRONG at places not asked, 1 of 2 scripts played
+watch: 1 WRONG, 1 NO SUCH VALUE, 4 known, 1 open, 1 of 2 scripts played
+WRONG in patch, folder | cards: now main.tease:4:14, 'index: the run brings string, not integer
+NO TABLE in base, patch, folder, watch | no script: TSP013
+WRONG in patch, folder | cards: now second | run string | base: string | patch: integer | folder: integer | watch: string
+WRONG in base, patch, folder, watch | cards: ever fourth.index | run string, expected integer | base: string | patch: string | folder: string | watch: string
+LOST in patch, folder | cards: now first | run string | base: string | patch: not known | folder: not known | watch: string
+NO SUCH VALUE in base, patch, folder, watch | cards: now sixth | no run shows it | base: no such value | patch: no such value | folder: no such value | watch: no such value
+OTHER in patch, folder | cards: now third | run string | base: string | patch: null|string | folder: null|string | watch: string
+cards: ever fifth | run string, expected string|null / string|unasked | base: string | patch: string | folder: string | watch: string
+no script: now first | no run shows it | base: no table | patch: no table | folder: no table | watch: no table
+`,
+    whole.stderr,
+  );
+  assert.equal(whole.status, 1);
+
+  const right = ask("cases.json", "HEAD");
+  assert.equal(
+    right.stdout,
+    `HEAD: on ${two}
+1 script, 2 questions
+HEAD: 2 known, 1 of 1 script played
+calls: result same | run integer|string | HEAD: null|outside
+calls: ever x (the first of 2, main.tease:1:15) | run integer|string | HEAD: null|outside
+`,
+    right.stderr,
+  );
+  assert.equal(right.status, 0);
+
+  const misspelt = ask("misspelt.json", "HEAD");
+  assert.deepEqual([misspelt.status, misspelt.stdout], [2, ""]);
+  assert.match(misspelt.stderr, /misspelt: integr is no kind of value/u);
+
+  write("bin/sx-ask", "#!/bin/sh\n");
+  const cut = ask("cases.json", "HEAD");
+  assert.deepEqual([cut.status, cut.stdout], [3, ""]);
+});

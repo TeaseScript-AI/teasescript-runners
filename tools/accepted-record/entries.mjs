@@ -1,13 +1,5 @@
-// How the type inference's accepted record's entries are read, by the citation lint and by `entry-numbers.mjs`, and what
-// a merge by union (`.gitattributes`) makes of them without a conflict. In the repository's top folder,
-//
-//   node tools/accepted-record/entries.mjs
-//
-// prints what stands twice on the record's pages (`doubledEntries`): exit 1 for a finding (`check-changed --quick` runs
-// it for a changed page; the citation lint refuses the same in the whole lint).
-
-import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+// How the type inference's accepted record's entries are read, by the citation lint, by `entry-numbers.mjs` and by
+// `pointers.mjs`, and what a merge by union (`.gitattributes`) makes of them without a conflict (`doubledEntries`).
 
 import { headingText, markdownProcessor } from "../repository-checks/markdown.mjs";
 import { RECORD } from "./lines-back.mjs";
@@ -22,12 +14,11 @@ export const isRecordPage = (file) =>
 export const PARTS = ["**Rule.**", "**Reason.**", "**Source.**", "**Bounded by"];
 
 /**
- * The entries of one record page's `text`, each `{ number, line, body, parts }`: a level-3 `r4-N` heading as the
- * doc-links check's Markdown reading parses it (`headingText`); `body`, the trimmed source up to the next heading of
- * level 3 or above; `parts`, each of `PARTS` to its body lines outside code blocks. An entry has one line of each part,
- * and a union merge keeps each line in which the two sides differ.
+ * The `entries` of one record page's `text`, each `{ key, line, end }`: a level-3 `r4-N` or `section-…` heading as the
+ * doc-links check's Markdown reading parses it (`headingText`), its line and that of the next heading of level 3 or
+ * above; and `code`, the lines of the page's code blocks.
  */
-export function entryHeadings(text) {
+export function keyedEntries(text) {
   const headings = [];
   const code = new Set();
   const visit = (node) => {
@@ -38,19 +29,34 @@ export function entryHeadings(text) {
     for (const child of node.children ?? []) visit(child);
   };
   visit(markdownProcessor().parse(text));
+  const after = text.split("\n").length + 1;
+  const entries = headings
+    .map((node, index) => ({
+      key: node.depth === 3 ? headingText(node) : "",
+      line: node.position.start.line,
+      end: headings[index + 1]?.position.start.line ?? after,
+    }))
+    .filter(({ key }) => /^(?:r4-\d+|section-[\w-]+)$/u.test(key));
+  return { entries, code };
+}
+
+/**
+ * The `r4-N` entries of one record page's `text` (`keyedEntries`), each `{ number, line, body, parts }`: `body`, its
+ * trimmed source; `parts`, each of `PARTS` to its body lines outside code blocks. An entry has one line of each part,
+ * and a union merge keeps each line in which the two sides differ.
+ */
+export function entryHeadings(text) {
+  const { entries: keyed, code } = keyedEntries(text);
   const lines = text.split("\n");
   const entries = [];
-  headings.forEach((node, index) => {
-    const entry = node.depth === 3 && /^r4-(\d+)$/u.exec(headingText(node));
-    if (!entry) return;
-    const line = node.position.start.line;
-    const end = headings[index + 1]?.position.start.line ?? lines.length + 1;
+  for (const { key, line, end } of keyed) {
+    if (!key.startsWith("r4-")) continue;
     const parts = Object.fromEntries(PARTS.map((part) => [part, []]));
     for (let at = line + 1; at < end; at++)
       for (const part of PARTS)
         if (!code.has(at) && lines[at - 1].startsWith(part)) parts[part].push(at);
     entries.push({
-      number: entry[1],
+      number: key.slice("r4-".length),
       line,
       body: lines
         .slice(line, end - 1)
@@ -58,7 +64,7 @@ export function entryHeadings(text) {
         .trim(),
       parts,
     });
-  });
+  }
   return entries;
 }
 
@@ -93,14 +99,4 @@ export function doubledEntries(pages, read) {
         });
     }
   return { findings, numbers: new Set(first.keys()) };
-}
-
-if (import.meta.main) {
-  const pages = execFileSync("git", ["ls-files", "-z", "--", RECORD], { encoding: "utf8" })
-    .split("\0")
-    .filter(isRecordPage);
-  const { findings } = doubledEntries(pages, (file) => readFileSync(file, "utf8"));
-  for (const { fileName, line, message } of findings)
-    console.log(`${fileName}:${line}: ${message}`);
-  if (findings.length > 0) process.exitCode = 1;
 }

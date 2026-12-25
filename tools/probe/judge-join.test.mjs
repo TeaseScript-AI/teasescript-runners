@@ -20,6 +20,15 @@ const errors = {
 };
 const refusal = { outcome: "refused", refusal: { what: "this calculation", at: "main.tease:2:5" } };
 const threw = { outcome: "threw", error: "TypeError: x" };
+const check = {
+  field: "typeCheck",
+  path: "main.tease",
+  line: 6,
+  offset: 76,
+  end: 98,
+  type: "integer",
+  place: "'k'",
+};
 /** A record whose modes give `answer`, but those `apart` names. */
 const record = (name, answer, apart = {}) => ({
   name,
@@ -158,22 +167,13 @@ test("where both miss, a wrong plan or a throw where the base gave neither, or e
   );
 });
 
-test("where both plans miss, a check, a warning or a run's stop the head's lacks is newly wrong and named, and so is a head plan over a right refusal whose runs no answer admits; plans alike, a gain and admitted runs keep their class", () => {
+test("where both plans miss, a check, a warning or a run's stop the head's lacks is newly wrong and named, and so is a head plan over a right refusal whose runs no answer admits; plans alike, a gain, a check of another type, named as changed, and admitted runs keep their class", () => {
   const warning = {
     severity: "warning",
     code: "TSV041",
     message: "m",
     at: "main.tease:6:18",
     text: "k",
-  };
-  const check = {
-    field: "typeCheck",
-    path: "main.tease",
-    line: 6,
-    offset: 76,
-    end: 98,
-    type: "integer",
-    place: "'k'",
   };
   /** A plan's runs of the input `one` on two paths, each with these events and status. */
   const runs = (status, ...events) =>
@@ -191,9 +191,22 @@ test("where both plans miss, a check, a warning or a run's stop the head's lacks
   const guarded = { ...plan, diagnostics: [warning], checks: [check], runs: stopped };
   const bare = { ...plan, runs: said("2.5") };
   const either = (answer) => ({ anyOf: [{ refused: "any" }, { plan: true, ...answer }] });
+  const wider = { ...check, type: "integer|string" };
+  const { type: _type, ...untyped } = check;
   /** Each case's expected answer, base answer and head answer. */
   const cases = {
-    "lost check": [{ errors: "any" }, { ...plan, checks: [check] }, plan],
+    retyped: [{ errors: "any" }, { ...plan, checks: [check] }, { ...plan, checks: [wider] }],
+    untyped: [{ errors: "any" }, { ...plan, checks: [check] }, { ...plan, checks: [untyped] }],
+    "retyped elsewhere": [
+      { errors: "any" },
+      { ...plan, checks: [check] },
+      { ...plan, checks: [{ ...wider, offset: 80 }] },
+    ],
+    "two in one": [
+      { errors: "any" },
+      { ...plan, checks: [check, { ...check, type: "string" }] },
+      { ...plan, checks: [wider] },
+    ],
     "one path": [{ errors: "any" }, { ...plan, runs: stopped }, { ...plan, runs: [stopped[0]] }],
     lost: [{ errors: "any" }, guarded, bare],
     alike: [{ errors: "any" }, guarded, guarded],
@@ -208,6 +221,15 @@ test("where both plans miss, a check, a warning or a run's stop the head's lacks
       { plan: true, runs: { one: ["say: 3"] } },
       { ...plan, checks: [check], runs: said("2") },
       bare,
+    ],
+    "retyped wrong, same runs": [
+      {
+        plan: true,
+        checks: { "main.tease:6": [{ field: "typeCheck", type: "integer" }] },
+        runs: { one: ["say: 3"] },
+      },
+      { ...plan, checks: [check], runs: said("2.5") },
+      { ...plan, checks: [wider], runs: said("2.5") },
     ],
     // (the same words said, and another value stored, which the expected answer does not judge)
     "other storage": [
@@ -227,28 +249,69 @@ test("where both plans miss, a check, a warning or a run's stop the head's lacks
   const stop = "stop TSR058 at main.tease:6:18";
   const refused = "answer 1 of 2";
   const lostCheck = "check main.tease:6 typeCheck integer 'k' (76-98)";
+  const misread =
+    "checks at main.tease:6 wanted typeCheck integer; got typeCheck integer|string 'k'";
   const wanted = (text) =>
     `[one (release live)] wanted say: 3; got say: ${text}; [one (release fork)] wanted say: 3; got say: ${text}`;
   assert.deepEqual(joined.lines.slice(0, names.length), [
-    `"lost check" [${ALL}]: plan->plan, newly wrong (both: ${planned}; lost: check main.tease:6 typeCheck integer 'k' (76-98))`,
+    `"retyped" [${ALL}]: plan->plan, missed at both (both: ${planned}; changed: check main.tease:6 typeCheck integer → integer|string 'k' (76-98))`,
+    `"untyped" [${ALL}]: plan->plan, newly wrong (both: ${planned}; lost: check main.tease:6 typeCheck integer 'k' (76-98))`,
+    `"retyped elsewhere" [${ALL}]: plan->plan, newly wrong (both: ${planned}; lost: check main.tease:6 typeCheck integer 'k' (76-98))`,
+    `"two in one" [${ALL}]: plan->plan, newly wrong (both: ${planned}; lost: check main.tease:6 typeCheck string 'k' (76-98); changed: check main.tease:6 typeCheck integer → integer|string 'k' (76-98))`,
     `"one path" [${ALL}]: plan->plan, newly wrong (both: ${planned}; lost: run one (release fork))`,
     `"lost" [${ALL}]: plan->plan, newly wrong (base: ${warned}; head: ${planned}; lost: check main.tease:6 typeCheck integer 'k' (76-98), warning TSV041 at main.tease:6:18, run one: ${stop})`,
     `"alike" [${ALL}]: plan->plan, missed at both (both: ${warned})`,
     `"gained" [${ALL}]: plan->plan, missed at both (base: ${planned}; head: ${warned})`,
     `"same runs" [${ALL}]: plan->plan, missed at both (both: ${wanted("2.5")}; lost: ${lostCheck})`,
     `"other runs" [${ALL}]: plan->plan, newly wrong (base: ${wanted("2")}; head: ${wanted("2.5")}; lost: ${lostCheck})`,
+    `"retyped wrong, same runs" [${ALL}]: plan->plan, newly wrong (base: ${wanted("2.5")}; head: ${misread}; ${wanted("2.5")}; changed: check main.tease:6 typeCheck integer → integer|string 'k' (76-98); new: ${misread})`,
     `"other storage" [${ALL}]: plan->plan, newly wrong (both: ${wanted("2.5")}; lost: ${lostCheck})`,
     `"ran wrong" [${ALL}]: refused->plan, newly wrong (base: ${refused}; head: wanted one of 2 answers: (1) wanted refused by any sentence, got plan; (2) [one (release live)] wanted say: 3; got say: 2.5; [one (release fork)] wanted say: 3; got say: 2.5)`,
     `"ran admitted" [${ALL}]: refused->plan, newly missed (base: ${refused}; head: wanted one of 2 answers: (1) wanted refused by any sentence, got plan; (2) wanted warnings TSW019, got none)`,
   ]);
   assert.equal(
     joined.lines.at(-1),
-    "40 case-modes: 0 right at both, 12 missed at both, 4 newly missed, 24 newly wrong, 0 newly right; 0 not judged at both; 0 expected cases without a record",
+    "56 case-modes: 0 right at both, 16 missed at both, 4 newly missed, 36 newly wrong, 0 newly right; 0 not judged at both; 0 expected cases without a record",
   );
   const byCase = judgeJoined(JSON.stringify(want), side(1), side(2), true).lines;
   assert.ok(
     byCase.includes(`"same runs": missed -> missed, missed at both 4; lost at head: ${lostCheck}`),
   );
+  assert.equal(
+    byCase[names.indexOf("retyped")],
+    `"retyped": missed -> missed, missed at both 4; changed: check main.tease:6 typeCheck integer → integer|string 'k' (76-98)`,
+  );
+});
+
+test("where both plans miss the checks an answer names on a line, a check whose type was right at the base alone is newly wrong, also where another check there still fits its entry or it fits another's; one wrong at both keeps missed at both", () => {
+  const other = { ...check, offset: 90, place: "'m'" };
+  const wrong = { ...check, offset: 95, place: "'z'", type: "boolean" };
+  const typed = (each, type) => ({ ...each, type });
+  const named = (...types) => ({
+    plan: true,
+    checks: { "main.tease:6": types.map((type) => ({ field: "typeCheck", type })) },
+  });
+  /** Each case's expected answer, base checks and head checks. */
+  const cases = {
+    "fits none": [named("integer"), [check, other, wrong], [typed(check, "string"), other, wrong]],
+    "fits another": [
+      named("integer", "string"),
+      [check, typed(other, "string"), wrong],
+      [typed(check, "string"), typed(other, "string"), wrong],
+    ],
+    "wrong at both": [named("integer"), [other, wrong], [other, typed(wrong, "string")]],
+  };
+  const names = Object.keys(cases);
+  const want = Object.fromEntries(names.map((name) => [name, cases[name][0]]));
+  const side = (at) =>
+    output(...names.map((name) => record(name, { ...plan, checks: cases[name][at] })));
+  const { lines } = judgeJoined(JSON.stringify(want), side(1), side(2), true);
+  const broken = "check main.tease:6 typeCheck integer → string 'k' (76-98)";
+  assert.deepEqual(lines.slice(0, names.length), [
+    `"fits none": missed -> missed, newly wrong 4; changed: ${broken}; new at head: ${broken}`,
+    `"fits another": missed -> missed, newly wrong 4; changed: ${broken}; new at head: ${broken}`,
+    `"wrong at both": missed -> missed, missed at both 4; changed: check main.tease:6 typeCheck boolean → string 'z' (95-98)`,
+  ]);
 });
 
 test("where both miss over a base plan, a run the base passes and the head fails, by a plan or by none, or a warning only the head's plan gives, at a place or by code, is newly wrong and named, whatever else the base misses; a run failing at both, or an input the base did not play, keeps missed at both", () => {

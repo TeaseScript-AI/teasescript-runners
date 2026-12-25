@@ -3,6 +3,9 @@
 Part of [the type inference's accepted record](README.md): budget stops, what a stop forgets or keeps, settled and
 unsettled stops, the finishing read, marks after a stop and lost checks.
 
+Since [r4-459](#r4-459) a limit refuses the script and a stopped analysis publishes nothing: on this page, what an older
+entry says of a stopped analysis no longer holds, and what it says of a completed one stands.
+
 ## Revisions
 
 ### r4-106
@@ -24,6 +27,9 @@ and caused TSR058.
 **Bounded by:** the lead's ruling 8168 (2026-10-28) refines unstopped C10: join the non-null members' families, with
 `null` contributing none; one non-null family supplies that requirement, two supply none and leave the receiving-union
 rule to decide, a proved-only-null value supplies none, and unknown kinds without a written type keep the runtime check.
+
+**Changed by [r4-469](contract.md#r4-469)** for the requirement of a fallback after a producer whose whole contract is
+fixed: it is the written type, compared by type, and not the members' family.
 
 ### r4-113
 
@@ -51,11 +57,18 @@ unused index in the fresh finishing pass.
 
 **Source.** The lead's rulings after Codex's final check and the S10 rebase of PR #1063, 2026-10-28.
 
-**Superseded by:** [r4.125](#r4-125) and [r4.126](#r4-126) replace the separate descent of written-store parts with C1.
+**Changed by [r4-125](#r4-125)** for the separate descent of written-store parts: the fresh pass has none, and checks
+them with admission's own C1.
+
+**Changed by [r4-126](#r4-126)** for the separate descent of written-store parts at a stop: admission's own C1 checks
+them.
 
 ### r4-125
 
 **The fresh pass checks written stores through admission's own C1.**
+
+**Changes [r4-117](#r4-117)** for the separate descent of written-store parts: the fresh pass has none, and checks them
+with admission's own C1.
 
 **Rule.** For each store into a written place, the fresh pass runs admission's own written-store C1 and has no separate
 descent through the literal's parts.
@@ -70,6 +83,8 @@ literal produced two TSV041 records where admission produced TSV041 and TSV044.
 ### r4-126
 
 **A boundary's expected domain uses the ordered finishing read.**
+
+**Changes [r4-117](#r4-117)** for the separate descent of written-store parts at a stop: admission's own C1 checks them.
 
 **Rule.** A boundary's `against` is a read: take the finishing read's sources in order, using a finished operation
 contract as a domain for a fixed need, without new solving. Keep the store mark only where every source leaves the read
@@ -247,10 +262,14 @@ rule; one shared proof/descriptor builder avoids a second computation and duplic
 
 **Source.** The lead's reading of Sol's #1526 production-structure design and merged phase-A PR #1593, 2026-11-02.
 
-**Bounded by:** [r4.312](#r4-312) replaces stopped-key retries through forget/restart with a fresh completion pass
-without frozen keys. PR #1652 (2026-11-04) turns `SliceDepth` into the existing slice exit and removes the unsound cycle
+**Bounded by:** PR #1652 (2026-11-04) turns `SliceDepth` into the existing slice exit and removes the unsound cycle
 certificate, leaving admitted-level inclusion to be proved. Publication after a stop follows the [resource-limit
 contract](../../RESOURCE-LIMITS.md#coarse-type-core-bounds).
+
+**Changed by [r4-488](#r4-488)** for the completion: none runs.
+
+**Changed by [r4-312](#r4-312)** for stopped keys, retried through forget and restart: a fresh completion pass without
+frozen keys took their place, until [r4-488](#r4-488) ended it.
 
 ### r4-303
 
@@ -272,6 +291,9 @@ supporting further invalidation.
 
 **Completion has one fresh admission pass over settled inputs, charged to the total.**
 
+**Changes [r4-278](#r4-278)** for stopped keys, retried through forget and restart: a fresh completion pass without
+frozen keys took their place, until [r4-488](#r4-488) ended it.
+
 **Rule.** Replace [r4.278](#r4-278)'s forget/restart retries: after capture, construct one fresh `Admission` from the
 settled pass's rejections and store targets without its frozen keys; decide a proof-read key where a level first reads
 it from the remaining total, recording `budget.closure.decisions`. Leave the settled pass unchanged and publish
@@ -289,6 +311,8 @@ listing work removes the destination-by-listing product that remained despite a 
 **Bounded by:** the deep-wrapper family owes quadratic real holder-paths with path-sized reads; copied-key listing reuse
 remains a separate #1615-class repair. Publication after a stop follows the [resource-limit
 contract](../../RESOURCE-LIMITS.md#coarse-type-core-bounds).
+
+**Changed by [r4-488](#r4-488)** as a whole: no completion pass runs.
 
 ### r4-332
 
@@ -325,6 +349,8 @@ reuses the existing derivation rather than checking again.
 
 **Source.** Merged PR #1690 for #1682 and the lead's projection-clause invariant, 2026-11-04.
 
+**Changed by [r4-488](#r4-488)** as a whole: no completion pass runs.
+
 ### r4-387
 
 **Stop-loss repairs share one per-pass obligation registry on solver provenance.**
@@ -343,6 +369,8 @@ explicit proofs.
 
 **Bounded by:** [r4.389](#r4-389) specifies qualified capture reuse and dependency-complete proof retention through the
 same registry.
+
+**Changed by [r4-488](#r4-488)** for the completion: none runs.
 
 ### r4-389
 
@@ -366,9 +394,26 @@ value reach the next effect where the natural compile fails TSR058.
 
 **Source.** The lead's #1645/#1648 rulings after Sol's decision preparation, 2026-11-05.
 
+**Changed by [r4-488](#r4-488)** for the completion: none runs.
+
 ### r4-459
 
 **A limit refuses the analysis; nothing of it is published.**
+
+**Changes [r4-165](oracles.md#r4-165)** as a whole: a stop publishes nothing, so the finishing read is removed, and
+`check-question-sources` with it (#2801).
+
+**Changes [r4-23](sharing.md#r4-23)** for the budget: its unit is the whole analysis, and passing the work limit refuses
+the script.
+
+**Changes [r4-299](oracles.md#r4-299)** for a stopped analysis: it publishes nothing, so no combined stop is left to
+compare.
+
+**Changes [r4-322](oracles.md#r4-322)** for a stopped analysis: it publishes nothing, so no difference after a stop is
+left to allow.
+
+**Changes [r4-363](oracles.md#r4-363)** for a stopped analysis: it publishes nothing, so no difference after a stop is
+left to allow.
 
 **Rule.** An analysis past a limit of the compiler, its work limit, its statement nesting or its read depth, is refused:
 it throws `TypeAnalysisRefused`, which the compiler reports as one `TSC012` error and no plan; no answer, diagnostic,
@@ -396,6 +441,18 @@ analysis publishes, keeps, finishes, forgets or restarts; their rules for a comp
 ### r4-488
 
 **No receiving completion runs.**
+
+**Changes [r4-312](#r4-312)** as a whole: no completion pass runs.
+
+**Changes [r4-339](#r4-339)** as a whole: no completion pass runs.
+
+**Changes [r4-278](#r4-278)** for the completion: none runs.
+
+**Changes [r4-387](#r4-387)** for the completion: none runs.
+
+**Changes [r4-389](#r4-389)** for the completion: none runs.
+
+**Changes [r4-483](contract.md#r4-483)** for the completion: none runs, so none loses the roots' obligations.
 
 **Rule.** The type core makes no completion pass and keeps no receiving closure: no obligation is completed after a
 stop, no completion decision revalidates store targets or an ownership table, and the answers carry no completed

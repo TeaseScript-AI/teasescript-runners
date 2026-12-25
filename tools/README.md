@@ -27,7 +27,7 @@ tests are left out; `pnpm run check:tools-readme` keeps the list complete. Agent
 
 - `player-texts.mjs`: [Playroom texts and changes for UI review](player-texts/README.md).
 - `review-list.mjs`: a review brief's lists (comments, tests, new exports).
-- `accepted-record/`: its entries' numbers (`entry-numbers.mjs`) and union merges.
+- `accepted-record/`: its entries' numbers, pointers and index, and union merges.
 - `same-code.mjs`: whether a change or rebase keeps the running code; also two trees (`--trees`), a landing
   replay (`--baseline`).
 - `brief/`: start briefs from fields (`render.mjs`); its hook `gate.mjs` is off.
@@ -50,7 +50,7 @@ tests are left out; `pnpm run check:tools-readme` keeps the list complete. Agent
 - `protected-names.mjs`: the names no case may declare.
 - `refusal-count.mjs`: the route's refusals and warnings over packages, by kind.
 - `form-count.mjs`: a syntax form's packages and held entries.
-- `moment-table/`: compares two commits' moment tables.
+- `moment-table/`: moment tables, compared or asked.
 - `armed-test.mjs`: values that slip past the type checker.
 - `analysis-sites.mjs`: errors by site; answer fields apart.
 - `screen-census.mjs`: each function-place refusal's holder and reasons.

@@ -293,8 +293,9 @@ export const SOURCE_READER_TESTS = {
     reads: ["src/type-inference/"],
   },
   "type-core/type-core-exceptions-list.test.ts": {
-    what: "the type checker's exceptions list and the declarations of each file it names",
-    reads: ["src/type-inference/"],
+    what: "the type checker's exceptions list, the declarations of each file it names and the accepted record's entries",
+    reads: ["src/type-inference/", "tools/accepted-record/"],
+    documents: ["docs/specifications/type-inference-accepted-record/"],
   },
   "type-core/type-inference-graph.test.ts": {
     what: "every .tease project and file under examples/ and tests/fixtures/, collected",

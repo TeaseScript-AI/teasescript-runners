@@ -1494,7 +1494,7 @@ async function quickPlan({ mergeBase, touched, changed, texts, named: onlyThese 
     [
       "accepted record",
       touches((path) => path.startsWith(ACCEPTED_RECORD))
-        ? node("tools/accepted-record/entries.mjs")
+        ? node("tools/accepted-record/pointers.mjs")
         : "no page of the accepted record changed",
     ],
     [

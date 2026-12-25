@@ -234,6 +234,10 @@ commits need the tool's listing reporter (#6812): for a branch from before it, g
 SHA`, SHA a main commit that has it.
 What each row of the screen's `DISPOSITIONS` walks, refuses and calls prints with `node tools/slice-conditions.mjs
 --rows [--row KIND]…`.
+What the walk's table of moments (`src/type-inference/core/moments/`) answers at a path in scripts of your own, on one or
+several commits, patches or copies of that folder side by side, and whether a run agrees: `node
+tools/moment-table/ask.mjs --cases FILE --version base=SHA --version head=SHA+PATCH`, not a script of your own (its
+header gives the cases' form and what fails). `run.mjs` beside it compares two commits' whole tables.
 
 ## Fixes and families
 

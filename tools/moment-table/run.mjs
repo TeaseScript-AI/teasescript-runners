@@ -42,6 +42,8 @@
 // Every script's row, with up to 50 of its answers of each kind, is a line of a job's `out/rows.jsonl`, under
 // `~/jobs/results/O/moment-table-<head>/<job>/`.
 //
+// What the tables answer at places that you name, in scripts of your own, and whether a run agrees: `ask.mjs`.
+//
 // Exit 0 where every table is the same, none is wrong at a limit, nothing throws and the audit finds nothing, other steps
 // or not; 1 where something of that is not so; 2 on a usage error or a refused submit; 3 where a job did not end, or not
 // well.
@@ -62,10 +64,27 @@ const USAGE =
 const WAIT = "55m";
 const TOOLS = fileURLToPath(new URL("..", import.meta.url));
 
-class Usage extends Error {}
-const refuse = (message) => {
+export class Usage extends Error {}
+export const refuse = (message) => {
   throw new Usage(message);
 };
+
+/** The whole SHA of the commit `name`. */
+export function commitOf(name) {
+  const asked = ["rev-parse", "--verify", "--quiet", "--end-of-options", `${name}^{commit}`];
+  const { status, stdout } = spawnSync("git", asked, { encoding: "utf8" });
+  return status === 0 ? stdout.trim() : refuse(`${name} is no commit here`);
+}
+
+/** The header of the tool `file`, but for the lines a tool reads. */
+export function headerOf(file) {
+  const lines = readFileSync(file, "utf8").split("\n").slice(2);
+  const header = lines.slice(
+    0,
+    lines.findIndex((line) => !line.startsWith("//")),
+  );
+  return `${header.map((line) => line.slice(3)).join("\n")}\n`;
+}
 
 /** The scripts of a cases file, or of each in a folder, as `compare.mjs` takes them. */
 function scriptsAt(path) {
@@ -89,13 +108,7 @@ function scriptsAt(path) {
 
 /** Queues the shards; their ids. */
 function queued({ owner, base, head, patch, scripts, packages, shards }) {
-  const commit = (sha) => {
-    const { status, stdout } = spawnSync("git", ["rev-parse", "--verify", `${sha}^{commit}`], {
-      encoding: "utf8",
-    });
-    return status === 0 ? stdout.trim() : refuse(`${sha} is no commit here`);
-  };
-  const ends = { base: commit(base), head: commit(head) };
+  const ends = { base: commitOf(base), head: commitOf(head) };
   const { trees, headTree } = treesOf(
     { ...ends, "head-patch": patch === undefined ? undefined : resolve(patch) },
     "a comparison of the walk's table",
@@ -191,15 +204,7 @@ function main(args) {
     refuse(error.message);
   }
   if (options.help) {
-    // (this file's header, but for the lines a tool reads)
-    const lines = readFileSync(import.meta.filename, "utf8")
-      .split("\n")
-      .slice(2);
-    const header = lines.slice(
-      0,
-      lines.findIndex((line) => !line.startsWith("//")),
-    );
-    process.stdout.write(`${header.map((line) => line.slice(3)).join("\n")}\n`);
+    process.stdout.write(headerOf(import.meta.filename));
     return 0;
   }
   const { owner, base, head, jobs, shards } = options;

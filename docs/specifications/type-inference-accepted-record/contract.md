@@ -82,6 +82,12 @@ a copy of a tested outside value lands in, so a later store of outside data into
 undecided is a known deviation (#4611). The language text holds for both, and this entry is authority for neither
 outcome.
 
+**Changed by [r4-403](#r4-403)** for the narrowing a read takes: it is the nearest one at the read's own node, and a
+definition after that narrowing's entry that reaches the read answers it instead.
+
+**Changed by [r4-462](#r4-462)** for a store of a value a type test proved: on the paths r4-462 names, the receiving
+place takes the proved kind.
+
 ## Rules of the port's designs
 
 ### section-diagnostic-sites
@@ -183,8 +189,11 @@ parent/deeper cache defect exposed by the first prototype.
 **Bounded by:** Merged PR #1549 (2026-11-02) applies one predicate to every prefix entry, requiring at least two whole
 closed objects and excluding projections, copied keys, elements, cells, guards and ingress, with nonmarking holders and
 level membership when sharing. It answers one-step properties through a per-pass property index, choosing the earliest
-literal writer for F11 `missing` and the first-stored alike group when sharing; it originally built only after property
-reads spent more than the prefix's size. [r4.450](#r4-450) extends deeper reads and changes that pay rule.
+literal writer for F11 `missing` and the first-stored alike group when sharing; it was first built only after property
+reads had spent more than the prefix's size.
+
+**Changed by [r4-450](#r4-450)** for its property index: it answers deeper reads too, and is built once the folds its
+reads would save reach its construction cost.
 
 ### r4-277
 
@@ -207,9 +216,15 @@ publication sites read both. A mark carried from the producer can.
 
 **Source.** The lead's ruling on PR #1558's design for #1398, after Codex round 5, 2026-11-02.
 
+**Changed by [r4-300](#r4-300)** for `null`, `unknown` and `empty`: a spelling need not cover them, and in the table
+order `unknown` and `empty` stand last.
+
 ### r4-300
 
 **Canonical kind order exempts null, unknown and empty from spelling coverage.**
+
+**Changes [r4-277](#r4-277)** for `null`, `unknown` and `empty`: a spelling need not cover them, and in the table order
+`unknown` and `empty` stand last.
 
 **Rule.** This extends [r4.277](#r4-277): use the written spelling where exactly one spelling covers every kind except
 `null`, `unknown` and `empty`; otherwise use the value-kinds table order, then `unknown`, then `empty`. Written-type
@@ -240,7 +255,7 @@ writer or the asking decision's stop.
 
 **Source.** The lead's rulings on Sol's design for #1747, 2026-11-05.
 
-**Changed by [r4-562](#r4-562)**: the objects query this entry named is gone, and the fold needs none of its own.
+**Changed by [r4-562](#r4-562)** for the objects query: it is gone, and the fold needs none of its own.
 
 ### r4-396
 
@@ -267,6 +282,9 @@ exhausting setup.
 
 **Read the nearest narrowing at the read node and retain ingress provenance.**
 
+**Changes [section-3-2-guarded](#section-3-2-guarded)** for the narrowing a read takes: it is the nearest one at the
+read's own node, and a definition after that narrowing's entry that reaches the read answers it instead.
+
 **Rule.** This changes [section-3-2-guarded](#section-3-2-guarded): each read takes its nearest narrowing G at its own
 node, and a definition after G's entry that reaches the read answers it. A consumer's descendant demand takes the G of
 its whole path through one charged walk to the nearest narrowing, for consumers only, leaving alias-class answers
@@ -278,6 +296,9 @@ a stopped ingress read keeps its provenance.
 earlier narrowing.
 
 **Source.** The lead's ruling (a), applied by merged PR #1770, 2026-11-05.
+
+**Changed by [r4-462](#r4-462)** for contract and admission queries: they read the nearest narrowing's proof of a stored
+value too.
 
 ### r4-444
 
@@ -308,9 +329,30 @@ error.
 **Source.** Merged PR #1937, including the lead's F2 rulings and the final three-outcome `#infeasible`
 repair, 2026-11-07; the program default's fence from merged PR #2270 (#1938 cut A).
 
+**Changed by [r4-451](#r4-451)** for a `null` that reaches a use through an entry (a loop's head, a label, a file's
+start, a block body's start): the use gets the required check there too.
+
+**Changed by [r4-460](#r4-460)** for a `null` that a written type lets in: where no route is found, the written type
+certifies it at an external store or a parameter's entry, for a use on a straight run from there.
+
+**Changed by [r4-461](#r4-461)** for code no run reaches: a variable's own store of `null`, or of a host value its
+written type certifies, routes that `null` to a use after it on a straight run.
+
+**Changed by [r4-473](#r4-473)** for a `while` that a `break` leaves: it closes a direct name's routes where every live
+way out proves the name not `null`.
+
+**Changed by [r4-496](#r4-496)** for the certificate by "any default, lookup, parse": a literal `default: null` beside
+no known kind certifies nothing.
+
+**Changed by [r4-558](#r4-558)** for an operand at a position the route plans past with `TSV078`: it gets the same
+decision where a possible `null` alone keeps it out.
+
 ### r4-450
 
 **Read closed-object property descendants from holders and pay for indexing by saved folds.**
+
+**Changes [r4-249](#r4-249)** for its property index: it answers deeper reads too, and is built once the folds its reads
+would save reach its construction cost.
 
 **Rule.** `propertyItems` accepts a rest starting with a property unless any step is `SELECTED_VALUE` or
 `SELECTED_TEXT`; selection paths read every entry separately. Otherwise fold only that property's holders at any depth;
@@ -332,6 +374,9 @@ makes excluding a landed copy fail closed.
 ### r4-451
 
 **A `null` that reaches a use through an entry is the use's required check.**
+
+**Changes [r4-444](#r4-444)** for a `null` that reaches a use through an entry (a loop's head, a label, a file's start,
+a block body's start): the use gets the required check there too.
 
 **Rule.** This bounds [r4-444](#r4-444): beside its forward route, AD-1 promotes a `null` item reaching a use through an
 entry. An entry reads a route as the forward rule does, a route of the program's
@@ -368,6 +413,9 @@ closing a segment on any held name keeps every give-up a warning, never a false 
 in an unrelated test on the segment or the value arrives through a copy: the warning there is a known deviation
 (#3854). The language text holds.
 
+**Changed by [r4-460](#r4-460)** for a `null` that a written type lets in: the store that certifies it is a forward
+route's candidate, never a seed of an entry.
+
 ### r4-452
 
 **Read a call of an identity function as its argument in parentheses.**
@@ -377,12 +425,8 @@ is exactly `return` of that parameter. The analysis reads a call as `(argument)`
 callee is a plain name that the project declares as exactly one function, that function is an identity function visible
 from the call's file (global, or the file's own), no parameter or variable of the enclosing function has the name, and
 the call has one positional argument. A call that stands in a place slot (a store's receiver chain, the receiver of a
-method that changes it, read through any parentheses on the way) stays a call: its result is a copy. The candidate route
-declines, as "a test of an identity call's result", a source with a test of such a call's result as the view reads it,
-wherever it stands: a type test (`is`, `is not`), a comparison the view reads as one with `null`, or a `switch` with a
-case, whose tested part holds such a call at any depth outside the arguments of a call it leaves a call and a `load`'s
-key and default, whose result is a copy; or a condition or a logical operand that the view reads through such a call as
-a test, a logical or a boolean literal. The analysis reads a view of the syntax built before the collector; the front
+method that changes it, read through any parentheses on the way) stays a call: its result is a copy. The analysis reads
+a view of the syntax built before the collector; the front
 end and the plan read the source, and each syntax node that crosses between them is translated. A call read as its
 argument is no function result: a guarded argument's mark ([section-3-2-guarded](#section-3-2-guarded)) travels as
 through parentheses. A narrowing holds across such a call as across `(argument)`. Rule 1.2's widening of the parameter
@@ -399,6 +443,12 @@ of the call's result, the coordinator's ruling that #4001 built, 2026-11-23.
 
 **Bounded by:** V30 §11 widens a parameter by every call of its function, which the view does not model: a known
 deviation (#3856). The language text holds.
+
+**Changed by [r4-519](#r4-519)** for a method call whose callee stands in parentheses: the view reads it as the direct
+method call.
+
+**Changed by [r4-520](#r4-520)** for a test of an identity call's result: the route takes it, and reads the test from
+the source, where a call proves nothing.
 
 ### r4-455
 
@@ -483,6 +533,12 @@ the route's error there is declined).
 
 **A written type that holds `null` certifies its `null` at an external store and at a parameter's entry.**
 
+**Changes [r4-444](#r4-444)** for a `null` that a written type lets in: where no route is found, the written type
+certifies it at an external store or a parameter's entry, for a use on a straight run from there.
+
+**Changes [r4-451](#r4-451)** for a `null` that a written type lets in: the store that certifies it is a forward route's
+candidate, never a seed of an entry.
+
 **Rule.** This bounds [r4-444](#r4-444) and [r4-451](#r4-451). Where the route query finds no route to a use of a stable
 path's `null`, it asks again with a written type's certificate of `null` at a whole store of a variable or a parameter
 whose written type holds `null`, in one of two modes. The host mode: the stored value is a host global's read, or a read
@@ -518,9 +574,18 @@ types.
 function's body, not only on the straight run from its binding, since the body holds no check for the compiler to
 lose: the warning inside a branch or a loop is a known deviation (#3855). The language text holds.
 
+**Changed by [r4-461](#r4-461)** for code no run reaches: the straight run starts at the variable's nearest definition
+before the use.
+
 ### r4-461
 
 **In code no run reaches, a variable's own store of `null` before its use routes that `null`.**
+
+**Changes [r4-444](#r4-444)** for code no run reaches: a variable's own store of `null`, or of a host value its written
+type certifies, routes that `null` to a use after it on a straight run.
+
+**Changes [r4-460](#r4-460)** for code no run reaches: the straight run starts at the variable's nearest definition
+before the use.
 
 **Rule.** This bounds [r4-444](#r4-444) and [r4-460](#r4-460) in code no run reaches. A use there of a variable's `null`
 has a route from the variable's nearest definition before it on a straight run in that code, where that definition is a
@@ -548,6 +613,12 @@ in between, so the reasoning of r4-460's straight run holds without a fact from 
 ### r4-462
 
 **A stored value can contribute the kind a test establishes of the value at its evaluation site.**
+
+**Changes [section-3-2-guarded](#section-3-2-guarded)** for a store of a value a type test proved: on the paths r4-462
+names, the receiving place takes the proved kind.
+
+**Changes [r4-403](#r4-403)** for contract and admission queries: they read the nearest narrowing's proof of a stored
+value too.
 
 **Rule.** This revises [section-3-2-guarded](#section-3-2-guarded) and extends [r4-403](#r4-403) to contract and
 admission queries. The candidate carries the proof through the ordinary property copy, literal and loop paths described
@@ -651,6 +722,9 @@ decisions 64697 and 64723 (2026-12-02).
 
 **Changed by [r4-520](#r4-520)** for a test of an identity call's result: the route no longer declines it.
 
+**Changed by [r4-465](solver-and-work.md#r4-465)** for a guard whose proof cannot be kept: inside a cycle it stands only
+where the open solve keeps the store's proof.
+
 ### r4-463
 
 **A call of a method whose result is fixed gives one value of its kind, whatever its receiver, a reference included.**
@@ -668,6 +742,10 @@ where the same use of a constant-kind call errs.
 
 **Source.** #3963 (the date and time methods, design round 1's option C, coordinator 2026-11-23) and #3968 (text's
 and the collections' methods; the coordinator's ruling of 2026-11-23: a new entry that names F19a, its row unedited).
+
+**Changed by [r4-577](#r4-577)** for an access through a receiver that holds handles alone, in a script without a type
+test: a member that its one kind of handle does not have, a store into a property that kind only lets a script read, and
+an index are errors and no longer opaque.
 
 ### r4-466
 
@@ -850,6 +928,13 @@ place", and "Reading it gives the text as written, with its markup and after `${
 
 **Source.** #3104 (plan rounds 1 and 2; the coordinator's acceptance of 2026-11-27).
 
+**Changed by [r4-524](admission.md#r4-524)** for stores: a value not shown to be text is judged as a store into a
+written `string` place.
+
+**Changed by [r4-577](#r4-577)** for an access through a receiver that holds handles alone, in a script without a type
+test: a member that its one kind of handle does not have, a store into a property that kind only lets a script read, and
+an index are errors and no longer opaque.
+
 ### r4-468
 
 **A removal's holder takes its receiver's written element type.**
@@ -871,6 +956,9 @@ way out of a collection beside a selection and a loop, and gives what it removes
 ### r4-469
 
 **A closed producer's written type is its fallback's requirement.**
+
+**Changes [r4-106](stops-and-finishing.md#r4-106)** for the requirement of a fallback after a producer whose whole
+contract is fixed: it is the written type, compared by type, and not the members' family.
 
 **Rule.** This bounds C10 and the lead's refinement of it (ruling 8168, the bound of
 [r4-106](stops-and-finishing.md#r4-106)).
@@ -897,8 +985,8 @@ coordinator's acceptance of plan 5, 2026-11-28). A proof-dependent fallback (a p
 a type carried from a capture) is #4667's; a test of a receiver's element type below the receiver is #4660's; testless
 written copies, deeper declarations and a closed producer beside an unrelated condition stay on #4646.
 
-**Superseded by [r4-484](#r4-484)** for an `otherwise`'s left and a list or dict `get`'s receiver element, whatever their
-producer and the program around them.
+**Changed by [r4-484](#r4-484)** for an `otherwise`'s left and a list or dict `get`'s receiver element: the written type
+decides, whatever their producer and the program around them.
 
 ### r4-471
 
@@ -932,10 +1020,19 @@ That result's compile error waits under #4615 (#4321 ruling 49609).
 set that a non-empty literal starts is #3706's. A receiver of no known kind, and the forms held by other sentences, are
 #4142's (its comment 49737).
 
+**Changed by [r4-474](#r4-474)** for rule 3's receiver roots: every root but a name is answered only with its own
+compile error, not the literals and calls alone.
+
+**Changed by [r4-493](#r4-493)** for the add gates: their refusal becomes a plan where the add can carry its receiver's
+complete element check.
+
 ### r4-473
 
 **A `while` whose body's entry narrows a direct name, and which a `break` leaves, closes the name's routes where every
 live way out proves it not `null`.**
+
+**Changes [r4-444](#r4-444)** for a `while` that a `break` leaves: it closes a direct name's routes where every live way
+out proves the name not `null`.
 
 **Rule.** Beside [r4-444](#r4-444)'s passed `while`, the route rule's test layer for `null` at a direct name considers
 each `while` whose body's entry has an indexed narrowing of that name, in a function, file or block where the name has a
@@ -969,16 +1066,17 @@ other forms stay #4236's.
 ### r4-474
 
 **An add on a value no name holds is screened at every root but a name and published only with its own compile error,
-and a receiver of no known kind loses its change.** It changes [r4-471](#r4-471)'s third rule.
+and a receiver of no known kind loses its change.**
+
+**Changes [r4-471](#r4-471)** for rule 3's receiver roots: every root but a name is answered only with its own compile
+error, not the literals and calls alone.
 
 **Rule.**
 
 1. An `add` or `addAll` with one positional argument whose receiver root, through parentheses, element reads and
    property reads, is any expression but a name (`temporaryAdd`, a table over every expression kind) is answered only
    with its own compile error, TSV067 at its receiver or the method's member error at the call, as
-   [r4-471](#r4-471) answers the literal roots. A root the screen refuses by its own row stays refused there, among
-   them a call of a method that copies its receiver's elements (`sliceMethod`'s refusal of `methodCategory`'s `copy`,
-   as `take`).
+   [r4-471](#r4-471) answers the literal roots. A root the screen refuses by its own row stays refused there.
 2. The receiver itself takes no change where its kinds hold an unknown, outside data included (`changedCopies`): only
    a list's or a set's contract has an add's method, so TSV067. A link above the receiver keeps the rule that outside
    data or the program's own unknown may take the change.
@@ -991,10 +1089,13 @@ receiver is a list or a set whose change is lost; where it cannot run, the value
 checker publishes a plan, an add to a host list or an add to a host set loses its change; a receiver without the
 method stops with TSR016.
 
-**Source.** #4142 (the coordinator's task ruling 55589 and plan decision 57549, 2026-12-01). A copying method's call
-as the root (`xs.take(1).add(3)`), a division of outside data, nested copies, outside data below outside data, and the
-forms ruling 55589 left out stay refused under #5048. An argument's own error that today's checker gives beside TSV067
-and the route does not (`[1].addAll(5)`) is a note there too (#5055 ruling 57715).
+**Source.** #4142 (the coordinator's task ruling 55589 and plan decision 57549, 2026-12-01). A division of outside data,
+nested copies, outside data below outside data, and the forms ruling 55589 left out stay refused under #5048. An
+argument's own error that today's checker gives beside TSV067 and the route does not (`[1].addAll(5)`) is a note there
+too (#5055 ruling 57715).
+
+**Changed by [r4-492](#r4-492)** for rule 1: a copying method's call is no longer refused at the screen, as a root of an
+add or anywhere.
 
 ### r4-475
 
@@ -1063,7 +1164,6 @@ runtime's.
 
 ### r4-483
 
-
 **A local object literal's own field named like a built-in member is its property.**
 
 **Rule.** This changes F11's dispatch by receiver. A projection whose step the base dispatch takes as a selection
@@ -1085,8 +1185,8 @@ any other operation (a conversion's text, a method's count) stored at such a pla
 (#5346): the guard does not prove where a store lands, so a cyclic source cannot be certified. Each pass confirms each
 root binding: admission there
 holds, without `null`, one or more kinds, all `object` (#1275's rule for stores); where it does not, the request takes
-the base dispatch, and the completion loses the roots' obligations. An internal step's name (`element`, `entry`,
-`index`, `iteration`) is a property already (`propertyStep`). The guard's work is
+the base dispatch. An internal step's name (`element`, `entry`, `index`, `iteration`) is a property already
+(`propertyStep`). The guard's work is
 counted apart, so a request it certifies no table for is the base dispatch's on its allowance; where a pass does not
 confirm the table, the base dispatch has its own allowance, the attempt counted apart (`ownershipAttempt`), and a work
 refusal under a table refuses the script (#7643). On the
@@ -1105,9 +1205,18 @@ projection or a copied result needs the contract's paths and copies to carry the
 **Source.** #2009's ruling 8801 (2026-11-10); #3979's design report 65627 and the coordinator's decision 65633,
 2026-12-02; design round 2's report 66945 and decision 66961, 2026-12-03; #5340's rulings 67489 and 68020, 2026-12-03.
 
+**Changed by [r4-518](#r4-518)** for a form's answer: an `askForm` whose `fields:` is an object written in place is an
+object source, as an object literal is.
+
+**Changed by [r4-488](stops-and-finishing.md#r4-488)** for the completion: none runs, so none loses the roots'
+obligations.
+
 ### r4-484
 
 **A fallback after a value with a written type takes that type, compared by type, whatever the value holds.**
+
+**Changes [r4-469](#r4-469)** for an `otherwise`'s left and a list or dict `get`'s receiver element: the written type
+decides, whatever their producer and the program around them.
 
 **Rule.** This replaces C10's family and [r4-469](#r4-469) for an `otherwise`'s left and a list or dict `get`'s
 receiver element. Their source is resolved once per operation from the operand's syntax and graph place together
@@ -1204,7 +1313,6 @@ method's name (`remove`, `stop`, `pause`, `resume`) is judged by its arguments o
 list's `remove()` lacks the value it takes. A kind that surely lacks the member is an error, one that may is a warning
 with the runtime's check. A handle's properties but those [r4-529](#r4-529) types, and a speaker's members, stay
 opaque by F19a.
-**Changed by [r4-577](#r4-577)** for a property the handle does not have: it is no longer opaque.
 
 **Reason.** V30 §22, §27, §28 and §37 give each kind's methods and their arguments, and V30 §27 makes an unknown
 member of a handle a compile error; the runtime checks every call by the same tables, `TSR028` for the arguments.
@@ -1212,11 +1320,16 @@ Opaque, each valid call on a handle warned, and a wrong one only warned.
 
 **Source.** #3966 (the page, comment 76035, its look 76078 and the coordinator's decision 76085), after the owner's
 order of 2026-12-05 (#1430, comment 75648).
+
+**Changed by [r4-577](#r4-577)** for a property that the one kind of handle does not have, and a store into one that it
+only lets a script read, in a script without a type test: it is an error and no longer opaque.
+
 ### r4-492
 
-**The syntax screen admits a method's adds and copies; an add the analysis does not answer meets the receiver
-rule.** It changes [r4-474](#r4-474)'s first rule: a copying method's call is no longer refused at the screen, as a
-root of an add or anywhere.
+**The syntax screen admits a method's adds and copies; an add the analysis does not answer meets the receiver rule.**
+
+**Changes [r4-474](#r4-474)** for rule 1: a copying method's call is no longer refused at the screen, as a root of an
+add or anywhere.
 
 **Rule.**
 
@@ -1237,10 +1350,19 @@ never planned without its checks.
 **Source.** #3706 (page 76056, the coordinator's ruling 75985), 2026-12-06.
 
 **Bounded by:** a count known below 0 (`xs.take(0 - 1)`) compiles and stops the run at the call with TSV043 (#2720).
+
+**Changed by [r4-514](#r4-514)** for rule 2's add on an element or a property of a name's value: it passes the receiver
+gate where no step of the chain may compute a copy and its destination is written or settled.
+
+**Changed by [r4-517](#r4-517)** for rule 2's add used as a value, on a name or a part of one: it is the add as a
+statement, then `null`, where the walk proves its place.
+
 ### r4-493
 
-**An add past its gate carries its receiver's complete element check at the call.** It changes the add gates of
-[r4-471](#r4-471) and #3706's: their refusal becomes a plan where the check can be carried.
+**An add past its gate carries its receiver's complete element check at the call.**
+
+**Changes [r4-471](#r4-471)** for the add gates: their refusal becomes a plan where the add can carry its receiver's
+complete element check.
 
 **Rule.**
 
@@ -1270,24 +1392,39 @@ holds no such copy, and outside a function body it has one type on every run (#5
 78977), 2026-12-06.
 
 **Bounded by:** at a lift, an `addAll` of a value that is no list stays refused (#3706); so do an add whose argument
-holds a typed parse, a load or a form with no complete operand row (#5771), an add to a receiver written as bare `list`,
-`set`, `list?` or `set?` (#5835), and, unless [r4-513](#r4-513) proves the check from every item, an add with an
+holds a form with no complete operand row (#5771), an add to a receiver written as bare `list`, `set`, `list?` or
+`set?` (#5835), and, unless [r4-513](#r4-513) proves the check from every item, an add with an
 inferred element type that holds a list, set or dict at any depth (#5822) or that the analysis does not settle over all
 calls (#2768).
+
+**Changed by [r4-495](#r4-495)** for the receiver and its inferred element: a `let` that holds only list and set
+literals passes, and an add in a function body does too, where the analysis settles the element over all calls.
+
+**Changed by [r4-497](#r4-497)** for an add in another body than its `let`'s: it plans where only literals fill the
+receiver.
+
+**Changed by [r4-498](#r4-498)** for an add whose whole argument is one load: it plans.
 
 **Changed by [r4-499](#r4-499)** for a copy: an add to one whose element the analysis settles over all its writes passes
 the receiver gate; its check's publication may still refuse.
 
-**Changed by [r4-495](#r4-495), [r4-497](#r4-497), [r4-498](#r4-498), [r4-513](#r4-513), [r4-516](#r4-516) and
-[r4-526](#r4-526)**, each within its own rule: these no longer refuse an add in a function body, also where the function
-captures the receiver (r4-495, r4-497), an add whose whole argument is one load (r4-498), an add to an inferred element
-of different types in different calls, nested collections included (r4-513), an add to a parameter or another name with
-a written type (r4-516), and an add to a host global (r4-526).
+**Changed by [r4-513](#r4-513)** for an inferred element of different types in different calls, nested collections
+included: the add plans where every item fits one check.
+
+**Changed by [r4-516](#r4-516)** for a parameter or another name with a written type: an add to it passes the receiver
+gate.
+
+**Changed by [r4-526](#r4-526)** for a host global: an add into it owes no element check, and plans.
+
+**Changed by [r4-553](#r4-553)** for rule 1's "no typed parse and no load at any node": both pass at any place of the
+argument, as a fallback does.
 
 ### r4-496
 
-**A literal `default: null` beside no known kind is the unknown value's own `null`, never the route rule's.** It
-changes [r4-444](#r4-444)'s certificate by "any default, lookup, parse" for that `null`.
+**A literal `default: null` beside no known kind is the unknown value's own `null`, never the route rule's.**
+
+**Changes [r4-444](#r4-444)** for the certificate by "any default, lookup, parse": a literal `default: null` beside no
+known kind certifies nothing.
 
 **Rule.**
 
@@ -1338,10 +1475,16 @@ nothing types that result, a default of unknown type leaves it as unknown as the
 **Source.** #5910 (page 83429, look 83453, decision 83466, design round 83702), 2026-12-07; #5929 (owner decision
 84963; design report 2, 87167; #6001's final reviews 86297 and 88285, rulings 86299, 86835, 87192, 88287, 88294 and
 88456), 2026-12-08.
+
+**Changed by [r4-525](admission.md#r4-525)** for the operand such a value stands at directly: it is admitted where a
+host value read by name is.
+
 ### r4-495
 
-**An add's element check stands on its receiver's own place wherever the analysis settles that element.** It changes
-[r4-493](#r4-493)'s receiver and its inferred element.
+**An add's element check stands on its receiver's own place wherever the analysis settles that element.**
+
+**Changes [r4-493](#r4-493)** for the receiver and its inferred element: a `let` that holds only list and set literals
+passes, and an add in a function body does too, where the analysis settles the element over all calls.
 
 **Rule.**
 
@@ -1367,22 +1510,31 @@ element the `let`'s check does not describe.
 **Source.** #3706 (page 83060, look 83075, decision 83077; measurement 83129, decision 83133), #5913 (round 83470),
 2026-12-07.
 
-**Bounded by:** a receiver assigned a copy or any value but a list or set literal, its add in another body than its
-`let`'s (#3706), an element whose kinds come from the
-calls' own arguments (#2768), one holding a collection (#5822), and a check with a union (#3706) keep r4-493's gates.
+**Bounded by:** a receiver assigned a copy or any value but a list or set literal (#3706), an element whose kinds come
+from the calls' own arguments (#2768), one holding a collection (#5822), and a check with a union (#3706) keep r4-493's
+gates.
 
-**Superseded by [r4-497](#r4-497)** for rule 1's own body: such an add plans in any body, and one that runs before the
+**Changed by [r4-497](#r4-497)** for rule 1's own body: such an add plans in any body, and one that runs before the
 `let` stops at its receiver instead of finding a host global.
 
-**Changed by [r4-499](#r4-499)** for a receiver assigned a copy or any value but a literal, where the analysis settles
-its element over all its writes.
+**Changed by [r4-499](#r4-499)** for a receiver assigned a copy or any value but a literal: it passes where the analysis
+settles its element over all its writes.
 
-**Changed by [r4-547](#r4-547)** for an element whose kinds come from the calls' own arguments, where they are one.
+**Changed by [r4-513](#r4-513)** for an inferred element of different types in different calls, nested collections
+included: the add plans where every item fits one check.
+
+**Changed by [r4-547](#r4-547)** for an element whose kinds come from the calls' own arguments: it settles where every
+call that may run gives it one known kind.
 
 ### r4-497
 
-**An add on a receiver only literals fill plans in any body; a use before its `let` stops when the script runs.** It
-changes [r4-495](#r4-495)'s rule 1.
+**An add on a receiver only literals fill plans in any body; a use before its `let` stops when the script runs.**
+
+**Changes [r4-495](#r4-495)** for rule 1's own body: such an add plans in any body, and one that runs before the `let`
+stops at its receiver instead of finding a host global.
+
+**Changes [r4-493](#r4-493)** for an add in another body than its `let`'s: it plans where only literals fill the
+receiver.
 
 **Rule.** [r4-495](#r4-495)'s rule 1 drops "at an add in the `let`'s own body": the add plans in any body, with the same
 element check. The runtime holds V30 §29 at every use of a file's variable: a read, an assignment or a prepared receiver
@@ -1402,13 +1554,17 @@ V30's compile error, is phase-2 work (#3706 84449).
 **Bounded by:** an element whose kinds come from the calls' own arguments (#2768), a receiver assigned a copy or any
 value but a list or set literal, one holding a collection (#5822), and a check with a union (#3706) keep r4-493's gates.
 
-**Changed by [r4-499](#r4-499)** for a receiver assigned a copy or any value but a literal, where the analysis settles
-its element over all its writes.
+**Changed by [r4-499](#r4-499)** for a receiver assigned a copy or any value but a literal: it passes where the analysis
+settles its element over all its writes.
+
+**Changed by [r4-547](#r4-547)** for an element whose kinds come from the calls' own arguments: it settles where every
+call that may run gives it one known kind.
 
 ### r4-498
 
 **An add whose whole argument is one load plans past the reader gate; the add carries its element check at the call.**
-It changes [r4-493](#r4-493)'s rule 1, "holds no typed parse and no load at any node".
+
+**Changes [r4-493](#r4-493)** for an add whose whole argument is one load: it plans.
 
 **Rule.** An add whose argument is one load, parentheses aside, whose key and default hold no typed parse and no load of
 their own, passes the argument's reader gate as a fallback reader does. The load keeps its own reader and the check
@@ -1425,10 +1581,21 @@ for a reader whose result the add's own type would decide.
 **Bounded by:** a load in a larger argument, or one whose key or default holds a typed parse or a load of its own, keeps
 r4-493's gate (ruling 90728 point 3: lifting it is a later cut).
 
+**Changed by [r4-553](#r4-553)** as a whole: a typed parse or a load at any place of the argument passes the reader
+gate.
+
 ### r4-499
 
-**An add plans past the receiver gate wherever the analysis settles its receiver's element over all its writes.** It
-changes the receiver gate of [r4-493](#r4-493), [r4-495](#r4-495) and [r4-497](#r4-497).
+**An add plans past the receiver gate wherever the analysis settles its receiver's element over all its writes.**
+
+**Changes [r4-493](#r4-493)** for a copy: an add to one whose element the analysis settles over all its writes passes
+the receiver gate; its check's publication may still refuse.
+
+**Changes [r4-495](#r4-495)** for a receiver assigned a copy or any value but a literal: it passes where the analysis
+settles its element over all its writes.
+
+**Changes [r4-497](#r4-497)** for a receiver assigned a copy or any value but a literal: it passes where the analysis
+settles its element over all its writes.
 
 **Rule.** An add whose receiver is neither [r4-493](#r4-493)'s own nor [r4-495](#r4-495)'s, as a `let` assigned a
 copy, an ask's answer or another value than a list or set literal, goes on to publication where the analysis settles
@@ -1446,12 +1613,15 @@ runs (V30 §13).
 **Bounded by:** a receiver whose element the analysis does not settle over all its writes, as after a conditional copy
 or a choice that returns a list (#3706); the forms whose element is per call (#6115); a receiver written as bare
 `list`, `set`, `list?` or `set?` (#5835, ADR 0029 decision 1); an inferred element check holding a collection (#5822).
-Where the receiver, without a written type, is the result of `removeFirst`, `removeLast` or `removeAt`, or a copy of
-one, an added value of no known kind plans with its check but without V30's compile warning, which r4-493's rule 2
-leaves to the analysis and the analysis does not give there (#6130).
 
-**Changed by [r4-507](admission.md#r4-507)** for that receiver: the analysis gives an added value of no known kind its
-warning at the add's own level.
+**Changed by [r4-507](admission.md#r4-507)** for a receiver that a removal gives: the analysis gives an added value of
+no known kind its warning at the add's own level.
+
+**Changed by [r4-508](#r4-508)** for a receiver stored from a call whose result is written `string[]`: it passes the
+receiver gate.
+
+**Changed by [r4-516](#r4-516)** for a name whose element the strict reading does not settle: it passes where its
+place's type is written or its element settles over all writes and calls.
 
 ### r4-501
 
@@ -1514,14 +1684,19 @@ only where its object is written let the same object through a variable plan and
 
 **Source.** #5749 (page 96891, look 96938, decision 96940; #6311's decisions 97199 and 97663), #6307, 2026-12-11.
 
-**Bounded by:** `askBooleans`' message has no run check: an unsettled one stays held, and a host value read directly is
-shown (#1111). A host value read directly at `outro:`, `texts:` or a tag list plans without TSV078, and the run's check
-stops it (#5754). A label only its route proves text keeps TSV078 until phase 2 proves it at the use (#6319). A form's
-check stops at the ask, naming the option; a tag list's at its operand.
+**Bounded by:** `askBooleans`' message has no run check: a host value read directly is shown (#1111). A label only its
+route proves text keeps TSV078 until phase 2 proves it at the use (#6319). A form's check stops at the ask, naming the
+option; a tag list's at its operand.
+
+**Changed by [r4-551](admission.md#r4-551)** for an operand of outside data of a type nothing shows: it plans with the
+warning `TSV078`.
+
 ### r4-508
 
 **An add plans past the receiver gate where its receiver is stored from a call whose result is written `string[]`.**
-It widens [r4-499](#r4-499)'s receiver gate.
+
+**Changes [r4-499](#r4-499)** for a receiver stored from a call whose result is written `string[]`: it passes the
+receiver gate.
 
 **Rule.** A receiver r4-499 refuses passes where each whole store of it, read as its author wrote it, is one of two:
 a call of a function whose result is written `string[]`, at least one store; or a value the base proves a list of
@@ -1545,9 +1720,17 @@ replacement the base does not prove; an index or compound write or any other cha
 receiver's code registers; an element the analysis does not settle over all writes, as an add under a type test. Each
 keeps r4-499's refusal. A layout chosen by the call (#2768, #6305's residual) is not this rule.
 
+**Changed by [r4-516](#r4-516)** as a whole: r4-516's gate covers its case.
+
 ### r4-513
 
 **An inferred add check may cover different element types in different calls, including nested collections.**
+
+**Changes [r4-493](#r4-493)** for an inferred element of different types in different calls, nested collections
+included: the add plans where every item fits one check.
+
+**Changes [r4-495](#r4-495)** for an inferred element of different types in different calls, nested collections
+included: the add plans where every item fits one check.
 
 **Rule.** Extend [r4-493](#r4-493) and [r4-495](#r4-495) for an unannotated list or set started by a literal and
 changed only by its own adds in the same body. Publish the complete element check where every initial item and
@@ -1574,6 +1757,9 @@ copies or saves (#5822).
 
 **An add to a part of a name's value plans past the receiver gate where its destination is written or settled.**
 
+**Changes [r4-492](#r4-492)** for rule 2's add on an element or a property of a name's value: it passes the receiver
+gate where no step of the chain may compute a copy and its destination is written or settled.
+
 **Rule.** A statement's add whose receiver is element and property reads rooted at a name (`xs[0]`, `o.items`, a
 list's `first`) passes the receiver gate where no step of the chain may compute a copy (TSV067's rule,
 `mayLoseChange`) and the place the add's definition names has a written term, or the analysis settles the element
@@ -1595,8 +1781,14 @@ Publication may still refuse an inferred check that holds a collection or a unio
 ### r4-516
 
 **An add to a name plans past the receiver gate where its type is written or its element settles over all calls.**
-It widens [r4-499](#r4-499)'s receiver gate with [r4-514](#r4-514)'s destination condition and replaces
-[r4-508](#r4-508)'s gate, which it covers.
+
+**Changes [r4-493](#r4-493)** for a parameter or another name with a written type: an add to it passes the receiver
+gate.
+
+**Changes [r4-499](#r4-499)** for a name whose element the strict reading does not settle: it passes where its place's
+type is written or its element settles over all writes and calls.
+
+**Changes [r4-508](#r4-508)** as a whole: r4-516's gate covers its case.
 
 **Rule.** An add whose receiver is a name neither [r4-493](#r4-493)'s own nor [r4-495](#r4-495)'s, and whose element
 r4-499's strict reading does not settle, passes the receiver gate where the name's place has a written type or the
@@ -1614,10 +1806,15 @@ meets the function-place gate (#2768); a parameter without a written type added 
 stays undeclared ([r4-526](#r4-526)); a
 second kind over all calls after a copy, and a collection or a union in the check, stay refused at publication (#5822).
 
+**Changed by [r4-526](#r4-526)** for the declaration of an add's root: it can also be a loop variable, a written
+parameter of the function that registers the add's block, or a host global.
+
 ### r4-517
 
 **An add used as a value is the add as a statement, then `null`, where the walk proves its place.**
-It changes [r4-492](#r4-492) rule 2 for a value add on a name or a part of one where the walk proves its place.
+
+**Changes [r4-492](#r4-492)** for rule 2's add used as a value, on a name or a part of one: it is the add as a
+statement, then `null`, where the walk proves its place.
 
 **Rule.** An add on a name or a part of one whose value is used (a say's value, an operand, an argument, an index, a
 literal's element, a store's value) meets every gate, check and error the same add as a statement meets, and its value
@@ -1635,6 +1832,9 @@ once, at its place in the order, before its value is used.
 **Bounded by:** a value add in a block a function registers, at any depth, keeps the refusal: the check it owes per
 call has no place in the plan (#6660); the same add as a statement there, and a host global as the receiver, are
 answered as [r4-526](#r4-526) says.
+
+**Changed by [r4-526](#r4-526)** for a statement's add in a block a function registers, and for a host value as the
+receiver: both plan.
 
 ### r4-511
 
@@ -1676,6 +1876,9 @@ value is read from, which a test does not declare.
 
 **A form's field named as a selection is its own field where r4-483 covers the receiver; elsewhere the ask stays refused.**
 
+**Changes [r4-483](#r4-483)** for a form's answer: an `askForm` whose `fields:` is an object written in place is an
+object source, as an object literal is.
+
 **Rule.** This extends [r4-483](#r4-483). The answer of an `askForm` whose author wrote `fields:` as an object in place
 (through parentheses) with a field named `first`, `last` or `random` is an object source for r4-483's table, as an
 object literal is: its receivers, use guard, kept bindings, frozen table and per-pass confirmation apply unchanged, and
@@ -1696,7 +1899,9 @@ receiver the table does not cover, which is #5346's residual.
 ### r4-519
 
 **A method call whose callee stands in parentheses is read as the direct method call.**
-It extends [r4-452](#r4-452)'s view by a second reading.
+
+**Changes [r4-452](#r4-452)** for a method call whose callee stands in parentheses: the view reads it as the direct
+method call.
 
 **Rule.** Through any number of parentheses around a method selector, the checker reads the call as the direct method
 call (V30 §5). It preserves the receiver path, argument order, lazy defaults, source sites and checks. The call stays a
@@ -1729,6 +1934,11 @@ its store reaches no item of the dict, and the refusal guarded nothing.
 ### r4-520
 
 **A test of an identity call's result is read from the source: a call, so it narrows, proves and marks nothing.**
+
+**Changes [r4-452](#r4-452)** for a test of an identity call's result: the route takes it, and reads the test from the
+source, where a call proves nothing.
+
+**Changes [r4-462](#r4-462)** for a test of an identity call's result: the route no longer declines it.
 
 **Rule.** Changes [r4-452](#r4-452), whose view the analysis still reads for values (each call by its own argument),
 and [r4-462](#r4-462)'s refusal, which goes. The tests of an `if`'s or a `while`'s condition and of a `switch`'s
@@ -1777,9 +1987,16 @@ local, and a store copying the local are not this rule (#2768); a check that dif
 call's argument widened by its other calls (V30 §11) is #3856's, as everywhere the checker reads such a call.
 ### r4-526
 
-**An add's root is also a loop variable, a written parameter of the function that registers its block, or a host
-global, which owes no element check.** It widens [r4-516](#r4-516)'s declarations of an add's root and replaces
-[r4-517](#r4-517)'s bound for a statement add in a registered block and a host value as the receiver.
+**An add's root is also a loop variable, a written parameter of the function that registers its block, or a host global,
+which owes no element check.**
+
+**Changes [r4-493](#r4-493)** for a host global: an add into it owes no element check, and plans.
+
+**Changes [r4-516](#r4-516)** for the declaration of an add's root: it can also be a loop variable, a written parameter
+of the function that registers the add's block, or a host global.
+
+**Changes [r4-517](#r4-517)** for a statement's add in a block a function registers, and for a host value as the
+receiver: both plan.
 
 **Rule.** Where no `let`, parameter of the add's own function or global holds the root of an add's receiver, its
 declaration is, in this order: the variable of a `for` loop around the add; a parameter with a written type of the
@@ -1854,7 +2071,6 @@ property, two types, a type
 that may be `null` (a timer's `label` and `repeatDuration`, media's `remaining` and `duration`, #6946), a receiver
 that may hold another kind, a store into the property and a speaker's member stay as before: opaque by F19a, with the
 runtime's member check.
-**Changed by [r4-577](#r4-577)** for a member the handles do not have: it is no longer opaque.
 
 **Reason.** V30 §22, §27 and §37 give each property's type, and the runtime reads each from the handle's record with
 that type (`timerProperty`, `mediaProperty`, `cameraProperty`, `messageProperty`), while the handle runs, after it
@@ -1864,6 +2080,12 @@ at a play's `endAt` or `repeat` too (#6886, #6829).
 
 **Source.** #6886 (the first reading 118058, the coordinator's decision 118064, and 118534 on round 1 of #6956, which
 keeps r4-467 for `text`, 2026-12-16), with #6829.
+
+**Changed by [r4-549](admission.md#r4-549)** for stores: one into a property a handle can be assigned is judged by that
+property's type and owes no member check.
+
+**Changed by [r4-577](#r4-577)** for a member that the one kind of handle does not have, and a store into a property
+that it only lets a script read, in a script without a type test: it is an error and no longer opaque.
 
 ### r4-540
 
@@ -1986,8 +2208,12 @@ narrower than the list's written union, until a proof under a guard decides it (
 ### r4-553
 
 **A typed parse or a load at any place of an add's argument plans past the reader gate; the add carries its element
-check at the call.** It replaces [r4-498](#r4-498) and changes [r4-493](#r4-493)'s rule 1, "holds no typed parse and no
-load at any node".
+check at the call.**
+
+**Changes [r4-498](#r4-498)** as a whole: a typed parse or a load at any place of the argument passes the reader gate.
+
+**Changes [r4-493](#r4-493)** for rule 1's "no typed parse and no load at any node": both pass at any place of the
+argument, as a fallback does.
 
 **Rule.** A typed parse or a load in an add's argument passes the reader gate as a fallback does. A parse reads by the
 written type it lands in directly, the receiver's written element included ([r4-560](#r4-560)), else by its default's.
@@ -2035,6 +2261,8 @@ a returned parameter and a function outside the list are #2768's (per call); an 
 
 **The type checker holds no objects query; a fold through a non-own read asks the place's own record.**
 
+**Changes [r4-386](#r4-386)** for the objects query: it is gone, and the fold needs none of its own.
+
 **Rule.** This changes [r4-386](#r4-386): the query for the objects a member's completed read holds is deleted. When the
 fold of #1747 is built, it asks the place #7927 makes, not a second query beside it.
 
@@ -2044,6 +2272,9 @@ fold of #1747 is built, it asks the place #7927 makes, not a second query beside
 ### r4-558
 
 **An operand the run checks itself, kept out by a possible `null` alone, gets the use's required check.**
+
+**Changes [r4-444](#r4-444)** for an operand at a position the route plans past with `TSV078`: it gets the same decision
+where a possible `null` alone keeps it out.
 
 **Rule.** This extends [r4-444](#r4-444)'s decision, with all that bounds it, to an operand at a position the route
 plans past with TSV078. Where every other kind the operand may hold fits the position and its row does not admit it, the
@@ -2132,8 +2363,13 @@ refuses the open field is known only when the analysis ends, and no kind already
 
 ### r4-547
 
-**An add's element settles over several calls where every call that may run gives it one known kind.** It narrows
-[r4-495](#r4-495)'s bound "an element whose kinds come from the calls' own arguments (#2768)".
+**An add's element settles over several calls where every call that may run gives it one known kind.**
+
+**Changes [r4-495](#r4-495)** for an element whose kinds come from the calls' own arguments: it settles where every call
+that may run gives it one known kind.
+
+**Changes [r4-497](#r4-497)** for an element whose kinds come from the calls' own arguments: it settles where every call
+that may run gives it one known kind.
 
 **Rule.** In [r4-495](#r4-495)'s reading over all calls, the mark a parameter without a written type carries where more
 than one live call runs its function (`singleSite`) counts as no kind: a level settles by the other items beside it, one
@@ -2254,6 +2490,26 @@ disappear where the code is certainly fine.
 ### r4-577
 
 **A member that a handle never has is a compile error where the receiver holds handles alone.**
+
+**Changes [r4-549](admission.md#r4-549)** for stores in a script without a type test: where the expression of a receiver
+that no variable holds gives one kind of handle and nothing else but `null`, it gives the receiver's kinds; nonempty
+literal text added to a timer's `display` is an error, and a warning where the code cannot run; and a store into a
+property that the one kind of handle does not have, or only lets a script read, is an error, where it kept the member's
+warning.
+
+**Changes [r4-529](#r4-529)** for a member that the one kind of handle does not have, and a store into a property that it
+only lets a script read, in a script without a type test: it is an error and no longer opaque.
+
+**Changes [r4-489](#r4-489)** for a property that the one kind of handle does not have, and a store into one that it only
+lets a script read, in a script without a type test: it is an error and no longer opaque.
+
+**Changes [r4-467](#r4-467)** for an access through a receiver that holds handles alone, in a script without a type test:
+a member that its one kind of handle does not have, a store into a property that kind only lets a script read, and an
+index are errors and no longer opaque.
+
+**Changes [r4-463](#r4-463)** for an access through a receiver that holds handles alone, in a script without a type test:
+a member that its one kind of handle does not have, a store into a property that kind only lets a script read, and an
+index are errors and no longer opaque.
 
 **Rule.** This bounds F19a (an access through a speaker or a handle is opaque and owes its own member check) for a read
 or a store whose receiver's kinds are handles and nothing else but `null`; a parameter's mark of several call sites is

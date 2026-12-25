@@ -108,6 +108,9 @@ proofs that did not depend on it.
 
 **Source.** Checkpoint 9's design review, round 6, and the stage S2 builder's question, 2026-10-23.
 
+**Changed by [r4-459](stops-and-finishing.md#r4-459)** for the budget: its unit is the whole analysis, and passing the
+work limit refuses the script.
+
 ### r4-38
 
 **Whole-copy mark realisation covers fan-out and interleaved stores.**

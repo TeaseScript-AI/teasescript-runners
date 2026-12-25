@@ -255,11 +255,10 @@ merged answer and adds only its own items, a bounded delta per level.
 **Rule.** A key cursor is `place#pathId` in the pass's path arena shared with literal indexes, built one step from its
 parent; equality needs no text, and parent, step, depth and first-step reads are constant time. Raw ids never cross a
 pass or checkpoint: `exportKeyIds` and `importKeyIds` use a validated parent-first packet. `keyIdOf`, `keyIdOfText`,
-`keyOfId`, `stepsOfId`, `memberStepIn` and `compareKeyIds` charge every inspected node and code unit through `convert`
-and kept helpers, memoised per id rather than per prefix. `compareKeyIds` preserves key-text UTF-16 order by comparing
-steps in place with a virtual dot sentinel. The frozen family lane of [r4.196](#r4-196) keeps occurrence and stop
-conditions live; a question during shape construction, settlement or mark collection fixes that family to text for the
-pass.
+`keyOfId`, `stepsOfId` and `memberStepIn` charge every inspected node and code unit through `convert`
+and kept helpers, memoised per id rather than per prefix. The frozen family lane of [r4.196](#r4-196) keeps occurrence
+and stop conditions live; a question during shape construction, settlement or mark collection fixes that family to text
+for the pass.
 
 **Reason.** Raw ids can name a different key in another pass, and temporary comparison text hid growing allocation
 behind a much smaller charge.
@@ -267,6 +266,9 @@ behind a much smaller charge.
 **Source.** Merged PR #1454, with Codex and Astra conversion repairs, 2026-10-30.
 
 **Bounded by:** [r4.227](#r4-227) applies the same replayable logical-identity rule to layer demands.
+
+**Changed by [r4-456](#r4-456)** for `compareKeyIds`: it is gone, and a component's members order by
+`compareDemandNames`.
 
 ### r4-218
 
@@ -336,8 +338,8 @@ reconstruct a non-root `cop` demand; geometric path facts cannot hold a value-sp
 
 **Source.** The lead's #1479 ruling after Sol's design round 1, 2026-10-31.
 
-**Superseded by:** [r4.283](#r4-283) replaces the universal operation/path demand scope with inline operation reads and
-demands for the specified branches.
+**Changed by [r4-283](#r4-283)** for the operation and path demands: only a choice's branch and the result of a fallback
+or a `get`, at a non-empty path, are demands; every other operation reads inline.
 
 ### r4-227
 
@@ -503,6 +505,9 @@ interning routes.
 
 **Inline work uses its frame's explicit stack without creating a demand.**
 
+**Changes [r4-221](#r4-221)** for the operation and path demands: only a choice's branch and the result of a fallback or
+a `get`, at a non-empty path, are demands; every other operation reads inline.
+
 **Rule.** `yield* inline(work)` runs a child on its frame's explicit stack with that frame's identity: never memoised,
 never a component member and never a demand, with its read chain starting at zero. Push and pop add no charge or
 allowance check, preserving generator steps, charges and stops; throw exceptions into parents, and between steps report
@@ -612,6 +617,8 @@ even while charged capture work was linear.
 
 **Cursors order only through their demands' logical names.**
 
+**Changes [r4-204](#r4-204)** for `compareKeyIds`: it is gone, and a component's members order by `compareDemandNames`.
+
 **Rule.** No comparator orders two key cursors directly: a component's members order by `compareDemandNames`, which
 spells each cursor's key text through [r4.204](#r4-204)'s charged boundary, once per name. This replaces r4.204's
 clause on `compareKeyIds`, which nothing but its tests called; the rest of r4.204 stands.
@@ -624,6 +631,9 @@ clause on `compareKeyIds`, which nothing but its tests called; the rest of r4.20
 ### r4-465
 
 **A written place's guard from a proved store is a decision.**
+
+**Changes [r4-462](contract.md#r4-462)** for a guard whose proof cannot be kept: inside a cycle it stands only where the
+open solve keeps the store's proof.
 
 **Rule.** The guard a written place's read takes because a store holds a kind a test proved
 ([r4-462](contract.md#r4-462)) is a decision under [r4-44](#r4-44): its stores are a demand of their own, and inside a

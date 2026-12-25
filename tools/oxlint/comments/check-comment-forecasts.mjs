@@ -28,6 +28,7 @@ import {
   isRecordPage,
   RECORD,
 } from "../../accepted-record/entries.mjs";
+import { pointerFindings } from "../../accepted-record/pointers.mjs";
 import { headingAnchors, markdownProcessor } from "../../repository-checks/markdown.mjs";
 import { ts } from "ts-morph";
 import { checkedFiles, commentGroups, fileComments, scriptsOf } from "./comments.mjs";
@@ -724,6 +725,7 @@ export function checkCommentForecasts(root) {
   }
   diagnostics.push(...glossaryFindings(carried, glossary));
   diagnostics.push(...listedTextFindings(root, files));
+  diagnostics.push(...pointerFindings(pages));
   for (const [index, item] of allowed.entries())
     if (!used.has(index))
       diagnostics.push({
