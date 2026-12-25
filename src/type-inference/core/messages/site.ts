@@ -27,7 +27,7 @@ import { ungroupedCall } from "../program-syntax.js";
 import type { ItemTag } from "../items.js";
 import type { CheckedDiagnostic, StoreStep } from "../result.js";
 import { Retained, retainedModule } from "../retained/retained.js";
-import type { CompactAsk } from "./asks.js";
+import type { AskPlace, CompactAsk } from "./asks.js";
 
 // How a message names the source, and the syntax around a site it reads: checks that hold, parts, acts, landings.
 
@@ -48,6 +48,11 @@ export interface MessageSource {
    * where a check before it still holds at the use (`checkBeforeCoversUse`); else `null`.
    */
   readonly statement: (use: SourceSite, read: SourceSite) => SourceSite | null;
+  /**
+   * Whether a new variable right before the statement around `use`, on any number of lines, gets the value `read` has
+   * there (`keptBeforeSame`).
+   */
+  readonly keptBefore: (use: SourceSite, read: SourceSite) => boolean;
   /** Whether a site is the place an assignment on its line stores into, or a receiver on its path (`inTarget`). */
   readonly target: (site: SourceSite) => boolean;
   /**
@@ -73,14 +78,18 @@ export interface MessageSource {
   readonly declared: (site: SourceSite) => TypeAnnotation | null;
   /** The narrowest expression that owns the property `steps` lead to below the value at `site` (`ownerOf`, #1495). */
   readonly owner: (site: SourceSite, steps: readonly StoreStep[]) => SourceSite;
-  /** The ask without parentheses that stands at `site`, or whose `and` or `or` begins there (`compactAsks`). */
+  /** The ask without parentheses that stands at `site`, or whose `and` or `or` begins there (`programAsks`). */
   readonly ask: (site: SourceSite) => CompactAsk | null;
+  /** What the operation at `site` is to the ask it stands in; `null` for one that advice on its operands may follow. */
+  readonly inAsk: (site: SourceSite) => AskPlace | null;
+  /** Whether the file's code around a variable or a parameter named `name` takes a written union there (`NameUses`). */
+  readonly takesUnion: (name: string, file: number) => boolean;
+  /** Whether a load of the project with another default than null may declare the type of the key `key` (`NameUses`). */
+  readonly declaredKey: (key: string) => boolean;
   /**
-   * Whether no diagnostic of the analysis but `self` lies in the author's text at `held`: none at a
-   * site in it, nor a "not checked (budget)" mark whose region reaches into it, where the checks the stop moved to the
-   * runtime stand unreported (a stop's own warning claims no region); apart from one at `self`'s site whose
-   * every type `rulesOut` rules out (beside a null check a type test, beside a form's value the replaced value's own).
-   * `codeAt`'s "no other diagnostic" fact.
+   * Whether no diagnostic but `self` lies in the author's text at `held`, nor a "not checked (budget)" mark whose region
+   * reaches into it (a stop's own warning claims none); apart from one at `self`'s site whose every type `rulesOut`
+   * rules out, and a range's warning that nothing reads in place. `codeAt`'s "no other diagnostic" fact.
    */
   readonly alone: (
     self: CheckedDiagnostic,
@@ -170,6 +179,10 @@ interface Evaluation {
   readonly first: number[];
   /** How many nodes before each index act. */
   readonly acting: number[];
+  /** How many nodes before each index may change something, a draw aside (`changesAnything`). */
+  readonly changing: number[];
+  /** Whether the statement reads its target before its value, as `+=` does (`=` only stores into it). */
+  readonly compound: boolean;
   /** The last node at each site. */
   readonly at: Map<string, number>;
 }
@@ -182,12 +195,15 @@ function evaluation(statement: Statement): Evaluation {
   const lazy: boolean[] = [];
   const first: number[] = [];
   const acting = [0];
+  const changing = [0];
+  const compound = statement.kind === "assignmentStatement" && statement.operator !== "=";
   const at = Retained.map<string, number>("site.EVALUATIONS.at");
   const add = (node: Expression, skipped: boolean, start: number): void => {
     const index = lazy.length;
     lazy.push(skipped);
     first.push(start);
     acting.push(acting[index]! + (acts(node) ? 1 : 0));
+    changing.push(changing[index]! + (acts(node, true) ? 1 : 0));
     at.set(spanKey(node.span.start.offset, node.span.end.offset), index);
   };
   type Work =
@@ -214,25 +230,23 @@ function evaluation(statement: Statement): Evaluation {
   // (a store through a member or an index takes effect after its value)
   if (statement.kind === "assignmentStatement" && statement.target.kind !== "identifier")
     add(statement.target, false, 0);
-  const prepared = { lazy, first, acting, at };
+  const prepared = { lazy, first, acting, changing, compound, at };
   EVALUATIONS().set(statement, prepared);
   return prepared;
 }
 
 /**
- * Whether a check placed right before `statement` still holds at the use at `use` of the value at `read` (#1268):
- * the statement evaluates the use whenever it runs (not after `and`, `or` or `otherwise`, nor in a `default:`), and
- * nothing it evaluates before the use, apart from the value read, may change or draw anything (`effect-facts.ts`), so
- * the check sees what the use sees and a value kept before it is the one the use would read. A value read that may
- * itself change or draw, the read included, is kept before the statement only where it is the first thing evaluated, so
- * that no draw or read before it, a text's placeholder's included, moves behind it.
+ * Whether a check placed right before `statement` still holds at the use at `use` of the value at `read` (#1268): the
+ * use is evaluated whenever the statement runs, and nothing before it, the value read apart, changes or draws anything.
+ * A value that itself changes or draws comes first (`comesFirst`).
  */
 export function checkBeforeCoversUse(
   statement: Statement,
   use: SourceSite,
   read: SourceSite,
 ): boolean {
-  const { lazy, first, acting, at } = evaluation(statement);
+  const evaluated = evaluation(statement);
+  const { lazy, first, acting, at } = evaluated;
   const used = at.get(spanKey(use.start, use.end));
   const value = at.get(spanKey(read.start, read.end));
   if (used === undefined || value === undefined || lazy[used]) return false;
@@ -241,10 +255,67 @@ export function checkBeforeCoversUse(
   if (from < first[used]! || value > used) return false;
   // (before the value, and between it and the use, which evaluates its other parts there)
   const between = used > value ? acting[used]! - acting[value + 1]! : 0;
-  const kept = acting[value + 1]! - acting[from]!;
-  return (
-    acting[from]! + between === 0 && (kept === 0 || from + Math.max(used - value - 1, 0) === 0)
-  );
+  return acting[from]! + between === 0 && comesFirst(evaluated, value, used);
+}
+
+/**
+ * Whether the value at index `value`, used at `used`, may be read right before its statement as far as its own draws and
+ * changes go: it has none, or it is the very first thing the statement evaluates, so that no draw or read moves behind
+ * it, a `+=` target's, which a draw alone does not change, included.
+ */
+function comesFirst(
+  { first, acting, changing, compound }: Evaluation,
+  value: number,
+  used: number,
+): boolean {
+  const from = first[value]!;
+  if (acting[value + 1] === acting[from]) return true;
+  const target = compound && changing[value + 1] !== changing[from];
+  return !target && from + Math.max(used - value - 1, 0) === 0;
+}
+
+/** The statements that evaluate their own expressions once, where they stand (a `case` holds only literals, V30 §32). */
+const EVALUATED_ONCE: ReadonlySet<Statement["kind"]> = new Set([
+  "letStatement",
+  "assignmentStatement",
+  "expressionStatement",
+  "sayStatement",
+  "showButtonStatement",
+  "waitStatement",
+  "timerStatement",
+  "showPermanentButtonStatement",
+  "playMediaStatement",
+  "showImageStatement",
+  "showPopupStatement",
+  "openUrlStatement",
+  "exportTextStatement",
+  "saveStatement",
+  "deleteStatement",
+  "ifStatement",
+  "switchStatement",
+  "repeatStatement",
+  "forStatement",
+  "returnStatement",
+  "gotoStatement",
+  "callFileStatement",
+]);
+
+/**
+ * Whether the value at `read`, kept in a variable right before `statement`, is the one the use at `use` gets, and every
+ * other value there stays as it was (#8079): the statement evaluates it once, whenever it runs; nothing changes before
+ * it or between it and the use; and where it draws or changes something itself, it comes first (`comesFirst`).
+ */
+export function keptBeforeSame(statement: Statement, use: SourceSite, read: SourceSite): boolean {
+  if (!EVALUATED_ONCE.has(statement.kind)) return false;
+  const evaluated = evaluation(statement);
+  const { lazy, first, changing, at } = evaluated;
+  const used = at.get(spanKey(use.start, use.end));
+  const value = at.get(spanKey(read.start, read.end));
+  if (used === undefined || value === undefined || lazy[value]) return false;
+  const from = first[value]!;
+  if (from < first[used]! || value > used) return false;
+  const between = used > value ? changing[used]! - changing[value + 1]! : 0;
+  return changing[from]! + between === 0 && comesFirst(evaluated, value, used);
 }
 
 /** The operators whose right operand only some runs evaluate. */
@@ -280,12 +351,13 @@ function partsOf(
   return expressionParts(node).map((part) => ({ node: part, lazy }));
 }
 /**
- * Whether evaluating `node` itself may change or draw anything, as `effect-facts.ts` decides it for the runtime: a call
- * by its function or method, a read of a list's `random`, a text with values in it, a tag query; an ask, a say or
- * another command; anything else, a read, is pure.
+ * Whether evaluating `node` itself may change or draw anything (with `changes`, a draw aside), as `effect-facts.ts`
+ * decides it for the runtime: a call by its function or method, a read of a list's `random`, a text with values in it,
+ * a tag query; an ask, a say or another command; anything else, a read, is pure.
  */
-function acts(node: Expression): boolean {
-  const effects = (facts: EffectFacts): boolean => changesAnything(facts) || facts.draws;
+function acts(node: Expression, changes = false): boolean {
+  const effects = (facts: EffectFacts): boolean =>
+    changesAnything(facts) || (facts.draws && !changes);
   switch (node.kind) {
     case "callExpression": {
       // (a grouped method's call as its ungrouped twin: V30 §5)
@@ -297,9 +369,9 @@ function acts(node: Expression): boolean {
           : true;
     }
     case "propertyAccessExpression":
-      return listDraw(node.property.name, "property") !== undefined;
+      return !changes && listDraw(node.property.name, "property") !== undefined;
     case "stringLiteral":
-      return node.parts.some((part) => part.kind === "stringInterpolation");
+      return !changes && node.parts.some((part) => part.kind === "stringInterpolation");
     case "identifier":
     case "numberLiteral":
     case "booleanLiteral":

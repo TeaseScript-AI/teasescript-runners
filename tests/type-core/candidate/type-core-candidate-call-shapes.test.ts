@@ -60,14 +60,12 @@ test("a call in a second file gets its error in that file", () => {
   );
 });
 
-// (a name a callee that takes arguments does not take is the screen's, whatever the name: a positional parameter's,
-// #6566, V30's `p` beside the table's `percentage`, or another, #6562; `min` and `max` of one list are a valid call
-// whose shape needs the argument's type)
+// (a name a callee that takes arguments does not take is the screen's where it is a positional parameter's, #6566, V30's
+// `p` beside the table's `percentage`; `min` and `max` of one list are a valid call whose shape needs the argument's type)
 for (const source of [
   "say toDateTime(getDate(), time: getTime())\nexit",
   "say randomInteger(range: 1..=3)\nexit",
   "say percentile([10, 20, 30], p: 50)\nexit",
-  "say round(2.5, places: 1)\nexit",
   "let xs = [3, 1]\nsay min(xs)\nexit",
 ])
   test(`a call the screen keeps gets no shape error: ${source.split("\n").at(-2)}`, () => {

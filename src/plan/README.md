@@ -40,8 +40,8 @@ state.
   - `names.ts` (`planNames`, which variable or global each read is): the generator
     (`src/compiler/javascript/generate.ts`) computes it and reads from it the variables each instruction binds and
     what each name read refers to; plan validation reads its problems (`planNameProblems`: a name declared where it
-    is already declared, a block sharing a name it cannot). `waits.ts` (`planWaits`): the generator's table
-    (`src/compiler/javascript/places.ts`).
+    is already declared, a block sharing a name it cannot). `waits.ts` (`planWaits`, where a script may wait and where
+    a block may start without a wait): `resume-rows.ts` and the generator's stores (`src/compiler/javascript/stores.ts`).
   - `resume-rows.ts` and `slot-order.ts` (`regionSlots`): the generated code's waiting half. `resume-rows.ts` gives the
     resume places of a plan with their roles (`resumePlaces`) and rows (`resumeRows`: each place's role, its region and
     an author call's row), where a frame of each region is entered (`enteredPlaces`), and where a block may start

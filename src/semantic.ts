@@ -95,10 +95,12 @@ import {
 import {
   assignmentQuestion,
   builtinValueMessage,
+  declaredElsewhere,
   fileNameHelp,
   functionQuestion,
   functionValueMessage,
   labelHelp,
+  nameInUseMessage,
   newVariableHelp,
   speakerQuestion,
   variableQuestion,
@@ -275,6 +277,10 @@ export class SemanticValidator {
   readonly #builtins: ReadonlySet<string>;
 
   readonly #protectedNames: ReadonlySet<string>;
+
+  public isProtected(name: string): boolean {
+    return this.#protectedNames.has(name);
+  }
 
   /** The file's own names: its top-level variables and functions, under the project's names. */
   readonly #root: SemanticScope;
@@ -692,7 +698,7 @@ export class SemanticValidator {
         } else {
           this.validateExpression(statement.initializer, scope, null);
         }
-        if (this.#declare(statement.name.name, "variable", statement.name.span, scope)) {
+        if (this.#declare(statement.name.name, "variable", statement.name.span, scope, statement)) {
           scope.bindings.get(statement.name.name)!.site = statement;
           this.letScopes.set(statement, scope);
         }
@@ -1111,7 +1117,7 @@ export class SemanticValidator {
         if (!this.#reportFileName(target.name, target.span))
           this.report(
             semanticCode.unknownAssignment,
-            `Cannot assign to unknown variable '${target.name}'.${assignmentQuestion(target.name, scope)}${fileNameHelp(this, "variable", target.name)}${newVariableHelp(target.name, this.#protectedNames.has(target.name))}`,
+            `Cannot assign to unknown variable '${target.name}'.${assignmentQuestion(target.name, scope)}${fileNameHelp(this, "variable", target.name)}${declaredElsewhere(this, target.name, target.span)}${newVariableHelp(target.name, this.isProtected(target.name))}`,
             target.span,
           );
       } else if (binding.kind === "function") {
@@ -1306,6 +1312,7 @@ export class SemanticValidator {
                     (this.#inSessionDeclaration
                       ? ""
                       : labelHelp(this, expression.name) +
+                        declaredElsewhere(this, expression.name, expression.span) +
                         (fileNameHelp(this, "variable", expression.name) ||
                           fileNameHelp(this, "function", expression.name)))
                   : ` Use '${renamed}'.`
@@ -1730,15 +1737,17 @@ export class SemanticValidator {
     kind: BindingKind,
     span: SourceSpan,
     scope: SemanticScope,
-    declaration?: FunctionDeclaration,
+    declaration?: FunctionDeclaration | LetStatement,
   ): boolean {
     if (this.#protectedNames.has(name)) {
       this.report(PROTECTED_NAME_CODE, protectedNameMessage(name, "other"), span);
       if (kind === "variable") scope.refusedVariables.add(name);
       return false;
     }
-    if (scope.declare(name, declaration === undefined ? { kind } : { kind, declaration }))
-      return true;
+    const statement = declaration?.kind === "letStatement" ? declaration : null;
+    const binding: Binding =
+      declaration?.kind === "functionDeclaration" ? { kind, declaration } : { kind };
+    if (scope.declare(name, binding)) return true;
     const project = scope.resolve(name)?.project;
     if (project !== undefined) {
       this.project.reportClash(
@@ -1759,9 +1768,7 @@ export class SemanticValidator {
     }
     this.report(
       semanticCode.duplicateDeclaration,
-      scope.isShared(name)
-        ? `'${name}' already names a variable of the code that created this ${this.#handlerOwner}, which the block shares. Rename the block's variable.`
-        : `Declaration '${name}' duplicates a visible name.`,
+      nameInUseMessage(name, scope.lookup(name)!, span, statement),
       span,
     );
     return false;

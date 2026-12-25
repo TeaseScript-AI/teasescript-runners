@@ -33,7 +33,7 @@ import { Consumers, sameStores } from "./consumers.js";
 import { outsideParts } from "./consumers/reports/origins.js";
 import { keyLabel } from "./consumers/names.js";
 import type { Waiver } from "./consumers/stores/stepped-copies.js";
-import { nullAtOperand } from "./consumers/reports/warnings.js";
+import { nullAtOperand, warnedNull } from "./consumers/reports/warnings.js";
 import { hostFunctions, outsideSyntax } from "./slice-syntax.js";
 import { propertyNames, type PropertyNamesTask } from "./property-names.js";
 import { Admission } from "./admission.js";
@@ -111,6 +111,7 @@ import {
   type CoreOutcome,
   type CoreResult,
   type HandleStoreSubject,
+  type NullWarned,
   type Obligation,
   type WrittenTypeError,
 } from "./result.js";
@@ -730,6 +731,16 @@ export interface Answers {
     item: Item,
     domain: readonly ItemTag[],
     fits: readonly Item[],
+  ): CoreDiagnostic | null;
+  /**
+   * The warning of a possible `null` (`item`) at `node`, an operand of kinds `domain` whose place only warns
+   * (docs/specifications/type-inference-accepted-record/contract.md#r4-567); `null` for no value's node.
+   */
+  warnedNull(
+    node: FlowNode,
+    item: Item,
+    domain: readonly ItemTag[],
+    warned: NullWarned,
   ): CoreDiagnostic | null;
   /**
    * #2768: the function whose body holds `node`, where it has one live call site, answered in one and the same
@@ -1680,8 +1691,7 @@ class CoreAnswers implements Answers {
     domain: readonly ItemTag[],
     fits: readonly Item[],
   ): CoreDiagnostic | null {
-    const value = this.#valueOf(node);
-    const site = value === null ? null : (this.#pass.program.ownPlaces[value]?.site ?? null);
+    const site = this.#ownSite(node);
     if (site === null) return null;
     const own = this.at(node)?.items ?? [];
     // (a read of outside data holds its written type's `null` as part of its unknown, ADR 0021 rule 1.7)
@@ -1691,6 +1701,22 @@ class CoreAnswers implements Answers {
     return this.#consumers.withFacts(
       nullAtOperand(this.#consumers, site, item, arriving, domain, fits),
     );
+  }
+
+  public warnedNull(
+    node: FlowNode,
+    item: Item,
+    domain: readonly ItemTag[],
+    warned: NullWarned,
+  ): CoreDiagnostic | null {
+    const site = this.#ownSite(node);
+    return site === null ? null : warnedNull(this.#consumers, site, item, domain, warned);
+  }
+
+  /** The site of a node's own value, `null` for no value's node. */
+  #ownSite(node: FlowNode): SourceSite | null {
+    const value = this.#valueOf(node);
+    return value === null ? null : (this.#pass.program.ownPlaces[value]?.site ?? null);
   }
 
   public oneEnvironment(node: FlowNode): number | null {

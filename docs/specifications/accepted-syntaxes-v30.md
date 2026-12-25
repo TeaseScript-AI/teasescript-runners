@@ -2999,9 +2999,12 @@ Where that code is not proved to compile in the statement's place, the message n
 
 The fallback is `0` for a number, `""` for text and `false` for a boolean, in parentheses where the value is an operand
 or has a property or method read, as in `(n otherwise 0) < 1`. For another value, or a value that may also have a type
-the use does not take, the message says to give a fallback of the same type with `otherwise`. The message names none for
-a value that an assignment or a method changes, such as `items` in `items.add(1)`, because a fallback gives a copy, nor
-for a handle, such as a timer's. A loaded value can instead get a default, as in `load("level", default: 1)`.
+the use does not take, the message says to give a fallback of the same type with `otherwise`. Where the value is a
+condition, or stands beside `and` or after `not`, and can never be `true` or `false`, a fallback of its own type would
+still be no condition: the message then says to compare it with `null`, as in `text.find(/x/) != null`. The message names
+no fallback for a value that an assignment or a method changes, such as `items` in `items.add(1)`, because a fallback
+gives a copy, nor for a handle, such as a timer's. A loaded value can instead get a default, as in
+`load("level", default: 1)`.
 
 ### Fallback with `otherwise`
 
@@ -6201,19 +6204,24 @@ The initial engine presets use:
 ```text
 "male"
 "female"
+"nonbinary"
 ```
 
 Setting `gender` fills the default values of the derived terms below:
 
-| Property         | Male default | Female default |
-| ---------------- | ------------ | -------------- |
-| `maleFemale`     | `"male"`     | `"female"`     |
-| `manWoman`       | `"man"`      | `"woman"`      |
-| `boyGirl`        | `"boy"`      | `"girl"`       |
-| `heShe`          | `"he"`       | `"she"`        |
-| `himHer`         | `"him"`      | `"her"`        |
-| `hisHer`         | `"his"`      | `"her"`        |
-| `himselfHerself` | `"himself"`  | `"herself"`    |
+| Property         | Male default | Female default | Nonbinary default |
+| ---------------- | ------------ | -------------- | ----------------- |
+| `maleFemale`     | `"male"`     | `"female"`     | none              |
+| `manWoman`       | `"man"`      | `"woman"`      | none              |
+| `boyGirl`        | `"boy"`      | `"girl"`       | none              |
+| `heShe`          | `"he"`       | `"she"`        | `"they"`          |
+| `himHer`         | `"him"`      | `"her"`        | `"them"`          |
+| `hisHer`         | `"his"`      | `"her"`        | `"their"`         |
+| `himselfHerself` | `"himself"`  | `"herself"`    | `"themself"`      |
+
+`"nonbinary"` gives no other term a default, those of the next two sections included: the script sets its own. No
+property gives the verb: "they" takes "are", also for one person
+([ADR 0035](../decisions/0035-they-and-them-for-a-speaker.md)).
 
 Examples:
 
@@ -6236,9 +6244,10 @@ player.cockClit = "cock"
 `gender` therefore provides convenient defaults. It does not make gender identity, pronouns, anatomy, and preferred words inseparable.
 
 A term set explicitly wins over the default of `gender`, and changing `gender` changes only the terms that were not set
-explicitly. Another gender value supplies no defaults. The player profile follows the same rules for its own `gender`
-and terms. `player` starts with no gender and no terms, and `player.copyFrom(playerProfile)` copies the profile's gender
-and the terms it sets explicitly. Script assignments then change the player without changing the profile.
+explicitly. A gender value other than these three supplies no defaults. The player profile follows the same rules for
+its own `gender` and terms. `player` starts with no gender and no terms, and `player.copyFrom(playerProfile)` copies the
+profile's gender and the terms it sets explicitly. Script assignments then change the player without changing the
+profile.
 
 ### Anatomical and arousal terms
 
@@ -6344,9 +6353,10 @@ compile error: V30's rule for a value certainly wrong for its place, not a decis
 A speaker has a built-in field, term, or name list only once a declaration, an assignment, or for `player` a copy of
 the player profile gives it one. Reading one where no way to the read has given it one is a compile error, except
 `alias`, which reads `""`. `title` and `shortTitle` count for each other, `gender` counts for every term it gives a
-default (`"male"` and `"female"` each give every term one, another value none), and `title`, `shortTitle`,
-`firstName`, or `lastName` counts for `displayName`. A field other than `alias` that only some ways give, such as
-through a copy inside an `if` or a `gender` the compiler cannot know, is checked when the script runs.
+default (`"male"` and `"female"` each give every term one, `"nonbinary"` the four pronouns, another value none), and
+`title`, `shortTitle`, `firstName`, or `lastName` counts for `displayName`. A field other than `alias` that only some
+ways give, such as through a copy inside an `if` or a `gender` the compiler cannot know, is checked when the script
+runs.
 [ADR 0032](../decisions/0032-speakers-as-objects.md) decision 4 adds a built-in speaker for "nobody chosen", whose text
 fields are empty, when #7203 builds it.
 

@@ -501,7 +501,7 @@ test("get gives the element at an index, or its default for an index the list do
       [
         [
           "TSV041",
-          "'deck.get(0, default: null)' must be checked for null before it is used here: 'get' on line 2 can give null. Keep 'deck.get(0, default: null)' in a new variable and check that it is not null first, or give a fallback, as in 'deck.get(0, default: null) otherwise \"\"'.",
+          "'deck.get(0, default: null)' must be checked for null before it is used here: 'get' on line 2 can give null. Keep the value in a new variable and check that it is not null first, or give a fallback, as in 'deck.get(0, default: null) otherwise \"\"'.",
           "deck.get(0, default: null)",
         ],
       ],
@@ -725,7 +725,7 @@ test("get with a null default gives the element type or null for lists of values
       [
         [
           "TSV041",
-          "'scores.get(0, default: null)' must be checked for null before it is used here: 'get' on line 4 can give null. Keep 'scores.get(0, default: null)' in a new variable and check that it is not null first, or give a fallback, as in 'scores.get(0, default: null) otherwise 0'.",
+          "'scores.get(0, default: null)' must be checked for null before it is used here: 'get' on line 4 can give null. Keep the value in a new variable and check that it is not null first, or give a fallback, as in 'scores.get(0, default: null) otherwise 0'.",
           "scores.get(0, default: null)",
         ],
       ],
@@ -735,7 +735,7 @@ test("get with a null default gives the element type or null for lists of values
       [
         [
           "TSV041",
-          "'rows.get(0, default: null)' must be checked for null before it is used here: 'get' on line 4 can give null. Keep 'rows.get(0, default: null)' in a new variable and check that it is not null first, or give a fallback of the same type with 'otherwise'.",
+          "'rows.get(0, default: null)' must be checked for null before it is used here: 'get' on line 4 can give null. Keep the value in a new variable and check that it is not null first, or give a fallback of the same type with 'otherwise'.",
           "rows.get(0, default: null)",
         ],
       ],
@@ -756,7 +756,7 @@ test("get with a null default gives the element type or null for lists of values
       [
         [
           "TSV041",
-          "'maybe.get(1, default: null)' must be checked for null before it is used here: 'get' on line 2 can give null. Keep 'maybe.get(1, default: null)' in a new variable and check that it is not null first, or give a fallback, as in 'maybe.get(1, default: null) otherwise 0'.",
+          "'maybe.get(1, default: null)' must be checked for null before it is used here: 'get' on line 2 can give null. Keep the value in a new variable and check that it is not null first, or give a fallback, as in 'maybe.get(1, default: null) otherwise 0'.",
           "maybe.get(1, default: null)",
         ],
       ],

@@ -1,14 +1,16 @@
+import type { LetStatement } from "../ast.js";
 import { isDictMethod } from "../dict-operations.js";
 import { isAnyHandleMethod } from "../handle-members.js";
 import { COMMANDS } from "../language-facts.js";
 import { isListMethod } from "../list-methods.js";
 import { nearestEngineName } from "../nearest-name.js";
 import type { SemanticValidator } from "../semantic.js";
+import type { SourceSpan } from "../source.js";
 import { PLAYER } from "../speaker-terms.js";
 import { isTemporalMethod } from "../temporal-builtins.js";
 import { isTextMethod } from "../text-operations.js";
 import type { FileNameKind } from "./project-names.js";
-import type { Binding, SemanticScope } from "./scope.js";
+import { isConstant, type Binding, type SemanticScope } from "./scope.js";
 
 type NamedKind =
   "variable" | "function" | "speaker" | "label" | "file" | "command" | "profile" | "value";
@@ -141,6 +143,62 @@ export function newVariableHelp(name: string, isProtected: boolean): string {
 }
 
 export const PART_THAT_COMES_BACK = "For a part that comes back, use a function.";
+
+function onLine(declared: SourceSpan, use: SourceSpan): string {
+  return declared.start.line === use.start.line
+    ? "on this line"
+    : `on line ${declared.start.line + 1}`;
+}
+
+function holds({ span }: { readonly span: SourceSpan }, place: SourceSpan): boolean {
+  return span.start.offset <= place.start.offset && place.start.offset < span.end.offset;
+}
+
+/** Whether the declaration becomes an assignment without its `let`. */
+function isPlainLet({ constant, typeAnnotation }: LetStatement): boolean {
+  return !constant && typeAnnotation === null;
+}
+
+/** Where the file declares the variable `name`, once and out of reach at `use`, and why `use` does not know it. */
+export function declaredElsewhere(
+  validator: SemanticValidator,
+  name: string,
+  use: SourceSpan,
+): string {
+  const declared = validator.project.onlyDeclaration(validator.file, name);
+  // The declaration of a protected name has an error of its own.
+  if (declared === null || validator.isProtected(name)) return "";
+  const { node, span, block } = declared;
+  const line = onLine(span, use);
+  if (node.kind === "letStatement" && (block === null || holds(block, use)))
+    return ` '${name}' is declared ${line}${holds(node, use) ? "" : ", below this line"}. Only what stands below its declaration knows it.`;
+  // A default can use an earlier parameter, so the function's body is not all that knows it.
+  if (node.kind === "functionDeclaration" && holds(node, use)) return "";
+  return ` '${name}' is declared ${line}, and only the block, loop or function around it knows it.`;
+}
+
+/** Why a declaration at `place` cannot take `name`, which `first` has there; `statement` is its `let` or `const`. */
+export function nameInUseMessage(
+  name: string,
+  first: Binding,
+  place: SourceSpan,
+  statement: LetStatement | null,
+): string {
+  const declared = first.site ?? first.declaration;
+  // A host's global and the handle that a media block has of its own media have no line.
+  if (declared === undefined) return `Declaration '${name}' duplicates a visible name.`;
+  const { span } =
+    declared.kind === "identifier"
+      ? declared
+      : declared.kind === "forStatement"
+        ? declared.variable
+        : declared.name;
+  return `'${name}' is already declared ${onLine(span, place)}. ${
+    first.kind === "variable" && !isConstant(first) && statement !== null && isPlainLet(statement)
+      ? "To give it another value, leave out 'let'. For a second variable, choose another name."
+      : "Choose another name."
+  }`;
+}
 
 /** What a name is where the file has a label of it: no transfer reaches a label from a global function. */
 export function labelHelp(validator: SemanticValidator, name: string): string {

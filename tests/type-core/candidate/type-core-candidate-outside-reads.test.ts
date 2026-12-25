@@ -25,6 +25,9 @@ type Answer =
 /** A run of the plan with `hostText`: the runtime failure it stops with, or `null`, and what it says. */
 type Run = readonly [hostText: string, failure: string | null, says: readonly string[]];
 
+/** A loop over records of which the first holds `hostText`, in a list whose written type names no field. */
+const OPEN = "let rows: object[] = [{ name: hostText }]\nfor entry in rows {\n";
+
 const CASES: Readonly<Record<string, readonly [source: string, answer: Answer, run?: Run]>> = {
   "a parse at openUrl": [
     "openUrl(fromJson(hostText, default: null))",
@@ -33,7 +36,7 @@ const CASES: Readonly<Record<string, readonly [source: string, answer: Answer, r
   ],
   "a load under a computed key at openUrl": [
     "openUrl(load(hostText, default: null))",
-    { warns: ["TSV078 load(hostText, default: null)"] },
+    { warns: ["TSV078 load(hostText, default: null)", "TSV078 hostText"] },
   ],
   // (the store's check as an operation over a host value gets it; its other TSV043 says the default's `null`)
   "a parse at a store": [
@@ -43,7 +46,7 @@ const CASES: Readonly<Record<string, readonly [source: string, answer: Answer, r
   ],
   "a load under a computed key at a store": [
     "let x = load(hostText, default: null) + 2\nsay x",
-    { warnings: ["TSV043", "TSV043"], checks: ["typeCheck number 'x'"] },
+    { warnings: ["TSV043", "TSV043", "TSV078"], checks: ["typeCheck number 'x'"] },
     ["k", "TSR027", []],
   ],
   "a parse beside a read default at openUrl": [
@@ -52,7 +55,7 @@ const CASES: Readonly<Record<string, readonly [source: string, answer: Answer, r
   ],
   "a load beside a text default at openUrl": [
     'openUrl(load(hostText, default: "https://a.example"))',
-    { warns: ['TSV078 load(hostText, default: "https://a.example")'] },
+    { warns: ['TSV078 load(hostText, default: "https://a.example")', "TSV078 hostText"] },
     ["k", null, []],
   ],
   // (#6791's members, each standing directly where its `let` twin plans)
@@ -73,6 +76,34 @@ const CASES: Readonly<Record<string, readonly [source: string, answer: Answer, r
   "an element of a literal at openUrl": [
     "openUrl([hostValue][0])",
     { warns: ["TSV078 [hostValue][0]"] },
+  ],
+  // (r4-569: a part `object[]` leaves open, #5691)
+  "a field of a written open record at a built-in the run checks": [
+    `${OPEN}say escapeMarkup(entry.name)\n}`,
+    { warns: ["TSV078 entry.name"] },
+    ["*a*", null, ["*a*"]],
+  ],
+  "a field of a written open record at an operand no row lifts": [
+    `${OPEN}let a = encryptText(entry.name, password: "pw", publicKey: false, timeLock: false)\n}`,
+    { warns: ["TSV078 entry.name"] },
+  ],
+  "an element of a written list of another kind at the same operand": [
+    'let rows: integer[] = load("rows", default: [])\nfor entry in rows {\nlet a = encryptText(entry, password: "pw", publicKey: false, timeLock: false)\n}',
+    { refused: "an argument that its built-in checks" },
+  ],
+  // (r4-569: a test a timer or a store at another index may have undone, V30 §13; the one that holds, no warning)
+  "a tested field of a written open record that a timer changes before a lifted use": [
+    "let o: object = { n: hostText }\ntimer async hidden 1 s { o.n = hostValue }\nif o.n is number {\nwait 2 s\nlet m = floor(o.n)\n}",
+    { warns: ["TSV078 o.n"] },
+  ],
+  "a tested field of a written open record that a loop's index may change": [
+    "let rows: object[] = [{ name: hostText }]\nif rows[0].name is string {\nfor i in 0..1 { rows[i].name = hostValue }\nsay escapeMarkup(rows[0].name)\n}",
+    { warns: ["TSV078 rows[0].name"] },
+  ],
+  "a tested field of a written open record whose test holds": [
+    `${OPEN}if entry.name is string { say escapeMarkup(entry.name) }\n}`,
+    { warns: [] },
+    ["*a*", null, ["*a*"]],
   ],
 };
 

@@ -6,7 +6,7 @@ import type { ContextDetail, RequiredCheck } from "../result.js";
 import type { SourceSite } from "../../graph.js";
 import { ungroupedCall } from "../program-syntax.js";
 import type { MessageSource } from "./site.js";
-import { described, parsedExpression } from "./words.js";
+import { described, expressionKind, parsedExpression, stablePath, valueAgain } from "./words.js";
 
 // The sentences of a cause: a warning's last, why the value may be of another type, from its origin or its context
 // word; and the route rule's error's first, what brings the offending type to the use.
@@ -17,18 +17,39 @@ const HANDLER_RUNS: Readonly<Record<NonNullable<ContextDetail["handler"]>, strin
   media: "its media ends or reaches its cue",
 };
 
+/** The words of a place that changes: none of a value made where it stands, as a call's or an operation's (#8079). */
+const CHANGES: ReadonlySet<ContextWord> = new Set(["label", "branch", "call", "handler", "loop"]);
+
+/** The expressions that hand on a value whole, which may come from outside; any other only holds or reads one. */
+const HANDED_ON: ReadonlySet<Expression["kind"] | null> = new Set([
+  "identifier",
+  "propertyAccessExpression",
+  "indexExpression",
+  "callExpression",
+  "loadExpression",
+  "importTextExpression",
+]);
+
+/** Why the type of a value from outside the script is not known. */
+const outsideSentence = (name: string): string =>
+  HANDED_ON.has(expressionKind(name))
+    ? `${valueAgain(name, true)} comes from outside the script, so its type is known only when the script runs.`
+    : "The type of the value is known only when the script runs.";
+
 /**
  * The cause of a warning whose word came with its value from another line (a copy, a projection, a call, an
  * operation): where that value comes from, by the word, never naming this line's read as the word's own subject.
  */
 export function originSentence(word: ContextWord, name: string): string {
-  const from = `'${name}' gets its value from`;
+  if (CHANGES.has(word) && !stablePath(name)) return "";
+  const again = valueAgain(name, true);
+  const from = again === "The value" ? "The value comes from" : `${again} gets its value from`;
   switch (word) {
     case "label":
       return `${from} a line that is also reached by a 'goto'.`;
     case "later":
     case "unknown":
-      return `'${name}' comes from outside the script, so its type is known only when the script runs.`;
+      return outsideSentence(name);
     case "missing":
       return `${from} a property that an object may lack.`;
     case "branch":
@@ -47,53 +68,70 @@ export function originSentence(word: ContextWord, name: string): string {
       return `${from} a list element or a part of another value.`;
     // (the word also covers an object's own `first` and opaque operations: no reference is established)
     case "unmodelled":
-      return `The type of '${name}' is known only when the script runs.`;
+      return `The type of ${valueAgain(name)} is known only when the script runs.`;
     case "budget":
-      return `Checking '${name}' here before the script plays would take too long, so it is checked when the script runs.`;
+      return `Checking ${valueAgain(name)} here before the script plays would take too long, so it is checked when the script runs.`;
   }
 }
 
-/** A warning's cause: why the value may be of another type at this line, its word the read's own. */
+/**
+ * The cause of a warning at a property of outside data, where no other warning there speaks of the property's type, with
+ * the way out where a type is needed: which use needs one is not known here.
+ */
+export function outsideProperty(receiver: string, property: string, read: string): string {
+  return (
+    `'${receiver}' comes from outside the script, so whether it brings '${property}', and of which type, is known only ` +
+    `when the script runs. Where a use of '${read}' needs one type, keep it in a variable and test that first, as in ` +
+    "'if value is number { say value + 1 }'."
+  );
+}
+
+/** A warning's cause: why the value may be of another type at this line, its word the read's own; `""` for none. */
 export function contextSentence(
   word: ContextWord,
   name: string,
   detail: ContextDetail,
   kinds: readonly ItemTag[],
 ): string {
+  if (CHANGES.has(word) && !stablePath(name)) return "";
+  const again = valueAgain(name);
+  const starting = valueAgain(name, true);
   switch (word) {
     case "label":
       return detail.label === null
-        ? `This line is also reached by a 'goto', and '${name}' may change before that jump.`
-        : `This line is also reached by 'goto ${detail.label}', and '${name}' may change before that jump.`;
+        ? `This line is also reached by a 'goto', and ${again} may change before that jump.`
+        : `This line is also reached by 'goto ${detail.label}', and ${again} may change before that jump.`;
     case "later":
       return "";
     case "missing":
       return detail.receiver === null
-        ? `'${name}' may come from an object that has no such property.`
+        ? `${starting} may come from an object that has no such property.`
         : `'${detail.receiver.text}' may hold an object that has no '${detail.receiver.member}' property.`;
     case "branch":
       return (
-        `'${name}' is set inside an 'if' or another branch, so which value reaches this line depends on which ` +
+        `${starting} is set inside an 'if' or another branch, so which value reaches this line depends on which ` +
         "branch runs."
       );
     case "call":
       return detail.callable === null
-        ? `'${name}' may be changed by a function or a file the script calls before this line.`
-        : `'${name}' is set outside '${detail.callable}', before '${detail.callable}' is called.`;
+        ? `${starting} may be changed by a function or a file the script calls before this line.`
+        : `${starting} is set outside '${detail.callable}', before '${detail.callable}' is called.`;
     case "dead-code":
       return "This line never runs.";
     case "deferred-parameter":
       return detail.callable === null
-        ? `'${name}' is a parameter of a function called from more than one place.`
-        : `'${detail.callable}' is called from more than one place, so '${name}' may hold another type in each ` +
-            "call.";
+        ? again === "the value"
+          ? ""
+          : `${starting} is a parameter of a function called from more than one place.`
+        : `'${detail.callable}' is called from more than one place, so ${again} may ` +
+            `${again === "the value" ? "have" : "hold"} another type in each call.`;
     case "handler":
       return detail.handler === null
-        ? `A button, timer, or media block may run before this line and change '${name}'.`
-        : `This block runs when ${HANDLER_RUNS[detail.handler]}, and '${name}' may change inside it before this ` +
+        ? `A button, timer, or media block may run before this line and change ${again}.`
+        : `This block runs when ${HANDLER_RUNS[detail.handler]}, and ${again} may change inside it before this ` +
             "line.";
     case "loop":
-      return `'${name}' may change in an earlier round of this loop.`;
+      return `${starting} may change in an earlier round of this loop.`;
     case "member": {
       const container = detail.receiver?.kinds.find(
         (kind) => kind === "list" || kind === "set" || kind === "dict",
@@ -102,22 +140,23 @@ export function contextSentence(
       // (a selection's collection: an element that may be empty)
       const may = kinds.includes("empty") ? "empty" : described(kinds);
       return container === "dict"
-        ? `'${name}' is a dict value, and any value of the dict may be ${may}.`
-        : `'${name}' is a ${container} element, and any element of the ${container} may be ${may}.`;
+        ? `${starting} is a dict value, and any value of the dict may be ${may}.`
+        : `${starting} is a ${container} element, and any element of the ${container} may be ${may}.`;
     }
     case "unknown":
-      return `'${name}' comes from outside the script, so its type is known only when the script runs.`;
+      return outsideSentence(name);
     case "budget":
-      return `Checking '${name}' here before the script plays would take too long, so it is checked when the script runs.`;
+      return `Checking ${again} here before the script plays would take too long, so it is checked when the script runs.`;
     case "unmodelled": {
       // (the warning's own kind where it is a reference: one warning per reference kind of a union)
       const reference =
         kinds.find((kind) => REFERENCE.has(kind)) ??
         detail.receiver?.kinds.find((kind) => REFERENCE.has(kind));
       return reference === undefined || detail.receiver === null
-        ? `The type of '${name}' is known only when the script runs.`
+        ? `The type of ${again} is known only when the script runs.`
         : // (one reference type of several the receiver may hold: it may be that one)
-          `'${detail.receiver.text}' ${detail.receiver.kinds.every((kind) => kind === reference) ? "is" : "may be"} ` +
+          `${detail.receiver.text === name ? starting : `'${detail.receiver.text}'`} ` +
+            `${detail.receiver.kinds.every((kind) => kind === reference) ? "is" : "may be"} ` +
             `${described([reference])}, whose properties are known only when the script runs.`;
     }
   }

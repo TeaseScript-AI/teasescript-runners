@@ -138,7 +138,7 @@ test("indexOf and lastIndexOf give null for a part that does not occur, so a pos
       [
         [
           "TSV043",
-          "'path.indexOf(\"/\")' must be checked for null before it is used here: 'indexOf' on line 2 can give null. Keep 'path.indexOf(\"/\")' in a new variable, as in 'let value = path.indexOf(\"/\")', and check it, as in 'if value != null { say path.substring(0, value) }', or give a fallback, as in 'path.indexOf(\"/\") otherwise 0'.",
+          "'path.indexOf(\"/\")' must be checked for null before it is used here: 'indexOf' on line 2 can give null. Keep the value in a new variable, as in 'let value = path.indexOf(\"/\")', and check it, as in 'if value != null { say path.substring(0, value) }', or give a fallback, as in 'path.indexOf(\"/\") otherwise 0'.",
           'path.indexOf("/")',
         ],
       ],
@@ -159,7 +159,7 @@ test("indexOf and lastIndexOf give null for a part that does not occur, so a pos
       [
         [
           "TSV041",
-          "'path.indexOf(\"/\")' must be checked for null before it is used here: 'indexOf' on line 2 can give null. Keep 'path.indexOf(\"/\")' in a new variable and check that it is not null first, or give a fallback, as in 'path.indexOf(\"/\") otherwise 0'.",
+          "'path.indexOf(\"/\")' must be checked for null before it is used here: 'indexOf' on line 2 can give null. Keep the value in a new variable and check that it is not null first, or give a fallback, as in 'path.indexOf(\"/\") otherwise 0'.",
           'path.indexOf("/")',
         ],
       ],

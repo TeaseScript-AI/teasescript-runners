@@ -123,7 +123,9 @@ new reader the list lacks, within the forms and exceptions `test-uses.mjs`'s hea
 - Play rows with host globals, stored values, answers (a lock's and a file store's replies, and a press of a shown
   permanent button, `{ "press": "TEXT" }`, included) or package images in the route's four held modes with
   `node tools/probe.mjs --route --run --domain <file.json> --cases <file.json>` on the queue (`tools/probe-route.mjs`'s header gives both files' form, and each refusal's reason), under a chosen work allowance with `--work-limit N` or a case's `workLimit`, in the release and
-  the Debug build, live, restored and forked with `--every-path`, not with a harness or hooks of your own; a commit
+  the Debug build, live, restored and forked with `--every-path`, and with Step and Step to event with `--stepped` where
+  a change moves where a block may start or Debug stops, with each message's time with `--message-times` where it
+  matters when a line is said, not with a harness or hooks of your own; a commit
   that lacks today's probe (a prototype, a build begun before the probe changed) with main's probe and `--tree`, whose
   queue job `tools/probe.mjs`' header gives, not with the probe's files laid over that commit; compare the
   base's output with the head's with `node tools/probe.mjs --compare-route BASE HEAD`, that the head keeps each plan

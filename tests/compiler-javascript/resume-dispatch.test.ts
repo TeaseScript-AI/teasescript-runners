@@ -7,7 +7,6 @@ import {
   type ResumeDispatch,
 } from "../../src/compiler/javascript/resume-dispatch.js";
 import { compileProject } from "../../src/compiler.js";
-import { PlanControlFlow } from "../../src/plan/control-flow.js";
 import type { InstructionPlan } from "../../src/plan/model.js";
 import { type PlanRegion, type ResumeRows, resumeRows } from "../../src/plan/resume-rows.js";
 import { type Construct, planStructure } from "../../src/plan/structure.js";
@@ -74,8 +73,7 @@ function regions(plan: InstructionPlan, rows: ResumeRows): Region[] {
 }
 
 const rowsOf = (plan: InstructionPlan): ResumeRows => {
-  const flow = new PlanControlFlow(plan);
-  return resumeRows(plan, planWaits(plan, flow));
+  return resumeRows(plan, planWaits(plan));
 };
 
 /** A construct a point is in, and which part of it: an `if`'s way, or a loop's head or body. */

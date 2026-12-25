@@ -1,6 +1,5 @@
 import { PlanControlFlow } from "../../plan/control-flow.js";
 import type { InstructionPlan, PlanSourceLocation } from "../../plan/model.js";
-import { planWaits, type PlanWaits } from "../../plan/waits.js";
 // The interface level of the entries the module calls, read without loading them.
 import { RUNTIME_ABI } from "../../runtime/entries/abi.js";
 import {
@@ -31,14 +30,13 @@ export class ProgramTable {
   readonly #globals: GeneratedTable["globals"];
 
   /**
-   * `plan` is a validated plan; `planSha256` is its digest as `validatedPlanSha256` gives it; `flow` and `waits` are
-   * `plan`'s. `first`, places of an equal plan's table, keep their IDs, and every other place follows them.
+   * `plan` is a validated plan; `planSha256` is its digest as `validatedPlanSha256` gives it; `flow` is `plan`'s.
+   * `first`, places of an equal plan's table, keep their IDs, and every other place follows them.
    */
   public constructor(
     plan: InstructionPlan,
     planSha256: string,
     flow = new PlanControlFlow(plan),
-    waits: PlanWaits = planWaits(plan, flow),
     first: readonly GeneratedPlace[] = [],
   ) {
     this.#plan = plan;
@@ -68,7 +66,6 @@ export class ProgramTable {
         file: this.#flow.fileOf(definition.entryInstruction),
         entry: this.place(definition.entryInstruction),
         global: definition.global,
-        mayWait: waits.functionMayWait(definition.id),
       }));
     const creators = blockCreators(this.#flow);
     this.#blocks = plan.functions.flatMap((definition) =>
@@ -81,7 +78,6 @@ export class ProgramTable {
               file: this.#flow.fileOf(definition.entryInstruction),
               entry: this.place(definition.entryInstruction),
               createdBy: (creators.get(definition.id) ?? []).map((index) => this.place(index)),
-              mayWait: waits.functionMayWait(definition.id),
             },
           ],
     );

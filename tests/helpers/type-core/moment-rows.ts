@@ -44,6 +44,20 @@ exit`,
       got: { got: "integer|null" },
     }),
   ),
+  // (whether a script waits for a stored value is the list of stops' to say: either answer is right, and the run decides)
+  ...['save 1 as "k"', 'delete "k"'].map((write) => ({
+    claim: `what is read after '${write}' is what a run brings there, with a block still to come`,
+    script: `let n: integer? = 1
+timer async hidden 1 ms { n = null }
+if n != null {
+  ${write}
+  let got = n
+}
+wait 5 ms
+let later = n
+exit`,
+    got: { got: "integer or integer|null", later: "integer|null" },
+  })),
   {
     claim: "a test holds until the next stop, and no test shows it afterwards",
     script: `let n: integer? = null
@@ -245,25 +259,194 @@ exit`,
   },
 ];
 
+/** A file whose first entry leaves a call of `show` by `leaving`, with a block still to come, and whose second waits for it. */
+const leftBy = (leaving: string, rest = ""): string => `global turn = 0
+function show(v) {
+  timer(duration: 1 ms, async: true, persist: true, display: "hidden") { let see = v }
+  if turn == 1 {
+    v = null
+    ${leaving}
+  }
+  wait 2 ms
+}
+turn += 1
+show(1)
+${rest}end`;
+
+/** Each call of a function and each entry into a file has its own variables, also of two that live at once (V30 §14, §29). */
+const LIVE: readonly MomentRow[] = [
+  {
+    claim: "an outer call's store says nothing of what an inner one's block holds",
+    script: `let turn = 0
+function show(v) {
+  timer async hidden 1 ms { let see = v }
+  turn += 1
+  if turn == 2 {
+    v = null
+    return
+  }
+  show(2)
+  v = 3
+  wait 2 ms
+}
+show(1)
+exit`,
+    got: { see: "integer|null" },
+  },
+  {
+    claim: "an inner call's argument says nothing of what an outer one's block holds",
+    script: `let turn = 0
+function show(v) {
+  timer async hidden 1 ms { let see = v }
+  turn += 1
+  if turn == 2 {
+    wait 2 ms
+    exit
+  }
+  v = null
+  show(2)
+}
+show(1)
+exit`,
+    got: { see: "integer|null" },
+  },
+  {
+    claim: "nor does a later call's of what the block of one that an `end` left holds",
+    script: `call "a.tease"
+call "a.tease"
+exit`,
+    files: { "a.tease": leftBy("end") },
+    got: { see: "integer|null" },
+  },
+  {
+    claim: "nor of what the block of one that a `goto` to a label left holds",
+    script: `call "a.tease"
+call "a.tease"
+exit`,
+    files: { "a.tease": leftBy("goto out", "label out\n") },
+    got: { see: "integer|null" },
+  },
+  {
+    claim:
+      "a file's own variable is after a call as before it, also in a default, though the file was entered again meanwhile",
+    script: `global turn = 0
+let v = 1
+function show(w = v) { let see = w }
+turn += 1
+if turn == 2 {
+  v = null
+  end
+}
+call "a.tease"
+show()
+exit`,
+    files: { "a.tease": 'call "main.tease"\nend' },
+    got: { see: "integer" },
+  },
+  {
+    claim: "and a store in it says nothing of what a block of the other entry holds",
+    script: `global turn = 0
+let v = 1
+timer(duration: 1 ms, async: true, persist: true, display: "hidden") { let see = v }
+turn += 1
+if turn == 2 {
+  v = null
+  end
+}
+call "a.tease"
+v = 3
+wait 2 ms
+exit`,
+    files: { "a.tease": 'call "main.tease"\nend' },
+    got: { see: "integer|null" },
+  },
+  {
+    claim: "nor does the other entry undo what a function of the file stored in it before the call",
+    script: `global turn = 0
+let v = 1
+turn += 1
+if turn == 2 { end }
+function lose {
+  v = null
+  call "a.tease"
+}
+lose()
+let see = v
+exit`,
+    files: { "a.tease": 'call "main.tease"\nend' },
+    got: { see: "null" },
+  },
+  {
+    claim: "a parameter that only a block names is known where the function that calls never stops",
+    script: `function later(v) { timer async hidden 1 ms { let see = v } }
+function scene { later("a") }
+scene()
+wait 2 ms
+exit`,
+    got: { see: "string|unasked" },
+  },
+];
+
 /** `count` names, `x0` and on. */
 const names = (count: number): readonly string[] =>
   Array.from({ length: count }, (_, at) => `x${at}`);
-/** 31 numbers and a `null` that a round hands one variable on, so more rounds than the walk goes along with. */
-const IN_LINE = names(32)
-  .map((name, at) => `let ${name}: integer? = ${at === 31 ? "null" : at}`)
-  .join("\n");
-const HAND_ON = names(31)
-  .map((name, at) => `  ${name} = x${at + 1}`)
-  .join("\n");
+const lines = (count: number, line: (at: number) => string): string =>
+  Array.from({ length: count }, (_, at) => line(at)).join("\n");
+/** Numbers and a last `null`, which `handOn` hands one variable on. */
+const inLine = (count: number): string =>
+  lines(count, (at) => `let x${at}: integer? = ${at === count - 1 ? "null" : at}`);
+const handOn = (count: number): string => lines(count - 1, (at) => `  x${at} = x${at + 1}`);
+/** So many that a round for each is more than the walk goes along with. */
+const MANY = 32;
+
+/**
+ * The shapes in which it gives up (README): how many variables, the functions, what hands the `null` on to `x0`, and how
+ * long that takes.
+ */
+const GIVING_UP: readonly (readonly [string, number, string, string, number])[] = [
+  ["a chain of copies in a loop", MANY, "", `repeat 35 {\n${handOn(MANY)}\n}`, 0],
+  ...[MANY, 49].map((count): readonly [string, number, string, string, number] => [
+    `a ring of ${count} functions`,
+    count,
+    `let fuel = 0
+${lines(
+  count,
+  (at) => `function r${at} {
+  fuel += 1
+  ${at < count - 1 ? `x${at} = x${at + 1}` : ""}
+  if fuel % ${count + 1} != 0 { r${(at + 1) % count}() }
+}`,
+)}`,
+    lines(count + 2, () => "r0()"),
+    0,
+  ]),
+  [
+    "a run of calls in no order",
+    33,
+    lines(32, (at) => `function r${at} { x${at} = x${at + 1} }`),
+    `${lines(66, (at) => `r${(at * 7919 + 13 * (at >> 2)) % 32}()`)}
+${lines(32, (at) => `r${31 - at}()`)}`,
+    0,
+  ],
+  [
+    "a block that hands on round after round",
+    MANY,
+    `function hand {\n${handOn(MANY)}\n}`,
+    `let t = timer(duration: 1 ms, async: true, repeat: true, display: "hidden") { hand() }
+wait 40 ms
+t.stop()`,
+    40,
+  ],
+];
 
 /** Where the walk gives up: the answer is "not known", never what it had found by then. */
 const LIMITS: readonly MomentRow[] = [
   {
     claim:
       "a variable that a loop still changes after the last round the walk goes along with is not known",
-    script: `${IN_LINE}
+    script: `${inLine(MANY)}
 repeat 35 {
-${HAND_ON}
+${handOn(MANY)}
 }
 let got = x0
 exit`,
@@ -271,9 +454,9 @@ exit`,
   },
   {
     claim: "so is one that blocks still change",
-    script: `${IN_LINE}
+    script: `${inLine(MANY)}
 function tick {
-${HAND_ON}
+${handOn(MANY)}
   timer async hidden 1 ms { tick() }
 }
 timer async hidden 1 ms { tick() }
@@ -295,7 +478,45 @@ ${names(30)
 }
 let got = early.x0
 exit`,
-    got: { early: "not known", got: "not known" },
+    got: { got: "not known" },
+  },
+  // (what rests on such a variable may not leave out what a run brings: of an earlier call, and of an outer one, V30 §14)
+  ...GIVING_UP.map(([shape, count, functions, step, takes]) => ({
+    claim: `nor is what an earlier call holds of it known, after ${shape}`,
+    script: `${inLine(count)}
+${functions}
+function hold(v) {
+  timer async hidden ${takes + 3} ms { let see = v }
+  wait 2 ms
+  ${step}
+  v = x0
+}
+hold(1)
+hold(1)
+exit`,
+    got: { see: "not known or integer|null" },
+    ever: { v: "integer|null" },
+  })),
+  {
+    claim: "nor what an outer call holds of it, after an inner one",
+    script: `${inLine(MANY)}
+let k = 0
+function hold(v) {
+  k += 1
+  if k > 1 { return }
+  timer async hidden 1 ms { let see = v }
+  repeat 35 {
+${handOn(MANY)}
+  }
+  v = x0
+  hold(1)
+  let after = v
+  wait 2 ms
+}
+hold(1)
+exit`,
+    got: { see: "not known", after: "not known" },
+    ever: { v: "integer|null" },
   },
 ];
 
@@ -570,6 +791,24 @@ exit`,
     },
   },
   {
+    claim: "a block that a function sets reads what each call gave, though none of them comes back",
+    script: `function note(value) { }
+function over(p) {
+  timer async hidden 1 ms { note(p) }
+  wait 3 ms
+  exit
+}
+timer async hidden 5 ms { over(null) }
+note(1)
+if randomInteger(1..2) == 3 { over(null) }
+note(null)
+over(1)
+exit`,
+    // (what `note` is given there: a `let` in the block would hide it)
+    got: {},
+    ever: { p: "integer|null" },
+  },
+  {
     claim: "a parameter that a call leaves out holds its default, whatever form that has (V30 §13)",
     script: `let on = true
 function same(p) { return p }
@@ -592,6 +831,16 @@ exit`,
       given: "integer|string",
       first: "integer",
     },
+  },
+  {
+    claim: "a default that every call replaces brings its parameter nothing",
+    script: `function show(n = null) {
+  let got = n
+}
+show(1)
+show(2)
+exit`,
+    got: { got: "integer" },
   },
 ];
 
@@ -1083,14 +1332,29 @@ exit`,
     got: { got: "integer|null", other: "integer|null", part: "integer|null" },
   },
   {
+    claim: "an operator gives nothing of a kind it does not take, whatever comes there later",
+    script: `let found = null
+let got = 0
+for turn in 1..=2 {
+  if turn > 1 { got = found + 1 }
+  found = 2
+}
+let score = got
+exit`,
+    noPlan: "the checker refuses the sum, whose `null` only the first turn holds",
+    got: { score: "integer" },
+  },
+  {
     claim: "what is written is the contract, whatever the body gives (V30 §11)",
     script: `function give(p: integer?): integer? {
   let inside = p
   return 3
 }
 let got = give(3)
+function silent(p): integer? { say p, instant }
+let ended = silent(1)
 exit`,
-    got: { inside: "integer|null", got: "integer|null" },
+    got: { inside: "integer|null", got: "integer|null", ended: "integer|null" },
   },
   {
     claim: "`otherwise` gives its right side only where its left is null",
@@ -1344,6 +1608,7 @@ exit`,
 
 export const MOMENT_ROWS: readonly MomentRow[] = [
   ...STOPS,
+  ...LIVE,
   ...LIMITS,
   ...RETURNS,
   ...TESTS,

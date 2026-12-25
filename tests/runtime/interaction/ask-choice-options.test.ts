@@ -557,7 +557,12 @@ test("a choice of durations is a duration where the compiler checks numbers and 
 test("choice options known only at runtime are checked before the choice opens", async () => {
   // A list `o` from outside the script is checked when the choice opens (V30 §11: an identity call would type it).
   const outside = "let x = askChoice o\nexit";
-  const cases: readonly (readonly [string, string, SerializableRuntimeValue?])[] = [
+  const cases: readonly (readonly [
+    source: string,
+    ending: string,
+    o?: SerializableRuntimeValue,
+    warnings?: readonly string[],
+  ])[] = [
     [
       outside,
       "A choice list element must be a choice value or a choice object { value?, text, background? }, not a list or set.",
@@ -578,13 +583,19 @@ test("choice options known only at runtime are checked before the choice opens",
       "A choice option must be a choice value, a choice object { value?, text, background? }, a list, or a set.",
       createSerializableList([{ kind: "range", start: 1, end: 2, inclusive: false }]),
     ],
+    [
+      'say askChoice [{ text: "A", value: o }]\nexit',
+      "or a date or time value.",
+      createSerializableList(["a"]),
+      ["TSV029"],
+    ],
   ];
-  for (const [source, ending, o] of cases) {
+  for (const [source, ending, o, warnings] of cases) {
     const { pending } = await start(
       source,
       o === undefined ? {} : { globals: { o } },
       o === undefined ? [] : ["o"],
-      o === undefined ? [] : ["TSV078"],
+      warnings ?? (o === undefined ? [] : ["TSV078"]),
     );
     assert.equal(pending.session.view().status, "failed", source);
     assert.equal(pending.session.view().failure?.code, "TSR052", source);
@@ -602,22 +613,6 @@ test("choice options known only at runtime are checked before the choice opens",
   ).pending.session.view().failure;
   assert.equal(tooMany?.code, "TSR052");
   assert.equal(tooMany?.message, "A choice can show at most 4096 buttons.");
-});
-
-test("a choice object whose value is a list is checked before the choice opens", async () => {
-  const cases = [
-    [
-      'let o = [{ text: "A", value: ["a"] }]\nlet x = askChoice o\nexit',
-      "or a date or time value.",
-    ],
-  ] as const;
-  for (const [source, ending] of cases) {
-    const { pending } = await start(source);
-    assert.equal(pending.session.view().status, "failed", source);
-    assert.equal(pending.session.view().failure?.code, "TSR052", source);
-    assert.ok(pending.session.view().failure?.message.endsWith(ending), source);
-    assert.equal(stateOf(pending.session).foregroundAction, null, source);
-  }
 });
 
 test("a computed list of choice objects returns their values, and a literal option list holds one type", async () => {

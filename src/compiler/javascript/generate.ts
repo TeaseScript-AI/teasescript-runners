@@ -324,12 +324,7 @@ interface PlanAnalyses {
 function planAnalyses(plan: InstructionPlan): PlanAnalyses {
   const flow = new PlanControlFlow(plan);
   const names = planNames(plan, flow);
-  return {
-    flow,
-    names,
-    waits: planWaits(plan, flow),
-    held: new Set(heldRootWrites(plan, flow, names)),
-  };
+  return { flow, names, waits: planWaits(plan), held: new Set(heldRootWrites(plan, flow, names)) };
 }
 
 /**
@@ -395,7 +390,7 @@ function generated(
     destinationPositions: new Set([...destinations].map((place) => positions.of(place))),
     plan,
     names,
-    table: new ProgramTable(plan, validatedPlanSha256(plan), flow, waits, release?.places),
+    table: new ProgramTable(plan, validatedPlanSha256(plan), flow, release?.places),
     labels: new OperandLabels(plan),
     constants,
     constantIndexes: new Map(constants.map((value, at) => [writeJson(value), at])),

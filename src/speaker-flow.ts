@@ -19,7 +19,13 @@ import {
 } from "./object-properties.js";
 import type { RandomFunctionName } from "./language-facts.js";
 import { staticNumber, unwrapParentheses } from "./static-number.js";
-import { fieldSources, genderDefault, PERSON_FIELDS, PLAYER } from "./speaker-terms.js";
+import {
+  fieldSources,
+  GENDER_TERMS,
+  gendersGiving,
+  PERSON_FIELDS,
+  PLAYER,
+} from "./speaker-terms.js";
 import { placeKey, type DeadWays } from "./way-facts.js";
 
 /*
@@ -89,11 +95,11 @@ export function speakerFlowDiagnostics(
 /** `sure`: what each way that `may` follows gives, whatever it is not certain of left out. */
 type Mode = "must" | "may" | "sure";
 
-/** The source of a term's default: a `gender` of "male" or "female", which each give every term one (V30 §37). */
-const TERM_DEFAULTS = "gender's terms";
+/** The source of the default of the term `name`: a `gender` that gives it a word (`gendersGiving`, V30 §37). */
+const termDefault = (name: string): string => `gender with ${name}`;
 
-/** Whether a store may have given a gender without them, or one the compiler cannot know. */
-const NO_DEFAULTS = "gender without terms";
+/** Whether a store may have given a gender that gives the term `name` no word, or one the compiler cannot know. */
+const noTermDefault = (name: string): string => `gender without ${name}`;
 
 /** Whether the player profile may have been copied, which clears a term that the profile does not set (V30 §37). */
 const PROFILE_COPIED = "profile copied";
@@ -166,10 +172,16 @@ interface NamedStore {
   readonly reaching: Uint8Array;
 }
 
-/** The properties that give `read` a value, a term's `gender` by what it gives the term. */
-function sourcesOf({ name, field, sources }: SpeakerFlowRead): readonly string[] {
+/** Whether `read` is of a term, whose default the speaker's `gender` gives. */
+function readsTerm({ name, field }: SpeakerFlowRead): boolean {
+  return field && GENDER_TERMS.has(name);
+}
+
+/** The properties that give `read` a value, a term's `gender` by whether it gives the term a word. */
+function sourcesOf(read: SpeakerFlowRead): readonly string[] {
+  const { name, field, sources } = read;
   if (!field) return [name];
-  return sources.map((source) => (source === "gender" && name !== source ? TERM_DEFAULTS : source));
+  return readsTerm(read) ? [name, termDefault(name)] : sources;
 }
 
 class SpeakerFlow {
@@ -241,15 +253,14 @@ class SpeakerFlow {
       input.defaults.size > 0 || [...input.reads.values()].some((read) => read.access !== null);
     this.#instructionCount = plan.instructions.length;
     for (const read of input.reads.values())
-      for (const speaker of read.speakers)
-        for (const source of sourcesOf(read)) {
-          this.#allocate(speaker, source);
-          // (the gender itself, whatever it gives, for the message of a term without a default)
-          if (source !== TERM_DEFAULTS) continue;
-          this.#allocate(speaker, "gender");
-          this.#allocate(speaker, NO_DEFAULTS);
-          if (speaker === PLAYER) this.#allocate(speaker, PROFILE_COPIED);
-        }
+      for (const speaker of read.speakers) {
+        for (const source of sourcesOf(read)) this.#allocate(speaker, source);
+        if (!readsTerm(read)) continue;
+        // (the gender itself, whatever it gives, for the message of a term without a default)
+        this.#allocate(speaker, "gender");
+        this.#allocate(speaker, noTermDefault(read.name));
+        if (speaker === PLAYER) this.#allocate(speaker, PROFILE_COPIED);
+      }
     this.#defaultSpeaker = input.defaults.size > 0 ? 1n << BigInt(this.#bits.size) : 0n;
     this.#all |= this.#defaultSpeaker;
     this.#collectEvents();
@@ -282,14 +293,29 @@ class SpeakerFlow {
     const bit = this.#bit(speaker, name);
     this.#certain(index, bit);
     if (name !== "gender") return bit;
-    const terms = this.#bit(speaker, TERM_DEFAULTS);
-    const gives = value.kind === "literal" ? genderDefault(value.value) !== undefined : null;
-    if (gives === true) {
-      this.#certain(index, terms);
-      return bit | terms;
-    }
-    const without = bit | this.#bit(speaker, NO_DEFAULTS);
-    return gives === false ? without : without | terms;
+    if (value.kind !== "literal") return bit | this.#anyGender(speaker);
+    let gives = bit;
+    for (const term of GENDER_TERMS.keys())
+      if (gendersGiving(term).some((gender) => gender === value.value)) {
+        const word = this.#bit(speaker, termDefault(term));
+        this.#certain(index, word);
+        gives |= word;
+      } else gives |= this.#bit(speaker, noTermDefault(term));
+    return gives;
+  }
+
+  /** What a gender that the compiler cannot know may give `speaker`: each term a word, or none. */
+  #anyGender(speaker: string): bigint {
+    let bits = this.#termDefaults(speaker);
+    for (const term of GENDER_TERMS.keys()) bits |= this.#bit(speaker, noTermDefault(term));
+    return bits;
+  }
+
+  /** The default of every term that a read of `speaker` follows. */
+  #termDefaults(speaker: string): bigint {
+    let bits = 0n;
+    for (const term of GENDER_TERMS.keys()) bits |= this.#bit(speaker, termDefault(term));
+    return bits;
   }
 
   #certain(index: number, bits: bigint): void {
@@ -313,8 +339,7 @@ class SpeakerFlow {
         if (store !== undefined && one === null)
           for (const speaker of this.#speakers) {
             stores |= this.#bit(speaker, store.name);
-            if (store.name !== "gender") continue;
-            stores |= this.#bit(speaker, TERM_DEFAULTS) | this.#bit(speaker, NO_DEFAULTS);
+            if (store.name === "gender") stores |= this.#anyGender(speaker);
           }
         else if (store !== undefined && one !== null) {
           this.#noteStore(one, store.name, index);
@@ -335,8 +360,9 @@ class SpeakerFlow {
             this.#certain(index, bit);
           else this.#cleared |= bit;
         }
-        stores |= this.#bit(PLAYER, TERM_DEFAULTS) | this.#bit(PLAYER, PROFILE_COPIED);
-        this.#certain(index, this.#bit(PLAYER, TERM_DEFAULTS));
+        const terms = this.#termDefaults(PLAYER);
+        stores |= terms | this.#bit(PLAYER, PROFILE_COPIED);
+        this.#certain(index, terms);
       } else if (instruction.kind === "setDefaultSpeaker") {
         stores = this.#defaultSpeaker;
         this.#certain(index, stores);
@@ -995,9 +1021,10 @@ class SpeakerFlow {
             // (what some way to it stored; a block may start with everything, also what no store gives)
             const stored = may & this.#allStores;
             entry.lacking ??= read.info.speakers.find((speaker) => {
-              const doubted = (stored & this.#bit(speaker, NO_DEFAULTS)) !== 0n;
+              const { name } = read.info;
+              const doubted = (stored & this.#bit(speaker, noTermDefault(name))) !== 0n;
               const lost =
-                (doubted ? this.#bit(speaker, TERM_DEFAULTS) : 0n) |
+                (doubted ? this.#bit(speaker, termDefault(name)) : 0n) |
                 (interrupts && this.#copied(stored) ? this.#cleared : 0n);
               return (surely & ~lost & this.#sourceBits(read.info, [speaker])) === 0n;
             });
@@ -1166,10 +1193,7 @@ class SpeakerFlow {
     const { speakers, name, field, sources } = info;
     if (speakers.length > 1) return noSpeakerHasMessage(info.receiver, speakers, name);
     const speaker = speakers[0]!;
-    if (
-      sourcesOf(info).includes(TERM_DEFAULTS) &&
-      ((this.#may[node] ?? 0n) & this.#bit(speaker, "gender")) !== 0n
-    )
+    if (readsTerm(info) && ((this.#may[node] ?? 0n) & this.#bit(speaker, "gender")) !== 0n)
       return genderGivesNoTermMessage(speaker, name);
     const copy = speaker === PLAYER && PERSON_FIELDS.has(name) && this.#copies.length > 0;
     const stores = (source: string) => this.#storesOf.get(`${speaker}.${source}`) ?? [];

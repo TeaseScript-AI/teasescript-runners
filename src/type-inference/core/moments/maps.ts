@@ -1,3 +1,5 @@
+import { Pairs } from "./pairs.js";
+
 /*
  * Maps from whole numbers to values, never changed once made: a binary radix tree on the keys' low bits, one object per
  * content. A changed map shares all but the way to the changed key, equality is identity, and a merge of two maps walks
@@ -30,19 +32,10 @@ export interface Merge<V extends Held> {
   readonly both: (left: V, right: V) => V | null;
   /** What a map gives with itself. */
   readonly same: Side<V>;
-  readonly known: Map<number, Tree<V> | null>;
+  readonly known: Pairs<Tree<V> | null>;
 }
 
 const LEAF = 32;
-/** Two ids below this make one exact number. */
-const PAIR = 2 ** 26;
-
-/** One number for two ids, in order. */
-export function pairOf(left: Held, right: Held): number {
-  if (left.id >= PAIR || right.id >= PAIR)
-    throw new RangeError("The moment table has too many values.");
-  return left.id * PAIR + right.id;
-}
 
 const below = (bit: number): number => (bit >= LEAF ? -1 : (1 << bit) - 1);
 const isHigh = (key: number, bit: number): boolean => ((key >>> bit) & 1) === 1;
@@ -59,8 +52,9 @@ export function find<V extends Held>(tree: Tree<V> | null, key: number): V | nul
 
 /** The maps of one table; `made` gives each new tree its id, and charges for it. */
 export class Trees<V extends Held> {
-  readonly #leaves = new Map<number, Map<number, Tree<V>>>();
-  readonly #branches = new Map<number, Tree<V>>();
+  /** By their value and their key. */
+  readonly #leaves = new Pairs<Tree<V>>();
+  readonly #branches = new Pairs<Tree<V>>();
 
   public constructor(private readonly made: () => number) {}
 
@@ -121,11 +115,10 @@ export class Trees<V extends Held> {
     if (left === null) return right === null ? null : by.right(right);
     if (right === null) return by.left(left);
     if (left === right) return by.same(left);
-    const pair = pairOf(left, right);
-    const known = by.known.get(pair);
+    const known = by.known.get(left.id, right.id);
     if (known !== undefined) return known;
     const made = this.#merged(left, right, by);
-    by.known.set(pair, made);
+    by.known.set(left.id, right.id, made);
     return made;
   }
 
@@ -135,6 +128,8 @@ export class Trees<V extends Held> {
       return this.#apart(by.left(left), by.right(right));
     if (bit === LEAF) {
       const value = by.both(left.value!, right.value!);
+      if (value === left.value) return left;
+      if (value === right.value) return right;
       return value === null ? null : this.#leaf(left.key, value);
     }
     const side = (tree: Tree<V>, high: boolean): Tree<V> | null =>
@@ -145,11 +140,12 @@ export class Trees<V extends Held> {
         : isHigh(tree.key, bit) === high
           ? tree
           : null;
-    return this.#beside(
-      bit,
-      this.merge(side(left, false), side(right, false), by),
-      this.merge(side(left, true), side(right, true), by),
-    );
+    const low = this.merge(side(left, false), side(right, false), by);
+    const high = this.merge(side(left, true), side(right, true), by);
+    // (what `#beside` would find: most merges leave one of the two as it was)
+    if (left.bit === bit && low === left.low && high === left.high) return left;
+    if (right.bit === bit && low === right.low && high === right.high) return right;
+    return this.#beside(bit, low, high);
   }
 
   /** Two maps with no key in common, which part below both. */
@@ -161,24 +157,21 @@ export class Trees<V extends Held> {
   }
 
   #leaf(key: number, value: V): Tree<V> {
-    let byKey = this.#leaves.get(value.id);
-    if (byKey === undefined) this.#leaves.set(value.id, (byKey = new Map()));
-    let leaf = byKey.get(key);
+    let leaf = this.#leaves.get(value.id, key);
     if (leaf === undefined) {
       leaf = { id: this.made(), depth: value.depth, bit: LEAF, key, value, low: null, high: null };
-      byKey.set(key, leaf);
+      this.#leaves.set(value.id, key, leaf);
     }
     return leaf;
   }
 
   #beside(bit: number, low: Tree<V> | null, high: Tree<V> | null): Tree<V> | null {
     if (low === null || high === null) return low ?? high;
-    const pair = pairOf(low, high);
-    let branch = this.#branches.get(pair);
+    let branch = this.#branches.get(low.id, high.id);
     if (branch === undefined) {
       const depth = Math.max(low.depth, high.depth);
       branch = { id: this.made(), depth, bit, key: low.key, value: null, low, high };
-      this.#branches.set(pair, branch);
+      this.#branches.set(low.id, high.id, branch);
     }
     return branch;
   }
@@ -189,18 +182,24 @@ export class Trees<V extends Held> {
     right: keep,
     both: (_, right) => right,
     same: keep,
-    known: new Map(),
+    known: new Pairs(),
   };
   /** The left map without the right one's keys. */
-  readonly less: Merge<V> = { left: keep, right: drop, both: drop, same: drop, known: new Map() };
+  readonly less: Merge<V> = { left: keep, right: drop, both: drop, same: drop, known: new Pairs() };
   /** The left map's keys that the right one has too. */
-  readonly within: Merge<V> = { left: drop, right: drop, both: keep, same: keep, known: new Map() };
+  readonly within: Merge<V> = {
+    left: drop,
+    right: drop,
+    both: keep,
+    same: keep,
+    known: new Pairs(),
+  };
   /** The keys that hold the same value in both. */
   readonly agreed: Merge<V> = {
     left: drop,
     right: drop,
     both: (left, right) => (left === right ? left : null),
     same: keep,
-    known: new Map(),
+    known: new Pairs(),
   };
 }

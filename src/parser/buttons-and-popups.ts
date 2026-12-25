@@ -201,11 +201,12 @@ export function* parseShowButtonStatement(parser: Parser): ParseTask<ShowButtonS
   const parts = yield* parseChild(parseShowButtonParts(parser, true));
   if (parts === null) return null;
   if (compact && parser.check(TokenKind.Comma)) {
+    const options = afterButtonComma(parser.peek(1), BUTTON_OPTIONS);
     parser.reportSpan(
       parserDiagnosticCode.unsupportedInteractionForm,
       parser.atOptionWithEquals(SHOW_BUTTON_OPTIONS)
         ? EQUALS_FOR_COLON.button
-        : afterButtonComma(parser.peek(1), BUTTON_OPTIONS),
+        : (parser.numberWithComma(parser.current + 1, options) ?? options),
       parser.peek().span,
     );
     parser.synchronizeStatement();
@@ -240,7 +241,7 @@ export function* parseShowButtonParts(
     const after = afterButtonCall(parser, statement);
     // An error inside the parentheses is enough for one button.
     if (after !== null)
-      parser.noteAtStatementEnd(parser.diagnostics.length === mark.diagnostics ? after : null);
+      parser.noteAtEnd(parser.diagnostics.length === mark.diagnostics ? after : null);
     return bounded === null
       ? null
       : { commandSpan: copySpan(command.span), asSpan, speaker, ...bounded };

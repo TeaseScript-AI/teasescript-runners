@@ -140,43 +140,43 @@ const cases: readonly (readonly [string, string | null, readonly [string, string
 const kept: readonly (readonly [string, string, string | null])[] = [
   [
     `let o = {a: 1}\no.a = ${S}\nexit\n`,
-    `Keep '${S}' in a new variable declared with the type 'integer | string' and check that it is a whole number (integer) first.`,
+    `Keep the value in a new variable declared with the type 'integer | string' and check that it is a whole number (integer) first.`,
     null,
   ],
   [
     `let v = 1\nv = ${S}\nexit\n`,
-    `Keep '${S}' in a new variable, as in 'let value: integer | string = ${S}', and check it, as in 'if value is integer { v = value }'.`,
+    `Keep the value in a new variable, as in 'let value: integer | string = ${S}', and check it, as in 'if value is integer { v = value }'.`,
     `let v = 1\nlet value: integer | string = ${S}\nif value is integer { v = value }\nexit\n`,
   ],
   [
     'repeat (askChoice "None", 1, null) {}\nexit\n',
-    `Keep 'askChoice "None", 1, null' in a new variable, as in 'let value: integer | string | null = askChoice "None", 1, null', and check it, as in 'if value is integer { repeat (value) {} }'`,
+    `Keep the value in a new variable, as in 'let value: integer | string | null = askChoice "None", 1, null', and check it, as in 'if value is integer { repeat (value) {} }'`,
     'let value: integer | string | null = askChoice "None", 1, null\nif value is integer { repeat (value) {} }\nexit\n',
   ],
   [
     'repeat ((askChoice "None", 1, null) otherwise 1) {}\nexit\n',
-    `Keep '(askChoice "None", 1, null) otherwise 1' in a new variable, as in 'let value: integer | string = (askChoice "None", 1, null) otherwise 1', and check it, as in 'if value is integer { repeat (value) {} }'`,
+    `Keep the value in a new variable, as in 'let value: integer | string = (askChoice "None", 1, null) otherwise 1', and check it, as in 'if value is integer { repeat (value) {} }'`,
     'let value: integer | string = (askChoice "None", 1, null) otherwise 1\nif value is integer { repeat (value) {} }\nexit\n',
   ],
   [
     `let xs = []\nrepeat xs.get(0, default: ${S}) {}\nexit\n`,
-    `Keep 'xs.get(0, default: ${S})' in a new variable, as in 'let value: integer | string = xs.get(0, default: ${S})', and check it, as in 'if value is integer { repeat value {} }'.`,
+    `Keep the value in a new variable, as in 'let value: integer | string = xs.get(0, default: ${S})', and check it, as in 'if value is integer { repeat value {} }'.`,
     `let xs = []\nlet value: integer | string = xs.get(0, default: ${S})\nif value is integer { repeat value {} }\nexit\n`,
   ],
   [
     'repeat (askChoice "None", 1, hostValue) {}\nexit\n',
-    `Keep 'askChoice "None", 1, hostValue' in a new variable, as in 'let value: integer | string = askChoice "None", 1, hostValue', and check it, as in 'if value is integer { repeat (value) {} }'`,
+    `Keep the value in a new variable, as in 'let value: integer | string = askChoice "None", 1, hostValue', and check it, as in 'if value is integer { repeat (value) {} }'`,
     'let value: integer | string = askChoice "None", 1, hostValue\nif value is integer { repeat (value) {} }\nexit\n',
   ],
   [
     // (a list option whose elements mix: its own error, and what its answer reaches is still recorded)
     'repeat ((askChoice ["A", 1]) otherwise 1) {}\nexit\n',
-    `Keep '(askChoice ["A", 1]) otherwise 1' in a new variable declared with the type 'integer | string' and check that it is a whole number (integer) first.`,
+    `Keep the value in a new variable declared with the type 'integer | string' and check that it is a whole number (integer) first.`,
     null,
   ],
   [
     `repeat ${C} {}\nexit\n`,
-    `Keep '${C}' in a new variable, as in 'let value: integer | string = ${C}', and check it, as in 'if value is integer { repeat value {} }'.`,
+    `Keep the value in a new variable, as in 'let value: integer | string = ${C}', and check it, as in 'if value is integer { repeat value {} }'.`,
     `let value: integer | string = ${C}\nif value is integer { repeat value {} }\nexit\n`,
   ],
 ];
@@ -344,7 +344,7 @@ test("a warning no kept-value fact proves keeps its value in words (#1352)", () 
   assert.ok(
     unproved.some((message) =>
       message.includes(
-        `Keep '${C}' in a new variable and check that it is a whole number (integer) first.`,
+        `Keep the value in a new variable and check that it is a whole number (integer) first.`,
       ),
     ),
     JSON.stringify(unproved),
@@ -542,7 +542,7 @@ test("a receiver a use changes is not kept in a new variable (#2752)", () => {
     [`${OBJECTS}(os[0].c.add)(3)\nexit\n`, NO_C],
     [
       "let xs = [[1], null]\nxs[0].add(3)\nexit\n",
-      `'xs[0]' may be null here. ${STOPS_HERE} 'xs[0]' is a list element, and any element of the list may be null.`,
+      `'xs[0]' may be null here. ${STOPS_HERE} The value is a list element, and any element of the list may be null.`,
     ],
     // (no fallback either: it would be changed in place of the receiver, as V30 §18 says of a changed value)
     [
@@ -551,12 +551,12 @@ test("a receiver a use changes is not kept in a new variable (#2752)", () => {
     ],
     [
       `${OBJECTS}let y = [0]\ny = os[0].c\nexit\n`,
-      `${NO_C} Keep 'os[0]' in a new variable, as in 'let value = os[0]', and check it, as in ` +
+      `${NO_C} Keep the value in a new variable, as in 'let value = os[0]', and check it, as in ` +
         "'if value is object { y = value.c }'.",
     ],
     [
       'let xs = ["ab", null]\nsay xs[0].reverse()\nexit\n',
-      `'xs[0]' may be null here. ${STOPS_HERE} Keep 'xs[0]' in a new variable, as in 'let value = xs[0]', and ` +
+      `'xs[0]' may be null here. ${STOPS_HERE} Keep the value in a new variable, as in 'let value = xs[0]', and ` +
         "check it, as in 'if value != null { say value.reverse() }'.",
     ],
   ] as const)

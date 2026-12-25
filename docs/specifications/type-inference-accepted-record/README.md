@@ -371,3 +371,7 @@ reviewer ("Codex r2's B1", "#1422 B1", "the owner's reviewer's F1") is a review 
 | [r4-547](contract.md#r4-547) | contract | An add's element settles over several calls where every call that may run gives it one known kind, with no outside data beside it. |
 | [r4-541](contract.md#r4-541) | contract | A store into a shared place whose value a parameter without a written type brings is checked at the store where a call brings outside data. |
 | [r4-554](contract.md#r4-554) | contract | A read of a speaker's built-in field gives the field's type where the analysis names every speaker the receiver may be. |
+| [r4-567](contract.md#r4-567) | contract | A possible `null` at a range's end or as a load's key warns, and is no error yet. |
+| [r4-570](admission.md#r4-570) | admission | A whole store's own outside data at its own level, into a place no contribution decides, gets its check's warning. |
+| [r4-569](admission.md#r4-569) | admission | An operand of outside data in a part that its place's written type leaves open is admitted, with the warning unless a test of it still holds. |
+| [r4-572](admission.md#r4-572) | admission | A storage key, and a message's `position`, `align` or `font`, has a row in the operand table: a kind it does not take is an error, a kind it may have is a warning. |
