@@ -80,8 +80,10 @@ export function boundedVisits(
 }
 
 /**
- * The families of `families` whose total or a counter of at least 200 units grows faster than linearly, either order;
- * `unshared`: with the sharing of answers off; `measure`: the work of another run than the analysis's.
+ * The families of `families` whose total or a counter of at least 200 units grows faster than linearly, in the source
+ * order, and in the reversed order for one family in `reversedEvery` and for A4's closed and cyclic ones, where that
+ * order alone has grown; `unshared`: with the sharing of answers off; `measure`: the work of another run than the
+ * analysis's.
  */
 export function steepCounters(
   families: readonly WorkFamily[],
@@ -89,11 +91,15 @@ export function steepCounters(
   measure: (at: Sized, reversed: boolean) => Measured = (at, reversed) =>
     analysed(at, reversed, unshared).budget,
   sizes: readonly [number, number] = [64, 128],
+  reversedEvery = 1,
 ): string[] {
   const steep: string[] = [];
-  for (const family of families) {
+  for (const [index, family] of families.entries()) {
     const [at64, at128] = [sized(family, sizes[0]), sized(family, sizes[1])];
-    for (const reversed of [false, true]) {
+    for (const reversed of index % reversedEvery === 0 ||
+    /^A4-.*(?:cycles|closed|self-cop)/u.test(family.name)
+      ? [false, true]
+      : [false]) {
       const small = measure(at64, reversed);
       const large = measure(at128, reversed);
       // (an output-bound family per its output's growth; any other per its source's)

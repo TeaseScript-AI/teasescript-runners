@@ -27,7 +27,7 @@ tests are left out; `pnpm run check:tools-readme` keeps the list complete. Agent
 
 - `player-texts.mjs`: [Playroom texts and changes for UI review](player-texts/README.md).
 - `review-list.mjs`: a review brief's lists (comments, tests, new exports).
-- `accepted-record/`: an accepted-record entry's number (`entry-numbers.mjs`).
+- `accepted-record/`: its entries' numbers (`entry-numbers.mjs`) and union merges.
 - `same-code.mjs`: whether a change or rebase keeps the running code; also two trees (`--trees`), a landing
   replay (`--baseline`).
 - `brief/`: start briefs from fields (`render.mjs`); its hook `gate.mjs` is off.

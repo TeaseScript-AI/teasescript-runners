@@ -63,6 +63,7 @@ import {
   observe,
   structural,
 } from "./outcome.mjs";
+import { planVersionText } from "./common.mjs";
 import { coverage, unitOf } from "./owed.mjs";
 
 /** The work limit #2801 fixes for every script, beside which each share is also given. */
@@ -519,6 +520,8 @@ export function reportLines(r) {
   if (manifest === null) out.push("manifest: not read");
   else {
     out.push(`base ${manifest.base}, head ${manifest.head}`);
+    const version = planVersionText(manifest);
+    if (version !== null) out.push(version);
     out.push(
       `covered: ${manifest.set ? "the set" : "no set"}; no area (read the areas with collect)`,
     );

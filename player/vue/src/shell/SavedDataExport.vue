@@ -661,6 +661,7 @@ function sessionContents(read: SessionExport): string {
                   </div>
                   <ScrollArea
                     class="min-h-20 flex-1 rounded-md border contain-size"
+                    label="Teases to export"
                     viewport-class="absolute inset-0"
                   >
                     <ul class="grid p-1">

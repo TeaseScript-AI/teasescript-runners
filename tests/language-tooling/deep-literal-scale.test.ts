@@ -3,25 +3,21 @@ import { childTest as test, nodeChild } from "../helpers/child-bound.js";
 
 /*
  * long-comment -- why these depths: the crash each one witnessed
- * Scale regressions of deep literals: before the core charged the work its literal indexes keep,
- * the candidate route's analysis of a list literal nested 1,024 deep, and the core's of any literal nested 1,024 deep
- * with one read of it, grew until the process died (V8's heap abort, or a 2 GiB scope's OOM kill). Now the program's
- * work limit refuses them first (#2801). Per literal kind, a child process with a capped V8 heap compiles `let value =` the
- * literal nested 1,024 deep on the candidate route (`compileSourceWithBackend(…, CORE_BACKEND)`;
- * after the switch, production `compileSource(source)` in its place) and analyses the same literal with one read of it
- * in the core, a record and a dict also 4,097 deep. Each must end with a plan, the refusal past the work limit (no plan; on the core's own route a
- * `TypeAnalysisRefused`), or the candidate's structured rejection (the slice it does not cover yet: records and dicts,
- * lists deeper than its facts follow), and with the core's outcome; a signal exit (134, 137), an uncaught exception or the timeout fails the
- * test.
+ * Scale regressions of deep literals: before the core charged the work its literal indexes keep, its analysis of a
+ * literal nested 1,024 deep with one read of it grew until the process died (V8's heap abort, or a 2 GiB scope's OOM
+ * kill). Now the program's work limit refuses it first (#2801). A child process with a capped V8 heap analyses a record
+ * and a dict nested 4,097 deep, each with one read of it: an object kept for every literal below every literal fills the
+ * heap there. Each must end with the core's outcome or its refusal past the work limit (`TypeAnalysisRefused`); a signal
+ * exit (134, 137), an uncaught exception or the timeout fails the test. `compiler-stack-boundary.test.ts` compiles each
+ * kind of literal 1,024 deep.
  * 4,097 is one beyond the deepest depth measured (4,096): scale regressions, not a supported maximum, since none
  * exists. It is past a generator chain's native stack (about 2,448), which a list nested 4,096 deep shows below.
  */
 
-const DEPTHS = [1_024, 4_097];
+const DEPTH = 4_097;
 
 /** Per literal kind: its opening and closing text around the leaf, and a read of its first level. */
 const KINDS: readonly (readonly [string, string, string, string])[] = [
-  ["list", "[", "]", "value[0]"],
   ["record", "{x:", "}", "value.x"],
   ["dict", "dict{x:", "}", 'value["x"]'],
 ];
@@ -53,44 +49,21 @@ async function childLines(name: string, script: string): Promise<string[]> {
 }
 
 for (const [kind, open, close, read] of KINDS)
-  test(`a ${kind} literal nested ${kind === "list" ? "1,024" : DEPTHS.join(", ")} deep compiles or is refused within the work limit, never crashing`, async () => {
-    const depths = kind === "list" ? DEPTHS.slice(0, 1) : DEPTHS;
+  test(`a ${kind} literal nested 4,097 deep is analysed or refused within the work limit, never crashing`, async () => {
     const script = `
-      import {compileSourceWithBackend} from ${url("../../src/compiler.js")};
-      import {CandidateOutsideSlice, CORE_BACKEND} from ${url("../../src/type-inference/core/backend.js")};
       import {analyseCore} from ${url("../../src/type-inference/core/answers.js")};
       import {coreRequest} from ${url("../helpers/type-core-analysis.js")};
       const outcomeOf = (run) => { try { return run().outcome; } catch (error) { if (error?.name !== "TypeAnalysisRefused") throw error; return "refused " + error.limit; } };
-      for (const depth of ${JSON.stringify(depths)}) {
-        const literal = ${JSON.stringify(open)}.repeat(depth) + "1" + ${JSON.stringify(close)}.repeat(depth);
-        let candidate = "-";
-        if (depth === ${DEPTHS[0]})
-          try {
-            candidate = compileSourceWithBackend("let value = " + literal + "\\nexit\\n", {}, CORE_BACKEND).plan === null ? "no plan" : "plan";
-          } catch (error) {
-            if (!(error instanceof CandidateOutsideSlice)) throw error;
-            candidate = "outside: " + error.what;
-          }
-        const request = coreRequest([{path: "main.tease", source: "let value = " + literal + "\\nlet n: integer = " + ${JSON.stringify(read)} + "\\nexit\\n"}]);
-        console.log(depth + "\\t" + candidate + "\\t" + outcomeOf(() => analyseCore(request)));
-      }
+      const literal = ${JSON.stringify(open)}.repeat(${DEPTH}) + "1" + ${JSON.stringify(close)}.repeat(${DEPTH});
+      const source = "let value = " + literal + "\\nlet n: integer = " + ${JSON.stringify(read)} + "\\nexit\\n";
+      console.log(${DEPTH} + "\\t" + outcomeOf(() => analyseCore(coreRequest([{path: "main.tease", source}]))));
     `;
     const lines = await childLines(kind, script);
-    assert.deepEqual(
-      lines.map((line) => Number(line.split("\t")[0])),
-      depths,
+    assert.equal(lines.length, 1);
+    assert.match(
+      lines[0]!,
+      new RegExp(`^${DEPTH}\\t(valid|warning-runtime-check|compile-error|refused work)$`, "u"),
     );
-    for (const line of lines) {
-      const candidate = line.startsWith(`${DEPTHS[0]}\t`) ? "(plan|no plan|outside: [^\t]+)" : "-";
-      assert.match(
-        line,
-        new RegExp(
-          `^\\d+\\t${candidate}\\t(valid|warning-runtime-check|compile-error|refused work)$`,
-          "u",
-        ),
-        `${kind}: ${line}`,
-      );
-    }
   });
 
 /**

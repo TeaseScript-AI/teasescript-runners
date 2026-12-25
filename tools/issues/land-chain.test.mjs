@@ -428,6 +428,27 @@ test("after a red run, cancelled, the list run again with its change corrected r
   );
 });
 
+test("--fill-after lands a list that moves the baseline key without a landing replay, which is refused without it, names the command that fills the baseline, and does not go with an adopt campaign", async () => {
+  const repo = setup({ keyed: true });
+  const sxFill = join(repo.root, "sx-fill");
+  writeFileSync(sxFill, "#!/bin/sh\nexit 1\n");
+  chmodSync(sxFill, 0o755);
+  const env = { SX_FILL: sxFill };
+  const refused = await chain(repo, { env });
+  assert.equal(refused.status, 2);
+  assert.match(refused.stdout, /^ {2}baseline key: moves from main's, and no "replayed" of LIST/mu);
+  const listed = JSON.parse(readFileSync(repo.list, "utf8"));
+  writeFileSync(repo.list, JSON.stringify({ ...listed, adopt: "replay-1-*" }));
+  const both = await chain(repo, { env, argv: ["--fill-after"] });
+  assert.equal(both.status, 2);
+  assert.match(both.stderr, /^--fill-after is for a landing without a landing replay/mu);
+  writeFileSync(repo.list, JSON.stringify(listed));
+  const landed = await chain(repo, { env, argv: ["--fill-after"] });
+  assert.equal(landed.status, 0, `${landed.stdout}${landed.stderr}`);
+  const merge = repo.forge.state.pulls.find(({ number }) => number === 102).merge_commit_sha;
+  assert.ok(landed.last.includes(`sx-fill want ${merge} fills its baseline`), landed.last);
+});
+
 test("a list refused before the turn leaves the turn alone, and one its check fails drops the place it kept meanwhile", async () => {
   const repo = setup();
   repo.forge.state.comments[0].body = "Approved";
@@ -678,13 +699,27 @@ test("a checkout whose tools/ differs from main's lands from a fresh worktree of
   const second = moveMain("main's land-chain, moved");
   const rerun = await chain(
     { ...repo, list: relative(repo.checkout, repo.list) },
-    { install, argv: ["--ci-minutes", "20"] },
+    { install, argv: ["--ci-minutes", "20", "--fill-after"] },
   );
   assert.equal(rerun.status, 0, rerun.stderr);
   const again = stub(rerun);
   assert.deepEqual(
-    [fresh(again.cwd), again.cwd !== kept, again.head, again.argv[0], again.argv[4]],
-    [true, true, second, repo.list, "20"],
+    [fresh(again.cwd), again.cwd !== kept, again.head, again.argv],
+    [
+      true,
+      true,
+      second,
+      [
+        repo.list,
+        "--by",
+        "owner-assistant",
+        "--fill-after",
+        "--ci-minutes",
+        "20",
+        "--remote",
+        "origin",
+      ],
+    ],
   );
   assert.deepEqual(
     [named(rerun, kept, "not locked"), existsSync(kept), existsSync(again.cwd)],

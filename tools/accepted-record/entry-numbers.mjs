@@ -18,9 +18,9 @@
 // The record's pages merge by union (`.gitattributes`), so two pull requests' appended entries join without a conflict;
 // that also keeps both sides of two edits of one line, so a change to the README's prose or labels is read again after
 // it merges. Two pull requests that take one number before either is pushed join into a doubled heading, or into one
-// heading over both entries' lines. The citation lint refuses a doubled heading, and one heading over two entries whose
-// Rule, Reason or Source lines begin differently. Two entries whose three opening lines are equal, as one issue's might
-// be, can join unrefused; this command names such a pair while both pull requests are open.
+// heading over both entries' lines. The citation lint refuses a doubled heading, and one heading over two entries of
+// which any of the lines that begin a part (`PARTS`) differs. Two entries whose opening lines are all equal, as one
+// issue's might be, can join unrefused; this command names such a pair while both pull requests are open.
 //
 // It runs git at the checkout's top, from any folder of it.
 //

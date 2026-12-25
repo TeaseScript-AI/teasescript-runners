@@ -9,10 +9,7 @@ import type {
 import { isConversion } from "../../../conversions.js";
 import { expressionParts } from "../../../expression-children.js";
 import {
-  HANDLE_MEMBERS,
-  type HandleContract,
   type HandleKind,
-  handleProperty,
   type HandleValueType,
   isAssignableHandleProperty,
   kindsWithProperty,
@@ -78,29 +75,6 @@ export function handlesAlone(kinds: readonly string[]): boolean {
 export function storedHandle(receiver: readonly Item[], name: string): HandleKind | null {
   const handles = onlyHandles(receiver);
   return handles?.every((kind) => isAssignableHandleProperty(kind, name)) ? handles[0]! : null;
-}
-
-/**
- * The handle kinds of a receiver that holds nothing else but `null` (`onlyHandles`), where they surely lack `member`: an
- * element (`[i]`), which no handle has, or a property (`.name`) that its one kind does not have to read, or a script
- * cannot `store` into. Else `null`: also for several kinds at a property, and for one V30 gives the kind that is not
- * built.
- */
-export function handlesWithout(
-  receiver: readonly Item[],
-  member: string,
-  use: "read" | "store",
-): readonly HandleKind[] | null {
-  const kinds = [...new Set(onlyHandles(receiver))];
-  const [kind] = kinds;
-  if (kind === undefined) return null;
-  if (member === "[i]") return kinds;
-  if (kinds.length > 1 || !member.startsWith(".")) return null;
-  const name = member.slice(1);
-  const { unbuilt }: HandleContract = HANDLE_MEMBERS[kind];
-  if (unbuilt?.includes(name) === true) return null;
-  const property = handleProperty(kind, name);
-  return (use === "read" ? property : property?.assign) === undefined ? kinds : null;
 }
 
 /** Whether a value's kinds show it to be of `type`: some kind, and every one known fits it (`empty` is no value). */

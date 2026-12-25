@@ -40,6 +40,9 @@ const REACHING = {
   // a template's code, a file name joined to its folder
   "tests/a/direct.test.ts": 'import { moved } from "../helpers/moved.js";\n',
   "tests/a/through.test.ts": 'import { moved } from "../helpers/middle.js";\n',
+  // (its types alone: the text names it, and no run loads it)
+  "tests/a/types.test.ts":
+    'import type {\n  Moved,\n} from "../helpers/moved.js";\nexport type { Moved as Same } from "../helpers/moved.js";\nimport { other } from "../helpers/other.js";\n',
   "tools/reader.mjs":
     'import { readdirSync } from "node:fs";\nimport { join } from "node:path";\nexport const all = (root) => readdirSync(join(root, "tests"), { recursive: true });\n',
   "tools/reader.test.mjs": 'import { all } from "./reader.mjs";\n',
@@ -70,12 +73,13 @@ test("the test files reaching a module: by import, through another module, a rea
   const result = r.run("tests/helpers/moved.ts");
   assert.equal(result.status, 0, result.err);
   assert.deepEqual(result.out.split("\n"), [
-    "test files reaching: 7",
+    "test files reaching: 8",
     "  tests/a/compiled.test.ts -> tests/helpers/moved.ts",
     "  tests/a/direct.test.ts -> tests/helpers/moved.ts",
     "  tests/a/joined.test.ts -> tests/helpers/moved.ts",
     "  tests/a/spawned.test.ts -> tests/helpers/moved.ts",
     "  tests/a/through.test.ts -> tests/helpers/middle.ts -> tests/helpers/moved.ts",
+    "  tests/a/types.test.ts -> tests/helpers/moved.ts",
     "  tools/built.test.mjs -> tools/built.mjs -> tests/helpers/moved.ts",
     "  tools/reader.test.mjs -> tools/reader.mjs -> tests/helpers/moved.ts",
     "",
@@ -92,7 +96,7 @@ test("the test files reaching a module: by import, through another module, a rea
   const untracked = r.run("tests/helpers/none.ts");
   assert.equal(untracked.status, 2);
   assert.match(untracked.err, /does not track tests\/helpers\/none\.ts/u);
-  // (`loads`: by an import, a re-export, an `import()` or a `new URL` alone)
+  // (`loads`: by an import, a re-export, an `import()` or a `new URL` alone, none of types)
   const loading = testsReaching(r.root, ["tests/helpers/moved.ts"], undefined, { loads: true });
   assert.deepEqual(
     loading.map(({ test }) => test),
@@ -102,6 +106,12 @@ test("the test files reaching a module: by import, through another module, a rea
       "tests/a/through.test.ts",
       "tools/built.test.mjs",
     ],
+  );
+  assert.deepEqual(
+    testsReaching(r.root, ["tests/helpers/other.ts"], undefined, { loads: true }).map(
+      ({ test }) => test,
+    ),
+    ["tests/a/other.test.ts", "tests/a/types.test.ts"],
   );
 });
 

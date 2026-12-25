@@ -492,7 +492,7 @@ function sessionContents(review: SessionImportReview): string {
           {{ chosen.size }} of {{ count(reviewed.scripts.length, "Tease", "Teases") }} ticked.
           Unticked Teases keep their saved data.
         </p>
-        <ScrollArea class="max-h-64 rounded-md border">
+        <ScrollArea class="max-h-64 rounded-md border" label="Teases to import">
           <ul class="grid p-1">
             <li v-for="script in reviewed.scripts" :key="script.scope">
               <label

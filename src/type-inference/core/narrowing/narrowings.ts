@@ -772,8 +772,6 @@ export class NarrowingIndex {
   readonly #typeTested = new Set<PlaceId>();
   /** #4006: the first steps' labels of the paths tests name below roots no type test names (`filterLabel`), once. */
   #filterLabels: Set<string> | null = null;
-  /** Whether a type test stands at a place where V30 §13 counts it, stable path or not (`countsTypeTest`). */
-  #typeTestCounted = false;
   /** Per refined location, its branches' narrowing definitions by their regions in the dominator walk. */
   readonly #byLocation = new Map<string, Laminar<Narrowing>>();
   /** Per refined location and file, its operand regions' narrowing definitions by their text spans. */
@@ -960,14 +958,12 @@ export class NarrowingIndex {
         if (index > 1) break;
         proven.length = 0;
         facts(program.identity.sourceOf(use.condition), index === 0, proven, work);
-        for (const fact of each(work, "indexSteps", proven)) {
-          if (fact.type !== null) this.#typeTestCounted = true;
+        for (const fact of each(work, "indexSteps", proven))
           define(branch, use.file, fact.tested, outcomeOf(fact, work), null, {
             file: use.file,
             start: fact.end,
             end: use.span.end.offset,
           });
-        }
       }
     for (const use of each(work, "indexSteps", flow.switchUses)) {
       const statement = statements.switchAt(use.file, use.span.start.offset, use.span.end.offset);
@@ -977,9 +973,7 @@ export class NarrowingIndex {
       const subject = peel(program.identity.sourceOf(use.condition), work);
       for (const [index, branch] of each(work, "indexSteps", use.branches.entries())) {
         const known = knows[index < knows.length ? index : knows.length - 1]!;
-        if (known === null) continue;
-        if (known.form.kind === "is" || known.form.kind === "is-not") this.#typeTestCounted = true;
-        define(branch, use.file, subject, known);
+        if (known !== null) define(branch, use.file, subject, known);
       }
     }
     this.#operandRegions(define);
@@ -1025,8 +1019,6 @@ export class NarrowingIndex {
       readonly expression: Expression;
       readonly and: Expression | null;
       readonly or: Expression | null;
-      /** An operand of an `and` or `or`, where V30 §13 counts a test. */
-      readonly operand: boolean;
     };
     for (const logical of each(work, "indexSteps", logicals)) {
       const root = program.identity.sourceOf(logical.expression);
@@ -1034,12 +1026,11 @@ export class NarrowingIndex {
         continue;
       outer = { file: logical.file, end: root.span.end.offset };
       const file = logical.file;
-      const pending: Visit[] = [{ expression: root, and: null, or: null, operand: false }];
+      const pending: Visit[] = [{ expression: root, and: null, or: null }];
       for (const _ of steps(work, "indexSteps", () => pending.length > 0)) {
-        const { expression, and, or, operand } = pending.pop()!;
+        const { expression, and, or } = pending.pop()!;
         const test = testForm(expression, work);
         if (test !== null) {
-          if (operand && test.type !== null) this.#typeTestCounted = true;
           const node = program.exprAt({
             file,
             start: expression.span.start.offset,
@@ -1062,18 +1053,18 @@ export class NarrowingIndex {
           const self = peel(expression, work);
           pending.push(
             shape.kind === "and"
-              ? { expression: shape.right, and, or: null, operand: true }
-              : { expression: shape.right, and: null, or, operand: true },
+              ? { expression: shape.right, and, or: null }
+              : { expression: shape.right, and: null, or },
           );
           pending.push(
             shape.kind === "and"
-              ? { expression: shape.left, and: and ?? self, or: null, operand: true }
-              : { expression: shape.left, and: null, or: or ?? self, operand: true },
+              ? { expression: shape.left, and: and ?? self, or: null }
+              : { expression: shape.left, and: null, or: or ?? self },
           );
           continue;
         }
         for (const child of each(work, "indexSteps", childrenOf(peel(expression, work), work)))
-          pending.push({ expression: child, and: null, or: null, operand: false });
+          pending.push({ expression: child, and: null, or: null });
       }
     }
   }
@@ -1268,15 +1259,6 @@ export class NarrowingIndex {
   public atEntry(node: FlowNode, location: string): readonly Narrowing[] {
     this.program.work.charge("eventSteps");
     return this.#atEntry.get(node)?.get(location) ?? [];
-  }
-
-  /**
-   * Whether the script holds a type test at a place where V30 §13 counts it, whatever it tests. With one of its outcomes
-   * each such test keeps out any kind; which reads and stores it covers is no answer of this index.
-   */
-  public countsTypeTest(): boolean {
-    this.program.work.charge("eventSteps");
-    return this.#typeTestCounted;
   }
 
   /**

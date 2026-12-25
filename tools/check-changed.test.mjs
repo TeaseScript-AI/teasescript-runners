@@ -661,7 +661,7 @@ test("--quick prints a line per check, skipped ones with why, and a summary; a f
     ]);
     assert.match(
       notRun[3],
-      /^not run comment forecasts' cross-file rules \(.+\): (?:sx-job submit .* --worktree-onto [0-9a-f]{40} -- bash -c 'cd "\$SX_CHECKOUT" && )?node tools\/oxlint\/run\.mjs --checks comment-forecasts'?$/u,
+      /^not run comment forecasts' cross-file rules \(.+\): (?:sx-job submit .* --worktree-onto [0-9a-f]{40} --merged-with main -- bash -c 'cd "\$SX_CHECKOUT" && )?node tools\/oxlint\/run\.mjs --checks comment-forecasts'?$/u,
     );
     assert.equal(
       notRun[4],
@@ -947,13 +947,18 @@ test("--quick keeps a change of documents alone off the queue and runs only the 
       writeFileSync(join(directory, path), "text\n");
     }
   };
-  const documents = ["notes.md", "docs/agents/start-fields.json", "docs/brand/mark.svg"];
+  const documents = [
+    "notes.md",
+    "docs/agents/start-fields.json",
+    "docs/brand/mark.svg",
+    "docs/specifications/type-inference-accepted-record/page.md",
+  ];
   write(...documents);
   const run = quick({ LATE: "1" });
   assert.equal(run.status, 0, run.stdout + run.stderr);
   assert.deepEqual(
     [...run.stdout.matchAll(/^ok (.+?) [\d.]+s$/gmu)].map(([, name]) => name),
-    ["diff --check", "em dashes", "doc links", "readme paths"],
+    ["diff --check", "em dashes", "doc links", "readme paths", "accepted record"],
   );
   // (the brief's start fields need its tests, which the full run runs)
   assert.match(run.stdout, /^not run test:verification: pnpm run test:verification$/mu);

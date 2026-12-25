@@ -215,6 +215,9 @@ Playroom scroll regions use theme-colored overlay scrollbars that hide when inac
 the exact hover-versus-scroll choice remains under visual evaluation.
 They do not reserve extra content width or introduce another panel border. Native text-editing fields retain their
 browser scroll behavior with matching scrollbar colors.
+Apart from the conversation, a scroll region is a Tab stop, with a name for a screen reader, only while its content
+scrolls, as measured when Tab is pressed in the page (#8684); a player who comes into the page from outside it can meet
+an earlier answer once (#8682).
 
 - hover styling applies whenever the actual browser/input capability supports hover; do not infer it from desktop versus
   phone. A phone/tablet with a mouse or hover-capable pen may legitimately receive hover feedback;

@@ -717,8 +717,6 @@ export interface Answers {
   exactDefinition(node: FlowNode): Definition | null;
   /** Whether a value is read under a test of its key (`GuardIndex.guardedRead`): the per-call admission's relays. */
   guardedRead(value: PlaceId): boolean;
-  /** Whether the script holds a type test that V30 §13 counts (`NarrowingIndex.countsTypeTest`). */
-  countsTypeTest(): boolean;
   /** #2768: whether the call at `node` is answered in its callee's environment (`invocations/environments.ts`). */
   applied(node: FlowNode): boolean;
   /** The binding a read at `node` reads, or `null` where it is no read of one. */
@@ -1663,11 +1661,6 @@ class CoreAnswers implements Answers {
 
   public guardedRead(value: PlaceId): boolean {
     return this.#pass.guards.guardedRead(value);
-  }
-
-  public countsTypeTest(): boolean {
-    const { guards } = this.#pass;
-    return !guards.testless && guards.narrowing.countsTypeTest();
   }
 
   public applied(node: FlowNode): boolean {
