@@ -284,6 +284,8 @@ test("evidence queues the plan job, then the set under that plan with its owed j
           ...process.env,
           PATH: `${steps}:${process.env.PATH}`,
           SX_OUT: out,
+          // (the job's limit: its last step ends in time to leave the shard its result)
+          SX_TIMEOUT: "2000",
           SX_TREE_base: "/b",
           SX_TREE_head: join(home, "tree"),
           LAST: JSON.stringify({
@@ -297,10 +299,13 @@ test("evidence queues the plan job, then the set under that plan with its owed j
         },
       }).status;
     assert.deepEqual([ended(0), ended(1)], [0, 1]);
+    const asked = readFileSync(join(out, "messages.jsonl"), "utf8").trimEnd().split("\n");
+    const within = Number(asked.pop());
+    assert.ok(within > 1000 && within <= 1100, `${within}`);
     assert.equal(
-      readFileSync(join(out, "messages.jsonl"), "utf8"),
+      asked.join("\n"),
       `${entry}\npackage-messages\n${out}/packages.jsonl\n--root\n${folder}\n--tree\nbase=/b\n--tree\nhead=${home}/tree\n` +
-        "--timeout\n3600\n--memory\n6500\n",
+        "--timeout\n3600\n--memory\n6500\n--within",
     );
     rmSync(step);
     rmSync(join(out, "messages.jsonl"));

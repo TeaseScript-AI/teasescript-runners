@@ -2266,9 +2266,14 @@ test("evidence-report --by-change compiles the packages apart on each commit bet
     join(home, "head", "tools", "compiler-replay.mjs"),
     `import { readFileSync } from "node:fs";
 const told = ${JSON.stringify(messagesOf("", null, "last"))};
+const { REASON } = process.env;
 for (const line of readFileSync(process.argv[3], "utf8").trim().split("\\n")) {
   const { name, root, modes } = JSON.parse(line);
   if (modes.length !== 4 || modes[0].base.compile.diagnostics === modes[0].head.compile.diagnostics) process.exit(1);
+  if (REASON) {
+    console.log(JSON.stringify({ name, root, failed: REASON }));
+    continue;
+  }
   const last = process.argv.findLast((_, k) => process.argv[k - 1] === "--tree").split("=")[0];
   console.log(JSON.stringify({ ...told, name, root }).replace('"last"', JSON.stringify(last)));
 }
@@ -2308,12 +2313,68 @@ for (const line of readFileSync(process.argv[3], "utf8").trim().split("\\n")) {
     assert.equal(calls().filter(([step]) => step === "--name").length, 1);
     const lost = messagesReported(results, { ...env, LOST: "1" }, "--by-change");
     assert.equal(lost.status, 3);
-    assert.match(lost.lines.at(-1), /NOT TOLD of 2: in no job of its changes that ended well: /u);
+    // (what the replay told stays, whichever way its changes are not told apart)
+    const untold = messagesReported(
+      results,
+      { ...env, REASON: "its job had no time left for it" },
+      "--by-change",
+    );
+    assert.equal(untold.status, 1);
+    for (const [{ lines: kept, places }, why] of [
+      [lost, "in no job of its changes that ended well"],
+      [untold, "its job had no time left for it"],
+    ]) {
+      assert.match(kept[0], /: new 2 in 2 packages /u);
+      assert.ok(kept[3].includes(`NOT TOLD BY CHANGE of 2: ${why}: package `), kept[3]);
+      assert.match(places, /'secret' may fail/u);
+    }
     stack(list, ["a", "a", "b", "b"]);
     assert.match(
       lines()[0],
       /^packages errors and warnings, all at #8, the list's one change to src\/: new 2 /u,
     );
+    // (a package its shard's job had no time for: the command makes that one alone, on base and head)
+    const late = { name: TITLES[1], root: 0, failed: "its job had no time left for it" };
+    const memory = () => {
+      const job = calls().findLast(([step]) => step === "--name");
+      return job[job.indexOf("--mem") + 1];
+    };
+    const part = threePackages([messagesOf(TITLES[0], null), late]);
+    try {
+      const { status, lines: some } = messagesReported(part, env);
+      assert.equal(status, 1);
+      assert.match(some.at(-3), /NOT TOLD of 1: its job had no time left for it: package \w+$/u);
+      assert.match(some.at(-2), /errors and warnings of those not told \(.* --by-change /u);
+      const { lines: whole } = messagesReported(part, env, "--by-change");
+      assert.match(whole[0], /, all at #8, .*: new 2 in 2 packages /u);
+      assert.ok(whole.every((line) => !line.includes("NOT TOLD")));
+      const own = calls().findLast(([step]) => step === "--name");
+      assert.deepEqual(
+        own.filter((_, k) => own[k - 1] === "--commit"),
+        [`base=${BASE}`, `head=${HEAD}`],
+      );
+      assert.equal(memory(), "5G");
+      // (a branch with a merge, whose changes cannot be told apart, has its rest made all the same)
+      writeFileSync(join(home, "log"), `${HEAD} ${commits[1]}\tMerge main\n`);
+      const merged = messagesReported(part, env, "--by-change");
+      assert.match(merged.lines[0], /^packages errors and warnings: new 2 in 2 packages /u);
+      assert.match(merged.stderr, /^the changes are not told apart: /mu);
+    } finally {
+      rmSync(part.root, { recursive: true, force: true });
+    }
+    // (one that needed a larger heap: jobs of more memory, beside the one told, at each change of a list)
+    stack(list, ["a", "a", "b", "c"]);
+    const large = threePackages([
+      messagesOf(TITLES[0], null),
+      { ...late, failed: "it needs a heap over 3840 MB" },
+    ]);
+    try {
+      const { lines: whole } = messagesReported(large, env, "--by-change");
+      assert.match(whole[2], / at #9: new 2 in 2 packages /u);
+      assert.equal(memory(), "9G");
+    } finally {
+      rmSync(large.root, { recursive: true, force: true });
+    }
     // (a builder's commits, each titled with the one issue's number)
     stack(["One (#5)", "Two (#5)", "Three (#5)"], ["a", "b", "c", "d"]);
     assert.ok(lines().every((line) => !line.includes("the list's")));

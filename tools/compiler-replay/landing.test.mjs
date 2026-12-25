@@ -1399,6 +1399,7 @@ test("readOut finds a package in a packages ledger by its input whatever its lab
     changes: [],
     packages: [{ package: "package aaa", at }],
     missing: {},
+    notByChange: {},
     unlike: [],
   };
   const { items, lines } = readOut({

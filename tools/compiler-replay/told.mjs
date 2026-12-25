@@ -5,8 +5,8 @@
 // `packagesTold` gives `packages`, each `{ package, at }`, `at` one entry for the base against the head (`change` null),
 // then one for each change of a list that moves something, each `{ change, new, gone, reworded, ended, other }`: the
 // counts by severity and code, a message once whichever modes give it; how the compiles end where they end otherwise;
-// and whether a span, a fix or the order differs alone. `missing` holds the labels not told, by why, and `unlike` those
-// that came out otherwise than the run recorded.
+// and whether a span, a fix or the order differs alone. `missing` holds the labels not told, by why, `notByChange` those
+// told for the base against the head alone, by why, and `unlike` those that came out otherwise than the run recorded.
 
 /** An error or a warning as a text, its line and column as a creator reads them. */
 export const told = ({ severity, code, path, span, message }) =>
@@ -86,17 +86,18 @@ function byCode(items) {
 }
 
 /**
- * `{ changes, packages, missing, unlike }` as the header gives it, without a text of a package: `rows` the lines of
+ * `{ changes, packages, missing, notByChange, unlike }` as the header gives it, without a text of a package: `rows` the lines of
  * `package-messages.mjs` by label, `changes` the list's names, `expected` the labels whose compiles differ in them.
  */
 export function packagesTold({ rows, changes }, expected) {
-  const out = { changes, packages: [], missing: {}, unlike: [] };
+  const out = { changes, packages: [], missing: {}, notByChange: {}, unlike: [] };
   for (const label of expected) {
     const row = rows[label] ?? { failed: "no line of it" };
     if (row.failed !== undefined) {
       (out.missing[row.failed] ??= []).push(label);
       continue;
     }
+    if (row.notByChange !== undefined) (out.notByChange[row.notByChange] ??= []).push(label);
     if (row.runs.some(({ unlike }) => unlike.length > 0)) out.unlike.push(label);
     const changes = [...new Set(row.runs.flatMap(({ at }) => at.map(({ change }) => change)))];
     out.packages.push({
@@ -154,9 +155,9 @@ const entryText = (each) =>
 
 /**
  * `packagesTold`'s value as lines, with what the step adds to it: `file`, the one that holds the places, and `ask`, how
- * many changes of a list were not told apart and the command that does.
+ * many changes of a list were not told apart, whether packages are left that can be, and the command that does either.
  */
-export function toldLines({ changes, packages, missing, unlike, file, ask }) {
+export function toldLines({ changes, packages, missing, notByChange, unlike, file, ask }) {
   const at = (change) =>
     packages.flatMap(({ at: entries }) => entries.filter((each) => each.change === change));
   const several = changes.length > 1;
@@ -167,6 +168,10 @@ export function toldLines({ changes, packages, missing, unlike, file, ask }) {
     for (const change of several ? changes : [])
       lines.push(
         `errors and warnings at ${change}: ${at(change).length === 0 ? "none" : totalled(at(change))}`,
+      );
+    for (const [why, labels] of Object.entries(notByChange))
+      lines.push(
+        `errors and warnings NOT TOLD BY CHANGE of ${labels.length}: ${why}: ${labels.join(", ")}`,
       );
     for (const { package: label, at: entries } of packages) {
       const [whole, ...moves] = entries;
@@ -180,10 +185,15 @@ export function toldLines({ changes, packages, missing, unlike, file, ask }) {
     lines.push(
       `errors and warnings made again otherwise than the run recorded, of ${unlike.length}: ${unlike.join(", ")}`,
     );
-  if (ask !== undefined)
+  if (ask !== undefined) {
+    const what = [
+      ...(ask.list > 1 ? [`by change, of the list's ${ask.list} that touch src/`] : []),
+      ...(ask.left ? ["of those not told"] : []),
+    ].join(", and ");
     lines.push(
-      `errors and warnings by change, of the list's ${ask.list} that touch src/ (a background command, which queues jobs and waits for them): ${ask.by}`,
+      `errors and warnings ${what} (a background command, which queues jobs and waits for them): ${ask.by}`,
     );
+  }
   if (file !== undefined && packages.length > 0)
     lines.push(
       `errors and warnings with their places and words, the packages' own text, so keep it local: ${file}`,
