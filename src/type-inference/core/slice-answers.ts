@@ -63,7 +63,6 @@ import {
   type OperandCheck,
   collectionLiteralOf,
   runCheckedPosition,
-  submitsByItself,
   unwrapped,
   writtenNull,
 } from "./slice-syntax/operand-rules.js";
@@ -959,8 +958,6 @@ function* runCheckedOperands(
     }
     const outside = fromOutside(answers, index, node, position, operand, rule);
     if (outside !== null) yield { operand, position, outside };
-    else if (rule.opensEmpty === true && mayLackSubmitValue(answers, index, node, operand))
-      yield { operand, position, outside: { check: "unfilled", value: operand } };
   }
 }
 
@@ -1060,7 +1057,7 @@ function onlyNull(
     (rule.form !== undefined && !rule.form(operand))
   )
     return null;
-  const takes = liftedDomain(answers, index, node, position, rule);
+  const takes = liftedDomain(answers, index, node, position, rule.takes);
   const whole = takesWholeAlone(node, takes, rule.elements);
   if (
     takes.includes("null") ||
@@ -1079,32 +1076,6 @@ function onlyNull(
     !placeFits(answers, index, operand, [], takes, whole)
     ? null
     : { item, fits, takes, rule };
-}
-
-/**
- * Whether a form that submits by itself may open with no value from `operand`: `onTimeout: "submit"` "needs a value in
- * every field from the start", which "the form checks … when it opens" where the compiler cannot (V30 §20).
- */
-function mayLackSubmitValue(
-  answers: Answers,
-  index: SliceIndex,
-  node: Statement | Expression,
-  operand: Expression,
-): boolean {
-  if (!submitsByItself(node)) return false;
-  const at = nodeOf(answers, index, operand);
-  const answer = answers.at(at);
-  const read = answer?.place ?? null;
-  const admitted = read === null ? null : answers.place(read.id, read.path).admitted;
-  const proved = answers.provedAllowed(at);
-  const mayHoldNull =
-    admitted !== null &&
-    admitted.by !== "undecided" &&
-    admitted.kinds.includes("null") &&
-    (proved === null || (proved & tagBits("null")) !== 0);
-  return (answer?.items ?? []).some(
-    ({ tag }) => tag === "null" || (tag === "unknown" && mayHoldNull),
-  );
 }
 
 /** V30 §13's warning at an operand that may hold outside data, which the instruction checks as the script runs (#5754). */
@@ -1277,7 +1248,7 @@ function checkedAt(
   run: RunCheck,
 ): Outside {
   const rule = operandRules(node.kind)?.[position];
-  const takes = rule === undefined ? [] : liftedDomain(answers, index, node, position, rule);
+  const takes = rule === undefined ? [] : liftedDomain(answers, index, node, position, rule.takes);
   const lifted =
     nulls.answers.get(run.value) === "warning" ||
     (rule !== undefined &&
@@ -1330,7 +1301,7 @@ function heldBecause(
       : "a position no row lifts";
   }
   if (rule.form !== undefined && !rule.form(operand)) return "the row's form";
-  const takes = liftedDomain(answers, index, node, position, rule);
+  const takes = liftedDomain(answers, index, node, position, rule.takes);
   const at = nodeOf(answers, index, operand);
   const items = answers.writtenUnionAt(at) ?? judgedItems(answers, index, operand, []);
   if (!items.some((item) => item.tag !== "empty")) return "no kind";
@@ -1394,19 +1365,30 @@ function admittedBeforeLift(
   );
 }
 
+/** The prefills a `null` opens empty, so their domain holds it (V30 §20); `askBooleans`' stops the run (TSR052). */
+const NULL_PREFILLS: ReadonlySet<string> = new Set([
+  "askText.prefill",
+  "askNumber.prefill",
+  "askInteger.prefill",
+  "askForm.integerValue",
+]);
+
 /**
  * The kinds a position takes: its row's, but a whole number alone at `pow`'s exponent where the compiler sees its base is
  * negative (V30 §12: an `integer` is required there, a `number` a compile error, also one that holds a whole number),
- * and `null` too at a start it leaves empty (V30 §20, `opensEmpty`).
+ * and `null` too at a prefill it opens empty (V30 §20, `NULL_PREFILLS`).
  */
 function domainAt(
   answers: Answers,
   index: SliceIndex,
   node: Statement | Expression,
   position: string,
-  { takes, opensEmpty }: OperandRule,
+  takes: readonly ItemTag[],
 ): readonly ItemTag[] {
-  if (opensEmpty === true) return [...takes, "null"];
+  if (node.kind === "interactionExpression")
+    return NULL_PREFILLS.has(position) ? [...takes, "null"] : takes;
+  if (node.kind === "importTextExpression")
+    return position === "prefill" ? [...takes, "null"] : takes;
   if (node.kind !== "callExpression" || position !== "pow.exponent") return takes;
   const base = node.arguments[0];
   return base?.kind === "positionalArgument" && (knownNumber(answers, index, base.value) ?? 0) < 0
@@ -1423,11 +1405,11 @@ function liftedDomain(
   index: SliceIndex,
   node: Statement | Expression,
   position: string,
-  rule: OperandRule,
+  takes: readonly ItemTag[],
 ): readonly ItemTag[] {
   return position === "round.decimals"
     ? ["integer"]
-    : domainAt(answers, index, node, position, rule);
+    : domainAt(answers, index, node, position, takes);
 }
 
 /**
@@ -1693,7 +1675,7 @@ function operandAdmitted(
       index,
       operand,
       rule,
-      domainAt(answers, index, node, position, rule),
+      domainAt(answers, index, node, position, rule.takes),
     ) ||
     transferRead(answers, index, operand, rule) ||
     openForm(answers, index, operand, rule) !== null
@@ -1837,17 +1819,6 @@ function holdsOperator(operand: Expression): boolean {
   return false;
 }
 
-/** Whether the tests that hold where `operand` is read leave it a kind of `takes` and no other, `null` neither. */
-function provesOnly(
-  answers: Answers,
-  index: SliceIndex,
-  operand: Expression,
-  takes: readonly ItemTag[],
-): boolean {
-  const allowed = answers.provedAllowed(nodeOf(answers, index, operand)) ?? 0;
-  return allowed !== 0 && (allowed & ~takes.reduce((bits, tag) => bits | tagBits(tag), 0)) === 0;
-}
-
 /**
  * The default rule, `rule.form` aside: each value the operand may hold is of a kind `rule` takes, or an unknown it
  * admits where it says so: any, one a declared type proves, else outside data, which the run checks (but #6308); a list's
@@ -1881,10 +1852,8 @@ function defaultAdmitted(
         : admitted.kinds.filter((kind) => kind !== "null");
   if (rule.prefill !== undefined) {
     // (an operand no run gives a value, such as a call of a function that always exits: the core shows no kind of it,
-    // where today's checker types it `null`, a compile error at a prefill, V30 §20; but where the read's own tests left
-    // it none of the values the script has today, those tests say what it is whenever the ask is reached)
-    if (!items.some((item) => item.tag !== "empty"))
-      return rule.silentBlank !== true && provesOnly(answers, index, operand, rule.takes);
+    // where today's checker types it `null`, a compile error at a prefill, V30 §20)
+    if (!items.some((item) => item.tag !== "empty")) return false;
     if (placeKinds !== null && !placeKinds.every((kind) => rule.takes.includes(kind))) return false;
     if (rule.prefill === "whole" && !wholeForm(answers, index, operand)) return false;
   }

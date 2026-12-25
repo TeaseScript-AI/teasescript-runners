@@ -329,12 +329,8 @@ test("each mode's exit, by case: a crashed walk fails it, a deadline cuts withou
     {
       name: "compare, a deadline",
       result: run(["compare", wholeRows, cutRows]),
-      status: 1,
-      lines: [
-        /^[0-9a-f]{12} \| screen \| answered \| deadline$/m,
-        /^packages whose refusals differ: 0$/m,
-        /^NOTHING WAS COMPARED: none of the 1 packages /m,
-      ],
+      status: 0,
+      lines: [/^packages whose refusals differ: 1$/m],
     },
     {
       name: "compare, a package twice",
@@ -497,14 +493,6 @@ test("--modes: each mode's answer on the route, and each pair's transition count
     /^refusal-count: a deadline or a crash cut the modes off in 1 package\(s\)$/m,
   );
   writeFileSync(join(folder, "cut.jsonl"), cut.stdout);
-  // (without `--modes` in the comparison too, the cut modes are named, here beside a side that counted none, Q-791)
-  const { modes: _modes, ...plain } = JSON.parse(cut.stdout);
-  delete plain.modesCut;
-  writeFileSync(join(folder, "plain.jsonl"), JSON.stringify(plain));
-  const unasked = run(["compare", join(folder, "plain.jsonl"), join(folder, "cut.jsonl")]);
-  assert.equal(unasked.status, 0, unasked.stderr);
-  assert.match(unasked.stdout, /^[0-9a-f]{12} \| modes \| none counted \| deadline$/m);
-  assert.match(unasked.stdout, /^packages that did not move: 1$/m);
 
   // (each case's sides, its exit status and the counts it names)
   const CASES: readonly {
@@ -1040,8 +1028,7 @@ test("--gates: each gate the analysis meets in source order, the first held gate
   });
   assert.match(summary.stdout, /^## the gates' reasons by line: /m);
   // `compare`: the head lifts the choice, and its first refusal is the gate behind; undecided, a head that meets
-  // the base's first sentence at another site (a construct lists its first refused part alone); not compared, a cut
-  // list, which leaves the package neither moved nor alike (Q-791); and
+  // the base's first sentence at another site (a construct lists its first refused part alone), and a cut list; and
   // zh-held's first gate lifted at its own site, so no longer held there (#5952)
   const copy = JSON.stringify({
     ...JSON.parse(rows.find((line) => line.includes('"zg-two"'))!),
@@ -1074,17 +1061,13 @@ test("--gates: each gate the analysis meets in source order, the first held gate
   const lines = compared.stdout.split("\n");
   assert.ok(
     lines.some((line) =>
-      /^### uncovered at the head: of the 2 packages .*; undecided: 1:/.test(line),
+      /^### uncovered at the head: of the 2 packages .*; undecided: 2:/.test(line),
     ),
     compared.stdout,
   );
-  const cutHash = createHash("sha256").update("zg-copy").digest("hex").slice(0, 12);
-  assert.ok(lines.includes(`${cutHash} | gates | answered | deadline`), compared.stdout);
-  assert.equal(lines.filter((line) => line.startsWith(`${cutHash} | `)).length, 1, compared.stdout);
-  assert.ok(lines.includes("packages that did not move: 0"), compared.stdout);
   assert.ok(lines.includes(`     1 | ${PLACE} (publication)`), compared.stdout);
   assert.ok(lines.includes(`     1 | ${DERIVED} (publication) | held → checked`), compared.stdout);
-  // (each package that moved by its hash, with the held gates that left: one alone)
+  // (each package that moved by its hash, with the held gates that left: one alone, the others' lists cut or emptied)
   const moved = createHash("sha256").update("zh-held").digest("hex").slice(0, 12);
   const left = lines.filter((line) => line.startsWith(`${moved} | held gates | `));
   assert.equal(left.length, 1, compared.stdout);

@@ -29,7 +29,6 @@ import { isIdentity } from "../identity-view.js";
 import { type FallbackUses } from "./otherwise.js";
 import { flowNodeAt, statementPlace, type SliceIndex } from "./slice-index.js";
 import {
-  bucketsOfKinds,
   bucketsOfTag,
   listingOf,
   NULL_TEST,
@@ -162,10 +161,9 @@ export function publishedWays(
   /**
    * What the value of `expression` can be where it is read: the kinds the core answers there, listed by its producer
    * where the producer gives values of each of them, by its producer alone where the answer may be anything, else the
-   * kinds alone, with those that only another call can bring (`Answers.ofAnyCall`). A whole name keeps only kinds its
-   * written type admits; `tested` is the type it is tested for there. Return `null` where no source answers.
+   * kinds alone. A whole name keeps only kinds its written type admits. Return `null` where neither source answers.
    */
-  const domainAt = (expression: Expression, tested?: TypeAnnotation): SubjectDomain | null => {
+  const domainAt = (expression: Expression): SubjectDomain | null => {
     const node = unwrapped(expression);
     const at = answers.graph.expressionAt(index.site(node));
     const answer = at === undefined ? null : answers.at(at);
@@ -178,11 +176,6 @@ export function publishedWays(
     const listing = producerAt(node);
     if (listing !== null && (tags.length === 0 || tags.includes("unknown")))
       return new SubjectDomain(work, within(listing.keys()), listing);
-    const wider =
-      listing !== null || at === undefined
-        ? null
-        : answers.ofAnyCall(at, answer?.items ?? [], tested);
-    if (wider !== null) return new SubjectDomain(work, within(bucketsOfKinds(wider)), null);
     if (tags.length === 0) return null;
     const buckets = new Set<Bucket>(tags.flatMap((tag) => bucketsOfTag(tag)));
     // (#2660, clause 2: if the producer lists no value for an answered kind, keep the kinds' domain)
@@ -266,7 +259,7 @@ export function publishedWays(
           ? [leftTrue && rightTrue, leftFalse || (leftTrue && rightFalse)]
           : [leftTrue || (leftFalse && rightTrue), leftFalse && rightFalse];
     } else if (shape.kind === "null" || shape.kind === "type") {
-      const domain = domainAt(shape.tested, shape.kind === "type" ? shape.node.type : undefined);
+      const domain = domainAt(shape.tested);
       if (domain !== null) {
         const test =
           shape.kind === "null" ? NULL_TEST : testOf(shape.node.type, index.fileOf(shape.node));

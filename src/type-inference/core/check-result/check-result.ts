@@ -77,7 +77,6 @@ import {
   statementPlace,
   unwrap,
 } from "./slice-index.js";
-import { NULL } from "../narrowing/kind-bits.js";
 import type { RunChecked } from "../slice-syntax.js";
 import type { LiftedAdds } from "./insertions.js";
 import type { WrittenValue } from "./argument-values.js";
@@ -102,7 +101,7 @@ import { formShapes } from "./form-shapes.js";
 import { knownElementReads, type ElementReads } from "./element-reads.js";
 import { knownLengthProblems, type TodayValues } from "./lengths.js";
 import { operandErrors } from "./operand-errors.js";
-import { emptyLiteralPrefills, submitsByItself } from "../slice-syntax/operand-rules.js";
+import { emptyLiteralPrefill } from "../slice-syntax/operand-rules.js";
 import { liveNodes, reachedNodes } from "./reached.js";
 import { parkedFault, parkedOf } from "./parked-faults.js";
 import { reservedCells } from "./reserved-cells.js";
@@ -387,16 +386,12 @@ export function coreCheckResult(
     settledOwed(answers, index);
     for (const refusal of cells.refused) late(refusal);
   }
-  // (on first need: a message asks it only at a storage key, and its work is charged where it runs)
-  let flow: ReturnType<typeof speakerFlowInput> | undefined;
-  const speakerFlow = () => (flow ??= speakerFlowInput(answers, index));
   const source = messageSource(
     request.files.map((file) => file.source),
     published,
     (base) => answers.keptName(base),
     (units) => answers.messageWork(units),
     request.files.map((file) => file.path),
-    (speakers, property) => speakerFlow().gives(speakers, property),
   );
   const shown = new Set(reportedDiagnostics(answers, published));
   // A literal may store several outside values at one site. For each writer, the value's own
@@ -488,7 +483,7 @@ export function coreCheckResult(
     formShapes: formShapes(answers, index),
     ways,
     unreachable: unreachable(answers, index),
-    speakerFlow: speakerFlow().input,
+    speakerFlow: speakerFlowInput(answers, index),
     storageTypes: storage.types,
     known,
   };
@@ -981,19 +976,18 @@ function checkedOf(
 }
 
 /**
- * V30 §18 (#1072): each chain of `otherwise` with the first link whose left side is never `null`, whatever call comes
- * (`Answers.at`, `ofAnyCall`), `null` for none: made once, for the warning at unused fallbacks (TSV062) and for the ways
- * the plan's checks follow (`publishedWays`). A left side is read only while no earlier link proved its own.
+ * V30 §18 (#1072): each chain of `otherwise` with the first link whose left side is never `null` (`provesNonNull` of
+ * the core's answer at that read, through the one read route, `Answers.at`), `null` for none: the one decision the
+ * warning that its fallbacks are never used (TSV062) and the ways the plan's checks follow (`publishedWays`) both read,
+ * made once. A link's left side is read only while no earlier link proved its own: a chain is decided at its first.
  */
 function fallbackUses(answers: Answers, index: SliceIndex): FallbackUses {
   return otherwiseChains(index.expressions)
     .map((chain) => ({
       chain,
-      first: chain.findIndex(({ left }) => {
-        const node = nodeOf(answers, index, left);
-        const items = answers.at(node)?.items ?? null;
-        return provesNonNull(items) && ((answers.ofAnyCall(node, items ?? []) ?? 0) & NULL) === 0;
-      }),
+      first: chain.findIndex((link) =>
+        provesNonNull(answers.at(nodeOf(answers, index, link.left))?.items ?? null),
+      ),
     }))
     .map(({ chain, first }) => ({ chain, first: first < 0 ? null : first }));
 }
@@ -1178,22 +1172,25 @@ function staticDiagnostics(
         );
   for (const { read, at, message } of reads)
     if (!withheld.has(read)) report(at, { rule: "element-read", message });
-  // V30 §20 (owner, 2026-11-29, #4794): a literal `null` or blank start as the source writes it, not an identity
+  // V30 §20 (owner, 2026-11-29, #4794): a literal `null` or blank prefill as the source writes it, not an identity
   // call's argument, an ordinary warning; the field opens empty
   for (const node of [...index.asks, ...index.commands]) {
     if (node.kind !== "interactionExpression" && node.kind !== "importTextExpression") continue;
-    for (const { written, literal, name, option, empty } of emptyLiteralPrefills(node)) {
-      if (answers.identity.substitutes(answers.identity.sourceOf(written))) continue;
-      const submits = submitsByItself(node);
-      const rule = { rule: "empty-prefill", name, option, empty, submits } as const;
-      found.push({
-        class: "warning",
-        kind: "static",
-        code: staticCode(rule),
-        site: index.site(literal),
-        rule,
-      });
-    }
+    const prefill = emptyLiteralPrefill(node);
+    if (
+      prefill === null ||
+      answers.identity.substitutes(answers.identity.sourceOf(prefill.written))
+    )
+      continue;
+    const { literal, name, empty } = prefill;
+    const rule = { rule: "empty-prefill", name, empty } as const;
+    found.push({
+      class: "warning",
+      kind: "static",
+      code: staticCode(rule),
+      site: index.site(literal),
+      rule,
+    });
   }
   // V30 §18 (#1072): a chain's fallbacks from its first link whose left side is never `null` on never run, an ordinary
   // warning with no runtime check, from the one decision (`fallbackUses`); they stay checked (ADR 0021 1.8)

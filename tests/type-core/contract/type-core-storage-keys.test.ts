@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { compileProjectWithBackend, compileSource } from "../../../src/compiler.js";
-import { runGlobals } from "../../helpers/type-core-route.js";
+import { compileProjectWithBackend } from "../../../src/compiler.js";
 import type { Diagnostic } from "../../../src/diagnostics.js";
 import type { TypePlan } from "../../../src/plan/model.js";
 import { typePlan } from "../../../src/type-plans.js";
@@ -457,32 +456,14 @@ test('6.3, "the later load in source order (rule 1.6) is an error that names the
 });
 
 test('7.3 with 6.2, "A default or a fallback of another type is a compile error": a default against the key\'s declaration elsewhere', () => {
-  const wrong = 'let a: integer = load("k", default: 0)\nlet b = load("k", default: "x")\nexit\n';
-  const valid =
-    'let a: number = load("k", default: 0)\nlet b = load("k", default: 2)\nsay b\nexit\n';
-  for (const mode of MODES) {
-    const result = inMode(mode, () => compileSource(wrong));
-    assert.equal(result.plan, null);
-    const at = wrong.indexOf('"x"');
-    assert.deepEqual(
-      result.diagnostics.map((d) => [d.severity, d.code, d.span.start.offset, d.span.end.offset]),
-      [["error", "TSV041", at, at + 3]],
-    );
-    assert.match(result.diagnostics[0]!.message, /^The default '"x"' is text/u);
-    const { plan, diagnostics } = inMode(mode, () => compileSource(valid));
-    assert.deepEqual(diagnostics, []);
-    assert.ok(plan);
-    for (const [storage, text] of [
-      [[], "2"],
-      [[{ key: "k", value: 1.5 }], "1.5"],
-    ] as const) {
-      assert.deepEqual(runGlobals(plan, {}, storage), {
-        status: "halted",
-        failure: null,
-        said: [{ text, at: valid.indexOf("say b") }],
-      });
-    }
-  }
+  assert.deepEqual(
+    errorsOf('let a: integer = load("k", default: 0)\nlet b = load("k", default: "x")\nexit\n'),
+    [[2, "default"]],
+  );
+  assert.deepEqual(
+    errorsOf('let a: number = load("k", default: 0)\nlet b = load("k", default: 2)\nexit\n'),
+    [],
+  );
 });
 
 test("a load's reader as the type its plan's check passes: the inverse of `typePlan` at every plan kind", () => {

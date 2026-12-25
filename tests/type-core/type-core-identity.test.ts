@@ -574,12 +574,12 @@ const UNWRAPPING: Readonly<Record<string, readonly [number, string]>> = {
     "a value: a default's literal `null` (`literalNull`), a typeless parse's, load's or get's and a rejected load's",
   ],
   "core/flow-graph.ts": [
-    3,
-    "a value: a snapshot's literal data; kinds: parentheses decide no test of their own (`testAt`), and are no step of a path (`#moments`)",
+    2,
+    "a value: a snapshot's literal data; a kind: parentheses decide no test of their own (`testAt`)",
   ],
   "core/flow-graph/expressions.ts": [
-    9,
-    "values: a callee, literals, an index, a key, the range a `randomInteger` draws from and its bounds, a play value's count; a kind: a path goes on through its parentheses (V30 §5)",
+    8,
+    "values: a callee, literals, an index, a key, the range a `randomInteger` draws from and its bounds, a play value's count",
   ],
   "core/flow-graph/may-run.ts": [
     1,
@@ -674,8 +674,8 @@ const UNWRAPPING: Readonly<Record<string, readonly [number, string]>> = {
   ],
   // (a choice's labelled and plain list elements are unwrapped in one helper, `elementOperands`)
   "core/slice-syntax/operand-rules.ts": [
-    18,
-    "values: the syntax check's literals, on the source, an ask's and an import's prefill among them (`computedPrefill`, `computedImportPrefill`, `emptyLiteral`), `askForm`'s fields, descriptors and options written in place (`writtenFields`, `formStarts`, `formFieldOperands`, `optionParts`) and a field's `optional:` written `true` or `false`, and the command operand table's forms: a choice object's or a choice collection's literals (`choiceObjectShape`, `choiceOperands`, `elementOperands`), a choice's option written as a list or a set (`collectionLiteralOf`, for `choiceButtons`, `unshownChoiceText` and a choice of none), a source written `false` (`writtenFalse`), a conversion's `default:` written `null`, through an identity call too (`writtenNull`); an add's receiver's root through each step (`addRoot`), a name for `addCall` and one no name holds for `temporaryAdd`",
+    17,
+    "values: the syntax check's literals, on the source, an ask's and an import's prefill among them (`computedPrefill`, `computedImportPrefill`, `emptyLiteralPrefill`), `askForm`'s fields, descriptors and options written in place (`fieldsOperands`, `formFieldOperands`, `optionParts`) and a field's `optional:` written `true` or `false`, and the command operand table's forms: a choice object's or a choice collection's literals (`choiceObjectShape`, `choiceOperands`, `elementOperands`), a choice's option written as a list or a set (`collectionLiteralOf`, for `choiceButtons`, `unshownChoiceText` and a choice of none), a source written `false` (`writtenFalse`), a conversion's `default:` written `null`, through an identity call too (`writtenNull`); an add's receiver's root through each step (`addRoot`), a name for `addCall` and one no name holds for `temporaryAdd`",
   ],
   "core/slice-syntax/positions.ts": [
     1,

@@ -14,7 +14,6 @@ import {
   missingSpeakerPropertyMessage,
   nameList,
   speakerStartValue,
-  unquotedStorageKeyMessage,
 } from "../../../object-properties.js";
 import { threeDotsFix } from "../../../range-checks.js";
 import {
@@ -96,25 +95,16 @@ import { transferMessage } from "./transfers.js";
 function undeclaredField(
   rule: Extract<DiagnosticRule, { readonly rule: "absent" }>,
   speakers: readonly string[],
-  unquotedKey: boolean,
 ): string {
   const { property, properties } = rule;
   // (read in its own block, above the line that declares it)
   if (properties.includes(property))
     return `Speaker '${speakers[0]}' has no '${property}' yet here: its block declares it below. Move '${property}' above this line.`;
   const [speaker, ...more] = speakers;
-  const names = [...properties, ...BUILT_IN_SPEAKER_PROPERTIES];
-  if (unquotedKey)
-    return unquotedStorageKeyMessage(
-      rule.receiver,
-      speakers,
-      property,
-      more.length === 0 ? misspelledPropertyHint(property, names) : "",
-    );
   if (more.length === 0)
     return missingSpeakerPropertyMessage(
       { speaker: speaker!, name: property, sources: [], example: speaker! },
-      { kind: "never", properties, names },
+      { kind: "never", properties, names: [...properties, ...BUILT_IN_SPEAKER_PROPERTIES] },
     );
   const none = more.length === 1 ? "neither" : "none of them";
   return `'${rule.receiver}' may be ${alternatives(speakers)} here, and ${none} has a property '${property}'. ${speakerStartValue(speaker!, property)}.`;
@@ -1180,12 +1170,7 @@ export function errorSentence(
       return `${capitalized(described(kinds))} has no ${missingMember(rule, kinds)}, so '${text}' cannot be ${setsOwnProperty(rule, kinds) ? "set" : "used"}.${memberFix(rule, kinds, text, site, expects ?? UNPROVED, kinds, diagnosed)}`;
     }
     case "absent": {
-      if (rule.speakers !== undefined)
-        return undeclaredField(
-          rule,
-          rule.speakers,
-          source.unquotedKey(site, rule.speakers, rule.property),
-        );
+      if (rule.speakers !== undefined) return undeclaredField(rule, rule.speakers);
       // (the properties it has, as the current checker names them: a misspelt name's fix, ADR 0021 rule 1.4)
       const others = rule.properties.filter((name) => name !== rule.property);
       const listed =

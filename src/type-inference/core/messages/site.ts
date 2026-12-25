@@ -87,15 +87,6 @@ export interface MessageSource {
   /** Whether a load of the project with another default than null may declare the type of the key `key` (`NameUses`). */
   readonly declaredKey: (key: string) => boolean;
   /**
-   * Whether a storage key without quotes reads `property` at `site` (`storageKeyReads`), and the script gives it to none
-   * of the `speakers` (`GivesField`).
-   */
-  readonly unquotedKey: (
-    site: SourceSite,
-    speakers: readonly string[],
-    property: string,
-  ) => boolean;
-  /**
    * Whether no diagnostic but `self` lies in the author's text at `held`, nor a "not checked (budget)" mark whose region
    * reaches into it (a stop's own warning claims none); apart from one at `self`'s site whose every type `rulesOut`
    * rules out, and a range's warning that nothing reads in place. `codeAt`'s "no other diagnostic" fact.

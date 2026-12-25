@@ -334,8 +334,8 @@ test("a prefill that may be null compiles, and prefills only when it holds a val
     field(
       await played(source, [RUN], {
         compile: { globals: ["value"] },
-        // (the host's value comes from outside the script)
-        warnings: ["TSV041"],
+        // The host's value comes from outside the script; the compiler cannot check the prefill's type here yet.
+        warnings: ["TSV041", "TSV078"],
         fresh: { globals: { value } },
       }),
     );

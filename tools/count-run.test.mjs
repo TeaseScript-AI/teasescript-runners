@@ -312,27 +312,17 @@ test("count-run: report keeps the base every shard counted, under a key that any
   });
   const store = path.join(root, "store");
   const merged = { key, packages: digest };
-  const cutShort = ({ cut }) => (cut === undefined ? [] : [cut]);
   // (a shard whose results the queue removed, or one that counted other packages than the key's: nothing kept)
   assert.match(
-    keptReport(store, { merged, shards: shards.slice(1), expected: 2 }, cutShort),
+    keptReport(store, { merged, shards: shards.slice(1), expected: 2 }),
     /not kept: a shard's results are gone/u,
   );
   assert.match(
-    keptReport(store, { merged: { ...merged, packages: "other" }, shards, expected: 2 }, cutShort),
+    keptReport(store, { merged: { ...merged, packages: "other" }, shards, expected: 2 }),
     /not kept: shard 0 counted other packages than the run's key names/u,
   );
-  // (a row that a crash cut is no answer: not kept, Q-791)
-  const rowsFile = path.join(shards[1].folder, "out", "base.jsonl");
-  writeFileSync(rowsFile, '{"name":"p1","cut":"exit SIGABRT"}\n');
-  assert.match(
-    keptReport(store, { merged, shards, expected: 2 }, cutShort),
-    /; not kept: a crash or a deadline cut 1 of its rows short \(exit SIGABRT\); the next run counts the base again\n$/u,
-  );
-  assert.equal(existsSync(store), false);
-  writeFileSync(rowsFile, '{"name":"p1"}\n');
-  const kept = keptReport(store, { merged, shards, expected: 2 }, cutShort);
-  const entry = keptEntry(store, key, cutShort);
+  const kept = keptReport(store, { merged, shards, expected: 2 });
+  const entry = keptEntry(store, key);
   assert.equal(kept, `count-run: the base: counted by every shard; kept as entry ${entry.name}\n`);
   assert.equal(
     readFileSync(path.join(entry.folder, "rows.jsonl"), "utf8"),
@@ -344,25 +334,10 @@ test("count-run: report keeps the base every shard counted, under a key that any
     install: "i",
     files: [["head", "tools/tool.mjs", "f".repeat(64)]],
   });
-  assert.equal(keptEntry(store, "other", cutShort), null);
-  // (nor offered where it was kept before that, though newer)
-  const earlier = path.join(store, key, "earlier");
-  cpSync(entry.folder, earlier, { recursive: true });
-  writeFileSync(
-    path.join(earlier, "rows.jsonl"),
-    '{"name":"p0","cut":"deadline"}\n{"name":"p1"}\n',
-  );
-  const soon = new Date(Date.now() + 60_000);
-  utimesSync(earlier, soon, soon);
-  assert.equal(keptEntry(store, key, cutShort).name, entry.name);
-  rmSync(earlier, { recursive: true });
+  assert.equal(keptEntry(store, "other"), null);
   const reused = shards.map((shard) => ({ ...shard, record: { ...shard.record, base: "kept" } }));
   assert.equal(
-    keptReport(
-      store,
-      { merged: { ...merged, entry: entry.name }, shards: reused, expected: 2 },
-      cutShort,
-    ),
+    keptReport(store, { merged: { ...merged, entry: entry.name }, shards: reused, expected: 2 }),
     `count-run: the base: reused from the kept entry ${entry.name} by every shard\n`,
   );
   // (a shard whose children did not record their loads: nothing kept)
@@ -371,52 +346,39 @@ test("count-run: report keeps the base every shard counted, under a key that any
     '{"node":"v1","processes":1,"files":[]}',
   );
   assert.match(
-    keptReport(store, { merged: { ...merged, key: "k2" }, shards, expected: 2 }, cutShort),
+    keptReport(store, { merged: { ...merged, key: "k2" }, shards, expected: 2 }),
     /not kept: shard 1 recorded the loads of fewer processes/u,
   );
   // (an entry unused for more than its days is removed)
   const old = new Date(Date.now() - 8 * 24 * 60 * 60 * 1000);
   utimesSync(entry.folder, old, old);
-  assert.equal(keptEntry(store, key, cutShort), null);
+  assert.equal(keptEntry(store, key), null);
   assert.equal(existsSync(path.join(store, key)), false);
 });
 
-test("count-run: report's wait ends before an agent's command does, and where the jobs still run its last line is the report to run; a merge job that ended is read, whatever its exit", (t) => {
+test("count-run: report waits the queue's most, and where that wait reaches its limit names the merge job that still runs and the report that waits again", (t) => {
   const bin = mkdtempSync(path.join(tmpdir(), "count-run-bin-"));
   t.after(() => rmSync(bin, { recursive: true, force: true }));
-  // (what sx-job wait says and its exit status; its arguments kept)
-  const wait = (said, status) => {
-    writeFileSync(
-      path.join(bin, "sx-job"),
-      `#!/bin/sh\n[ "$1" = wait ] || exit 0\necho "$@" > "$0.args"\necho "sx-job wait: ${said}"\nexit ${status}\n`,
-    );
-    chmodSync(path.join(bin, "sx-job"), 0o755);
-  };
+  // (sx-job wait's status at its limit, the merge job still running; its arguments kept)
+  writeFileSync(path.join(bin, "sx-job"), '#!/bin/sh\necho "$@" > "$0.args"\nexit 3\n');
+  chmodSync(path.join(bin, "sx-job"), 0o755);
   const tool = fileURLToPath(new URL("refusal-count.mjs", import.meta.url));
-  const report = () => {
-    const ended = spawnSync(process.execPath, [tool, "report", "--owner", "o", "aaaaaaaaaaaaa4"], {
-      encoding: "utf8",
-      env: { ...process.env, HOME: bin, PATH: `${bin}${path.delimiter}${process.env.PATH}` },
-    });
-    return [ended.status, ended.stdout, ended.stderr];
-  };
-  // (4: the command's minutes are used up)
-  wait("NOT ENDED: the 50m bound ended this wait, not the jobs", 4);
-  assert.deepEqual(report(), [
-    3,
-    "",
-    "count-run: NOT ENDED, no comparison yet: the jobs go on; for the comparison, run as one background command with timeout 3300000 ms: node tools/refusal-count.mjs report --owner o aaaaaaaaaaaaa4\n",
-  ]);
+  const ended = spawnSync(process.execPath, [tool, "report", "--owner", "o", "aaaaaaaaaaaaa4"], {
+    encoding: "utf8",
+    env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}` },
+  });
+  assert.deepEqual(
+    [ended.status, ended.stdout, ended.stderr],
+    [
+      3,
+      "",
+      "count-run: the merge job aaaaaaaaaaaaa4 still runs (sx-job wait reached its limit); `node tools/refusal-count.mjs report --owner o aaaaaaaaaaaaa4` waits for it again, then reports\n",
+    ],
+  );
   assert.equal(
     readFileSync(path.join(bin, "sx-job.args"), "utf8"),
-    "wait aaaaaaaaaaaaa4 --max 50m\n",
+    "wait aaaaaaaaaaaaa4 --max 55m\n",
   );
-  wait("all 1 ended; 1 did not succeed", 3);
-  assert.deepEqual(report(), [
-    3,
-    "",
-    "count-run: incomplete, no comparison: the merge job aaaaaaaaaaaaa4 has no results\n",
-  ]);
 });
 
 test("count-run: run passes the compare's own options to the merge alone, refused before any submit where they do not fit", (t) => {
@@ -426,7 +388,7 @@ test("count-run: run passes the compare's own options to the merge alone, refuse
   // wait reaches its limit)
   writeFileSync(
     path.join(bin, "sx-job"),
-    '#!/bin/sh\nprintf "%s\\n@@\\n" "$*" >> "$0.args"\ntest "$1" = submit && echo aaaaaaaaaaaaa5\ntest "$1" = wait && echo "sx-job wait: NOT ENDED: go on" && exit 3\nexit 0\n',
+    '#!/bin/sh\nprintf "%s\\n@@\\n" "$*" >> "$0.args"\ntest "$1" = submit && echo aaaaaaaaaaaaa5\ntest "$1" = wait && exit 3\nexit 0\n',
   );
   chmodSync(path.join(bin, "sx-job"), 0o755);
   const tool = fileURLToPath(new URL("refusal-count.mjs", import.meta.url));
@@ -461,7 +423,7 @@ test("count-run: run passes the compare's own options to the merge alone, refuse
   // (said before the wait, which a bound on the command may cut off)
   assert.match(
     queued.stderr,
-    /cut off, .* gives the result: node tools\/refusal-count\.mjs report --owner \S+ [0-9a-f]{14}\n[^]*NOT ENDED/u,
+    /cut off, .* gives the result: node tools\/refusal-count\.mjs report --owner \S+ [0-9a-f]{14}\n[^]*still runs/u,
   );
   const [shards, merge] = readFileSync(calls, "utf8").split("\n@@\n");
   assert.match(shards, / --modes --deadline 1800 --matching askForm\|prefill:$/u);

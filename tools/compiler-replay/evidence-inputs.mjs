@@ -212,29 +212,22 @@ function standing(manifest, results, part, entries) {
 
 /**
  * How the report shows each package of `ids` (`[root, name]`, as JSON): `package ` and the first 12 hex digits of its
- * folder name's sha256, as `sx-ask --teases` names it, or, where an earlier id has those 12 (that name in another
- * root), all 64 of its id's; the name is its creator's title, which stays in the job. Ids are matched as they are,
- * never by their labels.
+ * id's sha256, all 64 where another id has those 12; a package's folder name is its creator's title, which stays in the
+ * job. In a job, `packagesOf(roots)` gives each id's parts. Ids are matched as they are, never by their labels.
  */
 export function packageLabels(ids) {
-  const sha256 = (text) => createHash("sha256").update(text).digest("hex");
-  // (a malformed manifest's id, which a reason shows, can hold no name: hashed as it is)
-  const nameIn = (id) => {
-    try {
-      const [, name] = JSON.parse(id);
-      return typeof name === "string" ? name : id;
-    } catch {
-      return id;
-    }
-  };
-  const taken = new Set();
+  const digests = [...new Set(ids)].map((id) => [
+    id,
+    createHash("sha256").update(id).digest("hex"),
+  ]);
+  const short = (digest) => digest.slice(0, 12);
+  const count = new Map();
+  for (const [, digest] of digests) count.set(short(digest), (count.get(short(digest)) ?? 0) + 1);
   return Object.fromEntries(
-    [...new Set(ids)].map((id) => {
-      const short = sha256(nameIn(id)).slice(0, 12);
-      const label = taken.has(short) ? sha256(id) : short;
-      taken.add(short);
-      return [id, `package ${label}`];
-    }),
+    digests.map(([id, digest]) => [
+      id,
+      `package ${count.get(short(digest)) === 1 ? short(digest) : digest}`,
+    ]),
   );
 }
 

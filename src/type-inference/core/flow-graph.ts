@@ -11,7 +11,6 @@ import { compileChild, runCompileTask, type CompileTask } from "../../compile-co
 import { sessionDeclarations } from "../../project-globals.js";
 import { createSourceSpan, type SourceSpan } from "../../source.js";
 import { unwrapParentheses } from "../../static-number.js";
-import type { SpeakerPath } from "../graph.js";
 import { blockReach, entrancesOf, recursion } from "./flow-graph/callables.js";
 import { resolveCalls, resolveTransfers } from "./flow-graph/calls.js";
 import { fileEndings } from "./flow-graph/endings.js";
@@ -57,7 +56,6 @@ export type {
   FlowLoop,
   FlowNode,
   FlowNodeKind,
-  NamingNode,
   FlowRegion,
   FunctionRegion,
   GuardUse,
@@ -195,10 +193,6 @@ export class FlowGraphBuilder {
   readonly #valueDefaults = new Set<FlowNode>();
   /** The `end` statements of functions and blocks, which end whichever file is running. */
   public readonly ends: BuildNode[] = [];
-  /** The nodes of the names written in the source, where a path starts (`pathRoot`). */
-  readonly #roots = new Set<FlowNode>();
-  /** Each expression a longer path, a method call or a store goes on from: the node where that takes its step. */
-  readonly #onward = new Map<FlowNode, FlowNode>();
   public readonly countUses: OperandUse[] = [];
   public readonly rangeUses: OperandUse[] = [];
   public readonly indexUses: OperandUse[] = [];
@@ -309,22 +303,11 @@ export class FlowGraphBuilder {
       listedTruths: builder.#listedTruths,
       admitted: builder.#admitted,
       messageStarts: builder.#messageStarts,
-      roots: builder.#roots,
-      onward: builder.#onward,
       snapshots,
       outcomes: builder.#outcomes,
       endings,
     }));
-    const timed = (paths: readonly SpeakerPath[]) => {
-      const pathMoments = this.#moments(snapshots, paths);
-      const { used, stepped } = pathMoments;
-      return {
-        pathMoments,
-        usedAt: (node: FlowNode) => used.get(node) ?? node,
-        steppedAt: (node: FlowNode) => stepped.get(node) ?? node,
-      };
-    };
-    const graph: FlowGraph = {
+    return {
       files: this.files,
       nodes: this.nodes,
       joins: this.joins,
@@ -373,69 +356,12 @@ export class FlowGraphBuilder {
       messageAt: (site) => messageStarts.get(siteKey(site.file, site.start, site.end)),
       snapshotOf: (node) => snapshots.get(node) ?? node,
       snapshotNeedsValue: (node) => valueDefaults.has(snapshots.get(node) ?? node),
-      ...timed([]),
-      withSpeakerPaths: (paths) => (paths.length === 0 ? graph : { ...graph, ...timed(paths) }),
     };
-    return graph;
   }
 
   /** The message at `span` starts at `first`, the first node its operands made. */
   public messageFrom(first: number, file: number, span: SourceSpan): void {
     this.#messageStarts.set(siteKey(file, span.start.offset, span.end.offset), this.nodes[first]!);
-  }
-
-  /** `node` is a name's own read, where a path may start. */
-  public pathRoot(node: FlowNode): void {
-    this.#roots.add(node);
-  }
-
-  /**
-   * `whole` goes on from `part`, whatever that starts at (`#moments` keeps the paths): a longer path at its own node,
-   * after its key, a method's call after its arguments, or a store's prepared target (V30 §5). An identity call, which
-   * the view reads as parentheses, calculates its value: none goes on through it.
-   */
-  public pathGoesOn(part: FlowNode | null, whole: FlowNode): void {
-    if (part === null) return;
-    if (whole.expression !== undefined && this.sourceOf(whole.expression).kind === "callExpression")
-      return;
-    this.#onward.set(part, whole);
-  }
-
-  /**
-   * Each part of a path by where the whole path is used, and by where the step on it is taken, which parentheses are
-   * not. A path starts at a name or at a speaker's field, which ends the path that gave the speaker. A longer path is
-   * recorded after its parts, so what is a path is settled first to last and the nodes last to first. A typed
-   * call's default keeps its own dates (`snapshotFrom`).
-   */
-  #moments(
-    snapshots: ReadonlyMap<FlowNode, FlowNode>,
-    speakerPaths: readonly SpeakerPath[],
-  ): FlowGraph["pathMoments"] {
-    const paths = new Set(this.#roots);
-    const given = new Set<FlowNode>();
-    for (const { site, named } of speakerPaths) {
-      const { file, start, end } = site;
-      const node = this.expressionNodes.get(siteKey(file, start, end));
-      if (node === undefined) continue;
-      paths.add(node);
-      if (!named) given.add(node);
-    }
-    const steps = [...this.#onward].filter(([part, whole]) => {
-      if (!paths.has(part)) return false;
-      paths.add(whole);
-      return !snapshots.has(part);
-    });
-    const used = new Map<FlowNode, FlowNode>();
-    const stepped = new Map<FlowNode, FlowNode>();
-    for (const [part, whole] of steps.reverse()) {
-      const around = whole.expression?.kind === "parenthesizedExpression";
-      const step = around ? stepped.get(whole) : whole;
-      if (step === undefined) continue;
-      stepped.set(part, step);
-      const use = used.get(whole) ?? (around ? undefined : whole);
-      if (use !== undefined && !given.has(whole)) used.set(part, use);
-    }
-    return { used, stepped };
   }
 
   /**

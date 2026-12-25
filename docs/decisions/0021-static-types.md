@@ -15,8 +15,7 @@ written object shapes (rules 1.2–1.4, 1.7–1.8, 2.6, 3.1, 3.4, 3.6–3.7, 4.2
 2026-11-29 (#3930, comments 50560 and 51652); the V30 sweep's open points (rules 1.1, 1.5, 1.10, 2.6, and 7.3): Owner
 decisions of 2026-11-29 (#4794); a list, set, or dict of objects or shapes read element by element (rules 2.6 and 6.5):
 Owner decision of 2026-12-06 (#1239, comment 79808); code that cannot run (rules 1.2, 1.5, 1.6, 1.8, and 1.11): Owner
-decisions of 2026-12-20 (#7542, comment 136056; #7492, comment 136369); a `null` from outside data (rule 1.7): Owner
-decision of 2026-12-25 (#7927, comment 180579)
+decisions of 2026-12-20 (#7542, comment 136056; #7492, comment 136369)
 
 Since #5692 the compiler checks these rules with the new type checker, as V30's transition note says.
 
@@ -107,7 +106,7 @@ object, or type. The rules for closed shapes and declared `object` still govern 
    (V30 §12). The copy then widens only by its own stores, also where its source has a written type: the strictness
    stays with the source. Where the source's type is a union or optional, the copy takes the member its value has at
    the copy, and no union is inferred. A copy of a shaped value, a written one included, is typed by rule 3.6, with the
-   one exception in rule 3.7. Rule 1.7 says what a `null` from outside data does in a copy.
+   one exception in rule 3.7.
 4. An object property behaves like a variable: the object literal declares it once with a start value, or the shape of
    its place declares it, and it keeps a type by rule 1.1 or the type its shape writes (rule 3.6). In an unshaped
    literal, `null` means "not known yet".
@@ -154,28 +153,6 @@ object, or type. The rules for closed shapes and declared `object` still govern 
    `n = n / 4` does (rule 1.2): a read of `n` that has type `number` is a compile error wherever a whole number is
    required, also before the store. A written `integer` place rejects the division as rule 2.2 says. `n = x` itself
    stays checked at runtime.
-
-   A `null` from outside data is no value of another type: a place without a written type takes it. A later use that
-   fails on `null` is then checked when the script runs and gets the warning for a value that may be `null`, unless a
-   check or `otherwise` stands before it. A written type takes a `null` only where it says so. A creator can so fill a
-   missing value from outside with a default: with `h` from outside, `let s = h` and then
-   `if s.volume == null { s.volume = 5 }` gives 5, where by V30 §12's text the 5 decides the place and the `null` stops
-   the script at the copy. The owner agreed (2026-12-25, #7927, comment 180579) with "ik vind jouw voorstel van hoe jij
-   zegt hoe het zou moeten werken, daar ben ik het mee eens, het akkoord om dit aan te passen" (I agree with your
-   proposal of how it should work; agreed to change this), to the proposal "een lege waarde van buiten telt niet als een
-   verkeerd soort waarde. Ze mag erin, en de compiler onthoudt dat de plek leeg kan zijn" (an empty value from outside
-   does not count as a value of the wrong kind. It may go in, and the compiler remembers that the place can be empty).
-
-   This reaches every place without a written type, also one that had a kind before, as in `let n = 3` and then `n = h`
-   (the reading of the prototype swarm's lead and the compiler coordinator, not the owner's words). A case that is
-   fundamentally different goes back to the owner. Not part of it: a `null` from a `load`, which already passes under a
-   computed key, while a literal key asks for a written type; and any other value, so a text where a whole number is
-   decided still stops at the copy. After a store of `null` that the script writes itself, a use without a check stays a
-   compile error (rule 1.9).
-
-   Not built: #7927. The build brings two changes to V30 §12: after "it is checked when it runs." the first three
-   sentences of this decision, with "A `null` in it" for "A `null` from outside data", and after "the copied value is
-   checked against that kind when the script runs, at the copy" the words "(a `null` passes)".
 8. Operations are checked by the same principle: an operator, condition, index, member, or command operand of a known
    type that does not support it is a compile error, because it would fail at runtime. Check all code. A fault, of a
    type or of a known value, proved only in code that cannot run, or only because of it, gives a warning, but for what

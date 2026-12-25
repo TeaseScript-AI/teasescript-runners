@@ -7,7 +7,7 @@ import {
 } from "./admission/literals/reserve.js";
 import type { SliceIndex } from "./check-result/slice-index.js";
 import { drive } from "./inherited/inherited.js";
-import type { Expression, PropertyAccessExpression, TypeAnnotation } from "../../ast.js";
+import type { Expression, PropertyAccessExpression } from "../../ast.js";
 import type { HandleKind } from "../../handle-members.js";
 import type { KnownValue } from "../../static-evaluation.js";
 import type { StaticType } from "../../static-types.js";
@@ -79,7 +79,7 @@ import {
   liveCorridor,
 } from "./flow-graph/live-paths.js";
 import { ExactPath, withoutEmpty } from "./exact-path.js";
-import type { Callable, FlowGraph, FlowNode, NamingNode } from "./flow-graph.js";
+import type { Callable, FlowGraph, FlowNode } from "./flow-graph.js";
 import { operandsOf } from "./carriers.js";
 import { NestingIndex } from "./indexes/nesting.js";
 import { Invocations } from "./invocations/invocation.js";
@@ -89,10 +89,8 @@ import { FunctionSummaries } from "./invocations/summary.js";
 import { GuardIndex } from "./indexes/guards.js";
 import { HandlerIndex } from "./indexes/handlers.js";
 import { inItsOrder, kindsInOrder, REASON, type Item, type ItemTag } from "./items.js";
-import { momentsOf, momentsOfAnyCall } from "./moments/moments.js";
-import { type Allowed, EVERY, tagBits } from "./narrowing/kind-bits.js";
+import type { Allowed } from "./narrowing/kind-bits.js";
 import { keepMentions } from "./narrowing/mentions.js";
-import type { StablePath } from "./narrowing/narrowings.js";
 import { provedAllowed, testedKinds } from "./narrowing/proof-query.js";
 import { dictList, methodCategory } from "./method-categories.js";
 import {
@@ -843,13 +841,6 @@ export interface Answers {
    */
   provedAllowed(node: FlowNode): Allowed | null;
   /**
-   * The kinds the value at `node`, which the analysis answers with `items` for the calls there are, may be of whatever a
-   * call of its function passes (ADR 0021 rule 1.11): those, and each that the table has for any call and not for these;
-   * the table's alone where `items` say nothing. `null` where another call brings nothing new, or the table does not know.
-   * Where the value is tested for the type `tested`, no collection that failed that test before.
-   */
-  ofAnyCall(node: FlowNode, items: readonly Item[], tested?: TypeAnnotation): Allowed | null;
-  /**
    * The kinds that the tests covering the value read at `node`, `path` below it, allow, a lost one that may hold included
    * (`testedKinds`); `null` as `provedAllowed`'s.
    */
@@ -859,11 +850,6 @@ export interface Answers {
    * in between (`NarrowingEvents.reachingStore`), else `null`.
    */
   exactStore(node: FlowNode): FlowNode | null;
-  /**
-   * The key (`caseLiteral`) of the one literal that the whole binding read at `node` holds on every live way there
-   * (`ProofTransport.heldAt`), else `null`.
-   */
-  heldLiteral(node: FlowNode): string | null;
   /** Whether a route brings a value of `tag` to the read at `node` without a check (`NarrowingRoutes.required`). */
   routeBrings(node: FlowNode, tag: ItemTag): boolean;
   /**
@@ -1442,8 +1428,6 @@ class CoreAnswers implements Answers {
   readonly #consumers: Consumers;
   readonly #obligations = new Map<string, Obligation[]>();
   #stores: Map<FlowNode, Definition> | null = null;
-  /** For the table, which itself finds where a selecting store lands: the pass's own index has the analysis's targets. */
-  #plainDefinitions: DefinitionIndex | null = null;
   /**
    * The first transfer definition, or dead call's argument, of each `how` at each site, built on the first
    * `transferPlace`.
@@ -1986,67 +1970,30 @@ class CoreAnswers implements Answers {
     return read === null ? null : this.#pass.solver.run(provedAllowed(this.#pass, read, []));
   }
 
-  public ofAnyCall(
-    node: FlowNode,
-    items: readonly Item[],
-    tested?: TypeAnnotation,
-  ): Allowed | null {
-    const program = this.#program;
-    const value = this.#valueOf(node);
-    if (value === null) return null;
-    const definitions = (this.#plainDefinitions ??= new DefinitionIndex(program));
-    const passed = momentsOfAnyCall(program, definitions).kindsNow(value, tested);
-    // (the tests that hold here are the function's own, also those of an element, which the table does not follow)
-    const any = passed === null ? 0 : passed & (this.provedAllowed(node) ?? EVERY);
-    if (any === 0) return null;
-    const now = items.reduce((kinds, { tag }) => kinds | tagBits(tag), 0);
-    if (now === 0 || now === EVERY) return any;
-    const more = any & ~(momentsOf(program, definitions).kindsNow(value) ?? 0);
-    return more === 0 ? null : now | more;
-  }
-
   public testedKinds(node: FlowNode, path: readonly string[]): Allowed | null {
     const read = this.#provedRead(node);
     return read === null ? null : this.#pass.solver.run(testedKinds(this.#pass, read, path));
   }
 
-  #provedRead(node: FlowNode): NamingNode | null {
+  #provedRead(node: FlowNode): FlowNode | null {
     const value = this.#valueOf(node);
     return value === null ? null : this.#pass.values.provedRead(value);
   }
 
   public exactStore(node: FlowNode): FlowNode | null {
     const { program, guards, solver } = this.#pass;
-    const whole = this.#wholeRead(node);
-    if (whole === null) return null;
-    const store = solver.run(
-      guards.narrowings(this.#pass).events.reachingStore(whole.path, whole.read),
-    );
+    const value = this.#valueOf(node);
+    if (value === null || !program.occurrenceOf.has(value) || program.projOf.has(value))
+      return null;
+    const read = program.occNode.get(value) ?? null;
+    const path = read === null ? null : guards.narrowing.pathAt(read, []);
+    if (read === null || path === null || path.steps.length > 0) return null;
+    const store = solver.run(guards.narrowings(this.#pass).events.reachingStore(path, read));
     const site =
       store === null || store.word !== null || store.def.value === undefined
         ? null
         : (program.ownPlaces[store.def.value]?.site ?? null);
     return site === null ? null : program.exprAt(site);
-  }
-
-  public heldLiteral(node: FlowNode): string | null {
-    const { guards, solver } = this.#pass;
-    const whole = this.#wholeRead(node);
-    return whole === null
-      ? null
-      : solver.run(guards.narrowings(this.#pass).transport.heldAt(whole.path.root, whole.read));
-  }
-
-  /** The read of a whole binding at `node`, with its path of no steps, or `null` for any other value. */
-  #wholeRead(node: FlowNode): { readonly read: FlowNode; readonly path: StablePath } | null {
-    const { program, guards } = this.#pass;
-    const value = this.#valueOf(node);
-    if (value === null || !program.occurrenceOf.has(value) || program.projOf.has(value))
-      return null;
-    const read = program.occNode.get(value) ?? null;
-    const name = program.nameNode(value);
-    const path = name === null ? null : guards.narrowing.pathAt(name, []);
-    return read === null || path === null || path.steps.length > 0 ? null : { read, path };
   }
 
   public routeBrings(node: FlowNode, tag: ItemTag): boolean {

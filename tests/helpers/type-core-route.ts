@@ -8,7 +8,6 @@ import type { RuntimeScriptStorageEntrySnapshot } from "../../src/runtime/host-d
 import type { SerializableRuntimeValue } from "../../src/values/value-shapes.js";
 import { planText } from "./plan-checks.js";
 import type { CompactRecord } from "./type-core-records.js";
-import { HOST_VALUES } from "./type-core/declared-samples.js";
 import { firstStop } from "./type-core/emitted-build.js";
 import {
   derivedText,
@@ -20,13 +19,6 @@ import { type PredictedRun } from "./type-core/derived/type-core-derived-runs.js
 
 // The candidate route's plan and runs as the derived oracle compares them (S6-CARRIERS).
 
-/** A value of every kind a host can give, but one. */
-export const hostValuesBut = (kind: keyof typeof HOST_VALUES): SerializableRuntimeValue[] =>
-  Object.entries(HOST_VALUES).flatMap(([name, value]) => (name === kind ? [] : [value]));
-
-/** The host values that a place of whole numbers takes none of, a fraction among them. */
-export const NOT_WHOLE: readonly SerializableRuntimeValue[] = hostValuesBut("integer");
-
 /**
  * A run of `plan` on its generated code, until it ends or waits, with the host globals' values, and the script's stored
  * values where given: its status (a run that waits is not halted), its failure and what it said, with offsets.
@@ -36,21 +28,12 @@ export function runGlobals(
   globals: Readonly<Record<string, SerializableRuntimeValue>>,
   scriptStorage?: readonly RuntimeScriptStorageEntrySnapshot[],
 ): PredictedRun {
-  return runNamed(plan, globals, scriptStorage).run;
-}
-
-/** `runGlobals`' run, and the place its failed check names: `'m'` in "'m' holds a whole number (integer), so it …". */
-export function runNamed(
-  plan: InstructionPlan,
-  globals: Readonly<Record<string, SerializableRuntimeValue>>,
-  scriptStorage?: readonly RuntimeScriptStorageEntrySnapshot[],
-): { readonly run: PredictedRun; readonly place: string | null } {
   const result = firstStop(plan, {
     globals,
     ...(scriptStorage === undefined ? {} : { scriptStorage }),
   });
   const failure = result.events.find((event) => event.kind === "runtimeFailure");
-  const run: PredictedRun = {
+  return {
     status: result.status === "halted" ? "halted" : "failed",
     failure:
       failure?.kind === "runtimeFailure"
@@ -59,10 +42,6 @@ export function runNamed(
     said: result.events.flatMap((event) =>
       event.kind === "say" ? [{ text: event.text, at: event.span.start.offset }] : [],
     ),
-  };
-  return {
-    run,
-    place: failure?.kind === "runtimeFailure" ? failure.message.split(" holds ")[0]! : null,
   };
 }
 

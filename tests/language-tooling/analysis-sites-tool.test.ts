@@ -20,9 +20,12 @@ const run = (args: readonly string[]) => {
   return { status: child.status, stdout: child.stdout, stderr: child.stderr };
 };
 
-/** The evidence report's label of a package (`packageLabels`). */
+/** The evidence report's label of a package of the first root (`packageLabels`). */
 const label = (name: string) =>
-  `package ${createHash("sha256").update(name).digest("hex").slice(0, 12)}`;
+  `package ${createHash("sha256")
+    .update(JSON.stringify([0, name]))
+    .digest("hex")
+    .slice(0, 12)}`;
 
 /** A tree that forwards this checkout's built modules, `own` (a module's path in dist/ to its added source) replacing them. */
 function fakeTree(folder: string, own: Readonly<Record<string, string>>): string {

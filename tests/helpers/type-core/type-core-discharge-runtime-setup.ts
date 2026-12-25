@@ -3,8 +3,7 @@
 
 import assert from "node:assert/strict";
 
-import { compileSource, compileSourceWithBackend } from "../../../src/compiler.js";
-import { MODES, inMode } from "../type-core-oracles-modes.js";
+import { compileSourceWithBackend } from "../../../src/compiler.js";
 import type { InstructionPlan, TypePlan } from "../../../src/plan/model.js";
 import { validateInstructionPlan } from "../../../src/plan/validation.js";
 import {
@@ -111,19 +110,6 @@ export function contentOf(plan: InstructionPlan): string[] {
   return found;
 }
 
-/** The compiler's plan of `source`, the same in the four modes and without a diagnostic. */
-export function publicPlan(source: string): InstructionPlan {
-  const [first, ...others] = MODES.map((mode) =>
-    inMode(mode, () => compileSource(source, OPTIONS)),
-  );
-  for (const other of others) assert.deepEqual(other, first, source);
-  const { plan, diagnostics } = first!;
-  assert.deepEqual(diagnostics, [], source);
-  assert.ok(plan !== null, source);
-  assert.deepEqual(validateInstructionPlan(plan).errors, [], source);
-  return plan;
-}
-
 /** The candidate route's plan of `source`, in both orders, and its S7 content. */
 export function candidatePlan(source: string): InstructionPlan {
   const plan = inBothOrders(() => compileSourceWithBackend(source, OPTIONS, CORE_BACKEND).plan);
@@ -185,14 +171,7 @@ export function resumedWith(
   warnings: readonly string[] = [],
 ): Ran & { readonly snapshot: RunView } {
   compileValidPlan(source, {}, warnings);
-  return resumedPlan(candidatePlan(source), scriptStorage);
-}
-
-export function resumedPlan(
-  plan: InstructionPlan,
-  scriptStorage: readonly RuntimeScriptStorageEntrySnapshot[] = [],
-): Ran & { readonly snapshot: RunView } {
-  const { status, events, session } = everyStopResumed(plan, { scriptStorage });
+  const { status, events, session } = everyStopResumed(candidatePlan(source), { scriptStorage });
   return { ...summary(events, status), snapshot: runView(session) };
 }
 
@@ -333,17 +312,6 @@ export function stored(value: unknown): SerializableRuntimeValue {
     Object.fromEntries(Object.entries(value).map(([name, field]) => [name, stored(field)])),
   );
 }
-
-/** The JSON of a value of each kind that JSON gives. */
-export const JSON_VALUES = {
-  integer: "1",
-  number: "1.5",
-  string: '"x"',
-  boolean: "true",
-  null: "null",
-  list: "[1]",
-  object: '{"v": 1}',
-} as const;
 
 /** A list value as the runtime holds it. */
 export const listOf = (...items: SerializableRuntimeValue[]): SerializableRuntimeValue => ({

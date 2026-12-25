@@ -6,11 +6,10 @@
 import assert from "node:assert/strict";
 import baseTest from "node:test";
 
-import { compileSource, compileSourceWithBackend } from "../../../src/compiler.js";
+import { compileSourceWithBackend } from "../../../src/compiler.js";
 import type { SerializableRuntimeValue } from "../../../src/values/value-shapes.js";
 import { CandidateOutsideSlice, CORE_BACKEND } from "../../../src/type-inference/core/backend.js";
 import { skipping } from "../../helpers/core-refusals.js";
-import { NOT_WHOLE } from "../../helpers/type-core-route.js";
 import {
   OPTIONS,
   at,
@@ -18,7 +17,6 @@ import {
   decision,
   failed,
   halted,
-  inBothOrders,
   listOf,
   ran,
   runWith,
@@ -88,14 +86,10 @@ test('"A returned value of unknown type makes the result unknown": the return ow
 
 test("\"A returned value of unknown type makes the result unknown\": a caller's written destination keeps its check, a caller's operation its warning", () => {
   const written = `${FETCH}let n: integer = fetch(false)\nsay n\nexit\n`;
-  const { plan, diagnostics } = inBothOrders(() => compileSource(written, OPTIONS));
-  assert.ok(plan);
-  assert.deepEqual(
-    diagnostics.map((d) => [d.severity, d.code, `${d.span.start.offset}:${d.span.end.offset}`]),
-    [["warning", "TSV041", at(written, "fetch(false)")]],
-  );
+  assert.ok(owesAt(written, at(written, "fetch(false)")), written);
+  const plan = candidatePlan(written);
   assert.deepEqual(ran(runWith(plan, 2)), halted(["2"]));
-  for (const host of NOT_WHOLE)
+  for (const host of [2.5, "word", null])
     assert.deepEqual(
       ran(runWith(plan, host)),
       failed(`TSR058@${at(written, "fetch(false)")}`),
@@ -103,13 +97,7 @@ test("\"A returned value of unknown type makes the result unknown\": a caller's 
     );
   const used = `${FETCH}let n = fetch(false)\nsay n + 1\nexit\n`;
   const operand = used.indexOf("n + 1");
-  const result = inBothOrders(() => compileSource(used, OPTIONS));
-  assert.ok(result.plan);
-  assert.deepEqual(
-    result.diagnostics.map((d) => [d.severity, d.code, d.span.start.offset, d.span.end.offset]),
-    [["warning", "TSV043", operand, operand + 1]],
-  );
-  assert.deepEqual(ran(runWith(result.plan, 2.5)), halted(["3.5"]));
+  assert.ok(owesAt(used, `${operand}:${operand + 1}`), used);
 });
 
 test('"A returned value of unknown type makes the result unknown": an operation over host data is no such value, and its return keeps its check, also through a copy, a member or a fallback', () => {

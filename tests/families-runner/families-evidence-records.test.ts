@@ -648,7 +648,7 @@ test("a package's returned parse diagnostic changed on the head, through the pac
   // (`broken`, as the report shows it: `packageLabels`)
   assert.deepEqual(
     lines.filter((line) => line.startsWith("packages: differs:")),
-    NAMES.map((mode) => `packages: differs: package f526795c9539: ${mode} compile: diagnostics`),
+    NAMES.map((mode) => `packages: differs: package 367bf7cece12: ${mode} compile: diagnostics`),
   );
   // (the control completed on both trees, nothing else apart or missing)
   assert.ok(
@@ -693,7 +693,7 @@ test("a package whose analysis charges more on the head, its answers equal, is e
   );
   assert.deepEqual(
     report.lines.filter((line) => line.startsWith("work differs: ")),
-    NAMES.map((mode) => `work differs: packages: package d14a58bae804: ${mode}: counts`),
+    NAMES.map((mode) => `work differs: packages: package c39d03b0c0d5: ${mode}: counts`),
   );
 });
 
@@ -726,7 +726,7 @@ test("a gate's answer changed on the head, a refusal on the head alone, another 
           facts && isHead ? gates.replace('["a", 1]', '["a", 2]') : gates,
       };
     });
-  const fine = "package d14a58bae804";
+  const fine = "package c39d03b0c0d5";
   const refusal = { message: "refused", what: "a form", site: { file: 0, start: 3, end: 4 } };
   const alone = await gated("alone", (isHead) => (isHead ? refusal : null));
   assert.equal(alone.status, 1, alone.stderr + alone.stdout);
@@ -813,7 +813,7 @@ test("a compile without a plan is read and compared by all it gives: a limit's e
   const differing = ({ lines }: { lines: string[] }) =>
     lines.filter((line) => line.startsWith("packages: differs: "));
   const inEach = (what: string) =>
-    NAMES.map((mode) => `packages: differs: package d14a58bae804: ${mode} ${what}`);
+    NAMES.map((mode) => `packages: differs: package c39d03b0c0d5: ${mode} ${what}`);
   const refusal = (what: string, more = "") =>
     `throw Object.assign(new Outside(false), { what: "${what}"${more} });`;
 
@@ -886,7 +886,7 @@ test("a compile without a plan is read and compared by all it gives: a limit's e
   return { plan: { of: ${isHead}, unwritable: 1n }, diagnostics: [] };`,
     () => "",
   );
-  const unhashed = /package d14a58bae804.*a value could not be hashed/u;
+  const unhashed = /package c39d03b0c0d5.*a value could not be hashed/u;
   assert.equal(deep.status, 3, deep.stdout);
   assert.ok(
     deep.lines.some((line) => unhashed.test(line)),

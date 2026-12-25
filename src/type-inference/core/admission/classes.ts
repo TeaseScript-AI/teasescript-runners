@@ -12,7 +12,7 @@ import type { Admission } from "../admission.js";
 import type { CorePass } from "../answers.js";
 import { joinSteps, keepText, keptParts, keptSplit, keptText, pathText } from "../budget.js";
 import { keptKey, prefixesOf, recordKey, type Definition, type Key } from "../definitions.js";
-import type { FlowNode, NamingNode } from "../flow-graph.js";
+import type { FlowNode } from "../flow-graph.js";
 import { literalCount } from "../flow-graph/literals.js";
 import type { ResolvedStep } from "../projection-steps.js";
 import { sharing } from "../sharing.js";
@@ -283,7 +283,7 @@ function stablePath(
   let reading = node;
   for (let projection = program.projOf.get(at); projection !== undefined;) {
     program.work.charge("aliasSteps");
-    const index = projection.step.op === "index" ? literalIndex(program.nameNode(at)) : null;
+    const index = projection.step.op === "index" ? literalIndex(projection.node) : null;
     if (!stableSourceStep(projection.step) && index === null) return null;
     steps.push(projection.step.key);
     written.push(index === null ? projection.step.key : `[${index}]`);
@@ -306,7 +306,7 @@ export function tested(guards: CorePass["guards"], key: Key): boolean {
 }
 
 /** The number an index projection's literals select by, however they write it (`items[0]`, `items[00]`), else `null`. */
-function literalIndex(node: NamingNode | null): number | null {
+function literalIndex(node: FlowNode | null): number | null {
   const expression = node?.expression;
   return expression?.kind === "indexExpression" ? literalCount(expression.index) : null;
 }

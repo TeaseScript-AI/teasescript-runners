@@ -3,13 +3,8 @@ import baseTest from "node:test";
 
 import { compileSource } from "../../src/compiler.js";
 import { skipping } from "../helpers/core-refusals.js";
-import { playValid } from "../helpers/runtime/emitted-play.js";
 
 const test = skipping(baseTest, import.meta.url);
-
-/** A script whose `lead` may be either of two speakers, neither of which has a property. */
-const drawn =
-  "speaker anna { }\nspeaker vera { }\nlet cast = [anna, vera]\nlet lead = cast.random\n";
 
 /** The messages with `code` that a script gets. */
 function messages(source: string, code: string): string[] {
@@ -43,8 +38,9 @@ function toldOfQuotes(line: string, key: string): void {
 test("a storage key without quotes is told that it reads a property, and what a key is", () => {
   for (const [line, key] of [
     ["save 1 as player.score", "player.score"],
+    ["save 1 as (player.score)", "player.score"],
     ['save "Al" as player.firstName', "player.firstName"],
-    ["save 1 as ((player.score).week)", "player.score"],
+    ["save 1 as player.score.week", "player.score"],
     ["delete player.score", "player.score"],
     ["let s = load player.score, default: 0", "player.score"],
     ['let s = load player.score, default: askInteger "Score?"', "player.score"],
@@ -57,38 +53,6 @@ test("a storage key without quotes is told that it reads a property, and what a 
 test("a storage key without quotes that begins with a declared speaker is told the same", () => {
   toldOfQuotes("save 1 as anna.mood", "anna.mood");
   toldOfQuotes('say as anna "${load(speaker.mood, default: "none")}"', "anna.mood");
-  assert.match(
-    messages(
-      'speaker anna { slot: "evening" }\nspeaker vera { slto: "noon" }\nsave 1 as anna.slto\nexit',
-      "TSV043",
-    ).join("\n"),
-    /which has no value here\. Did you mean 'slot'\? A key is text\./,
-  );
-});
-
-test("a storage key without quotes is told of them where it may run later, or through a variable", () => {
-  for (const line of ["save 1 as player.score", "let s = load player.firstName, default: 0"])
-    assert.match(
-      messages(`let b = showPermanentButton "Save" {\n${line}\n}\nwait 1 s\nexit`, "TSV043").join(
-        "\n",
-      ),
-      /^'\w+' may not have property '\w+' here\. If it does not, the Tease stops with an error at this line\. This storage key has no quotes, so it reads that property\. A key is text\. A fixed name stands in quotes, as in 'save points as "score"'\./,
-      line,
-    );
-  for (const name of ["mood", "title"])
-    assert.match(
-      messages(`${drawn}save 1 as lead.${name}\nexit`, "TSV043").join("\n"),
-      new RegExp(
-        `^This storage key has no quotes, so it reads the property '${name}' of 'lead', which has no value here\\. A key is text\\.`,
-      ),
-    );
-});
-
-test("exportText without parentheses is given an example that compiles", () => {
-  const [message] = messages('exportText "Day 1: done"', "TSP017");
-  const example = /'(exportText\(.*\))'/.exec(message ?? "")?.[1];
-  assert.ok(example !== undefined, message);
-  compiles(`${example}\nexit`);
 });
 
 test("a speaker's property that is no whole storage key, or is given later, keeps the advice to give it earlier", () => {
@@ -104,68 +68,6 @@ test("a speaker's property that is no whole storage key, or is given later, keep
     ),
     /The copy on line 2 comes only later\. Copy the player profile before this line/,
   );
-  const button = 'let b = showPermanentButton "Save" {\nsave 1 as player.firstName\n}\nwait 1 s';
-  assert.match(
-    messages(`${button}\nplayer.copyFrom(playerProfile)\nexit`, "TSV043").join("\n"),
-    /^'player' may not have property 'firstName' here\. [^.]*\. Copy the player profile before this line/,
-  );
-  assert.match(
-    messages('speaker anna { gender: "robot" }\nsave 1 as anna.heShe\nexit', "TSV043").join("\n"),
-    /Assign 'anna\.heShe' before this line\.$/,
-  );
-  for (const [source, advice] of [
-    [
-      'speaker anna { mood: "evening" }\nfunction keep(who: speaker) { save 1 as who.mood }\nkeep(anna)',
-      /Every speaker it may be needs 'mood' in its block/,
-    ],
-    [
-      'speaker anna { }\nfunction keep(who) { save 1 as who.mood }\nkeep({ mood: "evening" })\nkeep(anna)',
-      /Every speaker it may be needs 'mood' in its block/,
-    ],
-    [
-      'speaker anna { }\nanna.mood = "evening"\nsave 1 as anna.mood',
-      /so it has no 'mood'\. Give 'mood' a start value in the 'global speaker anna' block\.$/,
-    ],
-    [
-      `${drawn}save 1 as lead.title\nlead.title = "evening"`,
-      /neither has a 'title' yet\. Assign 'anna\.title' before this line\.$/,
-    ],
-  ] as const)
-    assert.match(messages(`${source}\nexit`, "TSV043").join("\n"), advice, source);
-});
-
-test("a storage key's receiver that may be a loaded value keeps the advice that keeps each value under its own key", () => {
-  const told = (jade: string, line: string, card: string, calls: string): string =>
-    `speaker jade { ${jade} }\nfunction use(${card}) { ${line} }\nsave 8 as "red"\nsave 9 as "gold"\nsave 10 as "green"\nsave 61 as "score"\nlet a = "A"\n${calls}use(jade)\nexit`;
-  const loaded = ["red", "gold"]
-    .map((route) => `use(load(a, default: { route: "${route}" }))\n`)
-    .join("");
-  const kept = { red: 8, gold: 9, green: 10, score: 61 };
-  for (const [line, said, stored, warnings] of [
-    ["save 1 as card.route", [], { red: 1, gold: 1, green: 1, score: 61 }, []],
-    ['say "${load(card.route, default: 0)}"', ["8", "9", "10"], kept, ["TSV042"]],
-    ["delete card.route", [], { score: 61 }, []],
-  ] as const) {
-    const advice = messages(told("", line, "card", loaded), "TSV043").join("\n");
-    assert.match(advice, /Every speaker it may be needs 'route' in its block/, line);
-    assert.doesNotMatch(advice, /quotes/, line);
-    const followed = playValid(told('route: "green"', line, "card", loaded), {
-      warnings: [...warnings, "TSV043", "TSV043", "TSV078", "TSV078"],
-    });
-    assert.deepEqual(followed.said, said, line);
-    assert.deepEqual(
-      Object.fromEntries(
-        followed.session.inspectState().state.scriptStorage.map(({ key, value }) => [key, value]),
-      ),
-      stored,
-      line,
-    );
-    assert.match(
-      messages(told("", line, "card: speaker", ""), "TSV043").join("\n"),
-      /This storage key has no quotes/,
-      line,
-    );
-  }
 });
 
 test("a global that cannot start with its value is told what its start value must suit", () => {

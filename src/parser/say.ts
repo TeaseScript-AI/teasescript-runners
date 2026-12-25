@@ -285,7 +285,6 @@ function* parseBoundedSayText(
   readonly instantSpan: SourceSpan | null;
   readonly end: SourceSpan;
 } | null> {
-  const opener = parser.current;
   parser.advance();
   parser.skipNewlines();
   const value = yield* parseChild(parser.parseRequiredExpressionTask());
@@ -315,7 +314,6 @@ function* parseBoundedSayText(
     parser.reportMissingCloser(
       parserDiagnosticCode.expectedDelimiter,
       "Expected ')' after the text and pacing of 'say'.",
-      opener,
     );
     return null;
   }

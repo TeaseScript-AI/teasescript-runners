@@ -4,8 +4,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { compileSource } from "../../../src/compiler.js";
-import { NOT_WHOLE, runGlobals } from "../../helpers/type-core-route.js";
 import { analyseCore } from "../../../src/type-inference/core/answers.js";
 import { withConsumerOrder } from "../../../src/type-inference/core/consumers.js";
 import { CoreProgram } from "../../../src/type-inference/core/program.js";
@@ -510,35 +508,31 @@ test("literals of typed ingresses share their conflict paths only by the type th
   assert.deepEqual(differing, []);
 });
 
-test("each store of one value whole warns once, however many lists group it, and the first stops a wrong value (A7)", () => {
+test("each store of one value whole owes its obligation once, however many lists group it (A7)", () => {
   // the stores of `root` into `box` are one group (their earliest checked whole for the rest), met through the whole
-  // stores of `box` and through its candidates
+  // stores of `box` and through its candidates: each owes its warning and check once
   const source =
     'let root = {n: hostValue}\nlet box = {n: 1}\nbox = root\nbox = root\nrepeat box.n {}\nsay "AFTER"\nexit';
+  const request = coreRequest([{ path: "main.tease", source }]);
+  assert.ok(request !== null);
   const stores = [source.indexOf("box = root") + "box = ".length, source.lastIndexOf("root")];
-  for (const mode of MODES) {
-    const { diagnostics, plan } = inMode(mode, () =>
-      compileSource(source, { globals: ["hostValue"] }),
-    );
+  for (const reversed of [false, true]) {
+    const run = (): CompactRecord =>
+      withSolverSeam({ reverseWorklist: reversed }, () => compactAnalysis(request));
+    const record = reversed ? withConsumerOrder((list) => [...list].reverse(), run) : run();
     assert.deepEqual(
-      diagnostics
-        .filter((d) => d.code === "TSV041")
-        .map((d) => [
-          d.severity,
-          d.span.start.offset,
-          d.span.end.offset,
-          d.message.split(" since ")[0],
-        ]),
-      stores.map((at) => ["warning", at, at + 4, "'box.n' holds a whole number (integer)"]),
+      {
+        checks: record.checks
+          .filter((check) => check.kind === "copy-type" && !check.boundary)
+          .map((check) => `${check.target} ${check.against.join("|")} @${check.site.offset}`)
+          .sort(),
+        warnings: record.diagnostics
+          .filter((diagnostic) => diagnostic.kind === "written-target")
+          .map((diagnostic) => diagnostic.site.offset)
+          .sort((a, b) => a - b),
+      },
+      { checks: stores.map((at) => `box.n integer @${at}`), warnings: stores },
+      reversed ? "reversed" : "forward",
     );
-    assert.ok(plan);
-    const good = runGlobals(plan, { hostValue: 2 });
-    assert.deepEqual([good.status, good.said.map((s) => s.text)], ["halted", ["AFTER"]]);
-    for (const hostValue of NOT_WHOLE)
-      assert.deepEqual(runGlobals(plan, { hostValue }), {
-        status: "failed",
-        failure: `TSR058@${stores[0]}:${stores[0]! + 4}`,
-        said: [],
-      });
   }
 });

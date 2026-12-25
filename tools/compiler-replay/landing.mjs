@@ -3,8 +3,7 @@
 // before it. Synopses in `tools/compiler-replay.mjs`; the folder (`--out`) keeps `landing-replay.json`, the record of
 // each submission.
 //
-// `landing-submit`: `integration.mjs assemble LIST --local` builds the batch on main's tip, LIST's changes approved or not
-// yet, as a builder's replay comes before the approval, and at the level campaign then, not landing; refused (2) unless `sx-fill
+// `landing-submit`: `integration.mjs assemble LIST --local` builds the batch on main's tip; refused (2) unless `sx-fill
 // baseline-status <main> --capped` says complete (a store of either kind, #5829), or when the record already holds the
 // prefix or the remote already has its branch (`--campaign` names another). `submit --baseline` reads its checkout's
 // `tests/families/`, which must be the batch's: where this checkout's is not (`familiesDiffer`), it makes a checkout of
@@ -43,12 +42,12 @@
 // first: what no ledger can hold (a changed cases digest, a failed job, a part run short, a run's exceptions,
 // unanswered, uncompared or uncharged sources, sources cut by memory on both sides (#5561), each unparsed one but those
 // this checkout's generators of its area name (`meantUnparsed`, a note), stalls, unread records or facts, a source a tree threw on or failed or skipped in its
-// facts, or whose base tree was not made, an aside row apart, packages evidence not whole), each differing source no ledger
+// facts, an aside row apart, packages evidence not whole), each differing source no ledger
 // names, by part, class and what differs, one a ledger names under another class, a set source with a part apart in a
 // mode where no ledger has that part apart (`unrecorded`: a plan where each has the questions), each package line no
 // packages ledger names, and each change given no ledger. A source is its part and place (`rowPlace`): identities only,
 // never source text. What differs is the set's `setDifference`, an area's first differing part (`apartIn`); where an
-// answer no ledger holds does, or a base tree was not made, it prints the `apart` command, which shows both trees' (#8680), and with
+// answer no ledger holds does, it prints the `apart` command, which shows both trees' (#8680), and with
 // `--by-change` the change where each moves. Of several
 // ledgers, a class names the first in LIST's order whose replay has each source apart at all ("first apart at"): the
 // layer to look at, not a claim that it holds this difference; a source in no ledger has no layer on record. A
@@ -74,8 +73,7 @@
 // logged as `integration.mjs` logs its own. Each item is done, already, left (why) or failed; then the landed commit
 // and its `sx-fill key`. With `--voided <prefix>`, each a recorded replay that is voided (its list assembled again on a
 // newer main) or whose submit failed, it needs no landing and does the replay's own steps for those replays alone,
-// and nothing for the other replays or the clone, and first cancels those replays' jobs that have not started;
-// without it, before the landing, it refuses. Exit 1 when an item
+// and nothing for the other replays or the clone; without it, before the landing, it refuses. Exit 1 when an item
 // failed. `--dry`: what it would do. It needs no `CASES_JSON`.
 //
 // Exit 2: a usage error or a refusal.
@@ -109,8 +107,8 @@ const WAIT_MAX = "55m";
  * without `--remaining 0` the wait ends some minutes after the first. One that broke does not end it either: a job of
  * several shards ends 1 for that as well, and `landing-read` names it, with its rerun, once all have ended.
  */
-const waitFor = (owner, { prefix, level }) =>
-  `sx-job wait --owner ${owner} --campaign '${prefix}-*'${level === "campaign" ? "" : " --passive"} --remaining 0 --max ${WAIT_MAX}`;
+const waitFor = (owner, prefix) =>
+  `sx-job wait --owner ${owner} --campaign '${prefix}-*' --passive --remaining 0 --max ${WAIT_MAX}`;
 /** The states `sx-job status` gives a job that has ended. */
 const ENDED = ["done", "failed", "cancelled"];
 /** A group of the reading that `some` lists names this many identities at most, and its count; unparsed ones all. */
@@ -315,15 +313,10 @@ export function landingSubmit({ positional: [list], options }, ctx = context()) 
     }
     tool = path.join(checkout, "tools", "compiler-replay.mjs");
   }
-  // (a replay before an approval leaves the queue's level landing, one owner's at a time, to those that land)
-  const level = listed.changes.every(({ approval }) => approval !== undefined)
-    ? "landing"
-    : "campaign";
   const replay = {
     main,
     batch,
     prefix,
-    level,
     evidence: options.packages === undefined ? null : `${prefix}-evidence`,
     branch: `replay/${prefix}`,
     cases,
@@ -362,8 +355,6 @@ export function landingSubmit({ positional: [list], options }, ctx = context()) 
         "--store",
         "--capped",
         "--github",
-        "--priority",
-        level,
       ],
     ],
     ...(replay.evidence === null
@@ -383,7 +374,7 @@ export function landingSubmit({ positional: [list], options }, ctx = context()) 
               "",
               "--two-trees",
               "--priority",
-              level,
+              "landing",
               ...options.packages.flatMap((folder) => ["--packages", folder]),
             ],
           ],
@@ -413,7 +404,7 @@ export function landingSubmit({ positional: [list], options }, ctx = context()) 
   writeFileSync(list, `${JSON.stringify(raw, null, 2)}\n`);
   ctx.out.write(
     `LIST: "adopt" ${raw.adopt}, #${raw.changes.at(-1).pull}'s "replayed" ${batch}\n` +
-      `wait, as a background command with a timeout over an hour: ${waitFor(options.owner, replay)}\n` +
+      `wait, as a background command with a timeout over an hour: ${waitFor(options.owner, prefix)}\n` +
       `  (on NOT ENDED, exit 3: start the same wait as a new background command)\n`,
   );
   return 0;
@@ -531,7 +522,7 @@ export async function landingRead({ positional: [folder], options }, given = con
   const running = jobs.filter(({ state }) => !ENDED.includes(state));
   if (running.length > 0) {
     ctx.out.write(
-      `${running.length} of ${jobs.length} jobs have not ended: run ${waitFor(record.owner, replay)} ` +
+      `${running.length} of ${jobs.length} jobs have not ended: run ${waitFor(record.owner, replay.prefix)} ` +
         `as a background command with a timeout over an hour, then this again\n`,
     );
     return 3;
@@ -813,8 +804,7 @@ function smallerSizeOf(p, sized) {
   for (const [pull, sizes] of sized) {
     const smaller = (sizes.get(key(p.part, of.stem)) ?? []).filter(({ size }) => size < of.size);
     const largest = smaller.reduce((a, b) => (b.size > a.size ? b : a), smaller[0]);
-    if (largest !== undefined && sameClass(largest.classes, p.classes))
-      return { pull, size: largest.size };
+    if (largest?.classes === p.classes) return { pull, size: largest.size };
   }
   return undefined;
 }
@@ -823,14 +813,6 @@ const groupOf = (p) =>
   `${p.part}: ${classText(p.classes)}${p.what.length === 0 ? "" : ` (${p.what.join(", ")})`}`;
 /** A class in which a tree threw, failed, or the facts step skipped the source. */
 const BROKEN = /(?:^|\| )(?:base|head) (?:threw |failed \()|^skipped \(/u;
-/** A class in which the base's tree could not be made (`collect.mjs`, `unmadeOf`), as a report saved before Q-806 too. */
-const UNMADE = /^base (?:tree not made \(|failed \(sx-tree )/u;
-/** Whether a source's classes in two reports can be one: the head's alone where a report's base tree was not made. */
-const sameClass = (a, b) => {
-  if (a === b || a === null || b === null || ![a, b].some((c) => UNMADE.test(c))) return a === b;
-  const [headA, headB] = [a, b].map((c) => c.split(" | head ").at(-1));
-  return headA === headB;
-};
 const AREA_FAULTS = ["exceptions", "unanswered", "uncompared", "uncharged"];
 
 /** An evidence report's lines a packages ledger can hold: each part's moved and differing cells, and work alone. */
@@ -847,7 +829,7 @@ const PACKAGE = /package ([0-9a-f]+): /u;
 
 /**
  * A line of report `r` with its package by its input (`labelInputs`), where `r` gives that input, else undefined: a
- * saved report's label can hash its root's position among the run's folders too, as every label did before Q-806 (#5520).
+ * label hashes its root's position among the run's folders (#5520).
  */
 const byInput = (r, line) => {
   const label = PACKAGE.exec(line)?.[1];
@@ -965,9 +947,7 @@ export function readOut({
     if (of.without > 0) cannot.push(`${part}: ${of.without} differing sources without facts`);
     if (of.unread > 0) cannot.push(`${part}: ${of.unread} fact lines unread`);
     for (const [classes, n] of Object.entries(of.classes))
-      if (UNMADE.test(classes))
-        cannot.push(`${part}: ${n} sources ${classes}: \`apart\` below makes it and compiles them`);
-      else if (BROKEN.test(classes)) cannot.push(`${part}: ${n} sources ${classes}`);
+      if (BROKEN.test(classes)) cannot.push(`${part}: ${n} sources ${classes}`);
   }
   for (const a of batch.aside ?? [])
     if (!a.planEqual || !a.asideEqual)
@@ -1005,7 +985,7 @@ export function readOut({
     }
     for (const [pull, own] of holders) {
       const there = own.get(key(p.part, p.place)).classes;
-      if (p.classes !== null && !sameClass(there, p.classes))
+      if (p.classes !== null && there !== p.classes)
         reclassed.push(`${p.part}: ${p.classes} (#${pull}: ${classText(there)})`);
     }
     if (p.part !== "set" || holders.length === 0) continue;
@@ -1073,8 +1053,7 @@ export function readOut({
     lines.push("", "Reruns (each failed shard alone, then landing-read again):", ...reruns);
   // (work and questions alone are no answer: `apart` leaves them out)
   const answers = ({ what }) => what.some((each) => each !== "work" && each !== "questions");
-  const unmade = [...places.values()].some(({ classes }) => UNMADE.test(classes ?? ""));
-  if (unheld.some(answers) || beyond.length > 0 || unmade)
+  if (unheld.some(answers) || beyond.length > 0)
     lines.push(
       "",
       "What differs in each source, base beside head; the same with --by-change, at which change of the list each moves (background commands, which queue jobs and wait for them):",
@@ -1201,21 +1180,6 @@ export async function landingCleanup({ positional: [folder], options }, ctx = co
   const replays =
     voided.length === 0 ? record.replays : record.replays.filter((r) => voided.includes(r.prefix));
 
-  // (its jobs that have not started, so that sx-fill ends the fill on GitHub that they wait for)
-  for (const { prefix } of voided.length === 0 ? [] : replays) {
-    if (queuedNone(ctx, prefix)) continue;
-    step(`jobs of ${prefix}-* that had not started cancelled`, () => {
-      const ended = ctx.run(ctx.env.SX_JOB || "sx-job", [
-        "cancel",
-        "--owner",
-        record.owner,
-        "--campaign",
-        `${prefix}-*`,
-      ]);
-      if (ended.status !== 0)
-        throw new Error(ended.error?.message ?? lastLines(`${ended.stdout}${ended.stderr}`));
-    });
-  }
   for (const { branch, batch } of new Map(replays.map((r) => [r.branch, r])).values()) {
     const tip = remoteAt(ctx, remote, `refs/heads/${branch}`);
     const on = open.filter((p) => p.base?.ref === branch || p.head?.ref === branch);

@@ -1,9 +1,8 @@
 # Moments
 
 One table of what each expression holds where it stands, and what each variable, parameter and result may ever hold.
-One forward walk over the flow graph makes it, on the first question (`momentsOf`), once per program. A compile asks it
-so far only what another call can bring ([Any call](#any-call)); the older answers it is to replace, and in what order,
-are in
+One forward walk over the flow graph makes it, on the first question (`momentsOf`), once per program. **Nothing in a
+compile asks it yet**; the older answers it is to replace, and in what order, are in
 [ADR 0033](../../../../docs/decisions/0033-one-place-knows-what-a-value-may-be.md).
 
 Two questions, two types, so that an answer to one is not taken for the other (`moments.ts`):
@@ -55,25 +54,6 @@ a question adds it here.
 
 A test that the walk does not follow, as one kept in a variable, leaves the answer as wide as before, without a word.
 So does a copy of a list that is still empty: it takes along what its source comes to hold later (#6731).
-
-## Any call
-
-`momentsOf` says what the calls in the script bring. A function's own code is judged for every call that may come (ADR
-0021 rule 1.11), so `momentsOfAnyCall` gives a second table, from the same walk made once more on its first question:
-
-- **A parameter** holds whatever a call may pass: any kind where no type is written, else what the type leaves open, such
-  as the parts of an `object`. A test or a store in the body says what it then is, as always. A part that neither named
-  may be anything (`OPEN`, `values.ts`), and a list keeps the list types that a failed test ruled out (`without`), so
-  that the same test once more decides.
-- **A variable that is not the function's own** holds, where the body begins, whatever it ever takes: a call may come at
-  any moment.
-- **A call that passes nothing it does not pass today** brings nothing new, so what it gives and stores is `not known`
-  here: the first table speaks for it. In a function, a callee that takes nothing is followed all the same, since what
-  it does hangs on the other variables alone. The walk goes on with what the call does today until nothing changes any
-  more, so that a value which a loop brings that call late still counts.
-
-Ask it only beside the first table, through `Answers.ofAnyCall`: what the second has and the first has not is what
-another call can bring. By itself it is wider than the analysis in places that no call decides.
 
 ## How the walk goes
 
@@ -129,12 +109,6 @@ for the expression that gives it and for the place that takes it. What it does n
 
 A script of the tests that hands a value on fails where its run compares none, but for those the test names. The test of
 the deciding scripts holds at how many places their runs compared a value, and why at the others they did not.
-
-`tools/moment-table/run.mjs` sets the table against another commit's, over the repository's scripts for the walk, case
-files and a folder of converted packages. A change that must keep the table shows there that every place holds the same
-whole value, and one that moves it what became of each answer: lost, gained, wider or narrower. It also shows which
-scripts cost other steps, that a work limit between the two gives no wrong table, and that the audit of
-`tests/helpers/type-core/moment-audit.ts` finds nothing in the packages.
 
 A short script reaches what the walk does once it gives up on a variable only with `PATIENCE` lowered in a patched copy of
 `walk.ts`. A parameter for it would be a way into the walk that only tests use.

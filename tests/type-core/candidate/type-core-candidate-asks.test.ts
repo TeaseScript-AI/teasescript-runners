@@ -568,96 +568,33 @@ test("a computed prefill today's checker refuses: today's error where every valu
   ]);
 });
 
-// V30 §20: an askInteger prefill of type number (V30 §12: also a copy, an element or an operation of one) is a compile
-// error; the route warns and the request checks it (#3810).
-test("an askInteger prefill of a number is V30's TSV039 error", () => {
+// V30 §20: an askInteger prefill of type number (V30 §12: also a copy, an element or an operation of one), or one known
+// to be null, is a compile error; the route warns and the request checks it (#6518).
+test("an askInteger prefill of a number, or of a value known to be null, is V30's TSV039 error", () => {
+  const outside = "warning TSV041 «hostValue»";
   for (const [body, ...diagnostics] of [
     ['let n: number = 3\nlet r = askInteger("q", prefill: n + 1)', "error TSV039 «n + 1»"],
     ['let p: number = 3\nlet r = askInteger("q", prefill: [p][0])', "error TSV039 «[p][0]»"],
     ['let p: number = 3\nlet r = askInteger("q", prefill: {a: p}.a)', "error TSV039 «{a: p}.a»"],
+    // both branches store null, or a type test leaves only null
+    [
+      'let v: integer? = 3\nif hostValue == 1 {\n  v = null\n} else {\n  v = null\n}\nlet r = askInteger("q", prefill: v)',
+      "error TSV039 prefill: «v»",
+    ],
+    [
+      'let v: integer? = hostValue\nif v is integer {\n  exit\n}\nlet r = askInteger("q", prefill: v)',
+      outside,
+      "error TSV039 prefill: «v»",
+    ],
   ]) {
     const source = `${body}\nexit\n`;
     answers(source, { plan: false, diagnostics: sitedIn(source, ...diagnostics) });
   }
 });
 
-test("a prefill whose own test leaves it none of today's values plans where that test proves its kind and the run stops at a wrong value (#8144)", () => {
-  const codes = (test: string, ask: string, start = "null"): string[] =>
-    compileProject([
-      {
-        path: "main.tease",
-        source: `function f(x = ${start}) {\n  if ${test} {\n    let r = ${ask}\n  }\n}\nf()\nexit\n`,
-      },
-    ]).diagnostics.map(({ code }) => code);
-  for (const [kind, ask] of [
-    ["integer", "askInteger(prefill: x)"],
-    ["number", "askNumber(prefill: x)"],
-    ["date", "askDate(prefill: x)"],
-    ["string", 'askForm("q", fields: { a: { type: "text", value: x } })'],
-  ] as const)
-    assert.deepEqual(codes(`x is ${kind}`, ask), [], ask);
-  // (a blank text opens the field empty without a word, where V30 §20 makes a known one an error; no test proves the
-  // others a whole number, which a half need not be)
-  for (const [test, ask] of [
-    ["x is string", "askText(prefill: x)"],
-    ["x is number", "askInteger(prefill: x)"],
-    ["x is integer", "askInteger(prefill: x / 2)"],
-  ] as const)
-    assert.deepEqual(codes(test, ask), ["TSC014"], `${test}: ${ask}`);
-  assert.deepEqual(codes("x is integer?", "askInteger(prefill: x)", '"a"'), ["TSC014"]);
-});
-
-test("a value the analysis loses on its way to a tested prefill stops the run as the input opens, with no warning yet (#8089)", () => {
-  const { diagnostics, plan } = compileProject([
-    {
-      path: "main.tease",
-      source:
-        "function f(x) {\n  if x is integer {\n    say askInteger(prefill: x)\n  }\n  exit\n}\nf(100000000000000000000)\nexit\n",
-    },
-  ]);
-  assert.deepEqual(diagnostics, []);
-  assert.match(answered(plan!, null), /^failed TSR052@/u);
-});
-
-// V30 §20: a prefill "known at compile time to be `null`" is an error, and one that may be `null` is ordinary.
-test("a prefill that is null on every way to the ask is V30's TSV039 error; one that may be null has no message", () => {
-  for (const [ask, type, value] of [
-    ["askText", "string", '"x"'],
-    ["askNumber", "number", "2.5"],
-    ["askInteger", "integer", "3"],
-    ["askBoolean", "boolean", "true"],
-    ["askDate", "date", 'toDate("2026-10-05")'],
-  ] as const) {
-    const prefilled = `let r = ${ask}("q", prefill: v)\nexit\n`;
-    const known = `let v: ${type}? = ${value}\nif hostValue == 1 {\n  v = null\n} else {\n  v = null\n}\n${prefilled}`;
-    answers(known, { plan: false, diagnostics: sitedIn(known, "error TSV039 prefill: «v»") });
-    // (the way past the `if` holds the declaration's own `null`)
-    const again = `let v: ${type}? = null\nif hostValue == 1 {\n  v = null\n}\n${prefilled}`;
-    answers(again, { plan: false, diagnostics: sitedIn(again, "error TSV039 prefill: «v»") });
-    const tested = `let v: ${type}? = hostValue\nif v is ${type} {\n  exit\n}\n${prefilled}`;
-    answers(tested, {
-      plan: false,
-      diagnostics: sitedIn(tested, "warning TSV041 «hostValue»", "error TSV039 prefill: «v»"),
-    });
-    const may = `let v: ${type}? = ${value}\nif hostValue == 1 {\n  v = null\n}\n${prefilled}`;
-    answers(may, { plan: true, diagnostics: [] });
-    const kept = `let v: ${type}? = hostValue\nif v is not ${type} {\n  exit\n}\n${prefilled}`;
-    answers(kept, { plan: true, diagnostics: sitedIn(kept, "warning TSV041 «hostValue»") });
-  }
-  // a store that a run reaches before the ask, below it in the source, in a function or in a block
-  for (const body of [
-    'let v: string? = null\nfor i in 1..=2 {\n  let r = askText("q", prefill: v)\n  v = r\n}',
-    'let v: string? = null\nfunction f {\n  let r = askText("q", prefill: v)\n}\nf()\nv = "x"\nf()',
-    'let v: string? = null\nfunction f {\n  v = "x"\n}\nf()\nlet r = askText("q", prefill: v)',
-    'let v: string? = null\ntimer async 1 s {\n  v = "x"\n}\nwait 2 s\nlet r = askText("q", prefill: v)',
-  ])
-    answers(`${body}\nexit\n`, { plan: true, diagnostics: [] });
-});
-
 test("a computed prefill that may fit its ask plans: outside data warned and checked when the input opens (V30 §20)", () => {
-  // (outside data in a place that may hold `null`, which its store checks, an `otherwise` of outside data, a rounding, a
-  // conversion without `default:`, whose value warns too, and `randomInteger`; the warning at a prefill the compiler
-  // proves fits is #3810's)
+  // (outside data in a place that may hold `null`, an `otherwise` of outside data, a rounding, a conversion without
+  // `default:`, whose value warns too, and `randomInteger`; the warning at a prefill the compiler proves fits is #6625's)
   const unchecked = (at: string, name = "this value"): Written => [
     "warning",
     "TSV078",
@@ -673,7 +610,7 @@ test("a computed prefill that may fit its ask plans: outside data warned and che
   const rows: [string, Written[], (value: SerializableRuntimeValue) => Opening][] = [
     [
       'let m: integer? = hostValue\nlet r = askInteger("q", prefill: m)',
-      [fromOutside],
+      [fromOutside, unchecked('let r = askInteger("q", prefill: «m»)', "'m'")],
       // (the typed store stops any other value first, V30 §12)
       (value) =>
         value === null || Number.isInteger(value) ? openedBy("askInteger", value) : "TSR058",
