@@ -16,10 +16,12 @@ import {
   playRows,
   recordedData,
   type RecordedPlay,
+  type Recording,
   rowOf,
   unwritten,
 } from "../../helpers/expected-play/expected-play.js";
 import { generateJavaScript } from "../../../src/compiler/javascript/generate.js";
+import type { SkippedRun } from "../../helpers/core-refusals.js";
 import { compileValidPlan } from "../../helpers/compile-valid-plan.js";
 import { loadPlay, playTrace } from "../../helpers/expected-play/trace.js";
 import { eventsOf, first, moduleText, program, say } from "./hand-written.js";
@@ -168,11 +170,11 @@ test("a record run keeps its files for a title declared twice, a play that faile
   assert.equal(rejected.failure, "failed");
 });
 
-test("a record run keeps a held title's frozen rows byte for byte in its place, whatever the run recorded for it, and keeps the file, naming the held titles, where the start differs or the file has no rows of one (#5978)", () => {
-  const row = (source: string): ExpectedRow => ({
+test("a record run takes a held title's rows up to the refusal that stops its test and says what it keeps; it keeps them all of a test that waits on another answer, passes or plays other sources, leaves out one the file has no rows of, and keeps the file, naming the held titles, where one may be renamed, the start differs or there is no file (#5978, Q-788)", () => {
+  const row = (source: string, ending = "halted"): ExpectedRow => ({
     source,
     fresh: { seed: 7 },
-    ending: "halted",
+    ending,
     operations: [
       {
         operation: { kind: "run" },
@@ -188,43 +190,94 @@ test("a record run keeps a held title's frozen rows byte for byte in its place, 
     recorded: { how: "h", commit: "c0", start: { status: "ready" } },
     tests: { a: [row("a0")], held: [row("h0"), row("h1")], b: [row("b0")] },
   };
-  const held = (title: string) => title === "held";
-  /** A run of the three titles from `start`, the held one's test ended early with a row of its own, played last. */
-  const run = (start: { status: string }) => {
+  const entry = { file: "f", test: "held", issue: 5692 };
+  const refused: SkippedRun = { entry, stop: "refused here\nand more" };
+  const said: string[] = [];
+  /** A run of the three titles from `start`, the held one's test ended early with the row `played`, played last. */
+  const run = (start: { status: string }, played = row("h0", "failed")) => {
     const recording = newRecording();
     for (const title of ["a", "held", "b"]) declareTitle(recording, title);
     recording.start = start;
-    for (const [title, source] of [
-      ["a", "a1"],
-      ["b", "b1"],
-      ["held", "partial"],
+    for (const [title, rows] of [
+      ["a", row("a1")],
+      ["b", row("b1")],
+      ["held", played],
     ] as const)
-      recording.tests.set(title, [row(source)]);
+      recording.tests.set(title, [rows]);
     recording.finished.add("a").add("b");
     return recording;
   };
-  const recording = run({ status: "ready" });
+  const keep = (recording: Recording, skipped = refused, data: ExpectedData | null = frozen) =>
+    keepHeldRows(
+      recording,
+      (title) => (title === "held" ? skipped : undefined),
+      () => data,
+      (line) => said.push(line),
+    );
+  for (const [skipped, played, first, line] of [
+    [
+      refused,
+      undefined,
+      row("h0", "failed"),
+      /: 1 of 2 rows recorded again, the last 1 kept .*\. Its test then stops, .*: refused here and more$/u,
+    ],
+    [
+      refused,
+      row("other"),
+      row("h0"),
+      /: its rows are kept as frozen, as it plays other sources or options/u,
+    ],
+    [
+      refused,
+      { ...row("h0"), fresh: { seed: 8 } },
+      row("h0"),
+      /it plays other sources or options/u,
+    ],
+    [
+      { entry, stop: null },
+      undefined,
+      row("h0"),
+      /kept as frozen, as its test runs to its end now/u,
+    ],
+    [
+      { entry: { ...entry, kind: "differs" }, stop: "refused" },
+      undefined,
+      row("h0"),
+      /kept as frozen, as its plays may be the wrong answer/u,
+    ],
+  ] as const) {
+    const recording = run({ status: "ready" }, played);
+    assert.equal(keep(recording, skipped), null);
+    assert.equal(unwritten(recording, null), null);
+    assert.equal(
+      expectedText(recordedData(recording, { how: "h", commit: "c1" })),
+      expectedText({
+        recorded: { ...frozen.recorded, commit: "c1" },
+        tests: { a: [row("a1")], held: [first, row("h1")], b: [row("b1")] },
+      }),
+    );
+    assert.match(said.pop() ?? "", line);
+  }
   assert.equal(
-    keepHeldRows(recording, held, () => frozen),
-    null,
-  );
-  assert.equal(unwritten(recording, null), null);
-  assert.equal(
-    expectedText(recordedData(recording, { how: "h", commit: "c1" })),
-    expectedText({
-      recorded: { ...frozen.recorded, commit: "c1" },
-      tests: { a: [row("a1")], held: [row("h0"), row("h1")], b: [row("b1")] },
-    }),
-  );
-  assert.equal(
-    keepHeldRows(run({ status: "moved" }), held, () => frozen),
+    keep(run({ status: "moved" })),
     "the recorded start differs from the frozen one, which the rows of held 'held' read against",
   );
+  const bare = run({ status: "ready" });
+  assert.equal(keep(bare, refused, { ...frozen, tests: { a: [row("a0")] } }), null);
+  assert.deepEqual([unwritten(bare, null), bare.tests.has("held")], [null, false]);
   assert.match(
-    keepHeldRows(run({ status: "ready" }), held, () => ({
+    said.pop() ?? "",
+    /^held 'held' \(#5692\): no rows in the file; nothing to do if it plays none/u,
+  );
+  assert.match(
+    keep(run({ status: "ready" }), refused, {
       ...frozen,
-      tests: { a: [row("a0")] },
-    })) ?? "",
+      tests: { a: [row("a0")], "its old name": [row("h0")] },
+    }) ?? "",
+    /^the file has no rows of held 'held', and rows of 'its old name', which no test declares/u,
+  );
+  assert.match(
+    keep(run({ status: "ready" }), refused, null) ?? "",
     /^held, with no frozen rows: 'held'; .* write them into the file by hand/u,
   );
 });

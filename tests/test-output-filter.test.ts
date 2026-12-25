@@ -1289,7 +1289,7 @@ test("TEASESCRIPT_LISTED=refusals prints below a failing listed test each refusa
     `listed #${issue} refusal 2/2 (answers): ${at}: an operand its instruction does not take [at tagQueryExpression bound; held because ${because}], main.tease ${bound}-${bound + 3}: "3"`,
   ];
   const repair =
-    "keep the row while its test fails, and correct the test where it fails now, or the row's kind or issue; it fails at";
+    "keep the row while its test fails, and correct the test where it fails now (a recorded answer with tools/test-runner/record-frozen.mjs), or the row's kind or issue; it fails at";
   const unmet = `listed #${issue} refused, met no refusal: ${at}: ${repair} ${tree.throwLine}`;
   const cases: readonly (readonly [string, readonly string[]])[] = [
     ["refused", refused],
@@ -2059,7 +2059,7 @@ other outcomes changed 2:
   listed #${FIXTURE_ISSUE} ${forms} › tears down: passes at main, fails at head
 passing at main too 0:
 refused, met no refusal at head 1:
-  listed #${FIXTURE_ISSUE} ${forms} › tears down: keep the row while its test fails, and correct the test where it fails now, or the row's kind or issue; it fails at dist/tests/listed/forms.test.js:5: ${tearsDown}
+  listed #${FIXTURE_ISSUE} ${forms} › tears down: keep the row while its test fails, and correct the test where it fails now (a recorded answer with tools/test-runner/record-frozen.mjs), or the row's kind or issue; it fails at dist/tests/listed/forms.test.js:5: ${tearsDown}
 refused, met no refusal at main too 1:
   listed #${FIXTURE_ISSUE} ${forms} › parent
 refused, ended by a timeout at head 1:

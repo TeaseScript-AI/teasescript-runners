@@ -96,7 +96,7 @@ const TIMED_OUT = /\bETIMEDOUT\b|^test timed out after \d+ms/u;
  * record lacks it), and what to do: it may still be refused.
  */
 export const toRepair = (line) =>
-  `keep the row while its test fails, and correct the test where it fails now, or the row's kind or issue; it fails at ${line ?? (line === null ? "a line outside dist/tests/" : "a place its record lacks")}`;
+  `keep the row while its test fails, and correct the test where it fails now (a recorded answer with tools/test-runner/record-frozen.mjs), or the row's kind or issue; it fails at ${line ?? (line === null ? "a line outside dist/tests/" : "a place its record lacks")}`;
 /** What to do about an entry held as refused that a timeout ended. */
 export const TO_RUN_AGAIN =
   "this says nothing of its refusal; run its test file again with TEASESCRIPT_LISTED=refusals";
