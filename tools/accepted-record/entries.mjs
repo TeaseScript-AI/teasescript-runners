@@ -63,9 +63,8 @@ export function entryHeadings(text) {
 }
 
 /**
- * What stands twice in the entries of `pages`, whose texts `read` gives, as diagnostics (`findings`, each with its
- * entry's `number`): each second entry heading of one number, and each entry's second line of a part. `numbers` holds
- * the entries' numbers.
+ * What stands twice in the entries of `pages`, whose texts `read` gives, as diagnostics (`findings`): each second entry
+ * heading of one number, and each entry's second line of a part. `numbers` holds the entries' numbers.
  */
 export function doubledEntries(pages, read) {
   const findings = [];
@@ -75,7 +74,6 @@ export function doubledEntries(pages, read) {
       for (const [part, [, second]] of Object.entries(parts))
         if (second !== undefined)
           findings.push({
-            number,
             fileName,
             line: second,
             column: 1,
@@ -85,7 +83,6 @@ export function doubledEntries(pages, read) {
       if (earlier === undefined) first.set(number, `${fileName}:${line}`);
       else
         findings.push({
-          number,
           fileName,
           line,
           column: 1,
