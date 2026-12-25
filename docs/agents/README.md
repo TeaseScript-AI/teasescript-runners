@@ -43,7 +43,7 @@ and read any section you are unsure applies.
 | [Report what cost a wrong turn](../review-and-audit/IMPLEMENTATION-AND-REVIEW.md#report-what-cost-a-wrong-turn) | B R F C |  |
 | [Self-review and assigned review](../review-and-audit/IMPLEMENTATION-AND-REVIEW.md#self-review-and-assigned-review) | B R F C |  |
 | [Review rounds](../review-and-audit/IMPLEMENTATION-AND-REVIEW.md#review-rounds) | B R F C |  |
-| [The final review](../review-and-audit/IMPLEMENTATION-AND-REVIEW.md#the-final-review) | B R F C | A final review is due, or its findings are repaired or re-checked. |
+| [The final review](../review-and-audit/IMPLEMENTATION-AND-REVIEW.md#the-final-review) | B R F C | A final review or a second whole reading is due, or its findings are repaired or re-checked. |
 | [Findings and outcome](../review-and-audit/IMPLEMENTATION-AND-REVIEW.md#findings-and-outcome) | B R F C |  |
 | [Review finding classes](../review-and-audit/IMPLEMENTATION-AND-REVIEW.md#review-finding-classes) | B R F C |  |
 | [Blocking evidence](../review-and-audit/IMPLEMENTATION-AND-REVIEW.md#blocking-evidence) | B R F C |  |

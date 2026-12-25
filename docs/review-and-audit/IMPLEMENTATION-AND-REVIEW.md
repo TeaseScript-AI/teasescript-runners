@@ -367,8 +367,11 @@ A final review is a fresh, whole look at a change whose rounds showed it wrong, 
 found a blocker in what it ships and no stored format or contract moves (owner, 2026-11-28); otherwise one follows
 READY. A blocker repaired without changing a production line, or one that the repository's own checks find and confirm
 gone and whose repair changes nothing a creator, player or host can meet, such as a stale row in a check or an unused
-export, is closed by the round that reads its repair and starts none. The coordinator posts the final review's numbered
-items on the pull request and starts the final reviewer, whose brief carries that comment's address
+export, is closed by the round that reads its repair and starts none. A large change that alters what the compiler
+decides is always read whole a second time, by a fresh reviewer, also when the first found nothing (owner, 2026-12-25):
+a final review is that second reading, and where none is due the coordinator starts one after READY, whole and not as a
+scoped round. This adds no reader for a small change or a text. The coordinator posts the final review's numbered items
+on the pull request and starts the final reviewer, whose brief carries that comment's address
 ([Briefs](../DEVELOPMENT-WORKFLOW.md#briefs)).
 Each item gives the claim and the cases to construct beyond the pull request's own tests: it points the reviewer to
 where to look. What blocks stays the owner's one bar ([Realism and outcome](#realism-and-outcome)), which an item never
