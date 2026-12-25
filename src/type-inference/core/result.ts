@@ -536,6 +536,7 @@ type StaticWarningRule = Extract<
     readonly rule:
       | "literal-cell"
       | "empty-range"
+      | "answer-comparison"
       | "unused-fallback"
       | "empty-prefill"
       | "checked-constant-write";
@@ -627,6 +628,8 @@ export type StaticRule =
       readonly end: string;
       readonly inclusive: boolean;
     }
+  /** V30 §19: an answer compared with a value that no button returns (`answerComparisons`), an ordinary warning. */
+  | { readonly rule: "answer-comparison"; readonly message: string }
   /**
    * V30 §18 (#1072): the fallbacks of a chain of `otherwise` from its first link whose left side is never `null`, which
    * never run: that side and each fallback as code (`null` where a message cannot show it), and for an element read by
