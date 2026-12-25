@@ -112,6 +112,11 @@ export interface OperandRule {
   readonly prefill?: "value" | "whole";
   /** A prefill a `null` leaves empty as its input opens, so a value that may be `null` is taken (V30 §20). */
   readonly opensEmpty?: true;
+  /**
+   * A prefill where a wrong value of a kind it takes passes without a word: a blank text opens the field empty, where
+   * V30 §20 makes a known one an error. At every other prefill the run stops at a value the input does not take.
+   */
+  readonly silentBlank?: true;
   /** Today's compile errors for a value the route does not admit. */
   readonly today: readonly string[];
   /** Where the runtime handles a value the position does not take, whatever the plan says. */
@@ -284,7 +289,7 @@ const prefillRule = (
  * the text row (`askText`'s and `importText`'s) text that may be (`opensEmpty`); a `null` leaves the prefill empty.
  */
 const PREFILL_RULES = {
-  text: { ...prefillRule(["string"], "interactionPrefill"), opensEmpty: true },
+  text: { ...prefillRule(["string"], "interactionPrefill"), opensEmpty: true, silentBlank: true },
   number: prefillRule(["integer", "number"], "interactionPrefill"),
   integer: prefillRule(["integer"], "interactionPrefill", (operand) => {
     const value = staticNumber(operand);

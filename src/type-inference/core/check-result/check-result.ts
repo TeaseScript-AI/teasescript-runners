@@ -79,6 +79,7 @@ import {
 } from "./slice-index.js";
 import type { RunChecked } from "../slice-syntax.js";
 import type { LiftedAdds } from "./insertions.js";
+import { kindsAcrossCalls } from "./across-calls.js";
 import type { WrittenValue } from "./argument-values.js";
 import { knownArgumentErrors } from "./known-arguments.js";
 import { choiceButtonErrors } from "./choice-buttons.js";
@@ -980,13 +981,17 @@ function checkedOf(
  * the core's answer at that read, through the one read route, `Answers.at`), `null` for none: the one decision the
  * warning that its fallbacks are never used (TSV062) and the ways the plan's checks follow (`publishedWays`) both read,
  * made once. A link's left side is read only while no earlier link proved its own: a chain is decided at its first.
+ * A value a call decides is never `null` only where no call may pass one (`kindsAcrossCalls`).
  */
 function fallbackUses(answers: Answers, index: SliceIndex): FallbackUses {
+  const acrossCalls = kindsAcrossCalls(answers, index);
   return otherwiseChains(index.expressions)
     .map((chain) => ({
       chain,
-      first: chain.findIndex((link) =>
-        provesNonNull(answers.at(nodeOf(answers, index, link.left))?.items ?? null),
+      first: chain.findIndex(
+        (link) =>
+          provesNonNull(answers.at(nodeOf(answers, index, link.left))?.items ?? null) &&
+          acrossCalls(link.left)?.has("null") !== true,
       ),
     }))
     .map(({ chain, first }) => ({ chain, first: first < 0 ? null : first }));

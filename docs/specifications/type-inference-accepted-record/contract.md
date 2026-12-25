@@ -2282,3 +2282,42 @@ its read still holds a `null` (#6833), where a block or a function reads it, and
 (`[null, 8][1]`: a list or dict has one element type, ADR 0021 rule 1.3) and at a call of a function whose written result
 type has a `?`, though its body returns `x otherwise 7` (V30 §17). When an edit is safe to name is #8615. When #6774
 judges the ends of every range, it takes over that half of this rule.
+
+### r4-573
+
+**A test of a value that a call decides rules out only what the function itself does, however many calls there are.**
+
+**Rule.** The published ways of an `if`, a `while`, a `switch` and the right side of `and` and `or` read a value that a
+call decides as whatever a call may pass: the kinds of the parameter's written type, any kind where it has none, less
+those that the tests holding at the read take away. A call decides a parameter, a copy or a part of one, and what is
+computed from one, unless the operation gives one kind whatever it is given; an `otherwise` over such a value takes the
+kinds of both its sides, the left one's without `null`. Every check that reads the ways follows: the code that never
+runs, a loop with no way out, the end of a function with a written result, a bare `return` and a file's end. So does
+the warning that a fallback is never used.
+
+**Reason.** ADR 0021 rule 1.11 counts "code behind a parameter that every call passes as `false`" as code that may run.
+With one call the analysis reads a parameter as exactly what that call passes, so an option that no call used yet was
+called code that never runs, with the advice to remove it, and a second call ended the warning.
+
+**Source.** #8235 (family 181228; decision 158320 on #8144, point 2, for no warning at the test itself), 2026-12-25.
+
+**Bounded by:** a variable's own known value still rules out a way (`let start = null`, #5006; `let n = 5`, #5711), and
+so does the argument of a call that is read as its argument, as `let r = same(null)` where `same` only returns it.
+
+### r4-574
+
+**A prefill whose own test leaves it none of today's values is taken where that test proves its kind and the run stops
+at a wrong value.**
+
+**Rule.** Where no value of today's calls or stores is left at a prefill, the tests that hold there decide: it is taken
+where they leave it a kind the input takes and no other, `null` neither. The prefill of `askText` and `importText` stays
+refused: a blank text opens the field empty without a word, where V30 §20 makes a known one an error.
+
+**Reason.** The values a script has today say nothing about whether such a prefill fits; only its test does. At the
+other fourteen positions the run checks the value as the input opens (`TSR052`).
+
+**Source.** #8144 (prototype 163564, ruling 163681; three builds that asked the values, #8268, closed unlanded),
+2026-12-25.
+
+**Bounded by:** a value the test itself fixes and the input does not take, as `x == 50` at `max: 10`, is no error yet
+(#7439); a wrong value the analysis loses stops the run with no warning (#8089); a computed prefill stays refused (#8301).

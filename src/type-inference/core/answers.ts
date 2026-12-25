@@ -93,6 +93,7 @@ import type { Allowed } from "./narrowing/kind-bits.js";
 import { keepMentions } from "./narrowing/mentions.js";
 import { provedAllowed, testedKinds } from "./narrowing/proof-query.js";
 import { dictList, methodCategory } from "./method-categories.js";
+import { givesOf } from "./operation-rows/gives.js";
 import {
   CoreProgram,
   placeAt,
@@ -716,6 +717,16 @@ export interface Answers {
    * `null` where the exact path does not answer the read.
    */
   exactDefinition(node: FlowNode): Definition | null;
+  /**
+   * The definition the exact path answers a read of a variable or of a part of one by, `below` it, with the part of the
+   * definition's value that is read; `null` where none answers it, or `node` reads no variable.
+   */
+  exactSource(
+    node: FlowNode,
+    below: readonly string[],
+  ): { readonly def: Definition; readonly rest: readonly string[] } | null;
+  /** Whether the value at `node` is an operation's that gives one kind whatever it is given, as a text or a comparison. */
+  givesOneKind(node: FlowNode): boolean;
   /** Whether a value is read under a test of its key (`GuardIndex.guardedRead`): the per-call admission's relays. */
   guardedRead(value: PlaceId): boolean;
   /** #2768: whether the call at `node` is answered in its callee's environment (`invocations/environments.ts`). */
@@ -1672,6 +1683,23 @@ class CoreAnswers implements Answers {
 
   public guardedRead(value: PlaceId): boolean {
     return this.#pass.guards.guardedRead(value);
+  }
+
+  public exactSource(
+    node: FlowNode,
+    below: readonly string[],
+  ): { readonly def: Definition; readonly rest: readonly string[] } | null {
+    const value = this.#valueOf(node);
+    const read = value === null ? null : this.#readPlace(value);
+    if (read === null) return null;
+    const answer = this.#pass.exact.exactPath(keyOf(read.root, joinSteps(read.path, below)), node);
+    return "def" in answer ? answer : null;
+  }
+
+  public givesOneKind(node: FlowNode): boolean {
+    const value = this.#valueOf(node);
+    const operation = value === null ? undefined : this.#pass.program.opOf.get(value);
+    return operation?.kind === "operation" && givesOf(operation).kind === "value";
   }
 
   public applied(node: FlowNode): boolean {

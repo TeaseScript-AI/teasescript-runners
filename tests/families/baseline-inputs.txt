@@ -249,6 +249,7 @@ src/type-inference/core/backend.ts
 src/type-inference/core/budget.ts
 src/type-inference/core/carriers.ts
 src/type-inference/core/charged-iteration.ts
+src/type-inference/core/check-result/across-calls.ts
 src/type-inference/core/check-result/argument-values.ts
 src/type-inference/core/check-result/call-items.ts
 src/type-inference/core/check-result/call-shapes.ts

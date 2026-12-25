@@ -22,6 +22,7 @@ import { placeKey, type WayFacts } from "../../../way-facts.js";
 import { conditionShape } from "../../narrowing-shapes.js";
 import type { PlaceId } from "../../graph.js";
 import type { Answers } from "../answers.js";
+import { kindsAcrossCalls } from "./across-calls.js";
 import { keep, textUnits } from "../budget.js";
 import { typeKinds } from "../contract/terms.js";
 import { literalCollectionRounds, literalRounds } from "../flow-graph.js";
@@ -141,6 +142,7 @@ export function publishedWays(
     const initializer = initializerOf(node);
     return initializer === undefined ? null : listingAt(initializer);
   };
+  const acrossCalls = kindsAcrossCalls(answers, index);
   const bounds = new Map<PlaceId, ReadonlySet<Bucket>>();
   /** V30 §§11–13: every successful store into a written name fits it, even where the stored answer is wider. */
   const writtenBound = (id: PlaceId): ReadonlySet<Bucket> | undefined => {
@@ -161,7 +163,8 @@ export function publishedWays(
   /**
    * What the value of `expression` can be where it is read: the kinds the core answers there, listed by its producer
    * where the producer gives values of each of them, by its producer alone where the answer may be anything, else the
-   * kinds alone. A whole name keeps only kinds its written type admits. Return `null` where neither source answers.
+   * kinds alone, those of a value a call decides whatever the calls pass (`kindsAcrossCalls`). A whole name keeps only
+   * kinds its written type admits. Return `null` where no source answers.
    */
   const domainAt = (expression: Expression): SubjectDomain | null => {
     const node = unwrapped(expression);
@@ -176,6 +179,8 @@ export function publishedWays(
     const listing = producerAt(node);
     if (listing !== null && (tags.length === 0 || tags.includes("unknown")))
       return new SubjectDomain(work, within(listing.keys()), listing);
+    const across = listing === null ? acrossCalls(node) : null;
+    if (across !== null) return new SubjectDomain(work, within(across), null);
     if (tags.length === 0) return null;
     const buckets = new Set<Bucket>(tags.flatMap((tag) => bucketsOfTag(tag)));
     // (#2660, clause 2: if the producer lists no value for an answered kind, keep the kinds' domain)
