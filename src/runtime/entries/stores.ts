@@ -164,6 +164,15 @@ export interface StoreEntries {
     target: PendingReference,
   ): NativeValue;
   /**
+   * The value `target`'s path has reached, whether it has ended or its next step is still to be taken, for the check the
+   * plan lays on it. It is no read of the script's, so the value trace holds none; it fails as `referenceValue`.
+   */
+  reachedValue(
+    constant: Readonly<Record<string, never>>,
+    place: PlaceId,
+    target: PendingReference,
+  ): NativeValue;
+  /**
    * A store's target, checked before the value is evaluated: what `target` leads to now, walked at `K.object` as
    * `prepareAgain` walks it, then a property target's object, speaker or handle with assignable properties (`TSR003` at
    * `P`), or an index target's receiver a list or dict (`checkIndexTarget`: `TSR004`, `TSR005` at `P`), then its
@@ -478,6 +487,12 @@ export function storeEntries<S extends EntryState<S>>(
     },
     referenceValue: (_constant, place, target) =>
       atPlace(state, place, () => resolve(target, place)),
+    reachedValue: (_constant, place, target) =>
+      atPlace(state, place, () =>
+        target.preparing === null
+          ? resolvePendingReference(references, target, state.span(place))
+          : target.preparing.value,
+      ),
     validateTarget: (constant, place, target, key) =>
       atPlace(state, place, () => {
         if (target.preparing !== null)

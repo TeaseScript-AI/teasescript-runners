@@ -1,8 +1,8 @@
 import type { PlanSourceLocation } from "../../plan/model.js";
 import { copySpan } from "../../plan/source-location.js";
-import type { GeneratedBuild } from "../chain/build.js";
+import { type GeneratedBuild, regionFacts } from "../chain/build.js";
 import type { GeneratedState } from "../chain/chain.js";
-import type { Creators } from "../chain/creators.js";
+import { creatorOf, type Creators } from "../chain/creators.js";
 import { callPermanentButton, readHandleProperty } from "../expression-rules/handles.js";
 import { buttonRequest } from "../statement-rules/show-permanent-button.js";
 import { fromCanonical, toCanonical } from "../native/values/codec.js";
@@ -96,10 +96,10 @@ export function buttonEntries(
           {
             creator: () => ({}),
             created: ({ button }) =>
-              creators.buttons.set(button.buttonId, {
-                activation: frame.activation,
-                captures: shared,
-              }),
+              creators.buttons.set(
+                button.buttonId,
+                creatorOf(frame, regionFacts(build, frame), shared),
+              ),
           },
           { text: shown, persist: constant.persist, handlerFunctionId: constant.block },
           at.instruction,

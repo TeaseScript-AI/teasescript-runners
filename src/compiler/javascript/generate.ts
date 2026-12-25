@@ -15,6 +15,7 @@ import { continuationAnalysis } from "../../plan/continuation-analysis.js";
 import { PlanControlFlow } from "../../plan/control-flow.js";
 import { mayChangeValue } from "../../plan/effect-facts.js";
 import { callFixedReferences, heldRootWrites } from "../../plan/held-roots.js";
+import { nestedInstructionExpressions } from "../../plan/instruction-expressions.js";
 import {
   beforePlace,
   debugAddress,
@@ -49,6 +50,7 @@ import {
   markEntryCode,
   unitEntryCode,
   reentryYieldCode,
+  readerArgument,
   releaseCode,
   dueCode,
   wayDueCode,
@@ -185,6 +187,8 @@ export interface Generation {
   readonly events: EventEdges | null;
   /** The event rows whose hold a region has written (`holdCode`), which every boundary and await row needs once. */
   readonly holdsWritten: Set<number>;
+  /** How often the regions check each expression's value (`valueCheckCode`), which every check of the plan needs. */
+  readonly checksWritten: Map<ExpressionPlan, number>;
   /**
    * The resume places a block may start at whose case the construct walk writes where it reaches them, not their
    * instruction: both ways of a `"way"` head (`wayPlaces`) and the place after a default's bind.
@@ -386,6 +390,7 @@ function generated(
     waits,
     events: stops === null ? null : eventEdges(plan, waits, flow),
     holdsWritten: new Set<number>(),
+    checksWritten: new Map<ExpressionPlan, number>(),
     destinations,
     destinationPositions: new Set([...destinations].map((place) => positions.of(place))),
     plan,
@@ -567,6 +572,16 @@ function generated(
     );
     if (unheld !== undefined && unheld >= 0)
       throw new Error(`The event row ${unheld} has no hold in its region.`);
+    // A value read past its expression's own code, as a path's step reads one, has its check only where that read
+    // writes it.
+    plan.instructions.forEach((instruction, index) => {
+      for (const expression of nestedInstructionExpressions(instruction)) {
+        if (expression.cellCheck === undefined) continue;
+        const left = shared.checksWritten.get(expression) ?? 0;
+        if (left === 0) throw new GenerationRefused(`instruction:${instruction.kind}:check`, index);
+        shared.checksWritten.set(expression, left - 1);
+      }
+    });
   }
   const released = shared.table.table(shared.stop ? "stop" : undefined);
   // A mark's saved address is `debugAddress(position)`, apart from every resume place.
@@ -658,13 +673,15 @@ function frameSlotNames(
 ): ReadonlyMap<string, string> {
   return new Map(
     slots.flatMap((slot, index): [string, string][] =>
-      slot.kind === "variable"
-        ? [[`variable:${slot.variable.id}`, frameSlot(index)]]
-        : slot.kind === "temporary" && !handedOff.has(slot.id)
-          ? [[`temporary:${slot.id}`, frameSlot(index)]]
-          : slot.kind === "loop"
-            ? [[`loop:${slot.loopId}:${slot.part}`, frameSlot(index)]]
-            : [],
+      slot.kind === "callKind"
+        ? [["callKind", frameSlot(index)]]
+        : slot.kind === "variable"
+          ? [[`variable:${slot.variable.id}`, frameSlot(index)]]
+          : slot.kind === "temporary" && !handedOff.has(slot.id)
+            ? [[`temporary:${slot.id}`, frameSlot(index)]]
+            : slot.kind === "loop"
+              ? [[`loop:${slot.loopId}:${slot.part}`, frameSlot(index)]]
+              : [],
     ),
   );
 }
@@ -1320,9 +1337,11 @@ function reentryCode(
   };
   const place = generation.table.place(index);
   const constant = { resume };
+  const reader =
+    instruction.kind === "fileStore" ? readerArgument(generation, instruction.expected, place) : [];
   const call =
     instruction.kind === "fileStore"
-      ? instruction.files === null
+      ? instruction.files === null && reader.length === 0
         ? entryCode(generation.pool, "fileStore", constant, place, code(instruction.value))
         : entryCode(
             generation.pool,
@@ -1331,6 +1350,7 @@ function reentryCode(
             place,
             code(instruction.value),
             code(instruction.files),
+            ...reader,
           )
       : entryCode(
           generation.pool,

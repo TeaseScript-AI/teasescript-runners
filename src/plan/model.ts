@@ -7,7 +7,7 @@ import type { DateFields, DateTimeFields, TimeFields } from "../temporal.js";
 import type { PlainKind, ScalarKind } from "../values/value-kinds.js";
 
 export const INSTRUCTION_PLAN_FORMAT = "teasescript-instruction-plan";
-export const INSTRUCTION_PLAN_VERSION = 112;
+export const INSTRUCTION_PLAN_VERSION = 113;
 
 /** Compact serialized instruction-plan representation of a source range. */
 export interface PlanSourceLocation {
@@ -105,6 +105,11 @@ export interface CompiledFunctionParameter {
 
 export interface CompiledFunctionDefinition {
   readonly id: number;
+  /**
+   * How many kinds of call the function has, numbered from 0, where its calls bring different ones: each call names its
+   * own (`CallFunctionInstruction.callKind`). A block has those of the function it is in, as it runs for the same call.
+   */
+  readonly callKinds?: number;
   /**
    * A parameterless timer expiry block, media cue block, or permanent button block; it is entered only by the runtime
    * as an interrupt, never by `callFunction`. `null` for a user function.
@@ -351,7 +356,7 @@ export interface StoreTemporaryInstruction extends InstructionBase {
    * `CallExpressionPlan.expected`): the type the value in `temporaryId`, which the call or load left there, is
    * repaired against by field, each part it lacks taken from the default; without a value there, the default itself.
    */
-  readonly repair?: TypePlan;
+  readonly repair?: ReaderPlan;
 }
 
 /** Captures the resolved output speaker before later say operands run. */
@@ -403,6 +408,11 @@ export interface CallArgumentPlan {
 
 export interface CallFunctionInstruction extends InstructionBase {
   readonly kind: "callFunction";
+  /**
+   * The kind of call this is to a function that has several (`CompiledFunctionDefinition.callKinds`): one, or the one
+   * for each kind of call of the function it is in, by that kind.
+   */
+  readonly callKind?: number | readonly number[];
   readonly functionId: number;
   readonly arguments: readonly CallArgumentPlan[];
   readonly destinationTemporary: number;
@@ -1028,7 +1038,7 @@ export interface FileStoreInstruction extends InstructionBase {
   readonly files: ExpressionPlan | null;
   readonly destinationTemporary: number;
   /** For `fromJson`: the type it reads the JSON as (see `CallExpressionPlan.expected`). */
-  readonly expected?: TypePlan;
+  readonly expected?: ReaderPlan;
 }
 
 /** The calls that lock and open text and stored files, which `lock` instructions run (V30 §13). */
@@ -1160,9 +1170,28 @@ export type ExpressionPlan =
   | TypeTestExpressionPlan;
 
 interface ExpressionPlanBase {
-  readonly cellCheck?: TypeCheckPlan;
+  /** The check of the value where it is read. */
+  readonly cellCheck?: TypeCheckPlan | CallCheckPlan;
   readonly span: PlanSourceLocation;
 }
+
+/**
+ * A check for each kind of call of the function it is in, each kind in one group at most: `null` for a kind that needs
+ * none. A kind no group names stops the run there (`TSR102`), so a plan may leave out one that never comes there.
+ */
+export interface CallCheckPlan {
+  readonly byCall: readonly {
+    readonly kinds: readonly number[];
+    readonly check: TypeCheckPlan | null;
+  }[];
+}
+
+/** The type `fromJson` reads its JSON as for each kind of call of the function it is in, grouped as `CallCheckPlan`'s. */
+export interface CallReaderPlan {
+  readonly byCall: readonly { readonly kinds: readonly number[]; readonly type: TypePlan }[];
+}
+
+export type ReaderPlan = TypePlan | CallReaderPlan;
 
 export interface LiteralExpressionPlan extends ExpressionPlanBase {
   readonly kind: "literal";
@@ -1443,7 +1472,7 @@ export interface CallExpressionPlan extends ExpressionPlanBase {
    * missing or wrong one taken from the default, with `TSW020` naming it, and the JSON's other keys left out unless the
    * type keeps them (`keepExtra`). Only the coarse core emits it.
    */
-  readonly expected?: TypePlan;
+  readonly expected?: ReaderPlan;
 }
 
 /** `value is T` or `value is not T`: whether the value fits the type, by the matcher of the runtime type checks. */

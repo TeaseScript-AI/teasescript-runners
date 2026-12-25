@@ -1,5 +1,12 @@
 import { CONDITION_RULE, logicalOperandRule } from "../../operand-rules.js";
-import type { PartCheckPlan, TypeCheckPlan } from "../../plan/model.js";
+import type {
+  CallCheckPlan,
+  CallReaderPlan,
+  PartCheckPlan,
+  TypeCheckPlan,
+  TypePlan,
+} from "../../plan/model.js";
+import { fault, internalFault } from "../errors.js";
 import { declaredTwice, parameterNameVisible } from "../expression-rules/bindings.js";
 import { toCanonical } from "../native/values/codec.js";
 import type { NativeValue } from "../native/values/native-value.js";
@@ -27,6 +34,18 @@ export interface CheckEntries {
   declareParameter(constant: { readonly name: string }, place: PlaceId): void;
   /** `value` when it has the checked type (`assertValueType`), else `TSR058` at the checked value's place. */
   typeCheck(check: TypeCheckPlan, place: PlaceId, value: NativeValue): NativeValue;
+  /**
+   * `typeCheck` of `value` by the check for `kind`, the frame's kind of call: nothing where that check is `null`, and
+   * `TSR102` at `P`'s span where no group names `kind`.
+   */
+  checkByCall(
+    checks: CallCheckPlan,
+    place: PlaceId,
+    kind: number | undefined,
+    value: NativeValue,
+  ): void;
+  /** The type a JSON read takes for `kind`, as `checkByCall` finds its check. */
+  readByCall(readers: CallReaderPlan, place: PlaceId, kind: number | undefined): TypePlan;
   /**
    * A selected fallback or default: `value` when it is `null` or has the checked type (`assertFallbackType`, which
    * skips `null`), else `TSR058`.
@@ -58,7 +77,24 @@ export type BooleanRule = "condition" | "and" | "or" | "logical";
 
 /** The check entries for the session `state` is. */
 export function checkEntries<S extends EntryState<S>>(state: SessionState<S>): CheckEntries {
+  const groupOf = <T extends { readonly kinds: readonly (number | undefined)[] }>(
+    groups: readonly T[],
+    place: PlaceId,
+    kind: number | undefined,
+  ): T => {
+    const group = groups.find(({ kinds }) => kinds.includes(kind));
+    if (group === undefined)
+      throw fault("TSR102", internalFault("A function could not continue."), state.span(place));
+    return group;
+  };
   return {
+    checkByCall: ({ byCall }, place, kind, value) =>
+      atPlace(state, place, () => {
+        const { check } = groupOf(byCall, place, kind);
+        if (check !== null) VIEW_TYPES.assertValueType(value, check, state.span(place));
+      }),
+    readByCall: ({ byCall }, place, kind) =>
+      atPlace(state, place, () => groupOf(byCall, place, kind).type),
     declare: ({ name }, place) =>
       atPlace(state, place, () => {
         if (state.globals.has(name)) throw declaredTwice(name, state.span(place));

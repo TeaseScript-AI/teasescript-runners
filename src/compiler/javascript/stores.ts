@@ -10,10 +10,10 @@ import { mayChangeHeld, mayChangeValue } from "../../plan/effect-facts.js";
 import { expressionPlanChildren } from "../../plan/expression-children.js";
 import { instructionExpressions } from "../../plan/instruction-expressions.js";
 import type { ExpressionPlan, Instruction, InstructionPlan } from "../../plan/model.js";
-import { booleanCheck, copyCode, entryCode, releaseCode } from "./entries.js";
+import { booleanCheck, copyCode, entryCode, readerArgument, releaseCode } from "./entries.js";
 import { owned } from "./expression-steps.js";
 import { slotName } from "./expressions.js";
-import { indexFacts, referencePath, type PathContext } from "./reference-paths.js";
+import { indexFacts, reachedCheck, referencePath, type PathContext } from "./reference-paths.js";
 import { GenerationRefused } from "./refusal.js";
 import type { Generation } from "./generate.js";
 import {
@@ -97,6 +97,7 @@ function pathContext(generation: Generation, index: number): PathContext {
     variableSlots: generation.variableSlots,
     labels: generation.labels,
     pool: generation.pool,
+    checksWritten: generation.checksWritten,
     traced: generation.marks !== null,
     place: (span) => generation.table.place(index, span),
     earlier: (id) => ({ slot: temporarySlot(generation, id, index) }),
@@ -147,10 +148,11 @@ export function targetCode(
       throw new GenerationRefused(`instruction:${instruction.kind}:index`, index);
     key = handedSlot(generation, "targetIndex", target.index.temporaryId, index);
   }
-  const facts =
-    target.kind === "index" ? indexFacts(pathContext(generation, index), target.index) : null;
+  const context = pathContext(generation, index);
+  const facts = target.kind === "index" ? indexFacts(context, target.index) : null;
   if (instruction.kind === "validateAssignmentTarget") {
     lines.push(
+      ...reachedCheck(context, target.object, slot),
       target.kind === "property"
         ? `${entryCode(generation.pool, "validateTarget", { property: target.name, object, requireExisting: false }, place, handle)};`
         : `${entryCode(generation.pool, "validateTarget", { index: facts!, object }, place, handle, key!)};`,
@@ -173,6 +175,7 @@ export function targetCode(
       : `${entryCode(generation.pool, "storeIndex", { index: facts!, object, ...guard }, place, handle, key!, value.value)};`,
   ];
   const { join } = value;
+  lines.push(...reachedCheck(context, target.object, slot));
   if (join === undefined || !appends) lines.push(...store);
   else {
     const typeCheck = instruction.typeCheck ?? null;
@@ -667,7 +670,7 @@ export function temporaryCode(
       ...(instruction.repair === undefined
         ? {}
         : {
-            repair: instruction.repair,
+            ...("byCall" in instruction.repair ? {} : { repair: instruction.repair }),
             call: openerPlace(
               generation,
               defaultOpener(generation, instruction.temporaryId, index),
@@ -681,6 +684,7 @@ export function temporaryCode(
       place(),
       slot,
       value.value,
+      ...readerArgument(generation, instruction.repair, place()),
     );
     return [
       "{",
@@ -700,6 +704,8 @@ export function temporaryCode(
     ];
   }
   if (instruction.repair !== undefined) {
+    if ("byCall" in instruction.repair)
+      throw new GenerationRefused("instruction:storeTemporary:repair", index);
     // The slot holds the load's value or `null`; the entry repairs the value from the default it checks, and warns
     // at the load, naming its key.
     const opener = defaultOpener(generation, instruction.temporaryId, index);

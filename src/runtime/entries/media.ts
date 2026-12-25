@@ -4,8 +4,8 @@ import type { PlanSourceLocation, PlayMediaInstruction } from "../../plan/model.
 import { awaitResumePlace } from "../../plan/resume-rows.js";
 import { copySpan } from "../../plan/source-location.js";
 import type { SourceSpan } from "../../source.js";
-import type { GeneratedBuild } from "../chain/build.js";
-import type { Creators } from "../chain/creators.js";
+import { type GeneratedBuild, regionFacts } from "../chain/build.js";
+import { creatorOf, type Creators } from "../chain/creators.js";
 import type { GeneratedState } from "../chain/chain.js";
 import type { WaitingFamily } from "../chain/waiting-kinds.js";
 import { mediaProperty } from "../background/media.js";
@@ -240,10 +240,10 @@ function mediaEntries(
             place: (action) => {
               snapshot.backgroundActions.push(action);
               if (blocks.length > 0)
-                creators.media.set(action.media.mediaId, {
-                  activation: frame.activation,
-                  captures: shared,
-                });
+                creators.media.set(
+                  action.media.mediaId,
+                  creatorOf(frame, regionFacts(build, frame), shared),
+                );
               state.events.push(mediaRequested(action, play.span));
               return action;
             },

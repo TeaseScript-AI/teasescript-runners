@@ -10,7 +10,7 @@ import {
   validateTemporaryId,
 } from "../validation-support.js";
 import { validateExpression } from "./expressions.js";
-import { validateTypePlan } from "./type-plans.js";
+import { validateReader } from "./type-plans.js";
 
 /**
  * A `fileStore` instruction runs again once the Playroom answered, so each operand is a temporary or a literal, which
@@ -42,7 +42,7 @@ export function validateFileStoreInstruction(
       errors.push(
         planError("TSC002", "Only a 'fromJson' call reads an expected type.", `${path}.expected`),
       );
-    validateTypePlan(value.expected, `${path}.expected`, errors);
+    validateReader(value.expected, `${path}.expected`, errors);
   }
   const call = value.call;
   const conversion = typeof call === "string" && isConversion(call) && takesFiles(call);

@@ -53,8 +53,10 @@ export function* lowerUserFunctionCallTask(
   const destinationTemporary = compiler.allocateTemporary();
   const callIndex = compiler.instructions.length;
   if (registered.id === null) compiler.project.foreignCalls.push({ instruction: callIndex, name });
+  const callKind = compiler.coreChecks.calls?.kinds.get(expression);
   compiler.instructions.push({
     kind: "callFunction",
+    ...(callKind === undefined ? {} : { callKind }),
     functionId: registered.id ?? 0,
     arguments: planned,
     destinationTemporary,
@@ -91,9 +93,11 @@ export function* lowerCallTask(
     let receiver = yield* compileChild(compiler.lowerExpressionTask(method.object));
     if (written.some((argument) => compiler.emitsInstructions(argument.value))) {
       receiver = compiler.prepareReferenceExpression(receiver, method.object.span);
+      // (a check on the receiver's value waits for the call, which reads it once the arguments ran)
+      const { cellCheck: _onUse, ...reference } = receiver.plan;
       compiler.instructions.push({
         kind: "validateCallReceiver",
-        receiver: receiver.plan,
+        receiver: reference,
         method: method.property.name,
         span: planSpan(method.span),
       });

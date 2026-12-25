@@ -30,7 +30,9 @@ const describe = (slot: RegionSlot): string =>
       ? "temporary"
       : slot.kind === "loop"
         ? `loop ${slot.part}`
-        : `record ${slot.scope.kind} ${slot.scope.at}: ${slot.fields.map((field) => field.name).join(", ")}`;
+        : slot.kind === "callKind"
+          ? "call kind"
+          : `record ${slot.scope.kind} ${slot.scope.at}: ${slot.fields.map((field) => field.name).join(", ")}`;
 
 /**
  * The plan with its first `if`'s test taken out: the `jumpIfFalse` and the `enterScope` after it trade places, the
