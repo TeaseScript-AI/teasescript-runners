@@ -2,7 +2,7 @@ import type { Expression } from "../../../ast.js";
 import type { SourceSite } from "../../graph.js";
 import { CONVERSIONS, conversionTo } from "../../../conversions.js";
 import { UNIT_OPERANDS } from "../../../duration.js";
-import { assignedTypeFix, handleProperty } from "../../../handle-members.js";
+import { anyTypeDomain, assignedTypeFix, handleProperty } from "../../../handle-members.js";
 import { ROUND_COUNT_FIX } from "../../../loop-rules.js";
 import { isTemporalKind } from "../../../temporal-builtins.js";
 import type { ItemTag } from "../items.js";
@@ -14,13 +14,14 @@ import {
   collectionText,
   described,
   expressionKind,
+  isLiteral,
   known,
   type Known,
   ownText,
   parsedExpression,
   plural,
-  stablePath,
   typeText,
+  valueAgain,
 } from "./words.js";
 import { codeAt, type Diagnosed } from "./code-forms.js";
 
@@ -28,32 +29,12 @@ import { codeAt, type Diagnosed } from "./code-forms.js";
 
 export type StoreRule = Extract<DiagnosticRule, { rule: "store" }>;
 
-/** What a verdict on a store tells beside its rule, as `bindings.ts` does; a rule without it reads its value's landing. */
-interface ToldStore {
-  /** The steps from the value at the rule's site down to the part the verdict is on. */
-  readonly below: readonly StoreStep[];
-  /** Whether the root also holds a `null`, which a type that a fix declares must keep. */
-  readonly optional: boolean;
-  readonly narrow?: boolean;
-}
-
-const TOLD = new WeakMap<StoreRule, ToldStore>();
-
-export function tellStore(rule: StoreRule, told: ToldStore): void {
-  TOLD.set(rule, told);
-}
-
-/** The steps below the value that a verdict told; none for a rule without one. */
-export const toldBelow = (rule: StoreRule): readonly StoreStep[] => TOLD.get(rule)?.below ?? [];
-
 /**
  * The steps from a store's value at its site down to the rule's place: those of the place below the value's landing
  * (`MessageSource.landing`, or `callableLanding`, a function's result its returned value's), where the landing is on the
- * place's path; else `null`. An index is a list's or a dict's step (#1763). Those a verdict told stand (`tellStore`).
+ * place's path; else `null`. An index is a list's or a dict's step (#1763).
  */
 export function stepsBelow(rule: StoreRule, landing: Landing | null): readonly StoreStep[] | null {
-  const told = TOLD.get(rule);
-  if (told !== undefined) return told.below;
   const above = landing?.steps ?? [];
   const same = (a: LandingStep, b: StoreStep): boolean =>
     "property" in a
@@ -83,11 +64,18 @@ function standsAt(rule: StoreRule, source: MessageSource, at: SourceSite): boole
   return below === null || below.length === 0;
 }
 
+/** The domain that a value of any other type is outside of too, where a store's place is a handle's property with one. */
+export function handleDomain(rule: StoreRule): ReturnType<typeof anyTypeDomain> {
+  return rule.handleStore === undefined
+    ? undefined
+    : anyTypeDomain(rule.handleStore.kind, rule.handleStore.name);
+}
+
 /**
- * A store's place as its sentence names it: declared with a type; a copy of a declared variable (`copyOf`, #2289); or
- * holding the type a store's line decided, with its declaration's line (`declaredOn`); an element or a dict value as the
- * collection that contains it (#1195). `at`: the diagnostic's site, from whose file the lines are named. `later`: the
- * deciding store comes after the warned line, so the place holds its type because of that line.
+ * A store's place as its sentence names it: what a handle's property takes (`handleDomain`); declared with a type; a
+ * copy of a declared variable (`copyOf`, #2289); or holding the type a store's line decided, with its declaration's line
+ * (`declaredOn`); an element or dict value as its collection (#1195). Lines are named from the file of `at`, the
+ * diagnostic's site. `later`: the deciding store comes after the warned line, so that line gives the place its type.
  */
 export function storeSubject(
   rule: StoreRule,
@@ -95,6 +83,8 @@ export function storeSubject(
   at: SourceSite,
   later = false,
 ): string {
+  const domain = handleDomain(rule);
+  if (domain !== undefined) return domain.rule;
   const line = rule.decider === null ? null : source.lineFrom(rule.decider, at.file);
   const since = line === null ? "" : later ? ` because of ${line}` : ` since ${line}`;
   // (a copy decides the place: a written type with the store that decided it)
@@ -238,8 +228,7 @@ export function elementOf(
     rule.root === null ||
     rule.root.kind === "result" ||
     last === undefined ||
-    !("collection" in last) ||
-    last.unsure === true
+    !("collection" in last)
   )
     return null;
   const names = [rule.root.name];
@@ -272,11 +261,9 @@ export function typeAt(type: string, diagnosed: Diagnosed): string | null {
 }
 
 /**
- * How a fix declares a store's root with the type `type` at the root (`declareAs` of the current checker): its whole
- * declaration as the source writes it, with that type, where `codeAt` proves it in the declaration's place (#1268):
- * a statement or a parameter, its text clear of the other diagnostics, its start value the author's
- * own, read where it stands; else the declaration and the type in words. `subject`, the root as the sentence names
- * it, `named` as its words name it; `null` where the type is no form (`typeAt`) or the root no declaration.
+ * How a fix declares a store's root (`subject` in its sentence, `named` in its words) with the type `type`: the whole
+ * declaration as the source writes it where `codeAt` proves it there (#1268), a statement or a parameter whose text is
+ * clear of the other diagnostics; else in words. `null` where the type is no form (`typeAt`) or the root no declaration.
  */
 export function declaration(
   root: StoreRoot | null,
@@ -287,7 +274,8 @@ export function declaration(
   named = subject,
 ): string | null {
   const written = typeAt(type, diagnosed);
-  if (root === null || root.kind === "result" || written === null) return null;
+  if (root === null || root.kind === "result" || root.kind === "speaker" || written === null)
+    return null;
   const parameter = root.kind === "parameter";
   const code = declarationCode(root, written, source, diagnosed);
   return code === null
@@ -347,11 +335,12 @@ export function storeFix(
   diagnosed: Diagnosed,
   whole = false,
 ): string {
-  // (a handle's property: the fix its own check gives, `assignedTypeMessage`, also of a value another call brings)
+  // (a handle's property: the fix its own check gives, `assignedTypeMessage`, also of a value another call brings; none
+  // where the sentence names the values it takes, `handleDomain`)
   if (rule.handleStore !== undefined)
-    return assignedTypeFix(
-      handleProperty(rule.handleStore.kind, rule.handleStore.name)!.assign!.type,
-    );
+    return handleDomain(rule) === undefined
+      ? assignedTypeFix(handleProperty(rule.handleStore.kind, rule.handleStore.name)!.assign!.type)
+      : "";
   if (
     rule.type.includes("integer") &&
     kinds.includes("number") &&
@@ -359,17 +348,12 @@ export function storeFix(
   )
     return ROUND_COUNT_FIX;
   const values = known(kinds);
-  const told = TOLD.get(rule);
-  if (told?.narrow && stablePath(text)) {
-    let type = typeText(rule.type);
-    for (const step of told.below.toReversed())
-      type = type !== null && "collection" in step ? collectionText(step.collection, type) : null;
-    if (type !== null && typeAt(type, diagnosed) !== null)
-      return ` Check that '${text}' is of type '${type}' first.`;
-  }
   const place = known(rule.type).filter((kind) => kind !== "null");
   const conversion = conversionFix(rule, place, values, text, at, source, diagnosed, whole);
-  if (conversion !== "") return conversion;
+  if (conversion !== "")
+    return whole
+      ? conversion
+      : conversion + unionBesideText(rule, place, values, source, diagnosed);
   const nullOnly = values.length > 0 && values.every((kind) => kind === "null");
   const both = typeText([...rule.type, ...kinds]);
   const collection = elementOf(rule);
@@ -399,11 +383,7 @@ export function storeFix(
     return ` Use a separate ${"collection" in last ? last.collection : "list"} for values of another type.`;
   }
   const written =
-    both === null
-      ? null
-      : collection === null
-        ? both
-        : `${collectionText(collection.kind, both)}${TOLD.get(rule)?.optional === true ? "?" : ""}`;
+    both === null ? null : collection === null ? both : collectionText(collection.kind, both);
   const declared = written === null ? null : declaration(rule.root, written, source, diagnosed);
   // (null into an element widens the element's type, which the current checker calls both)
   if (declared !== null)
@@ -500,13 +480,35 @@ function conversionFix(
     const code = converted(`"\${${text}}"`, values, ["integer", "number", "boolean"], ["string"]);
     return code === null
       ? " To show the value as text, put it in a text."
-      : ` To show '${text}' as text, write '${code}'.`;
+      : ` To show ${isLiteral(text) ? `'${text}'` : valueAgain(text)} as text, write '${code}'.`;
   }
   return "";
 }
 
+/**
+ * The written union beside the text form (V30 §12), for a whole number or a truth value stored in a variable or a
+ * parameter that holds text; "" where the union may be refused: with `number`, by loads anywhere in the project
+ * (`Reads.held`); at every `global` (rulings 153290 and 155117); and by the code around it (`takesUnion`).
+ */
+function unionBesideText(
+  rule: StoreRule,
+  place: readonly Known[],
+  values: readonly Known[],
+  source: MessageSource,
+  diagnosed: Diagnosed,
+): string {
+  const { root, steps, type } = rule;
+  if (place[0] !== "string" || steps.length > 0 || values.includes("number")) return "";
+  if (root?.kind !== "let" && root?.kind !== "parameter") return "";
+  if (root.site === null || !source.takesUnion(root.name, root.site.file)) return "";
+  const both = typeText([...type, ...values]);
+  if (both === null) return "";
+  const declared = declaration(root, both, source, diagnosed, `'${root.name}'`);
+  return declared === null ? "" : ` To allow both, ${declared}.`;
+}
+
 /** The text a text literal without `${...}` holds, its code on one line, else `null`. */
-function textLiteral(code: string): string | null {
+export function textLiteral(code: string): string | null {
   const expression = ownText(code) ? parsedExpression(code)?.expression : undefined;
   return expression === undefined ? null : textOf(expression);
 }

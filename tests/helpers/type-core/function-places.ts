@@ -55,6 +55,7 @@ export interface Cell {
 
 const UNTYPED_PLACE =
   "a check or a diagnostic at a function's parameter or result without a written type";
+const DERIVED = "a diagnostic that depends on an answer taken from a function's transfers";
 
 /** A cell's stated diagnostics, and the place whose check its plan keeps. */
 const stated = (diagnostics: readonly Shown[] = [], checked?: string): Outcome => ({
@@ -596,8 +597,7 @@ export interface ParameterRow {
 }
 
 const NULL_FIX = (read: string) => `give a fallback, as in '${read} otherwise 0'.`;
-const ELEMENT = (read: string) =>
-  ` '${read}' is a list element, and any element of the list may be null.`;
+const ELEMENT = " The value is a list element, and any element of the list may be null.";
 const MAYBE_NULL = (read: string) =>
   `'${read}' may be null here. If it is, the Tease stops with an error at this line.`;
 
@@ -625,15 +625,15 @@ function elementWarning(use: ParameterRow["use"], read: string) {
       code: "TSV011",
       message:
         `A repeat count must be a whole number (integer) of at least 0, but ${MAYBE_NULL(read)} ` +
-        `Keep '${read}' in a new variable, as in 'let value2 = ${read}', and check it, as in ` +
-        `'if value2 != null { repeat value2 {} }', or ${NULL_FIX(read)}${ELEMENT(read)}`,
+        `Keep the value in a new variable, as in 'let value2 = ${read}', and check it, as in ` +
+        `'if value2 != null { repeat value2 {} }', or ${NULL_FIX(read)}${ELEMENT}`,
     };
   return {
     severity: "warning" as const,
     code: "TSV041",
     message:
       `'n' is declared as a whole number (integer), but ${MAYBE_NULL(read)} ` +
-      `Keep '${read}' in a new variable and check that it is not null first, or ${NULL_FIX(read)}${ELEMENT(read)}`,
+      `Keep the value in a new variable and check that it is not null first, or ${NULL_FIX(read)}${ELEMENT}`,
   };
 }
 
@@ -702,20 +702,22 @@ export interface DerivedRow {
   readonly form: string;
   readonly use: string;
   readonly source: string;
-  /** Its diagnostics, `code:severity`, in the route's order. */
+  /** The decline's reason; `null` for a control the route publishes. */
+  readonly declined: string | null;
+  /** A published control's diagnostics, `code:severity`, in the route's order. */
   readonly published: readonly string[];
 }
 
 /**
  * A diagnostic that depends on an answer taken from a function's transfers (an untyped parameter, a copy of one, the
- * part a written type leaves open): over all calls (#2768). Forms x {read, store} x {an error, a warning}; a present
- * member of an `object` takes any store with no diagnostic, so its stores use an absent one, V30's compile error (ADR
- * 0021 rule 1.4).
+ * part a written type leaves open): over all calls where that answer stands in (#2768), else declined. Forms x {read,
+ * store} x {an error, a warning}; a present member of an `object` takes any store with no diagnostic, so its stores use
+ * an absent one, V30's compile error (ADR 0021 rule 1.4).
  */
 export const DERIVED_ROWS: readonly DerivedRow[] = (
   [
     // [form, parameter, before, read, store target, wrap, answers: [read error, read warning, store error, store
-    // warning], each the published `code:severity`]
+    // warning], each a decline's reason or the published `code:severity`]
     [
       "untyped",
       "v",
@@ -723,7 +725,7 @@ export const DERIVED_ROWS: readonly DerivedRow[] = (
       "v.n",
       "v.n",
       "{n: X}",
-      [["TSV011:error"], ["TSV011:warning"], ["TSV041:error"], ["TSV041:warning"]],
+      [["TSV011:error"], UNTYPED_PLACE, ["TSV041:error"], UNTYPED_PLACE],
     ],
     [
       "a copy of an untyped one",
@@ -732,7 +734,7 @@ export const DERIVED_ROWS: readonly DerivedRow[] = (
       "c.n",
       "c.n",
       "{n: X}",
-      [["TSV011:error"], ["TSV011:warning"], ["TSV041:error"], ["TSV041:warning"]],
+      [["TSV011:error"], UNTYPED_PLACE, ["TSV041:error"], DERIVED],
     ],
     [
       "an object's member",
@@ -772,11 +774,13 @@ export const DERIVED_ROWS: readonly DerivedRow[] = (
       ["store, a warning", "1", `${target} = hostValue`],
     ] as const
   ).map(([use, value, body], at) => {
+    const answer = answers[at]!;
     return {
       form,
       use,
       source: `function f(${parameter}) {\n  ${before}${body}\n}\nf(${wrap.replace("X", value)})\nexit\n`,
-      published: answers[at]!,
+      declined: typeof answer === "string" ? answer : null,
+      published: typeof answer === "string" ? [] : answer,
     };
   }),
 );
@@ -800,5 +804,6 @@ export const SPELLED_CONTROLS: readonly DerivedRow[] = (
   form: parameter,
   use,
   source: `function f(${parameter}) {\n  ${body}\n}\nf(${value})\nexit\n`,
+  declined: null,
   published,
 }));

@@ -257,22 +257,15 @@ test("a say rejected after its expressions ran keeps nothing", async () => {
 });
 
 test("a say rejected for 'speaker' without a speaker keeps nothing", async () => {
-  // The default speaker is set only on a path that does not run, so the say has none. The compile warns at each read of
-  // the speaker's title, a speaker's property known only when the script runs, and at that path (TSV065).
+  // The default speaker is set only on a path that does not run, so the say has none. The compile warns at each
+  // message that reads `speaker` (TSV043), and at that path (TSV065).
   const unset = ['speaker vera { title: "Miss" }', "if done {\n  speaker vera\n}"];
   const reads = [
-    ['say "${random()} ${speaker.title}"', ["TSV042", "TSV043", "TSV065"]],
-    [
-      'let line = say "${items.random} ${speaker.title.uppercase()}"',
-      ["TSV043", "TSV043", "TSV065"],
-    ],
+    ['say "${random()} ${speaker.title}"', ["TSV065", "TSV043"]],
+    ['let line = say "${items.random} ${speaker.title.uppercase()}"', ["TSV065", "TSV043"]],
   ] as const;
   assert.deepEqual(
-    staging(
-      [...unset, ...reads.map(([read]) => read)],
-      [],
-      ["TSV042", "TSV043", "TSV043", "TSV043", "TSV065"],
-    ),
+    staging([...unset, ...reads.map(([read]) => read)], [], ["TSV065", "TSV043", "TSV043"]),
     [true, true],
   );
   for (const [read, warnings] of reads) {

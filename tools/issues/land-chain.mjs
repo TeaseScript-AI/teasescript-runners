@@ -31,7 +31,7 @@ import {
   turnName,
   turnScript,
 } from "./turn.mjs";
-import { askedPictures, CHECK, run as integration, openPull, TOLD } from "./integration.mjs";
+import { askedPictures, CHECK, run as integration, openPull, TOLD, TWICE } from "./integration.mjs";
 import { QUICK_MINUTES } from "./landing-steps.mjs";
 
 const POLL_MS = 30_000;
@@ -41,7 +41,7 @@ const LANDS = /^integration\/[A-Za-z0-9]+-([1-9]\d*)$/u;
 // Set for the land-chain this one runs in a worktree of main: there tools/ must be main's, or main moved meanwhile.
 const FROM_MAIN = "LAND_CHAIN_FROM_MAIN";
 const USAGE = `usage:
-  node tools/issues/land-chain.mjs LIST --by NAME [--ci-minutes M] [--remote R]
+  node tools/issues/land-chain.mjs LIST --by NAME [--ci-minutes M] [--remote R] [--fill-after]
 
 Lands LIST (the list file of tools/issues/integration.mjs, one change or more) unattended, as one background command
 in the repository integration.mjs runs in, holding the turn as NAME: whoever lands, a builder under its queue owner
@@ -69,7 +69,9 @@ LIST's branch ends in, so that NAME's wait for another pull request keeps a plac
      (M and one, where that is less) and two for the turn, and at least ${QUICK_MINUTES} (#7677). Where nothing fails but some of
      those jobs have not ended by then, it exits 3 with the place in the line kept: run it again in a new command, which
      takes what has ended, also where main moved meanwhile, as check says. What a lower change of a stack fails alone,
-     which does not count, it says on one line;
+     which does not count, it says on one line, and on another each number that a change and main set the same;
+     With --fill-after a landing that moves main's baseline key without a landing replay passes check, only where LIST
+     names no "adopt": the last line then names the command that fills main's baseline (sx-fill want);
      With less of the command's 55 minutes left (step 2) than ${QUICK_MINUTES}, those kept for CI
      and a minute for the turn, it exits 3 before them: run it again in a new command;
   2. turn.sh wait NAME#N, which takes the kept place over: first come first, at most the 55 minutes less those kept for
@@ -113,6 +115,7 @@ const OPTIONS = {
   by: { type: "string" },
   "ci-minutes": { type: "string", default: "30" },
   remote: { type: "string", default: "origin" },
+  "fill-after": { type: "boolean", default: false },
   help: { type: "boolean", default: false },
 };
 
@@ -480,7 +483,7 @@ function installOffline(dir, env, signal) {
  * worktree's land-chain with its output passed on and SIGTERM and SIGINT handed to it, removes the worktree while it
  * is still this run's, and returns the exit status; a signal before that land-chain starts ends the run there.
  */
-async function fromMain(ctx, where, listPath, name, minutes, signals, install) {
+async function fromMain(ctx, where, listPath, name, minutes, fill, signals, install) {
   if (ctx.env[FROM_MAIN])
     return [2, `${ctx.remote}'s main moved while land-chain started from it: run land-chain again`];
   const parent = dirname(realpathSync(where.root));
@@ -549,6 +552,7 @@ async function fromMain(ctx, where, listPath, name, minutes, signals, install) {
         resolve(ctx.io.cwd, listPath),
         "--by",
         name,
+        ...fill,
         "--ci-minutes",
         String(minutes),
         "--remote",
@@ -736,15 +740,19 @@ async function landHolding(ctx, listPath, place, minutes, started) {
   return status === 0 && state.startsWith("NOT released") ? 1 : status;
 }
 
+/** LIST as it reads; undefined where it cannot be read, which is integration.mjs's to refuse, in its words. */
+function listOf(readFile, listPath) {
+  try {
+    return JSON.parse(readFile(listPath));
+  } catch {
+    return undefined;
+  }
+}
+
 /** The name this landing holds the turn under: `name`'s for the pull request LIST's branch names, else `name` alone. */
 function placeOf(readFile, listPath, name) {
-  try {
-    const number = LANDS.exec(JSON.parse(readFile(listPath)).branch)?.[1];
-    return number === undefined ? name : turnName(name, number);
-  } catch {
-    // (a LIST that cannot be read is integration.mjs's to refuse, in its words)
-    return name;
-  }
+  const number = LANDS.exec(listOf(readFile, listPath)?.branch)?.[1];
+  return number === undefined ? name : turnName(name, number);
 }
 
 /**
@@ -799,6 +807,13 @@ export async function run({
   }
   const [listPath] = positionals;
   const name = values.by;
+  if (values["fill-after"] && listOf(readFile, listPath)?.adopt !== undefined) {
+    errors.write(
+      '--fill-after is for a landing without a landing replay, and LIST names an "adopt" campaign: leave out one\n',
+    );
+    return 2;
+  }
+  const fill = values["fill-after"] ? ["--fill-after"] : [];
   let forge;
   try {
     forge = forgeFromEnvironment(env);
@@ -835,7 +850,7 @@ export async function run({
   };
   const where = toolsAgainstMain(ctx);
   if (where.differs) {
-    const ended = await fromMain(ctx, where, listPath, name, minutes, signals, install);
+    const ended = await fromMain(ctx, where, listPath, name, minutes, fill, signals, install);
     if (typeof ended === "number") return ended;
     where.refused = ended;
   } else if (!where.refused)
@@ -864,7 +879,7 @@ export async function run({
   let joined = { kept: false };
   for (const step of [
     ["assemble", listPath, "--dry-run"],
-    ["check", listPath],
+    ["check", listPath, ...fill],
   ]) {
     if (step[0] === "check") {
       // (a minute each for the turn and the steps between)
@@ -897,7 +912,8 @@ export async function run({
       );
       return checked;
     }
-    for (const line of said.split("\n")) if (line.startsWith(TOLD)) out.write(`${line}\n`);
+    for (const line of said.split("\n"))
+      if (line.startsWith(TOLD) || line.startsWith(TWICE)) out.write(`${line}\n`);
   }
 
   // Held until the end, so that a signal while the turn is released or the log read cannot end the process.

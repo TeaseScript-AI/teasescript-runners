@@ -148,7 +148,6 @@ const STAGES = [
   "outside data",
   "copy cycles",
   "literal cells",
-  "stores",
 ];
 
 /**

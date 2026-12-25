@@ -102,14 +102,7 @@ const OPTIONS_INTO_VIEW: Translations<TypeCheckOptions> = {
 const CORE_CHECKS_ON_SOURCE: Translations<CoreRuntimeChecks> = {
   cellChecks: (value, on) => (value === undefined ? value : nodeMap(value, on)),
   addChecks: (value, on) => (value === undefined ? value : nodeMap(value, on)),
-  calls: (value, on) =>
-    value === undefined
-      ? undefined
-      : {
-          kinds: nodeMap(value.kinds, on),
-          numbers: nodeMap(value.numbers, on),
-          checks: nodeMap(value.checks, on),
-        },
+  chosenChecks: (value, on) => (value === undefined ? value : nodeMap(value, on)),
   constantWrites: (value, on) => (value === undefined ? value : nodeMap(value, on)),
   requireExisting: nodeSet,
   indexChecks: nodeSet,

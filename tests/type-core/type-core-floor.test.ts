@@ -187,6 +187,7 @@ const CLASSES: readonly RuleClass[] = [
     form: (k, v) => `askChoice ${k}, ${v}`,
     endpoints: SCALAR,
     data: "cell",
+    option: true,
   },
   {
     carrier: "choice",

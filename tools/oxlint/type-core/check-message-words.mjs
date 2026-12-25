@@ -32,7 +32,6 @@ const OUTSIDE = ["src/type-inference/core/messages/", "src/runtime/", "src/compi
 const CORE = "src/type-inference/core/";
 const PLAN = `${CORE}check-result/runtime-plan.ts`;
 const PLACES = `${CORE}check-result/function-places.ts`;
-const JOIN = `${CORE}check-result/invocation-checks.ts`;
 const ROUTE = `${CORE}backend.ts`;
 const RESULT = `${CORE}result.ts`;
 const COPIES = `${CORE}check-result/changed-copies.ts`;
@@ -89,8 +88,6 @@ const LISTED = [
   [COPIES, "copiesOf", "found === NULL_ONLY", "3d"],
   [COPIES, "copiesOf", "found === NULL_ONLY", "3d"],
   [COPIES, "copiesOf", "found === UNPROVED", "3d"],
-  // two attempts at one call, compared with their words
-  [JOIN, "note", "keys.set(key, [from, to])", "5b"],
   // a finished message, found again or ordered by its text
   [`${CORE}check-result/check-result.ts`, "bySite", "a.message < b.message", "6"],
   [`${CORE}check-result/check-result.ts`, "bySite", "a.message > b.message", "6"],
@@ -99,8 +96,7 @@ const LISTED = [
   [ROUTE, "diagnostics", "left.set(mark, n - 1)", "6"],
   [ROUTE, "heard", "marked.push(publishedKey(file, published))", "6"],
   [ROUTE, "heard", "actionable.add(publishedKey(file, published))", "6"],
-  // the parser's and the name pass's report of one name; the type check's and the presentation check's of one value
-  ["src/compiler.ts", "checkProject", "reported.has(diagnosticKey(diagnostic))", "6"],
+  // the parser's and the name pass's report of one name
   ["src/compiler.ts", "checkProject", "reported.has(diagnosticKey(diagnostic))", "6"],
   [
     "src/compiler.ts",
@@ -108,7 +104,6 @@ const LISTED = [
     "files[index]!.result.semanticDiagnostics.map(diagnosticKey)",
     "6",
   ],
-  ["src/compiler.ts", "checkProject", "diagnostics.map(diagnosticKey)", "6"],
   // no message: words that `uses.ts` tells the graph's uses apart by, which only lack a type
   [USES, "uses", 'what === "index"', "3c"],
   [USES, "uses", 'what === "index"', "3c"],

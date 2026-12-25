@@ -9,8 +9,12 @@ import test from "node:test";
 import type { InstructionPlan } from "../../../src/plan/model.js";
 import { validateInstructionPlan } from "../../../src/plan/validation.js";
 import { compileSource } from "../../../src/compiler.js";
+import { parse } from "../../../src/parser.js";
 import type { InterpreterEvent } from "../../../src/runtime/events.js";
+import { mayReserve } from "../../../src/type-inference/core/admission/literals/reserve.js";
 import { WorkLedger } from "../../../src/type-inference/core/budget.js";
+import { checkingP } from "../../../src/type-inference/core/program.js";
+import { SliceIndex } from "../../../src/type-inference/core/check-result/slice-index.js";
 import { ORDERED_METHODS } from "../../../src/type-inference/core/check-result/literal-cell-checks.js";
 import { ORDERED } from "../../../src/type-inference/core/check-result/literal-cell-forms.js";
 import type { SerializableRuntimeValue } from "../../../src/values/value-shapes.js";
@@ -418,7 +422,10 @@ async function played(
 /** The route's plan of a row, alike in the four modes, or the sentence it refuses the row by. */
 function routed(source: string): { readonly plan: InstructionPlan } | { readonly refused: string } {
   const files = [{ path: "main.tease", source }];
-  const each = MODES.map((mode) => inMode(mode, () => publishedRoute(files, GLOBALS)));
+  const publish = () => publishedRoute(files, GLOBALS);
+  const each = MODES.map((mode, at) =>
+    inMode(mode, () => (at === 0 ? checkedP(source, publish) : publish())),
+  );
   assert.ok(
     each.every((one) => one.text === each[0]!.text),
     `${source}: the four modes publish apart`,
@@ -488,8 +495,12 @@ test("a read of a written place owes no cell's check; a literal an author's writ
   await judged(PROVED_ROWS);
 });
 
-/** A list an element read takes, at once or through an untyped `let`, checks its outside value once, where it is built. */
-const READ_AT_ONCE_ROWS: readonly Row[] = [
+/**
+ * #4551 (V30 §12): a list an element read takes, at once or through an untyped `let`, holding an outside value beside
+ * written numbers alone, checks the outside value once where the list is built, by the kind its peers give. A literal
+ * with any other peer (ruling 140490, #7496), an identity call's (#3856) among them, keeps the base's answer.
+ */
+const RESERVED_ROWS: readonly Row[] = [
   row(
     "a selected list beside a written fraction",
     "let y = [hostValue, 2.5][0] | say y, instant",
@@ -522,16 +533,27 @@ const READ_AT_ONCE_ROWS: readonly Row[] = [
   ),
 ];
 
-test("a list an element read takes checks its outside value once where it is built, by its peers' kind", async () => {
-  await judged(READ_AT_ONCE_ROWS);
+test("#4551: a list an element read takes checks its outside value once where it is built, by its peers' kind", async () => {
+  await judged(RESERVED_ROWS);
 });
+
+/** `publish`'s result, where guard P leaves out no literal the checker would reserve (design report 137938). */
+function checkedP<T>(source: string, publish: () => T): T {
+  const { result, leftOut } = checkingP(publish);
+  assert.deepEqual(
+    leftOut.filter((stores) => stores > 0),
+    [],
+    `${source}: guard P leaves out a literal the checker reserves`,
+  );
+  return result;
+}
 
 /** The TSV041 warnings of a source written as lines joined by " | ". */
 function cellWarnings(lines: string) {
   const source = `${lines.split(" | ").join("\n")}\nexit\n`;
-  return publishedRoute([{ path: "main.tease", source }], GLOBALS).diagnostics.filter(
-    (d) => d.code === "TSV041",
-  );
+  return checkedP(source, () =>
+    publishedRoute([{ path: "main.tease", source }], GLOBALS),
+  ).diagnostics.filter((d) => d.code === "TSV041");
 }
 
 test("#4551: a reserved cell's warning names the value, its list's kind and the outside source, with a fix that keeps it checked; any other cell's keeps the general sentence", () => {
@@ -588,6 +610,17 @@ test("#4551: a literal an identity call stands in keeps the base's answer: the l
     },
     // (as `main` gives it: the list's store check, the cell's warning and the warning where `k` indexes)
     { diagnostics: ["warning TSV041@1", "warning TSV043@3"], stores: ["31:60 list<integer>"] },
+  );
+});
+
+test("#4551: a source without a host value's read, or without a list an element read takes at once or an untyped `let` starts with, is not scanned for reserved cells", () => {
+  const scanned = (lines: string): boolean => {
+    const { program } = parse(`${lines.split(" | ").join("\n")}\nexit\n`);
+    return mayReserve(new SliceIndex([program]), new Set(GLOBALS));
+  };
+  assert.deepEqual(
+    ["let y = [1, 2][0] | say y, instant", "say [1, hostValue], instant"].map(scanned),
+    [false, false],
   );
 });
 
@@ -866,9 +899,9 @@ const slots = (a: SerializableRuntimeValue, b: SerializableRuntimeValue): Global
 });
 
 /**
- * A literal `let` other code writes (#6363, V30 §12): what it and its writes may bring decides its type, a fraction or a
- * `null` that `pool`'s written type lets in widening it, and each occurrence of outside data a write brings, alone or in
- * a record copy, stops on a misfit where its path is decided; a written declaration keeps its own check.
+ * A literal `let` other code writes (#6363, V30 §12): its writes' literals and written numbers decide its type, and each
+ * occurrence of outside data a write brings, alone or in a record copy, stops on a misfit where its path is decided; a
+ * write or value outside that set, a source read elsewhere, or a written declaration, keeps the base's answer.
  */
 const PLACE_ROWS: readonly Row[] = [
   row(
@@ -890,8 +923,7 @@ const PLACE_ROWS: readonly Row[] = [
       `${NPOOL} | let out = ${start} | ${SAVED}${store} | say "stored", instant`,
       [
         [slot(2.5), ["stored"]],
-        [slot(null), ["stored"]],
-        [slot("x"), [READ]],
+        [slot(null), [READ]],
       ],
     ),
   ),
@@ -901,7 +933,7 @@ const PLACE_ROWS: readonly Row[] = [
       `${NPOOL} | let out = [${beside}, pool["slot"]] | out.reverse() | ${SAVED}say "stored", instant`,
       [
         [slot(3), ["stored"]],
-        [slot(2.5), ["stored"]],
+        [slot(2.5), [READ]],
         [slot("x"), [READ]],
       ],
     ),
@@ -925,9 +957,8 @@ const PLACE_ROWS: readonly Row[] = [
     `${NPOOL} | let out = {xs: [7, pool["a"]], ys: [8, pool["b"]]} | ${SAVED}out.xs = [1.5] | say "stored", instant`,
     [
       [slots(2.5, 3), ["stored"]],
-      [slots(null, 2.5), ["stored"]],
-      [slots("x", 3), ['TSR058@pool["a"]']],
-      [slots(3, "x"), ['TSR058@pool["b"]']],
+      [slots(null, 3), ['TSR058@pool["a"]']],
+      [slots(3, 2.5), ['TSR058@pool["b"]']],
     ],
   ),
   row(
@@ -943,25 +974,21 @@ const PLACE_ROWS: readonly Row[] = [
     `${NPOOL} | let out = [7] | out.add(pool["slot"]) | ${SAVED}say "stored", instant`,
     [
       [slot(3), ["stored"]],
-      [slot(2.5), ["stored"]],
-      [slot("x"), [READ]],
+      [slot(2.5), [READ]],
     ],
   ),
   row(
     "a removal and a reorder bring no value",
     `${NPOOL} | let out = [7, pool["slot"], 8] | ${SAVED}out.removeAt(0) | out.reverse() | say "stored", instant`,
-    [
-      [slot(2.5), ["stored"]],
-      [slot("x"), [READ]],
-    ],
+    [[slot(2.5), [READ]]],
   ),
   row(
     "each occurrence of outside data is checked",
     `${NPOOL} | let out = [7, pool["a"]] | out.add(pool["b"]) | ${SAVED}say "stored", instant`,
     [
       [slots(3, 4), ["stored"]],
-      [slots("x", 4), ['TSR058@pool["a"]']],
-      [slots(3, "x"), ['TSR058@pool["b"]']],
+      [slots(2.5, 4), ['TSR058@pool["a"]']],
+      [slots(3, 2.5), ['TSR058@pool["b"]']],
     ],
   ),
   row(
@@ -982,8 +1009,7 @@ const PLACE_ROWS: readonly Row[] = [
     `${NPOOL} | let out = [7, pool["slot"]] | ${SAVED}out.add(hostValue) | say "stored", instant`,
     [
       [{ ...slot(3), hostValue: 4 }, ["stored"]],
-      [{ ...slot(2.5), hostValue: 4 }, ["stored"]],
-      [{ ...slot("x"), hostValue: 4 }, [READ]],
+      [{ ...slot(2.5), hostValue: 4 }, [READ]],
     ],
   ),
   row(

@@ -35,7 +35,7 @@ const written = (now: HoldsNow | MayHold | undefined): string =>
       ? now.answer
       : [
           ...now.kinds,
-          ...(["outside", "unsettled", "unmet"] as const).filter((mark) => now[mark]),
+          ...(["outside", "unsettled", "unasked", "unmet"] as const).filter((mark) => now[mark]),
         ].join("|");
 
 /** The script with a statement that has nothing to do with it before each that starts at the beginning of a line. */
@@ -52,7 +52,7 @@ const watchRow = ({ script, files = {} }: MomentRow): Watched =>
   );
 
 /** What of a row the table answers otherwise, and what its run shows the table to have wrong. */
-function amiss({ got, has = {}, ever = {}, noPlan }: MomentRow, seen: Watched): string[] {
+function amiss({ got, ever = {}, noPlan }: MomentRow, seen: Watched): string[] {
   const { moments, program, came, wrong, ended, refused } = seen;
   const found: string[] = [...wrong];
   for (const [name, expected] of Object.entries(got)) {
@@ -64,12 +64,6 @@ function amiss({ got, has = {}, ever = {}, noPlan }: MomentRow, seen: Watched): 
     const silent = admitted.includes("not known") || expected.endsWith("unmet");
     if (ended !== null && !silent && !came.has(value!))
       found.push(`${name}: no value came before the run was ${ended}`);
-  }
-  for (const [name, expected] of Object.entries(has)) {
-    const value = program === null ? undefined : givenTo(program, name);
-    const now = value === undefined ? undefined : moments?.now(value);
-    const answer = now?.answer === "known" ? [...now.has].sort().join(" ") : "not known";
-    if (answer !== expected) found.push(`${name} has: ${answer}, not ${expected}`);
   }
   for (const [name, expected] of Object.entries(ever)) {
     const place = program === null ? undefined : placeNamed(program, name);
@@ -95,7 +89,7 @@ test("the table answers each deciding script as V30 does and as it runs, also be
   }
   assert.deepEqual(found, []);
   // At how many places the runs of the rows themselves compare a value: a watcher that comes to see less fails here.
-  assert.deepEqual(handed, { compared: 1089, notKnown: 175, notReached: 51, noCheck: 59 });
+  assert.deepEqual(handed, { compared: 1130, notKnown: 175, notReached: 52, noCheck: 64 });
 });
 
 /** What the host's variables hold in the flow corpus. */
@@ -184,7 +178,7 @@ exit`;
       held: "null",
       nested: "list",
       deeper: "not known",
-      grown: "list",
+      grown: "not known",
       empty: "nothing",
       noList: "not known",
       ofNull: "not known",

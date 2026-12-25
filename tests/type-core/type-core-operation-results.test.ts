@@ -45,7 +45,7 @@ test("a new collection's elements are numbers where its operand's written type s
     ],
     [
       "let xs: number[] = hostValue\nif xs is integer[] {\n  let ys = xs + [1]\n  let n: integer = ys[0]\n}",
-      "warning TSV041@1, check@1",
+      "warning TSV041@1, warning TSV041@1, check@1",
     ],
   ]);
 });
@@ -74,12 +74,12 @@ test("an `addAll` of a list that may be null is an error, and only a warning whe
   const words = 'let words = ["x"]\nlet more: string[]? = ["y"]\nif chance(50) { more = null }\n';
   gives([
     [`${words}words.addAll(more)`, "error TSV043@4, no plan"],
-    [`${words}if more != null { words.addAll(more) }`, ""],
-    // (an outside list beside the null hides no error; `g` holds text, which its own store checks)
+    [`${words}if more != null { words.addAll(more) }`, "check@4"],
+    // (an outside list beside the null hides no error)
     [
       'let words = ["x"]\nlet g = ["a"]\ng = hostValue\nif chance(50) { g = null }\nwords.addAll(g)',
-      "warning TSV041@3, error TSV043@5, no plan",
+      "warning TSV041@3, warning TSV041@5, error TSV043@5, no plan",
     ],
-    [`${words}if false { words.addAll(more) }`, "warning TSV065@4"],
+    [`${words}if false { words.addAll(more) }`, "warning TSV065@4, check@4"],
   ]);
 });

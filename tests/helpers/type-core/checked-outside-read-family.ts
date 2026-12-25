@@ -233,14 +233,14 @@ function familyCase(axes: FamilyAxes): FamilyCase {
     const stores = axes.position !== "under a condition" || flag;
     const at = axes.position === "on both arms" && !flag ? ingressLines[1]! : ingressLines[0]!;
     const value: Held = stores ? replacement : text ? "seed" : 9;
-    // the store's check: the place's kind, `number` once widened, and `null`, which a place without a written type takes
-    // from outside (V30 §12); a missing member is the read's
+    // the store's check: the place's kind, `number` once widened, `null` where optional; a missing member is the read's
     const fits =
       value === "missing" ||
-      value === null ||
-      (text
-        ? typeof value === "string"
-        : typeof value === "number" && (widened || Number.isInteger(value)));
+      (value === null
+        ? nullable
+        : text
+          ? typeof value === "string"
+          : typeof value === "number" && (widened || Number.isInteger(value)));
     if (!fits) return { label, globals, end: { failedAt: at } };
     if (value === "missing") return { label, globals, end: { failedAt: readLine } };
     const said: string[] = [];
@@ -403,7 +403,7 @@ function pathCase(axes: PathAxes): PathCase {
   const inputs = values.map(({ label, replacement }): FamilyInput => {
     const globals = { replacement };
     const fail = (line: number): FamilyInput => ({ label, globals, end: { failedAt: line } });
-    const fits = isKind(replacement) || replacement === null;
+    const fits = isKind(replacement) || (replacement === null && nullable);
     // the stores: a decided place checks each outside store (a `no kind` place's first one, its initializer, first)
     if (decided && axes.early !== "plain stores" && !fits)
       return fail(axes.early === "no kind" ? 1 : storeLine);

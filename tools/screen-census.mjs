@@ -369,8 +369,7 @@ const isIndex = (value) => Number.isSafeInteger(value) && value >= 0;
 const isText = (value) => typeof value === "string";
 const isTexts = (value) => Array.isArray(value) && value.every(isText);
 const isGate = (value) =>
-  isText(value) &&
-  / \((capture|answers|publication|outside data|copy cycles|literal cells|stores)\)$/.test(value);
+  isText(value) && / \((capture|answers|publication|outside data|literal cells)\)$/.test(value);
 const isReason = (value) => Array.isArray(value) && value.length === 2 && value.every(isText);
 const isHolder = (value) =>
   shaped(value, {

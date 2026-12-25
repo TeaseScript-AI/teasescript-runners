@@ -200,11 +200,20 @@ test("a written parameter's read in its body is answered by its written type as 
   }
 });
 
-test("a diagnostic the route takes from a function's transfers is V30's over all calls, as one on a spelled part is", () => {
+test("a diagnostic the route takes from a function's transfers is V30's over all calls, or declines where that answer cannot stand in; on a spelled part it is published", () => {
   const check = (row: DerivedRow) => {
     for (const mode of MODES)
       inMode(mode, () => {
         const at = `${row.form} / ${row.use} (${JSON.stringify(mode)})`;
+        const { declined } = row;
+        if (declined !== null) {
+          assert.throws(
+            () => candidate(row.source),
+            (error: unknown) => error instanceof CandidateOutsideSlice && error.what === declined,
+            at,
+          );
+          return;
+        }
         const route = candidate(row.source);
         assert.deepEqual(
           route.diagnostics.map((d) => `${d.code}:${d.severity}`).sort(),

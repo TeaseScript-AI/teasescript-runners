@@ -33,7 +33,6 @@ import { internalStep } from "../projection-steps.js";
 import type { StaticDiagnostic, StaticErrorRule, StorageEarlier } from "../result.js";
 import { staticTypeOfPlan } from "../storage/plan-types.js";
 import { provesAtLeastAsStrict } from "./kept-checks.js";
-import { storeVerdicts } from "./store-verdicts.js";
 import { OPEN_BY_STOP, OutsideContract, type SliceIndex, nodeOf } from "./slice-index.js";
 import { type Contracts, stoppedItem, writtenTermType } from "./store-contracts.js";
 
@@ -257,16 +256,13 @@ export function storageKeyDiagnostics(
       if (reader.conflict !== null) conflicts.push([load, reader, reader.conflict]);
     }
     const readers = [...byText.values()].map((reader) => reader.type);
-    for (const [load, reader, conflict] of conflicts) {
-      // (where the calls bring the default, each that disagrees was told)
-      if (!answers.program().regional && storeVerdicts(answers, index).keysTold.has(siteKey(load.site))) continue;
+    for (const [load, reader, conflict] of conflicts)
       report(loadOf(load), {
         rule: "storage-agreement",
         loaded: reader.plan,
         suggest: acceptsEach(union([conflict.type, reader.type]), readers),
         ...earlier(key, load.site, conflict.first, conflict.plan),
       });
-    }
     // (the narrowest accepted reader: a value that fits it fits every load of the key)
     if (accepted.length > 0) {
       types.push({ key, type: accepted[0]!.plan });
@@ -499,13 +495,24 @@ function acceptsEach(suggested: StaticType, readers: readonly StaticType[]): boo
  * written type among its literal parts holds a collection whose written element levels do (`writtenKind`); a read's own
  * level is its narrowed value's, and an untyped variable is read by its value only. A plain literal is not asked.
  */
-export function sessionDefaults(answers: Answers, index: SliceIndex): StaticDiagnostic[] {
+export function sessionDefaults(
+  answers: Answers,
+  index: SliceIndex,
+  /** `checkedResult`'s: a default the slice does not follow has no error of its own, where it is refused otherwise. */
+  outside = false,
+): StaticDiagnostic[] {
   const found: StaticDiagnostic[] = [];
   for (const load of index.loads) {
     if (load.defaultValue === null || plainLiteral(load.defaultValue)) continue;
-    const kind =
-      writtenKind(answers, index, load, load.defaultValue) ??
-      sessionKind(answers, index, load, load.defaultValue);
+    let kind: ValueKind | null;
+    try {
+      kind =
+        writtenKind(answers, index, load, load.defaultValue) ??
+        sessionKind(answers, index, load, load.defaultValue);
+    } catch (error) {
+      if (!outside || !(error instanceof OutsideContract)) throw error;
+      continue;
+    }
     if (kind === null) continue;
     const rule: StaticErrorRule = { rule: "storage-session-default", kind };
     const at = load.defaultValue;

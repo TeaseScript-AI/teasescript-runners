@@ -259,35 +259,6 @@ test("a chain of 512 otherwise and a load default of 512 projections are walked 
   ]);
 });
 
-test("deep stores retain their part check and take fractions and nulls along the full path", async () => {
-  const url = (path: string): string => JSON.stringify(new URL(path, import.meta.url).href);
-  const script = `
-    import {coreRequest} from ${url("../helpers/type-core-analysis.js")};
-    import {CoreProgram} from ${url("../../src/type-inference/core/program.js")};
-    import {DefinitionIndex} from ${url("../../src/type-inference/core/definitions.js")};
-    import {momentsOf} from ${url("../../src/type-inference/core/moments/moments.js")};
-    import {kindBits} from ${url("../../src/type-inference/core/narrowing/kind-bits.js")};
-    import {propertyStep} from ${url("../../src/type-inference/core/projection-steps.js")};
-    const program = new CoreProgram(coreRequest([{path: "main.tease", source: "let n = 1\\nexit"}]));
-    program.index();
-    const {takes, found} = momentsOf(program, new DefinitionIndex(program));
-    const {levels} = takes;
-    const path = Array(1024).fill(propertyStep("a"));
-    const value = found.values.of(kindBits("integer"));
-    const {level} = takes.ofStores([{path, site: {file: 0, start: 0, end: 1}, value}]);
-    const [part] = levels.partsOf(level);
-    const pulled = levels.pull(level, levels.maybeAny(level));
-    const leaf = takes.downTo(pulled, path);
-    const plain = takes.downTo(levels.skeleton(pulled), path);
-    console.log(JSON.stringify([part.path.length, part.type.kind, leaf.taken.kind, leaf.nullable, plain.nullable]));
-  `;
-  const child = await nodeChild(["--stack-size=128", "--input-type=module", "--eval", script], {
-    maxBuffer: 64 * 1024,
-  });
-  assert.equal(child.status, 0, child.stderr);
-  assert.deepEqual(JSON.parse(child.stdout), [1_024, "integer", "number", true, false]);
-});
-
 /** `count` property names whose touch-treap priorities (`priorityOf` in `core/touch.ts`) rise with their order. */
 function chainNames(count: number): string[] {
   const priority = (name: string): number => {
@@ -514,6 +485,6 @@ test("deep written unions, type plans and stored literals are walked within the 
     "copy of a deep list compile-error",
     "copy of a deep union warning-runtime-check",
     "choice of a deep list compile-error",
-    "choice of a deep record compile-error",
+    "choice of a deep record warning-runtime-check",
   ]);
 });

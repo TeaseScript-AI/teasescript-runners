@@ -1,8 +1,7 @@
 // A store of a value a null test leaves only `null` (V30 §13) into an unwritten place decided as a kind makes the
 // place optional (V30 §12, ADR 0021 rules 1.2 and 1.3) on the candidate route (#4917). After an assignment under the
-// test, the store copies the assigned member, so a later value of another type stops (#4951); a later null from outside
-// passes (owner decision, 180579 on #7927). Past the all-proved shortcut, an `unknown` (#5071) and an integer into a
-// `number` place (#5060) keep main's answer.
+// test, the store copies the assigned member, so a later null stops (#4951); past the all-proved shortcut, an
+// `unknown` (#5071) and an integer into a `number` place (#5060) keep main's answer.
 
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -150,17 +149,12 @@ const ASSIGNED: Assigned[] = [
             [4, "TSR058 «other»"],
           ] as const)
         : []),
-      [null, "said null"],
+      [null, "TSR058 «other»"],
     ]),
   ),
   ...Object.entries(PLACES)
     .slice(1)
-    .map(([place, at]) =>
-      assigned("==", FORMS["=="], place, at, [
-        [null, "said null"],
-        [4, "TSR058 «other»"],
-      ]),
-    ),
+    .map(([place, at]) => assigned("==", FORMS["=="], place, at, [[null, "TSR058 «other»"]])),
 ];
 
 /** A number place (ADR 0021 rules 1.2, 2.1 and 5.2), and the reads that keep `null` or a type test of `v`'s own. */
@@ -205,7 +199,7 @@ const NUMBERS: readonly Assigned[] = [
     "let v = null\nlet c = 1\nif v == null {\nv = 1\nc = v\n}\nc = other\nsay c\nexit\n",
     [
       [7.25, "TSR058 «other»"],
-      [null, "said null"],
+      [null, "TSR058 «other»"],
     ],
   ],
   [

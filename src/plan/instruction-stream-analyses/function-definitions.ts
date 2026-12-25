@@ -40,7 +40,6 @@ export function collectFunctionIds(value: unknown): ReadonlySet<number> {
 
 const FUNCTION_FIELDS = [
   "id",
-  "callKinds",
   "handler",
   "global",
   "selfHandle",
@@ -128,8 +127,6 @@ export function validateFunctionDefinitions(
     }
     rejectUnknownFields(definition, FUNCTION_FIELDS, path, errors);
     requirePositiveInteger(definition.id, `${path}.id`, errors);
-    if ("callKinds" in definition)
-      requirePositiveInteger(definition.callKinds, `${path}.callKinds`, errors);
     requireString(definition.name, `${path}.name`, errors);
     if (
       definition.handler !== null &&
@@ -269,18 +266,6 @@ export function validateFunctionDefinitions(
   const claimBlock = (functionId: number, instructionIndex: number): void => {
     if (!creators.has(functionId)) {
       const owner = index?.owners[instructionIndex];
-      const count =
-        owner?.kind === "function"
-          ? index?.functionsById.get(owner.functionId)?.definition.callKinds
-          : undefined;
-      if (index?.functionsById.get(functionId)?.definition.callKinds !== count)
-        errors.push(
-          planError(
-            "TSC002",
-            "A block must inherit its creator's call kinds.",
-            `$.instructions[${instructionIndex}]`,
-          ),
-        );
       creators.set(functionId, {
         at: instructionIndex,
         within: owner?.kind === "function" ? owner.functionId : null,
@@ -401,24 +386,6 @@ export function validateFunctionDefinitions(
     }
     if (instruction.kind === "callFunction" && typeof instruction.functionId === "number") {
       const target = index?.functionsById.get(instruction.functionId)?.definition;
-      const edge = instruction.callNumber;
-      const count = target?.callKinds;
-      const fits = (value: unknown) =>
-        nonNegativeSafeInteger(value) && typeof count === "number" && value < count;
-      const valid =
-        count === undefined
-          ? !("callNumber" in instruction)
-          : Array.isArray(edge)
-            ? edge.length === owner?.definition.callKinds && edge.every(fits)
-            : fits(edge);
-      if (!valid)
-        errors.push(
-          planError(
-            "TSC002",
-            "Invalid call mapping.",
-            `$.instructions[${instructionIndex}].callNumber`,
-          ),
-        );
       if (
         target !== undefined &&
         Array.isArray(target.parameters) &&

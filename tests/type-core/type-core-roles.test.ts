@@ -11,6 +11,7 @@ import { compactAnalysis, coreRequest } from "../helpers/type-core-analysis.js";
 import { syntaxOf } from "../helpers/type-core/derived/type-core-derived.js";
 import { derive } from "../helpers/type-core/derived/type-core-derived-checks.js";
 import { cellSites, cellStopAsDerived } from "../helpers/type-core/derived/cell-stops.js";
+import { reservedAsWritten } from "../helpers/type-core/derived/reserved-written.js";
 import {
   evaluate,
   type PredictedRun,
@@ -48,23 +49,24 @@ function codeOnly(shape: { readonly name: string }, run: PredictedRun): Predicte
 }
 
 /**
- * r4-509: a host `null` in an `otherwise` operand's literal, beside the integer that decides its cell, is a misfit the
- * cell's own check stops as the literal is built (V30 §12: only a `null` element makes a cell optional), where the
- * derived runs, which check the store whole, let the `otherwise` replace it: such a shape's run the derivation completes
- * is expected to stop with TSR058 at that `hostValue` (or `parcel`, its copy), nothing said.
+ * r4-509: a misfit beside the value that decides its literal cell stops with TSR058 at its own place as the literal is
+ * built (V30 §12), nothing said, where the derived runs take it further: a host `null` before an `otherwise`, which
+ * would replace it, and a host value that is no text in a button's `text:`, which the ask would show or refuse.
  */
-function nullAtCell(
+function stopAtCell(
   shape: { readonly name: string; readonly source: string },
   inputs: Readonly<Record<string, unknown>>,
   derived: PredictedRun,
 ): PredictedRun {
-  if (
-    !shape.name.startsWith("otherwise/operand/literal operand/") ||
-    inputs["hostValue"] !== null ||
-    derived.status !== "halted"
-  )
-    return derived;
-  const operand = /\[[^[\]]*, (hostValue|parcel)\]\[1\] otherwise /.exec(shape.source);
+  const value = inputs["hostValue"];
+  const stops =
+    (shape.name.startsWith("otherwise/operand/literal operand/") &&
+      value === null &&
+      derived.status === "halted") ||
+    (/^choice\/option (element )?text\/literal operand\//.test(shape.name) &&
+      typeof value !== "string");
+  if (!stops) return derived;
+  const operand = /\[[^[\]]*, (hostValue|parcel)\]\[1\]/.exec(shape.source);
   assert.ok(operand !== null, `${shape.name}: its literal operand`);
   const start = operand.index + operand[0].lastIndexOf(operand[1]!);
   return {
@@ -73,6 +75,22 @@ function nullAtCell(
     failure: `TSR058@${start}:${start + operand[1]!.length}`,
     said: [],
   };
+}
+
+/**
+ * #4551 (ruling 138457): a cell reserved beside the shape's known whole number is checked as an integer as its literal
+ * is built, before any other effect of the shape, so a host value that is no whole number stops there with TSR058,
+ * nothing said, where the twin's derived run goes on.
+ */
+function misfitAtCell(
+  cells: readonly string[],
+  inputs: Readonly<Record<string, unknown>>,
+  derived: PredictedRun,
+): PredictedRun {
+  const value = inputs["hostValue"];
+  if (cells.length === 0 || (typeof value === "number" && Number.isInteger(value))) return derived;
+  assert.equal(cells.length, 1, "one reserved cell");
+  return { ...derived, status: "failed", failure: `TSR058@${cells[0]!}`, said: [] };
 }
 
 test("every carrier role's placements owe the rule function's complete C1, C9 and C10 records, in both orders", (t) => {
@@ -114,8 +132,13 @@ test("every carrier role's placements owe the rule function's complete C1, C9 an
     routed += 1;
     try {
       assert.ok(plan !== null, shape.name);
-      const syntax = syntaxOf(shape.source);
-      const { stores, content } = derive(syntax, record);
+      // (#4551, ruling 138457: a reserved cell's plan and runs as its written twin's, a misfit stopping at the cell)
+      const twin = reservedAsWritten(request);
+      const syntax = syntaxOf(twin === null ? shape.source : twin.written.files[0]!.source);
+      const { stores, content } = derive(
+        syntax,
+        twin === null ? record : recordsOf(twin.written).record,
+      );
       assert.deepEqual(
         plannedContent(plan, shape.source),
         derivedContent(content, shape.source),
@@ -132,7 +155,13 @@ test("every carrier role's placements owe the rule function's complete C1, C9 an
         const ran = runGlobals(plan, inputs);
         assert.deepEqual(
           codeOnly(shape, cellStopAsDerived(ran, derived, plan, cells)),
-          codeOnly(shape, nullAtCell(shape, inputs, derived)),
+          codeOnly(
+            shape,
+            // (a reserved cell stops a host `null` too, as it stops any value that is no whole number)
+            twin === null
+              ? stopAtCell(shape, inputs, derived)
+              : misfitAtCell(twin.cells, inputs, derived),
+          ),
           `${shape.name} with ${JSON.stringify(inputs)}`,
         );
       }

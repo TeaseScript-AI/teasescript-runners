@@ -15,13 +15,14 @@ function firstError(files: ProjectSourceFile[]): string {
 
 const NEW_VARIABLE =
   "For a new variable, write 'let' before its name once, with a start value after '=', on a line that runs before every use. Each time that line runs, the variable gets its start value again. Declared with 'global' instead, the variable keeps its value. A variable declared with 'let' inside a block or function is known only there.";
+const TAG_BESIDE = `TST001 Write a tag name in quotes, as in "bedroom". The value of a variable cannot be a tag name here.`;
 const OTHER_VARIABLE =
-  "'room.tease' has a variable 'visits' of its own, which no other file can use. To use that variable here, declare it there with 'global'. A 'global' gets its start value once, when the session starts. A value that 'room.tease' sets each time it runs needs an assignment there, and other files read that value only after the assignment has run.";
+  "'room.tease' has a variable 'visits' of its own, which no other file can use. To use that variable here, declare it there with 'global' and a name that no other variable, parameter, function or speaker in the project uses. A 'global' gets its start value once, when the session starts. A value that 'room.tease' sets each time it runs needs an assignment there, and other files read that value only after the assignment has run.";
 const HALL = { "hall.tease": 'say "hall"\nexit' };
-const TAG_IN_VARIABLE = `TST001 Write the tag name in quotes: "mood". For a tag name in a variable, use the option 'all:', as in 'showImage tagged all: [place]' or 'findImages(all: [place])'. The option 'all:' asks for every tag in the list, and 'any:' for at least one, but an empty list leaves nothing out. A variable that already holds a list of tag names stands there without brackets.`;
+const TAG_IN_VARIABLE = `TST001 Write a tag name in quotes, as in "bedroom". For a tag name in a variable, use the option 'all:', as in 'showImage tagged all: [place]' or 'findImages(all: [place])'. The option 'all:' asks for every tag in the list, and 'any:' for at least one, but an empty list leaves nothing out. A variable that already holds a list of tag names stands there without brackets.`;
 
 function targetVariable(name: string, keyword: "goto" | "call"): string {
-  return `'${name}' is a variable. A script reference in a variable is written in parentheses, as in '${keyword} (next)'. The path of a file as text is written in 'script', as in '${keyword} script(path)'. A label cannot be kept in a variable.`;
+  return `'${name}' is a variable. If it holds the path of a file, write it in 'script', as in '${keyword} script(path)'. If it holds a script reference, write it in parentheses, as in '${keyword} (next)'. A label cannot be kept in a variable.`;
 }
 
 const FOLLOWED: readonly (readonly [
@@ -61,7 +62,7 @@ const FOLLOWED: readonly (readonly [
     project("openDoor()\nexit", {
       "room.tease": 'function openDoor { say "open" }\nopenDoor()\nexit',
     }),
-    "TSV018 Unknown function 'openDoor'. 'room.tease' has a function 'openDoor' of its own, which no other file can call. To call that function here, declare it there as a 'global function', which cannot use the variables and functions that only its own file has.",
+    "TSV018 Unknown function 'openDoor'. 'room.tease' has a function 'openDoor' of its own, which no other file can call. To call that function here, declare it there as a 'global function' with a name that no other variable, parameter, function or speaker in the project uses. It cannot use the variables and functions that only its own file has.",
     project('openDoor()\ncall "room.tease"\nexit', {
       "room.tease": 'global function openDoor { say "open" }\nopenDoor()\nend',
     }),
@@ -134,7 +135,7 @@ const FIRST_ERRORS: readonly (readonly [
     project('say "${visits}"\nlet visits = 1\nexit', {
       "room.tease": 'let visits = 0\nsay "${visits}"\nexit',
     }),
-    "TSV002 Unknown variable 'visits'.",
+    "TSV002 Unknown variable 'visits'. 'visits' is declared on line 2, below this line. Only what stands below its declaration knows it.",
   ],
   [
     "a call of a name that a loop of the file declares, not explained with another file's function",
@@ -153,7 +154,7 @@ const FIRST_ERRORS: readonly (readonly [
   [
     "a read of a function of another file",
     project("say rest\nexit", { "room.tease": 'function rest { say "rest" }\nrest()\nexit' }),
-    "TSV002 Unknown variable 'rest'. 'room.tease' has a function 'rest' of its own, which no other file can call. To call that function here, declare it there as a 'global function', which cannot use the variables and functions that only its own file has.",
+    "TSV002 Unknown variable 'rest'. 'room.tease' has a function 'rest' of its own, which no other file can call. To call that function here, declare it there as a 'global function' with a name that no other variable, parameter, function or speaker in the project uses. It cannot use the variables and functions that only its own file has.",
   ],
   [
     "a built-in function",
@@ -190,7 +191,12 @@ const FIRST_ERRORS: readonly (readonly [
   [
     "a call of a name that is a label and a variable",
     project("let done = false\ncall done\nexit\nlabel done\nexit"),
-    "TSV057 A call only starts a file, at its top, so 'call done' cannot go to a label or function of this file. Write 'goto done' to continue at a label, or 'done()' to run a function.",
+    "TSV057 A call only starts a file, at its top, so 'call done' cannot go to label 'done' of this file. Write 'goto done' to continue at the label, which does not come back. For a part that comes back, use a function.",
+  ],
+  [
+    "a call of a label in a global function, which can neither go there nor call a function of the file",
+    project("global function leave { call rest }\nexit\nlabel rest\nexit"),
+    "TSV057 A global function can run in any file, so it cannot go to label 'rest' of 'main.tease'. A 'goto' to a file starts it at the top and does not come back. For work that comes back, call a global function that returns.",
   ],
   [
     "a bare name as the only tag",
@@ -205,22 +211,22 @@ const FIRST_ERRORS: readonly (readonly [
   [
     "a bare name that 'or' joins to another tag, where a list would match other pictures",
     project('let mood = "bedroom"\nshowImage tagged "outdoor" or mood\nexit'),
-    'TST001 Write the tag name in quotes: "mood".',
+    TAG_BESIDE,
   ],
   [
     "a bare name before another test, which a list would follow",
     project('let mood = "bedroom"\nshowImage tagged mood, "stars" > 3\nexit'),
-    'TST001 Write the tag name in quotes: "mood".',
+    TAG_BESIDE,
   ],
   [
     "a bare name after another test",
     project('let mood = "bedroom"\nshowImage tagged "stars" > 3, mood\nexit'),
-    'TST001 Write the tag name in quotes: "mood".',
+    TAG_BESIDE,
   ],
   [
     "a bare name beside an option of a search",
     project('let mood = "bedroom"\nlet found = findImages(where: mood, none: ["blurry"])\nexit'),
-    'TST001 Write the tag name in quotes: "mood".',
+    TAG_BESIDE,
   ],
 ];
 

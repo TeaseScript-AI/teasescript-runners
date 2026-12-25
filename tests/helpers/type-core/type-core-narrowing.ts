@@ -21,7 +21,6 @@ import {
   stablePath,
   type Narrowing,
 } from "../../../src/type-inference/core/narrowing/narrowings.js";
-import { FieldReads } from "../../../src/type-inference/core/moments/field-reads.js";
 import { CoreProgram, type CoreAnalysisRequest } from "../../../src/type-inference/core/program.js";
 import { ReceivingDomain } from "../../../src/type-inference/core/inherited/receiving-domain.js";
 import { Retained } from "../../../src/type-inference/core/retained/retained.js";
@@ -67,7 +66,6 @@ export function narrowingPass(request: CoreAnalysisRequest): CorePass {
     solver: withWorkRecords(() => new Solver(program.scope)),
     receivingDomain: new ReceivingDomain(),
     writtenDefaults: new WrittenDefaults(program, definitions),
-    speakerFields: new FieldReads(program, definitions),
     // (read only by the consumers, which this pass never runs)
     outsideSliceSyntax: false,
   };

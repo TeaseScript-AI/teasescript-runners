@@ -12,8 +12,14 @@ import {
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { test } from "node:test";
-import { CORE_REST_NOT_RUN, NEVER_RUN, REST_NOT_RUN } from "./check-changed.mjs";
-import { environment, repository, tool } from "./check-changed-test-support.mjs";
+import { CORE_REST_NOT_RUN, NEVER_RUN, REST_NOT_RUN, callsFor } from "./check-changed.mjs";
+import {
+  compiledCommand,
+  environment,
+  longTestList,
+  repository,
+  tool,
+} from "./check-changed-test-support.mjs";
 import { runSync, spawnTool, waitFor } from "./runner-test-support.mjs";
 import {
   CORE_INVENTORY_TESTS,
@@ -204,15 +210,27 @@ test("--quick runs the tool tests that load a changed module of tools/, over oth
   assert.match(quick(), /^FAIL changed tools' tests\n(?: {2}.*\n)*? {2}.*is in dist\/, and CI/mu);
   rmSync(join(directory, "tools/driver.mjs"));
   assert.match(quick(), /^FAIL changed tools' tests\n/mu);
+  // (a module under tests/ that a tool's test loads)
+  git("checkout", "-q", "--", "tools/driver.mjs");
+  write("tests/families/module.mjs", "export const module = 1;\n");
+  write(
+    "tools/reads.test.mjs",
+    'import test from "node:test";\nimport "../tests/families/module.mjs";\ntest("reads", () => {});\n',
+  );
+  git("add", "-A");
+  git("commit", "-q", "-m", "module");
+  git("branch", "-f", "main");
+  assert.match(quick(), /^skipped changed tools' tests \(no test under tools\/ loads/mu);
+  write("tests/families/module.mjs", "export const module = 2;\n");
+  assert.match(quick(), /^ok changed tools' tests /mu);
 });
 
 test("both runs name with its command each suite they leave that the change can fail: the held tests and the type core's (#7711, #7662); a families-runner change runs the runner's tests, which --quick names (#7282)", () => {
-  const suite = "pnpm run --silent build:focused && node tools/test-output-filter.mjs";
   const held =
     "not run held tests the change frees (an entry left in the held lists for one fails; push the commit first, and " +
     "start it on the LXC, not in a job; --matching REGEX answers sooner, for the held files a pattern of the changed forms " +
     'matches): node tools/test-runner/main-listing.mjs compare --commit "$(git rev-parse HEAD)"';
-  const core = `not run the type core's suite: ${suite} dist/tests/type-core dist/tests/type-core-production`;
+  const core = "not run the type core's suite: ";
   for (const [changed, runner, named] of [
     ["src/type-inference/core/answers.ts", false, [held, core]],
     ["src/parser.ts", false, [held]],
@@ -220,6 +238,7 @@ test("both runs name with its command each suite they leave that the change can 
     ["tests/families/copies/cases.mjs", false, []],
   ]) {
     const { directory } = repository({ passing: true, toolTests: true, changed });
+    const command = (...files) => compiledCommand(directory, files);
     const calls = join(directory, "..", `${basename(directory)}-calls`);
     try {
       const files = [
@@ -236,15 +255,21 @@ test("both runs name with its command each suite they leave that the change can 
         const lines = stdout.split("\n").filter((line) => line.startsWith("not run "));
         assert.deepEqual(
           lines.filter((line) => /held|type core's suite/u.test(line)),
-          named,
+          named.map((line) =>
+            line === core
+              ? line + command("dist/tests/type-core", "dist/tests/type-core-production")
+              : line,
+          ),
           `${at}: ${stdout}${stderr}`,
         );
-        assert.equal(lines.at(-1), `not run ${REST_NOT_RUN}: ${suite}`, at);
+        assert.equal(lines.at(-1), `not run ${REST_NOT_RUN}: ${command()}`, at);
         if (quick)
-          assert.ok(
-            lines.some((line) => line.endsWith(`${suite} ${files.join(" ")}`)),
-            stdout,
-          );
+          // (each on its own line: the tool tests are every change's)
+          for (const file of files)
+            assert.ok(
+              lines.some((line) => line.endsWith(command(file))),
+              stdout,
+            );
         else assert.ok(readFileSync(calls, "utf8").includes(JSON.stringify(files)), stdout);
       }
     } finally {
@@ -339,15 +364,29 @@ test("check-changed also runs the checked tree's listed core inventory tests, an
           env: { ...environment, TOOL_TESTS_CALLS: calls },
         });
         assert.equal(quick.status, 0, quick.stdout + quick.stderr);
-        assert.ok(!existsSync(calls), quick.stdout);
-        const files = [...new Set(["dist/tests/runs-tool.test.js", ...inventories, ...readers])];
-        const named = quick.stdout.split("\n").filter((line) => line.startsWith("not run tool"));
+        // (the one it runs from its source, #8704)
+        const kept = "type-core/type-core-kept.test";
+        assert.equal(
+          existsSync(calls) ? readFileSync(calls, "utf8") : null,
+          changed.endsWith(".ts") ? `["tests/${kept}.ts"]\n` : null,
+        );
+        rmSync(calls, { force: true });
+        const files = [...new Set([...inventories, ...readers])].filter(
+          (file) => file !== `dist/tests/${kept}.js`,
+        );
+        const named = quick.stdout
+          .split("\n")
+          .filter((line) => /^not run (?:tool|core) .*files\)/u.test(line));
         const last = quick.stdout.trimEnd().split("\n").at(-1);
         if (changed.endsWith(".ts")) {
           assert.deepEqual(named, [
-            `not run tool tests, core inventory tests and source-reader tests (${files.length} files): ` +
-              `pnpm run --silent build:focused && node tools/test-output-filter.mjs ${files.sort().join(" ")}`,
+            `not run core inventory tests and source-reader tests ${longTestList(directory, "selected", files.sort())}`,
+            `not run tool tests (1 files): ${compiledCommand(directory, ["dist/tests/runs-tool.test.js"])}`,
           ]);
+          assert.match(
+            last,
+            /; STILL NEEDED for this change, not run: core inventory tests and source-reader tests, held tests the change frees, the type core's suite; .*; left by every quick run: test:lint, test:build:typescript, tool tests, /u,
+          );
           assert.match(
             last,
             new RegExp(` ${CORE_REST_NOT_RUN.replace(/[()]/gu, "\\$&")} \\(`, "u"),
@@ -363,10 +402,19 @@ test("check-changed also runs the checked tree's listed core inventory tests, an
         {
           cwd: directory,
           encoding: "utf8",
-          env: { ...environment, TOOL_TESTS_CALLS: calls, IMPORTS_CALLS: calls },
+          // (`SX_JOB`: the commands print as queue jobs on any host)
+          env: { ...environment, TOOL_TESTS_CALLS: calls, IMPORTS_CALLS: calls, SX_JOB: "1" },
         },
       );
       assert.equal(result.status, 0, result.stdout + result.stderr);
+      // (a job starts from where the branch left the base, also where the base has moved on)
+      if (changed.endsWith(".ts"))
+        assert.ok(
+          result.stdout.includes(
+            ` --worktree-onto ${git("merge-base", "main", "feature").stdout.trim()} --merged-with main -- `,
+          ),
+          result.stdout,
+        );
       const last = result.stdout.trimEnd().split("\n").at(-1);
       if (changed.endsWith(".ts")) {
         const lines = readFileSync(calls, "utf8").trimEnd().split("\n");
@@ -423,10 +471,12 @@ test("check-changed also runs the frozen subset and the instrument's test for a 
       });
       assert.equal(quick.status, 0, quick.stdout + quick.stderr);
       assert.deepEqual(
-        quick.stdout.split("\n").filter((line) => line.startsWith("not run tool")),
+        quick.stdout.split("\n").filter((line) => /^not run (?:tool|the frozen)/u.test(line)),
         [
-          `not run tool tests${selects ? " and the frozen subset" : ""} (${files.length} files): ` +
-            `pnpm run --silent build:focused && node tools/test-output-filter.mjs ${files.join(" ")}`,
+          ...(selects
+            ? [`not run the frozen subset (2 files): ${compiledCommand(directory, subset)}`]
+            : []),
+          `not run tool tests (1 files): ${compiledCommand(directory, ["dist/tests/runs-tool.test.js"])}`,
         ],
         changed,
       );
@@ -466,10 +516,35 @@ test("check-changed also runs the frozen subset and the instrument's test for a 
   }
 });
 
-test("--quick runs type-core-kept on its compiled file for a change that selects it where that file is newer than its source, which imports no module of its own, and names it with the other compiled tests otherwise (#5320)", () => {
-  const kept = "dist/tests/type-core/type-core-kept.test.js";
-  const source = "tests/type-core/type-core-kept.test.ts";
-  for (const changed of ["src/type-inference/core/changed.ts", "src/changed.ts"]) {
+test("--quick runs type-core-kept from its source, also where its compiled file is older, for a change that selects it, and its last line names what the change calls for and did not run, the listed pinning suites among them (#5320, #8704)", () => {
+  const kept = "type-core/type-core-kept.test";
+  // (what lets it run unbuilt)
+  const text = readFileSync(new URL(`../tests/${kept}.ts`, import.meta.url), "utf8");
+  const modules = [...text.matchAll(/^(?:import|export|\} from)\b.*"([^"]+)";$/gmu)];
+  assert.ok(modules.length > 0 && modules.every(([, name]) => name.startsWith("node:")), text);
+  // (a check of every change is called for by a path of its own project, or one of no project)
+  for (const [path, called] of [
+    ["src/changed.ts", []],
+    ["tools/check-changed.mjs", ["test:verification"]],
+    ["tools/issues/integration.mjs", ["test:lint", "test:verification"]],
+    ["package.json", ["test:lint", "test:verification"]],
+    [".oxlintrc.json", ["test:lint", "test:verification"]],
+    ["docs/changed.md", []],
+  ])
+    assert.deepEqual(
+      ["test:lint", "test:verification"].filter((check) => callsFor(check, [path])),
+      called,
+      path,
+    );
+  for (const [changed, runs, needed] of [
+    [
+      "src/type-inference/core/changed.ts",
+      true,
+      "1 pinning suite listed, core inventory tests, held tests the change frees, the type core's suite",
+    ],
+    ["src/changed.ts", false, "held tests the change frees"],
+    ["docs/changed.md", false, null],
+  ]) {
     const { directory } = repository({
       passing: true,
       toolTests: true,
@@ -478,75 +553,316 @@ test("--quick runs type-core-kept on its compiled file for a change that selects
     });
     const calls = join(directory, "..", `${basename(directory)}-calls`);
     try {
-      // (an ignored dist/, written before or after the test's source)
+      // (built before its source was written, as in every queue job's checkout)
+      const built = join(directory, `dist/tests/${kept}.js`);
       writeFileSync(join(directory, ".git/info/exclude"), "dist/\n");
-      mkdirSync(join(directory, "dist/tests/type-core"), { recursive: true });
-      writeFileSync(join(directory, kept), "\n");
-      const cases = changed.startsWith("src/type-inference/core/")
-        ? [
-            ["current", true],
-            ["stale", false],
-            ['import { a } from "./a.js";\n', false],
-            ['import "../helpers/helper.js";\n', false],
-            ['await import("./x.js");\n', false],
-            // (round 2's forms: a comment in a dynamic or a side-effect import, a re-export, a computed name)
-            ['await import /* load */ ("./x.js");\n', false],
-            ['import /* shared "node:assert" */ "./x.js";\n', false],
-            ['export { value } from "./x.js";\n', false],
-            ["await import(name);\n", false],
-            // (round 3's: a namespace re-export, and a quote in a regular expression before an import)
-            ['export * as values from "./x.js";\n', false],
-            ['const pattern = /"/; void pattern; await import("./x.js");\n', false],
-            ['const pattern = /"/; void pattern; import "./x.js";\n', false],
-            [
-              'import { a } from "node:fs"; const pattern = /"/; await import("node:path");\n',
-              true,
-            ],
-          ]
-        : [["current", false]];
-      for (const [state, runs] of cases) {
-        // (a source of its own that imports a module of its own: a static, a side-effect or a dynamic import)
-        if (!["current", "stale"].includes(state)) writeFileSync(join(directory, source), state);
-        const now = Date.now() / 1000;
-        utimesSync(join(directory, source), now - 60, now - 60);
-        utimesSync(
-          join(directory, kept),
-          now - (state === "stale" ? 120 : 0),
-          now - (state === "stale" ? 120 : 0),
-        );
-        rmSync(calls, { force: true });
-        // (named, so that the test's source, which a case may rewrite, is no part of the change)
-        const result = runSync(process.execPath, [tool, "--quick", "--base", "main", changed], {
-          cwd: directory,
-          encoding: "utf8",
-          env: { ...environment, TOOL_TESTS_CALLS: calls },
-        });
-        assert.equal(result.status, 0, result.stdout + result.stderr);
-        const named =
-          result.stdout.split("\n").find((line) => line.startsWith("not run tool")) ?? "";
-        if (runs) {
-          assert.deepEqual(readFileSync(calls, "utf8").trimEnd().split("\n"), [
-            JSON.stringify([kept]),
-          ]);
-          assert.match(result.stdout, /^ok type-core-kept /mu);
-          assert.ok(!named.includes(kept), named);
-          continue;
-        }
-        assert.ok(!existsSync(calls), state);
-        const selects = changed.startsWith("src/type-inference/core/");
-        assert.match(
-          result.stdout,
-          selects
-            ? /^skipped type-core-kept \(its compiled file may not be its source's/mu
-            : /^skipped type-core-kept \(no change selects it\)$/mu,
-          state,
-        );
-        assert.equal(named.includes(kept), selects, state);
-      }
+      mkdirSync(dirname(built), { recursive: true });
+      writeFileSync(built, "\n");
+      utimesSync(built, 0, 0);
+      writeFileSync(
+        join(directory, "tools/repository-checks/pin-suites.mjs"),
+        'console.log("pin-suites: 1 core file; 2 pinning suites:\\n  dist/tests/type-core/type-core-kept.test.js  sites\\n  dist/tests/a.test.js  work");\n',
+      );
+      // (named, so that the stand-in just written is no part of the change)
+      const { status, stdout, stderr } = runSync(
+        process.execPath,
+        [tool, "--quick", "--base", "main", changed],
+        { cwd: directory, encoding: "utf8", env: { ...environment, TOOL_TESTS_CALLS: calls } },
+      );
+      assert.equal(status, 0, stdout + stderr);
+      assert.equal(
+        existsSync(calls) && readFileSync(calls, "utf8").includes(`["tests/${kept}.ts"]`),
+        runs,
+        stdout,
+      );
+      assert.match(
+        stdout,
+        runs ? /^ok type-core-kept /mu : /^skipped type-core-kept \(no change selects it\)$/mu,
+      );
+      assert.doesNotMatch(stdout, /^not run .*type-core-kept/mu);
+      const last = stdout.trimEnd().split("\n").at(-1);
+      assert.equal(
+        /; STILL NEEDED for this change, not run: ([^;]*); /u.exec(last)?.[1] ?? null,
+        needed,
+      );
     } finally {
       rmSync(directory, { recursive: true, force: true });
       rmSync(calls, { force: true });
     }
+  }
+});
+
+test("--quick names the tests that mention a diagnostic the change alters, by its code or by words it no longer writes, and none for a comment or a text that only moves (Q-738)", () => {
+  const { directory } = repository({ passing: true, toolTests: true, changed: "src/changed.ts" });
+  const calls = join(directory, "..", `${basename(directory)}-calls`);
+  const git = (...args) => {
+    const { status, stderr } = runSync("git", args, { cwd: directory, encoding: "utf8" });
+    assert.equal(status, 0, stderr);
+  };
+  const write = (path, text) => {
+    mkdirSync(dirname(join(directory, path)), { recursive: true });
+    writeFileSync(join(directory, path), text);
+  };
+  const quick = (...files) => {
+    const { status, stdout, stderr } = runSync(
+      process.execPath,
+      [tool, "--quick", "--base", "main", ...files],
+      { cwd: directory, encoding: "utf8", env: { ...environment, TOOL_TESTS_CALLS: calls } },
+    );
+    assert.equal(status, 0, stdout + stderr);
+    return stdout;
+  };
+  try {
+    git("switch", "-q", "main");
+    write(
+      "src/messages.ts",
+      '// TSV003 is no part of this\nexport const [a, b] = ["TSV001", `${1} may be missing here. ${2}`, "Moves without a change."];\n',
+    );
+    write("tests/semantic/words.test.ts", '// "0 may be missing here. "\n');
+    write("tests/runtime/code.test.ts", "// TSV001\n");
+    write("tests/type-core/code.test.ts", "// TSV001\n");
+    write("tests/runtime/others.test.ts", "// TSV002 TSV003 Moves without a change.\n");
+    git("add", "-A");
+    git("commit", "-q", "-m", "messages");
+    git("switch", "-q", "feature");
+    git("rebase", "-q", "main");
+    write(
+      "src/messages.ts",
+      '// TSV003 is no part of that\nexport const [a, b] = ["TSV001", `${1} may be absent here. ${2}`];\n',
+    );
+    // (in a new file that Git does not have yet)
+    write("src/moved.ts", 'export const c = "Moves without a change.";\n');
+    const files = ["runtime/code", "semantic/words", "type-core/code"];
+    assert.ok(
+      quick().includes(
+        "\nnot run tests that mention a changed diagnostic (3 files: TSV001 and words it no longer writes): " +
+          `${compiledCommand(
+            directory,
+            files.map((file) => `dist/tests/${file}.test.js`),
+          )}\n`,
+      ),
+      quick(),
+    );
+    // (the type core's own are in its suite's line)
+    write("src/type-inference/core/changed.ts", "export const d = 1;\n");
+    const stdout = quick();
+    assert.match(stdout, /^not run tests that mention a changed diagnostic \(2 files: /mu);
+    assert.match(stdout, /; STILL NEEDED for this change, .*tests that mention a changed/u);
+    // (one that the change holds itself is named by the frozen run's line alone)
+    rmSync(join(directory, "src/type-inference/core/changed.ts"));
+    write("tests/type-core/code.test.ts", "// TSV001, changed\n");
+    assert.match(quick(), /^not run tests that mention a changed diagnostic \(2 files: /mu);
+    // (of the files named alone)
+    write("docs/named.md", "Named.\n");
+    assert.doesNotMatch(quick("docs/named.md"), /changed diagnostic/u);
+    git("checkout", "-q", "main", "--", "src/messages.ts");
+    assert.doesNotMatch(quick(), /changed diagnostic/u);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+    rmSync(calls, { force: true });
+  }
+});
+
+test("--quick names the changed tests and those that load a changed test helper, over any number of modules", () => {
+  const { directory } = repository({ passing: true, toolTests: true, changed: "src/changed.ts" });
+  const calls = join(directory, "..", `${basename(directory)}-calls`);
+  const write = (path, text) => {
+    mkdirSync(dirname(join(directory, path)), { recursive: true });
+    writeFileSync(join(directory, path), text);
+  };
+  let last;
+  const named = () => {
+    const { status, stdout, stderr } = runSync(
+      process.execPath,
+      [tool, "--quick", "--base", "main"],
+      { cwd: directory, encoding: "utf8", env: { ...environment, TOOL_TESTS_CALLS: calls } },
+    );
+    assert.equal(status, 0, stdout + stderr);
+    last = stdout;
+    const line = /^not run changed tests and those that load a changed test helper .*$/mu.exec(
+      stdout,
+    );
+    if (line !== null)
+      assert.match(
+        stdout,
+        /; STILL NEEDED for this change, .*those that load a changed test helper/u,
+      );
+    return line?.[0] ?? null;
+  };
+  const files = (...names) =>
+    `not run changed tests and those that load a changed test helper (${names.length} files): ` +
+    compiledCommand(
+      directory,
+      names.map((name) => `dist/tests/${name}.test.js`),
+    );
+  try {
+    write("tests/helpers/text.ts", "export const text = 1;\n");
+    write("tests/helpers/all.ts", 'export * from "./text.js";\n');
+    write("tests/runtime/through.test.ts", 'import { text } from "../helpers/all.js";\n');
+    write("tests/type-core/loads.test.ts", 'import { text } from "../helpers/text.js";\n');
+    write("tests/runtime/other.test.ts", "export const other = 1;\n");
+    write("tests/type-core/same.test.ts", 'import { text } from "../helpers/text.js";\n');
+    write(
+      "tests/runtime/tool.test.ts",
+      'import { text } from "../helpers/text.js";\nexport const run = "tools/check-changed.mjs";\n',
+    );
+    for (const args of [
+      ["add", "-A"],
+      ["commit", "-q", "-m", "tests"],
+      ["branch", "-f", "main"],
+    ])
+      assert.equal(runSync("git", args, { cwd: directory }).status, 0);
+    write("src/changed.ts", "export const changed = 3;\n");
+    assert.equal(named(), null);
+    assert.match(last, /; left by every quick run: .*tool tests/u);
+    write("tests/helpers/text.ts", "export const text = 2;\n");
+    assert.equal(named(), files("runtime/through", "type-core/loads", "type-core/same"));
+    // (a tool test that loads the helper is needed, in the tool tests' line)
+    assert.match(last, /^not run tool tests \(1 files\): .*dist\/tests\/runtime\/tool\.test\.js/mu);
+    assert.match(last, /; STILL NEEDED for this change, not run: [^;]*\btool tests/u);
+    // (a changed type-core test runs frozen in this run; a changed one of another folder nothing else names)
+    write(
+      "tests/type-core/loads.test.ts",
+      'import { text } from "../helpers/text.js"; // changed\n',
+    );
+    write("tests/runtime/other.test.ts", "export const other = 2;\n");
+    assert.equal(named(), files("runtime/other", "runtime/through", "type-core/same"));
+    // (the type core's own are in its suite's line)
+    write("src/type-inference/core/changed.ts", "export const d = 1;\n");
+    assert.equal(named(), files("runtime/other", "runtime/through"));
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+    rmSync(calls, { force: true });
+  }
+});
+
+test("of more than 20 compiled tests --quick names none but their count and a short command, whose parts run each file once and say how many ran (#8814)", () => {
+  const { directory } = repository({ passing: true, toolTests: true, changed: "src/changed.ts" });
+  const calls = join(directory, "..", `${basename(directory)}-calls`);
+  const write = (path, text) => {
+    mkdirSync(dirname(join(directory, path)), { recursive: true });
+    writeFileSync(join(directory, path), text);
+  };
+  const git = (...args) => {
+    const { status, stdout, stderr } = runSync("git", args, { cwd: directory, encoding: "utf8" });
+    assert.equal(status, 0, stderr);
+    return stdout.trim();
+  };
+  const quick = (args, variables = {}) => {
+    rmSync(calls, { force: true });
+    const { status, stdout, stderr } = runSync(
+      process.execPath,
+      [tool, "--quick", ...(args.includes("--base") ? [] : ["--base", "main"]), ...args],
+      {
+        cwd: directory,
+        encoding: "utf8",
+        env: { ...environment, TOOL_TESTS_CALLS: calls, ...variables },
+      },
+    );
+    const ran = existsSync(calls)
+      ? JSON.parse(readFileSync(calls, "utf8").trim().split("\n").at(-1))
+      : [];
+    return { status, stderr, ran, stdout, last: stdout.trimEnd().split("\n").at(-1) };
+  };
+  // (over 1,200 listed seconds: three parts)
+  const costly = Object.entries(costlyTestSeconds)
+    .filter(([file]) => !file.startsWith("type-core") && !file.startsWith("families-runner"))
+    .toSorted(([, a], [, b]) => b - a);
+  const all = [];
+  let seconds = 0;
+  for (const [file, cost] of costly) {
+    if (seconds > 1200 && all.length >= 21) break;
+    all.push(file);
+    seconds += cost;
+  }
+  const parts = Math.ceil(seconds / 600);
+  assert.ok(parts > 1 && all.length > 20);
+  try {
+    write("tests/helpers/text.ts", "export const text = 1;\n");
+    for (const file of all)
+      write(
+        `tests/${file.replace(/js$/u, "ts")}`,
+        `import "${"../".repeat(file.split("/").length - 1) || "./"}helpers/text.js";\n`,
+      );
+    git("add", "-A");
+    git("commit", "-q", "-m", "tests");
+    git("branch", "-f", "main");
+    write("tests/helpers/text.ts", "export const text = 2;\n");
+    const line = /^not run changed tests and those .*$/mu.exec(quick([]).stdout)?.[0] ?? "";
+    const files = all.map((file) => `dist/tests/${file}`).toSorted();
+    assert.equal(
+      line,
+      `not run changed tests and those that load a changed test helper ${longTestList(directory, "loading", files)}`,
+    );
+    const ran = [];
+    for (let part = 1; part <= parts; part += 1) {
+      const one = quick(["--tests", "loading", "--part", `${part}/${parts}`]);
+      assert.equal(one.status, 0, one.stdout + one.stderr);
+      assert.match(
+        one.last,
+        new RegExp(
+          `^check-changed --quick --tests loading, part ${part}/${parts}: ${one.ran.length} of ${one.ran.length} test files ran, ` +
+            `of ${files.length} in all parts: passed \\(`,
+          "u",
+        ),
+      );
+      ran.push(...one.ran);
+    }
+    assert.deepEqual(ran.toSorted(), files);
+    // (whole: a failing test's exit; a file without its count is no pass)
+    const failed = quick(["--tests", "loading"], { FILTER_STATUS: "1" });
+    assert.equal(failed.status, 1);
+    assert.match(
+      failed.last,
+      new RegExp(`: ${files.length} of ${files.length} test files ran: FAILED`, "u"),
+    );
+    const uncounted = quick(["--tests", "loading"], { UNCOUNTED: files[0] });
+    assert.equal(uncounted.status, 1);
+    assert.match(
+      uncounted.last,
+      new RegExp(`: ${files.length - 1} of ${files.length} test files ran: FAILED`, "u"),
+    );
+    // (a name this change leaves nothing of ran nothing, and says so)
+    const none = quick(["--tests", "diagnostic"]);
+    assert.deepEqual([none.status, none.ran], [2, []]);
+    assert.match(
+      none.stderr,
+      /--tests diagnostic: this change leaves none of that name \(.*loading/u,
+    );
+    // (the queue's command merges with the branch the change is based on, given by name or as a commit, #8720)
+    const mergedWith = (base) =>
+      new Set(
+        [
+          ...quick(["--base", base], { SX_JOB: "1" }).stdout.matchAll(/ --merged-with (.+?) -- /gu),
+        ].map(([, branch]) => branch),
+      );
+    const based = git("rev-parse", "HEAD");
+    git("update-ref", "refs/remotes/origin/next", based);
+    assert.deepEqual([...mergedWith("origin/next")], ["next"]);
+    assert.deepEqual([...mergedWith(based)], ["next"]);
+    git("update-ref", "refs/remotes/origin/feature", based);
+    assert.deepEqual([...mergedWith("origin/feature")], ["<its base branch>"]);
+    git("update-ref", "-d", "refs/remotes/origin/feature");
+    git("update-ref", "refs/remotes/origin/other", based);
+    assert.deepEqual([...mergedWith(based)], ["<its base branch>"]);
+    git("update-ref", "refs/remotes/origin/main", based);
+    assert.deepEqual([...mergedWith(based)], ["main"]);
+    // (merged there, the merged base selects this change's tests alone; the base it left, also those of main's)
+    git("commit", "-q", "-am", "helper");
+    git("switch", "-q", "-c", "moved", "main");
+    write("tests/helpers/other.ts", "export const other = 1;\n");
+    write("tests/other.test.ts", 'import "./helpers/other.js";\n');
+    git("add", "-A");
+    git("commit", "-q", "-m", "other");
+    git("merge", "-q", "--no-ff", "--no-edit", "feature");
+    const merged = quick(["--tests", "loading", "--base", "moved^1"]);
+    assert.equal(merged.status, 0, merged.stdout + merged.stderr);
+    assert.deepEqual(merged.ran.toSorted(), files);
+    const old = quick(["--tests", "loading", "--base", based]);
+    assert.deepEqual(old.ran.toSorted(), [...files, "dist/tests/other.test.js"].toSorted());
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+    rmSync(calls, { force: true });
   }
 });
 
@@ -586,8 +902,8 @@ test("--quick runs the type-core test files a change touches once under the froz
     assert.ok(passes.stdout.includes(`\nok ${step} `), passes.stdout);
     assert.ok(
       passes.stdout.includes(
-        `\nnot run ${step} (over 60 s in all, 1 of 3 files): pnpm run --silent build:focused && RETAINED_FREEZE=all ` +
-          `node tools/test-output-filter.mjs dist/tests/${over}\n`,
+        `\nnot run ${step} (over 60 s in all, 1 of 3 files): ` +
+          `${compiledCommand(directory, [`dist/tests/${over}`], "RETAINED_FREEZE=all ")}\n`,
       ),
       passes.stdout,
     );
@@ -765,7 +1081,9 @@ test("a selected test file the type core's list leaves out whole is not run, and
       result.stdout,
       /^left out 1 selected test files whose script the type core refuses \(tests\/helpers\/core-refusals\.ts, tests\/helpers\/player-refusals\.ts, #5692\)$/mu,
     );
-    const named = result.stdout.split("\n").find((line) => line.startsWith("not run tool"));
+    const named = result.stdout
+      .split("\n")
+      .find((line) => line.startsWith("not run source-reader"));
     assert.doesNotMatch(named, /diagnostic-codes/u);
     // (an entry for one test of a file leaves the file in)
     assert.match(named, /dist\/tests\/runtime\/chain\/trace-inventory\.test\.js/u);

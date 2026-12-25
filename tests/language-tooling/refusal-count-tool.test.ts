@@ -33,14 +33,13 @@ const run = (args: readonly string[]) => {
 };
 
 // (forms the screen refuses at this writing: a change that opens one picks another; 257 nested blocks pass the
-// analysis's depth limit, and a 5,000-term sum is deep for a recursive walk; a store through a speaker's name is read
-// with the project's speakers)
+// analysis's depth limit, and a 5,000-term sum is deep for a recursive walk)
 const DEEP = 257;
 const WIDE = 5000;
 const PACKAGES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   clean: { "main.tease": 'player.alias = "x"\nsay "hi"\nexit\n' },
   nested: {
-    "main.tease": `let m = playAudio async "a.mp3" {\n  m = m\n  let s = ${refusedExpression()}\n  say s\n}\nlet xs = [1]\nlet r = xs.size()\nplayer.foo = 1\nlet t = 1${" + 1".repeat(WIDE)}\nlet f = askForm "q", fields: {}\nlet c = askText "q", prefill: 2\nexit\n`,
+    "main.tease": `let m = playAudio async "a.mp3" {\n  m = m\n  let s = ${refusedExpression()}\n  say s\n}\nlet xs = [1]\nlet r = xs.size()\nlet t = 1${" + 1".repeat(WIDE)}\nlet f = askForm "q", fields: {}\nlet c = askText "q", prefill: 2\nexit\n`,
   },
   operand: { "main.tease": 'playAudio(volume: "loud", file: null)\nexit\n' },
   choice: { "main.tease": "let x = askChoice [{text: [1], value: 1}]\nexit\n" },
@@ -49,9 +48,9 @@ const PACKAGES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
     "main.tease": `let x = 1\nswitch x {\n  case is integer | range { let y = ${refusedExpression()} }\n  default { say "x" }\n}\nlet p = playerProfile.mood\nlet pic = askImage prose(font: toString(("a".trim)(1))) ("Image?")\nlet b = showPermanentButton "Stop" {\n  let c: integer | range = 1\n}\nexit\n`,
     "scenes/other.tease": 'say "scene"\n',
   },
-  argument: { "main.tease": 'function f(x) {\n  return x\n}\nsay f(askChoice 1, "a")\nexit\n' },
+  argument: { "main.tease": 'function f(x) {\n  return x\n}\nsay f(askChoice [1, "a"])\nexit\n' },
   asks: {
-    "main.tease": `let x = askText(askChoice 1, "a")\nlet s = ${refusedExpression()}\nexit\n`,
+    "main.tease": `let x = askText(askChoice [1, "a"])\nlet s = ${refusedExpression()}\nexit\n`,
   },
   limit: {
     "main.tease": `global d: integer | string = ${refusedExpression("b")}, default: ${refusedExpression("c")}\nlet s = ${refusedExpression()}\n${"if true {\n".repeat(DEEP)}say "deep"\n${"}\n".repeat(DEEP)}exit\n`,
@@ -83,7 +82,7 @@ test("the refusal count gives packages per sentence and form, past a refused con
     [9, 1, 1, 1, { own: 4, forced: 4 }, 1],
   );
   // the screen goes on past a store into a play's own name (the marker; its own `s` is no unknown name), a global's
-  // values, a speaker store (its receiver no name) and a button's block, walks an image request's presentation, and
+  // values and a button's block, walks an image request's presentation, and
   // after them in the file gives each form with what it is: a callee, a row's part, an ask's name and its prefill's kind
   assert.deepEqual(last.screen, {
     "the name (name) | identifier": 1,
@@ -788,28 +787,33 @@ test("--modes: each mode's answer on the route, and each pair's transition count
   }
 });
 
-/** What a store whose value the verdict cannot place is refused with, its names left out as the counts leave them. */
-const UNJUDGED =
-  "The type checker cannot check yet whether (name) fits in (name), whose type it does not know, so this script cannot play. Give (name) a written type.";
-
 test("--gates: each gate the analysis meets in source order, the first held gate marked (#5952), a gate behind it counted with it, and in compare what a lifted refusal uncovers", (t) => {
   const folder = mkdtempSync(join(tmpdir(), "refusal-count-"));
   t.after(() => rmSync(folder, { recursive: true, force: true }));
-  // (in one package, two gates of the answers and a parameter's diagnostic, which the publication lists; in another, a
-  // choice that the route refuses first, and behind it, earlier in the source, two loads of one key, whose refusal ends
-  // what the analysis can go on with)
+  // (in one package, two gates of the answers and a relayed argument's diagnostic, which the publication lists; in
+  // another, a choice that the route refuses first, and behind it, earlier in the source, a check at a
+  // parameter without a written type, then two loads of one key, whose refusal ends what the analysis can go on with)
   const SOURCES = {
     "zg-two":
-      'playAudio(volume: "loud", file: null)\nlet shape = { name: { type: "text" } }\nlet c = askForm "Q", fields: shape\nfunction g(u) {\n  repeat u {}\n}\ng("x")\nexit\n',
+      'playAudio(volume: "loud", file: null)\nlet shape = { name: { type: "text" } }\nlet c = askForm "Q", fields: shape\nfunction f(n: integer) {\n  return n\n}\nfunction g(u) {\n  say f(u)\n}\ng("x")\nexit\n',
     "zg-behind":
-      'let a = load("k", default: { left: 0 })\nlet b = load("k", default: { right: "x" })\nlet c = askText(askChoice 1, "a")\nexit\n',
-    // (an operand's refusal names its reason, #5691: a kind outside its domain, the function's own `null` and not its
-    // parameter's `true`, beside a proved `default:`)
+      'function f(x) {\n  return x + 1\n}\nsay f(load("d", default: 1))\nlet a = load("k", default: { left: 0 })\nlet b = load("k", default: { right: "x" })\nlet c = askText(askChoice [1, "a"])\nexit\n',
+    // (an add's refusal names its reason, #3706, and an operand's, #5691)
+    "zr-copy": 'let ys = []\nlet xs = [2]\nxs = ys\nys.add("a")\nxs.add(3)\nexit\n',
+    // (an operand held by a kind outside its domain, the function's own `null` and not its parameter's `true`, beside a
+    // proved `default:`)
     "zr-null":
-      'function f(v, fallback = true) {\n  if v == 1 {\n    return null\n  }\n  return fallback\n}\nsay "${toInteger(f(3), default: 10)}"\nexit\n',
+      'function f(v, fallback = true) {\n  if v == 1 {\n    return null\n  }\n  if v == 0 {\n    return fallback\n  }\n  return v\n}\nsay "${toInteger(f(3), default: 10)}"\nexit\n',
+    // (a diagnostic taken from a function's transfers that the answer over all calls cannot stand in for: held, beside
+    // zg-two's, which it can)
+    "zh-held":
+      'function wrap(a) {\n  let ys = [a]\n  ys = load("k${a}", default: [])\n  say "${ys.length}"\n}\nwrap(1)\nwrap("x")\nexit\n',
     // (a lifted gate the route meets before a held one: `first` marks the held one, where the route refuses)
     "zf-first":
-      'function f(x) {\n  return x - 1\n}\nif chance(50) { say f("a") }\nsay f(1)\nlet items = [{other: 1}, load("k")]\nitems[1].n = "stored"\nexit\n',
+      'global key = "k"\nfunction f(x) {\n  return x + 1\n}\nsay f(load("d", default: 1))\nlet ok = [1, load(key, default: 2) * 3][0] == 1\nsay ok, instant\nexit\n',
+    // (the same within one stage: a lifted argument the publication meets before a held storage key)
+    "zs-same":
+      'function f(x) {\n  return x + 1\n}\nsay f(load("d", default: 1))\nlet a = load("k", default: { left: 0 })\nlet b = load("k", default: { right: "x" })\nexit\n',
   };
   const packages = packagesIn(
     join(folder, "packages"),
@@ -820,7 +824,7 @@ test("--gates: each gate the analysis meets in source order, the first held gate
   const counted = run(["count", "--gates", "--packages", packages]);
   assert.equal(counted.status, 0, counted.stderr);
   const all = counted.stdout.trim().split("\n");
-  const rows = all.filter((line) => !/"name":"z[rf]-/.test(line));
+  const rows = all.filter((line) => !/"name":"z[rhfs]-/.test(line));
   const gates = (name: keyof typeof SOURCES) =>
     JSON.parse(all.find((line) => line.includes(`"name":"${name}"`))!).gates;
   const at = (name: keyof typeof SOURCES, text: string) => {
@@ -828,7 +832,6 @@ test("--gates: each gate the analysis meets in source order, the first held gate
     return { path: "main.tease", start, end: start + text.length };
   };
   const OPERAND = "an operand its instruction does not take";
-  const ARGUMENT = "an argument that its built-in checks";
   // (the held reason names the kinds that hold the site alone, with their items' marks and writers)
   const nullAt = SOURCES["zr-null"].indexOf("null\n");
   const ownNull = `a kind outside its domain: null | called | return@0:${nullAt}-${nullAt + "null".length}`;
@@ -842,7 +845,7 @@ test("--gates: each gate the analysis meets in source order, the first held gate
   const FORM = "a form's fields the analysis does not list";
   const fields = at("zg-two", "fields: shape");
   const DERIVED = "a diagnostic that depends on an answer taken from a function's transfers";
-  const counts = SOURCES["zg-two"].indexOf("u {}");
+  const relayed = SOURCES["zg-two"].indexOf("f(u)") + "f(".length;
   // (a play's volume has a row since #5691: a written text is held by its kind)
   const loud = at("zg-two", '"loud"');
   const LOUD = `a kind outside its domain: string | unmarked | literal@0:${loud.start}-${loud.end}`;
@@ -869,54 +872,66 @@ test("--gates: each gate the analysis meets in source order, the first held gate
         sentence: DERIVED,
         stage: "publication",
         path: "main.tease",
-        start: counts,
-        end: counts + 1,
+        start: relayed,
+        end: relayed + 1,
         order: 2,
-        // (an error over all calls is each call's: `"x"` as a count)
+        // (an error over all calls is each call's: `"x"` into `integer`)
         lift: "checked",
-        because: "an error (count) TSV011",
+        because: "an error (store) @positionalArgument TSV041",
       },
     ],
     end: null,
   });
-  // (the same gate held, as a commit counts it whose answer over all calls cannot stand in for it: the verdict on the
-  // stores judges what no such answer could, so no script gives one here)
-  const made = JSON.parse(all.find((line) => line.includes('"name":"zg-two"'))!);
-  const heldRow = JSON.stringify({
-    ...made,
-    name: "zh-held",
-    gates: { met: [{ ...made.gates.met.at(-1), order: 0, first: true, lift: "held" }], end: null },
-  });
-  all.push(heldRow);
-  // (the lifted gate is listed first, in source order and in the route's)
-  const KEYS = "storage key readers whose agreement the analysis cannot prove";
-  assert.deepEqual(
-    gates("zf-first").met.map(
-      (gate: { sentence: string; lift: string; first?: true; order: number }) => [
-        gate.sentence,
-        gate.lift,
-        gate.first === true,
-        gate.order,
-      ],
-    ),
-    [
-      [PLACE, "checked", false, 0],
-      [UNJUDGED, "held", true, 1],
-    ],
+  const held = gates("zh-held").met.filter(
+    (gate: { sentence: string }) => gate.sentence === DERIVED,
   );
+  assert.deepEqual(
+    held.map((gate: { lift: string }) => gate.lift),
+    ["held"],
+  );
+  // (each lists the lifted gate first, in source order and in the route's)
+  const KEYS = "storage key readers whose agreement the analysis cannot prove";
+  for (const [name, second] of [
+    ["zf-first", "a literal cell whose complete type is not established"],
+    ["zs-same", KEYS],
+  ] as const)
+    assert.deepEqual(
+      gates(name).met.map(
+        (gate: { sentence: string; lift: string; first?: true; order: number }) => [
+          gate.sentence,
+          gate.lift,
+          gate.first === true,
+          gate.order,
+        ],
+      ),
+      [
+        [PLACE, "unowed", false, 0],
+        [second, "held", true, 1],
+      ],
+      name,
+    );
   assert.deepEqual(gates("zg-behind"), {
     met: [
+      {
+        sentence: PLACE,
+        stage: "publication",
+        ...at("zg-behind", 'load("d", default: 1)'),
+        order: 1,
+        // (stored data into a parameter without a written type owes no check there: its use checks it)
+        lift: "unowed",
+        because: "owes no check, outside data @positionalArgument obligation",
+      },
       {
         sentence: KEYS,
         stage: "publication",
         ...at("zg-behind", 'load("k", default: { right: "x" })'),
-        order: 1,
+        order: 2,
         lift: "held",
       },
       {
         sentence: CHOICE,
         stage: "answers",
-        ...at("zg-behind", 'askChoice 1, "a"'),
+        ...at("zg-behind", 'askChoice [1, "a"]'),
         order: 0,
         first: true,
         lift: "held",
@@ -929,7 +944,7 @@ test("--gates: each gate the analysis meets in source order, the first held gate
   // it in the source)
   const behind = JSON.parse(rows.find((line) => line.includes('"name":"zg-behind"'))!);
   assert.deepEqual([behind.route.outcome, behind.route.what], ["refused", CHOICE]);
-  // (zf-first's trace names the lifted gate it went past; the first-refusal counts here are zg-behind's)
+  // (zf-first's and zs-same's traces name the lifted gate they went past; the first-refusal counts here are zg-behind's)
   // (and zg-two's first gate alone, its reason given two lines, joined by "; " as #6900 joins them, for the reasons by
   // line)
   const twoLines = JSON.parse(rows.find((line) => line.includes('"zg-two"'))!);
@@ -937,7 +952,7 @@ test("--gates: each gate the analysis meets in source order, the first held gate
   twoLines.gates.met = [{ ...twoLines.gates.met[0], because: `${LOUD}; another line` }];
   writeFileSync(
     join(folder, "base.jsonl"),
-    [...all.filter((line) => !/"name":"zf-/.test(line)), JSON.stringify(twoLines)].join("\n"),
+    [...all.filter((line) => !/"name":"z[fs]-/.test(line)), JSON.stringify(twoLines)].join("\n"),
   );
   // the first-refusal counts miss the gate behind; the gates' counts have it, with its pair
   const summary = run(["summary", join(folder, "base.jsonl")]);
@@ -949,25 +964,29 @@ test("--gates: each gate the analysis meets in source order, the first held gate
     ],
     1,
   );
-  assert.ok(!Object.keys(last.stops).some((key) => key.startsWith(KEYS)));
-  assert.equal(last.gates.packages[`${KEYS} (publication)`], 1);
+  assert.ok(!Object.keys(last.stops).some((key) => key.startsWith(PLACE)));
+  assert.equal(last.gates.packages[`${PLACE} (publication)`], 1);
   // (zg-two's and zg-behind's pairs; zh-held adds its own)
   for (const [pair, packages] of Object.entries({
     [`${OPERAND} (answers) → ${FORM} (answers)`]: 1,
     [`${OPERAND} (answers) → ${DERIVED} (publication)`]: 1,
+    [`${CHOICE} (answers) → ${PLACE} (publication)`]: 1,
     [`${CHOICE} (answers) → ${KEYS} (publication)`]: 1,
   }))
     assert.equal(last.gates.pairs[pair], packages, pair);
-  // (a gate the route met before the first held one is not behind it)
+  // (a gate the route met before the first held one is not behind it, in an earlier stage or the same one)
   writeFileSync(
     join(folder, "earlier.jsonl"),
-    all.filter((line) => line.includes('"name":"zf-first"')).join("\n"),
+    all.filter((line) => /"name":"z[fs]-/.test(line)).join("\n"),
   );
   const earlier = run(["summary", join(folder, "earlier.jsonl")]);
   assert.equal(earlier.status, 0, earlier.stderr);
   assert.deepEqual(JSON.parse(earlier.stdout.trim().split("\n").at(-1)!).gates.pairs, {});
-  const hash = createHash("sha256").update("zr-null").digest("hex").slice(0, 12);
-  assert.deepEqual(last.reasons[`${ARGUMENT} (answers) | held | ${ownNull}`], {
+  const RECEIVER =
+    "an add to a list or set other than one started empty and changed only by its own adds";
+  const reason = "started filled | assigned + stored | element settled | no collection";
+  const hash = createHash("sha256").update("zr-copy").digest("hex").slice(0, 12);
+  assert.deepEqual(last.reasons[`${RECEIVER} (publication) | held | ${reason}`], {
     sites: 1,
     packages: [hash],
     first: [hash],
@@ -1015,6 +1034,7 @@ test("--gates: each gate the analysis meets in source order, the first held gate
     ...JSON.parse(rows.find((line) => line.includes('"zg-two"'))!),
     name: "zg-copy",
   });
+  const heldRow = all.find((line) => line.includes('"name":"zh-held"'))!;
   writeFileSync(join(folder, "base.jsonl"), [...rows, copy, heldRow].join("\n"));
   const head = [...rows, copy, heldRow].map((line) => {
     const row = JSON.parse(line);
@@ -1045,7 +1065,7 @@ test("--gates: each gate the analysis meets in source order, the first held gate
     ),
     compared.stdout,
   );
-  assert.ok(lines.includes(`     1 | ${KEYS} (publication)`), compared.stdout);
+  assert.ok(lines.includes(`     1 | ${PLACE} (publication)`), compared.stdout);
   assert.ok(lines.includes(`     1 | ${DERIVED} (publication) | held → checked`), compared.stdout);
   // (each package that moved by its hash, with the held gates that left: one alone, the others' lists cut or emptied)
   const moved = createHash("sha256").update("zh-held").digest("hex").slice(0, 12);
@@ -1054,7 +1074,7 @@ test("--gates: each gate the analysis meets in source order, the first held gate
   assert.ok(left[0]!.endsWith(`| 1 → 0 | - gate ${DERIVED} (publication) ×1`), left[0]);
   const alike = run(["compare", join(folder, "base.jsonl"), join(folder, "base.jsonl")]);
   assert.match(alike.stdout, /\n## packages that moved: .*\npackages that did not move: \d+\n/);
-  assert.doesNotMatch(summary.stdout + compared.stdout, /z[fghr]-/);
+  assert.doesNotMatch(summary.stdout + compared.stdout, /z[fghrs]-/);
   // a self-comparison moves nothing, where two gates of one sentence share a site lifted apart (a site's diagnostics);
   // of a site's gates that do not cancel, a rest that pairs one way moves, any other is ambiguous
   const twin = (name: string, lifts: string[]) => {
@@ -1146,23 +1166,24 @@ test("--gates: each gate the analysis meets in source order, the first held gate
   }
 });
 
-test("--gates: a store the verdict cannot judge is listed at its own stage, the route's last (#7927)", (t) => {
+test("--gates: a literal cell's refusal is listed at its own stage, the route's last (#4461)", (t) => {
   const folder = mkdtempSync(join(tmpdir(), "refusal-count-"));
   t.after(() => rmSync(folder, { recursive: true, force: true }));
-  const source = 'let items = [{other: 1}, load("k")]\nitems[1].n = "stored"\nexit\n';
-  const packages = packagesIn(join(folder, "packages"), { "zl-store": { "main.tease": source } });
+  const source =
+    'global key = "k"\nlet ok = [1, load(key, default: 2) * 3][0] == 1\nsay ok, instant\nexit\n';
+  const packages = packagesIn(join(folder, "packages"), { "zl-cell": { "main.tease": source } });
   const counted = run(["count", "--gates", "--packages", packages]);
   assert.equal(counted.status, 0, counted.stderr);
-  const value = 'load("k")';
-  const start = source.indexOf(value);
+  const cell = "load(key, default: 2) * 3";
+  const start = source.indexOf(cell);
   assert.deepEqual(JSON.parse(counted.stdout.trim()).gates, {
     met: [
       {
-        sentence: UNJUDGED,
-        stage: "stores",
+        sentence: "a literal cell whose complete type is not established",
+        stage: "literal cells",
         path: "main.tease",
         start,
-        end: start + value.length,
+        end: start + cell.length,
         order: 0,
         first: true,
         lift: "held",
@@ -1208,6 +1229,37 @@ test("a folder of links to packages, or a cases file of them, counts as the pack
     const compared = run(["compare", "--modes", ...given, rows, rows]);
     assert.equal(compared.status, 0, `${given[0]}: ${compared.stdout}${compared.stderr}`);
   }
+
+  // (the packages with a text that matches, in each form of the input, divided into shards after that)
+  const [partRow] = counted.stdout.split("\n").filter((line) => line.includes('"zq-part"'));
+  const matching = ["--matching", "^switch "];
+  const partRows = join(folder, "part.jsonl");
+  for (const given of [
+    ["--packages", packages],
+    ["--cases", cases],
+  ]) {
+    const some = run(["count", "--modes", ...given, ...matching, "--shard", "0/2"]);
+    assert.deepEqual(
+      JSON.parse(some.stdout),
+      { ...JSON.parse(partRow!), matching: matching[1] },
+      `${given[0]}: ${some.stderr}`,
+    );
+    writeFileSync(partRows, some.stdout);
+  }
+  const matched = ["compare", "--modes", "--packages", packages, partRows, partRows];
+  const parted = run(matched);
+  assert.equal(parted.status, 0, parted.stdout + parted.stderr);
+  assert.match(
+    parted.stdout,
+    /^packages: base 1, head 1; [^\n]*\nonly the packages with a text that matches \^switch \n/,
+  );
+  assert.match(run(["summary", partRows]).stdout, /^packages per --matching: \^switch  1$/m);
+  const mixed = run(["compare", rows, partRows]);
+  assert.equal(mixed.status, 2, mixed.stdout);
+  assert.match(
+    mixed.stderr,
+    /several parts \(every package 3, \^switch  1\): count both sides alike/,
+  );
 
   /** A folder of packages, `sources`', with `change` made to it, or a cases file of `text`. */
   let made = 0;
@@ -1257,6 +1309,11 @@ test("a folder of links to packages, or a cases file of them, counts as the pack
       /: case 0 has not exactly one of a source and files of \{ path, source \}\.$/m,
     ],
     [casesOf(JSON.stringify([{ files: [file] }])), /: case 0 has no name\.$/m],
+    [
+      ["--packages", packages, "--matching", "no such text"],
+      /^refusal-count: none of the 3 packages matches \/no such text\/m$/m,
+    ],
+    [["--packages", packages, "--matching", "("], /: --matching takes a regular expression, /],
     [["--hash-nmaes", ...casesOf("[]")], /^refusal-count: count does not take --hash-nmaes$/m],
   ] as const) {
     for (const mode of compared ? [["count"], ["compare", "--modes"]] : [["count"]]) {
@@ -1443,7 +1500,7 @@ test("--function: each mode's answers and each gate by the function their site s
     "zf-errors":
       'global function helperOne(x) {\n  let n: integer = "x"\n  return x\n}\nfunction zOther(y) {\n  let m: integer = "y"\n  return y\n}\nlet t: integer = "z"\nsay helperOne(1)\nsay zOther(2)\nexit\n',
     "zf-choice":
-      'global function helperTwo(x) {\n  let c = askText(askChoice 1, "a")\n  return c\n}\nsay helperTwo(1)\nexit\n',
+      'global function helperTwo(x) {\n  let c = askText(askChoice [1, "a"])\n  return c\n}\nsay helperTwo(1)\nexit\n',
     "zf-nested":
       "global function helperThree(x) {\n  function zInner(y) {\n    return y\n  }\n  return x\n}\nsay helperThree(1)\nexit\n",
   };
@@ -1527,11 +1584,11 @@ test("--function: each mode's answers and each gate by the function their site s
 test("--uses: each gate's use, function, declarations and parameter, the node at a span its wrapper shares the value's, in summary and compare (#7739)", (t) => {
   const folder = mkdtempSync(join(tmpdir(), "refusal-count-"));
   t.after(() => rmSync(folder, { recursive: true, force: true }));
-  // (a written union read as an argument, whose `positionalArgument` has its span; a call alone as a statement, whose
+  // (a written union read as an argument, whose `positionalArgument` has its span; an add alone as a statement, whose
   // `expressionStatement` has the call's; `x` read as a button's label and in a form's argument, a part of the
   // parser's tree without a `kind`)
   const source =
-    'function f(x) {\n  say "${x}"\n  showButton x\n  let b = askForm "q", fields: x\n  x = 1\n  return x\n}\nfunction g(y: number | string): number | string {\n  return y\n}\nlet v: number | string = 1\nf(v)\nlet w = g(v)\nlet rows = [{a: 1}, {a: 2}]\nlet field = askText "field"\nlinearRegression(rows, y: field)\nlet xs = [1]\nxs.zMethod(zArgument: v)\nexit\n';
+    'function f(x) {\n  say "${x}"\n  showButton x\n  let b = askForm "q", fields: x\n  x = 1\n  return x\n}\nfunction g(y: number | string): number | string {\n  return y\n}\nlet v: number | string = 1\nf(v)\nlet w = g(v)\nlet ys: list = [1]\nys.add("a")\nlet xs = [1]\nxs.zMethod(zArgument: v)\nexit\n';
   const packages = packagesIn(join(folder, "packages"), { "zu-uses": { "main.tease": source } });
   assert.deepEqual(run(["count", "--uses", "--packages", packages]).status, 2);
   const counted = run(["count", "--gates", "--uses", "--packages", packages]);
@@ -1562,7 +1619,7 @@ test("--uses: each gate's use, function, declarations and parameter, the node at
     function: null,
     declared: [{ kind: "result", type: "number | string" }],
   });
-  assert.deepEqual(at("linearRegression(rows, y: field)"), {
+  assert.deepEqual(at('ys.add("a")'), {
     node: "callExpression",
     at: "expressionStatement .expression",
     function: null,

@@ -4,7 +4,6 @@ import type {
   LetStatement,
   AssignmentStatement,
   Expression,
-  ForStatement,
   Statement,
   ListLiteral,
   DictLiteral,
@@ -38,7 +37,7 @@ import { type AddCall, addCall, addRoot, temporaryAdd } from "../slice-syntax/op
 import { listMethod } from "../../../list-methods.js";
 import { authorCallee, isStatement } from "../slice-syntax/union-reads.js";
 import { type SourceSpan } from "../../../source.js";
-import { PLAYER, SPEAKER_FIELD_DOMAINS } from "../../../speaker-terms.js";
+import { SPEAKER_FIELD_DOMAINS } from "../../../speaker-terms.js";
 import {
   nestedStatements,
   handlerBlocks,
@@ -96,6 +95,7 @@ export interface Declaration {
     | "functionParameter"
     | "functionResult"
     | "speakerField"
+    | "speakerOwnField"
     | "forStatement"
     | "hostGlobal";
   readonly name: Identifier;
@@ -308,8 +308,6 @@ export class SliceIndex {
   readonly #registered = new Set<Statement>();
   /** The iterables of the `for` loops. */
   readonly #iterables = new Set<Expression>();
-  /** The `for` loops by the sites the analysis gives their variables: a value beside a key stands at its own name. */
-  readonly #loops = new Map<string, ForStatement>();
   /** The sites of the dict literals' keys and of a `remove`'s argument, inside any parentheses, where the key rule reports. */
   readonly #dictKeys = new Set<string>();
   /** The presentations of a `say`, an ask or an `askImage` call, whose option names are not written property names. */
@@ -320,12 +318,11 @@ export class SliceIndex {
   /** The function whose body holds each statement there, and whose list holds each parameter. */
   readonly #functionOf = new Map<Statement | FunctionParameter, FunctionDeclaration>();
   /**
-   * Each function's parameters by name, and the globals and the declared speakers by theirs, the first of a name each:
-   * where a store's declaration is found (`parameterNamed`, `globalNamed`, `speakerNamed`).
+   * Each function's parameters by name, and the globals by theirs, the first of a name each: where a store's declaration
+   * is found (`parameterNamed`, `globalNamed`).
    */
   readonly #parameters = new Map<FunctionDeclaration, Map<string, FunctionParameter>>();
   readonly #globals = new Map<string, GlobalStatement>();
-  readonly #speakers = new Set<string>();
   /** The statement whose block holds each statement the statement walk records (no handler an expression holds). */
   readonly #enclosing = new Map<Statement, Statement>();
   /** Each file's functions the script declares, by name (`authorFunctions`). */
@@ -364,7 +361,6 @@ export class SliceIndex {
           this.statements.push(statement);
           if (statement.kind === "globalStatement" && !this.#globals.has(statement.name.name))
             this.#globals.set(statement.name.name, statement);
-          if (statement.kind === "speakerDeclaration") this.#speakers.add(statement.name.name);
           const key = siteKey(file, statement.span);
           // (a `global` with `default:` leaves its site to the assignment it performs, as the flow graph's
           // `statementAt` does; its start value is found by the value's own site)
@@ -675,8 +671,6 @@ export class SliceIndex {
         break;
       case "forStatement":
         this.#iterables.add(statement.iterable);
-        for (const { span } of [statement, statement.valueVariable ?? statement])
-          this.#loops.set(siteKey(this.fileOf(statement), span), statement);
         statements(statement.body.statements);
         pending.push({ expression: statement.iterable, store: null });
         break;
@@ -750,10 +744,6 @@ export class SliceIndex {
 
   public globalNamed(name: string): GlobalStatement | undefined {
     return this.#globals.get(name);
-  }
-
-  public speakerNamed(name: string): boolean {
-    return this.#speakers.has(name);
   }
 
   /** Whether the walk met `node`, so that it has a file and a site. */
@@ -844,11 +834,6 @@ export class SliceIndex {
   /** Whether `expression` is a `for` loop's iterable. */
   public iterates(expression: Expression): boolean {
     return this.#iterables.has(expression);
-  }
-
-  /** The `for` loop whose variable stands at a site. */
-  public loopAt(site: SourceSite): ForStatement | undefined {
-    return this.#loops.get(`${site.file}:${site.start}:${site.end}`);
   }
 
   /** The `otherwise` whose fallback, or the call or load whose `default:`, `expression` is or holds in parentheses. */
@@ -1041,28 +1026,6 @@ const DECLARED: readonly ((
     const root = targetRoot(store.target);
     return root.kind === "identifier" ? index.globalNamed(root.name) : undefined;
   },
-  // a speaker's built-in field, which a store through the speaker's name writes (V30 §37, #2819): `player` or a declared
-  // speaker, whose name no variable shares, and a field with a domain; it has no declaration, so it names itself
-  (index, _lets, store) => {
-    const target = store.target;
-    if (target.kind !== "propertyAccessExpression") return undefined;
-    const object = unwrap(target.object);
-    if (
-      object.kind !== "identifier" ||
-      !SPEAKER_FIELD_DOMAINS.has(target.property.name) ||
-      (object.name !== PLAYER && !index.speakerNamed(object.name))
-    )
-      return undefined;
-    return {
-      kind: "speakerField",
-      name: {
-        kind: "identifier",
-        name: `${object.name}.${target.property.name}`,
-        span: target.span,
-      },
-      typeAnnotation: null,
-    };
-  },
   // a `for` loop's variable or a pair loop's value variable, found by the name the target's root reads in the loops whose
   // bodies hold the store: at most one of them has it (V30 §14, TSV001), and no visible parameter, global or speaker
   // shares it; it has no written type. Last, as it walks up the store's enclosing statements to find the name, where the
@@ -1086,15 +1049,32 @@ function targetRoot(target: Expression): Expression {
 }
 
 /**
- * The declaration of the place an assignment writes, by the first case of `DECLARED` that resolves it; an add's, its
- * receiver's `let`, or the parameter, global or loop variable that names its root where no `let` holds it (r4-526).
+ * The declaration of the place an assignment writes: a speaker's field itself, else by the first case of `DECLARED`
+ * that resolves it; an add's, its receiver's `let`, or the parameter, global or loop variable that names its root where
+ * no `let` holds it (r4-526).
  */
 export function declaredAt(
+  answers: Answers,
   index: SliceIndex,
   lets: ReadonlyMap<PlaceId, LetStatement>,
   store: AssignmentStatement | AddCall,
   place: PlaceId,
 ): Declaration | undefined {
+  // (a speaker's field, whichever name the store reads: its block declares it, which no fix names, so it names itself; one of
+  // several speakers' by the source's own text, which names whichever the store reaches)
+  const program = answers.program();
+  const field = program.place(place);
+  if (field.kind.kind === "speakerProperty") {
+    const target = store.kind === "callExpression" ? store.callee.object : store.target;
+    const reached = program.reachedFields.get(siteKey(index.fileOf(target), target.span));
+    const several = reached !== undefined && reached.length > 1;
+    const name = several ? program.textAt(index.site(target)) : field.label;
+    return {
+      kind: SPEAKER_FIELD_DOMAINS.has(field.kind.name) ? "speakerField" : "speakerOwnField",
+      name: { kind: "identifier", name, span: target.span },
+      typeAnnotation: null,
+    };
+  }
   if (store.kind === "callExpression") {
     const local = lets.get(place);
     if (local !== undefined) return local;
@@ -1139,7 +1119,8 @@ export function declarationOf(
   if (store.kind === "letStatement" || store.kind === "globalStatement") return store;
   // (the place the store writes: a compound assignment's node is its operation, which `at` answers with no place)
   const place = storePlace(answers, index, store);
-  const declaration = place === null ? undefined : declaredAt(index, lets, store, place.id);
+  const declaration =
+    place === null ? undefined : declaredAt(answers, index, lets, store, place.id);
   if (declaration !== undefined) return declaration;
   // (an add into a host global, outside data that decides nothing: V30 §12)
   if (store.kind === "callExpression" && place !== null && answers.program().isHost(place.id)) {
@@ -1171,13 +1152,15 @@ const FUNCTION_PLACE_WORDS: Readonly<Record<FunctionPlaceReason, string>> = {
 };
 
 /**
- * A function place's refusal over all calls, where answers per call are not published (#2768): `checked`, its diagnostic
- * with a check that admits no more than V30; `unowed`, a store into a parameter without a written type or a returned
- * value of outside data, owing no check (ADR 0021 rule 1.5; #2512), with its `TSV078` sentence; `named`, one whose call
- * the published warnings at these uses name, they alone, each with the run-check record. Any other stays refused.
+ * A function place's refusal over all calls, where answers per call are not published (#2768): `checked`, with a check
+ * that admits no more than V30; `unowed`, a store into an untyped parameter or a returned value of outside data, owing no
+ * check (ADR 0021 rule 1.5; #2512), with its `TSV078` sentence and the parameter it fills; `named`, one whose call the
+ * published warnings at these uses name, each with the run-check record. Any other stays refused.
  */
 export type OverAllCalls =
-  "checked" | { readonly named: readonly Expression[] } | { readonly unowed: string };
+  | "checked"
+  | { readonly named: readonly Expression[] }
+  | { readonly unowed: string; readonly parameter?: PlaceId };
 
 /** A function place's refusal: its reason, and how the answer over all calls stands in, where it does. */
 export interface FunctionPlaceRefusal {

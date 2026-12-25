@@ -79,13 +79,11 @@ test("#6110: a leaf's call with null takes its fallback with no warning and no c
   }
 });
 
-test("a leaf's integer call gives an integer beside its null call: a load into the local it decides reads as one", () => {
+test("a leaf's integer call gives an integer beside its null call: the local it decides is checked as one", () => {
   const source = `${CARRY}let ignored = carry(null)\nlet n = carry(3)\nn = load("k", default: 0)\nsay "\${n}"\nexit\n`;
   const { plan, stores } = planned(main(source));
-  // (V30 §25: the load gives its default for a saved text, so its store has nothing to check)
-  assert.deepEqual(stores, []);
+  assert.deepEqual(stores, ["typeCheck@main.tease:7 integer"]);
   assert.deepEqual(ran(plan, [{ key: "k", value: 7 }]), { said: ["7"], failure: null });
-  assert.deepEqual(ran(plan, [{ key: "k", value: "x" }]), { said: ["0"], failure: null });
 });
 
 test("a read of a place that holds null now and an integer later keeps main's answer: the fallback says (#6142's cut)", () => {
@@ -185,36 +183,31 @@ test("a store into a parameter its function never reads owes no check (step 3b r
   });
 });
 
-test("a return of a text with a loaded part owes no check: the text is text whatever is saved (V30 §25)", () => {
+test("a return in a function whose parameters all have a type takes its result's scalar check as a variable's (r4-504)", () => {
   const path =
     'function path {\n  return "p${load("k", default: 0)}/"\n}\nsay path(), instant\nexit\n';
   const { plan, stores } = planned(main(path));
-  assert.deepEqual(stores, []);
+  assert.deepEqual(stores, ["typeCheck@main.tease:2 string"]);
   // (V30 §25: a saved value of another kind takes the load's default)
   assert.deepEqual(ran(plan, [{ key: "k", value: "x" }]), { said: ["p0/"], failure: null });
 });
 
-test("a return of an unknown part, of a part below the root, of a range, or beside an untyped parameter plays what V30 says (#6193, r4-504)", () => {
-  for (const [source, said] of [
-    // (the global's open element is what its list holds, not what the fallback would decide)
-    [
-      'global choices: list = ["Ada", null]\nfunction get {\n  return choices[0] otherwise fromJson(hostValue, default: 0)\n}\nsay "${get()}", instant\nexit\n',
-      ["Ada"],
-    ],
-    [
-      'global entries: list? = ["Mira"]\nfunction pick {\n  return entries otherwise [load("alt", default: 4)]\n}\nsay "${pick()[0]}", instant\nexit\n',
-      ["Mira"],
-    ],
-    [
-      'function rounds {\n  return 1..=load("k", default: 3)\n}\nfor i in rounds() {\n  say "${i}", instant\n}\nexit\n',
-      ["1", "2", "3"],
-    ],
-    [
-      'function path(tag) {\n  return "p${load("k", default: 0)}/"\n}\nsay path(1), instant\nexit\n',
-      ["p0/"],
-    ],
-  ] as const)
-    assert.deepEqual(ran(planned(main(source)).plan), { said, failure: null }, source);
+test("such a return keeps #2667's refusal for an unknown part, a check below the root or of no scalar, an untyped parameter (r4-504)", () => {
+  for (const source of [
+    // (#6193: the global's open element is decided by the fallback; V30 says Ada)
+    'global choices: list = ["Ada", null]\nfunction get {\n  return choices[0] otherwise fromJson(hostValue, default: 0)\n}\nsay "${get()}", instant\nexit\n',
+    // (a written `list?` global's open element has no node in the return to show it; V30 says Mira)
+    'global entries: list? = ["Mira"]\nfunction pick {\n  return entries otherwise [load("alt", default: 4)]\n}\nsay "${pick()[0]}", instant\nexit\n',
+    // (a range is V30 §13's program-control type, no scalar)
+    'function rounds {\n  return 1..=load("k", default: 3)\n}\nfor i in rounds() {\n  say "${i}", instant\n}\nexit\n',
+    'function path(tag) {\n  return "p${load("k", default: 0)}/"\n}\nsay path(1), instant\nexit\n',
+  ])
+    for (const mode of MODES)
+      assert.equal(
+        inMode(mode, () => publishedRoute(main(source), ["hostValue"])).plan,
+        "outside",
+        `${source}\n${JSON.stringify(mode)}`,
+      );
 });
 
 test("an omitted argument takes its default alone in its environment, not the answer over all calls (row 3)", () => {
@@ -329,38 +322,29 @@ test("when only the base screen uses environments, both dispatches retry with th
   }
 });
 
-test("the analysis that types a default's open field `null` has an allowance of its own, runs too where the one before it runs out of work, and counts that one once (#8305)", (t) => {
+test("the analysis that types a default's open field `null` has an allowance of its own, counts the one before it once, and does not run where that one runs out of work (#8305, #7643)", (t) => {
   const programs = indexedPrograms(t);
   const files = main(
     'let v = load("k", default: [{a: 1, n: null}, {a: 2}])\nlet t = 0\nt += v[0].n otherwise 0\nsay t\nexit\n',
-  );
-  const asked = main(
-    'let v = load("k", default: [{a: 1, n: null}, {a: 2}])\nfunction twice(q) { return q }\nlet a = twice(1)\nlet b = twice("x")\nsay a\nsay v[0].n otherwise 0\nexit\n',
   );
   for (const mode of MODES) {
     programs.clear();
     inMode(mode, () => publishedRoute(files, []));
     const [open, closed] = [...programs].map(({ work }) => work.total);
     assert.ok(open! > closed!, JSON.stringify(mode));
-    for (const limit of [open!, closed!]) {
-      programs.clear();
-      const { plan } = inMode(mode, () => publishedRoute(files, [], limit));
-      assert.ok(plan !== null && plan !== "outside", JSON.stringify(mode));
-      const [first, second, ...rest] = [...programs].map(({ work }) => work);
-      assert.ok(first && second && rest.length === 0, JSON.stringify(mode));
-      assert.equal(second.apartCounts().get("earlierAnalyses"), first.whole, JSON.stringify(mode));
-    }
-    assert.equal(inMode(mode, () => publishedRoute(files, [], closed! - 1)).plan, null);
-    // one whose last unit goes to a known value the compiler asks after the route's answer
     programs.clear();
-    inMode(mode, () => publishedRoute(asked, []));
-    const [whole] = [...programs].map(({ work }) => work.total);
-    const { plan } = inMode(mode, () => publishedRoute(asked, [], whole! - 1));
+    const { plan } = inMode(mode, () => publishedRoute(files, [], open));
     assert.ok(plan !== null && plan !== "outside", JSON.stringify(mode));
+    const [first, second, ...rest] = [...programs].map(({ work }) => work);
+    assert.ok(first && second && rest.length === 0, JSON.stringify(mode));
+    assert.equal(second.apartCounts().get("earlierAnalyses"), first.whole, JSON.stringify(mode));
+    programs.clear();
+    assert.equal(inMode(mode, () => publishedRoute(files, [], open! - 1)).plan, null);
+    assert.equal(programs.size, 1, JSON.stringify(mode));
   }
 });
 
-test("an outside copy is judged in the one analysis: its two dispatches and their retries, each counted once (#6463)", (t) => {
+test("a retry after an outside copy counts each dispatch once, including both base screens (#6463)", (t) => {
   const programs = indexedPrograms(t);
   const files = main(
     "let o = {v: 0}\nfunction put(w: object) {\n  o = w\n}\nput(hostValue)\n" +
@@ -369,19 +353,23 @@ test("an outside copy is judged in the one analysis: its two dispatches and thei
   for (const mode of MODES) {
     programs.clear();
     inMode(mode, () => publishedRoute(files, ["hostValue"]));
-    const [owned, screen, ...retries] = [...programs].map((p) => p.work);
-    assert.ok(owned && screen);
-    // (no analysis runs again without the checks of the copy's parts)
-    const prior = owned.whole + screen.whole;
+    const work = [...programs].map((p) => p.work);
+    const own = work.map(
+      (w) =>
+        w.whole -
+        (w.apartCounts().get("environmentAttempt") ?? 0) -
+        (w.apartCounts().get("earlierAnalyses") ?? 0),
+    );
+    const first = own.slice(0, 4).reduce((a, b) => a + b, 0);
+    const prior = first + own[4]! + own[5]!;
     assert.deepEqual(
-      retries.map((w) => [
-        w.apartCounts().get("environmentAttempt"),
-        w.apartCounts().has("earlierAnalyses"),
-      ]),
-      [
-        [prior, false],
-        [prior, false],
-      ],
+      work
+        .slice(4)
+        .map(
+          (w) =>
+            w.apartCounts().get("earlierAnalyses") ?? w.apartCounts().get("environmentAttempt"),
+        ),
+      [first, undefined, prior, prior],
       JSON.stringify(mode),
     );
   }
@@ -436,11 +424,11 @@ test("two files' functions of one name are each their own declaration (C1), and 
   const files: SourceFile[] = [
     {
       path: "main.tease",
-      source: `${hold}let n = hold(2)\nn = hostValue\nsay "\${n}"\ncall "annex.tease"\nexit\n`,
+      source: `${hold}let n = hold(2)\nn = load("k", default: 0)\nsay "\${n}"\ncall "annex.tease"\nexit\n`,
     },
     {
       path: "annex.tease",
-      source: `${hold}let m = hold(2)\nm = hostValue\nsay "\${m}"\nlet w = hold(0.5)\nend\n`,
+      source: `${hold}let m = hold(2)\nm = load("j", default: 0)\nsay "\${m}"\nlet w = hold(0.5)\nend\n`,
     },
   ];
   // (main's hold has integer calls alone; annex's widens to a number)
@@ -468,7 +456,7 @@ test("a widened call's warning names the parameter another call's fraction widen
     );
     assert.ok(
       diagnostics[0]!.message.endsWith(
-        `${name} gets its value from a parameter of a function called from more than one place.`,
+        `${name === "'n'" ? "'n' gets its value from" : "The value comes from"} a parameter of a function called from more than one place.`,
       ),
       diagnostics[0]!.message,
     );

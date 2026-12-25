@@ -759,6 +759,7 @@ async function updateSidebarVisibility(open: boolean) {
         <ToolPanelBody
           v-for="tool in visitedTools"
           :key="tool"
+          :tool="tool"
           :target="toolContentTargets[tool] ?? toolContentParking"
           :visible="isToolOpen(tool)"
         >
@@ -859,7 +860,7 @@ async function updateSidebarVisibility(open: boolean) {
                     <TooltipContent side="right">Back to active tool</TooltipContent>
                   </Tooltip>
                 </div>
-                <ScrollArea class="min-h-0" :viewport-attrs="{ 'aria-label': 'Tools' }">
+                <ScrollArea class="min-h-0" label="Tools">
                   <nav aria-label="Tools" class="player-edge-padding player-tool-menu">
                     <SidebarMenu>
                       <SidebarMenuItem v-for="tool in tools" :key="tool.name">
@@ -1114,11 +1115,7 @@ async function updateSidebarVisibility(open: boolean) {
               class="flex-1"
               content-class="tool-panel-content flex h-full min-w-0"
               @viewport="toolStrip = $event"
-              :viewport-attrs="{
-                role: 'region',
-                'aria-label': 'Tool Panels',
-                tabindex: openTools.length ? 0 : -1,
-              }"
+              :viewport-attrs="{ role: 'region', 'aria-label': 'Tool Panels' }"
               viewport-class="tool-panel-strip min-w-0 overscroll-x-contain focus-visible:outline-2 focus-visible:-outline-offset-2"
             >
               <section

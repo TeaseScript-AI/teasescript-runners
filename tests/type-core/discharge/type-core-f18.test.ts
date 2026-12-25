@@ -329,13 +329,15 @@ const FALLBACK_CHAINS: readonly {
 })();
 
 test("a typed call keeps its reader behind any number of nested fallbacks: the landing's lookup has no nesting cut (#2406)", () => {
-  // (main cut the lookup at 256 ancestors and read the cut as a written destination, losing the call's reader; one
-  // 1,024 case checks for a higher cut through that depth)
+  // (main cut the lookup at 256 ancestors and read the cut as a written destination, losing the call's reader; the
+  // 1,024 of two forms check for a higher cut through that depth: at a written landing the reader, at a copy the warning)
   for (const mode of MODES)
     for (const chain of FALLBACK_CHAINS)
-      for (const n of mode === MODES[0] && chain === FALLBACK_CHAINS[0]
-        ? [255, 256, 1_024]
-        : [255, 256]) {
+      for (const n of mode !== MODES[0]
+        ? [256]
+        : chain === FALLBACK_CHAINS[0] || chain.form === "a written landing"
+          ? [255, 256, 1_024]
+          : [255, 256]) {
         const { form, source: sourceOf, call, reader, codes, runs } = chain;
         const where = `${form}, ${n} fallbacks (mode ${JSON.stringify(mode)})`;
         const source = sourceOf(call + " otherwise null".repeat(n));
@@ -437,8 +439,10 @@ test("two typed calls of one default read at different snapshots are two sharing
   }
 });
 
-test("a literal default keeps the contract's own walk: cp9-cells/F18/load-integer costs the recorded units, in four modes (F18)", () => {
-  // The store walk and its indexing add 77 units. The literal default still costs 4 and deciding `x` costs 15.
+test("a literal default keeps the contract's own walk: cp9-cells/F18/load-integer costs main's units, in four modes (F18)", () => {
+  // (only a default that reads a variable or computes takes the value side's walk at its call; literal data costs what
+  // it did, its typed default's run 4 units and the decision of `x` 15, the analysis 247: 1 unit more since reach 4b-1
+  // (#2709), the storage key index's one unit for the source's one load of a literal key)
   const record = readFixture().find((entry) => entry.name === "cp9-cells/F18/load-integer");
   assert.ok(record !== undefined);
   const request = coreRequest(record.files);
@@ -451,7 +455,7 @@ test("a literal default keeps the contract's own walk: cp9-cells/F18/load-intege
         decisions: budget.decisions.map((d) => d.units),
         default: budget.finished!.filter((f) => f.key.startsWith("dk")).map((f) => f.units),
       },
-      { total: 324, decisions: [15], default: [4] },
+      { total: 247, decisions: [15], default: [4] },
       JSON.stringify(mode),
     );
   }

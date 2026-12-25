@@ -45,6 +45,9 @@ export interface ProjectDeclaration {
 export class SemanticScope {
   readonly bindings = new Map<string, Binding>();
 
+  /** The protected names that variables of this scope were refused, each once that is reported (`TSV001`). */
+  readonly refusedVariables = new Set<string>();
+
   /**
    * For the scope of the locals a timer, media, or button block shares with the code that created it: the names the
    * block uses from it, in the order of first use.
@@ -98,11 +101,11 @@ export class SemanticScope {
     return undefined;
   }
 
-  /** Whether `name` is a variable that a block shares with the code that created it. */
-  public isShared(name: string): boolean {
+  /** Whether a variable in reach was refused `name`. */
+  public isRefused(name: string): boolean {
     // oxlint-disable-next-line typescript/no-this-alias -- EVIDENCE: invariant: a loop variable walks the parent chain from this scope; no closure captures it.
     for (let scope: SemanticScope | null = this; scope !== null; scope = scope.parent)
-      if (scope.bindings.has(name)) return scope.captured !== null;
+      if (scope.refusedVariables.has(name)) return true;
     return false;
   }
 

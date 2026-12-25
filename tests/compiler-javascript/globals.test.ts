@@ -371,7 +371,7 @@ const CONVERTED_DEFAULTS: readonly (readonly [source: string, ...cases: Case[]])
   ],
 ];
 
-test("the check of an otherwise's fallback or a call's default, or a conversion's own, from source through the type core's candidate route, gives what its row states", async (t) => {
+test("the fallback check of an otherwise or a call's default, or a conversion's own, from source through the type core's candidate route, gives what its row states", async (t) => {
   const wrong: string[] = [];
   const rows = [...CHECKED_FALLBACKS, ...CONVERTED_DEFAULTS];
   const compared = new Compared(declaredCases<Case>(rows, 1));
@@ -379,8 +379,7 @@ test("the check of an otherwise's fallback or a call's default, or a conversion'
     const result = compileProjectWithBackend([{ path: "main.tease", source }], HOST, CORE_BACKEND);
     assert.ok(result.plan !== null, source);
     const checked = !CONVERTED_DEFAULTS.some(([converted]) => converted === source);
-    // (the check stands at the fallback itself, before anything stores it)
-    assert.equal(writeJson(result.plan).includes('"cellCheck"'), checked, source);
+    assert.equal(writeJson(result.plan).includes('"fallbackCheck"'), checked, source);
     wrong.push(...(await wrongOf(result.plan, source, cases, (row) => compared.add(row))));
   }
   t.diagnostic(`plays: ${rows.reduce((count, [, ...cases]) => count + cases.length, 0)}`);
@@ -441,8 +440,7 @@ test("an otherwise's fallback check stands on the fallback's way, inside the blo
   assert.ok(label !== undefined);
   const opens = lines.indexOf(`${label}: {`);
   assert.ok(opens >= 0 && opens < leaves);
-  // (the first `rt.typeCheck` is that of `item`'s store)
-  const check = lines.findLastIndex((line) => line.startsWith("rt.typeCheck("));
+  const check = lines.findIndex((line) => line.startsWith("rt.fallbackCheck("));
   let closes = opens + 1;
   for (let depth = 1; depth > 0; closes += 1) {
     const line = lines[closes]!;

@@ -13,6 +13,7 @@ let n: integer = a
 say "${n}", instant
 exit
 === 4650 wrong 1
+@@ expect store 6 (#4650)
 let xs: (integer | string)[] = [1, 2]
 function change {
     xs[0] = "text"
@@ -22,6 +23,7 @@ let t: integer = xs.removeAt(change())
 say "${t}", instant
 exit
 === 4650 wrong 2
+@@ expect store 6 (#4650)
 let xs: (integer | string)[] = [1, 2]
 function change {
     xs[0] = "text"
@@ -34,6 +36,10 @@ exit
 say "other", instant
 end
 === 4650 wrong 3
+@@ expect read 6 t (#4650)
+@@ expect store 6 (#4650)
+@@ expect read 7 t (#4650)
+@@ expect read 8 t (#4650)
 let d: integer? dict = dict{a: 1}
 function clear {
     d["a"] = null
@@ -46,6 +52,10 @@ function unusedPart {
     hideImage
 }
 === 4650 wrong 4
+@@ expect read 8 kept (#4650)
+@@ expect store 8 (#4650)
+@@ expect read 9 kept (#4650)
+@@ expect read 10 kept (#4650)
 let rows: integer?[] = [1, 2]
 let kept: integer = 0
 function pick: integer {
@@ -57,6 +67,7 @@ kept = rows[pick()]
 say "kept ${kept}", instant
 exit
 === 7979 wrong 1
+@@ expect store 4 (#7979, #7852)
 @@ globals {"h": "Ada"}
 function f {
  return h otherwise 0
@@ -65,6 +76,7 @@ let a = f()
 say a
 exit
 === 7979 wrong 3
+@@ expect store 5 (#7979, #7852)
 @@ globals {"hostIn": 2.5}
 @@ answers ["No"]
 function f(h) {
@@ -74,15 +86,8 @@ function f(h) {
 let v = f(askBoolean("q")) otherwise "x"
 save v as "out"
 exit
-=== 7979 wrong 4
-@@ profile {"firstName": "Alex"}
-player.copyFrom(playerProfile)
-function f { return player.firstName otherwise 1 }
-let v = f()
-wait 1 s
-save v as "out"
-exit
 === 7979 wrong 5
+@@ expect store 3 (#7979, #7852)
 @@ globals {"hostValue": "Ada"}
 let xs: list = [hostValue]
 function pick { return xs[0] otherwise 3 }
@@ -90,6 +95,7 @@ let v = pick()
 say "${v}"
 exit
 === 7979 wrong 6
+@@ expect store 7 (#7979, #7852)
 @@ globals {"feed": "a"}
 @@ answers ["No"]
 function f {
@@ -102,6 +108,8 @@ let r = f()
 say "got ${r}"
 exit
 === 7979 wrong 7
+@@ expect store 3 (#7979, #7852)
+@@ expect store 4 (#7979, #7852)
 @@ globals {"hostIn": "red"}
 function f { return hostIn otherwise 1 }
 let d = dict{}
@@ -110,6 +118,7 @@ let v = d["a"]
 save v as "out"
 exit
 === 7979 wrong 8
+@@ expect store 5 (#7979, #7852)
 @@ globals {"hostIn": "word"}
 function f(n: integer) {
   if n == 0 { return hostIn otherwise 1 }
@@ -119,7 +128,7 @@ let v = f(2)
 save v as "out"
 exit
 === 7986 wrong 1
-@@ expect error 5 TSV044 (#7986)
+@@ expect store 6 (#7986)
 @@ storage [{"key": "b", "value": 4}]
 let a: string? = load("a", default: null)
 let b: integer? = load("b", default: null)
@@ -130,6 +139,10 @@ let s: string? = xs[1]
 say "${s}", instant
 exit
 === 7986 wrong 2
+@@ expect read 5 n (#7986)
+@@ expect store 5 (#7986)
+@@ expect read 6 n (#7986)
+@@ expect read 7 n (#7986)
 let ps = [{ a: 1, b: 1.5 }, { a: 2, b: 2.5 }]
 let one = max(ps, by: "a")
 let two = max(ps, by: "b")
@@ -138,6 +151,7 @@ let n: integer = xs[1]
 say "n is ${n}"
 exit
 === 7986 wrong 3
+@@ expect store 6 (#7986)
 @@ storage [{"key": "b", "value": 2.5}]
 let a: integer = load("a", default: 1)
 let b: number = load("b", default: 1)
@@ -148,7 +162,10 @@ let n: integer = d["y"]
 say "${n}", instant
 exit
 === 7986 wrong 4
-@@ expect error 5 TSV044 (#7986)
+@@ expect read 6 n (#7986)
+@@ expect store 6 (#7986)
+@@ expect read 7 n (#7986)
+@@ expect untold 7 (#7986)
 @@ storage [{"key": "b", "value": {"kind": "list", "items": ["text"]}}]
 let a: integer[] = load "a", default: []
 let b: string[] = load "b", default: []
@@ -159,7 +176,11 @@ let n: integer = xs[1][0]
 say "${n + 1}"
 exit
 === 7986 wrong 5
-@@ expect error 6 TSV041 (#7986)
+@@ expect read 6 xs.last (#7986)
+@@ expect read 7 n (#7986)
+@@ expect store 7 (#7986)
+@@ expect read 8 n (#7986)
+@@ expect read 9 n (#7986)
 let ps = [{ a: 1, d: 1 minute }, { a: 2, d: 2 minutes }]
 let xs = []
 xs.add(sum(ps, by: "a"))
@@ -170,6 +191,10 @@ let n: integer = xs[3]
 say "n is ${n}"
 exit
 === 7986 wrong 6
+@@ expect read 6 n (#7986)
+@@ expect store 6 (#7986)
+@@ expect read 7 n (#7986)
+@@ expect read 8 n (#7986)
 @@ storage [{"key": "b", "value": 2.5}]
 let a: integer = load "a", default: 1
 let b: number = load "b", default: 1
@@ -180,6 +205,10 @@ let n: integer = xs[1].v
 say "${n}"
 exit
 === 7986 wrong 7
+@@ expect read 6 n (#7986)
+@@ expect store 6 (#7986)
+@@ expect read 7 n (#7986)
+@@ expect read 8 n (#7986)
 @@ storage [{"key": "b", "value": 2.5}]
 let a: integer = load "a", default: 1
 let b: number = load "b", default: 1
@@ -190,18 +219,27 @@ let n: integer = d["y"].v
 say "${n}"
 exit
 === 7986 wrong 8
+@@ expect read 3 x (#7986)
+@@ expect store 3 (#7986)
+@@ expect read 4 x (#7986)
+@@ expect read 5 x (#7986)
 let rows = [{ n: 2, f: 1.5 }, { n: 4, f: 2.25 }]
 let d = dict{ "a": sum(rows, by: "n"), "b": sum(rows, by: "f") }
 let x: integer = d.get("b", default: 0)
 say "${x}", instant
 exit
 === 7986 wrong 9
+@@ expect read 2 n (#7986)
+@@ expect store 2 (#7986)
+@@ expect read 3 n (#7986)
+@@ expect read 4 n (#7986)
 @@ answers ["2.5"]
 let ps = [{ a: 1, b: 1.5 }, { a: 2, b: 2.5 }]
 let n: integer = askChoice max(ps, by: "a"), max(ps, by: "b")
 say "n is ${n}"
 exit
 === 7986 wrong 10
+@@ expect store 5 (#7986)
 @@ storage [{"key": "b", "value": 2.5}]
 let a: integer = load("a", default: 1)
 let b: number = load("b", default: 1)
@@ -211,7 +249,11 @@ let n: integer = [p, q].last
 say "${n}", instant
 exit
 === 7986 wrong 11
-@@ expect error 2 TSV044 (#7986)
+@@ expect read 3 item (#7986)
+@@ expect read 3 n (#7986)
+@@ expect store 3 (#7986)
+@@ expect read 4 item (#7986)
+@@ expect read 4 n (#7986)
 @@ storage [{"key": "a", "value": 4}, {"key": "b", "value": "late"}]
 function show {
     for item in [load("a", default: null), load("b", default: null)] {
@@ -225,6 +267,10 @@ show()
 exit
 === 7986 wrong 12
 @@ expect read 7 l.last (#7986)
+@@ expect read 8 x (#7986)
+@@ expect store 8 (#7986)
+@@ expect read 9 x (#7986)
+@@ expect read 10 x (#7986)
 let rows = [{ n: 2, f: 1.5 }, { n: 4, f: 2.25 }]
 let l = []
 l.add(sum(rows, by: "n"))
@@ -236,6 +282,7 @@ let x: integer = l[4]
 say "${x}", instant
 exit
 === 7986 wrong 13
+@@ expect store 6 (#7986)
 @@ storage [{"key": "b", "value": 2.5}]
 let a: integer = load("a", default: 1)
 let b: number = load("b", default: 1)
@@ -246,6 +293,7 @@ let n: integer = xs[1].v
 say "${n}", instant
 exit
 === 7986 wrong 14
+@@ expect store 6 (#7986)
 @@ storage [{"key": "b", "value": 2.5}]
 let a: integer = load "a", default: 1
 let b: number = load "b", default: 1
@@ -256,12 +304,20 @@ let n: integer = xs[1]
 say "${n}"
 exit
 === 7986 wrong 15
+@@ expect read 2 out (#7986)
+@@ expect store 2 (#7986)
+@@ expect read 3 out (#7986)
+@@ expect read 4 out (#7986)
 @@ answers ["Second"]
 let rows = [{whole: 1, day: toDate("2026-10-04")}, {whole: 2, day: toDate("2026-10-05")}]
 let out: integer = askChoice {text: "First", value: min(rows, by: "whole")}, {text: "Second", value: min(rows, by: "day")}
 say "${out}", instant
 exit
 === 7986 wrong 16
+@@ expect read 5 n (#7986)
+@@ expect store 5 (#7986)
+@@ expect read 6 n (#7986)
+@@ expect read 7 n (#7986)
 @@ storage [{"key": "a", "value": 2.5}]
 let q: number = load("a", default: 0)
 let x = load("b", default: 0)
@@ -271,6 +327,7 @@ let n: integer = xs[1]
 say "${n} ${q}", instant
 exit
 === 7986 wrong 17
+@@ expect store 6 (#7986)
 @@ storage [{"key": "d", "value": 2.5}]
 let a: integer = load("a", default: 1)
 let b: number = load("b", default: 1)
@@ -281,7 +338,10 @@ let n: integer = xs[1]
 say "${n}", instant
 exit
 === 7986 wrong 18
-@@ expect error 2 TSV041 (#7986)
+@@ expect read 3 n (#7986)
+@@ expect store 3 (#7986)
+@@ expect read 4 n (#7986)
+@@ expect read 5 n (#7986)
 let ps = [{ a: 1, d: 1 minute }, { a: 2, d: 2 minutes }]
 let totals: integer[] = [sum(ps, by: "a"), sum(ps, by: "d")]
 let n: integer = totals[1]
@@ -325,7 +385,7 @@ for v in [keep(1), keep(null)] { total = v }
 say "${total}"
 exit
 === 8072 wrong 4
-@@ expect error 9 TSV044 (#8072)
+@@ expect store 9 (#8072)
 function keep(x) {
   let y = x
   return y
@@ -360,7 +420,7 @@ let k: integer = xs[1].f
 say "${k}"
 exit
 === 8072 wrong 8
-@@ expect error 8 TSV044 (#8072)
+@@ expect store 8 (#8072)
 function keep(x) {
   let y = x
   return y
@@ -372,7 +432,10 @@ for v in [a, b] { total = v }
 say "${total}"
 exit
 === 8072 wrong 9
-@@ expect error 6 TSV041 (#8072)
+@@ expect read 8 total (#8072)
+@@ expect store 8 (#8072)
+@@ expect read 9 total (#8072)
+@@ expect read 10 total (#8072)
 function keep(x) {
   let y = x
   return y
@@ -387,6 +450,10 @@ exit
 @@ expect read 7 c (#8086)
 @@ expect store 7 (#8086)
 @@ expect read 8 c (#8086)
+@@ expect read 8 t (#8086)
+@@ expect store 8 (#8086)
+@@ expect read 9 c (#8086)
+@@ expect read 9 t (#8086)
 @@ globals {"hosts": {"kind": "list", "items": ["seed", 4]}}
 let w = hosts
 let k = 0
@@ -403,6 +470,12 @@ exit
 @@ expect read 7 c (#8086)
 @@ expect store 7 (#8086)
 @@ expect read 8 c (#8086)
+@@ expect read 8 t (#8086)
+@@ expect store 8 (#8086)
+@@ expect read 9 c (#8086)
+@@ expect read 9 t (#8086)
+@@ expect read 10 c (#8086)
+@@ expect read 10 t (#8086)
 @@ globals {"one": "seed", "two": 4}
 let v = one
 let w = [v, two]
@@ -421,6 +494,12 @@ exit
 @@ expect read 6 c (#8086)
 @@ expect store 6 (#8086)
 @@ expect read 7 c (#8086)
+@@ expect read 7 s (#8086)
+@@ expect store 7 (#8086)
+@@ expect read 8 c (#8086)
+@@ expect read 8 s (#8086)
+@@ expect read 9 c (#8086)
+@@ expect read 9 s (#8086)
 @@ globals {"hostValue": {"kind": "list", "items": ["seed", 4]}, "other": 7}
 let a = hostValue
 let k = 0
@@ -435,6 +514,9 @@ if a[k] is string {
 }
 exit
 === 8087 wrong 1
+@@ expect read 4 got (#8087)
+@@ expect store 4 (#8087)
+@@ expect read 5 got (#8087)
 @@ globals {"hostValue": {"kind": "object", "properties": [{"name": "first", "value": 3}]}, "hostOther": "text"}
 let o = hostValue
 if o.first is integer {
@@ -444,6 +526,9 @@ if o.first is integer {
 }
 exit
 === 8087 wrong 2
+@@ expect read 4 got (#8087)
+@@ expect store 4 (#8087)
+@@ expect read 5 got (#8087)
 @@ globals {"hostValue": {"kind": "object", "properties": [{"name": "last", "value": 3}]}}
 let o = hostValue
 if o.last is integer {
@@ -453,6 +538,10 @@ if o.last is integer {
 }
 exit
 === 8087 wrong 3
+@@ expect read 4 n (#8087)
+@@ expect store 4 (#8087)
+@@ expect read 5 n (#8087)
+@@ expect untold 5 (#8087)
 @@ globals {"hostValue": {"kind": "object", "properties": [{"name": "last", "value": 3}]}}
 let o = hostValue
 if o.last is integer {
@@ -462,6 +551,7 @@ if o.last is integer {
 }
 exit
 === 8089 wrong 1
+@@ expect store 4 (#8089)
 @@ globals {"hostInit": {"kind": "object", "properties": [{"name": "age", "value": 1}]}, "hostValue": {"kind": "object", "properties": [{"name": "age", "value": "x"}]}}
 let people = dict{ ann: hostInit }
 people["ann"].age = 5

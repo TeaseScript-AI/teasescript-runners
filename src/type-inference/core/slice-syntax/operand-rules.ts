@@ -31,6 +31,11 @@ import {
 import { dictMethod } from "../../../dict-operations.js";
 import { IMAGE_REQUEST_OPTIONS } from "../../../image-input.js";
 import { isBlankTextAnswer } from "../../../interaction-answers.js";
+import {
+  isKindCheckedOption,
+  type KindCheckedOption,
+  kindCheckedOptionProblem,
+} from "../../../message-presentation.js";
 import { CONVERSION_FUNCTIONS, type ConversionName } from "../../../language-facts.js";
 import {
   isListFunction,
@@ -48,6 +53,7 @@ import { isWidestFunction, NUMERIC_CONTRACTS } from "../../../numeric-functions.
 import { RANDOM_CONTRACTS } from "../../../random-functions.js";
 import { canonicalWebUrl } from "../../../web-url.js";
 import type { ItemTag } from "../items.js";
+import type { CoreCode } from "../result.js";
 import { VALUE_KIND_NAMES, VALUE_KINDS } from "../../../values/value-kinds.js";
 import type { KindedCall } from "../operator-table.js";
 import { propertyStep } from "../projection-steps.js";
@@ -135,6 +141,11 @@ export interface OperandRule {
    * (V30 §13, r4-533).
    */
   readonly writtenNull?: true;
+  /**
+   * Where `check` refuses every value of a kind outside `takes`: the compile error at a value whose every kind is one
+   * (`operand-errors.ts`); one that only may be of such a kind is run-checked with its warning, not refused.
+   */
+  readonly otherKinds?: { readonly code: CoreCode; readonly message: string };
 }
 
 /**
@@ -280,7 +291,7 @@ const PREFILL_RULES = {
     return value === undefined || Number.isSafeInteger(value);
   }),
   boolean: prefillRule(["boolean"], "materializeInteractionUi"),
-  // (an unknown held, as at a cue's position and `onTimeout:`: a known date or time, or `null`, only, #5691)
+  // (an unknown held, as at `onTimeout:`: a known date or time, or `null`, only, #5691)
   date: { ...prefillRule(["date"], "temporalPrefill"), unknowns: "none" },
   time: { ...prefillRule(["time"], "temporalPrefill"), unknowns: "none" },
   datetime: { ...prefillRule(["datetime"], "temporalPrefill"), unknowns: "none" },
@@ -310,6 +321,25 @@ const IMAGE_OPERANDS: Readonly<Record<string, OperandRule>> = {
   types: IMAGE_FILTER,
   mime: IMAGE_FILTER,
 };
+
+const presentationOption = (option: KindCheckedOption): OperandRule => ({
+  takes: ["string", "null"],
+  today: ["TSC008"],
+  check: { file: "src/runtime/message-presentation.ts", function: "resolveMessagePresentation" },
+  otherKinds: { code: "TSC008", message: kindCheckedOptionProblem(option) },
+});
+/** The options of a message's or a question's mode whose value of another kind stops the run (V30 §37). */
+const PRESENTATION = {
+  "presentation.position": presentationOption("position"),
+  "presentation.align": presentationOption("align"),
+  "presentation.font": presentationOption("font"),
+} satisfies Readonly<Record<`presentation.${KindCheckedOption}`, OperandRule>>;
+/** `runCheckedPosition`'s decisions there: `resolveMessagePresentation` refuses each other kind before the message shows. */
+const PRESENTATION_LIFTED = {
+  "presentation.position": true,
+  "presentation.align": true,
+  "presentation.font": true,
+} as const satisfies Readonly<Record<keyof typeof PRESENTATION, true>>;
 
 /**
  * A built-in's argument at a call of the slice (`sliceCall`): any unknown is admitted, as before this table took the
@@ -435,6 +465,8 @@ const CALL_OPERANDS: Readonly<Record<string, OperandRule>> = {
     ),
   ),
   ...BUILTIN_OPERANDS,
+  // (`askImage`'s, its only call with a mode)
+  ...PRESENTATION,
 };
 
 /** What an amount before a unit or an angle takes (`n s`, `n deg`): a number (ADR 0026 §8), checked by its own function. */
@@ -471,6 +503,7 @@ const SHOW_BUTTON = {
 
 /** A `say`'s operands, the statement's and the value's. */
 const SAY_OPERANDS = {
+  ...PRESENTATION,
   pacing: {
     takes: ["duration"],
     today: ["TSV043"],
@@ -541,20 +574,29 @@ const PLAY_ARGUMENTS = {
 /** A play's arguments and its cue positions (V30 §22). */
 const PLAY = {
   ...PLAY_ARGUMENTS,
-  // (a cue's position, V30 §22: a non-negative exact duration; an unknown held, #5691)
+  // (a cue's position, V30 §22: a non-negative exact duration)
   at: {
     takes: ["duration"],
-    unknowns: "none",
     today: ["TSV036"],
     check: { file: MEDIA, function: "mediaMilliseconds" },
   },
   beforeEnd: {
     takes: ["duration"],
-    unknowns: "none",
     today: ["TSV036"],
     check: { file: MEDIA, function: "mediaMilliseconds" },
   },
 } satisfies Readonly<Record<string, OperandRule>>;
+
+const storageKey = (message: string): OperandRule => ({
+  takes: ["string"],
+  today: ["TSV038"],
+  check: { file: "src/runtime/host-data/script-storage.ts", function: "storageKey" },
+  open: ["read"],
+  otherKinds: { code: "TSV038", message },
+});
+/** V30 §25's sentences: a `load`'s key may be a comparison meant for the loaded value. */
+const KEY_MESSAGE = "Storage key must be a string.";
+const LOAD_KEY_MESSAGE = `${KEY_MESSAGE} To compare the loaded value, write 'let value: string? = load("k", default: null)', then 'value == null'.`;
 
 /**
  * The operand table, by row and position: a command's, an ask's (read as `askText.question`), a built-in's argument
@@ -610,23 +652,11 @@ export const OPERAND_POSITIONS = {
   timerExpression: TIMER,
   playMediaStatement: PLAY,
   playMediaExpression: PLAY,
-  deleteStatement: {
-    key: {
-      takes: ["string"],
-      today: ["TSV038"],
-      check: { file: "src/runtime/host-data/script-storage.ts", function: "storageKey" },
-      open: ["read"],
-    },
-  },
+  deleteStatement: { key: storageKey(KEY_MESSAGE) },
   // (its value has no row: the storage rules check it after the analysis, `storageKeyDiagnostics`)
-  saveStatement: {
-    key: {
-      takes: ["string"],
-      today: ["TSV038"],
-      check: { file: "src/runtime/host-data/script-storage.ts", function: "storageKey" },
-      open: ["read"],
-    },
-  },
+  saveStatement: { key: storageKey(KEY_MESSAGE) },
+  // (its default has no row: the fallback rule checks it, ADR 0021 rule 7)
+  loadExpression: { key: storageKey(LOAD_KEY_MESSAGE) },
   showButtonStatement: SHOW_BUTTON,
   showButtonExpression: SHOW_BUTTON,
   sayStatement: SAY_OPERANDS,
@@ -634,6 +664,7 @@ export const OPERAND_POSITIONS = {
   gotoStatement: { target: TRANSFER_TARGET },
   callFileStatement: { target: TRANSFER_TARGET },
   interactionExpression: {
+    ...PRESENTATION,
     "askText.prefill": PREFILL_RULES.text,
     "askNumber.prefill": PREFILL_RULES.number,
     "askInteger.prefill": PREFILL_RULES.integer,
@@ -758,7 +789,7 @@ export const OPERAND_POSITIONS = {
   },
 } satisfies { readonly [K in PositionKind]?: Readonly<Record<string, OperandRule>> };
 
-type OperandRow = keyof typeof OPERAND_POSITIONS;
+export type OperandRow = keyof typeof OPERAND_POSITIONS;
 type RowPosition<K extends OperandRow> = K extends OperandRow
   ? keyof (typeof OPERAND_POSITIONS)[K] & string
   : never;
@@ -817,10 +848,19 @@ const RUN_CHECKED_BUILTIN_ARGUMENTS: ReadonlySet<string> = new Set([
   "script.path",
   "takePhoto.tags",
   "askImage.types",
+  "askImage.mime",
+  "askImage.allowCamera",
+  "askImage.allowFile",
+  "askImage.allowSkip",
   "encryptText.password",
   "fileToBase64.file",
   "hashFile.file",
+  "hashText.text",
+  "toBase64.text",
+  "escapeMarkup.text",
+  "randomInteger.range",
   "randomWeighted.weight",
+  "round.decimals",
 ]);
 
 /**
@@ -842,6 +882,7 @@ export function runCheckedPosition(kind: string, position: string): boolean {
   switch (kind) {
     case "callExpression": {
       const [name = "", parameter = ""] = position.split(".");
+      if (Object.hasOwn(PRESENTATION, position)) return true;
       if (RUN_CHECKED_BUILTIN_ARGUMENTS.has(position)) return true;
       // (a conversion's value, #5691: `conversionResult` runs its `CONVERSIONS` contract on any value and, for one it
       // does not convert, gives the call's `default:` or stops the run)
@@ -849,8 +890,7 @@ export function runCheckedPosition(kind: string, position: string): boolean {
         return RUN_CHECKED_CONVERSIONS.has(name) && CONVERSIONS[name].parameter === parameter;
       if (RUN_CHECKED_VALUES.has(position)) return true;
       // (a positional argument of a number or angle function decision 81499 on #5869 names: its row and `callNumbers`
-      // both read the call's `NUMBER_FUNCTIONS` signature; `round`'s `decimals:` held, as its whole number is the
-      // checker's to prove, ruling 78169)
+      // both read the call's `NUMBER_FUNCTIONS` signature)
       if (!RUN_CHECKED_FUNCTIONS.has(name)) return false;
       return NUMBER_FUNCTIONS[name]!.parameters.includes(parameter);
     }
@@ -861,19 +901,14 @@ export function runCheckedPosition(kind: string, position: string): boolean {
       return decided(kind, position, { display: true, duration: true, amount: true, label: SHOWN });
     // (a timer that gives its handle: its length as the statement's, by the same row)
     case "timerExpression":
-      return decided(kind, position, {
-        display: false,
-        duration: true,
-        amount: true,
-        label: SHOWN,
-      });
+      return decided(kind, position, { display: true, duration: true, amount: true, label: SHOWN });
     case "waitStatement":
       return decided(kind, position, { duration: true, amount: true });
     // (a say's evaluated pacing, its row's duration: `sayDurationMs` refuses every other value, the plan's words
     // `instant` and `smart` told apart before it, #5741)
     case "sayStatement":
     case "sayExpression":
-      return decided(kind, position, { pacing: true });
+      return decided(kind, position, { ...PRESENTATION_LIFTED, pacing: true });
     // (a number before a unit or an angle unit, #5691: `unitAmountValue` and `angleAmountValue` test it is a number)
     case "unitExpression":
     case "angleExpression":
@@ -888,15 +923,16 @@ export function runCheckedPosition(kind: string, position: string): boolean {
       return decided(kind, position, { image: true });
     case "playMediaStatement":
     case "playMediaExpression":
-      // (its start and volume, #5691: `mediaMilliseconds` and `mediaRequest` refuse every other value before it plays)
+      // (#5691: `mediaRepeat`, `mediaMilliseconds` and `mediaRequest` refuse every other value before it plays, a cue's
+      // position among them)
       return decided(kind, position, {
         file: true,
-        repeat: false,
+        repeat: true,
         startAt: true,
-        endAt: false,
+        endAt: true,
         volume: true,
-        at: false,
-        beforeEnd: false,
+        at: true,
+        beforeEnd: true,
       });
     // (a computed transfer's target: `resolveDestination` refuses every value but a script reference of a file it has)
     case "gotoStatement":
@@ -906,18 +942,19 @@ export function runCheckedPosition(kind: string, position: string): boolean {
     case "showButtonStatement":
     case "showButtonExpression":
       return decided(kind, position, { label: SHOWN, background: true, timeout: true });
-    // (the text `exportText` shows, its file name and `openUrl`'s `alwaysButton:`: the UI's checks before the dialog or
-    // the button)
+    // (the text `exportText` shows, its file name, `openUrl`'s address and its `alwaysButton:`: the UI's checks before
+    // the dialog or the button)
     case "exportTextStatement":
       return decided(kind, position, { text: true, title: SHOWN, fileName: true });
     // (the prefill `interactionPrefill` tests as the field opens, as `askText`'s)
     case "importTextExpression":
       return decided(kind, position, { title: SHOWN, prefill: true });
     case "openUrlStatement":
-      return decided(kind, position, { url: false, buttonText: SHOWN, alwaysButton: true });
+      return decided(kind, position, { url: true, buttonText: SHOWN, alwaysButton: true });
     // (a storage key: its row takes text, which `storageKey` tests before anything is stored)
     case "saveStatement":
     case "deleteStatement":
+    case "loadExpression":
       return decided(kind, position, { key: true });
     case "showPopupStatement":
     case "showPopupExpression":
@@ -927,6 +964,7 @@ export function runCheckedPosition(kind: string, position: string): boolean {
       return decided(kind, position, { text: SHOWN });
     case "interactionExpression":
       return decided(kind, position, {
+        ...PRESENTATION_LIFTED,
         // (an ask's prefill, #5691: its row takes the kinds the input accepts, which `interactionPrefill` and
         // `materializeForm` test of every value as the input opens)
         "askText.prefill": true,
@@ -1076,6 +1114,7 @@ export function positionsOf(
       );
     case "deleteStatement":
     case "saveStatement":
+    case "loadExpression":
       return read(node.kind, [["key", node.key]]);
     case "showPopupStatement":
     case "showPopupExpression":
@@ -1107,10 +1146,12 @@ export function positionsOf(
       return read(node.kind, [["text", node.text]]);
     case "sayStatement":
     case "sayExpression":
-      return read(
-        node.kind,
-        node.pacing === null || node.pacing === "instant" ? [] : [["pacing", node.pacing]],
-      );
+      return read(node.kind, [
+        ...presentationOperands(node.presentation),
+        ...(node.pacing === null || node.pacing === "instant"
+          ? []
+          : [["pacing", node.pacing] as const]),
+      ]);
     case "stringLiteral":
       return read(
         node.kind,
@@ -1150,7 +1191,10 @@ export function positionsOf(
     }
     case "callExpression":
       // (a built-in's by its contract's parameter names, `callOperands`)
-      return readByName(node.kind, callOperands(node));
+      return readByName(node.kind, [
+        ...presentationOperands(node.presentation ?? null),
+        ...callOperands(node),
+      ]);
     case "unitExpression":
     case "angleExpression":
       return read(node.kind, [["amount", node.operand]]);
@@ -1236,6 +1280,13 @@ function inSourceOrder(
     .sort((a, b) => a[1].span.start.offset - b[1].span.start.offset);
 }
 
+/** The options of a message's or a question's mode that have a row (`PRESENTATION`), in source order. */
+function presentationOperands(presentation: ObjectLiteral | null) {
+  return (presentation?.properties ?? []).flatMap(({ name, value }) =>
+    isKindCheckedOption(name.name) ? [pair(`presentation.${name.name}`, value)] : [],
+  );
+}
+
 /**
  * A call's arguments by their positions in `CALL_OPERANDS`, of a slice call (`sliceCall`) of a built-in named plainly:
  * a positional one by its index's parameter in its contract, but each of `min`'s or `max`'s two or more values by
@@ -1300,9 +1351,10 @@ const askAt = <A extends string, P extends string>(
 ) => (operand === null ? [] : [pair(`${ask}.${position}`, operand)]);
 
 function askOperandsByPosition(ask: InteractionExpression) {
-  if (ask.interactionKind === "form") return formOperands(ask);
-  if (ask.interactionKind === "choice") return ask.options.flatMap(choiceOperands);
-  return otherAskOperands(ask, ASK_NAMES[ask.interactionKind]);
+  const options = presentationOperands(ask.presentation);
+  if (ask.interactionKind === "form") return [...options, ...formOperands(ask)];
+  if (ask.interactionKind === "choice") return [...options, ...ask.options.flatMap(choiceOperands)];
+  return [...options, ...otherAskOperands(ask, ASK_NAMES[ask.interactionKind])];
 }
 
 /**

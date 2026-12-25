@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { readCases } from "../probe/play-cases.mjs";
 import { nameOf, newCounts } from "./look.mjs";
 
-const LISTED = /^((?:store|untold) \S+|read \S+ .+|error \S+ TS\w\d+) \((#\d+(?:, #\d+)*)\)$/;
+const LISTED = /^((?:store|untold) \S+|read \S+ .+) \((#\d+(?:, #\d+)*)\)$/;
 
 /** The scripts of `text`, with the stops each lists, by name; a line that is not of the form is a fault. */
 function listedScripts(text, path) {
@@ -22,21 +22,13 @@ function listedScripts(text, path) {
 
 /**
  * What is wrong where the file at `path` is held to its list: a stop it does not list, a listed one that no run shows, a
- * script that was not played whole, or that nothing was watched; of a script with a compile error, each error it does
- * not list and each listed one it lacks. Its lines, `[]` where all is as listed.
+ * script that was not played whole, or that nothing was watched. Its lines, `[]` where all is as listed.
  */
 export function heldToList(look, path, text = readFileSync(path, "utf8")) {
   const counts = newCounts();
   const { scripts, faults } = listedScripts(text, path);
   for (const { name, files, inputs, stops } of scripts) {
-    const { finds, missed, errors } = look(files, inputs, { counts });
-    if (errors !== undefined && stops.some((stop) => stop.startsWith("error "))) {
-      for (const error of errors)
-        if (!stops.includes(error)) faults.push(`${name}: another error: ${error}`);
-      for (const stop of stops)
-        if (!errors.includes(stop)) faults.push(`${name}: listed, but no more: ${stop}`);
-      continue;
-    }
+    const { finds, missed } = look(files, inputs, { counts });
     for (const what of missed) faults.push(`${name}: not played whole: ${what}`);
     const shown = finds.map(nameOf);
     for (const [index, stop] of shown.entries())

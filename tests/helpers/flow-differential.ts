@@ -18,6 +18,7 @@ import {
 } from "../../src/runtime/operations/timed-work.js";
 import type { PlayerLockAnswer } from "../../player/runtime/runtime-adapter.js";
 import type { RuntimeStatus } from "../../src/runtime/snapshot/state.js";
+import type { SerializableRuntimeValue } from "../../src/values/value-shapes.js";
 import { emittedBuild } from "./type-core/emitted-build.js";
 
 /*
@@ -32,8 +33,12 @@ export type FlowLockAnswer = (action: LockActionOf<PlaceOwner>) => PlayerLockAns
 
 export interface FlowKnob {
   readonly key: string;
-  /** The value the runs with the knob store before the session starts; `true` by default. */
-  readonly value?: boolean | number | string;
+  /**
+   * The value the runs with the knob store before the session starts; `true` by default, and for `null`, which storage
+   * holds only inside a value. A list or an object: `stored` (`type-core/type-core-discharge-runtime-setup.ts`) makes it
+   * of plain ones, `stored({ n: [2.5, 4] })`.
+   */
+  readonly value?: SerializableRuntimeValue;
 }
 
 export interface FlowRun {
@@ -55,7 +60,7 @@ export interface FlowVariants {
   readonly diagnostics: readonly ProjectDiagnostic[];
   /** The compiled plan, or `null` when the project has an error. */
   readonly plan: InstructionPlan | null;
-  /** One run per subset of the knobs, in binary order; none when the project has an error. */
+  /** One run per subset of the knobs, in binary order, the last with every knob; none when the project has an error. */
   readonly runs: readonly FlowRun[];
 }
 

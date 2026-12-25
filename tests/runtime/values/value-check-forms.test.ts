@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import baseTest from "node:test";
 
 import { compileSource } from "../../../src/compiler.js";
+import { FINISH_NEVER_RUNS_MESSAGE } from "../../../src/handle-rules.js";
 import { timerRecord } from "../../../src/runtime/operations/timer-lifecycle.js";
 import { compileValidPlan } from "../../helpers/compile-valid-plan.js";
 import type { RuntimeCapabilityCall } from "../../../src/runtime/values/builtin-calls.js";
@@ -26,6 +27,7 @@ function host(warnings: readonly string[]): PlayOptions {
 }
 
 const CLOCK = "let clock = timer async 1 s\n";
+const FINISH = '{\n    finish {\n        say "x"\n    }\n}';
 const REPEATING = "let t = timer(duration: 5 s, async: true, repeat: true)\n";
 const ZERO_ROUND =
   "A repeating timer needs every round to last longer than zero, but this round can be 0 seconds. Use a duration of at least 1 second.";
@@ -469,7 +471,7 @@ test("a camera view's property it does not have is a compile error through a cop
  */
 function lengthFamilies(): readonly Family[] {
   const playing = 'playAudio(file: "a.mp3", ';
-  const timeout = "Remove 'timeout:' to wait for the click without a time limit.";
+  const timeout = "Remove the timeout to wait for the click without a time limit.";
   const form = 'let a = askForm "Q", fields: { rope: false }, ';
   const formTimeout = "Remove 'timeout:' and 'onTimeout:' to wait without a time limit.";
   return [
@@ -766,6 +768,7 @@ function lengthFamilies(): readonly Family[] {
         [`${playing}repeat: true)`, "true"],
         [`${playing}repeat: (true))`, "(true)"],
         ['playAudio repeat "a.mp3"', "repeat"],
+        [`playAudio repeat "a.mp3" ${FINISH}`, "repeat"],
       ],
       "TSV036",
       "Blocking media cannot repeat indefinitely. Use 'playAudio async', a count such as 'repeat: 3 times', or a duration such as 'repeat: 60 s'.",
@@ -773,6 +776,20 @@ function lengthFamilies(): readonly Family[] {
         `let r = true\n${playing}repeat: r)`,
         "TSR050",
         "Blocking media cannot repeat indefinitely. Use 'playAudio async', a count such as 'repeat: 3 times', or a duration such as 'repeat: 60 s'.",
+      ],
+    ],
+    [
+      [
+        [`playAudio(file: "a.mp3", async: true, repeat: (true)) ${FINISH}`, "finish"],
+        [`let m = playVideo async repeat "a.mp4" ${FINISH}`, "finish"],
+      ],
+      "TSV036",
+      FINISH_NEVER_RUNS_MESSAGE,
+      [
+        `playAudio(file: "a.mp3", async: true, repeat: pick(true)) ${FINISH}`,
+        "TSR050",
+        FINISH_NEVER_RUNS_MESSAGE,
+        host(["TSV078"]),
       ],
     ],
     [
@@ -848,7 +865,7 @@ function lengthFamilies(): readonly Family[] {
       ],
       "TSV012",
       (subject) =>
-        `A 'for' loop goes through a list, set, dict, or range, but '${subject}' is a whole number (integer).`,
+        `A 'for' loop goes through a list, set, dict, or range, but '${subject}' is a whole number (integer). To count, write a range of whole numbers: '1..=5' counts from 1 to 5, and '0..5' from 0 to 4.`,
       [
         "for i in pick(5) {\n}",
         "TSR044",
@@ -858,8 +875,8 @@ function lengthFamilies(): readonly Family[] {
     ],
     [
       [
-        ["save 1 as 5", "5", "refused"],
-        ["let k = 5\nsave 1 as k", "k", "refused"],
+        ["save 1 as 5", "5"],
+        ["let k = 5\nsave 1 as k", "k"],
       ],
       "TSV038",
       "Storage key must be a string.",

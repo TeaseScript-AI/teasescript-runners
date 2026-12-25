@@ -30,13 +30,15 @@ const imageDiagnosticCode = {
  * The image catalog of a project: each image once, in path order, with its keywords read as tags (`bedroom`,
  * `punishment: 4`) in name order. A keyword that is not a tag is ignored with a warning, and an image whose keywords
  * the host could not read has a warning too. A repeated tag counts once, without a warning, because photo tools often
- * keep `punishment` beside `punishment: 4`; its number wins.
+ * keep `punishment` beside `punishment: 4`; its number wins. `leftOut` has the images whose path is an error.
  */
 export function imageCatalog(images: readonly ProjectImageFile[]): {
   readonly images: readonly PlanImage[];
+  readonly leftOut: readonly PlanImage[];
   readonly diagnostics: readonly ProjectDiagnostic[];
 } {
   const diagnostics: ProjectDiagnostic[] = [];
+  const leftOut: PlanImage[] = [];
   const byPath = new Map<string, PlanImage>();
   for (const image of images) {
     const problem = packageAssetPathProblem(image.path);
@@ -51,6 +53,12 @@ export function imageCatalog(images: readonly ProjectImageFile[]): {
             : `'${image.path}' is not a package image path: ${problem}.`,
         ),
       );
+      const read = new Map<string, Tag>();
+      for (const keyword of image.keywords) {
+        const tag = readTagText(keyword);
+        if (tag !== null) addTag(read, tag);
+      }
+      leftOut.push(planImage(image.path, read));
       continue;
     }
     const tags = new Map<string, Tag>();
@@ -90,13 +98,18 @@ export function imageCatalog(images: readonly ProjectImageFile[]): {
         ),
       );
     }
-    byPath.set(image.path, {
-      path: image.path,
-      tags: [...tags.values()].sort((left, right) => (left.name < right.name ? -1 : 1)),
-    });
+    byPath.set(image.path, planImage(image.path, tags));
   }
   return {
     images: [...byPath.values()].sort((left, right) => (left.path < right.path ? -1 : 1)),
+    leftOut,
     diagnostics,
+  };
+}
+
+function planImage(path: string, tags: ReadonlyMap<string, Tag>): PlanImage {
+  return {
+    path,
+    tags: [...tags.values()].sort((left, right) => (left.name < right.name ? -1 : 1)),
   };
 }

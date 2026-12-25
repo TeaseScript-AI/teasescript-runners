@@ -77,7 +77,7 @@ type Expected = "error" | "warning" | "no error";
 /** What stands around the use: none, a check, a check a function in between may undo, no run, a run after `exit`. */
 const STATES: readonly {
   readonly name: string;
-  readonly applies: (form: Form, use: (typeof USES)[number]) => boolean;
+  readonly applies: (form: Form) => boolean;
   readonly source: (form: Form, use: string) => string;
   readonly expected: Expected;
 }[] = [
@@ -99,16 +99,8 @@ const STATES: readonly {
     name: "a check a call may undo",
     applies: (form) => !form.parameter,
     source: (form, use) =>
-      `${form.before}function touch {\nif chance(50) { n = null }\n}\nif n != null {\ntouch()\n${use}}\n${form.after}exit\n`,
-    expected: "warning",
-  },
-  {
-    // (V30 §13: a type error is reported where the types show it: only `null` can reach the store)
-    name: "a check a call undoes",
-    applies: (form, use) => !form.parameter && use.name === "a written store",
-    source: (form, use) =>
       `${form.before}function touch {\nn = null\n}\nif n != null {\ntouch()\n${use}}\n${form.after}exit\n`,
-    expected: "error",
+    expected: "warning",
   },
   {
     // (rule 1.8: a written parameter in code no run reaches)
@@ -127,7 +119,7 @@ const STATES: readonly {
 
 const ROWS = FORMS.flatMap((form) =>
   USES.flatMap((use) =>
-    STATES.filter((state) => state.applies(form, use)).map((state) => ({
+    STATES.filter((state) => state.applies(form)).map((state) => ({
       name: `${form.name} / ${use.name} / ${state.name}`,
       source: state.source(form, use.code),
       code: use.errs,
@@ -393,7 +385,7 @@ test("external data where a null is taken, or a block or a jump may keep it from
   }
 });
 
-test("a written type's null added to a written collection that takes none is the route rule's error", () => {
+test("a written type's null added to a written collection that takes none is the route rule's error (the core's analysis: these are outside the slice)", () => {
   // (#2888: an add lands one step below its receiver, an `addAll`'s operand takes no null)
   for (const [source, read] of [
     [
@@ -403,14 +395,13 @@ test("a written type's null added to a written collection that takes none is the
     ["let n: integer? = hostValue\nlet xs: integer set = set[]\nxs.add(n)\nexit\n", "add(n"],
     ["let n: integer[]? = hostValue\nlet xs: integer[] = []\nxs.addAll(n)\nexit\n", "addAll(n"],
   ] as const) {
+    const request = coreRequest([{ path: "main.tease", source }], ["hostValue"]);
+    assert.ok(request !== null, source);
     const at = source.indexOf(read) + read.length - 1;
-    const { plan, diagnostics } = candidate(source);
-    assert.equal(plan, null, source);
-    assert.deepEqual(
-      diagnostics
-        .filter((d) => d.severity === DiagnosticSeverity.Error)
-        .map((d) => d.span.start.offset),
-      [at],
+    assert.ok(
+      analyseCore(request).diagnostics.some(
+        (d) => d.class === "compile-error" && d.site.start === at,
+      ),
       source,
     );
   }

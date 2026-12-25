@@ -240,6 +240,7 @@ const WAYS_OUT: readonly Position[] = [
     parent: "a conversion's default",
     code: 'say "${toInteger("!", default: R)}"',
     takes: ["integer"],
+    refusal: HELD,
   },
   ...[
     ["a list's cell", 'let q = ["a", R]\nsay "${q[0]}"'],
@@ -480,10 +481,8 @@ test("a union holding a number keeps the base's refusal: its written type but a 
     assert.equal(refusalOf(`${source}\nexit\n`), "this written type", source);
   // (a root union the base takes, whose collection holds a number)
   const root = "let r: number[] | string = hostValue\n";
-  for (const code of ["let copy = r", 'say "${pow(-2, r[0] * 1)}"'])
+  for (const code of ["let copy = r", 'say "${pow(-2, r[0] * 1)}"', "let cell = [1, r]"])
     assert.equal(refusalOf(`${root}${code}\nexit\n`), "this read of a written union", code);
-  // (V30 §16: a list holds one type, so no part of `r` stands beside a whole number)
-  assert.equal(refusalOf(`${root}let cell = [1, r]\nexit\n`), "no plan");
   // (and a copy of a union without one into an open place, clause 3)
   assert.equal(
     refusalOf('let choices: (integer | string)[] = [1, "a"]\nlet copied: list = choices\nexit\n'),
@@ -559,13 +558,18 @@ test("each use that finishes such a read shows, compares, tests or converts the 
       ["null", "null", "L null", "not four", "case other", "-1"],
     ],
   );
-  // (one step outside: a read that passes its value on, through arithmetic too, a conversion whose default the
-  // known-value fold cannot know, a list's `${…}`, which selects an element, V30 §16; each but the last could carry a
-  // whole `number` into an integer)
+  // (one step outside: a read that passes its value on, through arithmetic or an identity call too, a conversion's
+  // other operand, a conversion whose default the known-value fold cannot know, a list's `${…}`, which selects an
+  // element, V30 §16; each but the last could carry a whole `number` into an integer)
   for (const [type, use] of [
     ["string | number | null", "let copy = u\nsay copy"],
     ["string | number | null", 'repeat u { say "r" }'],
     ["string | number | null", 'repeat u * 1 { say "r" }'],
+    [
+      "string | number | null",
+      "function same(x) {\n  return x\n}\nlet k: integer = same(u)\nsay k",
+    ],
+    ["string | number | null", 'let k: integer = toInteger("x", default: u)\nsay k'],
     [
       "string | number | null",
       "let d: number = 4.5\nd = 4\nlet k: integer = toInteger(u, default: d)\nsay k",
@@ -573,12 +577,6 @@ test("each use that finishes such a read shows, compares, tests or converts the 
     ["number | list", 'say "${u}"'],
   ] as const)
     assert.equal(refusalOf(besideNumber(type, use)), "this read of a written union", use);
-  // (V30 §13: the written type at the store has no text and no `null`, whatever carries the value there)
-  for (const use of [
-    "function same(x) {\n  return x\n}\nlet k: integer = same(u)\nsay k",
-    'let k: integer = toInteger("x", default: u)\nsay k',
-  ])
-    assert.equal(refusalOf(besideNumber("string | number | null", use)), "no plan", use);
 });
 
 test("a call of such a result finishes where a let's read does, a call statement drops its value, and a call one step outside keeps the refusal (#6140)", () => {
@@ -851,16 +849,14 @@ test("a selection of a function's written union result is the result's read: hel
   assert.equal(refusalOf(`${make}make()\nexit\n`), "plan");
 });
 
-test("an identity call's argument is no written place: a tested read through it is held, its twin plans; an untested one is the error its twin is (design report 90610 clause 3)", () => {
+test("an identity call's argument is no written place: a read through it is held, its twin plans (design report 90610 clause 3)", () => {
   const root = "let r: integer | string = hostValue\n";
   const pass = "function pass(given) {\n  return given\n}\n";
-  const tested = (value: string): string =>
-    `${pass}${root}if r is integer {\n  let n: integer = ${value}\n  say n\n}\nexit\n`;
-  assert.equal(refusalOf(tested("pass(r)")), "this read of a written union");
-  assert.equal(refusalOf(tested("r")), "plan");
-  // (V30 §13: an operation on a union is allowed when every member supports it)
-  for (const value of ["pass(r)", "r"])
-    assert.equal(refusalOf(`${pass}${root}let n: integer = ${value}\nexit\n`), "no plan", value);
+  assert.equal(
+    refusalOf(`${pass}${root}let n: integer = pass(r)\nexit\n`),
+    "this read of a written union",
+  );
+  assert.equal(refusalOf(`${pass}${root}let n: integer = r\nexit\n`), "plan");
 });
 
 test("a judged union's read plans as a say's shown value, in either form, and stays held at its pacing and through an identity call (V30 §16)", () => {
@@ -946,7 +942,7 @@ test("a function result's union of three kinds plans with its members' check", (
     ["integer | string | boolean?", "boolean|integer|null|string"],
   ]) {
     const { plan } = compileProjectWithBackend(
-      [{ path: "main.tease", source: `${ROOTS.result.head(type!)}say f()\nexit\n` }],
+      [{ path: "main.tease", source: `${ROOTS.result.head(type!)}exit\n` }],
       { globals: ["hostValue"] },
       CORE_BACKEND,
     );
@@ -965,9 +961,9 @@ test("a written union that repeats a leaf plans with its distinct members' check
     ["(integer | string | null)?", "integer|null|string"],
     ["(integer | string)??", "integer|null|string"],
   ].flatMap(([type, distinct]) =>
-    Object.values(ROOTS).map(({ head, read }) => {
+    Object.values(ROOTS).map(({ head }) => {
       const { plan } = compileProjectWithBackend(
-        [{ path: "main.tease", source: `${head(type!)}say ${read}\nexit\n` }],
+        [{ path: "main.tease", source: `${head(type!)}exit\n` }],
         { globals: ["hostValue"] },
         CORE_BACKEND,
       );

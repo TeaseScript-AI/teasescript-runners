@@ -26,6 +26,7 @@ import {
   typeText,
 } from "../../helpers/type-core/type-core-candidate-setup.js";
 import { skipping } from "../../helpers/core-refusals.js";
+import { downTheStack } from "../../helpers/down-the-stack.js";
 
 const test = skipping(baseTest, import.meta.url);
 
@@ -214,11 +215,12 @@ test("main.tease starts with the start values, another file with what the stores
       'let t: string = g\n#file b.tease\nglobal g: string? = "s"',
       "plan",
     ],
-    // (V30 §12: every route into the file leaves text there, so nothing is checked)
+    // (V30 §13, Type tests and narrowing: a check holds where every route into the place establishes it, also in called
+    // files)
     [
       "another file after a store",
       'global g: string? = "s"\ng = "x"\ngoto "b.tease"\n#file b.tease\nlet t: string = g\nsay t',
-      "plan",
+      "plan, checked at «let t: string = g» in b.tease",
     ],
     [
       "another file after a store of null",
@@ -289,8 +291,8 @@ test("outside data stored into a global keeps today's check, in its file and ano
     [
       "after a tested outside value decided it in another file",
       'global g = null\ngoto "b.tease"\n#file b.tease\nif hostValue is string {\n  g = hostValue\n}\ng = hostValue',
-      // (the tested store is proved text and needs no check: the later one's alone)
-      "plan, checked at «g = hostValue» in b.tease",
+      // (the tested store is proved text; its check, as a `let`'s, runs the same)
+      "plan, checked at «g = hostValue» in b.tease, checked at «g = hostValue» in b.tease",
     ],
   ]);
 });
@@ -579,9 +581,11 @@ test("a global's `default:` assignment is the store a message names where it wid
   }
 });
 
-test("a start value of literals wider than the engine's argument count plans: its elements are never spread into arguments", () => {
-  const files = projectOf(`global g = [${"0, ".repeat(150_000)}0]\nexit`);
-  const { plan, diagnostics } = compileProjectWithBackend(files, OPTIONS, CORE_BACKEND);
+test("a start value of literals wider than the stack left takes as arguments plans: its elements are never spread into arguments", () => {
+  const files = projectOf(`global g = [${"0, ".repeat(30_000)}0]\nexit`);
+  const { plan, diagnostics } = downTheStack(30_000, () =>
+    compileProjectWithBackend(files, OPTIONS, CORE_BACKEND),
+  );
   assert.deepEqual(
     diagnostics.map(({ code }) => code),
     [],

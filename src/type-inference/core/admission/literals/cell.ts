@@ -30,6 +30,7 @@ import {
   type Selection,
 } from "./decided-kinds.js";
 import { storesAt } from "./stores.js";
+import type { ReservedCell } from "./reserve.js";
 import { internalStep } from "../../projection-steps.js";
 
 interface CellMemos {
@@ -110,6 +111,8 @@ export type CellAnswer =
        * stands or they give `tags`. Each such copy is checked against these (`literalCellRule`).
        */
       readonly decided?: readonly ItemTag[] | null;
+      /** #4551: the cells here reserved before the pass (`reserveCells`), by their sites' keys. */
+      readonly reserved?: ReadonlyMap<string, ReservedCell>;
     }
   | {
       readonly kind: "conflict";
@@ -122,7 +125,13 @@ export type CellAnswer =
       /** Asked with the evidence (r4-485): each misfit's site the expression in it that supplied its kinds. */
       readonly evidenced?: true;
     }
-  | { readonly kind: "none"; readonly nullable: boolean; readonly host: boolean }
+  | {
+      readonly kind: "none";
+      readonly nullable: boolean;
+      readonly host: boolean;
+      /** #4551: as `fit`'s; a literal inside a reserved one decides nothing of its own where it holds only the host. */
+      readonly reserved?: ReadonlyMap<string, ReservedCell>;
+    }
   | { readonly kind: "stopped" };
 
 /** Where a strict cell was asked: its literal's body, the steps below the literal, and the decision it is taken into. */

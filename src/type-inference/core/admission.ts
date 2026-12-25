@@ -84,11 +84,9 @@ import {
   type Steps,
 } from "./contract/key-ids.js";
 import { labelBelow, labelPlainText, labelRoot, type Label } from "./contract/labels.js";
-import type { Judged } from "./moments/verdict.js";
 import { propertyName } from "./projection-steps.js";
 import {
   destinationOf,
-  joinedOperand,
   KeyTrie,
   keptKey,
   keyOf,
@@ -161,7 +159,7 @@ export class Admission {
    * The stores rejected in this pass, by their definitions' order, and a list `+`'s right operands rejected from their
    * joins, each with the places and paths it is rejected at.
    */
-  readonly newlyRejected = Retained.map<number, Set<Key>>("Admission.newlyRejected");
+  readonly newlyRejected = new Map<number, Set<Key>>();
   /**
    * Every store and argument the store check rejected in this pass, by their definitions' order: its error stands for
    * its value, so a stop owes no mark there (`requiredStores`); an argument's rejection takes no effect in
@@ -176,6 +174,16 @@ export class Admission {
    */
   readonly readChecks: Obligation[] = [];
   readonly #rejectedKeys = new Set<Key>();
+  /**
+   * #2727: each store of outside data the analysis cannot show fits its place, as a decision records it
+   * (`outsideClass`'s R), by its definition's number, with its site and its census lines (`outsideCensus`, #6900).
+   * Filled only in the candidate route's analysis (`candidateRouteAnalysis`), which alone reads it
+   * (`Answers.unprovedOutsideStores`), and empty in the core's own, whose work and records stay as they were.
+   */
+  readonly unprovedOutside = new Map<
+    number,
+    { readonly site: SourceSite; readonly census: Set<string> }
+  >();
   /**
    * #4007: the stores of each copy edge where landing discovery is cut (`provedLandings`: the same steps put twice before
    * a tested path at one place, a disjoint return between not counted, so a finite chain too, #5027), by definition
@@ -502,17 +510,8 @@ export class Admission {
     this.refused.add(d.uid);
     if (d.how === "argument") return;
     let keys = this.newlyRejected.get(d.uid);
-    if (keys === undefined)
-      this.newlyRejected.set(d.uid, (keys = Retained.set("Admission.rejectedKeys")));
+    if (keys === undefined) this.newlyRejected.set(d.uid, (keys = new Set()));
     keys.add(keptKey(this.work, root, path));
-  }
-
-  /** Leaves out of the next pass what the verdict on the stores calls wrong: a store, a literal's cell, a join's side. */
-  public leaveOut({ brings, path }: Pick<Judged, "brings" | "path">): void {
-    if (brings === null) return;
-    if (typeof brings === "number")
-      this.newlyRejected.set(joinedOperand(brings), Retained.set("Admission.rejectedKeys"));
-    else this.reject(brings, brings.place, path);
   }
 
   /**

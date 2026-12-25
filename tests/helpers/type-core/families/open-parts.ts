@@ -84,7 +84,7 @@ const TRANSFERS: readonly (readonly [
 ])[] = [
   ["copy", `let a = {p: E}\n${B}let c = b\nc = a\n`, "c = «a»", true, true],
   ["copy-copy", `let a = {p: E}\nlet a2 = a\n${B}let c = b\nc = a2\n`, "c = «a2»", true, true],
-  ["cell", `${B}let c = b\nc = {p: E}\n`, "c = {p: «E»}", false, false],
+  ["cell", `${B}let c = b\nc = {p: E}\n`, "c = «{p: E}»", false, false],
   ["property", `${B}let c = b\nc.p = E\n`, "c.p = «E»", false, false],
   ["root", 'let b = {n: "text"}\nlet c = b\nc = E\n', "c = «E»", false, false],
   [
@@ -252,28 +252,29 @@ function absenceRows(): OpenPartRow[] {
       ).map(([name, place, into, answers]) => ({
         name: `${name} below a null ancestor, by a branch`,
         source: `let ws: string[]? = ["t"]\nif hostFlag { ws = null }\n${place}${into} = [ws]\nexit\n`,
-        store: `${into} = [«ws»]`,
+        store: `${into} = «[ws]»`,
         answers,
         runs: [],
       })),
     )
     .concat(
       {
-        // (only `null` reaches the store, V30 §13 narrowing at the `while` exit)
+        // (only `null` reaches the store, V30 §13 narrowing at the `while` exit: no error, though the core still holds
+        // the list beside the `null`)
         name: "only a null element's list, after a while exit",
         source:
           "let c: integer[]? = [1]\nlet a = [null]\nwhile a != null { a = null }\nc = a\nexit\n",
         store: "c = «a»",
-        answers: ["none"],
+        answers: ["refused"],
         runs: [],
       },
       {
-        // (the same into a type a copy keeps and that takes `null`)
+        // (the same into a type a copy keeps and that takes `null`: the kept type proves nothing)
         name: "only a null after a while exit, into a nullable type a copy keeps",
         source:
           'let seed: integer[]? = [1]\nlet dst = seed\nlet src: string[]? = ["bad"]\nwhile src != null { src = null }\ndst = src\nexit\n',
         store: "dst = «src»",
-        answers: ["none"],
+        answers: ["refused"],
         runs: [],
       },
     );
@@ -378,7 +379,7 @@ const CROSSING: readonly (readonly [string, string, string, readonly OpenPartAns
     ["check"],
   ],
   ["a loop storing integers", "for v in [1, 2] { written = {n: v} }\n", "", ["error"]],
-  ["a call that stores", 'function change { written = {n: "x"} }\nchange()\n', "", ["none"]],
+  ["a call that stores", 'function change { written = {n: "x"} }\nchange()\n', "", ["check"]],
   [
     "a call that may store",
     'function change { if hostFlag { written = {n: "x"} } }\nchange()\n',

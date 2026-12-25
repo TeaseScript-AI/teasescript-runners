@@ -17,6 +17,10 @@ export function formShapes(
   const shapes = new Map<InteractionExpression, PreparedFormShape>();
   for (const ask of index.asks) {
     if (ask.interactionKind !== "form") continue;
+    if (answers.asksToggleDict(index.site(ask))) {
+      shapes.set(ask, { kind: "dict", numericKind: null, answer: { kind: "boolean" } });
+      continue;
+    }
     const decided = formDecisions(answers, index, ask);
     if (decided.shape === "object")
       shapes.set(ask, {

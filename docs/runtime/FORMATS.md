@@ -175,7 +175,11 @@ Every field of the session's state:
 | `STATE` | `tests/compiler-javascript/played.ts` | how the play reader places each field |
 | `recorded` | `tests/runtime/{chain,entries,time}/expected/*.json` | whole recorded states, their snapshot revision included; the rows are frozen, so a field is added by a one-off stated rule (`tests/helpers/expected-play/expected-play.ts`) |
 | `PREFIXES` (`tests/runtime/chain/unadmitted.test.ts`) | `tests/runtime/chain/expected/unadmitted-prefixes.json` | whole projected states under `state`, their snapshot revision included |
+| `plays` | `tests/type-core/expected/per-call-{direct,region}.json` | digests of the plays' records, whose states hold their snapshot revision |
 | `stateDigest` | `benchmarks/runtime/baseline.json` | each cut's digest of the generated session's whole state (`inspectState`), its state without `format` and `version`, renewed by `node tools/benchmark-runtime.mjs --count-only --update` |
+
+The stored plays (`recorded`, `PREFIXES`, `plays`) are what the engine did at the commit each file names, kept to notice
+a change that nobody meant. They are no longer an answer to what is right.
 
 Fields of one kind:
 
@@ -197,7 +201,7 @@ The revisions:
 | `RUNTIME_ABI` | `src/runtime/entries/abi.ts` | the engine interface level; the file says when it moves |
 | `GENERATOR_VERSION` | `src/compiler/javascript/model.ts` | the generator's version; `tools/generated-comparison/version.mjs` says when it moves |
 | [Format evolution](#format-evolution)'s table | this document | the plan's, snapshot's and checkpoint's revisions and their reasons |
-| `FRESH_STATE`, `recorded`, `PREFIXES` | as above | the snapshot revision |
+| `FRESH_STATE`, `recorded`, `PREFIXES`, `plays` | as above | the snapshot revision |
 | `CANONICAL`, `save` | `tests/runtime/save/save-envelope.test.ts` | the save version; the file's refusals name the version before it |
 | `outputs.txt` | `tests/fixtures/generator-version/` | the generator's record of each plan's outputs, renewed by a queue job when the plan revision or `RUNTIME_ABI` moves: `node tools/generated-comparison/version.mjs write`, run on the agents' host, prints its command |
 

@@ -63,7 +63,8 @@ export interface AnalysisInput {
   readonly hasOf: ReadonlyMap<PlaceId, readonly HasConstraint[]>;
   readonly opOf: ReadonlyMap<PlaceId, ValueConstraint>;
   readonly speakerPlaces: ReadonlySet<PlaceId>;
-  readonly fieldStores: ReadonlyMap<string, PlaceId>;
+  readonly reachedFields: ReadonlyMap<string, readonly PlaceId[]>;
+  readonly speakerValues: boolean;
   /** Each `add`'s and `addAll`'s store into its receiver's element, in the collector's order. */
   readonly addStores: readonly Extract<Constraint, { readonly kind: "store" }>[];
   readonly cellOwner: ReadonlyMap<PlaceId, CellOwner>;

@@ -279,13 +279,13 @@ const CONSUMER_CASES: typeof CASES = [
   [
     "a fallback",
     "let raw = hostValue\nlet n = 1\nlet k = n otherwise raw.m\nexit\n",
-    // (the fallback's own check is the verdict's, which names the value itself)
-    ["raw"],
+    ["raw", "raw.m"],
   ],
   [
     "a fallback's elements by depth",
     "let raw = hostValue\nlet xs = [[1, 2]]\nlet ys = xs otherwise [[1], raw.b]\nexit\n",
-    ["raw"],
+    // (`xs` is never null, so `ys` holds it alone and owes no check: only the fallback's own check shows, #3976)
+    ["raw", "[[1], raw.b].element", "[[1], raw.b].element.element"],
   ],
   // (a written union whose other type lacks the member, the value here the one that has it: nothing shown)
   ["a method's receiver, nothing shown", "let v: integer[] | string = [1]\nv.clear()\nexit\n", []],

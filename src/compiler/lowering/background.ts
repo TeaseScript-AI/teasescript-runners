@@ -173,9 +173,10 @@ export function* lowerMediaTask(
       media.repeat === null
         ? { kind: "once" }
         : media.repeat.kind === "indefinite"
-          ? media.async
+          ? media.async && finishFunctionId === null
             ? { kind: "indefinite" }
-            : // (only code that cannot run repeats blocking media without end, ADR 0021 rule 1.11: as `repeat: true`)
+            : // (ADR 0021 rule 1.11: only code that cannot run repeats blocking media, or media with a `finish`, without
+              // end: as `repeat: true`)
               {
                 kind: "value",
                 value: { kind: "literal", value: true, span: planSpan(media.repeat.span) },
@@ -204,8 +205,7 @@ export function* lowerMediaTask(
 /** The variables that blocks of one resource share with the code that creates it, in the order of first use. */
 function capturesOf(compiler: InstructionCompiler, blocks: readonly Block[]): string[] {
   const names = new Set<string>();
-  for (const block of blocks) {
+  for (const block of blocks)
     for (const name of compiler.captures.get(block) ?? []) names.add(name);
-  }
   return [...names];
 }

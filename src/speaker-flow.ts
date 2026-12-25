@@ -10,34 +10,55 @@ import { instructionExpressions } from "./plan/instruction-expressions.js";
 import type { Expression } from "./ast.js";
 import type { CompiledFunctionDefinition, ExpressionPlan, InstructionPlan } from "./plan/model.js";
 import type { SourceSpan } from "./source.js";
-import { missingSpeakerPropertyMessage, unquotedStorageKeyMessage } from "./object-properties.js";
+import {
+  genderGivesNoTermMessage,
+  missingSpeakerPropertyMessage,
+  noSpeakerHasMessage,
+  speakerFieldMayLackMessage,
+  unquotedStorageKeyMessage,
+} from "./object-properties.js";
 import type { RandomFunctionName } from "./language-facts.js";
 import { staticNumber, unwrapParentheses } from "./static-number.js";
-import { PERSON_FIELDS, PLAYER } from "./speaker-terms.js";
+import {
+  fieldSources,
+  GENDER_TERMS,
+  gendersGiving,
+  PERSON_FIELDS,
+  PLAYER,
+} from "./speaker-terms.js";
 import { placeKey, type DeadWays } from "./way-facts.js";
 
 /*
  * The flow check of speaker properties (V30 §37) over the compiled plan (`plan/control-flow.ts`, `plan/dataflow.ts`): a
- * read through a speaker's name, or `speaker` under `as`, errs where a proved way runs it and no way may give it the
- * property or a field's source; else the runtime checks it (TSR017). Code it cannot follow counts as storing.
+ * read of speakers the type check names errs where a proved way runs it and no way may give it the property or a
+ * field's source; else the runtime checks it (TSR017), with a warning where some way may not give a built-in field.
+ * Code it cannot follow counts as storing for the error, and as not storing for the warning.
  */
 
-/** A read of a speaker's property through the speaker's name, or as `speaker` where `as` names it. */
+/** A read of a speaker's property whose speakers the type check names. */
 export interface SpeakerFlowRead {
-  readonly speaker: string;
+  /** Every speaker it may reach: the one it names, or those the type check finds its receiver may hold. */
+  readonly speakers: readonly string[];
+  /** The receiver as written. */
+  readonly receiver: string;
   readonly name: string;
   /** Whether the property is a built-in field, term, or name list rather than a custom property. */
   readonly field: boolean;
   /** The properties of which the speaker needs one for the read to find a value, the property first. */
   readonly sources: readonly string[];
-  /** Where a diagnostic of the read points: the property's name. */
+  /** Where an error of the read points: the property's name. */
   readonly span: SourceSpan;
+  /**
+   * The whole read, where this check also warns of a way that may not give the property; `null` where the type check
+   * does.
+   */
+  readonly access: SourceSpan | null;
 }
 
-/** A store `name.property = ...` through a speaker's name, or through a receiver treated as possibly any speaker. */
+/** A store `receiver.property = ...` that may reach a speaker. */
 export interface SpeakerFlowStore {
-  /** `null`: a store through a receiver treated as possibly any speaker, as a value from outside the script is. */
-  readonly speaker: string | null;
+  /** Every speaker it may reach; none for a receiver that may be any speaker, as a value from outside the script is. */
+  readonly speakers: readonly string[];
   readonly name: string;
 }
 
@@ -48,11 +69,17 @@ export interface SpeakerFlowStore {
 export interface SpeakerFlowInput {
   /** The reads to follow, by the place of the property access. */
   readonly reads: ReadonlyMap<string, SpeakerFlowRead>;
-  /** The stores through a speaker's name or a receiver treated as possibly any speaker, by the place of the target. */
+  /** The stores that may reach a speaker, by the place of the target. */
   readonly stores: ReadonlyMap<string, SpeakerFlowStore>;
+  /** Where a message reads `speaker` as the default speaker, by the place of that `speaker`. */
+  readonly defaults: ReadonlyMap<string, SourceSpan>;
 }
 
-/** The TSV043 errors of each file, in plan order, for the reads a proved way reaches and no way prepares. */
+/**
+ * The TSV043 diagnostics of each file, in plan order: an error for a read that a proved way reaches and no way prepares,
+ * a warning for one of `access` that some way may not prepare, and one for a message that reads `speaker` where some way
+ * to it sets no default speaker.
+ */
 export function speakerFlowDiagnostics(
   flow: PlanControlFlow,
   origins: ReadonlyMap<number, ControlOrigin>,
@@ -60,17 +87,33 @@ export function speakerFlowDiagnostics(
   input: SpeakerFlowInput,
 ): readonly Diagnostic[][] {
   const result = flow.plan.files.map((): Diagnostic[] => []);
-  if (input.reads.size > 0) new SpeakerFlow(flow, origins, ways, input).report(result);
+  if (input.reads.size > 0 || input.defaults.size > 0)
+    new SpeakerFlow(flow, origins, ways, input).report(result);
   return result;
 }
 
-type Mode = "must" | "may";
+/** `sure`: what each way that `may` follows gives, whatever it is not certain of left out. */
+type Mode = "must" | "may" | "sure";
+
+/** The source of the default of the term `name`: a `gender` that gives it a word (`gendersGiving`, V30 §37). */
+const termDefault = (name: string): string => `gender with ${name}`;
+
+/** Whether a store may have given a gender that gives the term `name` no word, or one the compiler cannot know. */
+const noTermDefault = (name: string): string => `gender without ${name}`;
+
+/** Whether the player profile may have been copied, which clears a term that the profile does not set (V30 §37). */
+const PROFILE_COPIED = "profile copied";
+
+const MAY_HAVE_NO_SPEAKER =
+  "This message may have no speaker here: it names none with 'as', and some way to it may set no default speaker. If it has none, the Tease stops with an error at this line. Give it one with 'as name', or set a default speaker with 'speaker name' before it.";
 
 /** An edge of the check's graph: the plan's, or one through a hub of ways the plan cannot name. */
 type Edge =
   | FlowEdge
   /** From the hub of computed destinations to every file entry. */
-  | { readonly kind: "anywhere" };
+  | { readonly kind: "anywhere" }
+  /** From an instruction to the block it creates, which runs at a later wait. */
+  | { readonly kind: "created" };
 
 interface Successor {
   readonly node: number;
@@ -99,12 +142,15 @@ interface Routine {
   proved: boolean;
   /** What some way to the exit may assign. */
   may: bigint;
+  /** What each way to the exit assigns. */
+  sure: bigint;
   /** Whatever it may assign at any time, also on a way that never returns, in what it creates, and in what it calls. */
   any: bigint;
 }
 
 interface Summary {
   readonly returns: boolean;
+  readonly sure: bigint;
   readonly may: bigint;
 }
 
@@ -126,6 +172,18 @@ interface NamedStore {
   readonly reaching: Uint8Array;
 }
 
+/** Whether `read` is of a term, whose default the speaker's `gender` gives. */
+function readsTerm({ name, field }: SpeakerFlowRead): boolean {
+  return field && GENDER_TERMS.has(name);
+}
+
+/** The properties that give `read` a value, a term's `gender` by whether it gives the term a word. */
+function sourcesOf(read: SpeakerFlowRead): readonly string[] {
+  const { name, field, sources } = read;
+  if (!field) return [name];
+  return readsTerm(read) ? [name, termDefault(name)] : sources;
+}
+
 class SpeakerFlow {
   readonly #plan: InstructionPlan;
   readonly #flow: PlanControlFlow;
@@ -135,17 +193,29 @@ class SpeakerFlow {
   readonly #bits = new Map<string, bigint>();
   /** The speakers whose properties a read follows. */
   readonly #speakers = new Set<string>();
+  /** Whether a read asks for this check's warning. */
+  readonly #warns: boolean;
   #all = 0n;
   /** The store bits of each instruction that stores. */
   readonly #storeBits = new Map<number, bigint>();
+  /** The bits each instruction certainly gives. */
+  readonly #sureBits = new Map<number, bigint>();
   #allStores = 0n;
   /** The properties that speaker declarations give, which hold from the start of the session. */
   #declared = 0n;
+  /** The bit of the default speaker, which only `exit` takes away (V30 §37); none where no message reads it. */
+  readonly #defaultSpeaker: bigint;
+  /** The instruction that takes the default speaker into each temporary: a message has the one set when it begins. */
+  readonly #taken = new Map<number, number>();
+  /** The instruction at which each message that reads `speaker` takes the default speaker, with its first read. */
+  readonly #messages = new Map<number, SourceSpan>();
   /** The instructions that store each `speaker.property`, and the copies of the player profile, in order. */
   readonly #storesOf = new Map<string, number[]>();
   /** The place of each property store's target (`placeKey`), by its instruction: a compound store's read is there too. */
   readonly #storeTargets = new Map<number, string>();
   readonly #copies: number[] = [];
+  /** The player's terms, which a copy of the profile may clear. */
+  #cleared = 0n;
   readonly #reads = new Map<number, Read[]>();
   /** The parameters each call supplies, as a bit per parameter index. */
   readonly #masks = new Map<number, bigint>();
@@ -179,9 +249,20 @@ class SpeakerFlow {
     this.#origins = origins;
     this.#deadWays = ways;
     this.#input = input;
+    this.#warns =
+      input.defaults.size > 0 || [...input.reads.values()].some((read) => read.access !== null);
     this.#instructionCount = plan.instructions.length;
     for (const read of input.reads.values())
-      for (const source of read.sources) this.#allocate(read.speaker, source);
+      for (const speaker of read.speakers) {
+        for (const source of sourcesOf(read)) this.#allocate(speaker, source);
+        if (!readsTerm(read)) continue;
+        // (the gender itself, whatever it gives, for the message of a term without a default)
+        this.#allocate(speaker, "gender");
+        this.#allocate(speaker, noTermDefault(read.name));
+        if (speaker === PLAYER) this.#allocate(speaker, PROFILE_COPIED);
+      }
+    this.#defaultSpeaker = input.defaults.size > 0 ? 1n << BigInt(this.#bits.size) : 0n;
+    this.#all |= this.#defaultSpeaker;
     this.#collectEvents();
     this.#nodeCount = this.#instructionCount;
     this.#allocateClones();
@@ -207,6 +288,40 @@ class SpeakerFlow {
     return this.#bits.get(`${speaker}.${name}`) ?? 0n;
   }
 
+  /** What a store of `value` into `name` of `speaker` may give, noted as certain where it is. */
+  #storeGives(speaker: string, name: string, value: ExpressionPlan, index: number): bigint {
+    const bit = this.#bit(speaker, name);
+    this.#certain(index, bit);
+    if (name !== "gender") return bit;
+    if (value.kind !== "literal") return bit | this.#anyGender(speaker);
+    let gives = bit;
+    for (const term of GENDER_TERMS.keys())
+      if (gendersGiving(term).some((gender) => gender === value.value)) {
+        const word = this.#bit(speaker, termDefault(term));
+        this.#certain(index, word);
+        gives |= word;
+      } else gives |= this.#bit(speaker, noTermDefault(term));
+    return gives;
+  }
+
+  /** What a gender that the compiler cannot know may give `speaker`: each term a word, or none. */
+  #anyGender(speaker: string): bigint {
+    let bits = this.#termDefaults(speaker);
+    for (const term of GENDER_TERMS.keys()) bits |= this.#bit(speaker, noTermDefault(term));
+    return bits;
+  }
+
+  /** The default of every term that a read of `speaker` follows. */
+  #termDefaults(speaker: string): bigint {
+    let bits = 0n;
+    for (const term of GENDER_TERMS.keys()) bits |= this.#bit(speaker, termDefault(term));
+    return bits;
+  }
+
+  #certain(index: number, bits: bigint): void {
+    this.#sureBits.set(index, (this.#sureBits.get(index) ?? 0n) | bits);
+  }
+
   /** The followed reads and the stores of each instruction. */
   #collectEvents(): void {
     const { instructions } = this.#plan;
@@ -218,21 +333,48 @@ class SpeakerFlow {
         const target = placeKey(file, instruction.target.span);
         const store = this.#input.stores.get(target);
         if (store !== undefined) this.#storeTargets.set(index, target);
-        // (one through a receiver treated as possibly any speaker may give each speaker the property, but is no
-        // speaker's own assignment for the message to name)
-        if (store !== undefined)
-          for (const speaker of store.speaker === null ? this.#speakers : [store.speaker])
-            stores |=
-              store.speaker === null
-                ? this.#bit(speaker, store.name)
-                : this.#noteStore(speaker, store.name, index);
+        const one = store?.speakers.length === 1 ? store.speakers[0]! : null;
+        // (one that may reach several speakers may give each speaker the property, but is no speaker's own assignment
+        // for the message to name)
+        if (store !== undefined && one === null)
+          for (const speaker of this.#speakers) {
+            stores |= this.#bit(speaker, store.name);
+            if (store.name === "gender") stores |= this.#anyGender(speaker);
+          }
+        else if (store !== undefined && one !== null) {
+          this.#noteStore(one, store.name, index);
+          stores = this.#storeGives(one, store.name, instruction.value, index);
+        }
       } else if (instruction.kind === "declareSpeaker") {
         for (const property of instruction.properties)
-          stores |= this.#bit(instruction.name, property.name);
+          stores |= this.#storeGives(instruction.name, property.name, property.value, index);
         this.#declared |= stores;
       } else if (instruction.kind === "copyPlayerProfile") {
         this.#copies.push(index);
-        for (const field of PERSON_FIELDS) stores |= this.#noteStore(PLAYER, field, index);
+        // (a field the profile lacks fails when the script runs, as a read of the profile itself does; a term it does
+        // not set itself follows the gender, which a later store may change: V30 §37)
+        for (const field of PERSON_FIELDS) {
+          const bit = this.#noteStore(PLAYER, field, index);
+          stores |= bit;
+          if (field === "gender" || !fieldSources(field).includes("gender"))
+            this.#certain(index, bit);
+          else this.#cleared |= bit;
+        }
+        const terms = this.#termDefaults(PLAYER);
+        stores |= terms | this.#bit(PLAYER, PROFILE_COPIED);
+        this.#certain(index, terms);
+      } else if (instruction.kind === "setDefaultSpeaker") {
+        stores = this.#defaultSpeaker;
+        this.#certain(index, stores);
+      } else if (
+        (instruction.kind === "prepareSaySpeaker" ||
+          instruction.kind === "prepareInteractionSpeaker") &&
+        instruction.speaker === null
+      )
+        this.#taken.set(instruction.destinationTemporary, index);
+      else if (instruction.kind === "prepareSayContextualSpeaker") {
+        const taken = this.#taken.get(instruction.speakerTemporary);
+        if (taken !== undefined) this.#taken.set(instruction.destinationTemporary, taken);
       }
       if (stores !== 0n) {
         this.#storeBits.set(index, stores);
@@ -277,6 +419,11 @@ class SpeakerFlow {
           if (reads === undefined) this.#reads.set(index, [read]);
           else reads.push(read);
         }
+      } else if (this.#defaultSpeaker !== 0n && !dead) {
+        const read = this.#input.defaults.get(placeKey(file, expression.span));
+        const prepared =
+          expression.kind === "temporary" ? this.#taken.get(expression.temporaryId) : undefined;
+        if (read !== undefined) this.#noteMessage(prepared ?? index, read);
       }
       const conditional = conditionalExpressionPlanChildren(expression);
       const skipped =
@@ -294,6 +441,12 @@ class SpeakerFlow {
           speculative: speculative || conditional.includes(child),
         });
     }
+  }
+
+  #noteMessage(index: number, read: SourceSpan): void {
+    const first = this.#messages.get(index);
+    if (first === undefined || read.start.offset < first.start.offset)
+      this.#messages.set(index, read);
   }
 
   /** One prologue per function and set of supplied parameters, for the functions with a default. */
@@ -334,7 +487,7 @@ class SpeakerFlow {
       return routine;
     };
     for (const fn of this.#plan.functions) {
-      const fresh = { returns: true, proved: false, may: this.#all, any: this.#all };
+      const fresh = { returns: true, proved: false, may: this.#all, sure: 0n, any: this.#all };
       if (fn.handler !== null) {
         this.#handlers.set(
           fn.id,
@@ -467,7 +620,8 @@ class SpeakerFlow {
   }
 
   /** The state after the instruction of `node` itself: what it stores, and what the blocks it creates may store. */
-  #effect(index: number, state: bigint): bigint {
+  #effect(mode: Mode, index: number, state: bigint): bigint {
+    if (mode === "sure") return state | (this.#sureBits.get(index) ?? 0n);
     let out = state | (this.#storeBits.get(index) ?? 0n);
     for (const handler of this.#flow.handlersOf(index))
       out |= this.#handlers.get(handler)?.any ?? 0n;
@@ -483,7 +637,12 @@ class SpeakerFlow {
     const prologue = this.#prologues.get(clone === null ? `${fn.id}` : `${fn.id}:${clone.mask}`);
     const body = this.#bodies.get(fn.id);
     if (prologue === undefined || body === undefined) return null;
-    return { returns: prologue.returns && body.returns, may: prologue.may | body.may };
+    return {
+      returns: prologue.returns && body.returns,
+      may: prologue.may | body.may,
+      // (the body runs after the defaults)
+      sure: (this.#copied(body.may) ? prologue.sure & ~this.#cleared : prologue.sure) | body.sure,
+    };
   }
 
   /**
@@ -492,7 +651,7 @@ class SpeakerFlow {
    * of a call of a function that never returns, and for `must` not a computed target.
    */
   #possible(mode: Mode, node: number, edge: Edge): boolean {
-    if (node >= this.#anywhere) return mode === "may";
+    if (node >= this.#anywhere) return mode !== "must";
     const { index, clone } = this.#decode(node);
     switch (edge.kind) {
       case "true":
@@ -515,7 +674,7 @@ class SpeakerFlow {
         return summary !== null && summary.returns;
       }
       case "computed":
-        return mode === "may";
+        return mode !== "must";
       case "end":
       case "exit":
         return false;
@@ -528,33 +687,49 @@ class SpeakerFlow {
       case "transfer":
       case "return":
       case "anywhere":
+      case "created":
         return true;
     }
   }
 
   /**
-   * The state that `state`, entering `node`, passes along `edge`, or `null` when the way is not one the check follows
-   * (see {@link #possible}). `may` takes from a call what some way through the function may assign (`must` serves only
-   * which ways return, and takes nothing); a file `call` adds what the called file, or one it went on to, may assign
-   * before it ends.
+   * The state that `state`, entering `node`, passes along `edge`, or `null` for a way not followed (see
+   * {@link #possible}). `may` takes from a call what some way through the function may assign, `sure` what each way does,
+   * less a term that a copy of the profile may clear, and `must` nothing; a file `call` adds what the called file, or
+   * one it went on to, may assign before it ends, and nothing certain (#7492).
    */
   #transfer(mode: Mode, node: number, edge: Edge, state: bigint): bigint | null {
     if (!this.#possible(mode, node, edge)) return null;
     if (node >= this.#anywhere) return state;
     const { index } = this.#decode(node);
-    const out = this.#effect(index, state);
+    const stands = mode === "sure" && this.#mayCopy(node, edge) ? state & ~this.#cleared : state;
+    const out = this.#effect(mode, index, stands);
     if (edge.kind !== "resume") return out;
     const instruction = this.#plan.instructions[index]!;
     if (instruction.kind === "callFunction") {
-      return mode === "must" ? out : out | this.#summaryOfCall(index)!.may;
+      if (mode === "must") return out;
+      const { may, sure } = this.#summaryOfCall(index)!;
+      return out | (mode === "sure" ? sure : may);
     }
-    if (instruction.kind !== "transfer") return out;
+    if (instruction.kind !== "transfer" || mode === "sure") return out;
     if ("value" in instruction.destination) return out | this.#allStores;
     const { destination } = instruction;
     let stores = out;
     for (const option of "pick" in destination ? destination.pick : [destination])
       stores |= this.#storesFrom(option.target);
     return stores;
+  }
+
+  /** Whether the profile may be copied on the way along `edge` from `node`: for a block, at any time before it runs. */
+  #mayCopy(node: number, edge: Edge): boolean {
+    const some =
+      edge.kind === "created" ? this.#all : (this.#transfer("may", node, edge, 0n) ?? 0n);
+    return this.#copied(some);
+  }
+
+  /** Whether `may` holds a copy of the profile that the script makes: a state may start with everything. */
+  #copied(may: bigint): boolean {
+    return (may & this.#allStores & this.#bit(PLAYER, PROFILE_COPIED)) !== 0n;
   }
 
   /** Every store that code starting at the instruction `entry` may make, in the files and blocks it reaches. */
@@ -589,11 +764,27 @@ class SpeakerFlow {
 
   // Solving ----------------------------------------------------------------------------------------------------------
 
+  /**
+   * The ways from `node` into the blocks it creates. A block runs at a wait that comes later, on any way, and may leave
+   * it for any code: what stands where it is created still stands there, but for the player's terms, which a copy of the
+   * profile in between may clear (V30 §37).
+   */
+  #createdBlocks(node: number): readonly Successor[] {
+    if (node >= this.#anywhere) return [];
+    return this.#flow.handlersOf(this.#decode(node).index).flatMap((handler) => {
+      const routine = this.#handlers.get(handler);
+      return routine === undefined ? [] : [{ node: routine.start, edge: { kind: "created" } }];
+    });
+  }
+
   #analysis(mode: Mode): ForwardAnalysis<bigint, Edge> {
     return {
       nodeCount: this.#nodeCount,
-      successors: (node) => this.#successors(node),
-      join: mode === "must" ? (left, right) => left & right : (left, right) => left | right,
+      successors: (node) =>
+        mode === "sure"
+          ? [...this.#successors(node), ...this.#createdBlocks(node)]
+          : this.#successors(node),
+      join: mode === "may" ? (left, right) => left | right : (left, right) => left & right,
       equals: (left, right) => left === right,
       transfer: (node, edge, state) => this.#transfer(mode, node, edge, state),
     };
@@ -625,7 +816,7 @@ class SpeakerFlow {
         }
         return out;
       },
-      join: mode === "must" ? (left, right) => left & right : (left, right) => left | right,
+      join: mode === "may" ? (left, right) => left | right : (left, right) => left & right,
       equals: (left, right) => left === right,
       transfer: (local, edge, state) => this.#transfer(mode, start + local, edge, state),
     };
@@ -636,7 +827,7 @@ class SpeakerFlow {
         const state = states[local] ?? null;
         if (state === null) continue;
         const { index } = this.#decode(start + local);
-        any |= this.#effect(index, state) | this.#calledAny(index);
+        any |= this.#effect(mode, index, state) | this.#calledAny(index);
       }
     return { exit: states[exitNode] ?? null, any };
   }
@@ -764,6 +955,10 @@ class SpeakerFlow {
       routine.may = may.exit ?? 0n;
       routine.any = may.any;
     }
+    // (what is certain after a call depends on what the function may do: `#mayCopy`)
+    if (this.#warns)
+      for (const routine of sorted)
+        if (!cyclic.has(routine)) routine.sure = this.#solveRoutine(routine, "sure").exit ?? 0n;
   }
 
   /** Whether an instruction of the routine creates a timer, media, or button block. */
@@ -777,8 +972,9 @@ class SpeakerFlow {
     // The session sets up the speakers before the story runs; a declared property also serves the start values that
     // the declaration's own block and the declarations before it read.
     const entries: [number, bigint][] = [[this.#plan.files[0]!.startInstruction, this.#declared]];
-    // A block runs at a time the code around it cannot tell: it starts with everything.
-    for (const routine of this.#handlers.values()) entries.push([routine.start, this.#all]);
+    // A block runs at a time the code around it cannot tell: it may start with everything.
+    if (mode === "may")
+      for (const routine of this.#handlers.values()) entries.push([routine.start, this.#all]);
     return solveForward(this.#analysis(mode), entries);
   }
 
@@ -792,10 +988,21 @@ class SpeakerFlow {
   public report(result: Diagnostic[][]): void {
     this.#summarize();
     this.#may = this.#solve("may");
+    const sure = this.#warns ? this.#solve("sure") : [];
     const proved = this.#provedNodes();
+    // (a block that copies the profile may interrupt any later code, also after a term is given again)
+    const interrupts = [...this.#handlers.values()].some(({ any }) => this.#copied(any));
     const reads = new Map<
       string,
-      { read: Read; node: number; file: number; runs: boolean; given: boolean }
+      {
+        read: Read;
+        node: number;
+        file: number;
+        runs: boolean;
+        given: boolean;
+        /** A speaker it may reach that some way to it does not give the property. */
+        lacking: string | undefined;
+      }
     >();
     for (const [index, held] of this.#reads) {
       const file = this.#flow.fileOf(index);
@@ -804,10 +1011,24 @@ class SpeakerFlow {
         for (const read of held) {
           let entry = reads.get(read.key);
           if (entry === undefined) {
-            entry = { read, node, file, runs: false, given: false };
+            entry = { read, node, file, runs: false, given: false, lacking: undefined };
             reads.set(read.key, entry);
           }
           if (may === null) continue;
+          // (`null`: a block that no way creates, as in a function nothing calls)
+          const surely = sure[node] ?? null;
+          if (read.info.access !== null && surely !== null) {
+            // (what some way to it stored; a block may start with everything, also what no store gives)
+            const stored = may & this.#allStores;
+            entry.lacking ??= read.info.speakers.find((speaker) => {
+              const { name } = read.info;
+              const doubted = (stored & this.#bit(speaker, noTermDefault(name))) !== 0n;
+              const lost =
+                (doubted ? this.#bit(speaker, termDefault(name)) : 0n) |
+                (interrupts && this.#copied(stored) ? this.#cleared : 0n);
+              return (surely & ~lost & this.#sourceBits(read.info, [speaker])) === 0n;
+            });
+          }
           if ((may & this.#sourceBits(read.info)) !== 0n) entry.given = true;
           else if (!read.speculative && proved[node] === 1 && !entry.runs) {
             entry.runs = true;
@@ -816,24 +1037,45 @@ class SpeakerFlow {
         }
       }
     }
-    for (const { read, node, file, runs, given } of reads.values())
+    for (const { read, node, file, runs, given, lacking } of reads.values()) {
+      const { info } = read;
       if (runs && !given)
         result[file]!.push(
           createDiagnostic(
             DiagnosticSeverity.Error,
             "TSV043",
             this.#tooEarly(read, node, file),
-            read.info.span,
+            info.span,
           ),
+        );
+      else if (lacking !== undefined && info.access !== null)
+        result[file]!.push(
+          createDiagnostic(
+            DiagnosticSeverity.Warning,
+            "TSV043",
+            speakerFieldMayLackMessage(info.receiver, lacking, info.name, info.speakers),
+            info.access,
+          ),
+        );
+    }
+    for (const [index, read] of this.#messages)
+      if (
+        this.#nodesOf(index).some((node) => {
+          const surely = sure[node] ?? null;
+          return surely !== null && (surely & this.#defaultSpeaker) === 0n;
+        })
+      )
+        result[this.#flow.fileOf(index)]!.push(
+          createDiagnostic(DiagnosticSeverity.Warning, "TSV043", MAY_HAVE_NO_SPEAKER, read),
         );
     for (const diagnostics of result)
       diagnostics.sort((left, right) => left.span.start.offset - right.span.start.offset);
   }
 
-  #sourceBits(read: SpeakerFlowRead): bigint {
+  #sourceBits(read: SpeakerFlowRead, speakers = read.speakers): bigint {
     let bits = 0n;
-    for (const source of read.field ? read.sources : [read.name])
-      bits |= this.#bit(read.speaker, source);
+    for (const speaker of speakers)
+      for (const source of sourcesOf(read)) bits |= this.#bit(speaker, source);
     return bits;
   }
 
@@ -918,6 +1160,7 @@ class SpeakerFlow {
       }
       case "computed":
       case "anywhere":
+      case "created":
       case "end":
       case "exit":
         return false;
@@ -947,7 +1190,11 @@ class SpeakerFlow {
    * can run, then the first in the source. A compound store never names itself: it gives the read no value (#2819).
    */
   #tooEarly({ info, key: at, storageKey }: Read, node: number, file: number): string {
-    const { speaker, name, field, sources } = info;
+    const { speakers, name, field, sources } = info;
+    if (speakers.length > 1) return noSpeakerHasMessage(info.receiver, speakers, name);
+    const speaker = speakers[0]!;
+    if (readsTerm(info) && ((this.#may[node] ?? 0n) & this.#bit(speaker, "gender")) !== 0n)
+      return genderGivesNoTermMessage(speaker, name);
     const copy = speaker === PLAYER && PERSON_FIELDS.has(name) && this.#copies.length > 0;
     const stores = (source: string) => this.#storesOf.get(`${speaker}.${source}`) ?? [];
     const own = (index: number) => this.#storeTargets.get(index) === at;
@@ -1008,7 +1255,7 @@ class SpeakerFlow {
       if (instruction.kind === "declareSpeaker")
         for (const property of instruction.properties) gives(instruction.name, property.name);
     for (const store of this.#input.stores.values())
-      if (store.speaker !== null) gives(store.speaker, store.name);
+      if (store.speakers.length === 1) gives(store.speakers[0]!, store.name);
     this.#given = given;
     return given;
   }

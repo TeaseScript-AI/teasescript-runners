@@ -113,9 +113,8 @@ object, or type. The rules for closed shapes and declared `object` still govern 
    Objects with different property names may share a place, such as the elements of a list, and the properties they
    share have one type. The compiler keeps, per property, whether it is certainly or only maybe present. A store that
    would add a property is a compile error, except where the shape writes the property with `?` (rule 3.7). The
-   error points to the literal or shape, or to a dict for names known only when the script runs. Speakers keep their
-   own rule (V30 §37).
-   [ADR 0032](0032-speakers-as-objects.md) decision 6 replaces this rule for speakers when #6611 builds it.
+   error points to the literal or shape, or to a dict for names known only when the script runs. A speaker is such an
+   object, which its block declares; only `player` takes a custom property from an assignment (V30 §37).
 5. A function's result type comes from its `return` values that may run (rule 1.11) by rule 1.1, also through a
    recursive call; a return of another type is an error that names both. A function that can end without returning a
    value has an optional
@@ -258,8 +257,6 @@ object, or type. The rules for closed shapes and declared `object` still govern 
     Not built: #7492, the paragraph "Only calls, stores, and returns…" and the words of rules 1.2, 1.5, 1.6, and 1.8
     that name what may run or a fault only because of code that cannot run; and the warning's one explanation per
     cause.
-    Not built: #7728, the warning for a known invalid colour or presentation option of a message or question in code that
-    cannot run, which is still a compile error.
     Not built: #4109, V30 §32's warning for an empty `case` range, such as `5..5`, which is still a compile error, in
     code that runs too.
 

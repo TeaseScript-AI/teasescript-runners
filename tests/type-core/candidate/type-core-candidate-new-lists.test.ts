@@ -88,7 +88,7 @@ const ROWS: readonly Row[] = [
   row(
     "a fraction added onto a strict new list",
     "let seed: integer[] = [1] | let xs = seed + [] | xs += [2.5] | say xs[1]",
-    plays("2.5"),
+    error("TSV041", "[2.5]", "TSV044"),
   ),
   // an operand of a list's `+` that reads a binding with a written type gives its elements that type
   row(

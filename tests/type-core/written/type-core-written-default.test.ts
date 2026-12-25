@@ -144,15 +144,13 @@ const WRITTEN_DEFAULTS: readonly {
     ],
   },
   {
-    // (`d` is a number wherever the fraction comes from, also before the store that may bring it, V30 §12)
-    name: "an unwritten default that a later copy of a number widens (#2307's unchanged)",
+    name: "an unwritten default a later copy decides (#2307's unchanged)",
     source: "let a: number = 0\nlet d = 0\nlet v = @\nsay v\nd = a",
     fallback: "d",
-    reader: "number",
+    reader: "integer",
     runs: [
-      ["2.5", "2.5"],
+      ["2.5", "0"],
       ["2", "2"],
-      ['"x"', "0"],
     ],
   },
 ];
@@ -359,7 +357,7 @@ test("literals that share the literals below them: the walk pays each reference 
 
 test("a default's written type is none outside the forms the rule admits, the default then read as it holds at the call (#1072 step 0)", () => {
   const sources: readonly (string | readonly [string, readonly (readonly string[])[]])[] = [
-    // #2307's open residual: a default that starts as `null` and takes its type from a later copy
+    // a default that starts as `null`, and whose later copy holds `null` too: neither settles a kind (V30 §12)
     "let w: integer? = null\nlet fb = null\nfb = w\n@",
     // cells that disagree, by syntax or by their written types
     "let w: number = 0\nlet fb = [w, 1]\n@",
@@ -368,12 +366,20 @@ test("a default's written type is none outside the forms the rule admits, the de
     // source (V30 §12, ADR 0021 rule 1.3)
     ["let w: list = [1]\nlet fb = w\n@", [["element"]]],
     ["let w: list = [1]\nlet fb = [w]\n@", [["element", "element"]]],
-    // a loop variable, a part of a written list, a computed default, an unwritten parameter
+    // an unwritten parameter
+    "function f(fb) {\n  @\n}\nf(0)",
+  ];
+  // (a loop variable, a part of a written list and an `otherwise` are copies of a number: `number`, V30 §12, or none as
+  // long as the rule does not reach them, #2307; no other type)
+  for (const text of [
     "let xs: number[] = [0]\nfor fb in xs {\n  @\n}",
     "let xs: number[] = [0]\nlet fb = xs[0]\n@",
     "let w: number? = 0\nlet fb = w otherwise 1\n@",
-    "function f(fb) {\n  @\n}\nf(0)",
-  ];
+  ])
+    for (const reversed of [false, true]) {
+      assert.deepEqual(ruleAt(text, [], reversed).items ?? ["number def"], ["number def"], text);
+      assert.equal(ruleAt(text, ["element"], reversed).items, null, text);
+    }
   for (const source of sources) {
     // (a source without its levels is read at its root and one level down)
     const [text, rests] = typeof source === "string" ? [source, [[], ["element"]]] : source;

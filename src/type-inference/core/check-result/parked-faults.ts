@@ -62,6 +62,15 @@ export function parkedRefusal(what: string, span: SourceSpan): Diagnostic {
   );
 }
 
+/** An error that rule 1.11 parks, as the warning the compiler reports. */
+export function parkedOf(error: Diagnostic): Diagnostic {
+  return {
+    ...error,
+    severity: DiagnosticSeverity.Warning,
+    message: `${error.message} ${PARKED_SENTENCE}`,
+  };
+}
+
 const DECIDED = new WeakMap<CheckedDiagnostic, boolean>();
 
 /** Whether `diagnostic` is an error that rule 1.11 makes a warning, each diagnostic decided once. */
@@ -91,6 +100,18 @@ function faultMayRunAt(
   const at = named ?? index.findExpressionAt(site);
   if (at !== undefined && !isStatement(at) && index.inDefault(at)) return true;
   return mayRunAt(answers, index, site, named);
+}
+
+/** `parkedFault` of the error at `site` of `operand` (`operandErrors`), asked before its diagnostic is made. */
+export function parkedOperandError(
+  answers: Answers,
+  index: SliceIndex,
+  operand: Expression,
+  site: SourceSite,
+): boolean {
+  return (
+    STATIC_FAULTS.operand === "parks" && faultMayRunAt(answers, index, site, operand) === false
+  );
 }
 
 /** Whether the code a diagnostic is about cannot run, a known value's error at the code it names. */

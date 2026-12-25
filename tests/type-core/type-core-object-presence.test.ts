@@ -8,6 +8,7 @@ import { checkedResult } from "../../src/type-inference/core/check-result/check-
 import { coreRequest } from "../helpers/type-core-analysis.js";
 import { inMode, MODES, type Mode, publishedRoute } from "../helpers/type-core-oracles.js";
 import { runGlobals } from "../helpers/type-core-route.js";
+import { OUTSIDE_PROPERTY } from "../helpers/type-core/type-core-messages-setup.js";
 
 /*
  * #1436 (ADR 0021 1.4, 1.8, 1.10): an object's type, written or tested, says nothing of its properties. A read or store
@@ -225,18 +226,19 @@ test("the access stops an object without the property before the next effect and
       const lacks =
         c.origin.absent === "possible" && (value === undefined || c.origin.defaulted === true);
       // V30 §12: the later store decides text at the copy. A literal's field holding
-      // hostValue receives the entire host object, even when that object is empty. A `null` from outside goes in.
+      // hostValue receives the entire host object, even when that object is empty.
       const raw = c.origin === ORIGINS["host data"];
       const incompatible =
         c.origin === ORIGINS["a literal with the property, host data"] ||
-        (c.origin.absent === "possible" && !lacks && value !== null && typeof value !== "string");
+        (c.origin.absent === "possible" && !lacks && typeof value !== "string");
       if (c.use === "store" && incompatible && (raw || c.carrier !== "direct")) {
         if (c.carrier === "direct") continue; // #5505 holds the three wrong values at their own entry.
         if (!raw && c.carrier === "an enclosing object") continue; // #5945
         if (!raw && c.carrier === "a list's element") continue; // #6363
-        const at = c.source.lastIndexOf("seed", c.start - 1);
+        const expression = CARRIERS[c.carrier]!.declare.split(" = ")[1]!.trimEnd();
+        const at = c.source.lastIndexOf(expression, c.start - 1);
         if (
-          result.failure !== `TSR058@${at}:${at + "seed".length}` ||
+          result.failure !== `TSR058@${at}:${at + expression.length}` ||
           !isDeepStrictEqual(said, ["BEFORE"])
         )
           wrong.push(
@@ -569,7 +571,7 @@ test("a stored object's property its default lacks owes its member warning and c
       const sentence =
         use === "read"
           ? `'${receiver}' may not have property 'm' here. If it does not, the Tease stops with an error at this ` +
-            `line. '${receiver}' comes from outside the script, so its type is known only when the script runs.`
+            `line. ${OUTSIDE_PROPERTY(receiver, "m")}`
           : `'${receiver}' may hold an object without property 'm' here. If it does, the Tease stops with an error ` +
             "at this line.";
       for (const mode of MODES) {
@@ -711,7 +713,7 @@ test("an access whose receiver may be absent or unknown and whose object may lac
       const sentence =
         use === "read" && outside
           ? `'${subject}' may not have property '${property}' here. If it does not, the Tease stops with an error at ` +
-            `this line. '${subject}' comes from outside the script, so its type is known only when the script runs.`
+            `this line. ${OUTSIDE_PROPERTY(subject, property)}`
           : `'${subject}' may hold an object without property '${property}' here. If it does, the Tease stops with ` +
             "an error at this line.";
       const [first, ...others] = MODES.map((mode: Mode) => inMode(mode, () => decision(c)));

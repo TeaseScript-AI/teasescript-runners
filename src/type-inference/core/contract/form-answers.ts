@@ -1,12 +1,6 @@
 import type { FormNumericKind } from "../../../plan/model.js";
 import { VALUE_KINDS, type ValueKind } from "../../../values/value-kinds.js";
-import type {
-  FormFieldEvidence,
-  FormFieldSyntax,
-  KnownField,
-  PlaceId,
-  SyntaxEvidence,
-} from "../../graph.js";
+import type { FormFieldEvidence, FormFieldSyntax, PlaceId, SyntaxEvidence } from "../../graph.js";
 import { joinSteps } from "../budget.js";
 import type { Contract } from "../contract.js";
 import { makeItem, REASON, type Item, type ItemTag } from "../items.js";
@@ -53,21 +47,21 @@ export function* fieldDecision(
   read: FieldRead,
   written: FormFieldSyntax | null,
 ): Work<FieldDecision> {
-  const shown = written?.known === true ? written : null;
-  if (shown?.typed === true) return decided(null, yield* typedAnswer(read, shown), shown.optional);
-  if (shown?.options === true) {
+  const optional = written?.optional ?? false;
+  if (written?.typed === true) return decided(null, yield* typedAnswer(read, written), optional);
+  if (written?.options === true) {
     // #1668: a form's read: its includer records `opaque`
-    const start = shown.list ? [] : yield* read(["value"]);
-    return decided(null, yield* optionsAnswer(read, start, shown), shown.optional);
+    const start = written.list ? [] : yield* read(["value"]);
+    return decided(null, yield* optionsAnswer(read, start, written), optional);
   }
   // #1668: a form's read: its includer records `opaque`
-  return decision(yield* shownOf(yield* read([]), read, true, shown?.optional ?? null));
+  return decision(yield* shownOf(yield* read([]), read, true, written === null ? null : optional));
 }
 
 /** A field's answer where its `type:` written as text decides it; a cycle's by its options; none for other text. */
 function* typedAnswer(
   read: FieldRead,
-  written: KnownField,
+  written: FormFieldSyntax,
 ): Work<readonly ValueKind[] | null> {
   if (written.type === "cycle") return yield* cycleAnswer(read, ["options"]);
   const kind = written.type === null ? undefined : formFieldKind(written.type);
@@ -81,7 +75,7 @@ function* typedAnswer(
 function* optionsAnswer(
   read: FieldRead,
   start: readonly Item[],
-  written: KnownField,
+  written: FormFieldSyntax,
 ): Work<readonly ValueKind[] | null> {
   if (start.length > 0 && start.every((item) => item.tag === "boolean")) return ["boolean"];
   if (start.some((item) => item.tag === "boolean" || open(item))) return null;

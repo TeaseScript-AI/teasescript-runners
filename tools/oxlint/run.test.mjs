@@ -81,7 +81,7 @@ test("--files lints named files only, a forecast comment refused too, and says s
   assert.equal(clean.status, 0, clean.stdout + clean.stderr);
   assert.equal(
     clean.stdout.trimEnd().split("\n").at(-1),
-    `lint --files: 2 named files, ${ONE_FILE}; ${LAST}; the type core's: node tools/oxlint/run.mjs --type-core charged-iteration message-words not-known obligation-inventory recursion retained-state site-keys written-constants`,
+    `lint --files: 2 named files, ${ONE_FILE}; ${LAST}; the type core's: node tools/oxlint/run.mjs --type-core charged-iteration message-words obligation-inventory recursion retained-state site-keys written-constants`,
   );
   for (const [files, message] of [
     [[], "names no file"],
@@ -109,6 +109,12 @@ test("--files lints named files only, a forecast comment refused too, and says s
     failing.stdout.trimEnd().split("\n").at(-1),
     `lint --files: 1 named files, ${ONE_FILE}; ${LAST}`,
   );
+  // (a rule that needs Node's types, which the whole lint has from the files beside this one)
+  writeFileSync(
+    join(copy, "tools/server.mjs"),
+    'import { createServer } from "node:http";\n\ncreateServer(async () => {\n  await 1;\n});\n',
+  );
+  assert.match(lint(copy, "tools/server.mjs").stdout, /no-misused-promises/u);
   // a forecast comment, which only the comment forecasts' rules refuse (check-changed --quick's oxlint line)
   writeFileSync(
     join(copy, "tools/forecast.mjs"),

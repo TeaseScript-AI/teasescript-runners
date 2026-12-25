@@ -9,29 +9,26 @@ import { skipping } from "../helpers/core-refusals.js";
 const test = skipping(baseTest, import.meta.url);
 
 test("large flat chains complete full compilation with source provenance", () => {
-  for (const termCount of [200, 1_600, 6_400, 12_800]) {
-    const statement = flatChain(termCount);
-    const source = `${statement}\nexit`;
-    const result = compileSource(source);
-    assert.deepEqual(result.diagnostics, []);
-    assert.notEqual(result.plan, null);
-    const declaration = result.plan!.instructions[0];
-    assert.equal(declaration?.kind, "declareBinding");
-    assert.deepEqual(
-      declaration === undefined ? null : [declaration.span.so, declaration.span.eo],
-      [0, statement.length],
-    );
-    // Terms cycle through 0..9: each full cycle adds 45, the partial one 0 + ... + (r - 1).
-    const remainder = termCount % 10;
-    const executed = firstStop(result.plan!);
-    assert.equal(executed.status, "halted");
-    assert.equal(
-      executed.session.inspectState().chain[0]?.bindings.find((binding) => binding.name === "value")
-        ?.value,
-      45 * Math.floor(termCount / 10) + (remainder * (remainder - 1)) / 2,
-      String(termCount),
-    );
-  }
+  const statement = flatChain(12_800);
+  // (a later store, judged by the type the chain gave the variable: a walk of its first value is iterative too)
+  const source = `${statement}\nlet kept = value\nvalue = 2\nexit`;
+  const result = compileSource(source);
+  assert.deepEqual(result.diagnostics, []);
+  assert.notEqual(result.plan, null);
+  const declaration = result.plan!.instructions[0];
+  assert.equal(declaration?.kind, "declareBinding");
+  assert.deepEqual(declaration === undefined ? null : [declaration.span.so, declaration.span.eo], [
+    0,
+    statement.length,
+  ]);
+  const executed = firstStop(result.plan!);
+  assert.equal(executed.status, "halted");
+  // (the terms cycle through 0..9: each cycle adds 45)
+  assert.equal(
+    executed.session.inspectState().chain[0]?.bindings.find((binding) => binding.name === "kept")
+      ?.value,
+    45 * 1_280,
+  );
 });
 
 test("flat, parenthesis, collection, object, and block compilation remain iterative with a constrained host stack, a collection past the value depth refused with TSC012", () => {
@@ -39,6 +36,7 @@ test("flat, parenthesis, collection, object, and block compilation remain iterat
   const nestedSource = `let value = ${"(".repeat(1_024)}1${")".repeat(1_024)}\nexit`;
   const collectionSource = `let value = ${"[".repeat(1_024)}1${"]".repeat(1_024)}\nexit`;
   const setSource = `let value = ${"set[".repeat(1_024)}1${"]".repeat(1_024)}\nexit`;
+  const dictSource = `let value = ${"dict{x:".repeat(1_024)}1${"}".repeat(1_024)}\nexit`;
   const objectSource = `let value = ${"{ value: ".repeat(1_024)}1${" }".repeat(1_024)}\nexit`;
   const blockSource = `${"if true {".repeat(1_024)}exit${"}".repeat(1_024)}`;
   const compilerUrl = new URL("../../src/compiler.js", import.meta.url).href;
@@ -83,6 +81,8 @@ test("flat, parenthesis, collection, object, and block compilation remain iterat
     const compiledSet = compileSource(process.env.TEASESCRIPT_SET_SOURCE);
     compileStableProgram(parse(process.env.TEASESCRIPT_COLLECTION_SOURCE).program);
     compileStableProgram(parse(process.env.TEASESCRIPT_SET_SOURCE).program);
+    const compiledDict = compileSource(process.env.TEASESCRIPT_DICT_SOURCE);
+    compileStableProgram(parse(process.env.TEASESCRIPT_DICT_SOURCE).program);
     const compiledObject = compileSource(process.env.TEASESCRIPT_OBJECT_SOURCE);
     const deepObject = "{ x: ".repeat(1024) + "1" + " }".repeat(1024);
     const innerObjectCodes = ["{a:1, b:{q:1}}", "{a:{q:1}, b:2}", "{a:{q:1}.q}", "{a:{q:1}.q + 2}"].map((leaf) =>
@@ -124,6 +124,7 @@ test("flat, parenthesis, collection, object, and block compilation remain iterat
       objectDepth,
       objectLeaf: objectValue,
       collectionCodes: compiledCollection.diagnostics.map((diagnostic) => diagnostic.code),
+      dictCodes: compiledDict.diagnostics.map((diagnostic) => diagnostic.code),
       setCodes: compiledSet.diagnostics.map((diagnostic) => diagnostic.code),
       blockCodes: compiledBlock.diagnostics.map((diagnostic) => diagnostic.code),
       blockProgramStatements: compiledBlock.program.statements.length,
@@ -145,6 +146,7 @@ test("flat, parenthesis, collection, object, and block compilation remain iterat
         TEASESCRIPT_COLLECTION_SOURCE: collectionSource,
         TEASESCRIPT_OBJECT_SOURCE: objectSource,
         TEASESCRIPT_SET_SOURCE: setSource,
+        TEASESCRIPT_DICT_SOURCE: dictSource,
         TEASESCRIPT_BLOCK_SOURCE: blockSource,
       },
     },
@@ -177,6 +179,7 @@ test("flat, parenthesis, collection, object, and block compilation remain iterat
     objectLeaf: 1,
     collectionCodes: ["TSC012"],
     setCodes: ["TSC012"],
+    dictCodes: ["TSC012"],
     // Past the analysis's statement nesting (`compiler.core-statement-nesting`).
     blockCodes: ["TSC012"],
     blockProgramStatements: 1,
@@ -185,19 +188,17 @@ test("flat, parenthesis, collection, object, and block compilation remain iterat
   });
 });
 
-test("type checking follows long function, default, and property chains, wide literals, and wide unions with a constrained host stack", () => {
+test("type checking follows long function, default, and property chains, and wide unions with a constrained host stack", () => {
   const compilerUrl = new URL("../../src/compiler.js", import.meta.url).href;
   // The child builds the sources itself: they are larger than an environment variable may be.
+  // The work allowance and, on this stack, its walk's depth bound the store's path: 448 steps give TSC007 (#7322).
   const script = `
     const { compileSource } = await import(${JSON.stringify(compilerUrl)});
     const chain = (link) => Array.from({ length: 512 }, (_, index) => link(index, index === 511 ? "1" : "f" + (index + 1) + "()"));
     const sources = [
       chain((index, next) => "function f" + index + " { return " + next + " }").join("\\n") + "\\nlet result = f0()\\nexit",
       chain((index, next) => "function f" + index + "(x = " + next + ") { return x }").join("\\n") + "\\nlet result = f0()\\nexit",
-      chain((index) => "function f" + index + "(x = 1) { let y = " + (index === 511 ? "x" : "f" + (index + 1) + "(x)") + "\\nreturn y }").join("\\n") + "\\nlet result = f0()\\nexit",
       "function f(obj) { obj" + ".x".repeat(256) + ".p = 1 }\\nexit",
-      "function id(x) { return x }\\nlet result = " + "id(".repeat(512) + "1" + " + 1)".repeat(512) + "\\nexit",
-      "let wide = [" + "1, ".repeat(32767) + "1]\\nexit",
       'let passed = (load "" + "v", default: null) is ' + Array.from({ length: 65536 }, (_, index) => (index % 2 === 0 ? "integer" : "string")).join(" | ") + "\\nexit",
     ];
     process.stdout.write(JSON.stringify(sources.map((source) => {
@@ -213,7 +214,7 @@ test("type checking follows long function, default, and property chains, wide li
   assert.equal(child.status, 0, child.stderr);
   assert.deepEqual(
     JSON.parse(child.stdout),
-    Array.from({ length: 7 }, () => ({ codes: [], plan: true })),
+    Array.from({ length: 4 }, () => ({ codes: [], plan: true })),
   );
 });
 

@@ -12,6 +12,7 @@ import type { SerializableRuntimeValue } from "../../../src/values/value-shapes.
 import { playGenerated } from "../../helpers/generated-play/generated-play.js";
 import { MODES, inMode, publishedRoute, typeCheckPlaces } from "../../helpers/type-core-oracles.js";
 import { emittedSession } from "../../helpers/type-core/emitted-build.js";
+import type { Mode } from "../../helpers/type-core-oracles-modes.js";
 import { type FamilyRow, familyRows, walkRows } from "../../helpers/type-core/insertions-family.js";
 
 const GLOBALS = ["hostValue", "hostFlag", "hostOther"];
@@ -847,6 +848,28 @@ const ROWS: readonly Row[] = [
     "function put(v) { | let xs = [] | xs.addAll([v, v]) | say xs.length, instant | } | put(null) | put(null)",
     plays(NONE, ["2", "2"]),
   ),
+  // (r4-547: several calls that pass a parameter one known kind settle the element as one call does; not where they
+  // differ, `null` included, nor beside outside data, which decides nothing in the call that brings it, V30 §§11-12)
+  row(
+    "SC1 calls that agree, beside an element store (#3706)",
+    'let marks = [] | function keep(mark) { | marks.add(mark) | marks[0] = mark | } | keep("red") | keep("blue") | say marks.join(), instant',
+    plays(NONE, ["blue, blue"]),
+  ),
+  row(
+    "SC2 a list a helper's result replaces twice (#3706)",
+    'function without(items, gone) { | let kept = [] | for item in items { | if item != gone { kept.add(item) } | } | return kept | } | let bag = ["rope", "key", "hat"] | bag = without(bag, "key") | bag.add("lamp") | bag = without(bag, "hat") | say bag.join(), instant',
+    plays(NONE, ["rope, lamp"]),
+  ),
+  row(
+    "SC3 an empty list at one call, whose result takes another kind (#3706)",
+    'function copy(items) { | let kept = [] | for item in items { kept.add(item) } | return kept | } | let texts = copy(["a"]) | let bag = copy([]) | bag.add(5) | say bag[0], instant',
+    refused(RECEIVER),
+  ),
+  row(
+    "SC4 a stored value in one call's list (#3706)",
+    'function put(items) { | let xs = [] | xs.add(items[0]) | xs[0] = items[0] | } | let key = "kept" | let kept = load(key, default: 0) | put([kept]) | put([1])',
+    refused(RECEIVER),
+  ),
   row(
     "F1 a batch returned from a non-list argument carries the nested item into the list (#6475)",
     "function part(p) { | if p is list { return p } | return [p] | } | let xs = [] | xs.addAll(part({v: [1]})) | say toJson(xs), instant",
@@ -1052,9 +1075,10 @@ test("a lifted addAll carries its element check and judges every member before i
   }
 });
 
-// (#3706 design round 1: the argument's walk takes an ask's operands as `askParts` gives them; what an operand holds, a
-// tag query or a typed parse, which reads by the place it stands in (#5771), says nothing of the answer that is added)
-test("an add of an ask's answer plans whatever the ask's operands hold", async () => {
+// (#3706 design round 1: the argument's walk takes an ask's operands as `askParts` gives them; at each, a form with no
+// complete operand row, a tag query, keeps the add from lifting, refused at `main`'s first gate, the receiver of a
+// literal start; a typed parse, which reads by the place it stands in, lifts (#5771))
+test("each ask operand holding an unenumerated form keeps the add refused, and one holding a typed parse does not", async () => {
   const operands: readonly (readonly [string, string, (text: string) => string])[] = [
     ["the question", "let xs = [false]", (text) => `xs.add(askBoolean(${text}))`],
     ["a named value", "let xs = [false]", (text) => `xs.add(askBoolean("q", yesText: ${text}))`],
@@ -1068,15 +1092,14 @@ test("an add of an ask's answer plans whatever the ask's operands hold", async (
     ["the prefill", 'let xs = [""]', (text) => `xs.add(askText("q", prefill: ${text}))`],
     ["an addAll's list", "let xs = [false]", (text) => `xs.addAll([askBoolean(${text})])`],
   ];
+  const held = refused(RECEIVER);
   for (const [where, start, at] of operands) {
-    for (const inner of [
-      'findImages(where: "a").length',
-      'fromJson(hostValue, default: "center")',
-    ]) {
-      const source = `${start}\n${at(`"${"$"}{${inner}}"`)}\nexit\n`;
-      assert.deepEqual(await answered(source, plays([])), { runs: [] }, `${where}: ${inner}`);
-    }
+    const source = `${start}\n${at('"${findImages(where: "a").length}"')}\nexit\n`;
+    assert.deepEqual(await answered(source, held), held, where);
   }
+  const parse =
+    'let xs = [false]\nxs.add(askBoolean("${fromJson(hostValue, default: "center")}"))\nexit\n';
+  assert.deepEqual(await answered(parse, held), "a plan");
 });
 
 test("a lifted add carries its element check, and its value one warning, the analysis's own, where it may fail (#3706)", () => {
@@ -1133,14 +1156,16 @@ test("a fresh list takes one element type per call, widening integers beside num
   ].join("\n");
   const flat =
     'function put(v) {\nlet xs = []\nxs.add({label: v})\nxs.add({label: v})\n}\nput(1)\nput("a")\nexit\n';
-  // (each call has a list of its own, so what one call adds is checked against nothing of another, V30 §11)
-  for (const source of [rows, flat]) {
+  for (const [source, checks] of [
+    [rows, ["an element of 'xs' list"]],
+    [flat, ["an element of 'xs' object", "an element of 'xs' object"]],
+  ] as const) {
     for (const mode of MODES) {
       const { plan, diagnostics } = inMode(mode, () =>
         publishedRoute([{ path: "main.tease", source }], GLOBALS),
       );
       assert.ok(plan !== null && plan !== "outside", source);
-      assert.deepEqual(typeCheckPlaces(plan), [], source);
+      assert.deepEqual(typeCheckPlaces(plan), checks, source);
       assert.deepEqual(diagnostics, [], source);
       if (source === rows && mode === MODES[0])
         assert.deepEqual(await played(plan, {}), ["[[1]]", '[["a"]]', "[[1],[2.5]]"]);
@@ -1266,16 +1291,23 @@ test("a value no name holds: its receiver's error names the call, as a named met
   }
 });
 
-/** Each generated row's route answer in the four modes, as its judge states it; a plan played as its runs say. */
-async function judged(rows: readonly FamilyRow[]): Promise<void> {
-  for (const { name, source, answer } of rows) {
+/** Each generated row's route answer in the modes `modesOf` gives, as its judge states it; a plan played as its runs say. */
+async function judged(
+  rows: readonly FamilyRow[],
+  modesOf: (at: number) => readonly Mode[] = () => MODES,
+): Promise<void> {
+  for (const [at, { name, source, answer }] of rows.entries()) {
     const files = [{ path: "main.tease", source }];
-    const each = MODES.map((mode) => inMode(mode, () => publishedRoute(files, GLOBALS)));
+    const each = modesOf(at).map((mode) => inMode(mode, () => publishedRoute(files, GLOBALS)));
     assert.ok(
       each.every((one) => one.text === each[0]!.text),
-      `${name}: the four modes publish apart`,
+      `${name}: its modes publish apart`,
     );
     const { plan, diagnostics, outside } = each[0]!;
+    if ("refused" in answer) {
+      assert.deepEqual([plan, outside], ["outside", answer.refused], name);
+      continue;
+    }
     if (plan === "outside") assert.fail(`${name}: refused, ${outside}`);
     const errors = diagnostics
       .filter((d) => d.severity === "error")
@@ -1303,9 +1335,13 @@ test("the family: a list's method × operand × state × placement, whole, and a
   await judged(rows);
 });
 
-test("the walk's family: method × producer × step × leaf × depth, whole, each row as its judge states", async () => {
+test("the walk's family: method × producer × step × leaf × depth, whole, each row in two modes by turns as its judge states", async () => {
   const rows = walkRows();
   // 2 methods × 11 producer placings (directly, 5 below one literal, 5 below two) × 15 steps × 3 leaves
   assert.equal(new Set(rows.map((r) => r.name)).size, 2 * 11 * 15 * 3);
-  await judged(rows);
+  // (each row in the compiler's own mode and one other, turning over the leaves, the steps and the producers)
+  await judged(rows, (at) => [
+    MODES[0]!,
+    MODES[1 + ((at + Math.floor(at / 3) + Math.floor(at / 45)) % 3)]!,
+  ]);
 });

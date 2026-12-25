@@ -5,8 +5,8 @@
  * reading history keep their rules.
  */
 
-import { CONVERSATION_ENTRANCE_MS } from "./conversation-entrance.js";
-
+/** The length of an entrance and of the glide that makes room for it. */
+const CONVERSATION_ENTRANCE_MS = 200;
 const CONVERSATION_ENTRANCE_RISE_PX = 8;
 const EASING = "cubic-bezier(0.2, 0, 0, 1)";
 

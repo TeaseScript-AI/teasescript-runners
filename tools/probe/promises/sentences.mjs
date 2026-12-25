@@ -41,8 +41,9 @@ export function placeIn(words) {
 
 /**
  * What a published diagnostic promises, by its code and its sentence's form; `null` where it promises no check. `into`
- * is the place its sentence names and `allowed` the kinds it says that place takes, each only where it names them; a
- * sentence whose place or kinds these words no longer give is `unread`.
+ * is the place its sentence names, with `parts` where it says "the parts of" that place and not which, or `list` where
+ * it gives the elements of a list stored there, and `allowed` the kinds it says that place takes, each only where it
+ * names them; a sentence whose place or kinds these words no longer give is `unread`.
  */
 export function promiseOf(d) {
   if (d.severity !== "warning") return null;
@@ -64,19 +65,6 @@ export function promiseOf(d) {
       return { form: "operation" };
     return { form: "unread" };
   }
-  const call = /^(.*?) has the type each call gives it, (.*?) from (?:line|the calls)/s.exec(m);
-  if (call)
-    return naming({
-      form: "store",
-      chosen: true,
-      into: placeIn(call[1]),
-      allowed: kindsIn(call[2]),
-    });
-  const store =
-    /^This may bring .*?, but ('[^']+') takes another type\. It is checked when the script runs\.$/s.exec(
-      m,
-    );
-  if (store) return { form: "value", target: placeIn(store[1]) };
   if (
     /checked when the\s+script runs|are checked here when the script runs/.test(m) &&
     !/the Tease stops with an error at this line/.test(m)
@@ -93,19 +81,32 @@ export function promiseOf(d) {
   let found =
     /^.*? of another type than this (?:list|set|dict|object) holds here, (.*?)\. If it is/s.exec(m);
   if (found) return naming({ form: "store", cell: true, allowed: kindsIn(found[1]) });
-  found = /^The (?:fallback|default) '.*?' stands in for (.*?), but '/s.exec(m);
+  found = /^(.*?) has the type each call gives it, (.*?) from (?:line|the calls)/s.exec(m);
+  if (found) {
+    const into = placeIn(found[1]);
+    return naming({ form: "store", chosen: true, into, allowed: kindsIn(found[2]) });
+  }
+  found = /^The (?:fallback|default) '.*?' stands in for (.*?), but (?:'|the value )/s.exec(m);
   if (found) return naming({ form: "fallback", allowed: kindsIn(found[1]) });
   found =
     /^(.*?)(?:, declared on line \d+(?: of .+?)?,)? (?:is declared as|holds?|hold) (.*?), but '/s.exec(
       m,
     );
   if (found && (d.code === "TSV041" || d.code === "TSV044")) {
-    const into = placeIn(found[1]);
+    const [, holder] = /^the parts of (.*)$/s.exec(found[1]) ?? [];
+    const into = placeIn(holder ?? found[1]);
+    if (into !== null && holder !== undefined) into.parts = true;
     // (`'xs' holds whole numbers (integer[])`: the collection stands for its elements)
     if (into !== null && /(?:\[\]| set| dict)\)/.test(found[2])) into.path += "[]";
-    const allowed = kindsIn(found[2].replace(/ (?:since|because)\b.*$/s, ""));
+    // (`'xs' holds a list of whole numbers`, with no type in parentheses: a store of a list written with its elements)
+    const [, elements] = /^a list of ([^()]*)$/.exec(found[2]) ?? [];
+    if (into !== null && elements !== undefined) into.list = true;
+    const allowed = kindsIn(elements ?? found[2].replace(/ (?:since|because)\b.*$/s, ""));
     return naming({ form: "store", into, allowed });
   }
+  // (a camera view's placement, whose sentence names the texts it takes and not the place)
+  if (m.startsWith("Camera placement must be "))
+    return { form: "store", allowed: new Set(["string"]) };
   if (m.startsWith("A list index must be ")) return { form: "index" };
   found =
     /^'([^']+)' was declared with 'const' on line (\d+)(?: of (.+?))?, so only .* If '(.+)' (?:is|belongs to) other data here,/s.exec(

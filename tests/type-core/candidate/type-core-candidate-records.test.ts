@@ -25,6 +25,7 @@ import {
   Underivable,
 } from "../../helpers/type-core/derived/type-core-derived.js";
 import { derive } from "../../helpers/type-core/derived/type-core-derived-checks.js";
+import { reservedAsWritten } from "../../helpers/type-core/derived/reserved-written.js";
 import {
   cellAt,
   cellSites,
@@ -54,6 +55,7 @@ import {
   runGlobals,
 } from "../../helpers/type-core-route.js";
 import { recordDifferences } from "../../helpers/type-core-records.js";
+import { SWEEP } from "../../helpers/sweep.js";
 import {
   OPTIONS,
   candidate,
@@ -162,6 +164,10 @@ const RUNS_HELD: ReadonlyMap<string, string> = new Map([
     "cp9-cells/review/returned-record-reference",
     "cp9-cells/3b/paths/reference",
   ].map((name) => [name, "a read of `player`, a speaker the oracle does not keep"] as const),
+  [
+    "cp9-cells/r46/m3/own/ledger/reference-store",
+    "a speaker's own field, which the oracle does not keep",
+  ],
   ...[
     "cp9-cells/3b/invalidation/shuffle/changed",
     "cp9-cells/3b/review-early/a1-reorder-shuffle",
@@ -492,12 +498,16 @@ test("reached positive-list records plan as derived and run as derived where the
     // the project's files in project order: the session starts in the first, its runs follow a `goto` to another
     // (`unrunTransfer`), and the stores and content are each file's own
     const source = request.files[0]!.source;
+    // (#4551, ruling 138457: a reserved cell reads as its written twin: the plan's diagnostics, stores and content are
+    // the twin's, beside the cell's own check and warning; its runs are the record's)
+    const twin = reservedAsWritten(request);
+    const shownRecord = twin === null ? record.expected : compactAnalysis(twin.written);
     // (a warning on a line that never runs is the record's, but the compiler reports the line instead, #1195; a
     // selection's, whose read checks itself, the route publishes nowhere, #4145)
-    const analysis = analyseCore(request);
+    const analysis = analyseCore(twin === null ? request : twin.written);
     const shown = new Set(reportedDiagnostics(analysis).filter((each) => !readChecksItself(each)));
     const silent = analysis.diagnostics.filter((diagnostic) => !shown.has(diagnostic));
-    const expected = [...record.expected.diagnostics];
+    const expected = [...shownRecord.diagnostics];
     for (const quiet of silent) {
       const at = expected.findIndex(
         (wanted) =>
@@ -608,8 +618,14 @@ test("reached positive-list records plan as derived and run as derived where the
         flowAt !== undefined,
       record.name,
     );
-    // a record of one file compiles alike on the one-file route
-    const single = record.files.length === 1 ? inBothOrders(() => candidate(source)) : null;
+    // a record of one file compiles alike on the one-file route, which only wraps the project's (one record in eight,
+    // each whose sentences repeat, and under `SWEEP` every one)
+    const sentences = result.diagnostics.map(({ message }) => message);
+    const repeats = new Set(sentences).size < sentences.length;
+    const single =
+      record.files.length === 1 && (SWEEP || positive % 8 === 1 || repeats)
+        ? inBothOrders(() => candidate(source))
+        : null;
     if (single !== null)
       assert.deepEqual(diagnosed(single), diagnosed(result), `${record.name}: the one-file route`);
     if (result.plan === null) continue;
@@ -633,8 +649,18 @@ test("reached positive-list records plan as derived and run as derived where the
       }
     });
     const [syntax, { stores, discharges }] = derivedFiles[0]!;
+    const shownFiles =
+      twin === null
+        ? derivedFiles.map(([, derived]) => derived)
+        : twin.written.files.map((file) =>
+            derive(
+              syntaxOf(file.source),
+              recordOfFile(shownRecord, file.path),
+              twin.written.files.map((each) => syntaxOf(each.source)),
+            ),
+          );
     for (const [index, file] of request.files.entries()) {
-      const [, fileDerived] = derivedFiles[index]!;
+      const fileDerived = shownFiles[index]!;
       const filePlan = planOfFile(result.plan, file.path);
       assert.deepEqual(
         plannedContent(filePlan, file.source),
@@ -650,12 +676,12 @@ test("reached positive-list records plan as derived and run as derived where the
     if (single !== null) {
       assert.deepEqual(
         plannedContent(single.plan!, source),
-        derivedContent(derivedFiles[0]![1].content, source),
+        derivedContent(shownFiles[0]!.content, source),
         `${record.name}: one-file S7 content`,
       );
       assert.deepEqual(
-        plannedStores(single.plan!, stores),
-        derivedStores(stores),
+        plannedStores(single.plan!, shownFiles[0]!.stores),
+        derivedStores(shownFiles[0]!.stores),
         `${record.name}: the one-file route's`,
       );
     }
@@ -758,14 +784,27 @@ test("reached positive-list records plan as derived and run as derived where the
         companionSyntax,
         recordOfFile(record.expected, record.files[0]!.path),
       ).content;
+      // (#4551, ruling 138457: a reserved cell's plan stores and content as its written twin's, its runs the record's)
+      const companionRequest = coreRequest(
+        [{ path: record.files[0]!.path, source: companion.source }],
+        [...companion.globals],
+      );
+      const twin = companionRequest === null ? null : reservedAsWritten(companionRequest);
+      const shown =
+        twin === null
+          ? { stores, content: companionContent }
+          : derive(
+              syntaxOf(twin.written.files[0]!.source),
+              recordOfFile(compactAnalysis(twin.written), twin.written.files[0]!.path),
+            );
       assert.deepEqual(
-        plannedStores(compiled.plan, stores),
-        derivedStores(stores),
+        plannedStores(compiled.plan, shown.stores),
+        derivedStores(shown.stores),
         `${at}: the checked stores`,
       );
       assert.deepEqual(
         plannedContent(compiled.plan, companion.source),
-        derivedContent(companionContent, companion.source),
+        derivedContent(shown.content, companion.source),
         `${at}: S7 content`,
       );
       const companionCells = cellSites(compiled.plan);

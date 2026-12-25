@@ -158,7 +158,9 @@ test("submit queues the plan job, then every shard in one batch that reads its p
         // (unset, the refusal names the corpus's cases file where it stands under the caller's home)
         given === undefined
           ? /^compiler-replay: CASES_JSON is unset: set it to the corpus's cases file, \/h\/work\/evidence\/replay-corpus\/cases\.json \(tests\/families\/README\.md\)/mu
-          : /^compiler-replay: CASES_JSON is /mu,
+          : given === link
+            ? /^compiler-replay: CASES_JSON is .*, a symbolic link/mu
+            : /^compiler-replay: CASES_JSON is /mu,
         given ?? "CASES_JSON absent",
       );
     }

@@ -11,7 +11,9 @@ import { propertyStep } from "../program.js";
 import type { StaticDiagnostic } from "../result.js";
 import { provesAtLeastAsStrict } from "./kept-checks.js";
 import { CARRIED } from "./literal-cell-forms.js";
+import type { ReservedCell } from "./reserved-cells.js";
 import {
+  addsList,
   declarations,
   nodeOf,
   type SliceIndex,
@@ -21,7 +23,7 @@ import {
 } from "./slice-index.js";
 import { mayBeSpeaker } from "./speaker-flow-input.js";
 import { Contracts } from "./store-contracts.js";
-import { BUILT, unmodelled, WrittenLiteralLets } from "./written-literal-lets.js";
+import { BUILT, type Debt, unmodelled, WrittenLiteralLets } from "./written-literal-lets.js";
 
 const LITERALS = new Set(["listLiteral", "setLiteral", "dictLiteral", "objectLiteral"]);
 /** The operators that read a literal whole without keeping it: a comparison of it. */
@@ -36,7 +38,7 @@ const NAMED_KINDS: readonly ItemTag[] = ["integer", "number", "string", "boolean
 export interface LiteralCellRule {
   readonly checks: ReadonlyMap<Expression, TypeCheckPlan>;
   /**
-   * Each warning, with the expressions that hold its cell, a TSV041 or an error at one of them saying it already, and
+   * Each warning, with the expressions that hold its cell, a store's or an error at one of them saying it already, and
    * the literal no literal holds that it stands in; `value`, the value a whole read of a variable or a host name gives,
    * whose second warning against one type the route does not publish (#5758), else `null`.
    */
@@ -85,8 +87,10 @@ export function literalCellRule(
   index: SliceIndex,
   written: { readonly lets: ReadonlySet<LetStatement> } | undefined,
   taken: ReadonlyMap<Expression, TypeCheckPlan>,
-  /** Whether the base's check of a store admits no more than `type` does. */
-  stored: (store: Store, type: TypePlan) => boolean = () => false,
+  /** The type the base's check of a store reads its value as, `null` where it has none. */
+  storeCheck: (store: Store) => TypePlan | null = () => null,
+  /** #4551: the cells reserved before the pass (`reservedCells`): each host value's check is its reservation's. */
+  reserved: ReadonlyMap<Expression, ReservedCell> = new Map(),
 ): LiteralCellRule {
   const parents = new Map<Expression, Parent>();
   const literals: Expression[] = [];
@@ -435,6 +439,7 @@ export function literalCellRule(
       if (type === null) continue;
       cells.push([expression, type, next.at]);
       if (
+        reserved.has(expression) ||
         !CARRIED.has(expression.kind) ||
         // (a load without a `default:` is the name pass's `TSV020`, which leaves no plan to check)
         (expression.kind === "loadExpression" &&
@@ -480,21 +485,34 @@ export function literalCellRule(
       tops.set(cell, top);
     }
   }
+  /** Whether the check of a debt's store, read at the debt's own place in the literal, admits no more than it owes. */
+  const heldByStore = (debt: Debt): boolean => {
+    // (an `addAll`'s check reads each element, not the list its literal is)
+    let type = addsList(debt.store) ? null : storeCheck(debt.store);
+    if (type === null) return false;
+    const steps: string[] = [];
+    for (let at = debt.value; at !== debt.top;) {
+      answers.messageWork(1);
+      const up = above(at);
+      if (!isMember(up) || up.step === null) return false;
+      steps.push(up.step);
+      at = up.parent;
+    }
+    for (let step = steps.pop(); step !== undefined && type !== null; step = steps.pop())
+      type = below(type, step);
+    return type !== null && provesAtLeastAsStrict(type, debt.type);
+  };
   // (a written literal `let`'s checks, all or none: one is left to the base where the value's check proves no weaker,
-  // or the store's proves the whole stored value, compared once a write; where a weaker one stands at its value or no
-  // check can, the place keeps the base's answer)
+  // or the store's does at the value's place; where a weaker one stands at its value or no check can, the place keeps
+  // the base's answer)
   const places =
     written === undefined ? [] : new WrittenLiteralLets(answers, index, written.lets).all();
-  const covered = new Map<Store, boolean>();
   for (const debts of places) {
     const found: [Expression, TypeCheckPlan, Expression][] = [];
     let left = false;
     for (const debt of debts) {
       answers.messageWork(1);
-      let whole = covered.get(debt.store);
-      if (whole === undefined)
-        covered.set(debt.store, (whole = debt.stored !== null && stored(debt.store, debt.stored)));
-      if (whole) continue;
+      if (heldByStore(debt)) continue;
       const base = taken.get(debt.value);
       if (base !== undefined && provesAtLeastAsStrict(base.type, debt.type)) continue;
       const shown =
@@ -515,7 +533,14 @@ export function literalCellRule(
       tops.set(value, top);
     }
   }
-  return { checks, warnings: warningsOf(answers, index, parents, checks, tops) };
+  for (const [cell, { check }] of reserved) {
+    if (check === null) continue;
+    let top = cell;
+    for (let up = above(top); isMember(up); up = above(top)) top = up.parent;
+    checks.set(cell, check);
+    tops.set(cell, top);
+  }
+  return { checks, warnings: warningsOf(answers, index, parents, checks, tops, reserved) };
 }
 
 /**
@@ -557,6 +582,7 @@ function warningsOf(
   parents: ReadonlyMap<Expression, Parent>,
   checks: ReadonlyMap<Expression, TypeCheckPlan>,
   tops: ReadonlyMap<Expression, Expression>,
+  reserved: ReadonlyMap<Expression, ReservedCell>,
 ): LiteralCellRule["warnings"] {
   const holders = new Map<Expression, Expression[]>();
   const holding = new Set<Expression>();
@@ -575,6 +601,8 @@ function warningsOf(
     const value = wholeRead(answers, index, cell);
     const file = index.fileOf(cell);
     const type = checks.get(cell)!.type;
+    // (a reserved cell's warning names its value, kind and source; any other keeps the general sentence, ruling 140490)
+    const own = reserved.get(cell);
     let up = parents.get(cell);
     while (up?.parent.kind === "parenthesizedExpression") up = parents.get(up.parent);
     const holder = up?.parent.kind;
@@ -586,7 +614,7 @@ function warningsOf(
         site: { file, start: cell.span.start.offset, end: cell.span.end.offset },
         rule: {
           rule: "literal-cell",
-          name: null,
+          name: own !== undefined && cell.kind === "identifier" ? cell.name : null,
           literal:
             holder === "setLiteral"
               ? "set"
@@ -596,7 +624,7 @@ function warningsOf(
                   ? "object"
                   : "list",
           kind: NAMED_KINDS.find((kind) => kind === type.kind) ?? null,
-          host: null,
+          host: own?.host ?? null,
         },
       },
       cell,

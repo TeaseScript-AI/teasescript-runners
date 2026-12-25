@@ -458,6 +458,8 @@ const REGION_BOUNDARIES = [
     ...core("type-inference/core/method-categories.ts", ["methodCategory"]),
     ...core("type-inference/core/operator-table.ts", ["operatorRow"]),
     ...core("type-inference/core/program.ts", [
+      "CoreProgram.callableAt",
+      "CoreProgram.exprAt",
       "CoreProgram.functionRegion",
       "CoreProgram.live",
       "CoreProgram.place",

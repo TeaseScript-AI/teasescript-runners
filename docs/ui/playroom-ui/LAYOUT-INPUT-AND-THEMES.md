@@ -215,6 +215,9 @@ Playroom scroll regions use theme-colored overlay scrollbars that hide when inac
 the exact hover-versus-scroll choice remains under visual evaluation.
 They do not reserve extra content width or introduce another panel border. Native text-editing fields retain their
 browser scroll behavior with matching scrollbar colors.
+Apart from the conversation, a scroll region is a Tab stop, with a name for a screen reader, only while its content
+scrolls, as measured when Tab is pressed in the page (#8684); a player who comes into the page from outside it can meet
+an earlier answer once (#8682).
 
 - hover styling applies whenever the actual browser/input capability supports hover; do not infer it from desktop versus
   phone. A phone/tablet with a mouse or hover-capable pen may legitimately receive hover feedback;
@@ -223,7 +226,8 @@ browser scroll behavior with matching scrollbar colors.
 - actual interactive controls take precedence over viewport-wide pacing-skip gestures;
 - functional motion is allowed for carousel/snap movement, drawer/rail transitions, mystery-timer indeterminate motion,
   edge fades, fullscreen auto-hide chrome, content entering the transcript, and similarly meaningful state transitions;
-- `prefers-reduced-motion` reduces/removes non-essential animation while preserving understandable state changes.
+- `prefers-reduced-motion` reduces/removes non-essential animation while preserving understandable state changes: a
+  dialog, the drawer, the notification panel, a menu, a tooltip and their scrims then show and leave at once.
 
 ## Z-order, overlays, and click-through
 

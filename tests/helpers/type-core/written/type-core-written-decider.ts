@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 
 import { Admission } from "../../../../src/type-inference/core/admission.js";
-import { Contract } from "../../../../src/type-inference/core/contract.js";
 import { drive } from "../../../../src/type-inference/core/inherited/inherited.js";
 import { earliestDecider } from "../../../../src/type-inference/core/admission/scan.js";
 import { analyseCore } from "../../../../src/type-inference/core/answers.js";
@@ -31,7 +30,7 @@ export const shown = (answer: Answer): string =>
         answer.own ?? null,
       ]);
 
-/** Ask the summary for the decider at `path`, outside every decision. */
+/** `value`'s decider at `path` asked as `literalElements` asks it: the summary, outside every decision. */
 export type Asked = Parameters<typeof earliestDecider>[3];
 export const routed = (admission: Admission, d: Definition, path: Asked): Answer =>
   drive(admission, earliestDecider(admission, d.value!, d.node, path, null));
@@ -46,8 +45,8 @@ export const scanned = (admission: Admission, d: Definition, path: Asked): Answe
   }
 };
 
-/** Runs `inside` with the admission of each pass of the analysis of `source`, after its decisions and before they close. */
-export function atLastDecision(
+/** Runs `inside` with each admission of the analysis of `source` as it checks literals' elements (rule 3). */
+export function atElements(
   source: string,
   mode: Mode,
   inside: (admission: Admission) => void,
@@ -55,25 +54,17 @@ export function atLastDecision(
 ): void {
   const request = coreRequest([{ path: "main.tease", source }], ["hostValue", "hostOther"]);
   assert.ok(request !== null);
-  const { groups } = Admission.prototype;
-  const { closeDecisions } = Contract.prototype;
-  let admission: Admission | null = null;
-  Admission.prototype.groups = function (this: Admission) {
-    admission = this;
-    return groups.call(this);
-  };
-  Contract.prototype.closeDecisions = function (this: Contract) {
-    assert.ok(admission !== null);
-    inside(admission);
-    closeDecisions.call(this);
+  const original = Admission.prototype.literalElements;
+  Admission.prototype.literalElements = function (this: Admission, ...args) {
+    inside(this);
+    return original.apply(this, args);
   };
   try {
     inMode(mode, () =>
       everyRecord ? withEveryRecord(() => analyseCore(request)) : analyseCore(request),
     );
   } finally {
-    Admission.prototype.groups = groups;
-    Contract.prototype.closeDecisions = closeDecisions;
+    Admission.prototype.literalElements = original;
   }
 }
 
@@ -88,7 +79,7 @@ export const valued = (admission: Admission): Definition[] => {
 /**
  * #1901: of each path of `source`'s layers (its list elements and its objects' properties, at most one past `depth`),
  * asked of every value a decider may be asked of, the copies the summary answers and each answer whose `own` differs
- * from the scan's, once per admission.
+ * from the scan's, on each admission's first check of literals' elements.
  */
 export function ownDisagreements(
   source: string,
@@ -102,7 +93,7 @@ export function ownDisagreements(
   const differ: string[] = [];
   let copies = 0;
   const seen = new WeakSet<Admission>();
-  atLastDecision(source, mode, (admission) => {
+  atElements(source, mode, (admission) => {
     if (seen.has(admission)) return;
     seen.add(admission);
     for (const d of valued(admission))

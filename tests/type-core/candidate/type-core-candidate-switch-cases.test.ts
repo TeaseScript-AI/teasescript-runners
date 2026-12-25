@@ -130,6 +130,12 @@ test('V30 §32, "Every later case and `default` know only what the cases above d
     }
 });
 
+/** A check's line. */
+function lineOf(check: string): number {
+  // EVIDENCE: each check is `compiledByLine`'s JSON of a `planCheckList` entry, which holds its line.
+  return (JSON.parse(check) as { readonly line: number }).line;
+}
+
 /*
  * Arm k of `switch s` answers as `if not t1 and … and not t(k-1) and tk`, `default` as `not t1 and … and not tn`, or
  * is ahead of it and never behind, as `judged` compares (the table says what each kind compares and what it does
@@ -252,8 +258,27 @@ test("V30 §32: what the cases above leave holds a list's element kinds too, at 
       const list = createSerializableList([2]);
       const given = deep ? createSerializableList([list]) : list;
       const { checks, ...answer } = compiled(source, given);
-      // (no check at the read, and none of the object that the script itself writes)
-      assert.deepEqual(checks, [], `${subject}: ${first}, ${second}, ${third}`);
+      // (no check at the read; a stable path's object is checked where it is declared, not by the cases)
+      const line = source.split("\n").findIndex((text) => text.includes(read)) + 1;
+      assert.deepEqual(
+        checks.filter((check) => lineOf(check) === line),
+        [],
+        `${subject}: ${first}, ${second}, ${third}`,
+      );
+      assert.deepEqual(
+        checks.filter((check) => lineOf(check) !== line),
+        subject === "box.xs"
+          ? [
+              JSON.stringify({
+                field: "typeCheck",
+                path: "main.tease",
+                line: 1,
+                type: "{}",
+                place: "'box'",
+              }),
+            ]
+          : [],
+      );
       assert.deepEqual(
         answer,
         { diagnostics: [], runs: [["say r", "say r", "halted"]] },

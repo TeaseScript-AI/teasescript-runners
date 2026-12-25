@@ -1768,8 +1768,6 @@ export class Values {
     if (!this.pass.solver.enterRead()) return STOPPED;
     try {
       const { program, contract } = this.pass;
-      const field = this.pass.speakerFields.itemsAt(value, rest);
-      if (field !== undefined) return field;
       if (program.speakerPlaces.has(value))
         return [makeItem("unknown", null, { reasons: REASON.opaque, context: "unmodelled" })];
       // a read takes its narrowing (a consumer's descendant demand of it, `consumerItems`); a selection at any step its
@@ -1934,7 +1932,6 @@ export class Values {
       projection = program.projOf.get(owner);
       if (rest === null || projection === undefined) continue;
       if (program.speakerPlaces.has(owner) || program.occurrenceOf.has(owner)) break;
-      if (this.pass.speakerFields.has(owner)) break;
       if (!passesPath(projection.step)) break;
       property &&= propertyOnly(step.key);
       if (property && positions() && this.#rooted(owner, step.key))

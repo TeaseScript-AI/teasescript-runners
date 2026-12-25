@@ -36,8 +36,6 @@
 // `@@ expect store 4 (#7978)`. The test fails on a stop that is not listed and on a listed one that no longer comes:
 // - a new stop is a check your change lost: repair it. List one only where its issue is open and says so;
 // - a stop that is gone is a repair: take its `@@ expect` line out, and keep the script, which now guards that repair;
-// - a stop that is now a compile error is a repair too: list the error in its place, as in `@@ expect error 4 TSV041
-//   (#7978)`; the test then fails on any other error, on one that is gone and on a script that plays again;
 // - a planted fault nobody sees is a fault of this test, not of your change to the checker, unless that changed what the
 //   fault takes away: then plant another in `armed-test/faults.mjs`.
 // A listed stop may move with a change of its script alone.

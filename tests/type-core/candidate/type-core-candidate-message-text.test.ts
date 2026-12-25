@@ -100,27 +100,36 @@ test("a store into a message's text through a receiver no declaration holds gets
 
 // #6984, r4-534: outside data a type test proves text still owes its boundary, checked against `string` at the receiver
 // as written wherever only message handles receive it (V30 §13, §37)
-test("a store into a message's text of a host value a type test proves text owes no check, however the receiver is written (V30 §13)", () => {
+test("a store into a message's text of a host value a type test proves text gets the string check at the receiver as written", () => {
   const tested = (store: string) => `if hostValue is string {\n ${store}\n}`;
   const put = (calls: string) => `function put(m) {\n ${tested("m.text = hostValue")}\n}\n${calls}`;
   for (const [source, expected] of [
     // (a receiver no declaration holds)
     [
       `function getMsg(h: messageHandle) { return h }\n${L}\n${tested("(getMsg(line)).text += hostValue")}`,
-      "plan: [] checks []",
+      "plan: [] checks [typeCheck string '(getMsg(line)).text'@4]",
     ],
-    [tested('(say("B", instant)).text = hostValue'), "plan: [] checks []"],
+    [
+      tested('(say("B", instant)).text = hostValue'),
+      `plan: [] checks [typeCheck string '(say("B", instant)).text'@2]`,
+    ],
     // (a parameter without a written type, its function called with a message alone)
-    [put('put(say("B", instant))'), "plan: [] checks []"],
-    // (a declaration holds the receiver)
-    [`let ms = [say("B", instant)]\n${tested("ms[0].text += hostValue")}`, "plan: [] checks []"],
-    // (a parameter's value a type test proves text)
+    [put('put(say("B", instant))'), "plan: [] checks [typeCheck string 'm.text'@3]"],
+    // (a declaration holds the receiver: the receiver as written too)
+    [
+      `let ms = [say("B", instant)]\n${tested("ms[0].text += hostValue")}`,
+      "plan: [] checks [typeCheck string 'ms[0].text'@3]",
+    ],
+    // (a parameter's value a type test proves text owes nothing at the store: no check is kept for it)
     [
       `function put(m, v) {\n if v is string {\n  m.text = v\n }\n}\nput(say("B", instant), hostValue)`,
       "plan: [] checks []",
     ],
-    // (a receiver that is an object in another call: its text takes the same)
-    [put('put(say("B", instant))\nput({ text: "o" })'), "plan: [] checks []"],
+    // (a receiver another kind may be stays refused, #2768, #7033)
+    [
+      put('put(say("B", instant))\nput({ text: "o" })'),
+      "refused: a check or a diagnostic at a function's parameter or result without a written type",
+    ],
   ] as const)
     assert.equal(answer(source, true), expected, source);
 });

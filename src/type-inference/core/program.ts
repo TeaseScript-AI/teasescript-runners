@@ -35,6 +35,7 @@ import {
 import { programSyntax } from "./program-syntax.js";
 import type { AnalysisInput } from "./region/input.js";
 import { Retained } from "./retained/retained.js";
+import { SpeakerSets } from "./speaker-fields/speaker-set.js";
 
 export { propertyName, propertyStep } from "./projection-steps.js";
 
@@ -78,11 +79,6 @@ export interface CoreAnalysisRequest extends TypeAnalysisRequest {
   /** Direct analyses start with environments, as the route does. */
   readonly callMode?: CallMode;
   readonly later?: LaterAnalysis;
-  /**
-   * One object for the attempts of a route that differ only in how they answer calls: what does not depend on that is
-   * worked out once for them (`momentsOf`).
-   */
-  readonly attempts?: object;
   /** A region shares the enclosing attempt's decision and reports to the same root. */
   readonly outsideParts?: AnalysisInput["outsideParts"];
   /** The root attempt hears of a new obligation even when the analysis ends before returning answers. */
@@ -175,6 +171,50 @@ export type Consumption =
   | { readonly kind: "other" };
 
 export type HasConstraint = Extract<Constraint, { readonly kind: "has" }>;
+
+/**
+ * #4551: what the index needs to reserve literal cells (`reserveCells`), asked only where a witness for one stands
+ * (guard P, design report 137938): a host binding nothing writes read once into a cell, or an initializer naming a host
+ * global whose one read is so stored.
+ */
+export interface ReserveRequest {
+  /** Whether the expression at `site` names a host global, parentheses aside. */
+  namesHost(site: SourceSite): boolean;
+  /**
+   * The reserved stores, by constraint index, with their kinds; `keep` false where only `checkingP` asks, so that
+   * nothing it decides reaches the answers.
+   */
+  run(keep: boolean): ReadonlyMap<number, ReservedRead>;
+}
+
+/**
+ * What a reserved cell's value reads as: its literal's kind, or, for an outside value beside written numbers alone,
+ * what a whole number written beside a fraction reads as, `integer` or `number` (ruling 138457).
+ */
+export type ReservedRead = "integer" | "number" | "integer|number";
+
+/** Test-only: the reservations guard P left out, where an index asks without a witness (`checkingP`), else `null`. */
+let leftOut: number[] | null = null;
+
+/**
+ * Test-only: runs `callback` with every index made inside it that has a reservation request (`mayReserve`) also asking
+ * for reservations where guard P finds no witness, without keeping them, and gives the count of reserved stores in each
+ * such ask: the clause no reader can see, that P leaves out nothing the checker reserves (design report 137938), holds
+ * where every count is 0.
+ */
+export function checkingP<T>(callback: () => T): {
+  readonly result: T;
+  readonly leftOut: number[];
+} {
+  if (leftOut !== null) throw new Error("Guard P is already checked.");
+  const found: number[] = [];
+  leftOut = found;
+  try {
+    return { result: callback(), leftOut: found };
+  } finally {
+    leftOut = null;
+  }
+}
 
 /**
  * What a projection's step does, closed so that each dispatch on it decides every kind: a loop's visit, a length (F14),
@@ -281,8 +321,10 @@ export class CoreProgram implements AnalysisInput {
   readonly dom: Dominators;
   readonly work: WorkLedger;
   readonly scope: ItemScope;
-  readonly places: readonly Place[];
-  readonly constraints: readonly CoreConstraint[];
+  /** Every place; `#reserve` sets it once more before the index ends, with each reserved cell's checked value. */
+  places: readonly Place[];
+  /** Every constraint; `#reserve` sets it once more before the index ends, with each reserved cell's store. */
+  constraints: readonly CoreConstraint[];
   readonly syntaxNodes: number;
   /** The analysis's view of the request: each call of an identity function read as its argument (#2493). */
   readonly identity: IdentityView;
@@ -297,8 +339,6 @@ export class CoreProgram implements AnalysisInput {
   readonly nesting: number;
   /** Whether calls are answered in their callee's environment (`invocations/environments.ts`). */
   readonly environments: boolean;
-  /** `CoreAnalysisRequest.attempts`. */
-  readonly attempts: object | undefined;
   /** A region's request (`CallMode` `regional`): the compiler's own program around a function, not the creator's. */
   readonly regional: boolean;
   readonly outsideParts: AnalysisInput["outsideParts"];
@@ -332,11 +372,11 @@ export class CoreProgram implements AnalysisInput {
   readonly hasOf = new Map<PlaceId, HasConstraint[]>();
   readonly opOf = new Map<PlaceId, ValueConstraint>();
   readonly speakerPlaces = new Set<PlaceId>();
-  readonly speakers = new Set<string>();
-  copiesProfile = false;
-  readonly speakerReads = new Map<PlaceId, Extract<Constraint, { kind: "speakerRead" }>>();
-  /** The place of the field a declaration or store through a speaker's name writes, by site (V30 §37). */
-  readonly fieldStores = new Map<string, PlaceId>();
+  /**
+   * The fields each access whose speakers the analysis names reaches (`ReachedFields`), by the access's site; none where
+   * no block declares the field, or one does and the analysis does not follow its value.
+   */
+  readonly reachedFields = new Map<string, readonly PlaceId[]>();
   /** Each `add`'s and `addAll`'s store into its receiver's element, the collector's call target, in the collector's order. */
   readonly addStores: Extract<Constraint, { readonly kind: "store" }>[] = [];
   readonly cellOwner = new Map<PlaceId, CellOwner>();
@@ -358,9 +398,16 @@ export class CoreProgram implements AnalysisInput {
   readonly #accessPlaces = new Map<PropertyAccessExpression, PlaceId>();
   readonly #sources: readonly string[];
 
-  /** The input's graphs, built uncharged; `index` charges them and indexes the rest, so a stop there keeps them. */
-  public constructor(asked: CoreAnalysisRequest) {
-    this.identity = identityView(asked);
+  /**
+   * The input's graphs, built uncharged; `index` charges them and indexes the rest, so a stop there keeps them. `from`:
+   * the program whose graphs, ledger and scope it takes, with another constraint graph (`resolved`).
+   */
+  public constructor(
+    readonly asked: CoreAnalysisRequest,
+    readonly from?: { readonly program: CoreProgram; readonly graph: ConstraintGraph },
+  ) {
+    const base = from?.program;
+    this.identity = base?.identity ?? identityView(asked);
     // (the allowance and the nesting are the source's, as its author wrote it)
     const syntax = measureSyntax(this.identity.source.files.map((file) => file.program));
     this.syntaxNodes = syntax.nodes;
@@ -370,13 +417,18 @@ export class CoreProgram implements AnalysisInput {
     const callMode = asked.callMode ?? { kind: "environments" };
     this.environments = callMode.kind === "environments";
     this.regional = callMode.kind === "regional";
-    this.attempts = asked.attempts;
-    this.work = ledgerFor(
-      this.syntaxNodes,
-      asked.options.typeAnalysisWorkLimit,
-      callMode.kind === "regional" ? callMode.debit : null,
-    );
-    this.scope = { work: this.work, ingress: new IngressGraph() };
+    this.work =
+      base?.work ??
+      ledgerFor(
+        this.syntaxNodes,
+        asked.options.typeAnalysisWorkLimit,
+        callMode.kind === "regional" ? callMode.debit : null,
+      );
+    this.scope = base?.scope ?? {
+      work: this.work,
+      ingress: new IngressGraph(),
+      speakers: new SpeakerSets(),
+    };
     const request = this.identity.request;
     this.#sources = request.files.map((file) => file.source);
     this.files = request.files;
@@ -401,29 +453,47 @@ export class CoreProgram implements AnalysisInput {
       },
       wasMet: () => nullPartMet,
     };
-    this.#graph = collectGraph(request);
-    this.flow = buildFlowGraph(request.files, this.#graph.switchReads, (node) =>
-      this.identity.sourceOf(node),
-    );
-    this.dom = dominators(this.flow);
+    this.#graph = from?.graph ?? collectGraph(request);
+    this.flow =
+      base?.flow ??
+      buildFlowGraph(request.files, this.#graph.switchReads, (node) =>
+        this.identity.sourceOf(node),
+      );
+    this.dom = base?.dom ?? dominators(this.flow);
     this.places = this.#graph.places;
     this.constraints = this.#graph.constraints.map(projectView);
+  }
+
+  /** This program with the constraint graph `resolve` makes of its own, not yet indexed. */
+  public resolved(resolve: (graph: ConstraintGraph) => ConstraintGraph): CoreProgram {
+    const graph = resolve(this.#graph);
+    return graph === this.#graph ? this : new CoreProgram(this.asked, { program: this, graph });
+  }
+
+  /** Whether the source reads a speaker as a value (`ConstraintGraph.speakerValues`). */
+  public get speakerValues(): boolean {
+    return this.#graph.speakerValues;
   }
 
   /**
    * The setup work of the analysis, charged, and the indexes: once, before anything reads them. A stop in it refuses
    * the analysis (#2801).
    */
-  public index(): void {
+  public index(reserve?: ReserveRequest): void {
     if (this.#indexed) return;
-    this.work.charge("syntaxNodes", this.syntaxNodes);
-    if (this.identity.steps > 0) this.work.charge("identitySteps", this.identity.steps);
-    // the graph and its dominators are setup work too: their nodes, their edges, and a step per node and edge of the
-    // dominator search
-    const edges = this.flow.nodes.reduce((sum, node) => sum + this.flow.successors(node).length, 0);
-    this.work.charge("graphNodes", this.flow.nodes.length);
-    this.work.charge("graphEdges", edges);
-    this.work.charge("domSteps", this.flow.nodes.length + edges);
+    if (this.from === undefined || !this.from.program.#indexed) {
+      this.work.charge("syntaxNodes", this.syntaxNodes);
+      if (this.identity.steps > 0) this.work.charge("identitySteps", this.identity.steps);
+      // the graph and its dominators are setup work too: their nodes, their edges, and a step per node and edge of the
+      // dominator search
+      const edges = this.flow.nodes.reduce(
+        (sum, node) => sum + this.flow.successors(node).length,
+        0,
+      );
+      this.work.charge("graphNodes", this.flow.nodes.length);
+      this.work.charge("graphEdges", edges);
+      this.work.charge("domSteps", this.flow.nodes.length + edges);
+    }
     const regions = new Map<string, FunctionRegion>();
     for (const region of this.flow.regions)
       if (region.kind === "function")
@@ -447,7 +517,13 @@ export class CoreProgram implements AnalysisInput {
       switch (constraint.kind) {
         case "read":
           this.occurrenceOf.set(constraint.occurrence, constraint.binding);
-          this.occNode.set(constraint.occurrence, this.readAt(constraint.point.site));
+          this.occNode.set(
+            constraint.occurrence,
+            constraint.point === null
+              ? null
+              : ((constraint.message && this.flow.messageAt(constraint.message)) ??
+                  this.readAt(constraint.point.site)),
+          );
           break;
         case "project": {
           // EVIDENCE: invariant: `constraints` maps the collected constraints one to one, so this one is a projection.
@@ -461,7 +537,6 @@ export class CoreProgram implements AnalysisInput {
           break;
         }
         case "has": {
-          if (constraint.speaker !== undefined) this.speakers.add(constraint.speaker);
           const list = this.hasOf.get(constraint.place);
           if (list === undefined) this.hasOf.set(constraint.place, [constraint]);
           else list.push(constraint);
@@ -486,8 +561,23 @@ export class CoreProgram implements AnalysisInput {
           break;
         }
         case "speakerRead":
-          this.speakerPlaces.add(constraint.occurrence);
-          this.speakerReads.set(constraint.occurrence, constraint);
+          if (constraint.reached !== undefined)
+            this.reachedFields.set(siteKey(constraint.site), constraint.reached.fields);
+          else if (constraint.declared === true)
+            this.reachedFields.set(siteKey(constraint.site), []);
+          if (constraint.reached?.binding == null) this.speakerPlaces.add(constraint.occurrence);
+          else {
+            this.occurrenceOf.set(constraint.occurrence, constraint.reached.binding);
+            // (a compound store reads its target where that is prepared, before the value beside it runs)
+            this.occNode.set(
+              constraint.occurrence,
+              this.readAt(constraint.site) ?? this.flow.targetAt(constraint.site) ?? null,
+            );
+          }
+          break;
+        case "speakerStore":
+          if (constraint.reached !== undefined && constraint.target !== undefined)
+            this.reachedFields.set(siteKey(constraint.target), constraint.reached.fields);
           break;
         case "assign":
         case "mutate": {
@@ -498,9 +588,7 @@ export class CoreProgram implements AnalysisInput {
         }
         case "store": {
           const into = this.places[constraint.into]?.kind;
-          if (into?.kind === "speakerProperty")
-            this.fieldStores.set(siteKey(constraint.site), constraint.into);
-          else if (into?.kind === "target" && into.node === "callExpression")
+          if (into?.kind === "target" && into.node === "callExpression")
             this.addStores.push(constraint);
           if (constraint.how === "parameter default")
             this.parameterDefaults.set(constraint.into, constraint.value);
@@ -511,10 +599,20 @@ export class CoreProgram implements AnalysisInput {
       }
       this.#consumptions(constraint);
     }
+    // (#4551, guard P: the witnesses for a reserved literal cell, read in the visits the index pays anyway)
+    let witnessed = false;
     for (const place of this.places) {
       this.work.charge("indexSteps");
       const kind = place.kind;
-      if (kind.kind === "value" && kind.node === "copyFrom") this.copiesProfile = true;
+      if (reserve !== undefined) {
+        // (a read of a host binding nothing writes, stored once into a cell or property)
+        const binding = this.occurrenceOf.get(place.id);
+        witnessed ||=
+          binding !== undefined &&
+          this.isHost(binding) &&
+          !this.writes.has(binding) &&
+          this.#storedInCell(place.id);
+      }
       if (kind.kind === "cell") this.cellOwner.set(place.id, { kind: "cell", owner: kind.owner });
       else if (kind.kind === "property")
         this.cellOwner.set(place.id, { kind: "property", owner: kind.owner });
@@ -528,9 +626,27 @@ export class CoreProgram implements AnalysisInput {
       }
     }
     // a speaker's field read is a consumer's operand
-    for (const constraint of this.constraints)
+    for (const constraint of this.constraints) {
       if (constraint.kind === "speakerRead" && !this.placeBySite.has(siteKey(constraint.site)))
         this.placeBySite.set(siteKey(constraint.site), constraint.occurrence);
+      // (an initializer naming a host global, of a variable nothing writes, whose one read stores once into a cell)
+      if (
+        reserve !== undefined &&
+        !witnessed &&
+        constraint.kind === "store" &&
+        constraint.how === "initializer" &&
+        !this.writes.has(constraint.into)
+      ) {
+        const reads = this.consumersOf.get(constraint.into);
+        const site = this.places[constraint.value]?.site ?? null;
+        witnessed =
+          reads?.length === 1 &&
+          reads[0]!.kind === "read" &&
+          this.#storedInCell(reads[0]!.occurrence) &&
+          site !== null &&
+          reserve.namesHost(site);
+      }
+    }
     const uses = [
       ["index", this.flow.indexUses],
       ["count", this.flow.countUses],
@@ -562,6 +678,10 @@ export class CoreProgram implements AnalysisInput {
         projection?.step ?? baseStep({ property: access.property.name }),
       );
     }
+    if (reserve !== undefined && witnessed) {
+      const stores = reserve.run(true);
+      if (stores.size > 0) this.#reserve(stores);
+    } else if (reserve !== undefined && leftOut !== null) leftOut.push(reserve.run(false).size);
     this.#indexed = true;
     // (#1072: its graph is held as it is from here on, its private fields with it)
     Retained.programPart(this, (program) => ({
@@ -578,6 +698,67 @@ export class CoreProgram implements AnalysisInput {
   }
 
   #indexed = false;
+
+  /**
+   * Whether the one consumer of the value `place` is a store into a cell or a property: a constant step of a visit the
+   * index pays, uncharged, so that a script without a witness pays nothing more (guard P).
+   */
+  #storedInCell(place: PlaceId): boolean {
+    const uses = this.consumersOf.get(place);
+    const into = uses?.length === 1 && uses[0]!.kind === "store" ? uses[0]!.into : undefined;
+    const kind = into === undefined ? undefined : this.places[into]?.kind.kind;
+    return kind === "cell" || kind === "property";
+  }
+
+  /**
+   * #4551: each reserved cell's store, by its index among the constraints, given a checked value of the kind its literal
+   * fits there, before any reader asks a consumer. Its own value's one consumer, that store, moves to the checked value.
+   */
+  #reserve(stores: ReadonlyMap<number, ReservedRead>): void {
+    this.work.charge("indexSteps");
+    if (stores.size === 0) return;
+    const places = [...this.places];
+    const constraints = [...this.constraints];
+    this.work.charge("indexSteps", places.length + constraints.length);
+    for (const [at, kind] of stores) {
+      this.work.charge("indexSteps", 7);
+      const original = constraints[at];
+      if (original?.kind !== "store") throw new Error("A reserved cell's constraint is no store.");
+      const value = places.length;
+      places.push({
+        id: value,
+        site: null,
+        label: "checked cell",
+        kind: { kind: "value", node: "checkedCell" },
+      });
+      const has: HasConstraint = {
+        kind: "has",
+        place: value,
+        type:
+          kind === "integer|number"
+            ? {
+                kind: "union",
+                members: [
+                  { kind: "atom", name: "integer" },
+                  { kind: "atom", name: "number" },
+                ],
+              }
+            : { kind: "atom", name: kind },
+        site: original.site,
+        region: original.region,
+        role: original.role,
+      };
+      this.hasOf.set(value, [has]);
+      constraints[at] = { ...original, value };
+      constraints.push(has);
+      const consumers = this.consumersOf.get(original.value);
+      if (consumers === undefined) throw new Error("A reserved cell's value has no consumer.");
+      this.consumersOf.set(value, consumers);
+      this.consumersOf.delete(original.value);
+    }
+    this.places = places;
+    this.constraints = constraints;
+  }
 
   /** The number a callable's work is counted to (`WorkLedger.spender`): its region's, past setup's 0. */
   public spenderOf(node: FlowNode): number {
@@ -599,6 +780,13 @@ export class CoreProgram implements AnalysisInput {
     switch (constraint.kind) {
       case "read":
         this.#consumed(constraint.binding, { kind: "read", occurrence: constraint.occurrence });
+        break;
+      case "speakerRead":
+        if (constraint.reached?.binding != null)
+          this.#consumed(constraint.reached.binding, {
+            kind: "read",
+            occurrence: constraint.occurrence,
+          });
         break;
       case "store":
         this.#consumed(constraint.value, { kind: "store", into: constraint.into });
@@ -659,8 +847,15 @@ export class CoreProgram implements AnalysisInput {
         break;
       }
       case "save":
-      case "speakerStore":
         this.#consumed(constraint.value, other);
+        break;
+      case "speakerStore":
+        // (the stores into the fields it reaches stand for it, but where these hold what the setter lets through)
+        if (constraint.reached === undefined || constraint.reached.fields.length === 0)
+          this.#consumed(constraint.value, other);
+        else if (constraint.checked === true)
+          for (const into of constraint.reached.fields)
+            this.#consumed(constraint.value, { kind: "store", into });
         break;
       default:
         break;

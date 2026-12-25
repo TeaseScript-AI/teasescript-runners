@@ -8,6 +8,7 @@ import {
 } from "../../player/runtime/runtime-view.js";
 import { acknowledged, deferred, createHost, start } from "../helpers/player/storage-host.js";
 import { keptState } from "../helpers/player/state-values.js";
+import { holdClocks } from "../helpers/player/page-clocks.js";
 import { skipping } from "../helpers/core-refusals.js";
 
 const test = skipping(baseTest, import.meta.url);
@@ -174,9 +175,7 @@ for (const settleBeforeDisposal of [false, true]) {
 test("Vue host schedules no clock wake-ups while a pending write holds scene time", async (context) => {
   const persistence = deferred();
   let now = 0;
-  const realNow = performance.now.bind(performance);
-  performance.now = () => now;
-  context.after(() => (performance.now = realNow));
+  holdClocks(context, () => now);
   const { host } = createHost(context, {
     scope: "test",
     load: async () => [],
@@ -228,7 +227,7 @@ for (const [name, source, expected] of [
 ] as const) {
   test(`Vue host still observes deadlines while a slow write waits: ${name}`, async (context) => {
     let now = 0;
-    context.mock.method(performance, "now", () => now);
+    holdClocks(context, () => now);
     const persistence = deferred();
     const { host } = createHost(context, {
       scope: "test",

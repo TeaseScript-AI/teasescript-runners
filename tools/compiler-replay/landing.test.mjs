@@ -12,11 +12,11 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { gitIsolated } from "../fixture-git.mjs";
 import { FORGE_ENV, fakeForge, output } from "../issues/fake-forge.mjs";
-import { Usage, quoted } from "./common.mjs";
+import { ROOT, Usage, quoted } from "./common.mjs";
 import { PACKAGES_LACK } from "./evidence-report.mjs";
 
 /** A cases file of the corpus's shape, one case: `casesFile` refuses an empty or another's (#5319). */
@@ -230,7 +230,10 @@ test("landing-submit pushes the batch, queues its replay, records it and sets on
     );
     assert.match(
       done.out.text,
-      new RegExp(`sx-job wait --owner o4-9 --campaign '${prefix}-\\*' --passive --max 55m\n`, "u"),
+      new RegExp(
+        `sx-job wait --owner o4-9 --campaign '${prefix}-\\*' --passive --remaining 0 --max 55m\n`,
+        "u",
+      ),
     );
 
     const again = run({});
@@ -432,6 +435,7 @@ test("readOut puts first what no ledger holds: faults, sources in no ledger or u
           copies: [{ generator: "g.mjs", size: 256, check: "publication", sources: 2, runs: 8 }],
         },
       },
+      planVersion: "the plan's version moved",
     },
   );
   const own = collectOf(
@@ -519,10 +523,13 @@ test("readOut puts first what no ledger holds: faults, sources in no ledger or u
     "in no packages ledger: packages: forward: questions: 1: 4",
     "given no ledger: #2: read their ledgers by hand",
   ]);
+  // (work alone in no ledger is no answer that differs)
+  assert.ok(!reading.lines.some((line) => line.includes(" apart p ")));
   assert.ok(reading.lines.includes("copies: k1: 2; #1 2/1"));
-  assert.deepEqual(reading.lines.slice(1, 4), [
+  assert.deepEqual(reading.lines.slice(1, 5), [
     "capped at 256: no size above 256 run, nor copies' shards 36-63 of 64 (its heap cases), nor 8 runs the daily comparison on main owes it",
     "- copies g.mjs @256 publication: 2 sources, 8 runs",
+    "the plan's version moved",
     PACKAGES_LACK,
   ]);
   assert.ok(reading.lines.includes("#1: replay o/own; packages none; markdown ledger /l.md"));
@@ -642,6 +649,7 @@ test("landing-read reads a ledger's place under the id the renames beside the ar
       const [ledger, batch] = at(sources.get("g.mjs"));
       const run = (command, args) => {
         if (command === "sx-job") return { status: 0, stdout: JSON.stringify([{ state: "done" }]) };
+        if (command === "git") return { status: 128 };
         const held = args[2] === "p" ? batch : ledger;
         writeFileSync(
           args.at(-1),
@@ -773,6 +781,13 @@ test("readOut holds a set source only where the ledgers' own differences of it h
     `${another} (plan), not in #2: forward plan: 1: all:s1 111111111111`,
     `${another} (work), not in #1: forward trace: 1: all:s3 333333333333`,
   ]);
+  // (a source whose answer differs: the command that shows how, #8680)
+  const command = /^CASES_JSON=\S+ node tools\/compiler-replay\.mjs apart p --owner <owner>$/u;
+  assert.equal(
+    reading.lines.filter((line) => command.test(line)).length,
+    1,
+    reading.lines.join("\n"),
+  );
   assert.deepEqual(
     reading.lines.filter((line) => line.startsWith("set: ")),
     [
@@ -817,6 +832,7 @@ test("landing-read reads the set of a change given a packages ledger alone from 
     };
     const run = (command, args) => {
       if (command === "sx-job") return { status: 0, stdout: JSON.stringify([{ state: "done" }]) };
+      if (command === "git") return { status: 128 };
       const apart = collectOf([
         ["set", S],
         ["copies", A],
@@ -880,6 +896,8 @@ test("landing-read waits for every job of the last replay, then collects it and 
     const command = ["bash", "-c", RUN_SHARDS + given.join(" ")];
     writeFileSync(join(folder, "meta.json"), JSON.stringify({ exit: 1, command }));
     let crash = false;
+    // (the replay's tools the batch changes, and those this checkout has otherwise)
+    let [changed, otherwise] = [["forms.mjs"], []];
     const calls = [];
     const out = output();
     // (no CASES_JSON: the recorded cases file is given to each child)
@@ -901,6 +919,10 @@ test("landing-read waits for every job of the last replay, then collects it and 
               })),
             ),
           };
+        if (command === "git") {
+          const files = args.includes("m") ? changed : otherwise;
+          return { status: 0, stdout: files.map((f) => `tools/compiler-replay/${f}\n`).join("") };
+        }
         calls.push([...args.slice(1, 5), env.CASES_JSON]);
         if (crash) return { status: 1, stdout: "", stderr: "SyntaxError: cut short" };
         // (#1's evidence report holds no packages; #2's cannot be read)
@@ -965,6 +987,22 @@ test("landing-read waits for every job of the last replay, then collects it and 
       reading.split("\n")[0],
       /; no packages ledger read for #1 \(o1\/own: its evidence report holds no packages\), #2 \(o2\/gone: evidence-report o2\/gone exit 2, no report; no such campaign\)$/u,
     );
+    // (tools this checkout has as the batch, or has otherwise where the batch leaves them, are no reason to read it
+    // elsewhere; those the batch changes are named first, with the checkout to read it from)
+    assert.ok(!reading.includes("READ WITH OTHER TOOLS"), reading);
+    [changed, otherwise] = [
+      ["forms.mjs", "records.mjs"],
+      ["records.mjs", "submit.mjs"],
+    ];
+    assert.equal(await landingRead(step, ctx), 1);
+    const beside = join(dirname(ROOT), "replay-p");
+    assert.equal(
+      readFileSync(join(root, "reading.txt"), "utf8").split("\n")[1],
+      "READ WITH OTHER TOOLS than the batch's, which may call its records malformed: it changes records.mjs. " +
+        "Run this again, with the same options, by the batch's: " +
+        `git -C ${ROOT} worktree add --detach ${beside} b && ` +
+        `node ${beside}/tools/compiler-replay.mjs landing-read ${root}`,
+    );
     await assert.rejects(
       () => landingRead({ positional: [root], options: { ledger: ["#7=o/x"] } }, ctx),
       Usage,
@@ -973,7 +1011,7 @@ test("landing-read waits for every job of the last replay, then collects it and 
     crash = true;
     await assert.rejects(
       () => landingRead(step, ctx),
-      /collect o\/p exit 1, no report; SyntaxError/u,
+      /collect o\/p exit 1, no report; SyntaxError.*\nREAD WITH OTHER TOOLS than the batch's/u,
     );
   } finally {
     process.env.HOME = home;

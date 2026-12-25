@@ -1,6 +1,6 @@
 import { type SyntaxKind } from "../../../src/type-inference/core/slice-syntax.js";
 import { operandRules } from "../../../src/type-inference/core/slice-syntax/operand-rules.js";
-import { ASK_OPERANDS } from "./ask-templates.js";
+import { ASK_OPERANDS, presentationTemplates } from "./ask-templates.js";
 
 /** A file of a project the guard compiles: its path and its whole source. */
 export interface TemplateFile {
@@ -133,10 +133,6 @@ const BASE_TEMPLATES: Readonly<Partial<Record<SyntaxKind, readonly Template[]>>>
       `let x = 2 ${operator} hostValue`,
     ]),
     "let x: integer = hostValue * 2",
-    'let t = "a" + hostValue',
-    'let t = "a" + "b"',
-    "let xs = [1] + hostValue",
-    "let xs = [1] + [2]",
     ...["and", "or"].flatMap((operator) => [
       `let b = hostValue == 1 ${operator} true`,
       `let b = true ${operator} hostValue == 2`,
@@ -211,7 +207,6 @@ const BASE_TEMPLATES: Readonly<Partial<Record<SyntaxKind, readonly Template[]>>>
     "function f(x: integer = hostValue) {\n  say x\n}\nf(1)\nf()",
     "function f(xs: integer?[] = [hostValue, null, 7]) {\n  for x in xs {\n    say x\n  }\n}\nf()",
     'function shown(v) {\n  say v\n}\nshown(1)\nshown("x")',
-    "function f(p) {\n  p.n = hostValue\n  say p.n\n}\nf({n: 1})",
     "function f(p: object) {\n  p.n = hostValue\n  say p.n\n}\nf({n: 1})",
     "function f(p: object) {\n  p.a.n = hostValue\n  say p.a.n\n}\nf({a: {n: 1}})",
     "function f(p: object[]) {\n  p[0].n = hostValue\n  say p[0].n\n}\nf([{n: 1}])",
@@ -336,11 +331,6 @@ const BASE_TEMPLATES: Readonly<Partial<Record<SyntaxKind, readonly Template[]>>>
       "mood",
     ].map((field) => spoken(declaration(field, "hostValue"))),
     spoken(declaration("color", '"#336699"')),
-    spoken(declaration("presentation", '"bubble"')),
-    spoken(declaration("bubble", '{background: "#334455"}')),
-    spoken(declaration("prose", '{align: "left"}')),
-    spoken(declaration("font", '"Georgia"')),
-    spoken(declaration("avatar", '"a.jpg"')),
     spoken(declaration("alias", '"pet"')),
     spoken(declaration("gender", '"female"')),
     `if hostValue == null {\n  speaker boss {\n    displayName: "Boss"\n  }\n}\nsay as boss "a"`,
@@ -485,25 +475,13 @@ export function spoken(declared: string): string {
 
 /**
  * Sources the guard requires the route to give this compile error and no plan: a `say as` of a name that declares no
- * speaker (TSV005, V30 §37), a speaker's field of a kind it does not take (TSV043, V30 §37), a case value that is no
- * literal and one that overlaps an earlier (TSV047, TSV048, V30 §32), and a function named like a call `sliceCall`
- * reads (TSV001, a protected name, V30 §38), so that no call the route reads as a built-in names a function of the
- * script.
+ * speaker (TSV005, V30 §37), a case value that is no literal and one that overlaps an earlier (TSV047, TSV048,
+ * V30 §32), and a function named like a call `sliceCall` reads (TSV001, a protected name, V30 §38), so that no call
+ * the route reads as a built-in names a function of the script.
  */
 export const COMPILE_ERROR_SOURCES: readonly (readonly [source: string, code: string])[] = [
   ['say as nobody "a"', "TSV005"],
   ['let x = 1\nsay as x "a"', "TSV005"],
-  ...[
-    ["presentation", "[1]"],
-    ["bubble", '"x"'],
-    ["prose", '"x"'],
-    ["font", "5"],
-    ["avatar", "5"],
-    ["alias", "5"],
-    ["alias", "null"],
-    ["gender", "5"],
-    ["gender", "null"],
-  ].map(([field, value]) => [spoken(declaration(field!, value!)), "TSV043"] as const),
   ['switch 1 {\n  case hostValue {\n    say "h"\n  }\n}', "TSV047"],
   [
     'switch hostValue {\n  case 1 {\n    say "a"\n  }\n  case 0..3 {\n    say "b"\n  }\n}',
@@ -609,11 +587,15 @@ export const OPERAND_TEMPLATES: Readonly<
     timeout: ['let d = showButton "Go", timeout: hostValue'],
   },
   sayStatement: {
-    presentation: ['say bubble(color: hostValue) "a"', 'say prose(align: hostValue) "a"'],
+    color: ['say bubble(color: hostValue) "a"'],
+    ...presentationTemplates((mode) => `say ${mode} "a"`),
     value: ["say hostValue"],
     pacing: ['say "a", hostValue'],
   },
-  sayExpression: { pacing: ['let said = say "a", hostValue'] },
+  sayExpression: {
+    ...presentationTemplates((mode) => `let said = say ${mode} "a"`),
+    pacing: ['let said = say "a", hostValue'],
+  },
   gotoStatement: { target: ["goto (hostValue)"] },
   callFileStatement: { target: ["call (hostValue)"] },
   interactionExpression: ASK_OPERANDS,
@@ -642,6 +624,7 @@ export const CONVERSION_INPUTS: Readonly<Record<string, string>> = {
 const EXPRESSION_OPERANDS: Readonly<
   Partial<Record<SyntaxKind, Readonly<Record<string, readonly string[]>>>>
 > = {
+  loadExpression: { key: ["let x = load(hostValue, default: 0)"] },
   callExpression: {
     ...Object.fromEntries(
       Object.entries(CONVERSION_INPUTS).flatMap(([name, text]) => [
@@ -685,6 +668,7 @@ const EXPRESSION_OPERANDS: Readonly<
     "takePhoto.tags": ["let r = takePhoto(tags: hostValue)"],
     "randomWeighted.weight": ["let r = randomWeighted([{ w: 1 }], weight: hostValue)"],
     "askImage.message": ["let r = askImage(hostValue)", "let r = askImage(message: hostValue)"],
+    ...presentationTemplates((mode) => `let r = askImage ${mode} ("Q")`),
     "askImage.hint": ['let r = askImage("Q", hint: hostValue)'],
     "askImage.allowCamera": ['let r = askImage("Q", allowCamera: hostValue)'],
     "askImage.allowFile": ['let r = askImage("Q", allowFile: hostValue)'],
@@ -780,10 +764,10 @@ const FORM_ARGUMENT_OPERANDS: Readonly<Record<string, readonly string[]>> = {
 };
 
 /**
- * The positions that hold an unknown (#5691): a cue's position, a date or time prefill, `askForm`'s `onTimeout:` and a
- * field's `optional:` (#5799), each with the host global there, which they refuse.
+ * The positions no row cites, each with the host global there: a cue's position, and those that refuse an unknown
+ * (#5691): a date or time prefill, `askForm`'s `onTimeout:` and a field's `optional:` (#5799).
  */
-const HELD_OPERANDS = {
+const UNCITED_OPERANDS = {
   playMediaStatement: {
     at: ['playAudio "a.mp3" {\n  at hostValue {\n    say "c"\n  }\n}'],
     beforeEnd: ['playAudio "a.mp3" {\n  beforeEnd hostValue {\n    say "c"\n  }\n}'],
@@ -807,24 +791,24 @@ const HELD_OPERANDS = {
 
 /**
  * Every operand position the declared positions sample: the guard's (`OPERAND_TEMPLATES`), a choice object's, a form
- * argument's, a held one's, a built-in's argument and a unit's amount.
+ * argument's, one no row cites, a built-in's argument and a unit's amount.
  */
 export const SAMPLED_TEMPLATES: typeof OPERAND_TEMPLATES = {
   ...OPERAND_TEMPLATES,
   ...EXPRESSION_OPERANDS,
   playMediaStatement: {
     ...OPERAND_TEMPLATES.playMediaStatement,
-    ...HELD_OPERANDS.playMediaStatement,
+    ...UNCITED_OPERANDS.playMediaStatement,
   },
   playMediaExpression: {
     ...OPERAND_TEMPLATES.playMediaExpression,
-    ...HELD_OPERANDS.playMediaExpression,
+    ...UNCITED_OPERANDS.playMediaExpression,
   },
   interactionExpression: {
     ...ASK_OPERANDS,
     ...CHOICE_OBJECT_OPERANDS,
     ...FORM_ARGUMENT_OPERANDS,
-    ...HELD_OPERANDS.interactionExpression,
+    ...UNCITED_OPERANDS.interactionExpression,
   },
 };
 

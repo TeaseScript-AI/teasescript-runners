@@ -15,7 +15,6 @@ import type {
 import { staticText, statementExpressions, unwrap } from "../../expression-children.js";
 import { isConversion } from "../../conversions.js";
 import { lazyDefaultArgument } from "../../lazy-defaults.js";
-import { SPEAKER_FIELD_DOMAINS } from "../../speaker-terms.js";
 import type { PlaceId, TypeTerm } from "../graph.js";
 import { family } from "./admission/kinds.js";
 import type { Answers } from "./answers.js";
@@ -656,18 +655,13 @@ function storedPlace(
   return storePlace(answers, index, store);
 }
 
-/** Whether a place that checks or keeps a union takes the value whole (`received`). */
+/** Whether a written place that checks or keeps a union takes the value whole (`received`). */
 function receivedAt(
   reads: Reads,
   place: { readonly id: PlaceId; readonly path: readonly string[] },
   carried: Carried,
 ): boolean {
   const { answers } = reads;
-  // The setter checks each value of a built-in field whole, a name list's elements too (V30 §37). A field that takes
-  // listed kinds has a written type, judged below: what `bubble` and `prose` hold is checked where a message uses it.
-  const { kind } = answers.program().place(place.id);
-  const domain = kind.kind === "speakerProperty" ? SPEAKER_FIELD_DOMAINS.get(kind.name) : undefined;
-  if (place.path.length === 0 && domain !== undefined && domain.kind !== "takes") return true;
   const admitted = answers.place(place.id, place.path).admitted;
   if (admitted.by !== "written" || admitted.kinds.includes("unknown")) return false;
   // (a union below the value's own level, which an open part of the written place would erase: a bare collection's

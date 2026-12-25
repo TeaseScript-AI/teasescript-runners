@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { jsonFieldMismatch, jsonKindMismatch } from "../../../src/runtime/values/value-types.js";
-import type { SourceFile } from "../../helpers/type-core-analysis.js";
+import { analyseCore } from "../../../src/type-inference/core/answers.js";
+import { reportedDiagnostics } from "../../../src/type-inference/core/check-result/check-result.js";
+import { coreRequest, type SourceFile } from "../../helpers/type-core-analysis.js";
 import { readFixture } from "../../helpers/type-core/type-core-fixture.js";
 import {
   reported,
@@ -33,12 +35,7 @@ test("each context word's cause says why the value may be of another type, on th
   const word = (name: string, expected: readonly string[]): void => {
     const record = records.find((found) => found.name === name);
     assert.ok(record !== undefined, name);
-    // The fixture tests the cause of each type warning. Unreachable statements have their own notice.
-    assert.deepEqual(
-      messages(record.files).filter((line) => !line.startsWith("W TSV065 ")),
-      expected,
-      name,
-    );
+    assert.deepEqual(messages(record.files), expected, name);
   };
   const count = `W TSV011 'n': ${COUNT}, but 'n' may be a number here. ${STOPS} ${ROUND}`;
   word("cp9-cells/X4/entered-label", [
@@ -94,7 +91,7 @@ test("each context word's cause says why the value may be of another type, on th
     ],
   );
   word("cp9-cells/X3/element", [
-    `W TSV011 'xs[0]': ${COUNT}, but 'xs[0]' may be a number here. ${STOPS} ${ROUND} 'xs[0]' is a list element, ` +
+    `W TSV011 'xs[0]': ${COUNT}, but 'xs[0]' may be a number here. ${STOPS} ${ROUND} The value is a list element, ` +
       "and any element of the list may be a number.",
   ]);
   word("cp9-cells/r46/m3/astra-m3/external-receiver/index-store", [
@@ -107,10 +104,9 @@ test("each context word's cause says why the value may be of another type, on th
   word("cp9-cells/F19a/direct", [
     // (a store into a speaker gives it the property: no stop, #1195 rule 3)
     "W TSV043 'player.n': 'player' may not have property 'n' here. A speaker takes the property when the script runs.",
-    `W TSV011 'player.n': ${COUNT}, but 'player.n' may be a value of another type here. ${STOPS} Keep 'player.n' ` +
+    `W TSV011 'player.n': ${COUNT}, but 'player.n' may be a value of another type here. ${STOPS} Keep the value ` +
       "in a new variable, as in 'let value = player.n', and check it, as in 'if value is integer { repeat value {} }'. " +
-      "The type of " +
-      "'player.n' is known only when the script runs.",
+      "The type of the value is known only when the script runs.",
     "W TSV043 'player.n': 'player' may not have property 'n' here. If it does not, the Tease stops with an error " +
       `at this line. Assign 'player.n' before this line. ${speaker}`,
   ]);
@@ -208,7 +204,8 @@ const cases: readonly (readonly [string, readonly string[]])[] = [
     'let name: string = "Ann"\nlet copy = name\ncopy = 3\nexit\n',
     [
       "E TSV041 '3': 'copy' holds text (string) because it is a copy of 'name', declared 'string' on line 1, so " +
-        "it cannot take a whole number (integer). To show '3' as text, write '\"${3}\"'.",
+        "it cannot take a whole number (integer). To show '3' as text, write '\"${3}\"'. To allow both, declare " +
+        "'copy' as 'let copy: string | integer = name'.",
     ],
   ],
   [
@@ -332,9 +329,9 @@ const cases: readonly (readonly [string, readonly string[]])[] = [
   [
     'let flagHost = askBoolean "f"\nlet x: speaker | object = player\nif flagHost { x = {m: 1} }\nx.n = 1\nexit\n',
     [
-      "W TSV043 'x.n': 'x' may not have property 'n' here. If it is an object without 'n', the Tease stops with an " +
-        "error at this line. A speaker takes the property. 'x' may be a speaker, whose properties are known only " +
-        "when the script runs.",
+      "W TSV043 'x.n': 'x' may not have property 'n' here. If it does not, the Tease stops with an error at this " +
+        "line. Only 'player' takes a new property. 'x' may be a speaker, whose properties are known only when the " +
+        "script runs.",
       `W TSV043 'x.n': 'x' may hold an object without property 'n' here. If it does, the Tease stops with an error ` +
         "at this line.",
     ],
@@ -390,10 +387,10 @@ const cases: readonly (readonly [string, readonly string[]])[] = [
   [
     "let xs = [7, null]\nsay xs[0] + 1\nexit\n",
     [
-      `W TSV043 'xs[0]': '+' needs a number, but 'xs[0]' may be null here. ${STOPS} Keep 'xs[0]' in a new variable, ` +
+      `W TSV043 'xs[0]': '+' needs a number, but 'xs[0]' may be null here. ${STOPS} Keep the value in a new variable, ` +
         "as in 'let value = xs[0]', and check it, as in 'if value != null { say value + 1 }', or give a fallback, " +
         "as in " +
-        "'(xs[0] otherwise 0)'. 'xs[0]' is a list element, and any element of the list may be null.",
+        "'(xs[0] otherwise 0)'. The value is a list element, and any element of the list may be null.",
     ],
   ],
   // C6
@@ -447,7 +444,7 @@ const cases: readonly (readonly [string, readonly string[]])[] = [
   [
     "for x in 1 { }\nexit\n",
     [
-      "E TSV012 '1': A 'for' loop goes through a list, set, dict, or range, but '1' is a whole number (integer).",
+      "E TSV012 '1': A 'for' loop goes through a list, set, dict, or range, but '1' is a whole number (integer). To count, write a range of whole numbers: '1..=5' counts from 1 to 5, and '0..5' from 0 to 4.",
     ],
   ],
   // ADR 0021 1.3, A8: a literal's elements of one type
@@ -673,9 +670,11 @@ test("an object or a program-control type beside a set or a dict suggests the un
 
 test("a warning whose expression never runs is not reported, as the line's TSV065 says it; an error there is (#1195)", () => {
   const shown = (source: string): string[] => {
-    return reported(main(source))
-      .filter(({ code }) => code !== "TSV065")
-      .map(({ error, code }) => `${error ? "E" : "W"} ${code}`);
+    const request = coreRequest(main(source));
+    assert.ok(request !== null, source);
+    return reportedDiagnostics(analyseCore(request)).map(
+      (diagnostic) => `${diagnostic.class === "compile-error" ? "E" : "W"} ${diagnostic.code}`,
+    );
   };
   const read = 'let key = "n"\n';
   // a branch, the right side of `and` and `or`, code after a function's `return`
@@ -720,10 +719,8 @@ test("a word that came with its value from another line names that value's origi
   count(
     "let n = 1\nif hostValue { n = 1.5 }\nrepeat n + 1 {}\nexit\n",
     "n + 1",
-    from(
-      "n + 1",
-      "an 'if' or another branch, so which value it gets depends on which branch runs.",
-    ),
+    // (`n` is set there, not the sum)
+    ROUND,
   );
   count(
     "let n = 1\nrepeat 2 {\nrepeat n {}\nn = 1.5\n}\nexit\n",
@@ -775,7 +772,7 @@ test("a word that came with its value from another line names that value's origi
   count(
     "let xs = [1, 1.5]\nrepeat xs[0] {}\nexit\n",
     "xs[0]",
-    "'xs[0]' is a list element, and any element of the list may be a number.",
+    "The value is a list element, and any element of the list may be a number.",
   );
   count(
     "let xs = [1, 1.5]\nlet c = xs[0]\nrepeat c {}\nexit\n",
@@ -792,7 +789,7 @@ test("a word that came with its value from another line names that value's origi
   count(
     'let room = {n: 1}\nroom = {name: "hall"}\nlet c = {ok: room.n}\nrepeat c.ok {}\nexit\n',
     "c.ok",
-    from("c.ok", "a property that an object may lack."),
+    "The value comes from a property that an object may lack.",
   );
   // a reference union: each warning names its own kind, and a speaker's alone gets the speaker's fix
   const member =
@@ -804,7 +801,8 @@ test("a word that came with its value from another line names that value's origi
       .filter((found) => found.site !== "hostValue")
       .map((found) => found.message),
     [
-      `${member} Assign 'x.n' before this line. 'x' may be a speaker, whose properties are known only when the ` +
+      `${member} Every speaker it may be needs 'n' in its block. Only 'player' takes it from an assignment. ` +
+        "'x' may be a speaker, whose properties are known only when the " +
         "script runs.",
       `${member} 'x' may be a timer handle, whose properties are known only when the script runs.`,
       `${member} ${OUTSIDE("x")}`,

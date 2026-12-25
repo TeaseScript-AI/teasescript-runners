@@ -436,10 +436,11 @@
       "w": null,
       "v": "b"
      },
-     "end": [
-      "null",
-      "after"
-     ]
+     "end": {
+      "failedAt": [
+       3
+      ]
+     }
     },
     {
      "label": "outer test false",
@@ -524,10 +525,11 @@
        ]
       }
      },
-     "end": [
-      "null",
-      "after"
-     ]
+     "end": {
+      "failedAt": [
+       3
+      ]
+     }
     }
    ]
   },
@@ -642,10 +644,11 @@
        ]
       }
      },
-     "end": [
-      "null",
-      "after"
-     ]
+     "end": {
+      "failedAt": [
+       5
+      ]
+     }
     }
    ]
   },
@@ -767,7 +770,7 @@
      },
      "end": {
       "failedAt": [
-       3
+       2
       ]
      }
     },
@@ -809,7 +812,7 @@
      },
      "end": {
       "failedAt": [
-       4
+       3
       ]
      }
     },
@@ -970,9 +973,11 @@
      "globals": {
       "outside": null
      },
-     "end": [
-      "fraction"
-     ]
+     "end": {
+      "failedAt": [
+       2
+      ]
+     }
     }
    ]
   },
@@ -1012,7 +1017,7 @@
      },
      "end": {
       "failedAt": [
-       2
+       1
       ]
      }
     }
@@ -1054,7 +1059,7 @@
      },
      "end": {
       "failedAt": [
-       5
+       2
       ]
      }
     }
@@ -1288,7 +1293,7 @@
      },
      "end": {
       "failedAt": [
-       4
+       2
       ]
      }
     },
@@ -1391,7 +1396,7 @@
      },
      "end": {
       "failedAt": [
-       3
+       1
       ]
      }
     },

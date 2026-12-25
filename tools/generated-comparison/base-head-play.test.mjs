@@ -21,9 +21,9 @@ after(() => rmSync(scratch, { recursive: true, force: true }));
 /**
  * A stand-in tree's `dist/src`: a source is one statement a line (`say T`, `wait`, `ask A|B`, `fail CODE`;
  * `error T` gives a compile error), played by a session that says `prefix` before each text, refuses a global `bad`,
- * and whose restore and fork skip `skips` statements.
+ * and whose restore and fork skip `skips` statements. Its saves name `generator`, and the next statement as `field`.
  */
-function treeOf(name, { prefix = "", skips = 0 } = {}) {
+function treeOf(name, { prefix = "", skips = 0, generator = 92, field = "pc" } = {}) {
   const root = path.join(scratch, name);
   const write = (file, text) => {
     mkdirSync(path.dirname(path.join(root, "dist/src", file)), { recursive: true });
@@ -49,7 +49,8 @@ function treeOf(name, { prefix = "", skips = 0 } = {}) {
   );
   write(
     "runtime/chain/session.js",
-    `class Session {
+    `import { createHash } from "node:crypto";
+class Session {
   constructor(build, state) { this.lines = build.plan.lines; this.state = state; }
   view() {
     const { status, failure, action, deadline } = this.state;
@@ -79,7 +80,12 @@ function treeOf(name, { prefix = "", skips = 0 } = {}) {
     Object.assign(this.state, { action: null, status: "ready" });
     return { events: [{ kind: "say", text }] };
   }
-  exportSave() { return JSON.stringify(this.state); }
+  exportSave() {
+    const { pc, ...state } = this.state;
+    const code = { plan: "sha256:0", generator: ${generator}, runtimeAbi: 1 };
+    const covered = JSON.stringify({ format: "teasescript-save", version: 1, code, state: { ...state, ${field}: pc } }).slice(0, -1);
+    return covered + ',"checksum":"sha256:' + createHash("sha256").update(covered).digest("hex") + '"}';
+  }
   fork() {
     const state = structuredClone(this.state);
     return new Session({ plan: { lines: this.lines } }, { ...state, pc: state.pc + ${skips} });
@@ -90,8 +96,8 @@ export function createFreshGeneratedSession(build, fresh) {
   return new Session(build, { pc: 0, time: 0, status: "ready", failure: null, action: null, deadline: null });
 }
 export function restoreGeneratedSession(build, save) {
-  const state = JSON.parse(save);
-  return new Session(build, { ...state, pc: state.pc + ${skips} });
+  const { ${field}: pc, ...state } = JSON.parse(save).state;
+  return new Session(build, { ...state, pc: pc + ${skips} });
 }`,
   );
   return root;
@@ -141,6 +147,26 @@ test("a text the head says otherwise is listed per case and way and fails it; th
     `"fails" ${all}: said 1 "one" → "xone"`,
     "2 of 2 cases differ or miss their answer, 2 fail",
   ]);
+});
+
+test("a head whose generator has another number differs in its saves only where they differ besides, and says once that the number moved (Q-754)", () => {
+  const base = treeOf("base-92");
+  const file = casesFile("number", [...CASES, { name: "base's", source: "say a", want: null }]);
+  const moved = run(["play", file, "--base", base, "--head", treeOf("head-96", { generator: 96 })]);
+  assert.equal(moved.status, 0, moved.stderr + moved.stdout);
+  const said =
+    "the generator's number moved, 92 → 96: saves are compared without it and their checksum";
+  assert.deepEqual(lines(moved), [said, "0 of 3 cases differ or miss their answer, 0 fail"]);
+  const head = treeOf("head-field", { generator: 96, field: "at" });
+  const besides = run(["play", file, "--base", base, "--head", head]);
+  assert.equal(besides.status, 1, besides.stderr);
+  const [first, failure, ...rest] = lines(besides);
+  assert.equal(first, said);
+  assert.match(
+    failure,
+    /^"base's" \[plain \/ restored \/ forked\]: save at character \d+ «?.*pc.* → .*at/u,
+  );
+  assert.equal(rest.at(-1), "3 of 3 cases differ or miss their answer, 1 fail");
 });
 
 test("a head whose restore and fork lose a statement fails those plays, at a stop of a wait or an ask", () => {

@@ -243,21 +243,12 @@ test("a ring of whole copies read through a projection reaches its check in four
           check.site.start === start &&
           check.site.end === start + "hostValue".length,
       );
-      // The ring seeds f from the written object `typed`. The ingress owes that domain here, the store in its verdict,
-      // where a `null` from outside goes in too (V30 §12).
-      assert.deepEqual(
-        checks.map(({ boundary, kind, against }) => [boundary, kind, [...new Set(against)]]),
-        [[true, "copy-type", ["object"]]],
-        label,
-      );
-      assert.deepEqual(
-        answers
-          .judged()
-          .filter(({ site }) => site.start === start && site.end === start + "hostValue".length)
-          .map(({ word, check }) => [word, check?.kind]),
-        [["owed", "union"]],
-        label,
-      );
+      // The ring seeds f from the written object `typed`. The store and the ingress each owe that domain.
+      assert.deepEqual(checks.map((check) => check.boundary).sort(), [false, true], label);
+      for (const check of checks) {
+        assert.equal(check.kind, "copy-type", label);
+        assert.deepEqual(new Set(check.against), new Set(["object"]), label);
+      }
       assert.ok(
         all.some((facts) => facts.reads > 0) && all.every((facts) => facts.declines.size === 0),
         source,
@@ -370,7 +361,7 @@ test("a pushed read's graph is built as shared work: counted to the total, never
   let outside = 0;
   let inside = 0;
   WorkLedger.prototype.charge = function (this: WorkLedger, ...args) {
-    if (args[0] === "structureSteps" && /frontier(\.js|\/)/u.test(new Error().stack!))
+    if (args[0] === "structureSteps" && /frontier(\.[jt]s|\/)/u.test(new Error().stack!))
       if (this.sharing) inside += 1;
       else outside += 1;
     charge.apply(this, args);
@@ -434,7 +425,7 @@ test("a chain's root index is shared work through each caller that first builds 
   let [shared, owned] = [0, 0];
   WorkLedger.prototype.charge = function (this: WorkLedger, ...args) {
     // (the index's own making: a charge inside `positions.ts`'s helper, not the accessor's frame)
-    if (/at chainOf \(.*positions\.js/.test(new Error().stack!))
+    if (/at chainOf \(.*positions\.[jt]s/.test(new Error().stack!))
       if (this.sharing) shared += 1;
       else owned += 1;
     charge.apply(this, args);
@@ -563,12 +554,15 @@ function heldRing(n: number, d: number, m: number, closed: boolean): string {
   return rows.join("\n") + "\n";
 }
 
-test("a ring's held marks are one pending set per goal and base node, its automaton answering as the holders' marks do, in four modes (#1784)", () => {
-  // (a sample of the family the queue runs whole: one doubling of the ring, the depth and the marked copies)
+test("a ring's held marks are one pending set per goal and base node, its automaton answering as the holders' marks do, in four modes, a ring of 24 in the two reversed (#1784)", () => {
+  // (a sample of the family the queue runs whole: one doubling of the ring, the depth and the marked copies; the closed
+  // rings at the smallest and the largest pair, the ring of 24 in the reversed modes, where its bound is the tighter)
   const rows: [number, number, number, boolean][] = [];
   for (const n of [3, 6])
     for (const d of [2, 4])
-      for (const m of [1, n - 1]) for (const closed of [false, true]) rows.push([n, d, m, closed]);
+      for (const m of [1, n - 1])
+        for (const closed of (n === 3) === (d === 2) ? [false, true] : [false])
+          rows.push([n, d, m, closed]);
   // (#2005: an open ring of 24 whose 23 marked copies share one marking path: its holder's prefix made once)
   rows.push([24, 8, 23, false]);
   for (const [n, d, m, closed] of rows) {
@@ -576,7 +570,7 @@ test("a ring's held marks are one pending set per goal and base node, its automa
     const files = [{ path: "main.tease", source }];
     // (native exact where it ends; where it does not, below the read's whole path and eight more)
     const horizon = closed ? d + 8 : null;
-    for (const mode of MODES) {
+    for (const mode of n === 24 ? [MODES[2]!, MODES[3]!] : MODES) {
       const pushed = analysed(source, mode);
       const label = `n ${n}, d ${d}, m ${m}, closed ${closed}, ${JSON.stringify(mode)}`;
       assert.equal(pushed.answers.budget.exhausted, null, label);

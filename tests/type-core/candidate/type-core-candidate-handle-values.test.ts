@@ -152,7 +152,10 @@ const ROWS: readonly (readonly [name: string, source: string, expected: Expected
   [
     "a play with a cue whose let is written as media, a copy in its cue given another value",
     `let song: media = playAudio async "a.mp3" {\n  at 1 s {\n    let alias = song\n    alias = 2\n  }\n}\n${END}`,
-    { errors: [["TSV041", "alias = «2»"]] },
+    {
+      refused: "a play whose own name has a written type",
+      at: 'playAudio async "a.mp3" {\n  at 1 s {\n    let alias = song\n    alias = 2\n  }\n}',
+    },
   ],
   [
     "a store into a file variable's name in a cue of a play among the operands of the play it holds",
@@ -206,14 +209,14 @@ const ROWS: readonly (readonly [name: string, source: string, expected: Expected
     { warnings: [], runs: [done("1 second", "1 second", "end")] },
   ],
   [
-    "outside data stored into a timer's remaining is checked at the value (V30 §13)",
+    "outside data stored into a timer's remaining fails with the handle's own check (V30 §27)",
     `let t = timer async hidden 5 s\nt.remaining = hostValue\n${END}`,
-    { warns: [["TSV041", "hostValue"]], hosts: [LIST], runs: [fails("TSR058", "hostValue")] },
+    { warns: [], hosts: [LIST], runs: [fails("TSV041", "t.remaining = hostValue")] },
   ],
   [
-    "outside data stored into a timer's remaining through an untyped parameter is checked at the value",
+    "outside data stored into a timer's remaining through an untyped parameter plans",
     `let t = timer async hidden 5 s\nfunction f(k) {\n  k.remaining = hostValue\n}\nf(t)\n${END}`,
-    { warns: [["TSV041", "hostValue"]], hosts: [LIST], runs: [fails("TSR058", "hostValue")] },
+    { warns: [], hosts: [LIST], runs: [fails("TSV041", "k.remaining = hostValue")] },
   ],
   // (r4-549: a right store into an assignable property owes no warning, a wrong one its error)
   [
@@ -233,9 +236,15 @@ const ROWS: readonly (readonly [name: string, source: string, expected: Expected
     },
   ],
   [
-    "a duration or a number added to a timer's repeatDuration, the call that brings the number alone an error",
+    "a duration or a number added to a timer's repeatDuration, the number alone reported",
     `let t = timer(duration: 5 s, async: true, repeat: true)\nfunction f(k, d) {\n  k.repeatDuration += d\n}\nf(t, 1 s)\nf(t, 3)`,
-    { errors: [["TSV041", "f(t, 3)"]] },
+    {
+      warnings: [
+        ["TSV043", "k.repeatDuration"],
+        ["TSV041", "+= «d»"],
+      ],
+      runs: [fails("TSR009", "k.repeatDuration += d")],
+    },
   ],
   [
     "a calendar duration added to a timer's remaining, which gives a calendar duration",

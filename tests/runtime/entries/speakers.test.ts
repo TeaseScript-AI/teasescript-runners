@@ -295,7 +295,9 @@ test("declared speakers show in says by name, by default and as the player, with
 test("a say's speaker fails where today's does, and a prepared speaker's warning outlives its say's failure", async () => {
   // The prepared speaker warns before the presentation, or the text, fails; a plain say's warning goes with its stage.
   failed(
-    await compared('speaker dom {}\nspeaker dom\nsay prose(font: hostValue) "a", instant', 7),
+    await compared('speaker dom {}\nspeaker dom\nsay prose(font: hostValue) "a", instant', 7, [
+      "TSV078",
+    ]),
     "TSR050",
   );
   failed(

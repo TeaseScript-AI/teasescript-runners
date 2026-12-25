@@ -98,6 +98,11 @@ const MAX_TIMEOUT_MS = 2 ** 31 - 1;
 // How long one task may catch up the events of a late observation before it gives the browser a turn. An observation
 // within that time of its next event is on time and observed in one go.
 const CATCH_UP_TASK_MS = 10;
+// From how far the wall clock counts as ahead of the running one: a second, the smallest part of a time that a Tease
+// shows (V30 §35). It keeps the two clocks' rounding out; less than it is not lost, but counts once it adds up to it.
+const SLEPT_FROM_MS = 1000;
+/** How far the wall clock is ahead of the running clock, which stands still while most devices sleep (#8560). */
+const aheadMs = () => Date.now() - performance.now();
 
 /** A kind of session work that must follow the clock (`before`). */
 export type ClockWork =
@@ -124,7 +129,8 @@ const CLOCK_WORK: Readonly<Record<ClockWork, "settle" | "observe" | "none">> = O
 /**
  * A kind of section work (`section`), and what the session observes at the section's turn, before the work's body:
  * `observeInput` or `observeTime` with the clock's now and media samples, or `none`; `carried`, the same now and
- * samples read at the turn and sent in the body's op itself (`CARRIES_OBSERVATION`), one message (#6970).
+ * samples read at the turn and sent in the body's op itself (`CARRIES_OBSERVATION`), one message (#6970), or an
+ * `observeInput` instead where the device slept.
  */
 const SECTION_WORK = Object.freeze({
   // `runInput`.
@@ -162,8 +168,8 @@ function mintClockTicket(): ClockTicket {
 /**
  * Maps monotonic browser time onto persisted scene time, observed at the next deadline, before input and capture, and
  * at page lifecycle changes; it runs on while hidden, and a new or restored session is rebased past an unavailable gap.
- * Observations carry `mediaReports`' progress. A late one without it catches up on a copy a task at a time (`catchUp`),
- * adopted in one publication; input, and all else that observes, observes in one go instead.
+ * Observations carry `mediaReports`' progress. A late one without it or a sleep catches up on a copy a task at a time
+ * (`catchUp`), adopted in one publication; input, and all else that observes, observes in one go instead.
  */
 export function useRuntimeSceneClock(
   session: ShallowRef<PlayerSession | null>,
@@ -188,6 +194,11 @@ export function useRuntimeSceneClock(
   failure: () => ((error: unknown) => void) | null = () => null,
 ) {
   let origin = performance.now();
+  /** How far ahead the wall clock was when the clock of the session of `lineage` last followed it. */
+  let followed: { readonly lineage: object | null; aheadMs: number } = {
+    lineage: null,
+    aheadMs: aheadMs(),
+  };
   const displayTimeMs = ref(0);
   /** The instant at which `displayTimeMs` was taken: a frame's time, or the moment it was set otherwise. */
   let estimateAtMs = origin;
@@ -250,14 +261,44 @@ export function useRuntimeSceneClock(
     return Math.max(current.state.observedSessionTimeMs, now - origin);
   }
 
+  /** How long the device slept since the Tease's clock last followed, in whole milliseconds; a clock set back is none. */
+  function sleptMs(): number {
+    const ms = Math.round(aheadMs() - followed.aheadMs);
+    return ms >= SLEPT_FROM_MS ? ms : 0;
+  }
+
+  /**
+   * Sends `op` with the clock's now, the media samples and the sleep, all read here. The sleep counts as followed only
+   * once the engine observed with it: one it refused, as while a draw waits, goes with the next observation.
+   */
+  async function sendObservation(
+    section: SessionSection,
+    op: "observeTime" | "observeInput",
+    options: SessionRequestOptions = {},
+  ): Promise<TimeObservationOutcome> {
+    const from = followed;
+    const slept = sleptMs();
+    const observe = { atMs: sceneTimeMs(section.session), media: mediaReports() };
+    const outcome = await section.send(
+      op,
+      slept === 0 ? observe : { ...observe, sleptMs: slept },
+      options,
+    );
+    if (outcome.kind === "observed") from.aheadMs += slept;
+    return outcome;
+  }
+
   /**
    * Continues from `current`'s persisted time, the shown session's by default: after a session starts or is restored,
-   * and for the publication that leaves a statement stop, before it shows.
+   * and for the publication that leaves a statement stop, before it shows. A sleep counts from here for another session,
+   * whose clock was just captured; one that goes on keeps what it has not followed.
    */
   function rebase(current = session.value) {
     if (!current) return;
     const now = performance.now();
     origin = now - current.state.observedSessionTimeMs;
+    if (current.lineage !== followed.lineage)
+      followed = { lineage: current.lineage, aheadMs: aheadMs() };
     estimate(current.state.observedSessionTimeMs, now);
   }
 
@@ -358,16 +399,15 @@ export function useRuntimeSceneClock(
           if (disposed || paused.value || owned(shown) === null) return "skipped";
           // The time and media this observation covers are read as it is sent, at its turn: a slow reply delays the
           // observation, not the time it reports.
-          const now = () => ({ atMs: sceneTimeMs(section.session), media: mediaReports() });
           try {
-            return await section.send("observeTime", now());
+            return await sendObservation(section, "observeTime");
           } catch (error) {
             if (refusalCode(error) !== "basis") throw error;
             // Another publication applied before this turn: once more, from the store's latest revision, read once here
             // as the basis this request carries and its refusal names, whatever a publication changes meanwhile.
             const basis = section.session.revision;
             try {
-              return await section.send("observeTime", now(), { basis });
+              return await sendObservation(section, "observeTime", { basis });
             } catch (again) {
               if (refusalCode(again) !== "basis") throw again;
               refusedBasis = basis;
@@ -420,8 +460,8 @@ export function useRuntimeSceneClock(
   /**
    * Runs `body` in a section of `current` opened for `work`, with what `SECTION_WORK` says to observe at its turn: `null`
    * once `owned` fails or the session was refused as stopped or lost; paused, the section's session, as for a `none`
-   * row; for a `carried` row, the section's session before the observation its first op carries (`carrying`). The body
-   * runs whatever the observation and decides what `null` means. Throws for a kind the table lacks.
+   * row; where the body's first op carries the observation (`carrying`), the section's session before it. The body runs
+   * whatever the observation and decides what `null` means. Throws for a kind the table lacks.
    */
   function section<T>(
     work: SectionWork,
@@ -433,11 +473,11 @@ export function useRuntimeSceneClock(
       throw new Error(`No section work is named ${String(work)}.`);
     const needs = SECTION_WORK[work];
     return bridgeOf(current).section(current, mintClockTicket(), async (opened) => {
-      if (needs !== "carried")
-        return body(
-          opened,
-          needs === "none" ? opened.session : await observeIn(opened, needs, owned),
-        );
+      if (needs === "none") return body(opened, opened.session);
+      if (needs !== "carried") return body(opened, await observeIn(opened, needs, owned));
+      // An input op's reply does not say whether the engine recorded a sleep, so an observation of its own takes it, and
+      // the op carries none: one read after that reply would count the wait for it as time the player took.
+      if (sleptMs() > 0) return body(opened, await observeIn(opened, "observeInput", owned));
       const carried = carrying(opened, owned);
       try {
         return await body(carried.section, carried.observed);
@@ -503,10 +543,9 @@ export function useRuntimeSceneClock(
     if (!owned()) return null;
     if (paused.value) return opened.session;
     cancel();
-    const shown = opened.session;
     let outcome: TimeObservationOutcome;
     try {
-      outcome = await opened.send(op, { atMs: sceneTimeMs(shown), media: mediaReports() });
+      outcome = await sendObservation(opened, op);
     } catch (error) {
       // Refused as stopped, or lost with the Worker: the session no longer owns the UI.
       if (endsQuietly(error)) return null;
@@ -529,8 +568,8 @@ export function useRuntimeSceneClock(
   }
 
   /**
-   * Observes at a deadline or another opportunity, without the result being needed at once. An observation on time,
-   * or one with media progress, which is measured now, is one observation. A late one catches up on a copy of the
+   * Observes at a deadline or another opportunity, without the result being needed at once. An observation on time, or
+   * one with a sleep or with media progress, measured now, is one observation. A late one catches up on a copy of the
    * session in the host, one task at a time, and publishes nothing until the session adopts the copy; if the session
    * was used meanwhile, the copy is gone and the session observes in one go.
    */
@@ -548,7 +587,13 @@ export function useRuntimeSceneClock(
     const targetMs = sceneTimeMs(shown);
     const reports = mediaReports();
     const stepMs = nextPlayerRuntimeCatchUpStepMs(shown.state);
-    if (reports.length > 0 || !copies() || stepMs === null || targetMs - stepMs <= CATCH_UP_TASK_MS)
+    if (
+      reports.length > 0 ||
+      sleptMs() > 0 ||
+      !copies() ||
+      stepMs === null ||
+      targetMs - stepMs <= CATCH_UP_TASK_MS
+    )
       return requestObservation(true);
     const own = { generation, session: shown, report: failure() };
     pending = own;

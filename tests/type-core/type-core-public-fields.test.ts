@@ -34,6 +34,7 @@ const PUBLIC: Readonly<
       boundaries: "shared by `admission/boundaries.ts`, `answers.ts`",
       readChecks:
         "shared by `admission/boundaries.ts`, `answers.ts`, `consumers.ts`, `consumers/stores/stores.ts`",
+      unprovedOutside: "shared by `admission/decision.ts`, `answers.ts`",
       cycleStores: "shared by `admission/groups.ts`, `answers.ts`",
       retaken: "shared by `admission/decision.ts`, `admission/groups.ts`, `consumers.ts`",
       nullable: "shared by `admission/admitted.ts`, `admission/decision.ts`",

@@ -84,7 +84,7 @@ class Unsettled extends Error {}
  * The one decision for every collection literal: in a region (a source expression and its parts) whose forms are all
  * `ORDERED` and whose owed cells have complete types, each owed cell a form loses (`lost`) gets its check; a region
  * where either fails is declined (at such a cell, or at its form off the list), and a cell no form loses is left as the
- * base plans it.
+ * base plans it. A cell reserved before the pass owes nothing here: the cell rule publishes its check (#4551).
  */
 export function literalCellChecks(
   answers: Answers,
@@ -93,6 +93,8 @@ export function literalCellChecks(
   fallbacks: ReadonlyMap<Expression, TypeCheckPlan>,
   known: (expression: Expression) => KnownValue | undefined,
   compared: ReadonlyMap<Expression, AddCheckPlan>,
+  /** #4551: the cells reserved before the pass, whose checks the cell rule publishes (`reservedCells`). */
+  reserved: ReadonlyMap<Expression, unknown> = new Map(),
 ): LiteralCells {
   const literals = index.expressions.filter((expression) => LITERALS.has(expression.kind));
   const nodes = literals.map((expression) => nodeOf(answers, index, expression));
@@ -457,7 +459,7 @@ export function literalCellChecks(
           }
           break;
         default: {
-          if (proved(expression, next.type)) break;
+          if (reserved.has(expression) || proved(expression, next.type)) break;
           if (differs) into.unsettled.add(expression);
           else if (!CARRIED.has(expression.kind)) into.uncarried.add(expression);
           const old = into.owed.get(expression);
@@ -560,7 +562,8 @@ export function literalCellChecks(
   }
   for (const expression of uncarried) unsettledCells.delete(expression);
   // (ruling 45601 on #4461: the two answers read one analysis of the peers, so a cell's type is trusted only where every
-  // other value of its outermost literal states its type in the source, `stated`; any other cell is unsettled)
+  // other value of its outermost literal states its type in the source, `stated`; any other cell is unsettled, unless
+  // it is reserved, #4551)
   const results = new Map<string, boolean>();
   for (const statement of index.statements)
     if (statement.kind === "functionDeclaration")

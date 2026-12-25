@@ -4,8 +4,8 @@
 // Per case and held mode it lists what differs: the outcome (plan, errors, refused, threw) or the refusal's or error's
 // text; each diagnostic lost or added (`-`/`+`, by severity, code and place), or kept with another message or span
 // text; each plan check lost or added (every field of `planCheckList`'s entry), an outcome without them holding none;
-// per run of two plans, matched by its input (label or index) and, where the output gives them (`--every-path`), its
-// build and continuation, each field that differs (its first differing event);
+// per run of two plans, matched by its input (label or index) and, where the output gives them (`--every-path`,
+// `--stepped`), its build and continuation, each field that differs (its first differing event);
 // `--at`'s items; and the case's declared globals, host functions and work limit. It fails on these, listed first: the head does
 // not plan a mode the base plans (refused, errors or threw); a mode refused on both with any field of its refusal
 // changed (`what`, the route's sentence, `at`, `text`, `limit`): the refusal moved; with `reasons` (`--reasons`) its

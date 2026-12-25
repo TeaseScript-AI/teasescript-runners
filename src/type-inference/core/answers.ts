@@ -1,15 +1,24 @@
 import { cellOfLiteral, type CellAnswer } from "./admission/literals/cell.js";
-import { judgedStores } from "./check-result/store-verdicts.js";
-import { formOf } from "./moments/forms.js";
-import { momentsOf } from "./moments/moments.js";
-import type { Judged } from "./moments/verdict.js";
-import { FieldReads } from "./moments/field-reads.js";
+import {
+  mayReserve,
+  NO_RESERVATIONS,
+  reserveRequest,
+  type Reservations,
+} from "./admission/literals/reserve.js";
+import type { SliceIndex } from "./check-result/slice-index.js";
 import { drive } from "./inherited/inherited.js";
 import type { Expression, PropertyAccessExpression } from "../../ast.js";
 import type { HandleKind } from "../../handle-members.js";
 import type { KnownValue } from "../../static-evaluation.js";
 import type { StaticType } from "../../static-types.js";
-import type { DynamicWhy, FunctionId, PlaceId, SourceSite, TypeTerm } from "../graph.js";
+import type {
+  DynamicWhy,
+  FormFieldSyntax,
+  FunctionId,
+  PlaceId,
+  SourceSite,
+  TypeTerm,
+} from "../graph.js";
 import {
   BudgetExhausted,
   joinParts,
@@ -24,7 +33,7 @@ import { Consumers, sameStores } from "./consumers.js";
 import { outsideParts } from "./consumers/reports/origins.js";
 import { keyLabel } from "./consumers/names.js";
 import type { Waiver } from "./consumers/stores/stepped-copies.js";
-import { nullAtOperand } from "./consumers/reports/warnings.js";
+import { nullAtOperand, warnedNull } from "./consumers/reports/warnings.js";
 import { hostFunctions, outsideSyntax } from "./slice-syntax.js";
 import { propertyNames, type PropertyNamesTask } from "./property-names.js";
 import { Admission } from "./admission.js";
@@ -33,6 +42,12 @@ import { ReceivingDomain } from "./inherited/receiving-domain.js";
 import { compareDemandNames, exportNames, importNames } from "./contract/key-ids.js";
 import { labelText } from "./contract/labels.js";
 import { factsOf } from "./contract/model.js";
+import {
+  fieldDecision,
+  joinedDecision,
+  type FieldDecision,
+  type FieldRead,
+} from "./contract/form-answers.js";
 import { presenceOf } from "./contract/objects.js";
 import { replayLayer } from "./contract/prefix-index/summaries.js";
 import { selectLanes } from "./contract/lanes.js";
@@ -75,6 +90,7 @@ import { GuardIndex } from "./indexes/guards.js";
 import { HandlerIndex } from "./indexes/handlers.js";
 import { inItsOrder, kindsInOrder, REASON, type Item, type ItemTag } from "./items.js";
 import type { Allowed } from "./narrowing/kind-bits.js";
+import { keepMentions } from "./narrowing/mentions.js";
 import { provedAllowed, testedKinds } from "./narrowing/proof-query.js";
 import { dictList, methodCategory } from "./method-categories.js";
 import {
@@ -87,6 +103,7 @@ import {
 import type { AnalysisInput } from "./region/input.js";
 import { dictListOf, type ResolvedStep } from "./projection-steps.js";
 import { certifiedTable, confirmed, heldForm, OwnedInput } from "./ownership.js";
+import { withSpeakerFields } from "./speaker-fields/settle.js";
 import {
   checksBySite,
   outcomeOf,
@@ -94,6 +111,7 @@ import {
   type CoreOutcome,
   type CoreResult,
   type HandleStoreSubject,
+  type NullWarned,
   type Obligation,
   type WrittenTypeError,
 } from "./result.js";
@@ -108,7 +126,7 @@ import { Retained, retainedModule } from "./retained/retained.js";
 import { analysedKeyIndex, type StorageKeyIndex } from "./storage/key-index.js";
 import type { IdentityView } from "./identity-view.js";
 
-export type { FieldDecision } from "./contract/form-answers.js";
+export type { FieldDecision, FieldRead } from "./contract/form-answers.js";
 export type { KeyLoad, StorageKeyIndex } from "./storage/key-index.js";
 
 /** Whether an obligation is a part of one whole outside value, sharing its warning, never its check (`outsideParts`). */
@@ -142,8 +160,6 @@ export interface CorePass {
   readonly receivingDomain: ReceivingDomain;
   /** The program facts the typed defaults' written types read (`writtenDefault`), built before anything solves. */
   readonly writtenDefaults: WrittenDefaults;
-  /** What reads a speaker's field, and what such a read holds, as the walk of the stores has it (V30 §37). */
-  readonly speakerFields: FieldReads;
   /**
    * Whether the program is outside the candidate slice's syntax (`slice-syntax.ts`), walked at most once per analysis.
    */
@@ -173,7 +189,7 @@ type StoreTargets = ReadonlyMap<PlaceId, ReturnType<CoreProgram["targetRoot"]> |
  */
 function createPass(
   program: CoreProgram,
-  rejected: ReadonlyMap<number, unknown> = Retained.map("DefinitionIndex.rejected"),
+  rejected: ReadonlyMap<number, unknown> = new Map(),
   stopped: readonly StoppedKey[] = [],
   targets: StoreTargets = Retained.map("DefinitionIndex.storeTargets"),
   owned: ReadonlySet<PlaceId> = NOT_OWNED,
@@ -292,7 +308,6 @@ function passOf(
     guards: shared.guards,
     nesting: shared.nesting,
     writtenDefaults: shared.writtenDefaults,
-    speakerFields: new FieldReads(program, shared.definitions),
     solver: new Solver(program.scope),
     receivingDomain: new ReceivingDomain(),
   };
@@ -620,13 +635,12 @@ export interface Answers {
   readonly graph: FlowGraph;
   /** Whether the request's ownership table owns any read (#3979): the route then screens the base dispatch too. */
   readonly ownsAny: boolean;
-  /**
-   * Whether the analysis ran under an ownership table (r4-483): a work refusal of the route's later questions then gives
-   * the base dispatch its own allowance (clause 3 of #3979's design round 2).
-   */
+  /** Whether the analysis ran under an ownership table (r4-483). */
   readonly speculative: boolean;
   /** A property access's step as the program's resolver gives it (`CoreProgram.accessStep`). */
   accessStep(access: PropertyAccessExpression): ResolvedStep;
+  /** Whether the ask at `site` is an `askForm` over a dict of toggles, as the collector found it (`SyntaxEvidence`). */
+  asksToggleDict(site: SourceSite): boolean;
   readonly dominators: Dominators;
   /** Each read copies the ledger's totals and counts as they stand; `finished` stays the solver's own list. */
   readonly budget: BudgetAnswer;
@@ -645,6 +659,16 @@ export interface Answers {
   readonly initializers: ReadonlyMap<string, SourceSite>;
   /** The admission pass these answers read, by its number among the analysis's passes (a contract's epoch). */
   readonly epoch: number;
+  /**
+   * The stores of outside data the analysis cannot show fit their places, in source order, as admission's
+   * decisions record them (R, `Admission.unprovedOutside`), each with its census lines, sorted and joined (`because`,
+   * #6900). Filled only in the candidate route's analysis, which alone reads it (`backend.ts`), and empty in the core's
+   * own, so the core's own work and records stay as they were.
+   */
+  readonly unprovedOutsideStores: readonly {
+    readonly site: SourceSite;
+    readonly because: string;
+  }[];
   /**
    * #4007: the stores of each copy edge where landing discovery is cut, in source order (`Admission.cycleStores`);
    * filled only in the candidate route's analysis, which declines them by name.
@@ -677,8 +701,6 @@ export interface Answers {
   handleStore(node: FlowNode): HandleStoreSubject | null;
   /** The handle kind the store at a node reaches, where its receiver holds handles alone (`handleStoreOf`), else `null`. */
   handleKind(node: FlowNode): HandleKind | null;
-  /** The verdict on every store (`moments/verdict.ts`); what it calls wrong the answers leave out. */
-  judged(): readonly Judged[];
   /** Where the store at a node lands its value: `storedPlace`'s place at its definition's destination (`destinationOf`). */
   storedDestination(
     node: FlowNode,
@@ -711,6 +733,16 @@ export interface Answers {
     fits: readonly Item[],
   ): CoreDiagnostic | null;
   /**
+   * The warning of a possible `null` (`item`) at `node`, an operand of kinds `domain` whose place only warns
+   * (docs/specifications/type-inference-accepted-record/contract.md#r4-567); `null` for no value's node.
+   */
+  warnedNull(
+    node: FlowNode,
+    item: Item,
+    domain: readonly ItemTag[],
+    warned: NullWarned,
+  ): CoreDiagnostic | null;
+  /**
    * #2768: the function whose body holds `node`, where it has one live call site, answered in one and the same
    * environment wherever it runs (`Environments.reached`); a read there of a value other than its own parameters' is
    * still the answer over all calls (`FunctionPlaces.#eachCall` passes only its own).
@@ -736,8 +768,6 @@ export interface Answers {
   writtenUnionAt(node: FlowNode): readonly Item[] | null;
   /** The pass's indexed program: the per-call admission (`composeDirect`) reads its calls, places and records. */
   program(): CoreProgram;
-  /** The definitions of the pass, whose stores the verdict goes through (`moments/verdict.ts`). */
-  definitions(): DefinitionIndex;
   /** Whether a function's known returns must agree, whatever a call passes (`FunctionSummaries`). */
   returnsMustAgree(fn: FunctionId): boolean;
   /**
@@ -801,6 +831,8 @@ export interface Answers {
    * (r4-485); `stopped` where the value has no place or `path` is empty.
    */
   literalCell(node: FlowNode, path: readonly string[]): CellAnswer;
+  /** Whether the analysis reserved any literal cell before its pass (`reserveCells`), whose answers then name them. */
+  readonly reservesCells: boolean;
   /** The place the value at `node` is, by its site (`placeBySite`), or `null`. */
   placeAt(node: FlowNode): PlaceId | null;
   /**
@@ -813,8 +845,6 @@ export interface Answers {
    * (`testedKinds`); `null` as `provedAllowed`'s.
    */
   testedKinds(node: FlowNode, path: readonly string[]): Allowed | null;
-  /** Whether a node reads a speaker's name or title, whose setter takes only what `${...}` shows (V30 §16). */
-  readsName(node: FlowNode): boolean;
   /**
    * The value node of the one whole store that reaches the whole read of a binding at `node` with no event of its path
    * in between (`NarrowingEvents.reachingStore`), else `null`.
@@ -848,13 +878,18 @@ export interface Answers {
   arrivals(): Pick<Arrivals, "callsOf" | "writersOf">;
   /** The program's literal storage keys, as the consumers' first stage indexed them (`analysedKeyIndex`). */
   storageKeys(): StorageKeyIndex;
-  /** The form's decisions from the fields the walk saw at this ask. */
-  formAt(node: FlowNode): ReturnType<typeof formOf>;
+  /**
+   * A form field's decision from its reads and its written syntax (`fieldDecision`), at its first step: its reads are
+   * the answers' own, which wait on no demand.
+   */
+  fieldDecision(read: FieldRead, written: FormFieldSyntax | null): FieldDecision;
+  /** The one decision of a dict's fields (`joinedDecision`). */
+  joinedDecision(decisions: readonly FieldDecision[]): FieldDecision;
 }
 
 /**
- * The end of an analysis under the ownership policy, by a work refusal or a pass that does not confirm its table: its
- * units, for the base dispatch's analysis to report.
+ * The end of an analysis under the ownership policy, by a pass that does not confirm its table: its units, for the base
+ * dispatch's analysis to report.
  */
 class SpeculativeRefusal extends Error {
   public constructor(readonly units: number) {
@@ -864,22 +899,23 @@ class SpeculativeRefusal extends Error {
 
 /**
  * The core's answers, published after its last pass; past a limit it throws `TypeAnalysisRefused` (ADR 0021 rule 1.10),
- * a statement nested past the nesting limit before the analysis. With `ownership`, under the request's table (r4-483); a
- * work refusal there or an unconfirmed table reruns the base dispatch on its own allowance, `ownershipWork` counted apart.
+ * a statement nested past the nesting limit before the analysis. With `ownership`, under the request's table (r4-483); an
+ * unconfirmed table reruns the base dispatch on its own allowance, the attempt counted apart.
  * `dispatches` records the prior work in each root ledger before indexing. Regions debit their parent. `holdForms`: r4-518.
  */
 export function analyseCore(
   request: CoreAnalysisRequest,
   ownership = true,
-  ownershipWork = 0,
   dispatches?: Map<WorkLedger, number>,
   holdForms = true,
+  /** The request's syntax index, given where literal cells may be reserved (`reserveCells`), #4551. */
+  index?: SliceIndex,
 ): Answers {
   try {
-    return analysedCore(request, ownership, ownershipWork, dispatches, holdForms);
+    return analysedCore(request, ownership, 0, dispatches, holdForms, index);
   } catch (error) {
     if (!(error instanceof SpeculativeRefusal)) throw error;
-    return analysedCore(request, false, ownershipWork + error.units, dispatches, holdForms);
+    return analysedCore(request, false, error.units, dispatches, holdForms, index);
   }
 }
 
@@ -889,8 +925,9 @@ function analysedCore(
   ownershipWork: number,
   dispatches?: Map<WorkLedger, number>,
   holdForms = true,
+  index?: SliceIndex,
 ): Answers {
-  const program = new CoreProgram(request);
+  let program = new CoreProgram(request);
   if (program.deep.length > 0)
     throw analysisRefusal(program.flow, program.work, "nesting", program.deep[0]!);
   if (ownershipWork > 0) program.work.record("ownershipAttempt", ownershipWork);
@@ -904,18 +941,37 @@ function analysedCore(
     program.work.record("earlierAnalyses", request.later.earlierWork);
   dispatches?.set(program.work, program.work.whole);
   let analysed: { readonly pass: CorePass; readonly consumers: Consumers } | null = null;
-  let rejected: ReadonlyMap<number, ReadonlySet<Key>> = Retained.map("DefinitionIndex.rejected");
+  let rejected: ReadonlyMap<number, ReadonlySet<Key>> = new Map();
   let stops: readonly StoppedKey[] = [];
   // the stores below a selection, their targets by the receivers each pass admits; new targets start the passes
   // again from no rejection, and targets a pass has used before are kept (no cycle of targets)
   let targets: StoreTargets = Retained.map("DefinitionIndex.storeTargets");
   // (whether the analysis runs under a table: its passes and later questions are the speculative attempt's)
   let speculative = false;
-  let foundSelecting: readonly SelectingStore[] | undefined;
-  const selectingOnce = (): readonly SelectingStore[] =>
-    (foundSelecting ??= selectingStores(program));
+  let reserved: Reservations = NO_RESERVATIONS;
+  // (one list of a program for its reservation and its passes: a reserved cell's store has no receiver that selects,
+  // and what the reservation adds to the constraints is no store)
+  let found: { readonly of: CoreProgram; readonly stores: readonly SelectingStore[] } | null = null;
+  const selectingOnce = (of: CoreProgram): readonly SelectingStore[] => {
+    if (found?.of !== of) found = { of, stores: selectingStores(of) };
+    return found.stores;
+  };
   try {
-    program.index();
+    const indexed = (each: CoreProgram): void =>
+      each.index(
+        index !== undefined && mayReserve(index, each.globals)
+          ? reserveRequest(
+              each,
+              index,
+              () => selectingOnce(each).map((store) => store.into),
+              (decided) => (reserved = decided),
+            )
+          : undefined,
+      );
+    program = withSpeakerFields(program, createPass, indexed);
+    indexed(program);
+    // (the roots tests may name, walked before the index ended, kept now that the program can hold them)
+    if (reserved.mentioned !== null) keepMentions({ program }, reserved.mentioned);
     // the request's ownership table (#3979, #2009; r4-483), certified before the first pass and fixed; a pass whose
     // admission does not confirm it ends the analysis for the base dispatch's. The guard is counted apart, so a request
     // it finds no table for is the base dispatch's analysis on the base dispatch's allowance, in every later question
@@ -937,7 +993,7 @@ function analysedCore(
     // the next starts with every stopped key stopped, once per rejected set (accepted record r4-180)
     let cycling: ReadonlySet<number> = new Set();
     const sets: ReadonlyMap<number, ReadonlySet<Key>>[] = [rejected];
-    const selecting = selectingOnce();
+    const selecting = selectingOnce(program);
     const used = new Set<string>();
     for (let last = false; ;) {
       const [passRejected, passTargets] = [rejected, targets];
@@ -948,10 +1004,7 @@ function analysedCore(
       // (the targets the pass's admission gives, and whether it confirms the table, asked before its walk: new targets
       // start the passes again; a table it does not confirm ends them)
       const asked: { next: StoreTargets | null; base: boolean } = { next: null, base: false };
-      const ownTargets = (
-        admission: Admission,
-        decide: (root: PlaceId, path: readonly string[]) => void,
-      ): boolean => {
+      const consumers = new Consumers(pass, rejected, cycling, last, (admission, decide) => {
         if (table !== null && !confirmed(table, admission, decide, program.work)) {
           asked.base = true;
           return false;
@@ -962,16 +1015,7 @@ function analysedCore(
         if (used.has(targetsText(next))) return true;
         asked.next = next;
         return false;
-      };
-      const consumers = new Consumers(
-        pass, rejected, cycling, last, ownTargets,
-        (handles) => program.regional
-          ? []
-          : judgedStores(program, pass.definitions, handles, (fn) =>
-              pass.summaries.returnsMustAgree(fn),
-            ),
-        program.regional ? undefined : program,
-      );
+      });
       analysed = { pass, consumers };
       consumers.check();
       if (asked.base) throw new SpeculativeRefusal(program.work.whole);
@@ -983,7 +1027,7 @@ function analysedCore(
       if (asked.next !== null) {
         program.work.charge("rejectPasses");
         targets = asked.next;
-        rejected = Retained.map("DefinitionIndex.rejected");
+        rejected = new Map();
         cycling = new Set();
         sets.splice(0, sets.length, rejected);
         continue;
@@ -996,7 +1040,7 @@ function analysedCore(
       const repeated = sets.findIndex((set) => sameStores(set, now));
       if (repeated >= 0) {
         const cycle = sets.slice(repeated);
-        const every = Retained.map<number, ReadonlySet<Key>>("DefinitionIndex.rejected");
+        const every = new Map<number, ReadonlySet<Key>>();
         const some = new Set<number>();
         for (const set of cycle)
           for (const [uid, keys] of set)
@@ -1012,20 +1056,26 @@ function analysedCore(
     }
   } catch (error) {
     if (!(error instanceof BudgetExhausted)) throw error;
-    if (speculative && error.limit === "work") throw new SpeculativeRefusal(program.work.whole);
     throw analysisRefusal(program.flow, program.work, error.limit, null);
   }
   // the written types' own errors (V30 §13's union rule), from the declarations alone
   const written = writtenTypeErrors(request.files.map((file) => file.program));
   const { pass, consumers } = analysed!;
   try {
-    return new CoreAnswers(program, pass, consumers, written, null, null, speculative);
+    return new CoreAnswers(program, pass, consumers, written, null, null, speculative, reserved);
   } catch (error) {
     // (the answers' own setup after the finished analysis: its questions spend the same limit)
     if (!(error instanceof BudgetExhausted)) throw error;
-    if (speculative && error.limit === "work") throw new SpeculativeRefusal(program.work.whole);
     throw analysisRefusal(program.flow, program.work, error.limit, null);
   }
+}
+
+/** The indexed program of `request` whose demands a question asks again, its speakers' fields resolved as an analysis does. */
+function questionProgram(request: CoreAnalysisRequest): CoreProgram {
+  const index = (each: CoreProgram): void => each.index();
+  const program = withSpeakerFields(new CoreProgram(request), createPass, index);
+  index(program);
+  return program;
 }
 
 /**
@@ -1049,8 +1099,7 @@ export function solveDemands(
   asked: readonly string[],
   packet?: unknown,
 ): (readonly Item[])[] {
-  const program = new CoreProgram(request);
-  program.index();
+  const program = questionProgram(request);
   const pass = createPass(program);
   // (names holding cursors came with their packet, made here by its parent links, never per prefix, in this pass)
   const keys = packet === undefined ? asked : importNames(pass.contract, asked, packet);
@@ -1093,8 +1142,7 @@ export function replayedCheckedReads(
   request: CoreAnalysisRequest,
   asked: readonly string[],
 ): (CheckedRead | null)[] {
-  const program = new CoreProgram(request);
-  program.index();
+  const program = questionProgram(request);
   const pass = createPass(program);
   new Admission(pass, { run: (work) => pass.solver.run(work) }, new Map(), new Set());
   return asked.map((key) => {
@@ -1367,6 +1415,10 @@ class CoreAnswers implements Answers {
   };
   readonly initializers: ReadonlyMap<string, SourceSite>;
   readonly epoch: number;
+  readonly unprovedOutsideStores: readonly {
+    readonly site: SourceSite;
+    readonly because: string;
+  }[];
   readonly cycleStores: readonly SourceSite[];
   readonly fallbackRefusals: readonly { readonly site: SourceSite; readonly what: string }[];
   readonly contracts: readonly CapturedContract[];
@@ -1384,6 +1436,8 @@ class CoreAnswers implements Answers {
   #wholeFacts: Map<PlaceId, { readonly last: number; readonly argumentsOnly: boolean }> | null =
     null;
   #known: ((expression: Expression) => KnownValue | undefined) | null = null;
+  readonly #reserved: Reservations;
+  readonly reservesCells: boolean;
 
   public constructor(
     program: CoreProgram,
@@ -1393,13 +1447,22 @@ class CoreAnswers implements Answers {
     exhausted: BudgetLimit | null,
     stoppedIn: StopPhase | null = null,
     speculative = false,
+    reserved: Reservations = NO_RESERVATIONS,
   ) {
     this.#program = program;
     this.#pass = pass;
+    this.#reserved = reserved;
+    this.reservesCells = reserved.stores.size > 0;
     this.speculative = speculative;
     this.ownsAny = pass.program !== program;
     this.#consumers = consumers;
     this.epoch = epochOf(pass);
+    this.unprovedOutsideStores = [...consumers.admission.unprovedOutside.values()]
+      .map(({ site, census }) => ({ site, because: [...census].sort().join("; ") }))
+      .sort(
+        (a, b) =>
+          a.site.file - b.site.file || a.site.start - b.site.start || a.site.end - b.site.end,
+      );
     this.cycleStores = [...consumers.admission.cycleStores.values()].sort(
       (a, b) => a.file - b.file || a.start - b.start || a.end - b.end,
     );
@@ -1547,6 +1610,13 @@ class CoreAnswers implements Answers {
     return this.#pass.program.accessStep(access);
   }
 
+  public asksToggleDict(site: SourceSite): boolean {
+    const { opOf, placeBySite } = this.#pass.program;
+    const value = placeBySite.get(siteKey(site));
+    const ask = value === undefined ? undefined : opOf.get(value);
+    return ask?.kind === "operation" && ask.evidence?.kind === "toggleDict";
+  }
+
   public at(node: FlowNode): OccurrenceAnswer | null {
     const { values } = this.#pass;
     if (node.span === null) return null;
@@ -1621,8 +1691,7 @@ class CoreAnswers implements Answers {
     domain: readonly ItemTag[],
     fits: readonly Item[],
   ): CoreDiagnostic | null {
-    const value = this.#valueOf(node);
-    const site = value === null ? null : (this.#pass.program.ownPlaces[value]?.site ?? null);
+    const site = this.#ownSite(node);
     if (site === null) return null;
     const own = this.at(node)?.items ?? [];
     // (a read of outside data holds its written type's `null` as part of its unknown, ADR 0021 rule 1.7)
@@ -1632,6 +1701,22 @@ class CoreAnswers implements Answers {
     return this.#consumers.withFacts(
       nullAtOperand(this.#consumers, site, item, arriving, domain, fits),
     );
+  }
+
+  public warnedNull(
+    node: FlowNode,
+    item: Item,
+    domain: readonly ItemTag[],
+    warned: NullWarned,
+  ): CoreDiagnostic | null {
+    const site = this.#ownSite(node);
+    return site === null ? null : warnedNull(this.#consumers, site, item, domain, warned);
+  }
+
+  /** The site of a node's own value, `null` for no value's node. */
+  #ownSite(node: FlowNode): SourceSite | null {
+    const value = this.#valueOf(node);
+    return value === null ? null : (this.#pass.program.ownPlaces[value]?.site ?? null);
   }
 
   public oneEnvironment(node: FlowNode): number | null {
@@ -1706,14 +1791,6 @@ class CoreAnswers implements Answers {
 
   public handleKind(node: FlowNode): HandleKind | null {
     return this.#consumers.handleKinds.get(node) ?? null;
-  }
-
-  public judged(): readonly Judged[] {
-    return this.#consumers.judged;
-  }
-
-  public definitions(): DefinitionIndex {
-    return this.#pass.definitions;
   }
 
   public transferPlace(
@@ -1877,16 +1954,15 @@ class CoreAnswers implements Answers {
     return analysedKeyIndex(this.graph);
   }
 
-  public formAt(node: FlowNode): ReturnType<typeof formOf> {
-    const id = this.#valueOf(node);
-    const op = id === null ? undefined : this.#program.opOf.get(id);
-    if (op?.kind !== "operation") return { shape: "unknown" };
-    const { evidence } = op;
-    if (evidence?.kind !== "form" && evidence?.kind !== "toggleDict") return { shape: "unknown" };
-    const { found } = momentsOf(this.#program, this.#pass.definitions);
-    const place = op.named.find((argument) => argument.name === "fields")?.value;
-    const given = place === undefined ? undefined : (found.seen.get(place) ?? found.stood.get(place));
-    return formOf(found.values, evidence, given ?? found.values.unknown);
+  public fieldDecision(read: FieldRead, written: FormFieldSyntax | null): FieldDecision {
+    const step = fieldDecision(read, written).next();
+    if (step.done !== true)
+      throw new Error("a form's decision waited on a demand after the analysis");
+    return step.value;
+  }
+
+  public joinedDecision(decisions: readonly FieldDecision[]): FieldDecision {
+    return joinedDecision(decisions);
   }
 
   public provedAllowed(node: FlowNode): Allowed | null {
@@ -1897,11 +1973,6 @@ class CoreAnswers implements Answers {
   public testedKinds(node: FlowNode, path: readonly string[]): Allowed | null {
     const read = this.#provedRead(node);
     return read === null ? null : this.#pass.solver.run(testedKinds(this.#pass, read, path));
-  }
-
-  public readsName(node: FlowNode): boolean {
-    const value = this.#valueOf(node);
-    return value !== null && this.#pass.speakerFields.isName(value);
   }
 
   #provedRead(node: FlowNode): FlowNode | null {
@@ -1945,10 +2016,14 @@ class CoreAnswers implements Answers {
     const value = this.#valueOf(node);
     if (value === null || path.length === 0) return { kind: "stopped" };
     this.messageWork(path.length);
-    return drive(
+    const answer = drive(
       this.#consumers.admission,
       cellOfLiteral(this.#consumers.admission, value, node, path[0]!, path.slice(1)),
     );
+    if (this.#reserved.cells.size === 0 || (answer.kind !== "fit" && answer.kind !== "none"))
+      return answer;
+    const reserved = this.#reserved.cells.get(keyOf(value, path));
+    return reserved === undefined ? answer : { ...answer, reserved };
   }
 
   public valueAt(node: FlowNode, path: readonly string[]): ValueAnswer {

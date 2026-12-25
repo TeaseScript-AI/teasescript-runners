@@ -5,8 +5,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { compileProject } from "../../../src/compiler.js";
 import { analyseCore } from "../../../src/type-inference/core/answers.js";
+import { coreCheckResult } from "../../../src/type-inference/core/check-result/check-result.js";
 import { SliceIndex } from "../../../src/type-inference/core/check-result/slice-index.js";
-import { storeVerdicts } from "../../../src/type-inference/core/check-result/store-verdicts.js";
 import { coreMessage, messageSource } from "../../../src/type-inference/core/messages.js";
 import {
   type Given,
@@ -62,8 +62,9 @@ const cases: readonly (readonly [
     `Give 'caption' of an element of 'loaded' a whole number (integer) in the default of 'load("prefs", default: [{volume: 5}])'.`,
     'let loaded = load("prefs", default: [{volume: 5, caption: 7}])\nlet prefs = loaded[0]\nprefs.caption = 2\nexit\n',
   ],
-  // (a default that leaves the collection on the way empty, also through a copy: no advice, as the only place it could
-  // name is an element the author never meant, #6048)
+  // (a default that leaves the collection on the way empty: no advice, as the only place it could name is an element
+  // the author never meant, #6048; also through copies, by a copied part's way in the default, whose own `names` is
+  // filled, #8638)
   [
     'let state = load("state", default: {names: []})\nstate.names = state.names + ["Mia"]\nexit\n',
     'load("state", default: {names: []})',
@@ -83,8 +84,48 @@ const cases: readonly (readonly [
     null,
   ],
   [
-    'let state = load("state", default: {names: []})\nlet copy = state\ncopy.names = copy.names + ["Mia"]\nexit\n',
+    'let first = load("state", default: {names: ["Bob"], club: {names: []}})\nlet club = first.club\nlet copy = club\ncopy.names = copy.names + ["Mia"]\nexit\n',
+    "club",
+    "",
+    null,
+  ],
+  // (after two copies, a store into the source at the list, around it or in it brings a value of its own: its advice
+  // stays)
+  [
+    'let first = load("state", default: {rows: []})\nfirst.rows = load("rows", default: [{volume: 5}])\nlet state = first\nlet again = state\nagain.rows[0].caption = 2\nexit\n',
     "state",
+    "Give 'caption' of an element of 'again.rows' a whole number (integer) where 'state' gets its value.",
+    'let first = load("state", default: {rows: []})\nfirst.rows = load("rows", default: [{volume: 5, caption: 7}])\nlet state = first\nlet again = state\nagain.rows[0].caption = 2\nexit\n',
+  ],
+  [
+    'let first = load("state", default: {club: {rows: []}})\nfirst.club = load("club", default: {rows: [{volume: 5}]})\nlet state = first\nlet again = state\nagain.club.rows[0].caption = 2\nexit\n',
+    "state",
+    "Give 'caption' of an element of 'again.club.rows' a whole number (integer) where 'state' gets its value.",
+    'let first = load("state", default: {club: {rows: []}})\nfirst.club = load("club", default: {rows: [{volume: 5, caption: 7}]})\nlet state = first\nlet again = state\nagain.club.rows[0].caption = 2\nexit\n',
+  ],
+  [
+    'let first = load("state", default: {rows: []})\nif first.rows.length > 0 {\n    first.rows[0] = load("row", default: {volume: 5})\n}\nlet state = first\nlet again = state\nagain.rows[0].caption = 2\nexit\n',
+    "state",
+    "Give 'caption' of an element of 'again.rows' a whole number (integer) where 'state' gets its value.",
+    null,
+  ],
+  // (a dict's value as a list's element, #8744: a filled dict's entry is there, also through a copied entry; a load
+  // stored into an entry leaves its own list empty)
+  [
+    'let rooms = load("rooms", default: dict{"hall": {volume: 5}})\nrooms["hall"].caption = 2\nexit\n',
+    'load("rooms", default: dict{"hall": {volume: 5}})',
+    `Give 'caption' of a value of 'rooms' a whole number (integer) in the default of 'load("rooms", default: dict{"hall": {volume: 5}})'.`,
+    'let rooms = load("rooms", default: dict{"hall": {volume: 5, caption: 7}})\nrooms["hall"].caption = 2\nexit\n',
+  ],
+  [
+    'let state = load("state", default: {rooms: dict{"hall": {volume: 5}}})\nlet hall = state.rooms["hall"]\nhall.caption = 2\nexit\n',
+    'state.rooms["hall"]',
+    `Give 'caption' of a value of 'state.rooms' a whole number (integer) in the default of 'load("state", default: {rooms: dict{"hall": {volume: 5}}})'.`,
+    'let state = load("state", default: {rooms: dict{"hall": {volume: 5, caption: 7}}})\nlet hall = state.rooms["hall"]\nhall.caption = 2\nexit\n',
+  ],
+  [
+    'let state = load("state", default: {rooms: dict{}})\nstate.rooms["attic"] = load("attic", default: {names: []})\nstate.rooms["attic"].names.add("Mia")\nexit\n',
+    'load("attic", default: {names: []})',
     "",
     null,
   ],
@@ -95,13 +136,13 @@ const cases: readonly (readonly [
   [
     `let prefs = ${load}\nlet items = [{volume: 5}, prefs]\nitems[1].caption = 2\nexit\n`,
     "[{volume: 5}, prefs]",
-    "Give 'caption' of an element of 'items' a whole number (integer) where '[{volume: 5}, prefs]' gets its value.",
+    "Give 'caption' of an element of 'items' a whole number (integer) where the value is made.",
     null,
   ],
   [
     `let saved = ${load}\nlet prefs = [saved, saved].random\nprefs.caption = 2\nexit\n`,
     "[saved, saved].random",
-    "Give 'prefs.caption' a whole number (integer) where '[saved, saved].random' gets its value.",
+    "Give 'prefs.caption' a whole number (integer) where the value is made.",
     null,
   ],
   ...["loaded[0] = hostValue", "(loaded).add(hostValue)", "(loaded.add)(hostValue)"].map(
@@ -116,13 +157,13 @@ const cases: readonly (readonly [
   [
     'let loaded = load("prefs", default: {left: {volume: 5}, right: {volume: 5}})\nlet prefs = [loaded.left, loaded.right].random\nprefs.caption = 2\nexit\n',
     "[loaded.left, loaded.right].random",
-    "Give 'prefs.caption' a whole number (integer) where '[loaded.left, loaded.right].random' gets its value.",
+    "Give 'prefs.caption' a whole number (integer) where the value is made.",
     null,
   ],
   [
     'let loaded = load("prefs", default: {first: {volume: 5}})\nlet prefs = loaded.first\nprefs.caption = 2\nexit\n',
     "loaded.first",
-    "Give 'prefs.caption' a whole number (integer) where 'loaded.first' gets its value.",
+    "Give 'prefs.caption' a whole number (integer) where the value is made.",
     null,
   ],
   [
@@ -140,7 +181,7 @@ const cases: readonly (readonly [
   [
     `let prefs = load("saved", default: {volume: 5})\nprefs = ${load}\nprefs.caption = 2\nexit\n`,
     load,
-    `Give 'prefs.caption' a whole number (integer) where '${load}' gets its value.`,
+    `Give 'prefs.caption' a whole number (integer) where the value is made.`,
     null,
   ],
   // (host data: no property check removes the warning)
@@ -165,7 +206,7 @@ const cases: readonly (readonly [
   [
     `let prefs = ${load}\nprefs.caption = [null, 2].random\nexit\n`,
     load,
-    `Give 'prefs.caption' a whole number (integer) or null where '${load}' gets its value.`,
+    `Give 'prefs.caption' a whole number (integer) or null where the value is made.`,
     null,
   ],
   [
@@ -288,7 +329,7 @@ test("TSV041's advice names the property an object literal types and its narrowe
     [
       `${other}\nlet holder = [{f: [1]}, other]\nsay "\${holder[0].f}"\nexit\n`,
       "[{f: [1]}, other]",
-      "Give 'f' of an element of 'holder' a list where '[{f: [1]}, other]' gets its value.",
+      "Give 'f' of an element of 'holder' a list where the value is made.",
       "",
     ],
   ];
@@ -378,7 +419,7 @@ test("a warning's landing and owner read the program's values by their start (#1
  * #1730: a message's walk to a warned value and an owner's index charge their work, one unit per item a
  * search compares, per expression walked, per property an owner's index holds (made once per literal) and per step it
  * takes; through `coreCheckResult` the units count to the analysis's total as a shared build (`Answers.messageWork`),
- * to no demand, and grow linearly with the warnings (k = 64 to 256, at most ×2.5 per doubling).
+ * to no demand, and grow linearly with the warnings (k = 64 to 256, at most ×4.5).
  */
 test("a message's walk and owner index charge their work, to the analysis and no demand (#1495)", () => {
   const n = 64;
@@ -460,7 +501,7 @@ test("a message's walk and owner index charge their work, to the analysis and no
   // (through the compile's consumer: what the messages charge is the analysis's, beside the same compile whose messages
   // charge nothing; a demand's records as they were)
   const compiled = (k: number, charging: boolean) => {
-    const program = `${Array.from({ length: k }, (_, at) => `let w${at} = load("k${at}", default: {volume: 5})\nw${at}.caption = 2\n`).join("")}exit\n`;
+    const program = `${Array.from({ length: k }, (_, at) => `let w${at} = {inner: [{volume: 5}, hostValue].random}\n`).join("")}exit\n`;
     const request = coreRequest([{ path: "main.tease", source: program }])!;
     const answers = withWorkRecords(() => analyseCore(request));
     const before = answers.budget;
@@ -471,37 +512,54 @@ test("a message's walk and owner index charge their work, to the analysis and no
       structuredClone(before.decisions),
     ];
     let charged = 0;
+    const landed: [total: number, indexSteps: number] = [0, 0];
+    const spent = (): [total: number, indexSteps: number] => [
+      answers.budget.total,
+      answers.budget.counts.get("indexSteps") ?? 0,
+    ];
     const counts = answers.messageWork.bind(answers);
     answers.messageWork = (more) => {
       charged += more;
+      // (the budget brought up to date first, so that what it grows by is this charge alone)
+      counts(0);
+      const [total, steps] = spent();
       counts(charging ? more : 0);
+      landed[0] += spent()[0] - total;
+      landed[1] += spent()[1] - steps;
     };
-    const stores = storeVerdicts(
+    // (the route refuses this cell's region under #4551, a literal of records; the messages are what this test reads)
+    const checked = coreCheckResult(
       answers,
       new SliceIndex(request.files.map((file) => file.program)),
+      request,
+      (refused) => {
+        throw refused;
+      },
+      () => {},
     );
-    const owned = stores.diagnostics
+    const owned = checked.diagnostics
       .flat()
-      .filter((diagnostic) => diagnostic.message.includes("gets its value"));
+      .filter((diagnostic) => diagnostic.message.includes("where 'hostValue' gets its value"));
     assert.equal(owned.length, k, `k = ${k}`);
     assert.deepEqual(answers.budget.demands, demands, `k = ${k}`);
     assert.deepEqual(answers.budget.decisions, decisions, `k = ${k}`);
     return {
       charged,
+      landed,
       total: answers.budget.total,
       indexSteps: answers.budget.counts.get("indexSteps") ?? 0,
     };
   };
-  const work = [64, 128, 256].map((k) => {
-    const [charging, free] = [compiled(k, true), compiled(k, false)];
-    assert.ok(charging.charged >= 2 * k, `k = ${k}: ${charging.charged}`);
-    assert.equal(charging.charged, free.charged, `k = ${k}`);
-    assert.equal(charging.total - free.total, charging.charged, `k = ${k}`);
-    assert.equal(charging.indexSteps - free.indexSteps, charging.charged, `k = ${k}`);
-    return charging.charged;
-  });
-  for (let at = 1; at < work.length; at += 1)
-    assert.ok(work[at]! <= 2.5 * work[at - 1]!, work.join(", "));
+  const [charging, free] = [compiled(64, true), compiled(64, false)];
+  assert.ok(charging.charged >= 2 * 64, `${charging.charged}`);
+  assert.equal(charging.charged, free.charged);
+  assert.equal(charging.total - free.total, charging.charged);
+  assert.equal(charging.indexSteps - free.indexSteps, charging.charged);
+  // (four times the warnings: at most 4.5 times the work, all of it the analysis's)
+  const large = compiled(256, true);
+  assert.ok(large.charged >= 2 * 256, `${large.charged}`);
+  assert.ok(large.charged <= 4.5 * charging.charged, `${charging.charged}, ${large.charged}`);
+  assert.deepEqual(large.landed, [large.charged, large.charged]);
 });
 
 /**

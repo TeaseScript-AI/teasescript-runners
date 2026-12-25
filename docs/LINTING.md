@@ -104,7 +104,7 @@ range's short second end (`45` in `r4.44–45` or `r4.44-45`; a spaced dash make
 pages and the check's test, one with no such heading is refused, in every file Git lists; the check proves the entry
 exists, not that it carries the sentence's claim, and other spellings (`R4.1`, an anchor `#r4-N`) are not its. On the
 record's pages, a second `r4-N` heading of one number, and an entry's second line that begins `**Rule.**`,
-`**Reason.**` or `**Source.**`, is refused where it stands. A
+`**Reason.**`, `**Source.**` or `**Bounded by`, is refused where it stands (`check-changed --quick` runs this alone). A
 comment's pointer at the record (`…/type-inference-accepted-record/<page>.md#<anchor>`, a nested page or `.markdown`
 included) names an anchor of a record page Git lists, read and slugged as the doc-links check reads them
 (`headingAnchors`); another mention of the record (its folder, a page without an anchor) is not its, and the check
@@ -339,22 +339,6 @@ It cannot see, and review covers: recursion between two roots (two functions or 
 the solver's read chain), a call through a value (a parameter, a table, `.call`, `.bind`), an interface or an override,
 recursion through files outside the two folders, and implicit calls (a getter, `toString`). So a green check does not
 mean no recursion: `inheritedAt` and `inheritedAtKey` call each other, a cycle it does not see (bounded today).
-
-## Values that are not known
-
-In the type core a value names its kinds, and they are all that it may be only where it is known. TypeScript refuses
-`value.kinds` before `value.known` was asked, and `namedKinds(value)` before `value.unknown` was (`Value` in
-`src/type-inference/core/moments/values.ts`). What is left is `namedKinds` or `namedBare` of a value that may be data
-from outside, which is of any kind besides those it names. `tools/oxlint/type-core/check-not-known.mjs` refuses that
-under `src/type-inference/core/`, unless the type or the same statement asks `outside` or `known` of that value, or the
-value is made anew by `with` with the marks it had.
-
-Refused? Ask it, so that the type tells which it is. Where the answer makes no difference, say why on one line above the
-statement, or above the function for all of it: `// NOT KNOWN (value): why`, with a comma between several values. The
-reason goes where the code goes, holds for the values it names only, and is refused once nothing under it needs it.
-
-It cannot see, and review covers: whether a reason is true; another field of a value whose `null` says "none" and "not
-known" by turns (`element`, `parts`); and an answer of the analysis whose `null` or `undefined` does.
 
 ## Evidence and exceptions
 

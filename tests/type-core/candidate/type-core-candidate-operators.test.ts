@@ -123,30 +123,45 @@ test("a typed place stores no operation none of whose possible types fits it: AD
   }
 });
 
-test("an operation on host data that may not fit a place a store of the program decides is checked at the store, as today", () => {
+test("an operation on host data that may not fit a place a store of the program decides is checked at the store", () => {
   // (each may give a `number` to an `integer` place: the place stays `integer` and the store owes its check, ADR 0021
-  // rules 1.1 and 1.7, admission's rule since #2727)
-  for (const source of [
-    "let n = 1\nn = n - hostValue\nsay n",
-    "let o = {a: 1}\no.a = o.a + hostValue\nsay o.a",
-    "let n = 1\nif hostValue > 0 {\n  n = n - hostValue\n}\nsay n",
-    "let n = 1\nn -= hostValue\nsay n",
-    "let o = {a: 1}\no.a += hostValue\nsay o.a",
+  // rules 1.1 and 1.7, admission's rule since #2727: a whole number runs, a fraction stops at the store, a text at the
+  // operator)
+  const rows: readonly (readonly [source: string, fraction: string, text: string])[] = [
+    ["let n = 1\nn = n - hostValue\nsay n", "TSR058 «n - hostValue»", "TSR027 «hostValue»"],
+    [
+      "let o = {a: 1}\no.a = o.a + hostValue\nsay o.a",
+      "TSR058 «o.a + hostValue»",
+      "TSR009 «o.a + hostValue»",
+    ],
+    [
+      "let n = 1\nif hostValue > 0 {\n  n = n - hostValue\n}\nsay n",
+      "TSR058 «n - hostValue»",
+      "TSR009 «hostValue > 0»",
+    ],
+    ["let n = 1\nn -= hostValue\nsay n", "TSR058 «n -= hostValue»", "TSR027 «hostValue»"],
+    [
+      "let o = {a: 1}\no.a += hostValue\nsay o.a",
+      "TSR058 «o.a += hostValue»",
+      "TSR009 «o.a += hostValue»",
+    ],
     // (and where no store of the program settles another kind, or its own stores admit the operation's kinds)
-    "let n = null\nn = 1 - hostValue\nsay n",
-  ]) {
-    const files = [{ path: "main.tease", source: `${source}\nexit\n` }];
-    const today = compileProject(files, OPTIONS);
-    assert.ok(today.plan !== null, source);
+    ["let n = null\nn = 1 - hostValue\nsay n", "runs", "TSR027 «hostValue»"],
+  ];
+  for (const [body, fraction, text] of rows) {
+    const source = `${body}\nexit\n`;
     for (const mode of HELD_MODES) {
-      const route = mode.run(() => compileProjectWithBackend(files, OPTIONS, CORE_BACKEND));
-      assert.ok(route.plan !== null, `${source} [${mode.name}]`);
-      for (const hostValue of [2, 2.5, "text"])
-        assert.deepEqual(
-          runGlobals(route.plan, { hostValue }),
-          runGlobals(today.plan, { hostValue }),
-          `${source} [${mode.name}] with ${JSON.stringify(hostValue)}`,
-        );
+      const { plan } = mode.run(() =>
+        compileProjectWithBackend([{ path: "main.tease", source }], OPTIONS, CORE_BACKEND),
+      );
+      assert.ok(plan !== null, `${source} [${mode.name}]`);
+      const ends = [2, 2.5, "text"].map((hostValue) => {
+        const { failure } = runGlobals(plan, { hostValue });
+        if (failure === null) return "runs";
+        const [code, start, end] = failure.split(/[@:]/u);
+        return `${code} «${source.slice(Number(start), Number(end))}»`;
+      });
+      assert.deepEqual(ends, ["runs", fraction, text], `${source} [${mode.name}]`);
     }
   }
 });
@@ -255,35 +270,22 @@ test("a join no run reaches plans: it never runs, and a join it holds that is ce
   }
 });
 
-test("a join of lists with objects whose shared property has two types is an error at the join, and one the core does not compare is refused (#2924)", () => {
-  // (V30 §16: a list holds one type)
+test("a join of lists that may hold an object is refused until the core compares objects' properties there (#2924)", () => {
+  // (the witnesses: a shared property of another type passes the join unchecked, #2924)
   for (const [source, join] of [
     ['let left = [{n: 3}]\nlet right = [{n: "a"}]\nlet result = left + right', "left + right"],
     [
       'let result = [{p: {q: 1}}] + ([{p: {q: "bad"}}] + [])',
       '[{p: {q: 1}}] + ([{p: {q: "bad"}}] + [])',
     ],
-    ['let left = [[{n: 3}]]\nlet right = [[{n: "a"}]]\nlet result = left + right', "left + right"],
-    ["let left = [[{n: 3}]]\nlet right = [[1]]\nlet result = right + left", "right + left"],
-  ] as const) {
-    const files = [{ path: "main.tease", source: `${source}\nexit\n` }];
-    const start = files[0]!.source.indexOf(join);
-    for (const mode of HELD_MODES) {
-      const route = mode.run(() => compileProjectWithBackend(files, OPTIONS, CORE_BACKEND));
-      assert.deepEqual(
-        route.diagnostics.map((d) => [d.code, d.severity, d.span.start.offset, d.span.end.offset]),
-        [["TSV044", "error", start, start + join.length]],
-        `${source} [${mode.name}]`,
-      );
-    }
-  }
-  for (const [source, join] of [
     ['let xs = [{n: 3}]\nlet ys = [{n: "a"}]\nxs += ys', "xs += ys"],
     ['let o = {items: [{n: 3}]}\nlet ys = [{n: "a"}]\no.items += ys', "o.items += ys"],
+    ['let left = [[{n: 3}]]\nlet right = [[{n: "a"}]]\nlet result = left + right', "left + right"],
     // (an object beside anything but an unknown or empty side, in either order)
     ["let left = [{n: 3}]\nlet right = [null]\nlet result = left + right", "left + right"],
     ["let left = [{n: 3}]\nlet right = [null]\nlet result = right + left", "right + left"],
     ["let xs = [{n: 3}]\nxs += [null]", "xs += [null]"],
+    ["let left = [[{n: 3}]]\nlet right = [[1]]\nlet result = right + left", "right + left"],
   ] as const) {
     const files = [{ path: "main.tease", source: `${source}\nexit\n` }];
     for (const mode of HELD_MODES) {
@@ -305,8 +307,8 @@ test("a join of lists with objects whose shared property has two types is an err
       );
     }
   }
-  // (an unknown side is checked, ADR 0021 rule 1.7, a list written in place at itself: a wrong object fails there and a
-  // fitting one runs on; a join without objects meets none)
+  // (an unknown side is checked where the joined list is stored, ADR 0021 rule 1.7, where today's plan lets it through:
+  // a wrong object fails there and a fitting one runs on; a join without objects meets none)
   const object = (n: SerializableRuntimeValue): SerializableRuntimeValue => ({
     kind: "object",
     properties: [{ name: "n", value: n }],
@@ -315,13 +317,13 @@ test("a join of lists with objects whose shared property has two types is an err
     kind: "list",
     items: [item],
   });
-  for (const [source, side, wrong, fitting] of [
-    ["let result = [{n: 3}] + [hostValue]", "[hostValue]", object("a"), object(4)],
+  for (const [source, join, wrong, fitting] of [
+    ["let result = [{n: 3}] + [hostValue]", "[{n: 3}] + [hostValue]", object("a"), object(4)],
     ["let xs = [{n: 3}]\nxs += hostValue", "xs += hostValue", list(object("a")), list(object(4))],
-    ["let xs = [1]\nlet result = xs + [hostValue]", "[hostValue]", "a", 2],
+    ["let xs = [1]\nlet result = xs + [hostValue]", "xs + [hostValue]", "a", 2],
   ] as const) {
     const files = [{ path: "main.tease", source: `${source}\nsay "after"\nexit\n` }];
-    const start = files[0]!.source.indexOf(side);
+    const start = files[0]!.source.indexOf(join);
     const said = [{ text: "after", at: files[0]!.source.indexOf('say "after"') }];
     for (const mode of HELD_MODES) {
       const route = mode.run(() => compileProjectWithBackend(files, OPTIONS, CORE_BACKEND));
@@ -332,7 +334,7 @@ test("a join of lists with objects whose shared property has two types is an err
           runGlobals(route.plan, { hostValue: fitting }),
         ],
         [
-          { status: "failed", failure: `TSR058@${start}:${start + side.length}`, said: [] },
+          { status: "failed", failure: `TSR058@${start}:${start + join.length}`, said: [] },
           { status: "halted", failure: null, said },
         ],
         `${source} [${mode.name}]`,

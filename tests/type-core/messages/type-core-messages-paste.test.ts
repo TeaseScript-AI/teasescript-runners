@@ -13,6 +13,7 @@ import {
   pasteFailure,
   type Pasted,
 } from "../../helpers/type-core/type-core-paste.js";
+import { childAnswer, childTest, importable } from "../../helpers/child-bound.js";
 import { skipping } from "../../helpers/core-refusals.js";
 
 const test = skipping(baseTest, import.meta.url);
@@ -189,42 +190,22 @@ const REPAIRS: readonly (readonly [string, RegExp, (readonly string[])?])[] = [
   ],
 ];
 
-/**
- * #1241: an `add` a list fix offers on a line of its own, which gives no list: pasted as a line before the
- * join's line, the list itself where the join stood, `⟦…⟧` around the join; the run says the lines given.
- */
-const ADDS: readonly (readonly [string, readonly string[]])[] = [
-  ['let names = ["Ann"]\nsay (⟦names + "Bo"⟧).length\nexit\n', ["2"]],
-  ["let xs = [1]\nlet ys: integer[] = ⟦xs + 2⟧\nsay ys.length\nexit\n", ["2"]],
-];
-
-test("a list fix's add, on a line of its own, compiles and runs where the fix offers it (#1241)", () => {
-  for (const [marked, says] of ADDS) {
-    const source = marked.replace(/[⟦⟧]/g, "");
-    const request = coreRequest([{ path: "main.tease", source }]);
-    assert.ok(request !== null, source);
-    const { diagnostics } = analyseCore(request);
-    const text = messageSource([source], diagnostics);
-    const found = diagnostics
-      .map((diagnostic) =>
-        /add the element to '([^']*)' itself with '([^']*)' on a line of its own/.exec(
-          coreMessage(diagnostic, text),
-        ),
-      )
-      .find((match) => match !== null);
-    assert.ok(found !== undefined && found !== null, `an add: ${source}`);
-    const [, list, statement] = found;
-    const line = marked.split("\n").find((candidate) => candidate.includes("⟦"))!;
-    const fixed = marked.replace(line, `${statement!}\n${line.replace(/⟦[^⟧]*⟧/, list!)}`);
-    const compiled = compileProject([{ path: "main.tease", source: fixed }]);
-    assert.deepEqual(
-      compiled.diagnostics.filter((diagnostic) => diagnostic.severity === "error"),
-      [],
-      fixed,
-    );
-    assert.ok(compiled.plan !== null, fixed);
-    assert.deepEqual(saidTexts(firstStop(compiled.plan).events), says, fixed);
-  }
+test("a list fix's add compiles and runs in the place of the '+=' the fix offers it for (#1241, #8079)", () => {
+  const source = 'let names = ["Ann"]\nnames += "Bo"\nsay names.length\nexit\n';
+  const request = coreRequest([{ path: "main.tease", source }]);
+  assert.ok(request !== null);
+  const { diagnostics } = analyseCore(request);
+  const text = messageSource([source], diagnostics);
+  const [, add] =
+    /add the element to 'names' itself with '([^']*)' on a line of its own/.exec(
+      diagnostics.map((diagnostic) => coreMessage(diagnostic, text)).join("\n"),
+    ) ?? [];
+  assert.ok(add !== undefined);
+  const fixed = source.replace('names += "Bo"', add);
+  const compiled = compileProject([{ path: "main.tease", source: fixed }]);
+  assert.deepEqual(compiled.diagnostics, [], fixed);
+  assert.ok(compiled.plan !== null, fixed);
+  assert.deepEqual(saidTexts(firstStop(compiled.plan).events), ["2"], fixed);
 });
 
 /**
@@ -396,7 +377,7 @@ test("a join's pasted declaration is checked under the core alone at the joins i
     assert.match(pasted(source, line) ?? "", /^TSV044: '\+' would mix objects/, source);
 });
 
-test("what a site takes is read through a long chain of untyped copies or calls, and a wide literal (#1241)", () => {
+test("what a site takes is read through a long chain of untyped copies or calls (#1241)", () => {
   const lines = (count: number, line: (index: number) => string): string =>
     Array.from({ length: count }, (_, index) => line(index)).join("\n");
   const call = (index: number): string => (index === 1023 ? "p" : `f${index + 1}(p)`);
@@ -404,17 +385,32 @@ test("what a site takes is read through a long chain of untyped copies or calls,
     `let t = "x"\nlet v0 = t.size\n${lines(2048, (i) => `let v${i + 1} = v${i}`)}\nsay v2048.trim()\nexit\n`,
     `let t = "x"\n${lines(1024, (i) => `function f${i}(p) {\n  return ${call(i)}\n}`)}\nlet v: string = f0(t.size)\nsay v\nexit\n`,
   ]) {
-    const { diagnostics } = compileProject([{ path: "main.tease", source }]);
-    assert.ok(diagnostics.some(({ message }) => message.endsWith(" Use the length property.")));
+    const request = coreRequest([{ path: "main.tease", source }]);
+    assert.ok(request !== null);
+    const { diagnostics } = analyseCore(request);
+    const text = messageSource([source], diagnostics);
+    assert.ok(
+      diagnostics.some((diagnostic) =>
+        coreMessage(diagnostic, text).endsWith(" Use the length property."),
+      ),
+    );
   }
-  // (a literal wide enough that one native call per element would exhaust the stack, where its presence is
-  // walked)
-  const wide = `let d: duration = [${"1, ".repeat(131071)}2].length\nexit\n`;
-  assert.deepEqual(
-    compileProject([{ path: "main.tease", source: wide }]).diagnostics.map(({ code }) => code),
-    ["TSV041"],
-  );
 });
+
+childTest(
+  "a site's value is read from a literal of 40,000 elements in a small stack, with no native call an element (#1241)",
+  async () => {
+    const script = `
+    import { analyseCore } from ${importable(new URL("../../../src/type-inference/core/answers.js", import.meta.url))};
+    import { coreRequest } from ${importable(new URL("../../helpers/type-core-analysis.js", import.meta.url))};
+    const source = "let d: duration = [" + "1, ".repeat(39_999) + "2].length\\nexit\\n";
+    const { diagnostics } = analyseCore(coreRequest([{ path: "main.tease", source }]));
+    console.log(diagnostics.map(({ code }) => code).join());
+  `;
+    // (a quarter of Node's own stack, so a third of the width exhausts it)
+    assert.equal(await childAnswer(["--stack-size=256"], script), "TSV041");
+  },
+);
 
 test("the code each fix suggests compiles where it stands and runs, saying what it should (#1195)", () => {
   for (const [marked, pick, says] of REPAIRS) {

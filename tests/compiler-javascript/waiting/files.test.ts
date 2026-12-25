@@ -787,7 +787,7 @@ test("a lock's default the type core checks, owed after an open that does not op
     'function f {\n  say "f", instant\n  wait 1 s\n  return h\n}\nlet file = fileFromBase64("aGVsbG8=", default: "none")\nsay decryptFile(file, key: "k", default: (f())), instant\nexit';
   const { plan } = compileProject([{ path: "main.tease", source }], OPTIONS);
   assert.ok(plan !== null);
-  assert.ok(writeJson(plan).includes('"cellCheck"'));
+  assert.ok(writeJson(plan).includes('"fallbackCheck"'));
   assert.equal(
     await wrongRow({
       files: source,

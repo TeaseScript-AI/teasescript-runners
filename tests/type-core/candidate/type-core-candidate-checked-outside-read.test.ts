@@ -176,7 +176,7 @@ const REPLAYED: readonly Judged[] = [
     inputs: [
       { label: "valid", globals: { replacement: "next" }, end: ["after"] },
       { label: "wrong ingress", globals: { replacement: 8 }, end: { failedAt: 2 } },
-      { label: "null ingress", globals: { replacement: null }, end: ["after"] },
+      { label: "null ingress", globals: { replacement: null }, end: { failedAt: 2 } },
     ],
   },
   {
@@ -199,7 +199,7 @@ const REPLAYED: readonly Judged[] = [
     inputs: [
       { label: "truth value", globals: { replacement: false }, end: ["after"] },
       { label: "text", globals: { replacement: "x" }, end: { failedAt: 2 } },
-      { label: "null", globals: { replacement: null }, end: ["after"] },
+      { label: "null", globals: { replacement: null }, end: { failedAt: 2 } },
     ],
   },
   {
@@ -350,12 +350,7 @@ const UNDECIDED_PARENT: readonly Judged[] = [
         globals: { replacement: record(2), flag: true },
         end: { failedAt: [1, 6] },
       },
-      // (the loop's store decides the field, so line 1 checks what comes from outside, as for a variable: V30 §12)
-      {
-        label: "the loop's store",
-        globals: { replacement: record(2), flag: false },
-        end: { failedAt: [1] },
-      },
+      { label: "the loop's store", globals: { replacement: record(2), flag: false }, end: ["4"] },
       { label: "fits", globals: { replacement: record("ok"), flag: true }, end: ["2"] },
     ],
   },
@@ -369,8 +364,7 @@ const UNDECIDED_PARENT: readonly Judged[] = [
       { label: "fits", globals: { replacement: record("ok") }, end: ["ok"] },
       // (the field's kind is known, so its check stands at the store that brings outside data: V30 §12, ADR 0021 1.7)
       { label: "a whole number", globals: { replacement: record(2) }, end: { failedAt: [2] } },
-      // (the field has no written type, so a `null` from outside passes, and the typed read stops it)
-      { label: "null", globals: { replacement: record(null) }, end: { failedAt: [4] } },
+      { label: "null", globals: { replacement: record(null) }, end: { failedAt: [2] } },
     ],
   },
 ];
@@ -453,7 +447,7 @@ const STEP_NAME_ROWS = [...STEP_WORDS, "flag"].flatMap((name) =>
           { label: "valid", globals: { incoming: field(valid) }, end: [String(valid)] },
           // (the field's kind is known, so its check stands at the store that brings outside data: V30 §12, ADR 0021 1.7)
           { label: "wrong kind", globals: { incoming: field(wrong) }, end: { failedAt: [2] } },
-          { label: "null", globals: { incoming: field(null) }, end: { failedAt: [4] } },
+          { label: "null", globals: { incoming: field(null) }, end: { failedAt: [2] } },
         ],
       };
       const parts = [

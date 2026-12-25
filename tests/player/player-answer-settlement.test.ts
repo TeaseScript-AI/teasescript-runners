@@ -96,6 +96,7 @@ let useAnswerSubmission: (host: {
   readonly stoppedSession: () => PlayerSession | null;
   readonly chat: () => number;
   readonly epoch: () => number;
+  readonly held: () => boolean;
   readonly inputEpoch: () => number;
   readonly onEpoch: (work: () => void) => () => void;
   readonly terminal: () => SessionTerminal;
@@ -276,6 +277,7 @@ async function page(context: TestContext, topology: Topology, script: string) {
       stoppedSession: () => (player.stopped.value ? player.session.value : null),
       chat: () => player.chat.value,
       epoch: player.epoch,
+      held: () => false,
       inputEpoch: player.inputEpoch,
       // The real registry, counting each run of the work the controller registers.
       onEpoch: (work) => {

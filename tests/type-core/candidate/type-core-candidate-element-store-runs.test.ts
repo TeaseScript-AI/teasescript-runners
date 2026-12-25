@@ -51,10 +51,6 @@ const CHECKED = (line: number, place: string): Pick<EffectRow, "checks" | "runs"
   ],
 });
 
-/** The checks of what outside stores on `lines` bring where a later store types a part of the variable (V30 §12). */
-const PART_CHECKED = (place: string, ...lines: number[]): readonly string[] =>
-  lines.map((line) => `partChecks@${line} integer ${place}`);
-
 const EFFECT_ROWS: readonly EffectRow[] = [
   {
     name: "a call in the value replaces the root: used where the path leads after the value",
@@ -79,7 +75,6 @@ const EFFECT_ROWS: readonly EffectRow[] = [
   {
     name: "a call in the value changes the final receiver's kind",
     source: `let xs = hostValue\n${RHS("xs = hostOther")}xs[0] = rhs()`,
-    checks: PART_CHECKED("an element of 'xs'", 1, 3),
     runs: [
       [
         { hostValue: L(8), hostOther: 3 },
@@ -94,7 +89,6 @@ const EFFECT_ROWS: readonly EffectRow[] = [
   {
     name: "a call in the value changes a step's receiver's kind",
     source: `let xs = hostValue\n${RHS("xs = hostOther")}xs[0][0] = rhs()`,
-    checks: PART_CHECKED("an element of an element of 'xs'", 1, 3),
     runs: [
       [
         { hostValue: L(L(8)), hostOther: L(3) },
@@ -140,7 +134,6 @@ const EFFECT_ROWS: readonly EffectRow[] = [
   {
     name: "a call in a step's key changes the root's kind",
     source: `let xs = hostValue\n${KEY("xs = hostOther")}xs[key()][0] = 5\nsay xs[0]`,
-    checks: PART_CHECKED("an element of an element of 'xs'", 1, 3),
     runs: [
       [
         { hostValue: L(L(8)), hostOther: 3 },
@@ -183,26 +176,22 @@ const EFFECT_ROWS: readonly EffectRow[] = [
   {
     name: "a set selector's member: the selector gives a copy",
     source: "let xs = hostValue\nxs.first[0][0] = 1\nsay xs.first[0][0]",
-    checks: PART_CHECKED("an element of an element of an element of 'xs'", 1),
     runs: [[{ hostValue: SET(L(L(8))) }, { says: ["8"] }]],
   },
   {
     name: "a dict from a `fromJson` literal",
     source: 'let d = fromJson("{\\"a\\": 1}", default: hostValue)\nd["a"] = 2\nsay d["a"]',
     // (the text parses, so the default is not read)
-    checks: PART_CHECKED("an element of 'd'", 1),
     runs: [[{ hostValue: 2 }, { says: ["2"] }]],
   },
   {
     name: "a call in the value removes a dict's key: a store into a key that is gone adds it",
     source: `let d = fromJson("{\\"a\\": 1}", default: hostValue)\nfunction rhs {\n  d = fromJson("{\\"b\\": 1}", default: hostValue)\n  return 2\n}\nd["a"] = rhs()\nsay d["a"]`,
-    checks: PART_CHECKED("an element of 'd'", 1, 3),
     runs: [[{ hostValue: 2 }, { says: ["2"] }]],
   },
   {
     name: "the same at a step: the step's key is gone",
     source: `let d = fromJson("{\\"a\\": [8]}", default: hostValue)\nfunction rhs {\n  d = fromJson("{\\"b\\": [8]}", default: hostValue)\n  return 2\n}\nd["a"][0] = rhs()`,
-    checks: PART_CHECKED("an element of an element of 'd'", 1, 3),
     runs: [[{ hostValue: 2 }, { fails: "TSR061", at: '«d["a"]»[0] = rhs()' }]],
   },
   {
@@ -216,10 +205,10 @@ const EFFECT_ROWS: readonly EffectRow[] = [
   {
     name: "an effect-free form in the value: a list literal",
     source: "let xs = [[8]]\nxs[0] = [hostValue]\nsay xs[0][0]",
-    checks: ["cellCheck@2 integer an element of an element of 'xs'"],
+    checks: ["typeCheck@2 list<integer> an element of 'xs'"],
     runs: [
       [{ hostValue: 2 }, { says: ["2"] }],
-      [{ hostValue: 2.5 }, { fails: "TSR058", at: "[«hostValue»]" }],
+      [{ hostValue: 2.5 }, { fails: "TSR058", at: "[hostValue]" }],
     ],
   },
   {

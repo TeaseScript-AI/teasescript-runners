@@ -22,7 +22,12 @@
 import { execFileSync } from "node:child_process";
 import { lstatSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { entryHeadings, isRecordPage, RECORD } from "../../accepted-record/entries.mjs";
+import {
+  doubledEntries,
+  entryHeadings,
+  isRecordPage,
+  RECORD,
+} from "../../accepted-record/entries.mjs";
 import { headingAnchors, markdownProcessor } from "../../repository-checks/markdown.mjs";
 import { ts } from "ts-morph";
 import { checkedFiles, commentGroups, fileComments, scriptsOf } from "./comments.mjs";
@@ -564,36 +569,14 @@ function textCitationFindings(fileName, text) {
 }
 
 /**
- * Each second entry heading of one number, or entry with a part's line twice, on the record pages Git lists; then each
+ * What stands twice on the record pages Git lists (`doubledEntries`); then each
  * citation of the old design record, revision number with no entry (`unresolvedRevisionsIn`) and section number outside
  * a section list (`unnamedSectionsIn`) in `files` (default `listedFiles(root)`), as diagnostics. A file with a NUL byte
  * is binary: the revision rule reads it too, the other two do not.
  */
 export function listedTextFindings(root, files = listedFiles(root)) {
   const read = (file) => readFileSync(resolve(root, file), "utf8");
-  const findings = [];
-  const first = new Map();
-  for (const file of files.filter(isRecordPage))
-    for (const { number, line, parts } of entryHeadings(read(file))) {
-      for (const [part, [, second]] of Object.entries(parts))
-        if (second !== undefined)
-          findings.push({
-            fileName: file,
-            line: second,
-            column: 1,
-            message: `r4-${number} holds a second line that begins ${part}, as a union merge of two entries of one number makes: give one entry the number node tools/accepted-record/entry-numbers.mjs prints`,
-          });
-      const earlier = first.get(number);
-      if (earlier === undefined) first.set(number, `${file}:${line}`);
-      else
-        findings.push({
-          fileName: file,
-          line,
-          column: 1,
-          message: `r4-${number} heads a second entry of the accepted record (the first at ${earlier}), so a revision number would name two: give this entry the number node tools/accepted-record/entry-numbers.mjs prints`,
-        });
-    }
-  const entries = new Set(first.keys());
+  const { findings, numbers: entries } = doubledEntries(files.filter(isRecordPage), read);
   for (const file of files) {
     const text = read(file);
     for (const { line, number } of unresolvedRevisionsIn(file, text, entries))

@@ -1,19 +1,18 @@
 // docs/specifications/type-inference-accepted-record/contract.md#r4-484 (#3790, after #4646's r4-469): on the candidate
 // route a fallback after a left or a `get` receiver with a written type is judged against it, by type, whatever it
-// holds; any other against what it is known to hold. Four held modes: V30's answer.
+// holds; any other keeps its family. Four held modes: V30's answer, or `main`'s where V30 does not decide.
 
 import assert from "node:assert/strict";
 import test from "node:test";
 
 import type { InstructionPlan } from "../../../src/plan/model.js";
 import type { SerializableRuntimeValue } from "../../../src/values/value-shapes.js";
-import { spanIn } from "../../helpers/type-core-answer-pairs.js";
 import { HELD_MODES } from "../../helpers/type-core-held-host.js";
 import { publishedRoute } from "../../helpers/type-core-oracles.js";
 import { firstStop } from "../../helpers/type-core/emitted-build.js";
-import { summary } from "../../helpers/type-core/type-core-discharge-runtime-setup.js";
+import { at, summary } from "../../helpers/type-core/type-core-discharge-runtime-setup.js";
 
-/** A play: the host globals, what it says, and where it fails (`[code, the text it stands at]`, `spanIn`) or `null`. */
+/** A play: the host globals, what it says, and where it fails (`[code, the text it stands at]`) or `null`. */
 interface Play {
   readonly globals: Readonly<Record<string, SerializableRuntimeValue>>;
   readonly said: readonly string[];
@@ -23,10 +22,14 @@ interface Play {
 interface Row {
   readonly name: string;
   readonly source: string;
-  /** TSV041's line where V30 gives the error; else the plays of the plan it gives. */
-  readonly answer: { readonly error: number } | { readonly plays: readonly Play[] };
+  /** TSV041's line where V30 gives the error; the route's named refusal; else the plays of the plan it gives. */
+  readonly answer:
+    { readonly error: number } | { readonly refused: string } | { readonly plays: readonly Play[] };
 }
 
+/** The route's refusal of a fallback only its receiving union could admit, under a guard on the left (#4667). */
+const UNDECIDED =
+  "a fallback only its receiving union could admit, after a guarded left, whose proof is not complete enough to decide that union";
 const says = (...said: string[]): { readonly plays: readonly Play[] } => ({
   plays: [{ globals: {}, said, fails: null }],
 });
@@ -112,28 +115,28 @@ const ROWS: readonly Row[] = [
     answer: { error: 4 },
   },
   {
-    // (V30 §13 takes it: each way in leaves `n` whole, and `r` holds both kinds)
+    // (V30 takes it; no proof holds under the `or`, #4667, so the route refuses it by name)
     name: "a proof both arms of an `or` give",
     source:
       'let f: boolean = gate\nlet n: number = 1\nif (n is integer and f) or n is integer {\n  let r: integer | boolean = n otherwise true\n  say "${r}"\n}',
-    answer: says("1"),
+    answer: { refused: UNDECIDED },
   },
-  // an identity call gives what it is given (V30 §17), so the fallback after it is held to that type too; plain
-  // parentheses are no call
+  // an identity call reads as its argument (r4-452): the value it gives is inferred, `main`'s answer, and a written
+  // read beside it keeps its type; plain parentheses are no call
   {
     name: "an identity call as the left, another call widening its parameter",
     source: `${copy}let n: integer? = null\nlet sample = copy(2.5)\nsay "\${sample}"\nlet r = copy(n) otherwise 1.5\nsay "\${r}"`,
-    answer: { error: 5 },
+    answer: says("2.5", "1.5"),
   },
   {
     name: "an identity call as a get's receiver",
     source: `${copy}let a: integer[] = [1]\nlet sample = copy([2.5])\nlet r = copy(a).get(4, default: 1.5)\nsay "\${r}"`,
-    answer: { error: 4 },
+    answer: says("1.5"),
   },
   {
     name: "an identity call around a load",
     source: `${copy}let seed: integer? = load("slot", default: null)\nlet sample = copy(2.5)\nlet r = copy(load("slot", default: null)) otherwise 1.5\nsay "\${r}"`,
-    answer: { error: 4 },
+    answer: says("1.5"),
   },
   {
     name: "an identity call as the initializer",
@@ -148,7 +151,7 @@ const ROWS: readonly Row[] = [
   {
     name: "an identity call as a load's default",
     source: `${copy}let seed: integer? = load("slot", default: null)\nlet r = load("slot", default: copy(null)) otherwise 1.5\nsay "\${r}"`,
-    answer: { error: 3 },
+    answer: says("1.5"),
   },
   {
     // (each default is judged on its own, #5412)
@@ -164,14 +167,14 @@ const ROWS: readonly Row[] = [
   {
     name: "an identity call as a load's key",
     source: `${copy}let seed: integer? = load("slot", default: null)\nlet r = load(copy("slot"), default: null) otherwise true\nsay "\${r}"`,
-    answer: { error: 3 },
+    answer: { plays: [{ globals: {}, said: [], fails: ["TSR058", "true"] }] },
   },
   {
     name: "an identity call around a host fallback",
     source: `${copy}let n: integer? = null\nlet r = n otherwise copy(replacement)\nsay "\${r}"`,
     answer: {
       plays: [
-        { globals: { replacement: "four" }, said: [], fails: ["TSR058", "copy(«replacement»)"] },
+        { globals: { replacement: "four" }, said: [], fails: ["TSR058", "copy(replacement)"] },
       ],
     },
   },
@@ -328,11 +331,7 @@ const ROWS: readonly Row[] = [
     answer: {
       plays: [
         { globals: { replacement: null }, said: ["null"], fails: null },
-        {
-          globals: { replacement: 2.5 },
-          said: [],
-          fails: ["TSR058", "xs otherwise [replacement]"],
-        },
+        { globals: { replacement: 2.5 }, said: [], fails: ["TSR058", "[replacement]"] },
       ],
     },
   },
@@ -343,11 +342,7 @@ const ROWS: readonly Row[] = [
     answer: {
       plays: [
         { globals: { replacement: dict(true) }, said: ["true"], fails: null },
-        {
-          globals: { replacement: dict(2.5) },
-          said: [],
-          fails: ["TSR058", "xs.get(9, default: replacement)"],
-        },
+        { globals: { replacement: dict(2.5) }, said: [], fails: ["TSR058", "replacement"] },
       ],
     },
   },
@@ -361,47 +356,38 @@ const ROWS: readonly Row[] = [
         {
           globals: { replacement: { kind: "set", items: [3] } },
           said: [],
-          fails: ["TSR058", "[«replacement», [1]]"],
+          fails: ["TSR058", "[replacement, [1]]"],
         },
       ],
     },
   },
-  // a guard on the left or a get's receiver, decided or not: the value has the kinds the test leaves it, and a fallback
-  // only the receiving union holds stands beside them (V30 §18, a mix lands directly in a place whose union holds both)
+  // a guard on the left or a get's receiver, decided or not: a fallback only a receiving union could admit, at any
+  // depth, is refused by name (#4667, ruling 67540's final cut); one of the source's type, and a plain target, stay
   {
     name: "a written optional number a test proves whole, into a union without fractions",
     source:
       'let n: number? = left\nif n is integer {\n  let r: integer | boolean = n otherwise true\n  say "${r}"\n}',
-    answer: { plays: [{ globals: { left: 4 }, said: ["4"], fails: null }] },
+    // (V30 takes it)
+    answer: { refused: UNDECIDED },
   },
   {
     name: "a written optional number a test proves not whole, into a union without fractions",
     source:
       'let n: number? = left\nif n is not integer {\n  let r: integer | boolean = n otherwise true\n  say "${r}"\n}',
-    // (`r` holds no fraction)
-    answer: { error: 3 },
+    // (V30 gives TSV041 at `true`)
+    answer: { refused: UNDECIDED },
   },
   {
     name: "a written optional number under a decided test beside an `or`, a fallback outside its type, into a union",
     source:
       'let n: number? = left\nif (n == null or n is integer) and n is not string {\n  let r: integer | boolean = n otherwise true\n  say "${r}"\n}',
-    answer: {
-      plays: [
-        { globals: { left: 4 }, said: ["4"], fails: null },
-        { globals: { left: null }, said: ["true"], fails: null },
-      ],
-    },
+    answer: { refused: UNDECIDED },
   },
   {
     name: "a written optional number under an `or` test, a fallback outside its type, into a union",
     source:
       'let n: number? = left\nif n is integer or n == null {\n  let r: integer | boolean = n otherwise true\n  say "${r}"\n}',
-    answer: {
-      plays: [
-        { globals: { left: 4 }, said: ["4"], fails: null },
-        { globals: { left: null }, said: ["true"], fails: null },
-      ],
-    },
+    answer: { refused: UNDECIDED },
   },
   {
     name: "a written optional number under an `or` test, a fallback of its type, into a union",
@@ -413,27 +399,13 @@ const ROWS: readonly Row[] = [
     name: "a written dict of numbers under a test of its kind, an entry only the receiving union holds",
     source:
       'let xs: number dict? = left\nif xs is integer dict? {\n  let r: (integer | boolean) dict = xs otherwise dict{ a: true }\n  say "${r["a"]}"\n}',
-    answer: {
-      plays: [
-        { globals: { left: dict(4) }, said: ["4"], fails: null },
-        { globals: { left: null }, said: ["true"], fails: null },
-      ],
-    },
+    answer: { refused: UNDECIDED },
   },
   {
     name: "a written dict of numbers under a test of its kind, a host dict",
     source:
       'let xs: number dict? = left\nif xs is integer dict? {\n  let r: (integer | boolean) dict = xs otherwise replacement\n  say "${r["a"]}"\n}',
-    answer: {
-      plays: [
-        { globals: { replacement: dict(true) }, said: ["true"], fails: null },
-        {
-          globals: { replacement: dict("x") },
-          said: [],
-          fails: ["TSR058", "xs otherwise «replacement»"],
-        },
-      ],
-    },
+    answer: { refused: UNDECIDED },
   },
   {
     name: "a written optional number under a test of `null`, a `null` fallback into an optional union",
@@ -445,13 +417,13 @@ const ROWS: readonly Row[] = [
     name: "a written dict of numbers under a test of `null`, a `null` entry only the receiving union holds",
     source:
       'let xs: number dict? = left\nif xs == null {\n  let r: (number | null) dict = xs otherwise dict{ a: null }\n  say "${r["a"]}"\n}',
-    answer: says("null"),
+    answer: { refused: UNDECIDED },
   },
   {
     name: "a written list under a test of its kind, a get default only the receiving union holds",
     source:
       'let ys: number[] = []\nif ys is integer[] {\n  let r: integer | boolean = ys.get(9, default: true)\n  say "${r}"\n}',
-    answer: says("true"),
+    answer: { refused: UNDECIDED },
   },
   {
     name: "a written optional whole number under a test of `null`, a fraction into a plain `number` (decision 66215)",
@@ -579,20 +551,14 @@ const ROWS: readonly Row[] = [
       ],
     },
   },
-  // the same level into a type whose kinds below it add to the source's
+  // the same level into a type whose kinds below it add to the source's: refused by name (#4667)
   {
     name: "a written list of optional dicts, the same fallback into a list of optional number dicts",
     source:
       "let xs: integer dict?[]? = left\nlet r: number dict?[] = xs otherwise [null, dict{a: replacement}]",
     answer: {
-      plays: [
-        { globals: { replacement: 2.5 }, said: [], fails: null },
-        {
-          globals: { replacement: "x" },
-          said: [],
-          fails: ["TSR058", "xs otherwise [null, dict{a: replacement}]"],
-        },
-      ],
+      refused:
+        "a literal collection holding an opaque element only its receiving union's kinds below it could admit",
     },
   },
   // an unrestricted `list` is no union and adds nothing: the written source alone decides (ADR 0021 rule 7.3)
@@ -611,7 +577,7 @@ const ROWS: readonly Row[] = [
       ],
     },
   },
-  // a fallback has the type of its left, written or not (V30 §18)
+  // an unwritten whole number's fallback may be a fraction (ADR 0021 rules 1.2, 7); `r` holds an integer
   {
     name: "an unwritten list's optional whole number, a host fallback",
     source: 'let xs = [7, null]\nlet r = xs[1] otherwise replacement\nsay "${r}"',
@@ -620,7 +586,7 @@ const ROWS: readonly Row[] = [
         {
           globals: { replacement: 2.5 },
           said: [],
-          fails: ["TSR058", "xs[1] otherwise «replacement»"],
+          fails: ["TSR058", "xs[1] otherwise replacement"],
         },
         { globals: { replacement: "four" }, said: [], fails: ["TSR058", "replacement"] },
       ],
@@ -637,7 +603,7 @@ const ROWS: readonly Row[] = [
         {
           globals: { replacement: { kind: "set", items: [2] } },
           said: [],
-          fails: ["TSR058", `"b": «replacement»`],
+          fails: ["TSR058", `dict{"a": [1], "b": replacement}`],
         },
       ],
     },
@@ -679,7 +645,7 @@ const ROWS: readonly Row[] = [
         {
           globals: { replacement: list(2) },
           said: [],
-          fails: ["TSR058", `[«replacement», dict{"a": 1}]`],
+          fails: ["TSR058", `[replacement, dict{"a": 1}]`],
         },
       ],
     },
@@ -691,6 +657,10 @@ const DEFAULTS: Readonly<Record<string, SerializableRuntimeValue>> = { gate: tru
 
 /** What one row's route gives in one mode that its answer does not: each a line. */
 function departures(row: Row, source: string, route: ReturnType<typeof publishedRoute>): string[] {
+  if ("refused" in row.answer)
+    return route.plan === "outside" && route.outside === row.answer.refused
+      ? []
+      : [`not refused by name: ${route.plan === "outside" ? route.outside : "answered"}`];
   if (route.plan === "outside") return [`refused: ${route.outside}`];
   const errors = route.diagnostics
     .filter((d) => d.severity === "error")
@@ -707,8 +677,7 @@ function departures(row: Row, source: string, route: ReturnType<typeof published
     const globals = { ...DEFAULTS, ...play.globals };
     const result = firstStop(plan, { globals });
     const ran = summary(result.events, result.status);
-    const stop = play.fails === null ? null : spanIn(source, play.fails[1]);
-    const failure = stop === null ? null : `${play.fails![0]}@${stop.start}:${stop.end}`;
+    const failure = play.fails === null ? null : `${play.fails[0]}@${at(source, play.fails[1])}`;
     return JSON.stringify(ran.said) === JSON.stringify(play.said) && ran.failure === failure
       ? []
       : [
@@ -717,7 +686,7 @@ function departures(row: Row, source: string, route: ReturnType<typeof published
   });
 }
 
-test("a written left's or receiver's type is its fallback's requirement, any other's what it is known to hold, in the four held modes (#3790)", () => {
+test("a written left's or receiver's type is its fallback's requirement, any other keeping its family, in the four held modes (#3790)", () => {
   const found: string[] = [];
   for (const row of ROWS) {
     const source = `${row.source}\nexit\n`;

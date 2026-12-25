@@ -415,7 +415,8 @@ export class OwnedInput implements AnalysisInput {
   readonly hasOf: AnalysisInput["hasOf"];
   readonly opOf: AnalysisInput["opOf"];
   readonly speakerPlaces: AnalysisInput["speakerPlaces"];
-  readonly fieldStores: AnalysisInput["fieldStores"];
+  readonly reachedFields: AnalysisInput["reachedFields"];
+  readonly speakerValues: boolean;
   readonly addStores: readonly Extract<Constraint, { readonly kind: "store" }>[];
   readonly cellOwner: AnalysisInput["cellOwner"];
   readonly callSites: AnalysisInput["callSites"];
@@ -448,7 +449,8 @@ export class OwnedInput implements AnalysisInput {
     this.hasOf = root.hasOf;
     this.opOf = root.opOf;
     this.speakerPlaces = root.speakerPlaces;
-    this.fieldStores = root.fieldStores;
+    this.reachedFields = root.reachedFields;
+    this.speakerValues = root.speakerValues;
     this.addStores = root.addStores;
     this.cellOwner = root.cellOwner;
     this.callSites = root.callSites;

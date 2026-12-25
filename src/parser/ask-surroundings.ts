@@ -26,7 +26,25 @@ export function ownsNamesAfter(parser: Parser, command: number): boolean {
 
 /** Whether a `default:` after the ask may be the start value of a `global`: after a `=` that no `let` before it has. */
 export function mayGiveGlobalStart(parser: Parser, command: number): boolean {
-  return tokenBefore(parser, command)?.kind === TokenKind.Equal && !isLetValue(parser, command);
+  return (
+    tokenBefore(parser, command)?.kind === TokenKind.Equal &&
+    declarationOf(parser, command) !== "let"
+  );
+}
+
+/**
+ * Whether a `load`, a `global` or a part that `mayNameEnclosingPart` names stands right around the ask, and so may take a
+ * `default:`. The neighbouring tokens do not prove it, so what the ask says there begins with "if".
+ */
+export function mayTakeDefault(parser: Parser, command: number): boolean {
+  const isLoad = (index: number): boolean => parser.tokens[index]?.lexeme === "load";
+  return (
+    mayNameEnclosingPart(parser, command) ||
+    isLoad(command - 1) ||
+    isLoad(enclosingOpener(parser, command) - 1) ||
+    (tokenBefore(parser, command)?.kind === TokenKind.Equal &&
+      declarationOf(parser, command) === "global")
+  );
 }
 
 /**
@@ -54,14 +72,15 @@ function indexBefore(parser: Parser, command: number): number {
   return parser.tokens[index]?.kind === TokenKind.Equal ? index : command - 1;
 }
 
-/** Whether the declaration whose value the ask is starts with `let`: the nearest `let` or `global` on its line. */
-function isLetValue(parser: Parser, command: number): boolean {
+/** What starts the declaration whose value the ask is: the nearest `let` or `global` on its line, `null` without one. */
+function declarationOf(parser: Parser, command: number): "let" | "global" | null {
   for (let index = indexBefore(parser, command); index >= 0; index -= 1) {
     const token = parser.tokens[index]!;
-    if (token.kind === TokenKind.KeywordLet) return true;
-    if (token.kind === TokenKind.Newline || token.lexeme === "global") return false;
+    if (token.kind === TokenKind.KeywordLet) return "let";
+    if (token.lexeme === "global") return "global";
+    if (token.kind === TokenKind.Newline) return null;
   }
-  return false;
+  return null;
 }
 
 /** A name that a `(` calls or that is a command, and no word of a statement, such as the `switch` of `switch (...)`. */

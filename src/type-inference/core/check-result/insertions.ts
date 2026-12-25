@@ -12,7 +12,6 @@ import { keptSlice, keptSteps, keptText } from "../budget.js";
 import { levelWalk, SLICE_DEPTH, SliceDepth } from "../contract-descriptors.js";
 import { termAt, writtenOf } from "../contract/terms.js";
 import { REASON, type Item, type ItemTag } from "../items.js";
-import { momentsOf } from "../moments/moments.js";
 import { propertyName, propertyStep, siteKey } from "../program.js";
 import type { CoreDiagnostic } from "../result.js";
 import type { Outside } from "../slice-syntax.js";
@@ -200,7 +199,6 @@ export function* temporaryAddRefusals(
   const sites = diagnosticSites(answers);
   for (const call of index.temporaryAdds)
     if (
-      !momentsOf(answers.program(), answers.definitions()).calls.fields.addToField(call) &&
       !lost.has(siteKey(index.site(call.callee.object))) &&
       !sites.at(index.site(call)).some(methodError)
     )
@@ -824,9 +822,9 @@ type Reading = "strict" | "called" | "live";
 
 /**
  * `elementSettled`'s answer in words, from the path `from` (the element, or a part's destination): settled, or the first
- * reason a level is not, for the count (`because`); `called` reads the answer over all calls (r4-495): an item come
- * through a call or a parameter without a written type counts as the kind it holds where each level holds one kind; the
- * body is walked once, so a parameter's own value holds a kind only where the analysis has one for it there.
+ * reason a level is not, for the count (`because`); `called` reads the answer over all calls (r4-495, r4-547): an item
+ * come through a call or a parameter without a written type counts as the kind it holds where each level holds one kind,
+ * and the mark of several calls (`settles`) as none.
  */
 function elementClass(
   answers: Answers,
@@ -885,9 +883,9 @@ function elementClass(
 }
 
 /**
- * An item the element decision admits, of three forms: `empty`; a kind; an unknown of outside data alone (`REASON`),
- * whose check the add publishes at the call. None marked as a type test of outside data proved it (#3844); without
- * `called`, none marked as come through a call or a parameter without a written type (#2686).
+ * An item the element decision admits: `empty`; a kind; outside data alone, checked at the add; with `called`, also the
+ * several-calls mark alone (`singleSite`): with outside data merged into it, one call may take any kind (V30 §12). None a
+ * type test of outside data proved (#3844); without `called`, none come through a call or an untyped parameter (#2686).
  */
 function settles(item: Item, called = false): boolean {
   if (
@@ -896,7 +894,11 @@ function settles(item: Item, called = false): boolean {
     (item.untypedParameter === true && !called)
   )
     return false;
-  return item.tag !== "unknown" || item.reasons === REASON.external;
+  return (
+    item.tag !== "unknown" ||
+    item.reasons === REASON.external ||
+    (called && item.reasons === REASON.deferred)
+  );
 }
 
 /**

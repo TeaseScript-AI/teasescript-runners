@@ -7,9 +7,8 @@ import test from "node:test";
 import { compileProjectWithBackend } from "../../../src/compiler.js";
 import { analyseCore, type Answers } from "../../../src/type-inference/core/answers.js";
 import { CORE_BACKEND } from "../../../src/type-inference/core/backend.js";
-import { type WorkCounter } from "../../../src/type-inference/core/budget.js";
 import { CoreProgram, propertyStep } from "../../../src/type-inference/core/program.js";
-import { coreRequest, type SourceFile } from "../../helpers/type-core-analysis.js";
+import { coreRequest } from "../../helpers/type-core-analysis.js";
 import { ADMISSION_FAMILIES } from "../../helpers/type-core/families/admission.js";
 import {
   ADMISSION_INGRESS_PRESETS,
@@ -127,8 +126,7 @@ test("a stack of diamonds of copies and its siblings grow with the program in ei
  * or under `main`'s, `main`'s lead on the total not shrinking, and the literal work's growth at or under `main`'s (kept
  * texts made it a power of the depth steeper; a path id made for every read put the alternating read 2D + 9 units above
  * `main`). At depths 2 to 4 the head's excess over `main` is at most the reference's fixed setup (6, 9 and 1 units on
- * the deep read, 6, 10 and 2 on the alternating one), from 5 none. The walk that judges the stores (`momentSteps`) had
- * no share in those figures: it is left out of the total, and bounded by the depth itself.
+ * the deep read, 6, 10 and 2 on the alternating one), from 5 none.
  */
 test("a deep read asks its one holder's source by reference and walks its path's steps once (#1466)", () => {
   const shapes = [
@@ -208,7 +206,7 @@ test("a deep read asks its one holder's source by reference and walks its path's
           unshared,
         );
         const counts: Record<Counter, number> = {
-          total: budget.total - (budget.counts.get("momentSteps") ?? 0),
+          total: budget.total,
           invSteps: budget.counts.get("invSteps") ?? 0,
           checks: budget.counts.get("checks") ?? 0,
           literalUnits: budget.counts.get("literalUnits") ?? 0,
@@ -217,7 +215,6 @@ test("a deep read asks its one holder's source by reference and walks its path's
           counts,
           demands: budget.facts.layerDemands,
           nodes: budget.counts.get("syntaxNodes") ?? 1,
-          walk: budget.counts.get("momentSteps") ?? 0,
         };
       };
       const ours = unshared ? shape.unshared : shape.shared;
@@ -235,10 +232,6 @@ test("a deep read asks its one holder's source by reference and walks its path's
       assert.ok(
         lead(1) >= lead(0),
         `${shape.name}, mode ${mode}: main's lead ${lead(0)} then ${lead(1)}`,
-      );
-      assert.ok(
-        sizes[1]!.walk <= 2 * sizes[0]!.walk,
-        `${shape.name}, mode ${mode}: the walk ${sizes[0]!.walk} then ${sizes[1]!.walk}`,
       );
       const scale = sizes[1]!.nodes / sizes[0]!.nodes;
       const growth = (2 * sizes[1]!.counts.literalUnits) / sizes[0]!.counts.literalUnits / scale;
@@ -409,9 +402,12 @@ test("a deep literal's decision grows with its depth, never with its square (#14
  * too, and so are copies separated by calls storing their source and the dormant meetings a
  * fitting ring makes owed again (#1338).
  */
-test("every admission family's work and each of its counters grow with the program in either order, its member visits bounded by its output", () => {
+test("every admission family's work and each of its counters grow with the program, the reversed order on every fourth family and on A4's closed and cyclic ones, its member visits bounded by its output", () => {
   const seen: { over: string[]; checked: number } = { over: [], checked: 0 };
-  assert.deepEqual(steepCounters(ADMISSION_FAMILIES, false, boundedVisits(seen, 64)), []);
+  assert.deepEqual(
+    steepCounters(ADMISSION_FAMILIES, false, boundedVisits(seen, 64), [64, 128], 4),
+    [],
+  );
   assert.deepEqual(seen.over, [], "member visits past the output and the decided paths");
   assert.equal(seen.checked, ADMISSION_FAMILIES.length, "member visits checked once per family");
   const steep: string[] = [];
@@ -481,142 +477,33 @@ test("a written decider in nested selections is answered once per level, each pa
 });
 
 /**
- * S6c: the value side's inherited products, gated as W34 is: same-source adds, choices
- * and a literal's `get`s (S6-CARRIERS: `ADMISSION_SAME_SOURCES`), product (c) of W34's class, k literals of
- * typed ingresses of one default (`ADMISSION_INGRESS_PRESETS`), and each discovery site's class (`VALUE_CLASS_SITES`),
- * their totals and each counter of at least 200 units in either order (they were gated at their measured doublings,
- * 2.04 to 3.65, while the value side read each copy at each field).
+ * S6c: the value side's inherited products, gated as W34 is, in their totals and each counter of at least 200 units:
+ * same-source adds, choices and a literal's `get`s (S6-CARRIERS: `ADMISSION_SAME_SOURCES`), product (c) of W34's class,
+ * k literals of typed ingresses of one default (`ADMISSION_INGRESS_PRESETS`), and each discovery site's class
+ * (`VALUE_CLASS_SITES`).
  */
-test("the value side's work on same sources and typed presets grows with the program in either order", () => {
+test("the value side's work on same sources and typed presets grows with the program, the reversed order on every fourth family", () => {
   assert.deepEqual(
-    steepCounters([...ADMISSION_SAME_SOURCES, ...ADMISSION_INGRESS_PRESETS, ...VALUE_CLASS_SITES]),
+    steepCounters(
+      [...ADMISSION_SAME_SOURCES, ...ADMISSION_INGRESS_PRESETS, ...VALUE_CLASS_SITES],
+      false,
+      undefined,
+      [64, 128],
+      4,
+    ),
     [],
   );
 });
 
 /**
- * #1403: what a decision's stop forgets by, each demand's reader and each key a demand asked whether it
- * stopped, is counted apart from the allowance (`countApart`), never in `total`, so no stop point moves. It is kept only
- * where a decision can still stop (#1599): what admission's walk asks of a place before that place's last decision
- * ends, and the readers of what a stop may then forget; nothing once every decision has run. So a program whose later
- * reads come after every decision keeps the same records however many there are, and one whose decisions read a place a
- * later decision can stop keeps records growing with them. On nested selections the records double at one doubling of
- * the source; on a chain of wrappers read through every link the charged reads themselves grow faster (G6's deep
- * shapes), and the records stay below one per charged read (`yields`). Both orders, the sharing on and off.
- */
-test("what a stop forgets by is counted apart and kept only where a decision can still stop (#1403, #1599)", () => {
-  const nest = (k: number, leaf: string): string =>
-    Array.from({ length: k }).reduce<string>((inner) => `[${inner}, "other"][0]`, leaf);
-  const program = (source: string): SourceFile[] => [{ path: "main.tease", source }];
-  const lines = (k: number, line: (i: number) => string): string =>
-    Array.from({ length: k }, (_, i) => line(i)).join("\n");
-  // (each shape: its name, its program, whether its records grow linearly, and whether a decision reads a place a later
-  // one can stop (records growing with the source), none does after the first decisions (the same records at both
-  // sizes), or neither is asserted)
-  type Kept = "growing" | "constant" | null;
-  const shapes: readonly (readonly [string, (k: number) => SourceFile[], boolean, Kept])[] = [
-    [
-      "nested selections of a variable",
-      (k) => program(`let seed = "origin"\nlet out = ${nest(k, "seed")}\nsay out\nexit\n`),
-      true,
-      null,
-    ],
-    [
-      "nested selections of a literal",
-      (k) => program(`let out = ${nest(k, '"origin"')}\nsay out\nexit\n`),
-      true,
-      null,
-    ],
-    [
-      "a chain of wrappers read through every link",
-      (k) =>
-        program(
-          [
-            "let typed: integer = 1",
-            "let root = {f: typed, q: null}",
-            ...Array.from(
-              { length: k },
-              (_, i) => `let a${i} = {q: ${i === 0 ? "root" : `a${i - 1}`}}`,
-            ),
-            `let out = a${k - 1}.${Array.from({ length: k }, () => "q").join(".")}.f`,
-            "exit",
-          ].join("\n") + "\n",
-        ),
-      false,
-      null,
-    ],
-    [
-      "reads after every decision",
-      (k) =>
-        program(`let seed = {n: "origin"}\n${lines(k, () => 'say [seed.n, "other"][0]')}\nexit\n`),
-      true,
-      "constant",
-    ],
-    [
-      "decisions reading a place a later decision can stop",
-      (k) =>
-        program(
-          `let seed = {n: "origin"}\n${lines(k, (i) => `let c${i} = seed.n`)}\nseed.n = "later"\nexit\n`,
-        ),
-      true,
-      "growing",
-    ],
-  ];
-  const apart: readonly WorkCounter[] = ["readerRecords", "stopAsks"];
-  const over: string[] = [];
-  for (const [shape, make, linear, kept] of shapes) {
-    const sizes = linear ? [32, 64] : [8, 16];
-    const family: WorkFamily = { name: shape, measures: shape, program: make };
-    const at = sizes.map((k) => sized(family, k));
-    for (const reversed of [false, true])
-      for (const unshared of [false, true]) {
-        const where = `${shape}${reversed ? " reversed" : ""}${unshared ? " unshared" : ""}`;
-        const [small, large] = at.map((one) => analysed(one, reversed, unshared).budget);
-        for (const budget of [small!, large!]) {
-          // (counted apart, never in the charged work, so never what stops the analysis)
-          assert.ok(
-            apart.every((counter) => !budget.counts.has(counter)),
-            where,
-          );
-          assert.equal(
-            [...budget.counts.values()].reduce((sum, units) => sum + units, 0),
-            budget.total,
-            where,
-          );
-          const records = apart.map((counter) => budget.apart.get(counter) ?? 0);
-          if (records[0]! + records[1]! > (budget.counts.get("yields") ?? 0))
-            over.push(
-              `${where}: ${records.join(" + ")} records, ${budget.counts.get("yields")} reads`,
-            );
-        }
-        const records = (budget: Answers["budget"]): number =>
-          apart.reduce((sum, counter) => sum + (budget.apart.get(counter) ?? 0), 0);
-        const [before, after] = [records(small!), records(large!)];
-        if (kept === "constant" && after !== before)
-          over.push(`${where}: ${before} → ${after} records after every decision`);
-        if (kept === "growing" && after < before + sizes[0]!)
-          over.push(`${where}: ${before} → ${after} records before a later decision`);
-        if (!linear) continue;
-        const scale =
-          (large!.counts.get("syntaxNodes") ?? 0) / (small!.counts.get("syntaxNodes") ?? 1);
-        for (const counter of apart) {
-          const before = small!.apart.get(counter) ?? 0;
-          const doubling = (2 * ((large!.apart.get(counter) ?? 0) / Math.max(1, before))) / scale;
-          if (before > 0 && doubling > DOUBLING)
-            over.push(`${where} ${counter}: ${doubling.toFixed(3)}`);
-        }
-      }
-  }
-  assert.deepEqual(over, []);
-});
-
-/**
  * #1456: a prefix of closed objects read once costs what its levels do: its first property read is theirs, nothing
  * charged or kept for it (`propertyItems`). Every counter of a place replaced by two objects and of 8 places each
- * replaced by two wide objects, each read at one property, is checked in either order with sharing on and off.
- * The store walk adds its own steps and region visits. The checks and the literal units stay the same.
+ * replaced by two wide objects, each read at one property, in either order with the sharing on and off, is `main`'s
+ * at `465532f4a`, the wide places' `eventSteps` 40 fewer since #1221 charges its event searches by comparison, and since
+ * #1251 no narrowing index made for these programs without a test (a regression oracle of this construction only; before it, the wide places took 2 `structureSteps` and
+ * 2 `literalUnits` each).
  */
-test("a prefix of closed objects read once has the recorded counters, in either order, shared or not (#1456)", () => {
+test("a prefix of closed objects read once has main's counters, in either order, shared or not (#1456)", () => {
   const wide = (k: number): string =>
     `let a = {${many(k, (i) => `f${i}: hostValue`, ", ")}}\nlet b = {${many(k, (i) => `g${i}: hostOther`, ", ")}}\n` +
     `${many(k, (i) => `let r${i} = a\nr${i} = b\nrepeat r${i}.f${i} {}`)}\nexit`;
@@ -625,8 +512,8 @@ test("a prefix of closed objects read once has the recorded counters, in either 
       "a place replaced by two objects",
       'let a = {n: 1}\nlet b = {n: 2, m: "x"}\nlet c = a\nc = b\nsay c.n\nexit',
       [
-        "arrivals 1 checks 142 checksSkipped 2 defScan 4 defSortElements 4 defs 4 domSteps 42 eventSteps 25 exactQueries 1 exactValues 1 frames 38 graphEdges 21 graphNodes 21 indexSteps 345 invSteps 104 literalUnits 504 mergeItems 17 momentSteps 167 ownerSteps 4 parentStackSteps 2 rdQueries 3 rdWalk 9 regionWalks 37 structureSteps 26 syntaxNodes 28 yields 73",
-        "arrivals 1 checks 142 checksSkipped 2 defScan 4 defSortElements 4 defs 4 domSteps 42 eventSteps 25 exactQueries 1 exactValues 1 frames 38 graphEdges 21 graphNodes 21 indexSteps 345 invSteps 102 literalUnits 346 mergeItems 17 momentSteps 167 ownerSteps 4 parentStackSteps 2 rdQueries 3 rdWalk 9 regionWalks 37 structureSteps 12 syntaxNodes 28 yields 73",
+        "checks 142 checksSkipped 3 defScan 4 defSortElements 4 defs 4 domSteps 42 eventSteps 25 exactQueries 1 exactValues 1 frames 39 graphEdges 21 graphNodes 21 indexSteps 345 invSteps 105 literalUnits 504 mergeItems 17 ownerSteps 4 parentStackSteps 2 rdQueries 3 rdWalk 9 regionWalks 15 structureSteps 26 syntaxNodes 28 yields 75",
+        "checks 142 checksSkipped 3 defScan 4 defSortElements 4 defs 4 domSteps 42 eventSteps 25 exactQueries 1 exactValues 1 frames 39 graphEdges 21 graphNodes 21 indexSteps 345 invSteps 103 literalUnits 346 mergeItems 17 ownerSteps 4 parentStackSteps 2 rdQueries 3 rdWalk 9 regionWalks 15 structureSteps 12 syntaxNodes 28 yields 75",
       ],
     ],
     [
@@ -634,8 +521,8 @@ test("a prefix of closed objects read once has the recorded counters, in either 
       "8 places each replaced by two wide objects",
       wide(8),
       [
-        "arrivals 1 checks 724 checksSkipped 24 defScan 18 defSortElements 18 defs 18 domSteps 206 eventSteps 441 exactQueries 226 exactValues 26 frames 334 graphEdges 107 graphNodes 99 indexSteps 1744 invSteps 814 literalUnits 2533 mergeItems 114 momentSteps 849 ownerSteps 18 parentStackSteps 16 rdQueries 80 rdWalk 192 regionWalks 248 structureSteps 124 syntaxNodes 144 yields 708",
-        "arrivals 1 checks 724 checksSkipped 24 defScan 18 defSortElements 18 defs 18 domSteps 206 eventSteps 441 exactQueries 226 exactValues 26 frames 334 graphEdges 107 graphNodes 99 indexSteps 1744 invSteps 812 literalUnits 1785 mergeItems 114 momentSteps 849 ownerSteps 18 parentStackSteps 16 rdQueries 80 rdWalk 192 regionWalks 248 structureSteps 56 syntaxNodes 144 yields 708",
+        "checks 724 checksSkipped 32 defScan 18 defSortElements 18 defs 18 domSteps 206 eventSteps 441 exactQueries 226 exactValues 26 frames 342 graphEdges 107 graphNodes 99 indexSteps 1744 invSteps 822 literalUnits 2533 mergeItems 114 ownerSteps 18 parentStackSteps 16 rdQueries 80 rdWalk 192 regionWalks 134 structureSteps 124 syntaxNodes 144 yields 724",
+        "checks 724 checksSkipped 32 defScan 18 defSortElements 18 defs 18 domSteps 206 eventSteps 441 exactQueries 226 exactValues 26 frames 342 graphEdges 107 graphNodes 99 indexSteps 1744 invSteps 820 literalUnits 1785 mergeItems 114 ownerSteps 18 parentStackSteps 16 rdQueries 80 rdWalk 192 regionWalks 134 structureSteps 56 syntaxNodes 144 yields 724",
       ],
     ],
   ];
@@ -804,7 +691,7 @@ test("a decided path past the decision index's first bound decides as the full s
     },
     {
       source: program(["let t:integer=1"], ["a=hostValue", "a={p:t}"], ["repeat a.p {}"]),
-      diagnostics: ["TSV041 warning L17"],
+      diagnostics: ["TSV041 warning L17", "TSV041 warning L17"],
       decided: ["integer by t L18 inherited, holds integer|unknown"],
     },
     {

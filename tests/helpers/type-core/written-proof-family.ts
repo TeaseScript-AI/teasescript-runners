@@ -296,7 +296,11 @@ interface AtUse {
   readonly kind: Kind;
   /** The issue of the route's warning where a tested value reached the use through a written `number` (#3853). */
   readonly guard?: string;
-  /** An untyped parameter's inferred result: a later call that alone brings a fraction still warns (#4367). */
+  /**
+   * The value came through an untyped parameter's transfer to an inferred result (rule B): with one call reaching `f`,
+   * the answer over all calls is that call's, V30's error (`error`); with more, a misfit only some give is the use's
+   * warning and its check, the error per call #4367's (`warned`, #2768).
+   */
   readonly derived?: "error" | "warned";
   readonly value: (gate: boolean) => number;
   readonly host: SerializableRuntimeValue;
@@ -362,12 +366,23 @@ function atUse(at: AtUse): Judged {
   return at.use.functionPlace === true ? atTransfer([site]) : { expected: rejected([site]) };
 }
 
+/** The issue owning the route's warning where a tested integer reached a use through a written `number`. */
+function guardOf(use: string): string {
+  // #3853 covers whole-number uses; a text or condition use is #4254's
+  return use === "string" || use === "condition" ? "#4254" : "#3853";
+}
+
 interface Source {
   readonly wrap: (kind: Kind, body: readonly string[]) => string[];
   readonly host: (value: number) => SerializableRuntimeValue;
   readonly wrong: SerializableRuntimeValue;
   /** Its lines reading a property of outside data, each with V30's warning that it may be missing (TSV043). */
   readonly reads?: (kind: Kind) => string[];
+  /**
+   * Whether its value is outside data that owes its ingress check, with its warning, where it enters a written place
+   * (r4-403, r4-462; plan addendum 3 names the sources).
+   */
+  readonly ingress?: true;
 }
 
 const SOURCES: Readonly<Record<string, Source>> = {
@@ -398,6 +413,7 @@ const SOURCES: Readonly<Record<string, Source>> = {
     host: (n) => object(n),
     wrong: object("bad"),
     reads: (k) => [`if a.a is ${k} {`, "let v = box[0].a"],
+    ingress: true,
   },
   loop: {
     wrap: (k, body) => [
@@ -414,6 +430,7 @@ const SOURCES: Readonly<Record<string, Source>> = {
     ],
     host: (n) => dict(n),
     wrong: dict("bad"),
+    ingress: true,
   },
   // an optional test filtered by a null test (`non-null`)
   filtered: {
@@ -427,6 +444,7 @@ const SOURCES: Readonly<Record<string, Source>> = {
     host: (n) => object(n),
     wrong: object("bad"),
     reads: (k) => [`if a.a is ${k}? {`, "if a.a != null {", "let v = box[0].a"],
+    ingress: true,
   },
   // a negative test that exits (`is-not`)
   negative: {
@@ -449,6 +467,7 @@ const SOURCES: Readonly<Record<string, Source>> = {
     wrap: (_, body) => ["let a = input", "let v = a", ...body],
     host: (n) => n,
     wrong: "bad input",
+    ingress: true,
   },
 };
 
@@ -484,9 +503,11 @@ function landing(t: Tuple): WrittenProofRow {
       ? { ...row, ...atTransfer(transfer, uses) }
       : { ...row, expected: rejected([...transfer, ...uses]) };
   }
-  // ADR 0021 1.2: `f`'s result decides `v`, so outside data stored into it is checked there (r4-462), and holds from
-  // there on; a tested value needs no check (V30 §13)
-  const checks = t.source === "untested" ? [checkAt(source, "let v = a", "integer", "'v'")] : [];
+  // ADR 0021 1.2: `f`'s result decides `v`, so outside data stored into it is checked there (r4-462)
+  const stored = t.source === "untested" ? [checkAt(source, "let v = a", "integer", "'v'")] : [];
+  const ingress =
+    tested.ingress === true ? [checkAt(source, feed, written, "parameter 'n' of 'f'")] : [];
+  const checks = [...stored, ...ingress];
   return {
     ...row,
     ...atUse({
@@ -494,10 +515,7 @@ function landing(t: Tuple): WrittenProofRow {
       use,
       x: "v",
       kind: through(written, kind)!,
-      // Stores and arguments now give the error. Conditions, repeat counts and indices still warn.
-      ...(kind === "integer" && written === "number" && use.warnedCheck === undefined
-        ? { guard: t.use === "condition" ? "#4254" : "#3853" }
-        : {}),
+      ...(kind === "integer" && written === "number" ? { guard: guardOf(t.use!) } : {}),
       value: () => HOST[kind] + 2,
       host: tested.host(HOST[kind]),
       wrong: tested.wrong,
@@ -511,7 +529,7 @@ function landing(t: Tuple): WrittenProofRow {
           line,
         })),
       ],
-      ...(checks.length > 0 ? { wrongFails: ["let v = a"] } : {}),
+      ...(stored.length > 0 ? { wrongFails: ["let v = a"] } : {}),
     }),
   };
 }
@@ -646,13 +664,12 @@ function viaDict(
       use,
       x: "v",
       kind: through(t.written, kind)!,
-      ...(t.kind === "integer" && t.written === "number" && t.feedback === "optional"
-        ? { guard: "#3853" }
-        : {}),
+      ...(t.kind === "integer" && t.written === "number" ? { guard: guardOf(t.use) } : {}),
+      // (more than one call reaches `f`: a second feed, a recursion, or a later call after the use)
       ...(t.written === "untyped" && t.result === "inferred"
         ? {
             derived:
-              t.kind === "integer" && after.widens === true
+              t.feedback === "twice" || t.feedback === "recursive" || after.lines.length > 0
                 ? ("warned" as const)
                 : ("error" as const),
           }
@@ -781,12 +798,14 @@ interface Target {
   readonly x: string;
   /** The lines that copy the tested `v` into the target's own value. */
   readonly copy: readonly string[];
+  /** An element or entry: it may hold the copied integer and `f`'s number, and warns once per kind that misfits. */
+  readonly perKind?: true;
 }
 
 const TARGETS: Readonly<Record<string, Target>> = {
   property: { x: "b.a", copy: ["let b = { a: v }"] },
-  element: { x: "b[0]", copy: ["let b = [v]"] },
-  entry: { x: 'b["a"]', copy: ['let b = dict{ "a": v }'] },
+  element: { x: "b[0]", copy: ["let b = [v]"], perKind: true },
+  entry: { x: 'b["a"]', copy: ['let b = dict{ "a": v }'], perKind: true },
 };
 
 function targets(t: Tuple): WrittenProofRow {
@@ -804,14 +823,20 @@ function targets(t: Tuple): WrittenProofRow {
     use,
     x,
     kind: through(written, kind)!,
-    ...(kind === "integer" && written === "number" && t.use === "integer"
-      ? { guard: "#3853" }
-      : {}),
+    ...(kind === "integer" && written === "number" ? { guard: guardOf(t.use!) } : {}),
     value: () => HOST[kind] + (t.feedback === "once" ? 1 : 2),
     host: dict(HOST[kind]),
     wrong: dict("bad"),
   });
-  return { name: "", source, globals: GLOBALS, ...judged };
+  const row = { name: "", source, globals: GLOBALS, ...judged };
+  const route = judged.held?.route;
+  // text misfits both kinds an element holds: the warned use warns for each
+  if (target.perKind !== true || t.use !== "string" || route?.verdict !== "warned") return row;
+  const second = said(source, use.lines(x)[0]!, "TSV041");
+  return {
+    ...row,
+    held: { ...judged.held!, route: { ...route, diagnostics: [...route.diagnostics, second] } },
+  };
 }
 
 function fallbacks(t: Tuple): WrittenProofRow {

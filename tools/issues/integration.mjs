@@ -4,6 +4,7 @@ import { isAbsolute } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
+import { linesBack } from "../accepted-record/lines-back.mjs";
 import {
   changedRows,
   inputKey,
@@ -64,6 +65,16 @@ import {
   worktreesOf,
 } from "./landing-steps.mjs";
 import { run as pullRequest } from "./pull-request.mjs";
+import {
+  GitError,
+  isAncestor,
+  mergeTree,
+  numbersText,
+  sameNumbers,
+  short,
+  stackBase,
+  stackOrder,
+} from "./stacks.mjs";
 import { BUDGET_MINUTES, quote, turnScript } from "./turn.mjs";
 
 // Several approved changes land through one integration pull request, those that share a path as a stack: one CI
@@ -113,7 +124,7 @@ const FETCH = ["fetch", "-q", "--no-tags", "--no-write-fetch-head", "--no-auto-m
 const NUMBERS = "^(export )?const ([A-Z0-9_]+_)?(VERSION|REVISION|ABI) = [0-9]+;$";
 const NUMBERED = ["src", "player", "playground"];
 const USAGE = `usage:
-  node tools/issues/integration.mjs check LIST [--wait M]
+  node tools/issues/integration.mjs check LIST [--wait M] [--fill-after]
   … integration.mjs assemble LIST [--dry-run | --local] [--fill-after]
   … integration.mjs drop LIST '#N' [--dry-run]
   … integration.mjs land LIST --holder none|O2|O4|tooling --by NAME [--dry-run] [--fill-after]
@@ -150,7 +161,9 @@ check     before the approval, writing nothing; a change may list no "approval" 
           items a tool can judge: head and base, the merge, git diff --check,
           the pattern scan (generated files by name, debug code and secrets on added lines, a secret by kind only),
           the baseline inputs it changes (listed at main or at its head; an added or deleted one named so), the files
-          it grows over 2,000 lines, whether that commit keeps main's baseline key (tools/same-code.mjs --baseline
+          it grows over 2,000 lines, the lines of the accepted record that the change takes out and that commit would
+          keep, as its pages merge by union (one fails the item, #8712), whether that commit keeps main's baseline key
+          (tools/same-code.mjs --baseline
           from main's tip; a key that moves fails the item, naming its files, unless they differ in spacing and plain
           comments only, which needs no replay, or a landing replay LIST names as "replayed" stands for that commit or
           one above it), whether the landing replay on "replayed" stands for it
@@ -176,14 +189,18 @@ check     before the approval, writing nothing; a change may list no "approval" 
           change's own files that differ from main named, so that a check over the whole range from main (diff
           --check, comment limits, imports, ...) can list an earlier change's finding under a later change too; with
           each failed one's output, or one line saying why they could not
-          run, naming the job, a failure too (one not ended in time stays queued, and the line passes on the wait's
+          run, naming the job, a failure too (but a lower change's, "not needed", as its stack's top is checked over
+          it; one not ended in time stays queued, and the line passes on the wait's
           NOT ENDED reason: its bound, its 55-minute cap or the command's spent waits; a stack's top runs
           them over the whole stack, which lands as one, and a lower change's findings do not count, as its approval
           names what fails on its own head: docs/DEVELOPMENT-WORKFLOW.md#merge, point 3; a commit whose difference from
           main changes a package.json, pnpm-lock.yaml or pnpm-workspace.yaml leaves them to CI, as the worker has
           main's install;
           one with no file of its own that differs from main runs none), what differs
-          from "reviewed" squashed onto the same parent, its body's ## headings and Rounds line, and,
+          from "reviewed" squashed onto the same parent, its body's ## headings and Rounds line, each issue its body
+          names after a closing keyword that closes nothing and no change of LIST closes, each number it sets that main
+          has set the same since it left main (the merge keeps such a line once, so a count that both raise stands one
+          too low; told, no failure, as both may mean the same), and,
           whether or not it merges, the duration
           of its pull request's newest CI run on its head that is no draft's (a manual or another pull request's run
           is none) against the median of main's latest ${CI_REFERENCE_RUNS} passed runs (a rise over
@@ -263,6 +280,14 @@ cleanup   once main holds the merge commit of the branch's pull request that lan
 --remote  the forge's git remote (default origin)
 --dry-run assemble, drop and land: check and print what would be done; write nothing to the forge or LIST (check is
           cleanup's preview)
+          assemble's takes a change without its "approval" yet, so list one that you still wait for too: it names
+          each and gives beside it every other reason assemble would refuse, but the screens, which check judges;
+          exit 2 (Q-776).
+          Where two changes share a path and neither stands on the other, assemble's names whether they conflict
+          there and each number both set the same there, which a merge keeps once, also beside a conflict,
+          and prints an order to stack the list in with the fewest conflicts, each with its two changes and
+          paths; and a change that another has merged below it, with the merge to list it at (#8711). It reads the
+          heads that are here, on the forge or not.
 --local   assemble's checks and commits, here only: print the head and push and open nothing, also when the branch
           exists. The head of a landing replay of several changes (tools/compiler-replay.mjs): one chain of
           single-parent commits on main's tip, which check-changed's "merge commits" step passes.
@@ -270,7 +295,8 @@ cleanup   once main holds the merge commit of the branch's pull request that lan
           assemble (but --local) and land refuse a landing that moves main's baseline key while no job of LIST's
           "adopt" campaign holds or will write a head store (cleanup cannot adopt one, and the landed baseline may
           need a full fill after the merge, #5958; check only names it), unless only spacing and plain comments move
-          it; this lands it anyway, where a fill is intended.
+          it; this lands it anyway, where a fill is intended. With check, a key that moves without a landing replay
+          fails nothing.
 
 Git runs in the current repository: it fetches and writes objects, never the checkout or a branch; a merge reads
 the attributes (.gitattributes) of the tree merged into, not the checkout's. On a refusal
@@ -289,8 +315,6 @@ const OPTIONS = {
   help: { type: "boolean", default: false },
 };
 
-class GitError extends Error {}
-
 // objects as the forge stores them: a replace ref or a graft here would show another commit under a pushed one's name
 // (a graft file below a file is none)
 const AS_STORED = { GIT_NO_REPLACE_OBJECTS: "1", GIT_GRAFT_FILE: "/dev/null/grafts" };
@@ -299,14 +323,35 @@ const oneLine = (value) =>
   typeof value === "string" && value.trim() !== "" && !/[\r\n]/u.test(value);
 const namesHead = (text, head) =>
   (text.match(/\b[0-9a-f]{8,40}\b/giu) ?? []).some((token) => head.startsWith(token.toLowerCase()));
-// (only a line that begins with a closing keyword closes, so prose about another change's closing does not: #5380)
-const closes = (text) =>
-  text
-    .split("\n")
-    .filter((line) =>
-      /^\s*(?:[-*]\s+)?(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s+#\d/iu.test(line),
-    )
-    .flatMap((line) => [...line.matchAll(CLOSING)].map((match) => Number(match[1])));
+const CLOSING_LINE = /^\s*(?:[-*]\s+)?(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s+#\d/iu;
+const CLOSING_CLAUSE =
+  /(?<=[.;]\s+|\b(?:refs?|closes|fixes|resolves)\s+#\d+,\s+)(?:closes|fixes|resolves)\s+#(\d+)\b/giu;
+/**
+ * The issues `text` closes: each a closing keyword names in a line that begins with one, or where it begins a sentence,
+ * whatever the one before is about, or follows on a reference ("Refs #1; closes #2", "Refs #1, closes #2"); not in a
+ * line's `…` or "…" or a quoted line (`>`). One further in a sentence ("the next, #3, closes #4") closes nothing (#5380).
+ */
+export const closes = (text) =>
+  text.split("\n").flatMap((line) => {
+    const found = CLOSING_LINE.test(line)
+      ? line.matchAll(CLOSING)
+      : line.replace(/`[^`]*`|"[^"]*"|^\s*>.*/gu, "_").matchAll(CLOSING_CLAUSE);
+    return [...found].map((match) => Number(match[1]));
+  });
+/**
+ * The issues `text` names after a closing keyword that `closes` leaves open, each once with the words up to it: only a
+ * reader can tell one meant to close from one a sentence mentions or denies.
+ */
+function unclosed(text) {
+  const found = new Map(closes(text).map((issue) => [issue, null]));
+  for (const line of text.split("\n"))
+    for (const match of line.matchAll(CLOSING)) {
+      const end = match.index + match[0].length;
+      const words = `${end > 80 ? "…" : ""}${line.slice(Math.max(0, end - 80), end).trim()}`;
+      if (!found.has(Number(match[1]))) found.set(Number(match[1]), words);
+    }
+  return [...found].filter(([, words]) => words !== null);
+}
 // A closed pull request's head ref is refs/pull/N/head once its branch is deleted; the label keeps the name.
 const headName = (pull) =>
   pull.head?.ref?.startsWith("refs/") ? pull.head?.label : pull.head?.ref;
@@ -348,10 +393,10 @@ async function atOnce(items, give, most = AT_ONCE) {
 }
 
 /**
- * The list file's changes, or the reasons it is no list. `check` takes a change without its approval yet, and a list
- * without its order while a change has none; `land` needs the order.
+ * The list file's changes, or the reasons it is no list. With `unapproved` it takes a change without its approval yet,
+ * and `check` a list without its order while a change has none; `land` needs the order.
  */
-function readList(path, readFile, step) {
+function readList(path, readFile, step, unapproved) {
   const refusals = [];
   let list;
   try {
@@ -395,7 +440,7 @@ function readList(path, readFile, step) {
     for (const key of ["reviewed", "replayed"])
       if (entry[key] !== undefined && (typeof entry[key] !== "string" || !SHA.test(entry[key])))
         refusals.push(`${name}: "${key}" is not a full lowercase commit SHA`);
-    if (!(step === "check" && entry.approval === undefined) && !oneLine(entry.approval))
+    if (!(unapproved && entry.approval === undefined) && !oneLine(entry.approval))
       refusals.push(`${name}: "approval" is not one non-empty line`);
     if (!Number.isInteger(entry.pull) || entry.pull < 1)
       refusals.push(`${name}: "pull" is not a pull request number`);
@@ -523,14 +568,15 @@ function numbersAt(ctx, rev, paths) {
 /**
  * Checks each change against the forge and `main`: its pull request and approval, its head, the paths it touches.
  * Fills in each change's pull request (readChange), author and `overLimit` (`roundsOverLimit` of its own files);
- * returns the refusals.
+ * returns the refusals, a path that two changes touch with whether they conflict there, by `stacks()` (`stackOrder`) if
+ * given.
  */
-async function inspect(ctx, changes, main) {
+async function inspect(ctx, changes, main, stacks) {
   const refusals = [];
   const owners = new Map();
   const read = await atOnce(changes, async (change) => {
     const error = await readChange(ctx, change);
-    // only check reads a change without an approval (readList), and names it
+    // (only check and assemble's dry run read a change without an approval, readList, and each names it)
     if (error !== undefined || change.approval === undefined) return { error };
     const what = `${change.key}: the approval`;
     return { approval: await commentAt(ctx, change.approval, what, change.head) };
@@ -612,7 +658,10 @@ async function inspect(ctx, changes, main) {
       const other = owners.get(path);
       // A change stacked on another of the list was built and checked on top of it, so it may touch its files.
       if (other !== undefined && !isAncestor(ctx, other.head, head))
-        refusals.push(`${other.key} and ${key} both touch ${path}`);
+        refusals.push(
+          `${other.key} and ${key} both touch ${path}` +
+            (stacks?.().atPath(other.key, key, path) ?? ""),
+        );
       else owners.set(path, { key, head });
     }
   }
@@ -997,73 +1046,6 @@ function headBelow(ctx, changes, index) {
     .findLast((earlier) => isAncestor(ctx, earlier, changes[index].head));
 }
 
-/** The tree `git merge-tree` makes of `ours` and `theirs` (from `base`, if given), and the paths that conflict, if any. */
-function mergeTree(ctx, ours, theirs, base) {
-  const merged = ctx.spawn([
-    // (the attributes, as the accepted record's merge=union (#5350), of the tree merged into, not of this checkout)
-    `--attr-source=${ours}`,
-    "merge-tree",
-    "--write-tree",
-    "--name-only",
-    ...(base === undefined ? [] : [`--merge-base=${base}`]),
-    ours,
-    theirs,
-  ]);
-  if (merged.status !== 0 && merged.status !== 1)
-    throw new GitError(`git merge-tree ${ours} ${theirs}: ${merged.stderr.trim()}`);
-  if (merged.status === 0) return { tree: merged.stdout.split("\n")[0] };
-  return { conflicts: merged.stdout.split("\n\n")[0].split("\n").slice(1) };
-}
-
-/**
- * What a head stacked on `below` is squashed from: `below`, or, where the head's own commits hold one merge of `main`
- * and the head one best common ancestor with `main` that `below` does not, `below` merged with it, so main's part is
- * not the head's own (#5199). Any other history, or a conflict in that merge, is refused, a narrowed claim (#5214).
- */
-function stackBase(ctx, main, head, below) {
-  // every best common ancestor: one alone may be a commit `below` holds too
-  const unheld = ctx
-    .git(["merge-base", "--all", main, head])
-    .split("\n")
-    .filter((sha) => !isAncestor(ctx, sha, below));
-  if (unheld.length === 0) return { base: below };
-  if (unheld.length > 1) {
-    // the paths on which the head below and those bases conflict, pair by pair
-    const commits = [below, ...unheld];
-    const paths = new Set(
-      commits.flatMap((ours, at) =>
-        commits.slice(at + 1).flatMap((theirs) => mergeTree(ctx, ours, theirs).conflicts ?? []),
-      ),
-    );
-    return {
-      refusal: `its head holds ${unheld.length} merge bases with main that the head below does not (${unheld.map(short).join(", ")}), which conflict on: ${[...paths].join(", ") || "no path"} (#5214)`,
-    };
-  }
-  const merges = ctx
-    // (main's own merges, its landings since the head below's base, are not the head's)
-    .git(["rev-list", "--merges", head, `^${below}`, `^${main}`])
-    .split("\n")
-    .filter(
-      (sha) =>
-        sha !== "" &&
-        ctx
-          .git(["rev-list", "--parents", "-n", "1", sha])
-          .split(" ")
-          .slice(1)
-          .some((parent) => isAncestor(ctx, parent, main) && !isAncestor(ctx, parent, below)),
-    );
-  if (merges.length > 1)
-    return {
-      refusal: `its own commits hold ${merges.length} merges of main (${merges.map(short).join(", ")}), where one is supported (#5214)`,
-    };
-  const { tree, conflicts } = mergeTree(ctx, below, unheld[0]);
-  if (conflicts !== undefined)
-    return {
-      refusal: `the main its head holds, ${short(unheld[0])}, conflicts with the head below: ${conflicts.join(", ")} (#5214)`,
-    };
-  return { base: tree };
-}
-
 /** The tree of `head` squashed onto `tip` (from the stack base of `below`, the head below, if any), or why not. */
 function squashTree(ctx, tip, head, below) {
   const from = below === undefined ? {} : stackBase(ctx, tip, head, below);
@@ -1320,15 +1302,28 @@ async function screensBeforePush(ctx, list, changes, commits, main) {
 
 async function assemble(ctx, list, changes) {
   const main = fetchMain(ctx);
-  const refusals = await inspect(ctx, changes, main);
+  let order;
+  const stacks = ctx.dryRun ? () => (order ??= stackOrder(ctx, changes, main)) : undefined;
+  const refusals = await inspect(ctx, changes, main, stacks);
+  if (stacks !== undefined)
+    ctx.out.write(
+      stacks()
+        .lines.map((line) => `${line}\n`)
+        .join(""),
+    );
   const earlier = ctx.local
     ? {}
     : await earlierRun(ctx, list, changes, main, refusals.length === 0);
   if (earlier.refusal !== undefined) refusals.push(earlier.refusal);
-  if (refusals.length > 0) return { refusals };
+  // (a dry run's alone, readList: they refuse, but hide no reason that assemble finds once they are there)
+  const missing = changes
+    .filter(({ approval }) => approval === undefined)
+    .map(({ key }) => `${key}: no "approval" listed yet`);
+  if (refusals.length > 0) return { refusals: [...missing, ...refusals] };
   if (earlier.held !== undefined) {
     const unadopted = unadoptable(ctx, list, main, earlier.tip);
-    if (unadopted !== undefined) return { refusals: [unadopted] };
+    if (unadopted !== undefined) return { refusals: [...missing, unadopted] };
+    if (missing.length > 0) return { refusals: missing };
     const { refusals, asked } = await screensBeforePush(ctx, list, changes, earlier.held, main);
     if (refusals.length > 0) return { refusals };
     const rewritten = await rewriteBody(ctx, list, changes, earlier);
@@ -1336,7 +1331,7 @@ async function assemble(ctx, list, changes) {
     return rewritten;
   }
   const built = build(ctx, changes, main);
-  if (built.refusal !== undefined) return { refusals: [built.refusal] };
+  if (built.refusal !== undefined) return { refusals: [...missing, built.refusal] };
   if (ctx.local) {
     ctx.out.write(
       `${built.tip} on main ${main}, built here and not pushed:\n${describe(built.commits)}`,
@@ -1345,7 +1340,8 @@ async function assemble(ctx, list, changes) {
   }
   // (after --local, which builds the landing replay's head before any head store can exist)
   const unadopted = unadoptable(ctx, list, main, built.tip);
-  if (unadopted !== undefined) return { refusals: [unadopted] };
+  if (unadopted !== undefined) return { refusals: [...missing, unadopted] };
+  if (missing.length > 0) return { refusals: missing };
   const shas = built.commits.map(({ sha }) => sha);
   const screens = await screensBeforePush(ctx, list, changes, shas, main);
   if (screens.refusals.length > 0) return { refusals: screens.refusals };
@@ -1632,7 +1628,6 @@ async function land(ctx, list, changes, holder, by) {
   return {};
 }
 
-const short = (sha) => sha.slice(0, 10);
 const count = (n, noun) => `${n} ${noun}${n === 1 ? "" : "s"}`;
 const median = (values) => {
   const sorted = [...values].sort((a, b) => a - b);
@@ -1640,13 +1635,6 @@ const median = (values) => {
   return sorted.length % 2 === 1 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
 };
 const present = (ctx, sha) => ctx.spawn(["cat-file", "-e", `${sha}^{commit}`]).status === 0;
-/** Whether the commit `sha` holds `ancestor`, both full SHAs: a list asks it of each pair of heads, so Git once a head. */
-const isAncestor = (ctx, ancestor, sha) => {
-  if (!ctx.histories.has(sha))
-    ctx.histories.set(sha, new Set(ctx.git(["rev-list", sha, "--"]).split("\n")));
-  return ctx.histories.get(sha).has(ancestor);
-};
-
 /**
  * What differs between `change`'s commit `sha` and its "reviewed" head squashed onto the same parent: from `below`, the
  * head it is stacked on, or the reviewed head of `lower`, the change of that head, when the reviewed one was built on it.
@@ -1760,8 +1748,11 @@ async function ciOf(get, change, main) {
   return { line: `${own}, ${by}${rise > CI_RISE ? `: a clear rise, over ${CI_RISE * 100}%` : ""}` };
 }
 
-/** The line of `check` with the lower changes of a stack whose own quick checks its top answers for. */
+/** The line of `check` with the lower changes of a stack whose own quick checks found something its top answers for. */
 export const TOLD = "not counted, as the top of its stack is checked over it: the quick checks of ";
+/** The line of `check` with the numbers a change and `main` set the same. */
+export const TWICE =
+  "set the same twice, and kept once (a count that both raise must count both): ";
 
 /** Prints what assemble would refuse and each change's mechanical merge checklist items; returns the exit status. */
 async function check(ctx, list, changes) {
@@ -1835,6 +1826,7 @@ async function check(ctx, list, changes) {
   // (the wait for the quick checks was for the pictures' job too)
   if (beside.length > 0) screens = await pictured();
   const told = [];
+  const twice = [];
   for (const [index, change] of changes.entries()) {
     const title = change.title === undefined ? "" : ` "${change.title}"`;
     // what the forge has of the listed head, and its evidence folder
@@ -1875,6 +1867,23 @@ async function check(ctx, list, changes) {
     );
     failed ||= items[index].failed;
     for (const line of items[index].lines) out(`  ${line}`);
+    const tip = built.commits[index - 1]?.sha ?? main;
+    const from = below === undefined ? base : stackBase(ctx, tip, change.head, below).base;
+    const same = sameNumbers(ctx, { from, head: change.head, tip, tree: commit.sha }, []);
+    if (same.length > 0) {
+      const [{ path, text }] = same;
+      const other = ctx.git([
+        "log",
+        "-1",
+        "--format=%s",
+        `-S${text}`,
+        tip,
+        `^${change.head}`,
+        "--",
+        path,
+      ]);
+      twice.push(`${change.key} and ${other === "" ? "main" : `"${other}"`}: ${numbersText(same)}`);
+    }
     // (its own replay first, whose comparison the replay's item below reuses; a commit above it holds its change)
     const key = keyKept(
       compare,
@@ -1883,7 +1892,7 @@ async function check(ctx, list, changes) {
       replays
         .filter((sha) => present(ctx, sha))
         .sort((x, y) => (y === change.replayed) - (x === change.replayed)),
-      change.replayed !== undefined,
+      { owned: change.replayed !== undefined, fillAfter: ctx.fillAfter },
     );
     failed ||= key.failed;
     for (const line of key.lines) out(`  ${line}`);
@@ -1896,14 +1905,37 @@ async function check(ctx, list, changes) {
     const { top, label, result } = quick[index];
     const lines = quickLines(result, label);
     if (lines.failed && top !== index) {
-      lines.lines.push(`  not counted: ${changes[top].key} above it is checked over its stack`);
-      told.push(
-        `${change.key} (${lines.names?.join(", ") ?? (lines.waits ? "not ended" : "could not run")})`,
-      );
+      const over = `${changes[top].key} above it is checked over its stack`;
+      if (lines.names === undefined)
+        lines.lines = [
+          quick[top].result.notRun
+            ? `${label}: left to CI, as for ${changes[top].key} above it`
+            : `${label}: not needed: ${over}`,
+        ];
+      else {
+        lines.lines.push(`  not counted: ${over}`);
+        told.push(`${change.key} (${lines.names.join(", ")})`);
+      }
     } else if (lines.waits) waits = true;
     else failed ||= lines.failed;
     for (const line of lines.lines) out(`  ${line}`);
     const lower = changes.find((earlier) => earlier.head === below);
+    const back = linesBack(ctx, {
+      base: below ?? base,
+      old: change.head,
+      head: commit.sha,
+      onto: built.commits[index - 1]?.sha ?? main,
+    });
+    if (back.length > 0) {
+      failed = true;
+      const shown = back
+        .slice(0, 3)
+        .map((each) => `${each.page}:${each.line} "${each.text.slice(0, 60)}"`);
+      out(
+        `  accepted record: would keep lines that the change takes out, as its pages merge by union: ${shown.join(", ")}` +
+          `${back.length > 3 ? ` and ${back.length - 3} more` : ""}; rebase the change and take them out there`,
+      );
+    }
     out(`  ${sinceReviewed(ctx, change, commit.sha, below, lower)}`);
     if (change.approval === undefined) out("  approval: none listed yet");
     const headings = headingsOf(change.pullData?.body);
@@ -1912,6 +1944,11 @@ async function check(ctx, list, changes) {
         (headings.join("|") === HEADINGS.join("|") ? "" : ` (not ${HEADINGS.join(", ")})`) +
         `; Rounds: ${change.rounds ?? "none"}`,
     );
+    for (const [issue, words] of unclosed(change.pullData?.body ?? ""))
+      if (!changes.some((each) => each.closes?.includes(issue)))
+        out(
+          `  leaves #${issue} open, as its closing keyword begins no line or sentence (right where it is only mentioned): "${words}"`,
+        );
   }
   if (screens === undefined) out("screens of what lands: not judged: LIST does not build (above)");
   else {
@@ -1929,6 +1966,7 @@ async function check(ctx, list, changes) {
     for (const line of lines.lines) out(line);
   }
   if (told.length > 0) out(`${TOLD}${told.join("; ")}`);
+  if (twice.length > 0) out(`${TWICE}${twice.join("; ")}`);
   out(`order: ${list.order ?? "none listed yet"}`);
   if (!Array.isArray(mainCi)) {
     failed = true;
@@ -2135,9 +2173,9 @@ function unadoptable(ctx, list, main, tip) {
  * `{ lines, failed }`: whether the landing commit `landing[0].sha` keeps the baseline key of `main`, by `compare` (no
  * file of the key differs). A key that moves fails unless only spacing and plain comments move it, or the landing
  * replay on one of `replays` stands for that commit or one above it in `landing`, `{ sha, key }` in order, the top one
- * asked first after its own: main's tip after the landing holds the change.
+ * asked first after its own: main's tip after the landing holds the change. With `fillAfter` no moved key fails.
  */
-function keyKept(compare, main, landing, replays, owned) {
+function keyKept(compare, main, landing, replays, { owned, fillAfter }) {
   const moved = compare(main, landing[0].sha);
   if (moved.error !== undefined)
     return { lines: [`baseline key: could not compare with main's: ${moved.error}`], failed: true };
@@ -2163,6 +2201,13 @@ function keyKept(compare, main, landing, replays, owned) {
           failed: false,
         };
       }
+  if (fillAfter)
+    return {
+      lines: [
+        `baseline key: moves from main's (${count(moved.lines.length - 1, "file")}); no landing replay, as --fill-after says`,
+      ],
+      failed: false,
+    };
   return {
     lines: [
       'baseline key: moves from main\'s, and no "replayed" of LIST stands for it or a commit above it: run the ' +
@@ -2450,7 +2495,8 @@ async function cleanup(ctx, list, changes) {
     else if (list.adopt === undefined && !carries)
       say(
         "left",
-        `${what}, and LIST names no "adopt" campaign: sx-fill adopt --campaign '<the landing replay's>'`,
+        `${what}, and LIST names no "adopt" campaign: sx-fill want ${merge} fills its baseline, or after a landing ` +
+          "replay sx-fill adopt --campaign '<the replay's>'",
       );
     else {
       // runs sx-fill with `words`, its start and end printed; its command and the landed baseline's status after it
@@ -2690,8 +2736,8 @@ export async function run({
     stderr.write(`${step} takes no --dry-run: check is the preview, and writes nothing\n${USAGE}`);
     return 2;
   }
-  if (values["fill-after"] && step !== "assemble" && step !== "land") {
-    stderr.write(`--fill-after goes with assemble and land\n${USAGE}`);
+  if (values["fill-after"] && !["check", "assemble", "land"].includes(step)) {
+    stderr.write(`--fill-after goes with check, assemble and land\n${USAGE}`);
     return 2;
   }
   const waitMinutes = Number(values.wait ?? QUICK_MINUTES);
@@ -2704,7 +2750,8 @@ export async function run({
     );
     return 2;
   }
-  const { list, changes, refusals } = readList(listPath, readFile, step);
+  const unapproved = step === "check" || (step === "assemble" && values["dry-run"]);
+  const { list, changes, refusals } = readList(listPath, readFile, step, unapproved);
   if (refusals.length > 0) {
     stderr.write(`${refusals.join("\n")}\n`);
     return 2;

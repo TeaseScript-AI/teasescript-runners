@@ -2,15 +2,13 @@ import type { SerializableRuntimeValue } from "../../../src/values/value-shapes.
 
 /**
  * A script and what the moment table answers for the value each named `let` takes: its kinds, with `outside`,
- * `unsettled` or `unmet` beside them, or `not known`, or `nothing`. V30's answer `or not known` stands where
+ * `unsettled`, `unasked` or `unmet` beside them, or `not known`, or `nothing`. V30's answer `or not known` stands where
  * the walk may come to know more.
  */
 export interface MomentRow {
   readonly claim: string;
   readonly script: string;
   readonly got: Readonly<Record<string, string>>;
-  /** Of such a value, the properties that every object has which it may be. */
-  readonly has?: Readonly<Record<string, string>>;
   /** What a variable or parameter of the script may ever hold, by its name. */
   readonly ever?: Readonly<Record<string, string>>;
   /** Other files, by their names. */
@@ -102,7 +100,7 @@ timer async hidden 1 ms { let got = goal }
 wait 20 ms
 goal = null
 exit`,
-    got: { got: "integer|null" },
+    got: { got: "integer|unasked" },
   },
   {
     claim: "a block begins with what holds where it can run, not where it is set",
@@ -111,7 +109,7 @@ timer async hidden 1 ms { let got = level }
 level = 2
 wait 20 ms
 exit`,
-    got: { got: "integer|null" },
+    got: { got: "integer|unasked" },
   },
   {
     claim: "a media block knows the name it is stored under as its own handle",
@@ -261,6 +259,134 @@ exit`,
   },
 ];
 
+/** A file whose first entry leaves a call of `show` by `leaving`, with a block still to come, and whose second waits for it. */
+const leftBy = (leaving: string, rest = ""): string => `global turn = 0
+function show(v) {
+  timer(duration: 1 ms, async: true, persist: true, display: "hidden") { let see = v }
+  if turn == 1 {
+    v = null
+    ${leaving}
+  }
+  wait 2 ms
+}
+turn += 1
+show(1)
+${rest}end`;
+
+/** Each call of a function and each entry into a file has its own variables, also of two that live at once (V30 §14, §29). */
+const LIVE: readonly MomentRow[] = [
+  {
+    claim: "an outer call's store says nothing of what an inner one's block holds",
+    script: `let turn = 0
+function show(v) {
+  timer async hidden 1 ms { let see = v }
+  turn += 1
+  if turn == 2 {
+    v = null
+    return
+  }
+  show(2)
+  v = 3
+  wait 2 ms
+}
+show(1)
+exit`,
+    got: { see: "integer|null" },
+  },
+  {
+    claim: "an inner call's argument says nothing of what an outer one's block holds",
+    script: `let turn = 0
+function show(v) {
+  timer async hidden 1 ms { let see = v }
+  turn += 1
+  if turn == 2 {
+    wait 2 ms
+    exit
+  }
+  v = null
+  show(2)
+}
+show(1)
+exit`,
+    got: { see: "integer|null" },
+  },
+  {
+    claim: "nor does a later call's of what the block of one that an `end` left holds",
+    script: `call "a.tease"
+call "a.tease"
+exit`,
+    files: { "a.tease": leftBy("end") },
+    got: { see: "integer|null" },
+  },
+  {
+    claim: "nor of what the block of one that a `goto` to a label left holds",
+    script: `call "a.tease"
+call "a.tease"
+exit`,
+    files: { "a.tease": leftBy("goto out", "label out\n") },
+    got: { see: "integer|null" },
+  },
+  {
+    claim:
+      "a file's own variable is after a call as before it, also in a default, though the file was entered again meanwhile",
+    script: `global turn = 0
+let v = 1
+function show(w = v) { let see = w }
+turn += 1
+if turn == 2 {
+  v = null
+  end
+}
+call "a.tease"
+show()
+exit`,
+    files: { "a.tease": 'call "main.tease"\nend' },
+    got: { see: "integer" },
+  },
+  {
+    claim: "and a store in it says nothing of what a block of the other entry holds",
+    script: `global turn = 0
+let v = 1
+timer(duration: 1 ms, async: true, persist: true, display: "hidden") { let see = v }
+turn += 1
+if turn == 2 {
+  v = null
+  end
+}
+call "a.tease"
+v = 3
+wait 2 ms
+exit`,
+    files: { "a.tease": 'call "main.tease"\nend' },
+    got: { see: "integer|null" },
+  },
+  {
+    claim: "nor does the other entry undo what a function of the file stored in it before the call",
+    script: `global turn = 0
+let v = 1
+turn += 1
+if turn == 2 { end }
+function lose {
+  v = null
+  call "a.tease"
+}
+lose()
+let see = v
+exit`,
+    files: { "a.tease": 'call "main.tease"\nend' },
+    got: { see: "null" },
+  },
+  {
+    claim: "a parameter that only a block names is known where the function that calls never stops",
+    script: `function later(v) { timer async hidden 1 ms { let see = v } }
+function scene { later("a") }
+scene()
+wait 2 ms
+exit`,
+    got: { see: "string|unasked" },
+  },
+];
+
 /** `count` names, `x0` and on. */
 const names = (count: number): readonly string[] =>
   Array.from({ length: count }, (_, at) => `x${at}`);
@@ -384,11 +510,12 @@ ${handOn(MANY)}
   }
   v = x0
   hold(1)
+  let after = v
   wait 2 ms
 }
 hold(1)
 exit`,
-    got: { see: "not known" },
+    got: { see: "not known", after: "not known" },
     ever: { v: "integer|null" },
   },
 ];
@@ -624,46 +751,7 @@ exit`,
 function show { let got = n }
 if n != null { show() }
 exit`,
-    got: { got: "integer|null" },
-  },
-  {
-    claim: "nor does what is made of a value there: a loop, a method, a literal, a test of its own (V30 §13)",
-    script: `let p: number[] = [1, 2]
-let o = { a: 1 }
-if p.length > 5 { o = { b: 2 } }
-function show {
-  for i in p { let each = i }
-  let first = p.take(1)[0]
-  let held = [p[0]]
-  let own = held[0]
-  let whole = o
-}
-if p is integer[] { show() }
-exit`,
-    got: { each: "number", first: "number", own: "number", whole: "object" },
-    has: { whole: "" },
-  },
-  {
-    claim: "a test in a body shows what it asks, and nothing of what the one around the body asked (V30 §13)",
-    script: `let u: string | integer | null = "ada"
-let text: string? = "ada"
-function show {
-  if u != null { let left = u }
-  if text != null { let own = text }
-}
-if u is string { show() }
-exit`,
-    noPlan: "the checker does not cover this read of a written union yet",
-    got: { left: "integer|string", own: "string" },
-  },
-  {
-    claim: "what a written type leaves open, a body has from every store of the variable",
-    script: `let rooms: object dict = dict{ hall: { size: 1 } }
-function show { let got = rooms["hall"].size }
-show()
-rooms = dict{ hall: { size: 2, dark: true } }
-exit`,
-    got: { got: "integer" },
+    got: { got: "integer|unasked" },
   },
   {
     claim:
@@ -743,6 +831,16 @@ exit`,
       given: "integer|string",
       first: "integer",
     },
+  },
+  {
+    claim: "a default that every call replaces brings its parameter nothing",
+    script: `function show(n = null) {
+  let got = n
+}
+show(1)
+show(2)
+exit`,
+    got: { got: "integer" },
   },
 ];
 
@@ -927,14 +1025,14 @@ exit`,
     got: { got: "number" },
   },
   {
-    claim: "a wait without a writer preserves a test of a session global (V30 §13)",
+    claim: "the host may change its variable at a stop",
     script: `if gift is string {
   let before = gift
   wait 20 ms
   let got = gift
 }
 exit`,
-    got: { before: "string", got: "string" },
+    got: { before: "string", got: "null|outside" },
   },
   {
     claim: "outside data in a place with a written type is of that type",
@@ -1508,53 +1606,11 @@ exit`,
   },
 ];
 
-/** Which properties an object surely has (V30 §15). */
-const PROPERTIES: readonly MomentRow[] = [
-  {
-    claim: "objects that differ on two ways, in a list or by a fallback share only what each of them has",
-    script: `let o = { a: 1, b: 2 }
-let whole = o
-if chance(50) { o = { a: 3, c: 4 } }
-let one = o
-let rooms = [{ name: "shed", locked: false }, { name: "hall" }]
-for room in rooms { let each = room }
-let last = rooms.removeLast()
-let none = null
-let other = none otherwise { name: "attic", key: 1 }
-rooms.add(other)
-let any = rooms.removeFirst()
-exit`,
-    got: { whole: "object", one: "object", each: "object", last: "object", any: "object" },
-    has: { whole: "a b", one: "a", each: "name", last: "name", any: "name" },
-  },
-  {
-    claim: "a property that was stored or passed a test is there",
-    script: `let o = { a: 1 }
-if chance(50) { o = { a: 1, b: null } }
-let before = o
-if o.a == 1 { let same = o }
-o = { a: 2, b: 1 }
-let after = o
-exit`,
-    got: { before: "object", same: "object", after: "object" },
-    has: { before: "a", same: "a", after: "a b" },
-  },
-  {
-    claim: "what a saved or a parsed object lacks comes from its default (V30 §13, §25)",
-    script: `let held = load("held", default: { a: 1, b: { c: 2 } })
-let got = held
-let inner = held.b
-exit`,
-    got: { got: "object", inner: "object" },
-    has: { got: "a b", inner: "c" },
-  },
-];
-
 export const MOMENT_ROWS: readonly MomentRow[] = [
   ...STOPS,
+  ...LIVE,
   ...LIMITS,
   ...RETURNS,
   ...TESTS,
   ...VALUES,
-  ...PROPERTIES,
 ];

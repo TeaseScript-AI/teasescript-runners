@@ -58,10 +58,12 @@ import { writtenTypeErrors } from "../written.js";
 import {
   type CheckedDiagnostic,
   type CoreResult,
+  ofWrittenRange,
   outcomeOf,
   readChecksItself,
   type StaticDiagnostic,
   type StaticErrorRule,
+  type StaticRule,
   type CoreDiagnostic,
 } from "../result.js";
 import {
@@ -75,14 +77,15 @@ import {
   statementPlace,
   unwrap,
 } from "./slice-index.js";
+import type { RunChecked } from "../slice-syntax.js";
+import type { LiftedAdds } from "./insertions.js";
 import type { WrittenValue } from "./argument-values.js";
 import { knownArgumentErrors } from "./known-arguments.js";
 import { choiceButtonErrors } from "./choice-buttons.js";
 import { ownHandlesRefused } from "./own-handles.js";
 import { runtimeChecks, settledOwed } from "./runtime-plan.js";
-import type { LiteralCells } from "./literal-cell-checks.js";
-import { type literalCellRule, wholeRead } from "./literal-cell-rule.js";
-import { bySite } from "./store-verdicts.js";
+import { literalCellChecks } from "./literal-cell-checks.js";
+import { literalCellRule, wholeRead } from "./literal-cell-rule.js";
 import { analysisRefusal } from "../stop-diagnostics.js";
 import { changedCopies } from "./changed-copies.js";
 import { constantWrites } from "./constant-writes.js";
@@ -100,7 +103,8 @@ import { knownLengthProblems, type TodayValues } from "./lengths.js";
 import { operandErrors } from "./operand-errors.js";
 import { emptyLiteralPrefill } from "../slice-syntax/operand-rules.js";
 import { liveNodes, reachedNodes } from "./reached.js";
-import { PARKED_SENTENCE, parkedFault } from "./parked-faults.js";
+import { parkedFault, parkedOf } from "./parked-faults.js";
+import { reservedCells } from "./reserved-cells.js";
 import { emptyListWays, ruledOutSelections } from "./ruled-out-selections.js";
 
 /*
@@ -123,15 +127,6 @@ function diagnosticOf(diagnostic: CheckedDiagnostic, source: MessageSource): Dia
       positionAt(source, diagnostic.site.file, diagnostic.site.end),
     ),
   );
-}
-
-/** An error that rule 1.11 parks (`parkedFault`), as the warning the compiler reports. */
-function parkedOf(error: Diagnostic): Diagnostic {
-  return {
-    ...error,
-    severity: DiagnosticSeverity.Warning,
-    message: `${error.message} ${PARKED_SENTENCE}`,
-  };
 }
 
 /** A source position at an offset of a file, its line and column from the source's line index (each file's once). */
@@ -159,20 +154,40 @@ export function coreCheckResult(
     diagnostic: CheckedDiagnostic,
     source: MessageSource,
   ) => void = () => {},
+  lifted: LiftedAdds = new Map(),
+  warn: (outside: RunChecked) => void = () => {},
   nullOperands: readonly CoreDiagnostic[] = [],
 ): TypeCheckResult {
   const diagnostics: Diagnostic[][] = request.files.map(() => []);
-  const { checks, core, places } = runtimeChecks(
+  const { checks, core, places, waived } = runtimeChecks(
     answers,
     index,
     request,
     (diagnostics) => reportedDiagnostics(answers, diagnostics),
     refuse,
+    lifted,
+    warn,
   );
   const expected = lookup(core.expected);
   const known = knownValues(answers, index, expected);
-  const cells: LiteralCells = { checks: new Map(), refused: [] };
-  const rule: ReturnType<typeof literalCellRule> = { checks: new Map(), warnings: [] };
+  const reserved = reservedCells(answers, index);
+  const cells = literalCellChecks(
+    answers,
+    index,
+    checks,
+    core.fallbackChecks,
+    known,
+    core.addChecks ?? new Map(),
+    reserved,
+  );
+  const rule = literalCellRule(
+    answers,
+    index,
+    request.options.written,
+    cells.checks,
+    (store) => checks.get(store)?.type ?? null,
+    reserved,
+  );
   // (on known values of its own, so the known-value work its walk spends is not the checks')
   const own = knownValuesOf(answers, index, expected);
   for (const refused of knownAmountsRefused(index, own, request))
@@ -191,6 +206,7 @@ export function coreCheckResult(
       : startValueRefusal(
           answers,
           index,
+          operandErrors(answers, index, () => expressionTypes(answers, index), writtenValues),
           (global) =>
             (
               checks.get(global) ??
@@ -212,15 +228,23 @@ export function coreCheckResult(
     false,
     refuse,
   );
-  // (#5758: a checked cell's own warning where the analysis gives no TSV041 inside the cell nor at an expression that
-  // holds it, no error at such an expression or inside its literal; a cell whose warning the route would refuse, its
-  // value taken from a function's transfers, keeps the base's answer, its check dropped with it)
+  // (#5758: a checked cell's own warning where the analysis gives no `ofAnotherType` inside the cell nor, for a cell not
+  // reserved, at an expression that holds it, no error at such an expression or inside its literal; a cell whose warning
+  // the route would refuse, its value taken from a function's transfers, keeps the base's answer, its check dropped
+  // with it, but for a reserved one)
   const ruleChecks = new Map(rule.checks);
   const said = [...answers.diagnostics, ...storage.diagnostics, ...uses];
   const siteKey = (file: number, start: number, end: number): string => `${file}:${start}:${end}`;
   const sites = new Set(
     said.flatMap((diagnostic) =>
-      diagnostic.code === "TSV041" || diagnostic.class === "compile-error"
+      ofAnotherType(diagnostic) || diagnostic.class === "compile-error"
+        ? [siteKey(diagnostic.site.file, diagnostic.site.start, diagnostic.site.end)]
+        : [],
+    ),
+  );
+  const errorSites = new Set(
+    said.flatMap((diagnostic) =>
+      diagnostic.class === "compile-error"
         ? [siteKey(diagnostic.site.file, diagnostic.site.start, diagnostic.site.end)]
         : [],
     ),
@@ -234,7 +258,7 @@ export function coreCheckResult(
     return starts;
   };
   const errorStarts = startsOf((diagnostic) => diagnostic.class === "compile-error");
-  const warningStarts = startsOf((diagnostic) => diagnostic.code === "TSV041");
+  const warningStarts = startsOf(ofAnotherType);
   /** Whether one of `starts` lies inside `expression`. */
   const inside = (starts: readonly number[], expression: Expression): boolean => {
     let low = 0;
@@ -247,7 +271,7 @@ export function coreCheckResult(
     return low < starts.length && starts[low]! < expression.span.end.offset;
   };
   // (a value read whole that this rule warns of at an earlier read against one type, in source order, or a store's
-  // TSV041 warns of anywhere against the same kinds, below, has its warning: one per value and receiving type; a
+  // own warning names anywhere against the same kinds, below, has its warning: one per value and receiving type; a
   // warning or a store's in code that never runs, which is not reported, takes no value's place)
   const warned = new Set<string>();
   const ruleValues = new Map<CheckedDiagnostic, string | null>();
@@ -263,7 +287,9 @@ export function coreCheckResult(
         a.warning.site.file - b.warning.site.file || a.warning.site.start - b.warning.site.start,
     )
     .flatMap(({ warning, cell, same, top, value }) => {
-      if (places.refusal(warning) !== null) {
+      // (a reserved cell's check and warning stay where its value goes on into an untyped place: its literal's kind
+      // rests on the check, which V30 §13 publishes with its warning, #4551)
+      if (!reserved.has(cell) && places.refusal(warning) !== null) {
         ruleChecks.delete(cell);
         return [];
       }
@@ -277,9 +303,11 @@ export function coreCheckResult(
         ruleValues.set(warning, kinds === null ? null : `${value} ${kinds}`);
       }
       const { file } = warning.site;
-      // (a holder's TSV041 stands for the cell's warning, the store's check covering the cell)
+      // (a holder's `ofAnotherType` stands for an unreserved cell's warning, the store's check covering it; a reserved
+      // cell's check is its own, beside the holder's store, so only an error there silences it: ruling 138648)
+      const silencing = reserved.has(cell) ? errorSites : sites;
       return same.some((other) =>
-        sites.has(siteKey(file, other.span.start.offset, other.span.end.offset)),
+        silencing.has(siteKey(file, other.span.start.offset, other.span.end.offset)),
       ) ||
         inside(warningStarts[file]!, cell) ||
         inside(errorStarts[file]!, top)
@@ -303,16 +331,14 @@ export function coreCheckResult(
     cannotRun: cannotRunWays(answers, index),
   };
   const unreachableExit = unreachableNoValue(answers, index, ways);
-  // (a selection's empty-check is the read's own check when it runs, which the route publishes no warning for)
-  const left = new Set<CheckedDiagnostic>();
+  // (a selection's empty-check is the read's own check when it runs, which the route publishes no warning for; a
+  // waived warning goes with its path's check, #4024)
+  const left = new Set<CheckedDiagnostic>(waived);
   const elsewhere = new Set<string>();
   // (only a reported store's warning stands for a value's: one in code that never runs is not shown, #4551)
   const storeWarnings = result.diagnostics.filter(
     (diagnostic) =>
-      diagnostic.code === "TSV041" &&
-      "rule" in diagnostic &&
-      diagnostic.rule.rule === "store" &&
-      !ruleValues.has(diagnostic),
+      "rule" in diagnostic && diagnostic.rule.rule === "store" && !ruleValues.has(diagnostic),
   );
   for (const diagnostic of reportedDiagnostics(answers, storeWarnings))
     if ("rule" in diagnostic && diagnostic.rule.rule === "store") {
@@ -330,10 +356,10 @@ export function coreCheckResult(
   );
   // (a function's place without a written type and the use of an untyped parameter's value, for every diagnostic
   // alike: `FunctionPlaces`; but a step with no result, whose proof reads no name, is that error wherever it stands,
-  // also in an untyped function's result, 107216 point 3)
+  // also in an untyped function's result, 107216 point 3, and a written range's warning reads literals alone)
   for (const diagnostic of published) {
     const refused =
-      diagnostic.kind === "static" && diagnostic.code === "TSV050"
+      (diagnostic.kind === "static" && diagnostic.code === "TSV050") || ofWrittenRange(diagnostic)
         ? null
         : places.refusal(diagnostic);
     if (refused !== null) refuse(refused, diagnostic);
@@ -463,6 +489,16 @@ export function coreCheckResult(
   };
 }
 
+/** Diagnostics by site, then code and sentence. */
+function bySite(a: Diagnostic, b: Diagnostic): number {
+  return (
+    a.span.start.offset - b.span.start.offset ||
+    a.span.end.offset - b.span.end.offset ||
+    (a.code < b.code ? -1 : a.code > b.code ? 1 : 0) ||
+    (a.message < b.message ? -1 : a.message > b.message ? 1 : 0)
+  );
+}
+
 /**
  * The errors an operand's own kinds prove (#4455), as the compiler reports them, with nothing a plan needs: such an
  * error depends on that operand alone, whose items carry no untyped parameter's mark (`settles`), so none of the gates
@@ -562,7 +598,7 @@ function errorsAlone(
     formShapes: new Map(),
     ways: { paths: new Map(), operands: new Map(), cannotRun: new Set() },
     unreachable: new Set(),
-    speakerFlow: { reads: new Map(), stores: new Map() },
+    speakerFlow: { reads: new Map(), stores: new Map(), defaults: new Map() },
     storageTypes: [],
     known: NO_KNOWN,
   };
@@ -574,7 +610,7 @@ const NO_KNOWN = (): undefined => undefined;
 /**
  * The known values of a program, shared with the answers. The compiler asks them after the outcome too (a presentation
  * value's checks, V30 §37), within the same limit: a question past it refuses the analysis (`TypeAnalysisRefused`, #2801);
- * under an ownership table they ask it nothing then (`ReadKinds`).
+ * on the candidate route they ask it nothing then (`ReadKinds`).
  */
 function knownValues(
   answers: Answers,
@@ -721,7 +757,7 @@ function knownValuesOf(
 
 /**
  * Each read's admitted kinds, the known values' only question that charges the analysis (r4-483, clause 3): asked of the
- * analysis until `settle` stores every read's, inside the route's decision under an ownership table, and drops the
+ * analysis until `settle` stores every read's, before the candidate route publishes its answer, and drops the
  * answers; from then on a known value's callbacks reach the stored kinds, initializers (`initializerOf`) and expected
  * types (`lookup`), each made where no other closure's variables are, so the published known values hold no ledger.
  */
@@ -779,8 +815,8 @@ function readKindsOf(answers: Answers): ReadKinds {
 }
 
 /**
- * Settles the analysis's `ReadKinds`, inside the route's decision under an ownership table, so that the compiler's later
- * known values ask it nothing; a work refusal here is the decision's (r4-483, clause 3).
+ * Settles the analysis's `ReadKinds`, before the candidate route publishes its answer, so that the compiler's later
+ * known values ask it nothing; a work refusal here refuses the script (r4-483, clause 3; #7643).
  */
 export function settleKnownReads(answers: Answers, index: SliceIndex): void {
   readKindsOf(answers).settle(index);
@@ -880,10 +916,12 @@ function checkedOf(
   cellWarnings: readonly StaticDiagnostic[],
   /** Those the screen made in place of its refusals (`nullOperands`, slice-answers.ts). */
   nullOperands: readonly CoreDiagnostic[] = [],
+  /** `checkedResult`'s, as `sessionDefaults` takes it. */
+  outside = false,
 ): CoreResult {
   const own = [
     ...storage,
-    ...sessionDefaults(answers, index),
+    ...sessionDefaults(answers, index, outside),
     ...startUses,
     ...cellWarnings,
     ...constantWrites(answers, index, files).diagnostics,
@@ -974,10 +1012,10 @@ export function asked<T>(answers: Answers, ask: (answers: Answers) => T): T {
 }
 
 /**
- * Test-only: the core's result for a request, as the compiler reads it (`checkedOf`, `asked`), also outside the
- * candidate's slice (a typed parse not followed there has no expected type), but without the literal cells' warnings
- * and the calls' shape errors (`callShapeResult`), and with a parked fault (`parkedFault`) as its error.
- * `request` is not read: the answers keep the identity view the analysis read (#2493).
+ * Test-only: the core's result for a request, as the compiler reads it (`checkedOf`, `asked`), also outside the slice
+ * (a typed parse not followed there has no expected type, a load's default no session-value error), but without the
+ * literal cells' warnings and the calls' shape errors (`callShapeResult`), and with a parked fault (`parkedFault`) as
+ * its error. `request` is not read: the answers keep the identity view the analysis read (#2493).
  */
 export function checkedResult(answers: Answers, request: CoreAnalysisRequest): CoreResult {
   void request;
@@ -1014,6 +1052,8 @@ export function checkedResult(answers: Answers, request: CoreAnalysisRequest): C
       startValueUses(answers, index),
       knownArgumentErrors(index, knownValuesOf(answers, index, expected)),
       [],
+      [],
+      true,
     );
   });
 }
@@ -1176,13 +1216,18 @@ function staticDiagnostics(
       }),
     });
   }
-  // V30 §6: a written range that holds no number, an ordinary warning where a loop, `toList()` or a draw reads it;
-  // `written`, the range as the source writes it (a draw's: an identity call's bound is not written, r4-452)
-  const empty = (range: Expression, use: "loop" | "list" | "draw", written = range): void => {
+  // V30 §6: a written range that holds no number, an ordinary warning; `written`, the range as the source writes it (a
+  // bound that an identity call gives is not written, r4-452)
+  const empty = (
+    range: Expression,
+    use: Extract<StaticRule, { rule: "empty-range" }>["use"],
+    written = range,
+  ): void => {
     const bounds = literalRange(written);
     if (
       bounds === undefined ||
-      ![bounds.startText, bounds.endText].every((text) => /^-?\d+$/.test(text)) ||
+      // (a loop, `toList()` and a draw take whole bounds, so another one is an error or stops the run)
+      (use !== null && ![bounds.startText, bounds.endText].every((text) => /^-?\d+$/.test(text))) ||
       (bounds.inclusive ? bounds.end >= bounds.start : bounds.end > bounds.start)
     )
       return;
@@ -1262,18 +1307,53 @@ function staticDiagnostics(
           statement,
         );
     }
+  // (each range once: read in place, or else as a value where no error speaks of it, with the parentheses around it, or
+  // of a bound; a `case` with such a range stops the type check, TSV047)
+  const judged = new Set<Expression>();
   for (const statement of index.statements)
-    if (statement.kind === "forStatement") empty(statement.iterable, "loop");
+    if (statement.kind === "forStatement") {
+      judged.add(unwrap(statement.iterable));
+      empty(statement.iterable, "loop");
+    }
   for (const call of index.calls)
-    if (call.callee.kind === "propertyAccessExpression" && call.callee.property.name === "toList")
+    if (call.callee.kind === "propertyAccessExpression" && call.callee.property.name === "toList") {
+      judged.add(unwrap(call.callee.object));
       empty(call.callee.object, "list");
-    else if (
+    } else if (
       call.callee.kind === "identifier" &&
       call.callee.name === "randomInteger" &&
       call.arguments.length === 1 &&
       call.arguments[0]!.kind === "positionalArgument"
+    ) {
+      const drawn = call.arguments[0]!.value;
+      const written = answers.identity.sourceOf(drawn);
+      if (unwrap(written).kind === "rangeExpression") judged.add(unwrap(drawn));
+      empty(drawn, "draw", written);
+    }
+  const faulted = new Set(
+    [...answers.diagnostics, ...found].flatMap(({ class: severity, site }) =>
+      severity === "compile-error" ? [`${site.file}:${site.start}:${site.end}`] : [],
+    ),
+  );
+  const grouped = (range: Expression): Expression[] => {
+    const found = [range];
+    for (
+      let around = index.parentOf(range);
+      around?.kind === "parenthesizedExpression";
+      around = index.parentOf(around)
     )
-      empty(call.arguments[0]!.value, "draw", answers.identity.sourceOf(call.arguments[0]!.value));
+      found.push(around);
+    return found;
+  };
+  for (const range of index.expressions)
+    if (
+      range.kind === "rangeExpression" &&
+      !judged.has(range) &&
+      ![...grouped(range), range.start, range.end, unwrap(range.start), unwrap(range.end)].some(
+        (part) => faulted.has(siteKey(index.fileOf(range), part.span)),
+      )
+    )
+      empty(range, null, answers.identity.sourceOf(range));
   return found;
 }
 
@@ -1597,6 +1677,11 @@ export function coreFacts(
     uncheckedProperties: [],
     storage: [],
   };
+}
+
+/** Whether a diagnostic is a value of another type than its place takes: `TSV041`, or a store under a handle's own code. */
+function ofAnotherType(diagnostic: CheckedDiagnostic): boolean {
+  return diagnostic.code === "TSV041" || ("rule" in diagnostic && diagnostic.rule.rule === "store");
 }
 
 /**

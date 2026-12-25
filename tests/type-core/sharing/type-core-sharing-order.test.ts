@@ -4,7 +4,6 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { analyseCore, type Answers } from "../../../src/type-inference/core/answers.js";
-import type { TypePlan } from "../../../src/plan/model.js";
 import { type CoreAnalysisRequest, CoreProgram } from "../../../src/type-inference/core/program.js";
 import { coreRequest } from "../../helpers/type-core-analysis.js";
 import { inMode, MODES, publication } from "../../helpers/type-core-oracles.js";
@@ -107,20 +106,8 @@ const sort = "let values: (string | integer)[] = hostValue\nvalues.sort()\nexit\
 const fallback =
   'let direct: string | integer = "s"\nif hostValue == 1 { direct = 1 }\n' +
   "let value: string | integer | duration = direct otherwise hostOther\nsay value\nexit\n";
-const alone = fallback.replace(": string | integer | duration = direct", " = direct");
-const defaulted = 'let value: string | integer = load("key", default: false)\nsay value\nexit\n';
-/** The kinds of what the verdict on the stores holds the value `text` to, a union's in its order. */
-const heldTo =
-  (source: string, text: string) =>
-  (answers: Answers): readonly (readonly string[])[] => {
-    const kinds = (type: TypePlan): string[] =>
-      type.kind === "union" ? type.members.flatMap(kinds) : [type.kind];
-    return answers
-      .judged()
-      .flatMap(({ site, check }) =>
-        check !== null && source.slice(site.start, site.end) === text ? [kinds(check)] : [],
-      );
-  };
+const fallbacks = (answers: Answers) =>
+  warnings(answers).flatMap((warning) => (warning.rule.rule === "fallback" ? [warning] : []));
 // (the items of the last `text` after `before` in `source`, or of its `step`)
 const readOf =
   (source: string, before: string, text: string, step?: "element") =>
@@ -235,14 +222,28 @@ const COMPOSED_ORDER_ROWS: readonly {
   {
     name: "a fallback after a written union beside its receiving union",
     source: fallback,
-    lists: heldTo(fallback, "direct otherwise hostOther"),
-    expected: ["string", "integer", "duration"],
+    lists: (answers) =>
+      fallbacks(answers).flatMap((warning) =>
+        warning.rule.rule === "fallback"
+          ? [
+              warning.rule.type,
+              warning.obligation.against,
+              warning.obligation.on.split(" against ")[1]!.split("|"),
+            ]
+          : [],
+      ),
+    expected: ["integer", "string", "duration"],
   },
   {
     name: "a fallback after a written union alone",
-    source: alone,
-    lists: heldTo(alone, "hostOther"),
-    expected: ["string", "integer", "null"],
+    source:
+      'let direct: string | integer = "s"\nif hostValue == 1 { direct = 1 }\n' +
+      "let value = direct otherwise hostOther\nsay value\nexit\n",
+    lists: (answers) =>
+      fallbacks(answers).flatMap((warning) =>
+        warning.rule.rule === "fallback" ? [warning.rule.type, warning.obligation.against] : [],
+      ),
+    expected: ["string", "integer"],
   },
   {
     name: "what two reads take together",
@@ -271,9 +272,12 @@ const COMPOSED_ORDER_ROWS: readonly {
   },
   {
     name: "a written type a fallback's receiving type repeats",
-    source: defaulted,
-    lists: heldTo(defaulted, "false"),
-    expected: ["string", "integer", "null"],
+    source: 'let value: string | integer = load("key", default: false)\nsay value\nexit\n',
+    lists: (answers) =>
+      ruled(answers).flatMap((diagnostic) =>
+        diagnostic.rule.rule === "fallback" ? [diagnostic.rule.type] : [],
+      ),
+    expected: ["string", "integer"],
   },
   ...[
     ["parse", parse],

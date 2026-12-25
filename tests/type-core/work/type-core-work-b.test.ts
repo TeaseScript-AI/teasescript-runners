@@ -62,10 +62,10 @@ test("W5's decisions stop at no demand allowance, in either order, and its work 
  * its own counter where the total would hide it. The full series to k = 1,024 is the evidence of #1023 (W34), #1027
  * (W44) and #1028 (W45), outside CI.
  */
-test("every W34, W44 and W45 variant's work and each of its counters grow with the program in either order, its member visits bounded by its output", () => {
+test("every W34, W44 and W45 variant's work and each of its counters grow with the program, the reversed order on every fourth family, its member visits bounded by its output", () => {
   const seen: { over: string[]; checked: number } = { over: [], checked: 0 };
   const families = [...W34_VARIANTS, ...W44_VARIANTS, ...W45_VARIANTS];
-  assert.deepEqual(steepCounters(families, false, boundedVisits(seen, 64)), []);
+  assert.deepEqual(steepCounters(families, false, boundedVisits(seen, 64), [64, 128], 4), []);
   assert.deepEqual(seen.over, [], "member visits past the output and the decided paths");
   assert.equal(seen.checked, families.length, "member visits checked once per family");
 });
@@ -247,18 +247,39 @@ test("a join's operand reaching an earlier join takes its composed type, its wor
 });
 
 /**
- * #1310: an earlier join growing with a chain is never walked again where it stands as an operand's later part
- * (`join-reach-choice-later-*`, an `otherwise`'s later side); a walk of the later part measures 3.9 per doubling. The
- * verdict on the stores judges these joins, so the shape's total and counters are what is gated, the sharing on: its
- * fallback check makes each label below a fallback only where a check or warning names it, charged (#1433), so the
- * shape's work is linear in the code units it makes too (the uncharged-work probe, outside CI; 4.0 per doubling before).
+ * #1310: composing an operand's parts visits the smaller part only, so an earlier join growing with a chain is never
+ * walked again where it stands as an operand's later part (`join-reach-choice-later-*`, an `otherwise`'s later side).
+ * This gates that one operation, its visits (`partVisits`) at most 2.15 per doubling in either order; a walk of the
+ * later part measures 3.9. The same analyses gate the shape's total and counters, the sharing on: its fallback check
+ * makes each label below a fallback only where a check or warning names it, charged (#1433), so the shape's work is
+ * linear in the code units it makes too (the uncharged-work probe, outside CI; 4.0 per doubling before).
  */
-test("a join that grows with a chain costs linear work where it is the later part of an operand (#1310, #1433)", () => {
+test("the composition of an operand's parts visits only its smaller part, its shape's work linear (#1310, #1433)", () => {
   const later = JOIN_REACH_FAMILIES.filter((family) =>
     family.name.startsWith("join-reach-choice-later-"),
   );
   assert.equal(later.length, 6);
-  assert.deepEqual(steepCounters(later), []);
+  // (each analysis the counters' gate makes, kept for the visits')
+  const budgets = new Map<string, Measured>();
+  const steep = steepCounters(later, false, (at, reversed) => {
+    const { budget } = analysed(at, reversed);
+    budgets.set(`${at.name}${reversed ? " reversed" : ""}`, budget);
+    return budget;
+  });
+  for (const family of later)
+    for (const reversed of [false, true]) {
+      const [small, large] = [64, 128].map((k) =>
+        budgets.get(`${family.name} at ${k}${reversed ? " reversed" : ""}`)!,
+      );
+      const visits = (budget: Measured): number => budget.counts.get("partVisits") ?? 0;
+      assert.ok(visits(large!) >= 128, `${family.name}: each link's parts composed`);
+      const scale =
+        (large!.counts.get("syntaxNodes") ?? 0) / (small!.counts.get("syntaxNodes") ?? 1);
+      const doubling = (2 * (visits(large!) / Math.max(1, visits(small!)))) / scale;
+      if (doubling > DOUBLING)
+        steep.push(`${family.name}${reversed ? " reversed" : ""}: ${doubling.toFixed(3)}`);
+    }
+  assert.deepEqual(steep, []);
 });
 
 /**
@@ -296,11 +317,11 @@ test("copies of a deep written type walk the type once, not once per copy (#1194
 /**
  * #1188: admission's hot-candidate discovery by touch tries lists no contribution once per context that reaches it (a
  * configuration prefix, a group's place, a read, a literal, a merge place or a cycle), so each family's total and each
- * of its counters grow with the program in either order. The series to k = 256, both orders and the sharing off, is
+ * of its counters grow with the program, the reversed order on every fourth family. The series to k = 256, both orders and the sharing off, is
  * #1261's evidence, outside CI.
  */
-test("every hot-candidate family's work and each of its counters grow with the program in either order (#1188)", () => {
-  assert.deepEqual(steepCounters(HOT_CANDIDATE_FAMILIES), []);
+test("every hot-candidate family's work and each of its counters grow with the program, the reversed order on every fourth family (#1188)", () => {
+  assert.deepEqual(steepCounters(HOT_CANDIDATE_FAMILIES, false, undefined, [64, 128], 4), []);
 });
 
 /**

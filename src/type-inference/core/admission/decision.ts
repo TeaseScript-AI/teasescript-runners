@@ -47,7 +47,12 @@ import { dictStepsRead, spellsValues } from "./structure.js";
 import { inputsAt, inputsOf, provedFit, scanAt, scanNullable } from "./scan.js";
 import { receivingProof } from "./inferred-read.js";
 import { judgedHandleStore } from "./message-text.js";
-import { storesBring, type Brought } from "./outside-stores.js";
+import {
+  candidateRouteAnalysis,
+  outsideCensus,
+  storesBring,
+  type Brought,
+} from "./outside-stores.js";
 import { compareKeys, stopsOf, writtenSource } from "./walk.js";
 
 interface DecisionMemos {
@@ -404,17 +409,35 @@ function computeDecided(admission: Admission, at: At, key: Key, inputs: Inputs):
   const { direct, prefixes } = inputs;
   // #2727: a number the contract marks as possible only through external data counts as such (`marks`) only where
   // every contribution that brings a marked kind is an operation at its store (`storesBring`), read only where a
-  // reading's kinds have one
+  // reading's kinds have one. In `candidateRouteAnalysis` alone, each `unproved` store leaves the route
+  // (`unprovedOutside`), with its reason and this decision's place for the census (#6900)
+  const route = candidateRouteAnalysis(program);
   let found: Brought | undefined;
-  const scanned = (): Brought => (found ??= readNow(storesBring(admission, direct, prefixes)));
+  const scanned = (): Brought => {
+    if (found !== undefined) return found;
+    found = readNow(storesBring(admission, direct, prefixes, route));
+    if (route)
+      for (const { d, reason } of found.unproved) {
+        const record = admission.unprovedOutside.get(d.uid) ?? { site: d.site, census: new Set() };
+        record.census.add(outsideCensus(reason, d, place.kind, depth > 0));
+        admission.unprovedOutside.set(d.uid, record);
+      }
+    return found;
+  };
   let brought: Brought | null | undefined;
   const marks = (items: readonly Item[]): Brought | null => {
     if (brought !== undefined) return brought;
+    if (route && items.some((item) => item.extOnly === true && concrete(item))) scanned();
     if (!items.some((item) => item.extOnly === true && item.tag === "number")) return null;
-    brought = scanned().unproved ? null : scanned();
+    brought = scanned().unproved.length > 0 ? null : scanned();
     return brought;
   };
-  const held = (): Item[] => withoutEmpty(admission.run(contract.contractOf(key)));
+  // (the key's contract's kinds, each read noted for the route where it holds a marked concrete kind)
+  const held = (): Item[] => {
+    const kinds = withoutEmpty(admission.run(contract.contractOf(key)));
+    if (route && kinds.some((item) => item.extOnly === true && concrete(item))) scanned();
+    return kinds;
+  };
   const ruled = (items: readonly Item[]): boolean =>
     items.some((item) => item.extOnly === true) && marks(items) !== null;
   const owned = (items: readonly Item[]): Item[] => {

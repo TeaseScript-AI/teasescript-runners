@@ -22,6 +22,10 @@
 // stays, so a later failure can be its consequence. PLAYER_SMOKE_STOP_AT_FIRST=1, for a builder working on one
 // scenario, stops the run at its first failure with that error; any value but 1 or nothing is refused.
 //
+// Where the served Playroom was built from a tree with local changes, a scenario of Debug's recordings stops early
+// (`player-smoke/changed-build.mjs`). A run with one of those and no failure prints NOT PLAYED, naming them, in place of
+// PASS and exits 77 (#7911).
+//
 // PLAYER_SMOKE_PART=i/n runs part i of n, from 1, of what the run would play; the n parts together hold each scenario
 // once. In a queue job a part records what it played in `smoke-part.json`. `player-smoke/queue-smoke.mjs` queues every
 // part of a commit and judges the whole.

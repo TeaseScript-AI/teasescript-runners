@@ -1,8 +1,9 @@
 # ADR 0033: One place knows what a value may be
 
-**Status:** Proposed; the table is built (`src/type-inference/core/moments/`), and nothing in a compile asks it yet
-**Decision source:** The compiler coordinator's decision of 2026-12-22 on #7927 (comment 153377, with 153383); the
-prototype and its review on #7611 and #7927 (comment 153352)
+**Status:** Accepted; the table is built (`src/type-inference/core/moments/`), and nothing in a compile asks it yet
+**Decision source:** Owner decision of 2026-12-24, relayed by the owner's assistant (comment 176341 on #7927); before it
+the compiler coordinator's of 2026-12-22 there (comment 153377, with 153383); the prototype and its review on #7611 and
+#7927 (comment 153352)
 
 Not built: the readers' move, #7927
 
@@ -12,13 +13,17 @@ The checker asks all day what a value may be at a place and a moment: of which k
 whether it came from outside. Several parts each work out a share of the answer, from the definitions, the contracts,
 the narrowing of a test, the copies. Each is right on its own cases and wrong on another's, and a repair of one leaves
 the others wrong. A creator meets that as a right script that is refused, a warning caused by an unrelated line, or a
-`null` that lands in an `integer` without a word:
+`null` that lands in an `integer` without a word. Here the test proves every number in the list whole. The first `say`
+compiles, and the second is refused, since `i` "can have decimals" (#8602):
 
 ```tease
-let xs = [1, null]
-function flip { xs.reverse() }
-flip()
-let k: integer = xs[0]
+let labels = ["zero", "one", "two"]
+let positions: number[] = [2]
+let p = positions
+if p is integer[] {
+  say labels[p[0]]
+  for i in p { say labels[i] }
+}
 ```
 
 ## Decision
@@ -53,7 +58,8 @@ It does not answer:
 
 - **which store or call** brought a kind, so it can word no message that names one;
 - **what one call brings.** Today every call enters the one body, so a function's parameter holds what all its calls
-  give (#2768; "Next", below);
+  give (#2768; "Next", below). But each call and each entry into a file keeps its own variables: what one of them did to
+  its own never narrows what another holds;
 - **what type a place takes** (ADR 0021 rules 1.1 and 1.6): for a place without a written type a store always fits what
   the place may ever hold, as its own value is part of that;
 - **whether a property is there at all**: an object that has it on one way only gives the property's kinds;

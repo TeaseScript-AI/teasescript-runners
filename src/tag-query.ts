@@ -45,6 +45,10 @@ const QUERY_FORM =
 const NAME_FROM_VARIABLE =
   " For a tag name in a variable, use the option 'all:', as in 'showImage tagged all: [place]' or 'findImages(all: [place])'. The option 'all:' asks for every tag in the list, and 'any:' for at least one, but an empty list leaves nothing out. A variable that already holds a list of tag names stands there without brackets.";
 
+function bareNameMessage(whole: boolean): string {
+  return `Write a tag name in quotes, as in "bedroom".${whole ? NAME_FROM_VARIABLE : " The value of a variable cannot be a tag name here."}`;
+}
+
 /**
  * Converts a parsed predicate such as `("bedroom" or "bathroom") and "punishment" > minimum` to postfix steps. A quoted
  * name tests a tag; a quoted name before a comparison reads the tag's number, compared with an ordinary expression.
@@ -89,7 +93,7 @@ export function tagPredicateSteps(
       if (tag.kind !== "stringLiteral") {
         report(
           tag.kind === "identifier"
-            ? `Write the tag name in quotes: "${tag.name}".`
+            ? bareNameMessage(false)
             : 'Write the quoted tag name before the comparison, such as "punishment" > 3.',
           tag.span,
         );
@@ -107,7 +111,7 @@ export function tagPredicateSteps(
     } else {
       report(
         node.kind === "identifier"
-          ? `Write the tag name in quotes: "${node.name}".${whole && node === unwrap(expression) ? NAME_FROM_VARIABLE : ""}`
+          ? bareNameMessage(whole && node === unwrap(expression))
           : QUERY_FORM,
         node.span,
       );

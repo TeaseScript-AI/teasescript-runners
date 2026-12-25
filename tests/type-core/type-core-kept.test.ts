@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
+import { pathToFileURL } from "node:url";
 
 /*
  * long-comment -- which helpers keep what they make and why a kept one is charged first, which the helpers' names cannot show
@@ -18,7 +19,8 @@ import test from "node:test";
  * with the reason it needs no helper; a new one fails until it goes through the helpers or is listed.
  */
 
-const CORE = new URL("../../../src/type-inference/core/", import.meta.url);
+// (from the repository's root, and no import but of `node:` modules: `check-changed --quick` runs this file unbuilt)
+const CORE = pathToFileURL(`${process.cwd()}/src/type-inference/core/`);
 
 /** The core's names for a path, its steps or its text, by which the scan knows a spread of one. */
 const PATH_NAMES = new Set([
@@ -73,9 +75,9 @@ const LISTED: Readonly<Record<string, readonly [number, string]>> = {
     1,
     "a lookup of a join's element levels (#2924's refusal), its path then at most SLICE_DEPTH steps past a property",
   ],
-  "check-result/slice-index.ts declarations step": [
+  "consumers/operations/uses.ts speakerField step": [
     1,
-    "a speaker field's name as a store's check labels it (`player.firstName`), once per store, after the analysis",
+    "a refused speaker field store's label in its obligation, two names of the source, once per store",
   ],
   "check-result/store-contracts.ts #answerTask spread": [
     4,
@@ -97,10 +99,7 @@ const LISTED: Readonly<Record<string, readonly [number, string]>> = {
     1,
     "the static check after the analysis: a link's path below its nearest read on a change's chain (a store's target or a method's receiver), one per link",
   ],
-  "check-result/store-contracts.ts #reader spread": [
-    1,
-    "a lookup of the admitted level below a landing, not kept",
-  ],
+  "check-result/store-contracts.ts expected spread": [1, "a lookup of a landing's level, not kept"],
   "check-result/literal-cell-checks.ts literalCellChecks spread": [
     2,
     "a lookup path below a literal cell's value, whether its type is proved, not kept",
@@ -114,6 +113,10 @@ const LISTED: Readonly<Record<string, readonly [number, string]>> = {
     "a C10 target's element steps read from its text, not kept",
   ],
   "check-result/store-contracts.ts fieldOrder spread": [1, "field names, no path"],
+  "check-result/runtime-plan.ts belowDestination split": [
+    1,
+    "a destination label's steps below its root, once per obligation not reserved, not kept",
+  ],
   "check-result/runtime-plan.ts partOf split": [
     1,
     "a destination's root and steps for a part's place in a message",
@@ -135,20 +138,16 @@ const LISTED: Readonly<Record<string, readonly [number, string]>> = {
     "a store's destination's label, one per store with an owed check, read by its part checks",
   ],
   "check-result/invocation-checks.ts publishInvocations composite": [
-    6,
-    "a regional output's entry's key, charged by its length where it is made, held for one publication (#2768)",
+    4,
+    "a regional output's entry's key, a check's charged by its length where it is made, a message's without its words by one step, held for one publication (#2768)",
   ],
   "check-result/store-contracts.ts takesNull spread": [
     2,
     "lookups of a landing's levels, not kept",
   ],
-  "contract-descriptors.ts #contract composite": [
+  "contract-descriptors.ts #assembled composite": [
     1,
-    "a memo key: a store target's path (a charged definition key), cut below",
-  ],
-  "contract-descriptors.ts #contract join": [
-    1,
-    "a memo key: a store target's path (a charged definition key), cut below",
+    "a memo key: a store target's path and the shape of its literal, growing with the literal and the path",
   ],
   "contract-descriptors.ts #fill spread": [
     2,
@@ -157,6 +156,14 @@ const LISTED: Readonly<Record<string, readonly [number, string]>> = {
   "contract-descriptors.ts levelWalk spread": [
     2,
     "a lookup of a place's element levels, not kept, cut at SLICE_DEPTH in total",
+  ],
+  "contract-descriptors.ts levelKey composite": [
+    1,
+    "a memo key: a store target's path (a charged definition key) and the steps below it, cut at SLICE_DEPTH in total",
+  ],
+  "contract-descriptors.ts levelKey join": [
+    1,
+    "a memo key: a store target's path (a charged definition key) and the steps below it, cut at SLICE_DEPTH in total",
   ],
   "contract/identity.ts carriedBy step": [1, "a method's name, two identifiers"],
   "contract/levels.ts foldGroups composite": [
@@ -218,7 +225,7 @@ const LISTED: Readonly<Record<string, readonly [number, string]>> = {
     1,
     "a collection's code in a sentence, its property names joined",
   ],
-  "messages/errors.ts errorSentence step": [9, "a sentence's period before its fix, no path"],
+  "messages/errors.ts errorSentence step": [10, "a sentence's period before its fix, no path"],
   "messages/transfers.ts transferMessage step": [1, "a sentence's period before its fix, no path"],
   "moments/expressions.ts #operator join": [
     1,
@@ -228,128 +235,10 @@ const LISTED: Readonly<Record<string, readonly [number, string]>> = {
     1,
     "a memo key: an operator and the kinds of its one or two operands, no path",
   ],
-  "check-result/store-verdicts.ts isCovered spread": [
-    1,
-    "a lookup of the part a covering check admits, not kept",
-  ],
-  "check-result/store-verdicts.ts verdicts spread": [
-    2,
-    "the path of a part for the label of its check, not kept",
-  ],
-  "messages/verdict-facts.ts #changed spread": [
-    2,
-    "a read and the steps below it scanned for a changed part, not kept",
-  ],
-  "messages/verdict-facts.ts #firstCell spread": [
-    2,
-    "a lookup of the store that decided the part of the literal, not kept",
-  ],
-  "messages/verdict-facts.ts #landing spread": [
-    2,
-    "a path up through a literal for one search for its destination",
-  ],
-  "messages/verdict-facts.ts #levelsOf spread": [
-    1,
-    "the prefixes of a join inspected for a message, not kept",
-  ],
-  "messages/verdict-facts.ts apart join": [
-    1,
-    "which part a row tells of, a key among the few rows of one site",
-  ],
-  "messages/verdict-facts.ts apart spread": [
-    3,
-    "a lookup of each part of a store, and its path in the row of that part's own message",
-  ],
-  "messages/verdict-facts.ts into spread": [
-    2,
-    "the way to a landing's element, worded for one message, not kept",
-  ],
-  "messages/verdict-facts.ts partOfPlan spread": [
-    1,
-    "the remaining steps of a lookup in a type plan, not kept",
-  ],
-  "messages/verdict-facts.ts said spread": [1, "a list of messages, no path"],
-  "messages/verdict-facts.ts told spread": [
-    2,
-    "a lookup below the whole value in a message, and one into the elements of a name list, not kept",
-  ],
-  "messages/verdicts.ts allowBoth spread": [1, "a reversed copy of the message steps, not kept"],
-  "messages/verdicts.ts placeWords spread": [
-    1,
-    "a path into a collection for its description, not kept",
-  ],
-  "messages/verdicts.ts placeWords step": [1, "a handle property in a message, no lookup key"],
-  "messages/verdicts.ts ruleOf spread": [1, "the steps of one message, no path"],
-  "messages/warnings.ts wholeCheck spread": [1, "a scan of the steps of a warning, not kept"],
-  "moments/branches.ts #below spread": [
-    1,
-    "a store's path less its first step, for one lookup, not kept",
-  ],
-  "moments/branches.ts #broughtTo spread": [1, "an add's element path for one lookup, not kept"],
-  "moments/levels.ts commonFields spread": [
-    1,
-    "a work stack path through a value's fields, bounded by DEEPEST",
-  ],
-  "moments/levels.ts #partsTask spread": [
-    1,
-    "a decided part's path from each level above it, made once a level: a step for each step of a written store path",
-  ],
-  "moments/script.ts shownAt spread": [
-    1,
-    "a lookup with fixed positions in place of variable indices, not kept",
-  ],
-  "moments/takes.ts storeOf spread": [
-    1,
-    "an add's element path, one step past its definition's, which was charged",
-  ],
-  "moments/values.ts #childOf spread": [1, "a reference path of at most DEEPEST steps"],
-  "moments/verdict.ts #belowOwn spread": [
-    1,
-    "a lookup of the deciding cell at a depth bounded by DEEPEST",
-  ],
-  "moments/verdict.ts #besideIn spread": [
-    1,
-    "a lookup of the element level below the path, not kept",
-  ],
-  "moments/verdict.ts #cellsOf spread": [
-    1,
-    "a cell's path, one step past the store's of its literal, which was charged",
-  ],
-  "moments/verdict.ts #laterLap spread": [
-    5,
-    "a conflict's path in an object that is stored into itself: the store's, which was charged, and at most DEEPEST steps",
-  ],
-  "moments/verdict.ts #landing spread": [
-    2,
-    "steps from a literal to the part it lands in for one type lookup",
-  ],
-  "moments/verdict.ts #met spread": [
-    2,
-    "a misfit's path, once an answer: its place's and at most DEEPEST steps",
-  ],
-  "moments/verdict.ts #needsOf spread": [
-    2,
-    "the list of a type's steps, and a need's path from each level above it, made once a level, each need charged",
-  ],
-  "moments/verdict.ts from spread": [
-    1,
-    "a misfit location below a compared value, bounded by DEEPEST",
-  ],
-  "moments/verdict.ts planAt concat": [1, "a lookup below the prefix of a type plan, not kept"],
-  "moments/verdict.ts pathIn spread": [
-    1,
-    "an add's element path, one step past its definition's, which was charged",
-  ],
-  "moments/views.ts #broughtBy spread": [
-    1,
-    "an add's element path in the list passed to ofStores, dropped after the call",
-  ],
   "moments/values.ts of step": [
-    13,
-    "a fixed tuple of numbers with an optional writer id, charged when the value is made",
+    5,
+    "the key a value is made once by: six numbers, no path, its value charged where it is made",
   ],
-  "moments/values.ts partFrom spread": [1, "a parameter's path, at most four steps"],
-  "moments/sources.ts broughtBy spread": [2, "a lookup below the receiver before a read, not kept"],
   "moments/work-queue.ts asTheyRun spread": [1, "the graph's nodes that no way reaches, no path"],
   "check-result/operand-errors.ts givesDefault step": [
     1,
@@ -373,6 +262,7 @@ const LISTED: Readonly<Record<string, readonly [number, string]>> = {
     1,
     "a receiver and its property as the fix's code",
   ],
+  "messages/warnings.ts nullDefaultFix step": [1, "a sentence's period before its fix, no path"],
   "messages/errors.ts shownFix step": [
     1,
     "an object's code and its first property as the fix's code",
@@ -527,22 +417,6 @@ const KEPT_CALLEE = /^(?:kept\w*|#kept)$/;
 
 /** The plain-made texts stored uncharged, by file, member and name: how many stores, and why they need no charge. */
 const STORED: Readonly<Record<string, readonly [number, string]>> = {
-  "check-result/conversion-operands.ts conversionOperand classed": [
-    1,
-    "a conversion class and the existing items that fail it, no path or key",
-  ],
-  "invocations/arrivals.ts #reachingOf key": [1, "the local keyOf charges with keptParts"],
-  "moments/levels.ts #level key": [1, "two kind tags, flags and ids, charged on insertion"],
-  "moments/levels.ts changed key": [2, "a numeric step id on the stack and in a tree, not text"],
-  "moments/levels.ts record inline": [1, "a numeric step id in a tree, not text"],
-  "moments/script.ts #number slice": [
-    1,
-    "a suffix of a stable path of at most DEEPEST steps, numbered once",
-  ],
-  "moments/verdict.ts #asksOf inline": [
-    1,
-    "a check's text, charged whole where `#keyOf` makes it, in a map dropped on return",
-  ],
   "admission/decision.ts decisionOf at": [
     1,
     "a candidate's path, its decision read once by the consumer and then dropped",
@@ -564,13 +438,17 @@ const STORED: Readonly<Record<string, readonly [number, string]>> = {
     1,
     "a changed place's words after the analysis, once a write through a constant and cut at `SHOWN_PATH`",
   ],
+  "check-result/per-call-stores.ts sharedStoreChecks slice": [
+    1,
+    "a cell's path without its last step, read to word its list's place, not kept; one per store that gets a check",
+  ],
   "check-result/settled-receivers.ts #from from": [
     1,
     "a warning's words after the analysis, once a region and file, its calls charged as message work",
   ],
-  "contract-descriptors.ts #contract key": [
+  "contract-descriptors.ts #assembled shapeKey": [
     1,
-    "the candidate's lowering after the analysis (no ledger): a memo key of a store target's path, cut below",
+    "the candidate's lowering after the analysis (no ledger): a memo key of a store target's path and the shape of its literal, growing with the literal and the path",
   ],
   "check-result/store-contracts.ts #provenanceOf steps": [
     2,

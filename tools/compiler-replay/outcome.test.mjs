@@ -48,6 +48,19 @@ const PARTS = {
     "trace",
     "questions",
   ],
+  compile: [
+    "error",
+    "text",
+    "refused",
+    "analysed",
+    "plan",
+    "diagnostics",
+    "checked",
+    "facts",
+    "codes",
+    "trace",
+    "questions",
+  ],
   route: [
     "error",
     "outside",
@@ -96,7 +109,9 @@ const ROUTE = [
   "qqqqqqqqqqqqx", // F
   "xxxxxxxxxxxxx", // X
 ];
-const MATRIX = { set: PRIMARY, analysis: PRIMARY, route: ROUTE };
+// (a creator's compile that threw alike is equal by what it says, not by its place alone, #7360)
+const COMPILE = PRIMARY.map((row) => row.replace("t", "="));
+const MATRIX = { set: PRIMARY, analysis: PRIMARY, compile: COMPILE, route: ROUTE };
 const CODE = {
   "=": { verdict: "equal" },
   q: { verdict: "uncompared" },
@@ -162,7 +177,7 @@ test("outcome: the kinds, their classes and identities, the roles' parts and eve
   assert.equal(CLASS.limit.name, "stopped or refused at the limit");
 });
 
-test("outcome: each of the 507 cells, every pair of kinds in each role, is the design's matrix's", () => {
+test("outcome: each of the 676 cells, every pair of kinds in each role, is the design's matrix's", () => {
   let cells = 0;
   for (const role of Object.keys(MATRIX))
     ORDER.forEach((b, row) =>
@@ -177,7 +192,7 @@ test("outcome: each of the 507 cells, every pair of kinds in each role, is the d
         cells += 1;
       }),
     );
-  assert.equal(cells, 507);
+  assert.equal(cells, 676);
 });
 
 test("outcome: within a diagonal, each identity apart moves by its name, either way; each recorded part apart differs where the payload is compared", () => {
@@ -198,8 +213,9 @@ test("outcome: within a diagonal, each identity apart moves by its name, either 
           `${role} ${kind}`,
         );
     }
-  // (the payload: compared on P, D, N, S, R and B for a set compile and an analysis, on P, D, N and B for a route)
-  const payload = { set: "PDNSRB", analysis: "PDNSRB", route: "PDNB" };
+  // (the payload: compared on P, D, N, S, R and B for each role but a route, on P, D, N and B for that one, and on T for
+  // a creator's compile)
+  const payload = { set: "PDNSRB", analysis: "PDNSRB", compile: "PDNSRBT", route: "PDNB" };
   for (const role of Object.keys(PARTS))
     for (const kind of ORDER.slice(0, 7)) {
       const o = witness(kind);
@@ -309,7 +325,11 @@ const mode = (name, [base, head, apart = null], route) => ({
   apart,
   ...(route === undefined
     ? {}
-    : { route: { base: witness(route[0]), head: witness(route[1]), apart: route[2] ?? null } }),
+    : {
+        beside: {
+          route: { base: witness(route[0]), head: witness(route[1]), apart: route[2] ?? null },
+        },
+      }),
 });
 const events = (source) => source.cells.map((c) => [c.mode, c.role, ...Object.values(shown(c))]);
 

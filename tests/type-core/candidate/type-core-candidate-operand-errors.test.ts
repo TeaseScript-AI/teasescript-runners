@@ -3,11 +3,7 @@
 import assert from "node:assert/strict";
 import baseTest from "node:test";
 import { MODES, inMode, publishedRoute, type Mode } from "../../helpers/type-core-oracles.js";
-import {
-  OPTIONS,
-  errorsAsToday,
-  today,
-} from "../../helpers/type-core/type-core-candidate-asks-setup.js";
+import { OPTIONS, today } from "../../helpers/type-core/type-core-candidate-asks-setup.js";
 import { skipping } from "../../helpers/core-refusals.js";
 
 const test = skipping(baseTest, import.meta.url);
@@ -33,49 +29,155 @@ function diagnosed(source: string, diagnostics: ReturnType<typeof today>["diagno
 const errorsOf = (answer: string | string[]): string | string[] =>
   typeof answer === "string" ? answer : answer.filter((line) => line.startsWith("error"));
 
-test("representative members of the closed list give today's errors where every value misfits, the sentence from the value", () => {
-  for (const body of [
+test("representative members of the closed list give their errors where every value misfits, the sentence from the value", () => {
+  // (each body with its errors: code, operand and the end of the sentence, which its value gives)
+  const rows: readonly (readonly [
+    body: string,
+    ...errors: (readonly [code: string, operand: string, ends: string])[],
+  ])[] = [
     // `takePhoto`'s `tags:` (V30 §41): a number, `null`, a kind a type test proves, written texts
-    "takePhoto(tags: 3)",
-    "takePhoto(tags: null)",
-    "let v = hostValue\nif v is integer {\n  takePhoto(tags: v)\n}",
-    'takePhoto(tags: ["a: 1", "b", "a: 2"])',
-    'takePhoto(tags: ["bad!", "a: 1", "a: 2"])',
+    ["takePhoto(tags: 3)", ["TSV043", "3", "this is a whole number (integer)."]],
+    ["takePhoto(tags: null)", ["TSV043", "null", "this is null."]],
+    [
+      "let v = hostValue\nif v is integer {\n  takePhoto(tags: v)\n}",
+      ["TSV043", "v", "this is a whole number (integer)."],
+    ],
+    [
+      'takePhoto(tags: ["bad!", "a: 1", "a: 2"])',
+      [
+        "TST005",
+        '"bad!"',
+        "'bad!' is not a tag: use lowercase letters a–z, digits, and hyphens, with an optional number, such as \"punishment: 4\".",
+      ],
+      [
+        "TST004",
+        '"a: 2"',
+        "The tag 'a' has two different numbers, 1 and 2. Keep one, such as 'a: 1'.",
+      ],
+    ],
     // `askImage` (V30 §20), two misfits of one call; `askBooleans`' list written in place of a misfit element
-    'let p = askImage("Q", allowSkip: null)',
-    'let p = askImage("Q", types: null)',
-    'let p = askImage("Q", allowCamera: 1, allowFile: "x")',
-    'let n = 1\nlet r = askBooleans("Q?", texts: ["A"], prefill: [n])',
-    // computed prefills of `askText` and `askInteger` (V30 §20); a number with today's note where a later store widens a
+    ['let p = askImage("Q", allowSkip: null)', ["TSV043", "null", "this is null."]],
+    ['let p = askImage("Q", types: null)', ["TSV043", "null", "this is null."]],
+    [
+      'let p = askImage("Q", allowCamera: 1, allowFile: "x")',
+      ["TSV043", "1", "this is a whole number (integer)."],
+      ["TSV043", '"x"', "this is text (string)."],
+    ],
+    [
+      'let n = 1\nlet r = askBooleans("Q?", texts: ["A"], prefill: [n])',
+      ["TSV043", "[n]", "it holds a whole number (integer)."],
+    ],
+    // computed prefills of `askInteger` (V30 §20); a number with a note where a later store widens a
     // whole-number start (naming the stored value's line), and without it where the declaration decides `number` or no
     // whole number is widened
-    'let t = 2\nlet r = askText("q", prefill: t)',
-    'let n = 2.5\nlet r = askInteger("q", prefill: n)',
-    'let n = 1\nn = 2.5\nlet r = askInteger("q", prefill: n)',
-    'let n = 1\nn = 2.5\nn = 3.5\nlet r = askInteger("q", prefill: n)',
-    'let n = 1\nn =\n  2.5\nlet r = askInteger("q", prefill: n)',
-    'let n = 1\nn = (\n  2.5\n)\nlet r = askInteger("q", prefill: n)',
-    'let n = 1.5\nn = 2.5\nlet r = askInteger("q", prefill: n)',
-    'let n = null\nn = 2.5\nlet r = askInteger("q", prefill: n)',
-    'let n: number = 1\nrepeat 3 {\n  n = 2.5\n  let r = askInteger("q", prefill: n)\n}',
+    [
+      'let n = 1\nn = 2.5\nn = 3.5\nlet r = askInteger("q", prefill: n)',
+      [
+        "TSV039",
+        "n",
+        "'n' is a number because line 2 can store a non-whole number in it. Round it with floor(...), round(...), or ceil(...).",
+      ],
+    ],
+    [
+      'let n = 1\nn =\n  2.5\nlet r = askInteger("q", prefill: n)',
+      [
+        "TSV039",
+        "n",
+        "'n' is a number because line 3 can store a non-whole number in it. Round it with floor(...), round(...), or ceil(...).",
+      ],
+    ],
+    [
+      'let n = 1\nn = (\n  2.5\n)\nlet r = askInteger("q", prefill: n)',
+      [
+        "TSV039",
+        "n",
+        "'n' is a number because line 2 can store a non-whole number in it. Round it with floor(...), round(...), or ceil(...).",
+      ],
+    ],
+    [
+      'let n = 1.5\nn = 2.5\nlet r = askInteger("q", prefill: n)',
+      [
+        "TSV039",
+        "n",
+        "but 'n' holds a number. Round it with floor(...), round(...), or ceil(...).",
+      ],
+    ],
+    [
+      'let n = null\nn = 2.5\nlet r = askInteger("q", prefill: n)',
+      [
+        "TSV039",
+        "n",
+        "but 'n' holds a number. Round it with floor(...), round(...), or ceil(...).",
+      ],
+    ],
+    [
+      'let n: number = 1\nrepeat 3 {\n  n = 2.5\n  let r = askInteger("q", prefill: n)\n}',
+      [
+        "TSV039",
+        "n",
+        "but 'n' holds a number. Round it with floor(...), round(...), or ceil(...).",
+      ],
+    ],
     // the built-ins and conversions (V30 §4, §13), parenthesized
-    'let s = "a"\nlet n = round(s)',
-    "let n = toNumber(true)",
-    "let n = toInteger(([1]))",
-    'let v = decryptText(3, default: "", key: "k")',
-    'let v = decryptText("x", default: "", key: 3)',
+    [
+      'let s = "a"\nlet n = round(s)',
+      ["TSV043", "s", "not text (string). Convert the text with the toNumber function."],
+    ],
+    ["let n = toNumber(true)", ["TSV043", "true", "not true or false (boolean)."]],
+    ["let n = toInteger(([1]))", ["TSV043", "([1])", "not a list (integer[])."]],
+    [
+      'let v = decryptText(3, default: "", key: "k")',
+      ["TSV043", "3", "not a whole number (integer)."],
+    ],
+    [
+      'let v = decryptText("x", default: "", key: 3)',
+      ["TSV043", "3", "not a whole number (integer)."],
+    ],
     // a written optional place holding `null`, read: the sentence names `null`, not the place's type
-    "let s: number? = null\nlet r = round(s)",
-    'let b: boolean? = null\nlet p = askImage("Q", allowCamera: b)',
-    "let x: string[]? = null\ntakePhoto(tags: x)",
-    'let x: string[]? = ["a"]\nx = null\ntakePhoto(tags: x)',
-    'let s: boolean[]? = null\nlet r = askBooleans("Q?", texts: ["A"], prefill: s)',
-    'let s: string? = null\nlet r = decryptText(s, default: "", key: "k")',
+    ["let s: number? = null\nlet r = round(s)", ["TSV043", "s", "not null."]],
+    [
+      'let b: boolean? = null\nlet p = askImage("Q", allowCamera: b)',
+      ["TSV043", "b", "this is null."],
+    ],
+    ["let x: string[]? = null\ntakePhoto(tags: x)", ["TSV043", "x", "this is null."]],
+    ['let x: string[]? = ["a"]\nx = null\ntakePhoto(tags: x)', ["TSV043", "x", "this is null."]],
+    [
+      'let s: boolean[]? = null\nlet r = askBooleans("Q?", texts: ["A"], prefill: s)',
+      ["TSV043", "s", "this is null."],
+    ],
+    [
+      'let s: string? = null\nlet r = decryptText(s, default: "", key: "k")',
+      ["TSV043", "s", "not null."],
+    ],
     // a dict written in place: the sentence names its elements
-    "let p = askImage(dict{ a: 1 })",
-    'let p = askImage("Q", hint: dict{ a: 1 })',
-  ])
-    errorsAsToday(`${body}\nexit\n`);
+    [
+      "let p = askImage(dict{ a: 1 })",
+      ["TSV042", "dict{ a: 1 }", "An ask question cannot be a dict (integer dict)."],
+    ],
+    [
+      'let p = askImage("Q", hint: dict{ a: 1 })',
+      ["TSV042", "dict{ a: 1 }", "An input hint cannot be a dict (integer dict)."],
+    ],
+  ];
+  for (const [body, ...stated] of rows) {
+    const source = `${body}\nexit\n`;
+    for (const mode of MODES) {
+      const { plan, diagnostics } = inMode(mode, () =>
+        publishedRoute([{ path: "main.tease", source }], OPTIONS.globals),
+      );
+      assert.equal(plan, null, source);
+      const errors = diagnostics.filter(({ severity }) => severity === "error");
+      assert.deepEqual(
+        errors.map(({ code, span, message }, at) => [
+          code,
+          source.slice(span.start.offset, span.end.offset),
+          message.slice(-(stated[at]?.[2].length ?? 80)),
+        ]),
+        stated,
+        `${source} ${JSON.stringify(mode)}`,
+      );
+    }
+  }
 });
 
 test("an operand of the closed list's positions keeps its refusal where a value may fit, a default stands in, or no rule makes the misfit a compile error", () => {
@@ -94,16 +196,15 @@ test("an operand of the closed list's positions keeps its refusal where a value 
     // V30 §20, and a list read from a place, which may be empty, at every list position)
     ['let t = "2"\nlet r = askNumber("q", prefill: t)', `${OPERAND}: t`],
     ['let p = [1]\nlet r = askBooleans("Q?", texts: ["A"], prefill: p)', `${OPERAND}: p`],
+    // (a conversion's `default:` itself: the call gives its default, ADR 0021 rule 7, V30 §13)
+    ['let n = toInteger("1", default: "x")', `${ARGUMENT}: "x"`],
     // (a conversion's value beside a `default:` that may be outside data, whose `null` #3791 leaves open: today's error,
     // decision 55284 on #4943)
     ["let n = toInteger(true, default: hostValue)", `${ARGUMENT}: true`],
     // (a parameter's place, judged per call)
     ["function f(p = true) {\n  let r = sqrt(p)\n}\nf()", `${ARGUMENT}: p`],
     // (after today's error at `allowCamera:`: a later operand the route refuses keeps the source refused)
-    [
-      'let f = true\nif hostValue == 1 {\n  f = null\n}\nlet p = askImage("Q", allowCamera: 1, allowFile: f)',
-      `${ARGUMENT}: f`,
-    ],
+    ['let p = askImage("Q", allowCamera: 1, types: ["a", 1])', `${ARGUMENT}: ["a", 1]`],
     // (an ask's position outside the closed list: a question)
     ['let r = askText([1], prefill: "a")', `${OPERAND}: [1]`],
     // (the analysis's own error inside the operand: one problem, one diagnostic)
@@ -113,11 +214,6 @@ test("an operand of the closed list's positions keeps its refusal where a value 
     assert.equal(today(source).plan, null, source);
     for (const mode of MODES) assert.equal(routed(source, mode), refused, source);
   }
-  // (V30 §13: a `default:` has the conversion's result type or is `null`, also where the value converts)
-  for (const mode of MODES)
-    assert.deepEqual(routed('let n = toInteger("1", default: "x")\nexit\n', mode), [
-      'error TSV041 «"x"»',
-    ]);
   // (`fromJson`'s text takes any value: one that is no text gives the default with no warning, V30 §13, 112406)
   for (const mode of MODES)
     assert.deepEqual(routed("let v = fromJson(3, default: 0)\nexit\n", mode), []);

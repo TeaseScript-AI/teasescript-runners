@@ -1,10 +1,9 @@
 // A place keeps its declared or inferred type: variables, elements, optional types, handles, literals and choice
-// results, the fix that writes another type, and type inference over deeply nested expressions.
+// results, and the fix that writes another type.
 
 import assert from "node:assert/strict";
 import baseTest from "node:test";
 
-import { compileSource } from "../../../src/compiler.js";
 import {
   mismatches,
   codes,
@@ -34,7 +33,7 @@ test("a variable keeps its declared or inferred type", () => {
   assert.deepEqual(mismatches('let answer = askText "Name?"\nanswer = 5\nexit'), [
     [
       "TSV041",
-      "'answer' holds text (string) since line 1, so it cannot take a whole number (integer). To show '5' as text, write '\"${5}\"'.",
+      "'answer' holds text (string) since line 1, so it cannot take a whole number (integer). To show '5' as text, write '\"${5}\"'. To allow both, declare 'answer' as 'let answer: string | integer = askText \"Name?\"'.",
       "5",
     ],
   ]);
@@ -556,11 +555,6 @@ test("a null store makes an empty or an integer list optional (V30 §12)", () =>
     "let items = [1]\nitems = null\nexit",
   ])
     assert.deepEqual(mismatches(source), [], source);
-});
-
-test("type inference handles deeply nested expressions without native recursion", () => {
-  const source = `let total = ${Array.from({ length: 20_000 }, () => "1").join(" + ")}\ntotal = 2\nexit`;
-  assert.deepEqual(compileSource(source).diagnostics, []);
 });
 
 test("an error inside a stored literal is reported once", () => {

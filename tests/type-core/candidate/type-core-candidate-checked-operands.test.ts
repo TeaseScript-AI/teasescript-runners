@@ -28,6 +28,7 @@ import { coreRequest } from "../../helpers/type-core-analysis.js";
 import { HELD_MODES } from "../../helpers/type-core-held-host.js";
 import { firstStop } from "../../helpers/type-core/emitted-build.js";
 import { skipping } from "../../helpers/core-refusals.js";
+import { SWEEP } from "../../helpers/sweep.js";
 
 const test = skipping(baseTest, import.meta.url);
 
@@ -749,7 +750,7 @@ const internal = (position: Position, ingress: Ingress, item: ItemClass): boolea
   ingress.startsWith("result") &&
   item === "outside";
 
-/** The grammar's exclusion: `showButton (x)` is a parenthesized form V30 §21 defers (TSP032). */
+/** The grammar's exclusion: the parentheses of `showButton (x)` are the button's own (V30 §21), so none are around `x`. */
 const excluded = (position: Position, wrapper: Wrapper): boolean =>
   wrap(wrapper, "x").startsWith("(") && position.kind.startsWith("showButton");
 
@@ -859,6 +860,18 @@ interface Case {
   readonly control?: string;
   /** where V30's answer differs from today's, what holds the key (`HOLDS`) */
   readonly held?: Hold;
+  /** what a run picks it by (`taken`) */
+  readonly axes?: {
+    /** its form, a space and its position */
+    readonly at: string;
+    readonly wrapper: Wrapper;
+    /** whether it plays the widest hosts */
+    readonly strong: boolean;
+    /** played under every wrapper */
+    readonly always?: boolean;
+    /** whether its position has rules of its own: any but a shown field */
+    readonly own: boolean;
+  };
 }
 
 /** Each class's fitting values over two calls. */
@@ -952,6 +965,12 @@ function transferCase(
     key,
     source: text,
     operand: { position, text: operand, form: "transfer" as const },
+    axes: {
+      at: `transfer ${position.id}`,
+      wrapper,
+      strong: item === "outside",
+      own: position.cls !== "shown" || position.id === "stringLiteral:interpolation",
+    },
   };
   const known = calls.filter((value): value is Value => value !== HOST);
   // (a known kind the position does not take, an object or a `null` it takes none of: V30's error at the operand, by
@@ -1129,6 +1148,15 @@ function divisionCase(
     key,
     source: text,
     operand: { position, text: operand, form: "division" as const },
+    axes: {
+      at: `division ${position.id}`,
+      wrapper,
+      strong: division.key === "outside / integer",
+      always:
+        fallback === "none" &&
+        (division.left === "deferred" || (division.left === HOST && division.right === HOST)),
+      own: true,
+    },
   };
   const { left, right } = division;
   const outsideBoth = left === HOST && right === HOST;
@@ -1493,6 +1521,42 @@ const productCases = (): readonly Case[] =>
     Object.values(BUILDERS).flatMap((builder) => builder(position)),
   ));
 
+/**
+ * The cases a run judges (`docs/TESTING.md`, "Sampled sweeps"): each one written bare, and at each position and form,
+ * for each other wrapper, two in turn, one with the widest hosts and one other, and where the position has rules of its
+ * own each kind of case under one wrapper in turn; every case under `SWEEP`.
+ */
+function taken(cases: readonly Case[]): readonly Case[] {
+  if (SWEEP) return cases;
+  const always = ({ axes }: Case): boolean =>
+    axes === undefined || axes.wrapper === "bare" || axes.always === true;
+  const kept = new Set(cases.filter(always));
+  const turns = new Map<string, number>();
+  const wrapped = Map.groupBy(
+    cases.filter((c) => !always(c)),
+    (c) => c.axes!.at,
+  );
+  for (const [at, here] of wrapped) {
+    const form = at.split(" ")[0]!;
+    const turn = turns.get(form) ?? 0;
+    turns.set(form, turn + 1);
+    const byWrapper = [...Map.groupBy(here, (c) => c.axes!.wrapper).values()];
+    for (const [index, group] of byWrapper.entries())
+      for (const strong of [true, false]) {
+        const part = group.filter((c) => c.axes!.strong === strong);
+        if (part.length > 0) kept.add(part[(turn + index) % part.length]!);
+      }
+    if (!here[0]!.axes!.own) continue;
+    const kinds = Math.max(...byWrapper.map((group) => group.length));
+    for (let kind = 0; kind < kinds; kind += 1) {
+      // (a wrapper with a held row lists one kind fewer)
+      const c = byWrapper[(kind + turn) % byWrapper.length]![kind];
+      if (c !== undefined) kept.add(c);
+    }
+  }
+  return [...kept];
+}
+
 /** Each difference of `cases` from their stated answers, the first 20. */
 const differing = (cases: readonly Case[]): string[] =>
   cases
@@ -1503,12 +1567,12 @@ const differing = (cases: readonly Case[]): string[] =>
     )
     .slice(0, 20);
 
-test("the product: every inventory key judged once, each its stated answer", () => {
+test("the product: every inventory key made once, each case a run judges its stated answer", () => {
   const cases = productCases();
   const keys = cases.map((c) => c.key);
   assert.equal(new Set(keys).size, keys.length, "a duplicate key");
   assert.deepEqual([...keys].sort(), [...inventory()].sort());
-  assert.deepEqual(differing(cases.filter((c) => c.held === undefined)), []);
+  assert.deepEqual(differing(taken(cases.filter((c) => c.held === undefined))), []);
 });
 
 for (const [hold, { title }] of Object.entries(HOLDS))

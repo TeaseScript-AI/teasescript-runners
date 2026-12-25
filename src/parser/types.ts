@@ -10,7 +10,8 @@ import { VALUE_KIND_NAMES, VALUE_KINDS } from "../values/value-kinds.js";
 import { TokenKind, type Token } from "../token.js";
 import type { Parser } from "../parser.js";
 import { parserDiagnosticCode } from "./diagnostic-codes.js";
-import { spanFrom } from "./tokens.js";
+import { isWord, spanFrom } from "./tokens.js";
+import { emptyAfterIs, isEmptyWord } from "./value-after-is.js";
 
 /**
  * How a type continues (V30 §1): a statement type ends at a newline; inside `()`, a newline may also precede `|` or
@@ -194,10 +195,11 @@ export function notAType(word: string): {
 }
 
 /**
- * What `word` hears alone after `is` or `is not`, where it may be a value too: the comparison comes first, but for a name
- * that other languages give a type.
+ * What `word` hears alone after `is` or `is not`, where it may be a value too: the comparison comes first, but for
+ * `empty` and a name that other languages give a type.
  */
 export function notATypeAfter(test: "is" | "is not", word: string): string {
+  if (isEmptyWord(word)) return emptyAfterIs(test, word);
   const operator = test === "is" ? "==" : "!=";
   // Both examples: a variable's name in quotes compiles, and compares its spelling instead of its value.
   const compare = `use '${operator}', as in 'mood ${operator} "happy"' with a text or 'mood ${operator} favourite' with a variable.`;
@@ -213,6 +215,11 @@ export function notATypeAfter(test: "is" | "is not", word: string): string {
 /** Whether `token` names a type, or is a protected earlier name of one, which no variable can have. */
 export function isTypeWord(token: Token): boolean {
   return typeName(token) !== undefined || TEASESCRIPT_PROTECTED_TYPE_NAMES.includes(token.lexeme);
+}
+
+/** Whether `token` names a type here or in another language, as `int` does. */
+export function namesType(token: Token): boolean {
+  return isTypeWord(token) || (isWord(token) && renamedType(token.lexeme) !== undefined);
 }
 
 /** `speaker`, `set`, and `null` are keywords elsewhere. */

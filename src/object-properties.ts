@@ -1,5 +1,10 @@
 import { nearestEngineName, nearestName } from "./nearest-name.js";
-import { BUILT_IN_SPEAKER_PROPERTIES, PERSON_FIELDS, PLAYER } from "./speaker-terms.js";
+import {
+  BUILT_IN_SPEAKER_PROPERTIES,
+  gendersGiving,
+  PERSON_FIELDS,
+  PLAYER,
+} from "./speaker-terms.js";
 
 /**
  * The message for a name that a literal gives twice (TSV007): a property of a speaker declaration or an object
@@ -103,52 +108,18 @@ export function missingSpeakerPropertyMessage(
   }
   const { properties, names } = gap;
   const one = properties.length === 1;
-  const found =
-    speaker !== null
-      ? withoutProperty(speaker, name, properties)
-      : properties.length === 0
+  let found: string;
+  if (speaker === null)
+    found =
+      properties.length === 0
         ? `Speakers have no custom properties, so none has '${name}'.`
         : `No speaker has a property '${name}'. The custom ${one ? "property of speakers is" : "properties of speakers are"} ${nameList(properties)}.`;
+  else
+    found =
+      properties.length === 0
+        ? `Speaker '${speaker}' has no custom properties, so it has no '${name}'.`
+        : `Speaker '${speaker}' has no property '${name}'. Its ${one ? "only custom property is" : "custom properties are"} ${nameList(properties)}.`;
   return found + (misspelledPropertyHint(name, names) || fix);
-}
-
-/** That `speaker`, which has these custom `properties`, has no `name`. */
-function withoutProperty(speaker: string, name: string, properties: readonly string[]): string {
-  return properties.length === 0
-    ? `Speaker '${speaker}' has no custom properties, so it has no '${name}'.`
-    : `Speaker '${speaker}' has no property '${name}'. Its ${properties.length === 1 ? "only custom property is" : "custom properties are"} ${nameList(properties)}.`;
-}
-
-/** A speaker and the custom properties that its block declares. */
-export interface DeclaredSpeaker {
-  readonly speaker: string;
-  readonly properties: readonly string[];
-}
-
-/**
- * The message (TSV043) for a store into a property that `first` and `others` do not declare: a declaration alone gives
- * a speaker other than `player` a property (V30 §37). `receiver` is how the source spells the speaker, or `null`, and
- * `all` says that it can be no speaker that has the property.
- */
-export function undeclaredPropertyMessage(
-  receiver: string | null,
-  name: string,
-  [first, ...others]: readonly [DeclaredSpeaker, ...DeclaredSpeaker[]],
-  all: boolean,
-): string {
-  const fix = `Give '${name}' a start value in the 'global speaker ${first.speaker}' block.`;
-  if (all && others.length === 0) {
-    const names = [...first.properties, ...BUILT_IN_SPEAKER_PROPERTIES];
-    return (
-      withoutProperty(first.speaker, name, first.properties) +
-      (misspelledPropertyHint(name, names) || ` ${fix}`)
-    );
-  }
-  const whom = receiver === null ? "The speaker" : `'${receiver}'`;
-  const may = `${whom} may be ${alternatives([first, ...others].map(({ speaker }) => speaker))} here`;
-  if (all)
-    return `${may}, and ${others.length === 1 ? "neither" : "none of them"} has a property '${name}'. ${fix}`;
-  return `${may}, which has no property '${name}'. If it is, the Tease stops with an error at this line. ${fix}`;
 }
 
 /** A property that the script gives the speaker first, then a built-in one, as `title` for `titel`. */
@@ -159,12 +130,74 @@ function nearestSpeakerProperty(name: string, given: readonly string[]): string 
     : own;
 }
 
+/** The message for a read of the term `name` of a speaker whose gender, `shown` in quotes, gives it no word (V30 §37). */
+export function genderWithoutTermMessage(speaker: string, name: string, shown: string): string {
+  const genders = joined(givingInQuotes(name), "and");
+  const copy = speaker === PLAYER ? " 'player.copyFrom(playerProfile)' overwrites both." : "";
+  return `Speaker '${speaker}' has no '${name}': its gender is ${shown}, and only the genders ${genders} give '${name}' a word. When this line reads '${name}', '${speaker}' needs one of these genders or a '${name}' of its own.${copy}`;
+}
+
 /**
  * The message (TSV043) for a storage key such as `player.score`, written without the quotes of a fixed name (V30 §25),
  * where `speaker` has no property `name`.
  */
 export function unquotedStorageKeyMessage(speaker: string, name: string): string {
   return `This storage key has no quotes, so it reads the property '${name}' of speaker '${speaker}', which has no value here. A key is text. A fixed name stands in quotes, as in 'save points as "score"'. For a key that changes, use a value that holds text before this line.`;
+}
+
+/** The error for a read of the term `name` of `speaker`, whose gender on the ways to it gives this term no default. */
+export function genderGivesNoTermMessage(speaker: string, name: string): string {
+  const genders = givingInQuotes(name);
+  return (
+    `Speaker '${speaker}' has no '${name}' here: only a gender of ${joined(genders, "or")} gives one, and '${speaker}' has ` +
+    `${genders.length === 2 ? "neither" : "none of them"} at this line. Assign '${speaker}.${name}' before this line.`
+  );
+}
+
+/** The genders that give the term `name` a word, each as a script writes it. */
+function givingInQuotes(name: string): string[] {
+  return gendersGiving(name).map((gender) => `"${gender}"`);
+}
+
+/** The error for a read of the built-in field `name` of `receiver`, which no way to it gives any of `speakers`. */
+export function noSpeakerHasMessage(
+  receiver: string,
+  speakers: readonly string[],
+  name: string,
+): string {
+  const none = speakers.length === 2 ? "neither" : "none of them";
+  return `'${receiver}' may be ${alternatives(speakers)} here, and ${none} has a '${name}' yet. ${speakerFieldFix(speakers[0]!, name)}`;
+}
+
+/**
+ * The warning for a read of the built-in field `name` of `receiver`, which some way to it does not give `lacking`, one of
+ * the `speakers` it may be.
+ */
+export function speakerFieldMayLackMessage(
+  receiver: string,
+  lacking: string,
+  name: string,
+  speakers: readonly string[],
+): string {
+  // (a store through a value that may be one of several is certain for none of them; `player` has no block)
+  const player = speakers.includes(PLAYER)
+    ? `; for player, which has no block, assign 'player.${name}' before this line`
+    : "";
+  const fix =
+    speakers.length > 1
+      ? `Give '${name}' a start value in the block of each speaker it may be${player}.`
+      : speakerFieldFix(lacking, name);
+  return (
+    `'${receiver}' may not have property '${name}' here. If it does not, the Tease stops with an error at this line. ` +
+    fix
+  );
+}
+
+/** How to give `speaker` the built-in field `name` before a read of it. */
+function speakerFieldFix(speaker: string, name: string): string {
+  return speaker === PLAYER && PERSON_FIELDS.has(name)
+    ? `Copy the player profile before this line, as in 'player.copyFrom(playerProfile)' at the start of the script, or assign 'player.${name}' first.`
+    : `Assign '${speaker}.${name}' before this line.`;
 }
 
 /** How to give the speaker of `read` the property before the read. */
@@ -174,13 +207,20 @@ function speakerPropertyFix({ speaker, name, sources, example }: SpeakerProperty
       ? `Assign 'player.${name}' before this line.`
       : `Copy the player profile before this line, as in 'player.copyFrom(playerProfile)' at the start of the script, or assign ${sources.includes("gender") ? `'player.gender' or 'player.${name}'` : `'player.${name}'`} first.`;
   const whom = speaker === null ? "a speaker" : "it";
-  return sources.includes("gender")
-    ? `Give ${whom} a gender, as in 'global speaker ${example} { gender: "female" }', or assign '${speaker === null ? "" : `${speaker}.`}${name}' before this line.`
-    : `Give '${name}' a start value in ${speaker === null ? "a 'global speaker' block" : `the 'global speaker ${speaker}' block`}, or assign it before this line.`;
+  if (sources.includes("gender"))
+    return `Give ${whom} a gender, as in 'global speaker ${example} { gender: "female" }', or assign '${speaker === null ? "" : `${speaker}.`}${name}' before this line.`;
+  // (only the block declares a custom property, V30 §37; a built-in field may be assigned anywhere)
+  const start = speakerStartValue(speaker, name);
+  return sources.length === 0 ? `${start}.` : `${start}, or assign it before this line.`;
+}
+
+/** Where a property `name` of `speaker`, or of any speaker for `null`, is given its start value. */
+export function speakerStartValue(speaker: string | null, name: string): string {
+  return `Give '${name}' a start value in ${speaker === null ? "a 'global speaker' block" : `the 'global speaker ${speaker}' block`}`;
 }
 
 /** Names in quotes as alternatives, as in `'a' or 'b'` and `'a', 'b', or 'c'`. */
-function alternatives(names: readonly string[]): string {
+export function alternatives(names: readonly string[]): string {
   const quoted = names.map((name) => `'${name}'`);
   return quoted.length <= 2
     ? quoted.join(" or ")
@@ -192,9 +232,14 @@ export function nameList(names: readonly string[]): string {
   const quoted = names.slice(0, 10).map((name) => `'${name}'`);
   const more = names.length - quoted.length;
   if (more > 0) return `${quoted.join(", ")}, and ${more} more`;
-  return quoted.length <= 2
-    ? quoted.join(" and ")
-    : `${quoted.slice(0, -1).join(", ")}, and ${quoted.at(-1)}`;
+  return joined(quoted, "and");
+}
+
+/** Joined by `word`, as in `a`, `a and b`, and `a, b, and c`. */
+function joined(parts: readonly string[], word: "and" | "or"): string {
+  return parts.length <= 2
+    ? parts.join(` ${word} `)
+    : `${parts.slice(0, -1).join(", ")}, ${word} ${parts.at(-1)}`;
 }
 
 /** The property that `name` likely misspells, as `name` for `nmae`, as a hint after the message. */

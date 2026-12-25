@@ -1,7 +1,6 @@
 // Where admission.md#r4-478's certificate holds, a live stepped cycle of copies (`a = a.inner` on a loop) owes the
 // copy no check at a path only the cycle brings another kind to and nothing reads (V30 §12): its check and warning
-// there go. A read or whole use of the path, a value no literal gives and a first-lap conflict keep them.
-// No store runs in a loop that cannot start.
+// there go. A read or whole use of the path, a value no literal gives, a first-lap conflict and a dead copy keep them.
 
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -25,17 +24,15 @@ interface Row {
   /** Where the certificate holds, the expected publication: the copy's check (`planText`'s form) without the path, and
    * the subjects of its kind warnings there. */
   readonly waived?: { readonly check: string; readonly warned: readonly string[] };
-  /** No lap reaches the copy, so it needs no store check. */
-  readonly unreachable?: true;
+  /** Where the copy is dead, the copy's check as the base plans it, path included. */
+  readonly keeps?: string;
   /** What the run says before it halts; without it, it stops at the copy's check before saying anything. */
   readonly says?: readonly string[];
-  /** Whether the copy is an error: its first lap brings the other kind (V30 §12, `a = a.inner`). */
-  readonly errs?: true;
 }
 
 // An unread path's other kind stops nothing (V30 §12, stated before the build ran); where the certificate does not hold
-// (a used path, a value no literal gives), the copy keeps its check as the narrow construction's guard, so the run
-// stops at the copy, not yet at the read the language names (#4024).
+// (a used path, a value no literal gives, a first-lap conflict), the copy keeps its check as the narrow
+// construction's guard, so the run stops at the copy, not yet at the read the language names (#4024).
 const ROWS: readonly Row[] = [
   {
     name: "the issue's unread path",
@@ -94,18 +91,17 @@ const ROWS: readonly Row[] = [
   {
     name: "a wrong kind at the path on the first lap",
     source: `let a = {n: 1, inner: {n: "now", inner: {n: "bad"}}}\nrepeat 1 {\n  a = a.inner\n}\nsay "done"`,
-    errs: true,
   },
   {
     name: "a copy in a loop that takes no lap",
     source: `let a = {v: 1, inner: {inner: {v: "later"}}}\nrepeat 0 {\n  a = a.inner\n}\nsay "done"`,
-    unreachable: true,
+    keeps: "{v: integer, inner: {inner: {v: string}}}",
     says: ["done"],
   },
   {
     name: "a copy in a loop whose condition is false",
     source: `let a = {v: 1, inner: {inner: {v: "later"}}}\nwhile false {\n  a = a.inner\n}\nsay "done"`,
-    unreachable: true,
+    keeps: "{v: integer, inner: {inner: {v: string}}}",
     says: ["done"],
   },
 ];
@@ -119,15 +115,6 @@ for (const row of ROWS)
       ),
     );
     const plan = compiled[0]!.plan;
-    if (row.errs === true) {
-      const { start } = spanIn(source, "  a = «a.inner»");
-      for (const result of compiled)
-        assert.deepEqual(
-          result.diagnostics.map(({ code, severity, span }) => [code, severity, span.start.offset]),
-          [["TSV041", "error", start]],
-        );
-      return;
-    }
     assert.ok(plan !== null, source);
     const line = source.split("\n").findIndex((text) => /^(repeat|while) /.test(text)) + 2;
     const at = (
@@ -147,7 +134,8 @@ for (const row of ROWS)
         checks: [`${line} ${row.waived.check}`],
         warned: row.waived.warned,
       });
-    if (row.unreachable) assert.deepEqual(at(compiled[0]!), { checks: [], warned: [] });
+    if (row.keeps !== undefined)
+      assert.deepEqual(at(compiled[0]!).checks, [`${line} ${row.keeps}`]);
     const ran = runGlobals(plan, {});
     const copy = row.says === undefined ? spanIn(source, "  a = «a.inner»") : null;
     assert.deepEqual(

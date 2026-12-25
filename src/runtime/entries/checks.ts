@@ -1,12 +1,5 @@
 import { CONDITION_RULE, logicalOperandRule } from "../../operand-rules.js";
-import type {
-  CallCheckPlan,
-  CallReaderPlan,
-  PartCheckPlan,
-  TypeCheckPlan,
-  TypePlan,
-} from "../../plan/model.js";
-import { fault, internalFault } from "../errors.js";
+import type { PartCheckPlan, TypeCheckPlan } from "../../plan/model.js";
 import { declaredTwice, parameterNameVisible } from "../expression-rules/bindings.js";
 import { toCanonical } from "../native/values/codec.js";
 import type { NativeValue } from "../native/values/native-value.js";
@@ -34,9 +27,6 @@ export interface CheckEntries {
   declareParameter(constant: { readonly name: string }, place: PlaceId): void;
   /** `value` when it has the checked type (`assertValueType`), else `TSR058` at the checked value's place. */
   typeCheck(check: TypeCheckPlan, place: PlaceId, value: NativeValue): NativeValue;
-  checkCallNumber(count: number, place: PlaceId, number: number): void;
-  checkByCall(checks: CallCheckPlan, place: PlaceId, number: number, value: NativeValue): void;
-  readByCall(readers: CallReaderPlan, place: PlaceId, number: number): TypePlan;
   /**
    * A selected fallback or default: `value` when it is `null` or has the checked type (`assertFallbackType`, which
    * skips `null`), else `TSR058`.
@@ -68,30 +58,7 @@ export type BooleanRule = "condition" | "and" | "or" | "logical";
 
 /** The check entries for the session `state` is. */
 export function checkEntries<S extends EntryState<S>>(state: SessionState<S>): CheckEntries {
-  const invalidCall = (place: PlaceId) =>
-    fault("TSR102", internalFault("A function could not continue."), state.span(place));
-  function group<T extends { readonly numbers: readonly number[] }>(
-    groups: readonly T[],
-    place: PlaceId,
-    number: number,
-  ): T {
-    const row = groups.find(({ numbers }) => numbers.includes(number));
-    if (row === undefined) throw invalidCall(place);
-    return row;
-  }
   return {
-    checkCallNumber: (count, place, number) =>
-      atPlace(state, place, () => {
-        if (!Number.isSafeInteger(number) || number < 0 || number >= count)
-          throw invalidCall(place);
-      }),
-    readByCall: ({ byCall }, place, number) =>
-      atPlace(state, place, () => group(byCall, place, number).type),
-    checkByCall: ({ byCall }, place, number, value) =>
-      atPlace(state, place, () => {
-        const row = group(byCall, place, number);
-        if (row.check !== null) VIEW_TYPES.assertValueType(value, row.check, state.span(place));
-      }),
     declare: ({ name }, place) =>
       atPlace(state, place, () => {
         if (state.globals.has(name)) throw declaredTwice(name, state.span(place));

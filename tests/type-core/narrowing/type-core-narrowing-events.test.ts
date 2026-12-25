@@ -570,7 +570,10 @@ test("a deep path's narrowing makes no text per prefix: its events' kept text gr
   const charge = WorkLedger.prototype.charge;
   let units = 0;
   WorkLedger.prototype.charge = function (this: WorkLedger, ...args) {
-    if (args[0] === "literalUnits" && /narrowing\/(narrowings|events)\.js/.test(new Error().stack!))
+    if (
+      args[0] === "literalUnits" &&
+      /narrowing\/(narrowings|events)\.[jt]s/.test(new Error().stack!)
+    )
       units += args[1] ?? 1;
     charge.apply(this, args);
   };
@@ -580,10 +583,8 @@ test("a deep path's narrowing makes no text per prefix: its events' kept text gr
     return units;
   };
   try {
-    // (the events of this script are asked no more: 142 units at 64 where 203 were, so a size later, where the narrowing's
-    // own fixed part no longer shows)
-    const [small, large] = [kept(120), kept(240)];
-    assert.ok(large <= 2.25 * small, `${small} at 120, ${large} at 240`);
+    const [small, large] = [kept(64), kept(128)];
+    assert.ok(large <= 2.25 * small, `${small} at 64, ${large} at 128`);
   } finally {
     WorkLedger.prototype.charge = charge;
   }

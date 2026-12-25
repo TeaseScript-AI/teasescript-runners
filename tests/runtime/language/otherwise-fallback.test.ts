@@ -444,7 +444,8 @@ test("a null check removes the null of a copy of a place that took null first", 
       `${target}\nfor x in out {\n    if x == null {\n        x = "z"\n    }\n    ${store}\n}`,
     ]) {
       const source = `let out = []\nout.add(null)\n${copy}\nlet kept: string = ${read}\nsay kept\nexit`;
-      assert.deepEqual(sayTexts(source), ["z"], source);
+      // The warning that the checked copy may still be null is #6411's (V30 §13).
+      assert.deepEqual(sayTexts(source, [], ["TSV041"]), ["z"], source);
     }
   // Without the check, the copy may still be null.
   assert.deepEqual(
@@ -1046,7 +1047,7 @@ test("a null check also names a fallback of the value's type, but not for a valu
     );
   // A value that is not a variable, and a store into a narrower place.
   assert.deepEqual(messages('say "a/b".lastIndexOf("/") + 1'), [
-    `'"a/b".lastIndexOf("/")' must be checked for null before it is used here: 'lastIndexOf' on line 1 can give null. Keep '"a/b".lastIndexOf("/")' in a new variable, as in 'let value = "a/b".lastIndexOf("/")', and check it, as in 'if value != null { say value + 1 }', or give a fallback, as in '("a/b".lastIndexOf("/") otherwise 0)'.`,
+    `'"a/b".lastIndexOf("/")' must be checked for null before it is used here: 'lastIndexOf' on line 1 can give null. Keep the value in a new variable, as in 'let value = "a/b".lastIndexOf("/")', and check it, as in 'if value != null { say value + 1 }', or give a fallback, as in '("a/b".lastIndexOf("/") otherwise 0)'.`,
   ]);
   assert.deepEqual(messages('let n: integer? = load("n", default: null)\nlet m: integer = n'), [
     `${cause("n")} Check that 'n' is not null first, or give a fallback, as in 'n otherwise 0'.`,

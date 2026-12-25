@@ -112,9 +112,11 @@ test("every member of a join's operation by collection kinds answers as its row 
       );
 });
 
-// (V30 §12: a copy takes its source's type but not its strictness, list `+` included; V30 §16: `union` holds the element
-// types of both)
-test("a written whole-number side met by a fraction gives a new collection of numbers, but is an error in the written one (#4574)", () => {
+// #4574: a written type's whole numbers met by the other side's numbers keep that type where V30 §16 joins them into
+// numbers, so the route refuses the join by name; each operation by list and set operands, the written side on either
+const WHOLE_WITH_NUMBERS = "a join of a written type's whole numbers with numbers";
+
+test("a written whole-number side met by a fraction answers as the base, a union with a set refused by #4574", () => {
   for (const op of ["+", "+=", "union"] as const)
     for (const left of ["list", "set"] as const)
       for (const right of ["list", "set"] as const)
@@ -129,14 +131,15 @@ test("a written whole-number side met by a fraction gives a new collection of nu
               : `let joined = ${op === "+" ? `${l} + ${r}` : `${l}.union(${r})`}\n`;
           const source = `let w: ${written} = ${literal(whole, "1")}\nlet f = ${literal(fraction, "2.5")}\n${join}say joined\nexit\n`;
           const sets = [left, right].filter((kind) => kind === "set").length;
+          // (the base's answer; a `union` with a set, which the base played unchecked, refused under #4574 instead)
           const answer: Answer =
             op !== "union" && sets > 0
               ? { codes: Array.from({ length: sets }, () => "TSV043"), holds: [] }
               : op === "+="
                 ? side === "left"
-                  ? { codes: ["TSV041"], holds: ["cannot contain a number"] }
+                  ? { codes: ["TSV044"], holds: ["'+=' would mix"] }
                   : { said: "[2.5, 1]" }
-                : { said: side === "left" ? "[1, 2.5]" : "[2.5, 1]" };
+                : { refused: WHOLE_WITH_NUMBERS };
           for (const mode of HELD_MODES)
             assert.deepEqual(
               answerOf(source, answer, mode),

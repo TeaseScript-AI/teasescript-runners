@@ -52,7 +52,6 @@ const print = (diagnostic) =>
 const TYPE_CORE = [
   "charged-iteration",
   "message-words",
-  "not-known",
   "obligation-inventory",
   "recursion",
   "retained-state",
@@ -89,7 +88,10 @@ if (process.argv[2] === "--files") {
       findings += 1;
     }
   }
-  const result = spawnSync(process.execPath, [oxlint(), ...OXLINT_OPTIONS, ...files], {
+  // (Node's types beside them: a JavaScript file is in no project and gets the types of the files it is linted with, so
+  // alone it passed an async function given to `createServer`, which the whole lint refuses, #8731)
+  const types = fileURLToPath(import.meta.resolve("./node-types.ts"));
+  const result = spawnSync(process.execPath, [oxlint(), ...OXLINT_OPTIONS, ...files, types], {
     cwd: repositoryRoot,
     stdio: "inherit",
   });
@@ -115,7 +117,6 @@ const OWN = {
     (await import("./comments/check-comment-declarations.mjs")).checkCommentDeclarations,
   "message-words": async () =>
     (await import("./type-core/check-message-words.mjs")).checkMessageWords,
-  "not-known": async () => (await import("./type-core/check-not-known.mjs")).checkNotKnown,
   "obligation-inventory": async () =>
     (await import("./type-core/check-obligation-inventory.mjs")).checkObligationInventory,
   recursion: async () => (await import("./type-core/check-recursion.mjs")).checkRecursion,
