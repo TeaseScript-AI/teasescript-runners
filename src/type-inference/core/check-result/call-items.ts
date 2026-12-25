@@ -24,6 +24,8 @@ export class CallItems {
   readonly #stores = new Map<PlaceId, Store[]>();
   readonly #changes = new Map<PlaceId, (Store | undefined)[]>();
   readonly #proved = new Map<PlaceId, Map<TypePlan, boolean>>();
+  /** What the calls give each parameter asked, once found (`#inputs`). */
+  readonly #given = new Map<PlaceId, ReadonlySet<PlaceId>>();
 
   constructor(
     private readonly answers: Answers,
@@ -90,6 +92,8 @@ export class CallItems {
   // A direct read follows every writer of its binding, so repeated reads for this parameter share one walk
   // and one union choice. Keep distinct expressions apart even when they read some of the same bindings.
   #inputs(fn: FunctionId, formal: PlaceId): ReadonlySet<PlaceId> {
+    const known = this.#given.get(formal);
+    if (known !== undefined) return known;
     const program = this.answers.program();
     const calls = this.answers.arrivals().callsOf(fn);
     this.answers.messageWork(calls.length);
@@ -98,6 +102,7 @@ export class CallItems {
       const actual = bound?.get(formal)?.value;
       if (actual !== undefined) inputs.add(program.occurrenceOf.get(actual) ?? actual);
     }
+    this.#given.set(formal, inputs);
     return inputs;
   }
 
