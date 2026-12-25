@@ -269,6 +269,30 @@ test('6.2, "or else as the type another load of the key declares": a load withou
   );
 });
 
+test('V30 §25, "`object` reads the stored object the same way: the properties the object default names are checked, and every other property is kept": loads of a declared key whose defaults name other properties each read their own', () => {
+  const record = (entries: Readonly<Record<string, SerializableRuntimeValue>>) =>
+    createSerializableObject(Object.entries(entries).map(([name, value]) => ({ name, value })));
+  assert.deepEqual(
+    runs(
+      'let a = load("k", default: { points: 1 })\nlet b: object = load("k", default: { name: "x" })\nsay "${a.points}"\nsay b.name\nexit\n',
+      [record({ points: 7 }), record({ name: "Al" }), 5],
+    ),
+    [
+      ["TSW016", "7", "x"],
+      ["TSW016", "1", "Al"],
+      ["TSW016", "TSW016", "1", "x"],
+    ],
+  );
+  // (one property of two types)
+  assert.deepEqual(
+    runs(
+      'let a: object = load("k", default: { points: 1 })\nlet b: object = load("k", default: { points: "none" })\nsay "${a.points} ${b.points}"\nexit\n',
+      [undefined, record({ points: 7 })],
+    ),
+    [["1 none"], ["TSW016", "7 none"]],
+  );
+});
+
 test("6.3 and 6.5: loads of a key without a declared type that agree each read their own type, and the key's type is the one every load accepts", () => {
   // (`integer` and `number`: `number` accepts every value of `integer`; a stored `2.5` fits only the second)
   const source =

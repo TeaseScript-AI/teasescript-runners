@@ -231,7 +231,6 @@
     },
     "read": {
      "foreground": null,
-     "url": null,
      "timers": [
       {
        "id": "runtime-timer-1",
@@ -305,7 +304,6 @@
     },
     "read": {
      "foreground": null,
-     "url": null,
      "timers": [
       {
        "id": "runtime-timer-1",
@@ -532,7 +530,6 @@
     },
     "read": {
      "foreground": null,
-     "url": null,
      "timers": [
       {
        "id": "runtime-timer-1",

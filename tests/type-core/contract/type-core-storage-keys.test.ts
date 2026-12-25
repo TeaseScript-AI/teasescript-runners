@@ -7,10 +7,9 @@ import type { Diagnostic } from "../../../src/diagnostics.js";
 import type { TypePlan } from "../../../src/plan/model.js";
 import { typePlan } from "../../../src/type-plans.js";
 import { analyseCore } from "../../../src/type-inference/core/answers.js";
-import { CandidateOutsideSlice, coreOutcome } from "../../../src/type-inference/core/backend.js";
+import { coreOutcome } from "../../../src/type-inference/core/backend.js";
 import {
   declarations,
-  OutsideContract,
   SliceIndex,
 } from "../../../src/type-inference/core/check-result/slice-index.js";
 import { storageKeyDiagnostics } from "../../../src/type-inference/core/check-result/storage.js";
@@ -51,7 +50,11 @@ function errors(files: Readonly<Record<string, string>>): readonly (readonly [st
           const names = /on (line \d+(?: of [\w./]+)?)/.exec(message)?.[1];
           if (/is declared as .*, so it cannot be declared as/.test(message))
             return [file, line, "declared", names!];
-          if (/is loaded as .*, so it cannot be loaded as/.test(message))
+          if (
+            /is loaded (as .*, so it cannot be loaded as|on .* and here with defaults that do not agree)/.test(
+              message,
+            )
+          )
             return [file, line, "agreement", names!];
           if (message.startsWith("default: null needs a declared type"))
             return [file, line, "null"];
@@ -64,29 +67,8 @@ function errors(files: Readonly<Record<string, string>>): readonly (readonly [st
   return runs[0]!;
 }
 
-/** Why the research route refuses `source`, in each mode alike; `null` where it does not. */
-function refusalOf(source: string): string | null {
-  const runs = MODES.map((mode) =>
-    inMode(mode, () => {
-      try {
-        compileProjectWithBackend(
-          [{ path: "main.tease", source }],
-          { globals: ["hostValue"] },
-          RESEARCH,
-        );
-        return null;
-      } catch (error) {
-        if (error instanceof CandidateOutsideSlice) return error.what;
-        throw error;
-      }
-    }),
-  );
-  for (const run of runs.slice(1)) assert.deepEqual(run, runs[0], "the four modes differ");
-  return runs[0]!;
-}
-
-/** The storage rules' comparisons for `source`, in units charged (`messageWork`), and whether they left the slice. */
-function agreementWork(source: string): { comparisons: number; refused: boolean } {
+/** The storage rules' comparisons for `source`, in units charged (`messageWork`). */
+function agreementWork(source: string): number {
   const request = coreRequest([{ path: "main.tease", source }]);
   assert.ok(request !== null, source);
   const answers = analyseCore(request);
@@ -98,13 +80,8 @@ function agreementWork(source: string): { comparisons: number; refused: boolean 
     comparisons += units;
     charge(units);
   };
-  try {
-    storageKeyDiagnostics(answers, index, ["main.tease"], (load) => contracts.expected(load));
-    return { comparisons, refused: false };
-  } catch (error) {
-    if (error instanceof OutsideContract) return { comparisons, refused: true };
-    throw error;
-  }
+  storageKeyDiagnostics(answers, index, ["main.tease"], (load) => contracts.expected(load));
+  return comparisons;
 }
 
 /** The errors of one source as `main.tease`, without the file. */
@@ -344,6 +321,8 @@ test('6.3, "of two load types, one accepts every value of the other, as `number`
     ["1.5", "0"],
     ["[0]", "[1.5]"],
     ["{ n: 0 }", "{ n: 1.5 }"],
+    // (a host value's property that only some records have takes any value, also none)
+    ['[{ n: "x", note: hostValue }, { n: "y" }]', '[{ n: "x", age: 1 }]'],
   ])
     assert.deepEqual(
       errorsOf(
@@ -358,6 +337,8 @@ test('6.3, "of two load types, one accepts every value of the other, as `number`
     ["[0]", '["t"]'],
     ["[0]", "0"],
     ["{ n: 0 }", '{ n: "t" }'],
+    // (V30 §25: a load repairs a value without a property that every record of its default has, whatever its type)
+    ["{ left: hostValue }", "{ right: 0 }"],
   ])
     assert.deepEqual(
       errorsOf(
@@ -371,6 +352,13 @@ test('6.3, "of two load types, one accepts every value of the other, as `number`
   assert.deepEqual(
     errorsOf(
       'let a = load("k", default: 0)\nlet b = load("k", default: 1.5)\nlet c = load("k", default: "t")\nexit\n',
+    ),
+    [[3, "agreement", "line 2"]],
+  );
+  // (the first two differ only in whether every record has `note`, which decides against the third)
+  assert.deepEqual(
+    errorsOf(
+      'let a = load("k", default: [{ n: "x", note: hostValue }, { n: "y" }])\nlet b = load("k", default: [{ n: "x", note: hostValue }])\nlet c = load("k", default: [{ n: "x", age: 1 }])\nexit\n',
     ),
     [[3, "agreement", "line 2"]],
   );
@@ -389,14 +377,60 @@ test('6.3, "of two load types, one accepts every value of the other, as `number`
     ),
     [[2, "agreement", "line 1"]],
   );
-  // (two object readers neither accepting every value of the other, which no comparison proves or disproves: `{left: 1,
-  // right: false}` passes the first and not the second; the program leaves the slice rather than guess an error)
-  assert.equal(
-    refusalOf(
-      'let a = load("k", default: { left: 0 })\nlet b = load("k", default: { right: "x" })\nexit\n',
-    ),
-    "storage key readers whose agreement the analysis cannot prove",
-  );
+});
+
+test("6.3's error names the properties in which two defaults differ, and a declared type where one takes every load of the key", () => {
+  const object =
+    "To allow both, declare the key's type at one load, as in 'let value: object = load(...)'.";
+  const list = object.replace("object =", "object[] =");
+  const same = "Give both defaults the same properties, with values of the same types.";
+  for (const [first, second, differ, fix, third = ""] of [
+    [
+      "{ n: 0 }",
+      '{ n: "t" }',
+      "'n' is a whole number (integer) on line 1 but is text (string) here",
+      object,
+    ],
+    [
+      "{ n: hostValue, left: 0 }",
+      "{ n: 0 }",
+      "'left' is only in the default on line 1, and 'n' may be of any type on line 1 but is a whole number (integer) here",
+      object,
+    ],
+    // (an object or `null` on both sides: the property inside it, not `an object or null` twice)
+    [
+      "[{ pet: null }, { pet: { age: 1 } }]",
+      '[{ pet: null }, { pet: { name: "x" } }]',
+      "'pet.age' of an element of the list is only in the default on line 1, and 'pet.name' of an element of the list is only in the default here",
+      list,
+    ],
+    [
+      'dict { "a": { left: 0 } }',
+      'dict { "a": { right: 0 } }',
+      "'left' of a value of the dict is only in the default on line 1, and 'right' of a value of the dict is only in the default here",
+      object.replace("object =", "object dict ="),
+    ],
+    // (no one type takes the third load)
+    [
+      "{ left: 0 }",
+      "{ right: 0 }",
+      "'left' is only in the default on line 1, and 'right' is only in the default here",
+      same,
+      'let c = load("k", default: 0)\n',
+    ],
+  ] as const) {
+    const source = `let a = load("k", default: ${first})\nlet b = load("k", default: ${second})\n${third}exit\n`;
+    const { diagnostics } = compileProjectWithBackend(
+      [{ path: "main.tease", source }],
+      { globals: ["hostValue"] },
+      RESEARCH,
+    );
+    assert.equal(
+      diagnostics[0]?.message,
+      `Storage key "k" is loaded on line 1 and here with defaults that do not agree. In them, ${differ}. ${fix}`,
+      source,
+    );
+  }
 });
 
 test("6.3's comparisons grow no faster than L log L in the loads of one key: each new type placed by a binary search among the accepted readers", () => {
@@ -418,17 +452,11 @@ test("6.3's comparisons grow no faster than L log L in the loads of one key: eac
           (_, i) => `let v${i} = load("k", default: ${"[".repeat(i + 1)}"t"${"]".repeat(i + 1)})`,
         ),
       ].join("\n"),
-    // a property of its own each, which the second load's comparison leaves unproved
-    distinct: (n) =>
-      Array.from({ length: n }, (_, i) => `let v${i} = load("k", default: { f${i}: 0 })`).join(
-        "\n",
-      ),
   };
   for (const [name, shape] of Object.entries(shapes))
     for (const n of [16, 32, 64]) {
-      const { comparisons, refused } = agreementWork(`${shape(n)}\nexit\n`);
+      const comparisons = agreementWork(`${shape(n)}\nexit\n`);
       assert.ok(comparisons <= bound(n), `${name} at ${n}: ${comparisons} comparisons`);
-      assert.equal(refused, name === "distinct", `${name} at ${n}`);
       if (name === "chain")
         assert.ok(comparisons >= n - 1, `${name} at ${n}: ${comparisons} comparisons`);
     }

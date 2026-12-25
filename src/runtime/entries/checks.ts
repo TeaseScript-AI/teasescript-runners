@@ -69,12 +69,12 @@ export function checkEntries<S extends EntryState<S>>(state: SessionState<S>): C
       }),
     typeCheck: (check, place, value) =>
       atPlace(state, place, () => {
-        VIEW_TYPES.assertValueType(value, check, state.span(place));
+        VIEW_TYPES.assertValueType(value, check, state.span(place), state.startValue);
         return value;
       }),
     fallbackCheck: (check, place, value) =>
       atPlace(state, place, () => {
-        VIEW_TYPES.assertFallbackType(value, check, state.span(place));
+        VIEW_TYPES.assertFallbackType(value, check, state.span(place), state.startValue);
         return value;
       }),
     partChecks: (checks, place, value) =>

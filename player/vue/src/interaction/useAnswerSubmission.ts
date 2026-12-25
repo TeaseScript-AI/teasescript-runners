@@ -16,7 +16,6 @@ import {
   activePlayerRuntimeInteraction,
   playerShownInteraction,
   answerRenderKey,
-  playerRuntimeUrlRequest,
   choiceOptionId,
   playerRuntimeInteractionActionIds,
   playerRuntimePacingGate,
@@ -25,8 +24,6 @@ import {
 } from "../../../runtime/runtime-view.js";
 import {
   intents,
-  linkTried,
-  markLinkTried,
   runInput,
   type InputIntent,
   type InputResult,
@@ -55,8 +52,7 @@ type AnswerOrigin =
   | "password"
   | "popup"
   | "export"
-  | "import"
-  | "url";
+  | "import";
 
 /** How far an answer went: accepted locally, handed to the session, settled. */
 type AnswerStage = "accepted" | "posted" | "settled";
@@ -112,12 +108,8 @@ const refusedForNow = (result: InputResult, actionId: number) =>
     (result.outcome.kind === "staleAction" || result.outcome.kind === "suspendedAction") &&
     playerRuntimeInteractionActionIds(result.session.state).includes(actionId));
 
-/**
- * Whether an answer to `action` can wait for its question. A form's cannot: a field's edit before it would be lost. A
- * link's neither: its tab opens on the player's own click, before the runtime answers.
- */
-const canWait = (action: PlayerInteraction) =>
-  action.ui.kind !== "form" && action.ui.kind !== "url";
+/** Whether an answer to `action` can wait for its question. A form's cannot: a field's edit before it would be lost. */
+const canWait = (action: PlayerInteraction) => action.ui.kind !== "form";
 
 /** Where the session stands for input: stopping until its final publication shows, stopped, or its connection lost. */
 export type SessionTerminal = "freezing" | "stopped" | "lost" | null;
@@ -160,8 +152,6 @@ export function useAnswerSubmission(host: {
   const pending = shallowRef<PendingAnswer | null>(null);
   const notice = ref("");
   let disposed = false;
-  /** Whether an `openUrl` request waits for the pending answer to settle; those already tried are `linkTried`'s. */
-  let urlWaiting = false;
 
   // No delay clears it (owner, 2026-12-04; docs/ui/playroom-ui/ANSWER-AND-USE-DIALOGS.md).
   function showNotice(message: string) {
@@ -209,7 +199,6 @@ export function useAnswerSubmission(host: {
       if (message) showNotice(message);
       host.undone?.(record, late);
     }
-    admitWaitingUrl();
   }
 
   /** Whether `record`'s token still holds: its chat shows and no stop or replacement has taken a new epoch since. */
@@ -545,49 +534,6 @@ export function useAnswerSubmission(host: {
   }
 
   /**
-   * The `openUrl` button, or the request the Playroom opens at once (`auto`), only one its session's own run requested
-   * (`atOnce`): that one waits while another answer is pending, and is tried once per request, counted when it is
-   * admitted as the pending answer.
-   */
-  function openUrl(open: (session: PlayerSession) => boolean, auto: boolean): void {
-    const session = host.session();
-    const action = presentedAction(session);
-    if (disposed || session === null || action === null || closed()) return;
-    if (auto) {
-      if (
-        linkTried(session, action.actionId) ||
-        playerRuntimeUrlRequest(session)?.atOnce !== true ||
-        host.inputSection() === undefined
-      )
-        return;
-      if (pending.value !== null) {
-        urlWaiting = true;
-        return;
-      }
-    }
-    const record = accept(action, "url", null);
-    if (record === null) return;
-    if (auto) markLinkTried(session, action.actionId, false);
-    const sent = dispatch(record, intents.url(open, auto ? null : "button"));
-    void (auto ? sent.finally(() => markLinkTried(session, action.actionId, true)) : sent);
-  }
-  let openAtOnce: ((session: PlayerSession) => boolean) | null = null;
-  /** Registers how an `openUrl` request opens its tab, for the request admitted after a pending answer settles. */
-  function urlOpener(open: (session: PlayerSession) => boolean) {
-    openAtOnce = open;
-  }
-  /**
-   * Once the pending answer settled, asks again for an automatic request that waited: `openUrl` checks everything on
-   * what is presented now, so only a request the shown session still presents, asks to open at once and never tried
-   * is admitted, whichever chat or session asked first.
-   */
-  function admitWaitingUrl() {
-    const waiting = urlWaiting;
-    urlWaiting = false;
-    if (waiting && openAtOnce !== null) openUrl(openAtOnce, true);
-  }
-
-  /**
    * Submit: checked with the form as shown, the field being edited committed first. While an update of this form is
    * not yet answered, it goes unchecked and without a predicted line, since the local check would read a form the runtime
    * has not reached: the runtime's outcome shows either.
@@ -663,7 +609,6 @@ export function useAnswerSubmission(host: {
   onScopeDispose(() => {
     offEpoch();
     disposed = true;
-    urlWaiting = false;
     clearNotice();
     const record = pending.value;
     if (record) settle(record, "dropped");
@@ -686,8 +631,6 @@ export function useAnswerSubmission(host: {
     cancelImport,
     skipImage,
     useImage,
-    openUrl,
-    urlOpener,
     submitForm,
     cancelForm,
     skipPacing,

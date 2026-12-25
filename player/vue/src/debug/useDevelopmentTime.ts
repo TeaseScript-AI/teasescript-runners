@@ -8,11 +8,9 @@ import {
   nextPlayerRuntimeEventMs,
   playerRuntimeAwaitsHost,
   playerRuntimeMedia,
-  playerRuntimeUrlRequest,
   type PlayerSession,
 } from "../../../runtime/runtime-view.js";
 import type { PlayerSessionHost, SessionWrite } from "../session/usePlayerSession";
-import { linkSettled } from "../session/runtime-input";
 import type { SectionWork } from "../session/useRuntimeSceneClock";
 
 // How long one task may observe events of a jump before it yields to input and rendering.
@@ -184,12 +182,6 @@ export function useDevelopmentTime(
               if (state.randomDraw !== null) return "wait";
               if (current.facts.steps?.stop?.kind === "statement") return "end";
               if (playerRuntimeAwaitsHost(state)) return "wait";
-              // A link the Playroom opens by itself ends the jump at its request until its one attempt's dispatch
-              // ended, so what follows keeps its order (#6600); after that, the Playroom never opens it again. That
-              // mark follows the input section's release: a jump queued right behind a blocked attempt still ends
-              // at the link (#6635).
-              const url = playerRuntimeUrlRequest(current);
-              if (url !== null && url.atOnce && !linkSettled(current, url.actionId)) return "end";
               if (performance.now() >= until) return "yield";
               player.holdClockForJump(token, true);
               try {
