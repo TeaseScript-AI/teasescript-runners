@@ -349,6 +349,8 @@ export function submissions(
       ...(sized ? ["--in", `costs.json=${split.file}`] : []),
       "--commit",
       `head=${head}`,
+      // (its facts step compiles on the base's tree, which no command can make in its job)
+      ...(baseline ? ["--commit", `base=${base}`] : []),
       "--mem",
       baseline ? FIRST_RUN_MEM.storedArea : FIRST_RUN_MEM.area,
       "--timeout",

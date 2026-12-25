@@ -1,6 +1,6 @@
 import type { Expression } from "../../../ast.js";
 import type { TypePlan } from "../../../plan/model.js";
-import type { Constraint, FunctionId, PlaceId, RegionRef } from "../../graph.js";
+import type { Constraint, PlaceId, RegionRef } from "../../graph.js";
 import { fits, SCALAR } from "../admission/kinds.js";
 import type { Answers } from "../answers.js";
 import { joinOperands, propertyName, siteKey } from "../program.js";
@@ -23,9 +23,8 @@ interface Input {
 export class CallItems {
   readonly #stores = new Map<PlaceId, Store[]>();
   readonly #changes = new Map<PlaceId, (Store | undefined)[]>();
+  readonly #actuals = new Map<PlaceId, Set<PlaceId>>();
   readonly #proved = new Map<PlaceId, Map<TypePlan, boolean>>();
-  /** What the calls give each parameter asked, once found (`#inputs`). */
-  readonly #given = new Map<PlaceId, ReadonlySet<PlaceId>>();
 
   constructor(
     private readonly answers: Answers,
@@ -49,6 +48,17 @@ export class CallItems {
           c.binding,
           owner !== undefined && program.occurrenceOf.get(owner) === c.binding ? add : undefined,
         );
+      }
+    }
+    for (const site of program.callSites.values()) {
+      answers.messageWork(1 + site.call.arguments.length + site.call.named.length);
+      if (!site.signature) continue;
+      for (const [formal, actual] of site.actuals()) {
+        // A direct read follows every writer of its binding, so repeated reads for this parameter share one walk
+        // and one union choice. Keep distinct expressions apart even when they read some of the same bindings.
+        const inputs = this.#actuals.get(formal) ?? new Set<PlaceId>();
+        inputs.add(program.occurrenceOf.get(actual) ?? actual);
+        this.#actuals.set(formal, inputs);
       }
     }
   }
@@ -89,23 +99,6 @@ export class CallItems {
     return false;
   }
 
-  // A direct read follows every writer of its binding, so repeated reads for this parameter share one walk
-  // and one union choice. Keep distinct expressions apart even when they read some of the same bindings.
-  #inputs(fn: FunctionId, formal: PlaceId): ReadonlySet<PlaceId> {
-    const known = this.#given.get(formal);
-    if (known !== undefined) return known;
-    const program = this.answers.program();
-    const calls = this.answers.arrivals().callsOf(fn);
-    this.answers.messageWork(calls.length);
-    const inputs = new Set<PlaceId>();
-    for (const { bound } of calls) {
-      const actual = bound?.get(formal)?.value;
-      if (actual !== undefined) inputs.add(program.occurrenceOf.get(actual) ?? actual);
-    }
-    this.#given.set(formal, inputs);
-    return inputs;
-  }
-
   #follow(root: Input, fn: number | null): boolean {
     const program = this.answers.program();
     const pending: (Input | PlaceId)[] = [root];
@@ -138,12 +131,19 @@ export class CallItems {
       const stores = this.#stores.get(id) ?? [];
       const changes = this.#changes.get(id) ?? [];
       if (kind.kind === "parameter") {
-        if (call || kind.fn !== fn || kind.written || stores.length || changes.length) return false;
-        const inputs = this.#inputs(kind.fn, id);
-        if (inputs.size === 0) return false;
+        const actuals = this.#actuals.get(id);
+        if (
+          call ||
+          kind.fn !== fn ||
+          kind.written ||
+          stores.length ||
+          changes.length ||
+          !actuals?.size
+        )
+          return false;
         throughCall = true;
-        this.answers.messageWork(inputs.size);
-        for (const actual of inputs)
+        this.answers.messageWork(actuals.size);
+        for (const actual of actuals)
           pending.push({ id: actual, type, call: { formal: id, actual } });
         continue;
       }

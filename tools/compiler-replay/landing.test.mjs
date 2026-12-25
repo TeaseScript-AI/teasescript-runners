@@ -722,6 +722,39 @@ function recorded(root, pulls) {
   return cases;
 }
 
+test("readOut says of a source whose base tree was not made that nothing ran on it, and gives the command that compiles it on both; a ledger without that tree is held to its head alone", () => {
+  const classes = "base tree not made (exit 1: no room) | head plan";
+  const report = (of) =>
+    collectOf(
+      [["copies", A]],
+      { copies: { [A]: of } },
+      { facts: { copies: { sources: 1, without: 0, unread: 0, classes: { [of]: 1 } } } },
+    );
+  const read = (batch, ledger) =>
+    readOut({
+      replay,
+      changes: [1],
+      digest: "d",
+      jobs: [],
+      batch,
+      evidence: null,
+      ledgers: new Map([[1, ledger]]),
+      packageLedgers: new Map(),
+      sources: { ledger: new Map(), packages: new Map(), notes: new Map() },
+    });
+  const reading = read(report(classes), collectOf([], {}));
+  assert.equal(
+    reading.items[0],
+    `no ledger can hold: copies: 1 sources ${classes}: \`apart\` below makes it and compiles them`,
+  );
+  assert.ok(reading.lines.some((line) => line.includes(" apart p ")));
+  // (the second as a report saved before Q-806 has it)
+  for (const theirs of [classes, "base failed (sx-tree c) | head plan"]) {
+    assert.deepEqual(read(report("base plan | head plan"), report(theirs)).items, []);
+    assert.equal(read(report("base plan | head compile error"), report(theirs)).items.length, 1);
+  }
+});
+
 test("readOut holds a set source only where the ledgers' own differences of it have each part apart in the same mode, together; of a stack it names the first change that has each source apart, and an area's differing part (#7801, #7843)", () => {
   const [PLAN, BOTH, TRACE, MODE] = [1, 2, 3, 4].map((n) => place(`all:s${n}`, `${n}`.repeat(64)));
   /** Set differences `[place, what, fields, mode]`, `fields` left out as in a report from before they were recorded. */
