@@ -129,7 +129,7 @@ test("records", () => { ${body} });
 /**
  * A run, as `node --test`, of a test the list of #5692 holds (its first entry of a test file's test) whose body passes,
  * registered as its file registers it, with the switches `switches` set (`TEASESCRIPT_RECORD_FROZEN`, as the recorder
- * sets it). Its output names the issue its body ran under (`heldIssue`) and what stopped it where the run skipped it (`skippedListed`).
+ * sets it). Its output names the issue its body ran under (`heldIssue`) and whether the run skipped it (`skippedListed`).
  */
 function listedRun(t: test.TestContext, switches: Readonly<Record<string, string>>) {
   const folder = mkdtempSync(join(tmpdir(), "frozen-listed-"));
@@ -145,7 +145,7 @@ function listedRun(t: test.TestContext, switches: Readonly<Record<string, string
 import { heldIssue, skippedListed, skipping } from ${JSON.stringify(helper)};
 const listed = skipping(test, ${JSON.stringify(url)});
 listed(${JSON.stringify(name)}, () => { console.log("held under #" + heldIssue()); });
-after(() => { console.log("skipped: " + JSON.stringify(skippedListed(${JSON.stringify(url)}, ${JSON.stringify(name)})?.stop)); });
+after(() => { console.log("skipped: " + skippedListed(${JSON.stringify(url)}, ${JSON.stringify(name)})); });
 `,
   );
   const {
@@ -167,7 +167,7 @@ test("a record run holds a listed test whose body passes: it is skipped and its 
   assert.equal(status, 0, output);
   assert.match(output, new RegExp(`held under #${issue}\\b`, "u"));
   assert.match(output, new RegExp(`skipped until #${issue} lands`, "u"));
-  assert.match(output, /skipped: null/u);
+  assert.match(output, /skipped: true/u);
   const moded = listedRun(t, { ...record, TEASESCRIPT_LISTED: "plain" });
   assert.notEqual(moded.status, 0, moded.output);
   assert.match(moded.output, /TEASESCRIPT_LISTED does not run in a record run/u);
@@ -180,5 +180,5 @@ test("outside a record run, a listed test whose body passes fails, naming its en
     output,
     new RegExp(`listed under #${issue} in tests/helpers/core-refusals\\.ts but passes`, "u"),
   );
-  assert.match(output, /skipped: undefined/u);
+  assert.match(output, /skipped: false/u);
 });

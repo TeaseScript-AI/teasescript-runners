@@ -93,7 +93,7 @@ if (RECORD_FROZEN) {
       keepHeld(
         NAMES,
         recorded,
-        (name) => skippedListed(import.meta.url, titleOf(name)) !== undefined,
+        (name) => skippedListed(import.meta.url, titleOf(name)),
         () => {
           const frozen = traceExpectations();
           return Object.fromEntries(

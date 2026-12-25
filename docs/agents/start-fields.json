@@ -1,13 +1,12 @@
 {
   "roles": {
-    "provisional": "the role pages of the runtime and Playroom coordinator's proposal (2026-11-28), item 2, as the reading table names them; the UI design reviewer's, as IMPLEMENTATION-AND-REVIEW.md's UI work names it; the minimal-route reviewer's, as DEVELOPMENT-WORKFLOW.md's Merge names the one review of the diff that is that route's approval",
+    "provisional": "the role pages of the runtime and Playroom coordinator's proposal (2026-11-28), item 2, as the reading table names them; the UI design reviewer's, as IMPLEMENTATION-AND-REVIEW.md's UI work names it",
     "value": {
       "builder": "docs/agents/README.md#reading-before-starting (B)",
       "prototype maker": "docs/agents/README.md#reading-before-starting (B)",
       "round reviewer": "docs/agents/README.md#reading-before-starting (R)",
       "final reviewer": "docs/agents/README.md#reading-before-starting (F)",
       "test reviewer": "docs/agents/BUILDER.md#review-rounds-you-start",
-      "minimal-route reviewer": "docs/DEVELOPMENT-WORKFLOW.md#merge",
       "researcher": "docs/agents/README.md#reading-before-starting (R)",
       "UI design reviewer": "docs/ui/DESIGN-AND-REVIEW-UI.md#ui-design-review",
       "sparring partner": "docs/ui/DESIGN-AND-REVIEW-UI.md#design-by-sparring"
@@ -21,7 +20,6 @@
       "review round comment",
       "final review comment",
       "test review",
-      "diff review comment",
       "design report",
       "research report",
       "UI design review",

@@ -586,7 +586,6 @@ for (const args of step === "submit-batch" ? batch : [[step, ...rest]]) {
   const env = { ...process.env, SX_IN: at + "/in", SX_OUT: at + "/out" };
   for (const [tree, commit] of of("--commit").map((pair) => pair.split("=")))
     env["SX_TREE_" + tree] = "${home}/" + (tree === "cut" ? commit : tree);
-  for (const [tree] of of("--checkout").map((pair) => pair.split("="))) env["SX_CHECKOUT_" + tree] = "${home}/" + tree;
   const { status } = spawnSync("bash", ["-c", args.at(-1)], { env, stdio: "ignore" });
   const record = { ...${JSON.stringify(ran("apart"))}, name: of("--name")[0], id, exit: status };
   record.commits = Object.fromEntries(of("--commit").map((pair) => pair.split("=")));

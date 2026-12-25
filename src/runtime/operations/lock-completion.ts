@@ -10,7 +10,7 @@ import type { RuntimeSnapshot } from "../snapshot/state.js";
 import { createCapturedSerializableList } from "../values/serializable-values.js";
 import type { CatchUpState, HandoffOf } from "./catch-up-state.js";
 import type { Completed } from "./model.js";
-import { type ParkedActions, assertEventSequenceCapacity, settlementSequence } from "./support.js";
+import { type ActionKind, assertEventSequenceCapacity, settlementSequence } from "./support.js";
 
 /**
  * A lock step's completion on any session's state: the payload resolved against its step
@@ -26,7 +26,7 @@ export function settleLock<Owner extends object>(
   position: {
     readonly owner: Owner;
     readonly span: SourceSpan | PlanSourceLocation;
-    readonly parked: ParkedActions;
+    readonly parked: ActionKind;
   },
   continueAfter: () => void,
 ): Completed<Owner> {

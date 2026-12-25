@@ -450,7 +450,7 @@ exit
       ["function", "timer expiry", "timer"],
     ],
   );
-  assert.equal(session.view().interruptions[0]?.suspendedAction?.kind, "delay");
+  assert.equal(session.view().suspendedAction?.kind, "delay");
 
   // Each variable with its bounded preview; a message handle names its message, whose current text is listed.
   const { variables, calls } = session.variables();

@@ -11,6 +11,7 @@ import type { RuntimeCapabilities } from "../../../src/runtime/host-data/capabil
 import type { FreshRuntimeOptions } from "../../../src/runtime/snapshot/state.js";
 import {
   heldUnfrozen,
+  keepHeld,
   RECORD_COMMIT,
   RECORD_FROZEN,
   recordAgainAs,
@@ -40,7 +41,7 @@ import {
   type PlayTrace,
   playTrace,
 } from "./trace.js";
-import { heldIssue, issueOf, skipping, skippedListed, type SkippedRun } from "../core-refusals.js";
+import { heldIssue, issueOf, skipping, skippedListed } from "../core-refusals.js";
 
 const nodeTest = skipping(baseNodeTest, import.meta.url);
 
@@ -190,7 +191,7 @@ const recordings = new Map<string, Recording>();
 /**
  * A record run's first failed play or title declaration in this process, also one its test caught: it keeps every file
  * the process would write, as check mode may then refuse what the others recorded. One in the body of a test the list
- * of #5692 holds is that test's (`heldIssue`): `keepHeldRows` says which rows it gives, and it fails where it passes.
+ * of #5692 holds is that test's (`heldIssue`): its rows stay frozen where it is skipped, and it fails where it passes.
  */
 const failed: { failure: string | null } = { failure: null };
 
@@ -249,17 +250,16 @@ export function unwritten(recording: Recording, failure: string | null): string 
 }
 
 /**
- * Puts in `recording` the `heldRows` of each title that `held` gives a skipped run of, with a line to `say`; `frozen()`
- * gives the checked-in file. A reason keeps the file where the run's start differs from its recorded one, which its rows'
- * first changes read against, or there is no file yet (#5978), or a held test may have been renamed.
+ * Keeps in `recording`, as `keepHeld` says, the frozen rows of each title `held` (listed and skipped): `frozen()` gives
+ * the checked-in file. Its rows' first changes read against its recorded start, so where the run's start differs from
+ * that start, or the file has no rows of a held title, the reason that keeps the file names each held title (#5978).
  */
 export function keepHeldRows(
   recording: Recording,
-  held: (title: string) => SkippedRun | undefined,
+  held: (title: string) => boolean,
   frozen: () => ExpectedData | null,
-  say: (line: string) => void,
 ): string | null {
-  const titles = [...recording.titles].filter((title) => held(title) !== undefined);
+  const titles = [...recording.titles].filter(held);
   if (titles.length === 0) return null;
   const data = frozen();
   if (data === null) return heldUnfrozen(titles);
@@ -269,67 +269,11 @@ export function keepHeldRows(
     canonicalText(recording.start) !== canonicalText(data.recorded.start)
   )
     return `the recorded start differs from the frozen one, which the rows of held ${named} read against`;
-  const bare = titles.filter((title) => data.tests[title] === undefined);
-  const orphans = Object.keys(data.tests).filter((title) => !recording.titles.has(title));
-  if (bare.length > 0 && orphans.length > 0) {
-    const list = (each: readonly string[]) => each.map((title) => `'${title}'`).join(", ");
-    return `the file has no rows of held ${list(bare)}, and rows of ${list(orphans)}, which no test declares: give the rows of a renamed test its new title in the file, take out those of a removed one, then record again`;
-  }
+  const why = keepHeld([...recording.titles], recording.tests, held, () => data.tests);
+  if (why !== null) return why;
   recording.start ??= data.recorded.start;
-  for (const title of titles) {
-    const played = recording.tests.get(title) ?? [];
-    const { rows, line } = heldRows(title, held(title)!, played, data.tests[title] ?? []);
-    say(line);
-    if (rows.length > 0) recording.tests.set(title, rows);
-    else recording.tests.delete(title);
-    recording.finished.add(title);
-  }
+  for (const title of titles) recording.finished.add(title);
   return null;
-}
-
-/** How much of what stopped a held test its line shows. */
-const STOP_SHOWN = 200;
-
-/**
- * The rows a record run gives held `title`, whose test `run` skipped, and the line that says so: the
- * `played` ones up to what stopped it, each a play of its `frozen` row's source and options, then the frozen ones. Else
- * the frozen ones: a `differs` entry's plays may be the wrong answer it waits on, and other plays do not say which row
- * is theirs. Not seen: a play put before one of the same source and options, which only the file's diff shows.
- */
-function heldRows(
-  title: string,
-  { entry, stop }: SkippedRun,
-  played: readonly PlayedRow[],
-  frozen: readonly PlayedRow[],
-): { readonly rows: readonly PlayedRow[]; readonly line: string } {
-  const held = `held '${title}' (#${entry.issue})`;
-  const byHand = "a text in them that the change alters is changed by hand";
-  const keep = (line: string) => ({ rows: frozen, line: `${held}: ${line}` });
-  if (frozen.length === 0)
-    return keep(
-      "no rows in the file; nothing to do if it plays none, else write them by hand, as V30 gives them",
-    );
-  if (entry.kind === "differs")
-    return keep(
-      `its rows are kept as frozen, as its plays may be the wrong answer that it waits on; ${byHand}`,
-    );
-  if (stop === null)
-    return keep(
-      "its rows are kept as frozen, as its test runs to its end now: where it passes without the recorder, take its entry off the list and record again",
-    );
-  const input = (row: PlayedRow | undefined) => canonicalText([row?.source, row?.fresh]);
-  if (played.some((row, at) => input(row) !== input(frozen[at])))
-    return keep(
-      "its rows are kept as frozen, as it plays other sources or options than theirs: write the rows of the added or changed plays by hand",
-    );
-  const left = frozen.slice(played.length);
-  const kept = left.length === 0 ? "" : `, the last ${left.length} kept as frozen; ${byHand}`;
-  return {
-    rows: [...played, ...left],
-    line:
-      `${held}: ${played.length} of ${frozen.length} rows recorded again${kept}. Its test then stops, which is right for a ` +
-      `refusal; for anything else, check the recorded rows first: ${stop.replaceAll(/\s+/gu, " ").slice(0, STOP_SHOWN)}`,
-  };
 }
 
 /**
@@ -423,7 +367,6 @@ function recordsFile(file: string, data: string): void {
         recording,
         (title) => skippedListed(import.meta.url, title),
         () => dataOf(data),
-        (line) => console.error(`${data}: ${line}`),
       ) ??
       unwritten(recording, null),
     () => writeFileSync(data, expectedText(recordedData(recording, provenance))),

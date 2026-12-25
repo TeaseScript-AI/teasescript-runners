@@ -1,12 +1,6 @@
-// `messages (<base> <head> | [<base>] --patch <file> --onto <commit>) --owner <owner> [--json <file>] [--jobs <id,id,…>]
-// [--dry]` (Q-739): every published error and warning, whole, of every script there is, base beside head: the corpus's
-// (`CASES_JSON`, or its own place; another list of that shape is compared in its stead) and the checkout's own
-// (`repositoryScripts`: the type-core cells, the examples and the scripts written out in tests).
-//
-// With `--patch` the head is `--onto`'s tree with the patch on it, built in the jobs, for a change not pushed or a
-// prototype (Q-786); the base is `--onto` itself where none is given. Its first line, its `--json` (`onto` and `patch` in
-// place of `head`), its campaign and its `--jobs` command then name the patch, and `--jobs` refuses jobs of the commit
-// alone or of another patch.
+// `messages <base> <head> --owner <owner> [--json <file>] [--jobs <id,id,…>] [--dry]` (Q-739): every published error and
+// warning, whole, of every script there is, base beside head: the corpus's (`CASES_JSON`, or its own place) and the
+// checkout's own (`repositoryScripts`: the type-core cells, the examples and the scripts written out in tests).
 //
 // It queues jobs of `messages-<head>`, each with both built trees, that compile each script forward (`apart-compile.mjs`),
 // waits for them and prints the messages that differ by kind: one kind is one message whatever names and numbers stand
@@ -14,20 +8,18 @@
 // unknown name ends the compile before the checker. Run it as a background command, as `apart`; cut off, the `--jobs`
 // command it prints first reads its jobs.
 //
-// It prints the base and the head, how many scripts were compared, how many differ and how many gave no messages on
-// either tree, as the route declined them (one with an unknown name: with that name given); then per kind `gained`,
-// `lost` or `reworded` (one lost and one gained at one start), how often and in how many scripts, one of them whole, and
-// the first scripts; the scripts that end otherwise, by how; those whose plan differs beside the same messages, and those
-// whose messages differ in another field alone (a span's end, a fix, the order). `--json` holds every kind with all its
-// scripts, and the row of each script that differs. `--jobs` reads only jobs of the same two trees and the same scripts.
+// It prints how many scripts were compared, how many differ and how many gave no messages on either tree, as the route
+// declined them (one with an unknown name: with that name given); then per kind `gained`, `lost` or `reworded` (one lost
+// and one gained at one start), how often and in how many scripts, one of them whole, and the first scripts; the scripts
+// that end otherwise, by how; those whose plan differs beside the same messages, and those whose messages differ in
+// another field alone (a span's end, a fix, the order). `--json` holds every kind with all its scripts, and the row of
+// each script that differs. `--jobs` reads only jobs of the same two commits and the same scripts.
 //
 // No package is read: `refusal-count.mjs run` counts their warnings by kind, and `evidence --packages` compares them.
 //
 // Exit 0 when nothing differs, 1 when something does, 2 on a usage error or a refused submit, 3 where a job did not end,
 // or not well, or a script was not made.
-import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import path from "node:path";
 import { repositoryScripts } from "../armed-test/repository.mjs";
 import { queued, rowsOf } from "./apart.mjs";
 import { CORPUS_CASES, ROOT, Usage, casesFile, git, jsonWriter, quoted, usage } from "./common.mjs";
@@ -129,52 +121,27 @@ function linesBy(rows, of) {
   return [...by].map(([text, names]) => `${text}: ${names.length}: ${some(names)}`);
 }
 
-/** The patch of `--patch`: its file, and the sha256 the queue records of it. */
-function patchOf(option) {
-  const file = path.resolve(option);
-  try {
-    return { file, sha256: createHash("sha256").update(readFileSync(file)).digest("hex") };
-  } catch (error) {
-    throw new Usage(`--patch: ${error.message}`);
-  }
-}
-
 export function messages({ positional: [from, to, ...rest], options }) {
-  const { owner, onto } = options;
-  const patched = options.patch !== undefined;
-  if (
-    patched !== (onto !== undefined) ||
-    patched !== (to === undefined) ||
-    rest.length > 0 ||
-    owner === undefined
-  )
-    throw usage("messages");
-  const [base, head] = [from ?? onto, to ?? onto].map((ref) =>
-    git("rev-parse", "--verify", `${ref}^{commit}`),
-  );
-  const patch = patched ? patchOf(options.patch) : undefined;
-  const commits = { base, head, ...(patched && { patch }) };
+  const { owner } = options;
+  if (to === undefined || rest.length > 0 || owner === undefined) throw usage("messages");
+  const [base, head] = [from, to].map((ref) => git("rev-parse", "--verify", `${ref}^{commit}`));
   const json = jsonWriter(options.json);
   const sources = scripts();
-  const campaign = `messages-${head.slice(0, 10)}${patched ? `-p${patch.sha256.slice(0, 8)}` : ""}`;
+  const campaign = `messages-${head.slice(0, 10)}`;
   const ids =
     options.jobs?.split(",") ??
-    queued(campaign, owner, commits, sources, {
+    queued(campaign, owner, { base, head }, sources, {
       dry: options.dry,
       perJob: PER_JOB,
       atOnce: AT_ONCE,
     });
   if (ids === null) return 0;
   const cases = process.env.CASES_JSON;
-  const trees = patched
-    ? `${base} --patch ${quoted(patch.file)} --onto ${head}`
-    : `${base} ${head}`;
-  const again = `${cases === undefined ? "" : `CASES_JSON=${quoted(cases)} `}node tools/compiler-replay.mjs messages ${trees} --owner ${owner} ${options.json === undefined ? "" : `--json ${quoted(options.json)} `}--jobs ${ids.join(",")}`;
+  const again = `${cases === undefined ? "" : `CASES_JSON=${quoted(cases)} `}node tools/compiler-replay.mjs messages ${base} ${head} --owner ${owner} ${options.json === undefined ? "" : `--json ${quoted(options.json)} `}--jobs ${ids.join(",")}`;
   const { rows, short } = rowsOf(campaign, owner, ids, sources, {
     again,
     given: options.jobs !== undefined,
-    // (a patched head is no commit of the job's record: the campaign names it, `endedOf`)
-    commits: patched ? { base } : { base, head },
+    commits: { base, head },
   });
   const made = rows.filter(({ failed }) => failed === undefined);
   const differs = ({ base: was, head: is, apart }) => was !== is || Object.keys(apart).length > 0;
@@ -191,7 +158,6 @@ export function messages({ positional: [from, to, ...rest], options }) {
     silent.set(how, (silent.get(how) ?? 0) + 1);
   }
   const lines = [
-    `base ${base} | head ${head}${patched ? ` WITH THE PATCH ${patch.file} (sha256 ${patch.sha256.slice(0, 16)}), not the commit's own` : ""}`,
     `${made.length} of ${rows.length} scripts compared, ${differing.length} differ`,
     ...linesBy(
       rows.filter(({ failed }) => failed !== undefined),
@@ -222,13 +188,7 @@ export function messages({ positional: [from, to, ...rest], options }) {
     ),
   ];
   process.stdout.write(lines.map((line) => `${line}\n`).join(""));
-  json({
-    base,
-    ...(patched ? { onto: head, patch } : { head }),
-    compared: made.length,
-    kinds,
-    differing,
-  });
+  json({ base, head, compared: made.length, kinds, differing });
   if (short.length > 0 || made.length < rows.length) return 3;
   return differing.length === 0 ? 0 : 1;
 }

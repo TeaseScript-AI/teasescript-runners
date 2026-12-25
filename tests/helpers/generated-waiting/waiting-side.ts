@@ -325,7 +325,7 @@ export function instructionState(
   observed: {
     readonly state: GeneratedStateView["state"];
     readonly globals: GeneratedStateView["globals"];
-    readonly view: Pick<GeneratedSessionView, "interruptions">;
+    readonly view: Pick<GeneratedSessionView, "suspendedAction" | "suspendedAtMs">;
   },
 ): Pick<SideRecord, "snapshot" | "interrupt"> {
   const { state, globals, view } = observed;
@@ -343,15 +343,12 @@ export function instructionState(
         : owners.handoff(state.interactionResultHandoff),
     globals: globals.map(({ name, value }) => ({ name, value })),
   };
-  const { suspendedAction, startedAtMs } = view.interruptions.at(-1) ?? {
-    suspendedAction: null,
-    startedAtMs: null,
-  };
+  const { suspendedAction, suspendedAtMs } = view;
   return {
     snapshot,
     interrupt: {
       action: suspendedAction === null ? null : asForeground(owners.action(suspendedAction)),
-      atMs: startedAtMs,
+      atMs: suspendedAtMs,
     },
   };
 }
@@ -603,7 +600,7 @@ export const WAITING_FIXTURES: readonly (readonly [string, number, FreshRuntimeO
  * arguments `generatedSessionState` takes after the speakers; a due timer round is not settled.
  */
 export function withHooks(
-  build: Pick<GeneratedBuild<GeneratedLibrary>, "awaits" | "plan" | "higherBlocks">,
+  build: Pick<GeneratedBuild<GeneratedLibrary>, "awaits" | "plan">,
   speakers: readonly NativeSpeaker[],
 ): readonly [GeneratedExecution, ReturnType<typeof creatorHooks>, { readonly region: number }] {
   const execution = generatedExecution(

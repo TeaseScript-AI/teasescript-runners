@@ -28,7 +28,7 @@ export interface WaitEntries {
    *    `TSR050`; a range's `TSR045`, `TSR041` before its draw, one natural draw per request from the session's
    *    generator); then the deadline (`TSR050`). Zero requests nothing.
    * 2. Else an action number left and room for the request and its completion (`TSR051` at `P`'s instruction's span),
-   *    then the request's and the action's numbers (`delayRequest`, with `state.execution.parkedActions`).
+   *    then the request's and the action's numbers (`delayRequest`, with `state.execution.parkedAction`).
    * 3. The delay, its owner `state.execution.requestOwner` for the await at `K.resume`, frozen in a snapshot's key
    *    order as the foreground action; the status `"waiting"`; an `actionRequested` event with a copy of it, at `P`'s
    *    instruction's span.

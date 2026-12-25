@@ -1,12 +1,10 @@
-// `apart <prefix> --owner <owner> [[--part <part>] [--class <classes> | --place <place>] | --sources <file>]
-// [--results <folder>] [--jobs <id,id,…>] [--kind <kinds> | --by-change] [--json <file>] [--dry]` (#8680): what differs,
-// base beside head, in each source a replay's records name as differing, part by part: the plan, the published errors
-// and warnings, the checks, and an area's answers, record and occurrences. Without `--part` it takes every part, without
-// `--class` or `--place` (as `sources` takes them) every source. A set source apart in its work or its questions alone
-// has no answer that differs: it is counted and left out, but where `--place` or `--sources` asks for it. `--results`
-// names another owner's replay; the jobs are `--owner`'s own.
-// `--sources` takes those of a file, JSON rows with a `part` and a `place` as `--json` writes them here and in `sources`
-// (Q-777); one that is no differing source of the replay is named, and counts against the exit status.
+// `apart <prefix> --owner <owner> [--part <part>] [--class <classes> | --place <place>] [--results <folder>]
+// [--jobs <id,id,…>] [--by-change] [--json <file>] [--dry]` (#8680): what differs, base beside head, in each source a
+// replay's records
+// name as differing, part by part: the plan, the published errors and warnings, the checks, and an area's answers,
+// record and occurrences. Without `--part` it takes every part, without `--class` or `--place` (as `sources` takes them)
+// every source. A set source apart in its work or its questions alone has no answer that differs: it is counted and left
+// out, but where `--place` asks for it. `--results` names another owner's replay; the jobs are `--owner`'s own.
 // `--by-change`: at which change of a landing's stack each source moves, in place of what differs (`by-change.mjs`).
 //
 // The records hold hashes alone, so it makes the differing runs again: it queues jobs of `apart-<prefix>`, each with both
@@ -15,35 +13,30 @@
 // hashes (an area's four modes), and names their modes. Run it as a background command: it waits up to 55 minutes, the
 // queue's most for one wait. Cut off, or at NOT ENDED, its jobs go on: the `--jobs` command it prints first reads them.
 //
-// First it prints in how many sources each part differs, and how many differ in each way that a creator would notice, or
-// in the analysis alone (`noticed.mjs`), an example of each and the command that lists one. `--kind` prints, and writes
-// to `--json`, only the sources of the kinds given, each as its line there names it, a comma between two; the counts and
-// the exit status stay those of all. Per source it prints `<part> <place>: <outcome>` (`base <outcome> | head <outcome>`
-// where they differ) with its run and what the replay recorded, then each part: a line of errors and warnings with `-` on
-// the base alone, `+` on the head alone, and so a check; any other place as `<path>: <base> | <head>`. What it cannot
-// show it says, and counts against the exit status: a source whose runs come out alike now (`ALIKE`), one that shows
-// other parts than the replay recorded (`NOT SHOWN`), and one whose oracle left nodes unanswered (`NOT COMPARED WHOLE`).
-// A part of the replay that did not run whole is named; the sources of its standing shards are read. The sources that
-// the replay itself did not compare are no differing ones: it counts them by why, and names those that threw on one tree
-// alone, as a throw can be what changed.
+// First it prints in how many sources each part differs. Per source it prints `<part> <place>: <outcome>` (`base
+// <outcome> | head <outcome>` where they differ) with its run and what the replay recorded, then each part: a line of
+// errors and warnings with `-` on the base alone, `+` on the head alone, and so a check; any other place as `<path>:
+// <base> | <head>`. What it cannot show it says, and counts against the exit status: a source whose runs come out alike
+// now (`ALIKE`), one that shows other parts than the replay recorded (`NOT SHOWN`), and one whose oracle left nodes
+// unanswered (`NOT COMPARED WHOLE`). A part of the replay that did not run whole is named; the sources of its standing
+// shards are read. The sources that the replay itself did not compare are no differing ones: it counts them by why, and
+// names those that threw on one tree alone, as a throw can be what changed.
 //
 // Exit 0 when every source asked was made again and shows what differs, or none differs in an answer; 1 where one could
-// not be shown or made, one threw on one tree alone in the replay (of any class), or `--class`, `--place`, `--kind` or
-// a row of `--sources` matches none; 2 on a usage error or a refused submit; 3 where a job did not end, or not well (the
-// other jobs' sources are printed), or a part of the replay did not run whole.
+// not be shown or made, one threw on one tree alone in the replay (of any class), or `--class` or `--place` matches none; 2 on a usage
+// error or a refused submit; 3 where a job did not end, or not well (the other jobs' sources are printed), or a part of
+// the replay did not run whole.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { coverageText, ranWhole } from "../../tests/families/coverage.mjs";
 import { unitResolver } from "../../tests/families/units.mjs";
-import { treesOf } from "../count-run.mjs";
 import { queueBatch } from "./base-records.mjs";
 import { changesOf, linesByChange, madeIn, movesOf, queuedByChange } from "./by-change.mjs";
 import { differingIn, uncomparedIn, unitFiles } from "./class-sources.mjs";
 import { ROOT, Usage, inTemporaryFolder, jsonWriter, printDry, quoted, usage } from "./common.mjs";
-import { kindName, kindsOf, linesNoticed } from "./noticed.mjs";
 import { campaignCoverage, jobsOf, lines, ranOut, resultsOf } from "./results.mjs";
 
 const COMPILE = fileURLToPath(new URL("apart-compile.mjs", import.meta.url));
@@ -59,8 +52,6 @@ const ROOM = { copies: [6144, "7G"], other: [2048, "3G"] };
 
 /** Their stack in KB: about what a Worker has, in which the set's replay compiles; Node's main thread has a quarter. */
 const STACK = 3900;
-/** How many sources a line about `--sources` names. */
-const NAMED = 12;
 
 /** The runs that stand for a source's, each with the `modes` it stands for: the first of each check and its hashes. */
 function standing(runs) {
@@ -73,45 +64,26 @@ function standing(runs) {
   return [...by.values()];
 }
 
-/** The places that the file of `--sources` names, by part. */
-function placesIn(file) {
-  let rows;
-  try {
-    rows = JSON.parse(readFileSync(file, "utf8"));
-  } catch (error) {
-    throw new Usage(`--sources ${file}: ${error.message}`);
-  }
-  const named = (row) => typeof row?.part === "string" && typeof row.place === "string";
-  if (!Array.isArray(rows) || !rows.every(named))
-    throw new Usage(`--sources ${file}: no list of { part, place }, as apart --json writes it`);
-  const by = Map.groupBy(rows, ({ part }) => part);
-  return new Map([...by].map(([part, of]) => [part, new Set(of.map(({ place }) => place))]));
-}
-
 /**
  * The sources asked, each `{ part, place, files, globals, runs }`, with notes on what is left out, whether one threw on
- * one tree alone or one of `--sources` is not among them (`open`), and whether each part ran whole.
+ * one tree alone (`oneSided`), and whether each part ran whole.
  */
-async function sourcesOf(campaign, { part, class: wanted, place, sources: file }) {
+async function sourcesOf(campaign, { part, class: wanted, place }) {
   const parts = Object.keys(campaign.coverage);
-  const listed = file === undefined ? undefined : placesIn(file);
-  const named = listed === undefined ? [part ?? []].flat() : [...listed.keys()];
-  const unknown = named.find((name) => !parts.includes(name));
-  if (unknown !== undefined)
-    throw new Usage(`apart: no part ${unknown}; the replay's parts: ${parts.join(", ")}`);
-  // (in the replay's order, whatever the file's, so that `--jobs` reads the same sources)
-  const read = parts.filter((name) => (part ?? listed) === undefined || named.includes(name));
-  // (a source asked by its place, not one of all or of a class)
-  const byPlace = place !== undefined || listed !== undefined;
-  const asked = (name, at) => (listed === undefined ? at === place : listed.get(name).has(at));
+  if (part !== undefined && !parts.includes(part))
+    throw new Usage(`apart: no part ${part}; the replay's parts: ${parts.join(", ")}`);
   const [chosen, notes] = [[], []];
-  let open = false;
+  let oneSided = false;
   const resolve = unitResolver(ROOT);
+  const read = part === undefined ? parts : [part];
   for (const name of read) {
     if (!ranWhole(campaign.coverage[name]))
       notes.push(`not whole: ${name}: ${coverageText(campaign.coverage[name])}`);
     const uncompared = [...uncomparedIn(campaign, name)]
-      .map(([why, places]) => [why, [...places].filter((at) => !byPlace || asked(name, at))])
+      .map(([why, places]) => [
+        why,
+        [...places].filter((at) => place === undefined || at === place),
+      ])
       .filter(([, places]) => places.length > 0);
     if (uncompared.length > 0)
       notes.push(
@@ -119,20 +91,19 @@ async function sourcesOf(campaign, { part, class: wanted, place, sources: file }
       );
     for (const [why, places] of uncompared)
       if (why.endsWith(" alone")) {
-        open = true;
+        oneSided = true;
         notes.push(...places.map((at) => `${name} ${at}: ${why}`));
       }
     let [alone, unclassed] = [0, 0];
     for (const source of differingIn(campaign, name)) {
-      if (byPlace && !asked(name, source.place)) continue;
-      listed?.get(name).delete(source.place);
+      if (place !== undefined && source.place !== place) continue;
       if (wanted !== undefined && source.classes === null) unclassed += 1;
       if (wanted !== undefined && source.classes !== wanted) continue;
       const apart = source.runs.filter(
         ({ check, recorded }) => check !== null || !WORK_ALONE.has(recorded),
       );
       if (apart.length === 0) alone += 1;
-      if (apart.length === 0 && !byPlace) continue;
+      if (apart.length === 0 && place === undefined) continue;
       const { files, globals } =
         source.unit === undefined ? source : await unitFiles(resolve, source);
       const runs = standing(apart.length === 0 ? source.runs : apart);
@@ -141,39 +112,22 @@ async function sourcesOf(campaign, { part, class: wanted, place, sources: file }
     if (alone > 0) notes.push(`${name}: ${alone} sources apart in their work or questions alone`);
     if (unclassed > 0) notes.push(`${name}: ${unclassed} sources without facts, so of no class`);
   }
-  const absent = [...(listed ?? [])].flatMap(([name, places]) =>
-    [...places].map((at) => `  ${name} ${at}`),
-  );
-  if (absent.length > 0)
-    notes.push(
-      `NOT AMONG THE DIFFERING SOURCES, of ${file}: ${absent.length}:`,
-      ...absent.slice(0, NAMED),
-      ...(absent.length > NAMED ? [`  and ${absent.length - NAMED} more`] : []),
-    );
   return {
     chosen,
     notes,
-    open: open || absent.length > 0,
+    oneSided,
     whole: read.every((name) => ranWhole(campaign.coverage[name])),
   };
 }
 
 /**
  * The submissions of campaign `campaign` that make the `sources` of `file` on the two commits of `commits`, or its one:
- * `perJob` to a job, `atOnce` to a process. With `commits.patch`, `{ file, sha256 }`, the head is that commit's tree with
- * the patch on it.
+ * `perJob` to a job, `atOnce` to a process.
  */
 function submissions(campaign, owner, commits, sources, file, perJob, atOnce) {
   const count = Math.min(MOST_JOBS, Math.ceil(sources.length / perJob));
   const [heap, memory] = ROOM[sources.some(({ part }) => part === "copies") ? "copies" : "other"];
-  const { cut, patch } = commits;
-  const { trees, headTree } =
-    cut === undefined
-      ? treesOf(
-          { ...commits, "head-patch": patch?.file },
-          "a head named by its patch, file and sha256",
-        )
-      : { trees: ["--commit", `cut=${cut}`], headTree: "-" };
+  const trees = Object.keys(commits).map((name) => `"$SX_TREE_${name}"`);
   return Array.from({ length: count }, (_, i) => [
     "--name",
     `${campaign.split("-", 1)[0]}-${i}of${count}`,
@@ -181,7 +135,7 @@ function submissions(campaign, owner, commits, sources, file, perJob, atOnce) {
     owner,
     "--campaign",
     campaign,
-    ...trees,
+    ...Object.entries(commits).flatMap(([name, commit]) => ["--commit", `${name}=${commit}`]),
     "--in",
     file,
     "--in",
@@ -193,7 +147,7 @@ function submissions(campaign, owner, commits, sources, file, perJob, atOnce) {
     "--",
     "bash",
     "-c",
-    `node --max-old-space-size=${heap} --stack-size=${STACK} --expose-gc "$SX_IN/${path.basename(COMPILE)}" "$SX_TREE_${cut === undefined ? "base" : "cut"}" ${headTree} ` +
+    `node --max-old-space-size=${heap} --stack-size=${STACK} --expose-gc "$SX_IN/${path.basename(COMPILE)}" ${trees[0]} ${trees[1] ?? "-"} ` +
       `"$SX_IN/${path.basename(file)}" ${i}/${count} ${atOnce} > "$SX_OUT/apart.jsonl"`,
   ]);
 }
@@ -217,8 +171,7 @@ export function queued(campaign, owner, commits, sources, { dry, perJob = PER_JO
 
 /**
  * Waits for the jobs `ids` of `campaign`, which make `sources`: `ended`, each one's record and folder or undefined where
- * it did not end well, and `short`, those, named on stderr with `again`, the command that reads them later. Ids of another
- * campaign, whose name says what they ran on, are a usage error: `again` would never read them.
+ * it did not end well, and `short`, those, named on stderr with `again`, the command that reads them later.
  */
 function endedOf(campaign, owner, ids, sources, again) {
   process.stderr.write(
@@ -229,16 +182,7 @@ function endedOf(campaign, owner, ids, sources, again) {
     stdio: ["ignore", "pipe", "inherit"],
   });
   // (a job the queue ran again keeps its earlier attempts beside it, named after it: its own folder comes first)
-  const results = resultsOf(campaign, { owner });
-  const own = jobsOf(results, campaign);
-  const strays = ids.filter((id) => !own.some((job) => job.id === id));
-  const other = (strays.length > 0 && existsSync(results) ? readdirSync(results) : []).find(
-    (name) => name !== campaign && strays.some((id) => existsSync(path.join(results, name, id))),
-  );
-  if (other !== undefined)
-    throw new Usage(
-      `--jobs: they ran as ${other}, not as ${campaign}: for another head or replay, or a patch that has changed since`,
-    );
+  const own = jobsOf(resultsOf(campaign, { owner }), campaign);
   const ended = ids
     .map((id) => own.find((job) => job.id === id))
     .map((job) => (job !== undefined && ranOut(job.record, [0]) ? job : undefined));
@@ -270,7 +214,7 @@ function ranOn(ended, commits, sources) {
  * Waits for the jobs `ids` of `campaign` and gives each of `sources` its row; a source without one `{ part, place,
  * failed }`. `short`: the jobs that did not end well, named on stderr with `again`, the command that reads them later.
  * `given`: whether the ids are the caller's (`--jobs`), which can have run for another selection; with `commits`, one
- * that ran on others than those, or on other sources than all of these, is a usage error.
+ * that ran on others than `base` and `head`, or on other sources than all of these, is a usage error.
  */
 export function rowsOf(campaign, owner, ids, sources, { again, given, commits }) {
   const { ended, short } = endedOf(campaign, owner, ids, sources, again);
@@ -376,7 +320,7 @@ function changesStep(
   prefix,
   owner,
   commits,
-  { chosen, notes, open, whole },
+  { chosen, notes, oneSided, whole },
   { options, again, json, print },
 ) {
   const [changes, campaign] = [changesOf(commits), `changes-${prefix}`];
@@ -400,50 +344,40 @@ function changesStep(
   if (short.length > 0 || !whole) return 3;
   const sure = ({ moves, missing, unasked: left }) =>
     moves.length > 0 && missing.length + left.length === 0;
-  return rows.every(sure) && !open ? 0 : 1;
+  return rows.every(sure) && !oneSided ? 0 : 1;
 }
 
 export async function apart({ positional: [prefix], options }) {
-  const { owner, part, class: wanted, place, sources: file, kind } = options;
-  if (
-    prefix === undefined ||
-    owner === undefined ||
-    (wanted !== undefined && place !== undefined) ||
-    (file !== undefined && (part ?? wanted ?? place) !== undefined) ||
-    (kind !== undefined && options["by-change"])
-  )
+  const { owner, class: wanted, place } = options;
+  if (prefix === undefined || owner === undefined || (wanted !== undefined && place !== undefined))
     throw usage("apart");
   const json = jsonWriter(options.json);
   const campaign = campaignCoverage(prefix, resultsOf(prefix, options), options.replace);
   const sources = await sourcesOf(campaign, options);
-  const { chosen, notes, open, whole } = sources;
+  const { chosen, notes, oneSided, whole } = sources;
   // (what was asked by name and is not there is no agreement, as `sources` says it)
-  const [how, named] =
-    file !== undefined ? ["in", file] : place !== undefined ? ["at", place] : ["of class", wanted];
+  const named = wanted ?? place;
   const print = (list) => process.stdout.write(list.map((line) => `${line}\n`).join(""));
   if (chosen.length === 0) {
     print([
       named === undefined
         ? `no source asked of ${prefix} differs in an answer`
-        : `no differing source of ${prefix} ${how} ${named}`,
+        : `no differing source of ${prefix} ${place === undefined ? "of class" : "at"} ${named}`,
       ...notes,
     ]);
     json([]);
-    return whole ? (named === undefined && !open ? 0 : 1) : 3;
+    return whole ? (named === undefined && !oneSided ? 0 : 1) : 3;
   }
+  const asked = [
+    ...["part", "class", "place", "results", "json"].flatMap((name) =>
+      options[name] === undefined ? [] : [`--${name}`, quoted(options[name])],
+    ),
+    ...(options["by-change"] ? ["--by-change"] : []),
+    ...options.replace.flatMap((pair) => ["--replace", pair.join("=")]),
+  ];
   const cases = process.env.CASES_JSON;
-  const command = (jobs, names) =>
-    [
-      ...(cases === undefined ? [] : [`CASES_JSON=${quoted(cases)}`]),
-      `node tools/compiler-replay.mjs apart ${prefix} --owner ${owner}`,
-      ...["part", "class", "place", "sources", "results", ...names].flatMap((name) =>
-        options[name] === undefined ? [] : [`--${name}`, quoted(options[name])],
-      ),
-      ...(options["by-change"] ? ["--by-change"] : []),
-      ...options.replace.flatMap((pair) => ["--replace", pair.join("=")]),
-      `--jobs ${jobs.join(",")}`,
-    ].join(" ");
-  const again = (jobs) => command(jobs, ["json", "kind"]);
+  const again = (jobs) =>
+    `${cases === undefined ? "" : `CASES_JSON=${quoted(cases)} `}node tools/compiler-replay.mjs apart ${[prefix, "--owner", owner, ...asked, "--jobs", jobs.join(",")].join(" ")}`;
   const { commits } = campaign;
   let ids = options.jobs?.split(",");
   if ((ids === undefined || options["by-change"]) && !(commits.base && commits.head))
@@ -452,15 +386,11 @@ export async function apart({ positional: [prefix], options }) {
     return changesStep(prefix, owner, commits, sources, { options, again, json, print });
   ids ??= queued(`apart-${prefix}`, owner, commits, chosen, options);
   if (ids === null) return 0;
-  const made = rowsOf(`apart-${prefix}`, owner, ids, chosen, {
+  const { rows, short } = rowsOf(`apart-${prefix}`, owner, ids, chosen, {
     again: again(ids),
     given: options.jobs !== undefined,
   });
-  const rows = made.rows.map((row) => ({ ...row, kinds: kindsOf(row, lacks) }));
   const lacking = rows.filter(({ failed, runs }) => failed !== undefined || runs.some(lacks));
-  const kinds = kind?.split(",");
-  const listed = kinds === undefined ? rows : rows.filter((row) => kinds.includes(kindName(row)));
-  const unmet = (kinds ?? []).filter((name) => !rows.some((row) => kindName(row) === name));
   const differ = new Map();
   for (const { runs = [] } of rows)
     for (const name of new Set(runs.flatMap((run) => Object.keys(run.apart))))
@@ -468,13 +398,10 @@ export async function apart({ positional: [prefix], options }) {
   print([
     `${rows.length} sources of ${prefix}, ${lacking.length} without the difference recorded, or not shown whole`,
     `sources by part that differs: ${[...differ].map(([name, n]) => `${name} ${n}`).join(", ") || "none"}`,
-    ...linesNoticed(rows),
-    `list those of one line, or of several with commas between (--json <file> keeps them for --sources): ${command(ids, [])} --kind ${quoted(kindName(rows[0]))}`,
     ...notes,
-    ...unmet.map((name) => `NO SOURCE of the kind ${name}`),
-    ...listed.flatMap(linesOf),
+    ...rows.flatMap(linesOf),
   ]);
-  json(listed);
-  if (made.short.length > 0 || !whole) return 3;
-  return lacking.length + unmet.length === 0 && !open ? 0 : 1;
+  json(rows);
+  if (short.length > 0 || !whole) return 3;
+  return lacking.length === 0 && !oneSided ? 0 : 1;
 }

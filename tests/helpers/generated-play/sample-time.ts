@@ -36,9 +36,9 @@ export function chooseDueSample(
   const action = view.foregroundAction;
   const own = action?.kind === "interaction" ? interactionDeadlineMs(action) : null;
   if (own !== null) cutoffs.push(own);
-  for (const { suspendedAction: parked, startedAtMs } of view.interruptions) {
-    if (parked?.kind !== "interaction") continue;
-    const resumed = resumedAction(parked, view.currentSessionTimeMs - startedAtMs);
+  const parked = view.suspendedAction;
+  if (parked?.kind === "interaction" && view.suspendedAtMs !== null) {
+    const resumed = resumedAction(parked, view.currentSessionTimeMs - view.suspendedAtMs);
     const parkedCutoff = resumed.kind === "interaction" ? interactionDeadlineMs(resumed) : null;
     if (parkedCutoff !== null) cutoffs.push(parkedCutoff);
   }

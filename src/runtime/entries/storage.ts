@@ -253,7 +253,7 @@ function storageEntries(
             instruction: span,
           },
           () => state.execution.requestOwner(snapshot, awaitResumePlace(constant.resume)),
-          () => state.execution.parkedActions(snapshot),
+          () => state.execution.parkedAction(snapshot),
         );
         // Its record now, or when the host acknowledges a persistent write (#3027 step 7).
         if (write === null) {

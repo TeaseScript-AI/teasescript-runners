@@ -4,7 +4,7 @@ import { isAbsolute } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
-import { linesBack, RECORD } from "../accepted-record/lines-back.mjs";
+import { linesBack } from "../accepted-record/lines-back.mjs";
 import {
   changedRows,
   inputKey,
@@ -227,10 +227,8 @@ check     before the approval, writing nothing; a change may list no "approval" 
           on from what has
 assemble  squash each head onto main's tip as one commit "<title> (#N)" (a title's "WIP:" or "[WIP]" prefix left
           out), refuse two changes touching one path unless the later one's head descends from the earlier one's (a
-          stack: it adds what it holds beyond that head and the main it holds), and two changes, or one and main,
-          that give one number of the accepted record to two entries (drop too: its pages merge by union, so git
-          calls it no conflict; check's quick checks judge it on the same commits), push the branch, open the pull
-          request (refused, but with --dry-run or --local, where the screens of what lands do not hold as check judges them;
+          stack: it adds what it holds beyond that head and the main it holds), push the branch, open the pull request
+          (refused, but with --dry-run or --local, where the screens of what lands do not hold as check judges them;
           pictures that are only not there yet, as where main moved since check, refuse nothing: it asks the queue for
           them as check does, or takes the job that runs, names it on its last line and goes on, and land judges them)
           A rerun of the list after a red CI run takes over its open pull request, whose head is the branch's tip and
@@ -282,9 +280,6 @@ cleanup   once main holds the merge commit of the branch's pull request that lan
 --remote  the forge's git remote (default origin)
 --dry-run assemble, drop and land: check and print what would be done; write nothing to the forge or LIST (check is
           cleanup's preview)
-          assemble's takes a change without its "approval" yet, so list one that you still wait for too: it names
-          each and gives beside it every other reason assemble would refuse, but the screens, which check judges;
-          exit 2 (Q-776).
           Where two changes share a path and neither stands on the other, assemble's names whether they conflict
           there and each number both set the same there, which a merge keeps once, also beside a conflict,
           and prints an order to stack the list in with the fewest conflicts, each with its two changes and
@@ -395,10 +390,10 @@ async function atOnce(items, give, most = AT_ONCE) {
 }
 
 /**
- * The list file's changes, or the reasons it is no list. With `unapproved` it takes a change without its approval yet,
- * and `check` a list without its order while a change has none; `land` needs the order.
+ * The list file's changes, or the reasons it is no list. `check` takes a change without its approval yet, and a list
+ * without its order while a change has none; `land` needs the order.
  */
-function readList(path, readFile, step, unapproved) {
+function readList(path, readFile, step) {
   const refusals = [];
   let list;
   try {
@@ -442,7 +437,7 @@ function readList(path, readFile, step, unapproved) {
     for (const key of ["reviewed", "replayed"])
       if (entry[key] !== undefined && (typeof entry[key] !== "string" || !SHA.test(entry[key])))
         refusals.push(`${name}: "${key}" is not a full lowercase commit SHA`);
-    if (!(unapproved && entry.approval === undefined) && !oneLine(entry.approval))
+    if (!(step === "check" && entry.approval === undefined) && !oneLine(entry.approval))
       refusals.push(`${name}: "approval" is not one non-empty line`);
     if (!Number.isInteger(entry.pull) || entry.pull < 1)
       refusals.push(`${name}: "pull" is not a pull request number`);
@@ -578,7 +573,7 @@ async function inspect(ctx, changes, main, stacks) {
   const owners = new Map();
   const read = await atOnce(changes, async (change) => {
     const error = await readChange(ctx, change);
-    // (only check and assemble's dry run read a change without an approval, readList, and each names it)
+    // only check reads a change without an approval (readList), and names it
     if (error !== undefined || change.approval === undefined) return { error };
     const what = `${change.key}: the approval`;
     return { approval: await commentAt(ctx, change.approval, what, change.head) };
@@ -1302,29 +1297,6 @@ async function screensBeforePush(ctx, list, changes, commits, main) {
   };
 }
 
-/** What `built` of `changes` on `main` doubles in the accepted record (`doubledIn`), whose reader is loaded for that alone. */
-async function doubledRecord(ctx, changes, main, built) {
-  if (ctx.spawn(["diff", "--quiet", main, built.tip, "--", RECORD]).status === 0) return [];
-  let doubledIn;
-  try {
-    ({ doubledIn } = await import("../accepted-record/doubled.mjs"));
-  } catch (error) {
-    if (error.code !== "ERR_MODULE_NOT_FOUND") throw error;
-    return [
-      "the list changes the accepted record, whose reader needs this checkout's packages: run pnpm install --offline --frozen-lockfile",
-    ];
-  }
-  const own = built.commits.map(({ change: { key, head }, sha }, index) => {
-    const below = headBelow(ctx, changes, index);
-    const from =
-      below === undefined
-        ? ctx.git(["merge-base", main, head])
-        : stackBase(ctx, `${sha}^`, head, below).base;
-    return { key, head, from };
-  });
-  return doubledIn(ctx, { main, tip: built.tip, changes: own });
-}
-
 async function assemble(ctx, list, changes) {
   const main = fetchMain(ctx);
   let order;
@@ -1340,15 +1312,10 @@ async function assemble(ctx, list, changes) {
     ? {}
     : await earlierRun(ctx, list, changes, main, refusals.length === 0);
   if (earlier.refusal !== undefined) refusals.push(earlier.refusal);
-  // (a dry run's alone, readList: they refuse, but hide no reason that assemble finds once they are there)
-  const missing = changes
-    .filter(({ approval }) => approval === undefined)
-    .map(({ key }) => `${key}: no "approval" listed yet`);
-  if (refusals.length > 0) return { refusals: [...missing, ...refusals] };
+  if (refusals.length > 0) return { refusals };
   if (earlier.held !== undefined) {
     const unadopted = unadoptable(ctx, list, main, earlier.tip);
-    if (unadopted !== undefined) return { refusals: [...missing, unadopted] };
-    if (missing.length > 0) return { refusals: missing };
+    if (unadopted !== undefined) return { refusals: [unadopted] };
     const { refusals, asked } = await screensBeforePush(ctx, list, changes, earlier.held, main);
     if (refusals.length > 0) return { refusals };
     const rewritten = await rewriteBody(ctx, list, changes, earlier);
@@ -1356,9 +1323,7 @@ async function assemble(ctx, list, changes) {
     return rewritten;
   }
   const built = build(ctx, changes, main);
-  if (built.refusal !== undefined) return { refusals: [...missing, built.refusal] };
-  const doubled = await doubledRecord(ctx, changes, main, built);
-  if (ctx.local && doubled.length > 0) return { refusals: doubled };
+  if (built.refusal !== undefined) return { refusals: [built.refusal] };
   if (ctx.local) {
     ctx.out.write(
       `${built.tip} on main ${main}, built here and not pushed:\n${describe(built.commits)}`,
@@ -1367,8 +1332,7 @@ async function assemble(ctx, list, changes) {
   }
   // (after --local, which builds the landing replay's head before any head store can exist)
   const unadopted = unadoptable(ctx, list, main, built.tip);
-  const refused = [...missing, ...doubled, ...(unadopted === undefined ? [] : [unadopted])];
-  if (refused.length > 0) return { refusals: refused };
+  if (unadopted !== undefined) return { refusals: [unadopted] };
   const shas = built.commits.map(({ sha }) => sha);
   const screens = await screensBeforePush(ctx, list, changes, shas, main);
   if (screens.refusals.length > 0) return { refusals: screens.refusals };
@@ -1443,8 +1407,6 @@ async function drop(ctx, list, changes, key, listPath) {
   if (refusals.length > 0) return { refusals };
   const built = build(ctx, kept, main);
   if (built.refusal !== undefined) return { refusals: [built.refusal] };
-  const doubled = await doubledRecord(ctx, kept, main, built);
-  if (doubled.length > 0) return { refusals: doubled };
   const index = changes.findIndex((change) => change.key === key);
   const entries = list.changes.filter((_, at) => at !== index);
   if (ctx.dryRun) {
@@ -2779,8 +2741,7 @@ export async function run({
     );
     return 2;
   }
-  const unapproved = step === "check" || (step === "assemble" && values["dry-run"]);
-  const { list, changes, refusals } = readList(listPath, readFile, step, unapproved);
+  const { list, changes, refusals } = readList(listPath, readFile, step);
   if (refusals.length > 0) {
     stderr.write(`${refusals.join("\n")}\n`);
     return 2;

@@ -4,7 +4,7 @@ import { internalFault, RuntimeFault } from "../errors.js";
 import { jsonRead, readExpected, replaceKeptTexts } from "../values/expected-reading.js";
 import { jsonText, valueFromJson } from "../values/json-base64.js";
 import {
-  type ParkedActions,
+  type ActionKind,
   assertEventSequenceCapacity,
   type OwingState,
   owedCompletionEvents,
@@ -304,7 +304,7 @@ export function requestedFileStore<Owner extends object>(
   state: FileStoreRequestState,
   work: FileStoreWork,
   owner: () => Owner,
-  parked: () => ParkedActions,
+  parked: () => ActionKind,
   span: SourceSpan | PlanSourceLocation,
 ): FileStoreActionCore & Owner {
   if (!Number.isSafeInteger(state.nextActionId) || state.nextActionId >= Number.MAX_SAFE_INTEGER)

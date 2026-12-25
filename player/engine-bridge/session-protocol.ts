@@ -15,11 +15,7 @@ import type {
   RuntimeSnapshot,
 } from "../../src/index.js";
 import type { DiagnosticIdentity, ExportIncident } from "./recording/export-observation.js";
-import type {
-  PlayerEvent,
-  PlayerInterruption,
-  PlayerRuntimeState,
-} from "../runtime/runtime-adapter.js";
+import type { PlayerEvent, PlayerRuntimeState } from "../runtime/runtime-adapter.js";
 
 /*
  * What a session op's reply carries in `view` (the reply contract). The host keeps one cursor per session: how many
@@ -35,13 +31,11 @@ import type {
  */
 export type PlayerCriticalState<Owner extends object = object> = Omit<
   PlayerRuntimeState,
-  "calls" | "foregroundAction" | "backgroundActions" | "interruptions"
+  "calls" | "foregroundAction" | "backgroundActions" | "suspendedAction"
 > & {
   readonly foregroundAction: ForegroundActionOf<Owner> | null;
   readonly backgroundActions: readonly PendingActionOf<Owner>[];
-  readonly interruptions: readonly (Omit<PlayerInterruption, "suspendedAction"> & {
-    readonly suspendedAction: InterruptibleActionOf<Owner> | null;
-  })[];
+  readonly suspendedAction: InterruptibleActionOf<Owner> | null;
 };
 
 /** The full view's addition to the critical one: the active calls, while the main side asks for them (`viewCalls`). */
