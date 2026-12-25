@@ -2186,6 +2186,7 @@ test("check runs each landing commit's quick checks as a queue job on main's tip
       "tools/repository-checks/readme-paths.mjs": "\n",
       "tests/families/baseline-inputs.mjs": "\n",
       "tools/check/player-readers.mjs": "\n",
+      "tools/oxlint/comments/check-comment-forecasts.mjs": "\n",
     },
     extra: { "links.txt": "gone.txt\n" },
   });
