@@ -1,14 +1,11 @@
 <script setup lang="ts">
 import ScrollArea from "@/components/ui/scroll-area/ScrollArea.vue";
-
-defineProps<{ label: string }>();
 </script>
 
 <template>
   <ScrollArea
     type="auto"
     both
-    :label="label"
     class="grid grid-rows-[minmax(0,1fr)] rounded-[inherit]"
     viewport-class="min-h-0 h-auto! overscroll-contain [container-type:inline-size]"
     content-class="grid w-max min-w-full"

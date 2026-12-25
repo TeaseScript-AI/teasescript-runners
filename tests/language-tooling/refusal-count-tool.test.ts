@@ -1230,37 +1230,6 @@ test("a folder of links to packages, or a cases file of them, counts as the pack
     assert.equal(compared.status, 0, `${given[0]}: ${compared.stdout}${compared.stderr}`);
   }
 
-  // (the packages with a text that matches, in each form of the input, divided into shards after that)
-  const [partRow] = counted.stdout.split("\n").filter((line) => line.includes('"zq-part"'));
-  const matching = ["--matching", "^switch "];
-  const partRows = join(folder, "part.jsonl");
-  for (const given of [
-    ["--packages", packages],
-    ["--cases", cases],
-  ]) {
-    const some = run(["count", "--modes", ...given, ...matching, "--shard", "0/2"]);
-    assert.deepEqual(
-      JSON.parse(some.stdout),
-      { ...JSON.parse(partRow!), matching: matching[1] },
-      `${given[0]}: ${some.stderr}`,
-    );
-    writeFileSync(partRows, some.stdout);
-  }
-  const matched = ["compare", "--modes", "--packages", packages, partRows, partRows];
-  const parted = run(matched);
-  assert.equal(parted.status, 0, parted.stdout + parted.stderr);
-  assert.match(
-    parted.stdout,
-    /^packages: base 1, head 1; [^\n]*\nonly the packages with a text that matches \^switch \n/,
-  );
-  assert.match(run(["summary", partRows]).stdout, /^packages per --matching: \^switch  1$/m);
-  const mixed = run(["compare", rows, partRows]);
-  assert.equal(mixed.status, 2, mixed.stdout);
-  assert.match(
-    mixed.stderr,
-    /several parts \(every package 3, \^switch  1\): count both sides alike/,
-  );
-
   /** A folder of packages, `sources`', with `change` made to it, or a cases file of `text`. */
   let made = 0;
   const folderWith = (change: (at: string) => void) => {
@@ -1309,11 +1278,6 @@ test("a folder of links to packages, or a cases file of them, counts as the pack
       /: case 0 has not exactly one of a source and files of \{ path, source \}\.$/m,
     ],
     [casesOf(JSON.stringify([{ files: [file] }])), /: case 0 has no name\.$/m],
-    [
-      ["--packages", packages, "--matching", "no such text"],
-      /^refusal-count: none of the 3 packages matches \/no such text\/m$/m,
-    ],
-    [["--packages", packages, "--matching", "("], /: --matching takes a regular expression, /],
     [["--hash-nmaes", ...casesOf("[]")], /^refusal-count: count does not take --hash-nmaes$/m],
   ] as const) {
     for (const mode of compared ? [["count"], ["compare", "--modes"]] : [["count"]]) {

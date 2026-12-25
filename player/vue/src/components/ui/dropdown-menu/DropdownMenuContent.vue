@@ -66,6 +66,7 @@ function returnFocus(event: Event) {
     >
       <ScrollArea
         viewport-class="max-h-[calc(var(--reka-dropdown-menu-content-available-height)-0.5rem-2px)]"
+        :viewport-attrs="{ tabindex: -1 }"
       >
         <slot />
       </ScrollArea>

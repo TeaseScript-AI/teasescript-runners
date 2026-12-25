@@ -1086,10 +1086,6 @@ function listedTree() {
     `  if (process.env.FIXTURE_BODY === "passes") return;\n` +
     `  if (process.env.FIXTURE_BODY === "spawned")\n` +
     `    spawnSync(process.execPath, ["--input-type=module", "-e", ${JSON.stringify(`(await import(${JSON.stringify(compiler)})).compileSource(${screen});`)}]);\n` +
-    `  if (process.env.FIXTURE_BODY === "slow child")\n` +
-    `    equal(spawnSync(process.execPath, ["-e", "setTimeout(() => {}, 60_000)"], { timeout: 50 }).error, undefined);\n` +
-    `  if (process.env.FIXTURE_BODY === "slow") {\n` +
-    `    await t.test("slow subtest", { timeout: 50 }, () => new Promise((resolve) => setTimeout(resolve, 2000)));\n    return;\n  }\n` +
     `  if (process.env.FIXTURE_BODY === "hooked") {\n    t.after(() => assert.equal(1, 2));\n    return;\n  }\n` +
     `  if (process.env.FIXTURE_BODY === "elsewhere") {\n` +
     `    recordListedCompiles(() => [${JSON.stringify(ELSEWHERE)}]);\n` +
@@ -1273,7 +1269,7 @@ test("TEASESCRIPT_LISTED=plain runs listed tests as plain tests, and the full su
   }
 });
 
-test("TEASESCRIPT_LISTED=refusals prints below a failing listed test each refusal the candidate route gave it, its listed subtest and its child process, by stage, sentence, place and offsets, or its failing line where it met none, and records each as a row with its entry's file and test; a passing one gets its outcome line alone; an entry held as refused that met none, a whole file's at its load included, fails the run and says where its test fails, but one that a timeout ended is named so and does not (#6550, #6577, #6957, #7288, #8248)", () => {
+test("TEASESCRIPT_LISTED=refusals prints below a failing listed test each refusal the candidate route gave it, its listed subtest and its child process, by stage, sentence, place and offsets, or its failing line where it met none, and records each as a row with its entry's file and test; a passing one gets its outcome line alone; an entry held as refused that met none, a whole file's at its load included, fails the run (#6550, #6577, #6957, #7288)", () => {
   const tree = listedTree();
   const { file, name, issue } = tree.entry;
   const at = `${file} › ${name}`;
@@ -1288,9 +1284,7 @@ test("TEASESCRIPT_LISTED=refusals prints below a failing listed test each refusa
     `listed #${issue} refusal 1/2 (screen): ${at}: ${REFUSED_SENTENCE} [in sayStatement], main.tease 4-${4 + expression.length}: ${expression}`,
     `listed #${issue} refusal 2/2 (answers): ${at}: an operand its instruction does not take [at tagQueryExpression bound; held because ${because}], main.tease ${bound}-${bound + 3}: "3"`,
   ];
-  const repair =
-    "keep the row while its test fails, and correct the test where it fails now, or the row's kind or issue; it fails at";
-  const unmet = `listed #${issue} refused, met no refusal: ${at}: ${repair} ${tree.throwLine}`;
+  const unmet = `listed #${issue} refused, met no refusal: ${at}`;
   const cases: readonly (readonly [string, readonly string[]])[] = [
     ["refused", refused],
     [
@@ -1383,32 +1377,10 @@ test("TEASESCRIPT_LISTED=refusals prints below a failing listed test each refusa
       assert.deepEqual(recorded(), rows[body], body);
       assert.deepEqual(
         JSON.parse(readFileSync(record, "utf8")).unrefused,
-        body === "none" ? [{ issue: Number(issue), file, test: name, line: tree.throwLine }] : [],
+        body === "none" ? [{ issue: Number(issue), file, test: name }] : [],
         body,
       );
       assert.equal(/^listed check: 1 entries held as refused/mu.test(run.stdout), body === "none");
-    }
-    // (a timeout, its child's or a test's own, says nothing of the refusal: named, and not the check's, #8248)
-    for (const [body, message] of [
-      ["slow child", "Expected values to be strictly equal:"],
-      ["slow", "test timed out after 50ms"],
-    ]) {
-      const run = tree.run([tree.real], {
-        TEASESCRIPT_LISTED: "refusals",
-        TEASESCRIPT_LISTED_RECORD: record,
-        FIXTURE_BODY: body,
-      });
-      const [outcome, , named] = ownLines(run.stdout);
-      assert.equal(outcome, `listed #${issue} fails by a timeout: ${at}: ${message}`);
-      assert.equal(
-        named,
-        `listed #${issue} refused, ended by a timeout: ${at}: this says nothing of its refusal; run its test file again with TEASESCRIPT_LISTED=refusals`,
-      );
-      const { unrefused, timedOut } = JSON.parse(readFileSync(record, "utf8"));
-      assert.deepEqual([unrefused, timedOut], [[], [{ issue: Number(issue), file, test: name }]]);
-      assert.deepEqual(run.stdout.match(/^listed check: .*$/gmu), [
-        "listed check: 1 entries held as refused ended by a timeout before any refusal",
-      ]);
     }
     // (the full suite's runner reads the same records, and a whole file's refusal at its load, as `refused` has one)
     const suite = tree.run([], {
@@ -1775,7 +1747,6 @@ passing at main too 4:
 refused, met no refusal at head 0:
 refused, met no refusal at main too ${unmet.length}:
 ${unmet.map((line) => `  ${line}`).join("\n")}
-refused, ended by a timeout at head 0:
 `,
     );
     const asked = calls().length;
@@ -1982,12 +1953,7 @@ test("main-listing compare --matching plays only the held files whose text match
     const compiled = resolve(head.directory, "dist/tests/listed/forms.test.js");
     writeFileSync(
       compiled,
-      readFileSync(compiled, "utf8")
-        .replace(/^test\("fails".*$/mu, 'test("fails", () => {});')
-        .replace(
-          /^test\("passes".*$/mu,
-          'test("passes", { timeout: 50 }, () => new Promise((resolve) => setTimeout(resolve, 2000)));',
-        ),
+      readFileSync(compiled, "utf8").replace(/^test\("fails".*$/mu, 'test("fails", () => {});'),
     );
     // (at main one entry passes that fails at the head with no refusal)
     const compiledMain = resolve(main.directory, "dist/tests/listed/forms.test.js");
@@ -2042,7 +2008,6 @@ test("main-listing compare --matching plays only the held files whose text match
     const part = compare("the change");
     // (the refused entry that fails with no refusal at the head alone)
     assert.equal(part.status, 1, part.stderr);
-    const tearsDown = LISTED_FIXTURES["listed/forms.test.js"]?.split("\n")[4];
     const [first = "", mainLine = "", headLine = "", ...sections] = part.stdout.split("\n");
     assert.match(first, /^A PART: the entries of 1 of 7 held files, .* \/the change\/mu /u);
     assert.match(mainLine, /^main [0-9a-f]{12} \(job \d+\): 4 entries, 4 refused, 0 differs$/u);
@@ -2054,16 +2019,14 @@ removed 0:
 moved 0:
 freed 1:
   listed #${FIXTURE_ISSUE} ${forms} › fails
-other outcomes changed 2:
-  listed #${FIXTURE_ISSUE} ${forms} › passes: passes at main, fails at head
+other outcomes changed 1:
   listed #${FIXTURE_ISSUE} ${forms} › tears down: passes at main, fails at head
-passing at main too 0:
+passing at main too 1:
+  listed #${FIXTURE_ISSUE} ${forms} › passes
 refused, met no refusal at head 1:
-  listed #${FIXTURE_ISSUE} ${forms} › tears down: keep the row while its test fails, and correct the test where it fails now, or the row's kind or issue; it fails at dist/tests/listed/forms.test.js:5: ${tearsDown}
+  listed #${FIXTURE_ISSUE} ${forms} › tears down
 refused, met no refusal at main too 1:
   listed #${FIXTURE_ISSUE} ${forms} › parent
-refused, ended by a timeout at head 1:
-  listed #${FIXTURE_ISSUE} ${forms} › passes: this says nothing of its refusal; run its test file again with TEASESCRIPT_LISTED=refusals
 `,
     );
     // (one job a commit, which the second request took from the first, and which played that file alone)
@@ -2091,22 +2054,6 @@ refused, ended by a timeout at head 1:
     assert.ok(read.includes(`(${kept}): 4 entries`), read);
     assert.match(read, /^refused, met no refusal at head 2:$/mu);
     assert.match(read, /^main's tree records no check of refused entries, so /mu);
-    // (the head's, of a tree from before #8248: a place from its `no refusal` row, or none, and no timeout)
-    const headKept = resolve(store, `${headCommit}.json`);
-    const old = (name: string) => ({ issue: FIXTURE_ISSUE, file: forms, test: name });
-    writeFileSync(
-      headKept,
-      JSON.stringify({
-        entries: [],
-        outcomes,
-        refusals: [{ ...old("fails"), refusal: 0, line: "dist/tests/a.test.js:1: a()" }],
-        unrefused: [old("fails"), old("parent")],
-      }),
-    );
-    const before = compare("the change").stdout;
-    assert.ok(before.includes("; it fails at dist/tests/a.test.js:1: a()\n"), before);
-    assert.ok(before.includes("; it fails at a place its record lacks\n"), before);
-    assert.match(before, /^refused, ended by a timeout at head 0:$/mu);
     assert.ok(
       read.endsWith(
         `no outcome in this part 1:\n  at main: listed #${FIXTURE_ISSUE} ${forms} › tears down\n`,

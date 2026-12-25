@@ -25,7 +25,7 @@ const kept = useKeptTop(page);
 
 <template>
   <div class="script-failure" data-script-failure>
-    <ScrollArea class="size-full" :label="failure.title">
+    <ScrollArea class="size-full">
       <div ref="page" class="script-failure-page" :style="kept.style.value">
         <ProblemCard
           :title="failure.title"

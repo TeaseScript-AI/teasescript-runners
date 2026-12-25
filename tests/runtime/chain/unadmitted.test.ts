@@ -16,7 +16,7 @@ import {
   waitingSide,
 } from "../../helpers/generated-waiting/waiting-side.js";
 import { compareStructures, renderPath } from "../../helpers/runtime-state-comparison.js";
-import { frozenEntries, recordAgain } from "../../helpers/frozen-files.js";
+import { frozenEntries } from "../../helpers/frozen-files.js";
 import { program, say } from "../entries/hand-written.js";
 
 // `rt.unadmitted` in a session of generated code as a test loads its build: a table that says `unadmitted: "stop"`,
@@ -40,9 +40,9 @@ const PREFIXES = frozenEntries<unknown>(
 );
 
 /** That `actual` is `expected` with its fields in the same order, as the comparison counted it. */
-function same(actual: unknown, expected: unknown, what: string, hint = ""): void {
+function same(actual: unknown, expected: unknown, what: string): void {
   const compared = compareStructures(actual, expected);
-  assert.ok(compared.equal, `${what} at ${renderPath(compared.mismatches[0]?.path ?? [])}${hint}`);
+  assert.ok(compared.equal, `${what} at ${renderPath(compared.mismatches[0]?.path ?? [])}`);
 }
 const SOURCE = 'say "a", instant\nsay "b", instant\nexit';
 const FORM = "instruction:say:paced";
@@ -211,7 +211,7 @@ test("a stopping module holding a prepared reference at its form plays to it, th
     };
     const prefix = [record(side.run()), record(side.observeTime(1000, []))];
     if (PREFIXES.record) PREFIXES.match(name, prefix);
-    else same(prefix, PREFIXES.value(name), name, recordAgain());
+    else same(prefix, PREFIXES.value(name), name);
     const last = session.run();
     assert.deepEqual([last.events, last.unadmitted], [[], { form, instruction: 4 }], name);
     assert.deepEqual([held, rt?.pending], [1, 0], name);

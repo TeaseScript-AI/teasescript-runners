@@ -60,7 +60,7 @@ defineExpose({ focusIfIdle });
 
 <template>
   <div class="session-activation" data-session-activation>
-    <ScrollArea class="size-full" label="Start page">
+    <ScrollArea class="size-full">
       <div ref="page" class="session-activation-page" :style="kept.style.value">
         <div v-if="title || author" class="mb-12 grid justify-items-center gap-2 text-center">
           <p v-if="title" class="text-3xl font-semibold text-balance" data-start-title>

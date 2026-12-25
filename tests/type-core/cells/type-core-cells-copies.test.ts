@@ -720,7 +720,7 @@ const shapes: readonly (readonly [string, (k: number) => string])[] = [
   ],
 ];
 
-test("the copied-property check grows with the program, not with its copies times its fields, its rings in either order (A2)", () => {
+test("the copied-property check grows with the program, not with its copies times its fields, in either order (A2)", () => {
   const errors = (name: string, k: number): number =>
     name === "independent property cycles" ||
     name === "a list" ||
@@ -730,9 +730,8 @@ test("the copied-property check grows with the program, not with its copies time
         ? 0
         : k;
   const steep: string[] = [];
-  // (the rings and the property cycles in both orders; each other shape, which the order hardly reaches, in one by turns)
-  for (const [at, [name, program]] of shapes.entries())
-    for (const reversed of /ring|cycles/u.test(name) ? [false, true] : [at % 2 === 1]) {
+  for (const [name, program] of shapes)
+    for (const reversed of [false, true]) {
       const work = (k: number): ReadonlyMap<string, number> & { total: number } => {
         const request = coreRequest([{ path: "main.tease", source: program(k) }]);
         assert.ok(request !== null, name);
