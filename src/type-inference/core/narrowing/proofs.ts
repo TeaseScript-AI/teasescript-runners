@@ -1,6 +1,6 @@
 import type { WorkLedger } from "../budget.js";
 import type { Key } from "../definitions.js";
-import type { FlowNode } from "../flow-graph.js";
+import type { FlowNode, NamingNode } from "../flow-graph.js";
 import { copied, each, passing, some, steps } from "../charged-iteration.js";
 import { EVERY, FRACTION, KINDS, kindBits, NULL, WHOLE, type Allowed } from "./kind-bits.js";
 import {
@@ -122,7 +122,7 @@ export class NarrowingProofs {
    * those holding that branch's tested operand (one step back); and the proof of the join around it.
    */
   public partsAt(
-    node: FlowNode,
+    node: NamingNode,
     below?: { readonly length: number; at(index: number): string | undefined },
   ): readonly Narrowing[] {
     this.#work.charge("eventSteps");

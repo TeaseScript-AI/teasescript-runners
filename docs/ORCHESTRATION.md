@@ -295,7 +295,7 @@ request's body names the file and what changes, and that coordinator corrects it
   the grammar owns it), and their tests (`tests/parser/`, `tests/semantic/`, `tests/language-tooling/`, `tests/plan/`,
   `tests/compiler-javascript/`, `tests/type-core-production/`, `tests/families-runner/`, `tests/fixtures/type-core/`).
   Exceptions inside the other sides' defaults: `tools/oxlint/type-core/`,
-  `tools/probe.mjs`, the compiler entries inside a
+  `tools/probe.mjs`, `tools/moment-table/`, the compiler entries inside a
   repository-wide tool (the pin-suite list, the compiler's costly entries), `docs/TEASESCRIPT-REFERENCE.md` (with the
   V30 specification, the compiler's canonical text; new syntax still needs the owner's acceptance),
   `tests/helpers/type-core*` and `tests/runtime/language/otherwise-fallback.test.ts`.

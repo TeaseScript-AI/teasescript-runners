@@ -5,6 +5,7 @@ import type { Statement } from "../../src/ast.js";
 import { staticText } from "../../src/expression-children.js";
 import { parse } from "../../src/parser.js";
 import { someNode } from "../../src/project-globals.js";
+import { analyseCore } from "../../src/type-inference/core/answers.js";
 import { buildFlowGraph } from "../../src/type-inference/core/flow-graph.js";
 import { CoreProgram } from "../../src/type-inference/core/program.js";
 import { compileAndPlayVariants, type FlowKnob } from "../helpers/flow-differential.js";
@@ -115,6 +116,60 @@ test("no marker that the flow graph finds dead, or that cannot run by ADR 0021 r
     checked += 1;
   }
   assert.ok(checked >= 40, `${checked} programs run`);
+});
+
+test("a part of a path is used where the whole path is, and steps where its own next step is taken", () => {
+  // V30 §5: the step fails at its own node, before a later key, argument or right side runs. Each row: a line, a part
+  // of a path in it, and the nodes of its use and its step; `null` where the path goes no further than the part.
+  const rows: readonly (readonly [string, string, string | null, string | null])[] = [
+    ["say p.a[f()].b", "p", "expression p.a[f()].b", "expression p.a"],
+    ["say p.a[f()].b", "p.a", "expression p.a[f()].b", "expression p.a[f()]"],
+    ["say ((p.a)).b", "p.a", "expression ((p.a)).b", "expression ((p.a)).b"],
+    ["say ((p.a))", "p.a", null, null],
+    ["say [p.a[f()].b][0]", "p.a[f()].b", null, null],
+    ["p.a.add(f())", "p", "call-in p.a.add(f())", "expression p.a"],
+    ["p.a.add(f())", "p.a", "call-in p.a.add(f())", "expression p.a.add"],
+    ["p.a[0] = f()", "p", "target-prepared p.a[0]", "expression p.a"],
+    ["p.a[0] = f()", "p.a", "target-prepared p.a[0]", "target-prepared p.a[0]"],
+    ["say same(p.a).b", "p.a", null, null],
+    ['say load "k", default: p.a.b', "p.a", null, null],
+    // (a speaker on the way ends the path to it, and one starts at its field, however the speaker is reached)
+    ["say who().xs[f()]", "who().xs", "expression who().xs[f()]", "expression who().xs[f()]"],
+    [
+      "say who().xs.contains(f())",
+      "who().xs",
+      "call-in who().xs.contains(f())",
+      "expression who().xs.contains",
+    ],
+    [
+      "who().xs[f()] += 1",
+      "who().xs",
+      "target-prepared who().xs[f()]",
+      "target-prepared who().xs[f()]",
+    ],
+    ["say q.xs[f()]", "q", null, "expression q.xs"],
+    [
+      "say same(vera).xs[f()]",
+      "same(vera).xs",
+      "expression same(vera).xs[f()]",
+      "expression same(vera).xs[f()]",
+    ],
+    ["say make().xs[f()]", "make().xs", null, null],
+  ];
+  const before =
+    "let p = { a: [{ b: 1 }] }\nfunction f { return 0 }\nfunction same(v) { return v }\n" +
+    "speaker vera { xs: [1] }\nlet q = [vera].first\nfunction who { return vera }\n" +
+    "function make { return { xs: [1] } }\n";
+  for (const [line, part, used, stepped] of rows) {
+    const source = `${before}${line}\nexit`;
+    const { flow } = analyseCore(coreRequest([{ path: "main.tease", source }])!).program();
+    const start = before.length + line.indexOf(part);
+    const node = flow.expressionAt({ file: 0, start, end: start + part.length })!;
+    const [atUse, atStep] = [flow.usedAt(node), flow.steppedAt(node)].map((at) =>
+      at === node ? null : `${at.kind} ${source.slice(at.span!.start.offset, at.span!.end.offset)}`,
+    );
+    assert.deepEqual([atUse, atStep], [used, stepped], `${part} in ${line}`);
+  }
 });
 
 test("the tests and outcomes along a condition lead to the branch its value takes", () => {

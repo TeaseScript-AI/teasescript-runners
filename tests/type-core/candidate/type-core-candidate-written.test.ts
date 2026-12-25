@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { compileSourceWithBackend } from "../../../src/compiler.js";
+import { compileSource, compileSourceWithBackend } from "../../../src/compiler.js";
 import { analyseCore } from "../../../src/type-inference/core/answers.js";
 import { CORE_BACKEND } from "../../../src/type-inference/core/backend.js";
 import { CoreProgram } from "../../../src/type-inference/core/program.js";
@@ -146,6 +146,7 @@ test("a store into an object's own first, last or random sets that property and 
  * and a list's selection stays its element.
  */
 test("a store below an object's own first, last or random checks the property it stores into (#1275)", () => {
+  const compile = (source: string) => compileSource(source, { globals: ["hostValue"] });
   const receivers = [
     ["let box = {NAME: {n: 1}}\n", "box"],
     ["let seed = {NAME: {n: 1}}\nlet box = seed\n", "box"],
@@ -162,7 +163,7 @@ test("a store below an object's own first, last or random checks the property it
         const at = source.indexOf(store) + store.indexOf(value);
         for (const shared of [true, false]) {
           const [{ plan }, diagnostics] = (shared ? <T>(run: () => T) => run() : withoutSharing)(
-            () => inBothOrdersAs(() => candidate(source), sited),
+            () => inBothOrdersAs(() => compile(source), sited),
           );
           const errors = diagnostics.filter((diagnostic) => diagnostic.startsWith("error"));
           if (value !== "hostValue") {
@@ -188,7 +189,7 @@ test("a store below an object's own first, last or random checks the property it
     ["[]", ["error TSV041@57", "error TSV041@84"]],
   ] as const) {
     const source = `let a = {first: {last: {random: {n: 1}}}}\na.first.last = ${parent}\na.first.last.random.n = "bad"\nexit\n`;
-    const compiled = inBothOrders(() => candidate(source));
+    const compiled = inBothOrders(() => compile(source));
     assert.deepEqual(
       sited(compiled).filter((diagnostic) => diagnostic.startsWith("error")),
       expected,
@@ -197,11 +198,11 @@ test("a store below an object's own first, last or random checks the property it
     assert.equal(compiled.plan, null, source);
   }
   // #1260's final store keeps its check
-  const final = candidate("let box = {first: 1}\nbox.first = hostValue\nsay box.first\nexit\n");
+  const final = compile("let box = {first: 1}\nbox.first = hostValue\nsay box.first\nexit\n");
   assert.ok(sited(final).includes("warning TSV041@33"), sited(final).join(", "));
   assert.equal(runWith(final.plan!, "bad").failure, "TSR058@33:42");
   // an object's own `random` is its property: storing below it draws nothing
-  const own = candidate(
+  const own = compile(
     "let box = {random: {n: 1}}\nbox.random.n = hostValue\nsay box.random.n\nexit\n",
   );
   const session = emittedSession(own.plan!, "release", { globals: { hostValue: 2 } });
@@ -209,23 +210,16 @@ test("a store below an object's own first, last or random checks the property it
   session.run();
   assert.deepEqual(session.inspectState().state.rng, start);
   // a list's selection stays its element, its element's property checked
-  for (const [source, expected] of [
-    ['let xs = [{n: 1}]\nxs.first.n = "bad"\nexit\n', ["compile-error store"]],
-    ['let xs = [{n: 1}]\nxs.random.n = "bad"\nexit\n', ["compile-error store"]],
-    ["let xs = [{n: 1}]\nxs.first.n = 2\nexit\n", []],
-  ] as const) {
-    const request = coreRequest([{ path: "main.tease", source }]);
-    assert.ok(request !== null, source);
-    assert.deepEqual(
-      analyseCore(request).diagnostics.map((diagnostic) =>
-        diagnostic.kind === "written-type"
-          ? diagnostic.kind
-          : `${diagnostic.class} ${diagnostic.rule.rule}`,
-      ),
-      expected,
-      source,
-    );
+  for (const selection of ["first", "random"]) {
+    const source = `let xs = [{n: 1}]\nxs.${selection}.n = "bad"\nexit\n`;
+    const wrong = compile(source);
+    assert.deepEqual(sited(wrong), [`error TSV041@${source.indexOf('"bad"')}`]);
+    assert.equal(wrong.plan, null);
   }
+  const valid = compile("let xs = [{n: 1}]\nxs.first.n = 2\nsay xs.first.n\nexit\n");
+  assert.deepEqual(sited(valid), []);
+  assert.ok(valid.plan);
+  assert.deepEqual(runWith(valid.plan, null), { status: "halted", says: ["2"], failure: null });
 });
 
 /**

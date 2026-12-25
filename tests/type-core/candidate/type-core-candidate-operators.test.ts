@@ -1,7 +1,5 @@
-// The candidate route's operators (#2488's step 2c, #2688): each operand of each unary and binary operator, from the host
-// and from a typed place, and each compound store (`+=`, `-=`) into a variable or a property, compiles on the route in
-// the four held modes, and every run ends as the derived oracle's (`derived-operators.ts`); `and` and
-// `or` skip a right side that would fail.
+// Host operands on the left and typed reads on the right of each operator, and each unary and compound one (#2488, #2688).
+// The independent evaluator gets the written destinations directly from the examples.
 
 import assert from "node:assert/strict";
 import baseTest from "node:test";
@@ -9,11 +7,9 @@ import baseTest from "node:test";
 import { compileProject, compileProjectWithBackend } from "../../../src/compiler.js";
 import type { SerializableRuntimeValue } from "../../../src/values/value-shapes.js";
 import { CandidateOutsideSlice, CORE_BACKEND } from "../../../src/type-inference/core/backend.js";
-import { compactAnalysis, coreRequest } from "../../helpers/type-core-analysis.js";
 import { HELD_MODES } from "../../helpers/type-core-held-host.js";
-import { recordOfFile, runGlobals } from "../../helpers/type-core-route.js";
-import { syntaxOf } from "../../helpers/type-core/derived/type-core-derived.js";
-import { derive } from "../../helpers/type-core/derived/type-core-derived-checks.js";
+import { runGlobals } from "../../helpers/type-core-route.js";
+import { syntaxOf, type DerivedStore } from "../../helpers/type-core/derived/type-core-derived.js";
 import { evaluateProject } from "../../helpers/type-core/derived/derived-transfers.js";
 import { DOMAIN } from "../../helpers/type-core/row-guard-records.js";
 import { OPTIONS } from "../../helpers/type-core/type-core-candidate-setup.js";
@@ -68,26 +64,56 @@ const SOURCES: readonly string[] = [
   "let o = {a: 0.5}\no.a += hostValue\nsay o.a",
 ];
 
-/** A source as the oracle reads it: the files' syntax and their entries of the core's record, never the plan. */
-function derivedProject(files: readonly { readonly path: string; readonly source: string }[]) {
-  const request = coreRequest(files);
-  assert.ok(request !== null, files[0]!.source);
-  const record = compactAnalysis(request);
-  return request.files.map((file) => {
-    const syntax = syntaxOf(file.source);
-    return { path: file.path, syntax, ...derive(syntax, recordOfFile(record, file.path)) };
-  });
+// Only the typed lets and the three compound assignments in SOURCES restrict their results.
+// A compound assignment checks its operator's result against the receiver.
+function expectedStores(source: string): DerivedStore[] {
+  const stores: DerivedStore[] = [];
+  for (const match of source.matchAll(
+    /^let (\w+): (integer\??|string|number|boolean) = (.+)$/gmu,
+  )) {
+    const [line, target, written, value] = match;
+    const end = match.index + line.length;
+    const kinds = written === "integer?" ? ["integer", "null"] : [written!];
+    stores.push({
+      target: target!,
+      so: match.index,
+      eo: end,
+      valueSo: end - value!.length,
+      valueEo: end,
+      type: { kind: "kinds", kinds },
+    });
+  }
+  for (const match of source.matchAll(/^(x|xs|o\.a) [+-]= hostValue$/gmu)) {
+    const target = match[1]!;
+    const end = match.index + match[0].length;
+    stores.push({
+      target,
+      so: match.index,
+      eo: end,
+      valueSo: end - "hostValue".length,
+      valueEo: end,
+      type:
+        target === "xs"
+          ? { kind: "list", element: { kind: "kinds", kinds: ["integer"] } }
+          : { kind: "kinds", kinds: ["number"] },
+    });
+  }
+  return stores;
 }
 
-test("each operand of each operator publishes on the route, and every run ends as derived", () => {
+test("each operand of each operator plays as predicted from the written destinations", () => {
   const failures: string[] = [];
   const failed = new Set<string>();
   for (const body of SOURCES) {
     const files = [{ path: "main.tease", source: `${body}\nexit\n` }];
-    const project = derivedProject(files);
+    const project = files.map(({ path, source }) => ({
+      path,
+      syntax: syntaxOf(source),
+      stores: expectedStores(source),
+    }));
     for (const mode of HELD_MODES) {
       const where = `${body} [${mode.name}]`;
-      const route = mode.run(() => compileProjectWithBackend(files, OPTIONS, CORE_BACKEND));
+      const route = mode.run(() => compileProject(files, OPTIONS));
       if (route.plan === null) {
         failures.push(`${where}: no plan`);
         continue;
