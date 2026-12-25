@@ -23,8 +23,9 @@
 //
 // `run` counts the base's and the head's tree over DIR's packages through the queue, in N shard jobs and one merge
 // job, and prints `compare`'s output over both sides' rows (with `--modes`, `compare --modes --packages DIR`): what one
-// job's count of both trees below gives, byte for byte. It waits up to 55 minutes, so run it as a background command;
-// cut off, its jobs go on, and the `report` line it prints first gives the result. `count-run.mjs` gives its contract.
+// job's count of both trees below gives, byte for byte. It waits up to 50 minutes, so run it as a background command
+// with a timeout of 55; where the count takes longer its jobs go on, and its last line gives the `report` command for
+// the answer, which it prints first too. `count-run.mjs` gives its contract.
 // `count` prints one JSON line per package (of shard I of N, 0-based, by name):
 // - `route`, the route's outcome: plan, errors, refused (at the syntax screen or at the answers), a limit (`TSC012`),
 //   an internal error (a throw, or native stack exhaustion, `TSC007`), or `reached: false` before the analysis;
@@ -61,13 +62,17 @@
 // prints packages per sentence and form, the planned packages, those with no refusal, those stopped before the analysis,
 // the traces by where they ran and by outcome, and those a deadline or a crash cut off. The analysis's counts are lower
 // bounds, marked `≥`, since a trace ends at its first refusal there. `compare` prints both trees' counts and how many
-// packages' route, screen or trace differ, how many were analysed on neither side and so are not compared (none on
-// either side: `NOTHING WAS COMPARED`, exit 1), and each package that moved, by its hash: what differs, its route on
+// packages' route, screen or trace differ, how many were analysed on neither side and so are not compared (none left to
+// compare: `NOTHING WAS COMPARED`, exit 1), and each package that moved, by its hash: what differs, its route on
 // both sides, and the screen's refusals, the warnings and, with `--gates`, the held gates it lost and gained; warnings
 // are not compared where a side's row lacks them (above). Each side is a file or a folder, read as `summary`
 // reads them. A row counted before the ask's kind gives an ask the bare form `interactionExpression`, or at an operand
 // only its position: keys apart from the head's (`interactionExpression askForm`). `compare` says so where only one side
 // has a bare form; both sides are counted again with this tool to compare their asks.
+// A part that a deadline or a crash cut on a side is no answer, so `compare` leaves it out on both sides (Q-791), the
+// whole package where it is the route or the screen, and lists it under `NO ANSWER`, by the package's hash, with how
+// each side ended; such a package is not counted among those that did not move. Cut modes are `--modes`' undecided pairs
+// (below), and `--function` leaves that package's modes out on both sides.
 // A line is a row when it is a JSON object with `name` and `route`. Below a folder, a `.jsonl` file with no such line is
 // another tool's and passed over, named on stderr; every line of a file given, or of a file holding a row, must be a
 // row.
@@ -168,7 +173,7 @@
 // Its counts are the queue's: another Node (the LXC's system Node 24, where a shell has no mise shims, against the
 // workers' 26) runs out of stack or of a call's arguments elsewhere, so a row cut short there may be whole in the queue.
 // Each mode exits 1 when a row it gives or reads has a screen its walk crashed in (past the route's first refusal, the
-// walk runs only here: a walk that crashed gives no count), `compare` when no package was analysed on either side, and
+// walk runs only here: a walk that crashed gives no count), `compare` when no package is left to compare (above), and
 // `compare --modes` when a pair is undecided or a row is of no package given; 2 on a usage error, an option `count` does
 // not know included, or an unreadable input (a folder or a cases file that gives no package, a
 // link in the folder to no folder, a package holding a link (at that package), a case of another shape, a case's name
@@ -1050,6 +1055,54 @@ async function modesOf(treeRoot, files, options, send) {
 /** A screen the walk crashed in, which gives no count (a deadline is a cut too, but no failure of the walk). */
 const walkCrashed = (row) => row.screenCut?.startsWith("exit") === true;
 
+/** The parts of a row without an answer, as their child did not end of itself (`forked`), each with how it ended. */
+const cutParts = (row) =>
+  Object.entries({
+    route: row.route.outcome,
+    screen: row.screenCut,
+    trace: row.trace?.outcome,
+    gates: row.gates?.end,
+    modes: row.modesCut,
+  }).filter(([, end]) => end === "deadline" || end?.startsWith("exit ") === true);
+
+/**
+ * Both sides' rows with each part that is cut on a side taken out on both, a package whose route or screen is taken out
+ * whole; `partial`, the names of the packages cut in a part but their modes; and `cuts`, `[package's hash, part, base's
+ * state, head's state]` for each part cut, the modes' left to `compareModes` where it runs (`withModes`): how it ended,
+ * `answered`, or that the side does not have it.
+ */
+function answeredOnBoth(base, head, withModes) {
+  const sides = [base, head].map((rows) => new Map(rows.map((row) => [row.name, row])));
+  const taken = new Map();
+  const partial = new Set();
+  const cuts = [];
+  const state = (row, part) =>
+    row === undefined
+      ? "no row"
+      : (cutParts(row).find(([cut]) => cut === part)?.[1] ??
+        (row[part] === undefined ? "none counted" : "answered"));
+  for (const name of new Set([...base, ...head].map((row) => row.name))) {
+    const both = sides.map((rows) => rows.get(name));
+    const parts = new Set(
+      both.flatMap((row) => (row === undefined ? [] : cutParts(row))).map(([part]) => part),
+    );
+    if (parts.size === 0) continue;
+    taken.set(name, parts);
+    if (parts.size > 1 || !parts.has("modes")) partial.add(name);
+    for (const part of parts)
+      if (part !== "modes" || !withModes)
+        cuts.push([packageHash(both[0] ?? both[1]), part, ...both.map((row) => state(row, part))]);
+  }
+  const answered = (rows) =>
+    rows.flatMap((row) => {
+      const parts = taken.get(row.name);
+      if (parts === undefined) return [row];
+      if (parts.has("route") || parts.has("screen")) return [];
+      return [Object.fromEntries(Object.entries(row).filter(([key]) => !parts.has(key)))];
+    });
+  return { base: answered(base), head: answered(head), partial, cuts };
+}
+
 /** `count`'s flags, and its options with a value. */
 const COUNT_FLAGS = ["--names", "--hash-names", "--modes", "--gates", "--uses"];
 const COUNT_VALUED = [
@@ -1568,9 +1621,10 @@ const more = (sign, what, was = {}, is = {}) =>
 /**
  * `compare`'s packages that moved, each by its hash: which parts of its row differ (`partsApart` of two rows), its route
  * on both sides, where both sides list gates how many each holds, and what it lost and gained of the screen's refusals,
- * the held gates and the warnings; then how many packages did not move, but those analysed on neither side.
+ * the held gates and the warnings; then how many packages did not move, but those analysed on neither side and those
+ * `partial`, of which a part was not compared.
  */
-function printMoved(base, head, partsApart) {
+function printMoved(base, head, partial, partsApart) {
   const [before, after] = [base, head].map((rows) => new Map(rows.map((row) => [row.name, row])));
   const lines = [];
   let [alike, unread] = [0, 0];
@@ -1593,7 +1647,7 @@ function printMoved(base, head, partsApart) {
         ];
     if (warnings.length > 0) parts.push("warnings");
     if (parts.length === 0) {
-      if (analysed(was)) alike += 1;
+      if (analysed(was) && !partial.has(name)) alike += 1;
       continue;
     }
     const refusals = [
@@ -1616,21 +1670,21 @@ function printMoved(base, head, partsApart) {
 }
 
 /**
- * `compare`'s line on the packages analysed on neither side, whose rows are alike without a comparison; where no package
- * was analysed on either side, that nothing was compared, and exit 1.
+ * `compare`'s line on the packages analysed on neither side, whose rows are alike without a comparison; where none of
+ * the `all` packages was analysed on either side, that nothing was compared, and exit 1.
  */
-function printUncompared(base, head, withNames) {
+function printUncompared(base, head, all, withNames) {
   const reached = new Set([...base, ...head].filter(analysed).map((row) => row.name));
-  const all = new Set([...base, ...head].map((row) => row.name));
-  const neither = [...all].filter((name) => !reached.has(name)).sort();
+  const given = new Set([...base, ...head].map((row) => row.name));
+  const neither = [...given].filter((name) => !reached.has(name)).sort();
   if (reached.size === 0) {
     console.log(
-      `NOTHING WAS COMPARED: none of the ${all.size} packages was analysed on either side (each stopped at the compiler's own errors, or its child ended first; a case names its host values in its globals or inputs, or takes them from --domain)`,
+      `NOTHING WAS COMPARED: none of the ${all} packages was analysed on either side with an answer on both (each stopped at the compiler's own errors, or its child ended first; a case names its host values in its globals or inputs, or takes them from --domain)`,
     );
     process.exitCode = 1;
   } else if (neither.length > 0)
     console.log(
-      `packages analysed on neither side, so not compared: ${listed(neither, withNames)} of ${all.size}`,
+      `packages analysed on neither side, so not compared: ${listed(neither, withNames)} of ${all}`,
     );
 }
 
@@ -1654,26 +1708,32 @@ async function compare(input) {
   if (factorText !== null && !withModes)
     usage("compare takes --work-factor with --modes, whose rows hold the work");
   if (factor === null) usage("--work-factor is a number above 1");
-  const [base, head] = args.map((path) => rowsOf([path], withNames));
-  const parts = new Set([...base, ...head].map((row) => row.matching));
+  const [baseRows, headRows] = args.map((path) => rowsOf([path], withNames));
+  const rows = [...baseRows, ...headRows];
+  const parts = new Set(rows.map((row) => row.matching));
   if (parts.size > 1)
-    usage(
-      `the rows are of several parts (${partsText([...base, ...head])}): count both sides alike`,
-    );
+    usage(`the rows are of several parts (${partsText(rows)}): count both sides alike`);
   const [matching] = parts;
   const packages = withModes ? packagesOf(given, withNames, "compare --modes", matching) : [];
-  const hashed = hashedRows([...base, ...head]);
+  const hashed = hashedRows(rows);
   if (hashed === null)
     usage("some rows are of count --hash-names and some are not: count both sides alike");
+  const { base, head, partial, cuts } = answeredOnBoth(baseRows, headRows, withModes);
   const [b, h] = [tally(base), tally(head)];
-  const crashed = [...base, ...head].filter(walkCrashed).map((row) => row.name);
+  const crashed = rows.filter(walkCrashed).map((row) => row.name);
   console.log(
-    `packages: base ${base.length}, head ${head.length}; no refusal: base ${b.clean.length}, head ${h.clean.length}`,
+    `packages: base ${baseRows.length}, head ${headRows.length}; no refusal: base ${b.clean.length}, head ${h.clean.length}`,
   );
+  if (cuts.length > 0) {
+    console.log(
+      `NO ANSWER on a side, so not compared: in ${new Set(cuts.map(([hash]) => hash)).size} packages a deadline or a crash (out of memory: exit SIGABRT) cut a part short: package (hash) | part | base | head`,
+    );
+    for (const cut of cuts) console.log(cut.join(" | "));
+  }
   if (matching !== undefined) console.log(`only the packages with a text that matches ${matching}`);
   console.log("a count at the analysis stage is a lower bound (marked ≥)");
   console.log(
-    `packages per deadline (a package child's CPU time): base ${deadlinesText(deadlinesOf(base))}; head ${deadlinesText(deadlinesOf(head))}`,
+    `packages per deadline (a package child's CPU time): base ${deadlinesText(deadlinesOf(baseRows))}; head ${deadlinesText(deadlinesOf(headRows))}`,
   );
   for (const part of ["screen", "route", "trace"]) {
     console.log(`\n## ${part}: base | head | sentence | form`);
@@ -1699,7 +1759,7 @@ async function compare(input) {
     const [x, y] = [b.warnings.get(key)?.sites ?? 0, h.warnings.get(key)?.sites ?? 0];
     if (x !== y) console.log(`${String(x).padStart(6)} | ${String(y).padStart(6)} | ${key}`);
   }
-  printWarningsByKind(base, head);
+  printWarningsByKind(baseRows, headRows);
   if (bare[0] !== bare[1])
     console.log(
       `\nthe ${bare[0] ? "base" : "head"}'s rows give an ask the bare form interactionExpression, without its name: count both sides with this tool to compare their asks`,
@@ -1718,8 +1778,8 @@ async function compare(input) {
     .filter((name) => before.get(name) !== after.get(name))
     .sort();
   console.log(`\npackages whose refusals differ: ${listed(moved, withNames)}`);
-  printUncompared(base, head, withNames);
-  printMoved(base, head, (was, is) =>
+  printUncompared(base, head, new Set(rows.map((row) => row.name)).size, withNames);
+  printMoved(base, head, partial, (was, is) =>
     ["route", "screen", "trace"].filter((part) => canonical(was?.[part]) !== canonical(is?.[part])),
   );
   if ([...base, ...head].some((row) => row.gates !== undefined)) compareGates(base, head);
@@ -1746,8 +1806,8 @@ async function compare(input) {
       usage("this checkout's test helpers are not built: build it first"),
     );
     const counts = compareModes(
-      base,
-      head,
+      baseRows,
+      headRows,
       manifest,
       held.HELD_MODES.map((mode) => mode.name),
       factor,
@@ -1808,6 +1868,7 @@ if (!import.meta.main) {
     flags: ["--modes", "--gates", "--uses"],
     valued: ["--deadline", "--matching"],
     compareValued: ["--work-factor", "--function"],
+    cutShort: (row) => cutParts(row).map(([part, end]) => `${part} ${end}`),
     compare: (flags, { "work-factor": factor, function: names, matching }) => {
       if (matching !== undefined && patternOf(matching) === null)
         throw new RunUsage(MATCHING_USAGE);

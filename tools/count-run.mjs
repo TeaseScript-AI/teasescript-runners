@@ -12,14 +12,13 @@
 // of this token and N, with as many rows on each side as `shard.json` gives; else it runs the head tool's `compare` over
 // both sides' rows and keeps its output, its stderr and its exit status. A shard job that fails, or ends cut short at
 // its timeout, fails the merge job unrun, so a run never compares fewer rows than DIR's packages. `run` prints the job
-// ids and the `report` command on stderr, then reports. `report` waits once on the merge job (`sx-job wait --max 55m`,
-// the queue's most for one wait, as `pull-request.mjs landed` waits: a background command with a timeout over an hour,
-// #6909) and prints the comparison on stdout, the compare's stderr on stderr, and the wall time from the first
-// submit to the merge's end, the jobs' CPU time and the most memory one used. Its exit status is the compare's (0, 1
-// or 2 as the tool's header gives it); 3 where the
-// merge job did not end done (a shard failed or was cut short, or the merge refused the shards: their jobs named) or
-// the wait ran out, which names the merge job that still runs and the `report` command, which waits for it again; `run`
-// exits 2 on a usage error or a refused submit.
+// ids and the `report` command on stderr, then reports. `report` waits once on the merge job (`sx-job wait --max 50m`:
+// no agent's command waits past 55 minutes, and it says how it ended before the 55-minute timeout that agents give a
+// background command stops it, Q-796) and prints the comparison on stdout, the compare's stderr on stderr, and the wall
+// time from the first submit to the merge's end, the jobs' CPU time and the most memory one used. Its exit status is
+// the compare's (0, 1 or 2 as the tool's header gives it); 3 where the merge job did not end done (a shard failed or
+// was cut short, or the merge refused the shards: their jobs named) or the wait ran out, whose last line gives the
+// `report` command to run for the answer; `run` exits 2 on a usage error or a refused submit.
 // DIR is a folder under `~/work` (`--data`); BASE and HEAD are pushed commits' built trees (`--commit`), or with
 // `--head-patch FILE` HEAD's checkout with FILE applied and built (`--checkout`, `--patch`). The rows go back with the
 // shards' results, where the corpus's own names are; only counts, sentences, forms and labels are printed, as the
@@ -58,8 +57,8 @@ const MODULES = ["count-run.mjs", "count-run-kept.mjs"].flatMap((name) => [
 ]);
 export const JOB_ID = /^[0-9a-f]{14}$/u;
 const MERGE_STATUS = 3;
-/** `report`'s wait: the queue's most for one wait, where sx-job's own default is 25 minutes. */
-const WAIT = "55m";
+/** `report`'s wait, and the background command's timeout the queue gives with it (ms), which leaves time to say its end. */
+const [WAIT, TIMEOUT] = ["50m", 3_300_000];
 
 /** A run's usage error: its message, which `run` prints with the tool's usage line, and exit 2. */
 export class RunUsage extends Error {}
@@ -74,9 +73,10 @@ const optionOf = (args, name, fallback) => {
 };
 
 /**
- * `run`'s options from `args` for the tool `tool` (`{ file, flags, valued, compareValued, compare }`: its path in a
- * tree, the count's flags it passes on, the count's options with a value, the compare's, and the compare's arguments
- * for the flags and options given, which may throw `RunUsage`).
+ * `run`'s options from `args` for the tool `tool` (`{ file, flags, valued, compareValued, compare, cutShort }`: its path
+ * in a tree, the count's flags it passes on, the count's options with a value, the compare's, the compare's arguments
+ * for the flags and options given, which may throw `RunUsage`, and which parts of a row have no answer, each with how
+ * its count ended).
  */
 export function runOptions(tool, args) {
   const known = new Set([
@@ -516,11 +516,12 @@ export function report(tool, owner, id) {
   if (!JOB_ID.test(id ?? ""))
     throw new RunUsage("report takes the merge job's id that run printed");
   const wait = spawnSync("sx-job", ["wait", id, "--max", WAIT], { encoding: "utf8" });
-  if (wait.status === 3 || wait.error !== undefined) {
-    const again = `\`node ${tool.file} report --owner ${owner} ${id}\` waits for it again, then reports`;
+  // (its exit status can be the merge job's own, once that ended)
+  if (/^sx-job wait: NOT ENDED/mu.test(wait.stdout ?? "") || wait.error !== undefined) {
+    const again = `for the comparison, run as one background command with timeout ${TIMEOUT} ms: node ${tool.file} report --owner ${owner} ${id}`;
     console.error(
       wait.error === undefined
-        ? `count-run: the merge job ${id} still runs (sx-job wait reached its limit); ${again}`
+        ? `count-run: NOT ENDED, no comparison yet: the jobs go on; ${again}`
         : `count-run: sx-job wait did not run (${wait.error.message}), so the merge job ${id} may still run; ${again}`,
     );
     return 3;
@@ -531,7 +532,7 @@ export function report(tool, owner, id) {
   process.stderr.write(err);
   if (reported.merged !== undefined)
     try {
-      process.stderr.write(keptReport(keptStore(tool), reported));
+      process.stderr.write(keptReport(keptStore(tool), reported, tool.cutShort));
     } catch (error) {
       process.stderr.write(`count-run: the base: not kept: ${error.message}\n`);
     }
@@ -556,12 +557,13 @@ export function run(tool, args) {
   const options = runOptions(tool, args);
   const token = randomBytes(8).toString("hex");
   const { key = null, packages = null, why } = keptKey(tool, options);
-  const kept = key === null || options.fresh ? null : keptEntry(keptStore(tool), key);
+  const kept =
+    key === null || options.fresh ? null : keptEntry(keptStore(tool), key, tool.cutShort);
   console.error(
     key === null
       ? `count-run: the shards count the base, which this run does not keep: ${why}`
       : kept === null
-        ? `count-run: the shards count the base${options.fresh ? " (--fresh-base)" : ": no kept base of this base, packages and options"}; the run keeps it`
+        ? `count-run: the shards count the base${options.fresh ? " (--fresh-base)" : ": no whole kept base of this base, packages and options"}; the run keeps it where every row comes out whole`
         : `count-run: the kept base ${kept.name} of ${new Date(kept.kept).toISOString()} is offered: each shard reuses it where its head's count loads the same files on the same Node, else counts the base`,
   );
   const submitted = spawnSync("sx-job", shardArgs(tool, options, token, kept), {

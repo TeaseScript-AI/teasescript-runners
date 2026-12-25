@@ -36,7 +36,6 @@ import {
   proveSpan,
   RecordingRead,
 } from "../../player/persistence/debug-recording/recording-reader.js";
-import { playerRuntimeUrlRequest } from "../../player/runtime/runtime-view.js";
 import { textSha256 } from "../../src/text-hash.js";
 import type { SerializableRuntimeValue } from "../../src/values/value-shapes.js";
 import { createInProcessBackend } from "../helpers/bridge/in-process.js";
@@ -165,13 +164,12 @@ async function pairLoop(
   return best;
 }
 
-/** What a candidate hands out: its cut, the runner's next live event, its events, its pending link and its state. */
+/** What a candidate hands out: its cut, the runner's next live event, its events and its state. */
 const boundary = ({ revision, eventsThrough, runner }: ReplayCandidate) => ({
   revision,
   eventsThrough,
   live: runner.liveEventSequence,
   events: runner.events,
-  link: playerRuntimeUrlRequest(runner)?.atOnce ?? null,
   state: runner.state,
 });
 

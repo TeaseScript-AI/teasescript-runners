@@ -526,8 +526,9 @@ steps live in `tools/compiler-replay/`, `plan-checks` in the entry. Each step's 
     full store already, which a capped comparison does not read, `submit` prints
     why and the areas run here as without it. The set runs here either way. A fill that GitHub gives up goes on here;
     if that fails too, `sx-fill` makes the waiting jobs a full store, which they refuse (exit 2): submit the replay
-    again, and its areas run here. Only a landing's batch may go there before
-    it is on `main` (owner, 2026-12-22); which one, and when, is `sx-fill`'s to say.
+    again, and its areas run here. Before it is on
+    `main`, only a batch that `landing-submit` made goes there, a builder's before the approval too (owner, 2026-12-22
+    and 2026-12-23, #5829; Q-790); which one, and when, is `sx-fill`'s to say.
   - The plan caps each area at `SIZE_CAP` unless `--full-sizes` or a full `--baseline` replay; capped, its scope says so
     and it plans none of an area's apart shards.
   - Area jobs that only compare two stores (`--computed`, and `--github` where GitHub makes the store) take several shards

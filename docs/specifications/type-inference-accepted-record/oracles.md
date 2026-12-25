@@ -15,7 +15,7 @@ or store's check; a save uses the key's schema. C9 against a receiving contract 
 boundary against `unknown` the runtime's validation of representable data. The ordinary null, member, integer, operand
 and empty checks use their runtime operation.
 
-Plan content that only the core emits carries the further obligations: `requireExisting` for a store into a property
+Further plan content carries other obligations, among them: `requireExisting` for a store into a property
 that may be absent, `indexCheck` for a list `get`'s index kind, `fallbackCheck` for a selected default or `otherwise`
 value, `expected` for typed parsing on each lowered route, and the repair content of an object default's repair. The
 checks run at their evaluation boundary, before the store, mutation or later effect. Several obligations one store
@@ -29,9 +29,8 @@ value ran. Reading the expected check back from the produced plan would certify 
 lowering, and the discharge completeness and runtime suites. Part checks (`partChecks`) are the later repair of #1224
 and have their own entries.
 
-**Bounded by:** the further content applies only on the plan the core emits; a legacy plan keeps its own behaviour. V30
-and ADR 0021 define the accepted values and defaults. The later part-check, lost-check, qualified-capture and finishing
-entries keep their exact scope; this entry adds no runtime field and no candidate form.
+**Bounded by:** V30 and ADR 0021 define the accepted values and defaults. The later part-check, lost-check,
+qualified-capture and finishing entries keep their exact scope; this entry adds no runtime field and no candidate form.
 
 ### section-independent-carrier-oracles
 

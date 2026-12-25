@@ -1,5 +1,4 @@
 // The Playroom browser smoke's instant answers and composer states scenarios, taking the driver's `cdp`.
-import { createServer } from "node:http";
 import {
   addInitScript,
   assertEqual,
@@ -16,7 +15,6 @@ import {
   typeInto,
   value,
   waitFor,
-  waitUntil,
 } from "../driver.mjs";
 import { PAGE_CLOCK } from "../page-clock.mjs";
 
@@ -364,64 +362,14 @@ export async function instantAnswersScenario(cdp, origin) {
   }
 }
 
-/** A stand-in for the browser's `window.open`: the first tab is blocked, a later one opens; each call counted. */
-const BLOCKED_FIRST_TAB = `(() => {
-  window.__opens = [];
-  window.open = (url) => {
-    window.__opens.push(url);
-    return window.__opens.length === 1 ? null : { opener: window, document: { createElement: () => ({ click() { window.__opens.push(this.href); } }) } };
-  };
-})();`;
-
-/** The tab `openUrlTab` opens on a click in Chromium: the site there is told no referrer and finds no opener. */
-async function openedTabIsToldNothing(cdp, origin) {
-  const visits = [];
-  const site = createServer((request, response) => {
-    const { pathname, searchParams } = new URL(request.url, "http://site");
-    if (pathname === "/") visits.push(`header ${request.headers.referer ?? "none"}`);
-    if (pathname === "/told") visits.push(searchParams.get("page"));
-    response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
-    response.end(
-      pathname === "/"
-        ? `<script>fetch("/told?page=" + encodeURIComponent("page " + (document.referrer || "none") + ", opener " + window.opener)).then(() => close())</script>`
-        : "",
-    );
-  });
-  await new Promise((resolve) => site.listen(0, "127.0.0.1", resolve));
-  try {
-    await navigate(cdp, `${origin}/smoke/`);
-    await evaluate(
-      cdp,
-      `const { openUrlTab } = await import("/smoke/url-tab.js");
-      const open = document.createElement("button");
-      open.textContent = "Open";
-      open.onclick = () => { window.__opened = openUrlTab("http://127.0.0.1:${site.address().port}/"); };
-      document.body.append(open);`,
-    );
-    await physicalClick(cdp, "button");
-    await waitUntil(cdp, () => visits.length >= 2, 8_000, "The tab did not reach its address");
-    assertEqual(
-      `${await value(cdp, "window.__opened")}: ${visits.join("; ")}`,
-      "true: header none; page none, opener null",
-      "What the site in openUrl's tab was told",
-    );
-  } finally {
-    site.closeAllConnections();
-    site.close();
-  }
-}
-
 /**
  * Composer states (`composer-states` package): Space in the empty composer types a space only while a text question
- * waits. An `openUrl` whose tab the browser blocks is tried once and shows its button, focused, with no notice. A popup
- * closes in the frame of its click; when the block's question overtakes that close, the notice says so, and the popup
- * shows again once the block is answered, its button focused.
+ * waits. A popup closes in the frame of its click; when the block's question overtakes that close, the notice says so,
+ * and the popup shows again once the block is answered, its button focused.
  */
 export async function composerStatesScenario(cdp, origin) {
   await setViewport(cdp, 1280, 800);
-  await openedTabIsToldNothing(cdp, origin);
   const clock = await addInitScript(cdp, PAGE_CLOCK);
-  const tabs = await addInitScript(cdp, BLOCKED_FIRST_TAB);
   const field = `document.querySelector('[data-composer-input]')`;
   const said = (text) =>
     `[...document.querySelectorAll('.transcript-entry')].some((row) => row.textContent.includes(${JSON.stringify(text)}))`;
@@ -440,45 +388,15 @@ export async function composerStatesScenario(cdp, origin) {
     assertEqual(await value(cdp, `${field}.value`), " ", "Space at a text question typed no space");
     await typeInto(cdp, "[data-composer-input]", "x");
     await pressEnter(cdp);
-    await waitFor(cdp, button("Link"), 8_000, "The choices did not show");
+    await waitFor(cdp, button("End"), 8_000, "The choices did not show");
     await delay(500);
     await focusSeen(cdp, field);
     await pressSpace(cdp);
     await delay(300);
     assertEqual(
-      await value(cdp, `${field}.value + '|' + ${button("Link")}`),
+      await value(cdp, `${field}.value + '|' + ${button("End")}`),
       "|true",
       "Space at the choices typed or answered",
-    );
-
-    // The automatic link whose tab the browser blocked: its button and no notice; the button opens it.
-    await clickLabelled(cdp, "Link");
-    await waitFor(cdp, `!!document.querySelector('[data-open-url]')`, 8_000, "No link button");
-    await delay(300);
-    assertEqual(
-      await value(cdp, `document.activeElement?.matches('[data-open-url]') ?? false`),
-      true,
-      "The blocked link's button had no focus after a mouse press",
-    );
-    assertEqual(
-      await value(
-        cdp,
-        `[window.__opens.length, document.querySelector('.composer-notice')?.textContent.trim() ?? ''].join('|')`,
-      ),
-      "1|",
-      "A blocked automatic link: tried once, no notice",
-    );
-    await physicalClick(cdp, "[data-open-url]");
-    await waitFor(
-      cdp,
-      said("After the link."),
-      8_000,
-      "The link's button did not let the script go on",
-    );
-    assertEqual(
-      await value(cdp, `window.__opens.join('|')`),
-      "||https://example.com/",
-      "The link's button did not open its address",
     );
 
     // A popup closes in the frame of its click; the block's question overtakes the close, and once the block is
@@ -528,7 +446,6 @@ export async function composerStatesScenario(cdp, origin) {
       "The popup's close did not let the script go on",
     );
   } finally {
-    await removeInitScript(cdp, tabs);
     await removeInitScript(cdp, clock);
   }
 }

@@ -1,9 +1,10 @@
 import { members, type StaticType, union } from "../../../static-types.js";
 import { VALUE_KINDS } from "../../../values/value-kinds.js";
 import { describeValue, isAnnotatable, typeName } from "../../../static-types/type-names.js";
-import type { StaticRule, StorageEarlier } from "../result.js";
+import type { ReaderDifference, ReaderPart, StaticRule, StorageEarlier } from "../result.js";
 import { staticTypeOfPlan } from "../storage/plan-types.js";
 import type { MessageSource } from "./site.js";
+import { pathPhrase } from "./words.js";
 
 /** A storage rule of ADR 0021 §6 (`StaticRule`). */
 export type StorageRule = Extract<
@@ -54,12 +55,35 @@ export function storageMessage(rule: StorageRule, source: MessageSource): string
   if (rule.rule === "storage-declared")
     return `${on}, so it cannot be declared as ${describeValue(staticTypeOfPlan(rule.declared))} here. Declare its type at one load only. The other loads use that type.`;
   const loaded = staticTypeOfPlan(rule.loaded);
+  if (rule.differences.length > 0) {
+    const line = lineOf(rule, source);
+    const facts = rule.differences.map((each) => differenceText(each, rule.loaded.kind, line));
+    const fix = rule.suggest
+      ? `To allow both, declare the key's type at one load, as in 'let value: ${typeName(loaded)} = load(...)'.`
+      : "Give both defaults the same properties, with values of the same types.";
+    return `${keyLabel(rule)} is loaded on ${line} and here with defaults that do not agree. In them, ${facts.join(", and ")}. ${fix}`;
+  }
   const both = union([earlier, loaded]);
   const fix =
     rule.suggest && suggestable(both)
       ? ` To allow both, declare its type at one load, as in 'let value: ${typeName(both)} = load(...)'.`
       : "";
   return `${on}, so it cannot be loaded as ${describeValue(loaded)} here.${fix}`;
+}
+
+/** A property two defaults differ in, with what each gives it: `'name' is only in the default here`. */
+function differenceText(difference: ReaderDifference, kind: string, line: string): string {
+  const { path, earlier, loaded } = difference;
+  const whole = { words: `the ${kind === "union" ? "value" : kind}` };
+  const root = path[0] === "element" || path[0] === "entry" ? whole : { code: "" };
+  const property = pathPhrase(root, path);
+  if (loaded === "absent") return `${property} is only in the default on ${line}`;
+  if (earlier === "absent") return `${property} is only in the default here`;
+  return `${property} ${partText(earlier)} on ${line} but ${partText(loaded)} here`;
+}
+
+function partText(part: Exclude<ReaderPart, "absent">): string {
+  return part === "any" ? "may be of any type" : `is ${describeValue(staticTypeOfPlan(part))}`;
 }
 
 function keyLabel(rule: StorageEarlier): string {

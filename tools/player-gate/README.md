@@ -49,7 +49,7 @@ whose row then holds the error.
     usable. It runs on the `delayed` variant at 250 ms (**The keys** below); a build whose answers settle at once is no
     oracle, since a key can land after the answer settled and then belongs to the next question. A block case moves
     the page's clock past its block's timer just before Enter, so the block always overtakes the answer, and fails by
-    that name if it does not. On the `composer-area` fixture package, the answer to each of its thirteen question
+    that name if it does not. On the `composer-area` fixture package, the answer to each of its twelve question
     kinds, read while it is on its way, leaves the composer's area as it is while nothing is asked: the same elements
     in the same order, with their attributes, own text, `disabled`, `readOnly` and `value`. Left out are the field's
     token, `id`, `for`, `aria-describedby` and `aria-controls`, and behaviour, focus and styles; a password's field is
@@ -77,9 +77,8 @@ whose row then holds the error.
   at the choice from the keep its presentation made (no hiding), presses Continue and plays to the end dialog. On
   `ask-form-play` it edits a form through its field controls, the composer, Clear and Back, submits it with an open
   field's text, reloads at the second form and cancels it, skips two images and closes an export. It then plays the same
-  in the development preview (`&dev`), which plays the same build, and passes when both show the same asks, transcript and settled asks. Each route's row records how
-  its link settled, its tab, and whether the Playroom was hidden meanwhile. On the Pixel (`--engine pixel`) it runs from
-  the gate tree as `generated-wait.mjs` does.
+  in the development preview (`&dev`), which plays the same build, and passes when both show the same asks, transcript
+  and settled asks. On the Pixel (`--engine pixel`) it runs from the gate tree as `generated-wait.mjs` does.
 - **`cells.mjs`** lists the values each axis of a row may have; `drive.mjs` refuses any other.
 - **`artifacts.mjs`** lists a build's files with raw, gzip and brotli sizes, each marked eager, lazy or Worker (what a
   Worker entry imports, also by `import()`); a JavaScript file no root reaches, or an `import(` it cannot read, fails it.

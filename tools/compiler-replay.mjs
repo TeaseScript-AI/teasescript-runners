@@ -60,7 +60,8 @@
 //     e.g. node tools/compiler-replay.mjs messages origin/main HEAD --owner o4-i4321
 //   node tools/compiler-replay.mjs landing-submit LIST --owner <owner> --out <folder> [--packages <folder>]...
 //     [--campaign <prefix>] [--remote <remote>] [--dry]
-//     (where the batch changes tests/families/, it submits from a checkout of the batch it makes; it prints the
+//     (a builder's too, before the approval: LIST's changes may have no "approval" yet, Q-790;
+//     where the batch changes tests/families/, it submits from a checkout of the batch it makes; it prints the
 //     sx-job wait, bound at 55m, to start again in a new background command on NOT ENDED; it can take over ten minutes
 //     itself: run it as a background command too)
 //     e.g. CASES_JSON=/path/to/corpus-cases.json node tools/compiler-replay.mjs landing-submit /path/to/list.json --owner o4-227 --out ~/work/evidence/o4-227/landing --remote forgejo --dry

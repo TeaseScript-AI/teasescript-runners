@@ -6,9 +6,9 @@ import { isPlainRecord } from "../values/plain-data.js";
 // snapshot model (`state.ts`), whose scope helpers are the engine's, or the save's reader (`save-envelope.ts`).
 
 export const RUNTIME_SNAPSHOT_FORMAT = "teasescript-runtime-snapshot";
-export const RUNTIME_SNAPSHOT_VERSION = 99;
+export const RUNTIME_SNAPSHOT_VERSION = 100;
 export const SAVE_FORMAT = "teasescript-save";
-export const SAVE_VERSION = 9;
+export const SAVE_VERSION = 10;
 
 /** Whether `value` is a source span: exactly a start and an end position, the end not before the start. */
 export function validSpan(value: unknown): value is SourceSpan {

@@ -445,7 +445,7 @@ function validateExpressionNode(
         value,
         isRecord(value.callee) &&
           value.callee.kind === "property" &&
-          isOneOf(value.callee.name, receiverChangingMethodNames()),
+          isOneOf(value.callee.name, CHANGING_METHODS),
         path,
         errors,
       );
@@ -608,6 +608,8 @@ function validateExpressionNode(
 }
 
 const TAG_COMPARISON_OPERATORS = ["==", "!=", "<", "<=", ">", ">="];
+
+const CHANGING_METHODS = receiverChangingMethodNames();
 
 /**
  * Checks that tag query steps form one complete postfix expression, or none. Returns the number of operands the steps

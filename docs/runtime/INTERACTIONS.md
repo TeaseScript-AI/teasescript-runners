@@ -19,7 +19,7 @@ decision, 2026-10-13; confirmed as accepted, 2026-11-15).
 One discriminated pending-action family must carry JSON-safe data equivalent to:
 
 ```text
-kind: button | text | number | temporal | password | image | choice | form | popup | url | export | import
+kind: button | text | number | temporal | password | image | choice | form | popup | export | import
 action identity
 owning and continuation instruction positions
 scene time when it appeared, and a button's timeout when set
@@ -113,18 +113,6 @@ Completion semantics are:
   `message:`. Used as a value it returns its elapsed waiting time as `showButton` does; used as a statement it has no
   result. Only `{ kind: "activate" }`, the player closing it, completes it: the settlement has no transcript text, and
   only `actionCompleted` is published;
-- `openUrl` ([V30 §33](../specifications/accepted-syntaxes-v30.md#33-browser-api-file-folder-camera-and-url-references))
-  is a `url` interaction whose UI holds the canonical web address, the text of its button (`buttonText:`, "Open link"
-  by default), and `alwaysButton` (`false` by default). The address must be text that parses as an absolute `http:` or
-  `https:` URL with a host (the rule of message links); a written one is checked by the compiler, and any other fails
-  with `TSR050` as the request opens, as does an `alwaysButton:` that is not `true` or `false`. A computed request
-  evaluates its arguments once, in written order. The canonical form, in the URL standard's serialization, is what the
-  Playroom opens. It has no result, and only `{ kind: "opened" }`, the Playroom's report that it opened the address in a new
-  tab, completes it, as for a popup without a transcript. The Playroom opens the address at once only for a request
-  that its own run of the session requested while the player's activation lasts, without `alwaysButton: true`, and
-  settles it; otherwise, and for a request that a restore, a rewind, or a reload brought back, it shows the button,
-  whose click opens the address
-  ([Playroom UI](../ui/playroom-ui/ANSWER-AND-USE-DIALOGS.md#foreground-interaction-presentation));
 - `exportText` ([V30 §31](../specifications/accepted-syntaxes-v30.md#export-text)) is an `export` interaction, always
   prepared, whose UI holds the text, the title (shown text, "Copy or download" without `title:`), and the file name
   (text, "text.txt" without `fileName:`), which it evaluates once, in written order, before the dialog opens. A text or
@@ -162,8 +150,8 @@ Whitespace-only text rejection uses `ecmascript-whitespace-v1`: the ECMAScript `
 
 Successful completion emits a `TSW021` for each colour of the player's that its transcript line falls back from, or
 one `TSW022` where the player's style would fail the line ([the player](VALUES-AND-STORAGE.md#the-player-and-the-player-profile)), then
-the canonical `playerTranscript` event and `actionCompleted` right after it, except for a popup, an `openUrl`, an
-`exportText`, an `importText`, and an `askPassword`, which, like a timeout, publish only `actionCompleted`. Each
+the canonical `playerTranscript` event and `actionCompleted` right after it, except for a popup, an `exportText`, an
+`importText`, and an `askPassword`, which, like a timeout, publish only `actionCompleted`. Each
 published event receives a monotonic sequence. For duplicate replay, the bounded settlement retains the completion
 sequence, the transcript sequence and text, both `null` without a transcript, the canonical result, the destination
 temporary, the owning call-frame identity, and the UI the player answered. The separate single-use handoff, not that

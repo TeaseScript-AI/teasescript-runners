@@ -56,13 +56,12 @@ const NONE: ComposerTenant = { kind: "none" };
 /**
  * The slot each foreground kind gives the field, unless the lock's password, an answer under way or an open form field
  * takes it (`composerDescriptor`). A closed table over the kinds: a new kind does not compile until it is placed here.
- * The chat takes the text of a question typed, of a button or field label, and of an image's skip; a popup, an
- * `exportText` or `importText` dialog and an `openUrl` button take no typing (`none`).
+ * The chat takes the text of a question typed, of a button or field label, and of an image's skip; a popup and
+ * an `exportText` or `importText` dialog take no typing (`none`).
  */
 const FIELD_OF = {
   "show-button": "chat",
   choose: "chat",
-  "open-url": "none",
   popup: "none",
   "export-text": "none",
   "import-text": "none",

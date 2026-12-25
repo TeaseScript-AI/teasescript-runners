@@ -24,7 +24,6 @@ const CARRIES_OBSERVATION = Object.freeze({
   cancelForm: true,
   skipImage: true,
   answerImage: true,
-  openUrl: true,
   closePopup: true,
   closeExport: true,
   importText: true,

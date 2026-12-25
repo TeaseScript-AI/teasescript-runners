@@ -681,6 +681,9 @@ of the route or the store checks of single calls shows there, by outcome, code a
 the sentences that moved (#7905, #7360).
 `tools/compiler-replay.mjs`'s `landing-submit`, `landing-read` and `landing-cleanup` queue the replay, read it against
 each change's own replay, and after the landing delete its branches and the clone's branches `cleanup` leaves.
+A builder runs `landing-submit` too, before the approval, on a LIST whose change has no "approval" yet: only its batch
+gets GitHub's runners for the areas, which a `submit` by hand does not, and it leaves the queue's level `landing` free
+(Q-790). `landing-cleanup --voided` cancels a replay that is not needed any more.
 `landing-submit` needs `main`'s stored baseline: `sx-fill wait <main commit> --capped`, as a background command, returns
 when it is complete (exit 0) or says on its last line what to run next (exit 3), so that nobody loops over a status text
 (#7623).

@@ -329,8 +329,12 @@ test("each mode's exit, by case: a crashed walk fails it, a deadline cuts withou
     {
       name: "compare, a deadline",
       result: run(["compare", wholeRows, cutRows]),
-      status: 0,
-      lines: [/^packages whose refusals differ: 1$/m],
+      status: 1,
+      lines: [
+        /^[0-9a-f]{12} \| screen \| answered \| deadline$/m,
+        /^packages whose refusals differ: 0$/m,
+        /^NOTHING WAS COMPARED: none of the 1 packages /m,
+      ],
     },
     {
       name: "compare, a package twice",
@@ -493,6 +497,14 @@ test("--modes: each mode's answer on the route, and each pair's transition count
     /^refusal-count: a deadline or a crash cut the modes off in 1 package\(s\)$/m,
   );
   writeFileSync(join(folder, "cut.jsonl"), cut.stdout);
+  // (without `--modes` in the comparison too, the cut modes are named, here beside a side that counted none, Q-791)
+  const { modes: _modes, ...plain } = JSON.parse(cut.stdout);
+  delete plain.modesCut;
+  writeFileSync(join(folder, "plain.jsonl"), JSON.stringify(plain));
+  const unasked = run(["compare", join(folder, "plain.jsonl"), join(folder, "cut.jsonl")]);
+  assert.equal(unasked.status, 0, unasked.stderr);
+  assert.match(unasked.stdout, /^[0-9a-f]{12} \| modes \| none counted \| deadline$/m);
+  assert.match(unasked.stdout, /^packages that did not move: 1$/m);
 
   // (each case's sides, its exit status and the counts it names)
   const CASES: readonly {
@@ -792,12 +804,13 @@ test("--gates: each gate the analysis meets in source order, the first held gate
   t.after(() => rmSync(folder, { recursive: true, force: true }));
   // (in one package, two gates of the answers and a relayed argument's diagnostic, which the publication lists; in
   // another, a choice that the route refuses first, and behind it, earlier in the source, a check at a
-  // parameter without a written type, then two loads of one key, whose refusal ends what the analysis can go on with)
+  // parameter without a written type, then a load whose default two calls type, whose refusal ends what the analysis can
+  // go on with)
   const SOURCES = {
     "zg-two":
       'playAudio(volume: "loud", file: null)\nlet shape = { name: { type: "text" } }\nlet c = askForm "Q", fields: shape\nfunction f(n: integer) {\n  return n\n}\nfunction g(u) {\n  say f(u)\n}\ng("x")\nexit\n',
     "zg-behind":
-      'function f(x) {\n  return x + 1\n}\nsay f(load("d", default: 1))\nlet a = load("k", default: { left: 0 })\nlet b = load("k", default: { right: "x" })\nlet c = askText(askChoice [1, "a"])\nexit\n',
+      'function f(x) {\n  return x + 1\n}\nsay f(load("d", default: 1))\nlet a = load("k", default: 0)\nfunction g(p) {\n  let b = load("k", default: p)\n}\ng(1)\ng("x")\nlet c = askText(askChoice [1, "a"])\nexit\n',
     // (an add's refusal names its reason, #3706, and an operand's, #5691)
     "zr-copy": 'let ys = []\nlet xs = [2]\nxs = ys\nys.add("a")\nxs.add(3)\nexit\n',
     // (an operand held by a kind outside its domain, the function's own `null` and not its parameter's `true`, beside a
@@ -813,7 +826,7 @@ test("--gates: each gate the analysis meets in source order, the first held gate
       'global key = "k"\nfunction f(x) {\n  return x + 1\n}\nsay f(load("d", default: 1))\nlet ok = [1, load(key, default: 2) * 3][0] == 1\nsay ok, instant\nexit\n',
     // (the same within one stage: a lifted argument the publication meets before a held storage key)
     "zs-same":
-      'function f(x) {\n  return x + 1\n}\nsay f(load("d", default: 1))\nlet a = load("k", default: { left: 0 })\nlet b = load("k", default: { right: "x" })\nexit\n',
+      'function f(x) {\n  return x + 1\n}\nsay f(load("d", default: 1))\nlet a = load("k", default: 0)\nfunction g(p) {\n  let b = load("k", default: p)\n}\ng(1)\ng("x")\nexit\n',
   };
   const packages = packagesIn(
     join(folder, "packages"),
@@ -890,7 +903,7 @@ test("--gates: each gate the analysis meets in source order, the first held gate
     ["held"],
   );
   // (each lists the lifted gate first, in source order and in the route's)
-  const KEYS = "storage key readers whose agreement the analysis cannot prove";
+  const KEYS = "a storage key whose load's type the analysis did not settle";
   for (const [name, second] of [
     ["zf-first", "a literal cell whose complete type is not established"],
     ["zs-same", KEYS],
@@ -924,7 +937,7 @@ test("--gates: each gate the analysis meets in source order, the first held gate
       {
         sentence: KEYS,
         stage: "publication",
-        ...at("zg-behind", 'load("k", default: { right: "x" })'),
+        ...at("zg-behind", 'load("k", default: p)'),
         order: 2,
         lift: "held",
       },
@@ -1028,7 +1041,8 @@ test("--gates: each gate the analysis meets in source order, the first held gate
   });
   assert.match(summary.stdout, /^## the gates' reasons by line: /m);
   // `compare`: the head lifts the choice, and its first refusal is the gate behind; undecided, a head that meets
-  // the base's first sentence at another site (a construct lists its first refused part alone), and a cut list; and
+  // the base's first sentence at another site (a construct lists its first refused part alone); not compared, a cut
+  // list, which leaves the package neither moved nor alike (Q-791); and
   // zh-held's first gate lifted at its own site, so no longer held there (#5952)
   const copy = JSON.stringify({
     ...JSON.parse(rows.find((line) => line.includes('"zg-two"'))!),
@@ -1061,13 +1075,17 @@ test("--gates: each gate the analysis meets in source order, the first held gate
   const lines = compared.stdout.split("\n");
   assert.ok(
     lines.some((line) =>
-      /^### uncovered at the head: of the 2 packages .*; undecided: 2:/.test(line),
+      /^### uncovered at the head: of the 2 packages .*; undecided: 1:/.test(line),
     ),
     compared.stdout,
   );
+  const cutHash = createHash("sha256").update("zg-copy").digest("hex").slice(0, 12);
+  assert.ok(lines.includes(`${cutHash} | gates | answered | deadline`), compared.stdout);
+  assert.equal(lines.filter((line) => line.startsWith(`${cutHash} | `)).length, 1, compared.stdout);
+  assert.ok(lines.includes("packages that did not move: 0"), compared.stdout);
   assert.ok(lines.includes(`     1 | ${PLACE} (publication)`), compared.stdout);
   assert.ok(lines.includes(`     1 | ${DERIVED} (publication) | held → checked`), compared.stdout);
-  // (each package that moved by its hash, with the held gates that left: one alone, the others' lists cut or emptied)
+  // (each package that moved by its hash, with the held gates that left: one alone)
   const moved = createHash("sha256").update("zh-held").digest("hex").slice(0, 12);
   const left = lines.filter((line) => line.startsWith(`${moved} | held gates | `));
   assert.equal(left.length, 1, compared.stdout);

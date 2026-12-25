@@ -2,7 +2,7 @@ import type { OwnedDiagnosticCode } from "./diagnostic-codes.js";
 import type { ProjectDiagnostic } from "./compiler.js";
 import { DiagnosticSeverity, packageFileDiagnostic } from "./diagnostics.js";
 import type { PlanImage } from "./plan/model.js";
-import { packageAssetPathProblem } from "./project-paths.js";
+import { packageAssetPathProblem, type UnreadablePackageFile } from "./project-paths.js";
 import {
   addTag,
   CONFLICTING_TAG_CODE,
@@ -19,6 +19,12 @@ export interface ProjectImageFile {
   readonly tagsProblem?: string;
 }
 
+/** A package image as the compiler knows it, which may be less than its file holds. */
+export interface CatalogImage extends PlanImage {
+  /** Whether the host could not read the image's tags: it may then have any, so no query is proved not to match it. */
+  readonly tagsUnknown: boolean;
+}
+
 const imageDiagnosticCode = {
   invalidPath: "TSC009",
   ignoredKeywords: "TST003",
@@ -27,19 +33,24 @@ const imageDiagnosticCode = {
 } as const satisfies Record<string, OwnedDiagnosticCode<"compiler">>;
 
 /**
- * The image catalog of a project: each image once, in path order, with its keywords read as tags (`bedroom`,
- * `punishment: 4`) in name order. A keyword that is not a tag is ignored with a warning, and an image whose keywords
- * the host could not read has a warning too. A repeated tag counts once, without a warning, because photo tools often
- * keep `punishment` beside `punishment: 4`; its number wins. `leftOut` has the images whose path is an error.
+ * The image catalog of a project: each image once, in path order, with its keywords read as tags in name order. A
+ * repeated tag counts once, without a warning, because photo tools often keep `punishment` beside `punishment: 4`; its
+ * number wins. `leftOut` has what the plan has not: the images whose path is an error, and each `unreadable` file or
+ * folder but a script, which may be or hold images.
  */
-export function imageCatalog(images: readonly ProjectImageFile[]): {
-  readonly images: readonly PlanImage[];
-  readonly leftOut: readonly PlanImage[];
+export function imageCatalog(
+  images: readonly ProjectImageFile[],
+  unreadable: readonly UnreadablePackageFile[],
+): {
+  readonly images: readonly CatalogImage[];
+  readonly leftOut: readonly CatalogImage[];
   readonly diagnostics: readonly ProjectDiagnostic[];
 } {
   const diagnostics: ProjectDiagnostic[] = [];
-  const leftOut: PlanImage[] = [];
-  const byPath = new Map<string, PlanImage>();
+  const leftOut: CatalogImage[] = unreadable
+    .filter(({ path, folder }) => folder === true || !path.endsWith(".tease"))
+    .map(({ path }) => ({ path, tags: [], tagsUnknown: true }));
+  const byPath = new Map<string, CatalogImage>();
   for (const image of images) {
     const problem = packageAssetPathProblem(image.path);
     if (problem !== null || byPath.has(image.path)) {
@@ -58,7 +69,7 @@ export function imageCatalog(images: readonly ProjectImageFile[]): {
         const tag = readTagText(keyword);
         if (tag !== null) addTag(read, tag);
       }
-      leftOut.push(planImage(image.path, read));
+      leftOut.push(catalogImage(image, read));
       continue;
     }
     const tags = new Map<string, Tag>();
@@ -98,7 +109,7 @@ export function imageCatalog(images: readonly ProjectImageFile[]): {
         ),
       );
     }
-    byPath.set(image.path, planImage(image.path, tags));
+    byPath.set(image.path, catalogImage(image, tags));
   }
   return {
     images: [...byPath.values()].sort((left, right) => (left.path < right.path ? -1 : 1)),
@@ -107,9 +118,13 @@ export function imageCatalog(images: readonly ProjectImageFile[]): {
   };
 }
 
-function planImage(path: string, tags: ReadonlyMap<string, Tag>): PlanImage {
+function catalogImage(
+  { path, tagsProblem }: ProjectImageFile,
+  tags: ReadonlyMap<string, Tag>,
+): CatalogImage {
   return {
     path,
     tags: [...tags.values()].sort((left, right) => (left.name < right.name ? -1 : 1)),
+    tagsUnknown: tagsProblem !== undefined,
   };
 }
