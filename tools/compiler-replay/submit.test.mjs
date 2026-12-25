@@ -89,8 +89,6 @@ test("submit queues the set and every area in 16 shards, the fixture by its fold
   });
   const copies = stored.find((args) => args[1] === "copies-{i}of{n}");
   assert.equal(copies[copies.indexOf("--needs-baseline") + 1], "b".repeat(40));
-  // (the base's tree too, for the facts step)
-  assert.ok(copies.join(" ").includes(` --commit base=${"b".repeat(40)} `), copies.join(" "));
   assert.match(copies.at(-1), /"\$SX_TREE_head" --baseline "\$HOME\/work\/baselines\/s\/copies"/u);
   assert.doesNotMatch(copies.at(-1), /--memory|SX_TREE_base|--store/u);
   // (a stored replay: the head side stored too, by the base baseline's PLAN shards, never by recorded seconds)

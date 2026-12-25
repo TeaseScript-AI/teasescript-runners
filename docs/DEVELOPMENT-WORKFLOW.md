@@ -567,8 +567,7 @@ READY contains:
 - the evidence directory, and that its manifest verifies, where the route has evidence beyond CI and the pull
   request's own tests;
 - for every comparison run, how many runs completed of how many were expected; a run that failed to complete is not
-  complete; a count over the converted Teases names its set as `sx-ask --teases` prints it, and each later count of the
-  same READY asks for that set (`--teases SET:all`), since the current set changes;
+  complete;
 - every review round so far, as a link to its comment, with its verdict and the production and test lines its repairs added, and the change's production and test lines in all beside what its count credits (owner, 2026-12-09);
 - departures from the accepted plan and, after a design round, each place where the build departed from the design
   report, with why (owner, 2026-12-15);

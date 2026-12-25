@@ -67,16 +67,9 @@
 // --compare-route --judge judges two --route outputs of one case file, base and head, against one such file and prints
 // per case and mode each side's verdict, the misses the head inherits apart from those it makes
 // (`probe/judge-join.mjs`' header), with --by-case one line per case; it needs no build.
-// --shard I/N gives --route --cases every Nth case from the Ith, from 0, so that N jobs share a long file: their outputs
-// joined hold the records of one run, in another order, which --judge, --compare-route and --matrix read as that run's.
-//   sx-job submit --owner O --campaign C --shards 4 --checkout SHA --in cases.json -- bash -c 'cd "$SX_CHECKOUT" && \
-//     node tools/probe.mjs --route --run --cases "$SX_IN/cases.json" --shard "$1/$2" > "$SX_OUT/part.jsonl"' \
-//     probe '{i}' '{n}'
-// and the shards' files joined: `cat <results>/*/out/part.jsonl > all.jsonl`.
 // --syntax reads each case of a --route case file (--cases) through the parser and the name pass, loaded from the
-// source with no build, so it runs on the LXC before a queue job, and names each case's syntax errors, TSV001, a name
-// protected or already in use, as a parameter named like a global, and TSV052, a case that can run past its end, of
-// which a run plays nothing (`probe/syntax.mjs`' header); it names no other error.
+// source with no build, so it runs on the LXC before a queue job, and names each case's syntax errors and TSV001, a
+// name protected or already in use, as a parameter named like a global (`probe/syntax.mjs`' header); it checks no types.
 // --matrix lays a --route output out by its case file's (--cases) named axes, a row per value of the ROWS axes and a
 // column per value of the COLUMNS axes, a short code per case and mode in each cell, and names with its code each case
 // it leaves out for lacking an axis (`probe/matrix.mjs`' header); it needs no build.
@@ -100,9 +93,8 @@
 //   pnpm run probe --route [--summary] [--globals NAME,NAME...] [--work-limit N] [--at <path:line:column>] [--run
 //   [--domain <file.json>] [--every-path] [--stepped] [--message-times] [--media-loaded] [--clock ...] [--zone ...]
 //   [--player-profile ...]]
-//   [--tree <folder>] <--cases <file.json> [--shard I/N] | file.tease | - | folder | file.tease...>
-//   pnpm run probe --route --limits [--globals NAME,NAME...] [--tree <folder>] <--cases <file.json> [--shard I/N] |
-//   file.tease...>
+//   [--tree <folder>] <--cases <file.json> | file.tease | - | folder | file.tease...>
+//   pnpm run probe --route --limits [--globals NAME,NAME...] [--tree <folder>] <--cases <file.json> | file.tease...>
 //   pnpm run probe --play [--tree <folder>] [--only NAME[,NAME...]] [--full] [--json] [--limit <seconds>] <cases.txt...>
 //   pnpm run probe --play --check <cases.txt...>
 //   pnpm run probe --summary <file.jsonl... | ->
@@ -133,8 +125,8 @@
 // usage, or a file unreadable or of another form.
 // With --compare-route --judge: 0 when no case and mode is newly missed or newly wrong and each is judged at both, 1
 // otherwise or when an expected case has no record, 2 usage, or a file unreadable or of another form.
-// With --syntax: 0 when no case has a syntax error, TSV001 or TSV052, 1 when one has, 2 usage, or a case file
-// unreadable or of another form.
+// With --syntax: 0 when no case has a syntax error or TSV001, 1 when one has, 2 usage, or a case file unreadable or of
+// another form.
 // With --promises (whether each check and its warning have each other: `probe/promises/command.mjs`' header): 0 once
 // printed, whatever breaks; 2 usage, or a sources file unreadable or of another form.
 // With --matrix: 0 once printed, whatever the output holds; 2 usage, a file unreadable or of another form, or two
@@ -150,8 +142,8 @@ import { timesWithin } from "./probe/message-times.mjs";
 
 const usage =
   "Usage: pnpm run probe [--run [--media-loaded] [--clock <UTC date-time>] [--zone <IANA time zone>] [--player-profile <file.json>]] [--json] [--tree <folder>] <file.tease | - | folder | file.tease...>\n" +
-  "  pnpm run probe --route [--summary] [--globals NAME,NAME...] [--work-limit N] [--at <path:line:column>] [--run [--domain <file.json>] [--every-path] [--stepped] [--message-times] [--media-loaded] [--clock ...] [--zone ...] [--player-profile ...]] [--tree <folder>] <--cases <file.json> [--shard I/N] | file.tease | - | folder | file.tease...>\n" +
-  "  pnpm run probe --route --limits [--globals NAME,NAME...] [--tree <folder>] <--cases <file.json> [--shard I/N] | file.tease...>\n" +
+  "  pnpm run probe --route [--summary] [--globals NAME,NAME...] [--work-limit N] [--at <path:line:column>] [--run [--domain <file.json>] [--every-path] [--stepped] [--message-times] [--media-loaded] [--clock ...] [--zone ...] [--player-profile ...]] [--tree <folder>] <--cases <file.json> | file.tease | - | folder | file.tease...>\n" +
+  "  pnpm run probe --route --limits [--globals NAME,NAME...] [--tree <folder>] <--cases <file.json> | file.tease...>\n" +
   "  pnpm run probe --play [--tree <folder>] [--only NAME[,NAME...]] [--full] [--json] [--limit <seconds>] <cases.txt...>\n" +
   "  pnpm run probe --play --check <cases.txt...>\n" +
   "  pnpm run probe --summary <file.jsonl... | ->\n" +
@@ -192,7 +184,6 @@ const options = {
   route: false,
   limits: false,
   cases: undefined,
-  shard: undefined,
   domain: undefined,
   globals: [],
   workLimit: undefined,
@@ -244,7 +235,6 @@ while (args.length > 0) {
   else if (arg === "--route") options.route = true;
   else if (arg === "--limits") options.limits = true;
   else if (arg === "--cases") options.cases = args.shift() ?? fail("--cases needs a value.");
-  else if (arg === "--shard") options.shard = args.shift() ?? fail("--shard needs a value.");
   else if (arg === "--domain") options.domain = args.shift() ?? fail("--domain needs a value.");
   else if (arg === "--globals")
     options.globals.push(...(args.shift() ?? fail("--globals needs a value.")).split(","));
@@ -289,14 +279,11 @@ if (!options.route && (options.globals.length > 0 || options.at !== undefined))
   fail("--globals and --at apply to --route only.");
 if (options.limits) {
   const others = [...given].filter(
-    (option) =>
-      !["--limits", "--route", "--cases", "--shard", "--globals", "--tree"].includes(option),
+    (option) => !["--limits", "--route", "--cases", "--globals", "--tree"].includes(option),
   );
   if (!options.route || others.length > 0)
-    fail("--limits applies to --route, with --cases, --shard, --globals and --tree only.");
+    fail("--limits applies to --route, with --cases, --globals and --tree only.");
 }
-if (options.shard !== undefined && !(options.route && options.cases !== undefined))
-  fail("--shard applies to --route --cases only.");
 if (options.workLimit !== undefined && !options.route)
   fail("--work-limit applies to --route only.");
 if (
@@ -519,12 +506,12 @@ const project = files.length > 1 || (file !== "-" && isFolder(file));
 const name = file === "-" ? "<stdin>" : file;
 
 if (options.limits) {
-  const { caseList, shardOf } = await import("./probe/cases.mjs");
+  const { caseList } = await import("./probe/cases.mjs");
   const { probeLimits } = await import("./probe/limits.mjs");
   const cases =
     options.cases === undefined
       ? [{ name, files: project ? projectSources() : [{ path: "main.tease", source: read(file) }] }]
-      : shardOf(caseList(read(options.cases), fail), options.shard, fail);
+      : caseList(read(options.cases), fail);
   const limited = cases.find((each) => each.workLimit !== undefined);
   if (limited !== undefined)
     fail(
@@ -542,7 +529,6 @@ if (options.limits) {
   await probeRoute({
     dist,
     caseFile: options.cases === undefined ? undefined : read(options.cases),
-    shard: options.shard,
     one:
       options.cases === undefined
         ? { name, files: project ? projectSources() : [{ path: "main.tease", source: read(file) }] }

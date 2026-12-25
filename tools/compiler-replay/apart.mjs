@@ -12,8 +12,8 @@
 // The records hold hashes alone, so it makes the differing runs again: it queues jobs of `apart-<prefix>`, each with both
 // built trees of the replay's plan job, which run `apart-compile.mjs` (its header: how a run is made and what its line
 // holds), waits for them, and prints. One run stands for a source's others of the same check and the same two recorded
-// hashes (an area's four modes), and names their modes. Run it as a background command with a timeout of 55 minutes: it
-// waits up to 50. Cut off, or at NOT ENDED, its jobs go on: the `--jobs` command it prints first reads them.
+// hashes (an area's four modes), and names their modes. Run it as a background command: it waits up to 55 minutes, the
+// queue's most for one wait. Cut off, or at NOT ENDED, its jobs go on: the `--jobs` command it prints first reads them.
 //
 // First it prints in how many sources each part differs, and how many differ in each way that a creator would notice, or
 // in the analysis alone (`noticed.mjs`), an example of each and the command that lists one. `--kind` prints, and writes
@@ -49,8 +49,8 @@ import { campaignCoverage, jobsOf, lines, ranOut, resultsOf } from "./results.mj
 const COMPILE = fileURLToPath(new URL("apart-compile.mjs", import.meta.url));
 /** The sources of one job, and the most jobs: 20 took 41 s, and a job can wait an hour for its place (2026-12-24). */
 const [PER_JOB, MOST_JOBS] = [100, 16];
-/** The wait's bound, which leaves time to say its end before a background command's 55-minute timeout stops it. */
-const WAIT = "50m";
+/** The wait's bound, the queue's most for one wait. */
+const WAIT = "55m";
 /** What the set records where no answer differs (`setDifference`). */
 const WORK_ALONE = new Set(["work", "questions"]);
 
