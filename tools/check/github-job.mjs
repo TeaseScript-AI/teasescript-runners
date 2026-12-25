@@ -5,8 +5,6 @@
 //   node tools/check/github-job.mjs shard-I-of-N  the build, then the compiled tests' shard I of N, shared out evenly
 //   node tools/check/github-job.mjs listing       the build, then the files that can hold a listed test, for
 //                                                 `tools/test-runner/main-listing.mjs`
-//   node tools/check/github-job.mjs survey-I-of-N the build, then shard I of N of the type core's whole frozen survey
-//                                                 (docs/TESTING.md)
 //
 // Together the checks and the shards run what `.forgejo/workflows/ci.yml`'s check-1 and check-2 run on the full path, but for their
 // reported steps that read real history. Every part runs, whatever failed before it, but the tests after a failed build.
@@ -30,9 +28,6 @@
 // line gives `files` and `outcomes`, how many of each the record is of. The tests' own output, some megabytes of failures the
 // record holds too, is not printed.
 //
-// A survey leaves what its test files wrote in the folder `survey` of `JOB_OUT`, for `tools/retained-survey.mjs`. Its result
-// line is a shard's, with no record; its `suite` counts the type-core files.
-//
 // Exit status: 0 passed, 1 failed, 2 usage, 3 no verdict.
 
 import { spawn, spawnSync } from "node:child_process";
@@ -41,7 +36,7 @@ import { existsSync, mkdtempSync, openSync, readFileSync, writeFileSync } from "
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { carried } from "../test-runner/inputs/record.mjs";
-import { EVEN, shardFiles, suiteTestFiles } from "../test-runner/test-shards.mjs";
+import { EVEN, suiteTestFiles } from "../test-runner/test-shards.mjs";
 
 /** `checks`' parts: each its name in the report and its command, `BASE` the base's commit. */
 export const CHECKS = [
@@ -53,7 +48,6 @@ export const CHECKS = [
 ];
 
 const SHARD = /^shard-(\d+)-of-(\d+)$/u;
-const SURVEY = /^survey-(\d+)-of-(\d+)$/u;
 /**
  * The heap every Node process of a job may use, as on our CI runners: Node's own choice follows the machine's memory, and
  * `growth-stores.test.ts` ran out of the 2 GB it gives on a machine of 8 GB.
@@ -78,22 +72,6 @@ export function testCounts(output) {
   ))
     counts[name] = Number(count);
   return counts;
-}
-
-/**
- * The test files that the compact output of a run of named files counts, by their path under `dist/tests/`, and those of
- * them that failed.
- */
-export function filesCounted(output) {
-  const counted = [...output.matchAll(/^ℹ dist\/tests\/(\S+\.test\.js): (.+)$/gmu)];
-  const fails = /\d (?:failed|cancelled)\b|; (?:the file failed|it ran no test)/u;
-  return {
-    files: counted.map(([, file]) => file).sort(),
-    failed: counted
-      .filter(([, , counts]) => fails.test(counts))
-      .map(([, file]) => file)
-      .sort(),
-  };
 }
 
 /** Runs a command, its output passed on and kept: whether it passed, `null` where a signal ended it, and the output. */
@@ -245,35 +223,6 @@ async function shard(job, index, count) {
   };
 }
 
-/** The result of `job`, shard `index` of `count` of the whole frozen survey: the build, then its test files. */
-async function survey(job, index, count) {
-  const built = await build(job);
-  if (built.passed === null) return null;
-  if (!built.passed) return { passed: false, suite: null, files: [], tests: {} };
-  const suite = suiteTestFiles("dist/tests", ".test.js").filter((file) =>
-    file.startsWith("type-core/"),
-  );
-  const files = shardFiles(suite, Number(index), Number(count), EVEN);
-  const tests = await named(
-    job,
-    process.execPath,
-    [
-      "tools/test-output-filter.mjs",
-      `--test-concurrency=${EVEN.testFilesAtOnce}`,
-      ...files.map((file) => `dist/tests/${file}`),
-    ],
-    {
-      CI: undefined, // (with it a test measures less than on our workers, whose survey this must equal)
-      BUILD_SOURCEMAPS: "0",
-      RETAINED_SURVEY: join(process.env.JOB_OUT ?? tmpdir(), "survey"),
-    },
-  );
-  const counted = filesCounted(tests.output);
-  // (the filter counts the files as it ends: without them it did not end by itself)
-  if (tests.passed === null || counted.files.length === 0) return null;
-  return { passed: tests.passed, suite: suite.length, ...counted, tests: testCounts(tests.output) };
-}
-
 /** The jobs that no number divides. */
 const WHOLE = new Map([
   ["checks", checks],
@@ -282,15 +231,12 @@ const WHOLE = new Map([
 
 if (import.meta.main) {
   const job = process.argv[2] ?? "";
-  const divided = SURVEY.test(job) ? survey : shard;
-  const [, index, count] = SURVEY.exec(job) ?? SHARD.exec(job) ?? [];
+  const [, index, count] = SHARD.exec(job) ?? [];
   if (process.argv.length !== 3 || (!WHOLE.has(job) && index === undefined)) {
-    console.error(
-      "usage: node tools/check/github-job.mjs checks | listing | shard-I-of-N | survey-I-of-N",
-    );
+    console.error("usage: node tools/check/github-job.mjs checks | listing | shard-I-of-N");
     process.exit(2);
   }
-  const result = await (WHOLE.get(job) ?? divided)(job, index, count);
+  const result = await (WHOLE.get(job) ?? shard)(job, index, count);
   if (result === null) {
     console.error(
       `github-job: ${job}: a part was ended by a signal or could not start: no verdict`,

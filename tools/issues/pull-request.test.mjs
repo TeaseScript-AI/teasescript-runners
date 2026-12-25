@@ -11,7 +11,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { test } from "node:test";
 
 import { gitIsolated } from "../fixture-git.mjs";
@@ -1255,119 +1255,98 @@ test("the comment list gives each comment and review of the pull request by its 
   assert.deepEqual(forge.state.writes, []);
 });
 
-/** A checkout whose origin holds, per `pulls` entry, a head that adds `files` and, with `from`, moves that file: the forge's pull requests of them. */
-function touchable(t, pulls) {
-  const root = mkdtempSync(join(tmpdir(), "touching-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
-  const [origin, work] = [join(root, "origin"), join(root, "work")];
-  mkdirSync(origin);
-  const git = (cwd, ...args) =>
-    execFileSync("git", args, { cwd, env: gitIsolated(process.env), encoding: "utf8" }).trim();
-  git(origin, "init", "-q", "-b", "main");
-  git(origin, "config", "uploadpack.allowAnySHA1InWant", "true");
-  const write = (path) => {
-    mkdirSync(dirname(join(origin, path)), { recursive: true });
-    writeFileSync(join(origin, path), `${path}\n`);
-  };
-  write("tools/old.mjs");
-  git(origin, "add", ".");
-  git(origin, "commit", "-q", "-m", "base");
-  const base = git(origin, "rev-parse", "HEAD");
-  // (before the heads are made, which it so lacks)
-  git(root, "clone", "-q", origin, work);
-  return {
-    cwd: work,
-    refs: () => git(work, "for-each-ref"),
-    pulls: pulls.map(({ files, from, ref, ...pull }) => {
-      git(origin, "checkout", "-q", "--detach", base);
-      if (from !== undefined) {
-        mkdirSync(dirname(join(origin, files[0])), { recursive: true });
-        git(origin, "mv", from, files[0]);
-      } else files.forEach(write);
-      git(origin, "add", ".");
-      git(origin, "commit", "-q", "--allow-empty", "-m", pull.title);
-      const sha = git(origin, "rev-parse", "HEAD");
-      git(origin, "update-ref", `refs/pull/${pull.number}/head`, sha);
-      return { ...pull, merge_base: base, head: { ref, sha } };
-    }),
-  };
-}
-
-test("touching lists the open pull requests that change a listed file, under either name, or a file under a listed folder, or none; it fetches their heads into no ref (Q-795)", async (t) => {
-  const { cwd, pulls, refs } = touchable(t, [
-    { number: 8, title: "Say c", ref: "tools/c", files: ["tools/x.mjs", "tools/y/a\nb"] },
-    {
-      number: 5,
-      title: "Say a",
-      ref: "tools/a",
-      files: ["docs/a.md", "tools/x.mjs", "tools/y/z.mjs"],
+test("touching lists, over every page and one request at a time, the open pull requests that change a listed file or a file under a listed folder, or none", async () => {
+  const head = (ref) => ({ ref, sha: "a".repeat(40) });
+  const forge = fakeForge({
+    pulls: [
+      { number: 8, title: "Say c", head: head("tools/c"), files: ["tools/x.mjs", "tools/y/a\nb"] },
+      {
+        number: 5,
+        title: "Say a",
+        head: head("tools/a"),
+        files: ["docs/a.md", "tools/x.mjs", "tools/y/z.mjs"],
+      },
+      { number: 6, title: "Say b", head: head("tools/b"), files: [] },
+      { number: 7, title: "Say d", head: head("tools/d"), state: "closed", files: ["tools/x.mjs"] },
+    ],
+    cap: 2,
+  });
+  const requests = [];
+  let inFlight = 0;
+  const counted = {
+    fetch: async (url, options) => {
+      requests.push(new URL(url).pathname.replace(/^.*\/repo/u, ""));
+      assert.equal(inFlight++, 0, "one request at a time");
+      try {
+        return await forge.fetch(url, options);
+      } finally {
+        inFlight--;
+      }
     },
-    { number: 6, title: "Say b", ref: "tools/b", files: [] },
-    { number: 7, title: "Say d", ref: "tools/d", files: ["tools/x.mjs"], state: "closed" },
-    { number: 9, title: "Say e", ref: "tools/e", files: ["player/new.mjs"], from: "tools/old.mjs" },
-  ]);
-  const forge = fakeForge({ pulls, cap: 1 });
-  const before = refs();
-  const env = gitIsolated(process.env);
-  for (const [paths, said] of [
+  };
+  const listed = await pullRequest(["touching", "tools/x.mjs", "tools/y/"], { forge: counted });
+  assert.deepEqual(
+    [listed.status, listed.stderr, listed.stdout],
     [
-      ["tools/x.mjs", "tools/y/"],
+      0,
+      "",
       '#5 tools/a "Say a": tools/x.mjs, tools/y/z.mjs\n#8 tools/c "Say c": tools/x.mjs, tools/y/a\\nb\n',
     ],
-    // (a folder written without its closing slash is the folder, #5057; a name that only begins a file's is not)
-    [["tools/y"], '#5 tools/a "Say a": tools/y/z.mjs\n#8 tools/c "Say c": tools/y/a\\nb\n'],
-    [["tools/old.mjs"], '#9 tools/e "Say e": tools/old.mjs\n'],
-    [["player/"], '#9 tools/e "Say e": player/new.mjs\n'],
-    [["docs/b.md", "tools/x"], "none\n"],
-  ]) {
-    const { status, stdout, stderr } = await pullRequest(["touching", ...paths], {
-      forge,
-      cwd,
-      env,
-    });
-    assert.deepEqual([status, stderr, stdout], [0, "", said]);
-  }
-  assert.equal(refs(), before);
+  );
+  // (three open pull requests on two pages and the empty one after, then #5's three files on two pages, #8's two on
+  // one, and #6's none on one)
+  assert.deepEqual(requests.sort(), [
+    "/pulls",
+    "/pulls",
+    "/pulls",
+    "/pulls/5/files",
+    "/pulls/5/files",
+    "/pulls/6/files",
+    "/pulls/8/files",
+  ]);
+  // (a folder written without its closing slash is the folder, #5057; a name that only begins a file's is not)
+  const folder = await pullRequest(["touching", "tools/y"], { forge });
+  assert.deepEqual(
+    [folder.status, folder.stderr, folder.stdout],
+    [0, "", '#5 tools/a "Say a": tools/y/z.mjs\n#8 tools/c "Say c": tools/y/a\\nb\n'],
+  );
+  const none = await pullRequest(["touching", "player/", "tools/x"], { forge });
+  assert.deepEqual([none.status, none.stdout, none.stderr], [0, "none\n", ""]);
   assert.deepEqual(forge.state.writes, []);
-  const { status, stdout } = await pullRequest(["touching", "tools"], {
-    forge: fakeForge({ pulls: [] }),
-    cwd,
-    env,
-  });
-  assert.deepEqual([status, stdout], [0, "none\n"]);
 });
 
-test("touching exits 2 on a path that is not from the repository's root, and naming the request or git command that failed or the item it could not read", async (t) => {
-  const { cwd, pulls } = touchable(t, [
-    { number: 5, title: "Say a", ref: "tools/a", files: ["tools/x.mjs"] },
-  ]);
-  const env = gitIsolated(process.env);
-  const answering = (status, data) => ({
-    fetch: async () => new Response(JSON.stringify(data), { status }),
+test("touching exits 2 on a path that is not from the repository's root, and naming the request the forge failed or the item it could not read", async () => {
+  const forge = fakeForge({
+    pulls: [
+      { number: 5, title: "Say a", files: ["tools/x.mjs"] },
+      { number: 6, title: "Say b", files: ["tools/x.mjs"] },
+    ],
   });
-  const absent = { ...pulls[0], head: { ref: "tools/a", sha: "a".repeat(40) } };
-  for (const [forge, said] of [
+  const failing = (part, status, data) => ({
+    fetch: async (url, options) =>
+      url.includes(part)
+        ? new Response(JSON.stringify(data), { status })
+        : forge.fetch(url, options),
+  });
+  const refused = await pullRequest(["touching", "./tools/x.mjs"], { forge });
+  const failed = await pullRequest(["touching", "tools/x.mjs"], {
+    forge: failing("/pulls/6/files", 500, { message: "broken" }),
+  });
+  // (Forgejo lists a pull request it fails to read as null)
+  const unread = await pullRequest(["touching", "tools/x.mjs"], {
+    forge: failing("/pulls?state=open&limit=50&page=1", 200, [null]),
+  });
+  assert.deepEqual(
+    [refused.status, failed.status, failed.stdout, failed.stderr, unread.status, unread.stderr],
     [
-      answering(500, { message: "broken" }),
-      /^GET \/pulls\?state=open&limit=10&page=\d: 500 broken\n$/u,
+      2,
+      2,
+      "",
+      "GET /pulls/6/files?limit=50&page=1: 500 broken\n",
+      2,
+      "GET /pulls?state=open&limit=50&page=1: item 1 is malformed: null\n",
     ],
-    // (Forgejo lists a pull request it fails to read as null)
-    [
-      answering(200, [null]),
-      /^GET \/pulls\?state=open&limit=10&page=1: item 1 is malformed: null\n$/u,
-    ],
-    [fakeForge({ pulls: [absent] }), /^git fetch: .*a{40}/su],
-  ]) {
-    const { status, stdout, stderr } = await pullRequest(["touching", "tools/x.mjs"], {
-      forge,
-      cwd,
-      env,
-    });
-    assert.deepEqual([status, stdout], [2, ""]);
-    assert.match(stderr, said);
-  }
-  const refused = await pullRequest(["touching", "./tools/x.mjs"], { forge: fakeForge() });
-  assert.equal(refused.status, 2);
+  );
   assert.match(refused.stderr, /got "\.\/tools\/x\.mjs"/u);
 });
 

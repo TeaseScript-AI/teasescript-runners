@@ -100,8 +100,6 @@ test("--files lints named files only, a forecast comment refused too, and says s
     cpSync(join(repositoryRoot, file), join(copy, file));
   cpSync(join(repositoryRoot, "tools"), join(copy, "tools"), { recursive: true });
   symlinkSync(join(repositoryRoot, "node_modules"), join(copy, "node_modules"));
-  // (the citations' check asks Git for the record's pages)
-  spawnSync("git", ["init", "-q"], { cwd: copy });
   writeFileSync(join(copy, "tools/probe.mjs"), "debugger;\n");
   const failing = lint(copy, "tools/probe.mjs");
   assert.notEqual(failing.status, 0, failing.stdout + failing.stderr);
@@ -127,15 +125,6 @@ test("--files lints named files only, a forecast comment refused too, and says s
   assert.match(
     forecast.stderr,
     /^tools\/forecast\.mjs:1:1: a comment forecasts later work \("until #1234", form "until #N"\)/mu,
-  );
-  // a citation counted against the lint's list, which only the merge checklist found (#8909)
-  writeFileSync(
-    join(copy, "tools/cited.mjs"),
-    '// A `NO TABLE` row has none.\nexport const row = "NO TABLE";\n',
-  );
-  assert.match(
-    lint(copy, "tools/cited.mjs").stderr,
-    /^tools\/cited\.mjs:1:1: "other TABLE" occurs 1 times in comments, more than the 0 /mu,
   );
 });
 

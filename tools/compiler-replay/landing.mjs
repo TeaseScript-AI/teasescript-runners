@@ -11,24 +11,21 @@
 // the batch beside this one, `replay-<prefix>`, installs it and submits from there, `--dry` too (#7079, #7451); one
 // that is there with other files than the batch's is refused (2) and left as it is. The
 // prefix is LIST's branch without `integration/` and main's first 10 digits, then `.2`, `.3` … where a voided replay on
-// the same main had it (`usedBy`), so that every part of this one has a name of its own (a glob `<prefix>-*` holds none
-// of `<prefix>.2-*`); a `--campaign` that was used is refused, as is any name while the queue is unread (2, nothing
-// pushed). It pushes the batch as `replay/<prefix>`, a branch it creates, then queues `submit <main> <batch> --baseline
-// --store --capped --github` (capped: up to 256, none of copies' heap shards nor of the runs
-// `tests/families/daily-runs.json` names; the daily full run on main runs the rest, `docs/testing/`; `--github`: the
-// areas on GitHub's runners where `sx-fill` takes them, which it prints) under the prefix and, with `--packages`,
-// `evidence <main> <batch> --areas ""` under
+// the same main had it (`usedBy`), so that every part of this one has a name of its own (a glob `<prefix>-*` holds none of
+// `<prefix>.2-*`); a `--campaign` that was used is refused. It pushes the batch as `replay/<prefix>`,
+// a branch it creates, then queues `submit <main> <batch> --baseline --store --capped --github` (capped: up to 256, none
+// of copies' heap shards nor of the runs `tests/families/daily-runs.json` names; the daily full run on main runs the
+// rest, `docs/testing/`; `--github`: the areas on GitHub's runners where `sx-fill` takes them, which it prints) under
+// the prefix and, with `--packages`, `evidence <main> <batch> --areas ""` under
 // `<prefix>-evidence`, every job of both at the queue's level landing (#7818), as `--dry` shows (`printDry`). A step
 // that fails while `sx-job status` lists no job of `<prefix>-*`
 // records nothing: the branch it created is deleted again (logged as `landing-cleanup` logs), so the prefix can be
 // submitted again; one that fails with a job queued, or the queue unread, stays recorded. The last line names what was
-// not queued and how to begin again; of a whole submission, who makes the head's side of the areas, as `submit` says.
-// LIST gets "adopt" `<prefix>-*` and its last change "replayed" `<batch>`; every other field stays. It waits for
-// nothing: it prints the `sx-job wait` to run in the background, bound by `--max 55m`, the queue's most for one wait,
-// which a landing replay can take whole (#7079); on NOT ENDED (exit 3) the same wait runs again in a new background
-// command, since one command's waits share those 55 minutes. Run it as a background command itself: with the packages
-// it can take over ten minutes, a foreground command's limit (#8680). `--dry`: submit's and evidence's `--dry`, nothing
-// pushed or recorded.
+// not queued and how to begin again. LIST gets "adopt" `<prefix>-*` and its last change "replayed" `<batch>`; every other field stays. It waits for nothing: it prints the
+// `sx-job wait` to run in the background, bound by `--max 55m`, the queue's most for one wait, which a landing replay
+// can take whole (#7079); on NOT ENDED (exit 3) the same wait runs again in a new background command, since one
+// command's waits share those 55 minutes. Run it as a background command itself: with the packages it can take over ten
+// minutes, a foreground command's limit (#8680). `--dry`: submit's and evidence's `--dry`, nothing pushed or recorded.
 //
 // `landing-read`: refused (3) while a job of the last submission has not ended. Collects it, and each `--ledger` (a
 // change's own replay, collected again, or its saved `collect --json`) and `--packages-ledger` (`evidence-report`'s)
@@ -102,7 +99,7 @@ import {
   renamedPlace,
   verifiedRenames,
 } from "../../tests/families/sources.mjs";
-import { LANDED_COMMENT, forgeFromEnvironment, forgeRequest, openPulls } from "../issues/forge.mjs";
+import { LANDED_COMMENT, forgeFromEnvironment, forgeList, forgeRequest } from "../issues/forge.mjs";
 import { cleanupPlaces, logDeleted, sxFill, worktreesOf } from "../issues/landing-steps.mjs";
 
 const REPLAY = path.join(ROOT, "tools", "compiler-replay.mjs");
@@ -197,16 +194,13 @@ const digestOf = (file) => {
 
 const lastLines = (text, n = 3) => text.trim().split("\n").slice(-n).join("\n");
 
-/** `submit`'s line that says who makes the head's side of the areas, GitHub or our workers, and why, in one or none. */
-const areasIn = (said) =>
-  (said.match(/^areas: .*(?:\n {4}.*)*/mu) ?? []).map((text) => text.replace(/\n +/gu, "; "));
-
-/** A step's last lines, below its lines of the areas and of a dry run's job counts where they leave them out. */
+/** A step's last lines, below a dry run's line of job counts where they leave it out. */
 function toldBy(said) {
   const last = lastLines(said).split("\n");
-  const counts = said.split("\n").filter((line) => line.startsWith(DRY_COUNTS));
-  const told = [...areasIn(said), ...counts].filter((line) => !last.includes(line));
-  return [...told, ...last].join("\n");
+  const counts = said
+    .split("\n")
+    .filter((line) => line.startsWith(DRY_COUNTS) && !last.includes(line));
+  return [...counts, ...last].join("\n");
 }
 
 function forgeOf(env) {
@@ -217,7 +211,7 @@ function forgeOf(env) {
   }
 }
 
-/** How many jobs of `<prefix>-*` `sx-job status` lists, ended ones too: a `Usage` where its list cannot be read. */
+/** How many jobs of `<prefix>-*` `sx-job status` lists, ended ones too: undefined where its list cannot be read. */
 function jobsNamed(ctx, prefix) {
   const status = ctx.run(ctx.env.SX_JOB || "sx-job", [
     "status",
@@ -229,28 +223,16 @@ function jobsNamed(ctx, prefix) {
   ]);
   try {
     const jobs = JSON.parse(status.stdout);
-    if (Array.isArray(jobs)) return jobs.length;
+    return Array.isArray(jobs) ? jobs.length : undefined;
   } catch {
-    // (no list: below)
+    return undefined;
   }
-  const why =
-    status.error?.message ?? (lastLines(status.stderr ?? "") || `exit ${status.status}, no list`);
-  throw new Usage(`the queue's jobs of ${prefix}-* cannot be read, nothing done: ${why}`);
 }
 
 /** Whether `sx-job status` lists no job of `<prefix>-*`: false where its list cannot be read. */
-function queuedNone(ctx, prefix) {
-  try {
-    return jobsNamed(ctx, prefix) === 0;
-  } catch {
-    return false;
-  }
-}
+const queuedNone = (ctx, prefix) => jobsNamed(ctx, prefix) === 0;
 
-/**
- * What of an earlier replay holds the name `prefix`, its branch aside: undefined where nothing does. It stops where the
- * queue cannot be read, before anything is pushed.
- */
+/** What of an earlier replay holds the name `prefix`, its branch aside: undefined where nothing does. */
 function usedBy(ctx, record, file, prefix) {
   const evidence = manifestPath(`${prefix}-evidence`);
   if (record.replays.some((replay) => replay.prefix === prefix)) return file;
@@ -447,13 +429,11 @@ export function landingSubmit({ positional: [list], options }, ctx = context()) 
           ],
         ]),
   ];
-  let areas = [];
   for (const [at, [step, args]] of queue.entries()) {
     const ran = node(ctx, tool, [...args, ...(dry ? ["--dry"] : [])]);
     const said = `${ran.stdout ?? ""}${ran.stderr ?? ""}`;
     if (!dry) writeFileSync(path.join(options.out, `${prefix}-${step}.txt`), said);
     ctx.out.write(`${step} exit ${ran.status}:\n${toldBy(said)}\n`);
-    if (step === "submit") areas = areasIn(said);
     if (ran.status !== 0) {
       const stays = !dry && !unrecord(ctx, { remote, file, record, replay, log });
       const lacking = queue.slice(at).map(([name]) => name);
@@ -483,8 +463,7 @@ export function landingSubmit({ positional: [list], options }, ctx = context()) 
       (level === "landing"
         ? "the landing's other runs (the smoke, the frozen survey) go before others only when raised: sx-job priority " +
           `now --for landing --owner ${options.owner} --campaign <each one's>\n`
-        : "") +
-      areas.map((line) => `${line}\n`).join(""),
+        : ""),
   );
   return 0;
 }
@@ -1270,7 +1249,7 @@ export async function landingCleanup({ positional: [folder], options }, ctx = co
   const places = cleanupPlaces(ctx.env, forge.repository);
   const salvage = ctx.env.LANDING_SALVAGE || path.join(homedir(), "work", "salvage");
   const day = new Date().toISOString().slice(0, 10);
-  const open = await openPulls(forge, ctx.fetch);
+  const open = await forgeList(forge, ctx.fetch, "/pulls?state=open");
   const replays =
     voided.length === 0 ? record.replays : record.replays.filter((r) => voided.includes(r.prefix));
 

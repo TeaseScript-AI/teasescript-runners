@@ -23,9 +23,8 @@
 // does an entry that the compiler reaches by now or that is gone. What an entry says was played once (#8047) and is
 // not tested here.
 //
-// It runs from its test, and from `check-changed --quick` for a change under `src/`. Exit status: 0 when the list is
-// exact, 1 when it is not, 2 when a file cannot be read or parsed, or for another option than `--print`, which prints
-// the messages it finds instead.
+// It runs from its test. Exit status: 0 when the list is exact, 1 when it is not, 2 when a file cannot be read or
+// parsed, or for another option than `--print`, which prints the messages it finds instead.
 
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, posix } from "node:path";

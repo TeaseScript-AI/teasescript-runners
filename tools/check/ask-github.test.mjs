@@ -3,7 +3,7 @@ import { createServer } from "node:net";
 import { test } from "node:test";
 
 import { staysHere, verdictOf } from "./ask-github.mjs";
-import { failureOf, filesCounted, suiteOf, testCounts } from "./github-job.mjs";
+import { failureOf, suiteOf, testCounts } from "./github-job.mjs";
 
 const REQUEST = { base: "b", head: "h", branch: "integration/o2-1", pull: "1" };
 
@@ -105,23 +105,5 @@ test("a shard's counts are its last summary's, and the suite's names are those o
   assert.deepEqual(
     testCounts("ℹ tests 1\nℹ fail 1\nx ℹ tests 9\nℹ tests 30\nℹ pass 30\nℹ fail 0\n"),
     { tests: 30, pass: 30, fail: 0 },
-  );
-});
-
-test("a survey's files are those the filter counts, and one fails by a failed or cancelled test, outside its tests or without any", () => {
-  const line = (name, counts) => `ℹ dist/tests/type-core/${name}.test.js: ${counts}\n`;
-  assert.deepEqual(
-    filesCounted(
-      line("work/f", "8 passed, 1 skipped, 1 todo") +
-        line("e", "2 passed, 1 failed") +
-        line("d", "0 passed, 1 cancelled") +
-        line("c", "0 passed; the file failed outside any test") +
-        line("b", "0 passed; it ran no test, which fails the run") +
-        "ℹ tests 14\n",
-    ),
-    {
-      files: ["b", "c", "d", "e", "work/f"].map((name) => `type-core/${name}.test.js`),
-      failed: ["b", "c", "d", "e"].map((name) => `type-core/${name}.test.js`),
-    },
   );
 });

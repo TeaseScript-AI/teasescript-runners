@@ -19,16 +19,6 @@
 // `(R2.1)` is not a review reference by itself: those shapes also name accepted requirements. The review rule skips
 // backtick code spans in comments, not in printed titles.
 // `comment-forecasts-allowed.json` lists the forecasts this check accepts, and every entry must still be found.
-//
-// Over the whole repository it takes a minute or two, as it parses each linted file up to five times. Each rule judges a
-// file by that file, the accepted record's pages and the two lists, so for named files it takes some seconds:
-//
-//   node tools/oxlint/comments/check-comment-forecasts.mjs FILE...
-//
-// judges those alone, of any kind Git lists, a deleted one by what the lists still say of it (`check-changed --quick`;
-// `run.mjs --files` judges the linted ones so). Exit status: 1 for a finding, 2 without a name. A file left alone can
-// come to cite wrongly only where a heading or a label leaves the record's pages, or a module that reads them changes:
-// then run the whole.
 import { execFileSync } from "node:child_process";
 import { lstatSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -582,14 +572,13 @@ function textCitationFindings(fileName, text) {
 /**
  * What stands twice on the record pages Git lists (`doubledEntries`); then each
  * citation of the old design record, revision number with no entry (`unresolvedRevisionsIn`) and section number outside
- * a section list (`unnamedSectionsIn`) in `files` (default `listedFiles(root)`), as diagnostics, those of the files
- * `judged` admits. A file with a NUL byte is binary: the revision rule reads it too, the other two do not.
+ * a section list (`unnamedSectionsIn`) in `files` (default `listedFiles(root)`), as diagnostics. A file with a NUL byte
+ * is binary: the revision rule reads it too, the other two do not.
  */
-export function listedTextFindings(root, files = listedFiles(root), judged = () => true) {
+export function listedTextFindings(root, files = listedFiles(root)) {
   const read = (file) => readFileSync(resolve(root, file), "utf8");
-  const { findings: doubled, numbers: entries } = doubledEntries(files.filter(isRecordPage), read);
-  const findings = doubled.filter(({ fileName }) => judged(fileName));
-  for (const file of files.filter(judged)) {
+  const { findings, numbers: entries } = doubledEntries(files.filter(isRecordPage), read);
+  for (const file of files) {
     const text = read(file);
     for (const { line, number } of unresolvedRevisionsIn(file, text, entries))
       findings.push({
@@ -670,13 +659,30 @@ function titleFindings(fileName, part) {
 }
 
 /**
+ * The diagnostics of this check's rules that read file `fileName` alone, its `text` and the allowed list, which
+ * `run.mjs --files` runs: the rules that read other files (unfound allowed entries, citation counts, the accepted
+ * record's anchors, entries and glossary) are `checkCommentForecasts`'s alone.
+ */
+export function oneFileFindings(fileName, text) {
+  const findings = commentFindings(
+    fileName,
+    text,
+    fileComments(fileName, text),
+    readJson("./comment-forecasts-allowed.json"),
+    new Set(),
+  );
+  for (const part of printedTexts(fileName, text))
+    findings.push(...titleFindings(fileName, part).filter(Boolean));
+  return [...findings, ...textCitationFindings(fileName, text)];
+}
+
+/**
  * Every forecast not in the allowlist, every allowlist entry no longer found, every file whose citation counts
  * differ from `comment-citations.json`'s, and every citation of the old design record or revision number with no
- * entry in a file Git lists, as diagnostics; with `only`, a set of paths, those of these files alone.
+ * entry in a file Git lists, as diagnostics.
  * @returns {{ fileName: string, line: number, column: number, message: string }[]}
  */
-export function checkCommentForecasts(root, only) {
-  const judged = (file) => only === undefined || only.has(file);
+export function checkCommentForecasts(root) {
   const allowed = readJson("./comment-forecasts-allowed.json");
   const recorded = readJson("./comment-citations.json");
   const files = listedFiles(root);
@@ -691,7 +697,7 @@ export function checkCommentForecasts(root, only) {
   const diagnostics = [];
   const used = new Set();
   const counted = {};
-  for (const file of checkedFiles(root).filter(judged)) {
+  for (const file of checkedFiles(root)) {
     const text = readFileSync(resolve(root, file), "utf8");
     diagnostics.push(...commentFindings(file, text, fileComments(file, text), allowed, used));
     for (const { line, page, anchor } of unresolvedPointers(file, text, anchors))
@@ -718,19 +724,17 @@ export function checkCommentForecasts(root, only) {
     if (Object.keys(counts).length > 0) counted[file] = counts;
   }
   diagnostics.push(...glossaryFindings(carried, glossary));
-  diagnostics.push(...listedTextFindings(root, files, judged));
-  diagnostics.push(...pointerFindings(pages).filter(({ fileName }) => judged(fileName)));
+  diagnostics.push(...listedTextFindings(root, files));
+  diagnostics.push(...pointerFindings(pages));
   for (const [index, item] of allowed.entries())
-    if (!used.has(index) && judged(item.file))
+    if (!used.has(index))
       diagnostics.push({
         fileName: "tools/oxlint/comments/comment-forecasts-allowed.json",
         line: 1,
         column: 1,
         message: `${item.file}: the allowed forecast "${item.text}" is no longer found; remove its entry`,
       });
-  for (const file of [...new Set([...Object.keys(recorded), ...Object.keys(counted)])].filter(
-    judged,
-  ))
+  for (const file of new Set([...Object.keys(recorded), ...Object.keys(counted)]))
     for (const citation of Object.keys(COUNTED_CITATIONS)) {
       const [was, now] = [recorded[file]?.[citation] ?? 0, counted[file]?.[citation] ?? 0];
       if (now > was)
@@ -749,16 +753,4 @@ export function checkCommentForecasts(root, only) {
         });
     }
   return diagnostics;
-}
-
-if (import.meta.main) {
-  const files = process.argv.slice(2);
-  if (files.length === 0 || files.some((file) => file.startsWith("-"))) {
-    console.error("usage: check-comment-forecasts.mjs FILE...");
-    process.exit(2);
-  }
-  const found = checkCommentForecasts(process.cwd(), new Set(files));
-  for (const { fileName, line, column, message } of found)
-    console.log(`${fileName}:${line}:${column}: ${message}`);
-  process.exitCode = found.length > 0 ? 1 : 0;
 }

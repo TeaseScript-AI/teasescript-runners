@@ -252,60 +252,6 @@ test("the variable a literal's outside value is kept in has a name the script do
   assert.match(warning!.message, /'let checked2: number = hostValue', and use 'checked2' here/u);
 });
 
-/** The warnings, in a script that loads `bag`, of a value from outside that may be of another type. */
-function loadedWarnings(source: string): string[] {
-  return messages(`${source}\nexit`, "TSV041").filter((message) =>
-    message.includes("may be a value of another type here"),
-  );
-}
-
-test("a loaded collection whose later lines decide its elements is told the type to write on its variable (#8849)", () => {
-  const load = 'load("bag", default: [])';
-  for (const [source, plain, typed] of [
-    [`let bag = ${load}\nbag.add("key")\nsave bag as "bag"`, "let bag =", "let bag: string[] ="],
-    [`global bag = ${load}\nbag.add(1)`, "global bag =", "global bag: integer[] ="],
-    [`let bag = []\nbag = ${load}\nbag.add("key")`, "let bag =", "let bag: string[] ="],
-    ['let bag = load("bag", default: set[])\nbag.add(1.5)', "let bag =", "let bag: number set ="],
-    [
-      'let bag = fromJson("{}", default: dict{})\nbag["a"] = true',
-      "let bag =",
-      "let bag: boolean dict =",
-    ],
-  ] as const) {
-    const followed = source.replace(plain, typed);
-    const [line] = followed.split("\n");
-    const fix = ` Declare 'bag' as '${line!}': a value of another type then gives the default.`;
-    const warnings = loadedWarnings(source);
-    assert.equal(warnings.length, 1, source);
-    assert.ok(warnings[0]!.endsWith(fix), `${source}: ${warnings[0]!}`);
-    compiles(`${followed}\nexit`);
-  }
-});
-
-test("a loaded collection keeps the check of its elements where a type on its variable would not do (#8849)", () => {
-  const start = 'let bag = load("bag", default: [])\nbag.add("key")';
-  for (const source of [
-    // The variable's type does not read the value.
-    'let bag = []\nbag.addAll(load("bag", default: []))\nbag.add("key")',
-    // A list between the variable and its elements may be null, which the message does not know.
-    'let bag = load("bag", default: dict{})\nbag["a"] = [1]\nbag["b"] = null',
-    // The type of a key would reach another line.
-    `${start}\nlet other = load("bag", default: [])\nother.add(1)`,
-    `${start}\nbag = load("old", default: [])\nsave [1] as "old"`,
-    `${start}\nsave [1] as "bag"`,
-    `function f {\n  let bag = [1]\n  save bag as "bag"\n}\nfunction g {\n${start}\n}\nf()\ng()`,
-    // The variable is given what the type does not take.
-    `${start}\nbag = fromJson("[]", default: null)`,
-    `${start}\nbag.add(1)`,
-    // No add to a written `object[]` compiles yet (#3706).
-    'let bag = load("bag", default: [])\nbag.add({n: 1})',
-  ]) {
-    const warnings = loadedWarnings(source).join("\n");
-    assert.match(warnings, /heck that every element of /u, source);
-    assert.doesNotMatch(warnings, /Declare '/u, source);
-  }
-});
-
 test("a missing argument is named in words that hold at every place in the call", () => {
   const F = 'function f(a, b) { say "${a} ${b}" }\n';
   assert.deepEqual(messages(`${F}f(a: 1)\nexit`, "TSV024"), [
