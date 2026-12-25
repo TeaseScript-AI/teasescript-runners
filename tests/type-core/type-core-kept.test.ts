@@ -225,7 +225,7 @@ const LISTED: Readonly<Record<string, readonly [number, string]>> = {
     1,
     "a collection's code in a sentence, its property names joined",
   ],
-  "messages/errors.ts errorSentence step": [10, "a sentence's period before its fix, no path"],
+  "messages/errors.ts errorSentence step": [11, "a sentence's period before its fix, no path"],
   "messages/transfers.ts transferMessage step": [1, "a sentence's period before its fix, no path"],
   "moments/expressions.ts #operator join": [
     1,

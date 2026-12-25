@@ -253,11 +253,7 @@ export function* outsideAnswers(
   for (const diagnostic of answers.diagnostics) {
     if (diagnostic.kind !== "operator") continue;
     const { rule } = diagnostic.rule;
-    if (
-      !ROUTE_OPERAND_RULES.has(rule) ||
-      (diagnostic.rule.rule === "choice" && diagnostic.rule.missing === true) ||
-      (rule === "key" && !index.isDictKey(diagnostic.site))
-    ) {
+    if (!ROUTE_OPERAND_RULES.has(rule) || (rule === "key" && !index.isDictKey(diagnostic.site))) {
       const refused = {
         file: diagnostic.site.file,
         span: at(diagnostic.site),

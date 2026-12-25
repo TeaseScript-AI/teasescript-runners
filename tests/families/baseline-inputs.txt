@@ -312,6 +312,7 @@ src/type-inference/core/check-result/transfers.ts
 src/type-inference/core/check-result/waived-paths.ts
 src/type-inference/core/check-result/ways.ts
 src/type-inference/core/check-result/written-literal-lets.ts
+src/type-inference/core/checks/choice-objects.ts
 src/type-inference/core/checks/interactions.ts
 src/type-inference/core/constant-at.ts
 src/type-inference/core/consumers.ts

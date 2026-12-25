@@ -689,7 +689,8 @@ function listingOf(
 /**
  * long-comment -- invariant: the pump bound's and the listings' proofs that the search ends and what it costs
  * The names of a value's known properties: those the keys below its sources store, and those the objects of its
- * literals and of the values its collections' adds insert have at its path. Each task it schedules, each prefix it
+ * literals and of the values its collections' adds insert have at its path. They are as the script writes them, no
+ * path's steps: a caller that reads below one takes its `propertyStep`. Each task it schedules, each prefix it
  * visits and each key below a key whose step it reads is charged, and every key, path, step and identity it keeps,
  * through the kept helpers: no key's text is split uncharged to read its steps (`keptStepBelow`, `keptPath`).
  *
@@ -738,8 +739,8 @@ export function propertyNames(
   pass: CorePass,
   run: <T>(work: Work<T>) => T,
   start: PropertyNamesTask,
-  /** Each object of a literal the value holds, with its names in the literal's order (a first property's question). */
-  objects?: (literal: PlaceId, names: ReadonlySet<string>) => void,
+  /** Each object of a literal the value holds, with its properties' steps in the literal's order. */
+  objects?: (literal: PlaceId, steps: ReadonlySet<string>) => void,
 ): ReadonlySet<string> {
   const { program, contract } = pass;
   const work = program.work;

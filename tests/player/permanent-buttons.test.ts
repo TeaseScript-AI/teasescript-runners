@@ -561,17 +561,19 @@ test("mixing permanent buttons with other values suggests no unwritable type", (
   );
 });
 
-test("a choice that mixes a permanent button with another value suggests no unwritable type", () => {
-  const button = 'let b = showPermanentButton "x" {\n}\n';
-  for (const source of [
-    `${button}let answer = askChoice { value: b, text: "B" }, { value: 1, text: "One" }\nexit`,
-  ]) {
-    const mixes = compileSource(source)
-      .diagnostics.filter((diagnostic) => diagnostic.code === "TSV044")
-      .map((diagnostic) => diagnostic.message);
-    assert.equal(mixes.length, 1, source);
-    assert.match(mixes[0]!, /keep permanent buttons apart/u, source);
-  }
+test("a choice whose button returns a permanent button says which values a button returns, and suggests no unwritable type", () => {
+  // (V30 §13: a permanent button has no type name, so no union holding one can be written)
+  assert.deepEqual(
+    compileSource(
+      'let b = showPermanentButton "x" {\n}\nlet answer = askChoice { value: b, text: "B" }, { value: 1, text: "One" }\nexit',
+    ).diagnostics.map((diagnostic) => [diagnostic.code, diagnostic.message]),
+    [
+      [
+        "TSV029",
+        "A choice value must be text, a number, true, false, null, a duration, an angle, or a date or time value, but 'b' is a permanent button. Give the buttons text or number values, and pick the permanent button from the answer.",
+      ],
+    ],
+  );
 });
 
 test("the Playroom shows a session's buttons, inactive while their block runs, and none once it ends", async () => {
