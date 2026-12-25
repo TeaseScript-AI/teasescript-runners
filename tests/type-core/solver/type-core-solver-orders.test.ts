@@ -38,6 +38,10 @@ const requests = (() => {
   return [...byInput.values()];
 })();
 
+let made: ReturnType<typeof componentDifferences>[] | undefined;
+const solvedOnce = () =>
+  (made ??= requests.map(({ names, request }) => componentDifferences(names.join(", "), request)));
+
 /** A seeded shuffle, for a consumer order no source order gives. */
 function shuffled(seed: number): <T>(list: readonly T[]) => T[] {
   return (list) => {
@@ -58,8 +62,8 @@ test("every record has one result in the source order, the reverse order and two
     ["seed 2", shuffled(2)],
   ];
   const differing: string[] = [];
-  for (const { names, request } of requests) {
-    const forward = canonical(compactAnalysis(request));
+  for (const [index, { names, request }] of requests.entries()) {
+    const forward = canonical(solvedOnce()[index]!.record);
     for (const [order, visit] of orders)
       if (canonical(withConsumerOrder(visit, () => compactAnalysis(request))) !== forward)
         differing.push(...names.map((name) => `${name} (${order})`));
@@ -70,8 +74,7 @@ test("every record has one result in the source order, the reverse order and two
 test("every component is solved alike from each member as the entry and in either order", () => {
   let components = 0;
   const differing: string[] = [];
-  for (const { names, request } of requests) {
-    const found = componentDifferences(names.join(", "), request);
+  for (const found of solvedOnce()) {
     components += found.components;
     differing.push(...found.differing);
   }

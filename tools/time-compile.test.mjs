@@ -34,7 +34,8 @@ test("the interval is the sign test's: the whole range of 6 values, the second t
 
 test("two trees are compiled in turn on a package and on every Nth case, a dearer head reads as more, another answer exits 1, and a compile that throws or an empty subject 2", () => {
   const root = mkdtempSync(join(tmpdir(), "time-compile-"));
-  // (a stand-in compiler that allocates `size` numbers a file and answers `plan`, an expression)
+  // (a stand-in compiler that allocates `size` numbers a file and answers `plan`, an expression, in a plan of a
+  // version of its own)
   const tree = (name, size, plan) => {
     mkdirSync(join(root, name, "dist/src"), { recursive: true });
     writeFileSync(join(root, name, "package.json"), '{ "type": "module" }');
@@ -42,7 +43,7 @@ test("two trees are compiled in turn on a package and on every Nth case, a deare
       join(root, name, "dist/src/compiler.js"),
       `export const compileProject = (files) => {
         const kept = files.map(({ source }) => Array.from({ length: ${size} }, (_, at) => [at, source]));
-        return { plan: ${plan} + kept.length, diagnostics: [] };
+        return { plan: { version: ${size}, said: ${plan} + kept.length }, diagnostics: [] };
       };`,
     );
     return join(root, name);

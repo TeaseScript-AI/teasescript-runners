@@ -40,11 +40,13 @@ const [
   { costlyTestSeconds, otherTestSeconds },
   { summaryLine },
   {
+    EVEN,
     HELD_LISTS,
     isSuiteTestPath,
     isTypeCoreTestFile,
     leftOutTestFiles,
     refusalEntries,
+    shardFiles,
     suiteTestFiles,
   },
   { installMismatch },
@@ -61,6 +63,10 @@ const { changedDiagnostics, testsMentioning } = siblings[8];
 
 // `--quick`'s last line names apart what the changed paths call for and did not run (`STILL NEEDED`, #8704). The exit
 // status tells of what ran alone: most changes leave something.
+
+// Of more than `NAMED_AT_MOST` compiled tests that line gives the count and `--quick --tests NAME`, which finds the same
+// files again and runs them alone, or part i of N. Its last line says how many ran, for a READY to quote.
+//   node tools/check-changed.mjs --quick --tests NAME [--part i/N] [--base <ref>] [<file>...]
 
 // Both modes end with such a line for each suite that they never run and the change can fail (`suitesLeft`): a pull
 // request has no CI run of its own, so what nobody runs fails first in the landing's (#7791).
@@ -197,6 +203,8 @@ const PLAYER_PATH = /^(?:player|tests\/fixtures\/packages)\//u;
 
 /** The core, a change to which prints the suites that pin its work. */
 const CORE = "src/type-inference/core/";
+/** The accepted record's pages, which merge by union. */
+const ACCEPTED_RECORD = "docs/specifications/type-inference-accepted-record/";
 /**
  * The paths whose change runs the pin-suite mapper, in both modes: the core; every `.ts` file under `tests/`, which it
  * reads for its marks and its net; and the mapper itself.
@@ -242,6 +250,30 @@ export function unknownToCostly(paths) {
 
 /** The long-lived branch: the default base (`branchedFrom`), and what a merge commit may merge (`strayMerges`). */
 const TRUNK = "origin/main";
+
+/** The base this run was given or found, as `options` returns it. */
+let baseRef = TRUNK;
+
+/**
+ * The branch the change is merged into, for a queue job's `--merged-with`: the one `baseRef` names on `origin`; of a
+ * commit, as a job is given its base, main where main holds it, else the one branch whose tip it is. Where none is, or
+ * it is the change's own (a base since the last push), the caller fills it in, like the owner.
+ */
+function baseBranch() {
+  const unknown = "<its base branch>";
+  const own = git("branch", "--show-current");
+  if (baseRef.startsWith("origin/") && baseRef !== `origin/${own}`)
+    return baseRef.slice("origin/".length);
+  const onTrunk = spawnSync("git", ["merge-base", "--is-ancestor", baseRef, TRUNK]).status === 0;
+  if (baseRef === "main" || onTrunk) return "main";
+  const name = "--format=%(refname:lstrip=3)";
+  const tips = git("for-each-ref", name, "--points-at", baseRef, "refs/remotes/origin/");
+  return /^.+$/u.test(tips) && tips !== own ? tips : unknown;
+}
+
+/** `queuedLine` for the change since `onto`, on its merge with its base branch. */
+const queuedChange = (line, onto, parts = {}) =>
+  queuedLine(line, onto, process.env, undefined, { ...parts, mergedWith: baseBranch() });
 
 /**
  * The merge commits in `from..head` the workflow does not make (#2106): `<commit> <subject>: <why, what to do>`. A merge
@@ -362,7 +394,8 @@ function cannotRun(message) {
 const USAGE =
   "usage: node tools/check-changed.mjs [--merged] [--base <ref>], or --merged-checkout <commit> --base <ref>, " +
   "or --quick [--base <ref>] [--fix] [--text <file>]... [<file>...], " +
-  "or --quick --commit <commit> --base <ref> [--text <file>]... [<file>...], or --print-base, or --help; on the LXC " +
+  "or --quick --commit <commit> --base <ref> [--text <file>]... [<file>...], or --quick --tests <name> [--part i/N] " +
+  "[--base <ref>] [<file>...], or --print-base, or --help; on the LXC " +
   "it runs through focused-run";
 
 /** Whether this run is `--quick`'s, which its last line says. */
@@ -387,7 +420,7 @@ function options(argv) {
     else if (argument === "--text" && index + 1 < argv.length) texts.push(argv[(index += 1)]);
     else if (QUICK && !argument.startsWith("--")) files.push(argument);
     else if (
-      ["--base", "--merged-checkout", "--commit"].includes(argument) &&
+      ["--base", "--merged-checkout", "--commit", "--tests", "--part"].includes(argument) &&
       !values.has(argument) &&
       index + 1 < argv.length
     )
@@ -402,6 +435,12 @@ function options(argv) {
   const commit = values.get("--commit") ?? null;
   // (`--fix` would rewrite files of the worktree, which is removed)
   if (commit !== null && (!quick || !values.has("--base") || flags.has("--fix"))) cannotRun(USAGE);
+  const tests = values.get("--tests") ?? null;
+  const part = values.get("--part") ?? null;
+  // (`--commit`'s worktree has no build)
+  if (tests !== null && (!quick || commit !== null || flags.has("--fix") || texts.length > 0))
+    cannotRun(USAGE);
+  if (part !== null && (tests === null || !/^[1-9]\d*\/[1-9]\d*$/u.test(part))) cannotRun(USAGE);
   const printBase = flags.has("--print-base");
   if (printBase && argv.length > 1) cannotRun(USAGE);
   const chosen = {
@@ -409,6 +448,8 @@ function options(argv) {
     mergedCheckout,
     quick,
     commit,
+    tests,
+    part,
     fix: flags.has("--fix"),
     texts,
     files,
@@ -448,7 +489,7 @@ export function branchedFrom() {
         ref: TRUNK,
         line:
           `check-changed: no --base and no pull request: base ${TRUNK}, whose own line HEAD's leaves at ` +
-          `${commit.slice(0, 9)}, ${back} commits back`,
+          `${commit.slice(0, 9)}, ${back} commits back (a change stacked on another branch: --base origin/<that branch>)`,
       };
   return cannotRun(
     `no --base and no pull request, and HEAD's line never meets ${TRUNK}'s: ${pass}`,
@@ -618,6 +659,7 @@ function settled(name, passed, seconds, output) {
  * included. `--quick`'s names what the changed paths call for apart from what no change runs there (`always`, #8704).
  */
 function lastLine() {
+  if (leftRun !== null) return leftRun();
   if (QUICK) {
     const { ok, skipped, failed, notRun, done } = quickProgress;
     const seconds = (performance.now() / 1000).toFixed(1);
@@ -884,6 +926,7 @@ const DOCUMENT_CHECKS = new Set([
   "readme paths",
   "entries readme",
   "tools readme",
+  "accepted record",
 ]);
 
 /** `--quick`'s verdicts so far and what it leaves to the full run, for its last line; `done` once all have printed. */
@@ -979,15 +1022,119 @@ async function compiledTests(touched, say = (line) => process.stdout.write(line)
   };
 }
 
+/** `--tests`' last line, once its files are known. */
+let leftRun = null;
+
+/** The most compiled tests a line of `--quick` names; of more it names none, as a few pass for the whole list (#8720). */
+const NAMED_AT_MOST = 20;
+
+/** A part's listed seconds: 339 test files in 18 queue jobs took 0.8 of theirs, 0.3 to 2 by machine (2026-12-24). */
+const PART_SECONDS = 600;
+const ONE_AFTER_ANOTHER = { ...EVEN, testFilesAtOnce: 1 };
+
+/** Part `index` of `count` of the compiled test `files`, about as long as the others. */
+const partOf = (files, index, count) =>
+  shardFiles(
+    files.map((file) => file.slice("dist/tests/".length)),
+    index,
+    count,
+    ONE_AFTER_ANOTHER,
+  ).map((file) => `dist/tests/${file}`);
+
+/** A name the shell would split or expand is quoted, so a command runs exactly these files. */
+const quoted = (file) => (/^[\w./-]+$/u.test(file) ? file : `'${file.replaceAll("'", "'\\''")}'`);
+
+/**
+ * What `--quick` leaves of the compiled tests as `key`: its line's name, how many of `total` and the command, for the
+ * change since `onto` narrowed to the paths `named`; `tests` is what `--tests key` runs, under the variables `env`.
+ */
+function leftTests(
+  { name, key, files, detail = `${files.length} files`, always, env = {} },
+  onto,
+  named,
+) {
+  const left = { name, always, tests: { key, files, env } };
+  const variables = Object.entries(env)
+    .map((pair) => `${pair.join("=")} `)
+    .join("");
+  if (files.length <= NAMED_AT_MOST)
+    return { ...left, detail, command: compiledCommand(files, onto, variables) };
+  const seconds = files.reduce(
+    (sum, file) => sum + (costlyTestSeconds[file.slice("dist/tests/".length)] ?? otherTestSeconds),
+    0,
+  );
+  const parts = Math.ceil(seconds / PART_SECONDS);
+  const line = [
+    `node tools/check-changed.mjs --quick --tests ${key} --base ${onto}`,
+    ...(parts > 1 ? ["--part {i1}/{n}"] : []),
+    ...named.map(quoted),
+  ].join(" ");
+  const queued = queuedChange(line, onto, { name: `quick-${key}`, parts });
+  return {
+    ...left,
+    detail,
+    command:
+      queued === line
+        ? `pnpm run --silent build:focused && ${line.replace(" --part {i1}/{n}", "")}`
+        : queued,
+  };
+}
+
+/**
+ * `--tests key`: runs the compiled tests that `--quick`'s line of that name stands for, or their `part`, and none of the
+ * checks. A run that passes without the counts of each file is a failure.
+ */
+async function runLeftTests(change, key, part) {
+  const { notRun } = await quickPlan({ ...change, texts: [] }, () => {});
+  const named = notRun.flatMap(({ tests }) => (tests === undefined ? [] : [tests]));
+  const left = named.find((tests) => tests.key === key);
+  if (left === undefined)
+    cannotRun(
+      `--tests ${key}: this change leaves none of that name (${named.map((tests) => tests.key).join(", ") || "none at all"})`,
+    );
+  const [index, count] = (part ?? "1/1").split("/").map(Number);
+  if (index > count) cannotRun(`--part ${part}: no such part`);
+  const files = partOf(left.files, index, count);
+  if (files.length === 0) cannotRun(`--part ${part}: no file of ${left.files.length} falls to it`);
+  const ran = new Set();
+  let verdict = "not finished";
+  leftRun = () =>
+    `check-changed --quick --tests ${key}${part === null ? "" : `, part ${part}`}: ${ran.size} of ${files.length} test files ran` +
+    `${part === null ? "" : `, of ${left.files.length} in all parts`}: ${verdict} (${(performance.now() / 1000).toFixed(1)} s)`;
+  const child = spawn(process.execPath, ["tools/test-output-filter.mjs", ...files], {
+    stdio: ["ignore", "pipe", "inherit"],
+    detached: true,
+    env: { ...process.env, ...left.env },
+  });
+  running.add(child);
+  let rest = "";
+  child.stdout.setEncoding("utf8").on("data", (text) => {
+    process.stdout.write(text);
+    const lines = (rest + text).split("\n");
+    rest = lines.pop() ?? "";
+    for (const line of lines) {
+      const file = /^ℹ (dist\/tests\/.+?\.test\.js): /u.exec(line)?.[1];
+      if (files.includes(file)) ran.add(file);
+    }
+  });
+  const code = await new Promise((resolve) => {
+    child.on("error", () => resolve(2));
+    child.on("close", (status) => resolve(status ?? 1));
+  });
+  running.delete(child);
+  if (ended) return null;
+  const passed = code === 0 && ran.size === files.length;
+  verdict = passed ? "passed" : "FAILED";
+  return passed ? 0 : code || 1;
+}
+
 /**
  * The command that runs the compiled test `files`: a queue job on `onto`, the change's base, with the tree the queue
  * built (it refuses a command that builds that again), or, where there is no queue, the build and the tests.
  */
 function compiledCommand(files, onto, variables = "") {
-  // (a name the shell would split or expand is quoted, so the command runs exactly these files)
-  const quoted = (file) => (/^[\w./-]+$/u.test(file) ? file : `'${file.replaceAll("'", "'\\''")}'`);
   const tests = [`${variables}node tools/test-output-filter.mjs`, ...files.map(quoted)].join(" ");
-  const queued = queuedLine(tests, onto);
+  const queued = queuedChange(tests, onto);
   return queued === tests ? `pnpm run --silent build:focused && ${tests}` : queued;
 }
 
@@ -1060,13 +1207,13 @@ const notRunLine = ({ name, detail, command }) =>
   `not run ${name}${detail ? ` (${detail})` : ""}: ${command}\n`;
 
 /**
- * The tool tests (`test:verification`'s files) that load a `touched` module of `tools/`, a deleted one too, over any
+ * The tool tests (`test:verification`'s files) that load a `touched` module of `tools/` or `tests/`, a deleted one too, over any
  * number of modules (`testsReaching`'s `loads`), but those that another quick check runs for this change.
  */
 function toolTestsLoading(touched) {
-  const changed = touched.filter((path) => path.startsWith("tools/") && CODE.test(path));
+  const changed = touched.filter((path) => /^(?:tools|tests)\//u.test(path) && CODE.test(path));
   if (changed.length === 0) return [];
-  const tools = new Set([...namesFrom("ls-files", "-z", "tools"), ...changed]);
+  const modules = new Set([...namesFrom("ls-files", "-z", "tools", "tests"), ...changed]);
   const own = [
     [PIN_RULES, PIN_RULES_READ],
     [TEST_LISTS, TEST_LISTS_READS],
@@ -1074,10 +1221,11 @@ function toolTestsLoading(touched) {
   ]
     .filter(([, reads]) => touched.some(reads))
     .map(([test]) => test);
-  return testsReaching(".", changed, tools, { loads: true })
+  return testsReaching(".", changed, modules, { loads: true })
     .map(({ test }) => test)
     .filter(
       (test) =>
+        test.startsWith("tools/") &&
         test.endsWith(".test.mjs") &&
         !test.startsWith("tools/oxlint/") &&
         !own.includes(test) &&
@@ -1086,12 +1234,28 @@ function toolTestsLoading(touched) {
 }
 
 /**
+ * The compiled tests a change to the tests' own code can fail (#8801: a stored hash of a text that a helper writes): the
+ * `changed` test files and those that load a changed helper, over any number of modules, but those left out whole.
+ */
+function testsLoading(changed) {
+  const own = changed.filter((path) => path.startsWith("tests/") && CODE.test(path));
+  if (own.length === 0) return [];
+  const leftOut = new Set(leftOutTestFiles("tests", ".test.ts").map((name) => `tests/${name}`));
+  return testsReaching(".", own, new Set([...namesFrom("ls-files", "-z", "tests"), ...own]), {
+    loads: true,
+  })
+    .map(({ test }) => test)
+    .filter((test) => test.endsWith(".test.ts") && !leftOut.has(test))
+    .map((test) => `dist/${test.replace(/ts$/u, "js")}`);
+}
+
+/**
  * `--quick`'s plan for a change: its `checks`, each a name with its command or why it is skipped, and what it leaves
  * to the full run (`notRun`). `--text` files join the em-dash check; a check's own tool changing runs it. The comment
  * check reads all of the change, the link, import, knip and type checks the tree. `say` prints the compiled tests'
  * selection's note.
  */
-async function quickPlan({ mergeBase, touched, changed, texts }, say) {
+async function quickPlan({ mergeBase, touched, changed, texts, named: onlyThese = [] }, say) {
   const [{ isLinted }, { ROUTE }] = await Promise.all([
     import("./oxlint/files.mjs"),
     import("./reading-route-size.mjs"),
@@ -1123,12 +1287,16 @@ async function quickPlan({ mergeBase, touched, changed, texts }, say) {
     (test) => (SLOW_TOOL_TESTS.has(test) ? "slow" : "fast"),
   );
   const notRun = [];
-  if (frozen.left.length > 0)
-    notRun.push({
-      name: FROZEN,
-      detail: `over ${FROZEN_SECONDS} s in all, ${frozen.left.length} of ${frozen.left.length + frozen.runs.length} files`,
-      command: compiledCommand(frozen.left, mergeBase, "RETAINED_FREEZE=all "),
-    });
+  const leave = (tests) => {
+    if (tests.files.length > 0) notRun.push(leftTests(tests, mergeBase, onlyThese));
+  };
+  leave({
+    name: FROZEN,
+    key: "frozen",
+    files: frozen.left,
+    detail: `over ${FROZEN_SECONDS} s in all, ${frozen.left.length} of ${frozen.left.length + frozen.runs.length} files`,
+    env: { RETAINED_FREEZE: "all" },
+  });
   if (slowToolTests.length > 0)
     notRun.push({
       name: "changed tools' slow tests",
@@ -1151,54 +1319,50 @@ async function quickPlan({ mergeBase, touched, changed, texts }, say) {
     always: true,
     command: "pnpm run test:build:typescript",
   });
-  // (the tool tests are selected by every change but a document's: called for by one to a tool, or to the test itself)
+  // (the tool tests are selected by every change but a document's: called for by one to a tool, to the test itself or to
+  // a helper it loads)
+  const loaded = testsLoading(changed);
   const tools = touches((path) => path.startsWith("tools/") && !isDocument(path));
   const { always = [], needed = [] } = Object.groupBy(left, (file) =>
-    tools ||
-    !compiled.toolAlone.includes(file) ||
-    touched.includes(file.replace(/^dist\/(.*)js$/u, "$1ts"))
-      ? "needed"
-      : "always",
+    tools || !compiled.toolAlone.includes(file) || loaded.includes(file) ? "needed" : "always",
   );
   const other = compiled.names.filter((name) => name !== "tool tests");
-  for (const [name, files, every] of [
-    [
-      needed.some((file) => compiled.toolAlone.includes(file)) ? compiled.name : series(other),
-      needed,
-      false,
-    ],
-    ["tool tests", always, true],
-  ])
-    if (files.length > 0)
-      notRun.push({
-        name,
-        always: every,
-        detail: `${files.length} files`,
-        command: compiledCommand(files, mergeBase),
-      });
-  // (no import leads to them; where the core changed, its suite's line names those of the type core)
-  const diagnostics = changedDiagnostics(mergeBase, touched);
+  leave({
+    name: needed.some((file) => compiled.toolAlone.includes(file)) ? compiled.name : series(other),
+    key: "selected",
+    files: needed,
+  });
+  leave({ name: "tool tests", key: "tools", files: always, always: true });
+  // (those another line names, or a check of this run plays, are left out; where the core changed, its suite's line
+  // names those of the type core)
   const core = touches((path) => path.startsWith(CORE));
+  const unnamed = (file) =>
+    !compiled.files.includes(file) &&
+    !frozen.runs.includes(file) &&
+    !frozen.left.includes(file) &&
+    !(core && file.startsWith("dist/tests/type-core"));
+  const loading = loaded.filter(unnamed);
+  leave({
+    name: "changed tests and those that load a changed test helper",
+    key: "loading",
+    files: loading,
+  });
+  // (no import leads to them)
+  const diagnostics = changedDiagnostics(mergeBase, touched);
   const mentioning = testsMentioning(diagnostics)
     .map((test) => `dist/${test.replace(/ts$/u, "js")}`)
-    .filter(
-      (file) =>
-        !compiled.files.includes(file) &&
-        !frozen.runs.includes(file) &&
-        !frozen.left.includes(file) &&
-        !(core && file.startsWith("dist/tests/type-core")),
-    );
-  if (mentioning.length > 0)
-    notRun.push({
-      name: "tests that mention a changed diagnostic",
-      detail: `${mentioning.length} files: ${series([...diagnostics.codes, ...(diagnostics.words.length > 0 ? ["words it no longer writes"] : [])])}`,
-      command: compiledCommand(mentioning, mergeBase),
-    });
+    .filter((file) => unnamed(file) && !loading.includes(file));
+  leave({
+    name: "tests that mention a changed diagnostic",
+    key: "diagnostic",
+    files: mentioning,
+    detail: `${mentioning.length} files: ${series([...diagnostics.codes, ...(diagnostics.words.length > 0 ? ["words it no longer writes"] : [])])}`,
+  });
   if (!lintAll)
     notRun.push({
       ...COMMENT_FORECASTS,
       always: true,
-      command: queuedLine(COMMENT_FORECASTS.command, mergeBase),
+      command: queuedChange(COMMENT_FORECASTS.command, mergeBase),
     });
   notRun.push(
     ...suitesLeft(
@@ -1326,6 +1490,12 @@ async function quickPlan({ mergeBase, touched, changed, texts }, say) {
       touches(TOOLS_README_READS)
         ? node("tools/repository-checks/tools-readme.mjs")
         : "no file of tools/ or the top .gitignore changed",
+    ],
+    [
+      "accepted record",
+      touches((path) => path.startsWith(ACCEPTED_RECORD))
+        ? node("tools/accepted-record/entries.mjs")
+        : "no page of the accepted record changed",
     ],
     [
       "workflows",
@@ -1469,13 +1639,15 @@ const documentChecksAlone = ({ checks }) =>
  * the change.
  */
 async function quick(
-  { mergeBase, touched, changed, untracked, fix, texts, commit = null },
+  { mergeBase, named, touched, changed, untracked, fix, texts, commit = null },
   approved = null,
 ) {
   for (const text of texts) if (!existsSync(text)) cannotRun(`--text ${text}: no such file`);
   const plan =
     approved ??
-    (await quickPlan({ mergeBase, touched, changed, texts }, (line) => process.stdout.write(line)));
+    (await quickPlan({ mergeBase, named, touched, changed, texts }, (line) =>
+      process.stdout.write(line),
+    ));
   const { checks, formatted } = plan;
   const [formatter, ...formatterArgs] = plan.formatter;
   const notRun = quickProgress.notRun;
@@ -1544,7 +1716,7 @@ async function quick(
       if (pinning.length > 0)
         notRun.unshift({
           name: `${pinning.length} pinning suite${pinning.length === 1 ? "" : "s"} listed`,
-          command: queuedLine(
+          command: queuedChange(
             `node tools/repository-checks/pin-suites.mjs --base ${mergeBase} --run`,
             mergeBase,
           ),
@@ -1598,6 +1770,8 @@ async function check(cleanups, approved) {
     ref,
     quick: isQuick,
     commit,
+    tests,
+    part,
     fix,
     texts,
     files,
@@ -1609,6 +1783,7 @@ async function check(cleanups, approved) {
     return null;
   }
   openGate();
+  baseRef = ref;
   if (line !== undefined) process.stdout.write(`${line}\n`);
   // (the branch's commit: read before `--merged` enters its worktree, whose HEAD is the base's commit)
   const head =
@@ -1642,6 +1817,8 @@ async function check(cleanups, approved) {
   // (a temporary worktree has no untracked file but the linked `node_modules`)
   const touched = touchedSince(mergeBase, !merged && commit === null);
   const changed = touched.filter((path) => existsSync(path));
+  if (tests !== null)
+    return runLeftTests({ mergeBase, ...quickChange(touched, files, ref, mergeBase) }, tests, part);
   if (isQuick)
     return quick({
       mergeBase,
@@ -1839,6 +2016,7 @@ function quickChange(touched, files, ref, mergeBase) {
   const narrow = (paths) =>
     named.length > 0 ? paths.filter((path) => named.includes(path)) : paths;
   return {
+    named,
     touched: narrow(touched),
     changed: narrow(touched.filter((path) => existsSync(path))),
     untracked: narrow(namesFrom("ls-files", "-z", "--others", "--exclude-standard")),
@@ -1863,6 +2041,7 @@ export async function documentsOnlyQuick(argv) {
     } catch {
       return null;
     }
+    baseRef = ref;
     const change = quickChange(touchedSince(mergeBase, true), files, ref, mergeBase);
     if (!change.touched.every(isDocument)) return null;
     const plan = await quickPlan({ mergeBase, ...change, texts }, () => {});

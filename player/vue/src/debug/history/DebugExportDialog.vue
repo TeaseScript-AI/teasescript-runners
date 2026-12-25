@@ -218,7 +218,7 @@ function uses(photo: (typeof photos.value)[number]): string {
                     {{ omission }}
                   </li>
                 </ul>
-                <ScrollArea class="h-48 rounded-md border">
+                <ScrollArea class="h-48 rounded-md border" label="Preview">
                   <pre
                     class="p-2 text-xs break-all whitespace-pre-wrap"
                     data-debug-export-preview

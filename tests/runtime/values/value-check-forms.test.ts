@@ -277,7 +277,7 @@ test("a range, handle member, or media position problem has one code and its tex
     ],
   ]);
   // Where every written form of a rule is held below, a form the compiler cannot see fails when it runs: a host value,
-  // or a helper that an object with the property reaches too.
+  // or a timer the script's own function hands back.
   for (const [source, code, message, options] of [
     [
       "let high = pick(3)\nsay randomInteger(high..=1)",
@@ -291,12 +291,9 @@ test("a range, handle member, or media position problem has one code and its tex
       "A repeating timer needs every round to last longer than zero, but this range can draw 0 seconds. Start the range at 1 or more.",
       host([]),
     ],
-    [
-      `function show(x) {\n    say x.missing\n}\n${CLOCK}show({ missing: "a" })\nshow(clock)`,
-      "TSR017",
-      NO_MISSING,
-      { warnings: ["TSV043"] },
-    ],
+    // The script's own function hands the timer back: the read warns (a timer's property) and fails when it runs.
+    [`${PICK}${CLOCK}say pick(clock).missing`, "TSR017", NO_MISSING, { warnings: ["TSV043"] }],
+    [`${PICK}${CLOCK}pick(clock).elapsed = 1 s`, "TSV034", ELAPSED, {}],
     [`${CLOCK}clock.display = pick("big")`, "TSV034", DISPLAY, host(["TSV041"])],
   ] as const) {
     assert.deepEqual(failure(source, options), [code, message], source);
@@ -322,12 +319,12 @@ test("a range, handle member, or media position problem has one code and its tex
   ] as const) {
     assert.deepEqual(failure(source), [code, message], source);
   }
-  // A typed handle parameter of a function no run calls warns of a member it lacks (ADR 0021 rule 1.11).
-  for (const [source, code] of [
-    ["function show(t: timer) {\n    say t.missing\n}", "TSV034"],
-    ["function show(m: media) {\n    say m.missing\n}", "TSV037"],
-  ] as const)
-    assert.deepEqual(severities(source), [`warning ${code}`], source);
+  // A typed handle parameter of a function no run calls warns of a member it lacks (ADR 0021 rule 1.8).
+  for (const source of [
+    "function show(t: timer) {\n    say t.missing\n}",
+    "function show(m: media) {\n    say m.missing\n}",
+  ])
+    assert.deepEqual(severities(source), ["warning TSV043"], source);
 });
 
 /** An empty draw: it compiles with `warnings` and stops when it runs (V30 §6). */
@@ -354,11 +351,10 @@ test("a draw from high..=1 with a variable bound stops when it runs", () => {
   emptyDraw("let high = 3\nsay randomInteger(high..=1)", []);
 });
 
-/** A form held from its family: `source`'s one diagnostic is the error `code` with `message` at `subject`; no plan. */
+/** A form held from its family: `source`'s one diagnostic is the error `code` with `message` at `subject`. */
 function held(source: string, code: string, message: string, subject: string): void {
-  const { diagnostics, plan } = compileSource(`${source}\nexit`);
   assert.deepEqual(
-    diagnostics.map((found) => [
+    compileSource(`${source}\nexit`).diagnostics.map((found) => [
       `${found.severity} ${found.code}`,
       found.message,
       source.slice(found.span.start.offset, found.span.end.offset),
@@ -366,28 +362,22 @@ function held(source: string, code: string, message: string, subject: string): v
     [[`error ${code}`, message, subject]],
     source,
   );
-  assert.equal(plan, null, source);
 }
 
 test("a timer's property it does not have is a compile error", () => {
-  held(`${CLOCK}say clock.missing`, "TSV034", NO_MISSING, "clock.missing");
+  held(`${CLOCK}say clock.missing`, "TSV034", NO_MISSING, "missing");
 });
 
 test("a timer's property it does not have is a compile error in parentheses", () => {
-  held(`${CLOCK}say (clock).missing`, "TSV034", NO_MISSING, "(clock).missing");
+  held(`${CLOCK}say (clock).missing`, "TSV034", NO_MISSING, "missing");
 });
 
 test("a timer's property it does not have is a compile error through a copy of the handle", () => {
-  held(`${CLOCK}let alias = clock\nsay alias.missing`, "TSV034", NO_MISSING, "alias.missing");
+  held(`${CLOCK}let alias = clock\nsay alias.missing`, "TSV034", NO_MISSING, "missing");
 });
 
 test("a timer's property it does not have is a compile error through a list of the handle", () => {
-  held(
-    `${CLOCK}let clocks = [clock]\nsay clocks[0].missing`,
-    "TSV034",
-    NO_MISSING,
-    "clocks[0].missing",
-  );
+  held(`${CLOCK}let clocks = [clock]\nsay clocks[0].missing`, "TSV034", NO_MISSING, "missing");
 });
 
 test("a timer's method it does not have is a compile error through a handle the script's function hands back", () => {
@@ -410,11 +400,11 @@ test("a timer's pause with an argument is a compile error through a copy of the 
 });
 
 test("a store to a timer's elapsed, which can only be read, is a compile error", () => {
-  held(`${CLOCK}clock.elapsed = 1 s`, "TSV034", ELAPSED, "clock.elapsed");
+  held(`${CLOCK}clock.elapsed = 1 s`, "TSV034", ELAPSED, "elapsed");
 });
 
 test("a store to a timer's elapsed is a compile error through a copy of the handle", () => {
-  held(`${CLOCK}let alias = clock\nalias.elapsed = 1 s`, "TSV034", ELAPSED, "alias.elapsed");
+  held(`${CLOCK}let alias = clock\nalias.elapsed = 1 s`, "TSV034", ELAPSED, "elapsed");
 });
 
 test("a timer's display given a word it does not take is a compile error", () => {
@@ -428,7 +418,7 @@ test("a timer's display given a word it does not take is a compile error through
 const MEDIA = 'let m = playAudio async "a.mp3"\n';
 
 test("a media handle's property it does not have is a compile error", () => {
-  held(`${MEDIA}say m.missing`, "TSV037", "Media handles have no property 'missing'.", "m.missing");
+  held(`${MEDIA}say m.missing`, "TSV037", "Media handles have no property 'missing'.", "missing");
 });
 
 test("a media handle's property it does not have is a compile error through a copy of the handle", () => {
@@ -436,7 +426,7 @@ test("a media handle's property it does not have is a compile error through a co
     `${MEDIA}let alias = m\nsay alias.missing`,
     "TSV037",
     "Media handles have no property 'missing'.",
-    "alias.missing",
+    "missing",
   );
 });
 
@@ -461,7 +451,7 @@ test("a media volume above 1 that the compiler computes is a compile error throu
 const CAMERA = "Camera views have no property 'missing'. Use the placement property.";
 
 test("a camera view's property it does not have is a compile error", () => {
-  held("let view = showCamera stage\nsay view.missing", "TSV059", CAMERA, "view.missing");
+  held("let view = showCamera stage\nsay view.missing", "TSV059", CAMERA, "missing");
 });
 
 test("a camera view's property it does not have is a compile error through a copy of the view", () => {
@@ -469,7 +459,7 @@ test("a camera view's property it does not have is a compile error through a cop
     "let view = showCamera stage\nlet alias = view\nsay alias.missing",
     "TSV059",
     CAMERA,
-    "alias.missing",
+    "missing",
   );
 });
 

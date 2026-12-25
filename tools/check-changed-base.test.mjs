@@ -275,7 +275,7 @@ test("without --base or a pull request, the base is origin/main where HEAD's own
     ref,
     line:
       `check-changed: no --base and no pull request: base ${ref}, whose own line HEAD's leaves at ` +
-      `${git("rev-parse", "--short=9", at)}, ${back} commits back`,
+      `${git("rev-parse", "--short=9", at)}, ${back} commits back (a change stacked on another branch: --base origin/<that branch>)`,
   });
   const fails = (at, message, cwd = directory) =>
     assert.throws(
