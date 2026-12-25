@@ -4,7 +4,6 @@ import {
   type PlanValidationError,
   isRecord,
   isOneOf,
-  nonNegativeSafeInteger,
   planError,
   rejectUnknownFields,
   requireString,
@@ -37,51 +36,9 @@ export function validateOptionalTypeCheck(
     errors.push(planError("TSC002", "A type check must be an object.", checkPath));
     return;
   }
-  if (field === "cellCheck" && "byCall" in check) {
-    validateByCall(check, "check", checkPath, errors);
-    return;
-  }
   rejectUnknownFields(check, ["type", "place"], checkPath, errors);
   requireString(check.place, `${checkPath}.place`, errors);
   validateTypePlan(check.type, `${checkPath}.type`, errors);
-}
-
-/** Validates what `fromJson` reads its JSON as: a type, or one for each kind of call (`CallReaderPlan`). */
-export function validateReader(value: unknown, path: string, errors: PlanValidationError[]): void {
-  if (isRecord(value) && "byCall" in value) validateByCall(value, "type", path, errors);
-  else validateTypePlan(value, path, errors);
-}
-
-/** Validates a choice by the call; that its function has each kind it names is a whole plan's rule (`callKindsFit`). */
-function validateByCall(
-  choice: Record<string, unknown>,
-  field: "check" | "type",
-  path: string,
-  errors: PlanValidationError[],
-): void {
-  rejectUnknownFields(choice, ["byCall"], path, errors);
-  const seen = new Set<number>();
-  const groups = choice.byCall;
-  if (!Array.isArray(groups) || groups.length === 0) {
-    errors.push(planError("TSC002", "A choice by the call has one group or more.", path));
-    return;
-  }
-  for (const [at, group] of groups.entries()) {
-    const here = `${path}.byCall[${at}]`;
-    if (!isRecord(group) || !Array.isArray(group.kinds) || group.kinds.length === 0) {
-      errors.push(planError("TSC002", "A group names one kind of call or more.", here));
-      continue;
-    }
-    rejectUnknownFields(group, ["kinds", field], here, errors);
-    for (const kind of group.kinds) {
-      if (!nonNegativeSafeInteger(kind) || seen.has(kind))
-        errors.push(planError("TSC002", "A kind of call is a number from 0, in one group.", here));
-      else seen.add(kind);
-    }
-    if (field === "type") validateTypePlan(group.type, `${here}.type`, errors);
-    else if (group.check !== null)
-      validateOptionalTypeCheck({ typeCheck: group.check }, here, errors);
-  }
 }
 
 /**

@@ -96,7 +96,6 @@ test("the labels of a deep property chain are found in work linear in its depth"
     variableSlots: new Map(),
     handoffs: new Map(),
     handles: new Map(),
-    checksWritten: new Map(),
     depth: 0,
     label: () => "B1",
     constant: () => "K[0]",

@@ -457,7 +457,7 @@ export function loadBuild<Library>(
 
 /**
  * A region's slot facts from its `regionSlots`: its size, each `for` loop's source with its position slot, and each
- * prepared reference's slot with its `keepsRoot`, each record slot, and its call's kind's.
+ * prepared reference's slot with its `keepsRoot`, and each record slot.
  */
 function slotFacts(
   slots: readonly RegionSlot[],
@@ -483,14 +483,7 @@ function slotFacts(
       references.set(index, slot.holds.keepsRoot);
     else if (slot.kind === "record") records.set(index, slot);
   });
-  const callKind = slots.findIndex((slot) => slot.kind === "callKind");
-  return {
-    size: slots.length,
-    sources,
-    references,
-    records,
-    callKind: callKind < 0 ? null : callKind,
-  };
+  return { size: slots.length, sources, references, records };
 }
 
 /** Where `self`, a media block's own handle, lives among its region's `slots` (`BlockRegion.self`). */

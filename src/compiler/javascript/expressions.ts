@@ -2,7 +2,7 @@ import type { ResumePlace } from "../../plan/instruction-places.js";
 import { loweredOperand, planLabel } from "../../operand-labels.js";
 import type { ExpressionPlan, InstructionPlan, PlanSourceLocation } from "../../plan/model.js";
 import type { NameTarget } from "../../plan/names.js";
-import { type CheckContext, type ConstantPool, copyCode, valueCheckCode } from "./entries.js";
+import { type ConstantPool, copyCode, entryCode } from "./entries.js";
 import { type Step, STEPS } from "./expression-steps.js";
 import type { PlaceId } from "./model.js";
 import type { PathContext, ReferencePath } from "./reference-paths.js";
@@ -54,7 +54,6 @@ export interface ExpressionContext {
   label(): string;
   /** `K[n]` for a JSON-safe constant. */
   readonly constant: ConstantPool;
-  readonly checksWritten: CheckContext["checksWritten"];
   /** The place of `span` in the instruction. */
   place(span: PlanSourceLocation): PlaceId;
   /** Whether the code is the debug form's, whose reads tell the value trace. */
@@ -277,7 +276,6 @@ export class ExpressionWalk {
       variableSlots: context.variableSlots,
       labels: this.labels,
       pool: context.constant,
-      checksWritten: context.checksWritten,
       traced: this.traced,
       place: (span) => context.place(span),
       earlier: (id) => {
@@ -357,14 +355,10 @@ export class ExpressionWalk {
     this.#captured.add(expression);
   }
 
-  /** Writes the check of `expression`'s value, which `value` holds, where the plan lays one on it. */
-  public check(expression: ExpressionPlan, value: string): void {
-    if (expression.cellCheck === undefined) return;
-    this.statements.push(...valueCheckCode(this.pathContext(), expression, () => value));
-  }
-
   #captureWritten(): void {
-    this.check(this.#frame.expression, this.written);
+    const check = this.#frame.expression.cellCheck;
+    if (check !== undefined)
+      this.statements.push(`${entryCode(this.pool, "typeCheck", check, this.P(), this.written)};`);
     // A plan may hold one expression object at more than one place: the mark is the occurrence written next only.
     if (!this.#captured.delete(this.#frame.expression) || !this.inSlot) return;
     this.statements.push(`${this.written} = ${copyCode(this.written)};`);

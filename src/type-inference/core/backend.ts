@@ -746,7 +746,6 @@ function sameOutsideClaims(
       partChecks: parts(x.partChecks, y.partChecks),
       addChecks: equal(x.addChecks, y.addChecks),
       chosenChecks: equal(x.chosenChecks, y.chosenChecks),
-      calls: equal(x.calls, y.calls),
       constantWrites: equal(x.constantWrites, y.constantWrites),
     };
     return Object.values(fields).every(Boolean);

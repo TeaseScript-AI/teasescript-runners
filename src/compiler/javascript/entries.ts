@@ -1,5 +1,4 @@
 import type { ResumePlace } from "../../plan/instruction-places.js";
-import type { ExpressionPlan, PlanSourceLocation, ReaderPlan } from "../../plan/model.js";
 // The generator's output is calls to the runtime library's entries, so their interface is imported, types only, and
 // `entryCode` checks a call against it, within the bound its comment states.
 import type { GeneratedLibrary } from "../../runtime/entries/library.js";
@@ -64,8 +63,6 @@ const ENTRIES = [
   "assignGlobal",
   "declare",
   "typeCheck",
-  "checkByCall",
-  "readByCall",
   "fallbackCheck",
   "partChecks",
   "notBoolean",
@@ -98,7 +95,6 @@ const ENTRIES = [
   "prepareReceiver",
   "prepareAgain",
   "prepareIndex",
-  "reachedValue",
   "referenceValue",
   "validateTarget",
   "storeProperty",
@@ -153,47 +149,6 @@ type Exact<C, T> = false extends (
 
 /** What adds a JSON-safe constant to the module's pool and gives the code that reads it, `K[n]`. */
 export type ConstantPool = (value: unknown) => string;
-
-/** What the code of a value's check is written with. */
-export interface CheckContext {
-  readonly pool: ConstantPool;
-  /** The region's frame slots by what they hold, `callKind` the kind of its call. */
-  readonly frameSlots: ReadonlyMap<string, string>;
-  /** How often the check of an expression is written so far, which generation compares with the plan at its end. */
-  readonly checksWritten: Map<ExpressionPlan, number>;
-  place(span: PlanSourceLocation): PlaceId;
-}
-
-/** The statement that checks `value`, the code of `expression`'s value: none where the plan lays no check on it. */
-export function valueCheckCode(
-  { pool, frameSlots, checksWritten, place }: CheckContext,
-  expression: ExpressionPlan,
-  value: () => string,
-): readonly string[] {
-  const { cellCheck: check, span } = expression;
-  if (check === undefined) return [];
-  checksWritten.set(expression, (checksWritten.get(expression) ?? 0) + 1);
-  return "byCall" in check
-    ? [`${entryCode(pool, "checkByCall", check, place(span), callKindSlot(frameSlots), value())};`]
-    : [`${entryCode(pool, "typeCheck", check, place(span), value())};`];
-}
-
-/** The argument that gives a JSON read or repair its type where the call chose it; a fixed type is in the constant. */
-export function readerArgument(
-  context: Pick<CheckContext, "pool" | "frameSlots">,
-  reader: ReaderPlan | undefined,
-  place: PlaceId,
-): [] | [string] {
-  if (reader === undefined || !("byCall" in reader)) return [];
-  return [entryCode(context.pool, "readByCall", reader, place, callKindSlot(context.frameSlots))];
-}
-
-/** The frame's slot that holds its call's kind, which validation gives each region that chooses by it. */
-function callKindSlot(frameSlots: ReadonlyMap<string, string>): string {
-  const slot = frameSlots.get("callKind");
-  if (slot === undefined) throw new Error("regionSlots lists no slot for the call's kind.");
-  return slot;
-}
 
 /**
  * `rt.<name>(K, P, values…)`, without its `;`: the constant from `pool`, a `null` one written as `null`, the place,

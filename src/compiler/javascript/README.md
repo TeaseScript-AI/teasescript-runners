@@ -331,12 +331,7 @@ A store into a property or an element goes through a reference prepared into its
 `regionSlots` index), `rt.prepareGlobal` for a global or a speaker's name, `rt.prepareFrom` for a path on from another
 prepared reference, whose first step names it as it stands (`"reference"`), and `rt.prepareValue` for any other
 expression; its steps follow in path order (`rt.prepareProperty`; `rt.prepareReceiver`, the index's code,
-`rt.prepareIndex`, both at the access's place, the index's own in `K.index.place`), `last` on the final call. A check
-the plan lays on what a step goes on from runs just before the step, on the value the path has reached
-(`rt.reachedValue`); one on what the whole path leads to runs where that value is used, as V30 §5 uses it: a method's
-receiver once its arguments ran, a store's object before the target's check and again before the store.
-The code runs every check the plan lays on a value it reads: generation counts them, and refuses an instruction with
-one left out by name (`instruction:<kind>:check`).
+`rt.prepareIndex`, both at the access's place, the index's own in `K.index.place`), `last` on the final call.
 `rt.validateTarget` checks the target; the value, its type check and part checks at the value's place, then
 `rt.storeProperty` or `rt.storeIndex` store it, copied. A join reads the current value through the handle
 (`rt.referenceValue`); a property or index read on from it passes the handle with `K.object` `"reference"`, which names

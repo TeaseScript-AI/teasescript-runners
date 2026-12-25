@@ -96,16 +96,13 @@ export type FileStoreStep =
   | { readonly work: FileStoreWork }
   | { readonly value: SerializableRuntimeValue; readonly needed: boolean };
 
-/** A `fileStore` instruction whose `fromJson` reads one type: its own, or the one its call chose. */
-type FileRead = Omit<FileStoreInstruction, "expected"> & { readonly expected?: TypePlan };
-
 /**
  * One run of a `fileStore` instruction on any session's state, with its operands and `answer`, the one its handoff holds
  * (`undefined` without one): with an answer, the result it gives; else its first step, the result at once or the files to
  * ask for. A `fromJson` with an expected type reads its JSON as that type (`TSW020`).
  */
 export function fileStoreStep(
-  instruction: FileRead,
+  instruction: FileStoreInstruction,
   operands: FileStoreOperands,
   answer: FileStoreAnswer | undefined,
   session: FileStoreSession,
@@ -154,7 +151,7 @@ export function fileStoreAnswer(
 }
 
 function startFileStore(
-  instruction: FileRead,
+  instruction: FileStoreInstruction,
   { value, files }: FileStoreOperands,
   session: FileStoreSession,
 ): FileStoreRequest {
@@ -217,7 +214,7 @@ function startFileStore(
 }
 
 function finishFileStore(
-  instruction: FileRead,
+  instruction: FileStoreInstruction,
   { value }: FileStoreOperands,
   answer: FileStoreAnswer,
   session: FileStoreSession,
@@ -411,7 +408,7 @@ function replaceFileDataUrls(
  */
 function replaceJsonFiles(
   read: SerializableRuntimeValue,
-  instruction: FileRead,
+  instruction: FileStoreInstruction,
   replace: (file: RuntimeFileToStore) => string | undefined,
 ): SerializableRuntimeValue {
   if (instruction.expected === undefined) return replaceFileDataUrls(read, replace);

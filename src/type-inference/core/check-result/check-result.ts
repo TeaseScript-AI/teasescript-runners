@@ -15,7 +15,7 @@ import {
   stringLength,
 } from "../../../text-operations.js";
 import { literalRange } from "../../../switch-cases.js";
-import { type ReaderPlan, type TypePlan } from "../../../plan/model.js";
+import { type TypePlan } from "../../../plan/model.js";
 import { createSourceSpan, type SourcePosition, createSourcePosition } from "../../../source.js";
 import {
   type KnownValue,
@@ -619,7 +619,7 @@ const NO_KNOWN = (): undefined => undefined;
 function knownValues(
   answers: Answers,
   index: SliceIndex,
-  expected: (call: CallExpression) => ReaderPlan | undefined,
+  expected: (call: CallExpression) => TypePlan | undefined,
 ): (expression: Expression) => KnownValue | undefined {
   const values = knownValuesOf(answers, index, expected);
   const reads = readKindsOf(answers);
@@ -743,7 +743,7 @@ export function elementReadProofs(
 function knownValuesOf(
   answers: Answers,
   index: SliceIndex,
-  expected: (call: CallExpression) => ReaderPlan | undefined,
+  expected: (call: CallExpression) => TypePlan | undefined,
 ): KnownValues {
   const reads = readKindsOf(answers);
   return new KnownValues(

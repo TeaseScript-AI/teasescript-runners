@@ -238,6 +238,27 @@ export function newAtHead(want, base, head) {
 }
 
 /**
+ * Whether all the plan `head` misses of an answer `want` admits that gives `runs`, the plan `base` misses too, each run
+ * the same in every field, those the answer does not judge included, but an event's words the judge leaves out, as a
+ * warning's (`judge-join.mjs`' header: a check the head lost then changed no run for the worse).
+ */
+export function sameMisses(want, base, head) {
+  if (base.runs === undefined || head.runs === undefined) return false;
+  return (want.anyOf ?? [want]).some((each) => {
+    if (each.runs === undefined) return false;
+    const missed = new Set(partsOf(each, base, []).map(({ text }) => text));
+    const same = (run) => JSON.stringify({ ...run, events: eventsOf(run) });
+    const played = new Set(base.runs.map(same));
+    const misses = partsOf(each, head, []);
+    const keys = new Set(misses.map(({ key }) => key));
+    return (
+      misses.every(({ text }) => missed.has(text)) &&
+      head.runs.every((run) => !keys.has(`run ${runName(run)}`) || played.has(same(run)))
+    );
+  });
+}
+
+/**
  * Whether `answer`, a plan, runs as an answer `want` admits that is a plan says: one without `runs`, or one whose `runs`
  * its runs give, its other fields aside (`--compare-route --judge`, `judge-join.mjs`' header).
  */

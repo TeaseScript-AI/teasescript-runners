@@ -70,7 +70,7 @@ export interface DefaultConstant {
   readonly typeCheck?: TypeCheckPlan;
   readonly fallbackCheck?: TypeCheckPlan;
   readonly repair?: TypePlan;
-  /** Present exactly where the default repairs: by `repair`, or by the entry's `reader`. */
+  /** Present exactly where `repair` is. */
   readonly call?: PlaceId;
 }
 
@@ -98,28 +98,25 @@ export interface CallEntries {
    * session's generator as the function takes; `TSR067` at `P`'s span where a start value reaches a draw), the numeric
    * and list functions (`numericFunction`, `listFunctionValue`), `script` (`scriptReference`), the clock functions
    * (`temporalNow`, on the session's time and its capture) and `escapeMarkup` (`escapedMarkup`, through
-   * `builtinReturn`). With `K.defaulted` it gives a `DefaultPair`. `reader` is `fromJson`'s expected type where the call
-   * chose it (`readByCall`), in place of `K.expected`. Another name, `K.defaulted` on a function that is no conversion,
-   * arguments that do not match `K.names`, or a result owed a default without `K.defaulted` are defects of the caller.
+   * `builtinReturn`). With `K.defaulted` it gives a `DefaultPair`. Another name, `K.defaulted` on a function that is no
+   * conversion, arguments that do not match `K.names`, or a result owed a default without `K.defaulted` are defects of
+   * the caller.
    */
   builtin(
     constant: CallConstant,
     place: PlaceId,
     args: readonly NativeValue[],
-    reader?: TypePlan,
   ): NativeValue | DefaultPair;
   /**
    * The default `fallback` a call needed, evaluated only then, as a canonical copy checked by `acceptedDefault`,
-   * failing at `P`'s span. It gives a new native value: with a type to repair by, `K.repair` or the `reader` the call
-   * chose, and a `record`, the value `jsonRepaired` builds from `record` (left as it is) and the checked fallback, each
-   * `TSW020` at `K.call`'s span; else that fallback.
+   * failing at `P`'s span. It gives a new native value: with `K.repair` and a `record`, the value `jsonRepaired` builds
+   * from `record` (left as it is) and the checked fallback, each `TSW020` at `K.call`'s span; else that fallback.
    */
   acceptDefault(
     constant: DefaultConstant,
     place: PlaceId,
     record: NativeValue,
     fallback: NativeValue,
-    reader?: TypePlan,
   ): NativeValue;
   /**
    * long-comment -- The order of a host call's argument read, lookup, call and return checks is this entry's alone.
@@ -152,16 +149,10 @@ export interface CallEntries {
 /** The call entries for the session `state` is. */
 export function callEntries<S extends EntryState<S>>(state: SessionState<S>): CallEntries {
   return {
-    builtin: (constant, place, args, reader) =>
+    builtin: (constant, place, args) =>
       atPlace(state, place, () => {
         const { positional, named } = callArguments(constant, args);
-        const result = builtinValue(
-          state,
-          reader === undefined ? constant : { ...constant, expected: reader },
-          positional,
-          named,
-          place,
-        );
+        const result = builtinValue(state, constant, positional, named, place);
         if (constant.defaulted !== true) {
           if (result instanceof Owed)
             throw new Error(`'${constant.name}' needs a default it has not.`);
@@ -171,7 +162,7 @@ export function callEntries<S extends EntryState<S>>(state: SessionState<S>): Ca
           ? [fromCanonical(result.record), true]
           : [fromCanonical(result), false];
       }),
-    acceptDefault: (constant, place, record, fallback, reader) =>
+    acceptDefault: (constant, place, record, fallback) =>
       atPlace(state, place, () => {
         const span = state.span(place);
         const { operation, typeCheck, fallbackCheck } = constant;
@@ -182,7 +173,7 @@ export function callEntries<S extends EntryState<S>>(state: SessionState<S>): Ca
           span,
           fallbackCheck,
         );
-        const { repair = reader, call } = constant;
+        const { repair, call } = constant;
         if (repair === undefined || record === null) return fromCanonical(value);
         if (call === undefined) throw new Error("A default that repairs names its call's place.");
         const at = state.span(call);

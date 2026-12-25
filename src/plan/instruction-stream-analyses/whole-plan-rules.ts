@@ -1,12 +1,5 @@
 import { PlanControlFlow } from "../control-flow.js";
-import { nestedInstructionExpressions } from "../instruction-expressions.js";
-import type {
-  CallCheckPlan,
-  Instruction,
-  InstructionPlan,
-  ReaderPlan,
-  TypeCheckPlan,
-} from "../model.js";
+import type { InstructionPlan } from "../model.js";
 import { type DeclarationSite, planNameProblems } from "../names.js";
 import { occupiedCallDestinations } from "../occupied-destinations.js";
 import { type Construct, regionStructure } from "../structure.js";
@@ -29,29 +22,14 @@ export function validateWholePlanRules(
   errors: PlanValidationError[],
 ): void {
   const regions = [
-    ...plan.files.map((file) => ({
-      start: file.startInstruction,
-      end: file.rootEndInstruction,
-      callKinds: 0,
-    })),
+    ...plan.files.map((file) => ({ start: file.startInstruction, end: file.rootEndInstruction })),
     ...plan.functions.map((definition) => ({
       start: definition.entryInstruction,
       end: definition.endInstruction,
-      callKinds: definition.callKinds ?? 0,
     })),
   ];
   const structures: (readonly Construct[])[] = [];
   for (const region of regions) {
-    for (let at = region.start; at < region.end; at += 1) {
-      if (!callKindsFit(plan.instructions[at]!, region.callKinds))
-        errors.push(
-          planError(
-            "TSC002",
-            "A check chosen by the call names a kind its function does not have.",
-            `$.instructions[${at}]`,
-          ),
-        );
-    }
     const read = regionStructure(plan.instructions, region);
     if ("message" in read)
       errors.push(
@@ -99,23 +77,6 @@ export function validateWholePlanRules(
         `$.instructions[${instruction}].destinationTemporary`,
       ),
     );
-}
-
-/** Whether each kind that a check or a JSON read of `instruction` names is below `kinds`. */
-function callKindsFit(instruction: Instruction, kinds: number): boolean {
-  const outside = (choice: ReaderPlan | CallCheckPlan | TypeCheckPlan | undefined) =>
-    choice !== undefined &&
-    "byCall" in choice &&
-    choice.byCall.some((group) => group.kinds.some((kind) => kind >= kinds));
-  if (instruction.kind === "fileStore" && outside(instruction.expected)) return false;
-  if (instruction.kind === "storeTemporary" && outside(instruction.repair)) return false;
-  for (const expression of nestedInstructionExpressions(instruction))
-    if (
-      outside(expression.cellCheck) ||
-      (expression.kind === "call" && outside(expression.expected))
-    )
-      return false;
-  return true;
 }
 
 /**

@@ -452,8 +452,12 @@ export function factsBeside(facts, part, file) {
   }
 }
 
-/** A tree's outcome as a class (`facts.mjs`): a plan, a compile error, a decline by sentence, a throw, or a failure. */
+/** Why a tree could not be made, so that nothing ran on it, where the failure `failed` of `facts.mjs` is that. */
+const unmadeOf = (failed) => /^sx-tree \S+: (.*)$/su.exec(failed ?? "")?.[1];
+/** A tree's outcome as a class: a plan, a compile error, a decline by sentence, a throw, a failure, or no tree made. */
 const classOf = (outcome) => {
+  const unmade = unmadeOf(outcome.failed);
+  if (unmade !== undefined) return `tree not made (${unmade})`;
   if (outcome.failed !== undefined) return `failed (${outcome.failed.split(":")[0]})`;
   if (outcome.threw !== undefined) return `threw ${outcome.threw.split(":")[0]}`;
   if (outcome.declined !== undefined)
@@ -471,7 +475,8 @@ export const classesOf = (fact) =>
 
 /**
  * Each part's differing sources (`[part, place]` pairs, a place once) by their classes (`classesOf`), counted, most
- * first; those without a fact; each stored base's check by its result; and the fact lines unread.
+ * first; those without a fact; each stored base's check by its result, `not made` where its tree could not be; and the
+ * fact lines unread.
  */
 function factsOf(facts, differing) {
   const parts = {};
@@ -488,8 +493,10 @@ function factsOf(facts, differing) {
     of.sources += 1;
     if (classes === null) of.without += 1;
     else of.classes[classes] = (of.classes[classes] ?? 0) + 1;
-    if (typeof fact?.store?.result === "string")
-      of.store[fact.store.result] = (of.store[fact.store.result] ?? 0) + 1;
+    if (typeof fact?.store?.result === "string") {
+      const result = unmadeOf(fact.store.error) === undefined ? fact.store.result : "not made";
+      of.store[result] = (of.store[result] ?? 0) + 1;
+    }
   }
   for (const of of Object.values(parts))
     of.classes = Object.fromEntries(
@@ -675,7 +682,7 @@ export function collect({ positional: [prefix], options }) {
   for (const [part, of] of Object.entries(r.newly))
     process.stdout.write(
       `newly ${part}: ${of.sources} sources the base's route refuses and the head's answers; ` +
-        `${of.unclassed} differing sources unclassed (no fact, skipped, or a route failed)\n`,
+        `${of.unclassed} differing sources unclassed (no fact, skipped, a tree not made, or a route failed)\n`,
     );
   for (const reason of reasons) process.stdout.write(`${reason}\n`);
   process.stdout.write(

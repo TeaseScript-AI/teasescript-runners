@@ -78,7 +78,6 @@ import {
 import {
   normalizeUnaryExpression,
   compileExpression,
-  expressionCheck,
   withPartChecks,
   withConstantWrite,
   withTypeCheck,
@@ -155,8 +154,6 @@ interface RegisteredHandler {
   readonly selfHandle: string | null;
   /** Whether it is in a global function, directly or through other blocks. */
   readonly global: boolean;
-  /** The kinds of call of the function it is in, directly or through other blocks. */
-  readonly callKinds: number | undefined;
 }
 
 /** The public members serve `compile-program.ts` and the modules beside this file, and are internal to the compiler. */
@@ -175,8 +172,6 @@ export class InstructionCompiler {
 
   /** Whether the code being compiled is in a global function or one of its timer and media blocks. */
   #global = false;
-  /** How many kinds of call that code's function has (`CallChecks.counts`), its blocks' own too. */
-  #callKinds: number | undefined;
 
   readonly #instructionEmissionByExpression = new WeakMap<Expression, boolean>();
 
@@ -312,10 +307,8 @@ export class InstructionCompiler {
   public compileFunctions(): void {
     for (const declaration of this.declarations) {
       this.#global = declaration.global;
-      this.#callKinds = this.coreChecks.calls?.counts.get(declaration);
       this.#compileFunction(declaration);
       this.#global = false;
-      this.#callKinds = undefined;
     }
     // Handlers found while compiling a handler are appended and compiled in ID order.
     for (let index = 0; index < this.#handlers.length; index += 1) {
@@ -560,24 +553,21 @@ export class InstructionCompiler {
         const appended = this.#appendedJoin(statement);
         const operator = appended === null ? statement.operator : "+=";
         const operand = appended?.right ?? statement.value;
-        const check =
-          statement.operator === "="
-            ? undefined
-            : expressionCheck(this.coreChecks, unwrap(statement.target));
-        const read: LoweredExpression = {
-          plan: check === undefined ? target.plan : { ...target.plan, cellCheck: check },
-          temporaryIds: [],
-        };
         // A compound assignment reads the current value before any instruction-emitting operand runs. `+=` reads it
         // through a reference, which holds a list until something may change it, so that a list nothing changed is
-        // joined in place instead of copied (`currentValueTemporaries` of the runtime), but where the value is
-        // checked, which is at this read.
+        // joined in place instead of copied (`currentValueTemporaries` of the runtime).
         const current =
           operator === "=" || !this.emitsInstructions(operand)
             ? null
-            : operator === "+=" && check === undefined
-              ? this.prepareReferenceExpression(read, statement.target.span)
-              : this.materializeExpression(read, statement.target.span);
+            : operator === "+="
+              ? this.prepareReferenceExpression(
+                  { plan: target.plan, temporaryIds: [] },
+                  statement.target.span,
+                )
+              : this.materializeExpression(
+                  { plan: target.plan, temporaryIds: [] },
+                  statement.target.span,
+                );
         const value = this.lowerExpression(operand);
         const assigned: ExpressionPlan =
           operator === "="
@@ -585,7 +575,7 @@ export class InstructionCompiler {
             : {
                 kind: "binary",
                 operator: operator === "+=" ? "+" : "-",
-                left: current?.plan ?? read.plan,
+                left: current?.plan ?? target.plan,
                 right: value.plan,
                 span: planSpan(appended?.span ?? statement.span),
               };
@@ -731,19 +721,12 @@ export class InstructionCompiler {
     selfHandle: string | null,
   ): number {
     const id = this.#functionIdBase + this.declarations.length + this.#handlers.length + 1;
-    this.#handlers.push({
-      block,
-      owner,
-      selfHandle,
-      global: this.#global,
-      callKinds: this.#callKinds,
-    });
+    this.#handlers.push({ block, owner, selfHandle, global: this.#global });
     return id;
   }
 
   #compileHandler(registered: RegisteredHandler, id: number): void {
     this.#global = registered.global;
-    this.#callKinds = registered.callKinds;
     const handler = registered.block;
     const entryInstruction = this.instructions.length;
     this.instructions.push({
@@ -761,11 +744,9 @@ export class InstructionCompiler {
     const implicitReturnInstruction = this.instructions.length;
     this.instructions.push({ kind: "returnVoid", span: planSpan(handler.span) });
     this.#global = false;
-    this.#callKinds = undefined;
     this.functions.push({
       id,
       handler: registered.owner,
-      ...(registered.callKinds === undefined ? {} : { callKinds: registered.callKinds }),
       global: registered.global,
       selfHandle: registered.selfHandle,
       name:
@@ -841,7 +822,6 @@ export class InstructionCompiler {
     this.functions.push({
       id: registered.id,
       handler: null,
-      ...(this.#callKinds === undefined ? {} : { callKinds: this.#callKinds }),
       global: declaration.global,
       selfHandle: null,
       name: declaration.name.name,
@@ -868,7 +848,7 @@ export class InstructionCompiler {
 
   public *lowerExpressionTask(expression: Expression): CompileTask<LoweredExpression> {
     const lowered = yield* compileChild(this.lowerUncheckedExpressionTask(expression));
-    const cellCheck = expressionCheck(this.coreChecks, unwrap(expression));
+    const cellCheck = this.coreChecks.cellChecks?.get(unwrap(expression));
     return cellCheck === undefined ? lowered : { ...lowered, plan: { ...lowered.plan, cellCheck } };
   }
 
@@ -1266,9 +1246,6 @@ export class InstructionCompiler {
     return value.kind === "binaryExpression" &&
       value.operator === "+" &&
       this.emitsInstructions(value.right) &&
-      // (the compound form has no place for a check on the sum, or on the read it replaces)
-      expressionCheck(this.coreChecks, value) === undefined &&
-      expressionCheck(this.coreChecks, unwrap(value.left)) === undefined &&
       samePlace(unwrap(value.left), statement.target)
       ? value
       : null;
@@ -1294,30 +1271,20 @@ export class InstructionCompiler {
     };
   }
 
-  /**
-   * A reference to the place `lowered` leads to, which its uses read. The check of the value there goes with it, as V30
-   * §5 uses a path where it leads once what follows it has run.
-   */
   public prepareReferenceExpression(
     lowered: LoweredExpression,
     span: SourceSpan,
   ): LoweredExpression {
     if (lowered.plan.kind === "preparedReference") return lowered;
     const temporaryId = this.allocateTemporary();
-    const { cellCheck, ...expression } = lowered.plan;
     this.instructions.push({
       kind: "prepareReference",
-      expression,
+      expression: lowered.plan,
       destinationTemporary: temporaryId,
       span: planSpan(span),
     });
     return {
-      plan: {
-        kind: "preparedReference",
-        temporaryId,
-        ...(cellCheck === undefined ? {} : { cellCheck }),
-        span: planSpan(span),
-      },
+      plan: { kind: "preparedReference", temporaryId, span: planSpan(span) },
       temporaryIds: [...lowered.temporaryIds, temporaryId],
     };
   }
