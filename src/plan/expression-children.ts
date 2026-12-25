@@ -1,5 +1,11 @@
 import { lazyDefaultOperation, type LazyDefaultOperation } from "../lazy-defaults.js";
-import type { ExpressionPlan } from "./model.js";
+import type {
+  ExpressionPlan,
+  IdentifierExpressionPlan,
+  IndexExpressionPlan,
+  PreparedReferenceExpressionPlan,
+  PropertyExpressionPlan,
+} from "./model.js";
 
 export function expressionPlanChildren(expression: ExpressionPlan): readonly ExpressionPlan[] {
   switch (expression.kind) {
@@ -47,6 +53,86 @@ export function expressionPlanChildren(expression: ExpressionPlan): readonly Exp
   }
 }
 
+/** A step of a path: it selects a part of its `object`'s own value, so that a change made below it changes that value. */
+export type PathStepPlan = PropertyExpressionPlan | IndexExpressionPlan;
+
+/** `expression` where it is a step of a path, or `null` where a path starts at it. */
+export function pathStep(expression: ExpressionPlan): PathStepPlan | null {
+  switch (expression.kind) {
+    case "property":
+    case "index":
+      return expression;
+    case "literal":
+    case "regex":
+    case "duration":
+    case "calendarDuration":
+    case "identifier":
+    case "debugMode":
+    case "playerProfileField":
+    case "temporary":
+    case "preparedReference":
+    case "list":
+    case "set":
+    case "object":
+    case "dict":
+    case "group":
+    case "template":
+    case "call":
+    case "unary":
+    case "unit":
+    case "angleUnit":
+    case "typeTest":
+    case "binary":
+    case "range":
+    case "storageLoad":
+    case "tagQuery":
+      return null;
+  }
+  expression satisfies never;
+  return null;
+}
+
+/**
+ * `root`, the start of a path, where it names a value held elsewhere, which a change through the path must reach: a
+ * variable or a prepared reference. `null` for a root that gives a value of its own, which is evaluated.
+ */
+export function heldRoot(
+  root: ExpressionPlan,
+): IdentifierExpressionPlan | PreparedReferenceExpressionPlan | null {
+  switch (root.kind) {
+    case "identifier":
+    case "preparedReference":
+      return root;
+    case "literal":
+    case "regex":
+    case "duration":
+    case "calendarDuration":
+    case "debugMode":
+    case "playerProfileField":
+    case "temporary":
+    case "list":
+    case "set":
+    case "object":
+    case "dict":
+    case "group":
+    case "template":
+    case "property":
+    case "index":
+    case "call":
+    case "unary":
+    case "unit":
+    case "angleUnit":
+    case "typeTest":
+    case "binary":
+    case "range":
+    case "storageLoad":
+    case "tagQuery":
+      return null;
+  }
+  root satisfies never;
+  return null;
+}
+
 /**
  * The children that the runtime evaluates only on some ways: the right side of `and`, `or`, and `otherwise`, which
  * runs only when the left side does not decide the result (V30 §18), the default of a `load`, which runs only when
@@ -55,18 +141,45 @@ export function expressionPlanChildren(expression: ExpressionPlan): readonly Exp
 export function conditionalExpressionPlanChildren(
   expression: ExpressionPlan,
 ): readonly ExpressionPlan[] {
-  if (expression.kind === "binary")
-    return expression.operator === "and" ||
-      expression.operator === "or" ||
-      expression.operator === "otherwise"
-      ? [expression.right]
-      : [];
-  if (expression.kind === "storageLoad")
-    return expression.default === null ? [] : [expression.default];
-  if (expression.kind === "call") {
-    const index = lazyDefaultArgumentIndex(expression);
-    return index === -1 ? [] : [expression.arguments[index]!.value];
+  switch (expression.kind) {
+    case "binary":
+      return expression.operator === "and" ||
+        expression.operator === "or" ||
+        expression.operator === "otherwise"
+        ? [expression.right]
+        : [];
+    case "storageLoad":
+      return expression.default === null ? [] : [expression.default];
+    case "call": {
+      const index = lazyDefaultArgumentIndex(expression);
+      return index === -1 ? [] : [expression.arguments[index]!.value];
+    }
+    case "literal":
+    case "regex":
+    case "duration":
+    case "calendarDuration":
+    case "identifier":
+    case "debugMode":
+    case "playerProfileField":
+    case "temporary":
+    case "preparedReference":
+    case "list":
+    case "set":
+    case "object":
+    case "dict":
+    case "group":
+    case "template":
+    case "property":
+    case "index":
+    case "unary":
+    case "unit":
+    case "angleUnit":
+    case "typeTest":
+    case "range":
+    case "tagQuery":
+      return [];
   }
+  expression satisfies never;
   return [];
 }
 

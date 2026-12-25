@@ -793,9 +793,9 @@ function probeCode(
   const pair = fileExpression(generation, instruction.value, index, depth, 0, false, true);
   const { value } = instruction;
   const found =
-    value.kind === "call" && value.callee.kind === "property"
-      ? copyCode(`${pair.value}[0]`)
-      : `${pair.value}[0]`;
+    value.kind === "storageLoad" || (value.kind === "call" && value.callee.kind === "identifier")
+      ? `${pair.value}[0]`
+      : copyCode(`${pair.value}[0]`);
   return [
     "{",
     ...[

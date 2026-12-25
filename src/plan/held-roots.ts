@@ -1,6 +1,7 @@
 import { PlanControlFlow } from "./control-flow.js";
 import { sameSet, setUnion, solveBackward } from "./dataflow.js";
 import { mayChangeHeld, mayChangeValue } from "./effect-facts.js";
+import { heldRoot, pathStep } from "./expression-children.js";
 import { instructionExpressions } from "./instruction-expressions.js";
 import type { InstructionPlan } from "./model.js";
 import { planNames, type PlanNames } from "./names.js";
@@ -25,15 +26,16 @@ export function heldRootWrites(
   plan.instructions.forEach((instruction, index) => {
     if (instruction.kind !== "prepareReference") return;
     let root = instruction.expression;
-    while (root.kind === "property" || root.kind === "index") root = root.object;
-    if (root.kind === "preparedReference") {
+    for (let step = pathStep(root); step !== null; step = pathStep(root)) root = step.object;
+    const start = heldRoot(root);
+    if (start === null) return;
+    if (start.kind === "preparedReference") {
       // An extended reference: the earlier one is prepared before it in plan order. A calculated root has no variable.
-      const earlier = rootOf.get(root.temporaryId);
+      const earlier = rootOf.get(start.temporaryId);
       if (earlier !== undefined) rootOf.set(instruction.destinationTemporary, earlier);
       return;
     }
-    if (root.kind !== "identifier") return;
-    const read = names.readsAt(index).get(root.name);
+    const read = names.readsAt(index).get(start.name);
     if (read?.kind === "variable") rootOf.set(instruction.destinationTemporary, read.variable.id);
   });
   if (rootOf.size === 0) return [];

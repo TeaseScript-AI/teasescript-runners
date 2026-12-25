@@ -1,6 +1,12 @@
 import { loweredOperand } from "../../operand-labels.js";
 import { mayChangeValue } from "../../plan/effect-facts.js";
-import type { ExpressionPlan, InstructionPlan, PlanSourceLocation } from "../../plan/model.js";
+import { heldRoot, pathStep, type PathStepPlan } from "../../plan/expression-children.js";
+import type {
+  ExpressionPlan,
+  IndexExpressionPlan,
+  InstructionPlan,
+  PlanSourceLocation,
+} from "../../plan/model.js";
 import type { NameTarget } from "../../plan/names.js";
 import { referenceRead, slotRootCode, tracedReference } from "./trace-hooks.js";
 import type { TraceSite } from "./trace-declarations.js";
@@ -52,10 +58,9 @@ interface PathRoot {
  * prepared path, whatever its root. Each node's answer is kept, so the index steps of one path ask in linear time.
  */
 export function keyChangeAfterStep(path: ExpressionPlan): boolean {
-  const open: ExpressionPlan[] = [];
-  let node = path;
+  const open: PathStepPlan[] = [];
   let found = false;
-  for (; node.kind === "property" || node.kind === "index"; node = node.object) {
+  for (let node = pathStep(path); node !== null; node = pathStep(node.object)) {
     const known = KEY_CHANGE_AFTER_STEP.get(node);
     if (known !== undefined) {
       found = known;
@@ -65,7 +70,9 @@ export function keyChangeAfterStep(path: ExpressionPlan): boolean {
   }
   for (const step of open.reverse()) {
     found ||=
-      step.kind === "index" && mayChangeValue(step.index) && step.object.kind !== "identifier";
+      step.kind !== "property" &&
+      mayChangeValue((step satisfies IndexExpressionPlan).index) &&
+      step.object.kind !== "identifier";
     KEY_CHANGE_AFTER_STEP.set(step, found);
   }
   return found;
@@ -89,11 +96,11 @@ export function referencePath(
   refused: (detail: string) => Error,
   site: (variant: string) => TraceSite,
 ): ReferencePath {
-  const nodes: (ExpressionPlan & { readonly kind: "property" | "index" })[] = [];
+  const nodes: PathStepPlan[] = [];
   let root = expression;
-  while (root.kind === "property" || root.kind === "index") {
-    nodes.push(root);
-    root = root.object;
+  for (let step = pathStep(root); step !== null; step = pathStep(root)) {
+    nodes.push(step);
+    root = step.object;
   }
   nodes.reverse();
   const earlier = root.kind === "preparedReference" ? context.earlier(root.temporaryId) : null;
@@ -104,7 +111,8 @@ export function referencePath(
   const first = nodes[0];
   // An earlier reference whose first key is more than a value already evaluated is walked again once that key is
   // complete, as V30 §5 resolves the step then (#3620).
-  const deferred = earlier !== null && first?.kind === "index" && !settled(first.index);
+  const deferred =
+    earlier !== null && first !== undefined && first.kind !== "property" && !settled(first.index);
   const parts: PathPart[] = [];
   const operand = (expression: ExpressionPlan): void => {
     parts.push({ kind: "operand", expression });
@@ -130,6 +138,7 @@ export function referencePath(
       code((handle) => [`${entryCode(pool, "prepareProperty", constant, stepPlace, handle)};`]);
       continue;
     }
+    node satisfies IndexExpressionPlan;
     const constant = { object, index: indexFacts(context, node.index), last };
     const indexPlace = context.place(node.span);
     const step = (handle: string, key: string): string =>
@@ -185,16 +194,17 @@ function pathRoot(
   }
   // `speaker`, which no declaration takes, is the contextual speaker: a value read where it is evaluated, as the walk
   // reads the name (`contextualSpeaker`), from which the path goes on.
-  if (root.kind !== "identifier" || root.name === "speaker")
+  const start = heldRoot(root);
+  if (start === null || start.kind === "preparedReference" || start.name === "speaker")
     return {
       value: root,
       statements: (handle, value) => [
         `${handle} = ${entryCode(pool, "prepareValue", prepare, place, value)};`,
       ],
     };
-  const read = context.reads.get(root.name);
-  if (read === undefined) throw new Error(`planNames lists no read of '${root.name}'.`);
-  const constant = { ...prepare, name: root.name };
+  const read = context.reads.get(start.name);
+  if (read === undefined) throw new Error(`planNames lists no read of '${start.name}'.`);
+  const constant = { ...prepare, name: start.name };
   if (read.kind === "global")
     return {
       value: null,
@@ -219,7 +229,7 @@ function pathRoot(
     statements: (handle) => [
       `${handle} = ${entryCode(pool, "prepareSlot", { ...constant, slot }, place, held)};`,
       ...(context.traced === true
-        ? [slotRootCode(site("slot root"), pool, place, root.name, owner, handle)]
+        ? [slotRootCode(site("slot root"), pool, place, start.name, owner, handle)]
         : []),
     ],
   };

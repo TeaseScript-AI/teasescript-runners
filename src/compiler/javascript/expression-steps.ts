@@ -8,8 +8,10 @@ import { CORE_RUNTIME_BUILTINS } from "../../language-facts.js";
 import { mayChangeValue } from "../../plan/effect-facts.js";
 import { instructionOfPlace } from "../../plan/instruction-places.js";
 import {
+  heldRoot,
   lazyDefaultArgumentIndex,
   lazyDefaultCallOperation,
+  pathStep,
 } from "../../plan/expression-children.js";
 import type {
   BinaryExpressionPlan,
@@ -451,7 +453,7 @@ function index(
 function readAsPath(expression: Extract<ExpressionPlan, { readonly kind: "index" }>): boolean {
   const object = expression.object;
   if (object.kind === "preparedReference") return !settled(expression.index);
-  return (object.kind === "property" || object.kind === "index") && keyChangeAfterStep(expression);
+  return pathStep(object) !== null && keyChangeAfterStep(expression);
 }
 
 function unit(
@@ -683,16 +685,12 @@ function calculatedRoot(receiver: ExpressionPlan): ExpressionPlan | null {
   const passed: ExpressionPlan[] = [];
   let root = receiver;
   let found = calculatedRoots.get(root);
-  while (found === undefined && (root.kind === "property" || root.kind === "index")) {
-    passed.push(root);
-    root = root.object;
+  for (let step = pathStep(root); found === undefined && step !== null; step = pathStep(root)) {
+    passed.push(step);
+    root = step.object;
     found = calculatedRoots.get(root);
   }
-  if (found === undefined)
-    found =
-      root.kind === "identifier" || root.kind === "preparedReference" || owned(root, false)
-        ? null
-        : root;
+  if (found === undefined) found = heldRoot(root) !== null || owned(root, false) ? null : root;
   for (const node of passed) calculatedRoots.set(node, found);
   return found;
 }
@@ -783,14 +781,12 @@ function callStep(
       // whose key after a step may (`keyChangeAfterStep`; the steps before that key walked again), as a store's target.
       // Value: read after the arguments where one may change a value, or, for a receiver the plan prepared, after the
       // arguments that are more than values already evaluated; else before them.
-      const path = receiver.kind === "property" || receiver.kind === "index";
+      const path = pathStep(receiver) !== null;
       const changes = values.some((value) => mayChangeValue(value));
       frame.late =
         (path && changes) || (receiver.kind === "preparedReference" && !values.every(settled));
       const selected =
-        (CHANGING_METHODS.has(name) &&
-          receiver.kind !== "identifier" &&
-          receiver.kind !== "preparedReference") ||
+        (CHANGING_METHODS.has(name) && heldRoot(receiver) === null) ||
         (path && (changes || keyChangeAfterStep(receiver)));
       if (!selected && !frame.late) {
         if (root !== null) walk.capture(root);
