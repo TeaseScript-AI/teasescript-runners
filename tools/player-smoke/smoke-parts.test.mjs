@@ -174,7 +174,10 @@ test("a wait that ran out is not ended, whichever way, and a job that ended with
     for (const status of [3, 4]) {
       const { status: exit, stdout } = run(status);
       assert.equal(exit, 3);
-      assert.match(stdout, /NOT ENDED .* --owner o --campaign c --wait 0123456789ab\n$/u);
+      assert.match(
+        stdout,
+        /NOT ENDED .* sx-job priority now --for landing 0123456789ab; .* --wait 0123456789ab\n$/u,
+      );
     }
     const folder = join(home, "jobs/results/o/c", id);
     mkdirSync(folder, { recursive: true });

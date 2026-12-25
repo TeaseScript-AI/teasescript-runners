@@ -179,6 +179,24 @@ export function queue(args) {
 export const idsIn = (text) =>
   text.split("\n").filter((line) => /^[0-9a-f]{14}$/u.test(line.trim()));
 
+/**
+ * Raises the queued jobs `ids`, `owner`'s reading of the replay `prefix`, to the level landing where `owner` queued that
+ * replay at it, as a landing then waits for them (Q-819). Where the queue refuses, as while another owner's landing holds
+ * the level, they stay as they are, and its words are printed.
+ */
+export function raiseReading(prefix, owner, ids) {
+  const sxJob = (...args) => spawnSync("sx-job", args, { encoding: "utf8" });
+  const of = ["--owner", owner, "--campaign", `${prefix}-plan`];
+  try {
+    const plans = JSON.parse(sxJob("status", ...of, "--json", "--fields", "level").stdout);
+    if (!plans.some(({ level }) => level === "landing")) return;
+  } catch {
+    return;
+  }
+  const raised = sxJob("priority", "landing", ...ids);
+  if (raised.status !== 0) process.stderr.write(`not raised to landing: ${raised.stderr}`);
+}
+
 /** The seconds of a comparison job's limit its facts step (`facts.mjs`) leaves to the rest of the job (#2729). */
 export const FACTS_MARGIN = 900;
 

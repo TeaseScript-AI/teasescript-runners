@@ -5,12 +5,14 @@
 //
 // `landing-submit`: `integration.mjs assemble LIST --local` builds the batch on main's tip, LIST's changes approved or not
 // yet, as a builder's replay comes before the approval, and at the level campaign then, not landing; refused (2) unless `sx-fill
-// baseline-status <main> --capped` says complete (a store of either kind, #5829), or when the record already holds the
-// prefix or the remote already has its branch (`--campaign` names another). `submit --baseline` reads its checkout's
+// baseline-status <main> --capped` says complete (a store of either kind, #5829), or when the remote already has the
+// prefix's branch: that replay is not voided. `submit --baseline` reads its checkout's
 // `tests/families/`, which must be the batch's: where this checkout's is not (`familiesDiffer`), it makes a checkout of
 // the batch beside this one, `replay-<prefix>`, installs it and submits from there, `--dry` too (#7079, #7451); one
 // that is there with other files than the batch's is refused (2) and left as it is. The
-// prefix is LIST's branch without `integration/` and main's first 10 digits. It pushes the batch as `replay/<prefix>`,
+// prefix is LIST's branch without `integration/` and main's first 10 digits, then `.2`, `.3` … where a voided replay on
+// the same main had it (`usedBy`), so that every part of this one has a name of its own (a glob `<prefix>-*` holds none of
+// `<prefix>.2-*`); a `--campaign` that was used is refused. It pushes the batch as `replay/<prefix>`,
 // a branch it creates, then queues `submit <main> <batch> --baseline --store --capped --github` (capped: up to 256, none
 // of copies' heap shards nor of the runs `tests/families/daily-runs.json` names; the daily full run on main runs the
 // rest, `docs/testing/`; `--github`: the areas on GitHub's runners where `sx-fill` takes them, which it prints) under
@@ -18,8 +20,8 @@
 // `<prefix>-evidence`, every job of both at the queue's level landing (#7818), as `--dry` shows (`printDry`). A step
 // that fails while `sx-job status` lists no job of `<prefix>-*`
 // records nothing: the branch it created is deleted again (logged as `landing-cleanup` logs), so the prefix can be
-// submitted again; one that fails with a job queued, or the queue unread, stays recorded. LIST gets "adopt"
-// `<prefix>-*` and its last change "replayed" `<batch>`; every other field stays. It waits for nothing: it prints the
+// submitted again; one that fails with a job queued, or the queue unread, stays recorded. The last line names what was
+// not queued and how to begin again. LIST gets "adopt" `<prefix>-*` and its last change "replayed" `<batch>`; every other field stays. It waits for nothing: it prints the
 // `sx-job wait` to run in the background, bound by `--max 55m`, the queue's most for one wait, which a landing replay
 // can take whole (#7079); on NOT ENDED (exit 3) the same wait runs again in a new background command, since one
 // command's waits share those 55 minutes. Run it as a background command itself: with the packages it can take over ten
@@ -87,6 +89,7 @@ import path from "node:path";
 import { DRY_COUNTS, ROOT, Usage, casesFile, usage } from "./common.mjs";
 import { cappedText, dailyLines } from "./collect.mjs";
 import { PACKAGES_LACK } from "./evidence-report.mjs";
+import { manifestPath } from "./evidence-inputs.mjs";
 import { jobsOf, resultsOf } from "./results.mjs";
 import { familiesDiffer } from "./submit.mjs";
 import {
@@ -208,8 +211,8 @@ function forgeOf(env) {
   }
 }
 
-/** Whether `sx-job status` lists no job of `<prefix>-*`: false where its list cannot be read. */
-function queuedNone(ctx, prefix) {
+/** How many jobs of `<prefix>-*` `sx-job status` lists, ended ones too: undefined where its list cannot be read. */
+function jobsNamed(ctx, prefix) {
   const status = ctx.run(ctx.env.SX_JOB || "sx-job", [
     "status",
     "--campaign",
@@ -220,10 +223,21 @@ function queuedNone(ctx, prefix) {
   ]);
   try {
     const jobs = JSON.parse(status.stdout);
-    return Array.isArray(jobs) && jobs.length === 0;
+    return Array.isArray(jobs) ? jobs.length : undefined;
   } catch {
-    return false;
+    return undefined;
   }
+}
+
+/** Whether `sx-job status` lists no job of `<prefix>-*`: false where its list cannot be read. */
+const queuedNone = (ctx, prefix) => jobsNamed(ctx, prefix) === 0;
+
+/** What of an earlier replay holds the name `prefix`, its branch aside: undefined where nothing does. */
+function usedBy(ctx, record, file, prefix) {
+  const evidence = manifestPath(`${prefix}-evidence`);
+  if (record.replays.some((replay) => replay.prefix === prefix)) return file;
+  if (existsSync(evidence)) return evidence;
+  return jobsNamed(ctx, prefix) > 0 ? "the queue" : undefined;
 }
 
 /** `branch sha` added to the deletion log `log`: undefined, or why it was not. */
@@ -282,22 +296,39 @@ export function landingSubmit({ positional: [list], options }, ctx = context()) 
     );
     return 2;
   }
-  const prefix =
-    options.campaign ??
-    `${listed.branch.replace(/^integration\//u, "").replaceAll("/", "-")}-${main.slice(0, 10)}`;
-  if (record.replays.some((replay) => replay.prefix === prefix)) {
-    ctx.out.write(`refused: ${file} already holds a replay ${prefix}: name another --campaign\n`);
-    return 2;
-  }
+  const first = `${listed.branch.replace(/^integration\//u, "").replaceAll("/", "-")}-${main.slice(0, 10)}`;
   // (a failed step deletes only a branch this run created)
-  const there = remoteAt(ctx, remote, `refs/heads/replay/${prefix}`);
+  const tipOf = (name) => remoteAt(ctx, remote, `refs/heads/replay/${name}`);
+  const voided = (name) =>
+    tipOf(name) === undefined && usedBy(ctx, record, file, name) !== undefined;
+  let prefix = options.campaign ?? first;
+  for (let run = 2; options.campaign === undefined && voided(prefix); run += 1) {
+    ctx.out.write(`${prefix} was a voided replay's\n`);
+    prefix = `${first}.${run}`;
+  }
+  const there = tipOf(prefix);
+  // (a glob `<prefix>-*` would take the jobs of a name that begins with it)
+  const other = `another --campaign that does not begin with ${prefix}-`;
   if (there !== undefined) {
     ctx.out.write(
-      `refused: ${remote} already has replay/${prefix} at ${there}: name another --campaign, or remove it ` +
-        `with landing-cleanup <the folder that recorded it> --voided ${prefix}\n`,
+      `refused: ${remote} already has replay/${prefix} at ${there}: void that replay with landing-cleanup ` +
+        `<the folder that recorded it> --voided ${prefix} and run this again, or name ${other}\n`,
     );
     return 2;
   }
+  const used = usedBy(ctx, record, file, prefix);
+  if (used !== undefined) {
+    ctx.out.write(
+      `refused: ${used} holds a replay ${prefix} already: leave --campaign out for a free name, or name ${other}\n`,
+    );
+    return 2;
+  }
+  for (const beside of record.replays)
+    if (beside.main === main && tipOf(beside.prefix) !== undefined)
+      ctx.out.write(
+        `NOTE: ${beside.prefix}, on this main too, is not voided and goes on beside this one; to end it: ` +
+          `landing-cleanup ${options.out} --voided ${beside.prefix}\n`,
+      );
   const differs = familiesDiffer(batch, ctx.root);
   let tool = REPLAY;
   let checkout;
@@ -398,14 +429,19 @@ export function landingSubmit({ positional: [list], options }, ctx = context()) 
           ],
         ]),
   ];
-  for (const [step, args] of queue) {
+  for (const [at, [step, args]] of queue.entries()) {
     const ran = node(ctx, tool, [...args, ...(dry ? ["--dry"] : [])]);
     const said = `${ran.stdout ?? ""}${ran.stderr ?? ""}`;
     if (!dry) writeFileSync(path.join(options.out, `${prefix}-${step}.txt`), said);
     ctx.out.write(`${step} exit ${ran.status}:\n${toldBy(said)}\n`);
     if (ran.status !== 0) {
-      ctx.out.write(`stopped at ${step}\n`);
-      if (!dry) unrecord(ctx, { remote, folder: options.out, file, record, replay, log });
+      const stays = !dry && !unrecord(ctx, { remote, file, record, replay, log });
+      const lacking = queue.slice(at).map(([name]) => name);
+      const again = options.campaign === undefined ? "" : " without --campaign";
+      ctx.out.write(
+        `FAILED at ${step} (exit ${ran.status}, above): ${lacking.join(" and ")} not queued whole, LIST unchanged` +
+          `${stays ? `; to begin again: landing-cleanup ${options.out} --voided ${prefix}, then landing-submit${again}` : ""}\n`,
+      );
       return ran.status === 2 ? 2 : 1;
     }
   }
@@ -423,19 +459,25 @@ export function landingSubmit({ positional: [list], options }, ctx = context()) 
   ctx.out.write(
     `LIST: "adopt" ${raw.adopt}, #${raw.changes.at(-1).pull}'s "replayed" ${batch}\n` +
       `wait, as a background command with a timeout over an hour: ${waitFor(options.owner, replay)}\n` +
-      `  (on NOT ENDED, exit 3: start the same wait as a new background command)\n`,
+      `  (on NOT ENDED, exit 3: start the same wait as a new background command)\n` +
+      (level === "landing"
+        ? "the landing's other runs (the smoke, the frozen survey) go before others only when raised: sx-job priority " +
+          `now --for landing --owner ${options.owner} --campaign <each one's>\n`
+        : ""),
   );
   return 0;
 }
 
-/** A failed submission's undoing, where the queue holds none of its jobs: its branch deleted, then its record. */
-function unrecord(ctx, { remote, folder, file, record, replay, log }) {
+/**
+ * A failed submission's undoing, where the queue holds none of its jobs: its branch deleted, then its record. Whether it
+ * was undone.
+ */
+function unrecord(ctx, { remote, file, record, replay, log }) {
   if (!queuedNone(ctx, replay.prefix)) {
     ctx.out.write(
-      `${replay.prefix} stays recorded: the queue lists jobs of ${replay.prefix}-* or cannot be read; ` +
-        `landing-cleanup ${folder} --voided ${replay.prefix} deletes its branch\n`,
+      `${replay.prefix} stays recorded: the queue lists jobs of ${replay.prefix}-* or cannot be read\n`,
     );
-    return;
+    return false;
   }
   let missed;
   try {
@@ -444,7 +486,7 @@ function unrecord(ctx, { remote, folder, file, record, replay, log }) {
     ctx.out.write(
       `${replay.prefix} stays recorded: ${replay.branch} not deleted: ${error.message}\n`,
     );
-    return;
+    return false;
   }
   record.replays = record.replays.filter((r) => r !== replay);
   if (record.replays.length === 0) rmSync(file);
@@ -453,6 +495,7 @@ function unrecord(ctx, { remote, folder, file, record, replay, log }) {
     `nothing queued: ${replay.branch} deleted on the forge, nothing recorded; ${replay.prefix} can be submitted again\n`,
   );
   if (missed !== undefined) ctx.out.write(`failed: ${missed}\n`);
+  return true;
 }
 
 /** `'#N'=VALUE` options as a map from N; a number not in `changes` is a usage error. */

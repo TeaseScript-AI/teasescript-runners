@@ -178,7 +178,8 @@ test("apart makes each differing source of a replay again on both trees and prin
     });
   const place = (d) => JSON.stringify(["g", d.source, sourceKey(d)]);
   try {
-    const all = run(["--json", join(home, "out.json")]);
+    // (a landing's: its reading goes with it)
+    const all = run(["--json", join(home, "out.json")], { REPLAY_LEVEL: "landing" });
     assert.equal(all.status, 1, all.stderr + all.stdout);
     const [head, ...lines] = all.stdout.trimEnd().split("\n");
     assert.equal(head, "30 sources of p, 11 without the difference recorded, or not shown whole");
@@ -473,7 +474,7 @@ test("apart makes each differing source of a replay again on both trees and prin
     );
     assert.equal(JSON.parse(readFileSync(join(home, "out.json"), "utf8")).length, 30);
     // (its jobs run on the trees of the replay's plan job, in a campaign apart from the replay's)
-    const [submitted, waited] = calls();
+    const [submitted, raised, waited] = calls();
     for (const words of [
       ["--campaign", "apart-p"],
       ["--commit", `base=${commits.base}`],
@@ -481,11 +482,12 @@ test("apart makes each differing source of a replay again on both trees and prin
     ])
       assert.ok(submitted.join("\t").includes(words.join("\t")), words.join(" "));
     assert.deepEqual(waited, ["wait", "00000000000002", "--max", "50m"]);
+    assert.deepEqual(raised, ["priority", "landing", "00000000000002"]);
     // (the jobs read again, cut off or not, without a new submission)
     const jobs = /--jobs (\S+)/u.exec(all.stderr)[1];
     const read = run(["--jobs", jobs]);
     assert.deepEqual([read.status, read.stdout], [1, all.stdout]);
-    assert.equal(calls().filter(([step]) => step !== "wait").length, 1);
+    assert.equal(calls().filter(([step]) => step !== "wait").length, 2);
     // (a job that did not end beside them: its sources named, the others' shown)
     const beside = run(["--jobs", `${jobs},ffffffffffffff`]);
     assert.deepEqual(
