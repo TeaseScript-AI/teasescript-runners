@@ -697,6 +697,24 @@ export function knownText(
   return typeof value === "string" ? value : undefined;
 }
 
+/** Each program's fold of the texts its conversions read, one for all, so that a chain of copies is walked once. */
+const CONVERTED_TEXTS = new WeakMap<Answers, TodayValues>();
+
+/**
+ * The text a conversion's value is known to be (`knownAsToday`), if any (V30 §13). Its fold's work limit is its own: past
+ * it a conversion warns, where a line's `y:` that is not known (`knownText`) refuses the script.
+ */
+export function convertedText(
+  answers: Answers,
+  index: SliceIndex,
+  value: Expression,
+): string | undefined {
+  let values = CONVERTED_TEXTS.get(answers);
+  if (values === undefined) CONVERTED_TEXTS.set(answers, (values = knownAsToday(answers, index)));
+  const known = values.known(value);
+  return typeof known === "string" ? known : undefined;
+}
+
 /** Makes the fold of what is written alone, which `argument-values.ts` then asks for each expression. */
 export function writtenValues(): WrittenValue {
   const values = new KnownValues(undefined, undefined, undefined, readsJson);

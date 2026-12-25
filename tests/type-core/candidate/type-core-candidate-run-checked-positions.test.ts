@@ -539,6 +539,16 @@ const WITNESSES: Readonly<Record<string, Witness>> = {
     ],
     [null, "TSR058"],
   ),
+  // (V30 §13 "Type conversion", V30 §35: the other conversions take their own kinds and text that reads as one)
+  "callExpression toBoolean.value": textConversion("toBoolean", "true", "", [[true, ["true"]]]),
+  "callExpression toDate.value": textConversion("toDate", "2026-01-01", ".toISO()"),
+  "callExpression toTime.value": textConversion("toTime", "14:30", ".toISO()"),
+  "callExpression toDateTime.value": textConversion("toDateTime", "2026-01-01T14:30", ".toISO()"),
+  "callExpression toAbsoluteDateTime.value": textConversion(
+    "toAbsoluteDateTime",
+    "2026-01-01T14:30:00Z",
+    ".toISO()",
+  ),
   // (V30 §13 "Type conversion": two or more values of one kind `min` and `max` compare; a value of another kind,
   // `null` included, stops the run, TSR059)
   "callExpression min.value": minMax("min", [[1, ["1"]]]),
@@ -1373,6 +1383,24 @@ function conversion(
     gate: ARGUMENT,
     faultAt: `${name}(`,
     runs: [...runs, nullRun],
+  };
+}
+
+/** A conversion of `text`, which `shown` after the call says again; other text, a number and `null` stop the run. */
+function textConversion(
+  name: string,
+  text: string,
+  shown: string,
+  runs: Witness["runs"] = [],
+): Witness {
+  return {
+    ...conversion(
+      name,
+      [[text, [text]], ...runs, ["x", "TSR058"], [2, "TSR058"]],
+      [null, "TSR058"],
+    ),
+    source: `say "\${${name}(${UNSETTLED})${shown}}"\nexit\n`,
+    valid: JSON.stringify(text),
   };
 }
 

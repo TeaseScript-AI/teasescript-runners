@@ -36,7 +36,7 @@ import {
   type KindCheckedOption,
   kindCheckedOptionProblem,
 } from "../../../message-presentation.js";
-import { CONVERSION_FUNCTIONS, type ConversionName } from "../../../language-facts.js";
+import { CONVERSION_FUNCTIONS } from "../../../language-facts.js";
 import {
   isListFunction,
   isStatistic,
@@ -354,16 +354,6 @@ const argument = (takes: readonly ItemTag[], check: OperandCheck): OperandRule =
 const LOCK_CHECK: OperandCheck = { file: "src/runtime/actions/lock.ts", function: "startLock" };
 
 /**
- * The conversions whose value `runCheckedPosition` plans past (#5691); at the others an unknown is admitted,
- * and only a known kind reaches the gate, which stays (ruling 79039).
- */
-const RUN_CHECKED_CONVERSIONS: ReadonlySet<ConversionName> = new Set([
-  "toString",
-  "toInteger",
-  "toNumber",
-]);
-
-/**
  * The positions of the calls of the slice (`sliceCall`) whose arguments a built-in reads by kind: a conversion's value,
  * pair parts and `default:` where that is not any value, `fromJson`'s text and `files:`, `fileFromBase64`'s text, a
  * decrypt call's value and `password:` or `key:`, `takePhoto`'s `tags:`, each `askImage` argument, each `SLICE_BUILTINS`
@@ -378,14 +368,13 @@ const CALL_OPERANDS: Readonly<Record<string, OperandRule>> = {
         file: "src/runtime/values/pure-operations.ts",
         function: "conversionResult",
       };
-      // (its value's kinds, by the predicate today's checker classes an input by, V30 §13; a conversion the route plans
-      // past admits no unknown silently: it warns there, V30 §13 "Type conversion" (#5691))
+      // (its value's kinds, by the predicate today's checker classes an input by, V30 §13)
       const takes = VALUE_KIND_NAMES.filter((kind) => valueConversionTakesKind(conversion, kind));
-      const value: OperandRule = RUN_CHECKED_CONVERSIONS.has(name)
-        ? { takes, today: ["TSV043"], check }
-        : argument(takes, check);
       return [
-        [`${name}.${conversion.parameter}`, { ...value, checked: "conversion" }],
+        [
+          `${name}.${conversion.parameter}`,
+          { takes, today: ["TSV043"], check, checked: "conversion" },
+        ],
         // `toDateTime(date, time)`: each part of its kind alone, by the built-ins' rule (an outside unknown only where its
         // place's kinds fit, `operandAdmitted`), not `argument`'s, so that no read today refuses there passes unchecked
         ...(conversion.pair ?? []).map(
@@ -887,7 +876,7 @@ export function runCheckedPosition(kind: string, position: string): boolean {
       // (a conversion's value, #5691: `conversionResult` runs its `CONVERSIONS` contract on any value and, for one it
       // does not convert, gives the call's `default:` or stops the run)
       if (isConversion(name))
-        return RUN_CHECKED_CONVERSIONS.has(name) && CONVERSIONS[name].parameter === parameter;
+        return CONVERSIONS[name].takes === "value" && CONVERSIONS[name].parameter === parameter;
       if (RUN_CHECKED_VALUES.has(position)) return true;
       // (a positional argument of a number or angle function decision 81499 on #5869 names: its row and `callNumbers`
       // both read the call's `NUMBER_FUNCTIONS` signature)
@@ -1059,7 +1048,7 @@ function decided<K extends OperandRow>(
 const TEXT_FIELDS: ReadonlySet<string> = new Set(["askBooleans.question"]);
 
 /** An ask's name as a script writes it: `askText`, `askDateTime`. */
-const ASK_NAMES = {
+export const ASK_NAMES = {
   text: "askText",
   number: "askNumber",
   integer: "askInteger",
