@@ -156,6 +156,18 @@ function declaredRead(walk: Consumers): BindingRead {
   };
 }
 
+/**
+ * Whether `d` is the start value of a speaker's own field, set up with the globals (V30 §37): no plan carries a check
+ * there, and one copied from a place with a written type was checked by that type (r4-578).
+ */
+function startsOwnField(walk: Consumers, d: Definition): boolean {
+  return (
+    d.kind === "whole" &&
+    d.how === "initializer" &&
+    walk.pass.program.place(d.place).kind.kind === "speakerProperty"
+  );
+}
+
 /** Stores and arguments against their place's admitted type, written or decided by admission. */
 export function admittedStores(walk: Consumers): void {
   const { program, definitions } = walk.pass;
@@ -292,16 +304,16 @@ export function admittedStores(walk: Consumers): void {
       // checked)
       if (d === decider && at.length === 0 && decision.deciderHost !== true) return;
       walk.reading = d.node;
-      if (at.length === 0) {
+      if (at.length === 0 || startsOwnField(walk, d)) {
         // (a kind possible only through external data is quiet only where it fits, `fitsStore`, #2727)
-        const quiet = quietItems(walk, d.value);
+        const quiet = quietItems(walk, d.value, stepsArray(at));
         if (
           quiet !== null &&
           quiet.every((item) =>
             item.tag === "null" ? nullable : tags.some((ref) => fitsStore(item, ref)),
           )
         ) {
-          walk.skip(d.value);
+          if (at.length === 0) walk.skip(d.value);
           return;
         }
       }
