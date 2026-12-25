@@ -381,29 +381,42 @@ test("count-run: report keeps the base every shard counted, under a key that any
   assert.equal(existsSync(path.join(store, key)), false);
 });
 
-test("count-run: report waits the queue's most, and where that wait reaches its limit names the merge job that still runs and the report that waits again", (t) => {
+test("count-run: report's wait ends before an agent's command does, and where the jobs still run its last line is the report to run; a merge job that ended is read, whatever its exit", (t) => {
   const bin = mkdtempSync(path.join(tmpdir(), "count-run-bin-"));
   t.after(() => rmSync(bin, { recursive: true, force: true }));
-  // (sx-job wait's status at its limit, the merge job still running; its arguments kept)
-  writeFileSync(path.join(bin, "sx-job"), '#!/bin/sh\necho "$@" > "$0.args"\nexit 3\n');
-  chmodSync(path.join(bin, "sx-job"), 0o755);
+  // (what sx-job wait says and its exit status; its arguments kept)
+  const wait = (said, status) => {
+    writeFileSync(
+      path.join(bin, "sx-job"),
+      `#!/bin/sh\n[ "$1" = wait ] || exit 0\necho "$@" > "$0.args"\necho "sx-job wait: ${said}"\nexit ${status}\n`,
+    );
+    chmodSync(path.join(bin, "sx-job"), 0o755);
+  };
   const tool = fileURLToPath(new URL("refusal-count.mjs", import.meta.url));
-  const ended = spawnSync(process.execPath, [tool, "report", "--owner", "o", "aaaaaaaaaaaaa4"], {
-    encoding: "utf8",
-    env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}` },
-  });
-  assert.deepEqual(
-    [ended.status, ended.stdout, ended.stderr],
-    [
-      3,
-      "",
-      "count-run: the merge job aaaaaaaaaaaaa4 still runs (sx-job wait reached its limit); `node tools/refusal-count.mjs report --owner o aaaaaaaaaaaaa4` waits for it again, then reports\n",
-    ],
-  );
+  const report = () => {
+    const ended = spawnSync(process.execPath, [tool, "report", "--owner", "o", "aaaaaaaaaaaaa4"], {
+      encoding: "utf8",
+      env: { ...process.env, HOME: bin, PATH: `${bin}${path.delimiter}${process.env.PATH}` },
+    });
+    return [ended.status, ended.stdout, ended.stderr];
+  };
+  // (4: the command's minutes are used up)
+  wait("NOT ENDED: the 50m bound ended this wait, not the jobs", 4);
+  assert.deepEqual(report(), [
+    3,
+    "",
+    "count-run: NOT ENDED, no comparison yet: the jobs go on; for the comparison, run as one background command with timeout 3300000 ms: node tools/refusal-count.mjs report --owner o aaaaaaaaaaaaa4\n",
+  ]);
   assert.equal(
     readFileSync(path.join(bin, "sx-job.args"), "utf8"),
-    "wait aaaaaaaaaaaaa4 --max 55m\n",
+    "wait aaaaaaaaaaaaa4 --max 50m\n",
   );
+  wait("all 1 ended; 1 did not succeed", 3);
+  assert.deepEqual(report(), [
+    3,
+    "",
+    "count-run: incomplete, no comparison: the merge job aaaaaaaaaaaaa4 has no results\n",
+  ]);
 });
 
 test("count-run: run passes the compare's own options to the merge alone, refused before any submit where they do not fit", (t) => {
@@ -413,7 +426,7 @@ test("count-run: run passes the compare's own options to the merge alone, refuse
   // wait reaches its limit)
   writeFileSync(
     path.join(bin, "sx-job"),
-    '#!/bin/sh\nprintf "%s\\n@@\\n" "$*" >> "$0.args"\ntest "$1" = submit && echo aaaaaaaaaaaaa5\ntest "$1" = wait && exit 3\nexit 0\n',
+    '#!/bin/sh\nprintf "%s\\n@@\\n" "$*" >> "$0.args"\ntest "$1" = submit && echo aaaaaaaaaaaaa5\ntest "$1" = wait && echo "sx-job wait: NOT ENDED: go on" && exit 3\nexit 0\n',
   );
   chmodSync(path.join(bin, "sx-job"), 0o755);
   const tool = fileURLToPath(new URL("refusal-count.mjs", import.meta.url));
@@ -448,7 +461,7 @@ test("count-run: run passes the compare's own options to the merge alone, refuse
   // (said before the wait, which a bound on the command may cut off)
   assert.match(
     queued.stderr,
-    /cut off, .* gives the result: node tools\/refusal-count\.mjs report --owner \S+ [0-9a-f]{14}\n[^]*still runs/u,
+    /cut off, .* gives the result: node tools\/refusal-count\.mjs report --owner \S+ [0-9a-f]{14}\n[^]*NOT ENDED/u,
   );
   const [shards, merge] = readFileSync(calls, "utf8").split("\n@@\n");
   assert.match(shards, / --modes --deadline 1800 --matching askForm\|prefill:$/u);

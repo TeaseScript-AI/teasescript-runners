@@ -101,7 +101,7 @@ import { formShapes } from "./form-shapes.js";
 import { knownElementReads, type ElementReads } from "./element-reads.js";
 import { knownLengthProblems, type TodayValues } from "./lengths.js";
 import { operandErrors } from "./operand-errors.js";
-import { emptyLiteralPrefill } from "../slice-syntax/operand-rules.js";
+import { emptyLiteralPrefills, submitsByItself } from "../slice-syntax/operand-rules.js";
 import { liveNodes, reachedNodes } from "./reached.js";
 import { parkedFault, parkedOf } from "./parked-faults.js";
 import { reservedCells } from "./reserved-cells.js";
@@ -386,12 +386,16 @@ export function coreCheckResult(
     settledOwed(answers, index);
     for (const refusal of cells.refused) late(refusal);
   }
+  // (on first need: a message asks it only at a storage key, and its work is charged where it runs)
+  let flow: ReturnType<typeof speakerFlowInput> | undefined;
+  const speakerFlow = () => (flow ??= speakerFlowInput(answers, index));
   const source = messageSource(
     request.files.map((file) => file.source),
     published,
     (base) => answers.keptName(base),
     (units) => answers.messageWork(units),
     request.files.map((file) => file.path),
+    (speakers, property) => speakerFlow().gives(speakers, property),
   );
   const shown = new Set(reportedDiagnostics(answers, published));
   // A literal may store several outside values at one site. For each writer, the value's own
@@ -483,7 +487,7 @@ export function coreCheckResult(
     formShapes: formShapes(answers, index),
     ways,
     unreachable: unreachable(answers, index),
-    speakerFlow: speakerFlowInput(answers, index),
+    speakerFlow: speakerFlow().input,
     storageTypes: storage.types,
     known,
   };
@@ -695,24 +699,6 @@ export function knownText(
 ): string | undefined {
   const value = knownAsToday(answers, index).known(expression);
   return typeof value === "string" ? value : undefined;
-}
-
-/** Each program's fold of the texts its conversions read, one for all, so that a chain of copies is walked once. */
-const CONVERTED_TEXTS = new WeakMap<Answers, TodayValues>();
-
-/**
- * The text a conversion's value is known to be (`knownAsToday`), if any (V30 §13). Its fold's work limit is its own: past
- * it a conversion warns, where a line's `y:` that is not known (`knownText`) refuses the script.
- */
-export function convertedText(
-  answers: Answers,
-  index: SliceIndex,
-  value: Expression,
-): string | undefined {
-  let values = CONVERTED_TEXTS.get(answers);
-  if (values === undefined) CONVERTED_TEXTS.set(answers, (values = knownAsToday(answers, index)));
-  const known = values.known(value);
-  return typeof known === "string" ? known : undefined;
 }
 
 /** Makes the fold of what is written alone, which `argument-values.ts` then asks for each expression. */
@@ -1190,25 +1176,22 @@ function staticDiagnostics(
         );
   for (const { read, at, message } of reads)
     if (!withheld.has(read)) report(at, { rule: "element-read", message });
-  // V30 §20 (owner, 2026-11-29, #4794): a literal `null` or blank prefill as the source writes it, not an identity
+  // V30 §20 (owner, 2026-11-29, #4794): a literal `null` or blank start as the source writes it, not an identity
   // call's argument, an ordinary warning; the field opens empty
   for (const node of [...index.asks, ...index.commands]) {
     if (node.kind !== "interactionExpression" && node.kind !== "importTextExpression") continue;
-    const prefill = emptyLiteralPrefill(node);
-    if (
-      prefill === null ||
-      answers.identity.substitutes(answers.identity.sourceOf(prefill.written))
-    )
-      continue;
-    const { literal, name, empty } = prefill;
-    const rule = { rule: "empty-prefill", name, empty } as const;
-    found.push({
-      class: "warning",
-      kind: "static",
-      code: staticCode(rule),
-      site: index.site(literal),
-      rule,
-    });
+    for (const { written, literal, name, option, empty } of emptyLiteralPrefills(node)) {
+      if (answers.identity.substitutes(answers.identity.sourceOf(written))) continue;
+      const submits = submitsByItself(node);
+      const rule = { rule: "empty-prefill", name, option, empty, submits } as const;
+      found.push({
+        class: "warning",
+        kind: "static",
+        code: staticCode(rule),
+        site: index.site(literal),
+        rule,
+      });
+    }
   }
   // V30 §18 (#1072): a chain's fallbacks from its first link whose left side is never `null` on never run, an ordinary
   // warning with no runtime check, from the one decision (`fallbackUses`); they stay checked (ADR 0021 1.8)

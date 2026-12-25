@@ -13,6 +13,7 @@ import type {
   PlaceId,
   ReachedFields,
   SourceSite,
+  SpeakerPath,
   TypeTerm,
 } from "../../graph.js";
 import { joinParts, keepText, stepText } from "../budget.js";
@@ -82,6 +83,7 @@ export class FieldBinder {
   >("FieldBinder.#accesses");
   readonly #places: Place[] = Retained.array("FieldBinder.#places");
   readonly #constraints: Constraint[] = Retained.array("FieldBinder.#constraints");
+  readonly #paths: SpeakerPath[] = Retained.array("FieldBinder.#paths");
   /** The fields' places made so far, by their labels. */
   readonly #fields = Retained.map<string, PlaceId>("FieldBinder.#fields");
   readonly #reached = Retained.map<string, ReachedFields>("FieldBinder.#reached");
@@ -107,7 +109,12 @@ export class FieldBinder {
     for (const c of graph.constraints) this.#leaveOpen(c);
     if (!named && this.#accesses.size === 0) return graph;
     for (const c of graph.constraints) this.#bind(c);
-    return { ...graph, places: this.#places, constraints: this.#constraints };
+    return {
+      ...graph,
+      places: this.#places,
+      constraints: this.#constraints,
+      speakerPaths: this.#paths,
+    };
   }
 
   #collect(): void {
@@ -167,6 +174,7 @@ export class FieldBinder {
     const stored = this.#stores.has(c.into);
     const receiver = this.receiverOf(c);
     if (receiver.kind === "none") return;
+    if (receiver.kind === "speakers") this.#paths.push({ site: c.site, named: false });
     if (receiver.kind === "speakers" && (receiver.speakers.names.length === 1 || !below)) {
       this.#accesses.set(c.into, { access: c, speakers: receiver.speakers });
       if (stored && SPEAKER_FIELD_DOMAINS.has(property))
@@ -197,6 +205,7 @@ export class FieldBinder {
 
   /** An access through a speaker's name. */
   #bindNamed(c: SpeakerRead | SpeakerStore): void {
+    if (c.kind === "speakerRead") this.#paths.push({ site: c.site, named: true });
     const builtIn = SPEAKER_FIELD_DOMAINS.has(c.property);
     if (
       c.speaker === null ||

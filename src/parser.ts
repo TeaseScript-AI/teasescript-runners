@@ -60,6 +60,7 @@ import {
   type Braces,
 } from "./parser/blocks.js";
 import { parserDiagnosticCode } from "./parser/diagnostic-codes.js";
+import { withoutClosedBrackets, type CloserReport } from "./parser/closed-brackets.js";
 import { nonFiniteDiagnostics } from "./parser/finite-literals.js";
 import {
   copySpan,
@@ -68,6 +69,8 @@ import {
   isBinaryOperatorKind,
   isComparisonKind,
   isExpressionStart,
+  OPENERS,
+  OPENING_TOKENS,
   OPERAND_STARTS,
   isWord,
   PRESENTATION_MODES,
@@ -228,10 +231,11 @@ function spansNode(program: Program, start: number, end: number): boolean {
 /** What the parsers over one token list share. */
 interface SharedParse {
   /**
-   * For each token, its innermost enclosing opener, if any: inside `(` or `[` a newline may continue a type, and an
-   * expression directly inside `${` does not continue before an operator (V30 §1).
+   * For each token, the index of its innermost enclosing opener, if any, which only a closer of its kind closes: inside
+   * `(` or `[` a newline may continue a type, and an expression directly inside `${` does not continue before an
+   * operator (V30 §1).
    */
-  readonly openers: readonly (TokenKind | undefined)[];
+  readonly openers: readonly (number | undefined)[];
   /** For each opening delimiter, the index of the delimiter that closes it, once one is looked up. */
   closers: ReadonlyMap<number, number> | null;
   /** The braces of the file, or `null` until a missing `}` asks for them. */
@@ -270,6 +274,8 @@ interface SharedParse {
    * without this set, but `parse` leaves them out (see `Parser.reportMissing`).
    */
   readonly followUps: WeakSet<Diagnostic>;
+  /** The reports of a missing closer, of which `parse` leaves out those that are certainly wrong. */
+  readonly closerReports: WeakMap<Diagnostic, CloserReport>;
   /** Errors on a missing `}` that cannot tell which block lacks it (see `nameBlockByIndentation`). */
   readonly unsureBlocks: WeakSet<Diagnostic>;
   /**
@@ -380,12 +386,6 @@ function regexOffsets(starts: readonly (number | Segment<number>)[]): number[] {
     }
   return offsets;
 }
-const OPENING_TOKENS: ReadonlySet<TokenKind> = new Set([
-  TokenKind.LeftParenthesis,
-  TokenKind.LeftBracket,
-  TokenKind.LeftBrace,
-  TokenKind.InterpolationStart,
-]);
 /** TSP041, which `Parser.offerFix` follows with both readings where it proves them. */
 const UNCLEAR_OTHERWISE =
   "It is unclear what 'otherwise' belongs to. Put parentheses around what to work out first.";
@@ -418,7 +418,8 @@ export function parse(source: string): ParseResult {
     proof.parseProgram();
     return !proof.diagnostics.toArray().some(isError);
   });
-  return diagnostics === result.diagnostics ? result : Object.freeze({ ...result, diagnostics });
+  const shown = withoutClosedBrackets(parser, diagnostics);
+  return shown === result.diagnostics ? result : Object.freeze({ ...result, diagnostics: shown });
 }
 
 /**
@@ -668,6 +669,7 @@ export class Parser {
       newlineRuns: newlineRuns(tokens),
       blocksAhead: new Map(),
       followUps: new WeakSet(),
+      closerReports: new WeakMap(),
       unsureBlocks: new WeakSet(),
       divisions: null,
       source: null,
@@ -1003,8 +1005,8 @@ export class Parser {
    * skips anything. A word in a list, a call or parentheses stays as it is.
    */
   *#readCapitalStatement(): ParseTask<void> {
-    const { smallLetters, openers } = this.shared;
-    const opener = openers[this.current];
+    const { smallLetters } = this.shared;
+    const opener = this.#openerKind();
     if (opener !== undefined && opener !== TokenKind.LeftBrace) return;
     const before = smallLetters?.replaced.length ?? 0;
     const { expectedStatement } = parserDiagnosticCode;
@@ -1511,8 +1513,9 @@ export class Parser {
   public reportPartEnd(
     code: (typeof parserDiagnosticCode)[keyof typeof parserDiagnosticCode],
     message: string,
+    opener?: number,
   ): void {
-    this.reportInsertion(code, this.noteHere() ?? message);
+    this.reportInsertion(code, this.noteHere() ?? message, opener);
   }
 
   /** What to say about a number at `at` that follows a number and a comma, as in `1,5` (see `numberWithCommaMessage`). */
@@ -1571,11 +1574,11 @@ export class Parser {
       !(this.check(TokenKind.KeywordSay) || commandFacts(this.peek().lexeme)?.value === true)
     )
       return false;
-    const opener = this.shared.openers[this.current];
+    const opener = this.#openerKind();
     const ahead = yield* parseChild(this.#pastValueHere());
     if (ahead === null) return false;
     ahead.skipNewlines();
-    return ahead.check(TokenKind.Comma) || CLOSERS[ahead.peek().kind] === opener;
+    return ahead.check(TokenKind.Comma) || OPENERS[ahead.peek().kind] === opener;
   }
 
   public *parseOr(): ParseTask<Expression | null> {
@@ -1914,7 +1917,7 @@ export class Parser {
       );
       return value;
     }
-    const opener = this.shared.openers[this.current];
+    const opener = this.#openerKind();
     const type = yield* parseChild(
       parseTypeTask(
         this,
@@ -2356,6 +2359,7 @@ export class Parser {
       }
       if (this.match(TokenKind.LeftBracket)) {
         const start = expression;
+        const opener = this.current - 1;
         this.skipNewlines();
         if (this.atGroupEnd(true)) {
           this.reportMissingCloser(
@@ -2371,6 +2375,7 @@ export class Parser {
             this.reportPartEnd(
               parserDiagnosticCode.expectedDelimiter,
               "Expected ']' after the index expression.",
+              opener,
             );
           }
           return expression;
@@ -2474,6 +2479,7 @@ export class Parser {
       this.reportMissingCloser(
         parserDiagnosticCode.expectedDelimiter,
         equals ? EQUALS_FOR_COLON.call : "Expected ')' after the function arguments.",
+        opener,
       );
       if (argumentsList.length > 0) end = argumentsList.at(-1)!.span;
     }
@@ -2803,10 +2809,10 @@ export class Parser {
     });
   }
 
-  public consumeClosingDelimiter(kind: TokenKind, message: string): SourceSpan {
+  public consumeClosingDelimiter(kind: TokenKind, message: string, opener: number): SourceSpan {
     this.skipNewlines();
     if (this.match(kind)) return this.previous().span;
-    this.reportMissingCloser(parserDiagnosticCode.expectedDelimiter, message);
+    this.reportMissingCloser(parserDiagnosticCode.expectedDelimiter, message, opener);
     return this.previous().span;
   }
 
@@ -2817,9 +2823,10 @@ export class Parser {
   public reportMissingCloser(
     code: (typeof parserDiagnosticCode)[keyof typeof parserDiagnosticCode],
     message: string,
+    opener?: number,
   ): void {
     this.#returnToLineEnd();
-    this.reportPartEnd(code, message);
+    this.reportPartEnd(code, message, opener);
   }
 
   /** Gives back the newlines just skipped. */
@@ -3087,7 +3094,7 @@ export class Parser {
   #skipNewlinesBeforeOperator(): void {
     if (!this.insideDelimiters || !this.check(TokenKind.Newline)) return;
     // V30 §1 does not list `${...}`, so its own expression ends at the newline, whatever encloses the string.
-    if (this.shared.openers[this.current] === TokenKind.InterpolationStart) return;
+    if (this.#openerKind() === TokenKind.InterpolationStart) return;
     const after = this.shared.newlineRuns.ends[this.current]!;
     if (startsBinaryOperator(this.tokens, after)) this.current = after;
   }
@@ -3134,19 +3141,28 @@ export class Parser {
       this.shared.followUps.add(this.diagnostics.at(-1)!);
   }
 
+  /** The kind of the innermost bracket or `${` around the token here, if any. */
+  #openerKind(): TokenKind | undefined {
+    return this.tokens[this.shared.openers[this.current] ?? -1]?.kind;
+  }
+
+  /** Reports what is missing before the token here; the closer of a bracket with that bracket's `opener`. */
   public reportInsertion(
     code: (typeof parserDiagnosticCode)[keyof typeof parserDiagnosticCode],
     message: string,
+    opener?: number,
   ): void {
     const position = this.peek().span.start;
-    this.diagnostics.push(
-      createDiagnostic(
-        DiagnosticSeverity.Error,
-        code,
-        message,
-        createSourceSpan(position, position),
-      ),
+    const cause = this.diagnostics.at(-1);
+    const report = createDiagnostic(
+      DiagnosticSeverity.Error,
+      code,
+      message,
+      createSourceSpan(position, position),
     );
+    this.diagnostics.push(report);
+    if (opener !== undefined && cause !== undefined)
+      this.shared.closerReports.set(report, { opener, at: this.current, cause });
   }
 
   public reportToken(
@@ -3441,13 +3457,6 @@ function tokenValue(token: Token): string {
   return "value" in token ? token.value : "";
 }
 
-const CLOSERS: Readonly<Partial<Record<TokenKind, TokenKind>>> = {
-  [TokenKind.RightParenthesis]: TokenKind.LeftParenthesis,
-  [TokenKind.RightBracket]: TokenKind.LeftBracket,
-  [TokenKind.RightBrace]: TokenKind.LeftBrace,
-  [TokenKind.InterpolationEnd]: TokenKind.InterpolationStart,
-};
-
 function newlineRuns(tokens: readonly Token[]): SharedParse["newlineRuns"] {
   const starts = new Int32Array(tokens.length);
   const ends = new Int32Array(tokens.length);
@@ -3459,20 +3468,15 @@ function newlineRuns(tokens: readonly Token[]): SharedParse["newlineRuns"] {
   return { starts, ends };
 }
 
-function innermostOpeners(tokens: readonly Token[]): (TokenKind | undefined)[] {
-  const contexts: (TokenKind | undefined)[] = [];
-  const openers: TokenKind[] = [];
-  for (const token of tokens) {
+function innermostOpeners(tokens: readonly Token[]): (number | undefined)[] {
+  const contexts: (number | undefined)[] = [];
+  const openers: number[] = [];
+  for (const [index, token] of tokens.entries()) {
     const innermost = openers.at(-1);
     contexts.push(innermost);
-    if (
-      token.kind === TokenKind.LeftParenthesis ||
-      token.kind === TokenKind.LeftBracket ||
-      token.kind === TokenKind.LeftBrace ||
-      token.kind === TokenKind.InterpolationStart
-    )
-      openers.push(token.kind);
-    else if (CLOSERS[token.kind] !== undefined && innermost === CLOSERS[token.kind]) openers.pop();
+    if (OPENING_TOKENS.has(token.kind)) openers.push(index);
+    else if (innermost !== undefined && tokens[innermost]!.kind === OPENERS[token.kind])
+      openers.pop();
   }
   return contexts;
 }

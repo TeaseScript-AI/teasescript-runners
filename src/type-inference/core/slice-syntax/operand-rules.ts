@@ -36,7 +36,7 @@ import {
   type KindCheckedOption,
   kindCheckedOptionProblem,
 } from "../../../message-presentation.js";
-import { CONVERSION_FUNCTIONS } from "../../../language-facts.js";
+import { CONVERSION_FUNCTIONS, type ConversionName } from "../../../language-facts.js";
 import {
   isListFunction,
   isStatistic,
@@ -110,7 +110,10 @@ export interface OperandRule {
    * today's checker types as a whole number by their places (`wholeForm`).
    */
   readonly prefill?: "value" | "whole";
-  /** A prefill a `null` leaves empty as its input opens, so a value that may be `null` is taken (V30 §20). */
+  /**
+   * A start a `null` leaves empty as its input opens (V30 §20): one that may be `null` is taken, and one the analysis
+   * proves `null` is the operand's error (`operand-errors.ts`'s `knownNull`).
+   */
   readonly opensEmpty?: true;
   /** Today's compile errors for a value the route does not admit. */
   readonly today: readonly string[];
@@ -205,9 +208,8 @@ const FORM_TEXT: OperandRule = { takes: SHOWS, today: [], check: SHOWN_TEXT, che
 
 /**
  * An `askForm` field's start, `value:`, or a toggle option's value: of its written `type:`'s kinds, by a prefill's kind
- * and place checks (`prefill`, #3102), an `integer` one by `askInteger`'s form rule too; a `text` start may be blank,
- * unlike `askText`'s prefill (V30 §20: the field opens unset). Today checks only an `integer` start (TSV043); the form
- * checks each as it opens.
+ * and place checks (`prefill`, #3102), an `integer` one by `askInteger`'s form rule too. A typed field's opens it unset
+ * where it is `null` or blank text (V30 §20); a toggle's may not be. The form checks each as it opens.
  */
 const formStart = (
   takes: readonly ItemTag[],
@@ -216,6 +218,7 @@ const formStart = (
   takes,
   ...(form === undefined ? {} : { form }),
   prefill: takes.length === 1 && takes[0] === "integer" ? "whole" : "value",
+  ...(takes.includes("boolean") ? {} : { opensEmpty: true as const }),
   today: takes.length === 1 && takes[0] === "integer" ? ["TSV043"] : [],
   check: { file: FORM, function: "materializeForm" },
 });
@@ -275,16 +278,16 @@ const prefillRule = (
   takes,
   ...(form === undefined ? {} : { form }),
   prefill: takes.length === 1 && takes[0] === "integer" ? "whole" : "value",
+  opensEmpty: true,
   today: ["TSV039"],
   check: { file: INTERACTION, function: check },
 });
 /**
  * The computed prefills of the slice's asks, by kind (#3102). A literal `null` or blank text holds no position: it warns
- * (`emptyLiteralPrefill`). A date or time row admits a value of its kind that may be `null` (`unknowns: "none"`), and
- * the text row (`askText`'s and `importText`'s) text that may be (`opensEmpty`); a `null` leaves the prefill empty.
+ * (`emptyLiteralPrefill`).
  */
 const PREFILL_RULES = {
-  text: { ...prefillRule(["string"], "interactionPrefill"), opensEmpty: true },
+  text: prefillRule(["string"], "interactionPrefill"),
   number: prefillRule(["integer", "number"], "interactionPrefill"),
   integer: prefillRule(["integer"], "interactionPrefill", (operand) => {
     const value = staticNumber(operand);
@@ -354,6 +357,16 @@ const argument = (takes: readonly ItemTag[], check: OperandCheck): OperandRule =
 const LOCK_CHECK: OperandCheck = { file: "src/runtime/actions/lock.ts", function: "startLock" };
 
 /**
+ * The conversions whose value `runCheckedPosition` plans past (#5691); at the others an unknown is admitted,
+ * and only a known kind reaches the gate, which stays (ruling 79039).
+ */
+const RUN_CHECKED_CONVERSIONS: ReadonlySet<ConversionName> = new Set([
+  "toString",
+  "toInteger",
+  "toNumber",
+]);
+
+/**
  * The positions of the calls of the slice (`sliceCall`) whose arguments a built-in reads by kind: a conversion's value,
  * pair parts and `default:` where that is not any value, `fromJson`'s text and `files:`, `fileFromBase64`'s text, a
  * decrypt call's value and `password:` or `key:`, `takePhoto`'s `tags:`, each `askImage` argument, each `SLICE_BUILTINS`
@@ -368,13 +381,14 @@ const CALL_OPERANDS: Readonly<Record<string, OperandRule>> = {
         file: "src/runtime/values/pure-operations.ts",
         function: "conversionResult",
       };
-      // (its value's kinds, by the predicate today's checker classes an input by, V30 §13)
+      // (its value's kinds, by the predicate today's checker classes an input by, V30 §13; a conversion the route plans
+      // past admits no unknown silently: it warns there, V30 §13 "Type conversion" (#5691))
       const takes = VALUE_KIND_NAMES.filter((kind) => valueConversionTakesKind(conversion, kind));
+      const value: OperandRule = RUN_CHECKED_CONVERSIONS.has(name)
+        ? { takes, today: ["TSV043"], check }
+        : argument(takes, check);
       return [
-        [
-          `${name}.${conversion.parameter}`,
-          { takes, today: ["TSV043"], check, checked: "conversion" },
-        ],
+        [`${name}.${conversion.parameter}`, { ...value, checked: "conversion" }],
         // `toDateTime(date, time)`: each part of its kind alone, by the built-ins' rule (an outside unknown only where its
         // place's kinds fit, `operandAdmitted`), not `argument`'s, so that no read today refuses there passes unchecked
         ...(conversion.pair ?? []).map(
@@ -876,7 +890,7 @@ export function runCheckedPosition(kind: string, position: string): boolean {
       // (a conversion's value, #5691: `conversionResult` runs its `CONVERSIONS` contract on any value and, for one it
       // does not convert, gives the call's `default:` or stops the run)
       if (isConversion(name))
-        return CONVERSIONS[name].takes === "value" && CONVERSIONS[name].parameter === parameter;
+        return RUN_CHECKED_CONVERSIONS.has(name) && CONVERSIONS[name].parameter === parameter;
       if (RUN_CHECKED_VALUES.has(position)) return true;
       // (a positional argument of a number or angle function decision 81499 on #5869 names: its row and `callNumbers`
       // both read the call's `NUMBER_FUNCTIONS` signature)
@@ -1048,7 +1062,7 @@ function decided<K extends OperandRow>(
 const TEXT_FIELDS: ReadonlySet<string> = new Set(["askBooleans.question"]);
 
 /** An ask's name as a script writes it: `askText`, `askDateTime`. */
-export const ASK_NAMES = {
+const ASK_NAMES = {
   text: "askText",
   number: "askNumber",
   integer: "askInteger",
@@ -1370,10 +1384,13 @@ const isFormOption = (name: string): name is Exclude<(typeof FORM_OPTIONS)[numbe
   name !== "fields" && FORM_OPTIONS.some((option) => option === name);
 
 function fieldsOperands(value: Expression) {
+  return writtenFields(value).flatMap((field) => formFieldOperands(field.value));
+}
+
+/** The fields of a `fields:` object written in place. */
+function writtenFields(value: Expression): ObjectLiteral["properties"] {
   const fields = unwrapped(value);
-  return fields.kind === "objectLiteral"
-    ? fields.properties.flatMap((field) => formFieldOperands(field.value))
-    : [];
+  return fields.kind === "objectLiteral" ? fields.properties : [];
 }
 
 /**
@@ -1819,55 +1836,126 @@ function visibleLiteralText(literal: StringLiteral): boolean {
  */
 export function emptyLiteralPrefill(
   node: InteractionExpression | ImportTextExpression,
-): {
-  readonly written: Expression;
-  readonly literal: Expression;
-  readonly name: string;
-  readonly empty: "null" | "blank text";
-} | null {
+): EmptyPrefill | null {
   const asks = node.kind === "interactionExpression";
   const written = !asks
     ? importPrefill(node)
     : Object.hasOwn(PREFILL_RULES, node.interactionKind)
       ? askPrefill(node)
       : null;
-  if (written === null) return null;
-  const prefill = unwrapped(written);
+  const empty = written === null ? null : emptyLiteral(written);
+  return empty === null
+    ? null
+    : { ...empty, name: asks ? ASK_NAMES[node.interactionKind] : "importText", option: "prefill" };
+}
+
+/** A start written as a literal `null` or blank text: as written, and as the literal in its parentheses. */
+interface EmptyLiteral {
+  readonly written: Expression;
+  readonly literal: Expression;
+  readonly empty: "null" | "blank text";
+}
+
+/** An empty literal start with the call or field it starts and the option that gives it. */
+interface EmptyPrefill extends EmptyLiteral {
+  readonly name: string;
+  readonly option: "prefill" | "value";
+}
+
+function emptyLiteral(written: Expression): EmptyLiteral | null {
+  const literal = unwrapped(written);
   const empty =
-    prefill.kind === "nullLiteral"
+    literal.kind === "nullLiteral"
       ? "null"
-      : prefill.kind === "stringLiteral" &&
-          prefill.parts.every((part) => part.kind === "stringText") &&
-          !visibleLiteralText(prefill)
+      : literal.kind === "stringLiteral" &&
+          literal.parts.every((part) => part.kind === "stringText") &&
+          !visibleLiteralText(literal)
         ? "blank text"
         : null;
-  if (empty === null) return null;
-  return {
-    written,
-    literal: prefill,
-    name: asks ? ASK_NAMES[node.interactionKind] : "importText",
-    empty,
-  };
+  return empty === null ? null : { written, literal, empty };
 }
 
 /**
+ * Each literal `null` or blank text start of an ask or an import: its prefill (`emptyLiteralPrefill`), or the `value:`
+ * of each typed field of a form's `fields:` written in place, whose kind its `type:` gives (V30 §20).
+ */
+export function emptyLiteralPrefills(
+  node: InteractionExpression | ImportTextExpression,
+): readonly EmptyPrefill[] {
+  if (node.kind !== "interactionExpression" || node.interactionKind !== "form") {
+    const prefill = emptyLiteralPrefill(node);
+    return prefill === null ? [] : [prefill];
+  }
+  return formStarts(node).flatMap(({ field, value, position }) => {
+    const empty = opensEmpty(position) ? emptyLiteral(value) : null;
+    return empty === null ? [] : [{ ...empty, name: formFieldName(field), option: "value" }];
+  });
+}
+
+/** The name of the form field each start of `ask` starts, as messages give it. */
+export const startedFields = (ask: InteractionExpression): ReadonlyMap<Expression, string> =>
+  new Map(formStarts(ask).map(({ field, value }) => [value, formFieldName(field)]));
+
+const formFieldName = (field: string): string => `askForm field '${field}'`;
+
+/** Whether `node` is a form that submits by itself at its time limit, which needs a value in every field (V30 §20). */
+export function submitsByItself(node: Statement | Expression): boolean {
+  if (node.kind !== "interactionExpression" || node.interactionKind !== "form") return false;
+  const settled = node.formArguments.find((argument) => argument.name.name === "onTimeout")?.value;
+  return settled !== undefined && staticText(settled) === "submit";
+}
+
+/** The start of each field of a form written in place whose descriptor writes its `type:`, by the start's position. */
+function formStarts(ask: InteractionExpression) {
+  const fields = ask.formArguments.find((argument) => argument.name.name === "fields");
+  return fields === undefined || ask.interactionKind !== "form"
+    ? []
+    : writtenFields(fields.value).flatMap((field) => {
+        const descriptor = unwrapped(field.value);
+        const start = descriptor.kind === "objectLiteral" ? descriptorStart(descriptor) : null;
+        return start === null ? [] : [{ field: field.name.name, ...start }];
+      });
+}
+
+const descriptorPart = (descriptor: ObjectLiteral, name: string): Expression | undefined =>
+  descriptor.properties.find((candidate) => candidate.name.name === name)?.value;
+
+/** The kind a descriptor's `type:` writes. */
+function writtenKind(descriptor: ObjectLiteral): string | undefined {
+  const type = descriptorPart(descriptor, "type");
+  return type === undefined ? undefined : staticText(type);
+}
+
+/** A descriptor's start, by the position its written kind gives; `null` without either, or at a cycle's. */
+function descriptorStart(descriptor: ObjectLiteral, kind = writtenKind(descriptor)) {
+  const value = descriptorPart(descriptor, "value");
+  return value === undefined || !isFormFieldKind(kind) || kind === "cycle"
+    ? null
+    : { value, position: `askForm.${kind}Value` as const };
+}
+
+const opensEmpty = (position: keyof typeof OPERAND_POSITIONS.interactionExpression): boolean =>
+  operandRules("interactionExpression")?.[position]?.opensEmpty === true;
+
+/**
  * A field descriptor's operands by their positions: its texts, its start by its written `type:` of a typed field or a
- * toggle, its `optional:`, a toggle's options' parts; the form checks the rest when it opens (`materializeForm`).
+ * toggle but a literal that opens the field empty, which warns (`emptyLiteralPrefills`), its `optional:`, a toggle's
+ * options' parts; the form checks the rest when it opens (`materializeForm`).
  */
 function formFieldOperands(value: Expression) {
   const descriptor = unwrapped(value);
   if (descriptor.kind !== "objectLiteral") return [];
-  const type = descriptor.properties.find((property) => property.name.name === "type")?.value;
-  const written = type === undefined ? undefined : staticText(type);
-  const start =
-    !isFormFieldKind(written) || written === "cycle" ? null : (`askForm.${written}Value` as const);
+  const written = writtenKind(descriptor);
+  const start = descriptorStart(descriptor, written);
+  const judged =
+    start !== null && !(opensEmpty(start.position) && emptyLiteral(start.value) !== null);
   return descriptor.properties.flatMap((property) => [
     ...(property.name.name === "text" || property.name.name === "description"
       ? [pair(`askForm.${property.name.name}`, property.value)]
       : property.name.name === "optional"
         ? [["askForm.optional", property.value] as const]
-        : property.name.name === "value" && start !== null
-          ? [pair(start, property.value)]
+        : property.value === start?.value && judged
+          ? [pair(start.position, property.value)]
           : property.name.name === "options" && written === "boolean"
             ? optionParts(property.value)
             : []),

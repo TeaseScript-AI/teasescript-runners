@@ -138,11 +138,26 @@ export function genderWithoutTermMessage(speaker: string, name: string, shown: s
 }
 
 /**
- * The message (TSV043) for a storage key such as `player.score`, written without the quotes of a fixed name (V30 §25),
- * where `speaker` has no property `name`.
+ * The advice for a storage key such as `player.score`, written without the quotes of a fixed name (V30 §25), where the
+ * script gives the speaker no such property.
  */
-export function unquotedStorageKeyMessage(speaker: string, name: string): string {
-  return `This storage key has no quotes, so it reads the property '${name}' of speaker '${speaker}', which has no value here. A key is text. A fixed name stands in quotes, as in 'save points as "score"'. For a key that changes, use a value that holds text before this line.`;
+const QUOTE_STORAGE_KEY = `A key is text. A fixed name stands in quotes, as in 'save points as "score"'. For a key that changes, use a value that holds text before this line.`;
+
+/** The warning's advice where a storage key without quotes reads a property that its speaker may not have. */
+export const UNQUOTED_STORAGE_KEY_FIX = `This storage key has no quotes, so it reads that property. ${QUOTE_STORAGE_KEY}`;
+
+/**
+ * The error where a storage key without quotes reads the property `name`, which none of `speakers` has; `hint`: a
+ * question about a name one of them has (`misspelledPropertyHint`).
+ */
+export function unquotedStorageKeyMessage(
+  receiver: string,
+  speakers: readonly string[],
+  name: string,
+  hint = "",
+): string {
+  const owner = speakers.length === 1 ? `speaker '${speakers[0]}'` : `'${receiver}'`;
+  return `This storage key has no quotes, so it reads the property '${name}' of ${owner}, which has no value here.${hint} ${QUOTE_STORAGE_KEY}`;
 }
 
 /** The error for a read of the term `name` of `speaker`, whose gender on the ways to it gives this term no default. */
@@ -171,20 +186,22 @@ export function noSpeakerHasMessage(
 
 /**
  * The warning for a read of the built-in field `name` of `receiver`, which some way to it does not give `lacking`, one of
- * the `speakers` it may be.
+ * the `speakers` it may be. `unquotedKey`: a storage key without quotes, of a field the script gives none of them.
  */
 export function speakerFieldMayLackMessage(
   receiver: string,
   lacking: string,
   name: string,
   speakers: readonly string[],
+  unquotedKey: boolean,
 ): string {
   // (a store through a value that may be one of several is certain for none of them; `player` has no block)
   const player = speakers.includes(PLAYER)
     ? `; for player, which has no block, assign 'player.${name}' before this line`
     : "";
-  const fix =
-    speakers.length > 1
+  const fix = unquotedKey
+    ? UNQUOTED_STORAGE_KEY_FIX
+    : speakers.length > 1
       ? `Give '${name}' a start value in the block of each speaker it may be${player}.`
       : speakerFieldFix(lacking, name);
   return (

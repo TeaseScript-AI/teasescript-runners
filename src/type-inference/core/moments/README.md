@@ -110,5 +110,11 @@ for the expression that gives it and for the place that takes it. What it does n
 A script of the tests that hands a value on fails where its run compares none, but for those the test names. The test of
 the deciding scripts holds at how many places their runs compared a value, and why at the others they did not.
 
+`tools/moment-table/run.mjs` sets the table against another commit's, over the repository's scripts for the walk, case
+files and a folder of converted packages. A change that must keep the table shows there that every place holds the same
+whole value, and one that moves it what became of each answer: lost, gained, wider or narrower. It also shows which
+scripts cost other steps, that a work limit between the two gives no wrong table, and that the audit of
+`tests/helpers/type-core/moment-audit.ts` finds nothing in the packages.
+
 A short script reaches what the walk does once it gives up on a variable only with `PATIENCE` lowered in a patched copy of
 `walk.ts`. A parameter for it would be a way into the walk that only tests use.

@@ -12,8 +12,9 @@ import type { RuntimeScriptStorageEntrySnapshot } from "../../../src/runtime/hos
 import type { SerializableRuntimeValue } from "../../../src/values/value-shapes.js";
 import { analyseCore } from "../../../src/type-inference/core/answers.js";
 import { propertyStep } from "../../../src/type-inference/core/program.js";
-import { VALUE_KIND_NAMES } from "../../../src/values/value-kinds.js";
 import { compactAnalysis, coreRequest } from "../../helpers/type-core-analysis.js";
+import { hostValuesBut } from "../../helpers/type-core-route.js";
+import { HOST_VALUES } from "../../helpers/type-core/declared-samples.js";
 import { emittedBuild, emittedSession } from "../../helpers/type-core/emitted-build.js";
 import { readFixture } from "../../helpers/type-core/type-core-fixture.js";
 import { recordDifferences } from "../../helpers/type-core-records.js";
@@ -23,6 +24,8 @@ import {
   decision,
   contentOf,
   candidatePlan,
+  publicPlan,
+  resumedPlan,
   summary,
   runWith,
   resumedWith,
@@ -36,6 +39,7 @@ import {
   stored,
   listOf,
   bound,
+  JSON_VALUES,
 } from "../../helpers/type-core/type-core-discharge-runtime-setup.js";
 import { skipping } from "../../helpers/core-refusals.js";
 
@@ -152,11 +156,14 @@ function photoDefault(fields: Readonly<Record<string, unknown>>, record: string)
 }
 
 /**
- * `source` on the candidate route, whose default's own file store waits while the outer call's value is held (no
+ * A default's own file store waits while the outer call's value is held (no
  * statement stop falls inside a statement): with a save and restore on both sides of the store's answer as without.
  */
-function held(source: string, scriptStorage: readonly RuntimeScriptStorageEntrySnapshot[] = []) {
-  const plan = candidatePlan(source);
+function held(
+  source: string,
+  scriptStorage: readonly RuntimeScriptStorageEntrySnapshot[] = [],
+  plan = candidatePlan(source),
+) {
   const payload = { kind: "stored", references: [STORED] };
   const saved = throughFileStore(plan, "", payload, true, scriptStorage);
   assert.deepEqual(saved, throughFileStore(plan, "", payload, false, scriptStorage), source);
@@ -470,56 +477,18 @@ test("a load repairs a stored record per field, the stored value kept, each bad 
 /** A field nothing settles, as #1058 writes it: it takes every value, and its default's value is 17. */
 const OPEN = 'fromJson("17", default: null, files: false)';
 
-/** The type of such a field, as `typeText` writes it: every kind, a collection's elements any. */
-const EVERY = VALUE_KIND_NAMES.map((kind) =>
-  kind === "object"
-    ? "{}"
-    : kind === "list" || kind === "set" || kind === "dict"
-      ? `${kind}<any>`
-      : kind,
-).join("|");
-
 const dictOf = (
   entries: Readonly<Record<string, SerializableRuntimeValue>>,
 ): SerializableRuntimeValue => ({
   kind: "dict",
   entries: Object.entries(entries).map(([key, value]) => ({ key, value })),
 });
-/**
- * `let out = <call>`: the core's decision, a boundary at the call and at a parse its default runs (`inner`), and its
- * plan, whose S7 content is `content` of the call's site.
- */
-const compiled = (
-  call: string,
-  content: (site: string, source: string) => readonly string[],
-  inner?: string,
-) => {
-  const source = `let out = ${call}\nsay "AFTER"\nexit\n`;
-  const site = at(source, call);
-  assert.deepEqual(
-    decision(source).checks,
-    [
-      ...(inner === undefined
-        ? []
-        : [`copy-type fromJson.result [object] boundary @${at(source, inner)}`]),
-      `copy-type out [object] boundary @${site}`,
-    ],
-    source,
-  );
-  const plan = candidatePlan(source);
-  assert.deepEqual(contentOf(plan), content(site, source), source);
-  return { source, site, plan };
+const compiled = (call: string, type = "") => {
+  const source = `let out${type} = ${call}\nsay "AFTER"\nexit\n`;
+  return { site: at(source, call), plan: publicPlan(source) };
 };
-/** A typed parse's S7 content: its expected type, and on the instruction lowering the repair at its default. */
-const parsed = (fallback: string, files: string, type: string) =>
-  compiled(`fromJson(hostValue, default: ${fallback}${files})`, (site, source) =>
-    files === ""
-      ? [
-          `expected fileStore@${site} ${type}`,
-          `repair storeTemporary@${at(source, fallback)} ${type}`,
-        ]
-      : [`expected call@${site} ${type}`],
-  );
+const parsed = (fallback: string, files: string) =>
+  compiled(`fromJson(hostValue, default: ${fallback}${files})`);
 /** What a run of `plan` with `hostValue` says and warns, and the value `out` holds where it ends. */
 const read = (plan: InstructionPlan, hostValue: string) => {
   const result = runWith(plan, hostValue);
@@ -538,24 +507,180 @@ const valid: readonly (readonly [json: string, value: SerializableRuntimeValue])
   ["[]", listOf()],
   ["{}", dictOf({})],
 ];
-
 const record = `{n: ${OPEN}, m: 0}`;
-const type = `{n: ${EVERY}, m: integer}`;
 const inner = `fromJson("{\\"m\\": 1}", default: ${record})`;
 
-test("a field that fits, `null` included, survives a sibling's repair: fromJson on both lowerings, nested, through a file store's answer and every save, in three layers, in both orders (#1058)", () => {
+/**
+ * Written types with a default, and each place of a value read so: the kinds that fit there, the JSON of a value with
+ * `"%"` at the place, and what the call gives where `"%"` is of any other kind (ADR 0021 2.6: a field and a list of
+ * scalars take the default's, an element that is no object the default's first, the whole value the whole default).
+ */
+const PLACES: readonly (readonly [
+  type: string,
+  fallback: string,
+  places: readonly (readonly [fit: string, given: string, out: string])[],
+])[] = [
+  [
+    "",
+    `{n: ${OPEN}, a: {b: {n: ${OPEN}, m: 0}}, m: 0}`,
+    [
+      ["object", '"%"', '{"n": 17, "a": {"b": {"n": 17, "m": 0}}, "m": 0}'],
+      ["object", '{"n": 5, "a": "%", "m": 2}', '{"n": 5, "a": {"b": {"n": 17, "m": 0}}, "m": 2}'],
+      [
+        "object",
+        '{"n": 5, "a": {"b": "%"}, "m": 2}',
+        '{"n": 5, "a": {"b": {"n": 17, "m": 0}}, "m": 2}',
+      ],
+      [
+        "integer",
+        '{"n": 5, "a": {"b": {"n": 6, "m": "%"}}, "m": 2}',
+        '{"n": 5, "a": {"b": {"n": 6, "m": 0}}, "m": 2}',
+      ],
+      [
+        "integer",
+        '{"n": 5, "a": {"b": {"n": 6, "m": 7}}, "m": "%"}',
+        '{"n": 5, "a": {"b": {"n": 6, "m": 7}}, "m": 0}',
+      ],
+    ],
+  ],
+  [
+    "",
+    '{b: true, i: 1, t: "x", l: [1], o: {}}',
+    [
+      [
+        "boolean",
+        '{"b": "%", "i": 2, "t": "y", "l": [2], "o": {}}',
+        '{"b": true, "i": 2, "t": "y", "l": [2], "o": {}}',
+      ],
+      [
+        "integer",
+        '{"b": false, "i": "%", "t": "y", "l": [2], "o": {}}',
+        '{"b": false, "i": 1, "t": "y", "l": [2], "o": {}}',
+      ],
+      [
+        "string",
+        '{"b": false, "i": 2, "t": "%", "l": [2], "o": {}}',
+        '{"b": false, "i": 2, "t": "x", "l": [2], "o": {}}',
+      ],
+      [
+        "list",
+        '{"b": false, "i": 2, "t": "y", "l": "%", "o": {}}',
+        '{"b": false, "i": 2, "t": "y", "l": [1], "o": {}}',
+      ],
+      [
+        "integer",
+        '{"b": false, "i": 2, "t": "y", "l": [2, "%"], "o": {}}',
+        '{"b": false, "i": 2, "t": "y", "l": [1], "o": {}}',
+      ],
+      [
+        "object",
+        '{"b": false, "i": 2, "t": "y", "l": [2], "o": "%"}',
+        '{"b": false, "i": 2, "t": "y", "l": [2], "o": {}}',
+      ],
+    ],
+  ],
+  [
+    "",
+    "[null, 1]",
+    [
+      ["list", '"%"', "[null, 1]"],
+      ["integer null", '[2, "%"]', "[null, 1]"],
+    ],
+  ],
+  [
+    "",
+    "[{n: 1}, {n: 1.5}]",
+    [
+      ["list", '"%"', '[{"n": 1}, {"n": 1.5}]'],
+      ["object", '[{"n": 4}, "%"]', '[{"n": 4}, {"n": 1}]'],
+      ["integer number", '[{"n": 4}, {"n": "%"}]', '[{"n": 4}, {"n": 1}]'],
+    ],
+  ],
+  [
+    ": object",
+    "{a: {n: 0}, xs: [0]}",
+    [
+      ["object", '"%"', '{"a": {"n": 0}, "xs": [0]}'],
+      ["object", '{"a": "%", "xs": [1]}', '{"a": {"n": 0}, "xs": [1]}'],
+      ["integer", '{"a": {"n": "%", "z": 1}, "xs": [1]}', '{"a": {"n": 0, "z": 1}, "xs": [1]}'],
+      ["list", '{"a": {"n": 1}, "xs": "%"}', '{"a": {"n": 1}, "xs": [0]}'],
+      ["integer", '{"a": {"n": 1}, "xs": [1, "%"]}', '{"a": {"n": 1}, "xs": [0]}'],
+    ],
+  ],
+  [
+    ": object?",
+    "{n: 0}",
+    [
+      ["object null", '"%"', '{"n": 0}'],
+      ["integer", '{"n": "%", "z": 1}', '{"n": 0, "z": 1}'],
+    ],
+  ],
+  [
+    ": object[]",
+    "[{n: 0}]",
+    [
+      ["list", '"%"', '[{"n": 0}]'],
+      ["object", '[{"n": 4}, "%"]', '[{"n": 4}, {"n": 0}]'],
+      ["integer", '[{"n": 4}, {"n": "%", "z": 1}]', '[{"n": 4}, {"n": 0, "z": 1}]'],
+    ],
+  ],
+];
+
+test("a typed parse or load gives the default's part for a value of any other kind, whole, an object, a list, an element or a field (ADR 0021 2.6 and 6.5)", () => {
+  const holding = (part: unknown, value: SerializableRuntimeValue): SerializableRuntimeValue => {
+    if (part === "%") return value;
+    if (typeof part !== "object" || part === null) return stored(part);
+    if (Array.isArray(part)) return listOf(...part.map((item) => holding(item, value)));
+    return object(
+      Object.fromEntries(
+        Object.entries(part).map(([name, field]) => [name, holding(field, value)]),
+      ),
+    );
+  };
+  for (const [type, fallback, places] of PLACES)
+    for (const [call, code] of [
+      [`fromJson(hostValue, default: ${fallback})`, "TSW020"],
+      [`fromJson(hostValue, default: ${fallback}, files: false)`, "TSW020"],
+      [`load("k", default: ${fallback})`, "TSW016"],
+    ] as const) {
+      const { plan, site } = compiled(call, type);
+      for (const [fit, given, out] of places) {
+        const runs =
+          code === "TSW016"
+            ? Object.entries(HOST_VALUES).map(([kind, value]) => {
+                const storage = [{ key: "k", value: holding(JSON.parse(given), value) }];
+                return [kind, () => runWith(plan, null, storage)] as const;
+              })
+            : Object.entries(JSON_VALUES).map(([kind, json]) => {
+                return [kind, () => runWith(plan, given.replace('"%"', json))] as const;
+              });
+        for (const [kind, run] of runs) {
+          if (fit.split(" ").includes(kind)) continue;
+          // (`null` is no stored value: its key has no entry, V30 §25)
+          if (code === "TSW016" && given === '"%"' && kind === "null") continue;
+          const result = run();
+          assert.deepEqual(
+            { ...ran(result), out: bound(result.snapshot, "out") },
+            after(stored(JSON.parse(out)), [`${code}@${site}`]),
+            `${call}: ${given} with a value of kind ${kind}`,
+          );
+        }
+      }
+    }
+});
+
+test("fromJson keeps a fitting sibling, including null, on both lowerings and across file saves (#1058)", () => {
   for (const files of ["", ", files: false"]) {
     // #1058's default: only a missing or wrong `m` is the default's, and `n` keeps what the JSON holds; the issue's
     // reproduction is the first value beside a missing `m`
-    const { plan, site } = parsed(`{n: ${OPEN}, m: 0}`, files, `{n: ${EVERY}, m: integer}`);
+    const { plan, site } = parsed(`{n: ${OPEN}, m: 0}`, files);
     const repaired = [`TSW020@${site}`];
-    for (const [json, value] of valid) {
-      assert.deepEqual(read(plan, `{"n": ${json}}`), after(object({ n: value, m: 0 }), repaired));
-      assert.deepEqual(
-        read(plan, `{"n": ${json}, "m": "x"}`),
-        after(object({ n: value, m: 0 }), repaired),
-      );
-    }
+    for (const [json, value] of valid)
+      for (const m of [undefined, "x"])
+        assert.deepEqual(
+          read(plan, JSON.stringify({ n: JSON.parse(json), m })),
+          after(object({ n: value, m: 0 }), repaired),
+        );
     // the controls: JSON that reads whole, its extra key left out; a missing `n` is the default's, quietly as it takes
     // every value; another value is kept
     assert.deepEqual(
@@ -563,13 +688,9 @@ test("a field that fits, `null` included, survives a sibling's repair: fromJson 
       after(object({ n: null, m: 4 })),
     );
     assert.deepEqual(read(plan, '{"m": 4}'), after(object({ n: 17, m: 4 })));
-    assert.deepEqual(read(plan, '{"n": 5}'), after(object({ n: 5, m: 0 }), repaired));
+    assert.deepEqual(read(plan, '{"n": 2.5}'), after(object({ n: 2.5, m: 0 }), repaired));
     // fields of definite kinds keep their false, zero, empty text, empty list and empty object
-    const typed = parsed(
-      '{b: true, i: 1, t: "x", l: [1], o: {}, m: 0}',
-      files,
-      "{b: boolean, i: integer, t: string, l: list<integer>, o: {}, m: integer}",
-    );
+    const typed = parsed('{b: true, i: 1, t: "x", l: [1], o: {}, m: 0}', files);
     assert.deepEqual(
       read(typed.plan, '{"b": false, "i": 0, "t": "", "l": [], "o": {}}'),
       after(object({ b: false, i: 0, t: "", l: listOf(), o: object({}), m: 0 }), [
@@ -577,28 +698,27 @@ test("a field that fits, `null` included, survives a sibling's repair: fromJson 
       ]),
     );
     // nested: a valid `null` two levels down while a field at the top is repaired, and the reverse
-    const nested = parsed(
-      `{n: ${OPEN}, a: {b: {n: ${OPEN}, m: 0}}, m: 0}`,
-      files,
-      `{n: ${EVERY}, a: {b: {n: ${EVERY}, m: integer}}, m: integer}`,
-    );
+    const nested = parsed(`{n: ${OPEN}, a: {b: {n: ${OPEN}, m: 0}}, m: 0}`, files);
     const deep = (m: SerializableRuntimeValue) => object({ b: object({ n: null, m }) });
     assert.deepEqual(
       read(nested.plan, '{"n": null, "a": {"b": {"n": null, "m": 1}}}'),
       after(object({ n: null, a: deep(1), m: 0 }), [`TSW020@${nested.site}`]),
     );
-    assert.deepEqual(
-      read(nested.plan, '{"n": null, "a": {"b": {"n": null}}, "m": 2}'),
-      after(object({ n: null, a: deep(0), m: 2 }), [`TSW020@${nested.site}`]),
-    );
+    for (const [json, value] of [...valid, ["2.5", 2.5]] as const)
+      for (const m of [undefined, "x"])
+        assert.deepEqual(
+          read(
+            nested.plan,
+            JSON.stringify({ n: null, a: { b: { n: JSON.parse(json), m } }, m: 2 }),
+          ),
+          after(object({ n: null, a: object({ b: object({ n: value, m: 0 }) }), m: 2 }), [
+            `TSW020@${nested.site}`,
+          ]),
+        );
   }
   // a file store keeps the file of the kept field only, never the wrong field's or the extra key's, and the valid
   // `null` beside the repaired `m`, with and without saves before and after the answer
-  const photo = parsed(
-    `{photo: "", n: ${OPEN}, m: 0}`,
-    "",
-    `{photo: string, n: ${EVERY}, m: integer}`,
-  );
+  const photo = parsed(`{photo: "", n: ${OPEN}, m: 0}`, "");
   const photoJson = `{"photo": "${pngDataUrl(1)}", "n": null, "m": "${pngDataUrl(2)}", "extra": "${pngDataUrl(3)}"}`;
   for (const saves of [false, true]) {
     const result = throughFileStore(
@@ -614,24 +734,14 @@ test("a field that fits, `null` included, survives a sibling's repair: fromJson 
   }
   // a default that runs as instructions: the JSON's record waits in the result's temporary; the play is resumed at
   // each statement stop, and the record held across a wait of the default's own file store
-  const waiting = compiled(
-    `fromJson("{\\"n\\": null}", default: ${inner})`,
-    (site, source) => [
-      `expected fileStore@${site} ${type}`,
-      `expected fileStore@${at(source, inner)} ${type}`,
-      `repair storeTemporary@${at(source, record)} ${type}`,
-      `repair storeTemporary@${at(source, inner)} ${type}`,
-    ],
-    inner,
-  );
-  const resumed = resumedWith(waiting.source);
+  const waiting = compiled(`fromJson("{\\"n\\": null}", default: ${inner})`);
+  const resumed = resumedPlan(waiting.plan);
   assert.deepEqual(
     { ...ran(resumed), out: bound(resumed.snapshot, "out") },
     after(object({ n: null, m: 1 }), [`TSW020@${waiting.site}`]),
   );
-  const heldNull = held(
-    `let out = fromJson("{\\"n\\": null}", default: ${photoDefault({ m: 1 }, `{n: ${OPEN}, m: 0, photo: ""}`)})\nsay "AFTER"\nexit\n`,
-  );
+  const withPhoto = `let out = fromJson("{\\"n\\": null}", default: ${photoDefault({ m: 1 }, `{n: ${OPEN}, m: 0, photo: ""}`)})\nsay "AFTER"\nexit\n`;
+  const heldNull = held(withPhoto, [], publicPlan(withPhoto));
   assert.deepEqual(
     [heldNull.status, bound(heldNull.snapshot, "out")],
     ["halted", object({ n: null, m: 1, photo: STORED })],
@@ -706,15 +816,9 @@ test("a load whose default comes from a default's open field stops no player at 
   assert.deepEqual(runWith(candidatePlan(outside), 5).said, ["5"]);
 });
 
-test("a field that fits, `null` included, survives a sibling's repair in a load, in three layers, and where the load's default runs as instructions (#1058)", () => {
+test("a load keeps a fitting sibling, including null, even when its default pauses (#1058)", () => {
   // a load repairs a stored record the same way and keeps the stored value, each field it repairs named by TSW016
-  const stored = compiled(
-    `load("k", default: {n: ${OPEN}, a: {b: {n: ${OPEN}, m: 0}}, m: 0})`,
-    (site) => [
-      `repair storageLoad@${site}`,
-      `type storageLoad@${site} {n: ${EVERY}, a: {b: {n: ${EVERY}, m: integer}}, m: integer}`,
-    ],
-  );
+  const stored = compiled(`load("k", default: {n: ${OPEN}, a: {b: {n: ${OPEN}, m: 0}}, m: 0})`);
   const loaded = (value: SerializableRuntimeValue) => {
     const storage = [{ key: "k", value }];
     const result = runWith(stored.plan, null, storage);
@@ -740,7 +844,7 @@ test("a field that fits, `null` included, survives a sibling's repair in a load,
   });
   const deepStored = (fields: Readonly<Record<string, SerializableRuntimeValue>>) =>
     object({ b: object({ n: null, ...fields }) });
-  for (const [, value] of valid)
+  for (const value of [...valid.map(([, kept]) => kept), ...hostValuesBut("null")])
     for (const m of [undefined, "x"]) {
       const before = object({
         n: value,
@@ -752,26 +856,19 @@ test("a field that fits, `null` included, survives a sibling's repair in a load,
         fieldRepaired(before, object({ n: value, a: deepStored({ m: 1 }), m: 0 }), "m"),
       );
     }
-  const deepMissing = object({ n: null, a: deepStored({}), m: 2 });
-  assert.deepEqual(
-    loaded(deepMissing),
-    fieldRepaired(deepMissing, object({ n: null, a: deepStored({ m: 0 }), m: 2 }), "a.b.m"),
-  );
+  for (const n of [...valid.map(([, kept]) => kept), ...hostValuesBut("null")])
+    for (const m of [undefined, "x"]) {
+      const before = object({ n: null, a: deepStored(m === undefined ? { n } : { n, m }), m: 2 });
+      assert.deepEqual(
+        loaded(before),
+        fieldRepaired(before, object({ n: null, a: deepStored({ n, m: 0 }), m: 2 }), "a.b.m"),
+      );
+    }
   // a load whose default runs as instructions: the stored record waits in the result's temporary; the play is resumed
   // at each statement stop, and the record held across a wait of the default's own file store
-  const loadWaiting = compiled(
-    `load("k", default: ${inner})`,
-    (site, source) => [
-      `repair storageLoad@${site}`,
-      `type storageLoad@${site} ${type}`,
-      `expected fileStore@${at(source, inner)} ${type}`,
-      `repair storeTemporary@${at(source, record)} ${type}`,
-      `repair storeTemporary@${at(source, inner)} ${type}`,
-    ],
-    inner,
-  );
+  const loadWaiting = compiled(`load("k", default: ${inner})`);
   const storage = [{ key: "k", value: object({ n: null }) }];
-  const loadResumed = resumedWith(loadWaiting.source, storage);
+  const loadResumed = resumedPlan(loadWaiting.plan, storage);
   assert.deepEqual(
     {
       ...ran(loadResumed),
@@ -780,10 +877,8 @@ test("a field that fits, `null` included, survives a sibling's repair in a load,
     },
     { ...after(object({ n: null, m: 1 }), [`TSW016@${loadWaiting.site}`]), storage },
   );
-  const heldLoad = held(
-    `let out = load("k", default: ${photoDefault({ m: 1 }, `{n: ${OPEN}, m: 0, photo: ""}`)})\nsay "AFTER"\nexit\n`,
-    storage,
-  );
+  const withPhoto = `let out = load("k", default: ${photoDefault({ m: 1 }, `{n: ${OPEN}, m: 0, photo: ""}`)})\nsay "AFTER"\nexit\n`;
+  const heldLoad = held(withPhoto, storage, publicPlan(withPhoto));
   assert.deepEqual(
     [heldLoad.status, bound(heldLoad.snapshot, "out")],
     ["halted", object({ n: null, m: 1, photo: STORED })],

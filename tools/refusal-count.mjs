@@ -23,8 +23,9 @@
 //
 // `run` counts the base's and the head's tree over DIR's packages through the queue, in N shard jobs and one merge
 // job, and prints `compare`'s output over both sides' rows (with `--modes`, `compare --modes --packages DIR`): what one
-// job's count of both trees below gives, byte for byte. It waits up to 55 minutes, so run it as a background command;
-// cut off, its jobs go on, and the `report` line it prints first gives the result. `count-run.mjs` gives its contract.
+// job's count of both trees below gives, byte for byte. It waits up to 50 minutes, so run it as a background command
+// with a timeout of 55; where the count takes longer its jobs go on, and its last line gives the `report` command for
+// the answer, which it prints first too. `count-run.mjs` gives its contract.
 // `count` prints one JSON line per package (of shard I of N, 0-based, by name):
 // - `route`, the route's outcome: plan, errors, refused (at the syntax screen or at the answers), a limit (`TSC012`),
 //   an internal error (a throw, or native stack exhaustion, `TSC007`), or `reached: false` before the analysis;
