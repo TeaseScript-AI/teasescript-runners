@@ -5,7 +5,6 @@ import assert from "node:assert/strict";
 import { compileProject } from "../../../src/compiler.js";
 import { generateJavaScript } from "../../../src/compiler/javascript/generate.js";
 import type { ProjectImageFile } from "../../../src/image-catalog.js";
-import type { InstructionPlan } from "../../../src/plan/model.js";
 import { loadBuild, type ProgramFunction } from "../../../src/runtime/chain/build.js";
 import type { GeneratedSessionView } from "../../../src/runtime/chain/host-operations.js";
 import type { GeneratedLibrary } from "../../../src/runtime/entries/library.js";
@@ -84,24 +83,12 @@ export interface ContinuedOptions extends PlayOptions {
 }
 
 /**
- * The build `playContinued` plays in place of the compiled plan's own, for a form no script gives (`withLevels`).
- * `playToEnd` has no such option: its first play is the compiled plan's.
- */
-interface BuiltOption {
-  readonly built?: (compiled: InstructionPlan) => {
-    readonly plan: InstructionPlan;
-    readonly module: string;
-    readonly table: object;
-  };
-}
-
-/**
  * `script` played to its end, a host serving each stop (`hostStep`): plainly, and restored or forked after each
  * operation that leaves a stop or an end. The plays must agree operation by operation, each host operation accepted,
  * a continued session saving as its source, and events in sequence order. A play that never waits is refused. A save
  * leaves out how often the flow broke (`FlowBreaks`), so only a fork is held to that.
  */
-export async function playContinued(script: Script, options: ContinuedOptions & BuiltOption = {}) {
+export async function playContinued(script: Script, options: ContinuedOptions = {}) {
   const {
     builtins,
     images: _images,
@@ -110,13 +97,12 @@ export async function playContinued(script: Script, options: ContinuedOptions & 
     scenarioName,
     mediaDurationMs,
     press,
-    built = (plan) => ({ plan, ...generateJavaScript(plan) }),
     ...fresh
   } = options;
   const name =
     scenarioName ?? (typeof script === "string" ? script.split("\n", 1)[0]! : "main.tease");
-  const { plan, ...program } = built(compiled(script, options));
-  const build = await loadPlay(plan, program);
+  const plan = compiled(script, options);
+  const build = await loadPlay(plan, generateJavaScript(plan));
   const play = (at: (session: GeneratedRuntimeSession) => GeneratedRuntimeSession) => {
     let session = createFreshGeneratedSession(
       build,

@@ -221,8 +221,7 @@ test("the block plays reach the states their fixtures are written for", async ()
     reparked.observeTime(wallMs);
     reparked.run();
   }
-  const [interruption] = reparked.view().interruptions;
-  assert.deepEqual(Object.entries(interruption?.suspendedAction ?? {}).slice(-2), [
+  assert.deepEqual(Object.entries(reparked.view().suspendedAction ?? {}).slice(-2), [
     ["resumes", 2],
     ["pausedMs", 275],
   ]);
@@ -391,7 +390,7 @@ test("a fork plays as the original, which it leaves unchanged: inside a running 
     original.run();
     original.observeTime(atMs);
     original.run();
-    assert.equal(original.view().interruptions.length > 0, inBlock, name);
+    assert.equal(original.view().suspendedAtMs !== null, inBlock, name);
     const view = JSON.stringify(original.inspectState());
     const forked = playOut(original.fork());
     assert.equal(JSON.stringify(original.inspectState()), view, name);

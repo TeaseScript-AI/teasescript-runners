@@ -7,7 +7,7 @@ import type { DateFields, DateTimeFields, TimeFields } from "../temporal.js";
 import type { PlainKind, ScalarKind } from "../values/value-kinds.js";
 
 export const INSTRUCTION_PLAN_FORMAT = "teasescript-instruction-plan";
-export const INSTRUCTION_PLAN_VERSION = 112;
+export const INSTRUCTION_PLAN_VERSION = 111;
 
 /** Compact serialized instruction-plan representation of a source range. */
 export interface PlanSourceLocation {
@@ -110,11 +110,6 @@ export interface CompiledFunctionDefinition {
    * as an interrupt, never by `callFunction`. `null` for a user function.
    */
   readonly handler: "timer" | "media" | "button" | null;
-  /**
-   * On a handler: a block of the higher level, which may also start while a block without it runs. Blocks of one level
-   * wait for each other (#8508).
-   */
-  readonly higherLevel?: true;
   /**
    * A `global function`, which every file may call, or a block inside one. It sees the project's globals but not its
    * file's top-level variables (ADR 0022 §3).

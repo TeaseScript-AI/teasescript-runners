@@ -111,7 +111,7 @@ function fileStoreEntries(
             snapshot,
             step.work,
             () => ({ place: awaitResumePlace(constant.resume) }),
-            () => state.execution.parkedActions(snapshot),
+            () => state.execution.parkedAction(snapshot),
             span,
           );
           snapshot.foregroundAction = action;

@@ -121,7 +121,7 @@ export const MEDIA_PLAYBACK: WaitingFamily<"mediaPlayback", MediaEntries> = {
 };
 
 /**
- * The media hooks of a session of state `S`: its parked actions and its media waits' owner and release are the session's
+ * The media hooks of a session of state `S`: its parked action and its media waits' owner and release are the session's
  * (`state.execution`, `state.mediaWaits`). Generated code goes on from a settled wait's await itself, so the
  * settlement moves nothing. A block is queued without who played its media, which the session keeps beside its state.
  */
@@ -129,7 +129,7 @@ export function entryMediaHooks<S extends EntryState<S>>(
   state: Pick<SessionState<S>, "execution" | "mediaWaits">,
 ): MediaHooks<S> {
   return {
-    parked: (snapshot) => state.execution.parkedActions(snapshot),
+    parked: (snapshot) => state.execution.parkedAction(snapshot),
     waitOwner: state.mediaWaits.waitOwner,
     continueAfter: () => undefined,
     releaseParked: state.mediaWaits.releaseParked,

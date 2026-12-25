@@ -7,7 +7,6 @@ import type { RuntimeSnapshot } from "../snapshot/state.js";
 import {
   type ActionKind,
   type OwingState,
-  type ParkedActions,
   owedCompletionEvents,
   takeSequenceOwing,
 } from "./support.js";
@@ -43,7 +42,7 @@ export type StorageEditState = OwingState & {
 export function applyStorageEdit(
   current: StorageEditState,
   edit: unknown,
-  parked: ParkedActions,
+  parked: ActionKind,
   applied: (key: string, value: SerializableRuntimeValue) => void = () => undefined,
 ): {
   readonly events: readonly ScriptStorageEditedEvent[];
