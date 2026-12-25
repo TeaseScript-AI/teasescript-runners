@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": "26.13.0"
+    "node": "26.15.1"
   },
   "scripts": {
     "build": "pnpm run build:typescript && node tools/check/run-parallel.mjs typecheck:player build:player build:player-test-modules",
