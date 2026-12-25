@@ -1,6 +1,7 @@
 import type { Program, Statement } from "./ast.js";
 import type { LoweringTrace } from "./compiler/compile-program.js";
 import { createDiagnostic, DiagnosticSeverity, type Diagnostic } from "./diagnostics.js";
+import { unwrap } from "./expression-children.js";
 import type { FlowEdge, PlanControlFlow } from "./plan/control-flow.js";
 import { solveBackward, solveForward } from "./plan/dataflow.js";
 import type { ExpressionPlan, InstructionPlan, LiteralExpressionPlan } from "./plan/model.js";
@@ -11,7 +12,7 @@ import { runsNothing } from "./runtime/scopes/activation-validation.js";
 import type { FileCallTarget } from "./semantic.js";
 import type { SourceSpan } from "./source.js";
 import type { DeadWays } from "./way-facts.js";
-import { closedLoops, unwrap, UnreachableCode } from "./reachability-warnings.js";
+import { closedLoops, UnreachableCode } from "./reachability-warnings.js";
 
 /*
  * Which code can run, from the compiled plan: the ways of `plan/control-flow.ts` that the type check does not rule out
