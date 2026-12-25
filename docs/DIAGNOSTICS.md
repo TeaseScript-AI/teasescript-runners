@@ -147,7 +147,14 @@ Text beside a number, a date or a time names another ask alone only where the op
 shown with `default:`, since that text may not convert. Text in an ask's question is no answer: nothing advises to
 convert it, and at most the parentheses that end the ask before the operator are named (#8114).
 
-A kept value uses `value`, else the first free `value2`, `value3`, and so on. Avoid identifier spellings across every
+A start value takes no `let`, no test and no call, and in a speaker's block no written type, so the advice beside one
+names none of them. The warning of a literal's outside value sends that value to the story, behind a test of its type,
+and the runtime sends a rounding or a conversion there and names `otherwise` for null. The story cannot assign a
+constant, so each says to change `global const` to `global`: the runtime at every global, since the plan does not say
+which one is a constant (#8504).
+
+A kept value uses `value`, else the first free `value2`, `value3`, and so on, and a value kept with the type its literal
+holds uses `checked` the same way. Avoid identifier spellings across every
 project file, before or after the use, including functions, parameters, paired names, identifiers within text or
 property expressions, host globals, and built-ins; property names alone do not reserve the name (2026-11-04, #1715).
 

@@ -19,6 +19,7 @@ import {
   methodEffects,
 } from "../../../plan/effect-facts.js";
 import type { SourceSpan } from "../../../source.js";
+import { type StartValueOwner, startValueOwner } from "../../../start-value-rules.js";
 import type { SourceSite } from "../../graph.js";
 import { expressionParts, statementExpressions } from "../../../expression-children.js";
 import { dictMethod } from "../../../dict-operations.js";
@@ -53,6 +54,8 @@ export interface MessageSource {
    * there (`keptBeforeSame`).
    */
   readonly keptBefore: (use: SourceSite, read: SourceSite) => boolean;
+  /** The global, constant or speaker whose start value holds a site, `null` where the story evaluates it (`startOf`). */
+  readonly startValue: (site: SourceSite) => StartValueOwner | null;
   /** Whether a site is the place an assignment on its line stores into, or a receiver on its path (`inTarget`). */
   readonly target: (site: SourceSite) => boolean;
   /**
@@ -316,6 +319,17 @@ export function keptBeforeSame(statement: Statement, use: SourceSite, read: Sour
   if (from < first[used]! || value > used) return false;
   const between = used > value ? changing[used]! - changing[value + 1]! : 0;
   return changing[from]! + between === 0 && comesFirst(evaluated, value, used);
+}
+
+/**
+ * Whose start value holds `site`, inside `statement`: a speaker's property, or a global's value at the session's start.
+ * The value beside a global's `default:` is no start value: the declaration assigns it in the story.
+ */
+export function startOf(statement: Statement, site: SourceSite): StartValueOwner | null {
+  return statement.kind === "speakerDeclaration" ||
+    (statement.kind === "globalStatement" && holds(statement.initial.span, site))
+    ? startValueOwner(statement)
+    : null;
 }
 
 /** The operators whose right operand only some runs evaluate. */

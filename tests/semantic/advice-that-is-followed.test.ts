@@ -3,6 +3,7 @@ import baseTest from "node:test";
 
 import { compileSource } from "../../src/compiler.js";
 import { skipping } from "../helpers/core-refusals.js";
+import { playValid } from "../helpers/runtime/emitted-play.js";
 
 const test = skipping(baseTest, import.meta.url);
 
@@ -95,6 +96,63 @@ test("a global that cannot start with its value is told what its start value mus
     compiles(
       `if askBoolean "Add a name?" {\nlet names = ["Ana"]\n${lines}\n}\nglobal opening = team[0]\nsay opening\nexit`,
     );
+});
+
+test("a literal's outside value in a start value is sent to the story, where it is tested (#8504)", () => {
+  const speaker = (value: string): string => `speaker shop {\n  p: ${value}\n}\n`;
+  const WHOLE = "where a test shows that the value is a whole number (integer).";
+  const property = `Start the property without this value, and assign the property in the story`;
+  const variable = `Start 'p' without this value, and assign 'p' in the story`;
+  for (const [written, fix, start, assigned, type] of [
+    [speaker("[1, hostValue]"), `${property} ${WHOLE}`, speaker("[1]"), "shop.p", "integer"],
+    [
+      speaker("[{n: 1}, hostValue]"),
+      `${property} after a test of the value's type.`,
+      speaker("[{n: 1}]"),
+      "shop.p",
+      "object",
+    ],
+    ["global p = [1, hostValue][0]\n", `${variable} ${WHOLE}`, "global p = 1\n", "p", "integer"],
+    [
+      "global p = 1, default: [1, hostValue][0]\n",
+      `${variable} ${WHOLE}`,
+      "global p = 1, default: 1\n",
+      "p",
+      "integer",
+    ],
+    [
+      "global const p = [1, hostValue][0]\n",
+      `${variable} ${WHOLE} For that, change 'global const' to 'global'.`,
+      "global p = 1\n",
+      "p",
+      "integer",
+    ],
+  ] as const) {
+    const [warning] = compileSource(`${written}exit`, { globals: ["hostValue"] }).diagnostics;
+    assert.ok(warning?.message.includes(` A start value cannot test a type. ${fix}`), written);
+    const value = /(?:p: |p = (?:1, default: )?)(.*)\n/u.exec(written)![1]!;
+    const followed = `${start}if hostValue is ${type} {\n  ${assigned} = ${value}\n}\nexit`;
+    const fits = type === "integer" ? 3 : { kind: "object" as const, properties: [] };
+    for (const hostValue of [fits, 2.5])
+      assert.equal(playValid(followed, { globals: { hostValue } }).status, "halted", followed);
+  }
+});
+
+test("a literal's outside value beside a global's default is kept in a variable, which the story sets (#8504)", () => {
+  const [warning] = compileSource("global p = [1, hostValue][0], default: 1\nexit", {
+    globals: ["hostValue"],
+  }).diagnostics;
+  assert.match(warning!.message, /Keep 'hostValue' in a new variable declared with the type/u);
+  const followed = "let kept: integer = hostValue\nglobal p = [1, kept][0], default: 1\nexit";
+  const played = playValid(followed, { globals: { hostValue: 3 }, warnings: ["TSV041"] });
+  assert.equal(played.status, "halted");
+});
+
+test("the variable a literal's outside value is kept in has a name the script does not use (#8504)", () => {
+  const [warning] = compileSource("let checked = 3\nlet p = [1.5, hostValue][0]\nexit", {
+    globals: ["hostValue"],
+  }).diagnostics;
+  assert.match(warning!.message, /'let checked2: number = hostValue', and use 'checked2' here/u);
 });
 
 test("a missing argument is named in words that hold at every place in the call", () => {

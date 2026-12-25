@@ -5,6 +5,7 @@ import type {
   TypePlan,
 } from "../../plan/model.js";
 import type { SourceSpan } from "../../source.js";
+import type { StartValueOwner } from "../../start-value-rules.js";
 import {
   booleanFromText,
   describeConversionResult,
@@ -59,12 +60,25 @@ export type TypeParts<V> =
   | { readonly kind: "object"; readonly properties: () => ReadonlyMap<string, V> }
   | TypeLeaf;
 
-/** The type checks below, of values of one form, each value read through that form's `TypeParts`. */
+/**
+ * The type checks below, of values of one form, each value read through that form's `TypeParts`. `start`: whose start
+ * value runs, `null` in the story, for a fix hint that works there (`typeFix`).
+ */
 export interface TypeChecks<V> {
-  readonly assertValueType: (value: V, check: TypeCheckPlan, span: Span) => void;
+  readonly assertValueType: (
+    value: V,
+    check: TypeCheckPlan,
+    span: Span,
+    start?: StartValueOwner | null,
+  ) => void;
   readonly assertPartType: (value: V, check: TypeCheckPlan, span: Span) => void;
   readonly assertPartChecks: (value: V, checks: readonly PartCheckPlan[], span: Span) => void;
-  readonly assertFallbackType: (value: V, check: TypeCheckPlan, span: Span) => void;
+  readonly assertFallbackType: (
+    value: V,
+    check: TypeCheckPlan,
+    span: Span,
+    start?: StartValueOwner | null,
+  ) => void;
   readonly matchesValueType: (value: V, type: TypePlan) => boolean;
 }
 
@@ -74,11 +88,12 @@ export interface TypeChecks<V> {
  */
 export function typeChecks<V>(parts: (value: V) => TypeParts<V>): TypeChecks<V> {
   return {
-    assertValueType: (value, check, span) => checkValueType(parts, value, check, span, true),
-    assertPartType: (value, check, span) => checkValueType(parts, value, check, span, false),
+    assertValueType: (value, check, span, start = null) =>
+      checkValueType(parts, value, check, span, start ?? "expression"),
+    assertPartType: (value, check, span) => checkValueType(parts, value, check, span, "part"),
     assertPartChecks: (value, checks, span) => checkParts(parts, value, checks, span),
-    assertFallbackType: (value, check, span) => {
-      if (value !== null) checkValueType(parts, value, check, span, true);
+    assertFallbackType: (value, check, span, start = null) => {
+      if (value !== null) checkValueType(parts, value, check, span, start ?? "expression");
     },
     matchesValueType: (value, type) => findTypeMismatch(parts, value, type) === null,
   };
@@ -113,8 +128,9 @@ export function assertValueType(
   value: SerializableRuntimeValue,
   check: TypeCheckPlan,
   span: Span,
+  start: StartValueOwner | null = null,
 ): void {
-  CANONICAL.assertValueType(value, check, span);
+  CANONICAL.assertValueType(value, check, span, start);
 }
 
 /**
@@ -140,21 +156,26 @@ export interface StoreChecks {
 export function storeMismatch(value: SerializableRuntimeValue, checks: StoreChecks): string | null {
   const { typeCheck, partChecks } = checks;
   const whole =
-    typeCheck === undefined ? null : valueTypeMismatch(canonicalParts, value, typeCheck, true);
+    typeCheck === undefined
+      ? null
+      : valueTypeMismatch(canonicalParts, value, typeCheck, "expression");
   return (
     whole ?? (partChecks === undefined ? null : partMismatch(canonicalParts, value, partChecks))
   );
 }
 
+/** What a checked value is: a whole expression's in the story, one in that owner's start value, or a part of a value. */
+type Checked = "expression" | StartValueOwner | "part";
+
 /**
  * `assertValueType`'s message for a value that does not fit, or `null`, with its fix hint only where that value is the
- * checked expression's own (`expression`, and no path below it), the one place a hint is sure to apply (#1683).
+ * checked expression's own (no `part`, and no path below it), the one place a hint is sure to apply (#1683).
  */
 function valueTypeMismatch<V>(
   parts: (value: V) => TypeParts<V>,
   value: V,
   check: TypeCheckPlan,
-  expression: boolean,
+  checked: Checked,
 ): string | null {
   const mismatch = findMisfittingPart(parts, value, check.type);
   if (mismatch === null) return null;
@@ -162,7 +183,10 @@ function valueTypeMismatch<V>(
     mismatch.path === ""
       ? describeShownParts(parts(value))
       : `${describeParts(parts(value))} with ${describeMisfit(parts, mismatch.value)} at ${mismatch.path}`;
-  const fix = expression && mismatch.path === "" ? typeFix(mismatch) : "";
+  const fix =
+    checked !== "part" && mismatch.path === ""
+      ? typeFix(mismatch, checked === "expression" ? null : checked)
+      : "";
   return `${capitalize(check.place)} holds ${describeType(check.type)}, so it cannot take ${taken}.${fix}`;
 }
 
@@ -171,9 +195,9 @@ function checkValueType<V>(
   value: V,
   check: TypeCheckPlan,
   span: Span,
-  expression: boolean,
+  checked: Checked,
 ): void {
-  const mismatch = valueTypeMismatch(parts, value, check, expression);
+  const mismatch = valueTypeMismatch(parts, value, check, checked);
   if (mismatch !== null) throw new RuntimeFault("TSR058", mismatch, copySpan(span));
 }
 
@@ -211,7 +235,7 @@ function partMismatch<V>(
       reached = next;
     }
     for (const part of reached) {
-      const mismatch = valueTypeMismatch(parts, part, check, false);
+      const mismatch = valueTypeMismatch(parts, part, check, "part");
       if (mismatch !== null) return mismatch;
     }
   }
@@ -298,19 +322,33 @@ export function shownChoice(value: SerializableRuntimeValue): string {
   return typeof value === "string" ? quotedText(messageText(value)) : describeShownValue(value);
 }
 
-/** How to make a checked expression's value fit: round a fraction, convert text, or check for null. */
-function typeFix<V>({ value, type }: TypeMismatch<V>): string {
+/**
+ * How to make a checked expression's value fit: round a fraction, convert text, or check for null. The value of `start`
+ * takes no call and no check before it (TSV055), so it rounds and converts in the story and replaces null in place. The
+ * plan does not say which global is a constant, which the story cannot assign, so each global's hint does.
+ */
+function typeFix<V>({ value, type }: TypeMismatch<V>, start: StartValueOwner | null): string {
   const kinds = new Set(
     type.kind === "union" ? type.members.map((member) => member.kind) : [type.kind],
   );
-  if (value === null) return " Check that the value is not null first.";
+  const called =
+    start === null
+      ? "."
+      : " in the story: a start value cannot call a function." +
+        (start.kind === "speaker" ? "" : " For that, change a 'global const' to 'global'.");
+  if (value === null)
+    return start === null
+      ? " Check that the value is not null first."
+      : " Give a value to use instead of null with 'otherwise'.";
   if (typeof value === "number" && kinds.has("integer") && !kinds.has("number"))
-    return ROUND_COUNT_FIX;
+    return start === null
+      ? ROUND_COUNT_FIX
+      : ` Round the number with the floor, round or ceil function${called}`;
   if (typeof value === "string") {
     if ((kinds.has("integer") || kinds.has("number")) && numberFromText(value) !== undefined)
-      return ` Convert the text with the ${kinds.has("number") ? "toNumber" : "toInteger"} function.`;
+      return ` Convert the text with the ${kinds.has("number") ? "toNumber" : "toInteger"} function${called}`;
     if (kinds.has("boolean") && booleanFromText(value) !== undefined)
-      return " Convert the text with the toBoolean function.";
+      return ` Convert the text with the toBoolean function${called}`;
   }
   if ((typeof value === "number" || typeof value === "boolean") && kinds.has("string"))
     return " To use the value as text, put the value into a text with interpolation.";
