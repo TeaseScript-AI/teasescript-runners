@@ -117,9 +117,43 @@ function scanPreparation(root: ExpressionPlan): PreparationScan {
   const pending = [root];
   while (pending.length > 0) {
     const expression = pending.pop()!;
-    if (expression.kind === "call") calls = true;
-    else if (expression.kind === "preparedReference") leaves.push(expression.temporaryId);
-    else if (expression.kind === "property" && givesNewDictList(expression.name)) derived = true;
+    switch (expression.kind) {
+      case "call":
+        calls = true;
+        break;
+      case "preparedReference":
+        leaves.push(expression.temporaryId);
+        break;
+      case "property":
+        if (givesNewDictList(expression.name)) derived = true;
+        break;
+      case "literal":
+      case "regex":
+      case "duration":
+      case "calendarDuration":
+      case "identifier":
+      case "debugMode":
+      case "playerProfileField":
+      case "temporary":
+      case "list":
+      case "set":
+      case "object":
+      case "dict":
+      case "group":
+      case "template":
+      case "index":
+      case "unary":
+      case "unit":
+      case "angleUnit":
+      case "typeTest":
+      case "binary":
+      case "range":
+      case "storageLoad":
+      case "tagQuery":
+        break;
+      default:
+        expression satisfies never;
+    }
     // One by one: a wide list must not depend on the host's argument-spread limit.
     for (const child of expressionPlanChildren(expression)) pending.push(child);
   }

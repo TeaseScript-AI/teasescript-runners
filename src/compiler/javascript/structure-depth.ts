@@ -209,37 +209,67 @@ function expressionBlocks(root: ExpressionPlan): number {
   }[] = [{ expression: root, blocks: 0, shared: false }];
   while (pending.length > 0) {
     const { expression, blocks, shared } = pending.pop()!;
-    if (expression.kind === "binary" && isBlockOperation(expression)) {
-      const inside = shared ? blocks : blocks + 1;
-      most = Math.max(most, inside);
-      for (const side of ["left", "right"] as const)
-        pending.push({
-          expression: expression[side],
-          blocks: inside,
-          shared: sharesBlock(expression, side),
-        });
-      continue;
-    }
-    if (expression.kind === "call") {
-      const lazy = lazyDefaultArgumentIndex(expression);
-      if (lazy !== -1) most = Math.max(most, blocks + 1);
-      pending.push({ expression: expression.callee, blocks, shared: false });
-      for (const [at, argument] of expression.arguments.entries())
-        pending.push({
-          expression: argument.value,
-          blocks: at === lazy ? blocks + 1 : blocks,
-          shared: false,
-        });
-      continue;
-    }
-    const loadDefault = expression.kind === "storageLoad" ? loadDefaultBlock(expression) : null;
-    if (expression.kind === "storageLoad" && loadDefault !== null) {
-      most = Math.max(most, blocks + 1);
-      pending.push(
-        { expression: expression.key, blocks, shared: false },
-        { expression: loadDefault, blocks: blocks + 1, shared: false },
-      );
-      continue;
+    switch (expression.kind) {
+      case "binary": {
+        if (!isBlockOperation(expression)) break;
+        const inside = shared ? blocks : blocks + 1;
+        most = Math.max(most, inside);
+        for (const side of ["left", "right"] as const)
+          pending.push({
+            expression: expression[side],
+            blocks: inside,
+            shared: sharesBlock(expression, side),
+          });
+        continue;
+      }
+      case "call": {
+        const lazy = lazyDefaultArgumentIndex(expression);
+        if (lazy !== -1) most = Math.max(most, blocks + 1);
+        pending.push({ expression: expression.callee, blocks, shared: false });
+        for (const [at, argument] of expression.arguments.entries())
+          pending.push({
+            expression: argument.value,
+            blocks: at === lazy ? blocks + 1 : blocks,
+            shared: false,
+          });
+        continue;
+      }
+      case "storageLoad": {
+        const loadDefault = loadDefaultBlock(expression);
+        if (loadDefault === null) break;
+        most = Math.max(most, blocks + 1);
+        pending.push(
+          { expression: expression.key, blocks, shared: false },
+          { expression: loadDefault, blocks: blocks + 1, shared: false },
+        );
+        continue;
+      }
+      case "literal":
+      case "regex":
+      case "duration":
+      case "calendarDuration":
+      case "identifier":
+      case "debugMode":
+      case "playerProfileField":
+      case "temporary":
+      case "preparedReference":
+      case "list":
+      case "set":
+      case "object":
+      case "dict":
+      case "group":
+      case "template":
+      case "property":
+      case "index":
+      case "unary":
+      case "unit":
+      case "angleUnit":
+      case "typeTest":
+      case "range":
+      case "tagQuery":
+        break;
+      default:
+        expression satisfies never;
     }
     for (const child of expressionPlanChildren(expression))
       pending.push({ expression: child, blocks, shared: false });

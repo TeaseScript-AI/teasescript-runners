@@ -369,12 +369,44 @@ function namesRead(instruction: Instruction): readonly string[] {
   const pending: ExpressionPlan[] = [...instructionExpressions(instruction)];
   while (pending.length > 0) {
     const expression = pending.pop()!;
-    if (expression.kind === "identifier") names.add(expression.name);
-    else if (expression.kind === "call") {
-      // A callee name is a builtin's, which the engine does not look up among variables.
-      if (expression.callee.kind !== "identifier") pending.push(expression.callee);
-      for (const argument of expression.arguments) pending.push(argument.value);
-    } else for (const child of expressionPlanChildren(expression)) pending.push(child);
+    switch (expression.kind) {
+      case "identifier":
+        names.add(expression.name);
+        break;
+      case "call":
+        // A callee name is a builtin's, which the engine does not look up among variables.
+        if (expression.callee.kind !== "identifier") pending.push(expression.callee);
+        for (const argument of expression.arguments) pending.push(argument.value);
+        break;
+      case "literal":
+      case "regex":
+      case "duration":
+      case "calendarDuration":
+      case "debugMode":
+      case "playerProfileField":
+      case "temporary":
+      case "preparedReference":
+      case "list":
+      case "set":
+      case "object":
+      case "dict":
+      case "group":
+      case "template":
+      case "property":
+      case "index":
+      case "unary":
+      case "unit":
+      case "angleUnit":
+      case "typeTest":
+      case "binary":
+      case "range":
+      case "storageLoad":
+      case "tagQuery":
+        for (const child of expressionPlanChildren(expression)) pending.push(child);
+        break;
+      default:
+        expression satisfies never;
+    }
   }
   return [...names];
 }

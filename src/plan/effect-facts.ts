@@ -183,14 +183,42 @@ export function writeDraws(name: string): boolean {
  * timer's rounds draw as well.
  */
 export function drawKind(node: ExpressionPlan): SemanticRandomDrawKind | null {
-  if (node.kind === "call") {
-    if (node.callee.kind === "identifier" && isRandomFunction(node.callee.name))
-      return node.callee.name;
-    if (node.callee.kind === "property") return listDraw(node.callee.name, "method") ?? null;
-    return null;
+  switch (node.kind) {
+    case "call":
+      if (node.callee.kind === "identifier" && isRandomFunction(node.callee.name))
+        return node.callee.name;
+      if (node.callee.kind === "property") return listDraw(node.callee.name, "method") ?? null;
+      return null;
+    case "property":
+      return listDraw(node.name, "property") ?? null;
+    case "tagQuery":
+      return node.select === "random" ? "tagQuery" : null;
+    case "literal":
+    case "regex":
+    case "duration":
+    case "calendarDuration":
+    case "identifier":
+    case "debugMode":
+    case "playerProfileField":
+    case "temporary":
+    case "preparedReference":
+    case "list":
+    case "set":
+    case "object":
+    case "dict":
+    case "group":
+    case "template":
+    case "index":
+    case "unary":
+    case "unit":
+    case "angleUnit":
+    case "typeTest":
+    case "binary":
+    case "range":
+    case "storageLoad":
+      return null;
   }
-  if (node.kind === "property") return listDraw(node.name, "property") ?? null;
-  if (node.kind === "tagQuery" && node.select === "random") return "tagQuery";
+  node satisfies never;
   return null;
 }
 

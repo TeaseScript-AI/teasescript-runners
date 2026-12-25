@@ -203,12 +203,40 @@ function blocksItMayStart(instruction: Instruction): {
   const pending: ExpressionPlan[] = [...instructionExpressions(instruction)];
   while (pending.length > 0 && !timerOrMediaBlocks) {
     const expression = pending.pop()!;
-    if (
-      expression.kind === "call" &&
-      expression.callee.kind === "property" &&
-      HANDLE_METHODS.has(expression.callee.name)
-    )
-      timerOrMediaBlocks = true;
+    switch (expression.kind) {
+      case "call":
+        if (expression.callee.kind === "property" && HANDLE_METHODS.has(expression.callee.name))
+          timerOrMediaBlocks = true;
+        break;
+      case "literal":
+      case "regex":
+      case "duration":
+      case "calendarDuration":
+      case "identifier":
+      case "debugMode":
+      case "playerProfileField":
+      case "temporary":
+      case "preparedReference":
+      case "list":
+      case "set":
+      case "object":
+      case "dict":
+      case "group":
+      case "template":
+      case "property":
+      case "index":
+      case "unary":
+      case "unit":
+      case "angleUnit":
+      case "typeTest":
+      case "binary":
+      case "range":
+      case "storageLoad":
+      case "tagQuery":
+        break;
+      default:
+        expression satisfies never;
+    }
     // One at a time: a list literal may have more elements than a call takes arguments.
     for (const child of expressionPlanChildren(expression)) pending.push(child);
   }

@@ -345,8 +345,39 @@ function collectExpressionTemporaries(expression: ExpressionPlan, output: Set<nu
   const pending = [expression];
   while (pending.length) {
     const current = pending.pop()!;
-    if (current.kind === "temporary" || current.kind === "preparedReference")
-      output.add(current.temporaryId);
+    switch (current.kind) {
+      case "temporary":
+      case "preparedReference":
+        output.add(current.temporaryId);
+        break;
+      case "literal":
+      case "regex":
+      case "duration":
+      case "calendarDuration":
+      case "identifier":
+      case "debugMode":
+      case "playerProfileField":
+      case "list":
+      case "set":
+      case "object":
+      case "dict":
+      case "group":
+      case "template":
+      case "property":
+      case "index":
+      case "call":
+      case "unary":
+      case "unit":
+      case "angleUnit":
+      case "typeTest":
+      case "binary":
+      case "range":
+      case "storageLoad":
+      case "tagQuery":
+        break;
+      default:
+        current satisfies never;
+    }
     const children = expressionPlanChildren(current);
     for (let i = children.length - 1; i >= 0; i--) pending.push(children[i]!);
   }

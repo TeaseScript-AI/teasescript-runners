@@ -55,18 +55,45 @@ export function expressionPlanChildren(expression: ExpressionPlan): readonly Exp
 export function conditionalExpressionPlanChildren(
   expression: ExpressionPlan,
 ): readonly ExpressionPlan[] {
-  if (expression.kind === "binary")
-    return expression.operator === "and" ||
-      expression.operator === "or" ||
-      expression.operator === "otherwise"
-      ? [expression.right]
-      : [];
-  if (expression.kind === "storageLoad")
-    return expression.default === null ? [] : [expression.default];
-  if (expression.kind === "call") {
-    const index = lazyDefaultArgumentIndex(expression);
-    return index === -1 ? [] : [expression.arguments[index]!.value];
+  switch (expression.kind) {
+    case "binary":
+      return expression.operator === "and" ||
+        expression.operator === "or" ||
+        expression.operator === "otherwise"
+        ? [expression.right]
+        : [];
+    case "storageLoad":
+      return expression.default === null ? [] : [expression.default];
+    case "call": {
+      const index = lazyDefaultArgumentIndex(expression);
+      return index === -1 ? [] : [expression.arguments[index]!.value];
+    }
+    case "literal":
+    case "regex":
+    case "duration":
+    case "calendarDuration":
+    case "identifier":
+    case "debugMode":
+    case "playerProfileField":
+    case "temporary":
+    case "preparedReference":
+    case "list":
+    case "set":
+    case "object":
+    case "dict":
+    case "group":
+    case "template":
+    case "property":
+    case "index":
+    case "unary":
+    case "unit":
+    case "angleUnit":
+    case "typeTest":
+    case "range":
+    case "tagQuery":
+      return [];
   }
+  expression satisfies never;
   return [];
 }
 
