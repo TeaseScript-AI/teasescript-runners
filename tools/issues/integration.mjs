@@ -48,6 +48,7 @@ import {
   landedComment,
   redactingOutput,
   repositoryUrl,
+  openPulls,
 } from "./forge.mjs";
 import {
   baselineInputs,
@@ -1161,7 +1162,7 @@ const describe = (commits) => commits.map(({ sha, subject }) => `  ${sha} ${subj
 
 /** The open pull request from this repository's `branch` into main, if any. */
 export async function openPull(ctx, branch) {
-  const open = await forgeList(ctx.forge, ctx.fetch, "/pulls?state=open");
+  const open = await openPulls(ctx.forge, ctx.fetch);
   return open.find(
     (pull) => pull.head?.ref === branch && pull.base?.ref === "main" && fromHere(pull),
   );
@@ -1709,6 +1710,7 @@ async function othersTouching(ctx, changes, files) {
   let errors = "";
   const status = await pullRequest({
     argv: ["touching", ...files],
+    cwd: ctx.cwd,
     env: ctx.env,
     fetch: ctx.fetch,
     stdout: { write: (chunk) => (text += chunk) },
@@ -2597,7 +2599,7 @@ async function cleanup(ctx, list, changes) {
     );
   let open;
   try {
-    open = await forgeList(ctx.forge, ctx.fetch, "/pulls?state=open");
+    open = await openPulls(ctx.forge, ctx.fetch);
   } catch (error) {
     say("failed", `the open pull requests, without which no branch is deleted: ${error.message}`);
   }

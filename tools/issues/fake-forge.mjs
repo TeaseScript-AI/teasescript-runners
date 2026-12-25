@@ -180,6 +180,7 @@ export function fakeForge({
         title: data.title,
         body: data.body,
         base: { ref: data.base },
+        merge_base: headOf(data.base),
         head: { ref: data.head, sha: headOf(data.head) },
         html_url: `http://forge.test/owner/repo/pulls/${number}`,
         opened: true,

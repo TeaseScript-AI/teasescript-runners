@@ -86,6 +86,7 @@ export function repository({
       "tools/repository-checks/doc-links.mjs",
       "tools/accepted-record/pointers.mjs",
       "tools/repository-checks/readme-paths.mjs",
+      "tools/repository-checks/runtime-only-messages.mjs",
       "tools/repository-checks/tools-readme.mjs",
     ])
       write(path, "\n");

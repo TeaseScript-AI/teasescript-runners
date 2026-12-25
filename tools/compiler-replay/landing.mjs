@@ -99,7 +99,7 @@ import {
   renamedPlace,
   verifiedRenames,
 } from "../../tests/families/sources.mjs";
-import { LANDED_COMMENT, forgeFromEnvironment, forgeList, forgeRequest } from "../issues/forge.mjs";
+import { LANDED_COMMENT, forgeFromEnvironment, forgeRequest, openPulls } from "../issues/forge.mjs";
 import { cleanupPlaces, logDeleted, sxFill, worktreesOf } from "../issues/landing-steps.mjs";
 
 const REPLAY = path.join(ROOT, "tools", "compiler-replay.mjs");
@@ -1249,7 +1249,7 @@ export async function landingCleanup({ positional: [folder], options }, ctx = co
   const places = cleanupPlaces(ctx.env, forge.repository);
   const salvage = ctx.env.LANDING_SALVAGE || path.join(homedir(), "work", "salvage");
   const day = new Date().toISOString().slice(0, 10);
-  const open = await forgeList(forge, ctx.fetch, "/pulls?state=open");
+  const open = await openPulls(forge, ctx.fetch);
   const replays =
     voided.length === 0 ? record.replays : record.replays.filter((r) => voided.includes(r.prefix));
 

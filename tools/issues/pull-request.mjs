@@ -18,6 +18,7 @@ import {
   forgeRequest,
   ForgeError,
   LANDED_COMMENT,
+  openPulls,
   redactingOutput,
   withoutToken,
 } from "./forge.mjs";
@@ -166,11 +167,10 @@ landed    wait until it is merged or closed, asleep until the forge tells of it 
           landing, 3 still open (run it again for the next step), or 4 when none came. A forge error that stops it
           exits 1 with the forge's message. Run it as a background command and wait for it
 touching  list each open pull request that changes a PATH (from the repository's root; a folder, with or without its
-          closing "/", takes every file under it; a renamed file only under its new name, as the forge lists it), as
-          its number, head branch, "title" and the files it shares, with line breaks shown as \\n, or one line "none"
-          where none does. Sends, one after another, one request per page of up to 50 open pull requests and one
-          that finds the list's end, then one per page of up to 50 of each one's files; exits 2 naming the request
-          that failed or the item it could not read
+          closing "/", takes every file under it; a renamed file under either name), as its number, head branch,
+          "title" and the files it shares, with line breaks shown as \\n, or one line "none" where none does. The
+          forge gives the pull requests, git in this checkout their files, fetching a head that is not here into no
+          ref; exits 2 naming the request or git command that failed or the item it could not read
 
 #N is the pull request, as "#N" (quoted, or the shell reads a comment) or "N". A title is given without "WIP:" or
 "[WIP]", but for edit's draft. A long body goes through a quoted heredoc, so that the shell leaves backticks and $
@@ -522,6 +522,52 @@ export async function quickCheckOf({
   recorded(ran.job);
   // (focused-run leaves its job at 0.9 of its minutes: the rest is waited for here, #7677)
   return waitFor(ran.job, ran.said);
+}
+
+/**
+ * Each of the forge's `pulls` with the `files` it changes, both names of a renamed one: git's, from the pull request's
+ * merge base, in one run of it for all. The forge's own list took two requests or more for each, 17 s for 73.
+ */
+function changedByEach(pulls, { cwd, env }) {
+  const git = (args, input = "") => {
+    try {
+      return execFileSync("git", args, {
+        cwd,
+        env,
+        input,
+        encoding: "utf8",
+        maxBuffer: 1 << 30,
+        stdio: "pipe",
+      });
+    } catch (error) {
+      throw new ForgeError(`git ${args[0]}: ${String(error.stderr || error.message).trim()}`);
+    }
+  };
+  const commits = [...new Set(pulls.flatMap((pull) => [pull.merge_base, pull.head.sha]))];
+  const treesHere = () => {
+    const names = commits.map((commit) => `${commit}^{tree}\n`).join("");
+    const said = git(["cat-file", "--batch-check=%(objectname)"], names).split("\n");
+    return new Map(commits.map((commit, at) => [commit, said[at]]));
+  };
+  let trees = treesHere();
+  const missing = commits.filter((commit) => trees.get(commit).endsWith(" missing"));
+  if (missing.length > 0) {
+    git(["fetch", "-q", "--no-tags", "--no-write-fetch-head", "origin", ...missing]);
+    trees = treesHere();
+  }
+  const pairOf = (pull) => `${trees.get(pull.merge_base)} ${trees.get(pull.head.sha)}`;
+  const files = new Map(pulls.map((pull) => [pairOf(pull), []]));
+  // (for each pair a line that names it, then its files' names, each ended by a NUL)
+  let of;
+  const pairs = [...files.keys()].map((pair) => `${pair}\n`).join("");
+  for (let field of git(["diff-tree", "-r", "-z", "--name-only", "--stdin"], pairs).split("\0")) {
+    for (let named; (named = /^([0-9a-f]+ [0-9a-f]+)\n/u.exec(field)) !== null;) {
+      of = files.get(named[1]);
+      field = field.slice(named[0].length);
+    }
+    if (field !== "") of.push(field);
+  }
+  return pulls.map((pull) => ({ pull, files: files.get(pairOf(pull)) }));
 }
 
 /**
@@ -1005,24 +1051,11 @@ export async function run({
       const shown = (text) =>
         String(text).replace(/\r|\n/gu, (end) => (end === "\n" ? "\\n" : "\\r"));
       const lines = [];
-      const open = await forgeList(
-        forge,
-        fetch,
-        "/pulls?state=open",
-        (pull) => Number.isSafeInteger(pull?.number) && pull.number > 0,
-      );
-      for (const pull of open.sort((a, b) => a.number - b.number)) {
-        const files = await forgeList(
-          forge,
-          fetch,
-          `/pulls/${pull.number}/files`,
-          (file) => typeof file?.filename === "string",
-        );
-        const shared = new Set(files.map((file) => file.filename).filter(listed));
-        if (shared.size > 0)
+      for (const { pull, files } of changedByEach(await openPulls(forge, fetch), { cwd, env })) {
+        const shared = files.filter(listed);
+        if (shared.length > 0)
           lines.push(
-            `#${pull.number} ${shown(pull.head?.ref ?? "?")} "${shown(pull.title)}": ` +
-              `${[...shared].map(shown).join(", ")}\n`,
+            `#${pull.number} ${shown(pull.head.ref)} "${shown(pull.title)}": ${shared.map(shown).join(", ")}\n`,
           );
       }
       stdout.write(lines.length === 0 ? "none\n" : lines.join(""));
@@ -1034,14 +1067,7 @@ export async function run({
     // (docs/DEVELOPMENT-WORKFLOW.md#merge, point 3): ready names its parent, an open pull request heading the base
     // branch in the base's repository (a fork's may head one of that name), and the two ways on.
     const stackedRefusal = async (base) => {
-      const parents = (
-        await forgeList(
-          forge,
-          fetch,
-          "/pulls?state=open",
-          (each) => Number.isSafeInteger(each?.number) && each.number > 0,
-        )
-      )
+      const parents = (await openPulls(forge, fetch))
         .filter((each) => each.head?.ref === base && each.head?.repo_id === pull.base?.repo_id)
         .map((each) => `#${each.number}`);
       const retarget = `${RUN} retarget '#${number}' --base main`;
@@ -1114,9 +1140,7 @@ export async function run({
       }
       const foreign = values["other-branch"]
         ? undefined
-        : await foreignHead(git, pull, { on, head }, () =>
-            forgeList(forge, fetch, "/pulls?state=open"),
-          );
+        : await foreignHead(git, pull, { on, head }, () => openPulls(forge, fetch));
       if (foreign !== undefined) {
         const folder = git("for-each-ref", "--format=%(worktreepath)", `refs/heads/${branch}`);
         const place = folder.stdout.trim();

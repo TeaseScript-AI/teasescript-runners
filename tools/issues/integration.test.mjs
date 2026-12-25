@@ -211,6 +211,7 @@ function setup({
   git(work, "add", ".");
   git(work, "commit", "-q", "-m", "Start");
   git(work, "push", "-q", "origin", "main");
+  const started = git(work, "rev-parse", "HEAD");
   const change = (branch, file, text, from = "main", more = undefined) => {
     git(work, "switch", "-q", "-c", branch, from);
     if (stacked && from !== "main") {
@@ -260,6 +261,7 @@ function setup({
     title,
     body: text,
     base: { ref: base },
+    merge_base: started,
     head: { ref: branch, sha: head },
     labels: [],
   });
@@ -312,7 +314,7 @@ function setup({
     (forge.comments.find((comment) => comment.id === 600).body = list.changes
       .map((change) => `#${change.pull} at ${change.head}`)
       .join(", "));
-  return { root, bare, work, checkout, list, forge, a, b, bFirst, advanceMain, reorder };
+  return { root, bare, work, checkout, list, forge, started, a, b, bFirst, advanceMain, reorder };
 }
 
 async function integration(repo, forge, argv, env = {}) {
@@ -1800,7 +1802,8 @@ test("check prints each change's checklist items and the other pull requests on 
   repo.forge.pulls[1].head.sha = rebased;
   repo.forge.comments[1].body = `Approved at ${rebased}`;
   repo.reorder();
-  const other = { number: 120, title: "Elsewhere", head: { ref: "other/b" }, files: ["b.txt"] };
+  const head = { ref: "other/b", sha: repo.b };
+  const other = { number: 120, title: "Elsewhere", merge_base: repo.started, head };
   // #101's own run, and a later manual run on its head that is not its check
   const runs = [
     ...MAIN_RUNS,

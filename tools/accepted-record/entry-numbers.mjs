@@ -31,14 +31,11 @@ import { createHash } from "node:crypto";
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { ForgeError, forgeFromEnvironment, forgeRequest, PAGE } from "../issues/forge.mjs";
+import { ForgeError, forgeFromEnvironment, openPulls } from "../issues/forge.mjs";
 import { entryHeadings, isRecordPage, RECORD } from "./entries.mjs";
 
-/** How many Git processes, and how many of the list's pages, are asked for at once. */
+/** How many Git processes are asked for at once. */
 const AT_ONCE = 8;
-const PAGES_AT_ONCE = 4;
-/** How often it reads a list that changes under it. */
-const TRIES = 3;
 /** The empty tree, which every repository has: against it `diff-tree` lists a tree whole. */
 const EMPTY = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 
@@ -89,38 +86,6 @@ async function each(items, give) {
   };
   await Promise.all(Array.from({ length: AT_ONCE }, work));
   return results;
-}
-
-/**
- * The open pull requests' numbers, ascending: the first pages at once, since the forge takes seconds for each. One that
- * closes between two pages' answers moves another off both: then the counts differ, and it reads the list again.
- */
-async function openPulls(forge, fetch, tries = TRIES) {
-  const pulls = new Set();
-  const totals = new Set();
-  for (let first = 1, total = Infinity; (first - 1) * PAGE < total; first += PAGES_AT_ONCE) {
-    const pages = Array.from({ length: PAGES_AT_ONCE }, (_, at) => first + at);
-    const replies = await Promise.all(
-      pages.map(async (page) => {
-        const path = `/issues?type=pulls&state=open&limit=${PAGE}&page=${page}`;
-        const reply = await forgeRequest(forge, fetch, "GET", path);
-        const valid = (pull) => Number.isSafeInteger(pull?.number) && pull.number > 0;
-        if (!Array.isArray(reply.data) || !reply.data.every(valid) || reply.total === null)
-          throw new ForgeError(
-            `GET ${path}: the forge did not answer with a counted list of pulls`,
-          );
-        return reply;
-      }),
-    );
-    for (const reply of replies) {
-      totals.add(reply.total);
-      for (const { number } of reply.data) pulls.add(number);
-    }
-    total = Math.max(...totals);
-  }
-  if (totals.size === 1 && totals.has(pulls.size)) return [...pulls].sort((a, b) => a - b);
-  if (tries > 1) return openPulls(forge, fetch, tries - 1);
-  throw new ForgeError(`the list of open pull requests changed at each of ${TRIES} readings`);
 }
 
 /**
@@ -217,7 +182,7 @@ export async function run({ env = process.env, fetch = globalThis.fetch, stdout,
       return sha;
     };
     const main = at("refs/heads/main");
-    const pulls = open.map((number) => ({ number, sha: at(`refs/pull/${number}/head`) }));
+    const pulls = open.map(({ number }) => ({ number, sha: at(`refs/pull/${number}/head`) }));
     const shas = [...new Set([main, ...pulls.map(({ sha }) => sha)])];
     const here = await git(["cat-file", "--batch-check"], `${shas.join("\n")}\n`);
     const missing = shas.filter((sha) => !here.includes(`${sha} commit `));

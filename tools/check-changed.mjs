@@ -74,6 +74,7 @@ const { changedDiagnostics, testsMentioning } = siblings[8];
 // On the LXC a `--quick` run whose change has no code file runs here, not on the queue: the document checks alone
 // (`DOCUMENT_CHECKS`), light scripts that read files (#6862). A code file is a path another quick check reads: any path
 // but documents (`isDocument`), and a document such a check reads, as the recursion check `docs/RESOURCE-LIMITS.md`.
+// A run with a code file first runs its light checks here (`lightPlan`); where one fails, it ends and queues nothing.
 
 //   node tools/check-changed.mjs [--merged] [--base <ref>], or --merged-checkout <commit> --base <ref>
 //   node tools/check-changed.mjs --quick [--base <ref>] [--fix] [--text <file>]... [<file>...]; --commit <commit>
@@ -661,8 +662,14 @@ function settled(name, passed, seconds, output) {
 function lastLine() {
   if (leftRun !== null) return leftRun();
   if (QUICK) {
-    const { ok, skipped, failed, notRun, done } = quickProgress;
+    const { ok, skipped, failed, notRun, done, light } = quickProgress;
     const seconds = (performance.now() / 1000).toFixed(1);
+    if (light)
+      return (
+        `check-changed --quick: failed: ${failed.join(", ")}; ${ok} other light checks ok` +
+        `${skipped.length > 0 ? `, could not run here: ${skipped.join(", ")}` : ""}; nothing queued, and the other ` +
+        `checks NOT RUN: repair this, then run it again (${seconds} s)`
+      );
     const { needed = [], always = [] } = Object.groupBy(notRun, (left) =>
       left.always ? "always" : "needed",
     );
@@ -820,6 +827,8 @@ const WORKFLOWS_READS = (path) =>
 /** CI's check that the families' baseline inputs list is current: any file but a document can join it by an import. */
 const BASELINE_INPUTS_CHECK = [process.execPath, ["tests/families/baseline-inputs.mjs", "--check"]];
 /** CI's check that the player path's list of readers is current: any file but a document can add a reader. */
+/** The check of the messages that only the run gives, and beside it its list, without their endings. */
+const RUNTIME_ONLY_MESSAGES = "tools/repository-checks/runtime-only-messages";
 const PLAYER_READERS_CHECK = [process.execPath, ["tools/check/player-readers.mjs", "--check"]];
 
 /**
@@ -929,8 +938,11 @@ const DOCUMENT_CHECKS = new Set([
   "accepted record",
 ]);
 
-/** `--quick`'s verdicts so far and what it leaves to the full run, for its last line; `done` once all have printed. */
-const quickProgress = { ok: 0, skipped: [], failed: [], notRun: [], done: false };
+/**
+ * `--quick`'s verdicts so far and what it leaves to the full run, for its last line; `done` once all have printed;
+ * `light` where the light checks alone ran, before the queue.
+ */
+const quickProgress = { ok: 0, skipped: [], failed: [], notRun: [], done: false, light: false };
 
 /** `names` as a series: `a, b and c`. */
 const series = (names) => names.join(", ").replace(/, (?=[^,]+$)/u, " and ");
@@ -1082,7 +1094,7 @@ function leftTests(
 
 /**
  * `--tests key`: runs the compiled tests that `--quick`'s line of that name stands for, or their `part`, and none of the
- * checks. A run that passes without the counts of each file is a failure.
+ * checks, as its last line says. A run that passes without the counts of each file is a failure.
  */
 async function runLeftTests(change, key, part) {
   const { notRun } = await quickPlan({ ...change, texts: [] }, () => {});
@@ -1100,7 +1112,8 @@ async function runLeftTests(change, key, part) {
   let verdict = "not finished";
   leftRun = () =>
     `check-changed --quick --tests ${key}${part === null ? "" : `, part ${part}`}: ${ran.size} of ${files.length} test files ran` +
-    `${part === null ? "" : `, of ${left.files.length} in all parts`}: ${verdict} (${(performance.now() / 1000).toFixed(1)} s)`;
+    `${part === null ? "" : `, of ${left.files.length} in all parts`}: ${verdict} (${(performance.now() / 1000).toFixed(1)} s); ` +
+    "NONE OF THE CHECKS ran, which `node tools/check-changed.mjs --quick` runs";
   const child = spawn(process.execPath, ["tools/test-output-filter.mjs", ...files], {
     stdio: ["ignore", "pipe", "inherit"],
     detached: true,
@@ -1249,13 +1262,18 @@ function testsLoading(changed) {
     .map((test) => `dist/${test.replace(/ts$/u, "js")}`);
 }
 
+const node = (script, ...args) => [process.execPath, [script, ...args]];
+
+/** Whether a change to `touched` has oxlint check every file: a rule or its configuration. */
+const lintsAll = (touched) =>
+  touched.some((path) => path === ".oxlintrc.json" || path.startsWith("tools/oxlint/"));
+
 /**
- * `--quick`'s plan for a change: its `checks`, each a name with its command or why it is skipped, and what it leaves
- * to the full run (`notRun`). `--text` files join the em-dash check; a check's own tool changing runs it. The comment
- * check reads all of the change, the link, import, knip and type checks the tree. `say` prints the compiled tests'
- * selection's note.
+ * The quick checks that take seconds, `checks`, each its name, its command or, when no changed path concerns it, why it
+ * is skipped, and whether it is no light one for this change, as where it reads every file; with the files Prettier formats and its
+ * command. On the LXC they run before the queue is asked for the rest (`lightFailures`).
  */
-async function quickPlan({ mergeBase, touched, changed, texts, named: onlyThese = [] }, say) {
+async function lightPlan({ mergeBase, touched, changed, texts }) {
   const [{ isLinted }, { ROUTE }] = await Promise.all([
     import("./oxlint/files.mjs"),
     import("./reading-route-size.mjs"),
@@ -1271,7 +1289,145 @@ async function quickPlan({ mergeBase, touched, changed, texts, named: onlyThese 
   const linted = changed.filter(isLinted);
   // (a change to what a check reads besides the files, its configuration, a rule or a stylesheet, checks every file)
   const formatAll = named(".prettierrc.json", ".prettierignore");
-  const lintAll = touches((path) => path === ".oxlintrc.json" || path.startsWith("tools/oxlint/"));
+  const lintAll = lintsAll(touched);
+  const routeDocuments = changed.filter((path) => routed.has(path));
+  // (a change to the history check or to the route's list reads the whole route)
+  const historyTool = named(
+    "tools/repository-checks/history-lines.mjs",
+    "tools/reading-route-size.mjs",
+  );
+  const formatter = prettier();
+  const checks = [
+    [
+      "diff --check",
+      touched.length > 0 ? ["git", ["diff", "--check", mergeBase]] : "no file changed",
+    ],
+    [
+      "format",
+      formatAll || formatted.length > 0
+        ? [
+            formatter[0],
+            [...formatter.slice(1), "--check", ...(formatAll ? [FORMAT_GLOB] : formatted)],
+          ]
+        : "no file Prettier formats changed",
+      formatAll,
+    ],
+    [
+      "oxlint",
+      lintAll
+        ? node("tools/oxlint/run.mjs")
+        : linted.length > 0
+          ? node("tools/oxlint/run.mjs", "--files", ...linted)
+          : "no linted file changed",
+      lintAll,
+    ],
+    [
+      "comments",
+      linted.length > 0
+        ? node("tools/oxlint/comments/check-comment-limits.mjs", "--base", mergeBase)
+        : "no linted file changed",
+    ],
+    [
+      "em dashes",
+      changed.length + texts.length > 0
+        ? node("tools/repository-checks/em-dashes.mjs", ...changed, ...texts)
+        : "no file changed",
+    ],
+    [
+      "history lines",
+      historyTool || routeDocuments.length > 0
+        ? node("tools/repository-checks/history-lines.mjs", ...(historyTool ? [] : routeDocuments))
+        : "no start-route document changed",
+    ],
+    // (any added, removed or renamed file can break a link or a named path: both run for every change)
+    [
+      "doc links",
+      touched.length > 0 ? node("tools/repository-checks/doc-links.mjs") : "no file changed",
+    ],
+    [
+      "readme paths",
+      touched.length > 0 ? node("tools/repository-checks/readme-paths.mjs") : "no file changed",
+    ],
+    [
+      "entries readme",
+      touches(ENTRIES_README_READS)
+        ? node("tools/repository-checks/entries-readme.mjs")
+        : "no file of src/runtime/entries/ changed",
+    ],
+    [
+      "tools readme",
+      touches(TOOLS_README_READS)
+        ? node("tools/repository-checks/tools-readme.mjs")
+        : "no file of tools/ or the top .gitignore changed",
+    ],
+    [
+      "accepted record",
+      touches((path) => path.startsWith(ACCEPTED_RECORD))
+        ? node("tools/accepted-record/pointers.mjs")
+        : "no page of the accepted record changed",
+    ],
+    [
+      "workflows",
+      touches(WORKFLOWS_READS)
+        ? node("tools/repository-checks/workflows.mjs")
+        : "no workflow changed",
+    ],
+    [
+      "imports list",
+      named("tools/repository-checks/imports-waiting.json", "tools/repository-checks/imports.mjs")
+        ? node("tools/repository-checks/imports.mjs", "--base", mergeBase)
+        : "no change to the imports waiting list",
+    ],
+    [
+      "generator version",
+      named(GENERATOR_OUTPUTS, GENERATOR_VERSION_TOOL)
+        ? node(GENERATOR_VERSION_TOOL, "--base", mergeBase)
+        : "no change to the generator's outputs record",
+    ],
+    [
+      "runtime-only messages",
+      touches((path) => path.startsWith("src/") || path.startsWith(RUNTIME_ONLY_MESSAGES))
+        ? node(`${RUNTIME_ONLY_MESSAGES}.mjs`)
+        : "no file of src/ or the check's list changed",
+    ],
+    // (a list entry's issue without a row there failed first in CI, #6428)
+    [
+      "core refusal issues",
+      !named(...CORE_REFUSAL_ISSUES_READS)
+        ? "no change to the core refusal list or its issues"
+        : existsSync(CORE_REFUSAL_ISSUES)
+          ? node(CORE_REFUSAL_ISSUES)
+          : `this tree has no ${CORE_REFUSAL_ISSUES}`,
+    ],
+    [
+      "baseline inputs",
+      touches((path) => !isDocument(path)) ? BASELINE_INPUTS_CHECK : "only documentation changed",
+    ],
+    [
+      "player readers",
+      touches((path) => !isDocument(path)) ? PLAYER_READERS_CHECK : "only documentation changed",
+      // (the list follows the tests and what they name; a change to `src/` alone is most likely none to it)
+      !touches((path) => /^(?:tests|playground|player|tools)\//u.test(path)),
+    ],
+  ];
+  return { checks, formatted, formatter };
+}
+
+/**
+ * `--quick`'s plan for a change: its `checks`, each a name with its command or why it is skipped, and what it leaves
+ * to the full run (`notRun`). `--text` files join the em-dash check; a check's own tool changing runs it. The comment
+ * check reads all of the change, the link, import, knip and type checks the tree. `say` prints the compiled tests'
+ * selection's note.
+ */
+async function quickPlan({ mergeBase, touched, changed, texts, named: onlyThese = [] }, say) {
+  const {
+    checks: light,
+    formatted,
+    formatter,
+  } = await lightPlan({ mergeBase, touched, changed, texts });
+  const { isLinted } = await import("./oxlint/files.mjs");
+  const touches = (test) => touched.some(test);
+  const lintAll = lintsAll(touched);
   const typeCore = Object.keys(TYPE_CORE_READS).filter((name) => touches(TYPE_CORE_READS[name]));
   const projects = projectsFor(touched);
   const selected = checksOf(projects);
@@ -1383,34 +1539,8 @@ async function quickPlan({ mergeBase, touched, changed, texts, named: onlyThese 
         (path.startsWith("player/vue/") && !designSource.test(path)),
     );
   const design = designAll ? ["player/vue/src"] : changed.filter((path) => designSource.test(path));
-  const routeDocuments = changed.filter((path) => routed.has(path));
-  // (a change to the history check or to the route's list reads the whole route)
-  const historyTool = named(
-    "tools/repository-checks/history-lines.mjs",
-    "tools/reading-route-size.mjs",
-  );
-  const [formatter, ...formatterArgs] = prettier();
-  const node = (script, ...args) => [process.execPath, [script, ...args]];
-  // (each check's name, and its command or, when no changed path concerns it, why it is skipped)
   const checks = [
-    [
-      "diff --check",
-      touched.length > 0 ? ["git", ["diff", "--check", mergeBase]] : "no file changed",
-    ],
-    [
-      "format",
-      formatAll || formatted.length > 0
-        ? [formatter, [...formatterArgs, "--check", ...(formatAll ? [FORMAT_GLOB] : formatted)]]
-        : "no file Prettier formats changed",
-    ],
-    [
-      "oxlint",
-      lintAll
-        ? node("tools/oxlint/run.mjs")
-        : linted.length > 0
-          ? node("tools/oxlint/run.mjs", "--files", ...linted)
-          : "no linted file changed",
-    ],
+    ...light,
     [
       "type core",
       lintAll
@@ -1453,57 +1583,6 @@ async function quickPlan({ mergeBase, touched, changed, texts, named: onlyThese 
         : "no Playroom text input changed",
     ],
     [
-      "comments",
-      linted.length > 0
-        ? node("tools/oxlint/comments/check-comment-limits.mjs", "--base", mergeBase)
-        : "no linted file changed",
-    ],
-    [
-      "em dashes",
-      changed.length + texts.length > 0
-        ? node("tools/repository-checks/em-dashes.mjs", ...changed, ...texts)
-        : "no file changed",
-    ],
-    [
-      "history lines",
-      historyTool || routeDocuments.length > 0
-        ? node("tools/repository-checks/history-lines.mjs", ...(historyTool ? [] : routeDocuments))
-        : "no start-route document changed",
-    ],
-    // (any added, removed or renamed file can break a link or a named path: both run for every change)
-    [
-      "doc links",
-      touched.length > 0 ? node("tools/repository-checks/doc-links.mjs") : "no file changed",
-    ],
-    [
-      "readme paths",
-      touched.length > 0 ? node("tools/repository-checks/readme-paths.mjs") : "no file changed",
-    ],
-    [
-      "entries readme",
-      touches(ENTRIES_README_READS)
-        ? node("tools/repository-checks/entries-readme.mjs")
-        : "no file of src/runtime/entries/ changed",
-    ],
-    [
-      "tools readme",
-      touches(TOOLS_README_READS)
-        ? node("tools/repository-checks/tools-readme.mjs")
-        : "no file of tools/ or the top .gitignore changed",
-    ],
-    [
-      "accepted record",
-      touches((path) => path.startsWith(ACCEPTED_RECORD))
-        ? node("tools/accepted-record/pointers.mjs")
-        : "no page of the accepted record changed",
-    ],
-    [
-      "workflows",
-      touches(WORKFLOWS_READS)
-        ? node("tools/repository-checks/workflows.mjs")
-        : "no workflow changed",
-    ],
-    [
       "imports",
       touches(
         (path) =>
@@ -1513,18 +1592,6 @@ async function quickPlan({ mergeBase, touched, changed, texts, named: onlyThese 
       )
         ? node("tools/repository-checks/imports.mjs")
         : "no code file or entry of src/values/ changed",
-    ],
-    [
-      "imports list",
-      named("tools/repository-checks/imports-waiting.json", "tools/repository-checks/imports.mjs")
-        ? node("tools/repository-checks/imports.mjs", "--base", mergeBase)
-        : "no change to the imports waiting list",
-    ],
-    [
-      "generator version",
-      named(GENERATOR_OUTPUTS, GENERATOR_VERSION_TOOL)
-        ? node(GENERATOR_VERSION_TOOL, "--base", mergeBase)
-        : "no change to the generator's outputs record",
     ],
     // (knip reads the whole program: any file but a document can orphan an export or a file)
     [
@@ -1540,15 +1607,6 @@ async function quickPlan({ mergeBase, touched, changed, texts, named: onlyThese 
         : existsSync(TEST_LISTS)
           ? node(TEST_LISTS)
           : `this tree has no ${TEST_LISTS}`,
-    ],
-    // (a list entry's issue without a row there failed first in CI, #6428)
-    [
-      "core refusal issues",
-      !named(...CORE_REFUSAL_ISSUES_READS)
-        ? "no change to the core refusal list or its issues"
-        : existsSync(CORE_REFUSAL_ISSUES)
-          ? node(CORE_REFUSAL_ISSUES)
-          : `this tree has no ${CORE_REFUSAL_ISSUES}`,
     ],
     [
       "changed tools' tests",
@@ -1589,14 +1647,6 @@ async function quickPlan({ mergeBase, touched, changed, texts, named: onlyThese 
           : "no type-core test file changed",
     ],
     [
-      "baseline inputs",
-      touches((path) => !isDocument(path)) ? BASELINE_INPUTS_CHECK : "only documentation changed",
-    ],
-    [
-      "player readers",
-      touches((path) => !isDocument(path)) ? PLAYER_READERS_CHECK : "only documentation changed",
-    ],
-    [
       "pin suites",
       touches(PINS_READ)
         ? node("tools/repository-checks/pin-suites.mjs", "--base", mergeBase)
@@ -1609,7 +1659,7 @@ async function quickPlan({ mergeBase, touched, changed, texts, named: onlyThese 
   ];
   // (the compiled tests its checks run, by their built files)
   const ran = [...frozen.runs, ...(kept ? [KEPT_BUILT] : [])];
-  return { checks, notRun, ran, formatted, formatter: [formatter, ...formatterArgs] };
+  return { checks, notRun, ran, formatted, formatter };
 }
 
 /**
@@ -1632,36 +1682,33 @@ const documentChecksAlone = ({ checks }) =>
       typeof how === "string" || (DOCUMENT_CHECKS.has(name) && cannotStart(how) === null),
   );
 
-/**
- * `--quick`: `quickPlan`'s checks on the changed files, a line each in order (`ok <name> <s>s`, `skipped <name>
- * (<why>)`, or `FAIL <name>` and its first `SHOWN` lines of output, indented), then `not run <name>: <command>` for each
- * left to the full run, or `approved`'s plan (`documentsOnlyQuick`'s). `--fix` writes Prettier first. Named files narrow
- * the change.
- */
-async function quick(
-  { mergeBase, named, touched, changed, untracked, fix, texts, commit = null },
-  approved = null,
-) {
-  for (const text of texts) if (!existsSync(text)) cannotRun(`--text ${text}: no such file`);
-  const plan =
-    approved ??
-    (await quickPlan({ mergeBase, named, touched, changed, texts }, (line) =>
-      process.stdout.write(line),
-    ));
-  const { checks, formatted } = plan;
-  const [formatter, ...formatterArgs] = plan.formatter;
-  const notRun = quickProgress.notRun;
-  notRun.push(...plan.notRun);
-  // (before the checks start, so that they read the rewritten files)
-  let rewrote = [];
-  if (fix && formatted.length > 0)
-    rewrote = spawnSync(
-      formatter,
-      [...formatterArgs, "--write", "--list-different", ...formatted],
-      { encoding: "utf8" },
-    )
-      .stdout.split("\n")
-      .filter((line) => line !== "");
+/** Whether exit `code` of check `name` is a finding: 1, and 2 when it cannot run, but for those `FINDING_STATUSES` names. */
+const isFinding = (name, code) => (FINDING_STATUSES[name] ?? [1]).includes(code);
+
+/** What a failed check prints: `FAIL <name>` and its first `SHOWN` lines of output, indented. */
+function failure(name, how, { output, code, unable }) {
+  const why = unable ?? (code === null ? "no exit status" : `exit ${code}`);
+  // (without the passing tests a test run prints before what failed)
+  const lines = output.split("\n").filter((line) => !/^\s*(?:✔.*)?$/u.test(line));
+  const command = [how[0] === process.execPath ? "node" : how[0], ...how[1]].join(" ");
+  // (not `--quick --fix`, which focused-run refuses, as a queue job cannot write here)
+  const unformatted = [...output.matchAll(/^\[warn\] (\S+)$/gmu)].map(([, file]) => file);
+  return (
+    [
+      `FAIL ${name}${isFinding(name, code) ? "" : ` (could not run: ${why})`}`,
+      ...[
+        ...lines.slice(0, SHOWN),
+        ...(lines.length > SHOWN ? [`(${lines.length - SHOWN} more lines: ${command})`] : []),
+        ...(name === "format" && unformatted.length > 0
+          ? [`(rewrite them: pnpm exec prettier --write ${unformatted.join(" ")})`]
+          : []),
+      ].map((line) => `  ${line}`),
+    ].join("\n") + "\n"
+  );
+}
+
+/** Starts each of `checks` that has a command, and gives its result, or `null` for one that is skipped. */
+function launch(checks, untracked) {
   const readers = [];
   const launched = checks.map(([name, how]) => {
     if (typeof how === "string") return null;
@@ -1688,6 +1735,59 @@ async function quick(
       }
       return result;
     });
+  return launched;
+}
+
+/**
+ * The light checks of a code change (`lightPlan`), run here before the queue is asked for all of them (Q-793): 1 with
+ * what failed printed, and nothing queued; else null, as one that cannot run here is the queue's to judge. Of 100 failed
+ * runs in a day, 69 had one of these fail, 51 of them nothing else, told a median of 8 minutes after the start.
+ */
+async function lightFailures({ run: { untracked }, plan: { checks } }) {
+  const results = await Promise.all(launch(checks, untracked));
+  if (ended) return null;
+  quickProgress.light = true;
+  for (const [index, { name, passed, ...result }] of results.entries()) {
+    if (passed) quickProgress.ok += 1;
+    else if (isFinding(name, result.code)) {
+      quickProgress.failed.push(name);
+      process.stdout.write(failure(name, checks[index][1], result));
+    } else quickProgress.skipped.push(name);
+  }
+  return quickProgress.failed.length > 0 ? 1 : null;
+}
+
+/**
+ * `--quick`: `quickPlan`'s checks on the changed files, a line each in order (`ok <name> <s>s`, `skipped <name>
+ * (<why>)`, or `FAIL <name>` and its first `SHOWN` lines of output, indented), then `not run <name>: <command>` for each
+ * left to the full run, or `approved`'s plan (`quickHere`'s). `--fix` writes Prettier first. Named files narrow
+ * the change.
+ */
+async function quick(
+  { mergeBase, named, touched, changed, untracked, fix, texts, commit = null },
+  approved = null,
+) {
+  for (const text of texts) if (!existsSync(text)) cannotRun(`--text ${text}: no such file`);
+  const plan =
+    approved ??
+    (await quickPlan({ mergeBase, named, touched, changed, texts }, (line) =>
+      process.stdout.write(line),
+    ));
+  const { checks, formatted } = plan;
+  const [formatter, ...formatterArgs] = plan.formatter;
+  const notRun = quickProgress.notRun;
+  notRun.push(...plan.notRun);
+  // (before the checks start, so that they read the rewritten files)
+  let rewrote = [];
+  if (fix && formatted.length > 0)
+    rewrote = spawnSync(
+      formatter,
+      [...formatterArgs, "--write", "--list-different", ...formatted],
+      { encoding: "utf8" },
+    )
+      .stdout.split("\n")
+      .filter((line) => line !== "");
+  const launched = launch(checks, untracked);
   let unableToRun = false;
   for (const [index, [name, how]] of checks.entries()) {
     if (launched[index] === null) {
@@ -1725,23 +1825,8 @@ async function quick(
       continue;
     }
     quickProgress.failed.push(name);
-    // (each check exits 1 for a finding and 2 when it cannot run, but those `FINDING_STATUSES` names)
-    const finding = FINDING_STATUSES[name] ?? [1];
-    const why = unable ?? (code === null ? "no exit status" : `exit ${code}`);
-    if (!finding.includes(code)) unableToRun = true;
-    // (without the passing tests a test run prints before what failed)
-    const lines = output.split("\n").filter((line) => !/^\s*(?:✔.*)?$/u.test(line));
-    const command = [how[0] === process.execPath ? "node" : how[0], ...how[1]].join(" ");
-    process.stdout.write(
-      [
-        `FAIL ${name}${finding.includes(code) ? "" : ` (could not run: ${why})`}`,
-        ...[
-          ...lines.slice(0, SHOWN),
-          ...(lines.length > SHOWN ? [`(${lines.length - SHOWN} more lines: ${command})`] : []),
-          ...(name === "format" && !fix ? ["(--quick --fix rewrites them)"] : []),
-        ].map((line) => `  ${line}`),
-      ].join("\n") + "\n",
-    );
+    if (!isFinding(name, code)) unableToRun = true;
+    process.stdout.write(failure(name, how, { output, code, unable }));
   }
   if (commit !== null && notRun.some(({ command }) => command !== undefined))
     process.stdout.write(`run the commands below in a checkout of ${commit}, not in this one\n`);
@@ -1757,12 +1842,12 @@ async function quick(
   return unableToRun ? 2 : quickProgress.failed.length > 0 ? 1 : 0;
 }
 
-/** The run's checks, or, given `approved` (`documentsOnlyQuick`'s), that run's plan, selected once. */
+/** The run's checks, or, given `approved` (`quickHere`'s), that run's plan, selected once. */
 async function check(cleanups, approved) {
   if (approved !== null) {
     if (approved.line !== undefined) process.stdout.write(`${approved.line}\n`);
     openGate();
-    return quick(approved.run, approved.plan);
+    return approved.light ? lightFailures(approved) : quick(approved.run, approved.plan);
   }
   const {
     merged,
@@ -2023,16 +2108,21 @@ function quickChange(touched, files, ref, mergeBase) {
   };
 }
 
-/**
- * The run here (its plan, run as approved: a file saved since adds no check), or null for focused-run, of a `--quick`
- * run of `argv` (#6862): no `--commit`, the install current, each `--text` there, documents alone, and a plan of
- * document checks alone that can each start. Documents come first only as the plan's test selection reads every test
- * file for a code file, which runs knip.
- */
+/** `quickHere`'s run where it is the whole of `argv`'s `--quick` (#6862), else null. */
 export async function documentsOnlyQuick(argv) {
+  const here = await quickHere(argv);
+  return here?.light ? null : here;
+}
+
+/**
+ * What of a `--quick` run of `argv` runs here, its plan run as approved (a file saved since adds no check), or null: no
+ * `--commit`, the install current, each `--text` there. For documents alone it is the whole run, where its plan is
+ * document checks alone that can each start; for a code change it is the `light` checks.
+ */
+export async function quickHere(argv) {
   if (!argv.includes("--quick")) return null;
   try {
-    const { commit, ref, files, texts, fix, line } = options(argv);
+    const { commit, tests, ref, files, texts, fix, line } = options(argv);
     if (commit !== null || installMismatch() !== null || !texts.every((text) => existsSync(text)))
       return null;
     let mergeBase;
@@ -2043,11 +2133,18 @@ export async function documentsOnlyQuick(argv) {
     }
     baseRef = ref;
     const change = quickChange(touchedSince(mergeBase, true), files, ref, mergeBase);
-    if (!change.touched.every(isDocument)) return null;
-    const plan = await quickPlan({ mergeBase, ...change, texts }, () => {});
-    return documentChecksAlone(plan)
-      ? { line, plan, run: { mergeBase, ...change, fix, texts } }
-      : null;
+    const run = { mergeBase, ...change, fix, texts };
+    if (change.touched.every(isDocument)) {
+      const plan = await quickPlan({ mergeBase, ...change, texts }, () => {});
+      return documentChecksAlone(plan) ? { line, plan, run } : null;
+    }
+    // (focused-run refuses `--fix`)
+    if (tests !== null || fix) return null;
+    const { checks } = await lightPlan(run);
+    const light = checks.filter(
+      ([, how, heavy]) => typeof how !== "string" && !heavy && cannotStart(how) === null,
+    );
+    return { light: true, plan: { checks: light }, run };
   } catch (error) {
     if (error instanceof CannotRun) return null;
     throw error;
@@ -2071,7 +2168,15 @@ async function main() {
     process.exitCode = 2;
     return;
   }
-  const approved = handedTo === undefined ? null : await documentsOnlyQuick(argv);
+  const here = handedTo === undefined ? null : await quickHere(argv);
+  if (here?.light) {
+    process.stderr.write(
+      "check-changed: its light checks run here first, some 10 to 30 s; the queue gets the run only where they pass\n",
+    );
+    await runChecks(here);
+    if (ended) return;
+  }
+  const approved = here?.light ? null : here;
   if (approved !== null)
     process.stderr.write(
       "check-changed: documents alone, no code file: the document checks run here, not on the queue\n",
@@ -2096,7 +2201,7 @@ async function main() {
 
 /**
  * The run of `process.argv`'s checks on this host, with no route: `main`'s once its route keeps the run here, with the
- * plan `documentsOnlyQuick` approved for a change of documents alone.
+ * plan `quickHere` approved. Light checks that pass end nothing: the caller goes on to the queue.
  */
 export async function runChecks(approved = null) {
   const cleanups = [];
@@ -2120,13 +2225,13 @@ export async function runChecks(approved = null) {
       if (exit) process.exit(status);
     });
   };
-  // (installed until the process exits)
-  for (const [signal, code] of [
+  // (installed until the process exits, or the light checks passed: what follows them has its own)
+  const signals = [
     ["SIGINT", 130],
     ["SIGTERM", 143],
     ["SIGHUP", 129],
-  ])
-    process.on(signal, () => end(code, { exit: true }));
+  ].map(([signal, code]) => [signal, () => end(code, { exit: true })]);
+  for (const [signal, stopped] of signals) process.on(signal, stopped);
   let code;
   try {
     code = await check(cleanups, approved);
@@ -2140,6 +2245,7 @@ export async function runChecks(approved = null) {
     return;
   }
   if (code !== null) end(code);
+  else if (approved?.light) for (const [signal, stopped] of signals) process.off(signal, stopped);
 }
 
 if (import.meta.main) await main();
