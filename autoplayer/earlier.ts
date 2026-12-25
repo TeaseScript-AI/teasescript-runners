@@ -113,7 +113,10 @@ export interface Earlier extends Found {
   readonly added: ReadonlySet<string>;
 }
 
-/** An earlier find that did not show this time: `gone`, or `unsure` where its way could not be played as it was. */
+/**
+ * An earlier find that did not show this time: `gone`, or `unsure` where its way could not be played as it was; `why`
+ * says what that rests on.
+ */
 export interface Past extends Found {
   readonly state: "gone" | "unsure";
   readonly why: string;

@@ -27,7 +27,14 @@ const BUILT = new URL("../src/", import.meta.url).pathname;
 /** What the watched library tells the search, called while a script runs. */
 export interface Watch {
   compare(place: number, operator: string, left: unknown, right: unknown, result: boolean): void;
-  text(receiver: string, argument: unknown): void;
+  /** A method of a text, or its `length`. */
+  text(
+    place: number,
+    name: string,
+    receiver: string,
+    args: readonly unknown[],
+    result: unknown,
+  ): void;
   clock(field: string, value: number): void;
 }
 
@@ -167,14 +174,16 @@ function watched(rt: GeneratedLibrary, watch: Script["watch"]): GeneratedLibrary
     },
     method: (constant, place, receiver, args, handle) => {
       const result = rt.method(constant, place, receiver, args, handle);
-      if (watch.current !== null && typeof receiver === "string" && args.length > 0)
-        watch.current.text(receiver, args[0]);
+      if (watch.current !== null && typeof receiver === "string")
+        watch.current.text(place, constant.name, receiver, args, result);
       return result;
     },
     property: (constant, place, value, handle) => {
       const result = rt.property(constant, place, value, handle);
       if (watch.current !== null && typeof result === "number" && CLOCK_KINDS.has(kindOf(value)))
         watch.current.clock(constant.name, result);
+      if (watch.current !== null && typeof value === "string")
+        watch.current.text(place, constant.name, value, [], result);
       return result;
     },
   };

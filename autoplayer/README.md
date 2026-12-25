@@ -28,6 +28,10 @@ since its report replaces the one there.
 - **It learns what to answer from what the script compares.** When an answer meets another value in a comparison, that
   value, and for a number its neighbours, become answers to try at that question. A month or a day read from the clock
   gives dates to come back on, and a measured time gives how long to wait or think.
+- **It makes answers that fit what the script asks of a text** (`texts.ts`): one that matches the regex, has the length,
+  or holds the part where the script looks for it, also in a piece of the answer or after its case was changed. Where the
+  script looks the answer up in a text of its own, what stands there is tried. Where an answer already has one thing the
+  script asks for, the next is added to it.
 - **It repeats what brings a comparison closer.** A comparison seen with one result only is a target. The stretch of
   play that brought it closer is played again for as long as that helps, over many sessions if need be, with about a
   third of the steps at most.
@@ -72,7 +76,8 @@ A search finds something in one play and misses it in the next. So a play begins
 random draw. This costs the search none of its time. Each earlier find ends in one of three ways:
 
 - **Shown again:** it is a finding of this report, marked `known`, with the place where it is now.
-- **`GONE`:** the whole way was played and no longer leads to it. Another way still may: the search looks for that.
+- **`GONE`:** the whole way was played and no longer leads to it, and the report says what that rests on: nothing had to be
+  guessed, or one of the three reasons below. Another way still may: the search looks for that.
 - **`UNSURE`:** the way could not be played as it was, so it says nothing; the report names what stood in the way.
 
 What is gone or unsure stays in the report, with the three shortest ways to it, so that every next play tries it again.
@@ -103,6 +108,6 @@ In a script whose code goes round, a mended find is therefore sometimes unsure.
 - Tell a loop with no way out from one it has not left yet.
 - Find every session that a patient player can make last for days: one play meets it and the next does not, so play a
   script with several seeds. What one of them found, the next plays show again.
-- Read a regular expression to find a text that matches it.
+- Make a text for a regex with a flag group, a Unicode class or quoted text in it, or one of 200 characters or more.
 - Fail a save, a photo upload or a lock, or answer a form with more than a few combinations.
 - Try the draws of a shuffle or a normal distribution by choice.

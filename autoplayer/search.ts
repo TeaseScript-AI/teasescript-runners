@@ -18,6 +18,7 @@ import {
 import { kindOf, lineOf, type Script, type Watch } from "./engine.js";
 import { Place } from "./place.js";
 import { PlayMap } from "./play-map.js";
+import { fitting, foundPart, ofLength, partsOf, type Typed, typed, workedOut } from "./texts.js";
 import {
   chance,
   hashOf,
@@ -35,15 +36,19 @@ export interface Step {
   /** The outcomes chosen for the step's random draws, in order; `null` for one left to the session. */
   readonly draws: Draws;
   readonly depth: number;
+  /** The place where play stood before it. */
+  readonly at: number;
 }
 
 type Draws = readonly (RandomOutcome | null)[];
 
-/** How the way of an earlier find ended: whether the find showed again, and what of the way could not be played. */
+/** How the way of an earlier find ended: whether the find showed again, and what that rests on where it did not. */
 interface Followed {
   readonly met: boolean;
   /** Why the way says nothing about the find, or "". */
   readonly unsure: string;
+  /** Why the find is gone, where `unsure` is "". */
+  readonly gone: string;
 }
 
 interface Node {
@@ -125,6 +130,9 @@ const BESIDE = 8;
 const FOLLOWS = 6;
 /** How often the way's last answer is given again where play comes back to its question. */
 const AGAIN = 30;
+/** Longer texts are neither followed nor typed, and no more than so many texts worked out from answers are kept. */
+const LONG_TEXT = 200;
+const MOST_PIECES = 1_000;
 const START: Input = { do: "start", key: "start" };
 const TYPED: Readonly<Record<string, readonly string[]>> = {
   text: ["test", "x", "7919", ""],
@@ -137,6 +145,12 @@ const TYPED: Readonly<Record<string, readonly string[]>> = {
 /** Whether `value` is of a kind that a player types. */
 const isTyped = (value: unknown): value is string | number =>
   typeof value === "string" || typeof value === "number";
+
+/** A text as a comparison without case or spaces around it would see it. */
+const keyOf = (value: string | number): string => String(value).toLowerCase().trim();
+
+/** Whether a text, by its `keyOf`, meets much in a script that has nothing to do with it: a number, a letter or two. */
+const isVague = (key: string): boolean => /^(?:[-\d.:]*|.{0,2})$/u.test(key);
 
 /** A number, a duration or a moment as a number that distances can be taken of; else `null`. */
 export function amount(value: unknown): number | null {
@@ -204,8 +218,12 @@ export class Search implements Watch {
   readonly #gaps = new Set<number>();
   readonly #draws = new Map<string, Map<string, number>>();
   readonly #ways: Uint8Array;
-  /** The answers given on the way to where play stands: each value with the place that asked for it. */
-  #given = new Map<string, number>();
+  /** The answers given on the way to where play stands, each by its `keyOf`. */
+  #given = new Map<string, Typed>();
+  /** The texts worked out from them, likewise; a vague one only in the step that worked it out. */
+  readonly #pieces = new Map<string, Typed>();
+  /** The lengths measured in this step, each with the text that has it. */
+  readonly #lengths = new Map<number, { readonly text: string; readonly from: Typed }>();
   #clock = new Map<number, string>();
   #chosen: (RandomOutcome | null)[] = [];
   #replaying: Draws | null = null;
@@ -225,9 +243,11 @@ export class Search implements Watch {
   #openAt = -1;
   /** The start of a player who never played. */
   #root: Node | null = null;
-  /** The text the player typed last, as a comparison without case would see it. */
+  /** The text the player typed in this step. */
   #typed: string | null = null;
-  /** What `#typed` was compared with last. */
+  /** Whether the script found something it asks for in `#typed`. */
+  #held = false;
+  /** What to type in place of `#typed`, by what it was compared with or searched for last. */
   #hint: string | null = null;
   /** How many steps repeated a route toward a comparison. */
   #driven = 0;
@@ -266,9 +286,17 @@ export class Search implements Watch {
   // ---- What the script shows while it runs.
 
   compare(place: number, operator: string, left: unknown, right: unknown, result: boolean): void {
-    if (this.#typed !== null && isTyped(left) && isTyped(right)) {
-      if (String(left).toLowerCase().trim() === this.#typed) this.#hint = String(right);
-      else if (String(right).toLowerCase().trim() === this.#typed) this.#hint = String(left);
+    if (this.#typed !== null) {
+      const wanted = [this.#wanted(left, right), this.#wanted(right, left)].find(
+        (each) => each?.from.text === this.#typed,
+      );
+      if (wanted) {
+        [this.#hint = null] = wanted.answers;
+        if (result) this.#held = true;
+        // Both results are known here, though not yet together with the condition's other tests.
+        if (this.done[place] === 1 && this.#waysAt(place) === 1)
+          for (const answer of wanted.answers) this.#addAnswer(wanted.from.place, answer);
+      }
     }
     if (this.done[place] === 1) return;
     const before = this.results[place]!;
@@ -311,27 +339,91 @@ export class Search implements Watch {
     }
   }
 
-  text(receiver: string, argument: unknown): void {
-    const asked = this.#given.get(receiver.toLowerCase().trim());
-    if (asked === undefined) return;
-    if (typeof argument === "string") this.#addAnswer(asked, argument);
+  text(
+    place: number,
+    name: string,
+    receiver: string,
+    args: readonly unknown[],
+    result: unknown,
+  ): void {
+    const from = this.#sourceOf(receiver);
+    if (from === undefined) {
+      const [part] = args;
+      if (typeof part !== "string" || foundPart(name, result) !== false) return;
+      const asked = this.#sourceOf(part);
+      if (asked !== undefined) this.#teach(asked, partsOf(receiver, part));
+      return;
+    }
+    if (name === "length") {
+      if (typeof result === "number") this.#lengths.set(result, { text: receiver, from });
+      return;
+    }
+    for (const [text, each] of workedOut(name, receiver, args, result, from))
+      if (this.#pieces.size < MOST_PIECES) this.#pieces.set(keyOf(text), each);
+    const found = foundPart(name, result);
+    if (found === null) return;
+    const now = from.text === this.#typed;
+    if (found) this.#held ||= now;
+    else if (this.#waysAt(place) < 2) {
+      const texts = fitting(name, receiver, args[0], false);
+      if (now && this.#held) texts.push(...fitting(name, receiver, args[0], true));
+      this.#teach(from, texts);
+    }
+  }
+
+  /** Makes answers of `texts`, each of which the script would have found where it looked for `from`. */
+  #teach(from: Typed, texts: readonly string[]): void {
+    for (const answer of texts.flatMap((text) => from.answers([text]))) {
+      this.#addAnswer(from.place, answer);
+      if (from.text === this.#typed) this.#hint = answer;
+    }
   }
 
   clock(field: string, value: number): void {
     if (isClockField(field)) this.#clock.set(value, field);
   }
 
+  /** Where `value` comes from, if from an answer: the latest one, since many questions first get the same text. */
+  #sourceOf(value: string | number): Typed | undefined {
+    if (typeof value === "string" && value.length >= LONG_TEXT) return undefined;
+    const key = keyOf(value);
+    return this.#pieces.get(key) ?? this.#given.get(key);
+  }
+
+  /** How many ways the condition at `place` has gone; 0 where its instruction is none. */
+  #waysAt(place: number): number {
+    const at = this.script.placeInstruction[place]!;
+    const { length } = this.script.plan.instructions;
+    return this.seen[length + 2 * at]! + this.seen[length + 2 * at + 1]!;
+  }
+
+  /**
+   * The answers with which `value`, where an answer gave it, would be `other`, and for a number also one less and one
+   * more; else `null`.
+   */
+  #wanted(value: unknown, other: unknown): { from: Typed; answers: string[] } | null {
+    if (!isTyped(value) || !isTyped(other)) return null;
+    const near = typeof other === "number" ? [other, other - 1, other + 1] : [other];
+    const from = this.#sourceOf(value);
+    if (from !== undefined)
+      return { from, answers: near.flatMap((each) => from.answers([String(each)])) };
+    const measured = typeof value === "number" ? this.#lengths.get(value) : undefined;
+    if (measured === undefined) return null;
+    const lengths = near.filter((each) => Number.isInteger(each) && Number(each) >= 0);
+    return {
+      from: measured.from,
+      answers: lengths
+        .filter((each) => Number(each) < LONG_TEXT)
+        .flatMap((each) => measured.from.answers([ofLength(measured.text, Number(each))])),
+    };
+  }
+
   /** `value` met `other` in a comparison: where the player gave `value`, or the clock did, `other` is worth trying. */
   #learn(value: unknown, other: unknown): void {
     if (typeof value === "string" || typeof value === "number") {
-      const asked = this.#given.get(String(value).toLowerCase().trim());
-      if (asked !== undefined && (typeof other === "string" || typeof other === "number")) {
-        this.#addAnswer(asked, String(other));
-        if (typeof other === "number") {
-          this.#addAnswer(asked, String(other - 1));
-          this.#addAnswer(asked, String(other + 1));
-        }
-      }
+      const wanted = this.#wanted(value, other);
+      if (wanted !== null)
+        for (const answer of wanted.answers) this.#addAnswer(wanted.from.place, answer);
       const field = typeof value === "number" ? this.#clock.get(value) : undefined;
       if (field !== undefined && typeof other === "number" && Number.isInteger(other)) {
         let values = this.#fields.get(field);
@@ -352,7 +444,7 @@ export class Search implements Watch {
   #addAnswer(place: number, answer: string): void {
     let known = this.#answers.get(place);
     if (known === undefined) this.#answers.set(place, (known = new Set()));
-    if (known.size < 60 && answer.length < 200) known.add(answer);
+    if (known.size < 60 && answer.length < LONG_TEXT) known.add(answer);
   }
 
   // ---- Random draws.
@@ -629,12 +721,12 @@ export class Search implements Watch {
     this.#closer = [];
     this.#hint = null;
     this.#typed = null;
-    if (input.do === "answer" && typeof input.payload.submittedText === "string") {
-      this.#typed = input.payload.submittedText.toLowerCase().trim();
-      this.#given.set(this.#typed, place);
-    } else if (input.do === "form")
-      for (const edit of input.edits)
-        if (edit.kind === "draft") this.#given.set(String(edit.text).toLowerCase().trim(), place);
+    this.#held = false;
+    this.#lengths.clear();
+    for (const key of this.#pieces.keys()) if (isVague(key)) this.#pieces.delete(key);
+    this.#give(input, place);
+    if (input.do === "answer" && typeof input.payload.submittedText === "string")
+      this.#typed = input.payload.submittedText;
     const key = `${place} ${input.key}`;
     if (input.do === "again" && sceneMs > this.longest.ms) this.longest = { ms: sceneMs, path };
     if (input.do === "again" && sceneMs > LONG_MS && this.#recall === null) this.long += 1;
@@ -663,13 +755,26 @@ export class Search implements Watch {
         this.#placeOf(world),
         [...meter.trail].filter((id) => id < count),
       );
-    const step: Step = { from: path, input, draws: this.#chosen, depth: (path?.depth ?? 0) + 1 };
+    const depth = (path?.depth ?? 0) + 1;
+    const step: Step = { from: path, input, draws: this.#chosen, depth, at: place };
     if (news > 0) {
       this.lastNews = this.steps;
       this.#mark();
     }
     this.#judge(world, step);
     return { step, news };
+  }
+
+  /** Remembers the texts of `input` as answers to the question at `place`; a vague one of an `earlier` step teaches nothing. */
+  #give(input: Input, place: number, earlier = false): void {
+    const give = (text: unknown): void => {
+      if (typeof text !== "string") return;
+      const key = keyOf(text);
+      this.#given.set(key, typed(earlier && isVague(key) ? -1 : place, text));
+      this.#pieces.delete(key);
+    };
+    if (input.do === "answer") give(input.payload.submittedText);
+    else if (input.do === "form") for (const { text } of input.edits) give(text);
   }
 
   #mark(): void {
@@ -803,12 +908,11 @@ export class Search implements Watch {
   #enter(node: Node): World {
     node.picks += 1;
     this.#given = new Map();
+    this.#pieces.clear();
     this.#ways.fill(0);
     const steps: Step[] = [];
     for (let at = node.path; at !== null && steps.length < 200; at = at.from) steps.push(at);
-    for (const { input } of steps.reverse())
-      if (input.do === "answer" && typeof input.payload.submittedText === "string")
-        this.#given.set(input.payload.submittedText.toLowerCase().trim(), -1);
+    for (const { input, at } of steps.reverse()) this.#give(input, at, true);
     return node.world.fork();
   }
 
@@ -1147,13 +1251,13 @@ export class Search implements Watch {
       const past: Past[] = [];
       for (const found of ways) {
         const place = new Place(this.script, found);
-        let { met, unsure } = this.#follow(found, place, 0);
+        let { met, unsure, gone } = this.#follow(found, place, 0);
         for (let again = 1; again < FOLLOWS && !met && unsure !== ""; again += 1)
-          ({ met, unsure } = this.#follow(found, place, again));
+          ({ met, unsure, gone } = this.#follow(found, place, again));
         shown = met;
         if (shown) break;
         const state = unsure === "" ? "gone" : "unsure";
-        past.push({ ...found, state, why: unsure, added: [...found.added] });
+        past.push({ ...found, state, why: unsure || gone, added: [...found.added] });
       }
       if (shown) count += 1;
       else this.past.push(...past);
@@ -1201,14 +1305,17 @@ export class Search implements Watch {
       ? "the report does not say which questions its way answers"
       : "";
     let ending = way.length === 0;
-    // Whether the way was played to its end and past the place of the find, so that what comes is new play.
-    let beyond = false;
+    // Once the way was played to its end and past the place of the find, so that what comes is new play: how that shows.
+    let beyond = "";
     const last = way.at(-1);
     /** Whether play is back at the question that the way answered last. */
     const back = (line: string): boolean =>
       last?.input.do !== "again" && last?.line === line && wording.linesOf(line).length === 1;
     const past = (question: number | null): boolean =>
-      (beyond ||= ending && place.passed(meter.trail, question));
+      (beyond ||= ending ? place.passed(meter.trail, question) : "") !== "";
+    const without = (
+      gone = beyond || "the whole way was played, with nothing guessed",
+    ): Followed => ({ met: false, unsure, gone });
     const later = (next: number) =>
       round % 2 === 1 ? way.slice(next, next + BESIDE).flatMap(({ draws }) => draws) : [];
     let recall = new Recall(start?.draws ?? [], later(0));
@@ -1220,12 +1327,13 @@ export class Search implements Watch {
       return round === 0 ? null : this.#outcome(draw);
     };
     this.#given = new Map();
+    this.#pieces.clear();
     this.#ways.fill(0);
     this.#chosen = [];
     meter.clear();
     const world = new World(this.script);
     for (const id of meter.trail) this.seen[id] = 1;
-    let path: Step = { from: null, input: START, draws: this.#chosen, depth: 0 };
+    let path: Step = { from: null, input: START, draws: this.#chosen, depth: 0, at: -1 };
     this.#judge(world, path);
     let before: string | null = null;
     for (let at = 0, asked = 0, repeated = 0; ;) {
@@ -1234,14 +1342,16 @@ export class Search implements Watch {
           this.longAgain = true;
           if (world.sceneMs > this.longest.ms) this.longest = { ms: world.sceneMs, path };
         } else this.findings.get(this.#met)!.earlier = true;
-        return { met: true, unsure };
+        return { met: true, unsure, gone: "" };
       }
-      if (world.stop.kind === "broken" || world.stop.kind === "frozen")
-        return { met: false, unsure: unsure || `it now ends in ${world.stop.kind}` };
+      if (world.stop.kind === "broken" || world.stop.kind === "frozen") {
+        unsure ||= `it now ends in ${world.stop.kind}`;
+        return without();
+      }
       const asks = world.stop.kind === "ask" || world.stop.kind === "pause";
       const over = at >= way.length;
       // Past the end of the way, a few more answers may still lead to the find: a question can have come before it.
-      if (over && (!asks || asked >= BESIDE)) return { met: false, unsure };
+      if (over && (!asks || asked >= BESIDE)) return without();
       const line = this.#lineAt(world);
       let done: { step: Step; news: number } | null = null;
       if (over && back(line)) {
@@ -1251,12 +1361,11 @@ export class Search implements Watch {
         const time = found.kind === "long" ? `${world.sceneMs} ` : "";
         const known = world.known === null ? null : time + world.known;
         if (known !== null && known === before && !this.#readsClock(meter.trail))
-          return { met: false, unsure };
-        if (repeated === AGAIN)
-          return {
-            met: false,
-            unsure: unsure || `more than ${AGAIN} rounds may lie before it, at ${line}`,
-          };
+          return without("the last answer was given again and changed nothing any more");
+        if (repeated === AGAIN) {
+          unsure ||= `more than ${AGAIN} rounds may lie before it, at ${line}`;
+          return without();
+        }
         before = known;
         const fitted = this.#fitted(way, way.length - 1, way.length - 1, world, line, false);
         repeated += 1;
@@ -1288,11 +1397,11 @@ export class Search implements Watch {
           !asks &&
           way.slice(at).every((step) => step.line !== undefined && !wording.has(step.line))
         )
-          return { met: false, unsure };
+          return without();
         const other = asks && asked < BESIDE ? this.#choose(world) : null;
         if (!over || !past(Math.floor(world.place / 2)))
           unsure ||= asks ? `a question it does not know, at ${line}` : `it now ends at ${line}`;
-        if (other === null) return { met: false, unsure };
+        if (other === null) return without();
         asked += 1;
         // The draws left of the step before may come after this question now.
         done = this.#step(world, other, path, null);
