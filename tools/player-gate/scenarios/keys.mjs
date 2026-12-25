@@ -132,7 +132,6 @@ const shown = (value, notice, entries, extra = {}) => ({
   notice,
   entries,
   dialog: "",
-  pages: 0,
   ...extra,
 });
 // `[keys, expect]` after a completed answer, and after one the local check refuses at once, which leaves the composer
@@ -290,8 +289,8 @@ function cases(engine) {
           },
         ]
       : []),
-    // A second Enter in flight sends nothing: a lock's code field stays empty, and a popup, an export or a link's button
-    // that the answer presents stays as it shows.
+    // A second Enter in flight sends nothing: a lock's code field stays empty, and a popup or an export that the answer
+    // presents stays as it shows.
     fixture("code enter", "Code", pressInFlight("Enter"), shown("", "", 4)),
     fixture(
       "popup enter",
@@ -305,7 +304,6 @@ function cases(engine) {
       pressInFlight("Enter"),
       shown("", "", 3, { dialog: "Copy or download Copy Download Close" }),
     ),
-    fixture("link enter", "Link", pressInFlight("Enter"), shown("", "", 3)),
     // The field's label, typed and sent, starts the flight whose settlement opens the field's editor with its text: the
     // flight lets go of the composer, and nothing of it stays.
     {
@@ -496,12 +494,12 @@ const snapshot = () => {
  * Until the page shows the same in two rounds, `SETTLE_MS` apart, neither of them busy: every queued answer settled. A
  * busy round does not count, so a page that settles between two reads is read again.
  */
-async function settled(page, pages) {
+async function settled(page) {
   let last = null;
   for (let round = 0; round < 30; round += 1) {
     await page.waitForTimeout(SETTLE_MS);
     const { shown: seen, busy } = await page.evaluate(snapshot);
-    const now = busy ? null : { ...seen, pages: pages() };
+    const now = busy ? null : seen;
     if (now !== null && JSON.stringify(now) === JSON.stringify(last)) return now;
     last = now;
   }
@@ -514,8 +512,6 @@ async function runCase(opened, origin, item) {
   page.on("pageerror", (error) => {
     if (countedError(error)) errors.push(String(error));
   });
-  let opens = 0;
-  page.context().on("page", () => (opens += 1));
   try {
     if (item.block) await page.addInitScript(shiftedClock);
     await page.goto(`${origin}${item.url}`);
@@ -594,19 +590,19 @@ async function runCase(opened, origin, item) {
           "The answer settled before the block: the block did not overtake it in flight",
         );
     }
-    let after = await settled(page, () => opens);
+    let after = await settled(page);
     if (item.block) {
       // The block's question is its one new entry: an entry for the answer means the answer was taken before the
       // block's time, so the block followed it rather than overtaking it.
       if ((await entries()) > entriesAtEnter + 1)
         throw new Error("The answer was taken: the block did not overtake it in flight");
       await answerBlock(page, item.blockShows);
-      after = await settled(page, () => opens);
+      after = await settled(page);
     }
     // A step after the answers settled, such as closing a form field's editor.
     if (item.lastly) {
       await item.lastly(page);
-      after = await settled(page, () => opens);
+      after = await settled(page);
     }
     return {
       name: item.name,
@@ -648,8 +644,7 @@ export const keysCasePassed = (item) =>
 const areaSnapshot = () => {
   const pending =
     document.querySelector('.transcript-entry[data-message-id^="predicted-"]') !== null ||
-    document.querySelector("[data-foreground-controls] button, [data-open-url], [role=dialog]") ===
-      null;
+    document.querySelector("[data-foreground-controls] button, [role=dialog]") === null;
   const root = document.querySelector("[data-composer-shell]")?.closest(".composer-container");
   if (!root) return { pending, lines: ["no composer"] };
   const skip = new Set(["data-composer-token", "id", "for", "aria-describedby", "aria-controls"]);
@@ -706,7 +701,6 @@ const AREA_KINDS = {
   Export: (page) =>
     page.getByRole("dialog").getByRole("button", { name: "Close", exact: true }).click(),
   Image: (page) => page.getByRole("button", { name: "Skip", exact: true }).click(),
-  Link: (page) => page.locator("[data-open-url]").click(),
   Password: (page) =>
     page
       .locator("[data-composer-input]")
@@ -725,7 +719,6 @@ const AREA_QUESTION = {
   Popup: "[role=dialog]",
   Export: "[role=dialog]",
   Image: "[data-foreground-controls] button",
-  Link: "[data-open-url]",
   Password: "[data-composer-password] [data-composer-input]",
 };
 

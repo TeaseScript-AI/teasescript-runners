@@ -36,7 +36,7 @@ import {
   type KindCheckedOption,
   kindCheckedOptionProblem,
 } from "../../../message-presentation.js";
-import { CONVERSION_FUNCTIONS, type ConversionName } from "../../../language-facts.js";
+import { CONVERSION_FUNCTIONS } from "../../../language-facts.js";
 import {
   isListFunction,
   isStatistic,
@@ -51,7 +51,6 @@ import { staticVisibleText } from "../../../static-evaluation.js";
 import { staticNumber } from "../../../static-number.js";
 import { isWidestFunction, NUMERIC_CONTRACTS } from "../../../numeric-functions.js";
 import { RANDOM_CONTRACTS } from "../../../random-functions.js";
-import { canonicalWebUrl } from "../../../web-url.js";
 import type { ItemTag } from "../items.js";
 import type { CoreCode } from "../result.js";
 import { VALUE_KIND_NAMES, VALUE_KINDS } from "../../../values/value-kinds.js";
@@ -357,16 +356,6 @@ const argument = (takes: readonly ItemTag[], check: OperandCheck): OperandRule =
 const LOCK_CHECK: OperandCheck = { file: "src/runtime/actions/lock.ts", function: "startLock" };
 
 /**
- * The conversions whose value `runCheckedPosition` plans past (#5691); at the others an unknown is admitted,
- * and only a known kind reaches the gate, which stays (ruling 79039).
- */
-const RUN_CHECKED_CONVERSIONS: ReadonlySet<ConversionName> = new Set([
-  "toString",
-  "toInteger",
-  "toNumber",
-]);
-
-/**
  * The positions of the calls of the slice (`sliceCall`) whose arguments a built-in reads by kind: a conversion's value,
  * pair parts and `default:` where that is not any value, `fromJson`'s text and `files:`, `fileFromBase64`'s text, a
  * decrypt call's value and `password:` or `key:`, `takePhoto`'s `tags:`, each `askImage` argument, each `SLICE_BUILTINS`
@@ -381,14 +370,13 @@ const CALL_OPERANDS: Readonly<Record<string, OperandRule>> = {
         file: "src/runtime/values/pure-operations.ts",
         function: "conversionResult",
       };
-      // (its value's kinds, by the predicate today's checker classes an input by, V30 §13; a conversion the route plans
-      // past admits no unknown silently: it warns there, V30 §13 "Type conversion" (#5691))
+      // (its value's kinds, by the predicate today's checker classes an input by, V30 §13)
       const takes = VALUE_KIND_NAMES.filter((kind) => valueConversionTakesKind(conversion, kind));
-      const value: OperandRule = RUN_CHECKED_CONVERSIONS.has(name)
-        ? { takes, today: ["TSV043"], check }
-        : argument(takes, check);
       return [
-        [`${name}.${conversion.parameter}`, { ...value, checked: "conversion" }],
+        [
+          `${name}.${conversion.parameter}`,
+          { takes, today: ["TSV043"], check, checked: "conversion" },
+        ],
         // `toDateTime(date, time)`: each part of its kind alone, by the built-ins' rule (an outside unknown only where its
         // place's kinds fit, `operandAdmitted`), not `argument`'s, so that no read today refuses there passes unchecked
         ...(conversion.pair ?? []).map(
@@ -615,16 +603,6 @@ export const OPERAND_POSITIONS = {
       check: { file: MEDIA, function: "stageImageOf" },
       open: ["read", "call", "element"],
     },
-  },
-  openUrlStatement: {
-    url: {
-      takes: ["string"],
-      form: knownText((text) => canonicalWebUrl(text) !== null),
-      today: ["TSV043"],
-      check: UI_CHECK,
-    },
-    buttonText: shown(SHOWN_TEXT),
-    alwaysButton: { takes: ["boolean"], today: ["TSV043"], check: UI_CHECK },
   },
   exportTextStatement: {
     text: { takes: ["string"], today: ["TSV043"], check: UI_CHECK },
@@ -890,7 +868,7 @@ export function runCheckedPosition(kind: string, position: string): boolean {
       // (a conversion's value, #5691: `conversionResult` runs its `CONVERSIONS` contract on any value and, for one it
       // does not convert, gives the call's `default:` or stops the run)
       if (isConversion(name))
-        return RUN_CHECKED_CONVERSIONS.has(name) && CONVERSIONS[name].parameter === parameter;
+        return CONVERSIONS[name].takes === "value" && CONVERSIONS[name].parameter === parameter;
       if (RUN_CHECKED_VALUES.has(position)) return true;
       // (a positional argument of a number or angle function decision 81499 on #5869 names: its row and `callNumbers`
       // both read the call's `NUMBER_FUNCTIONS` signature)
@@ -945,15 +923,12 @@ export function runCheckedPosition(kind: string, position: string): boolean {
     case "showButtonStatement":
     case "showButtonExpression":
       return decided(kind, position, { label: SHOWN, background: true, timeout: true });
-    // (the text `exportText` shows, its file name, `openUrl`'s address and its `alwaysButton:`: the UI's checks before
-    // the dialog or the button)
+    // (the text `exportText` shows and its file name: the UI's checks before the dialog)
     case "exportTextStatement":
       return decided(kind, position, { text: true, title: SHOWN, fileName: true });
     // (the prefill `interactionPrefill` tests as the field opens, as `askText`'s)
     case "importTextExpression":
       return decided(kind, position, { title: SHOWN, prefill: true });
-    case "openUrlStatement":
-      return decided(kind, position, { url: true, buttonText: SHOWN, alwaysButton: true });
     // (a storage key: its row takes text, which `storageKey` tests before anything is stored)
     case "saveStatement":
     case "deleteStatement":
@@ -1062,7 +1037,7 @@ function decided<K extends OperandRow>(
 const TEXT_FIELDS: ReadonlySet<string> = new Set(["askBooleans.question"]);
 
 /** An ask's name as a script writes it: `askText`, `askDateTime`. */
-const ASK_NAMES = {
+export const ASK_NAMES = {
   text: "askText",
   number: "askNumber",
   integer: "askInteger",
@@ -1078,7 +1053,7 @@ const ASK_NAMES = {
 
 /**
  * A statement's, an ask's or another expression's operands by the table's positions (`OPERAND_POSITIONS`), in source
- * order: at its row's positions, and an operand read by the source's own name (a popup's, `openUrl`'s or
+ * order: at its row's positions, and an operand read by the source's own name (a popup's or
  * `exportText`'s argument) at that name, rule or none; a built-in's argument only at a position its row has.
  */
 export function positionsOf(
@@ -1121,14 +1096,11 @@ export function positionsOf(
       return read(node.kind, [["key", node.key]]);
     case "showPopupStatement":
     case "showPopupExpression":
-    case "openUrlStatement":
     case "exportTextStatement": {
       const first =
         node.kind === "showPopupStatement" || node.kind === "showPopupExpression"
           ? ("message" satisfies RowPosition<typeof node.kind>)
-          : node.kind === "openUrlStatement"
-            ? ("url" satisfies RowPosition<typeof node.kind>)
-            : ("text" satisfies RowPosition<typeof node.kind>);
+          : ("text" satisfies RowPosition<typeof node.kind>);
       // (by the arguments' own names: a named argument with no rule is refused, `runCheckedOperands`)
       return readByName(
         node.kind,
@@ -1255,16 +1227,11 @@ function read<K extends OperandRow, const T extends Entries>(
 }
 
 /**
- * A case that reads operands by the source's own names (a popup's, `openUrl`'s and `exportText`'s arguments, a
+ * A case that reads operands by the source's own names (a popup's and `exportText`'s arguments, a
  * built-in's), each of which may have no rule: its names must be any string, not a list of names a reader could miss.
  */
 function readByName<
-  K extends
-    | "showPopupStatement"
-    | "showPopupExpression"
-    | "openUrlStatement"
-    | "exportTextStatement"
-    | "callExpression",
+  K extends "showPopupStatement" | "showPopupExpression" | "exportTextStatement" | "callExpression",
   const T extends readonly (readonly [string, Expression])[],
 >(
   _row: K,

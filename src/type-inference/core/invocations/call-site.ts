@@ -53,7 +53,7 @@ export class CallSite {
    */
   public actuals(): ReadonlyMap<PlaceId, PlaceId> {
     const bound = new Map<PlaceId, PlaceId>();
-    this.#eachBound((_, formal, value) => {
+    this.eachArgument((_, formal, value) => {
       if (formal !== undefined) bound.set(formal, value);
     });
     return bound;
@@ -77,17 +77,9 @@ export class CallSite {
     return valid ? found : null;
   }
 
-  /** The one walk of the call's arguments, the positional ones in order, then the named: `key` its index or its name. */
-  #eachBound(
-    visit: (key: number | string, formal: PlaceId | undefined, value: PlaceId) => void,
-  ): void {
-    this.call.arguments.forEach((value, index) => visit(index, this.formalOf(index), value));
-    for (const { name, value } of this.call.named) visit(name, this.formalOf(name), value);
-  }
-
   /**
-   * Each argument's kind, parameter, value and expression as written, in the walk's order. `step` runs once per
-   * argument the call writes, all before the first visit.
+   * The one walk of the call's arguments: each one's kind, parameter, value and expression as written, the positional
+   * ones in order, then the named. `step` runs once per argument the call writes, all before the first visit.
    */
   public eachArgument(
     visit: (
@@ -107,9 +99,10 @@ export class CallSite {
       if (argument.kind === "positionalArgument") positional.push(argument.value);
       else if (!byName.has(argument.name.name)) byName.set(argument.name.name, argument.value);
     }
-    this.#eachBound((key, formal, value) => {
-      if (typeof key === "number") visit("positional", formal, value, positional[key]);
-      else visit("named", formal, value, byName.get(key));
-    });
+    this.call.arguments.forEach((value, index) =>
+      visit("positional", this.formalOf(index), value, positional[index]),
+    );
+    for (const { name, value } of this.call.named)
+      visit("named", this.formalOf(name), value, byName.get(name));
   }
 }

@@ -122,11 +122,12 @@ A message names the cause the checker already has, and its words never change th
 (#8079). A value that may be null and is never true or false is compared with null, not given a fallback, as a condition,
 beside `and` and after `not`; beside `or` it may be meant as the value itself, so the message still names `otherwise`. A
 null that a method gave which changes its list names that call, where the message can quote it and no other diagnostic
-but the warning of a written range that nothing reads in place touches the call, which may then be refused; one stored
-in a variable, only where the variable has at most one store after its start value and that store is the last in the
-source, which proves that no other brought it. Options of two types that stand in a form field itself are not told to
-declare a type. A property read from outside data says that its type is open too, where no other warning touches the
-read.
+touches the call, which may then be refused; one stored in a variable, only where the variable has at most one store
+after its start value and that store is the last in the source, which proves that no other brought it. Options of two
+types that stand in a form field itself are not told to declare a type. A property read from outside data says that its
+type is open too, where no other warning touches the read. Two warnings do not count here, nor against code that a fix
+quotes, since what they warn about compiles the same where the fix quotes it: the one of a written range that nothing
+reads in place, and the one of a possible null at a range's end or as a `load`'s key (#8821).
 
 After an error, or when a form adds a read at a new site or evaluates a receiver again, presence is proved or the advice
 is words. A warning's form that only wraps the diagnosed read at the same site may keep that read's runtime behavior
@@ -147,9 +148,16 @@ Text beside a number, a date or a time names another ask alone only where the op
 shown with `default:`, since that text may not convert. Text in an ask's question is no answer: nothing advises to
 convert it, and at most the parentheses that end the ask before the operator are named (#8114).
 
-A kept value uses `value`, else the first free `value2`, `value3`, and so on. Avoid identifier spellings across every
-project file, before or after the use, including functions, parameters, paired names, identifiers within text or
-property expressions, host globals, and built-ins; property names alone do not reserve the name (2026-11-04, #1715).
+A start value takes no `let`, no test and no call, and in a speaker's block no written type, so advice for one must work
+without them. The warning of a literal's outside value sends that value to the story, behind a test of its type, and the
+runtime sends a rounding or a conversion there and names `otherwise` for null. The story cannot assign a constant, so
+what is sent there comes with the change of `global const` to `global`: from the runtime at every global as a condition,
+since the plan does not say which one is a constant (#8504).
+
+A kept value uses `value`, else the first free `value2`, `value3`, and so on, and a value kept with the type its literal
+holds uses `checked` the same way. Avoid identifier spellings across every project file, before or after the use,
+including functions, parameters, paired names, identifiers within text or property expressions, host globals, and
+built-ins; property names alone do not reserve the name (2026-11-04, #1715).
 
 When an assignment types an object's property but checks the value the object comes from, TSV041's advice names the
 property and where the narrowest expression owning it gets its value, in words. Advise giving the property its type in a
@@ -165,7 +173,13 @@ value's own check (2026-11-05, #1730).
 For a checked element below the stored value through collections, advise testing the value's whole receiving type,
 following the root's written annotation to the stored value and retaining every optional layer. An unproved layer,
 including a written copy or property path, gives words and keeps its own check. Do not offer a null fallback for the
-whole value, and use the property advice for a property step (2026-11-05, #1764).
+whole value, and use the property advice for a property step (2026-11-05, #1764). A load or a `fromJson` given whole to a
+variable without a type is read by the type written there, so the advice is that type on the declaration, and not the
+check of each element (#8849). That line must compile and clear the warning: no key loaded into the variable is loaded
+elsewhere or has another value saved under it, the variable is given nothing that the type may not take, and no store
+into it is an error. A collection below the variable, which may be null, and objects keep the check. From then on the
+value is checked as a list of the script's own is, so a later line that mixes its elements with another type gets the
+error that the unknown type hid (the lead, 2026-12-25, #8849).
 
 A mixed-list error describes each element with its own type, retaining the earliest element's nullability below the
 element and the `?` of every intermediate collection layer on each side. At a value's own level, describe nullability at
@@ -471,7 +485,7 @@ list index that is not a whole number. Two problems need a code each.
   - name pass: a property name that a speaker declaration or an object literal gives twice (`duplicateEntryMessage`)
   - type checker: the same rule with the same text for a key whose text a dict literal writes twice; a key from a variable is not compared
 - `TSV020`
-  - name pass: calls of the script's functions and of the commands it knows by name, such as `load` without `default:`, `askImage`, `showPopup`, `openUrl`, `exportText`, and `takePhoto`, with the messages of `argument-rules.ts`
+  - name pass: calls of the script's functions and of the commands it knows by name, such as `load` without `default:`, `askImage`, `showPopup`, `exportText`, and `takePhoto`, with the messages of `argument-rules.ts`
   - type checker: the same rules with the same texts for method calls, `script(...)`, the functions of the current date and time, and the other built-ins
 - `TSV022`
   - name pass: calls of the script's functions and of the commands it knows by name (`unknownNamedArgumentMessage`)

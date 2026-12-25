@@ -173,7 +173,6 @@ const OPERAND_FIELDS = {
   password: ["hintTemporary"],
   choice: ["optionsTemporary", "prefillTemporary"],
   popup: ["messageTemporary", "buttonTextTemporary"],
-  url: ["urlTemporary", "buttonTextTemporary", "alwaysButtonTemporary"],
   export: ["textTemporary", "titleTemporary", "fileNameTemporary"],
   import: ["titleTemporary", "prefillTemporary"],
   image: ["requestTemporary"],

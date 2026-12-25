@@ -70,9 +70,8 @@ on only its results.
 - LLM output is untrusted input and may not directly rewrite canonical state or bypass deterministic rules.
 - Authored Standard-chat message markup crosses into the Playroom as validated typed blocks and spans. Angle-bracket HTML
   remains literal text, controlled style values cannot carry arbitrary CSS, and only canonical HTTP(S) targets become
-  links. The Playroom renders this structure without a raw-HTML path and opens links with opener isolation. `openUrl`
-  takes only such a target, which the compiler or the runtime checks; the Playroom opens it in a new tab that loses its
-  opener before it loads the address, only from the player's activation or click, never by itself after a restore.
+  links. The Playroom renders this structure without a raw-HTML path and opens links with opener isolation. A Tease
+  opens no website by itself: only the player's own press on a link does.
 - A debug export ([`DEBUGGER.md`](DEBUGGER.md#debug-export)) is untrusted external data wherever it is read; the
   current code reads none (the tagged old version's offline tool does, `v1-engine-reference-at-switch`). Exports are
   neither encrypted nor signed. The Playroom

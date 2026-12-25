@@ -82,6 +82,8 @@ a copy of a tested outside value lands in, so a later store of outside data into
 undecided is a known deviation (#4611). The language text holds for both, and this entry is authority for neither
 outcome.
 
+**Changed by** [r4-579](admission.md#r4-579): without a default, any other value that may be text plans with a warning.
+
 ## Rules of the port's designs
 
 ### section-diagnostic-sites
@@ -1204,6 +1206,7 @@ method's name (`remove`, `stop`, `pause`, `resume`) is judged by its arguments o
 list's `remove()` lacks the value it takes. A kind that surely lacks the member is an error, one that may is a warning
 with the runtime's check. A handle's properties but those [r4-529](#r4-529) types, and a speaker's members, stay
 opaque by F19a.
+**Changed by [r4-577](#r4-577)** for a property the handle does not have: it is no longer opaque.
 
 **Reason.** V30 §22, §27, §28 and §37 give each kind's methods and their arguments, and V30 §27 makes an unknown
 member of a handle a compile error; the runtime checks every call by the same tables, `TSR028` for the arguments.
@@ -1851,8 +1854,9 @@ camera view's `placement`; a parameter's mark of several call sites is no other 
 with. A message's `text` keeps [r4-467](#r4-467)'s rule, which looks only at the reference kinds. A kind without the
 property, two types, a type
 that may be `null` (a timer's `label` and `repeatDuration`, media's `remaining` and `duration`, #6946), a receiver
-that may hold another kind, a store into the property, a speaker's member and an unknown member stay as before: opaque
-by F19a, with the runtime's member check.
+that may hold another kind, a store into the property and a speaker's member stay as before: opaque by F19a, with the
+runtime's member check.
+**Changed by [r4-577](#r4-577)** for a member the handles do not have: it is no longer opaque.
 
 **Reason.** V30 §22, §27 and §37 give each property's type, and the runtime reads each from the handle's record with
 that type (`timerProperty`, `mediaProperty`, `cameraProperty`, `messageProperty`), while the handle runs, after it
@@ -2249,6 +2253,61 @@ disappear where the code is certainly fine.
 
 **Source.** #6576 with #6611's places: the prototype review (comment 149723) and decision 149739, 2026-12-22.
 
+### r4-577
+
+**A member that a handle never has is a compile error where the receiver holds handles alone.**
+
+**Rule.** This bounds F19a (an access through a speaker or a handle is opaque and owes its own member check) for a read
+or a store whose receiver's kinds are handles and nothing else but `null`; a parameter's mark of several call sites is
+no kind, as [r4-529](#r4-529) has it.
+
+- **A property.** Where they are one kind of handle, a read of a property `HANDLE_MEMBERS` does not give that kind, and
+  a store into one it does not let a script assign, is an error at the whole access, with the kind's code and the
+  sentence the run gives.
+- **An index.** No handle has elements, so an index is an error whatever kinds of handle they are.
+- **The kinds.** A store's are asked where its path is resolved and again after its right side has run (V30 §5). A
+  variable's key tells no call's result, no value written in place and no play's own handle in its blocks (V30 §22);
+  where the expression gives one kind of handle and nothing else but `null`, it tells the kinds, and the store's property
+  and value are judged as through a variable, also by [r4-549](admission.md#r4-549). A named shared place also has a check
+  of its calls (#7509), which such a store has not: where one call of a function brings a number as `level` and a later
+  one a text, `sound.volume = level` in it is an error at the later call, and `music().volume = level` a warning at the
+  store, where the run stops.
+- **A value that may be `null`.** So such a store in a block errs where its value may be `null` and no check stands
+  inside that block, as `at 1 s { if loud { m.volume = level } }` with a `level` that one call passes as `null`: a
+  block does not inherit the checks around it (V30 §13). Behind some tests before the block it only warns, as a store
+  through a variable does (#8890).
+- **The way out.** Where the receiver is a stable path from a parameter without a written type, the sentence names the
+  type test around the use, as in `if x is messageHandle { … }`, for each kind of handle that has the property and a
+  type name. A path that ends in a selection (`x.first`) is kept in a new variable first, and the test is of that
+  variable: a test of the selection leaves a second read refused. A test counts only at the places V30 §13 lists, so
+  one kept in a variable does not.
+- **A type test in the script.** A script that holds a type test, `is T` in an expression or after `case`, wherever it
+  stands and whatever it reads, keeps the answer it had before this rule: no error for a missing member, an index or text
+  added to a timer's `display`, nothing judged at a store whose receiver no variable holds but a message's `text`
+  ([r4-524](admission.md#r4-524)), and a refusal over all calls stays one. Which reads and stores a test covers is not
+  answered here (#4479).
+- **A possible `null`.** Where an expression tells a store's receiver, that it may also be `null` gets no message, as
+  before: a null test narrows as a type test does (V30 §13), and which stores it covers is not answered here either
+  (#4479).
+- **In a function.** Such an error, and an object's, a text's or a list's missing member, is not refused as one over all
+  calls: every receiver lacks the member, and each call's receivers are among them. One on a `null` receiver is still
+  refused, since another call may bring a value.
+
+What keeps its warning and the runtime's check: a receiver that may hold another kind, several kinds of handle at a
+property (#2768), and a property V30 gives the kind that is not built (a permanent button's `disabled`, #1111). Without
+any diagnostic, as before: a store through a call's result that may hold several kinds, since its call may bring the
+right one (#2768), and a store through a member or an element of a literal written in place
+(`[a, b].random.text = "A"`) or of a dict's `values` (`d.values[0].text = "A"`, #6816).
+
+**Reason.** V30 §27: "Unknown handle members are compile errors when the handle's variable is initialized from `timer
+async`, also through a copy of the handle"; §15 makes a read or store an error "when every receiver it can reach lacks
+the property"; and ADR 0021 rule 1.11 checks code behind a parameter "that every call passes as `false`" as code that
+runs. Opaque, the script only warned, or, where no variable holds the receiver, said nothing, and stopped at the line.
+
+**Source.** #6536 with #6655 and #7871: the page (comment 165387), ruling 166102, the prototype review 177040,
+decision 177067 and, for a type test in the script and a possible `null`, the design report 181422 and decision 181425
+on #8804, 2026-12-25.
+
 ### r4-567
 
 **A possible `null` at a range's end or as a load's key warns, and is no error yet.**
@@ -2304,3 +2363,28 @@ both store `null` leave no value to start with either.
 which opens the field empty with no error (#7439); a `null` given through a call that returns its argument
 (`pass(null)`), which opens the field or prefill empty with no message; a descriptor in a dict or a variable, which the
 form checks as it opens.
+
+### r4-576
+
+**Loads of a key without a declared type agree where one is proved to accept every value of the other; any other pair is an error, and a declared key's loads are not compared.**
+
+**Rule.** A load accepts a stored value that it returns without a repair (V30 §25). So a property that every object of its
+default has must be in the value, whatever its type, a host value's included. A property that only some of those objects
+have, or that stands under a dict, may be missing: where its type is open, it takes every value and does not keep two
+loads apart. By that reading each pair of loads is decided: one accepts every value of the other, or neither does and the
+later load is ADR 0021 rule 6.3's error (`TSV041`). The error names both loads and the first property that keeps each
+from accepting the other. Loads of a key that one load declares read the declared type, each with its own default's
+properties below a written `object`, and those may differ; an undeclared load beside a declared collection of objects
+does not yet repair each of them (#8239).
+
+**Reason.** The comparison of a declared key's loads could only refuse the script, and "not proved" was refused where V30
+gives an error. Reading "accepts" as a type check does, which passes an object without a listed property, would let
+`{ points: hostValue }` agree with `{ name: "x" }`, though each load repairs what the other saved.
+
+**Source.** #7861 and the box on two loads of #7996 (comment 151782), with the family and its runs in comment 181386,
+2026-12-25.
+
+**Bounded by:** two loads that a proof already ordered keep their agreement where one has a property that only some of
+its default's objects have: `[{ a: 1, b: 1 }, { b: 2 }]` agrees with `[{ a: 1 }]`, though the first load takes a value
+without `a` that the second repairs. Beside such a pair a further load that agrees with one of the two may go
+uncompared with the other.

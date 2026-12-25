@@ -539,6 +539,16 @@ const WITNESSES: Readonly<Record<string, Witness>> = {
     ],
     [null, "TSR058"],
   ),
+  // (V30 §13 "Type conversion", V30 §35: the other conversions take their own kinds and text that reads as one)
+  "callExpression toBoolean.value": textConversion("toBoolean", "true", "", [[true, ["true"]]]),
+  "callExpression toDate.value": textConversion("toDate", "2026-01-01", ".toISO()"),
+  "callExpression toTime.value": textConversion("toTime", "14:30", ".toISO()"),
+  "callExpression toDateTime.value": textConversion("toDateTime", "2026-01-01T14:30", ".toISO()"),
+  "callExpression toAbsoluteDateTime.value": textConversion(
+    "toAbsoluteDateTime",
+    "2026-01-01T14:30:00Z",
+    ".toISO()",
+  ),
   // (V30 §13 "Type conversion": two or more values of one kind `min` and `max` compare; a value of another kind,
   // `null` included, stops the run, TSR059)
   "callExpression min.value": minMax("min", [[1, ["1"]]]),
@@ -713,11 +723,6 @@ const WITNESSES: Readonly<Record<string, Witness>> = {
   "showPopupExpression buttonText": fieldText(
     'let t = showPopup("m", buttonText: (_))',
     "showPopup",
-    () => [],
-  ),
-  "openUrlStatement buttonText": fieldText(
-    'openUrl("https://example.com", buttonText: (_))',
-    "openUrl",
     () => [],
   ),
   "exportTextStatement title": fieldText('exportText("x", title: (_))', "exportText", () => []),
@@ -993,39 +998,6 @@ const WITNESSES: Readonly<Record<string, Witness>> = {
     runs: [
       ["report.txt", []],
       [3, "TSR050"],
-      [null, "TSR050"],
-    ],
-  },
-  // (V30 §33: a web address, `http` or `https`)
-  "openUrlStatement url": {
-    domain: "a web address, as text",
-    source: `openUrl(${UNSETTLED})\nexit\n`,
-    valid: '"https://example.com"',
-    outside: "2",
-    gate: INSTRUCTION,
-    faultAt: "openUrl",
-    opens: true,
-    runs: [
-      ["https://example.com", []],
-      ["example", "TSR050"],
-      [3, "TSR050"],
-      [null, "TSR050"],
-    ],
-  },
-  // (V30 §33: `alwaysButton:` is true or false)
-  "openUrlStatement alwaysButton": {
-    domain: "true or false",
-    source: `openUrl("https://example.com", alwaysButton: ${UNSETTLED})\nexit\n`,
-    valid: "true",
-    outside: '"yes"',
-    gate: INSTRUCTION,
-    faultAt: "openUrl",
-    opens: true,
-    written: "boolean",
-    runs: [
-      [true, []],
-      [false, []],
-      ["yes", "TSR050"],
       [null, "TSR050"],
     ],
   },
@@ -1373,6 +1345,24 @@ function conversion(
     gate: ARGUMENT,
     faultAt: `${name}(`,
     runs: [...runs, nullRun],
+  };
+}
+
+/** A conversion of `text`, which `shown` after the call says again; other text, a number and `null` stop the run. */
+function textConversion(
+  name: string,
+  text: string,
+  shown: string,
+  runs: Witness["runs"] = [],
+): Witness {
+  return {
+    ...conversion(
+      name,
+      [[text, [text]], ...runs, ["x", "TSR058"], [2, "TSR058"]],
+      [null, "TSR058"],
+    ),
+    source: `say "\${${name}(${UNSETTLED})${shown}}"\nexit\n`,
+    valid: JSON.stringify(text),
   };
 }
 

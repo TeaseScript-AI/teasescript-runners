@@ -342,6 +342,8 @@ store of its own brings outside data (#4712); a copy of a written `null` before 
 warning at a variable's outside store where it trades copies with an unsettled copy (#5381). A selected `default:` that
 lands in a receiving store keeps `main`'s check, and a copy whose deciding store also brings a kind its copied type does
 not take keeps its strictness.
+**Changed by [r4-578](#r4-578)** for the start value of a speaker's custom property: outside data that a written type has
+checked is not checked again there.
 
 ### r4-476
 
@@ -998,6 +1000,7 @@ assigned the property and nothing else but `null`, the store owes no member chec
 as it is resolved and after its right side has run (V30 §5), and one answer decides the member check, the value's type
 and its domain. A type test before the store proves the path only where it stands, so it does not narrow them, as at any
 other store through a member. A parameter's mark of several call sites is no kind, as r4-529 has it.
+**Changed by [r4-577](contract.md#r4-577)** for a receiver no variable holds: its expression gives its kinds.
 
 A value whose kinds are not all of the property's type is judged as a store into a place declared with that type: each
 store by itself, not nullable, decided by no store, its sentences those of the handle's own check. As r4-524 has it,
@@ -1009,8 +1012,10 @@ are the operator's.
 A known value the property cannot hold is an error with the handle's code, and a warning where the code cannot run (ADR
 0021 rule 1.11): literal text or a known number outside the domain, nonempty literal text added to a placement, and with
 `=` a known round length V30 §35 refuses. The runtime's check of every such store stays, and the plan holds no check
-beside it; a message's store keeps r4-524's. A receiver that may hold another kind, a property that can only be read and
-one the handle does not have keep the member's warning.
+beside it; a message's store keeps r4-524's. A receiver that may hold another kind keeps the member's warning.
+**Changed by [r4-577](contract.md#r4-577)**, in a script without a type test: nonempty literal text added to a timer's
+`display` is such an error too, and a property that can only be read and one the handle does not have no longer keep the
+member's warning.
 
 **Reason.** V30 §22 and §27 name these properties as assignable, so a right store owes no warning (§13), and values of
 the wrong type are rejected. The warning was also the only sign of a wrong value, so the value is judged in its place.
@@ -1071,6 +1076,8 @@ warns where the variable is given the value.
 
 **Changed by** [r4-569](#r4-569): at a part that a written type leaves open, a lost test takes no warning away.
 
+**Changed by** [r4-579](#r4-579): at a conversion, a place whose type is text shows nothing, as text may not convert.
+
 ### r4-552
 
 **An operand of outside data with no place of its own is admitted whatever form it has, as a host value read by name
@@ -1086,7 +1093,7 @@ the position does not take still refuses it. [r4-525](#r4-525) rule 3, on stores
 **Reason.** The lists kept a form out until its silence was played. With [r4-551](#r4-551) such an operand no longer
 plans in silence, and the instruction checks the value whatever made it (`askBooleans`' question and form texts still
 show any value that text can show, #6308), so a form that is not named has nothing left to hide, and a script such as
-`openUrl(load("page${n}", default: "https://a.example"))` plans as V30 §13 asks.
+`exportText(load("page${n}", default: "none"))` plans as V30 §13 asks.
 
 **Source.** #5754 (the prototype review's trial `t5`, comment 149479, and the coordinator's decision 149501, point 3),
 2026-12-22.
@@ -1223,3 +1230,60 @@ only some values fail.
 type, which warns (#2768); a read of a written union the route refuses (#3965); an option of a speaker's `bubble` or
 `prose`, and a colour (#4559); a speaker's own `font` or `presentation` (#4353). A text that is no side, such as
 `"middle"`, is a value and not a kind: the compiler reports the one it knows, and the run checks the rest.
+
+### r4-578
+
+**The start value of a speaker's custom property owes no check for outside data that a written type has checked.**
+
+**Rule.** This changes [r4-472](#r4-472) for the value that a speaker's block gives a custom property, at each part of
+it: where the kinds that the written types on the value's way allow there all fit the property, the property owes that
+part no check and no warning. After `global prices: number[] = [1, hostValue]`, `speaker shop { prices: prices }` plays
+with the one warning at `hostValue`. Outside data that no written type has checked leaves the property without a type of
+its own, as before, except in a literal that [r4-564](#r4-564) admits, and a store into the property later in the story
+keeps its check.
+
+**Reason.** V30 §12 checks outside data against a global's type when the session starts, and a speaker is set up with the
+globals, in their order (§37), so nothing changes the global between its check and the copy. The plan has no place for a
+check of a copied value at a speaker's property (a literal's own cell has one, r4-564), so a second check there refused
+the script.
+
+**Source.** #8867, 2026-12-25.
+
+**Bounded by.** A copy into another variable, such as `global copy = prices`, keeps the check and the warning of
+[r4-472](#r4-472).
+
+### r4-579
+
+**A conversion of a value that may not convert plans with V30 §13's warning, which suggests a `default:`; beside a `default:` a value that may be `null` plans too.**
+
+**Rule.**
+
+1. At the value of all eight conversions of a value (`toString`, `toNumber`, `toInteger`, `toBoolean`, `toDate`,
+   `toTime`, `toDateTime`, `toAbsoluteDateTime`) the run's check stands in for what the compiler cannot prove. This
+   replaces the list of three at which an unknown value could plan past the gate.
+2. Without a `default:`, a value that may be text gets one warning, `TSV078`, at the operand, whatever its other kinds
+   are and whether its kinds are closed or open: asked text, text a test let in, text through a parameter without a
+   type. So does one that may be of a kind the conversion does not take, beside one it takes. A place whose type is text
+   proves nothing here, as its store checked the type and not the content.
+3. No warning where every kind converts, for text the compiler knows and that converts, in code that cannot run (ADR
+   0021 rule 1.11), at `toString`, whose text always converts, and beside a `default:`.
+4. The known text is the fold the length checks use, not the one that gives the error for text that fails, which is not
+   there yet when the operands are judged. Past its work limit a known text warns.
+5. Beside a `default:` proved of its row's kinds, or a `null` written in place, a value that may be `null`, or is
+   `null`, plans without a word: it gives the default.
+6. Where the value ends in a question that no parentheses close and that would take a `default:` after it for its own,
+   in a `load`'s default too, the warning says how to close it.
+
+This changes [section-3-2-guarded](contract.md#section-3-2-guarded)'s last case ("any other value") where that value may
+be text, and [r4-551](#r4-551) rule 2 at a conversion.
+
+**Reason.** V30 §13: "Without a `default:`, an input that may not convert, such as text from `askText` or an input whose
+type may be one the conversion cannot take, gets a warning that suggests a `default:`", and "A failed conversion gives
+its `default:` when one is supplied". Such a script compiled without a word, and one wrong answer ended the Tease.
+
+**Source.** #4938 (the prototype review, comment 182391, and the coordinator's decision 182401) and #7849, 2026-12-25.
+
+**Bounded by:** a value that may be `null` without a `default:` keeps its silence (question 145128); a read of a written
+union that holds a `number` (#6140); a default that is not proved (#5124, #3791). A function called only with text that
+converts warns as well (#2768), and so does a value whose written union (`string | date`) holds text, for a known text
+that converts and in code that cannot run too (#8904).

@@ -1,0 +1,35 @@
+message	compile	why
+src/angle.ts#anglePropertyMessage	own words	TSV043
+src/angle.ts#angleStatisticMessage	nobody	#6431
+src/choice-rules.ts#CHOICE_TEXT_MESSAGE	nobody	#8484
+src/choice-rules.ts#CHOICE_VALUES_MESSAGE	nobody	#7439
+src/choice-rules.ts#buttonBackgroundMessage	nobody	#8484 (#6582 asks what outside data does)
+src/choice-rules.ts#choicePropertyMessage	nobody	#8484
+src/choice-values.ts#unreturnableChoiceMessage	own words	TSV029
+src/delay-rules.ts#unmeasurableLengthMessage	run knows	how late in the scene it is
+src/dict-operations.ts#dictKeyMessage	own words	TSV043
+src/dict-operations.ts#missingDictMethodMessage	refused	a call of a method that does not exist
+src/dict-operations.ts#missingDictPropertyMessage	own words	TSV043
+src/duration.ts#durationPropertyMessage	own words	TSV043
+src/image-input.ts#IMAGE_NO_SOURCE_MESSAGE	nobody	#7439
+src/interaction-answers.ts#invalidAnswerMessage	run knows	what the player answers
+src/list-function-rules.ts#PREDICT_NULL_LINE_MESSAGE	nobody	#6431
+src/list-function-rules.ts#listValueMessage	nobody	#6431
+src/list-function-rules.ts#missingPropertyMessage	nobody	#6431
+src/list-function-rules.ts#mixedListValuesMessage	own words	TSV044 at a list without a written type; one written as a list of both is refused, without a word on the mix
+src/list-function-rules.ts#predictLineMessage	nobody	#6431
+src/list-function-rules.ts#predictPositionMessage	nobody	#6431
+src/list-function-rules.ts#predictStartMessage	nobody	#6431
+src/list-methods.ts#listArgumentMessage	own words	TSV043 for union(...); addAll(...) of no list is refused, without a word on the argument
+src/list-methods.ts#missingListMethodMessage	refused	a call of a method that does not exist
+src/list-methods.ts#missingListPropertyMessage	own words	TSV043
+src/object-properties.ts#genderWithoutTermMessage	own words	TSV043
+src/object-properties.ts#missingPropertyMessage	own words	TSV043
+src/save-rules.ts#unsavableMessage	own words	TSV043
+src/shown-text-rules.ts#interpolatedDictMessage	refused	a dict shown as text
+src/shown-text-rules.ts#interpolationMessage	refused	an object shown as text
+src/shown-text-rules.ts#joinElementMessage	own words	TSV042
+src/temporal-builtins.ts#calendarDurationPropertyMessage	own words	TSV043
+src/temporal-builtins.ts#temporalMemberMessage	own words	TSV043
+src/text-operations.ts#argumentTypeMessage	own words	TSV043
+src/text-operations.ts#unknownTextMemberMessage	own words	TSV043

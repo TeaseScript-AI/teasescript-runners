@@ -202,7 +202,7 @@ MORE steps: 2 scripts
 with the fewer steps as the limit: 1 of 2 as they must
 WRONG at that limit, base | head: 1 script
   does not stop: its table | its table, not stopped at work
-the audit of the head, 1 package: FINDINGS in 1 package; by rule, of the values it compared: left 0 of N, anew 0 of N, stop 1 of N, late 1 of N, back 0 of N, ever 0 of N
+the audit of the head, 1 package: FINDINGS in 1 package; by rule, of the values it compared: left 0 of N, anew 0 of N, stop 1 of N, late 1 of N, back 0 of N, ever 0 of N, again 0 of N
   ${hash}: 2 findings
     stop file 1:2
     late a block

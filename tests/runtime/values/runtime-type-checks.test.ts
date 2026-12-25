@@ -34,6 +34,36 @@ function failure(source: string, options: PlayOptions = {}) {
     : [fault.code, fault.message, source.slice(fault.span.start.offset, fault.span.end.offset)];
 }
 
+test("a stop in a start value advises what works there: a call in the story, or 'otherwise' (#8504)", () => {
+  const round = "Round the number with the floor, round or ceil function";
+  const story = "in the story: a start value cannot call a function.";
+  const global = `${story} If 'p' is a 'global const', change that to 'global' first.`;
+  const cell = "speaker shop {\n  p: [1, hostValue]\n}\nexit";
+  // (no warning announces a built-in field's stop, #8089)
+  const field = "speaker shop {\n  gender: hostValue\n}\nexit";
+  const typed = "global p: integer = hostValue\nexit";
+  const fallback =
+    "global n: integer? = null\nspeaker shop {\n  p: [1, n otherwise hostValue]\n}\nexit";
+  for (const [source, hostValue, advice] of [
+    [cell, 2.5, `${round} ${story}`],
+    [cell, "5", `Convert the text with the toInteger function ${story}`],
+    [cell, null, "Give a value to use instead of null with 'otherwise'."],
+    [field, null, "Give a value to use instead of null with 'otherwise'."],
+    [cell.replace("1", "1.5"), "5", `Convert the text with the toNumber function ${story}`],
+    [cell.replace("1", "true"), "true", `Convert the text with the toBoolean function ${story}`],
+    [typed, 2.5, `${round} ${global}`],
+    [typed.replace("global", "global const"), 2.5, `${round} ${global}`],
+    [fallback, 2.5, `${round} ${story}`],
+    ['global p: integer = load("k", default: hostValue)\nexit', 2.5, `${round} ${global}`],
+    ["let p: integer = hostValue\nexit", 2.5, `${round} first.`],
+  ] as const) {
+    const warnings = source === field ? [] : (["TSV041"] as const);
+    const fault = failure(source, { globals: { hostValue }, warnings });
+    assert.equal(fault?.[0], "TSR058", source);
+    assert.ok(fault[1]!.endsWith(`. ${advice}`), `${source}: ${fault[1]}`);
+  }
+});
+
 test("each typed place rejects a value of another type that the compiler cannot know", () => {
   for (const [statements, message, span] of [
     [

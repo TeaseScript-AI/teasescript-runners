@@ -82,7 +82,7 @@ function kindPlan(kind: ValueKind): TypePlan {
  * Every value: the plan of a level below a typed parse's or load's value whose type nothing settles (an unknown, or a
  * `null` in its default, ADR 0021 2.6), which a record must still have, so that a missing field takes the default's.
  */
-const ANY_VALUE: TypePlan = { kind: "union", members: VALUE_KIND_NAMES.map(kindPlan) };
+export const ANY_VALUE: TypePlan = { kind: "union", members: VALUE_KIND_NAMES.map(kindPlan) };
 
 /** Where a value lands directly: the place a store brings it into, and the path below the place's root. */
 interface Landing {
@@ -212,6 +212,8 @@ export class Contracts {
     // receiver place's contract, which a parameter's other calls or a mixed place widen)
     if (store.kind === "assignmentStatement" && this.#textStore(store))
       return { type: { kind: "string" }, place: this.#textPlace(store) };
+    // (before the declaration: a call's result or a play's own handle in its cue has none)
+    if (this.handlePropertyStore(store)) return null;
     // (a transfer's place by its function, labelled by `transferTarget`; a statement's by its declaration)
     const target = isTransfer(store) ? transferTarget(this.answers, this.index, store) : null;
     const declaration: Declaration | undefined = isTransfer(store)
@@ -239,7 +241,6 @@ export class Contracts {
       return null;
     }
     const value = storedValue(store);
-    if (this.handlePropertyStore(store)) return null;
     const whole =
       isTransfer(store) ||
       store.kind === "letStatement" ||

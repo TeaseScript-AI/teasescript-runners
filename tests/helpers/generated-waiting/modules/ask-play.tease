@@ -3,7 +3,7 @@ showButton "Begin"
 let waited = showButton "Go"
 showPopup "A notice"
 let held = showPopup "Hold on"
-openUrl("https://example.com/")
+showPopup "That was the notice"
 let name = askText("Name?")
 let count = askNumber("How many?")
 let side = askChoice "left", "right"

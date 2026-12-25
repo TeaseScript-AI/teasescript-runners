@@ -73,7 +73,7 @@ diagnostic	TSV039	3810	a computed askInteger prefill V30 calls wrong: a number
 diagnostic	TSV041	2768	a value a call's own answer types (V30 §11), which warns or passes where V30 gives its error
 diagnostic	TSV041	6398	one outside value warned twice at the place it is stored into
 diagnostic	TSV041	8512	a loaded list warned of again at a later join or read, after the load's check has stopped a wrong one
-diagnostic	TSV041	6536	a timer's property read into or stored from a typed place, which warns where V30 types it by the handle
+diagnostic	TSV041	6946	a handle's property that may be null, read into a place typed as optional, which warns where V30 types it by the handle
 diagnostic	TSV041	6493	a get default of another type than the elements or values that a later add or store to the list or dict decides
 diagnostic	TSV041	6493	a get default of another type than the dict's values, which the compile lets through
 diagnostic	TSV041	4583	a number element or dict value read where a whole number is required, which warns where V30 gives its error
@@ -83,12 +83,11 @@ diagnostic	TSV041	6641	a function or a call no run reaches, which is not checked
 diagnostic	TSV041	6642	a narrowing V30 keeps, or a use it proves invalid, which warns
 diagnostic	TSV041	7492	a store in code that never runs, which decides nothing where V30's source order counts it
 diagnostic	TSV041	6644	an extra error at a load whose default is the rejected value
-diagnostic	TSV042	2720	an object a known call brings through an untyped parameter to openUrl's buttonText or exportText's title, which plans with TSV078 and stops when the script runs, where V30 gives its error
+diagnostic	TSV042	2720	an object a known call brings through an untyped parameter to exportText's title, which plans with TSV078 and stops when the script runs, where V30 gives its error
 diagnostic	TSV043	4367	a wrong call's operand that V30 types per call, which plans where V30 gives its error
 diagnostic	TSV043	4603	a compile error at a save of a fallback over outside data whose right side cannot be saved, which V30 compiles and stops when the script runs
 diagnostic	TSV043	5811	a compile error V30 gives a known argument without a finite result, such as tan(90 deg), which stops when the script runs
 diagnostic	TSV043	5775	a field of a computed askForm descriptor, read as outside data where V30 types it, given the null rule's error
-diagnostic	TSV043	6536	a media or camera member's phase-1 warning (F19a) where a test of a play with a block expects none, its tests to state it beside their cases
 diagnostic	TSV043	6652	a written negative count of take or takeLast, which compiles and stops when the script runs
 diagnostic	TSV043	6410	a compile message that says something false, where the test states the true one
 diagnostic	TSV043	6411	a warning that a value may be null where a store, a test or a copy already settles it
@@ -97,16 +96,14 @@ diagnostic	TSV043	6833	a warning V30 does not ask where the use stands within it
 diagnostic	TSV043	6431	a list statistic's or a weighted choice's argument the compiler sees is wrong, which compiles and stops when the script runs
 diagnostic	TSV043	4397	a read of a place a later store makes a number, at a whole-number place
 diagnostic	TSV043	6640	a load of a key that another load declares a number, read where a whole number is required, which warns where V30 gives its error
-diagnostic	TSV043	6536	a media handle's or camera view's property whose fault the compiler sees, which V30 makes a compile error (TSV059 for a camera view), given as a warning with the run's check
 diagnostic	TSV043	6410	a compile message that drops the holder's name or remedy, or names a line of another file without the file
-diagnostic	TSV043	6536	a timer's or a media handle's property read, which warns that it may be missing where V30 types it
+diagnostic	TSV043	6946	a handle's property that may be null, read, which warns that it may be missing where V30 types it
 diagnostic	TSV043	6640	a value V30 types though it comes from outside, given as a warning where V30 gives an error
 diagnostic	TSV043	6644	a diagnostic that a rejected value of the same or an earlier statement makes weaker or false
 diagnostic	TSV043	6645	an operand no member of whose type takes the operator, which warns where V30 gives its error
 diagnostic	TSV043	6652	a known argument that a built-in's own check refuses, which compiles and stops when the script runs
 diagnostic	TSV043	6653	a missing member's message that differs when compiled and when the script runs
 diagnostic	TSV043	4583	a number the checker proves at a whole-number place, given as a warning
-diagnostic	TSV043	6655	a message handle's property it does not have, given as a warning
 diagnostic	TSV043	6656	a store of a property no object at its place has, through a copy or on a form's answer, given as a warning
 diagnostic	TSV043	6657	askForm's time-limit operands V30 calls wrong, which compile with no diagnostic
 diagnostic	TSV043	6669	a test whose answer differs from V30's, still to be read against it (once under #5699)
@@ -117,7 +114,6 @@ diagnostic	TSV046	5711	a test whose answer differs in this code
 diagnostic	TSV050	5796	a step whose proof needs a name's value, which plans and fails when it runs (decision 109019 on #6664)
 diagnostic	TSV052	6426	a script that can run past the end of the file, reported where a loop's only way out can never run
 diagnostic	TSV052	7947	a check on the plan (TSV052, TSV053, TSV054, TSV058, TSV070, a speaker's TSV043) where a comparison of literals or switch names decides what cannot run
-diagnostic	TSV034	6536	a timer's missing property or read-only elapsed, which compiles with a warning and stops when it runs
 diagnostic	TSV075	3965	a written union holding a whole list, set or dict beside an object or a handle, which a test expects to compile or to give another code
 diagnostic	TSV078	5882	a lifted built-in operand that plans with TSV078 where V30 owes a compile error
 diagnostic	TSV078	2768	an untyped parameter added to a list, or an untyped function's result interpolated, where V30 knows its type per call and asks no warning

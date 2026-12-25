@@ -14,7 +14,6 @@ import {
   draftPlayerRuntimeForm,
   draftPlayerRuntimeImport,
   importPlayerRuntimeText,
-  openPlayerRuntimeUrl,
   pressPlayerRuntimePermanentButton,
   selectPlayerRuntimeChoice,
   skipPlayerRuntimeImage,
@@ -189,7 +188,6 @@ export function inputOps() {
         return answerPlayerRuntimeImage(session, reference, admissionOf(held));
       },
     ),
-    openUrl: interactionOp([], none, openPlayerRuntimeUrl),
     closePopup: interactionOp([], none, closePlayerRuntimePopup),
     closeExport: interactionOp([], none, closePlayerRuntimeExport),
     importText: interactionOp(

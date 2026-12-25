@@ -5,8 +5,6 @@
 import { VALUE_KIND_NAMES } from "../../../values/value-kinds.js";
 import type { FunctionId, PlaceId, SourceSite } from "../../graph.js";
 import { fits } from "../admission/kinds.js";
-import { each } from "../charged-iteration.js";
-import { arrivalsOf } from "../invocations/arrivals.js";
 import type { ItemTag } from "../items.js";
 import { operatorRow, type Operator } from "../operator-table.js";
 import { components, type Edge } from "../indexes/nesting/components.js";
@@ -105,17 +103,23 @@ export function composeDirect(
   const verdicts: Verdict[] = [];
   const covered = new Set<PlaceId>();
   if (program.functions.length === 0) return { verdicts, covered };
-  const arrivals = arrivalsOf(program);
-  const actualsOf = (fn: FunctionId, formal: PlaceId): readonly Actual[] => {
-    const own: Actual[] = [];
-    for (const { site, bound } of each(program.work, "indexSteps", arrivals.callsOf(fn))) {
-      const value = bound?.get(formal)?.value;
-      const place = value === undefined ? null : program.place(value).site;
-      if (value === undefined || place === null) continue;
-      own.push({ value, site: program.place(site.call.result).site ?? place });
+  const actuals = new Map<PlaceId, Actual[]>();
+  const calls = new Map<FunctionId, number>();
+  for (const site of program.callSites.values()) {
+    if (site.signature === undefined) continue;
+    calls.set(site.call.fn, (calls.get(site.call.fn) ?? 0) + 1);
+    const bound = site.actuals();
+    program.work.charge("indexSteps", 1 + bound.size);
+    // (the call's own site, which a warning names; the actual's where the call has none)
+    const called = program.place(site.call.result).site;
+    for (const [formal, value] of bound) {
+      const place = program.place(value).site;
+      if (place === null) continue;
+      const list = actuals.get(formal) ?? [];
+      list.push({ value, site: called ?? place });
+      actuals.set(formal, list);
     }
-    return own;
-  };
+  }
   const defaults: ReadonlyMap<PlaceId, PlaceId> = program.parameterDefaults;
   const judged = new Map<PlaceId, Judged>();
   const judgeOnce = (value: PlaceId): Judged => {
@@ -148,11 +152,9 @@ export function composeDirect(
   const kindsOf = (fn: FunctionId, formal: PlaceId): ReadonlySet<ItemTag> | null => {
     let found = kindSets.get(formal);
     if (found === undefined) {
-      const own = actualsOf(fn, formal);
+      const own = actuals.get(formal) ?? [];
       program.work.charge("indexSteps", own.length);
-      // (a function no call names has no kinds to judge a pair on)
-      let tags: Set<ItemTag> | null =
-        own.length > 0 && own.length === arrivals.callsOf(fn).length ? new Set() : null;
+      let tags: Set<ItemTag> | null = own.length === calls.get(fn) ? new Set() : null;
       for (const actual of own) {
         const j = judgeOnce(actual.value);
         if (tags === null || j.kind !== "known") {
@@ -180,13 +182,13 @@ export function composeDirect(
   // (first each formal's own calls, judged once and unassigned; a relayed read stands for its formal's values)
   const locals = new Map<PlaceId, Local>();
   const into = new Map<PlaceId, Edge<PlaceId>[]>();
-  for (const { fn, formal, records, storesParameter } of requirements) {
+  for (const { formal, records, storesParameter } of requirements) {
     const kind = program.place(formal).kind;
     if (kind.kind !== "parameter" || kind.written !== null) continue;
     // (a store into the formal: a use may hold a value no call passed)
     program.work.charge("indexSteps", records.length);
     if (storesParameter || records.some((r) => r.form === "parameter-store")) continue;
-    const own = actualsOf(fn, formal);
+    const own = actuals.get(formal) ?? [];
     const defaultValue = defaults.get(formal);
     program.work.charge("indexSteps", own.length);
     // (the formal's calls once, in their order: a domain then reads only the union of their kinds)

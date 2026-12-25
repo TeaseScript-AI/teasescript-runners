@@ -496,9 +496,6 @@ export class Search implements Watch {
         for (let count = 0; count < 4; count += 1) options.push(this.#form(ui, learnt));
         if (ui.cancel !== null) answer("cancel the form", { kind: "cancel" });
         break;
-      case "url":
-        answer("open the link", { kind: "opened" });
-        break;
       case "export":
         answer("close the text", { kind: "close" });
         break;
