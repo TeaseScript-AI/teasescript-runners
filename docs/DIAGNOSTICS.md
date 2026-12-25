@@ -173,7 +173,13 @@ value's own check (2026-11-05, #1730).
 For a checked element below the stored value through collections, advise testing the value's whole receiving type,
 following the root's written annotation to the stored value and retaining every optional layer. An unproved layer,
 including a written copy or property path, gives words and keeps its own check. Do not offer a null fallback for the
-whole value, and use the property advice for a property step (2026-11-05, #1764).
+whole value, and use the property advice for a property step (2026-11-05, #1764). A load or a `fromJson` given whole to a
+variable without a type is read by the type written there, so the advice is that type on the declaration, and not the
+check of each element (#8849). That line must compile and clear the warning: no key loaded into the variable is loaded
+elsewhere or has another value saved under it, the variable is given nothing that the type may not take, and no store
+into it is an error. A collection below the variable, which may be null, and objects keep the check. From then on the
+value is checked as a list of the script's own is, so a later line that mixes its elements with another type gets the
+error that the unknown type hid (the lead, 2026-12-25, #8849).
 
 A mixed-list error describes each element with its own type, retaining the earliest element's nullability below the
 element and the `?` of every intermediate collection layer on each side. At a value's own level, describe nullability at

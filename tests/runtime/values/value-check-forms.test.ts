@@ -9,7 +9,6 @@ import type { RuntimeCapabilityCall } from "../../../src/runtime/values/builtin-
 import { PARKED_SENTENCE } from "../../../src/type-inference/core/check-result/parked-faults.js";
 import { playValid, type PlayOptions } from "../../helpers/runtime/emitted-play.js";
 import { skipping } from "../../helpers/core-refusals.js";
-import { createSerializableObject } from "../../../src/runtime/values/serializable-values.js";
 
 const test = skipping(baseTest, import.meta.url);
 
@@ -946,18 +945,13 @@ function lengthFamilies(): readonly Family[] {
       [
         ["let a = askChoice { value: 1 }", "{ value: 1 }", "refused"],
         ["let a = askChoice [{ value: 1 }]", "{ value: 1 }", "refused"],
-        ["let o = { value: 1 }\nlet a = askChoice o", "o"],
       ],
       "TSV029",
       "A choice object needs a 'text' property to label its button.",
       [
-        "let a = askChoice o",
+        "let o = { value: 1 }\nlet a = askChoice o",
         "TSR052",
         "A choice object needs a 'text' property to label its button.",
-        {
-          globals: { o: createSerializableObject([{ name: "value", value: 1 }]) },
-          warnings: ["TSV078"],
-        },
       ],
     ],
     [

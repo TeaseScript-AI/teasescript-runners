@@ -34,6 +34,7 @@ import {
   ofWrittenRange,
   ofPossibleNull,
   type StaticRule,
+  type StoreRoot,
   type StoreStep,
 } from "./result.js";
 import {
@@ -57,7 +58,7 @@ import {
   UNGUARDED,
 } from "./messages/site.js";
 import { type ProgramAsks, programAsks } from "./messages/asks.js";
-import { type NameUses, nameUses } from "./messages/name-uses.js";
+import { type NameUses, nameUses, takesType } from "./messages/name-uses.js";
 import { COUNT_RULES, ELEMENT_RULES, isLiteral, setsProperty } from "./messages/words.js";
 import { type Diagnosed } from "./messages/code-forms.js";
 import { numberBesideDuration } from "./messages/duration-numbers.js";
@@ -323,6 +324,12 @@ export function messageSource(
     }
     return found.has(`${site.start}:${site.end}`);
   };
+  // the declarations of the variables that an error says a store does not fit, gathered once
+  let refused: ReadonlySet<string> | undefined;
+  const refusesStore = ({ site }: StoreRoot): boolean => {
+    refused ??= refusedDeclarations(diagnostics);
+    return site !== null && refused.has(declarationKey(site));
+  };
   return {
     freeName,
     charge: (units) => {
@@ -336,6 +343,12 @@ export function messageSource(
     inAsk: (site) => asksOf(site.file).places.get(`${site.start}:${site.end}`) ?? null,
     takesUnion: (name, file) => !usesOf(file).refusing.has(name),
     declaredKey: (key) => sources.some((_, file) => usesOf(file).keys.has(key)),
+    takesType: (root) =>
+      !refusesStore(root) &&
+      takesType(
+        sources.map((_, file) => usesOf(file)),
+        root.name,
+      ),
     keptBefore,
     startValue,
     declared,
@@ -351,6 +364,20 @@ export function messageSource(
     statement,
     alone: (self, held, rulesOut) => aloneIn(sitesOf(held.file), self, held, rulesOut),
   };
+}
+
+const declarationKey = ({ file, start }: SourceSite): string => `${file}:${start}`;
+
+/** The declarations of the variables that an error says a store does not fit. */
+function refusedDeclarations(diagnostics: readonly CheckedDiagnostic[]): ReadonlySet<string> {
+  const refused = new Set<string>();
+  for (const diagnostic of diagnostics) {
+    if (diagnostic.class !== "compile-error" || !("rule" in diagnostic)) continue;
+    const { rule } = diagnostic;
+    const site = rule.rule === "store" ? rule.root?.site : undefined;
+    if (site != null) refused.add(declarationKey(site));
+  }
+  return refused;
 }
 
 function lineStatements(program: Program): Map<number, LineStatements> {

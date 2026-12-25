@@ -562,6 +562,8 @@ test("submit --baseline --computed compares the base's full store with the head'
     );
     assert.doesNotMatch(full.run.stdout, /landing 11111111111111/u);
     assert.deepEqual(full.areas, here.areas);
+    const plain = step("", "submit", base, head, "--baseline", "--store", "--capped", "--dry");
+    assert.match(plain.stdout, /^areas: run on our workers; landing-submit has GitHub's runners/mu);
     for (const args of there.areas) {
       assert.ok(args.join(" ").includes("--timeout 10m --class light "), args.join(" "));
       assert.ok(args.join(" ").includes(`--needs-baseline ${head} --capped `), args.join(" "));

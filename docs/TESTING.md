@@ -192,39 +192,39 @@ It runs in two regimes:
   retained kind by its site, owner kind and registered function that the type-core files exercise frozen, within no CI
   shard above 10 minutes. That file names what the subset does not exercise. Its work-pinning suites run again
   unfrozen in `tests/type-core-production/`.
-- **The whole survey** freezes every type-core file, as one queue pool, outside CI and never scheduled. A pull request
+- **The whole survey** freezes every type-core file, outside CI and never scheduled. A pull request
   that changes `src/type-inference/core/**`, its retained makers included, carries in its READY the whole frozen survey
   at its head, unless `tools/same-code.mjs` shows each of its files there changed in spacing and plain comments only:
-  the pool's job exits, and the files, refusals and frozen writes that `node tools/retained-survey.mjs` counts. From
-  the pull request's checkout, `<SHA>` its head's full SHA:
+  the command's exit, and the files, refusals and frozen writes it prints. `<SHA>` is the pushed head:
 
   ```sh
-  node tools/retained-survey.mjs --items > /tmp/agent-work/<task>/survey-items.txt
-  sx-job submit --name 'survey-{i}' --owner <owner> --campaign <tag> --items /tmp/agent-work/<task>/survey-items.txt \
-    --target 20m --checkout <SHA> --unmerged "the whole frozen survey of the head" --timeout 2h --mem 8G -- \
-    bash -c 'cd "$SX_CHECKOUT" && mapfile -t items < "$SX_ITEMS" && RETAINED_SURVEY="$SX_OUT/survey" NODE_OPTIONS=--max-old-space-size=4096 node tools/test-output-filter.mjs "${items[@]}" < /dev/null > "$SX_OUT/filter.txt" 2>&1'
-  sx-job priority now --for ready --owner <owner> --campaign <tag> # where a READY waits for it; a landing: --for landing
-  sx-job wait --owner <owner> --campaign <tag> --max 50m
-  sx-job gather --owner <owner> --campaign <tag> --into ~/work/evidence/<issue>/<SHA>/survey
-  node tools/retained-survey.mjs ~/work/evidence/<issue>/<SHA>/survey
+  sx-job tests --survey --owner <owner> --checkout <SHA> --into ~/work/evidence/<issue>/<SHA>/survey --wait --max 50m
   ```
 
-  The priority is a command of its own, since the queue refuses `--for ready` on a submit of more than 8 items; it lets
-  8 of the survey's jobs at once go first.
+  GitHub's runners make it in some 12 minutes; where they do not take it, a line says so and why, and a pool on our
+  workers does it (`--here` asks for that). Where a READY waits for that pool, `sx-job priority now --for ready --owner
+  <owner> --campaign survey-<first 10 of SHA>` lets 8 of its jobs at once go first; a landing's survey takes `--for
+  landing` there. After NOT ENDED the same command, with the same folder, goes on with it. It exits 0 when the tests
+  passed and every type-core file was surveyed with no refusal and no frozen write; `node tools/retained-survey.mjs
+  <folder>`, in any checkout, counts the files again. A folder holds one commit's survey. To have one made anew after a
+  failure, give a new folder and a `--campaign` of your own.
 
-  A job starts outside its checkout, hence the `cd "$SX_CHECKOUT"`. The heap is fixed because the queue sizes a job's
-  heap from its memory cap, which is at least `--mem` where a worker's budget holds that, and at most 4,192 MiB:
-  under a small cap the heap is smaller than the reserve of the oracle's questions (`questionRoomOf`,
-  `tests/helpers/type-core-oracles-answers.ts`) and a file's
-  questions stop as `memory` at once; with the heap fixed, a cap too small is a kill the queue retries, not a test's
-  result. The last line, which runs in any checkout, since a survey holds the list of its commit's files, exits 0 when
-  every type-core file was
-  surveyed with no refusal and no frozen write; the tests' own outcome is the jobs' exits. `RETAINED_FREEZE=all` freezes
-  every file without the survey's notes; `check-changed --quick` runs the type-core test files a change touches so,
-  the quickest first up to 60 s by CI's measure, and names the rest.
   Each file the count names `not surveyed`, however its job ended (on a loaded worker, the test runner stops a file of
-  a pooled job after 45 minutes without a test boundary), is run again alone at the same head, and the count reads both
-  folders.
+  a pooled job after 45 minutes without a test boundary), is run again alone at the same head, and the count reads what
+  that leaves too:
+
+  ```sh
+  sx-job submit --wait --owner <owner> --campaign <tag> --checkout <SHA> --unmerged "a file of the survey" --mem 8G -- \
+    bash -c 'cd "$SX_CHECKOUT" && RETAINED_SURVEY="$SX_OUT/survey" NODE_OPTIONS=--max-old-space-size=4096 node tools/test-output-filter.mjs dist/tests/type-core/<file>.test.js < /dev/null'
+  sx-job gather --owner <owner> --campaign <tag> --into ~/work/evidence/<issue>/<SHA>/survey
+  ```
+
+  The heap is fixed because the queue sizes a job's heap from its memory cap, which is at least `--mem` where a worker's
+  budget holds that, and at most 4,192 MiB: under a small cap the heap is smaller than the reserve of the oracle's
+  questions (`questionRoomOf`, `tests/helpers/type-core-oracles-answers.ts`) and a file's questions stop as `memory` at
+  once; with the heap fixed, a cap too small is a kill the queue retries, not a test's result. `RETAINED_FREEZE=all`
+  freezes every file without the survey's notes; `check-changed --quick` runs the type-core test files a change touches
+  so, the quickest first up to 60 s by CI's measure, and names the rest.
 
 `RETAINED_MEASURE=<folder>`, with `NODE_OPTIONS=--enable-source-maps`, freezes every file too and writes what each
 exercises by its source site: the measurement the subset is chosen from.
