@@ -772,10 +772,6 @@ export class NarrowingIndex {
   readonly #typeTested = new Set<PlaceId>();
   /** #4006: the first steps' labels of the paths tests name below roots no type test names (`filterLabel`), once. */
   #filterLabels: Set<string> | null = null;
-  /** The forms of the type tests whose effect a later read may not know (`unseenRemoves`). */
-  #unseenForms: NarrowingForm[] | null = null;
-  /** Each kind's answer from those forms, once. */
-  readonly #unseen = new Map<ItemTag, boolean>();
   /** Per refined location, its branches' narrowing definitions by their regions in the dominator walk. */
   readonly #byLocation = new Map<string, Laminar<Narrowing>>();
   /** Per refined location and file, its operand regions' narrowing definitions by their text spans. */
@@ -1263,52 +1259,6 @@ export class NarrowingIndex {
   public atEntry(node: FlowNode, location: string): readonly Narrowing[] {
     this.program.work.charge("eventSteps");
     return this.#atEntry.get(node)?.get(location) ?? [];
-  }
-
-  /**
-   * Whether some type test that a read may not know removes values of kind `tag` from what it tests or from that value's
-   * elements (V30 §13), wherever it stands in the script: one the falsity of a `while` that no `break` leaves proves, and
-   * one of several tests of a variable or what it holds, of which a read may know only the nearest.
-   */
-  public unseenRemoves(tag: ItemTag): boolean {
-    this.program.work.charge("eventSteps");
-    const known = this.#unseen.get(tag);
-    if (known !== undefined) return known;
-    const { program } = this;
-    const { work } = program;
-    if (this.#unseenForms === null) {
-      this.#unseenForms = [];
-      const proven: Fact[] = [];
-      for (const use of each(work, "eventSteps", program.flow.conditionUses)) {
-        const past = use.branches[1];
-        if (use.falseExit !== true || past === undefined || !program.reached(past)) continue;
-        // (a `break` joins the exit beyond the way past the condition, which then dominates no code)
-        const exits = program.flow.successors(past);
-        if (!some(work, "eventSteps", exits, (exit) => program.dom.dominates(past, exit))) continue;
-        facts(program.identity.sourceOf(use.condition), false, proven, work);
-      }
-      for (const fact of each(work, "eventSteps", proven)) {
-        if (fact.type === null) continue;
-        const { form, elements } = outcomeOf(fact, work);
-        this.#unseenForms.push(form);
-        let below = elements;
-        for (const _ of steps(work, "eventSteps", () => below !== null)) {
-          this.#unseenForms.push(below!.form);
-          below = below!.below;
-        }
-      }
-      // (each root's one test, or `null` for several)
-      const tests = new Map<PlaceId, FlowNode | null>();
-      for (const { path, input } of each(work, "eventSteps", this.all))
-        if (!tests.has(path.root)) tests.set(path.root, input);
-        else if (tests.get(path.root) !== input) tests.set(path.root, null);
-      for (const { path, form } of each(work, "eventSteps", this.all))
-        if (tests.get(path.root) === null && (form.kind === "is" || form.kind === "is-not"))
-          this.#unseenForms.push(form);
-    }
-    const removed = some(work, "eventSteps", this.#unseenForms, (form) => removes(form, tag, work));
-    this.#unseen.set(tag, removed);
-    return removed;
   }
 
   /**

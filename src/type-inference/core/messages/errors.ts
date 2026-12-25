@@ -108,20 +108,6 @@ function undeclaredField(
 // An error's first sentence and its rules' fixes, and a written type's error.
 
 /**
- * The way out where a parameter brings one kind of handle to a property another kind has: the type test V30 §13 counts,
- * around the use.
- */
-function handleTestFix({
-  receiver,
-  use,
-  tests,
-}: Extract<DiagnosticRule, { rule: "member" }>): string {
-  if (tests === undefined || !stablePath(receiver)) return "";
-  const code = alternatives(tests.map((kind) => `if ${receiver} is ${kind} { … }`));
-  return ` Where '${receiver}' may be ${described(tests)}, ${use === "store" ? "set" : "read"} the property inside ${code}.`;
-}
-
-/**
  * A member's fix where its receiver's kind has no such member. Each code form stands in place of the member access the
  * diagnostic sits on (`at`; `text`, its code) where `codeAt` proves it there (#1268), else words. `holder`: the
  * receiver's kinds, an error's own, a warning's whole receiver's, none where its facts are lost; `site`: what the
@@ -1099,15 +1085,9 @@ export function errorSentence(
     case "member": {
       // (a kind with the method that does not take the call's arguments: its contract's sentence, as the run's)
       if (rule.arguments !== undefined) return rule.arguments;
-      // (a handle without the member: the handle's own sentence, which names what it has, as the run's)
+      // (a handle without the method: the handle's own sentence, which names its methods, as the run's)
       if (rule.handle !== undefined)
-        return (
-          handleMemberMessage(
-            rule.handle,
-            rule.member.replace(/^\.|\(\)$/g, ""),
-            rule.use === "store" ? "assign" : rule.use,
-          ) + handleTestFix(rule)
-        );
+        return handleMemberMessage(rule.handle, rule.member.replace(/^\.|\(\)$/g, ""), "call");
       const method = rule.member.endsWith("()") ? rule.member.slice(1, -2) : null;
       if (
         method !== null &&
