@@ -17,7 +17,6 @@ import {
   completePlayerRuntimeStorageWrite,
   draftPlayerRuntimeForm,
   draftPlayerRuntimeImport,
-  openPlayerRuntimeUrl,
   pressPlayerRuntimePermanentButton,
   selectPlayerRuntimeChoice,
   skipPlayerRuntimeImage,
@@ -82,7 +81,6 @@ const SCRIPT = [
   'exportText("Plain")',
   'let imported = importText(title: "Notes")',
   'let dropped = importText(title: "More")',
-  'openUrl("https://example.com")',
   'save 1 as "kept"',
   'showButton "End"',
   'let edited: integer? = load "edited", default: null',
@@ -154,7 +152,6 @@ const TAPE: readonly (readonly [string, Step])[] = [
   ],
   ["import", answer("importText", { text: "notes" })],
   ["cancel import", answer("cancelImport")],
-  ["url", answer("openUrl", {}, null)],
   [
     "write",
     (shown) => {
@@ -248,7 +245,6 @@ test("the input and storage ops (#1873) answer every input of the tape in a Work
         ["draft import", "updated"],
         ["import", "completed"],
         ["cancel import", "completed"],
-        ["url", "completed"],
         ["write", "completed"],
         ["press", "pressed"],
         ["edit", "applied"],
@@ -320,8 +316,6 @@ function direct(
       return importPlayerRuntimeText(session, a.text);
     case "cancelImport":
       return cancelPlayerRuntimeImport(session);
-    case "openUrl":
-      return openPlayerRuntimeUrl(session);
     case "completeStorageWrite":
       return completePlayerRuntimeStorageWrite(session, a.actionId, a.stored);
     case "pressPermanentButton":

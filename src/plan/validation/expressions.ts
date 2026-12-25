@@ -20,12 +20,7 @@ import {
   validateOptionalConstantWrite,
   validateTemporaryId,
 } from "../validation-support.js";
-import {
-  validateAddCheck,
-  validateOptionalTypeCheck,
-  validateReader,
-  validateTypePlan,
-} from "./type-plans.js";
+import { validateAddCheck, validateOptionalTypeCheck, validateTypePlan } from "./type-plans.js";
 import { lazyDefaultArgumentIndex } from "../expression-children.js";
 import type { ExpressionPlan } from "../model.js";
 
@@ -450,7 +445,7 @@ function validateExpressionNode(
         value,
         isRecord(value.callee) &&
           value.callee.kind === "property" &&
-          isOneOf(value.callee.name, receiverChangingMethodNames()),
+          isOneOf(value.callee.name, CHANGING_METHODS),
         path,
         errors,
       );
@@ -484,7 +479,7 @@ function validateExpressionNode(
               `${path}.expected`,
             ),
           );
-        validateReader(value.expected, `${path}.expected`, errors);
+        validateTypePlan(value.expected, `${path}.expected`, errors);
       }
       if (Array.isArray(value.arguments))
         reportRepeatedNames(
@@ -613,6 +608,8 @@ function validateExpressionNode(
 }
 
 const TAG_COMPARISON_OPERATORS = ["==", "!=", "<", "<=", ">", ">="];
+
+const CHANGING_METHODS = receiverChangingMethodNames();
 
 /**
  * Checks that tag query steps form one complete postfix expression, or none. Returns the number of operands the steps

@@ -272,19 +272,22 @@ function measureSyntax(programs: readonly Program[]): {
   readonly nesting: number;
   readonly deep: readonly SourceSite[];
   readonly named: ReadonlySet<string>;
+  readonly typeTest: boolean;
 } {
   let nodes = 0;
   let nesting = 0;
+  let typeTest = false;
   const deep: SourceSite[] = [];
   const named = new Set<string>();
   programs.forEach((program, file) => {
     const syntax = programSyntax(program);
     nodes += syntax.nodes;
+    typeTest ||= syntax.typeTest;
     nesting = Math.max(nesting, syntax.nesting);
     for (const { start, end } of syntax.deep) deep.push({ file, start, end });
     for (const { start, end } of syntax.named) named.add(siteKey({ file, start, end }));
   });
-  return { nodes, nesting, deep, named };
+  return { nodes, nesting, deep, named, typeTest };
 }
 
 /** Every property access of the programs, with its file, by one walk of their parsed nodes. */
@@ -354,6 +357,12 @@ export class CoreProgram implements AnalysisInput {
    * view's node keeps its source node's span.
    */
   readonly namedForms: ReadonlySet<string>;
+  /**
+   * Whether some file holds a type test (`programSyntax`): each may keep a handle out, and which reads and stores it
+   * covers is not known (#4479). A function answered per call is a program of its own, which sees no test outside it;
+   * no property access gets there (`region/eligible.ts`).
+   */
+  readonly holdsTypeTest: boolean;
 
   /** A read's occurrence place, by the binding it reads. */
   readonly occurrenceOf = new Map<PlaceId, PlaceId>();
@@ -418,6 +427,7 @@ export class CoreProgram implements AnalysisInput {
     this.nesting = syntax.nesting;
     this.deep = [...syntax.deep].sort((a, b) => a.file - b.file || a.start - b.start);
     this.namedForms = syntax.named;
+    this.holdsTypeTest = syntax.typeTest;
     const callMode = asked.callMode ?? { kind: "environments" };
     this.environments = callMode.kind === "environments";
     this.regional = callMode.kind === "regional";

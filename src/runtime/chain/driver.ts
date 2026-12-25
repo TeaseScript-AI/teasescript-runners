@@ -43,7 +43,6 @@ import type { OtherDueWork } from "../operations/timed-work.js";
 import type { CompletionSink } from "../operations/catch-up-state.js";
 import {
   type ChainFrame,
-  callKindOf,
   type GeneratedState,
   type PlaceOwner,
   heldReferences,
@@ -676,15 +675,9 @@ function push(session: DrivenSession, caller: ChainFrame, request: CallRequest |
       `The call at place ${caller.place} gives ${request.args.length} arguments for ${call.supplied.length} supplied parameters.`,
     );
   const callee = session.build.functions.get(call.functionId)!;
-  // Every slot but a supplied parameter's, the region record's and the call's kind's is unset, an omitted parameter's
-  // too: the callee's own code binds its default.
+  // Every slot but a supplied parameter's and the region record's is unset, an omitted parameter's too: the callee's own
+  // code binds its default.
   const slots = new Array<SlotValue>(callee.slots.size).fill(undefined);
-  if (callee.slots.callKind !== null) {
-    const { callKind } = call;
-    const own = callKindOf(caller, regionFacts(session.build, caller));
-    slots[callee.slots.callKind] =
-      typeof callKind === "number" ? callKind : own === undefined ? undefined : callKind?.[own];
-  }
   const recordSlot = regionRecordSlot(callee.slots);
   const record = recordSlot === null ? null : createScopeRecord();
   if (recordSlot !== null) slots[recordSlot] = record!;

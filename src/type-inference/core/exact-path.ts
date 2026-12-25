@@ -50,7 +50,8 @@ import type { ReadRoute } from "./values.js";
 import { amend, Retained } from "./retained/retained.js";
 
 /*
- * The exact path of the coarse core: a read of key k at node n is answered from one definition D when X1–X7 hold: n and
+ * long-comment -- invariant: the conditions X1 to X7, which other files cite by their labels
+ * The core's exact path: a read of key k at node n is answered from one definition D when X1–X7 hold: n and
  * D are live (X1), D is the nearest dominating definition over k and its prefixes (X2), D is an exact definition, its
  * receiver certain where it has one (X3, the receiver rule `DefinitionLists.certain`), D and n share their nearest
  * boundary (X4) and their loops (X5), no own event of k lies strictly after D and not after n (X6), and no block can

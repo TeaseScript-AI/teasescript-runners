@@ -272,8 +272,7 @@ adds nothing to the transcript. Meanwhile the composer takes no answer. A block 
 until the block returns, but one that only waits unseen leaves it open, and a restored session opens it again. While
 Debug runs, the dialog is not modal, so the Debug panel and its rewind stay usable beside it: it stands in the middle of
 the session's area instead of the window, below the tools drawer of a narrow layout, and Escape closes it only while
-focus is inside it. While a popup, an `exportText` or `importText` dialog, an `openUrl` button, or a lock waits, the
-composer shows no hint.
+focus is inside it. While a popup, an `exportText` or `importText` dialog, or a lock waits, the composer shows no hint.
 While a popup, an `exportText` or `importText` dialog, or a lock's dialog is modal, it leaves the top bar's band free
 (the top safe-area inset or fullscreen clearance included). Its overlay covers the session but the top bar, and the
 bar's theme and fullscreen buttons stay usable by pointer
@@ -348,17 +347,6 @@ Playroom locks or opens with what the player gave, or a time lock opens it by it
 input but keeps focus, with no text for that passing step (owner, 2026-12-06, #5823). As for a popup, a key held down
 since before it opened does nothing. A block that interrupts the dialog closes it, and it asks again
 afterwards with empty fields; its modality and placement while Debug runs are a popup's.
-
-`openUrl` opens its web address in a new tab. Right after the player's click, such as on a `showButton`, a choice, or a
-form, while the browser still counts it as the player's activation, the Playroom opens the tab at once and the script goes
-on, with nothing in the chat. Otherwise, when the browser does not open the tab, and always for an `openUrl` written
-with `alwaysButton: true`, it shows a button where `showButton` shows its button: its `buttonText`, **Open link** by
-default, never the address, which may be meant as a surprise; the composer takes no answer; default focus goes to the
-button instead of the composer, and the player's click opens the tab and lets the script go on. A request that a reload,
-a restore, Debug's rewind, or its Return brought back always shows the button, also when turning Debug off reinstates
-its session: the Playroom never opens an address by itself. The tab starts blank and loses its opener before it loads the
-address, so the page there cannot reach the Playroom, and the browser sends it no referrer, as for a link in the
-conversation. Neither the address nor the button enters the transcript.
 
 `askForm` presents one group of controls after the latest message that stays in place while the player edits it, named
 by the form's accessible name. Its field buttons wrap in authored order, and the submit button and the cancel button of

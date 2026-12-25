@@ -182,6 +182,9 @@ export const idsIn = (text) =>
 /** The seconds of a comparison job's limit its facts step (`facts.mjs`) leaves to the rest of the job (#2729). */
 export const FACTS_MARGIN = 900;
 
+/** How a dry run's line of job counts begins (`printDry`), by which `landing-submit` finds it. */
+export const DRY_COUNTS = "dry, nothing queued: ";
+
 /**
  * A dry run's jobs, each the arguments `sx-job submit` would get: the count of each campaign, with the level its jobs
  * name where they name one, one command whole, and a file that holds every one, a JSON array a line beginning
@@ -202,7 +205,7 @@ export function printDry(jobs) {
     return `${campaign} ${count}${level}`;
   });
   process.stdout.write(
-    `dry, nothing queued: ${counted.join(", ")}\n` +
+    `${DRY_COUNTS}${counted.join(", ")}\n` +
       `the last of them: sx-job submit ${jobs.at(-1).map(quoted).join(" ")}\n` +
       `each job's arguments, one a line: ${file}\n`,
   );

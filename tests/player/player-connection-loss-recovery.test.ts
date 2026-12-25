@@ -676,7 +676,6 @@ const RERUN = rerunRegistry({
   "a save changed before the restore": TOPOLOGIES,
   "an automatic lock step": TOPOLOGIES,
   "an earlier save of the same run": TOPOLOGIES,
-  "a tab opened at once or by the player": TOPOLOGIES,
   "an answer during the save's write": TOPOLOGIES,
   "a refused lock submission sent again": TOPOLOGIES,
   "a sound's first save": TOPOLOGIES,
@@ -2846,41 +2845,6 @@ RERUN.rows(
     await offered(player, connections, before, "the offer", "step");
     assert.deepEqual(player.recovery.value, { offer: "start", where: "session" });
     assert.equal(connections.calls(), 0, "nothing restarts by itself");
-    return end();
-  },
-);
-
-RERUN.rows(
-  "a tab opened at once or by the player",
-  "a tab the Playroom opens at once, lost before its reply, is no lost action; one the player opened is",
-  async (context, topology, end) => {
-    for (const [input, row] of [
-      [null, "restarted: The Playroom restarted after an error."],
-      [
-        "button",
-        "restart-lost-action: The Playroom restarted after an error. The last thing you did wasn't saved.",
-      ],
-    ] as const) {
-      const { player, kept, connections, scope } = await page(context, topology, {
-        script: 'openUrl("https://example.com")\nwait 4 s\nexit',
-      });
-      await player.activate();
-      await keptAtTheQuestion(player, kept);
-      connections.first.hold("openUrl");
-      const input_ = await runtimeInput();
-      const opening = input_.runInput(
-        player.inputSection,
-        presentedAction(player.session.value!),
-        presentedAction,
-        input_.intents.url(() => true, input),
-      );
-      await connections.first.held();
-      await connections.first.lose();
-      await opening.catch(() => {});
-      await until(() => connections.calls() === 1 && !player.stopped.value, "the restart", "host");
-      assert.deepEqual(restartRows(player), [row], `a tab opened by ${input ?? "the Playroom"}`);
-      scope.stop();
-    }
     return end();
   },
 );

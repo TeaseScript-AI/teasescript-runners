@@ -71,7 +71,6 @@ is [Handle methods and writes by state](../expression-rules/README.md#handle-met
 - `stores.ts`: prepared references, stores into a property or an element through one, the notice before a record
   field's store, and joins in place (`StoreEntries` and its constants). An index step's receiver is checked after its
   key; `prepareReceiver`, like `values.ts`' `receiver`, is a place kept in the emitted order that checks nothing.
-  `checkPath` runs a check on a value the path has reached or passed.
 - `stage-images.ts`: showing and hiding the Stage image, and the queries of tagged images and scripts
   (`StageImageEntries`).
 - `support.ts`: what the families share: a draw from the session's generator under the operation's random control

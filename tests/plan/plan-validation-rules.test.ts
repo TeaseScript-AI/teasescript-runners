@@ -11,7 +11,6 @@ import type {
 import { validateInstructionPlan } from "../../src/plan/validation.js";
 import { compileValidPlan as plan } from "../helpers/compile-valid-plan.js";
 import { skipping } from "../helpers/core-refusals.js";
-import { planByCall } from "../helpers/kinds-of-call.js";
 
 const test = skipping(baseTest, import.meta.url);
 
@@ -729,126 +728,6 @@ test("a constant is named by a store into a value or a changing method alone, wi
   assert.deepEqual(marked(stores[1]!, write), [
     ["TSC002", `$.instructions[${stores[1]!}].constantWrite`, alone],
   ]);
-});
-
-type Fields = Record<string, unknown>;
-
-/** The `nth` choice by the kind of a call that `plan` holds in a field `field`, with what holds it. */
-function choice(plan: InstructionPlan, field: string, nth = 0): { holder: Fields; group: Fields } {
-  const found: { holder: Fields; group: Fields }[] = [];
-  JSON.stringify(plan.instructions, function (this: Fields, key: string, value: unknown) {
-    if (key === field && typeof value === "object" && value !== null && "byCall" in value) {
-      // EVIDENCE: test fixture: each choice of the plan below has a group.
-      const [group] = value.byCall as [Fields];
-      found.push({ holder: this, group });
-    }
-    return value;
-  });
-  assert.ok(found[nth] !== undefined, `${field} ${nth}`);
-  return found[nth];
-}
-
-test("a plan whose kinds of call its functions do not have, or whose choice names one twice, is refused", () => {
-  const integer = { kind: "integer" } as const;
-  const string = { kind: "string" } as const;
-  const compiled = planByCall(
-    `function g(x) {
-  say x, instant
-}
-function f(v, w) {
-  timer async hidden 1 s { g(v) }
-  let a = fromJson(w, files: false, default: v)
-  let b = fromJson(w, default: v)
-  let c = load("k", default: b)
-  w = "3"
-}
-timer async hidden 1 s { say "top", instant }
-f(1, "2")
-exit`,
-    {
-      counts: { g: 2, f: 3 },
-      kinds: { "g(v)": [0, 1, 1], 'f(1, "2")': 2 },
-      checks: { "say «x», instant": [integer, null] },
-      readers: {
-        "fromJson(w, files: false, default: v)": [integer, string],
-        "fromJson(w, default: v)": [integer, string],
-      },
-    },
-  );
-  assert.deepEqual(errors(compiled), []);
-  const [count, call, block, groups, kinds, once, field, beyond] = [
-    "Expected a positive integer.",
-    "A call names one of its function's call kinds, or one for each of those it is made from.",
-    "A block has the call kinds of the function it is in.",
-    "A choice by the call has one group or more.",
-    "A group names one kind of call or more.",
-    "A kind of call is a number from 0, in one group.",
-    "Field is not defined by the current instruction-plan version.",
-    "A check chosen by the call names a kind its function does not have.",
-  ];
-  type Part = (plan: InstructionPlan) => object;
-  const fn =
-    (name: string): Part =>
-    (plan) =>
-      plan.functions.find((each) => each.name === name)!;
-  const blocks =
-    (nth: number): Part =>
-    (plan) =>
-      plan.functions.filter(({ handler }) => handler !== null)[nth]!;
-  const callOf =
-    (name: string): Part =>
-    (plan) =>
-      plan.instructions.find(
-        (each) =>
-          each.kind === "callFunction" && plan.functions[each.functionId - 1]!.name === name,
-      )!;
-  const holder =
-    (field: string, nth = 0): Part =>
-    (plan) =>
-      choice(plan, field, nth).holder;
-  const first =
-    (field: string, nth = 0): Part =>
-    (plan) =>
-      choice(plan, field, nth).group;
-  const target: Part = (plan) => {
-    const store = plan.instructions.find((each) => each.kind === "assign");
-    assert.ok(store !== undefined);
-    return store.target;
-  };
-  const rows: readonly (readonly [Part, object, string])[] = [
-    [fn("g"), { callKinds: 0 }, count],
-    [fn("g"), { callKinds: undefined }, call],
-    [blocks(0), { callKinds: 3 }, block],
-    [blocks(1), { callKinds: undefined }, block],
-    [callOf("f"), { callKind: undefined }, call],
-    [callOf("f"), { callKind: 3 }, call],
-    [callOf("g"), { callKind: [0, 1] }, call],
-    [callOf("g"), { callKind: [0, 1, 2] }, call],
-    [first("cellCheck"), { kinds: [2] }, beyond],
-    [target, { cellCheck: { byCall: [{ kinds: [3], check: null }] } }, beyond],
-    [first("expected"), { kinds: [0, 3] }, beyond],
-    [first("expected", 1), { kinds: [0, 3] }, beyond],
-    [first("repair"), { kinds: [0, 3] }, beyond],
-    [holder("cellCheck"), { cellCheck: { byCall: [] } }, groups],
-    [first("cellCheck"), { kinds: [] }, kinds],
-    [first("cellCheck"), { kinds: [0, 1] }, once],
-    [first("cellCheck"), { kinds: [-1] }, once],
-    [first("cellCheck"), { check: undefined }, "A type check must be an object."],
-    [first("cellCheck"), { type: integer }, field],
-    [first("expected"), { type: null }, "A type must be an object."],
-    [holder("repair"), { defaultOf: "toInteger" }, "Unknown type kind."],
-  ];
-  const handedIn = (plan: InstructionPlan) => {
-    // EVIDENCE: test fixture: a plan as a host hands it in, with no object at two places, which validation may refuse.
-    return JSON.parse(JSON.stringify(plan)) as InstructionPlan;
-  };
-  const wrong = rows.flatMap(([part, change, message], row) => {
-    const copy = handedIn(compiled);
-    Object.assign(part(copy), change);
-    const said = errors(handedIn(copy)).map(([, , text]) => text);
-    return said.includes(message) ? [] : [[row, message, said]];
-  });
-  assert.deepEqual(wrong, []);
 });
 
 test("an add's check against its list's items stands on a list add or addAll of one argument alone (#3706)", () => {

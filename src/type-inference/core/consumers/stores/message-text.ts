@@ -16,7 +16,7 @@ import { ownLabel } from "../names.js";
  */
 export function* handleStoreDecisions(walk: Consumers): Generator<readonly [DecidedAt, Decision]> {
   const { program, definitions } = walk.pass;
-  for (const d of definitions.storeDefs) {
+  for (const d of [...definitions.storeDefs, ...definitions.ownHandleStores]) {
     const name = d.path.at(-1);
     if (d.kind !== "whole" || name === undefined || !assignableName(name)) continue;
     program.work.charge("indexSteps");

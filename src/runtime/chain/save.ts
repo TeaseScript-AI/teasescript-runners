@@ -35,7 +35,6 @@ import {
 } from "./chain.js";
 import {
   type Creators,
-  creatorOf,
   emptyCreators,
   readCreators,
   savedButtonAction,
@@ -444,7 +443,7 @@ function readSavedState(build: SavedBuild, state: unknown): GeneratedPosition {
     if (frame.kind !== "block") continue;
     const variables = build.captured.get(frame.functionId) ?? [];
     const captures = frame.captures.map((record, at) => ({ variable: variables[at]!, record }));
-    const creator = creatorOf(frame, regionFacts(build, frame), captures);
+    const creator = { activation: frame.activation, captures };
     const { interruption } = frame;
     if ("timerId" in interruption) creators.timers.set(interruption.timerId, creator);
     else if ("buttonId" in interruption) creators.buttons.set(interruption.buttonId, creator);

@@ -107,8 +107,6 @@ export const ENTRY_OWNERS = {
     },
   },
   capture: none("its answer's input and the tagged photos are `completeAction`'s"),
-  checkByCall: CHECK,
-  readByCall: none("it gives a JSON read's type, by the frame's kind of call"),
   contextualSpeaker: entry("the read of the contextual speaker's state, as a whole", "stateRead"),
   copy: VALUE,
   copyPlayerProfile: entry(
@@ -220,7 +218,6 @@ export const ENTRY_OWNERS = {
     },
   },
   prepareReceiver: PREPARE,
-  checkPath: none("a check's own look at a value the path has reached or passed"),
   prepareSayContextualSpeaker: TRANSPORT,
   prepareSaySpeaker: TRANSPORT,
   prepareSayText: {

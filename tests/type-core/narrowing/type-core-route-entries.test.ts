@@ -271,7 +271,6 @@ const STATEMENTS: Readonly<Record<Statement["kind"], string | null>> = {
   showCameraStatement: null, // (no expressions)
   hideCameraStatement: null, // (no expressions)
   showPopupStatement: `showPopup ${TEXT}`,
-  openUrlStatement: `openUrl(${TEXT})`,
   exportTextStatement: `exportText(${TEXT})`,
   showPermanentButtonStatement: `showPermanentButton ${TEXT} { }`,
   playMediaStatement: `playAudio ${TEXT}`,

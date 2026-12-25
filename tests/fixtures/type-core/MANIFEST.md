@@ -629,6 +629,12 @@ that type and owes no member check. `cp9-cells/F19a/timer` (`say handle.remainin
 place of the member-read warning, the written-target warning and the receiver's null check. Only `outcome`,
 `diagnostics` and `checks` changed.
 
+## A member a handle never has (#6536)
+
+The #6536 builder (Opus) edited 1 record of `cells.jsonl` by script to the core's record by r4-577 and V30 §27:
+`cp9-cells/r46/m3/ledger/reference65`, `clock.custom = 1` on a timer, now expects a compile error at the store in place
+of the member-read warning and the receiver's null check. Only `outcome`, `diagnostics` and `checks` changed.
+
 ## A calendar operation whose kinds fit (#3750, #6425)
 
 The #7833 builder (Opus) edited 20 records of `cells.jsonl` by script to the core's record by r4-548: an operation whose

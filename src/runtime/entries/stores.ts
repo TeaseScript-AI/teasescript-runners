@@ -4,7 +4,7 @@ import { DICT_ACCESS } from "../../dict-operations.js";
 import type { ConstantWrite } from "../../constant-rules.js";
 import { hasAssignableProperties, handleKindOf } from "../../handle-members.js";
 import { PLAYER, SPEAKER_FIELD_DOMAINS } from "../../speaker-terms.js";
-import type { CallCheckPlan, PlanSourceLocation, TypeCheckPlan } from "../../plan/model.js";
+import type { PlanSourceLocation, TypeCheckPlan } from "../../plan/model.js";
 import { checkIndexTarget, type IndexStoreContext } from "../native/operations/access.js";
 import { refuseConstantWrite } from "../native/operations/constant-writes.js";
 import { noValueYet, undeclaredName } from "../expression-rules/bindings.js";
@@ -18,7 +18,6 @@ import {
   prepareStep,
   type PreparationRoot,
   observedRead,
-  passedValue,
   type PropertyRead,
   type ReferenceState,
   referenceLabel,
@@ -53,7 +52,6 @@ import { type OperandFacts, propertyReads } from "./values.js";
 import { createScopeRecord, type ScopeRecord } from "../snapshot/save-records.js";
 import { holdNameList } from "../expression-rules/held-name-lists.js";
 import { checkAddedToNativeList } from "../native/operations/speakers.js";
-import { checkValue } from "./checks.js";
 
 /**
  * The entries of a store over native values, failing at `P`'s span unless a member says otherwise. A pending
@@ -165,17 +163,6 @@ export interface StoreEntries {
     place: PlaceId,
     target: PendingReference,
   ): NativeValue;
-  /**
-   * Checks by `K.check` the value `K.back` steps before the end of `target`'s path so far, as the path leads now, for
-   * `kind`, the frame's kind of call where the check has several; nothing where no walk reads that value again
-   * (`passedValue`). It is no read of the script's, so the value trace holds none.
-   */
-  checkPath(
-    constant: { readonly back: number; readonly check: TypeCheckPlan | CallCheckPlan },
-    place: PlaceId,
-    target: PendingReference,
-    kind?: number,
-  ): void;
   /**
    * A store's target, checked before the value is evaluated: what `target` leads to now, walked at `K.object` as
    * `prepareAgain` walks it, then a property target's object, speaker or handle with assignable properties (`TSR003` at
@@ -491,12 +478,6 @@ export function storeEntries<S extends EntryState<S>>(
     },
     referenceValue: (_constant, place, target) =>
       atPlace(state, place, () => resolve(target, place)),
-    checkPath: ({ back, check }, place, target, kind) =>
-      atPlace(state, place, () => {
-        const span = state.span(place);
-        const value = passedValue(references, target, back, span);
-        if (value !== undefined) checkValue(check, span, kind, value);
-      }),
     validateTarget: (constant, place, target, key) =>
       atPlace(state, place, () => {
         if (target.preparing !== null)

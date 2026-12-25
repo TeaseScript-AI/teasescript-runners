@@ -15,7 +15,6 @@ import type {
   BinaryExpressionPlan,
   CallExpressionPlan,
   ExpressionPlan,
-  LiteralExpressionPlan,
   StorageLoadExpressionPlan,
   TagQueryExpressionPlan,
   TemplatePartPlan,
@@ -25,7 +24,6 @@ import {
   copyCode,
   debugModeCode,
   entryCode,
-  readerArgument,
   releaseCode,
   takeCode,
 } from "./entries.js";
@@ -40,13 +38,7 @@ import {
   tracedReference,
   valueReceipt,
 } from "./trace-hooks.js";
-import {
-  isStep,
-  keyChangeAfterStep,
-  passedChecks,
-  referencePath,
-  settled,
-} from "./reference-paths.js";
+import { keyChangeAfterStep, referencePath, settled } from "./reference-paths.js";
 import { isBlockOperation, loadDefaultBlock, sharesBlock } from "./structure-depth.js";
 import { selectReceiver } from "./selected-paths.js";
 import { GenerationRefused } from "./refusal.js";
@@ -244,7 +236,6 @@ export const STEPS: { readonly [K in Kind]: Step<K> } = {
           slot,
         )
       : slot;
-    walk.statements.push(...passedChecks(walk.pathContext(), expression, slot));
     walk.statements.push(
       `${walk.target} = ${entryCode(walk.pool, "referenceValue", {}, walk.P(), read)};`,
     );
@@ -341,7 +332,7 @@ function collection(
         : entryCode(walk.pool, "set", null, walk.P(), items);
   if (stage === 0) {
     const literals = elements.flatMap((element) =>
-      isPlain(element) ? [literalCode(element.value)] : [],
+      element.kind === "literal" ? [literalCode(element.value)] : [],
     );
     if (literals.length === elements.length) {
       walk.statements.push(`${target} = ${call(`[${literals.join(", ")}]`)};`);
@@ -460,7 +451,7 @@ function index(
 function readAsPath(expression: Extract<ExpressionPlan, { readonly kind: "index" }>): boolean {
   const object = expression.object;
   if (object.kind === "preparedReference") return !settled(expression.index);
-  return isStep(object) && keyChangeAfterStep(expression);
+  return (object.kind === "property" || object.kind === "index") && keyChangeAfterStep(expression);
 }
 
 function unit(
@@ -722,10 +713,6 @@ function textOf(part: TemplatePartPlan): string {
   return part.kind === "text" ? part.value : "";
 }
 
-/** Whether `expression` is a literal without a check: one kind of call may refuse the literal another takes. */
-const isPlain = (expression: ExpressionPlan): expression is LiteralExpressionPlan =>
-  expression.kind === "literal" && expression.cellCheck === undefined;
-
 /**
  * A literal as JavaScript source: its JSON text, as the plan's JSON text has it, so the module depends on that text
  * alone. No compilation writes a literal `-0` (source writes it as `-` applied to `0`); one would be `0` there.
@@ -796,7 +783,7 @@ function callStep(
       // whose key after a step may (`keyChangeAfterStep`; the steps before that key walked again), as a store's target.
       // Value: read after the arguments where one may change a value, or, for a receiver the plan prepared, after the
       // arguments that are more than values already evaluated; else before them.
-      const path = isStep(receiver);
+      const path = receiver.kind === "property" || receiver.kind === "index";
       const changes = values.some((value) => mayChangeValue(value));
       frame.late =
         (path && changes) || (receiver.kind === "preparedReference" && !values.every(settled));
@@ -833,7 +820,7 @@ function callStep(
     // The default's value, written last: checked, and the call's value.
     const fallback = expression.arguments[lazy]!.value;
     walk.statements.push(
-      `${target}[0] = ${entryCode(walk.pool, "acceptDefault", defaultConstant(expression, walk.P()), walk.P(fallback.span), `${target}[0]`, walk.written, ...readerArgument(walk, expression.expected, walk.P()))};`,
+      `${target}[0] = ${entryCode(walk.pool, "acceptDefault", defaultConstant(expression, walk.P()), walk.P(fallback.span), `${target}[0]`, walk.written)};`,
       "}",
       `${target} = ${target}[0];`,
     );
@@ -851,16 +838,13 @@ function callStep(
   }
   if (opening) {
     // The receiver, held while the arguments are written unless it is read after them; the arguments' array, held too.
-    if (method !== null && frame.late !== true) {
-      // (a calculated receiver was checked where its path evaluated it)
-      if (frame.path !== undefined && isStep(method.object))
-        walk.check(method.object, walk.written);
-      frame.operand = walk.hold();
-    }
+    if (method !== null && frame.late !== true) frame.operand = walk.hold();
     frame.held += 1;
     const args = walk.slot(frame.at + frame.held - 1);
-    if (values.every(isPlain)) {
-      const literals = values.map(({ value }) => literalCode(value));
+    if (values.every((value) => value.kind === "literal")) {
+      const literals = values.map((value) =>
+        value.kind === "literal" ? literalCode(value.value) : "",
+      );
       walk.statements.push(`${args} = [${literals.join(", ")}];`);
       frame.next = values.length;
     } else walk.statements.push(`${args} = [];`);
@@ -895,12 +879,10 @@ function callStep(
       names,
       labels,
       ...defaulted,
-      ...(expression.expected === undefined || "byCall" in expression.expected
-        ? {}
-        : { expected: expression.expected }),
+      ...(expression.expected === undefined ? {} : { expected: expression.expected }),
     };
     walk.statements.push(
-      `${target} = ${entryCode(walk.pool, "builtin", constant, walk.P(), args, ...readerArgument(walk, expression.expected, walk.P()))};`,
+      `${target} = ${entryCode(walk.pool, "builtin", constant, walk.P(), args)};`,
     );
   } else {
     // The first positional argument is an index of `get` and `removeAt`, or the value `add` and `addAll` add; a `get`'s
@@ -926,9 +908,7 @@ function callStep(
             )
           : handle!);
       const place = walk.P(frame.handle === undefined ? prepared.span : method.object.span);
-      walk.statements.push(...passedChecks(walk.pathContext(), prepared, frame.handle ?? handle!));
       walk.statements.push(`${read} = ${entryCode(walk.pool, "referenceValue", {}, place, from)};`);
-      walk.check(prepared, read);
       frame.operand = read;
     }
     const constant = {
@@ -1010,9 +990,7 @@ function defaultConstant(call: CallExpressionPlan, place: number) {
       ? {}
       : { typeCheck: call.typeCheck }),
     ...(call.fallbackCheck === undefined ? {} : { fallbackCheck: call.fallbackCheck }),
-    ...(call.expected === undefined
-      ? {}
-      : { ...("byCall" in call.expected ? {} : { repair: call.expected }), call: place }),
+    ...(call.expected === undefined ? {} : { repair: call.expected, call: place }),
   };
 }
 
@@ -1084,8 +1062,10 @@ function tagQuery(
   const { target } = walk;
   const { operands } = expression;
   if (stage === 0) {
-    if (operands.every(isPlain)) {
-      const literals = operands.map(({ value }) => literalCode(value));
+    if (operands.every((operand) => operand.kind === "literal")) {
+      const literals = operands.map((operand) =>
+        operand.kind === "literal" ? literalCode(operand.value) : "",
+      );
       walk.statements.push(`${target} = [${literals.join(", ")}];`);
       frame.next = operands.length;
     } else {

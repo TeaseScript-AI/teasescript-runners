@@ -161,18 +161,11 @@ session, and `undefined` is never one:
 In a debug build, any region also returns its session's statement stop (**Statement stops**) or event hold (**Event
 holds**).
 
-**A kind of call.** Where a function's calls bring values of different kinds, the plan numbers the kinds (`callKinds`),
-and the region of the function and of each block in it starts its slots with the kind of the call it runs for
-(`callKindOf`). Only the driver sets that slot: at a call, to the kind the plan gives the call, one or the one for the
-caller's own kind; at a block's start, to its creator's. `rt.checkByCall` and `rt.readByCall` choose a value's check
-and a `fromJson`'s type by it. A kind no group of theirs names, or a slot that holds none, stops there with `TSR102`,
-and a call or a block started from such a slot has none either.
-
 **A block** runs in a frame of its own (`kind: "block"`), entered at its region's entry place with every slot unset
-but its region's record ("Shared variables"), its creator's kind of call (**A kind of call**) and a media block's own
-handle, `fr.activation` the activation of the code that started its timer, showed its button or played its media. At a
-`boundary` row `Q = 2(i + 1)` after an instruction that may start a block (`mayStartBlockWithoutWaitingAt(i)`), or
-after the store of the handle of a timer that may start one or of a play with blocks, generated code runs
+but its region's record ("Shared variables") and a media block's own handle, `fr.activation` the activation of the
+code that started its timer, showed its button or played its media. At a `boundary` row `Q = 2(i + 1)` after an instruction that may start a block
+(`mayStartBlockWithoutWaitingAt(i)`), or after the store of the handle of a timer that may start one or of a play with
+blocks, generated code runs
 `if (rt.due(Q)) { SAVE(Q); return rt.YIELD; }` and then `case Q:`. After an `if`'s or a `while`'s test, and after a
 `repeat`'s or a `for`'s head, the boundary is the chosen way's place (`wayPlaces`: `2(i + 1)`, the round taken, or the
 false way's `2 · target`, past a loop it leaves), whose due code and `case` stand
@@ -453,8 +446,7 @@ them in its `button` after `handlerFunctionId`, never `null`, and a click `{butt
 captures, dueAtMs, count}`; the writer numbers them frame by frame, then in the background actions' order, then the
 queue's, as the reader reads them. A media record with blocks holds them right after its `mediaId`, a queued block
 `{mediaId, handlerFunctionId, activation, captures, dueAtMs, count}`; a media record without blocks and a settled one
-hold neither. Where a creator has a kind of call, each of these holds it as `callKind` after its `captures`. While a
-block of it is queued or runs, a settled play's record holds `owningInstruction`, its play's
+hold neither. While a block of it is queued or runs, a settled play's record holds `owningInstruction`, its play's
 instruction, right after its `mediaId`; while a cue of it is queued, a play's record, active or settled, holds
 `cuesOwed` after those, per cue of its play the crossings it still owes, its queued cues' counts.
 

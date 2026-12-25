@@ -5,7 +5,7 @@ title: "Composer area"
 // kit's `keys` scenario answers and compares, in the answer's flight, with the area while nothing is asked ("Idle").
 // "Dated form" and "Lock" hold the focus rows: a date or time field's commit, and the lock's phases. "Lock dialog" is
 // the lock's own dialog, which the rows of a Start prepared over a question show besides the kinds above.
-let which = askChoice "Idle", "Text", "Number", "Date", "Time", "Date and time", "Choice", "Button", "Form", "Popup", "Export", "Image", "Link", "Password", "Dated form", "Lock", "Lock dialog"
+let which = askChoice "Idle", "Text", "Number", "Date", "Time", "Date and time", "Choice", "Button", "Form", "Popup", "Export", "Image", "Password", "Dated form", "Lock", "Lock dialog"
 if which == "Idle" {
     say "Nothing is asked.", instant
     wait 600 s
@@ -31,8 +31,6 @@ if which == "Idle" {
     exportText("Hello")
 } else if which == "Image" {
     let picture = askImage("A picture?", allowSkip: true) otherwise "none"
-} else if which == "Link" {
-    openUrl("https://example.com", alwaysButton: true)
 } else if which == "Password" {
     let secret = askPassword "Secret?"
 } else if which == "Dated form" {

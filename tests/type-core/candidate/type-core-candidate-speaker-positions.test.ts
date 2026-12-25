@@ -101,7 +101,6 @@ const FAMILY: Readonly<Record<string, readonly [source: string, answer: Answer]>
   "playMediaStatement › operands": [`${S}playAudio vera`, "no plan"],
   "showImageStatement › operands": [`${S}showImage vera`, "no plan"],
   "showPopupStatement › operands": [`${S}showPopup vera`, "no plan"],
-  "openUrlStatement › operands": [`${S}openUrl(vera)`, "no plan"],
   "exportTextStatement › operands": [`${S}exportText(vera)`, "no plan"],
   "saveStatement › operands": [`${S}save vera as "k"`, "no plan"],
   "deleteStatement › operands": [`${S}delete vera`, "no plan"],

@@ -1,11 +1,9 @@
 import {
-  type CallCheckPlan,
   instructionSourcePath,
   type InstructionPlan,
   type PartStep,
   type PlanSourceLocation,
   type PreparedFormShape,
-  type ReaderPlan,
   type StorageTypePlan,
   type TypePlan,
 } from "../../src/plan/model.js";
@@ -167,21 +165,16 @@ export function planCheckList(plan: InstructionPlan): PlanCheck[] {
       end: span?.eo ?? null,
     };
     for (const check of Array.isArray(value) ? value : [value]) {
-      // (a check field holds `true`, a type plan, a `TypeCheckPlan`, a choice by the call, or a list of them or of
-      // `PartCheckPlan`s)
+      // (a check field holds `true`, a type plan, a `TypeCheckPlan` or a list of them or of `PartCheckPlan`s)
       // EVIDENCE: invariant: each of those forms is read here only by the members it has.
       const described = check as Partial<{
         kind: string;
-        byCall: CallCheckPlan["byCall"];
         type: TypePlan;
         place: string;
         path: readonly PartStep[];
       }> | null;
-      // EVIDENCE: invariant: of those, only a type plan has a `kind`, and only a choice by the call `byCall`.
-      const plain =
-        typeof described?.kind === "string" || described?.byCall !== undefined
-          ? (check as ReaderPlan | CallCheckPlan)
-          : null;
+      // EVIDENCE: invariant: of those, only a type plan has a `kind`.
+      const plain = typeof described?.kind === "string" ? (check as TypePlan) : null;
       out.push({
         ...at,
         ...(plain !== null
@@ -205,16 +198,9 @@ export function planCheckList(plan: InstructionPlan): PlanCheck[] {
   );
 }
 
-/** A checked type in full, its unions' members sorted, or each kind of call's: the plan's side of `derivedText`. */
-export function planText(type: ReaderPlan | CallCheckPlan | null): string {
+/** A checked type in full, its unions' members sorted: the plan's side of `derivedText`. */
+export function planText(type: TypePlan | null): string {
   if (type === null) return "any";
-  if ("byCall" in type)
-    return type.byCall
-      .map((group) => {
-        const of = "type" in group ? group.type : (group.check?.type ?? null);
-        return `[${group.kinds.join(",")}] ${planText(of)}`;
-      })
-      .join("; ");
   if (type.kind === "union") return type.members.map(planText).sort().join("|");
   if (type.kind === "list" || type.kind === "set" || type.kind === "dict")
     return `${type.kind}<${planText(type.element)}>`;

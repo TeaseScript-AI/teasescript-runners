@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 
 const probe = fileURLToPath(new URL("../probe.mjs", import.meta.url));
 
-test("probe --syntax names each case with a syntax error, or a declared name that is protected or in use, by its file and place, and fails; a clean file passes", (t) => {
+test("probe --syntax names each case with a syntax error, a declared name that is protected or in use, or a way past its end, by its file and place, and fails; a clean file passes", (t) => {
   const folder = mkdtempSync(join(tmpdir(), "probe-syntax-"));
   t.after(() => rmSync(folder, { recursive: true, force: true }));
   const checked = (cases) => {
@@ -48,6 +48,14 @@ test("probe --syntax names each case with a syntax error, or a declared name tha
         { path: "main.tease", source: "exit\n" },
       ],
     },
+    { name: "past", globals: ["mood"], source: "if mood == 1 {\n  exit\n}\n" },
+    {
+      name: "each way",
+      globals: ["mood"],
+      source: "if mood == 1 {\n  exit\n} else {\n  exit\n}\n",
+    },
+    // (an error of its own, which leaves no plan to follow to the end)
+    { name: "unknown", source: "say other\n" },
   ]);
   assert.equal(ran.status, 1, ran.stderr);
   const parentheses = "error TSP026 Parentheses are omitted when a function has no parameters.";
@@ -63,10 +71,12 @@ test("probe --syntax names each case with a syntax error, or a declared name tha
     `"host": main.tease:1:8 error TSV001 'mood' is already a global that the host gives every script. Choose another name.`,
     `"order": main.tease:1:1 error TSV001 Configured name 'say' conflicts with a protected TeaseScript name.`,
     `"order": lib.tease:1:14 ${parentheses}`,
-    "6 of 7 cases with a syntax error or TSV001",
+    `"past": main.tease:1:1 error TSV052 The script can run past the end of this file. Add exit where the session should finish, or end to return to the file that called this one.`,
+    `"unknown": another compile error, which can hide TSV052 (TSV002)`,
+    "7 of 10 cases with a syntax error, TSV001 or TSV052; 1 with another compile error, which can hide TSV052",
     "",
   ]);
   const passed = checked([clean]);
   assert.equal(passed.status, 0, passed.stderr);
-  assert.equal(passed.stdout, "0 of 1 cases with a syntax error or TSV001\n");
+  assert.equal(passed.stdout, "0 of 1 cases with a syntax error, TSV001 or TSV052\n");
 });

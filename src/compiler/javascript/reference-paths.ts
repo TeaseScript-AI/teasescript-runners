@@ -1,23 +1,26 @@
 import { loweredOperand } from "../../operand-labels.js";
 import { mayChangeValue } from "../../plan/effect-facts.js";
-import type { ExpressionPlan, InstructionPlan } from "../../plan/model.js";
+import type { ExpressionPlan, InstructionPlan, PlanSourceLocation } from "../../plan/model.js";
 import type { NameTarget } from "../../plan/names.js";
 import { referenceRead, slotRootCode, tracedReference } from "./trace-hooks.js";
 import type { TraceSite } from "./trace-declarations.js";
-import { callKindSlot, type CheckContext, countCheck, entryCode } from "./entries.js";
+import { entryCode, type ConstantPool } from "./entries.js";
 import type { OperandLabels } from "./expressions.js";
 import type { PlaceId } from "./model.js";
 
 /** What a reference's path reads where it stands: the instruction's names, the region's slots, the pool and places. */
-export interface PathContext extends CheckContext {
+export interface PathContext {
   readonly plan: InstructionPlan;
   readonly reads: ReadonlyMap<string, NameTarget>;
+  readonly frameSlots: ReadonlyMap<string, string>;
   readonly variableSlots: ReadonlyMap<number, number>;
   readonly labels: OperandLabels;
+  readonly pool: ConstantPool;
   /** Whether the code is the debug form's, whose slot roots tell the value trace. */
   readonly traced?: boolean;
-  /** The slot of the handle in temporary `id` and the path it was prepared from, or `null` where no path extends one. */
-  earlier(id: number): { readonly slot: string; readonly path: ExpressionPlan } | null;
+  place(span: PlanSourceLocation): PlaceId;
+  /** The slot of the handle in temporary `id`, or `null` where no path extends one. */
+  earlier(id: number): { readonly slot: string } | null;
 }
 
 /**
@@ -41,13 +44,6 @@ interface PathRoot {
   statements(handle: string, value: string): readonly string[];
   /** The debug form's read of an earlier reference whose own statements wait for the first key. */
   readonly before?: () => readonly string[];
-}
-
-/** Whether `expression` is a step of a path, a property or an index, not a value of its own. */
-export function isStep(
-  expression: ExpressionPlan,
-): expression is ExpressionPlan & { readonly kind: "property" | "index" } {
-  return expression.kind === "property" || expression.kind === "index";
 }
 
 /**
@@ -85,8 +81,6 @@ export function settled(expression: ExpressionPlan): boolean {
 /**
  * The path of `expression`, or `refused`'s refusal: one from a reference `earlier` gives none for (`:extension`), a
  * variable without a slot here (`:<kind>`). An index step stands at its access, `K.index.place` at its key.
- * The check of what a step goes on from runs just before the step, on the value it is taken in, and again where the
- * path is walked again; `expression`'s own is its reader's, which reads the value the whole path leads to.
  */
 export function referencePath(
   context: PathContext,
@@ -119,100 +113,45 @@ export function referencePath(
     parts.push({ kind: "code", statements });
   };
   const start = pathRoot(context, root, earlier, prepare, place, deferred, refused, site);
-  // (a calculated root is an operand, whose check runs where it is evaluated)
-  const checked = (object: ExpressionPlan, handle: string, again: boolean) => [
-    ...(again ? passedChecks(context, object, handle) : []),
-    ...(object === start.value ? [] : reachedCheck(context, object, handle)),
-  ];
   if (!deferred) {
     if (start.value !== null) operand(start.value);
     code(start.statements);
   }
   for (const [at, node] of nodes.entries()) {
     const last = at === nodes.length - 1;
-    // A step on from the earlier handle names it as it stands, and goes on once its path was walked again.
-    const onward = node.object.kind === "preparedReference";
-    const object = onward ? ("reference" as const) : { label: context.labels.name(node.object) };
+    // A step on from the earlier handle names it as it stands.
+    const object =
+      node.object.kind === "preparedReference"
+        ? ("reference" as const)
+        : { label: context.labels.name(node.object) };
     if (node.kind === "property") {
       const constant = { name: node.name, object, last };
       const stepPlace = context.place(node.span);
-      code((handle) => [
-        ...checked(node.object, handle, onward),
-        `${entryCode(pool, "prepareProperty", constant, stepPlace, handle)};`,
-      ]);
+      code((handle) => [`${entryCode(pool, "prepareProperty", constant, stepPlace, handle)};`]);
       continue;
     }
     const constant = { object, index: indexFacts(context, node.index), last };
     const indexPlace = context.place(node.span);
-    const again = mayChangeValue(node.index);
-    const step = (handle: string, key: string): readonly string[] => [
-      ...checked(node.object, handle, again || onward),
-      `${entryCode(pool, "prepareIndex", constant, indexPlace, handle, key)};`,
-    ];
+    const step = (handle: string, key: string): string =>
+      `${entryCode(pool, "prepareIndex", constant, indexPlace, handle, key)};`;
     if (deferred && at === 0) {
       // (the trace reads the earlier reference where it stands, before the key)
       if (start.before !== undefined) code(start.before);
       operand(node.index);
-      code((handle, key) => [...start.statements(handle, ""), ...step(handle, key)]);
+      code((handle, key) => [...start.statements(handle, ""), step(handle, key)]);
       continue;
     }
     // The step's place is kept before its key and checks nothing. After a key that may change a value the steps before
     // it are walked again, so that the step goes on in the values as they are then (V30 §5).
     code((handle) => [`${entryCode(pool, "prepareReceiver", constant, indexPlace, handle)};`]);
     operand(node.index);
+    const again = mayChangeValue(node.index);
     code((handle, key) => [
       ...(again ? [`${entryCode(pool, "prepareAgain", {}, indexPlace, handle)};`] : []),
-      ...step(handle, key),
+      step(handle, key),
     ]);
   }
   return parts;
-}
-
-/** The check of `expression`, the value that the reference in `handle` leads to. */
-export function reachedCheck(
-  context: CheckContext,
-  expression: ExpressionPlan,
-  handle: string,
-): readonly string[] {
-  if (expression.cellCheck !== undefined) countCheck(context, expression);
-  return pathCheck(context, expression, handle, 0);
-}
-
-/**
- * The checks of the values that `expression`'s path passes before it ends, the first one first, for a use of the
- * reference in `handle` that walks the path again: what ran since its steps were taken may have replaced any of them.
- */
-export function passedChecks(
-  context: PathContext,
-  expression: ExpressionPlan,
-  handle: string,
-): readonly string[] {
-  const checks: (readonly string[])[] = [];
-  let back = 0;
-  let node: ExpressionPlan | null = expression;
-  while (node !== null)
-    if (isStep(node)) {
-      node = node.object;
-      back += 1;
-      checks.push(pathCheck(context, node, handle, back));
-    } else
-      node =
-        node.kind === "preparedReference"
-          ? (context.earlier(node.temporaryId)?.path ?? null)
-          : null;
-  return checks.reverse().flat();
-}
-
-/** The check of `expression`, the value `back` steps before the end of the path in `handle`. */
-function pathCheck(
-  { pool, frameSlots, place }: CheckContext,
-  { cellCheck: check, span }: ExpressionPlan,
-  handle: string,
-  back: number,
-): readonly string[] {
-  if (check === undefined) return [];
-  const kind = "byCall" in check ? [callKindSlot(frameSlots)] : [];
-  return [`${entryCode(pool, "checkPath", { back, check }, place(span), handle, ...kind)};`];
 }
 
 /** The root of `referencePath`'s path; `deferred` where the first step's key stands before the root's statements. */

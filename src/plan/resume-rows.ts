@@ -69,13 +69,9 @@ export function awaitResumePlace(place: ResumePlace): AwaitResumePlace {
   return place as AwaitResumePlace;
 }
 
-/**
- * An author call's row at its call place: the callee, the kind of call it is there (`CallFunctionInstruction.callKind`),
- * the parameters it supplies, and where its result goes.
- */
+/** An author call's row at its call place: the callee, the parameters it supplies, and where its result goes. */
 export interface CallRow {
   readonly functionId: number;
-  readonly callKind?: number | readonly number[];
   /** The indexes of the parameters the call supplies, ascending; the others are omitted. */
   readonly supplied: readonly number[];
   readonly destination: number;
@@ -446,7 +442,6 @@ function callRow(
   const names = new Set(instruction.arguments.map((argument) => argument.parameterName));
   return {
     functionId: instruction.functionId,
-    ...(instruction.callKind === undefined ? {} : { callKind: instruction.callKind }),
     supplied: (definition?.parameters ?? [])
       .filter((parameter) => names.has(parameter.name))
       .map((parameter) => parameter.index),

@@ -2,7 +2,7 @@ import type { DelayDisplay, DurationUnitPlan, PlanSourceLocation } from "../../p
 import type { Variable } from "../../plan/names.js";
 import { copySpan } from "../../plan/source-location.js";
 import { cloneTimerCore, timerProperty } from "../background/timers.js";
-import { creatorOf, type Creators, type SharedCapture } from "../chain/creators.js";
+import type { Creators, SharedCapture } from "../chain/creators.js";
 import type { ChainFrame, GeneratedState, RecordSlot, RegionSlotFacts } from "../chain/chain.js";
 import { scopeRecordBreak } from "../chain/records.js";
 import { type GeneratedBuild, regionFacts } from "../chain/build.js";
@@ -113,10 +113,10 @@ export function timerEntries(
             creator: () => ({}),
             copy: cloneTimerCore,
             created: ({ timer }) =>
-              creators.timers.set(
-                timer.timerId,
-                creatorOf(frame, regionFacts(build, frame), shared),
-              ),
+              creators.timers.set(timer.timerId, {
+                activation: frame.activation,
+                captures: shared,
+              }),
           },
           durationDraws(state, place),
           {

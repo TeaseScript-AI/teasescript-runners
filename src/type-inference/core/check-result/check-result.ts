@@ -15,7 +15,7 @@ import {
   stringLength,
 } from "../../../text-operations.js";
 import { literalRange } from "../../../switch-cases.js";
-import { type ReaderPlan, type TypePlan } from "../../../plan/model.js";
+import { type TypePlan } from "../../../plan/model.js";
 import { createSourceSpan, type SourcePosition, createSourcePosition } from "../../../source.js";
 import {
   type KnownValue,
@@ -79,6 +79,7 @@ import {
 } from "./slice-index.js";
 import type { RunChecked } from "../slice-syntax.js";
 import type { LiftedAdds } from "./insertions.js";
+import { answerComparisons } from "./answer-comparisons.js";
 import type { WrittenValue } from "./argument-values.js";
 import { knownArgumentErrors } from "./known-arguments.js";
 import { choiceButtonErrors } from "./choice-buttons.js";
@@ -619,7 +620,7 @@ const NO_KNOWN = (): undefined => undefined;
 function knownValues(
   answers: Answers,
   index: SliceIndex,
-  expected: (call: CallExpression) => ReaderPlan | undefined,
+  expected: (call: CallExpression) => TypePlan | undefined,
 ): (expression: Expression) => KnownValue | undefined {
   const values = knownValuesOf(answers, index, expected);
   const reads = readKindsOf(answers);
@@ -743,7 +744,7 @@ export function elementReadProofs(
 function knownValuesOf(
   answers: Answers,
   index: SliceIndex,
-  expected: (call: CallExpression) => ReaderPlan | undefined,
+  expected: (call: CallExpression) => TypePlan | undefined,
 ): KnownValues {
   const reads = readKindsOf(answers);
   return new KnownValues(
@@ -933,6 +934,7 @@ function checkedOf(
     ...emptyPicks(index, options),
     ...knownOverflowErrors(answers, index),
     ...choiceButtonErrors(answers, index),
+    ...answerComparisons(answers, index),
     ...nullOperands,
   ];
   // (each in the analysis's site order, before the first diagnostic of a later site: a record's lists are in source

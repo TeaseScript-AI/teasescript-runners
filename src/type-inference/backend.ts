@@ -5,7 +5,6 @@ import type {
   CallExpression,
   Expression,
   FileTarget,
-  FunctionDeclaration,
   FunctionParameter,
   GlobalStatement,
   Identifier,
@@ -17,13 +16,11 @@ import type {
 } from "../ast.js";
 import type { Diagnostic } from "../diagnostics.js";
 import type { ConstantWrite } from "../constant-rules.js";
+import type { CatalogImage } from "../image-catalog.js";
 import type { Sharing } from "../operation-checks.js";
 import type {
   AddCheckPlan,
-  CallCheckPlan,
-  ReaderPlan,
   PartCheckPlan,
-  PlanImage,
   PlanTag,
   PreparedFormShape,
   TypeCheckPlan,
@@ -100,7 +97,7 @@ export interface TypeCheckOptions {
    */
   readonly typeAnalysisWorkLimit?: number;
   /** The package images that tag queries search, when the compilation was given them. */
-  readonly imageCatalog?: readonly PlanImage[];
+  readonly imageCatalog?: readonly CatalogImage[];
   /** Whether some file of the project takes photos with tags, which join the catalog at runtime. */
   readonly capturesTaggedPhotos?: boolean;
   /**
@@ -178,8 +175,8 @@ export interface CoreRuntimeChecks {
   readonly indexChecks: ReadonlySet<CallExpression>;
   /** The check of the fallback of an `otherwise`, or of a call's `default:`, where it is selected (C10). */
   readonly fallbackChecks: ReadonlyMap<BinaryExpression | CallExpression, TypeCheckPlan>;
-  /** The type a `fromJson` call reads its JSON as (F18, ADR 0021 rule 2.6), which a call of its function may choose. */
-  readonly expected: ReadonlyMap<CallExpression, ReaderPlan>;
+  /** The type a `fromJson` call reads its JSON as (F18, ADR 0021 rule 2.6). */
+  readonly expected: ReadonlyMap<CallExpression, TypePlan>;
   /** The typed loads, each read by field by its type, a bad or missing part taken from its default (ADR 0021 rule 6.5). */
   readonly repairs: ReadonlySet<LoadExpression>;
   /** The checks of parts below a store's destination whose whole the core leaves unchecked (#1224). */
@@ -188,18 +185,6 @@ export interface CoreRuntimeChecks {
   readonly addChecks?: ReadonlyMap<CallExpression, AddCheckPlan>;
   /** The stores `old = fresh` into a parameter without a written type whose check `old`'s value chooses (#2768). */
   readonly chosenChecks?: ReadonlyMap<AssignmentStatement, ChosenCheck>;
-  /** The functions whose calls bring different kinds, with what the kind of a call chooses in them. */
-  readonly calls?: CallChecks;
-}
-
-/** The kinds of call of a program's functions, numbered from 0 within each function. */
-export interface CallChecks {
-  /** How many kinds a function has, for each whose calls bring different ones. */
-  readonly counts: ReadonlyMap<FunctionDeclaration, number>;
-  /** The kind of each call of such a function: one, or the one for each kind of the function the call is in. */
-  readonly kinds: ReadonlyMap<CallExpression, number | readonly number[]>;
-  /** The expressions a kind of call checks where they are read, none of them one of `cellChecks`. */
-  readonly checks: ReadonlyMap<Expression, CallCheckPlan>;
 }
 
 /**

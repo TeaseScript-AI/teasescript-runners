@@ -198,6 +198,23 @@ test("where both plans miss, a check, a warning or a run's stop the head's lacks
     lost: [{ errors: "any" }, guarded, bare],
     alike: [{ errors: "any" }, guarded, guarded],
     gained: [{ errors: "any" }, bare, guarded],
+    // (both runs say "2.5" where 3 is wanted: the check the head lost changed none of them)
+    "same runs": [
+      { plan: true, runs: { one: ["say: 3"] } },
+      { ...plan, checks: [check], runs: said("2.5") },
+      bare,
+    ],
+    "other runs": [
+      { plan: true, runs: { one: ["say: 3"] } },
+      { ...plan, checks: [check], runs: said("2") },
+      bare,
+    ],
+    // (the same words said, and another value stored, which the expected answer does not judge)
+    "other storage": [
+      { plan: true, runs: { one: ["say: 3"] } },
+      { ...plan, checks: [check], runs: said("2.5") },
+      { ...plan, runs: said("2.5").map((run) => ({ ...run, storage: [{ key: "k", value: 1 }] })) },
+    ],
     "ran wrong": [either({ runs: { one: ["say: 3"] } }), refusal, bare],
     "ran admitted": [either({ warnings: ["TSW019"], runs: { one: ["say: 2.5"] } }), refusal, bare],
   };
@@ -209,18 +226,28 @@ test("where both plans miss, a check, a warning or a run's stop the head's lacks
   const warned = `${planned} TSV041@main.tease:6:18`;
   const stop = "stop TSR058 at main.tease:6:18";
   const refused = "answer 1 of 2";
+  const lostCheck = "check main.tease:6 typeCheck integer 'k' (76-98)";
+  const wanted = (text) =>
+    `[one (release live)] wanted say: 3; got say: ${text}; [one (release fork)] wanted say: 3; got say: ${text}`;
   assert.deepEqual(joined.lines.slice(0, names.length), [
     `"lost check" [${ALL}]: plan->plan, newly wrong (both: ${planned}; lost: check main.tease:6 typeCheck integer 'k' (76-98))`,
     `"one path" [${ALL}]: plan->plan, newly wrong (both: ${planned}; lost: run one (release fork))`,
     `"lost" [${ALL}]: plan->plan, newly wrong (base: ${warned}; head: ${planned}; lost: check main.tease:6 typeCheck integer 'k' (76-98), warning TSV041 at main.tease:6:18, run one: ${stop})`,
     `"alike" [${ALL}]: plan->plan, missed at both (both: ${warned})`,
     `"gained" [${ALL}]: plan->plan, missed at both (base: ${planned}; head: ${warned})`,
+    `"same runs" [${ALL}]: plan->plan, missed at both (both: ${wanted("2.5")}; lost: ${lostCheck})`,
+    `"other runs" [${ALL}]: plan->plan, newly wrong (base: ${wanted("2")}; head: ${wanted("2.5")}; lost: ${lostCheck})`,
+    `"other storage" [${ALL}]: plan->plan, newly wrong (both: ${wanted("2.5")}; lost: ${lostCheck})`,
     `"ran wrong" [${ALL}]: refused->plan, newly wrong (base: ${refused}; head: wanted one of 2 answers: (1) wanted refused by any sentence, got plan; (2) [one (release live)] wanted say: 3; got say: 2.5; [one (release fork)] wanted say: 3; got say: 2.5)`,
     `"ran admitted" [${ALL}]: refused->plan, newly missed (base: ${refused}; head: wanted one of 2 answers: (1) wanted refused by any sentence, got plan; (2) wanted warnings TSW019, got none)`,
   ]);
   assert.equal(
     joined.lines.at(-1),
-    "28 case-modes: 0 right at both, 8 missed at both, 4 newly missed, 16 newly wrong, 0 newly right; 0 not judged at both; 0 expected cases without a record",
+    "40 case-modes: 0 right at both, 12 missed at both, 4 newly missed, 24 newly wrong, 0 newly right; 0 not judged at both; 0 expected cases without a record",
+  );
+  const byCase = judgeJoined(JSON.stringify(want), side(1), side(2), true).lines;
+  assert.ok(
+    byCase.includes(`"same runs": missed -> missed, missed at both 4; lost at head: ${lostCheck}`),
   );
 });
 

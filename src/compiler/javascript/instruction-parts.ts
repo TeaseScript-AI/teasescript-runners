@@ -148,7 +148,6 @@ export function expressionContext(
       return `B${generation.blockLabels}`;
     },
     constant: generation.pool,
-    checksWritten: generation.checksWritten,
     place: (span) => generation.table.place(index, span),
   };
 }

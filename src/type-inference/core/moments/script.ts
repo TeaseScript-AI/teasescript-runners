@@ -128,7 +128,7 @@ export class Script {
     this.#close();
   }
 
-  /** The values whose expressions stand at a node, an owner before its part. */
+  /** The values whose expressions stand at a node, in no order: one may ask for a later one. */
   public valuesAt(node: FlowNode): readonly PlaceId[] {
     return this.#valuesAt[node.id] ?? NONE;
   }

@@ -390,7 +390,7 @@ export function evidenceReport({
     );
     for (const gap of gaps) missing(name, `${name}: ${gap}`);
     parts[name] = partSummary(sources);
-    // (each shown id's input by its label, which no root's position among the run's folders changes, #5520)
+    // (each shown id's input by its label: a landing's read-out matches a package by it, #5520)
     if (inputs !== undefined && shown !== undefined)
       parts[name].labelInputs = Object.fromEntries(
         Object.entries(inputs).flatMap(([id, input]) =>
