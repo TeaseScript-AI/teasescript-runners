@@ -5,6 +5,7 @@ import {
   stageProjection,
 } from "../../../src/runtime/background/media-projection.js";
 import { projectPermanentButtons } from "../../../src/runtime/background/permanent-buttons.js";
+import { nextBlock } from "../../../src/runtime/chain/blocks.js";
 import type { GeneratedBuild } from "../../../src/runtime/chain/build.js";
 import type { GeneratedSessionView } from "../../../src/runtime/chain/host-operations.js";
 import {
@@ -180,11 +181,14 @@ function expectedReads({ observed: { state }, record, button }: Verified, plan: 
       currentSessionTimeMs: state.currentSessionTimeMs,
       observedSessionTimeMs: state.observedSessionTimeMs,
       nextEventSequence: state.nextEventSequence,
-      runnable: runnable(state, () => blockRunning),
+      runnable: runnable(state, {
+        nextBlock: () => (blockRunning ? null : nextBlock(state, [], { higherBlocks: new Set() })),
+      }),
       foregroundAction: fieldOf(record.state, "foregroundAction"),
       backgroundActions: fieldOf(record.state, "backgroundActions"),
-      suspendedAction: record.interrupt.action,
-      suspendedAtMs: record.interrupt.atMs,
+      interruptions: blockRunning
+        ? [{ suspendedAction: record.interrupt.action, startedAtMs: record.interrupt.atMs }]
+        : [],
       cameraView: state.cameraView,
       queuedBlocks: state.pendingTimerHandlers.length,
       debugMode: state.debugMode,
@@ -194,7 +198,7 @@ function expectedReads({ observed: { state }, record, button }: Verified, plan: 
     },
     stage: stageProjection(state),
     media: mediaPlaybackProjection(state),
-    buttons: projectPermanentButtons(state, button),
+    buttons: projectPermanentButtons(state, button === null ? [] : [button]),
     temporal: currentTemporalContext(state).presentation,
     answer: sessionAnswerPresentation(state, copySpan(mainSourceSpan(plan))),
   };
@@ -219,7 +223,10 @@ function publishedReads(
       ...view,
       foregroundAction: owned(view.foregroundAction),
       backgroundActions: view.backgroundActions.map(owned),
-      suspendedAction: owned(view.suspendedAction),
+      interruptions: view.interruptions.map(({ suspendedAction, startedAtMs }) => ({
+        suspendedAction: owned(suspendedAction),
+        startedAtMs,
+      })),
     },
     stage: session.stageProjection(),
     media: session.mediaPlaybackProjection(),
@@ -245,11 +252,14 @@ function readsAt(
 
 /**
  * Continue's capture of `capture` at `verified`: the outcome and state the shared rule (`recordContinueCaptureIn`)
- * gives on a copy of its state, with its suspended action, and no events.
+ * gives on a copy of its state, with its suspended actions, and no events.
  */
 function expectedCapture({ observed }: Verified, capture: unknown) {
   const state = structuredClone(observed.state);
-  const outcome = recordContinueCaptureIn(state, observed.view.suspendedAction, capture);
+  const suspended = observed.view.interruptions.flatMap(
+    ({ suspendedAction }) => suspendedAction ?? [],
+  );
+  const outcome = recordContinueCaptureIn(state, suspended, capture);
   return { outcome, events: [], state };
 }
 
@@ -415,7 +425,7 @@ test("where a block parks an ask, the reads at each stop and a capture there are
     const { session, last } = stops(name, played, build, FRESH, false, buttons);
     stops(`${name} restored`, played, build, FRESH, true, buttons);
     // At the last stop an ask shown under the initial capture is parked: a capture at 1 s keeps that capture.
-    assert.equal(last.observed.view.suspendedAction?.kind, "interaction", name);
+    assert.equal(last.observed.view.interruptions[0]?.suspendedAction?.kind, "interaction", name);
     const owners = new InstructionOwners(build.awaits, build.plan);
     captured(
       `${name}, parked`,

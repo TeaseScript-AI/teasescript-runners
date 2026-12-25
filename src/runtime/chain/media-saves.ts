@@ -1,5 +1,5 @@
 import type { InstructionPlan, PlayMediaInstruction } from "../../plan/model.js";
-import { type ChainFrame, type GeneratedState, runningBlock } from "./chain.js";
+import { type ChainFrame, type GeneratedState, runningBlocks } from "./chain.js";
 import { mediaPlays, owedCues } from "./creators.js";
 
 // What a play's record keeps in a save while a block of it is outstanding (`README.md`, "A save"): a settled play's
@@ -21,9 +21,8 @@ function outstanding(mediaId: number, queue: Queue, chain: readonly ChainFrame[]
         ]
       : [],
   );
-  const running = runningBlock(chain);
-  if (running !== undefined && "mediaId" in running.interruption)
-    if (running.interruption.mediaId === mediaId)
+  for (const running of runningBlocks(chain))
+    if ("mediaId" in running.interruption && running.interruption.mediaId === mediaId)
       blocks.push({
         functionId: running.functionId,
         path: `$.state.chain[${chain.indexOf(running)}].functionId`,

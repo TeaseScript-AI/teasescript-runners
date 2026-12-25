@@ -6,11 +6,11 @@ import type {
   PlayerStatementSteps,
 } from "../runtime/runtime-adapter.js";
 
-/** A live action of a session's view: the foreground, a background or the suspended one. */
+/** A live action of a session's view: the foreground, a background or a suspended one. */
 type LiveAction =
   | NonNullable<PlayerRuntimeState["foregroundAction"]>
   | PlayerRuntimeState["backgroundActions"][number]
-  | NonNullable<PlayerRuntimeState["suspendedAction"]>;
+  | NonNullable<PlayerRuntimeState["interruptions"][number]["suspendedAction"]>;
 
 /** Where an instruction is in the script, and what it is, as the Playroom's readers name it. */
 export interface InstructionFact {
@@ -29,7 +29,7 @@ export interface InstructionFact {
 export interface PublicationFacts {
   /**
    * The owner of each live action the view names, by action ID: every medium's, the foreground and the suspended
-   * action's, and with the call view every background timer's.
+   * actions', and with the call view every background timer's.
    */
   readonly owners: Readonly<Record<number, InstructionFact>>;
   /** With the call view, where execution continues; else, and once the session halted, `null`. */
@@ -92,7 +92,7 @@ function factOf(plan: InstructionPlan, index: number): InstructionFact {
 
 /**
  * The facts of `session`'s view. Every view names the owner of each of its media, of its foreground action and of its
- * suspended one: where a medium the Playroom cannot use comes from, and what Debug's countdown waits for. With the call
+ * suspended ones: where a medium the Playroom cannot use comes from, and what Debug's countdown waits for. With the call
  * view (`calls`), it also names the next instruction, each background timer's owner and each call's return instruction,
  * which Debug's Now view and the error dialog's call chain show.
  */
@@ -106,7 +106,8 @@ export function publicationFacts(session: PlayerRuntimeSession, calls: boolean):
   for (const action of state.backgroundActions)
     if (action.kind === "media" || (calls && action.kind === "timer")) own(action);
   if (state.foregroundAction !== null) own(state.foregroundAction);
-  if (state.suspendedAction !== null) own(state.suspendedAction);
+  for (const { suspendedAction } of state.interruptions)
+    if (suspendedAction !== null) own(suspendedAction);
   return Object.freeze({
     owners: Object.freeze(owners),
     next: calls && state.status !== "halted" ? nextFact(plan, state, steps) : null,

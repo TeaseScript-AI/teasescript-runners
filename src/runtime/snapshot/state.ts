@@ -102,11 +102,14 @@ export type TimerInterruptionOf<Action> =
       readonly dueAtMs: number;
       readonly startedAtMs: number;
       readonly suspendedAction: Action | null;
-      /** Whether its timer's current round began when the block started or later, for `TSW018`. */
+      /**
+       * Whether its timer's current round began when the block started or later, no time of it passed under a block
+       * that ran over this one, for `TSW018`.
+       */
       currentRoundInBlock: boolean;
       /**
-       * The length of the last round of its timer that began when the block started or later and ran out at its
-       * deadline during the block, for `TSW018`; otherwise `null`.
+       * The length of the last such round that ran out at its deadline while the block itself ran, for `TSW018`;
+       * otherwise `null`.
        */
       endedRoundMs: number | null;
     }

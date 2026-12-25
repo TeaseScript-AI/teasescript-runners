@@ -270,7 +270,11 @@ export function playerRuntimeTimers(
   const timers: Array<PlayerTimerPresentation & { readonly actionId: number }> = [];
   const delays = [
     { action: state.foregroundAction, at: now, runs: true },
-    { action: state.suspendedAction, at: state.suspendedAtMs ?? now, runs: false },
+    ...state.interruptions.map(({ suspendedAction, startedAtMs }) => ({
+      action: suspendedAction,
+      at: startedAtMs,
+      runs: false,
+    })),
   ];
   for (const { action, at, runs } of delays) {
     if (action?.kind !== "delay" || action.display === "hidden") continue;
@@ -407,7 +411,8 @@ type PlayerQuestionAction = PlayerInteraction | LockActionOf<object>;
 /**
  * Which question the player has. `asked`: only `now` can be answered, and `behind` stands still behind its block.
  * `standing`: the block asks nothing itself, and `behind` takes no answer (V30 §27, "The interrupted action is inert
- * while the block runs"); it stays `inView` while the block only waits unseen. `none`: no question, or the session is over.
+ * while the block runs"); it stays `inView` while each block before it only waits unseen. `none`: no question, or the
+ * session is over. Of two questions that stand still, `behind` is the inner one.
  */
 type PlayerQuestion =
   | {
@@ -418,9 +423,7 @@ type PlayerQuestion =
   | { readonly kind: "standing"; readonly behind: PlayerQuestionAction; readonly inView: boolean }
   | { readonly kind: "none" };
 
-function questionAction(
-  action: PlayerCriticalState["foregroundAction"] | PlayerCriticalState["suspendedAction"],
-): PlayerQuestionAction | null {
+function questionAction(action: ForegroundActionOf<object> | null): PlayerQuestionAction | null {
   if (action?.kind === "interaction") return action;
   return action?.kind === "lock" && action.phase === "ask" ? action : null;
 }
@@ -436,12 +439,14 @@ export function unseenWait(action: ForegroundActionOf<object>): boolean {
 
 /** Derived from the published state alone; what can be answered reads the active interaction, not this. */
 export function playerRuntimeQuestion(
-  state: Pick<PlayerCriticalState, "status" | "foregroundAction" | "suspendedAction">,
+  state: Pick<PlayerCriticalState, "status" | "foregroundAction" | "interruptions">,
 ): PlayerQuestion {
   // A session that failed or was halted still publishes the question it parked.
   if (state.status === "failed" || state.status === "halted") return { kind: "none" };
   const now = questionAction(state.foregroundAction);
-  const behind = questionAction(state.suspendedAction);
+  const parked = state.interruptions.map(({ suspendedAction }) => suspendedAction).reverse();
+  const at = parked.findIndex((action) => questionAction(action) !== null);
+  const behind = questionAction(parked[at] ?? null);
   if (now !== null) return { kind: "asked", now, behind };
   if (behind === null) return { kind: "none" };
   // A password and a lock ask again empty after every block (V30 §20, §13), so they leave the view at each (#8541).
@@ -449,7 +454,9 @@ export function playerRuntimeQuestion(
     behind.kind === "interaction" &&
     behind.interactionKind !== "password" &&
     state.foregroundAction !== null &&
-    unseenWait(state.foregroundAction);
+    unseenWait(state.foregroundAction) &&
+    // A block whose own wait ended under the higher one shows nothing until that returns.
+    parked.slice(0, at).every((action) => action === null || unseenWait(action));
   return { kind: "standing", behind, inView };
 }
 
@@ -458,7 +465,7 @@ export function playerRuntimeQuestion(
  * unseen (#8513). An answer to the latter waits for its return (`useQuestionTurn`).
  */
 export function playerShownInteraction(
-  state: Pick<PlayerCriticalState, "status" | "foregroundAction" | "suspendedAction">,
+  state: Pick<PlayerCriticalState, "status" | "foregroundAction" | "interruptions">,
 ): PlayerInteraction | null {
   const active = activePlayerRuntimeInteraction(state);
   if (active !== null) return active;
@@ -468,11 +475,20 @@ export function playerShownInteraction(
     : null;
 }
 
-/** The questions that can still be answered: the presented one and one that a running block suspended. */
+/** The questions that can still be answered: the presented one and those that running blocks suspended. */
 export function playerRuntimeInteractionActionIds(state: PlayerCriticalState): readonly number[] {
-  return [state.foregroundAction, state.suspendedAction].flatMap((action) =>
-    action?.kind === "interaction" ? [action.actionId] : [],
-  );
+  return [
+    state.foregroundAction,
+    ...state.interruptions.map(({ suspendedAction }) => suspendedAction),
+  ].flatMap((action) => (action?.kind === "interaction" ? [action.actionId] : []));
+}
+
+/** Whether the script waits for the medium `mediaId`, for its load or its end, also on a path that a block interrupted. */
+export function playerRuntimeAwaitsMedia(state: PlayerCriticalState, mediaId: number): boolean {
+  return [
+    state.foregroundAction,
+    ...state.interruptions.map(({ suspendedAction }) => suspendedAction),
+  ].some((action) => action?.kind === "mediaPlayback" && action.mediaId === mediaId);
 }
 
 /**
@@ -1311,13 +1327,15 @@ export function playerRuntimeDebugNow(
 
   const timers: PlayerDebugTimer[] = [];
   const delays = [
-    ...(foreground === null ? [] : [{ action: foreground, suspended: false }]),
-    ...(snapshot.suspendedAction === null
-      ? []
-      : [{ action: snapshot.suspendedAction, suspended: true }]),
+    { action: foreground, suspended: false, at: now },
+    ...snapshot.interruptions.map(({ suspendedAction, startedAtMs }) => ({
+      action: suspendedAction,
+      suspended: true,
+      at: startedAtMs,
+    })),
   ];
-  for (const { action, suspended } of delays) {
-    if (action.kind !== "delay" || debugWaitKind(facts, action) !== "timer") continue;
+  for (const { action, suspended, at } of delays) {
+    if (action?.kind !== "delay" || debugWaitKind(facts, action) !== "timer") continue;
     timers.push({
       actionId: action.actionId,
       blocking: true,
@@ -1325,10 +1343,7 @@ export function playerRuntimeDebugNow(
       label: action.label,
       repeat: false,
       state: suspended ? "suspended" : "running",
-      remainingMs: Math.max(
-        0,
-        action.deadlineMs - (suspended ? (snapshot.suspendedAtMs ?? now) : now),
-      ),
+      remainingMs: Math.max(0, action.deadlineMs - at),
       startedAt: debugLocation(ownerOf(facts, action.actionId)),
     });
   }

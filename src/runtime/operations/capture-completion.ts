@@ -14,7 +14,7 @@ import type { CaptureActionCore } from "../statement-rules/camera.js";
 import type { RuntimeSnapshot } from "../snapshot/state.js";
 import type { CatchUpState, HandoffOf } from "./catch-up-state.js";
 import type { Completed } from "./model.js";
-import { type ActionKind, assertEventSequenceCapacity, settlementSequence } from "./support.js";
+import { type ParkedActions, assertEventSequenceCapacity, settlementSequence } from "./support.js";
 
 /** The fields a capture's completion reads and writes of a session's state. */
 export type CaptureCompletionState<Owner extends object> = CatchUpState<Owner> &
@@ -29,8 +29,8 @@ export interface CaptureOwnership<Owner extends object> {
   readonly owner: Owner;
   /** The span of the capture's instruction, which its events name. */
   readonly span: SourceSpan | PlanSourceLocation;
-  /** The action a running block parked, whose completion events stay reserved; `null` when none. */
-  readonly parked: ActionKind;
+  /** The actions the running blocks parked, whose completion events stay reserved. */
+  readonly parked: ParkedActions;
   /** What the session does with the result before anything else changes: a photo's reference, or `null`. */
   deliver(result: string | null): void;
   /** What the session records once the tagged photo `reference` joined the image catalog. */
