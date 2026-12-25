@@ -8,12 +8,14 @@
 // its processes (`recorderEnv`, `loadsManifest`), but the base tree's (its commit is in the key) and Node's own
 // modules, each with its SHA-256. `report` keeps the base's rows of a run in `~/work/count-run-kept/<tool>/<key>/
 // <entry>/`, written whole or not at all, only where every shard's results are there and each counted the base, of the
-// packages the key names, with the same inputs (`keptReport`). `run` offers the newest entry of its key; a shard reuses
+// packages the key names, with the same inputs, and every row came out whole (`keptReport`): a row that a crash or a
+// deadline cut short (the tool's `cutShort`) is no answer, and the next run counts the base again (Q-791). `run` offers
+// the newest entry of its key with whole rows alone, as one kept before that can hold a cut one; a shard reuses
 // it, counting the head alone, only where all of its own inputs are the manifest's (`manifestDiffers`), else counts the
 // base itself; the merge takes a reusing shard's base rows from the entry, by the names of the head's rows. `run`
 // removes entries unused for `KEPT_DAYS` days (`keptEntry`). The count reads nothing of its own tree but the modules it
 // loads, and no variable of the environment. Not seen: an install changed without its install files or the lock file
-// pnpm records (a link edited by hand). Rows a deadline cut (`--deadline` is CPU time) may differ between two counts.
+// pnpm records (a link edited by hand).
 import { createHash } from "node:crypto";
 import {
   closeSync,
@@ -150,11 +152,24 @@ export function keptKey(tool, { base, packages, counted }) {
 }
 
 /**
- * The newest entry of `key` in `store` (`{ name, folder, kept }`, `kept` its last use's time), or `null`; entries of
- * any key unused for `KEPT_DAYS` days, and partial ones a day old, are removed first.
+ * What `cutShort` (a tool's: a row's parts without an answer, each with how its count ended) gives for the rows of the
+ * text `rows`: a list for each row that did not come out whole.
  */
-export function keptEntry(store, key, now = Date.now()) {
+const cutRows = (rows, cutShort) =>
+  rows
+    .split("\n")
+    .slice(0, -1)
+    .map((line) => cutShort(JSON.parse(line)))
+    .filter((parts) => parts.length > 0);
+
+/**
+ * The newest entry of `key` in `store` whose rows are all whole by `cutShort` (`{ name, folder, kept }`, `kept` its last
+ * use's time), or `null`; entries of any key unused for `KEPT_DAYS` days, and partial ones a day old, are removed first.
+ */
+export function keptEntry(store, key, cutShort, now = Date.now()) {
   let newest = null;
+  const whole = (folder) =>
+    cutRows(readFileSync(path.join(folder, "rows.jsonl"), "utf8"), cutShort).length === 0;
   for (const keyName of existsSync(store) ? readdirSync(store) : []) {
     const keyFolder = path.join(store, keyName);
     for (const name of readdirSync(keyFolder)) {
@@ -162,7 +177,12 @@ export function keptEntry(store, key, now = Date.now()) {
       const kept = statSync(folder).mtimeMs;
       if (now - kept > (name.startsWith(".") ? 1 : KEPT_DAYS) * DAY_MS)
         rmSync(folder, { recursive: true, force: true });
-      else if (keyName === key && !name.startsWith(".") && (newest === null || kept > newest.kept))
+      else if (
+        keyName === key &&
+        !name.startsWith(".") &&
+        (newest === null || kept > newest.kept) &&
+        whole(folder)
+      )
         newest = { name, folder, kept };
     }
     if (readdirSync(keyFolder).length === 0) rmSync(keyFolder, { recursive: true, force: true });
@@ -260,9 +280,9 @@ export function manifestDiffers(manifest, headRoot, now) {
  * The base's rows of a compared run, from its merge's `merged` (its `key`, `packages` and the `entry` offered), its
  * `shards` (each `{ folder, record }`, its results' folder and `shard.json`, by shard) and how many it `expected`, in
  * the store `store`: an entry a shard reused marked used, or the rows every shard counted kept, where each counted the
- * packages the key names with the same inputs. What it did, as a line for stderr.
+ * packages the key names with the same inputs and every row is whole by `cutShort`. What it did, as a line for stderr.
  */
-export function keptReport(store, { merged, shards, expected }) {
+export function keptReport(store, { merged, shards, expected }, cutShort) {
   if (shards.length !== expected || shards.some((shard) => shard.record === null))
     return "count-run: the base: not kept: a shard's results are gone or lack its record\n";
   const by = (base) => shards.filter((shard) => shard.record.base === base);
@@ -306,6 +326,9 @@ export function keptReport(store, { merged, shards, expected }) {
   const rows = counted
     .map((shard) => readFileSync(path.join(shard.folder, "out", "base.jsonl"), "utf8"))
     .join("");
+  const cut = cutRows(rows, cutShort);
+  if (cut.length > 0)
+    return `${prefix}; not kept: a crash or a deadline cut ${cut.length} of its rows short (${[...new Set(cut.flat())].join(", ")}); the next run counts the base again\n`;
   const name = keep(store, merged.key, { ...inputs, files: sortedFiles(files.values()) }, rows);
   return `${prefix}; kept as entry ${name}\n`;
 }

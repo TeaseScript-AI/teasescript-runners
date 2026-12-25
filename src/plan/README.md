@@ -64,8 +64,7 @@ state.
     compiler's flow checks (`src/compiler/project-flow.ts`, `src/speaker-flow.ts`) and the runtime. Plan validation,
     `effect-facts.ts` here and the compiler's lowering read the first; the runtime's random control
     (`src/runtime/random/random-control.ts`) reads the second. The AST's counterpart is
-    `src/expression-children.ts`. The first also says what a path's step and root are (`pathStep`, `heldRoot`), for
-    `held-roots.ts` and the generator.
+    `src/expression-children.ts`.
   - `speaker-temporaries.ts`: the generator (`src/compiler/javascript/generate.ts`).
   - `instruction-draws.ts` (`instructionDraws`, `drawsByEffect`, `drawsTimerDuration`): which draws an instruction can
     take, at its own sites, and whether its work's effects can draw: the sites the runtime's random control lists

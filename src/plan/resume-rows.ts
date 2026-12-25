@@ -316,45 +316,12 @@ export function startOfStoredHandle(
 ): number | null {
   const store = instructions[index];
   if (store?.kind !== "declareBinding" && store?.kind !== "assign") return null;
-  const { value } = store;
-  switch (value.kind) {
-    case "temporary":
-      break;
-    case "literal":
-    case "regex":
-    case "duration":
-    case "calendarDuration":
-    case "identifier":
-    case "debugMode":
-    case "playerProfileField":
-    case "preparedReference":
-    case "list":
-    case "set":
-    case "object":
-    case "dict":
-    case "group":
-    case "template":
-    case "property":
-    case "index":
-    case "call":
-    case "unary":
-    case "unit":
-    case "angleUnit":
-    case "typeTest":
-    case "binary":
-    case "range":
-    case "storageLoad":
-    case "tagQuery":
-      return null;
-    default:
-      value satisfies never;
-      return null;
-  }
+  if (store.value.kind !== "temporary") return null;
   let at = index - 1;
   while (instructions[at]?.kind === "clearTemporary") at -= 1;
   const start = instructions[at];
   return (start?.kind === "startTimer" || start?.kind === "playMedia") &&
-    start.destinationTemporary === value.temporaryId
+    start.destinationTemporary === store.value.temporaryId
     ? at
     : null;
 }

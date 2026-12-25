@@ -1,6 +1,6 @@
 import { givesNewDictList } from "../dict-operations.js";
-import { expressionPlanChildren, heldRoot } from "./expression-children.js";
-import type { ExpressionPlan, InstructionPlan, PreparedReferenceExpressionPlan } from "./model.js";
+import { expressionPlanChildren } from "./expression-children.js";
+import type { ExpressionPlan, InstructionPlan } from "./model.js";
 import { isValidatedImmutableInstructionPlan } from "./validated-immutable.js";
 import { recordValidationTestWork } from "../validation-testing.js";
 
@@ -93,44 +93,12 @@ function collectPreparedReferenceTemporaries(plan: InstructionPlan): ReadonlyMap
 function collectCurrentValueTemporaries(plan: InstructionPlan): ReadonlySet<number> {
   const temporaries = new Set<number>();
   for (const instruction of plan.instructions) {
-    if (instruction?.kind !== "assign") continue;
-    const { value } = instruction;
-    switch (value.kind) {
-      case "binary": {
-        const left = heldRoot(value.left);
-        if (left !== null && left.kind !== "identifier")
-          temporaries.add((left satisfies PreparedReferenceExpressionPlan).temporaryId);
-        break;
-      }
-      case "literal":
-      case "regex":
-      case "duration":
-      case "calendarDuration":
-      case "identifier":
-      case "debugMode":
-      case "playerProfileField":
-      case "temporary":
-      case "preparedReference":
-      case "list":
-      case "set":
-      case "object":
-      case "dict":
-      case "group":
-      case "template":
-      case "property":
-      case "index":
-      case "call":
-      case "unary":
-      case "unit":
-      case "angleUnit":
-      case "typeTest":
-      case "range":
-      case "storageLoad":
-      case "tagQuery":
-        break;
-      default:
-        value satisfies never;
-    }
+    if (
+      instruction?.kind === "assign" &&
+      instruction.value.kind === "binary" &&
+      instruction.value.left.kind === "preparedReference"
+    )
+      temporaries.add(instruction.value.left.temporaryId);
   }
   return temporaries;
 }
@@ -149,43 +117,9 @@ function scanPreparation(root: ExpressionPlan): PreparationScan {
   const pending = [root];
   while (pending.length > 0) {
     const expression = pending.pop()!;
-    switch (expression.kind) {
-      case "call":
-        calls = true;
-        break;
-      case "preparedReference":
-        leaves.push(expression.temporaryId);
-        break;
-      case "property":
-        if (givesNewDictList(expression.name)) derived = true;
-        break;
-      case "literal":
-      case "regex":
-      case "duration":
-      case "calendarDuration":
-      case "identifier":
-      case "debugMode":
-      case "playerProfileField":
-      case "temporary":
-      case "list":
-      case "set":
-      case "object":
-      case "dict":
-      case "group":
-      case "template":
-      case "index":
-      case "unary":
-      case "unit":
-      case "angleUnit":
-      case "typeTest":
-      case "binary":
-      case "range":
-      case "storageLoad":
-      case "tagQuery":
-        break;
-      default:
-        expression satisfies never;
-    }
+    if (expression.kind === "call") calls = true;
+    else if (expression.kind === "preparedReference") leaves.push(expression.temporaryId);
+    else if (expression.kind === "property" && givesNewDictList(expression.name)) derived = true;
     // One by one: a wide list must not depend on the host's argument-spread limit.
     for (const child of expressionPlanChildren(expression)) pending.push(child);
   }
