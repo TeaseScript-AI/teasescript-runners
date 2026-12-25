@@ -135,7 +135,7 @@ test("a value check sees each known form and fails where the run would, with the
       'toNumber(...) cannot convert text (string) "ab" to a number. The text must be a number such as 2.5 or -3.',
       'say toNumber(dynamic("a") + "b")',
       "TSR058",
-      ["TSV043", "TSV078"],
+      ["TSV043"],
     ],
     [
       'say ("a" + "bc").substring(5)',
@@ -168,7 +168,7 @@ test("a value check sees each known form and fails where the run would, with the
       'toNumber(...) cannot convert text (string) "2026-10-04" to a number. The text must be a number such as 2.5 or -3.',
       'say toNumber(toDate(dynamic("2026-10-04")).toISO())',
       "TSR058",
-      ["TSV078", "TSV078"],
+      ["TSV078"],
     ],
     [
       "say [].first",
@@ -324,21 +324,16 @@ test("a variable counts as its first value only where no code changes it and its
 });
 
 test("a call is known only when it reads nothing but its known arguments", () => {
-  // A draw, a clock read, and a format or zone conversion of the session are known only when the script runs, so that a
-  // conversion of its text warns (V30 §13).
-  for (const [source, warnings] of [
-    ["say chance(randomInteger(101..=101))", []],
-    ["say toNumber(getDate().toISO())", ["TSV078"]],
-    ['say toNumber(toDate("2026-10-04").formatDate())', ["TSV078"]],
-    ['say toNumber(toDateTime("2026-10-04T10:00").toAbsoluteDateTime().toISO())', ["TSV078"]],
+  // A draw, a clock read, and a format or zone conversion of the session are known only when the script runs.
+  for (const source of [
+    "say chance(randomInteger(101..=101))",
+    "say toNumber(getDate().toISO())",
+    'say toNumber(toDate("2026-10-04").formatDate())',
+    'say toNumber(toDateTime("2026-10-04T10:00").toAbsoluteDateTime().toISO())',
     // A conversion with a default gives it, so only text written as a constant is checked (V30 §13).
-    ['let t = "x" + "y"\nsay toNumber(t, default: 0)', []],
-  ] as const)
-    assert.deepEqual(
-      diagnostics(source).map((diagnostic) => diagnostic.split(" ")[0]),
-      warnings,
-      source,
-    );
+    'let t = "x" + "y"\nsay toNumber(t, default: 0)',
+  ])
+    assert.deepEqual(diagnostics(source), [], source);
 });
 
 test("a value that needs more work than the compiler gives is not known, which is no error", () => {
@@ -346,8 +341,8 @@ test("a value that needs more work than the compiler gives is not known, which i
   const search = 'say toNumber("aaaa".replace(/a/, "b"))';
   assert.deepEqual(diagnostics(search).length, 1);
   assert.deepEqual(
-    withRegexWorkLimit(4, () => diagnostics(search)).map((diagnostic) => diagnostic.split(" ")[0]),
-    ["TSV078"],
+    withRegexWorkLimit(4, () => diagnostics(search)),
+    [],
   );
   // The texts that known values build share one bound: a text within the work left is known, and one past it is not,
   // although alone it would be.
@@ -358,7 +353,7 @@ test("a value that needs more work than the compiler gives is not known, which i
     diagnostics(`${text}\nsay toNumber(t + t)\nsay toNumber(t + "x")`).map((diagnostic) =>
       diagnostic.split(" ").slice(0, 2).join(" "),
     ),
-    ["TSV043 2:14", "TSV078 3:14"],
+    ["TSV043 2:14"],
   );
   // So do the checks and the calls that read a long known value: at many places, only the first see it.
   const reads = diagnostics(

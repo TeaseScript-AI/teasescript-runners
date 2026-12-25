@@ -385,4 +385,3 @@ reviewer ("Codex r2's B1", "#1422 B1", "the owner's reviewer's F1") is a review 
 | [r4-575](contract.md#r4-575) | contract | A start the analysis knows is `null` is an error where the input opens empty; one that may be `null` has no message. |
 | [r4-576](contract.md#r4-576) | contract | Loads of a key without a declared type agree where one is proved to accept every value of the other; any other pair is an error, and a declared key's loads are not compared. |
 | [r4-578](admission.md#r4-578) | admission | The start value of a speaker's custom property owes no check for outside data that a written type has checked. |
-| [r4-579](admission.md#r4-579) | admission | A conversion of a value that may not convert plans with V30 §13's warning, which suggests a `default:`; beside a `default:` a value that may be `null` plans too. |
