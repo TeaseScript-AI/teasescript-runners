@@ -569,6 +569,7 @@ test("collect counts each differing source the base's route refuses and the head
     ["plans", declined, plan, "newly"],
     ["errs", declined, error, "newly"],
     ["base failed", { failed: "time limit of 1 s" }, plan, "unclassed"],
+    ["base not made", { failed: "sx-tree c: exit 1: no room: x" }, plan, "unclassed"],
     ["head threw", declined, { threw: "TypeError: boom" }, "unclassed"],
     ["skipped", "skipped", plan, "unclassed"],
     ["no fact", "none", plan, "unclassed"],
@@ -612,7 +613,10 @@ test("collect counts each differing source the base's route refuses and the head
                   records: 1,
                   head: { from: "head run", route: head, ...(source === "plans" ? before : {}) },
                   base: { from: "base recompile", route: base },
-                  store: null,
+                  store:
+                    source === "base not made"
+                      ? { run: null, stored: "", result: "failed", error: base.failed }
+                      : null,
                 },
           ),
         )
@@ -631,16 +635,19 @@ test("collect counts each differing source the base's route refuses and the head
       rings: {
         sources: 2,
         places: rows.filter(([, , , of]) => of === "newly").map(([source]) => placeOf(source)),
-        unclassed: 4,
+        unclassed: 5,
       },
     });
     assert.deepEqual(r.facts.rings.classes["base declined: this dict literal | head plan"], 1);
+    assert.deepEqual(r.facts.rings.store, { "not made": 1 });
+    assert.equal(r.facts.rings.classes["base failed (time limit of 1 s) | head plan"], 1);
+    assert.equal(r.facts.rings.classes["base tree not made (exit 1: no room: x) | head plan"], 1);
     assert.deepEqual(
       printed.stdout
         .split("\n")
         .filter((line) => line.startsWith("newly ") && !line.startsWith("newly at a limit:")),
       [
-        "newly rings: 2 sources the base's route refuses and the head's answers; 4 differing sources unclassed (no fact, skipped, or a route failed)",
+        "newly rings: 2 sources the base's route refuses and the head's answers; 5 differing sources unclassed (no fact, skipped, a tree not made, or a route failed)",
       ],
     );
   } finally {

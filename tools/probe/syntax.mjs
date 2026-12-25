@@ -1,10 +1,13 @@
 // `probe.mjs --syntax --cases <file.json>`: each case of a `--route` case file (`probe-route.mjs`' header gives its form,
 // read and refused as `--route` reads it) through the parser, then the compiler's name pass for the names a case may
-// not declare (`TSV001`: a protected name, or one already in use, as a parameter named like a global), both loaded
-// from the source with no build, so that these errors show on the agents' machine before a queue job builds its tree.
+// not declare (`TSV001`: a protected name, or one already in use, as a parameter named like a global), and, for a case
+// with neither error, whether it can run past its end (`TSV052`), which a whole compile says and a run plays nothing
+// of; all loaded from the source with no build, so that these errors show on the agents' machine before a queue job
+// builds its tree. Only a case with a file whose last statement can go on to the end is compiled.
 // It prints each diagnostic as `"<case>": <path>:<line>:<column> <severity> <code> <message>`, the case's name as a
-// JSON string, then one line counting the cases with an error. It leaves out unknown names, since `--route --globals`
-// may give them, and checks no types.
+// JSON string, `"<case>": another compile error, which can hide TSV052 (<codes>)` for a compiled case with only such
+// errors, and one line counting both. It fails on none of the latter: `--route --globals` may give an unknown name,
+// and a case may be about a type error.
 import { readFileSync } from "node:fs";
 import { createRequire, registerHooks } from "node:module";
 import { fileURLToPath } from "node:url";
@@ -20,19 +23,44 @@ export async function syntaxOf(text, fail) {
   const compiler = await sourceCompiler();
   const lines = [];
   let failing = 0;
+  let others = 0;
   for (const each of cases) {
-    let errors = 0;
-    for (const { path, diagnostics } of checkedFiles(each, compiler))
-      for (const d of diagnostics) {
-        if (d.severity === "error") errors += 1;
-        const at = `${path}:${d.span.start.line + 1}:${d.span.start.column + 1}`;
-        lines.push(`${JSON.stringify(each.name)}: ${at} ${d.severity} ${d.code} ${d.message}`);
+    const files = checkedFiles(each, compiler);
+    const found = files.flatMap(({ path, diagnostics }) =>
+      diagnostics.map((diagnostic) => ({ ...diagnostic, path })),
+    );
+    if (!found.some(isError) && files.some(compiler.mayGoOn)) {
+      const errors = (await compiler.compiled(each)).diagnostics.filter(isError);
+      const past = errors.filter(({ code }) => code === PAST_END);
+      found.push(...past);
+      if (past.length === 0 && errors.length > 0) {
+        others += 1;
+        const codes = [...new Set(errors.map(({ code }) => code))].join(", ");
+        lines.push(
+          `${JSON.stringify(each.name)}: another compile error, which can hide ${PAST_END} (${codes})`,
+        );
       }
-    if (errors > 0) failing += 1;
+    }
+    for (const { path, severity, code, message, span } of found) {
+      const at = `${path}:${span.start.line + 1}:${span.start.column + 1}`;
+      lines.push(`${JSON.stringify(each.name)}: ${at} ${severity} ${code} ${message}`);
+    }
+    if (found.some(isError)) failing += 1;
   }
-  lines.push(`${failing} of ${cases.length} cases with a syntax error or TSV001`);
+  lines.push(
+    `${failing} of ${cases.length} cases with a syntax error, TSV001 or ${PAST_END}` +
+      (others === 0 ? "" : `; ${others} with another compile error, which can hide ${PAST_END}`),
+  );
   return { lines, failed: failing > 0 };
 }
+
+/** The compiler's code for a file whose end can be reached. */
+const PAST_END = "TSV052";
+
+const isError = ({ severity }) => severity === "error";
+
+/** The last statements of a file that never go on to its end. */
+const LEAVES = new Set(["exitStatement", "endStatement", "gotoStatement"]);
 
 /**
  * The files of the case `each`, in the compiler's order, each with the parser's diagnostics and the name pass's
@@ -52,7 +80,7 @@ function checkedFiles(each, compiler) {
         ({ severity, code }) => severity !== "error" || code === PROTECTED_NAME_CODE,
       ),
   );
-  return files.map(({ path, diagnostics }, index) => {
+  return files.map(({ path, program, diagnostics }, index) => {
     const reported = new Set(
       diagnostics.map(({ message, span }) => `${span.start.offset} ${message}`),
     );
@@ -60,12 +88,13 @@ function checkedFiles(each, compiler) {
       ({ code, message, span }) =>
         code === PROTECTED_NAME_CODE && !reported.has(`${span.start.offset} ${message}`),
     );
-    return { path, diagnostics: [...diagnostics, ...declared] };
+    return { path, program, diagnostics: [...diagnostics, ...declared] };
   });
 }
 
 /**
- * The parser, the name pass with its code and its files' order, each `.ts` module transpiled as it loads by the
+ * The parser, the name pass with its code and its files' order, and the whole compile of a case, whose many more
+ * modules load with the first case that needs it; each `.ts` module transpiled as it loads by the
  * `typescript` package the repository installs: Node strips types alone, and the parser's classes have parameter
  * properties, which stripping refuses.
  */
@@ -96,5 +125,22 @@ async function sourceCompiler() {
   const { compareProjectPaths } = await load("project-paths.ts");
   const { validateProjectSemantics } = await load("semantic.ts");
   const { PROTECTED_NAME_CODE } = await load("language-facts.ts");
-  return { parse, compareProjectPaths, validateProjectSemantics, PROTECTED_NAME_CODE };
+  // (as `compileOptionsFor` gives them to --route, but --globals' names)
+  const compiled = async (each) => {
+    const { compileProject } = await load("compiler.ts");
+    return compileProject(each.files, compileOptionsFor(each, each.inputs ?? [], [], undefined));
+  };
+  // (a file of declarations alone has no end to reach)
+  const { runsOnItsOwn } = await load("project-globals.ts");
+  const mayGoOn = ({ program: { statements } }) =>
+    statements.some(runsOnItsOwn) &&
+    !LEAVES.has(statements.findLast(({ kind }) => kind !== "functionDeclaration").kind);
+  return {
+    parse,
+    compareProjectPaths,
+    validateProjectSemantics,
+    PROTECTED_NAME_CODE,
+    compiled,
+    mayGoOn,
+  };
 }

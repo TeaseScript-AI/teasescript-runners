@@ -480,7 +480,7 @@ test("apart makes each differing source of a replay again on both trees and prin
       ["--commit", `head=${commits.head}`],
     ])
       assert.ok(submitted.join("\t").includes(words.join("\t")), words.join(" "));
-    assert.deepEqual(waited, ["wait", "00000000000002", "--max", "55m"]);
+    assert.deepEqual(waited, ["wait", "00000000000002", "--max", "50m"]);
     // (the jobs read again, cut off or not, without a new submission)
     const jobs = /--jobs (\S+)/u.exec(all.stderr)[1];
     const read = run(["--jobs", jobs]);

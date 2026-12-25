@@ -16,11 +16,11 @@ import type {
 } from "../ast.js";
 import type { Diagnostic } from "../diagnostics.js";
 import type { ConstantWrite } from "../constant-rules.js";
-import type { CatalogImage } from "../image-catalog.js";
 import type { Sharing } from "../operation-checks.js";
 import type {
   AddCheckPlan,
   PartCheckPlan,
+  PlanImage,
   PlanTag,
   PreparedFormShape,
   TypeCheckPlan,
@@ -97,7 +97,7 @@ export interface TypeCheckOptions {
    */
   readonly typeAnalysisWorkLimit?: number;
   /** The package images that tag queries search, when the compilation was given them. */
-  readonly imageCatalog?: readonly CatalogImage[];
+  readonly imageCatalog?: readonly PlanImage[];
   /** Whether some file of the project takes photos with tags, which join the catalog at runtime. */
   readonly capturesTaggedPhotos?: boolean;
   /**

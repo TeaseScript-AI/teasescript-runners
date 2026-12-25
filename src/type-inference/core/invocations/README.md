@@ -9,7 +9,7 @@ a whole, which arguments arrived together, and the store gate's verdicts (ADR 00
   parameter by position or by name (`formalOf`; a call's arguments by parameter, `actuals`; each with its expression
   as written, `null` for an unmatched or doubled one, `bindings`: one walk for both). Readers that run before
   any pass use it: the consumption index, the definitions' argument bindings, the nesting routes, a function's
-  requirements; after the pass, the per-call composition (`composeDirect`).
+  requirements.
 - `arrivals.ts`, `Arrivals` (`arrivalsOf`, made once a program, after the analysis): every call of an author function
   with its arguments by parameter, as written too (one that reads the caller's own unwritten parameter passes it on),
   whether its result node is live (a call whose callee cannot return is not) and whether it is made whenever its
@@ -17,8 +17,9 @@ a whole, which arguments arrived together, and the store gate's verdicts (ADR 00
   each variable, and `reacher`: for one reader, the combinations of facts each such chain of calls brings to a
   function's parameters, carried call by call and shared by the parameters asked, never joined over the calls; a chain
   it does not follow gives its reason (`IncompleteReason`), which each reader answers. Readers:
-  `../check-result/per-call-stores.ts` (a store's error at each call, accepted record r4-466) and
-  `../check-result/chosen-check.ts` (through `Answers.arrivals`: the calls, their arguments and the writers).
+  `../check-result/per-call-stores.ts` (a store's error at each call, accepted record r4-466),
+  `../check-result/chosen-check.ts` (through `Answers.arrivals`: the calls, their arguments and the writers),
+  `../function-requirements/compose.ts` and `../check-result/call-items.ts` (each argument of a parameter).
 - `invocation.ts`, `Invocations`: one per pass (`CorePass.invocations`). It gives the pass's readers of a call's
   result the place it is read from (`resultPlace`, `resultOf`): the value side, the contract side, classes, object
   shapes, identity, admission's copy walk and the warnings' origin.

@@ -11,7 +11,6 @@ import {
 } from "../../../static-types.js";
 import { PropertyTable } from "../../../static-types/property-tables.js";
 import { hasIdentity, type ValueKind } from "../../../values/value-kinds.js";
-import { typeName } from "../../../static-types/type-names.js";
 import { typeKey } from "../../../storage-types.js";
 import { typePlan } from "../../../type-plans.js";
 import type { SourceSite, TypeTerm } from "../../graph.js";
@@ -34,7 +33,6 @@ import { internalStep } from "../projection-steps.js";
 import type { StaticDiagnostic, StaticErrorRule, StorageEarlier } from "../result.js";
 import { staticTypeOfPlan } from "../storage/plan-types.js";
 import { provesAtLeastAsStrict } from "./kept-checks.js";
-import { readerDifferences } from "./reader-differences.js";
 import { OPEN_BY_STOP, OutsideContract, type SliceIndex, nodeOf } from "./slice-index.js";
 import { type Contracts, stoppedItem, writtenTermType } from "./store-contracts.js";
 
@@ -45,6 +43,9 @@ import { type Contracts, stoppedItem, writtenTermType } from "./store-contracts.
 
 /** The refusal of a load whose type the analysis left unknown for another reason than rule 1.7's (`unknowableOnly`). */
 const UNSETTLED = "a storage key whose load's type the analysis did not settle";
+
+/** The refusal of two readers of a key that neither accepts every value of the other by a proof nor by a disproof. */
+const UNPROVED = "storage key readers whose agreement the analysis cannot prove";
 
 /**
  * The refusal of a saved value holding an unknown the store's check does not take: external data, a missing property, a
@@ -199,6 +200,21 @@ export function storageKeyDiagnostics(
         if (!declared.has(text)) declared.set(text, { plan, first: load });
       }
       if (found.length > before) continue;
+      // (each load reads the declared type with what its default gives below a written `object`; readers no proof orders
+      // leave the slice, as the declared type governs and no rule names their disagreement)
+      const accepted: KeyReader[] = [];
+      const byText = new Map<string, KeyReader>();
+      for (const load of loads) {
+        const expression = loadOf(load);
+        if (expression.defaultValue === null) continue;
+        const plan = readerOf(expression);
+        const stored = plan === null ? null : withoutNull(plan);
+        if (
+          stored !== null &&
+          reading(answers, accepted, byText, load, expression, stored).conflict !== null
+        )
+          throw new OutsideContract(expression, UNPROVED);
+      }
       // (rule 6.2, "reads the stored value as the declared type of the variable": that type without `null`, as the stored
       // value is never `null`, V30 §25; a default's object fields are the load's per-field repair, not the key's type)
       const written = writtenPlan(writtenTermType(declaration.constraint.receiver!));
@@ -209,7 +225,7 @@ export function storageKeyDiagnostics(
     }
     // (the accepted readers, from the narrowest to the widest: each accepts every value of those before it)
     const accepted: KeyReader[] = [];
-    const byPlan = new Map<string, KeyReader>();
+    const byText = new Map<string, KeyReader>();
     const conflicts: [KeyLoad, KeyReader, KeyReader][] = [];
     for (const load of loads) {
       const expression = loadOf(load);
@@ -236,23 +252,17 @@ export function storageKeyDiagnostics(
           throw new OutsideContract(expression, UNSETTLED);
         continue;
       }
-      const reader = reading(answers, accepted, byPlan, load, withoutNull(plan)!);
+      const reader = reading(answers, accepted, byText, load, expression, withoutNull(plan)!);
       if (reader.conflict !== null) conflicts.push([load, reader, reader.conflict]);
     }
-    const readers = [...byPlan.values()].map((reader) => reader.type);
-    for (const [load, reader, conflict] of conflicts) {
-      const differences = readerDifferences(conflict.plan, reader.plan);
+    const readers = [...byText.values()].map((reader) => reader.type);
+    for (const [load, reader, conflict] of conflicts)
       report(loadOf(load), {
         rule: "storage-agreement",
         loaded: reader.plan,
-        differences,
-        suggest:
-          differences.length > 0
-            ? sameWrittenType(reader.type, readers)
-            : acceptsEach(union([conflict.type, reader.type]), readers),
+        suggest: acceptsEach(union([conflict.type, reader.type]), readers),
         ...earlier(key, load.site, conflict.first, conflict.plan),
       });
-    }
     // (the narrowest accepted reader: a value that fits it fits every load of the key)
     if (accepted.length > 0) {
       types.push({ key, type: accepted[0]!.plan });
@@ -474,15 +484,6 @@ function propertyOf(target: StaticType, name: string): StaticType {
   return types.length === 0 ? { kind: "never" } : union(types);
 }
 
-/**
- * Whether one written type, no union, names every type the key's loads read, their objects' properties left out: a load
- * declared so lets each load's default name its own properties (V30 §25).
- */
-function sameWrittenType(type: StaticType, readers: readonly StaticType[]): boolean {
-  const name = typeName(type);
-  return !name.includes(" | ") && readers.every((reader) => typeName(reader) === name);
-}
-
 /** Whether a suggested type accepts every type the key's loads read (rule 6.2: a declaration governs every load). */
 function acceptsEach(suggested: StaticType, readers: readonly StaticType[]): boolean {
   return readers.every((reader) => isAssignable(suggested, reader));
@@ -655,34 +656,46 @@ export function storageKeysOutside(
 }
 
 /**
- * The reader of a load's stored type among its key's (`byPlan`, whose text tells apart two types that differ only in a
- * property's `presence`), placed among the accepted (`placed`) where it is the first of its plan.
+ * The reader of a load's stored type among its key's (`byText`, by type), placed among the accepted (`placed`) where it
+ * is the first of its type.
  */
 function reading(
   answers: Answers,
   accepted: KeyReader[],
-  byPlan: Map<string, KeyReader>,
+  byText: Map<string, KeyReader>,
   load: KeyLoad,
+  expression: LoadExpression,
   plan: TypePlan,
 ): KeyReader {
-  const text = JSON.stringify(plan);
-  let reader = byPlan.get(text);
+  const type = staticTypeOfPlan(plan);
+  const text = typeKey(type);
+  let reader = byText.get(text);
   if (reader === undefined) {
-    reader = { plan, type: staticTypeOfPlan(plan), first: load, conflict: null };
-    reader.conflict = placed(answers, accepted, reader);
-    byPlan.set(text, reader);
+    reader = { plan, type, first: load, conflict: null };
+    reader.conflict = placed(answers, accepted, reader, expression);
+    byText.set(text, reader);
   }
   return reader;
 }
 
 /**
- * Rule 6.3: `null` once a new type stands among its key's `accepted` readers, a chain that a binary search places it in,
- * each comparison charged before it is made; else the reader it conflicts with, the first the search met, and rule 1.1
- * leaves the new type out. A reader names one alternative of each kind at every level, so two that no proof orders each
- * take a value the other does not.
+ * Where a new type of a key's loads stands among its accepted readers (rule 6.3: "of two load types, one accepts every
+ * value of the other, … or the later load in source order (rule 1.6) is an error that names the earlier one"): `null`
+ * once it is placed among them, each of which it then accepts or is accepted by; else the accepted reader it conflicts
+ * with. A conflicting reader is not accepted: rule 1.1, "The compiler ignores the rejected value, so later uses are
+ * checked against the decided type and one mistake gives one error". `accepted` is a chain (each accepts every value of
+ * those before it), so a binary search places a type with one comparison per halving, each charged before it is made
+ * (an index step of the answers' work after the analysis, `messageWork`). The reader an error names is the one its
+ * search met first in neither order: deterministic for a source, as readers join in source order, though not always the
+ * earliest load it conflicts with. Met in neither order and not shown to conflict, the program leaves the slice.
  */
-function placed(answers: Answers, accepted: KeyReader[], reader: KeyReader): KeyReader | null {
-  const { plan } = reader;
+function placed(
+  answers: Answers,
+  accepted: KeyReader[],
+  reader: KeyReader,
+  at: LoadExpression,
+): KeyReader | null {
+  const { plan, type } = reader;
   let low = 0;
   let high = accepted.length;
   while (low < high) {
@@ -691,7 +704,10 @@ function placed(answers: Answers, accepted: KeyReader[], reader: KeyReader): Key
     answers.messageWork(1);
     if (provesAtLeastAsStrict(plan, other.plan)) high = middle;
     else if (provesAtLeastAsStrict(other.plan, plan)) low = middle + 1;
-    else return other;
+    // (on the readers `Contracts.expected` builds, one alternative of each kind at every level, `isAssignable` errs only
+    // toward accepting: where neither direction holds, neither accepts every value of the other)
+    else if (!isAssignable(type, other.type) && !isAssignable(other.type, type)) return other;
+    else throw new OutsideContract(at, UNPROVED);
   }
   // (each reader below `low` is accepted by the one at `low - 1`, which this one accepts; each from `low` on accepts the
   // one at `low`, which accepts this one)

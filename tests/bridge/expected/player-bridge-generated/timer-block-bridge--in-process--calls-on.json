@@ -118,6 +118,7 @@
     },
     "read": {
      "foreground": null,
+     "url": null,
      "timers": [],
      "buttons": [],
      "calls": [
@@ -218,6 +219,7 @@
     },
     "read": {
      "foreground": null,
+     "url": null,
      "timers": [],
      "buttons": [],
      "calls": [
@@ -549,6 +551,7 @@
     },
     "read": {
      "foreground": null,
+     "url": null,
      "timers": [],
      "buttons": [],
      "calls": [
@@ -654,6 +657,7 @@
     },
     "read": {
      "foreground": null,
+     "url": null,
      "timers": [],
      "buttons": [],
      "calls": [
@@ -845,6 +849,7 @@
     },
     "read": {
      "foreground": null,
+     "url": null,
      "timers": [],
      "buttons": [],
      "calls": []

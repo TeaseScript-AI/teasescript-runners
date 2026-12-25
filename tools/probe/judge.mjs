@@ -51,7 +51,7 @@
 // `"<case>": no record` per expected case without one; then `N case-modes as expected, K not; E expected cases without
 // a record`. It fails where K or E is above 0.
 import { PATHS, STEPPED_PATHS } from "../probe-route.mjs";
-import { FAILURE, recordsOf, retypedAtHead, runName, UnreadableOutput } from "./compare.mjs";
+import { FAILURE, recordsOf, runName, UnreadableOutput } from "./compare.mjs";
 
 const ANSWERS = new Map([
   ["refused", new Set(["refused"])],
@@ -206,10 +206,10 @@ function partsOf(want, answer, chosen) {
 }
 
 /**
- * What `head` newly misses where the base's plan `base` is right: its plan's parts (`partsOf`) whose key the base lacks,
- * but `null`, `runs`, `[<input>]` and a run the base did not play, and `retypedWrong`'s checks where the base misses
- * their line; with no plan, each run of a named input the base passes. Under each plan answer `want` admits, the first
- * with the fewest; none where one shows none.
+ * What `head` newly misses where the base's plan `base` is right: its plan's parts (`partsOf`) whose key the base's
+ * lack, but `null`, `runs` and `[<input>]` (the verdict's), a run's only where the base played it (a lost run is
+ * `lostAtHead`'s); with no plan, each run of a named input the base passes. Under each plan answer `want` admits,
+ * the first with the fewest; none where one shows none.
  */
 export function newAtHead(want, base, head) {
   let fewest = null;
@@ -223,19 +223,14 @@ export function newAtHead(want, base, head) {
     );
     const found =
       head.outcome === "plan"
-        ? [
-            ...partsOf(each, head, []).filter(
-              ({ key }) =>
-                key !== null &&
-                key !== "runs" &&
-                !key.startsWith("[") &&
-                !had.has(key) &&
-                (!key.startsWith("run ") || played.has(key)),
-            ),
-            ...retypedWrong(each, base, head)
-              .filter(({ was }) => had.has(`checks at ${was.path}:${was.line}`))
-              .map(({ text }) => ({ key: text, text: "" })),
-          ]
+        ? partsOf(each, head, []).filter(
+            ({ key }) =>
+              key !== null &&
+              key !== "runs" &&
+              !key.startsWith("[") &&
+              !had.has(key) &&
+              (!key.startsWith("run ") || played.has(key)),
+          )
         : [...played].filter((key) => !had.has(key)).map((key) => ({ key, text: "" }));
     if (fewest === null || found.length < fewest.length) fewest = found;
   }
@@ -243,20 +238,25 @@ export function newAtHead(want, base, head) {
 }
 
 /**
- * The checks the head has with another type (`retypedAtHead`) at a place `want.checks` names, that fitted an entry there
- * and now fit none, or leave one they fitted to no check.
+ * Whether all the plan `head` misses of an answer `want` admits that gives `runs`, the plan `base` misses too, each run
+ * the same in every field, those the answer does not judge included, but an event's words the judge leaves out, as a
+ * warning's (`judge-join.mjs`' header: a check the head lost then changed no run for the worse).
  */
-const retypedWrong = (want, base, head) =>
-  retypedAtHead(base, head).filter(({ was, is }) => {
-    const wanted = want.checks?.[`${was.path}:${was.line}`] ?? [];
-    const fitted = wanted.filter((entry) => fits(was, entry));
-    const here = head.checks.filter(({ path, line }) => path === was.path && line === was.line);
+export function sameMisses(want, base, head) {
+  if (base.runs === undefined || head.runs === undefined) return false;
+  return (want.anyOf ?? [want]).some((each) => {
+    if (each.runs === undefined) return false;
+    const missed = new Set(partsOf(each, base, []).map(({ text }) => text));
+    const same = (run) => JSON.stringify({ ...run, events: eventsOf(run) });
+    const played = new Set(base.runs.map(same));
+    const misses = partsOf(each, head, []);
+    const keys = new Set(misses.map(({ key }) => key));
     return (
-      fitted.length > 0 &&
-      (!wanted.some((entry) => fits(is, entry)) ||
-        !fitted.every((entry) => here.some((check) => fits(check, entry))))
+      misses.every(({ text }) => missed.has(text)) &&
+      head.runs.every((run) => !keys.has(`run ${runName(run)}`) || played.has(same(run)))
     );
   });
+}
 
 /**
  * Whether `answer`, a plan, runs as an answer `want` admits that is a plan says: one without `runs`, or one whose `runs`

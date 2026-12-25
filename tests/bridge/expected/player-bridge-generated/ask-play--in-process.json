@@ -243,6 +243,7 @@
     },
     "read": {
      "foreground": null,
+     "url": null,
      "timers": [],
      "buttons": [],
      "calls": null
@@ -492,6 +493,7 @@
       "accessibleName": "Continue",
       "label": "Begin"
      },
+     "url": null,
      "timers": [],
      "buttons": [],
      "calls": null
@@ -804,6 +806,7 @@
       "accessibleName": "Continue",
       "label": "Go"
      },
+     "url": null,
      "timers": [],
      "buttons": [],
      "calls": null
@@ -1141,6 +1144,7 @@
       "message": "A notice",
       "buttonText": "OK"
      },
+     "url": null,
      "timers": [],
      "buttons": [],
      "calls": null
@@ -1447,6 +1451,7 @@
       "message": "Hold on",
       "buttonText": "OK"
      },
+     "url": null,
      "timers": [],
      "buttons": [],
      "calls": null
@@ -1497,15 +1502,16 @@
        "runnable": false,
        "foregroundAction": {
         "kind": "interaction",
-        "interactionKind": "popup",
+        "interactionKind": "url",
         "actionId": 6,
         "expectedResult": "none",
         "target": "standardChat",
         "speakerId": null,
         "ui": {
-         "kind": "popup",
-         "message": "That was the notice",
-         "buttonText": "OK",
+         "kind": "url",
+         "url": "https://example.com/",
+         "buttonText": "Open link",
+         "alwaysButton": false,
          "accessibleName": {
           "kind": "localizedDefault",
           "key": "continue"
@@ -1602,15 +1608,16 @@
         "sequence": 14,
         "action": {
          "kind": "interaction",
-         "interactionKind": "popup",
+         "interactionKind": "url",
          "actionId": 6,
          "expectedResult": "none",
          "target": "standardChat",
          "speakerId": null,
          "ui": {
-          "kind": "popup",
-          "message": "That was the notice",
-          "buttonText": "OK",
+          "kind": "url",
+          "url": "https://example.com/",
+          "buttonText": "Open link",
+          "alwaysButton": false,
           "accessibleName": {
            "kind": "localizedDefault",
            "key": "continue"
@@ -1754,10 +1761,15 @@
     },
     "read": {
      "foreground": {
-      "kind": "popup",
+      "kind": "open-url",
       "accessibleName": "Continue",
-      "message": "That was the notice",
-      "buttonText": "OK"
+      "url": "https://example.com/",
+      "buttonText": "Open link"
+     },
+     "url": {
+      "actionId": 6,
+      "url": "https://example.com/",
+      "atOnce": true
      },
      "timers": [],
      "buttons": [],
@@ -1766,7 +1778,7 @@
    }
   },
   {
-   "label": "first closePopup 3",
+   "label": "first openUrl 1",
    "value": {
     "reply": {
      "revision": 7,
@@ -1776,7 +1788,7 @@
       "settlement": {
        "actionId": 6,
        "actionKind": "interaction",
-       "interactionKind": "popup",
+       "interactionKind": "url",
        "settlementKind": "completed",
        "requestEventSequence": 14,
        "transcriptEventSequence": null,
@@ -1784,9 +1796,10 @@
        "result": null,
        "transcriptText": null,
        "ui": {
-        "kind": "popup",
-        "message": "That was the notice",
-        "buttonText": "OK",
+        "kind": "url",
+        "url": "https://example.com/",
+        "buttonText": "Open link",
+        "alwaysButton": false,
         "accessibleName": {
          "kind": "localizedDefault",
          "key": "continue"
@@ -1871,7 +1884,7 @@
         "settlement": {
          "actionId": 6,
          "actionKind": "interaction",
-         "interactionKind": "popup",
+         "interactionKind": "url",
          "settlementKind": "completed",
          "requestEventSequence": 14,
          "transcriptEventSequence": null,
@@ -1879,9 +1892,10 @@
          "result": null,
          "transcriptText": null,
          "ui": {
-          "kind": "popup",
-          "message": "That was the notice",
-          "buttonText": "OK",
+          "kind": "url",
+          "url": "https://example.com/",
+          "buttonText": "Open link",
+          "alwaysButton": false,
           "accessibleName": {
            "kind": "localizedDefault",
            "key": "continue"
@@ -2139,6 +2153,7 @@
       "accessibleName": "Answer",
       "hint": "Type your response…"
      },
+     "url": null,
      "timers": [],
      "buttons": [],
      "calls": null
@@ -2594,6 +2609,7 @@
       "accessibleName": "Number",
       "hint": "Type your response…"
      },
+     "url": null,
      "timers": [],
      "buttons": [],
      "calls": null
@@ -3049,6 +3065,7 @@
        }
       ]
      },
+     "url": null,
      "timers": [],
      "buttons": [],
      "calls": null
@@ -3593,15 +3610,16 @@
         "sequence": 14,
         "action": {
          "kind": "interaction",
-         "interactionKind": "popup",
+         "interactionKind": "url",
          "actionId": 6,
          "expectedResult": "none",
          "target": "standardChat",
          "speakerId": null,
          "ui": {
-          "kind": "popup",
-          "message": "That was the notice",
-          "buttonText": "OK",
+          "kind": "url",
+          "url": "https://example.com/",
+          "buttonText": "Open link",
+          "alwaysButton": false,
           "accessibleName": {
            "kind": "localizedDefault",
            "key": "continue"
@@ -3631,7 +3649,7 @@
         "settlement": {
          "actionId": 6,
          "actionKind": "interaction",
-         "interactionKind": "popup",
+         "interactionKind": "url",
          "settlementKind": "completed",
          "requestEventSequence": 14,
          "transcriptEventSequence": null,
@@ -3639,9 +3657,10 @@
          "result": null,
          "transcriptText": null,
          "ui": {
-          "kind": "popup",
-          "message": "That was the notice",
-          "buttonText": "OK",
+          "kind": "url",
+          "url": "https://example.com/",
+          "buttonText": "Open link",
+          "alwaysButton": false,
           "accessibleName": {
            "kind": "localizedDefault",
            "key": "continue"
@@ -4224,6 +4243,7 @@
        }
       ]
      },
+     "url": null,
      "timers": [],
      "buttons": [],
      "calls": null
@@ -4551,6 +4571,7 @@
        }
       ]
      },
+     "url": null,
      "timers": [],
      "buttons": [],
      "calls": null
@@ -5092,6 +5113,7 @@
       "accessibleName": "Answer",
       "hint": ""
      },
+     "url": null,
      "timers": [],
      "buttons": [],
      "calls": null
@@ -5677,6 +5699,7 @@
       "accessibleName": "Answer",
       "hint": ""
      },
+     "url": null,
      "timers": [],
      "buttons": [],
      "calls": null
@@ -6314,6 +6337,7 @@
       "accessibleName": "Answer",
       "hint": ""
      },
+     "url": null,
      "timers": [],
      "buttons": [],
      "calls": null
@@ -7005,6 +7029,7 @@
       "accessibleName": "Password",
       "hint": "Type your response…"
      },
+     "url": null,
      "timers": [],
      "buttons": [],
      "calls": null
@@ -7712,6 +7737,7 @@
     },
     "read": {
      "foreground": null,
+     "url": null,
      "timers": [],
      "buttons": [],
      "calls": null

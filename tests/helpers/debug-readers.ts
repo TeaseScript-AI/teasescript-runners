@@ -306,6 +306,7 @@ function debugWaitKind(plan: InstructionPlan, action: RuntimeForegroundActionSna
         action.interactionKind === "choice" ||
         action.interactionKind === "image" ||
         action.interactionKind === "popup" ||
+        action.interactionKind === "url" ||
         action.interactionKind === "export" ||
         action.interactionKind === "import"
         ? action.interactionKind

@@ -91,6 +91,9 @@ const differing = (source, fields = {}) => ({
   ...fields,
 });
 
+/** As `run`'s base: the step finds the tree itself, as in a queue job. */
+const IN_JOB = Symbol("in a job");
+
 /** `facts`' lines for an area attempt of `differences`, with `options`, and how often it asked for the stored base's tree. */
 async function run(root, differences, options, base) {
   planJob(root, {
@@ -107,7 +110,7 @@ async function run(root, differences, options, base) {
       positional: ["area", join(root, "p-areas", jobId("a", 0), "out", "rings.work.jsonl")],
       options: { head: join(root, "head"), out, ...options },
     },
-    (commit) => (calls.push(commit), base),
+    base === IN_JOB ? undefined : (commit) => (calls.push(commit), base),
   );
   const lines = existsSync(out)
     ? readFileSync(out, "utf8")
@@ -195,7 +198,12 @@ test("facts: each differing source of an area, once, gives the head's route and 
         { result: "failed", error: "Error: oracle boom" },
       ),
     ]);
+    // (in a queue job, whose command can make no tree: the one the queue made)
+    process.env.SX_TREE_base = base;
+    const queued = await run(root, [differing("plan")], { "base-commit": "c".repeat(40) }, IN_JOB);
+    assert.deepEqual(queued.lines, [line("plan", 1, plan, { result: "agrees" })]);
   } finally {
+    delete process.env.SX_TREE_base;
     rmSync(root, { recursive: true, force: true });
   }
 });

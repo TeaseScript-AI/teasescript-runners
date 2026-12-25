@@ -78,6 +78,7 @@ const STATEMENTS: StopRules<Statement> = {
   showCameraStatement: null,
   hideCameraStatement: null,
   showPopupStatement: "wait",
+  openUrlStatement: "wait",
   exportTextStatement: "wait",
   showPermanentButtonStatement: null,
   playMediaStatement: "wait",

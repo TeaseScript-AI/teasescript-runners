@@ -121,16 +121,16 @@ export const CASES: Readonly<Record<string, StopCase>> = {
     says: ["three"],
     ending: "halted",
   },
-  "a wait, an ask, exportText and a file call": {
+  "a wait, an ask, openUrl and a file call": {
     files: {
       "main.tease":
-        'wait 1 s\nlet a = askText("Q?")\nexportText("report")\ncall "b.tease"\nsay a, instant\nexit',
+        'wait 1 s\nlet a = askText("Q?")\nopenUrl("https://example.com")\ncall "b.tease"\nsay a, instant\nexit',
       "b.tease": 'say "b", instant\nend',
     },
     stops: [
       "wait 1 s",
       'let a = askText("Q?")',
-      'exportText("report")',
+      'openUrl("https://example.com")',
       'call "b.tease"',
       'say "b", instant',
       "end",
@@ -158,8 +158,8 @@ export const CASES: Readonly<Record<string, StopCase>> = {
         request: {
           actionId: 3,
           actionKind: "interaction",
-          interactionKind: "export",
-          payload: { kind: "close" },
+          interactionKind: "url",
+          payload: { kind: "opened" },
         },
       },
       { kind: "run" },

@@ -5,6 +5,23 @@ import type { PlayerSession } from "../../../runtime/runtime-view.js";
 import type { RequestOrigin } from "../../../runtime/player-bridge.js";
 import type { SectionWork } from "./useRuntimeSceneClock.js";
 
+// The links the Playroom accepted to open by itself, by session lineage: it tries each once (`useAnswerSubmission`).
+// Each is `true` once the dispatch of its attempt ended, after the input section that ran or dropped it (#6635).
+const linksTried = new WeakMap<object, Map<number, boolean>>();
+/** Whether the Playroom accepted its one attempt to open the link of `actionId` by itself in `session`'s lineage. */
+export function linkTried(session: PlayerSession, actionId: number): boolean {
+  return linksTried.get(session.lineage)?.has(actionId) ?? false;
+}
+/** Whether that attempt's dispatch also ended, the attempt run or dropped, so the Playroom opens the link no more. */
+export function linkSettled(session: PlayerSession, actionId: number): boolean {
+  return linksTried.get(session.lineage)?.get(actionId) === true;
+}
+/** Records the Playroom's one attempt at the link of `actionId` in `session`'s lineage, `settled` once dispatched. */
+export function markLinkTried(session: PlayerSession, actionId: number, settled: boolean): void {
+  const tried = linksTried.get(session.lineage) ?? new Map<number, boolean>();
+  linksTried.set(session.lineage, tried.set(actionId, settled));
+}
+
 /*
  * The player's input over the engine's bridge: the op each control answers with (`intents`), and an answer's chain in
  * one section of the shown session (`runInput`), under the clock's `inputAnswer` row: the op carries the observation,
@@ -69,8 +86,13 @@ export type InputAnswer<O extends InputOp = InputOp> = O extends unknown
   ? {
       readonly op: O;
       readonly args: InputArgs<O>;
-      /** Whether the player's act sends it, or the Playroom's own work, such as the pacing skip. */
+      /** Whether the player's act sends it, or the Playroom's own work, such as a tab opened at once. */
       readonly origin: RequestOrigin;
+      /**
+       * The main side's work between the checks and the op, such as opening a URL's tab: synchronous, before the
+       * op and what it carries, only while the session owns the UI. `false` sends nothing.
+       */
+      readonly effect?: () => boolean;
       /** Settles what the answer took along, with the op's outcome, or `null` when it was not posted or was refused. */
       readonly settle?: (outcome: InputOutcome | null) => void;
     }
@@ -82,7 +104,7 @@ export type InputResult =
   | { readonly kind: "retired" }
   /** Another action is presented than the one the player acted on, before the op and what it would carry. */
   | { readonly kind: "unavailable" }
-  /** The control answers nothing there: a text that matches no button. */
+  /** The control answers nothing there: a text that matches no button, a blocked tab. */
   | { readonly kind: "unanswered" }
   | { readonly kind: "answered"; readonly session: PlayerSession; readonly outcome: InputOutcome };
 
@@ -144,6 +166,18 @@ export const intents = {
   importText: (text: string, input: DebugAnswerInput) =>
     answer("player", "importText", () => ({ text }), input),
   importCancel: (input: DebugAnswerInput) => answer("player", "cancelImport", undefined, input),
+  /**
+   * `openUrl`: `open` opens the tab, and the op settles the request only if it did. Without `input` it is the tab the
+   * Playroom opens at once, no answer of the player's.
+   */
+  url:
+    (open: (session: PlayerSession) => boolean, input: DebugAnswerInput | null): InputIntent =>
+    (observed) => ({
+      op: "openUrl",
+      args: { input },
+      origin: input === null ? "automatic" : "player",
+      effect: () => open(observed),
+    }),
   /** The pacing gate's skip, which takes no `input`. */
   pacing: answer("automatic", "skipPacing"),
 } as const;
@@ -194,10 +228,10 @@ export function importDraftInput(
 }
 
 /**
- * An answer's chain in one section (`useAnswerSubmission`): ownership, `presented` still `target`'s, the intent, then
- * the op with that action's ID and any observation it carries, which the host makes first (`staleAction` or nothing
- * where it ended the action). `admit` is asked before the op: an answer it refuses is retired without it; one it admits
- * may have been run by the host from then on.
+ * An answer's chain in one section (`useAnswerSubmission`): ownership, `presented` still `target`'s, the intent, its
+ * effect, then the op with that action's ID and any observation it carries, which the host makes first (`staleAction` or
+ * nothing where it ended the action). `admit` is asked before the effect and the op: an answer it refuses runs neither
+ * and is retired; one it admits may have been run by the host from then on.
  */
 export async function runInput(
   section: InputSectionHost,
@@ -214,6 +248,10 @@ export async function runInput(
     if (!input.owned() || (admit !== undefined && !admit())) {
       chosen.settle?.(null);
       return { kind: "retired" } as const;
+    }
+    if (chosen.effect !== undefined && !chosen.effect()) {
+      chosen.settle?.(null);
+      return { kind: "unanswered" } as const;
     }
     // `chosen` pairs its op with its arguments but `actionId` (`InputAnswer`), which TypeScript does not see once
     // inserted; the assertion drops only that pairing, and the result stays the input ops' own (`OpResult<InputOp>`).
