@@ -440,32 +440,6 @@ test("assemble --dry-run says of a path two changes touch whether they conflict 
   );
 });
 
-test("assemble --dry-run names a change without its approval beside every other refusal, a conflict of the merge too, and assemble itself takes none (Q-776)", async () => {
-  const unapproved = '#102: no "approval" listed yet\n';
-  const run = async (repo, ...more) => {
-    delete repo.list.changes[1].approval;
-    writeFileSync(join(repo.root, "list.json"), JSON.stringify(repo.list));
-    const forge = fakeForge(repo.forge);
-    const result = await integration(repo, forge, ["assemble", "LIST", ...more]);
-    assert.equal(result.status, 2);
-    assert.deepEqual([writes(forge), branchExists(repo, "integration/o4-1")], [[], false]);
-    return result.stderr;
-  };
-  assert.equal(await run(setup(), "--dry-run"), unapproved);
-  assert.equal(
-    await run(setup({ second: "a.txt" }), "--dry-run"),
-    `${unapproved}#101 and #102 both touch a.txt and conflict there\n`,
-  );
-  // (one that assemble finds as it merges: main has changed the file since)
-  const behind = setup();
-  git(behind.work, "switch", "-q", "main");
-  writeFileSync(join(behind.work, "b.txt"), "main's b\n");
-  git(behind.work, "commit", "-q", "-am", "Main's b");
-  git(behind.work, "push", "-q", "origin", "main");
-  assert.match(await run(behind, "--dry-run"), /^#102: no "approval" listed yet\n#102 .*b\.txt/u);
-  assert.equal(await run(setup()), 'change 2: "approval" is not one non-empty line\n');
-});
-
 test("a number that two changes, or a change and main, set the same is named, as a merge keeps it once, also above a conflict (Q-764)", async () => {
   const lines = (count, words) => `rows\n${count},\n${words}\n`;
   const repo = setup({

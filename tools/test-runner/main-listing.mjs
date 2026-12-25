@@ -26,10 +26,8 @@
 // `list` prints the listing's path. `compare` makes or reads both listings (main: `--main`, else `--onto`, else the merge
 // base of the commit with `origin/main`), prints each one's entries by kind, and per entry: `added` and `removed` (in
 // one list only), `moved` (its issue or kind changed), `freed` (fails at main, passes at head), `other outcomes
-// changed`, `passing at main too`, and the head's check: `refused, met no refusal at head`, each with where its test fails
-// now, which exits 1, `… at main too`, for the entries main's own check has as well, and `refused, ended by a timeout at
-// head`, whose test files are to be run again (a kept listing gives the same), which do not. A tree from before #8248
-// names no timeout: it is among the first there. An
+// changed`, `passing at main too`, and the head's check: `refused, met no refusal at head`, which exits 1, and `… at main
+// too`, for the entries main's own check has as well, which does not. An
 // entry's outcome, from its recorded ones (a whole file's, one per top-level test): `fails` where one fails, else
 // `passes` where one passes, else `is skipped`, else `no result`. With `--matching REGEX` (JavaScript's, flags `mu`) the
 // first line says that it is a part and of how many files, the last lines name each entry its files gave no outcome,
@@ -51,7 +49,6 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { verdictOf } from "../check/ask-github.mjs";
 import { heldMatching, heldOf } from "./held-matching.mjs";
-import { TO_RUN_AGAIN, toRepair } from "./listed-outcomes.mjs";
 import { HELD_LISTS, listedEntries } from "./test-shards.mjs";
 
 const OWNER = "listings";
@@ -145,7 +142,7 @@ function subjectOf(commit, patch, matching) {
 
 /**
  * A shard job's results: its record's outcomes, refusal rows and check (`unrefused`, null from a tree without the
- * check, and `timedOut`) and its held lists' texts, `noChoice` from a tree that cannot choose its files, or why it did not pass.
+ * check) and its held lists' texts, `noChoice` from a tree that cannot choose its files, or why it did not pass.
  */
 function shardOf(subject, job) {
   if (job?.state === "failed" && job.exit === NO_CHOICE) return { noChoice: true };
@@ -172,7 +169,6 @@ function resultsOf(read) {
     outcomes: record.outcomes,
     refusals: record.refusals ?? [],
     unrefused: record.unrefused ?? null,
-    timedOut: record.timedOut ?? [],
     lists: [read("list.ts"), read("player-list.ts")],
   };
 }
@@ -283,7 +279,7 @@ function matchingListings(subjects, pattern) {
       return { ...keptOf(subjects[at]), entries, path: pathOf(subjects[at]) };
     const { commit, patch } = subjects[at];
     return tests.length === 0
-      ? { entries, path: "no entry there", outcomes: [], unrefused: [], timedOut: [] }
+      ? { entries, path: "no entry there", outcomes: [], unrefused: [] }
       : { entries, due: subjectOf(commit, patch, tests) };
   });
   const due = found.filter((part) => part.due !== undefined);
@@ -295,20 +291,11 @@ function matchingListings(subjects, pattern) {
     stopFailed(failed);
     due.forEach((part, at) => Object.assign(part, shards[at][0], { path: `job ${claims[at][0]}` }));
   }
-  const listings = found.map(({ entries, path, outcomes, refusals, unrefused, timedOut = [] }) => {
+  const listings = found.map(({ entries, path, outcomes, unrefused }) => {
     // (a file that runs can hold other entries too)
     const chosen = new Set(entries.map(entryKey));
-    const held = (entry) => chosen.has(entryKey(entry));
-    return {
-      path,
-      listing: {
-        entries,
-        outcomes,
-        refusals,
-        unrefused: unrefused?.filter(held) ?? null,
-        timedOut: timedOut.filter(held),
-      },
-    };
+    const checked = unrefused?.filter((entry) => chosen.has(entryKey(entry))) ?? null;
+    return { path, listing: { entries, outcomes, unrefused: checked } };
   });
   return { listings, matched, all };
 }
@@ -461,7 +448,6 @@ function keep(subject, form, jobs, shards) {
     unrefused: shards.some(({ unrefused }) => unrefused === null)
       ? null
       : shards.flatMap(({ unrefused }) => unrefused),
-    timedOut: shards.flatMap(({ timedOut }) => timedOut),
   };
   const missing = [...outcomesOf(listing).values()].filter(({ met }) => met.length === 0);
   if (form === "listed" && missing.length > 0)
@@ -519,15 +505,8 @@ function compared(main, head) {
   const before = outcomesOf(main);
   const after = outcomesOf(head);
   const unrefused = unrefusedOf(main, head);
-  // (a tree from before #8248 records an entry's place with its `no refusal` line alone)
-  const placeOf = (entry) =>
-    entry.line === undefined
-      ? head.refusals?.find((row) => row.refusal === 0 && entryKey(row) === entryKey(entry))?.line
-      : entry.line;
-  const lines = (entries, place = () => "") =>
-    entries
-      .map((entry) => `listed #${entry.issue} ${entry.file} › ${entry.test}${place(entry)}`)
-      .sort();
+  const lines = (entries) =>
+    entries.map(({ issue, file, test }) => `listed #${issue} ${file} › ${test}`).sort();
   const sections = {
     added: [],
     removed: [],
@@ -535,12 +514,8 @@ function compared(main, head) {
     freed: [],
     "other outcomes changed": [],
     "passing at main too": [],
-    "refused, met no refusal at head": lines(
-      unrefused.added,
-      (entry) => `: ${toRepair(placeOf(entry))}`,
-    ),
+    "refused, met no refusal at head": lines(unrefused.added),
     "refused, met no refusal at main too": lines(unrefused.both),
-    "refused, ended by a timeout at head": lines(head.timedOut ?? [], () => `: ${TO_RUN_AGAIN}`),
   };
   for (const [key, entry] of after) {
     const was = before.get(key);

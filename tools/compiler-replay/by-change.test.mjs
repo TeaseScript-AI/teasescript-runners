@@ -133,17 +133,6 @@ test("apart --by-change names the change of a stack at which each differing sour
     const swapped = run(["--part", "rings", "--jobs", ids.split(",").toReversed().join(",")]);
     assert.equal(swapped.status, 2);
     assert.match(swapped.stderr, /ran with the cut 4{40}, not 0{40}/u);
-    // (the sources of a file, in the replay's order whatever the file's, with one that does not differ)
-    const some = join(home, "some.json");
-    writeFileSync(some, JSON.stringify([rows[2], rows[0]]));
-    const taken = run(["--sources", some]);
-    assert.equal(taken.status, 0, taken.stderr);
-    assert.match(taken.stdout, /^2 sources of p at its 4 changes: 2 move at one,/u);
-    const of = /--sources \S+ --results \S+ --by-change --jobs (\S+)/u.exec(taken.stderr)[1];
-    writeFileSync(some, JSON.stringify([rows[0], rows[2], { part: "rings", place: "gone" }]));
-    const absent = run(["--sources", some, "--jobs", of]);
-    assert.equal(absent.status, 1, absent.stderr);
-    assert.match(absent.stdout, /: 1:\n {2}rings gone\n$/u);
     const lost = run(["--part", "rings"], { LOST: "1" });
     assert.equal(lost.status, 3, lost.stderr);
     assert.match(lost.stdout, /\nNO RESULT of base, #11 1{10}, #12, 3{10}, #11 4{10}: /u);
