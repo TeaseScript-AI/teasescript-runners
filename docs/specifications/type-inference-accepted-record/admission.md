@@ -994,6 +994,7 @@ assigned the property and nothing else but `null`, the store owes no member chec
 as it is resolved and after its right side has run (V30 §5), and one answer decides the member check, the value's type
 and its domain. A type test before the store proves the path only where it stands, so it does not narrow them, as at any
 other store through a member. A parameter's mark of several call sites is no kind, as r4-529 has it.
+**Changed by [r4-572](contract.md#r4-572)** for a receiver no variable holds: its expression gives its kinds.
 
 A value whose kinds are not all of the property's type is judged as a store into a place declared with that type: each
 store by itself, not nullable, decided by no store, its sentences those of the handle's own check. As r4-524 has it,
@@ -1003,10 +1004,12 @@ operator's error, but judged here where the property's read has no type (it may 
 are the operator's.
 
 A known value the property cannot hold is an error with the handle's code, and a warning where the code cannot run (ADR
-0021 rule 1.11): literal text or a known number outside the domain, nonempty literal text added to a placement, and with
-`=` a known round length V30 §35 refuses. The runtime's check of every such store stays, and the plan holds no check
-beside it; a message's store keeps r4-524's. A receiver that may hold another kind, a property that can only be read and
-one the handle does not have keep the member's warning.
+0021 rule 1.11): literal text or a known number outside the domain, nonempty literal text added to a placement or a
+timer's `display`, and with `=` a known round length V30 §35 refuses. The runtime's check of every such store stays, and
+the plan holds no check beside it; a message's store keeps r4-524's. A receiver that may hold another kind keeps the
+member's warning.
+**Changed by [r4-572](contract.md#r4-572)** for a property that can only be read and one the handle does not have: they
+no longer keep the member's warning.
 
 **Reason.** V30 §22 and §27 name these properties as assignable, so a right store owes no warning (§13), and values of
 the wrong type are rejected. The warning was also the only sign of a wrong value, so the value is judged in its place.
