@@ -79,7 +79,6 @@ import {
 } from "./slice-index.js";
 import type { RunChecked } from "../slice-syntax.js";
 import type { LiftedAdds } from "./insertions.js";
-import { answerComparisons } from "./answer-comparisons.js";
 import type { WrittenValue } from "./argument-values.js";
 import { knownArgumentErrors } from "./known-arguments.js";
 import { choiceButtonErrors } from "./choice-buttons.js";
@@ -930,7 +929,6 @@ function checkedOf(
     ...emptyPicks(index, options),
     ...knownOverflowErrors(answers, index),
     ...choiceButtonErrors(answers, index),
-    ...answerComparisons(answers, index),
     ...nullOperands,
   ];
   // (each in the analysis's site order, before the first diagnostic of a later site: a record's lists are in source

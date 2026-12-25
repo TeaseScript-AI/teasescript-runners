@@ -57,8 +57,6 @@ Governed by:
 - `media-values.ts`: the known values a play's options cannot have (TSV036).
 - `own-handles.ts`: the refusal of a play written as a value with a block whose variable has a written type or may
   hold more than its handle, which the blocks read as their own handle or as the variable as #6421 decides.
-- `answer-comparisons.ts`: an `askChoice` answer compared with a value no button returns (TSV046, V30 §19);
-  `stored-asks.ts`: every `askChoice` stored into a variable that holds nothing else.
 - `query-from.ts`: a script query's `from:` that names no file that runs something (TST006, V30 §41).
 - `tag-picks.ts`: a `showImage tagged` no package image can match (TST002, V30 §41).
 - `dict-keys.ts`: a dict literal's keys shown twice (TSV007).

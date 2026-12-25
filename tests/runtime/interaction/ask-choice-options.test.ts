@@ -767,119 +767,127 @@ test("a choice that returns text and numbers needs a place declared with a union
 });
 
 test("comparing a choice result with a value no button returns is a warning", async () => {
-  const warned = (source: string) =>
-    compileSource(`${source}\nexit`).diagnostics.map((d) => [
-      d.severity,
-      d.code,
-      `${source}\nexit`.slice(d.span.start.offset, d.span.end.offset),
-      d.message,
-    ]);
-  const pose = 'let pose = askChoice kneel: "Kneel", stand: "Stand"\n';
-  const general = "Compare with a value that a button returns.";
-  // V30 §19: the values are those of all the buttons of every askChoice stored into the variable, wherever it stands.
-  const rows: [source: string, comparison: string, message: string][] = [
+  // The possible button values follow the variable as narrowing does, until it is assigned again (#511).
+  const warnings = (source: string) =>
+    compileSource(source).diagnostics.map((d) => [d.severity, d.code, d.message]);
+  assert.deepEqual(
+    warnings(
+      'let answer = askChoice "spank", "lines"\nif answer == "Open" {\n    say "x"\n}\nexit',
+    ),
     [
-      `${pose}let other = "Kneel" != pose`,
-      '"Kneel" != pose',
-      `'pose' is always "kneel" or "stand", so this comparison is always true. The button "Kneel" returns "kneel": compare with "kneel".`,
+      [
+        "warning",
+        "TSV046",
+        '\'answer\' is always "spank" or "lines" here, so this comparison is always false.',
+      ],
     ],
-    [
-      `${pose}change()\nfunction change {\n    if pose == "Sit" {\n        say "x"\n    }\n    pose = askChoice sit: "Sit"\n}`,
-      'pose == "Sit"',
-      `'pose' is always "kneel", "stand", or "sit", so this comparison is always false. The button "Sit" returns "sit": compare with "sit".`,
-    ],
-    [
-      `${pose.replace("let", "const")}let same = pose == "Kneel"`,
-      'pose == "Kneel"',
-      `'pose' is always "kneel" or "stand", so this comparison is always false. The button "Kneel" returns "kneel": compare with "kneel".`,
-    ],
-    [
-      'let same = (askChoice 5, 10) == "5"',
-      '(askChoice 5, 10) == "5"',
-      `This answer is always 5 or 10, so this comparison is always false. The button "5" returns 5: compare with 5.`,
-    ],
-    // (a button's text names it, also in a list under one value or beside a choice object without a value)
-    [
-      'let a = askChoice lose: ["Door 2"], [{ value: "low", text: "Low" }, { text: "A" }]\nlet same = a == "Door 2"',
-      'a == "Door 2"',
-      `'a' is always "lose", "low", or "A", so this comparison is always false. The button "Door 2" returns "lose": compare with "lose".`,
-    ],
-    [
-      'let ok = askChoice true, false\nlet same = ok == "true"',
-      'ok == "true"',
-      `'ok' is always true or false, so this comparison is always false. The button "true" returns true: compare with true.`,
-    ],
-    // (a written value holds for every button of its option, and for none of an empty list)
-    [
-      'let texts = ["Again"]\nlet a = askChoice next: texts, none: [], back: "Back"\nlet same = a == "none"',
-      'a == "none"',
-      `'a' is always "next" or "back", so this comparison is always false. ${general}`,
-    ],
-    // (no single value to name: two buttons of one text return different ones, or its words are no code)
-    [
-      'let door = askChoice win: "Open", lose: "Open"\nlet same = door == "Open"',
-      'door == "Open"',
-      `'door' is always "win" or "lose", so this comparison is always false. ${general}`,
-    ],
-    [
-      'let d = askChoice 1 s, 2 s\nlet same = d == "1 second"',
-      'd == "1 second"',
-      `'d' is always 1 second or 2 seconds, so this comparison is always false. ${general}`,
-    ],
-    [
-      "let a = askChoice 90 deg, 180 deg\nlet same = a == 90",
-      "a == 90",
-      `'a' is always 90° or 180°, so this comparison is always false. ${general}`,
-    ],
-    [
-      "let n = askChoice [1, 2, 3, 4, 5, 6, 7]\nlet same = n == 9",
-      "n == 9",
-      `'n' is always 1, 2, 3, 4, 5, or one of 2 more, so this comparison is always false. ${general}`,
-    ],
-  ];
-  for (const [source, comparison, message] of rows)
-    assert.deepEqual(warned(source), [["warning", "TSV046", comparison, message]], source);
-  // A text too long for a message is not advised, as its cut form compares with nothing.
-  const long = `let a = askChoice { value: "${"long ".repeat(300)}", text: "Short" }\nlet same = a == "Short"`;
-  assert.ok(
-    String(warned(long)[0]?.[3]).endsWith(`so this comparison is always false. ${general}`),
   );
-  // No warning where a button returns the value, where another value is stored into the variable anywhere, or where a
-  // button's value is not written in the askChoice.
+  assert.deepEqual(
+    warnings(
+      'let answer = askChoice spank: "Spanking", lines: "Lines"\nlet other = answer != "Lines"\nexit',
+    )[0],
+    [
+      "warning",
+      "TSV046",
+      '\'answer\' is always "spank" or "lines" here, so this comparison is always true.',
+    ],
+  );
   for (const source of [
-    `${pose}let same = pose == "kneel"`,
-    "let a = askChoice 90 deg, pi rad\nlet same = a == 180 deg",
-    "let n = askChoice 1, 2\nlet same = n == 3\nn += 1",
-    `${pose}let same = pose == "Kneel"\nfunction never {\n    pose = "Kneel"\n}`,
-    `function check(pose) {\n    let same = pose == "Kneel"\n    pose = askChoice sit: "Sit"\n}`,
-    'let first = "Kneel"\nlet pose = askChoice first, "Stand"\nlet same = pose == "Kneel"',
+    'let answer = askChoice "spank", "lines"\nif answer == "spank" {\n    say "x"\n}\nexit',
+    'let answer = askChoice "spank", "lines"\nanswer = "Open"\nif answer == "Open" {\n    say "x"\n}\nexit',
+    "let n = askChoice [5, 10]\nlet five = n == 5.0\nexit",
+    'let pets = ["pet", "toy"]\nlet pick = askChoice pets\nlet other = pick == "x"\nexit',
   ])
-    assert.deepEqual(warned(source), [], source);
-  // The warning does not change what runs.
-  const source = 'let answer = askChoice "spank", "lines"\nsay "${answer == "Open"}"\nexit';
-  const { plan, pending } = await start(source, {}, [], ["TSV046"]);
-  assert.deepEqual(sayTexts(select(plan, pending.session, 0).finished), ["false"]);
-});
-
-test("a choice result compared with null, or a case no button returns, is a warning", () => {
+    assert.deepEqual(warnings(source), [], source);
+  // The possible values survive copies, returns, and `-`, and a test or a wider variable keeps them where they apply.
+  const answer = 'let answer = askChoice "a", "b"\n';
+  for (const source of [
+    `${answer}let copy = "init"\ncopy = answer\nlet same = copy == "z"\nexit`,
+    'function pick {\n    return askChoice "a", "b"\n}\nlet answer = pick()\nlet same = answer == "z"\nexit',
+    `${answer}let same = answer == null\nexit`,
+    "let n = askChoice 1, 2\nlet negative = -n\nlet same = negative == 1\nexit",
+    "let n = askChoice 1, 2\nlet same = n == 3\nn = 1.5\nexit",
+  ])
+    assert.deepEqual(
+      warnings(source).map(([severity, code]) => [severity, code]),
+      [["warning", "TSV046"]],
+      source,
+    );
+  // A test leaves only the values that can pass or fail it, and button values decide a type test as well.
   const warned = (source: string) =>
     compileSource(source).diagnostics.map((d) => [
       d.code,
       source.slice(d.span.start.offset, d.span.end.offset),
+      d.message,
     ]);
-  const answer = 'let answer = askChoice "spank", "lines"\n';
-  assert.deepEqual(warned(`${answer}let same = answer == null\nexit`), [
-    ["TSV046", "answer == null"],
+  assert.deepEqual(
+    warned("let n = askChoice 1.0, 1.5\nif n is not integer {\n    let same = n == 1.0\n}\nexit"),
+    [["TSV046", "n == 1.0", "'n' is always 1.5 here, so this comparison is always false."]],
+  );
+  assert.deepEqual(warned("let n = askChoice 1.0, 2.0\nlet whole = n is integer\nexit"), [
+    ["TSV046", "n is integer", "'n' is always 1 or 2 here, so this test is always true."],
   ]);
-  // A case that some button returns, and a range that holds a button's number, are not warned about.
+  // Durations compare by length, never with numbers, also inside one union, and `askChoice null` is null.
+  for (const source of [
+    "let d = askChoice 1 s, 2 s\nlet same = d == 3 s\nexit",
+    "let d = askChoice 1 s, 2 s\nlet same = d == 1000\nexit",
+    "let n = askChoice 1000, 2000\nlet same = n == 1 s\nexit",
+    "let value: duration | integer = askChoice 1 s, 2000\nlet same = value == 2 s\nexit",
+    'let answer = askChoice null\nlet same = answer == "z"\nexit',
+  ])
+    assert.deepEqual(
+      warnings(source).map(([severity, code]) => [severity, code]),
+      [["warning", "TSV046"]],
+      source,
+    );
+  assert.match(
+    warnings("let d = askChoice 1 s, 2 s\nlet same = d == 3 s\nexit")[0]?.[2] ?? "",
+    /1 second or 2 seconds/,
+  );
+  assert.deepEqual(
+    warned("let value: duration | integer = askChoice 1 s, 2\nlet same = value == 3 s\nexit"),
+    [
+      [
+        "TSV046",
+        "value == 3 s",
+        "'value' is always 1 second or 2 here, so this comparison is always false.",
+      ],
+    ],
+  );
+  // A literal `case` compares with `==` as well; a case that some button returns, and a range, are not warned about.
   assert.deepEqual(
     warned(
-      `${answer}switch answer {\n    case "Open" {\n        say "x"\n    }\n    case "spank" {\n        say "y"\n    }\n}\nexit`,
+      'let answer = askChoice "spank", "lines"\nswitch answer {\n    case "Open" {\n        say "x"\n    }\n    case "spank" {\n        say "y"\n    }\n}\nexit',
     ),
-    [["TSV046", '"Open"']],
+    [
+      [
+        "TSV046",
+        '"Open"',
+        '\'answer\' is always "spank" or "lines" here, so this case never matches.',
+      ],
+    ],
   );
   assert.deepEqual(
     warned('let n = askChoice 1, 2\nswitch n {\n    case 1..3 {\n        say "x"\n    }\n}\nexit'),
     [],
   );
+  for (const source of [
+    "let d = askChoice 1 s, 2 s\nlet same = d == 1000 ms\nexit",
+    "let value: duration | integer = askChoice 1 s, 2000\nlet same = value == 1000 ms\nexit",
+    "let value: duration | integer = askChoice 1 s, 2000\nlet same = value == 2000\nexit",
+    'let answer = askChoice null\nanswer = "z"\nlet same = answer == "z"\nexit',
+    "let n = askChoice 1, 2\nlet negative = -n\nlet same = negative == -1\nexit",
+    'let n = askChoice 1.0, 1.5\nlet items = ["zero", "one"]\nif n is integer {\n    say items[n]\n}\nexit',
+  ])
+    assert.deepEqual(warnings(source), [], source);
+  assert.deepEqual(
+    warnings(
+      'let n = askChoice 1, 2\nlet items = ["a", "b", "c"]\nsay items[n]\nn = 1.5\nexit',
+    ).map(([, code]) => code),
+    ["TSV043"],
+  );
+  // The warning does not change what runs.
+  const source = 'let answer = askChoice "spank", "lines"\nsay "${answer == "Open"}"\nexit';
+  const { plan, pending } = await start(source, {}, [], ["TSV046"]);
+  assert.deepEqual(sayTexts(select(plan, pending.session, 0).finished), ["false"]);
 });

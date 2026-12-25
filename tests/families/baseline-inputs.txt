@@ -249,7 +249,6 @@ src/type-inference/core/backend.ts
 src/type-inference/core/budget.ts
 src/type-inference/core/carriers.ts
 src/type-inference/core/charged-iteration.ts
-src/type-inference/core/check-result/answer-comparisons.ts
 src/type-inference/core/check-result/argument-values.ts
 src/type-inference/core/check-result/call-items.ts
 src/type-inference/core/check-result/call-shapes.ts
@@ -300,7 +299,6 @@ src/type-inference/core/check-result/speaker-flow-input.ts
 src/type-inference/core/check-result/start-values.ts
 src/type-inference/core/check-result/storage.ts
 src/type-inference/core/check-result/store-contracts.ts
-src/type-inference/core/check-result/stored-asks.ts
 src/type-inference/core/check-result/subject-domain.ts
 src/type-inference/core/check-result/tag-picks.ts
 src/type-inference/core/check-result/transfers.ts
