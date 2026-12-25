@@ -973,9 +973,18 @@ function transferCase(
     },
   };
   const known = calls.filter((value): value is Value => value !== HOST);
+  // (text that reaches a conversion may not convert, and so may another kind beside it: V30 §13's warning at the read)
+  const unsure =
+    position.cls === "conversion" &&
+    position.name !== "toString" &&
+    known.some((value) => value.k === "text") &&
+    !known.some((value) => value.k === "null");
   // (a known kind the position does not take, an object or a `null` it takes none of: V30's error at the operand, by
   // the diagnostics table's code, TSV042 for a value it cannot show, held; 103336)
-  if (known.some((value) => value.k === "object" || (value.k === "null" && !position.takesNull))) {
+  if (
+    !unsure &&
+    known.some((value) => value.k === "object" || (value.k === "null" && !position.takesNull))
+  ) {
     const code = position.cls === "shown" ? "TSV042" : "TSV043";
     return {
       ...base,
@@ -998,10 +1007,10 @@ function transferCase(
     ...(interpolation && calls.includes(HOST)
       ? [["warning", "TSV042", `"\${${wrap(wrapper, `«${read}»`)}}"`] as const]
       : []),
-    ...(argument && item === "mix outside" ? [["warning", "TSV078", `f(«${HOST}»)`] as const] : []),
-    ...(item === "outside" && !interpolation
+    ...((item === "outside" && !interpolation) || unsure
       ? [["warning", "TSV078", markedRead(position, wrapper, read)] as const]
       : []),
+    ...(argument && item === "mix outside" ? [["warning", "TSV078", `f(«${HOST}»)`] as const] : []),
   ];
   const hosts = calls.includes(HOST) ? outsideValues(position) : [null];
   return {
