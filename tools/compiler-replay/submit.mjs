@@ -1041,10 +1041,6 @@ async function submitStored(
         .map(([name, count]) => `${name} runs shards 0-${count - 1} of ${shards[name]}`)
         .join(", ")}\n`,
     );
-  if (capped && !options.github)
-    process.stdout.write(
-      "areas: run on our workers; landing-submit has GitHub's runners make them, also before the approval\n",
-    );
   const seeding = [
     ...levelOf(options),
     ...seedSubmission(head, { owner: options.owner, prefix, capped }),

@@ -12,7 +12,6 @@ import {
   FORECASTS,
   forecastsIn,
   labelsIn,
-  listedFiles,
   listedTextFindings,
   recordAnchors,
   recordEntries,
@@ -720,13 +719,6 @@ test("the TABLE citation check reads every file Git lists, by its exact path, an
       pathToFileURL(join(root, "tools/oxlint/comments/check-comment-forecasts.mjs")).href
     );
     const entryFindings = entry.checkCommentForecasts(root);
-    // (file by file it finds what it finds over all, each finding with its own file)
-    const written = (findings) => findings.map((finding) => JSON.stringify(finding)).sort();
-    const listed = listedFiles(root);
-    assert.deepEqual(
-      written(listed.flatMap((file) => entry.checkCommentForecasts(root, new Set([file])))),
-      written(entryFindings),
-    );
     // (the record's pointers and index, `pointers.mjs`, whose findings are the lint's)
     assert.deepEqual(at(entryFindings, "r4-41 has no title"), [`${record}/nested/entry.md:3`]);
     const reviewTitles = [

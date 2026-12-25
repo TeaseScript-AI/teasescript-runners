@@ -12,11 +12,10 @@ import { nodeOf, type SliceIndex } from "./slice-index.js";
 
 /**
  * A conversion's value by every kind that may reach it, `null` included (V30 §13, #4960, report 55345 on #4943): `fails`
- * where none converts; `converts` where each always does, or one may beside a possible `null`; `unsure` where one may and
- * one may not, text among them, which V30 warns of (r4-579); `defaulted` beside a `default:` proved of its row's kinds;
- * `base` for any other value, which keeps the base's rules.
+ * where none converts, `converts` where one may and a run is proved to bring one, `defaulted` beside a `default:` proved
+ * of its row's kinds; `base` for any other value, which keeps the base's rules.
  */
-type ConversionOperand = "fails" | "converts" | "unsure" | "defaulted" | "base";
+type ConversionOperand = "fails" | "converts" | "defaulted" | "base";
 
 /**
  * Whether a run is proved to bring a kind: `true`; `false`; or the route query's answer for the kind at a read
@@ -33,13 +32,6 @@ const CLASSES = new WeakMap<
 >();
 const DOMAINS = new WeakMap<Answers, Map<FlowNode, Domain | null>>();
 const WITNESSES = new WeakMap<Answers, Map<string, boolean>>();
-
-/** Whether the conversion called `name` stops at text it cannot read: each conversion of a value but `toString` (V30 §13). */
-export function failsOnText(name: string): boolean {
-  if (!isConversion(name)) return false;
-  const { takes, result } = CONVERSIONS[name];
-  return takes === "value" && result !== "string";
-}
 
 /** Whether `call` is a conversion of a value with a `default:` written, its type proved or not (`defaultProved`). */
 export function conversionDefaulted(call: CallExpression): boolean {
@@ -86,17 +78,9 @@ export function conversionOperand(
   };
   const node = nodeOf(answers, index, operand);
   const domain = conversion?.takes === "value" ? domainOf(answers, node) : null;
-  if (conversion?.takes === "value")
+  if (conversion?.takes === "value" && domain !== null)
     if (lazyDefaultArgument(call) !== null) {
-      if (domain !== null && defaultProved(answers, index, call, name))
-        classed = { class: "defaulted", items: [] };
-    } else if (domain === null) {
-      // (open kinds, as of a parameter without a type or of text a test let in: text among them may not convert,
-      // whatever the others are; beside a possible `null` the base's rules decide)
-      const kinds = (answers.at(node)?.items ?? []).map((item) => item.tag);
-      answers.messageWork(kinds.length);
-      if (failsOnText(name) && kinds.includes("string") && !kinds.includes("null"))
-        classed = { class: "unsure", items: [] };
+      if (defaultProved(answers, index, call, name)) classed = { class: "defaulted", items: [] };
     } else {
       answers.messageWork(domain.size);
       const converting = [...domain.keys()].filter((kind) =>
@@ -110,14 +94,7 @@ export function conversionOperand(
         converting.length === domain.size ||
         converting.some((kind) => supported(answers, domain.get(kind)!))
       )
-        classed = {
-          class:
-            domain.has("null") ||
-            (converting.length === domain.size && !(domain.has("string") && failsOnText(name)))
-              ? "converts"
-              : "unsure",
-          items: [],
-        };
+        classed = { class: "converts", items: [] };
     }
   known.set(operand, classed);
   return classed;

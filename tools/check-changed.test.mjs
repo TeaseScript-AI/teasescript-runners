@@ -659,11 +659,15 @@ test("--quick prints a line per check, skipped ones with why, and a summary; a f
       "not run test:verification: pnpm run test:verification",
       "not run test:build:typescript: pnpm run test:build:typescript",
     ]);
-    assert.equal(
+    assert.match(
       notRun[3],
+      /^not run comment forecasts' cross-file rules \(.+\): (?:sx-job submit .* --worktree-onto [0-9a-f]{40} --merged-with main -- bash -c 'cd "\$SX_CHECKOUT" && )?node tools\/oxlint\/run\.mjs --checks comment-forecasts'?$/u,
+    );
+    assert.equal(
+      notRun[4],
       `not run the compiled test suite (CI runs it only at the landing): ${compiledCommand(directory, [])}`,
     );
-    assert.equal(notRun.length, 4, passing.stdout);
+    assert.equal(notRun.length, 5, passing.stdout);
     assert.ok(
       details.some((line) => line.startsWith("ok tools readme ")),
       passing.stdout,
@@ -677,7 +681,7 @@ test("--quick prints a line per check, skipped ones with why, and a summary; a f
     assert.match(
       lines.at(-1),
       new RegExp(
-        `^check-changed --quick: ${count("ok")} ok, failed: none; STILL NEEDED for this change, not run: test:verification; ${count("skipped")} skipped \\([^)]*\\bdesign lint\\b[^)]*\\); left by every quick run: test:lint, test:build:typescript, the compiled test suite \\(CI runs it only at the landing\\) \\(`,
+        `^check-changed --quick: ${count("ok")} ok, failed: none; STILL NEEDED for this change, not run: test:verification; ${count("skipped")} skipped \\([^)]*\\bdesign lint\\b[^)]*\\); left by every quick run: test:lint, test:build:typescript, comment forecasts' cross-file rules, the compiled test suite \\(CI runs it only at the landing\\) \\(`,
         "u",
       ),
     );
@@ -918,35 +922,6 @@ test("--quick on a head with no change skips each check and exits 0", () => {
   }
 });
 
-test("--quick names the whole citation check only where a heading or a label leaves the accepted record's pages, or what reads them changes", (t) => {
-  const { directory } = repository({ passing: true });
-  t.after(() => rmSync(directory, { recursive: true, force: true }));
-  const page = join(directory, "docs/specifications/type-inference-accepted-record/page.md");
-  const git = (...args) => runSync("git", args, { cwd: directory, encoding: "utf8" });
-  mkdirSync(dirname(page), { recursive: true });
-  writeFileSync(page, "### r4-1: a rule\n\nText.\n");
-  git("add", ".");
-  git("commit", "-q", "-m", "a page");
-  git("branch", "-f", "main");
-  const named = (file) => {
-    const { stdout } = runSync(process.execPath, [tool, "--quick", "--base", "main", file], {
-      cwd: directory,
-      encoding: "utf8",
-      env: environment,
-    });
-    return /^not run other files' citations of the accepted record: .*--checks comment-forecasts'?$/mu.test(
-      stdout,
-    );
-  };
-  writeFileSync(page, "### r4-1: a rule\n\nText.\n\n### r4-2: another\n");
-  assert.equal(named(page), false);
-  writeFileSync(page, "### r4-1: a rule reworded\n\nText.\n");
-  assert.equal(named(page), true);
-  const reader = join(directory, "tools/accepted-record/pointers.mjs");
-  writeFileSync(reader, "// changed\n");
-  assert.equal(named(reader), true);
-});
-
 test("--quick keeps a change of documents alone off the queue and runs only the document checks it selected, a file saved since too; a code file, a document another quick check reads, --commit, a missing --text or a document check that cannot start goes to focused-run (#6862)", (t) => {
   const { directory } = repository({ passing: true });
   t.after(() => rmSync(directory, { recursive: true, force: true }));
@@ -983,7 +958,7 @@ test("--quick keeps a change of documents alone off the queue and runs only the 
   assert.equal(run.status, 0, run.stdout + run.stderr);
   assert.deepEqual(
     [...run.stdout.matchAll(/^ok (.+?) [\d.]+s$/gmu)].map(([, name]) => name),
-    ["diff --check", "citations", "em dashes", "doc links", "readme paths", "accepted record"],
+    ["diff --check", "em dashes", "doc links", "readme paths", "accepted record"],
   );
   // (the brief's start fields need its tests, which the full run runs)
   assert.match(run.stdout, /^not run test:verification: pnpm run test:verification$/mu);

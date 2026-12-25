@@ -12,10 +12,10 @@
 //   node tools/oxlint/run.mjs --files FILE…
 //
 // a builder's quick look at named files, not the lint: oxlint with the same options and the own checks' rules that read
-// one file alone (the evidence comments, and the comment forecasts with what a comment cites) on those files only; the
-// own cross-file checks do not run. Its last line, in every outcome, says so, and for a named file of the type core
-// names the `--type-core` command for its checks, whose charged-iteration check failed first in a merged check (#6862).
-// No file, or a file that does not exist or that the lint does not cover (`lintFiles`), exits 2 and names it.
+// one file alone (the evidence comments, and the comment forecasts' `oneFileFindings`) on those files only; the own
+// cross-file checks do not run. Its last line, in every outcome, says so, and for a named file of the type core names
+// the `--type-core` command for its checks, whose charged-iteration check failed first in a merged check (#6862). No
+// file, or a file that does not exist or that the lint does not cover (`lintFiles`), exits 2 and names it.
 //
 //   node tools/oxlint/run.mjs --type-core CHECK…
 //
@@ -25,8 +25,8 @@
 //   node tools/oxlint/run.mjs --checks CHECK…
 //
 // the same for any own cross-file check (`OWN`'s keys): `check-changed --quick`'s line for the comment declarations and
-// the waiting lists, and the command it names for the comment forecasts of every file (a minute or two), where a
-// file left alone can come to cite the accepted record wrongly.
+// the waiting lists, and the command it names for the comment forecasts' cross-file rules, which it leaves
+// out (about a minute) unless the lint's own files changed.
 // On the LXC the lint, --type-core and --checks go to the queue by themselves (`throughFocusedRun`); --files runs there.
 // Exit status: 2 for an argument, else oxlint's when it failed, else 1 when the own checks found anything, else 0.
 
@@ -73,17 +73,21 @@ if (process.argv[2] === "--files") {
     if (!covered.has(path)) refuse(`${file} is outside what the lint covers`);
     return path;
   });
-  const [{ checkEvidenceComments }, { checkCommentForecasts }] = await Promise.all([
+  const [{ checkEvidenceComments }, { oneFileFindings }] = await Promise.all([
     import("./comments/check-evidence.mjs"),
     import("./comments/check-comment-forecasts.mjs"),
   ]);
-  const found = [
-    ...files.flatMap((file) =>
-      checkEvidenceComments(file, readFileSync(resolve(repositoryRoot, file), "utf8")),
-    ),
-    ...checkCommentForecasts(repositoryRoot, new Set(files)),
-  ];
-  found.forEach(print);
+  let findings = 0;
+  for (const file of files) {
+    const text = readFileSync(resolve(repositoryRoot, file), "utf8");
+    for (const diagnostic of [
+      ...checkEvidenceComments(file, text),
+      ...oneFileFindings(file, text),
+    ]) {
+      print(diagnostic);
+      findings += 1;
+    }
+  }
   // (Node's types beside them: a JavaScript file is in no project and gets the types of the files it is linted with, so
   // alone it passed an async function given to `createServer`, which the whole lint refuses, #8731)
   const types = fileURLToPath(import.meta.resolve("./node-types.ts"));
@@ -100,7 +104,7 @@ if (process.argv[2] === "--files") {
   );
   if (result.error) process.exit(2);
   if (result.signal) process.kill(process.pid, result.signal);
-  process.exit(result.status !== 0 ? (result.status ?? 1) : found.length > 0 ? 1 : 0);
+  process.exit(result.status !== 0 ? (result.status ?? 1) : findings > 0 ? 1 : 0);
 }
 
 /** Every own cross-file check, in the order the lint runs them, each by its name for `--checks`: its loader. */
