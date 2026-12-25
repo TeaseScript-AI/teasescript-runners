@@ -10,7 +10,10 @@ import {
   reportPlayerRuntimeMediaLoad,
   type PlayerRuntimeSession,
 } from "../../../../player/runtime/runtime-adapter.js";
-import { playerRuntimeMedia } from "../../../../player/runtime/runtime-view.js";
+import {
+  playerRuntimeAwaitsMedia,
+  playerRuntimeMedia,
+} from "../../../../player/runtime/runtime-view.js";
 import type { MediaLoadReport } from "../../../../src/index.js";
 import { generatedStart } from "../generated-builds.js";
 
@@ -242,10 +245,7 @@ export async function harness(
     },
     requestObservation: () => void observationRequests++,
     blockedChanged: (value) => (blocked = value),
-    awaited: (mediaId) =>
-      [session.state.foregroundAction, session.state.suspendedAction].some(
-        (action) => action?.kind === "mediaPlayback" && action.mediaId === mediaId,
-      ),
+    awaited: (mediaId) => playerRuntimeAwaitsMedia(session.state, mediaId),
     hasFile: async () => hasFile,
     askingAgain: (ask) => ({ later: () => void asks.add(ask), stop: () => void asks.delete(ask) }),
     startDeadline: (ms, expired) => {

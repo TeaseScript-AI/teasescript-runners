@@ -166,6 +166,7 @@ export const NOT_PINS = [
   { file: "tests/runtime/engine/runtime-random.test.ts", is: "a generator's expected states" },
   { file: "tests/type-core/messages/type-core-messages-examples.test.ts", is: "random seeds" },
   { file: "tests/runtime/entries/builtins.test.ts", is: "a host list's items" },
+  { file: "tests/runtime/chain/block-levels.test.ts", is: "running blocks and flow breaks" },
   {
     file: "tests/helpers/type-core/written-proof-family.ts",
     is: "a use's line index and warning code",

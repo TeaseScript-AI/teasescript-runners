@@ -248,8 +248,12 @@ function sameStore(
 
 /** The owners a publication's facts name with the call view off: its foreground, suspended and background media's. */
 function criticalOwners(state: PlayerCriticalState): readonly string[] {
-  const { foregroundAction, suspendedAction, backgroundActions } = state;
-  return [foregroundAction, suspendedAction, ...backgroundActions.filter((a) => a.kind === "media")]
+  const { foregroundAction, interruptions, backgroundActions } = state;
+  return [
+    foregroundAction,
+    ...interruptions.map(({ suspendedAction }) => suspendedAction),
+    ...backgroundActions.filter((a) => a.kind === "media"),
+  ]
     .flatMap((action) => (action === null ? [] : [action.actionId]))
     .sort((a, b) => a - b)
     .map(String);
@@ -660,6 +664,20 @@ class Recorder {
 const OMITTED = ["events", ...APPLIED] as const;
 
 /**
+ * `state` without `EXCLUSIONS`, its interruption in the two fields the record has: the interpreter ran one block at a
+ * time, as these scripts' blocks do.
+ */
+function recordedState(state: PlayerCriticalState) {
+  const { interruptions, ...fields } = state;
+  assert.ok(interruptions.length <= 1, "one running block");
+  return {
+    ...excluded(fields, "state"),
+    suspendedAction: interruptions[0]?.suspendedAction ?? null,
+    suspendedAtMs: interruptions[0]?.startedAtMs ?? null,
+  };
+}
+
+/**
  * `step` as the record holds it: the reply, its publication, the store without `EXCLUSIONS` and `OMITTED`, and the
  * Playroom's readers (foreground, URL request, timers, permanent buttons, calls).
  */
@@ -678,7 +696,7 @@ function compared(step: Capture) {
           ? null
           : {
               ...(introduction ? excluded(view, "introduction") : view),
-              state: excluded(view.state, "state"),
+              state: recordedState(view.state),
               facts: releaseFacts(view.facts, step.label),
             },
     },
@@ -1522,15 +1540,19 @@ async function playBlock(open: () => Promise<PlayerBridge>, source: PrepareSourc
   }
 }
 
+/** Where a state shows a waiting action: in the foreground, or parked by the running block. */
+type WaitingField = "foregroundAction" | "suspendedAction";
+const waitingIn = (state: PlayerCriticalState, field: WaitingField) =>
+  field === "foregroundAction"
+    ? state.foregroundAction
+    : (state.interruptions[0]?.suspendedAction ?? null);
+
 /** Each step's label, and its store's calls as their interruptions and the kinds of `fields`' actions of its state. */
-const stopsAt = (
-  steps: readonly Capture[],
-  ...fields: readonly ("foregroundAction" | "suspendedAction")[]
-) =>
+const stopsAt = (steps: readonly Capture[], ...fields: readonly WaitingField[]) =>
   steps.map(({ label, held }) => [
     label,
     held!.callView?.calls.map((call) => call.interruption) ?? null,
-    ...fields.map((field) => held!.state[field]?.kind ?? null),
+    ...fields.map((field) => waitingIn(held!.state, field)?.kind ?? null),
   ]);
 
 for (const [backend, open] of [
@@ -1557,7 +1579,7 @@ for (const [backend, open] of [
                 [
                   label,
                   deadline(held!.state.foregroundAction),
-                  deadline(held!.state.suspendedAction),
+                  deadline(waitingIn(held!.state, "suspendedAction")),
                 ],
               ],
         ),
@@ -2097,7 +2119,7 @@ const viewOf = ({ state, facts, callView }: Held | Publication) => ({ state, fac
  */
 async function stopOn(
   stop: Stop,
-  field: "foregroundAction" | "suspendedAction",
+  field: WaitingField,
   kind: string,
   source: PrepareSource,
   builds: Readonly<Record<string, PackageBuild>>,
@@ -2126,7 +2148,7 @@ async function stopOn(
     }
     reached = `${label}: ${steps.at(-1)!.label}`;
     const at = first.latest(started)!;
-    assert.equal(at.state[field]?.kind, kind, reached);
+    assert.equal(waitingIn(at.state, field)?.kind, kind, reached);
     if (field === "suspendedAction")
       assert.deepEqual(
         at.callView?.calls.map((call) => call.interruption),
@@ -2170,7 +2192,7 @@ async function stopOn(
     if (back === "ended") assert.fail(`the restore of ${label} gave ended`);
     const restored = parked === undefined ? back : await recorder.viewCalls(back);
     const restoredAt = `${label}: ${steps.at(-1)!.label}`;
-    assert.equal(restored.state[field]?.kind, kind, restoredAt);
+    assert.equal(waitingIn(restored.state, field)?.kind, kind, restoredAt);
     if (field === "suspendedAction")
       assert.deepEqual(
         restored.callView?.calls.map((call) => call.interruption),
@@ -2219,13 +2241,12 @@ async function stopOn(
   return steps;
 }
 
-const waitingCase = (kind: string, field: "foregroundAction" | "suspendedAction") =>
-  `waiting/${kind}/${field}`;
+const waitingCase = (kind: string, field: WaitingField) => `waiting/${kind}/${field}`;
 
 async function throughRunner(
   replay: ReturnType<typeof replaying>,
   stop: Stop,
-  field: "foregroundAction" | "suspendedAction",
+  field: WaitingField,
   kind: string,
 ) {
   const { fixture, builds, build } = await sources(stop.fixture);

@@ -7,6 +7,7 @@ import {
   type ActionKind,
   owedCompletionEvents,
   type OwingState,
+  type ParkedActions,
   takeSequenceOwing,
 } from "./support.js";
 
@@ -49,15 +50,15 @@ export function haltSession(
   events.push(
     Object.freeze({
       kind: "exit",
-      sequence: takeSequenceOwing(state, owedCompletionEvents(state, null)),
+      sequence: takeSequenceOwing(state, owedCompletionEvents(state, [])),
       span: copySpan(span),
     } satisfies ExitEvent),
   );
 }
 
 /**
- * Fails a session with `failure`, `path` the project file its span is in, `parked` the action a running block
- * interrupted (its completion stays owed): status `failed`, no foreground action pending, the failure recorded and its
+ * Fails a session with `failure`, `path` the project file its span is in, `parked` the actions the running blocks
+ * interrupted (their completions stay owed): status `failed`, no foreground action pending, the failure recorded and its
  * event published. Nothing else changes; the caller keeps the failing position.
  */
 export function failSession(
@@ -65,7 +66,7 @@ export function failSession(
   failure: RuntimeErrorInfo,
   path: string,
   events: { push(event: RuntimeFailureEvent): void },
-  parked: ActionKind,
+  parked: ParkedActions,
 ): void {
   const failureSequence = takeSequenceOwing(state, owedCompletionEvents(state, parked));
   state.status = "failed";

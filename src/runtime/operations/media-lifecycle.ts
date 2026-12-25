@@ -22,7 +22,7 @@ import {
 } from "../background/media.js";
 import type { RuntimeSnapshot } from "../snapshot/state.js";
 import {
-  type ActionKind,
+  type ParkedActions,
   assertEventSequenceCapacity,
   owedCompletionEvents,
   settlementSequence,
@@ -54,15 +54,15 @@ export interface MediaWarnings {
 
 /** What media's rules leave to a session of state `S`: where code stands, and what its blocks keep. */
 export interface MediaHooks<in out S extends MediaState<SettlementOwnerOf<S>>> {
-  /** The action a running block parked, whose completion events stay reserved; `null` when none is. */
-  parked(state: S): ActionKind;
+  /** The actions the running blocks parked, whose completion events stay reserved. */
+  parked(state: S): ParkedActions;
   /** The owner fields a settled media wait records. */
   waitOwner(action: MediaWaitIn<S>): SettlementOwnerOf<S>;
   /** Where the script goes on once its foreground media wait settled. */
   continueAfter(state: S, settlement: MediaWaitSettlementIn<S>): void;
   /**
-   * The settlement of the media wait a running block parked, made by `settle` (`null`: it does not release that wait),
-   * with the block's return then continuing after the play; `null` when no media wait is parked.
+   * The settlement of a media wait a running block parked, made by `settle` (`null`: it does not release that wait),
+   * with that block's return then continuing after the play; `null` when it releases none.
    */
   releaseParked(
     state: S,

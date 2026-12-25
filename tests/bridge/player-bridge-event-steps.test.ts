@@ -505,7 +505,9 @@ interface OpRow {
   readonly both?: string;
 }
 const actionOf = ({ session }: Shown) =>
-  session.state.foregroundAction?.actionId ?? session.state.suspendedAction?.actionId ?? 1;
+  session.state.foregroundAction?.actionId ??
+  session.state.interruptions[0]?.suspendedAction?.actionId ??
+  1;
 const interaction =
   (fields: Record<string, unknown> = {}, input = true) =>
   (shown: Shown) => ({ actionId: actionOf(shown), ...fields, ...(input ? { input: null } : {}) });

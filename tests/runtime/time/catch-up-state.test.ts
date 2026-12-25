@@ -16,17 +16,17 @@ import { skipping } from "../../helpers/core-refusals.js";
 const test = skipping(baseTest, import.meta.url);
 
 // Catch-up over a state whose delays and reading times carry their await's place, as a generated session's do, with the
-// running block and its parked action answered by the session instead of read from the state.
+// queued block that may start and the parked actions answered by the session instead of read from the state.
 
 /** A generated session's catch-up state: its waits, their settlements and a handoff owned by their await's place. */
 type State = CatchUpState<PlaceOwner>;
 
 const SPAN = createSourceSpan(createSourcePosition(0, 0, 0), createSourcePosition(1, 0, 1));
 
-/** A place-only session's catch-up: the running block and its parked action as given, other work refused. */
+/** A place-only session's catch-up: whether a block runs and what it parked as given, other work refused. */
 function placeExecution(
   blockRunning: boolean,
-  parked: State["foregroundAction"],
+  parked: readonly NonNullable<State["foregroundAction"]>[],
   continued: number[],
 ): CatchUpExecution<State> {
   return {
@@ -36,8 +36,8 @@ function placeExecution(
     spanOf: () => SPAN,
     cloneSettlement: (settlement) => ({ ...settlement }),
     settlementOwner: (action) => ({ place: action.place }),
-    blockRunning: () => blockRunning,
-    parkedAction: () => parked,
+    nextBlock: (state) => (blockRunning ? null : (state.pendingTimerHandlers[0] ?? null)),
+    parkedActions: () => parked,
     requestOwner: (_state, resume) => ({ place: resume }),
     settleOtherWork: (due) => {
       throw new Error(`A place-only session does not settle ${due.kind} work.`);
@@ -77,8 +77,9 @@ function caughtUp(
   const action = state.foregroundAction;
   assert.ok(action?.kind === "delay" || action?.kind === "chatPacingGate");
   state.observedSessionTimeMs = action.deadlineMs;
-  // EVIDENCE: invariant: the action a running block interrupted is a foreground wait owned by its place.
-  const suspended = session.view().suspendedAction as State["foregroundAction"];
+  const suspended = session
+    .view()
+    .interruptions.flatMap(({ suspendedAction }) => suspendedAction ?? []);
   const events: ActionCompletedEvent<PlaceOwner>[] = [];
   const continued: number[] = [];
   let error: string | null = null;
@@ -87,7 +88,7 @@ function caughtUp(
       state,
       events,
       null,
-      placeExecution(answers.blockRunning, answers.parked ? suspended : null, continued),
+      placeExecution(answers.blockRunning, answers.parked ? suspended : [], continued),
     );
   } catch (thrown) {
     error =

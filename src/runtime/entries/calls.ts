@@ -337,7 +337,7 @@ export function warnEach<S extends EntryState<S>>(
 ): void {
   if (messages.length === 0) return;
   const snapshot = state.snapshot;
-  const owed = owedCompletionEvents(snapshot, state.execution.parkedAction(snapshot));
+  const owed = owedCompletionEvents(snapshot, state.execution.parkedActions(snapshot));
   for (const message of messages)
     state.events.push(
       Object.freeze({

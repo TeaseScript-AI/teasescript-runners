@@ -33,8 +33,8 @@ function clicking(
   return (session, events) => {
     const id = ids[events.filter((event) => event.kind === "permanentButtonPressed").length];
     const view = session.view();
-    const idle = view.queuedBlocks === 0 && view.suspendedAtMs === null;
-    const button = projectPermanentButtons(session.inspectState().state, null).find(
+    const idle = view.queuedBlocks === 0 && view.interruptions.length === 0;
+    const button = projectPermanentButtons(session.inspectState().state, []).find(
       (shown) => shown.buttonId === id,
     );
     return id !== undefined && button !== undefined && !button.busy && idle && ready(view)
