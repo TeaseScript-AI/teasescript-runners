@@ -342,8 +342,6 @@ store of its own brings outside data (#4712); a copy of a written `null` before 
 warning at a variable's outside store where it trades copies with an unsettled copy (#5381). A selected `default:` that
 lands in a receiving store keeps `main`'s check, and a copy whose deciding store also brings a kind its copied type does
 not take keeps its strictness.
-**Changed by [r4-578](#r4-578)** for the start value of a speaker's custom property: outside data that a written type has
-checked is not checked again there.
 
 ### r4-476
 
@@ -1225,22 +1223,3 @@ only some values fail.
 type, which warns (#2768); a read of a written union the route refuses (#3965); an option of a speaker's `bubble` or
 `prose`, and a colour (#4559); a speaker's own `font` or `presentation` (#4353). A text that is no side, such as
 `"middle"`, is a value and not a kind: the compiler reports the one it knows, and the run checks the rest.
-
-### r4-578
-
-**The start value of a speaker's custom property owes no check for outside data that a written type has checked.**
-
-**Rule.** This changes [r4-472](#r4-472) for the value that a speaker's block gives a custom property, at each part of
-it: where the kinds that the written types on the value's way allow there all fit the property, the property owes that
-part no check and no warning. After `global prices: number[] = [1, hostValue]`, `speaker shop { prices: prices }` plays
-with the one warning at `hostValue`. Outside data that no written type has checked leaves the property without a type of
-its own, as before, and a store into the property later in the story keeps its check.
-
-**Reason.** V30 §12 checks outside data against a global's type when the session starts, and a speaker is set up with the
-globals, in their order (§37), so nothing changes the global between its check and the copy. No plan carries a check at a
-speaker's property, so a second check there refused the script.
-
-**Source.** #8867, 2026-12-25.
-
-**Bounded by.** A copy into another variable, such as `global copy = prices`, keeps the check and the warning of
-[r4-472](#r4-472).

@@ -312,17 +312,27 @@ test("count-run: report keeps the base every shard counted, under a key that any
   });
   const store = path.join(root, "store");
   const merged = { key, packages: digest };
+  const cutShort = ({ cut }) => (cut === undefined ? [] : [cut]);
   // (a shard whose results the queue removed, or one that counted other packages than the key's: nothing kept)
   assert.match(
-    keptReport(store, { merged, shards: shards.slice(1), expected: 2 }),
+    keptReport(store, { merged, shards: shards.slice(1), expected: 2 }, cutShort),
     /not kept: a shard's results are gone/u,
   );
   assert.match(
-    keptReport(store, { merged: { ...merged, packages: "other" }, shards, expected: 2 }),
+    keptReport(store, { merged: { ...merged, packages: "other" }, shards, expected: 2 }, cutShort),
     /not kept: shard 0 counted other packages than the run's key names/u,
   );
-  const kept = keptReport(store, { merged, shards, expected: 2 });
-  const entry = keptEntry(store, key);
+  // (a row that a crash cut is no answer: not kept, Q-791)
+  const rowsFile = path.join(shards[1].folder, "out", "base.jsonl");
+  writeFileSync(rowsFile, '{"name":"p1","cut":"exit SIGABRT"}\n');
+  assert.match(
+    keptReport(store, { merged, shards, expected: 2 }, cutShort),
+    /; not kept: a crash or a deadline cut 1 of its rows short \(exit SIGABRT\); the next run counts the base again\n$/u,
+  );
+  assert.equal(existsSync(store), false);
+  writeFileSync(rowsFile, '{"name":"p1"}\n');
+  const kept = keptReport(store, { merged, shards, expected: 2 }, cutShort);
+  const entry = keptEntry(store, key, cutShort);
   assert.equal(kept, `count-run: the base: counted by every shard; kept as entry ${entry.name}\n`);
   assert.equal(
     readFileSync(path.join(entry.folder, "rows.jsonl"), "utf8"),
@@ -334,10 +344,25 @@ test("count-run: report keeps the base every shard counted, under a key that any
     install: "i",
     files: [["head", "tools/tool.mjs", "f".repeat(64)]],
   });
-  assert.equal(keptEntry(store, "other"), null);
+  assert.equal(keptEntry(store, "other", cutShort), null);
+  // (nor offered where it was kept before that, though newer)
+  const earlier = path.join(store, key, "earlier");
+  cpSync(entry.folder, earlier, { recursive: true });
+  writeFileSync(
+    path.join(earlier, "rows.jsonl"),
+    '{"name":"p0","cut":"deadline"}\n{"name":"p1"}\n',
+  );
+  const soon = new Date(Date.now() + 60_000);
+  utimesSync(earlier, soon, soon);
+  assert.equal(keptEntry(store, key, cutShort).name, entry.name);
+  rmSync(earlier, { recursive: true });
   const reused = shards.map((shard) => ({ ...shard, record: { ...shard.record, base: "kept" } }));
   assert.equal(
-    keptReport(store, { merged: { ...merged, entry: entry.name }, shards: reused, expected: 2 }),
+    keptReport(
+      store,
+      { merged: { ...merged, entry: entry.name }, shards: reused, expected: 2 },
+      cutShort,
+    ),
     `count-run: the base: reused from the kept entry ${entry.name} by every shard\n`,
   );
   // (a shard whose children did not record their loads: nothing kept)
@@ -346,13 +371,13 @@ test("count-run: report keeps the base every shard counted, under a key that any
     '{"node":"v1","processes":1,"files":[]}',
   );
   assert.match(
-    keptReport(store, { merged: { ...merged, key: "k2" }, shards, expected: 2 }),
+    keptReport(store, { merged: { ...merged, key: "k2" }, shards, expected: 2 }, cutShort),
     /not kept: shard 1 recorded the loads of fewer processes/u,
   );
   // (an entry unused for more than its days is removed)
   const old = new Date(Date.now() - 8 * 24 * 60 * 60 * 1000);
   utimesSync(entry.folder, old, old);
-  assert.equal(keptEntry(store, key), null);
+  assert.equal(keptEntry(store, key, cutShort), null);
   assert.equal(existsSync(path.join(store, key)), false);
 });
 

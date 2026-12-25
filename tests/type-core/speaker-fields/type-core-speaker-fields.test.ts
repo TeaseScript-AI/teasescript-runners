@@ -601,20 +601,6 @@ const ROWS: readonly Row[] = [
     source: ["function one { return 1 }", "speaker vera { points: one() }"],
     diagnostics: ["error TSV055 «one()»"],
   },
-  {
-    name: "a start value that copies a typed list with outside data, which the global checks",
-    source: [
-      "global prices: number[] = [1, hostValue]",
-      "speaker shop { prices: prices }",
-      "say shop.prices[1], instant",
-    ],
-    diagnostics: ["warning TSV041 «hostValue»"],
-    runs: [
-      [2.5, "2.5"],
-      ["x", "TSR058@1"],
-      [null, "TSR058@1"],
-    ],
-  },
 ];
 
 for (const { name, source: lines, diagnostics = [], runs, refused } of ROWS)
