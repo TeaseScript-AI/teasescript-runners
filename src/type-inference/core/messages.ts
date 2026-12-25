@@ -31,7 +31,6 @@ import {
   type CoreCode,
   type DiagnosticRule,
   ofWrittenRange,
-  ofPossibleNull,
   type StaticRule,
   type StoreStep,
 } from "./result.js";
@@ -409,8 +408,8 @@ function siteIndex(diagnostics: readonly CheckedDiagnostic[], file: number): Ind
   const sorted = diagnostics
     .flatMap((diagnostic): Covered[] => {
       const covers = diagnostic.site;
-      // (what these warn about compiles the same where a fix quotes it)
-      return covers.file !== file || ofWrittenRange(diagnostic) || ofPossibleNull(diagnostic)
+      // (a range warned about where it is written compiles the same where a fix quotes it)
+      return covers.file !== file || ofWrittenRange(diagnostic)
         ? []
         : [{ diagnostic, start: covers.start, end: covers.end }];
     })

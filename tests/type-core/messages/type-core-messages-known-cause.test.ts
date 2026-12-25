@@ -91,25 +91,6 @@ test("a list that its own method made null is told which call did (V30 §16, #78
   ]);
 });
 
-test("a key or a range's end that may be null takes no advice from the message around it (#8821)", () => {
-  const around = (body: string): string =>
-    `function g(r): string? { return "x" }\nfunction f(k: string?, e: integer?) {\n${body}\n}\nf("a", 3)`;
-  check([
-    [
-      around("let v: integer = load k, default: null"),
-      "Otherwise, give the load a default that is a whole number (integer), such as 'default: 0'.",
-    ],
-    [
-      around("say g(1..e).length"),
-      "as in 'if value != null { say value.length }', or give a fallback, as in '(g(1..e) otherwise \"\")'.",
-    ],
-    [
-      around("let l = [1..2]\nfor x in l.add(1..e) { say x }"),
-      "'l.add(1..e)' gives null, as the add method changes the list or set it is called on.",
-    ],
-  ]);
-});
-
 test("a form field's options of two types are not told to declare a type (V30 §20, #7878)", () => {
   const form = (field: string): string => `let a = askForm "Q", fields: { c: ${field} }`;
   check([

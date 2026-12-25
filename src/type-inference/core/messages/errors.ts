@@ -1035,8 +1035,9 @@ function textListFix(
 
 /**
  * Why a value is null, where a method gave it that changes what it is called on (V30 §16): `from`, the value stored, else
- * the null value's own `text`. `null` for any other null. Given only where no other diagnostic but those `alone` leaves
- * out touches the call, which may then be refused. Dicts have some of these methods too, which name no list then.
+ * the null value's own `text`. `null` for any other null. Given only where no other diagnostic but the warning of a
+ * written range that nothing reads in place touches the call, which may then be refused. Dicts have some of these methods
+ * too, which name no list then.
  */
 function changedInPlace(
   from: SourceSite | undefined,
