@@ -241,7 +241,7 @@ const BASE_TEMPLATES: Readonly<Partial<Record<SyntaxKind, readonly Template[]>>>
   showCameraStatement: ["showCamera", "showCamera stage"],
   hideCameraStatement: ["hideCamera"],
   // (each form without a block: short and named, blocking and async, a display keyword, a label, a range of units; a
-  // zero length, which only a repeating timer's round may not have; a display text no fold knows)
+  // zero length, which only a repeating timer's round may not have; a folded display text)
   timerStatement: [
     "timer 0 s",
     'timer async mystery 1 s "Hold"',

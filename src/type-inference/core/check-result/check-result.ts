@@ -80,7 +80,7 @@ import {
 import type { RunChecked } from "../slice-syntax.js";
 import type { LiftedAdds } from "./insertions.js";
 import { answerComparisons } from "./answer-comparisons.js";
-import type { WrittenValue } from "./argument-values.js";
+import { emptyFormProblem, type WrittenValue } from "./argument-values.js";
 import { knownArgumentErrors } from "./known-arguments.js";
 import { choiceButtonErrors } from "./choice-buttons.js";
 import { ownHandlesRefused } from "./own-handles.js";
@@ -1133,6 +1133,12 @@ function staticDiagnostics(
   ))
     for (const { site, code, message } of errors)
       report(operand, { rule: "operand", code, message }, site);
+  const written = writtenValues();
+  for (const ask of index.asks) {
+    const empty = emptyFormProblem(ask, written);
+    if (empty !== null)
+      report(empty.at, { rule: "operand", code: empty.code, message: empty.message });
+  }
   for (const { at, key } of duplicateDictKeys(index)) report(at, { rule: "dict-key", key });
   // V30 §37: a literal replacement text stored with `=` where only message handles receive it has its markup colours
   // checked like a say's text (#4478)
@@ -1149,7 +1155,7 @@ function staticDiagnostics(
   for (const { at, message } of changedCopies(answers, index).errors)
     report(at, { rule: "changed-copy", message });
   const today = knownAsToday(answers, index);
-  for (const { at, span, rule } of knownLengthProblems(answers, index, today))
+  for (const { at, span, rule } of knownLengthProblems(answers, index, today, written))
     report(at, rule, { file: index.fileOf(at), start: span.start.offset, end: span.end.offset });
   // (V30 §§13, 16: no error at a selection that a check the core decides keeps from running, #7135; on the length
   // checks' fold, which nothing reads after them, and as work apart, so no check finds the fold's or the analysis's

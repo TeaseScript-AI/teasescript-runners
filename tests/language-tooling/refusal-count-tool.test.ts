@@ -39,7 +39,7 @@ const WIDE = 5000;
 const PACKAGES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   clean: { "main.tease": 'player.alias = "x"\nsay "hi"\nexit\n' },
   nested: {
-    "main.tease": `let m = playAudio async "a.mp3" {\n  m = m\n  let s = ${refusedExpression()}\n  say s\n}\nlet xs = [1]\nlet r = xs.size()\nlet t = 1${" + 1".repeat(WIDE)}\nlet f = askForm "q", fields: {}\nlet c = askText "q", prefill: 2\nexit\n`,
+    "main.tease": `let m = playAudio async "a.mp3" {\n  m = m\n  let s = ${refusedExpression()}\n  say s\n}\nlet xs = [1]\nlet r = xs.size()\nlet t = 1${" + 1".repeat(WIDE)}\nlet f = askForm "q", fields: { a: { b: 1 } }\nlet c = askText "q", prefill: 2\nexit\n`,
   },
   operand: { "main.tease": 'playAudio(volume: "loud", file: null)\nexit\n' },
   choice: { "main.tease": "let x = askChoice [{text: [1], value: 1}]\nexit\n" },
@@ -1760,7 +1760,7 @@ test("count --hash-names: a row holds no name or text of its package in any fiel
     "zq-gates": {
       "main.tease":
         'function zqAdds(zqValue) {\n  let zqList = []\n  zqList.add(zqValue)\n  say zqValue.zqMember.zqDeep\n  return zqList\n}\nlet a = zqAdds("a")\nlet b = zqAdds(zqValue: 1)\nexit\n',
-      "scenes/zq-scene.tease": 'let zqForm = askForm "q", fields: {}\nexit\n',
+      "scenes/zq-scene.tease": 'let zqForm = askForm "q", fields: { zqField: { zq: 1 } }\nexit\n',
     },
     // (a quote in a comment of a warned operand, before a period: the message quotes it)
     "zq-comment": {

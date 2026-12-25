@@ -5,17 +5,19 @@ import type {
   InteractionExpression,
   TagQueryExpression,
 } from "../../../ast.js";
-import { booleansLengthProblem } from "../../../ask-options.js";
+import { booleansLengthProblem, EMPTY_FORM_MESSAGE } from "../../../ask-options.js";
 import { emptyImageFilterMessage, imageFilterTextProblem } from "../../../image-input.js";
 import { isBlankTextAnswer } from "../../../interaction-answers.js";
 import { blankPrefillMessage } from "../../../prefill-rules.js";
 import type { KnownValue } from "../../../static-evaluation.js";
 import { tagProblems } from "../../../tags.js";
+import { isDict } from "../../../values/value-predicates.js";
 import { unwrap } from "./slice-index.js";
 
 // The values an argument's own rule refuses where the call shows them, written or folded from what is written there (V30
-// §20, §41): `takePhoto`'s tags, `askImage`'s filters, `askBooleans`' lengths and a blank text prefill, in the runtime's
-// sentences. One read through a variable keeps the run's check, as a run may never bring it there (#7439).
+// §20, §41): `takePhoto`'s tags, `askImage`'s filters, `askBooleans`' lengths, an `askForm` without a field and a blank
+// text prefill, in the runtime's sentences. One read through a variable keeps the run's check, as a run may never bring
+// it there (#7439).
 
 /** The value an expression is known to have from itself alone, no variable followed. */
 export type WrittenValue = (expression: Expression) => KnownValue | undefined;
@@ -96,6 +98,26 @@ function blankFound(
     : [{ code: "TSV039", message: blankPrefillMessage(asking), argument, at: argument }];
 }
 
+/** The error of an `askForm` whose `fields:`, no operand of the table, shows an object or a dict of none, or `null`. */
+export function emptyFormProblem(
+  ask: InteractionExpression,
+  written: WrittenValue,
+): ValueProblem | null {
+  if (ask.interactionKind !== "form") return null;
+  const fields = ask.formArguments.find(({ name }) => name.name === "fields")?.value;
+  if (fields === undefined) return null;
+  // (the fold knows no object; one not written in place the route refuses, #6855)
+  const node = unwrap(fields);
+  const value = node.kind === "objectLiteral" ? undefined : written(fields);
+  const none =
+    node.kind === "objectLiteral"
+      ? node.properties.length === 0
+      : value !== undefined && isDict(value) && value.entries.length === 0;
+  return none
+    ? { code: "TSV043", message: EMPTY_FORM_MESSAGE, argument: fields, at: fields }
+    : null;
+}
+
 /** What breaks the rule that the argument at `position` is under; a rule over two arguments may find it in the other. */
 function foundAt(
   node: ArgumentNode,
@@ -123,8 +145,8 @@ function foundAt(
 }
 
 /**
- * The errors of the values an argument shows, by the four rules above alone: every one at an element written in it,
- * one at the argument itself, as the run stops at its first.
+ * The errors of the values an argument shows, by `foundAt`'s rules alone: every one at an element written in it, one at
+ * the argument itself, as the run stops at its first.
  */
 export function argumentValueProblems(
   node: ArgumentNode,

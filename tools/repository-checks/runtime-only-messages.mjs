@@ -6,10 +6,10 @@
 //   node tools/repository-checks/runtime-only-messages.mjs [--print]   (in the repository's top folder)
 //
 // It reads one form: a top-level export of a file directly in `src/` whose name ends in "Message" or "_MESSAGE". It
-// does not see a message written inside `src/runtime/`, nor a shared rule under another name, as `isCameraPlacement`,
-// `fileReferenceRule` and `hasAssignableProperties`. Nor does it list a message that the compiler gives for one form
-// of the fault while another form still reaches the player, as `EMPTY_FORM_MESSAGE` (the compiler gives it for an
-// `askBooleans`) and `timerDisplayMessage` (for a store into a timer's `display`). #8047 names these five.
+// does not see a message written inside `src/runtime/`, nor a shared rule under another name, as `fileReferenceRule`
+// and `hasAssignableProperties`, for whose faults the compiler has answers of its own (#8924). Nor does it list a
+// message that the compiler gives for one form of the fault while another form still reaches the player, as
+// `EMPTY_FORM_MESSAGE` and `timerDisplayMessage` do through a variable (#7439).
 //
 // Who gives a message is followed from declaration to declaration, by the names a declaration writes, through imports,
 // re-exports and a shared file's own helpers. A message is the run's where a file under `src/runtime/` reaches it, and

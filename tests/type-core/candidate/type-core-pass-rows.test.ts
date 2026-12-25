@@ -231,19 +231,7 @@ test("a presentation's option names are no written property names: the program's
 });
 
 test("a timer's display text is known as the known-value fold folds it, literal interpolations included", () => {
-  // (a text no display takes the route declines)
-  const timer = (display: string) => `timer(duration: 1 s, display: ${display})\nexit\n`;
-  for (const display of ['"bad${1}"', '"Mystery"']) {
-    assert.throws(
-      () => route(timer(display)),
-      (error) =>
-        error instanceof CandidateOutsideSlice &&
-        error.what === "an operand its instruction does not take",
-      display,
-    );
-  }
-  const folded = timer('"hid${""}den"');
-  const own = route(folded);
+  const own = route('timer(duration: 1 s, display: "hid${""}den")\nexit\n');
   assert.deepEqual(diagnosed(own), []);
   assert.notEqual(own.plan, null);
 });

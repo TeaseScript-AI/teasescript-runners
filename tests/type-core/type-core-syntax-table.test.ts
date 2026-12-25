@@ -599,13 +599,6 @@ const CONDITIONS: readonly Condition[] = [
   // (`askForm`'s refusals at the ask, `formRefusal`, #5696: each condition that refuses it)
   {
     row: "interactionExpression",
-    condition: "askForm: `fields:` an object written in place with no field",
-    source: 'let r = askForm "q", fields: {}',
-    at: 'askForm "q", fields: {}',
-    what: "this ask",
-  },
-  {
-    row: "interactionExpression",
     condition: "askForm: a descriptor property V30 does not give",
     source: 'let r = askForm "q", fields: { n: { type: "integer", label: "N" } }',
     at: 'askForm "q", fields: { n: { type: "integer", label: "N" } }',

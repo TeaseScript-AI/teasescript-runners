@@ -688,8 +688,8 @@ function lengthFamilies(): readonly Family[] {
     ],
     [
       [
-        ['let t = timer(duration: 1 s, async: true, display: "loud")', '"loud"', "refused"],
-        ['let t = timer(duration: 1 s, async: true, display: ("loud"))', '("loud")', "refused"],
+        ['let t = timer(duration: 1 s, async: true, display: "loud")', '"loud"'],
+        ['let t = timer(duration: 1 s, async: true, display: ("loud"))', '("loud")'],
       ],
       "TSV068",
       'Timer display must be "visible", "mystery", or "hidden", but this is "loud".',

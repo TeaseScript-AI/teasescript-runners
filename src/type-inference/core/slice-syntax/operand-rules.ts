@@ -20,7 +20,6 @@ import { FORM_OPTIONS } from "../../../ask-options.js";
 import { isButtonBackground, isChoiceObjectProperty } from "../../../choice-rules.js";
 import { isAnyHandleMethod } from "../../../handle-members.js";
 import { isFormFieldKind } from "../../../form-fields.js";
-import { isTimerDisplay } from "../../../handle-rules.js";
 import {
   CONVERSIONS,
   FILE_TEXT_FUNCTIONS,
@@ -47,7 +46,6 @@ import { listMethod } from "../../../list-methods.js";
 import { isTemporalMethod } from "../../../temporal-builtins.js";
 import { isTextMethod, TEXT_METHODS } from "../../../text-operations.js";
 import { showButtonOptions, staticText, unwrap } from "../../../expression-children.js";
-import { staticVisibleText } from "../../../static-evaluation.js";
 import { staticNumber } from "../../../static-number.js";
 import { isWidestFunction, NUMERIC_CONTRACTS } from "../../../numeric-functions.js";
 import { RANDOM_CONTRACTS } from "../../../random-functions.js";
@@ -259,13 +257,6 @@ const knownText =
   (rule: (text: string) => boolean) =>
   (operand: Expression): boolean => {
     const text = staticText(operand);
-    return text === undefined || rule(text);
-  };
-/** As `knownText`, of the text today's checker folds (`staticVisibleText`: literal interpolations too). */
-const knownVisible =
-  (rule: (text: string) => boolean) =>
-  (operand: Expression): boolean => {
-    const text = staticVisibleText(operand);
     return text === undefined || rule(text);
   };
 
@@ -527,7 +518,6 @@ const PERMANENT_BUTTON = { text: shown(SHOWN_TEXT) } satisfies Readonly<
 const TIMER = {
   display: {
     takes: ["string"],
-    form: knownVisible(isTimerDisplay),
     today: ["TSV068"],
     check: { file: TIMERS, function: "timerDisplay" },
   },
@@ -887,7 +877,7 @@ export function runCheckedPosition(kind: string, position: string): boolean {
       return NUMBER_FUNCTIONS[name]!.parameters.includes(parameter);
     }
     case "timerStatement":
-      // (a timer statement's display: its row and `timerDisplay` both judge it by `isTimerDisplay`; its length and a
+      // (a timer statement's display: `timerDisplay` refuses every other value than its three texts; its length and a
       // wait's, #5691: their rows take numbers and ranges where the command keeps the unit apart, else a duration,
       // which `timerDurationMs` tests of every value)
       return decided(kind, position, { display: true, duration: true, amount: true, label: SHOWN });
