@@ -140,6 +140,22 @@ export function resolvePendingReference(
 }
 
 /**
+ * The value `back` steps before the end of `reference`'s path so far, as the path leads now; `undefined` before what the
+ * path goes on from for good, a speaker or a copy, since no later walk of it reads that value.
+ */
+export function passedValue(
+  state: WalkState,
+  reference: PendingReference,
+  back: number,
+  span: SourceSpan,
+): NativeValue | undefined {
+  const depth = reference.path.length - back;
+  if (depth < (reference.speaker?.depth ?? 0)) return undefined;
+  const passed = { ...reference, path: reference.path.slice(0, depth) };
+  return walk(state, passed, span, false, propertyValue);
+}
+
+/**
  * `resolvePendingReference`'s value for a walk that is part of resolving `reference`'s path (V30 §5): each speaker it
  * crosses becomes the path's start, as a new step's does (`reached`), so the last one stays it whatever later happens.
  */

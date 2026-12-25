@@ -2,7 +2,7 @@ import type { ResumePlace } from "../../plan/instruction-places.js";
 import { loweredOperand, planLabel } from "../../operand-labels.js";
 import type { ExpressionPlan, InstructionPlan, PlanSourceLocation } from "../../plan/model.js";
 import type { NameTarget } from "../../plan/names.js";
-import { type ConstantPool, copyCode, entryCode } from "./entries.js";
+import { type CheckContext, type ConstantPool, copyCode, valueCheckCode } from "./entries.js";
 import { type Step, STEPS } from "./expression-steps.js";
 import type { PlaceId } from "./model.js";
 import type { PathContext, ReferencePath } from "./reference-paths.js";
@@ -38,7 +38,7 @@ export interface ExpressionContext {
   /** The await's resume place `R` of each handed-off temporary, which has no slot named, by the temporary (`handOff`). */
   readonly handoffs: ReadonlyMap<number, ResumePlace>;
   /** The temporaries that hold a prepared reference (`referencePath`'s `earlier`). */
-  readonly handles: ReadonlyMap<number, unknown>;
+  readonly handles: ReadonlyMap<number, { readonly path: ExpressionPlan }>;
   /** How many constructs the instruction stands in, which an expression's own blocks add to (`STRUCTURE_DEPTH`). */
   readonly depth: number;
   /** The expression's first slot; the slots below it hold an earlier operand of the instruction. */
@@ -54,6 +54,7 @@ export interface ExpressionContext {
   label(): string;
   /** `K[n]` for a JSON-safe constant. */
   readonly constant: ConstantPool;
+  readonly checksWritten: CheckContext["checksWritten"];
   /** The place of `span` in the instruction. */
   place(span: PlanSourceLocation): PlaceId;
   /** Whether the code is the debug form's, whose reads tell the value trace. */
@@ -276,12 +277,13 @@ export class ExpressionWalk {
       variableSlots: context.variableSlots,
       labels: this.labels,
       pool: context.constant,
+      checksWritten: context.checksWritten,
       traced: this.traced,
       place: (span) => context.place(span),
       earlier: (id) => {
         const handle = context.handles.get(id);
         const slot = context.frameSlots.get(`temporary:${id}`);
-        return handle === undefined || slot === undefined ? null : { slot };
+        return handle === undefined || slot === undefined ? null : { slot, path: handle.path };
       },
     };
   }
@@ -355,10 +357,14 @@ export class ExpressionWalk {
     this.#captured.add(expression);
   }
 
+  /** Writes the check of `expression`'s value, which `value` holds, where the plan lays one on it. */
+  public check(expression: ExpressionPlan, value: string): void {
+    if (expression.cellCheck === undefined) return;
+    this.statements.push(...valueCheckCode(this.pathContext(), expression, value));
+  }
+
   #captureWritten(): void {
-    const check = this.#frame.expression.cellCheck;
-    if (check !== undefined)
-      this.statements.push(`${entryCode(this.pool, "typeCheck", check, this.P(), this.written)};`);
+    this.check(this.#frame.expression, this.written);
     // A plan may hold one expression object at more than one place: the mark is the occurrence written next only.
     if (!this.#captured.delete(this.#frame.expression) || !this.inSlot) return;
     this.statements.push(`${this.written} = ${copyCode(this.written)};`);

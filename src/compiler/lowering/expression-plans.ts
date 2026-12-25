@@ -16,6 +16,7 @@ import {
   type PartCheckPlan,
   type TypeCheckPlan,
   type PlanSourceLocation,
+  type ReaderPlan,
   type TagQueryExpressionPlan,
   type TypePlan,
   type UnitPlan,
@@ -77,6 +78,15 @@ export function normalizeUnaryExpression(
   return { operand: current, operators: [negate ? "-" : "+"] };
 }
 
+/** The check of `value` where it is read: the same for every call of its function, or chosen by the call. */
+export function expressionCheck(core: CoreRuntimeChecks, value: Expression) {
+  const chosen = core.calls?.checks.get(value);
+  const fixed = core.cellChecks?.get(value);
+  if (chosen !== undefined && fixed !== undefined)
+    throw new TypeError("One expression has both a fixed check and one chosen by the call.");
+  return chosen ?? fixed;
+}
+
 export function compileExpression(
   expression: Expression,
   typeChecks: ReadonlyMap<RuntimeCheckSite, TypeCheckPlan>,
@@ -89,7 +99,7 @@ export function compileExpression(
     const current = unwrap(frame.expression);
     if (frame.expanded) {
       const plan = assembleExpression(current, child, typeChecks, core);
-      const cellCheck = core.cellChecks?.get(current);
+      const cellCheck = expressionCheck(core, current);
       plans.set(current, cellCheck === undefined ? plan : { ...plan, cellCheck });
       continue;
     }
@@ -136,7 +146,7 @@ export function withFallbackCheck(check: TypeCheckPlan | undefined): {
  * The `repair` of the instruction that selects the default of a typed load or `fromJson`: its type, whatever it is, as
  * the runtime's reader alone decides what it repairs (`StoreTemporaryInstruction.repair`, #5087); nothing without one.
  */
-export function repairedBy(type: TypePlan | null | undefined): { repair?: TypePlan } {
+export function repairedBy(type: ReaderPlan | null | undefined): { repair?: ReaderPlan } {
   return type !== null && type !== undefined ? { repair: type } : {};
 }
 
@@ -150,7 +160,7 @@ export function coreCallContent(
 ): {
   indexCheck?: true;
   constantWrite?: ConstantWrite;
-  expected?: TypePlan;
+  expected?: ReaderPlan;
   typeCheck?: AddCheckPlan;
 } {
   const expected = core.expected.get(expression);

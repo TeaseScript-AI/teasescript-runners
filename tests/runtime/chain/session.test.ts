@@ -232,6 +232,7 @@ test("the chain's roots keep what a slot, a loop's items from its position on an
     records,
     chainRoots([frame], () => ({
       size: 3,
+      callKind: null,
       sources: new Map([[1, { position: 2, pairs: false, loopStart: 0, target: 0 }]]),
       references: new Map(),
       records: new Map(),
@@ -513,7 +514,13 @@ test("save writes only the slots it is given: a skipped one, as a promoted slot,
 });
 
 test("a fork's frame copies a composite value of its activation: changing the copy leaves the original", () => {
-  const facts = { size: 0, sources: new Map(), references: new Map(), records: new Map() };
+  const facts = {
+    size: 0,
+    callKind: null,
+    sources: new Map(),
+    references: new Map(),
+    records: new Map(),
+  };
   const frame = rootFrame(0, testPlace(0), facts);
   frame.activation.bindings.set("xs", [[7]]);
   const fork = copyFrame(frame, facts, new Map(), new Map());
@@ -526,6 +533,7 @@ test("a fork's frame copies a composite value of its activation: changing the co
 test("the roots of a loop over pairs start at twice its position: the next round's key and value", () => {
   const facts = {
     size: 2,
+    callKind: null,
     sources: new Map([[0, { position: 1, pairs: true, loopStart: 0, target: 0 }]]),
     references: new Map(),
     records: new Map(),

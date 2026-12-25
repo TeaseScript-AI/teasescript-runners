@@ -11,7 +11,12 @@ import type {
 } from "../../ast.js";
 import { unwrap } from "../../expression-children.js";
 import type { SourceSpan } from "../../source.js";
-import type { CoreRuntimeChecks, TypeCheckOptions, TypeCheckResult } from "../backend.js";
+import type {
+  CallChecks,
+  CoreRuntimeChecks,
+  TypeCheckOptions,
+  TypeCheckResult,
+} from "../backend.js";
 import { changesCollection } from "../collector.js";
 import type { WorkLedger } from "./budget.js";
 import type { CoreAnalysisRequest, CoreFile } from "./program.js";
@@ -99,10 +104,18 @@ const OPTIONS_INTO_VIEW: Translations<TypeCheckOptions> = {
   speakers: (value, on) => (value === undefined ? value : nodeMap(value, on)),
 };
 
+const CALL_CHECKS_ON_SOURCE: Translations<CallChecks> = {
+  counts: nodeMap,
+  kinds: nodeMap,
+  checks: nodeMap,
+};
+
 const CORE_CHECKS_ON_SOURCE: Translations<CoreRuntimeChecks> = {
   cellChecks: (value, on) => (value === undefined ? value : nodeMap(value, on)),
   addChecks: (value, on) => (value === undefined ? value : nodeMap(value, on)),
   chosenChecks: (value, on) => (value === undefined ? value : nodeMap(value, on)),
+  calls: (value, on) =>
+    value === undefined ? value : translated(value, CALL_CHECKS_ON_SOURCE, on),
   constantWrites: (value, on) => (value === undefined ? value : nodeMap(value, on)),
   requireExisting: nodeSet,
   indexChecks: nodeSet,

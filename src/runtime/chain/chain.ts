@@ -132,10 +132,11 @@ export interface LoopSourceSlot {
 /**
  * What a region's slots are, as the chain reads them: its size, its `for` loops' source slots by index, and its
  * prepared references' slots by index, each with whether the plan keeps a copy of its root, and its record slots by
- * index, each with its scope and fields.
+ * index, each with its scope and fields; and the slot of its call's kind, `null` where all its calls are of one kind.
  */
 export interface RegionSlotFacts {
   readonly size: number;
+  readonly callKind: number | null;
   readonly sources: ReadonlyMap<number, LoopSourceSlot>;
   readonly references: ReadonlyMap<number, boolean>;
   readonly records: ReadonlyMap<number, RecordSlot>;
@@ -143,6 +144,12 @@ export interface RegionSlotFacts {
 
 /** A record slot of a region (`regionSlots`): where its scope opens and the variables it holds. */
 export type RecordSlot = Extract<RegionSlot, { readonly kind: "record" }>;
+
+/** The kind of the call `frame` runs for: `undefined` where its region has no slot for one, or a save gave none. */
+export function callKindOf(frame: ChainFrame, facts: RegionSlotFacts): number | undefined {
+  const kind = facts.callKind === null ? undefined : frame.slots[facts.callKind];
+  return typeof kind === "number" ? kind : undefined;
+}
 
 /**
  * A fresh root frame of a file's activation entered at `entry`, standing at `place`, by default its entry: every slot

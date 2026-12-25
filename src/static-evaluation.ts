@@ -7,7 +7,7 @@ import {
 } from "./angle.js";
 import type { CallExpression, Expression, Identifier, Program } from "./ast.js";
 import { numberArithmetic } from "./deterministic-math.js";
-import type { TypePlan } from "./plan/model.js";
+import type { ReaderPlan } from "./plan/model.js";
 import { runCompileTask, compileChild, type CompileTask } from "./compile-continuation.js";
 import { CONVERSIONS, fitsDefault, isConversion } from "./conversions.js";
 import {
@@ -434,7 +434,7 @@ export class KnownValues {
   readonly #values = new Map<Expression, KnownValue | undefined>();
   readonly #initializer: (identifier: Identifier) => Expression | undefined;
   /** The type a `fromJson` call reads its JSON as, where the plan gives it one (`CallExpressionPlan.expected`). */
-  readonly #expected: (call: CallExpression) => TypePlan | undefined;
+  readonly #expected: (call: CallExpression) => ReaderPlan | undefined;
   /**
    * Whether a read's value can reach it: a read whose branch's narrowing admits no kind of its initializer's value never
    * runs with that value, so it has none (#1073 PR 2), applied to every read the walk evaluates, an operand's included.
@@ -456,7 +456,7 @@ export class KnownValues {
 
   public constructor(
     initializer: (identifier: Identifier) => Expression | undefined = () => undefined,
-    expected: (call: CallExpression) => TypePlan | undefined = () => undefined,
+    expected: (call: CallExpression) => ReaderPlan | undefined = () => undefined,
     admits: (identifier: Identifier, value: KnownValue) => boolean = () => true,
     withheld: (call: CallExpression) => boolean = () => false,
   ) {
@@ -731,8 +731,10 @@ export class KnownValues {
 function callValue(
   call: CallExpression,
   known: (operand: Expression) => KnownValue | undefined,
-  expected: TypePlan | undefined,
+  expected: ReaderPlan | undefined,
 ): KnownValue | undefined {
+  // (each call of its function reads it as a type of its own)
+  if (expected !== undefined && "byCall" in expected) return undefined;
   // A `default:` runs only when the call gives it.
   const lazy = lazyDefaultArgument(call);
   const positional: KnownValue[] = [];

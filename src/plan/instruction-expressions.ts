@@ -1,4 +1,21 @@
+import { expressionPlanChildren } from "./expression-children.js";
 import type { AssignmentTargetPlan, ExpressionPlan, Instruction } from "./model.js";
+
+/**
+ * What `instructionExpressions` gives with every expression in it, one that the plan holds at two places twice, and the
+ * target a store writes, which it leaves out.
+ */
+export function* nestedInstructionExpressions(
+  instruction: Instruction,
+): Generator<ExpressionPlan, void, undefined> {
+  if (instruction.kind === "assign" || instruction.kind === "validateAssignmentTarget")
+    yield instruction.target;
+  const pending = [...instructionExpressions(instruction)];
+  for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
+    yield next;
+    for (const child of expressionPlanChildren(next)) pending.push(child);
+  }
+}
 
 /**
  * The expression plans whose values the instruction reads when it runs, in no particular order: the runtime decides

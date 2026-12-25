@@ -103,7 +103,8 @@ test("each promise has its check and each check its warning, but for the known b
 });
 
 type Checked = ReturnType<TypeAnalysisBackend["analyze"]>["checked"];
-type Table = keyof CoreRuntimeChecks | "runtimeChecks";
+/** The tables of checks an analysis gives: all but `calls`, which none fills in (#7927). */
+type Table = Exclude<keyof CoreRuntimeChecks, "calls"> | "runtimeChecks";
 /** A planted change and the breaks it has to give, each `LINE VERDICT`; a text: why the table cannot have the change. */
 type Crossing = readonly [finds: string, script: Script, fault: Partial<Compiler>] | string;
 type Change = "lost" | "narrowed" | "widened" | "moved" | "unwarned" | "game";

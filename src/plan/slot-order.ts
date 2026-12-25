@@ -9,8 +9,9 @@ import { instructionKilledTemporaries, requiredInstructionTemporaries } from "./
  * The slots a frame of a region keeps, in one total order: the generator numbers a region's slots by it, and so does
  * everything that reads a saved frame (the save's reader, and `restoredHandle` for a prepared reference's root token).
  *
- * The order is the region's instructions in plan order and, within one instruction, what it binds or sets before what
- * it reads: the variables it declares, in `planNames`' order, each once (a block's own handle first, at its entry);
+ * The order is the kind of its call, where the region has several, then the region's instructions in plan order and,
+ * within one instruction, what it binds or sets before what it reads: the variables it declares, in `planNames`' order,
+ * each once (a block's own handle first, at its entry);
  * then each temporary at the first instruction that sets, clears or reads it, those it sets or clears first, each in
  * the plan's field order, but an interaction's destination, which is no slot; then a loop's state at its `loopStart`
  * (a `repeat` loop's rounds left; a `for` loop's source,
@@ -25,6 +26,7 @@ import { instructionKilledTemporaries, requiredInstructionTemporaries } from "./
  * A temporary slot has a kind, what it holds when it is set (`TemporaryKind`).
  */
 export type RegionSlot =
+  | { readonly kind: "callKind" }
   | { readonly kind: "variable"; readonly variable: Variable }
   | { readonly kind: "temporary"; readonly id: number; readonly holds: TemporaryKind }
   | {
@@ -102,6 +104,8 @@ export function regionSlots(
   const analysis = continuationAnalysis(plan);
   const { ids: shared, byOpener } = sharedVariables(plan, names);
   const slots: RegionSlot[] = [];
+  if (region.kind === "function" && plan.functions[region.functionId - 1]!.callKinds !== undefined)
+    slots.push({ kind: "callKind" });
   // The variables blocks share, by the record that holds them; a record is placed once, at its opener.
   const records = new Map<string, Variable[]>();
   let low = 0;

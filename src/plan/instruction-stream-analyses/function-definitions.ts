@@ -40,6 +40,7 @@ export function collectFunctionIds(value: unknown): ReadonlySet<number> {
 
 const FUNCTION_FIELDS = [
   "id",
+  "callKinds",
   "handler",
   "higherLevel",
   "global",
@@ -128,6 +129,8 @@ export function validateFunctionDefinitions(
     }
     rejectUnknownFields(definition, FUNCTION_FIELDS, path, errors);
     requirePositiveInteger(definition.id, `${path}.id`, errors);
+    if ("callKinds" in definition)
+      requirePositiveInteger(definition.callKinds, `${path}.callKinds`, errors);
     requireString(definition.name, `${path}.name`, errors);
     if (
       definition.handler !== null &&
@@ -272,6 +275,18 @@ export function validateFunctionDefinitions(
   const claimBlock = (functionId: number, instructionIndex: number): void => {
     if (!creators.has(functionId)) {
       const owner = index?.owners[instructionIndex];
+      const count =
+        owner?.kind === "function"
+          ? index?.functionsById.get(owner.functionId)?.definition.callKinds
+          : undefined;
+      if (index?.functionsById.get(functionId)?.definition.callKinds !== count)
+        errors.push(
+          planError(
+            "TSC002",
+            "A block has the call kinds of the function it is in.",
+            `$.instructions[${instructionIndex}]`,
+          ),
+        );
       creators.set(functionId, {
         at: instructionIndex,
         within: owner?.kind === "function" ? owner.functionId : null,
@@ -392,6 +407,24 @@ export function validateFunctionDefinitions(
     }
     if (instruction.kind === "callFunction" && typeof instruction.functionId === "number") {
       const target = index?.functionsById.get(instruction.functionId)?.definition;
+      const { callKind } = instruction;
+      const kinds = target?.callKinds;
+      const fits = (kind: unknown) =>
+        nonNegativeSafeInteger(kind) && typeof kinds === "number" && kind < kinds;
+      const valid =
+        kinds === undefined
+          ? !("callKind" in instruction)
+          : Array.isArray(callKind)
+            ? callKind.length === owner?.definition.callKinds && callKind.every(fits)
+            : fits(callKind);
+      if (!valid)
+        errors.push(
+          planError(
+            "TSC002",
+            "A call names one of its function's call kinds, or one for each of those it is made from.",
+            `$.instructions[${instructionIndex}].callKind`,
+          ),
+        );
       if (
         target !== undefined &&
         Array.isArray(target.parameters) &&

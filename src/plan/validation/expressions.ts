@@ -20,7 +20,12 @@ import {
   validateOptionalConstantWrite,
   validateTemporaryId,
 } from "../validation-support.js";
-import { validateAddCheck, validateOptionalTypeCheck, validateTypePlan } from "./type-plans.js";
+import {
+  validateAddCheck,
+  validateOptionalTypeCheck,
+  validateReader,
+  validateTypePlan,
+} from "./type-plans.js";
 import { lazyDefaultArgumentIndex } from "../expression-children.js";
 import type { ExpressionPlan } from "../model.js";
 
@@ -479,7 +484,7 @@ function validateExpressionNode(
               `${path}.expected`,
             ),
           );
-        validateTypePlan(value.expected, `${path}.expected`, errors);
+        validateReader(value.expected, `${path}.expected`, errors);
       }
       if (Array.isArray(value.arguments))
         reportRepeatedNames(

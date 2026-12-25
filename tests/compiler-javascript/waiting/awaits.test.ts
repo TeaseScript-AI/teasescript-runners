@@ -192,8 +192,9 @@ test("the save at a wait inside a function holds the frame its row gives, over t
         return slot.variable.name;
       case "loop":
         return `loop ${slot.loopId} ${slot.part}`;
-      default:
-        return "record";
+      case "callKind":
+      case "record":
+        return slot.kind;
     }
   };
   for (const [{ kind, functionId }, slots] of written) {

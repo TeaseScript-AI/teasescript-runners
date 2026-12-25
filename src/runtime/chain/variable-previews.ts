@@ -439,6 +439,7 @@ function walkSlot(
       return;
     }
     case "temporary":
+    case "callKind":
     case "loop":
       return;
     default:

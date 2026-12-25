@@ -88,6 +88,8 @@ export interface ContinuedOptions extends PlayOptions {
  * `playToEnd` has no such option: its first play is the compiled plan's.
  */
 interface BuiltOption {
+  /** The script's plan, where the test compiled it itself. */
+  readonly plan?: InstructionPlan;
   readonly built?: (compiled: InstructionPlan) => {
     readonly plan: InstructionPlan;
     readonly module: string;
@@ -110,12 +112,13 @@ export async function playContinued(script: Script, options: ContinuedOptions & 
     scenarioName,
     mediaDurationMs,
     press,
+    plan: own,
     built = (plan) => ({ plan, ...generateJavaScript(plan) }),
     ...fresh
   } = options;
   const name =
     scenarioName ?? (typeof script === "string" ? script.split("\n", 1)[0]! : "main.tease");
-  const { plan, ...program } = built(compiled(script, options));
+  const { plan, ...program } = built(own ?? compiled(script, options));
   const build = await loadPlay(plan, program);
   const play = (at: (session: GeneratedRuntimeSession) => GeneratedRuntimeSession) => {
     let session = createFreshGeneratedSession(
