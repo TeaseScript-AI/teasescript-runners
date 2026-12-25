@@ -3,8 +3,7 @@
 // before it. Synopses in `tools/compiler-replay.mjs`; the folder (`--out`) keeps `landing-replay.json`, the record of
 // each submission.
 //
-// `landing-submit`: `integration.mjs assemble LIST --local` builds the batch on main's tip, LIST's changes approved or not
-// yet, as a builder's replay comes before the approval, and at the level campaign then, not landing; refused (2) unless `sx-fill
+// `landing-submit`: `integration.mjs assemble LIST --local` builds the batch on main's tip; refused (2) unless `sx-fill
 // baseline-status <main> --capped` says complete (a store of either kind, #5829), or when the record already holds the
 // prefix or the remote already has its branch (`--campaign` names another). `submit --baseline` reads its checkout's
 // `tests/families/`, which must be the batch's: where this checkout's is not (`familiesDiffer`), it makes a checkout of
@@ -74,8 +73,7 @@
 // logged as `integration.mjs` logs its own. Each item is done, already, left (why) or failed; then the landed commit
 // and its `sx-fill key`. With `--voided <prefix>`, each a recorded replay that is voided (its list assembled again on a
 // newer main) or whose submit failed, it needs no landing and does the replay's own steps for those replays alone,
-// and nothing for the other replays or the clone, and first cancels those replays' jobs that have not started;
-// without it, before the landing, it refuses. Exit 1 when an item
+// and nothing for the other replays or the clone; without it, before the landing, it refuses. Exit 1 when an item
 // failed. `--dry`: what it would do. It needs no `CASES_JSON`.
 //
 // Exit 2: a usage error or a refusal.
@@ -109,8 +107,8 @@ const WAIT_MAX = "55m";
  * without `--remaining 0` the wait ends some minutes after the first. One that broke does not end it either: a job of
  * several shards ends 1 for that as well, and `landing-read` names it, with its rerun, once all have ended.
  */
-const waitFor = (owner, { prefix, level }) =>
-  `sx-job wait --owner ${owner} --campaign '${prefix}-*'${level === "campaign" ? "" : " --passive"} --remaining 0 --max ${WAIT_MAX}`;
+const waitFor = (owner, prefix) =>
+  `sx-job wait --owner ${owner} --campaign '${prefix}-*' --passive --remaining 0 --max ${WAIT_MAX}`;
 /** The states `sx-job status` gives a job that has ended. */
 const ENDED = ["done", "failed", "cancelled"];
 /** A group of the reading that `some` lists names this many identities at most, and its count; unparsed ones all. */
@@ -315,15 +313,10 @@ export function landingSubmit({ positional: [list], options }, ctx = context()) 
     }
     tool = path.join(checkout, "tools", "compiler-replay.mjs");
   }
-  // (a replay before an approval leaves the queue's level landing, one owner's at a time, to those that land)
-  const level = listed.changes.every(({ approval }) => approval !== undefined)
-    ? "landing"
-    : "campaign";
   const replay = {
     main,
     batch,
     prefix,
-    level,
     evidence: options.packages === undefined ? null : `${prefix}-evidence`,
     branch: `replay/${prefix}`,
     cases,
@@ -362,8 +355,6 @@ export function landingSubmit({ positional: [list], options }, ctx = context()) 
         "--store",
         "--capped",
         "--github",
-        "--priority",
-        level,
       ],
     ],
     ...(replay.evidence === null
@@ -383,7 +374,7 @@ export function landingSubmit({ positional: [list], options }, ctx = context()) 
               "",
               "--two-trees",
               "--priority",
-              level,
+              "landing",
               ...options.packages.flatMap((folder) => ["--packages", folder]),
             ],
           ],
@@ -413,7 +404,7 @@ export function landingSubmit({ positional: [list], options }, ctx = context()) 
   writeFileSync(list, `${JSON.stringify(raw, null, 2)}\n`);
   ctx.out.write(
     `LIST: "adopt" ${raw.adopt}, #${raw.changes.at(-1).pull}'s "replayed" ${batch}\n` +
-      `wait, as a background command with a timeout over an hour: ${waitFor(options.owner, replay)}\n` +
+      `wait, as a background command with a timeout over an hour: ${waitFor(options.owner, prefix)}\n` +
       `  (on NOT ENDED, exit 3: start the same wait as a new background command)\n`,
   );
   return 0;
@@ -531,7 +522,7 @@ export async function landingRead({ positional: [folder], options }, given = con
   const running = jobs.filter(({ state }) => !ENDED.includes(state));
   if (running.length > 0) {
     ctx.out.write(
-      `${running.length} of ${jobs.length} jobs have not ended: run ${waitFor(record.owner, replay)} ` +
+      `${running.length} of ${jobs.length} jobs have not ended: run ${waitFor(record.owner, replay.prefix)} ` +
         `as a background command with a timeout over an hour, then this again\n`,
     );
     return 3;
@@ -1189,21 +1180,6 @@ export async function landingCleanup({ positional: [folder], options }, ctx = co
   const replays =
     voided.length === 0 ? record.replays : record.replays.filter((r) => voided.includes(r.prefix));
 
-  // (its jobs that have not started, so that sx-fill ends the fill on GitHub that they wait for)
-  for (const { prefix } of voided.length === 0 ? [] : replays) {
-    if (queuedNone(ctx, prefix)) continue;
-    step(`jobs of ${prefix}-* that had not started cancelled`, () => {
-      const ended = ctx.run(ctx.env.SX_JOB || "sx-job", [
-        "cancel",
-        "--owner",
-        record.owner,
-        "--campaign",
-        `${prefix}-*`,
-      ]);
-      if (ended.status !== 0)
-        throw new Error(ended.error?.message ?? lastLines(`${ended.stdout}${ended.stderr}`));
-    });
-  }
   for (const { branch, batch } of new Map(replays.map((r) => [r.branch, r])).values()) {
     const tip = remoteAt(ctx, remote, `refs/heads/${branch}`);
     const on = open.filter((p) => p.base?.ref === branch || p.head?.ref === branch);
