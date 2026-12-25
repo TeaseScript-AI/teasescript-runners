@@ -270,6 +270,125 @@ test("a fault where code may run stays an error, beside the list: a call that al
   assert.equal(played, Object.keys(MAY_RUN).length * Object.keys(FAULTS).length);
 });
 
+/**
+ * Tests of what a call may bring a function's own code, each with the functions, the calls, and the diagnostics as
+ * `line code`. The same calls once more may change none.
+ */
+const DECIDED_BY_A_CALL: Readonly<
+  Record<string, readonly [lines: string, call: string, expected: readonly string[]]>
+> = {
+  "an option no call fills": [
+    "function f(x = null) {\n  if x is integer {\n    say x + 1\n  }\n}",
+    "f()",
+    [],
+  ],
+  "a case, of an option the call fills": [
+    'function f(x = null) {\n  switch x {\n    case is null {\n      say "a"\n    }\n  }\n}',
+    "f(4)",
+    [],
+  ],
+  "a part of an object, through a copy": [
+    "function f(o) {\n  let p = o\n  if p.x is integer {\n    say p.x\n  }\n}",
+    "f({ x: null })",
+    [],
+  ],
+  "a fallback": [
+    'function f(x = null) {\n  let r = x otherwise "a"\n  if r is integer {\n    say r\n  }\n}',
+    "f()",
+    [],
+  ],
+  "a fallback of a part, through a copy": [
+    "function f(o) {\n  let p = o\n  say p.x otherwise 7\n}",
+    "f({ x: 4 })",
+    [],
+  ],
+  "the end of a function with a written result": [
+    "function f(x = null): integer {\n  if x is null {\n    return 1\n  }\n}",
+    "f()",
+    ["1 TSV041"],
+  ],
+  "a store behind the option's own test": [
+    "function f(x = null) {\n  let most = null\n  if x is integer {\n    most = x\n  }\n  if most is null {\n    say 1\n  } else {\n    say most\n  }\n}",
+    "f()",
+    [],
+  ],
+  "every kind, each at a test of its own": [
+    "function f(x = null): integer {\n  if x is null {\n    return 1\n  }\n  if x is not null {\n    return 2\n  }\n}",
+    "f()",
+    [],
+  ],
+  "a part that a written type leaves open": [
+    "function f(o: object, xs: list) {\n  if o.a is integer {\n    say 1\n  }\n  if xs[0] is string {\n    say 2\n  }\n}",
+    "f({ a: null }, [1])",
+    [],
+  ],
+  "an argument of a form the table does not follow": [
+    "function f(x = null) {\n  if x is null {\n    say 1\n  }\n}",
+    "f((1..3).toList())",
+    [],
+  ],
+  "a variable that another function stores": [
+    "let kept = null\nfunction keep(x = null) {\n  kept = x\n}\nfunction f {\n  if kept is integer {\n    say kept\n  }\n}",
+    "keep()\nf()",
+    [],
+  ],
+  "the same variable, through a function that takes nothing": [
+    "let kept = null\nfunction keep(x = null) {\n  kept = x\n}\nfunction read {\n  return kept\n}\nfunction f {\n  let r = read()\n  if r is integer {\n    say r\n  }\n}",
+    "keep()\nf()",
+    [],
+  ],
+  "what a call gives back of a value that a loop changes first": [
+    "function copy(x = null) {\n  let y = x\n  return y\n}\nfunction f(x = null) {\n  let at = 1\n  repeat 2 {\n    let r = copy(at)\n    if r is null {\n      say 1\n    }\n    at = x\n  }\n}",
+    "f(5)",
+    [],
+  ],
+  // what no other call changes
+  "what a call that passes the same each time stores": [
+    "let mode = 0\nfunction store(x) {\n  mode = x\n}\nfunction f: integer {\n  store(4)\n  if mode is integer {\n    return mode\n  }\n}",
+    "f()",
+    [],
+  ],
+  "a kind the written type leaves out, through a copy": [
+    "function f(x: integer? = null) {\n  let y = x\n  if y is string {\n    say y\n  }\n}",
+    "f()",
+    ["4 TSV065"],
+  ],
+  "a kind an outer test took": [
+    "function f(x = null) {\n  if x is string {\n    if x is integer {\n      say x\n    }\n  }\n}",
+    "f()",
+    ["4 TSV065"],
+  ],
+  "a kind the function's own store leaves out": [
+    'function f(x = null) {\n  x = "${x}"\n  if x is integer {\n    say x\n  }\n}',
+    "f()",
+    ["4 TSV065"],
+  ],
+  "null, which a fallback replaces": [
+    'function f(x = null) {\n  let r = x otherwise "a"\n  if r is null {\n    say "b"\n  }\n}',
+    "f()",
+    ["4 TSV065"],
+  ],
+};
+
+test("a function's own code is judged for every call that may come, with one call as with two (#8235)", () => {
+  for (const [what, [lines, call, expected]] of Object.entries(DECIDED_BY_A_CALL))
+    for (const calls of [call, `${call}\n${call}`]) {
+      const { diagnostics } = compileProject(project(main(`${lines}\n${calls}\nexit`)));
+      assert.deepEqual(
+        diagnostics.map(({ code, span }) => `${span.start.line + 1} ${code}`),
+        expected,
+        `${what}: ${calls}`,
+      );
+    }
+});
+
+test("what a call in a file gives follows that call, so its exit still ends the file (V30 §17, #8235)", () => {
+  const { errors } = compiled(
+    main("function pick(x = null) {\n  return x\n}\nlet r = pick()\nif r is null {\n  exit\n}"),
+  );
+  assert.deepEqual(errors, []);
+});
+
 test("an else-if that may run is not code that never runs: the script plans with no TSV065, and a file it starts may run", () => {
   const { plan, errors, neverRuns } = compiled({
     "main.tease":

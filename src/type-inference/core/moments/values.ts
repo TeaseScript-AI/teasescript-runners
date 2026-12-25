@@ -1,5 +1,13 @@
 import type { ValueKind } from "../../../values/value-kinds.js";
-import { type Allowed, FRACTION, kindBits, KINDS, NULL, WHOLE } from "../narrowing/kind-bits.js";
+import {
+  type Allowed,
+  EVERY,
+  FRACTION,
+  kindBits,
+  KINDS,
+  NULL,
+  WHOLE,
+} from "../narrowing/kind-bits.js";
 import { drop, find, type Held, keep, type Merge, type Tree, Trees } from "./maps.js";
 import { Pairs } from "./pairs.js";
 
@@ -31,6 +39,11 @@ export const UNMET: Marks = 1 << 8;
 
 /** A type of several collection types, whose elements stand joined in it: no failed test for it rules a collection out. */
 export const SEVERAL: Marks = 1 << 9;
+/**
+ * What any call may pass, an object among it: what this has no word on may be anything, a property that is not among its
+ * parts, or an element where it has none.
+ */
+export const OPEN: Marks = 1 << 10;
 
 export const LIST = kindBits("list");
 export const SET = kindBits("set");
@@ -96,6 +109,8 @@ export class Values {
   readonly unknown: Value;
   /** Data from outside, `null` among what it may be. */
   readonly outside: Value;
+  /** What any call may pass a parameter without a written type. */
+  readonly any: Value;
 
   /** `charge` is called once for each value and each tree made. */
   public constructor(private readonly charge: () => void) {
@@ -107,6 +122,7 @@ export class Values {
     this.nothing = this.of(0);
     this.unknown = this.of(0, { marks: UNKNOWN });
     this.outside = this.of(NULL, { marks: OUTSIDE });
+    this.any = this.of(EVERY, { marks: OPEN, element: null, parts: null });
   }
 
   /** The number of a property's name. */
@@ -122,11 +138,16 @@ export class Values {
    */
   public of(kinds: Allowed, made: Made = {}): Value {
     const unsaid = (kinds & COLLECTIONS) === 0 ? null : this.unknown;
-    const { element = unsaid, parts = null, cells = null, length = -1 } = made;
+    const { parts = null, cells = null, length = -1 } = made;
+    let { element = unsaid } = made;
     let { marks = 0 } = made;
     if (made.parts === undefined && (kinds & OBJECT) !== 0) marks |= PARTIAL;
     if ((kinds & WHOLE) === 0 || (kinds & FRACTION) !== 0) marks &= ~PROVED;
     if ((kinds & NULL) !== 0) marks &= ~UNASKED;
+    if ((marks & OPEN) !== 0 && (kinds & OBJECT) === 0) {
+      marks &= ~OPEN;
+      if (element === null && (kinds & COLLECTIONS) !== 0) element = this.any;
+    }
     const depth = 1 + Math.max(element?.depth ?? 0, parts?.depth ?? 0, cells?.depth ?? 0);
     if (depth > DEEPEST) return this.unknown;
     const key = `${kinds}.${marks}.${element?.id ?? 0}.${parts?.id ?? 0}.${cells?.id ?? 0}.${length}`;
@@ -170,7 +191,7 @@ export class Values {
           : [lists[0]?.cells ?? null, lists[0]?.length ?? -1];
       joined = this.of(kinds, {
         marks,
-        element: this.#either(a.element, b.element),
+        element: this.#either(this.#elementOf(a), this.#elementOf(b)),
         parts: this.trees.merge(a.parts, b.parts, this.#sums[this.#lacks(a)]![this.#lacks(b)]!),
         cells,
         length,
@@ -184,26 +205,32 @@ export class Values {
     return a === null ? b : b === null ? a : this.join(a, b);
   }
 
-  /** What a property is that a value has no part for: 0, not there; 1, data from outside; 2, not known. */
-  #lacks({ marks }: Value): 0 | 1 | 2 {
-    return (marks & PARTIAL) !== 0 ? 2 : (marks & OUTSIDE) !== 0 ? 1 : 0;
+  /** What stands for a collection's elements; `null` where it had none. */
+  #elementOf({ element, marks }: Value): Value | null {
+    return element === null && (marks & OPEN) !== 0 ? this.any : element;
   }
 
-  readonly #opened = [0, 1, 2].map((lacks) => {
+  /** What a property is that a value has no part for: 0, not there; 1, data from outside; 2, not known; 3, anything. */
+  #lacks({ marks }: Value): 0 | 1 | 2 | 3 {
+    if ((marks & PARTIAL) !== 0) return 2;
+    return (marks & OUTSIDE) !== 0 ? 1 : (marks & OPEN) !== 0 ? 3 : 0;
+  }
+
+  readonly #lacking = [0, 1, 2, 3].map((lacks) => {
     const known = new Map<number, Tree<Value> | null>();
     if (lacks === 0) return keep;
     return (tree: Tree<Value>) =>
       this.trees.each(
         tree,
-        (value) => this.join(value, lacks === 1 ? this.outside : this.unknown),
+        (value) => this.join(value, [this.nothing, this.outside, this.unknown, this.any][lacks]!),
         known,
       );
   });
   /** The joins of two objects' parts, by what a part is that the left one (first) or the right one lacks. */
-  readonly #sums: readonly (readonly Merge<Value>[])[] = [0, 1, 2].map((left) =>
-    [0, 1, 2].map((right) => ({
-      left: this.#opened[right]!,
-      right: this.#opened[left]!,
+  readonly #sums: readonly (readonly Merge<Value>[])[] = [0, 1, 2, 3].map((left) =>
+    [0, 1, 2, 3].map((right) => ({
+      left: this.#lacking[right]!,
+      right: this.#lacking[left]!,
       both: (a: Value, b: Value) => this.join(a, b),
       same: keep,
       known: new Pairs(),
@@ -240,7 +267,9 @@ export class Values {
 
   /** An element of a collection, whichever it is. */
   public element(owner: Value): Value {
-    return owner === this.unknown ? owner : this.#under(owner, owner.element ?? this.nothing);
+    return owner === this.unknown
+      ? owner
+      : this.#under(owner, this.#elementOf(owner) ?? this.nothing);
   }
 
   /** The element at a position, its number as wide as the whole list's (V30 §16). */
@@ -264,12 +293,15 @@ export class Values {
   /** A property of an object. */
   public part(owner: Value, name: number): Value {
     if (owner === this.unknown) return owner;
+    // (what a call passes may be a built-in value or an object, whose own property may be anything)
+    const open = (owner.marks & OPEN) !== 0;
     // (a built-in value computes its property, and a handle's or a speaker's may change by another name, V30 §12, §37)
-    if ((owner.kinds & ~(OBJECT | NULL)) !== 0) return this.unknown;
+    if (!open && (owner.kinds & ~(OBJECT | NULL)) !== 0) return this.unknown;
     const own = find(owner.parts, name);
     if (own !== null) return this.#dated(owner, own);
     if ((owner.marks & (OUTSIDE | PARTIAL)) === OUTSIDE) return this.outside;
-    return (owner.marks & PARTIAL) !== 0 ? this.unknown : this.#under(owner, this.nothing);
+    if ((owner.marks & PARTIAL) !== 0) return this.unknown;
+    return this.#under(owner, open ? this.any : this.nothing);
   }
 
   // What a change leaves
@@ -279,7 +311,7 @@ export class Values {
     if (owner === this.unknown) return owner;
     const listed = last && owner.length >= 0 && (owner.kinds & LIST) !== 0;
     return this.with(owner, {
-      element: this.#either(owner.element, element),
+      element: this.#either(this.#elementOf(owner), element),
       cells: listed ? this.trees.set(owner.cells, owner.length, element) : null,
       length: listed ? owner.length + 1 : -1,
     });
@@ -410,12 +442,13 @@ export class Values {
   /**
    * A value read from a place that over the whole script is `type`: a number of a `number` place is a `number`, and an
    * empty collection has the element type its place has (V30 §12). A place that took what is not known may have taken a
-   * fraction.
+   * fraction; one that took what a call may pass says nothing of the numbers the function itself puts there.
    */
   // DEPTH: `DEEPEST` times a map's 33: each call reads a value one level down
   public widened(value: Value, type: Value): Value {
     if (type === this.unknown) return this.#untyped(value);
     if (value === type || value.kinds === 0 || type.kinds === 0) return value;
+    if ((type.marks & OPEN) !== 0) return value;
     let made = this.#widened.known.get(value.id, type.id);
     if (made === undefined) {
       const wider = (value.kinds & WHOLE) !== 0 && (value.marks & PROVED) === 0;
@@ -442,6 +475,25 @@ export class Values {
 
   readonly #untypedValues: Known<Value> = new Map();
   readonly #untypedMaps: Known<Tree<Value> | null> = new Map();
+  readonly #openedValues: Known<Value> = new Map();
+  readonly #openedMaps: Known<Tree<Value> | null> = new Map();
+
+  /** A written type as a call may fill it: what it leaves unsaid, the parts of an `object`, may be anything. */
+  // DEPTH: `DEEPEST` times a map's 33: each call opens a type one level down
+  public opened(type: Value): Value {
+    if (type === this.unknown) return this.any;
+    if ((type.kinds & (COLLECTIONS | OBJECT)) === 0) return type;
+    let made = this.#openedValues.get(type.id);
+    if (made === undefined) {
+      made = this.with(type, {
+        marks: (type.marks & PARTIAL) === 0 ? type.marks : (type.marks & ~PARTIAL) | OPEN,
+        element: type.element === null ? null : this.opened(type.element),
+        parts: this.trees.each(type.parts, (part) => this.opened(part), this.#openedMaps),
+      });
+      this.#openedValues.set(type.id, made);
+    }
+    return made;
+  }
 
   /** A value of a place whose type is not known: a number may be a fraction, unless a test proved it whole. */
   // DEPTH: `DEEPEST` times a map's 33: each call reads a value one level down
@@ -477,10 +529,11 @@ export class Values {
     if (kinds === 0 || (value.marks & (UNKNOWN | OUTSIDE)) !== 0) return type;
     let made = this.#fitted.known.get(value.id, type.id);
     if (made === undefined) {
-      const { element } = type;
+      const open = (value.marks & OPEN) !== 0;
+      const { element, marks, parts } = open ? this.opened(type) : type;
       made = this.with(value, {
         kinds: kinds | ((kinds & WHOLE) === 0 ? 0 : type.kinds & FRACTION),
-        marks: (value.marks & ~(UNION | UNSETTLED)) | (type.marks & UNION),
+        marks: (value.marks & ~(UNION | UNSETTLED | OPEN)) | (marks & (UNION | OPEN)),
         ...(element === null || (kinds & COLLECTIONS) === 0
           ? {}
           : {
@@ -491,7 +544,7 @@ export class Values {
                   : this.fitted(value.element, element),
               cells: this.#fitted.cells(value.cells, element),
             }),
-        parts: this.trees.merge(value.parts, type.parts, this.#fitted.parts),
+        parts: this.trees.merge(value.parts, parts, this.#fitted.parts),
       });
       this.#fitted.known.set(value.id, type.id, made);
     }
@@ -515,6 +568,14 @@ export class Values {
           (several(type.kinds) ? UNSETTLED : 0) |
           (open ? 0 : UNMET),
       });
+    if ((value.marks & OPEN) !== 0) {
+      const shown = this.opened(type);
+      return this.with(shown, {
+        kinds,
+        marks: (shown.marks & ~UNION) | whole | (several(kinds) ? UNSETTLED : 0),
+        parts: this.trees.merge(value.parts, shown.parts, this.trees.over),
+      });
+    }
     const element =
       value.element === null || type.element === null || (kinds & COLLECTIONS) === 0
         ? value.element
@@ -531,7 +592,7 @@ export class Values {
   public failing(value: Value, type: Value): Value {
     if (value === this.unknown || type === this.unknown) return value;
     let gone = type.kinds & ~(COLLECTIONS | OBJECT);
-    if ((type.marks & SEVERAL) === 0 && this.#covers(type.element, value.element))
+    if ((type.marks & SEVERAL) === 0 && this.#covers(type.element, this.#elementOf(value)))
       gone |= type.kinds & COLLECTIONS;
     if ((type.kinds & OBJECT) !== 0 && (type.marks & PARTIAL) !== 0) gone |= OBJECT;
     const kinds = value.kinds & ~gone;

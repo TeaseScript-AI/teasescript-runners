@@ -10,7 +10,7 @@ import { find, type Tree } from "./maps.js";
 import { type Change, type Entering, Script, type Test } from "./script.js";
 import { below, changed, chosenBefore, read } from "./steps.js";
 import { typeValue } from "./types.js";
-import { COLLECTIONS, OBJECT, SUMMED, UNMET, type Value, Values } from "./values.js";
+import { COLLECTIONS, OBJECT, SUMMED, UNKNOWN, UNMET, type Value, Values } from "./values.js";
 import { WorkQueue } from "./work-queue.js";
 
 /*
@@ -77,8 +77,15 @@ export interface Found {
 }
 
 /** Walks a program, once. */
-export function walk(program: CoreProgram, definitions: DefinitionIndex): Found {
-  return new Walk(program, definitions).found();
+export function walk(program: CoreProgram, definitions: DefinitionIndex): Walked {
+  return new Walk(program, definitions);
+}
+
+/** A finished walk. */
+export interface Walked {
+  found(): Found;
+  /** The same walk once more, with each function entered as any call that may come may enter it (README, "Any call"). */
+  ofAnyCall(): Walked;
 }
 
 class Walk {
@@ -89,6 +96,15 @@ class Walk {
   readonly #seen = new Map<PlaceId, Value>();
   /** What each place ever took. */
   readonly #sums = new Map<PlaceId, Value>();
+  /** The sums of the variables that a function reads though they are not its own, and whether one took more since. */
+  #ever: Variables = null;
+  #everGrew = false;
+  #everChanges = 0;
+  /** The calls that do what they do not do today (`#asToday`): a value that came once does not go again. */
+  readonly #anew = new Set<FlowNode>();
+  /** Whether what the other calls give and store is left to the table of today's calls by now (`#leaveToday`). */
+  #leftToday = false;
+  readonly #notKnown = new Map<number, Variables>();
   readonly #written = new Map<PlaceId, Value | null>();
   readonly #in: (Ways | undefined)[] = [];
   readonly #changes: Uint8Array;
@@ -139,10 +155,13 @@ class Walk {
 
   public constructor(
     private readonly program: CoreProgram,
-    definitions: DefinitionIndex,
+    private readonly definitions: DefinitionIndex,
+    /** The walk of the calls there are, where this is the one of any call. */
+    private readonly today: Walk | null = null,
   ) {
-    this.#values = new Values(() => program.work.charge("momentSteps"));
-    this.#script = new Script(program, definitions, this.#values);
+    this.#values =
+      today === null ? new Values(() => program.work.charge("momentSteps")) : today.#values;
+    this.#script = today === null ? new Script(program, definitions, this.#values) : today.#script;
     this.#expressions = new Expressions(this.#script, definitions, this.#values);
     const { flow } = program;
     this.#changes = new Uint8Array(flow.nodes.length);
@@ -196,6 +215,11 @@ class Walk {
     return { seen, took, names: Retained.map("moments.names", this.#values.names) };
   }
 
+  public ofAnyCall(): Walked {
+    // (without a function there is no call)
+    return this.#results.size === 0 ? this : new Walk(this.program, this.definitions, this);
+  }
+
   /** Whether anything that may run gives a place a value. */
   #fills(place: PlaceId): boolean {
     return (
@@ -226,7 +250,9 @@ class Walk {
         !this.#queue.again() &&
         !this.#settled() &&
         !this.#tellAskers() &&
+        !this.#enterAgain() &&
         !this.#blocksRan() &&
+        !this.#leaveToday() &&
         !this.#readApart() &&
         !this.#countUnmet()
       )
@@ -356,6 +382,7 @@ class Walk {
     const script = this.#script;
     const ways = this.#in[node.id];
     let state = ways === undefined ? NOWHERE : this.#joined(ways.yes, ways.no)!;
+    if (ways !== undefined && node.kind === "function-entry") state = this.#atAnyMoment(state);
     const test = script.testAt(node);
     if (test !== undefined && flow.testAt(node) === null) state = this.#tested(state, test, true);
     for (const value of script.valuesAt(node)) this.#read(value, state, node);
@@ -459,9 +486,10 @@ class Walk {
         this.program.work.charge("momentSteps", parameters.length);
         for (const parameter of parameters) {
           // (one left out has its default, which its own node gives)
-          let value = given.get(parameter) ?? values.nothing;
+          const any = this.#anyPassed(parameter);
+          let value = any ?? given.get(parameter) ?? values.nothing;
           // (the calls that are read as their argument never enter the body: what they give may be there at any call)
-          if (this.#script.relaying.has(parameter))
+          if (any === null && this.#script.relaying.has(parameter))
             value = this.#sum(parameter, node) ?? values.unknown;
           this.#madeAnew(parameter, state, node);
           variables = values.trees.set(variables, parameter, value);
@@ -479,6 +507,82 @@ class Walk {
     // that on, one a round; not for long, since of a helper that is called everywhere each call would then be a round)
     if (settles) this.#settling.add(node);
     else this.#return(node, entering);
+  }
+
+  // Any call
+
+  /** What any call may pass a parameter: any kind where no type is written, else what the type leaves open. */
+  #anyPassed(place: PlaceId): Value | null {
+    if (this.today === null || this.program.place(place).kind.kind !== "parameter") return null;
+    const written = this.#writtenValue(place);
+    return written === null ? this.#values.any : this.#values.opened(written);
+  }
+
+  /** What a function's body begins with where a call may come at any moment: a variable that is not its own as it ever is. */
+  #atAnyMoment(state: State): State {
+    if (this.today === null) return state;
+    const { trees } = this.#values;
+    const { outer } = this.#script;
+    // (one that a ring of functions still changes after so many rounds is not known)
+    const ever = this.#everChanges > PATIENCE ? null : this.#ever;
+    const variables = trees.merge(
+      trees.merge(state.variables, outer, trees.less),
+      ever,
+      trees.over,
+    );
+    return { ...state, variables };
+  }
+
+  /** Has the functions' bodies begin again once a variable that is not their own took more; whether there were any. */
+  #enterAgain(): boolean {
+    if (!this.#everGrew || this.#everChanges > PATIENCE) return false;
+    this.#everGrew = false;
+    this.#everChanges += 1;
+    for (const { entry } of this.#results.keys())
+      if (this.#in[entry.id] !== undefined) this.#queue.add(entry);
+    return this.#queue.waiting;
+  }
+
+  /**
+   * What holds after a call today, where no other call has a say in that: what it gives and stores follows from what the
+   * script passes there (V30 §17). `undefined` where it passes a value that it does not pass today, and in a function
+   * where its callee takes nothing, so that what it does hangs on the other variables alone.
+   */
+  #asToday(callIn: FlowNode, entering: Entering): State | undefined {
+    const { today } = this;
+    if (today === null || this.#anew.has(callIn)) return undefined;
+    if (!this.#leftToday && this.#bringsNew(callIn, entering, today)) {
+      this.#anew.add(callIn);
+      return undefined;
+    }
+    const after = today.#in[entering.site.callOut.id];
+    return after === undefined ? undefined : this.#joined(after.yes, after.no)!;
+  }
+
+  #bringsNew(callIn: FlowNode, { site, call }: Entering, today: Walk): boolean {
+    const values = this.#values;
+    let brings =
+      this.program.flow.regions[site.caller]?.kind === "function" &&
+      site.callees.every((callee) => (this.#parameters.get(callee)?.length ?? 0) === 0);
+    call?.eachArgument((_, _parameter, value) => {
+      const now = today.#seen.get(value) ?? values.nothing;
+      const given = this.#operand(value, callIn);
+      if (given === now || (given.marks & (UNKNOWN | SUMMED)) !== 0) return;
+      brings ||= now === values.unknown || values.join(now, given) !== now;
+    });
+    return brings;
+  }
+
+  /**
+   * Has the calls of today give and store what is not known, once no other call comes to pass anything new: the table of
+   * today's calls speaks for those. Until then a loop can still bring such a call a new value, which this must not hide.
+   */
+  #leaveToday(): boolean {
+    if (this.today === null || this.#leftToday) return false;
+    this.#leftToday = true;
+    for (const [callIn, entering] of this.#entered)
+      if (!this.#anew.has(callIn)) this.#return(callIn, entering);
+    return this.#queue.waiting;
   }
 
   /** What each parameter takes of a call's arguments. */
@@ -504,22 +608,27 @@ class Walk {
   }
 
   /** The caller goes on with what its callees left, or those of them that left it another way than before. */
-  #return(callIn: FlowNode, { site }: Entering, left = site.callees): void {
+  #return(callIn: FlowNode, entering: Entering, left = entering.site.callees): void {
+    const { site } = entering;
     const changed = this.#settling.delete(callIn) ? site.callees : left;
     const before = this.#before.get(callIn)!;
     if (this.program.flow.isDeadEdge(site.callIn, site.callOut)) return;
     this.program.work.charge("momentSteps", changed.length);
     let joined: State | null = site.callees.length === 0 ? before : null;
+    const asToday = this.#asToday(callIn, entering);
     for (const callee of changed) {
-      const end = (callee.kind === "file" ? this.#ended : this.#left).get(callee);
+      const end = asToday ?? (callee.kind === "file" ? this.#ended : this.#left).get(callee);
       if (end !== undefined)
-        joined = this.#joined(joined, this.#after(before, end, callee, site.caller));
+        joined = this.#joined(
+          joined,
+          this.#after(before, end, callee, site.caller, this.#leftToday && end === asToday),
+        );
     }
     if (joined !== null) this.#arrive(site.callOut, both(joined));
   }
 
-  /** The caller's state after a callee: what the callee may have changed is as the callee left it. */
-  #after(before: State, end: State, callee: Callable, caller: number): State {
+  /** The caller's state after a callee: what the callee may have changed is as the callee left it, or not known. */
+  #after(before: State, end: State, callee: Callable, caller: number, notKnown = false): State {
     const values = this.#values;
     const { trees } = values;
     const { flow } = this.program;
@@ -534,6 +643,7 @@ class Walk {
     let taken = trees.merge(end.variables, names, trees.within);
     // (what a function did not test itself says nothing against what a file's own code tested before the call)
     if (flow.regions[caller]?.kind === "file") taken = values.asked(taken);
+    if (notKnown) taken = trees.each(names, () => values.unknown, this.#notKnown);
     const kept = trees.merge(before.variables, names, trees.less);
     const variables = trees.merge(kept, taken, trees.over);
     const after = { variables, blocks: trees.merge(before.blocks, end.blocks, values.sum) };
@@ -788,6 +898,11 @@ class Walk {
 
   /** What a parameter holds of what its call gives, or a result of what is returned: what is written is the contract. */
   #accept(place: PlaceId, value: Value): Value {
+    const any = this.#anyPassed(place);
+    if (any !== null) {
+      this.#add(place, any);
+      return any;
+    }
     const written = this.#writtenValue(place);
     return this.#take(place, written === null || value === this.#values.nothing ? value : written);
   }
@@ -799,6 +914,10 @@ class Walk {
     const sum = this.#values.join(known, this.#values.timeless(value));
     if (sum === known) return;
     this.#sums.set(place, sum);
+    if (this.today !== null && find(this.#script.outer, place) !== null) {
+      this.#ever = this.#values.trees.set(this.#ever, place, sum);
+      this.#everGrew = true;
+    }
     if (this.#askers.has(place)) this.#grown.add(place);
   }
 

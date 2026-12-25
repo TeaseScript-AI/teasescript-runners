@@ -1819,6 +1819,17 @@ function holdsOperator(operand: Expression): boolean {
   return false;
 }
 
+/** Whether the tests that hold where `operand` is read leave it a kind of `takes` and no other, `null` neither. */
+function provesOnly(
+  answers: Answers,
+  index: SliceIndex,
+  operand: Expression,
+  takes: readonly ItemTag[],
+): boolean {
+  const allowed = answers.provedAllowed(nodeOf(answers, index, operand)) ?? 0;
+  return allowed !== 0 && (allowed & ~takes.reduce((bits, tag) => bits | tagBits(tag), 0)) === 0;
+}
+
 /**
  * The default rule, `rule.form` aside: each value the operand may hold is of a kind `rule` takes, or an unknown it
  * admits where it says so: any, one a declared type proves, else outside data, which the run checks (but #6308); a list's
@@ -1852,8 +1863,10 @@ function defaultAdmitted(
         : admitted.kinds.filter((kind) => kind !== "null");
   if (rule.prefill !== undefined) {
     // (an operand no run gives a value, such as a call of a function that always exits: the core shows no kind of it,
-    // where today's checker types it `null`, a compile error at a prefill, V30 §20)
-    if (!items.some((item) => item.tag !== "empty")) return false;
+    // where today's checker types it `null`, a compile error at a prefill, V30 §20; but where the read's own tests left
+    // it none of the values the script has today, those tests say what it is whenever the ask is reached)
+    if (!items.some((item) => item.tag !== "empty"))
+      return rule.silentBlank !== true && provesOnly(answers, index, operand, rule.takes);
     if (placeKinds !== null && !placeKinds.every((kind) => rule.takes.includes(kind))) return false;
     if (rule.prefill === "whole" && !wholeForm(answers, index, operand)) return false;
   }
