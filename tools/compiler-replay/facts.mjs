@@ -13,7 +13,8 @@
 // - on the head tree (`from: "head run"`) and the base tree (`from: "base recompile"`), the route's `{ plan,
 //   diagnostics }` (whether it has a plan, its diagnostics in order, each `<code> <severity> <path>:<line>`), its
 //   decline `{ declined: { what, site: { path, file, start, end }, limit } }`, or `{ threw }`. With `--base-commit` (a run against a stored base) the
-//   tree is `sx-tree <sha>`'s, taken at the first differing source and never before, and `store` recomputes the
+//   tree is the queue's `$SX_TREE_base` (a job's command cannot make one: the trees are read-only there), outside a job
+//   `sx-tree <sha>`'s, taken at the first differing source and never before, and `store` recomputes the
 //   source's first differing run (its mode and check, with the base tree's oracle library and this checkout's
 //   `run-results.mjs`) against its stored hash: `agrees`, `disagrees` (with `got`) or `failed` (with `error`); else
 //   `store` is `null`.
@@ -250,8 +251,9 @@ export async function facts({ positional: [kind, record], options }, baseTree = 
   return 0;
 }
 
-/** A stored base's tree, `sx-tree <sha>`'s folder within `ms` milliseconds, or `{ failed }`. */
+/** A stored base's tree: the job's `$SX_TREE_base`, else `sx-tree <sha>`'s folder within `ms` milliseconds, or `{ failed }`. */
 function sxTree(commit, ms) {
+  if (process.env.SX_TREE_base) return process.env.SX_TREE_base;
   const ran = spawnSync("sx-tree", [commit], {
     encoding: "utf8",
     timeout: Math.min(ms, 2 ** 31 - 1),
