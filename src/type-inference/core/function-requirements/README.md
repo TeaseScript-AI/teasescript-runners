@@ -29,7 +29,7 @@ function requires of it, and checks every call against that); V30 §11.
 
 `compose.ts`, `composeDirect`: for each parameter without a written type that the body does not assign to, and whose
 body-requirement walk reaches no store into a parameter (`DirectRequirements.storesParameter`), each call's
-arguments bound by `CallSite.formalOf` (`CallSite.actuals`) and the default, judged through the callback `FunctionPlaces` gives
+argument (`Arrivals.callsOf`, `../invocations/arrivals.ts`) and the default, judged through the callback `FunctionPlaces` gives
 (`answers.guardedRead`), against the closed rows of a direct use (a condition, a `repeat` count,
 an operator's operand, a store, a result or an argument of a written type): a use every call fits or leaves unknown,
 and the default fits, is judged per call (accepted record [r4-466](../../../../docs/specifications/type-inference-accepted-record/contract.md#r4-466)).
