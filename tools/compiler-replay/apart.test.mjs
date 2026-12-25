@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { sourceKey } from "../../tests/families/sources.mjs";
+import { kindsOf } from "./noticed.mjs";
 import { apart, mode, queueThatRuns, ran, results, tool } from "./test-fixtures.mjs";
 
 /**
@@ -185,8 +186,35 @@ test("apart makes each differing source of a replay again on both trees and prin
       lines[0],
       "sources by part that differs: errors and warnings 10, plan 7, diagnostics 7, checks 2, record 1, answers 5, occurrences 4, stops 1",
     );
+    // (what a creator would notice: alike now, not shown or not whole is never the analysis alone, Q-777)
+    const counts = lines.slice(
+      1,
+      lines.findIndex((line) => line.startsWith("list those")),
+    );
+    assert.deepEqual(
+      counts.map((line) => line.replace(/, as (?:rings|set) \["(?:g",")?(.*?)".*$/u, ", as $1")),
+      [
+        "sources by what a creator would notice:",
+        "  analysis alone: 8 (rings 8), as recorded",
+        "  not shown: 4 (rings 4), as typed but unasked",
+        "  plan+not shown: 4 (rings 3, set 1), as kind, not its answers",
+        "  reworded: 2 (rings 1, set 1), as words",
+        "  plan: 2 (rings 2), as inserts and unchecks",
+        "  reworded+diagnostics: 2 (rings 2), as words and wider",
+        "  outcome+gone: 2 (rings 2), as limits",
+        "  reworded+plan: 1 (rings 1), as by mode",
+        "  new+diagnostics: 1 (rings 1), as gains and wider",
+        "  outcome+gone+not shown: 1 (rings 1), as breaks",
+        "  diagnostics: 1 (rings 1), as wider",
+        "  not made: 1 (rings 1), as exits",
+        "  reworded+not shown: 1 (set 1), as words, not its plan",
+        "outcomes: plan → threw 2, plan → declined 1",
+        "new, the outcome the same: warning TSV001 1",
+        "gone, with another outcome: warning TSV001 3",
+      ],
+    );
     const blockOf = (source) => {
-      const at = lines.findIndex((line) => line.includes(`"${source}"`));
+      const at = lines.findIndex((line) => !line.startsWith(" ") && line.includes(`"${source}"`));
       const end = lines.findIndex((line, i) => i > at && !line.startsWith(" "));
       return lines
         .slice(at, end === -1 ? undefined : end)
@@ -460,15 +488,60 @@ test("apart makes each differing source of a replay again on both trees and prin
     assert.equal(calls().filter(([step]) => step !== "wait").length, 1);
     // (a job that did not end beside them: its sources named, the others' shown)
     const beside = run(["--jobs", `${jobs},ffffffffffffff`]);
-    assert.deepEqual([beside.status, beside.stdout], [3, all.stdout]);
+    assert.deepEqual(
+      [beside.status, beside.stdout.replace(",ffffffffffffff", "")],
+      [3, all.stdout],
+    );
     assert.match(beside.stderr, /not ended well: f{14} /u);
     // (jobs that can have run for another selection: no source is laid at one of them)
     const other = run(["--jobs", "ffffffffffffff", "--place", place(areas[0])]);
     assert.equal(other.status, 3);
     assert.match(other.stdout, /: not made again: in no job of these that ended well\n/u);
 
+    // (those of two kinds, by the command printed, then taken from the file it wrote; the exit status is still all's)
+    const [, listing] = /^list those .*? node \S+ apart (.*) --kind '\S+'$/mu.exec(all.stdout);
+    assert.equal(listing, `p --owner o --results '${root}' --jobs ${jobs}`);
+    const some = join(home, "some.json");
+    const listed = run(["--jobs", jobs, "--kind", "reworded,plan", "--json", some]);
+    assert.equal(listed.status, 1, listed.stderr);
+    const rows = JSON.parse(readFileSync(some, "utf8"));
+    assert.deepEqual(
+      rows.map(({ place: at, kinds }) => [JSON.parse(at).at(-2), ...kinds]),
+      [
+        ["words", "reworded"],
+        ["inserts and unchecks", "plan"],
+        ["kind and checked", "plan"],
+        ["words in the set", "reworded"],
+      ],
+    );
+    assert.ok(listed.stdout.startsWith(all.stdout.slice(0, all.stdout.indexOf("list those"))));
+    assert.equal(listed.stdout.match(/^(?:rings|set) \[.* recorded: /gmu).length, 4);
+    const taken = run(["--sources", some]);
+    assert.match(taken.stdout, /^4 sources of p, 0 without the difference/u);
+    assert.ok(taken.stderr.includes(` --sources '${some}' --results '${root}' --jobs `));
+    const typo = run(["--jobs", jobs, "--sources", some, "--kind", "rewordde"]);
+    assert.deepEqual(
+      [typo.status, /^NO SOURCE of the kind rewordde\n$/mu.test(typo.stdout)],
+      [1, true],
+    );
+    // (one asked that is no differing source is named, beside others or alone)
+    const [own] = rows;
+    for (const [list, count] of [
+      [[own, { ...own, place: "gone" }], /^1 sources of p, 0 without/u],
+      [[{ ...own, place: "gone" }], /^no differing source of p in /u],
+    ]) {
+      writeFileSync(some, JSON.stringify(list));
+      const absent = run(["--sources", some]);
+      assert.equal(absent.status, 1, absent.stderr);
+      assert.match(absent.stdout, count);
+      assert.match(
+        absent.stdout,
+        /\nNOT AMONG THE DIFFERING SOURCES, of .*: 1:\n {2}rings gone\n/u,
+      );
+    }
+    writeFileSync(some, JSON.stringify(["rings|gone"]));
     const one = run(["--part", "rings", "--place", place(areas[0])]);
-    assert.deepEqual([one.status, one.stdout.split("\n").length], [0, 7], one.stdout);
+    assert.deepEqual([one.status, one.stdout.split("\n").length], [0, 10], one.stdout);
     // (asked by its place, a source apart in its work alone is made again too, and says that no answer differs)
     const [, alone] = records;
     const work = run(["--part", "set", "--place", JSON.stringify([alone.name, alone.key])]);
@@ -484,6 +557,8 @@ test("apart makes each differing source of a replay again on both trees and prin
     for (const [args, why] of [
       [["--part", "none"], /no part none; the replay's parts: rings, set/u],
       [["--class", "k", "--place", "p"], /usage: /u],
+      [["--sources", some, "--part", "rings"], /usage: /u],
+      [["--sources", some], /some\.json: no list of \{ part, place \}/u],
     ]) {
       const refused = run(args);
       assert.equal(refused.status, 2);
@@ -507,4 +582,30 @@ test("apart makes each differing source of a replay again on both trees and prin
     rmSync(home, { recursive: true, force: true });
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test("a difference that its kinds do not know is a kind of its own, never the analysis alone (Q-777)", () => {
+  const kinds = (apart, fields = {}) =>
+    kindsOf({ runs: [{ base: "plan", head: "plan", apart, ...fields }] }, () => false).join("+");
+  const said = "warning TSV001 main.tease:1:5";
+  const told = (lost, gained) => ({ "errors and warnings": { lost, gained } });
+  const places = (count) => Array.from({ length: count }, () => ["", "none", "{}"]);
+  assert.equal(kinds({ answers: { places: [] }, stops: { places: [] } }), "analysis alone");
+  assert.equal(kinds({ answers: { places: [] }, "a new part": { places: [] } }), "a new part");
+  // (a text of another form, and one place with another code, are lost and gained)
+  assert.equal(kinds(told(["a text"], ["another text"])), "new+gone");
+  assert.equal(kinds(told([`${said} A.`], ["error TSV002 main.tease:1:5 A."])), "new+gone");
+  // (two at one place, of which one is reworded)
+  assert.equal(kinds(told([`${said} A.`], [`${said} B.`, `${said} C.`])), "new+reworded");
+  // (a line under `diagnostics` for each that has no other at its place is no field of its own; one more is, past the cut)
+  const gained = Array.from(
+    { length: 8 },
+    (_, line) => `warning TSV001 main.tease:${line + 1}:5 A.`,
+  );
+  const fields = (more) => ({ ...told([], gained), diagnostics: { places: places(6), more } });
+  assert.equal(kinds(fields(2)), "new");
+  assert.equal(kinds(fields(3)), "new+diagnostics");
+  const swapped = told([`${said} A.`], ["warning TSV002 main.tease:1:5 B."]);
+  const field = { diagnostics: { places: places(1), more: 0 } };
+  assert.equal(kinds({ ...swapped, ...field }), "new+gone+diagnostics");
 });
