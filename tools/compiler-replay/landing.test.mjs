@@ -191,8 +191,6 @@ test("landing-submit pushes the batch, queues its replay, records it and sets on
         "--store",
         "--capped",
         "--github",
-        "--priority",
-        "landing",
       ],
       [
         "compiler-replay.mjs",
@@ -242,22 +240,6 @@ test("landing-submit pushes the batch, queues its replay, records it and sets on
     assert.equal(again.status, 2);
     assert.equal(again.calls.length, 1);
 
-    // (a builder's, before an approval: it keeps no landing from the queue's level landing, one owner's at a time)
-    const { approval, ...unapproved } = listed.changes[1];
-    writeFileSync(
-      list,
-      JSON.stringify({ ...listed, changes: [listed.changes[0], { ...unapproved, pull: 2 }] }),
-    );
-    const early = run({ campaign: "early", packages: ["/p"] });
-    assert.equal(early.status, 0, early.out.text);
-    for (const call of early.calls.slice(1))
-      assert.equal(call[call.indexOf("--priority") + 1], "campaign");
-    assert.match(early.out.text, /--campaign 'early-\*' --remaining 0 /u);
-    writeFileSync(
-      list,
-      JSON.stringify({ ...listed, changes: [listed.changes[0], { ...unapproved, approval }] }),
-    );
-
     const queued = {
       ...env,
       SX_JOB: standInQueue(join(root, "sx-job-some"), [{ id: "0".repeat(14) }]),
@@ -281,7 +263,7 @@ test("landing-submit pushes the batch, queues its replay, records it and sets on
     }
     assert.deepEqual(
       JSON.parse(readFileSync(record, "utf8")).replays.map(({ prefix: p }) => p),
-      [prefix, "early", "q", "u"],
+      [prefix, "q", "u"],
     );
 
     // (a branch already on the remote, at an older tip, is refused before the queue and kept)
@@ -1110,7 +1092,6 @@ test("landing-cleanup, once main holds the landing, deletes the replay branch it
     });
     const cleanupEnv = {
       ...env,
-      SX_JOB: standInQueue(join(root, "sx-job"), [{ id: "0".repeat(14) }]),
       ...FORGE_ENV,
       LANDING_CLONE: clone,
       LANDING_LOG_DIR: join(root, "log"),
@@ -1192,8 +1173,6 @@ test("landing-cleanup, once main holds the landing, deletes the replay branch it
       voided.text,
     );
     assert.deepEqual(voided.text.trim().split("\n"), [
-      "done: jobs of x-2-* that had not started cancelled",
-      "done: jobs of x-4-* that had not started cancelled",
       "left: replay branch replay/x-2: open pull request #5 on it",
       "done: replay branch replay/x-4 deleted on the forge",
     ]);

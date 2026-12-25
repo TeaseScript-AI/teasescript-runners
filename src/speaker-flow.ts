@@ -46,8 +46,6 @@ export interface SpeakerFlowRead {
   readonly field: boolean;
   /** The properties of which the speaker needs one for the read to find a value, the property first. */
   readonly sources: readonly string[];
-  /** Whether a storage key without quotes reads it, and the script gives none of the speakers the property. */
-  readonly unquotedKey: boolean;
   /** Where an error of the read points: the property's name. */
   readonly span: SourceSpan;
   /**
@@ -160,6 +158,8 @@ interface Summary {
 interface Read {
   readonly info: SpeakerFlowRead;
   readonly key: string;
+  /** Whether it is the key of a `save`, `delete` or `load`, or the key is a property of its value. */
+  readonly storageKey: boolean;
   /** Whether it stands in an operand that a run may skip, so that reaching its instruction does not run it. */
   readonly speculative: boolean;
 }
@@ -381,7 +381,12 @@ class SpeakerFlow {
         this.#allStores |= stores;
       }
       for (const expression of instructionExpressions(instruction))
-        this.#collectReads(expression, file, index);
+        this.#collectReads(
+          expression,
+          file,
+          index,
+          instruction.kind === "storageWrite" && expression === instruction.key,
+        );
     }
   }
 
@@ -396,20 +401,21 @@ class SpeakerFlow {
   }
 
   /** The followed reads in an expression, leaving out a lazy operand that never runs, and marking one that may not. */
-  #collectReads(root: ExpressionPlan, file: number, index: number): void {
+  #collectReads(root: ExpressionPlan, file: number, index: number, isKey: boolean): void {
     const work: {
       readonly expression: ExpressionPlan;
+      readonly storageKey: boolean;
       readonly dead: boolean;
       readonly speculative: boolean;
-    }[] = [{ expression: root, dead: false, speculative: false }];
+    }[] = [{ expression: root, storageKey: isKey, dead: false, speculative: false }];
     while (work.length > 0) {
-      const { expression, dead, speculative } = work.pop()!;
+      const { expression, storageKey, dead, speculative } = work.pop()!;
       if (expression.kind === "property" && !dead) {
         const key = placeKey(file, expression.span);
         const info = this.#input.reads.get(key);
         if (info !== undefined) {
           const reads = this.#reads.get(index);
-          const read = { info, key, speculative };
+          const read = { info, key, storageKey, speculative };
           if (reads === undefined) this.#reads.set(index, [read]);
           else reads.push(read);
         }
@@ -427,6 +433,10 @@ class SpeakerFlow {
       for (const child of expressionPlanChildren(expression))
         work.push({
           expression: child,
+          storageKey:
+            expression.kind === "storageLoad"
+              ? child === expression.key
+              : storageKey && expression.kind === "property",
           dead: dead || (skipped && conditional.includes(child)),
           speculative: speculative || conditional.includes(child),
         });
@@ -1043,13 +1053,7 @@ class SpeakerFlow {
           createDiagnostic(
             DiagnosticSeverity.Warning,
             "TSV043",
-            speakerFieldMayLackMessage(
-              info.receiver,
-              lacking,
-              info.name,
-              info.speakers,
-              info.unquotedKey,
-            ),
+            speakerFieldMayLackMessage(info.receiver, lacking, info.name, info.speakers),
             info.access,
           ),
         );
@@ -1185,10 +1189,9 @@ class SpeakerFlow {
    * elsewhere: a copy of the player profile for a person field of the player, else an assignment, preferring one that
    * can run, then the first in the source. A compound store never names itself: it gives the read no value (#2819).
    */
-  #tooEarly({ info, key: at }: Read, node: number, file: number): string {
-    const { speakers, receiver, name, field, sources } = info;
-    if (info.unquotedKey) return unquotedStorageKeyMessage(receiver, speakers, name);
-    if (speakers.length > 1) return noSpeakerHasMessage(receiver, speakers, name);
+  #tooEarly({ info, key: at, storageKey }: Read, node: number, file: number): string {
+    const { speakers, name, field, sources } = info;
+    if (speakers.length > 1) return noSpeakerHasMessage(info.receiver, speakers, name);
     const speaker = speakers[0]!;
     if (readsTerm(info) && ((this.#may[node] ?? 0n) & this.#bit(speaker, "gender")) !== 0n)
       return genderGivesNoTermMessage(speaker, name);
@@ -1221,18 +1224,19 @@ class SpeakerFlow {
           : { ...first, runs: runs(first.index), reaching: this.#reaching(first.index) };
       this.#named.set(key, store);
     }
-    let late = "";
+    if (store === null && storageKey) return unquotedStorageKeyMessage(speaker, name);
+    let named = "";
     if (store !== null) {
       const when = !store.runs ? "never" : store.reaching[node] === 1 ? "later" : "elsewhere";
       const line = this.#line(store.index, file);
-      late =
+      named =
         store.source === null
           ? ` The copy on ${line} ${when === "never" ? "never runs" : when === "later" ? "comes only later" : "runs only on a way that does not reach this line"}.`
           : ` ${capitalize(line)} assigns ${sources.length === 1 ? "it" : `'${store.source}'`}, but ${when === "never" ? "that line never runs" : when === "later" ? "only later" : "only on a way that does not reach this line"}.`;
     }
     return missingSpeakerPropertyMessage(
       { speaker, name, sources: field ? sources : [], example: speaker },
-      { kind: "notYet", late, given: [...(this.#givenProperties.get(speaker) ?? [])] },
+      { kind: "notYet", late: named, given: [...(this.#givenProperties.get(speaker) ?? [])] },
     );
   }
 

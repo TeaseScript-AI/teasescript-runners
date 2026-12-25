@@ -15,7 +15,6 @@ import type {
 import { parse } from "../../parser.js";
 import { someNode } from "../../project-globals.js";
 import type { SourceSpan } from "../../source.js";
-import { storageKeyReads } from "../../storage-key-reads.js";
 import type { SourceSite } from "../graph.js";
 import { CONVERSIONS } from "../../conversions.js";
 import { assignedTypeCode, HANDLE_MEMBERS } from "../../handle-members.js";
@@ -103,7 +102,6 @@ export function messageSource(
   keptName?: (base: string) => string,
   charge?: Charge,
   paths: readonly string[] = [],
-  givesField: (speakers: readonly string[], property: string) => boolean = () => false,
 ): MessageSource {
   const starts = new Map<number, number[]>();
   const programs = new Map<number, Program>();
@@ -298,22 +296,6 @@ export function messageSource(
     if (found === undefined) uses.set(file, (found = nameUses(programOf(file))));
     return found;
   };
-  // the properties storage keys read, each file's by site, gathered once
-  const keyReads = new Map<number, Set<string>>();
-  const isKeyRead = (site: SourceSite): boolean => {
-    let found = keyReads.get(site.file);
-    if (found === undefined) {
-      const sites = new Set<string>();
-      someNode(programOf(site.file), (node) => {
-        // EVIDENCE: invariant: `storageKeyReads` reads only the kind of a node that is no save, delete or load.
-        for (const { span } of storageKeyReads(node as Statement | Expression))
-          sites.add(`${span.start.offset}:${span.end.offset}`);
-        return false;
-      });
-      keyReads.set(site.file, (found = sites));
-    }
-    return found.has(`${site.start}:${site.end}`);
-  };
   return {
     freeName,
     charge: (units) => {
@@ -329,7 +311,6 @@ export function messageSource(
     declaredKey: (key) => sources.some((_, file) => usesOf(file).keys.has(key)),
     keptBefore,
     declared,
-    unquotedKey: (site, speakers, property) => isKeyRead(site) && !givesField(speakers, property),
     target: (site) =>
       statementsOf(site.file)
         .get(line(site) - 1)
@@ -769,11 +750,9 @@ function staticMessage(rule: StaticRule, site: SourceSite, source: MessageSource
     case "unused-fallback":
       return unusedFallbackMessage(rule);
     case "empty-prefill":
-      if (rule.submits)
-        return `The ${rule.option} of ${rule.name} is ${rule.empty}, but onTimeout: "submit" needs a value in every field, so the Tease stops with an error at this line. Give the field a start value.`;
-      return `The ${rule.option} of ${rule.name} is ${rule.empty}, so ${
+      return `The prefill of ${rule.name} is ${rule.empty}, so ${
         rule.name === "askBoolean" ? "no button is preselected" : "the field starts empty"
-      }, as without '${rule.option}:'. Remove '${rule.option}:', or fill it in.`;
+      }, as without 'prefill:'. Remove 'prefill:', or fill it in.`;
     case "storage-declared":
     case "storage-null-default":
     case "storage-agreement":

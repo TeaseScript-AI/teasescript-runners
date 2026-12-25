@@ -570,19 +570,11 @@ test("a number that two changes, or a change and main, set the same is named, as
   );
 });
 
-test("assemble --local builds here, as one chain on main, the commits assemble lands, also before an approval, and writes nothing", async () => {
+test("assemble --local builds here, as one chain on main, the commits assemble lands, and writes nothing", async () => {
   const repo = setup();
   const forge = fakeForge(repo.forge);
-  const { approval, ...unapproved } = repo.list.changes[1];
-  const listed = (change) => {
-    repo.list.changes[1] = change;
-    writeFileSync(join(repo.root, "list.json"), JSON.stringify(repo.list));
-  };
-  listed(unapproved);
   const local = await integration(repo, forge, ["assemble", "LIST", "--local"]);
-  listed({ ...unapproved, approval });
   assert.deepEqual([local.status, local.stderr], [0, ""]);
-  assert.match(local.stdout, /^#102: no "approval" listed yet$/mu);
   assert.deepEqual([writes(forge), branchExists(repo, "integration/o4-1")], [[], false]);
   const [, head, main] = /^(\w{40}) on main (\w{40}),/u.exec(local.stdout);
   assert.equal(main, git(repo.bare, "rev-parse", "main"));

@@ -74,7 +74,6 @@ src/parser/ask-surroundings.ts
 src/parser/asks.ts
 src/parser/blocks.ts
 src/parser/buttons-and-popups.ts
-src/parser/closed-brackets.ts
 src/parser/control-flow.ts
 src/parser/declarations.ts
 src/parser/diagnostic-codes.ts
@@ -193,7 +192,6 @@ src/static-types/annotations.ts
 src/static-types/origins.ts
 src/static-types/property-tables.ts
 src/static-types/type-names.ts
-src/storage-key-reads.ts
 src/storage-types.ts
 src/store-fixes.ts
 src/switch-cases.ts
@@ -266,7 +264,6 @@ src/type-inference/core/check-result/element-reads.ts
 src/type-inference/core/check-result/form-shapes.ts
 src/type-inference/core/check-result/form-starts.ts
 src/type-inference/core/check-result/function-places.ts
-src/type-inference/core/check-result/given-fields.ts
 src/type-inference/core/check-result/handle-values.ts
 src/type-inference/core/check-result/insertions.ts
 src/type-inference/core/check-result/invocation-checks.ts

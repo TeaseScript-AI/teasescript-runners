@@ -643,17 +643,10 @@ export type StaticRule =
       } | null;
     }
   /**
-   * V30 §20 (owner, 2026-11-29, #4794): a literal `null` or blank text start (`emptyLiteralPrefills`), the `option` of
-   * the call or form field `name`, an ordinary warning: the field opens empty, which stops the script where the form
-   * `submits` by itself.
+   * V30 §20 (owner, 2026-11-29, #4794): a literal `null` or blank text prefill (`emptyLiteralPrefill`), an ordinary
+   * warning: the field opens empty.
    */
-  | {
-      readonly rule: "empty-prefill";
-      readonly name: string;
-      readonly option: "prefill" | "value";
-      readonly empty: "null" | "blank text";
-      readonly submits: boolean;
-    }
+  | { readonly rule: "empty-prefill"; readonly name: string; readonly empty: "null" | "blank text" }
   /**
    * ADR 0021 rule 6.2, "two loads that declare different types are an error that names both": a load's declared type
    * (`declared`), and the earlier load's (`earlier`, at `at`, of the file `path` where that is another one).

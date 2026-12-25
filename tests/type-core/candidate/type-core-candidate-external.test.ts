@@ -15,8 +15,7 @@ import { analyseCore } from "../../../src/type-inference/core/answers.js";
 import { CoreProgram } from "../../../src/type-inference/core/program.js";
 import { withoutSharing } from "../../../src/type-inference/core/sharing.js";
 import { compactAnalysis, coreRequest } from "../../helpers/type-core-analysis.js";
-import { compileSource } from "../../../src/compiler.js";
-import { NOT_WHOLE } from "../../helpers/type-core-route.js";
+import { recordDifferences, recordOf } from "../../helpers/type-core-records.js";
 import { WRITTEN_COPY_MATRIX } from "../../helpers/type-core/type-core-witnesses.js";
 import { emittedBuild } from "../../helpers/type-core/emitted-build.js";
 import {
@@ -424,27 +423,31 @@ test("C1 warns where some kind of the stored value fits and errs only where none
   }
 });
 
+/**
+ * A checked store followed by an effect inside a branch (S6-CARRIERS): the declaration owes exactly
+ * its C1 and its boundary, the plan checks it against `integer` before the branch, the fitting host value says AFTER
+ * and halts, and each bad one fails at the declaration's value before the branch's effect, nothing said.
+ */
 test("a checked store's check runs before an effect inside a later branch (S6-CARRIERS)", () => {
   const source = 'let n: integer = hostValue\nif true {\n  say "AFTER"\n}\nexit\n';
-  const { diagnostics, plan } = inBothOrders(() =>
-    compileSource(source, { globals: ["hostValue"] }),
+  const record = inBothOrders(() =>
+    compactAnalysis(coreRequest([{ path: "main.tease", source }])!),
   );
   assert.deepEqual(
-    diagnostics.map(({ severity, code, span }) => [
-      severity,
-      code,
-      span.start.offset,
-      span.end.offset,
-    ]),
-    [["warning", "TSV041", 17, 26]],
+    recordDifferences(
+      recordOf(`outcome warning-runtime-check
+        D written-target warning 17:26 unknown
+        C copy-type n [integer] 17:26
+        B copy-type n [integer] 17:26`),
+      record,
+    ),
+    [],
   );
-  assert.match(
-    diagnostics[0]!.message,
-    /^'n' is declared as a whole number .* 'hostValue' comes from outside the script/u,
-  );
+  const plan = inBothOrders(() => candidate(source).plan);
   assert.ok(plan !== null);
+  assert.deepEqual(checksOf(plan), ["0:26 integer"]);
   assert.deepEqual(runWith(plan, 2), { status: "halted", says: ["AFTER"], failure: null });
-  for (const bad of NOT_WHOLE)
+  for (const bad of [2.5, "bad"])
     assert.deepEqual(
       runWith(plan, bad),
       { status: "failed", says: [], failure: "TSR058@17:26" },

@@ -375,4 +375,3 @@ reviewer ("Codex r2's B1", "#1422 B1", "the owner's reviewer's F1") is a review 
 | [r4-570](admission.md#r4-570) | admission | A whole store's own outside data at its own level, into a place no contribution decides, gets its check's warning. |
 | [r4-569](admission.md#r4-569) | admission | An operand of outside data in a part that its place's written type leaves open is admitted, with the warning unless a test of it still holds. |
 | [r4-572](admission.md#r4-572) | admission | A storage key, and a message's `position`, `align` or `font`, has a row in the operand table: a kind it does not take is an error, a kind it may have is a warning. |
-| [r4-575](contract.md#r4-575) | contract | A start known to be `null` is an error where the input opens empty; one that may be `null` has no message. |

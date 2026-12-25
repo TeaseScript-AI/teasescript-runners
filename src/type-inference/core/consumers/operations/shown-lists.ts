@@ -186,8 +186,7 @@ function supplied(walk: Consumers, value: PlaceId, stored: boolean): boolean {
 function sourced(walk: Consumers, value: PlaceId, written: boolean): boolean {
   const { program, guards, contract } = walk.pass;
   const read = program.occNode.get(value) ?? null;
-  const name = program.nameNode(value);
-  const path = name === null ? null : guards.narrowing.pathAt(name, []);
+  const path = read === null ? null : guards.narrowing.pathAt(read, []);
   if (read === null || path === null) return false;
   const store = walk.solve(guards.narrowings(walk.pass).events.reachingStore(path, read));
   if (store === null || store.word !== null || store.def.value === undefined) return written;

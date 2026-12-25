@@ -138,18 +138,14 @@ function* statementTask(
             span: statement.target.span,
             operand: unwrap(statement.target.index),
           });
-        let receiver: FlowNode | null = null;
-        for (const part of expressionChildren(statement.target)) {
+        for (const part of expressionChildren(statement.target))
           cursor = yield* compileChild(expressionTask(builder, part, context, cursor));
-          receiver ??= cursor;
-        }
         prepared = builder.own("target-prepared", context, statement.target.span);
         builder.link(cursor, prepared);
         builder.targetNodes.set(
           siteKey(file, statement.target.span.start.offset, statement.target.span.end.offset),
           prepared,
         );
-        builder.pathGoesOn(receiver, prepared);
         cursor = prepared;
       }
       cursor = yield* compileChild(expressionTask(builder, statement.value, context, cursor));
