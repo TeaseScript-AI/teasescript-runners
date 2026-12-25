@@ -1,10 +1,12 @@
 import { type TypePlan } from "../../../plan/model.js";
 import { onStack } from "../explicit-stack.js";
+import { ANY_VALUE } from "./store-contracts.js";
 
 /**
- * Whether it is proved that every value a check against `narrow` passes also passes one against `wide` (a check checks
- * only the listed properties an object has, and every element of a collection whose element type is not `null`).
- * `false` proves nothing: an object whose property is a union is not split across the members of a union of objects.
+ * Whether it is proved that `wide` takes every value `narrow` does, as a check (which checks only the listed properties
+ * an object has) and as a load (which repairs a value without a property that has no `presence`), but for a property
+ * `narrow` lists, taken as there whatever its `presence` (r4-576). `false` proves nothing: an object whose property is a
+ * union is not split across the members of a union of objects.
  */
 export function provesAtLeastAsStrict(narrow: TypePlan, wide: TypePlan): boolean {
   const first = provenAt(narrow, wide);
@@ -60,7 +62,8 @@ function provenAt(narrow: TypePlan, wide: TypePlan): boolean | Proving {
       pair: (index) => {
         const property = properties[index]!;
         const type = own.get(property.name);
-        return type === undefined ? false : [type, property.type];
+        if (type === undefined && property.presence === undefined) return false;
+        return [type ?? ANY_VALUE, property.type];
       },
       next: 0,
     };

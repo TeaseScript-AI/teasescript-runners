@@ -309,8 +309,7 @@ export async function startReplay(
           null,
           "The replay's random history holds a site only in part at the target.",
         );
-      // Every event through the target is historical, whatever the anchor (#3040 comment 73832): a pending link asks for
-      // a click, as one a Continue restored does.
+      // Every event through the target is historical, whatever the anchor (#3040 comment 73832).
       const reached = at.publication;
       const live = reached.engine.runtimeAt(reached).view().nextEventSequence;
       return {

@@ -30,9 +30,15 @@ function auditRow({ claim, script, files = {} }: MomentRow, statesOf: StatesOf):
   return audit(program, definitions, statesOf(program, definitions));
 }
 
-test("what the finished walk hands on lacks no value that a live variable holds, on each deciding script", async () => {
+const AUDITED: readonly MomentRow[] = [
+  // (its mode is an object and a text, both written by the parser over the one word, so that no `let` can name either)
+  { claim: "a message with a mode", script: `say bubble "x"\nexit`, got: {} },
+  ...MOMENT_ROWS,
+];
+
+test("the finished walk hands on every value that a live variable holds, and finds nothing else when it runs on, on each deciding script", async () => {
   const statesOf = await auditedWalk();
-  const audits = MOMENT_ROWS.map((row) => ({ row, ...auditRow(row, statesOf) }));
+  const audits = AUDITED.map((row) => ({ row, ...auditRow(row, statesOf) }));
   assert.deepEqual(
     audits.flatMap(({ row, found }) => found.map((lack) => `${row.claim}: ${lack}`)),
     [],
@@ -41,12 +47,20 @@ test("what the finished walk hands on lacks no value that a live variable holds,
   assert.deepEqual(idle, [], "rules that held nothing against anything");
 });
 
-test("the audit finds what is lost when the walk forgets what a call leaves", async () => {
-  const statesOf = await auditedWalk("this.#keep(callee, state, node);\n");
-  assert.ok(
-    MOMENT_ROWS.some((row) =>
-      auditRow(row, statesOf).found.some((lack) => lack.startsWith("left: ")),
-    ),
-    "the audit found nothing",
-  );
-});
+for (const [rule, fault, line] of [
+  ["left", "the walk forgets what a call leaves", "this.#keep(callee, state, node);\n"],
+  [
+    "again",
+    "a value is read before one of its own node that it asks for",
+    "if (unread.has(value))\n                this.#read(value, state, node, unread);\n",
+  ],
+] as const)
+  test(`the audit finds what is lost when ${fault}`, async () => {
+    const statesOf = await auditedWalk(line);
+    assert.ok(
+      AUDITED.some((row) =>
+        auditRow(row, statesOf).found.some((lack) => lack.startsWith(`${rule}: `)),
+      ),
+      "the audit found nothing",
+    );
+  });

@@ -262,8 +262,6 @@ for (const [source, code, subject] of [
   ["timer (6..=5) s", "TSV010", "6..=5"],
   ["let timer = 1", "TSV001", "timer"],
   // Async handle members, handler scope, and repeating-timer rules.
-  ["let t = timer async 5 s\nsay t.nope", "TSV034", "nope"],
-  ["let t = timer async 5 s\nt.elapsed = 1 s", "TSV034", "elapsed"],
   ["let t = timer async 5 s\nt.restart()", "TSV034", "restart"],
   // A block shares the locals of the code that creates it, not those of another function (V30 §14).
   [

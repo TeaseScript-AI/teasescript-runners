@@ -43,7 +43,7 @@ This table is generated from the current section order.
 - [30. Script endings](#30-script-endings)
 - [31. Popups and system notifications](#31-popups-and-system-notifications)
 - [32. Switch statements](#32-switch-statements)
-- [33. Browser API: file, folder, camera, and URL references](#33-browser-api-file-folder-camera-and-url-references)
+- [33. Browser API: file, folder, and camera references](#33-browser-api-file-folder-and-camera-references)
 - [34. Runtime warnings and recoverable values](#34-runtime-warnings-and-recoverable-values)
 - [35. Date, time, and durations](#35-date-time-and-durations)
 - [36. Scheduling](#36-scheduling)
@@ -2654,19 +2654,16 @@ copiedNames.add("new")
 is a compile error, because the change would be lost with the copy; a speaker returned by a call is changed itself
 (owner decision, 2026-10-16).
 
-Interpolation is deliberately not a general list-to-string conversion. Paths, storage keys, URLs, media references,
-resource references, ordinary type inference, and other program-control values never select from a list:
+Interpolation is deliberately not a general list-to-string conversion. Paths, storage keys, media references, resource
+references, ordinary type inference, and other program-control values never select from a list:
 
 ```text
 goto (scriptTargets)
 load storageKeys
-openUrl(urls)
 playVideo videos
 ```
 
 Those examples require an explicit element or `.random` where the receiving API permits the selected element type.
-[ADR 0034](../decisions/0034-a-website-is-a-link-in-a-message.md) removes the `openUrl(urls)` example when #8610 builds
-it.
 
 Runtime behavior:
 
@@ -4207,7 +4204,7 @@ Both use command syntax only.
 - The view over the Stage covers the Stage image without replacing it: `showImage` and `hideImage` change the image
   underneath, and the view stays until `hideCamera`. It also lies over a playing Stage video.
 - A camera view only shows the camera; it never takes a photo. `takePhoto()`
-  ([§33](#33-browser-api-file-folder-camera-and-url-references)) captures from the same camera and changes nothing on
+  ([§33](#33-browser-api-file-folder-and-camera-references)) captures from the same camera and changes nothing on
   screen.
 - Whether the Playroom has a camera is not part of the script: without one, `showCamera` shows nothing and the script
   continues. Whether a camera view is shown, and its placement, are part of the session state and come back after a
@@ -5420,7 +5417,7 @@ function describe(answer: integer | string?) {
   `"yes"` or `"no"`
   ([§19](#19-choices)).
 
-## 33. Browser API: file, folder, camera, and URL references
+## 33. Browser API: file, folder, and camera references
 
 **Status:** Accepted
 
@@ -5447,46 +5444,19 @@ if file != null {
 }
 ```
 
-Open a URL:
+A website is an ordinary link in a message
+([ADR 0034](../decisions/0034-a-website-is-a-link-in-a-message.md)):
 
 ```text
-openUrl("https://example.com")
+say "[Watch this](https://example.com/video)"
+say "[Watch this](${address})"
 ```
 
-`openUrl(...)` performs navigation and returns no value.
+Every web address is allowed, also one that the script works out, and only an `http` or `https` address becomes a link
+([message markup](message-markup.md)). The script does not wait until the player opens the link; where it must wait, a
+button after the link does it.
 
-[ADR 0034](../decisions/0034-a-website-is-a-link-in-a-message.md) removes `openUrl(...)` and its options when #8610
-builds it: a website is a link in a message, `say "[Watch this](https://example.com/video)"`.
-
-Button text and a button that always shows:
-
-```text
-openUrl("https://example.com", buttonText: "Claim your reward")
-openUrl("https://example.com", alwaysButton: true, buttonText: "Claim your reward")
-```
-
-**Status (Owner decisions, 2026-10-13):** `openUrl(...)` waits until the URL is open in a new tab. That is usually
-immediate, and when the browser needs a click from the player first, the Playroom shows a button for it where
-`showButton` shows its button, without the URL. After a reload, a restore, or a replay the Playroom never opens the URL
-by itself: a restored waiting `openUrl(...)` shows the button. Only `http` and `https` URLs open: another URL is a
-compile error where the compiler can see it, as for a written one, and fails at runtime otherwise.
-[ADR 0034](../decisions/0034-a-website-is-a-link-in-a-message.md) replaces this paragraph when #8610 builds it: the
-script does not wait for a link. The limit to `http` and `https` stays for a link.
-
-Rules:
-
-- `buttonText` is optional and is the text of the button, `"Open link"` by default, with the rules of `showPopup`'s
-  `buttonText`.
-- `alwaysButton` is optional, `true` or `false`, and defaults to `false`. With `true` the Playroom always shows the
-  button, also right after a click, and the script waits for the click on it. With `false` the Playroom opens the URL at
-  once after a recent click and shows the button only when the browser needs that click.
-- Either way the script goes on once the tab is open.
-- A wrong type or an unknown named argument is a compile error, as for other named arguments.
-
-[ADR 0034](../decisions/0034-a-website-is-a-link-in-a-message.md) removes these rules, and "opens the URL" in the next
-sentence, when #8610 builds it.
-
-How the browser internally stores or resolves references, handles permissions, or opens the URL is an engine implementation detail, not part of the language syntax.
+How the browser internally stores or resolves references or handles permissions is an engine implementation detail, not part of the language syntax.
 
 `takePhoto()` **status (Owner decisions, 2026-10-02):** `takePhoto()` captures silently from the camera stream the
 Playroom opened at session start ([`SECURITY.md`](../SECURITY.md)) and returns the photo's engine-managed reference. When
@@ -7224,7 +7194,7 @@ if pool.length > 0 { goto (pool.random) } else { goto "fallback.tease" }
 - The catalog that tag queries search is generated from the package images when the project compiles. It is part of
   the plan, so a checkpoint keeps it and a restored session searches the same images.
 - A photo taken with `takePhoto(tags: [...])`, a list or set of tags, joins the catalog with these tags, under the
-  reference `takePhoto` returns ([§33](#33-browser-api-file-folder-camera-and-url-references)):
+  reference `takePhoto` returns ([§33](#33-browser-api-file-folder-and-camera-references)):
 
   ```text
   let photo = takePhoto(tags: ["bedroom", "punishment: ${level}"])
@@ -7237,7 +7207,7 @@ if pool.length > 0 { goto (pool.random) } else { goto "fallback.tease" }
   without `tags:`, or no photo because the camera is unavailable, joins nothing. Tag queries search the package images
   in path order, then the photos in the order they were taken. The session keeps
   these entries, so a checkpoint restores them; a photo stays as available as its reference
-  ([§33](#33-browser-api-file-folder-camera-and-url-references)).
+  ([§33](#33-browser-api-file-folder-and-camera-references)).
 
 ## Remaining open decisions
 

@@ -7,7 +7,7 @@ import type { DateFields, DateTimeFields, TimeFields } from "../temporal.js";
 import type { PlainKind, ScalarKind } from "../values/value-kinds.js";
 
 export const INSTRUCTION_PLAN_FORMAT = "teasescript-instruction-plan";
-export const INSTRUCTION_PLAN_VERSION = 112;
+export const INSTRUCTION_PLAN_VERSION = 113;
 
 /** Compact serialized instruction-plan representation of a source range. */
 export interface PlanSourceLocation {
@@ -600,8 +600,6 @@ export interface StopAudioInstruction extends InstructionBase {
 
 /** The text of a popup's button when `showPopup` gives no `buttonText:` (V30 §31). */
 export const DEFAULT_POPUP_BUTTON_TEXT = "OK";
-/** The text of the button of `openUrl` when it gives no `buttonText:` (V30 §33). */
-export const DEFAULT_OPEN_URL_BUTTON_TEXT = "Open link";
 /** The title of the dialog of `exportText` when it gives no `title:` (V30 §31). */
 export const DEFAULT_EXPORT_TITLE = "Copy or download";
 /** The name of the file that `exportText` downloads when it gives no `fileName:` (V30 §31). */
@@ -620,7 +618,6 @@ export const INTERACTION_KINDS = [
   "image",
   "form",
   "popup",
-  "url",
   "export",
   "import",
 ] as const;
@@ -708,17 +705,6 @@ export type InteractionUiPayload = { readonly accessibleName: InteractionAccessi
       readonly kind: "popup";
       readonly message: string;
       readonly buttonText: string;
-    }
-  | {
-      /**
-       * `openUrl` (V30 §33): the Playroom opens the canonical web address `url` in a new tab, at once after the
-       * player's recent click, otherwise, and always with `alwaysButton`, from its button with `buttonText` where
-       * `showButton` shows its button.
-       */
-      readonly kind: "url";
-      readonly url: string;
-      readonly buttonText: string;
-      readonly alwaysButton: boolean;
     }
   | {
       /**
@@ -888,15 +874,6 @@ export type PreparedInteractionUiPayload = {
       readonly messageTemporary: number;
       /** Absent when the button keeps its default text. */
       readonly buttonTextTemporary?: number;
-    }
-  | {
-      readonly kind: "url";
-      /** Holds the evaluated address until the request opens, then its canonical form. */
-      readonly urlTemporary: number;
-      /** Holds the evaluated button text until the request opens, then its text; absent for the default text. */
-      readonly buttonTextTemporary?: number;
-      /** Holds the evaluated `alwaysButton:`; absent for `false`. */
-      readonly alwaysButtonTemporary?: number;
     }
   | {
       readonly kind: "export";

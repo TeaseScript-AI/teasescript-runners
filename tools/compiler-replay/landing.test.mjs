@@ -165,8 +165,22 @@ test("landing-submit pushes the batch, queues its replay, records it and sets on
     assert.equal(readFileSync(join(root, "log", log), "utf8"), `replay/${prefix} ${batch}\n`);
     assert.deepEqual(JSON.parse(readFileSync(list, "utf8")), listed);
 
-    const dry = run({ dry: true, packages: ["/p"] });
+    const counted = (jobs) =>
+      `jobs: 9 in one batch\ndry, nothing queued: ${jobs}\nthe last of them: sx-job submit x\neach job's arguments, one a line: f\n`;
+    const dry = run({ dry: true, packages: ["/p"] }, env, {
+      submit: { stdout: `${counted("p-set 9 at landing")}campaigns: p-plan, p-set, p-areas\n` },
+      evidence: { stdout: counted("p-packages 9 at landing") },
+    });
     assert.equal(dry.status, 0);
+    assert.deepEqual(
+      dry.out.text.split("\n").filter((line) => /^(?:\w+ exit|dry,)/u.test(line)),
+      [
+        "submit exit 0:",
+        "dry, nothing queued: p-set 9 at landing",
+        "evidence exit 0:",
+        "dry, nothing queued: p-packages 9 at landing",
+      ],
+    );
     assert.deepEqual(
       dry.calls.slice(1).map((call) => call.at(-1)),
       ["--dry", "--dry"],

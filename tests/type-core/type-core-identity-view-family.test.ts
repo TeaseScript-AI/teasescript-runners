@@ -284,7 +284,6 @@ const CONTEXTS: readonly string[] = [
   "let l = load(@, default: @)",
   'showPopup "p" + @',
   "let pp = showPopup(@, buttonText: @)",
-  "openUrl(@, buttonText: @)",
   "exportText(@, title: @)",
   "let it = importText(title: @)",
   "goto (@)",

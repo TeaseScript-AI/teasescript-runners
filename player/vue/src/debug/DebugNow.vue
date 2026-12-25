@@ -55,7 +55,6 @@ const waitLabels: Record<PlayerDebugWaitKind, string> = {
   input: "Answer",
   image: "Image request",
   popup: "Popup",
-  url: "Web address",
   export: "Text export",
   import: "Text import",
   pacing: "Pacing",

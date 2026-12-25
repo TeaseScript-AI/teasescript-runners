@@ -64,8 +64,8 @@ checker and the legacy checker is removed (#5692)
   permanent buttons (`showPermanentButton`, `button.remove()`) whose clicks run their blocks like expiry interrupts;
   timer, media, and button blocks that share the function and block variables of the code that creates them (ADR 0024);
   protected compact interactions on one typed foreground family, which also holds `showPopup`'s dialog outside the
-  chat, `exportText`'s dialog in which the player copies or downloads a text, and `openUrl`, which the Playroom settles
-  once a new tab shows the address; and ADR 0018 resumable `say` pacing, where a paced
+  chat and `exportText`'s dialog in which the player copies or downloads a text; and ADR 0018 resumable `say` pacing,
+  where a paced
   `say` lasts its reading time before anything after it runs, with typed skip settlement. A `say` used as a value gives a `messageHandle`
   whose `text` changes the message in place and whose `remove()` takes it out of the conversation
   ([Runtime](docs/runtime/INTERACTIONS.md#message-handles)), which the Playroom shows and announces politely.

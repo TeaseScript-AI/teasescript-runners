@@ -804,12 +804,13 @@ test("--gates: each gate the analysis meets in source order, the first held gate
   t.after(() => rmSync(folder, { recursive: true, force: true }));
   // (in one package, two gates of the answers and a relayed argument's diagnostic, which the publication lists; in
   // another, a choice that the route refuses first, and behind it, earlier in the source, a check at a
-  // parameter without a written type, then two loads of one key, whose refusal ends what the analysis can go on with)
+  // parameter without a written type, then a load whose default two calls type, whose refusal ends what the analysis can
+  // go on with)
   const SOURCES = {
     "zg-two":
       'playAudio(volume: "loud", file: null)\nlet shape = { name: { type: "text" } }\nlet c = askForm "Q", fields: shape\nfunction f(n: integer) {\n  return n\n}\nfunction g(u) {\n  say f(u)\n}\ng("x")\nexit\n',
     "zg-behind":
-      'function f(x) {\n  return x + 1\n}\nsay f(load("d", default: 1))\nlet a = load("k", default: { left: 0 })\nlet b = load("k", default: { right: "x" })\nlet c = askText(askChoice [1, "a"])\nexit\n',
+      'function f(x) {\n  return x + 1\n}\nsay f(load("d", default: 1))\nlet a = load("k", default: 0)\nfunction g(p) {\n  let b = load("k", default: p)\n}\ng(1)\ng("x")\nlet c = askText(askChoice [1, "a"])\nexit\n',
     // (an add's refusal names its reason, #3706, and an operand's, #5691)
     "zr-copy": 'let ys = []\nlet xs = [2]\nxs = ys\nys.add("a")\nxs.add(3)\nexit\n',
     // (an operand held by a kind outside its domain, the function's own `null` and not its parameter's `true`, beside a
@@ -825,7 +826,7 @@ test("--gates: each gate the analysis meets in source order, the first held gate
       'global key = "k"\nfunction f(x) {\n  return x + 1\n}\nsay f(load("d", default: 1))\nlet ok = [1, load(key, default: 2) * 3][0] == 1\nsay ok, instant\nexit\n',
     // (the same within one stage: a lifted argument the publication meets before a held storage key)
     "zs-same":
-      'function f(x) {\n  return x + 1\n}\nsay f(load("d", default: 1))\nlet a = load("k", default: { left: 0 })\nlet b = load("k", default: { right: "x" })\nexit\n',
+      'function f(x) {\n  return x + 1\n}\nsay f(load("d", default: 1))\nlet a = load("k", default: 0)\nfunction g(p) {\n  let b = load("k", default: p)\n}\ng(1)\ng("x")\nexit\n',
   };
   const packages = packagesIn(
     join(folder, "packages"),
@@ -902,7 +903,7 @@ test("--gates: each gate the analysis meets in source order, the first held gate
     ["held"],
   );
   // (each lists the lifted gate first, in source order and in the route's)
-  const KEYS = "storage key readers whose agreement the analysis cannot prove";
+  const KEYS = "a storage key whose load's type the analysis did not settle";
   for (const [name, second] of [
     ["zf-first", "a literal cell whose complete type is not established"],
     ["zs-same", KEYS],
@@ -936,7 +937,7 @@ test("--gates: each gate the analysis meets in source order, the first held gate
       {
         sentence: KEYS,
         stage: "publication",
-        ...at("zg-behind", 'load("k", default: { right: "x" })'),
+        ...at("zg-behind", 'load("k", default: p)'),
         order: 2,
         lift: "held",
       },

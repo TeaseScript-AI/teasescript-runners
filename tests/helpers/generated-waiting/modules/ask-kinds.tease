@@ -1,5 +1,4 @@
 showPopup "Done"
-openUrl("https://example.com")
 let d = askDate("When?")
 let p = askPassword("Secret?")
 let w = showButton "Go"
