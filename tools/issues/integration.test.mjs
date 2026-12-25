@@ -466,6 +466,69 @@ test("assemble --dry-run names a change without its approval beside every other 
   assert.equal(await run(setup()), 'change 2: "approval" is not one non-empty line\n');
 });
 
+test("assemble refuses two entries of one accepted-record number, which its union merge joins without a conflict, and names who holds them, in a dry run beside a missing approval; not one that main or an edit holds alone (Q-782)", async () => {
+  const folder = "docs/specifications/type-inference-accepted-record";
+  const page = `${folder}/a.md`;
+  const entry = (number, what, rule = what) =>
+    `\n### r4-${number}\n\n**${what}**\n\n**Rule.** ${rule}\n\n**Reason.** Why ${what}.\n`;
+  const start = `# A page\n${entry(1, "one")}`;
+  const lands = async ({ a = "", b = "", main = "", other, extra = page }, ...more) => {
+    const repo = setup({
+      start: { ".gitattributes": `${folder}/*.md merge=union\n`, [page]: start },
+      extra: { [extra]: `${extra === page ? start : "# B\n"}${b}` },
+    });
+    const { work, list, forge } = repo;
+    const write = (branch, text) => {
+      git(work, "switch", "-q", branch);
+      writeFileSync(join(work, page), text);
+      git(work, "commit", "-q", "-am", "Edit the record");
+      git(work, "push", "-q", "origin", branch);
+      return git(work, "rev-parse", "HEAD");
+    };
+    if (a !== "") {
+      const head = write("fix/a", `${start}${a}`);
+      list.changes[0].head = forge.pulls[0].head.sha = head;
+      forge.comments[0].body = `Approved at ${head}`;
+      git(work, "push", "-q", "origin", "fix/a:refs/pull/101/head");
+    } else list.changes.shift();
+    if (main !== "") write("main", other ?? `${start}${main}`);
+    if (more.includes("--dry-run")) delete list.changes[0].approval;
+    const fake = fakeForge(forge);
+    const { status, stderr } = await integration(repo, fake, ["assemble", "LIST", ...more]);
+    return { status, stderr, writes: writes(fake) };
+  };
+  const refusal = (first, second, places) =>
+    `${first} and ${second} each give r4-2 to an entry of their own (${places}), which the accepted record's union ` +
+    `merge joins without a conflict: give ${second}'s the number node tools/accepted-record/entry-numbers.mjs prints, ` +
+    "there and where it is cited\n";
+  // (a change and main, on one page, where the merge puts one heading over both entries' lines)
+  const mains = { b: entry(2, "b's"), main: entry(2, "main's") };
+  const real = await lands(mains);
+  assert.deepEqual([real.status, real.writes], [2, []]);
+  assert.equal(real.stderr, refusal("main", "#102", "a.md:11 and a.md:11"));
+  assert.equal(
+    (await lands(mains, "--dry-run")).stderr,
+    `#102: no "approval" listed yet\n${real.stderr}`,
+  );
+  // (one entry in two versions keeps its number)
+  assert.equal(
+    (await lands({ b: entry(2, "one", "old"), main: entry(2, "one", "new") }, "--local")).stderr,
+    "main and #102 hold two versions of the entry r4-2 (a.md:11 and a.md:11), which the accepted record's union merge " +
+      "joins without a conflict: merge main into #102 and keep one version there\n",
+  );
+  // (two changes, on two pages)
+  const two = { a: entry(2, "a's"), b: entry(2, "b's"), extra: `${folder}/b.md` };
+  assert.equal((await lands(two, "--local")).stderr, refusal("#101", "#102", "a.md:11 and b.md:3"));
+  // (another number; and a number that main itself doubles, which the change beside it does not hold)
+  assert.equal((await lands({ ...two, b: entry(3, "b's") }, "--local")).status, 0);
+  const doubled = `${start}${entry(2, "x")}${entry(2, "y")}`;
+  assert.equal(
+    (await lands({ ...two, a: "", b: entry(3, "b's"), main: "x", other: doubled }, "--local"))
+      .status,
+    0,
+  );
+});
+
 test("a number that two changes, or a change and main, set the same is named, as a merge keeps it once, also above a conflict (Q-764)", async () => {
   const lines = (count, words) => `rows\n${count},\n${words}\n`;
   const repo = setup({

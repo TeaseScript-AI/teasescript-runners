@@ -4,7 +4,7 @@ import { isAbsolute } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
-import { linesBack } from "../accepted-record/lines-back.mjs";
+import { linesBack, RECORD } from "../accepted-record/lines-back.mjs";
 import {
   changedRows,
   inputKey,
@@ -227,8 +227,10 @@ check     before the approval, writing nothing; a change may list no "approval" 
           on from what has
 assemble  squash each head onto main's tip as one commit "<title> (#N)" (a title's "WIP:" or "[WIP]" prefix left
           out), refuse two changes touching one path unless the later one's head descends from the earlier one's (a
-          stack: it adds what it holds beyond that head and the main it holds), push the branch, open the pull request
-          (refused, but with --dry-run or --local, where the screens of what lands do not hold as check judges them;
+          stack: it adds what it holds beyond that head and the main it holds), and two changes, or one and main,
+          that give one number of the accepted record to two entries (drop too: its pages merge by union, so git
+          calls it no conflict; check's quick checks judge it on the same commits), push the branch, open the pull
+          request (refused, but with --dry-run or --local, where the screens of what lands do not hold as check judges them;
           pictures that are only not there yet, as where main moved since check, refuse nothing: it asks the queue for
           them as check does, or takes the job that runs, names it on its last line and goes on, and land judges them)
           A rerun of the list after a red CI run takes over its open pull request, whose head is the branch's tip and
@@ -1300,6 +1302,29 @@ async function screensBeforePush(ctx, list, changes, commits, main) {
   };
 }
 
+/** What `built` of `changes` on `main` doubles in the accepted record (`doubledIn`), whose reader is loaded for that alone. */
+async function doubledRecord(ctx, changes, main, built) {
+  if (ctx.spawn(["diff", "--quiet", main, built.tip, "--", RECORD]).status === 0) return [];
+  let doubledIn;
+  try {
+    ({ doubledIn } = await import("../accepted-record/doubled.mjs"));
+  } catch (error) {
+    if (error.code !== "ERR_MODULE_NOT_FOUND") throw error;
+    return [
+      "the list changes the accepted record, whose reader needs this checkout's packages: run pnpm install --offline --frozen-lockfile",
+    ];
+  }
+  const own = built.commits.map(({ change: { key, head }, sha }, index) => {
+    const below = headBelow(ctx, changes, index);
+    const from =
+      below === undefined
+        ? ctx.git(["merge-base", main, head])
+        : stackBase(ctx, `${sha}^`, head, below).base;
+    return { key, head, from };
+  });
+  return doubledIn(ctx, { main, tip: built.tip, changes: own });
+}
+
 async function assemble(ctx, list, changes) {
   const main = fetchMain(ctx);
   let order;
@@ -1332,6 +1357,8 @@ async function assemble(ctx, list, changes) {
   }
   const built = build(ctx, changes, main);
   if (built.refusal !== undefined) return { refusals: [...missing, built.refusal] };
+  const doubled = await doubledRecord(ctx, changes, main, built);
+  if (ctx.local && doubled.length > 0) return { refusals: doubled };
   if (ctx.local) {
     ctx.out.write(
       `${built.tip} on main ${main}, built here and not pushed:\n${describe(built.commits)}`,
@@ -1340,8 +1367,8 @@ async function assemble(ctx, list, changes) {
   }
   // (after --local, which builds the landing replay's head before any head store can exist)
   const unadopted = unadoptable(ctx, list, main, built.tip);
-  if (unadopted !== undefined) return { refusals: [...missing, unadopted] };
-  if (missing.length > 0) return { refusals: missing };
+  const refused = [...missing, ...doubled, ...(unadopted === undefined ? [] : [unadopted])];
+  if (refused.length > 0) return { refusals: refused };
   const shas = built.commits.map(({ sha }) => sha);
   const screens = await screensBeforePush(ctx, list, changes, shas, main);
   if (screens.refusals.length > 0) return { refusals: screens.refusals };
@@ -1416,6 +1443,8 @@ async function drop(ctx, list, changes, key, listPath) {
   if (refusals.length > 0) return { refusals };
   const built = build(ctx, kept, main);
   if (built.refusal !== undefined) return { refusals: [built.refusal] };
+  const doubled = await doubledRecord(ctx, kept, main, built);
+  if (doubled.length > 0) return { refusals: doubled };
   const index = changes.findIndex((change) => change.key === key);
   const entries = list.changes.filter((_, at) => at !== index);
   if (ctx.dryRun) {
