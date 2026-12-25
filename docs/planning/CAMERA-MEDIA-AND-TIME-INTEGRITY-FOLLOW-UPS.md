@@ -59,7 +59,7 @@ simultaneous-camera design.
 A preview candidate is not runtime-visible until accepted. Retaking may delete the candidate immediately.
 
 The accepted lifetime of directly captured photos is recorded with `takePhoto()` in the
-[accepted specification, §33](../specifications/accepted-syntaxes-v30.md#33-browser-api-file-folder-camera-and-url-references):
+[accepted specification, §33](../specifications/accepted-syntaxes-v30.md#33-browser-api-file-folder-and-camera-references):
 session media at first, durable while reachable from saved script storage, and reclaimable once no saved value
 references it. Runtime and UI state reference stable engine-managed identity rather than raw bytes or browser objects.
 This replaces the earlier direction that captured media stays session-scoped until session cleanup.

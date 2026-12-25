@@ -278,10 +278,10 @@ test("no table operand inside the slice holds an unknown of a reason the table d
 });
 
 test("the table is read in three places, each with its refusal: a unit's amount, then a built-in's argument, then a command's operand, where the source writes them in the opposite order", () => {
-  // (each a value the route refuses: a parse that its default types as a number at a link V30 asks as text; a fraction
+  // (each a value the route refuses: a parse that its default types as a number at an export V30 asks as text; a fraction
   // as a `toInteger` default; and an amount whose answer names text beside a host value, held where its lift would be,
   // #5691)
-  const operand = "openUrl(fromJson(hostValue, default: 3))";
+  const operand = "exportText(fromJson(hostValue, default: 3))";
   const argument = 'let a = toInteger("2", default: 0.5)';
   const amount = 'let b = ([hostValue][0] otherwise "a") s';
   for (const [lines, what, at, from] of [
@@ -505,14 +505,14 @@ test("the host global at a position, where the run ends before its instruction's
   // (a stored text, which the analysis cannot know)
   const producer = "s.substring(50)";
   for (const [source, position] of [
-    [`let s = load "k", default: "x"\nlet a = ${producer}\nopenUrl(hostValue)\nexit\n`, "url"],
+    [`let s = load "k", default: "x"\nlet a = ${producer}\nexportText(hostValue)\nexit\n`, "text"],
     [
-      `let s = load "k", default: "https://example.com"\nopenUrl(${producer}, alwaysButton: hostValue)\nexit\n`,
-      "alwaysButton",
+      `let s = load "k", default: "x"\nexportText(${producer}, fileName: hostValue)\nexit\n`,
+      "fileName",
     ],
   ] as const) {
     const files = [{ path: "main.tease", source }];
-    const takes = operandRules("openUrlStatement")![position]!.takes;
+    const takes = operandRules("exportTextStatement")![position]!.takes;
     assert.ok(
       DOMAIN.some((hostValue) => !takes.includes(kindOf(hostValue))),
       source,

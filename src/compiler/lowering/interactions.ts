@@ -3,7 +3,6 @@ import type {
   Expression,
   ShowButtonParts,
   ShowPopupParts,
-  OpenUrlStatement,
   ExportTextStatement,
   ImportTextExpression,
 } from "../../ast.js";
@@ -14,8 +13,7 @@ import type {
   InteractionUiPayload,
   PreparedInteractionUiPayload,
 } from "../../plan/model.js";
-import { DEFAULT_OPEN_URL_BUTTON_TEXT, DEFAULT_POPUP_BUTTON_TEXT } from "../../plan/model.js";
-import { canonicalWebUrl } from "../../web-url.js";
+import { DEFAULT_POPUP_BUTTON_TEXT } from "../../plan/model.js";
 import { staticVisibleText } from "../../static-evaluation.js";
 import { compileChild, type CompileTask } from "../../compile-continuation.js";
 import { showButtonOptions } from "../../expression-children.js";
@@ -172,80 +170,6 @@ export function* lowerShowPopupTask(
   }
   compiler.emitTemporaryCleanup([speakerTemporary, ...temporaries.values()], parts.span);
   return lowered;
-}
-
-/**
- * Lowers an `openUrl` (V30 §33), which waits until the Playroom opened its web address. A written address, button text,
- * and `alwaysButton:` embed the request; the address is checked and made canonical here. Otherwise the arguments are
- * evaluated once, in written order, into temporaries that the request checks when it opens.
- */
-export function* lowerOpenUrlTask(
-  compiler: InstructionCompiler,
-  statement: OpenUrlStatement,
-): CompileTask<void> {
-  const accessibleName = { kind: "localizedDefault", key: "continue" } as const;
-  const [address] = statement.arguments;
-  if (address === undefined) throw new TypeError("openUrl without an address reached lowering.");
-  const named = (name: string) =>
-    statement.arguments.find(
-      (argument) => argument.kind === "namedArgument" && argument.name.name === name,
-    );
-  const buttonText = named("buttonText");
-  const alwaysButton = named("alwaysButton");
-  const written = staticVisibleText(address.value);
-  const url = written === undefined ? null : canonicalWebUrl(written);
-  const staticButtonText =
-    buttonText === undefined ? DEFAULT_OPEN_URL_BUTTON_TEXT : staticVisibleText(buttonText.value);
-  let writtenAlways = alwaysButton?.value;
-  while (writtenAlways?.kind === "parenthesizedExpression")
-    writtenAlways = writtenAlways.expression;
-  const staticAlways =
-    writtenAlways === undefined
-      ? false
-      : writtenAlways.kind === "booleanLiteral"
-        ? writtenAlways.value
-        : undefined;
-  if (url !== null && staticButtonText !== undefined && staticAlways !== undefined) {
-    compiler.instructions.push({
-      kind: "interaction",
-      interactionKind: "url",
-      target: "standardChat",
-      speaker: null,
-      destinationTemporary: null,
-      expectedResult: "none",
-      ui: {
-        kind: "url",
-        url,
-        buttonText: staticButtonText,
-        alwaysButton: staticAlways,
-        accessibleName,
-      },
-      span: planSpan(statement.span),
-    });
-    return;
-  }
-  const speakerTemporary = prepareInteractionSpeaker(compiler, null, statement.span);
-  const temporaries = yield* compileChild(materializeArgumentsTask(compiler, statement.arguments));
-  const buttonTextTemporary = buttonText === undefined ? undefined : temporaries.get(buttonText);
-  const alwaysButtonTemporary =
-    alwaysButton === undefined ? undefined : temporaries.get(alwaysButton);
-  compiler.instructions.push({
-    kind: "interaction",
-    interactionKind: "url",
-    target: "standardChat",
-    speakerTemporary,
-    destinationTemporary: null,
-    expectedResult: "none",
-    preparedUi: {
-      kind: "url",
-      urlTemporary: temporaries.get(address)!,
-      ...(buttonTextTemporary === undefined ? {} : { buttonTextTemporary }),
-      ...(alwaysButtonTemporary === undefined ? {} : { alwaysButtonTemporary }),
-      accessibleName,
-    },
-    span: planSpan(statement.span),
-  });
-  compiler.emitTemporaryCleanup([speakerTemporary, ...temporaries.values()], statement.span);
 }
 
 /**

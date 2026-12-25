@@ -15,8 +15,8 @@ import type { OperandCheck, OperandRule } from "./slice-syntax/operand-rules.js"
 
 /*
  * The built-in calls the candidate slice takes beside the conversions (#3702, #3703): each one's shape, which
- * `sliceCall` admits, and the operand rows of its arguments, which `CALL_OPERANDS` holds, read from the contracts that
- * today's checker and the runtime read. Data only: every condition on a call stays in `slice-syntax/operand-rules.ts`,
+ * `sliceCall` admits, and the operand rows of its arguments, which `CALL_OPERANDS` holds, read from the contracts the
+ * runtime reads too. Data only: every condition on a call stays in `slice-syntax/operand-rules.ts`,
  * whose functions `tools/slice-conditions.mjs` scans.
  */
 
@@ -202,8 +202,8 @@ export const RUN_CHECKED_VALUES: ReadonlySet<string> = new Set([
 /**
  * The built-ins' argument rows by the default rule (`operandAdmitted`): a known value of a kind it takes, an unknown only
  * of external origin (any at `kindedCall`'s positions but `abs`'s, `min`'s and `max`'s), by its place's written or decided
- * kinds. `round`'s `decimals:` and `randomInteger`'s bounds are whole-number uses (V30 §12, §6). `toString`'s
- * `default:` takes text, the result's kind: the route refuses another, `null` included, which V30 §13 allows.
+ * kinds. `round`'s `decimals:` and `randomInteger`'s bounds are whole-number uses (V30 §12, §6). At `toString`'s
+ * `default:` the route refuses a known `null` that is not written in place (r4-533), which V30 §13 allows.
  */
 export const BUILTIN_OPERANDS: Readonly<Record<string, OperandRule>> = Object.fromEntries([
   ...Object.entries({ ...NUMBER_FUNCTIONS, ...KINDED_NUMBER_FUNCTIONS }).flatMap(

@@ -133,6 +133,7 @@ export function knownLengthProblems(
           known,
           exact,
           answers.handleKind(nodeOf(answers, index, statement)),
+          answers.holdsTypeTest(),
         ),
       );
   // (a play's value, as the statement)
@@ -198,6 +199,7 @@ function handleStoreProblems(
   known: TodayValues["known"],
   exact: (operand: Expression) => CheckedLength | undefined,
   kind: HandleKind | null,
+  holdsTypeTest: boolean,
 ): LengthProblem[] {
   if (kind === null) return [];
   const property = handleProperty(kind, statement.target.property.name)!;
@@ -207,7 +209,8 @@ function handleStoreProblems(
     return length === undefined ? [] : lengthProblems(value, ROUND, length);
   }
   const domain = property.assign!.domain;
-  const rule = domain === undefined ? null : handleValueRule(statement, kind, domain, known);
+  const rule =
+    domain === undefined ? null : handleValueRule(statement, kind, domain, known, holdsTypeTest);
   return rule === null ? [] : [{ at: value, span: value.span, rule }];
 }
 

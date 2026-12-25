@@ -1,4 +1,5 @@
 import type { DeveloperWarningCode } from "../../diagnostic-codes.js";
+import type { StartValueOwner } from "../../start-value-rules.js";
 import { normalizeColor } from "../../color.js";
 import { escapedMarkupLength, escapeMarkup, parseMessageMarkup } from "../../message-markup.js";
 import {
@@ -262,10 +263,10 @@ export function mediaNotation(media: MediaHandleRecord, now: number, span: Sourc
 }
 
 /**
- * What the property `name` of the speaker `speaker` names may hold, checked where it is set up or stored: a built-in
- * field's value (`speakerFieldMismatch`). On a mismatch, `TSR050` covers `defaultSaySkippable` and unrecognized
- * presentation text, as a message words it; other built-in field mismatches use `TSR058`, as the compile check words a
- * name or title and a typed place's check the rest. A value that is no scalar is read by its canonical form.
+ * What a speaker's property may hold, checked where it is set up (`start`, whose start value it is) or stored: a
+ * built-in field's value (`speakerFieldMismatch`). A mismatch is `TSR050` for `defaultSaySkippable` and unrecognized
+ * presentation text, as a message words it, else `TSR058`, as the compile check words a name or title and a typed
+ * place's check the rest. A value that is no scalar is read by its canonical form.
  */
 export function checkSpeakerProperty<V>(
   speaker: string,
@@ -273,6 +274,7 @@ export function checkSpeakerProperty<V>(
   value: V,
   span: SourceSpan,
   canonical: (value: V) => SerializableRuntimeValue,
+  start: StartValueOwner | null,
 ): void {
   const kinds = SPEAKER_FIELD_TAKES.get(name);
   if (kinds === undefined) return;
@@ -300,7 +302,7 @@ export function checkSpeakerProperty<V>(
   const type: TypePlan = SPEAKER_NAME_LISTS.has(name)
     ? { kind: "list", element: { kind: "string" } }
     : kindsType(kinds);
-  assertValueType(shape, { type, place: `property '${speaker}.${name}'` }, span);
+  assertValueType(shape, { type, place: `property '${speaker}.${name}'` }, span, start);
 }
 
 /** The type a check of the kinds `kinds` names: each kind's own, of any parts, and their union where there are several. */

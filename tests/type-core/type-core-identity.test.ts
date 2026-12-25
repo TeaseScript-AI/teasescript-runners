@@ -450,6 +450,10 @@ const UNWRAPPING: Readonly<Record<string, readonly [number, string]>> = {
     2,
     "values: a read's projection links through their parentheses, charged before its answer (`answerAt`)",
   ],
+  "core/check-result/answer-comparisons.ts": [
+    2,
+    "a comparison's two sides, each an answer or a value",
+  ],
   "core/check-result/argument-values.ts": [
     1,
     "values: an argument, down to the list or set written there (`elementsOf`)",
@@ -557,6 +561,7 @@ const UNWRAPPING: Readonly<Record<string, readonly [number, string]>> = {
     8,
     "values: literal data, a level's collections and objects, a value's provenance",
   ],
+  "core/check-result/stored-asks.ts": [1, "a stored value that is an `askChoice`"],
   "core/check-result/ways.ts": [
     9,
     "values: the read a way's test or a `switch` reads and its producer, a condition and a comparison's operands as `conditionShape` reads them, a case value and a signed one's operand, a `repeat` count's parts; `unwrapped` itself, each parenthesis charged",

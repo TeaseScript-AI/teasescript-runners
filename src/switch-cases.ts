@@ -416,16 +416,22 @@ export interface ButtonFold {
   readonly step: () => void;
 }
 
+/** What a button returns, and the expression that gives its text: of an option's computed collection, the collection. */
+export interface ChoiceButton {
+  readonly value: StaticScalar;
+  readonly text: Expression | undefined;
+}
+
 /**
- * Every value a compact `askChoice` can return (V30 §19), as `fold` knows it: each button's value written before `:`,
- * one per option that gives a button (none for an empty list or set), or the value that gives the button, a choice
- * object's `value` or else its `text`; `undefined` when a button's value is not known, so the list is complete or none.
+ * Every button a compact `askChoice` can show (V30 §19), as `fold` knows it: with the value written before `:` (none
+ * for an empty list or set, one for a computed collection), or the value that gives the button, a choice object's
+ * `value` or else its `text`; `undefined` when a button's value is not known, so the list is complete or none.
  */
 export function choiceButtons(
   choice: InteractionExpression,
   fold: ButtonFold,
-): StaticScalar[] | undefined {
-  const values: StaticScalar[] = [];
+): ChoiceButton[] | undefined {
+  const buttons: ChoiceButton[] = [];
   // (the parentheses around an option or a button, each a step)
   const bare = (expression: Expression): Expression => {
     while (expression.kind === "parenthesizedExpression") {
@@ -438,20 +444,18 @@ export function choiceButtons(
     fold.step();
     const content = bare(option.expression);
     const literal = content.kind === "listLiteral" || content.kind === "setLiteral";
-    if (option.value !== null) {
-      // (an empty list or set gives no button, so its written value is never returned)
-      if (literal ? content.elements.length > 0 : !fold.empty(content))
-        values.push(option.value.kind === "identifier" ? option.value.name : option.value.value);
-      continue;
-    }
+    const written = option.value?.kind === "identifier" ? option.value.name : option.value?.value;
+    // (an empty list or set gives no button, so its written value is never returned)
+    if (written !== undefined && !literal && fold.empty(content)) continue;
     for (const button of literal ? content.elements : [content]) {
       fold.step();
       const node = bare(button);
       let given: Expression | undefined = node;
+      let text: Expression | undefined = node;
       if (node.kind === "objectLiteral") {
         // (a choice object's `value`, or else its `text`)
-        let text: Expression | undefined;
         given = undefined;
+        text = undefined;
         for (const property of node.properties) {
           fold.step();
           if (property.name.name === "value") given = property.value;
@@ -459,10 +463,10 @@ export function choiceButtons(
         }
         given ??= text;
       }
-      const value = given === undefined ? undefined : fold.scalar(given);
+      const value = written ?? (given === undefined ? undefined : fold.scalar(given));
       if (value === undefined) return undefined;
-      values.push(value);
+      buttons.push({ value, text });
     }
   }
-  return values;
+  return buttons;
 }

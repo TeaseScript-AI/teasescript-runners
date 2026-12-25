@@ -42,8 +42,9 @@
 // A record, an answer or a field this module does not read, a case named twice, or runs or items in one output only,
 // refuses the outputs (`UnreadableOutput`), so that no difference goes unread; a record's `modes` follows from its
 // answers and is not read. Nothing is judged beyond the failures. `lostAtHead` gives `--compare-route --judge`
-// (`judge-join.mjs`' header) what a head's plan lacks of a base's, paired as above; `pairedDiagnostics` gives
-// `--compare-route --warnings` (`warnings.mjs`' header) the pairing of diagnostics.
+// (`judge-join.mjs`' header) what a head's plan lacks of a base's, paired as above, and `retypedAtHead` the checks it
+// keeps with another type; `pairedDiagnostics` gives `--compare-route --warnings` (`warnings.mjs`' header) the pairing
+// of diagnostics.
 
 /** An input is not one `--compare-route` or `--judge` reads whole: a `--route` output, or `--judge`'s answers. */
 export class UnreadableOutput extends Error {}
@@ -261,13 +262,14 @@ function answerDifferences(a, b, how) {
 }
 
 /**
- * What the head's plan `b` lacks of the base's plan `a`: each check and warning `a` has and `b` has not, each run of `a`
- * that `b` lacks, and each stop of a run of `a` (its runtime failure's code and place) that `b`'s run of its input and
- * path does not make; one line for an input's runs alike, their paths named unless they are all its runs.
+ * What the head's plan `b` lacks of the base's plan `a`: each check and warning `a` has and `b` has not, but a check
+ * `b` has with another type (`retypedAtHead`), each run of `a` that `b` lacks, and each stop of a run of `a` (its
+ * runtime failure's code and place) that `b`'s run of its input and path does not make; one line for an input's runs
+ * alike, their paths named unless they are all its runs.
  */
 export function lostAtHead(a, b) {
   const lost = [
-    ...pairedChecks(a.checks, b.checks, 0).lost.map((c) => `check ${checkText(c)}`),
+    ...differingChecks(a, b).lost.map((c) => `check ${checkText(c)}`),
     ...pairedDiagnostics(a, b, 0)
       .lost.filter((d) => d.severity === "warning")
       .map((d) => `warning ${d.code} at ${d.at}`),
@@ -292,6 +294,22 @@ export function lostAtHead(a, b) {
     lost.push(`run ${run.input}${paths}${change}`);
   }
   return lost;
+}
+
+/** Each check `was` of the base's plan `a` that the head's plan `b` has with another type (`is`), and its line's text. */
+export const retypedAtHead = (a, b) =>
+  differingChecks(a, b).kept.map(([was, is]) => ({
+    was,
+    is,
+    text: `check ${checkText({ ...was, type: `${was.type} → ${is.type}` })}`,
+  }));
+
+/** The checks that only one of two plans has, paired where their types alone differ; one without a type pairs with none. */
+function differingChecks(a, b) {
+  const { lost, added } = pairedChecks(a.checks, b.checks, 0);
+  return paired(lost, added, ({ type, ...rest }) =>
+    json([type === undefined, json(rest, Object.keys(rest).sort())]),
+  );
 }
 
 /** A runtime failure's event: its code, and its place where named (`runtime failure CODE at PATH:LINE:COLUMN: …`). */

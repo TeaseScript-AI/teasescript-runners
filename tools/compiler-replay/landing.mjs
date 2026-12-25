@@ -84,7 +84,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
-import { ROOT, Usage, casesFile, usage } from "./common.mjs";
+import { DRY_COUNTS, ROOT, Usage, casesFile, usage } from "./common.mjs";
 import { cappedText, dailyLines } from "./collect.mjs";
 import { PACKAGES_LACK } from "./evidence-report.mjs";
 import { jobsOf, resultsOf } from "./results.mjs";
@@ -190,6 +190,15 @@ const digestOf = (file) => {
 };
 
 const lastLines = (text, n = 3) => text.trim().split("\n").slice(-n).join("\n");
+
+/** A step's last lines, below a dry run's line of job counts where they leave it out. */
+function toldBy(said) {
+  const last = lastLines(said).split("\n");
+  const counts = said
+    .split("\n")
+    .filter((line) => line.startsWith(DRY_COUNTS) && !last.includes(line));
+  return [...counts, ...last].join("\n");
+}
 
 function forgeOf(env) {
   try {
@@ -393,7 +402,7 @@ export function landingSubmit({ positional: [list], options }, ctx = context()) 
     const ran = node(ctx, tool, [...args, ...(dry ? ["--dry"] : [])]);
     const said = `${ran.stdout ?? ""}${ran.stderr ?? ""}`;
     if (!dry) writeFileSync(path.join(options.out, `${prefix}-${step}.txt`), said);
-    ctx.out.write(`${step} exit ${ran.status}:\n${lastLines(said)}\n`);
+    ctx.out.write(`${step} exit ${ran.status}:\n${toldBy(said)}\n`);
     if (ran.status !== 0) {
       ctx.out.write(`stopped at ${step}\n`);
       if (!dry) unrecord(ctx, { remote, folder: options.out, file, record, replay, log });

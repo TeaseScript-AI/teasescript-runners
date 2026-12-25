@@ -29,7 +29,6 @@ const emit = defineEmits<{
   activate: [optionId: string | null];
   skip: [];
   image: [control: ImageControl];
-  open: [];
 }>();
 const group = ref<HTMLElement | null>(null);
 const balanceLastRow = ref(false);
@@ -235,14 +234,6 @@ function focusOut(event: FocusEvent) {
         />
       </template>
     </div>
-    <!-- An openUrl the Playroom did not open at once: the player's click opens it. The address stays a surprise. -->
-    <PlayerActionButton
-      v-else-if="foreground.kind === 'open-url'"
-      :disabled="disabled"
-      :label="foreground.buttonText"
-      data-open-url
-      @click="emit('open')"
-    />
     <!-- The visible label names the button; the localized default only stands in for a blank label. -->
     <PlayerActionButton
       v-else-if="foreground.kind === 'show-button'"

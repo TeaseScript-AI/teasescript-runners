@@ -416,7 +416,6 @@ export const DISPOSITIONS: { readonly [K in SyntaxKind]: Disposition<K> } = {
   showCameraStatement: pass({}),
   hideCameraStatement: pass({}),
   showPopupStatement: pass(checksOf("showPopupStatement")),
-  openUrlStatement: pass(checksOf("openUrlStatement")),
   exportTextStatement: pass(checksOf("exportTextStatement")),
   // (its text, then its block, V30 §28)
   showPermanentButtonStatement: modelled((node) => [node.text, node.handler]),
