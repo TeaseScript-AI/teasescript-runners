@@ -28,6 +28,7 @@ import {
   argumentFixOf,
   capitalized,
   choiceSubject,
+  collectionText,
   described,
   isLiteral,
   namesSpeaker,
@@ -50,7 +51,7 @@ import {
   variable,
 } from "./words.js";
 import { codeAt, type Diagnosed, unlike, UNPROVED } from "./code-forms.js";
-import { defaultsToNull } from "./name-uses.js";
+import { defaultsToNull, readByType } from "./name-uses.js";
 import {
   declaration,
   declaredBy,
@@ -547,15 +548,10 @@ function divided(site: SiteExpectation): string {
 }
 
 /**
- * #1753: the check of a stored value whose place is an element below it through collections alone (`stepsBelow`): the
- * test of the whole receiving type at the value (ADR 0021 rule 4.2: a collection test checks every element), as code
- * (`hostValue is integer[]?[]`) and in words (`is a list (integer[]?[])`), where the place's root is declared with a
- * written type that proves every layer of it, `null` at each (#1764: `integer[]?[]`): the declaration's
- * type followed down the value's landing to the place (`receivingType`). Anywhere else the rule's leaf alone does not
- * prove the layers between (a copy of a written type), so a leaf's words name the elements the check tests, and a layer
- * between keeps its own check. `undefined`
- * where the place is the value itself, a property below it, or off its landing: the place's own test. `unproved` for a
- * storing method's argument whose landing is off the place's path: no test, the place's own failing on a collection.
+ * The check of a stored value whose place is an element below it through collections alone (#1753): the test of the whole
+ * receiving type (ADR 0021 rule 4.2) where a written type proves each layer of it (`receivingType`), else the leaf's words
+ * and whether the value is `given`, not added. `undefined`: the place's own test holds. `unproved`: no test does, as for a
+ * storing method's argument that lands off the place's path, a collection there.
  */
 function wholeCheck(
   rule: StoreRule,
@@ -563,7 +559,7 @@ function wholeCheck(
   source: MessageSource,
 ):
   | { readonly test: Test }
-  | { readonly words: string; readonly leaf: string }
+  | { readonly words: string; readonly leaf: string; readonly given: boolean }
   | { readonly unproved: true }
   | undefined {
   // (its landing asked, and charged, only for a place below a collection)
@@ -593,6 +589,7 @@ function wholeCheck(
         .map((step) => (step.collection === "dict" ? "value" : "element"))
         .join(" of every ")} of`,
       leaf: described(rule.type),
+      given: landing!.method === undefined,
     };
   const optional = type.kind === "optionalType";
   const outer = below[0]!.collection;
@@ -658,6 +655,35 @@ function receivingType(
   if (leaf === null || value === null || value === undefined) return null;
   const under = value.kind === "unionType" ? layer(value) : null;
   return under === null ? once(value) : { kind: "optionalType", value: under, span: value.span };
+}
+
+/**
+ * The fix of a load or a `fromJson` given whole to a variable whose other lines decide what its elements are (#8849):
+ * that type written on the variable, by which the value is then read (`readByType`). `null` where that would bring an
+ * error the loaded value does not deserve (`takesType`), below a collection inside the variable, whose `?` the rule does
+ * not carry, and for objects, which no `add` to a written `object[]` takes yet (#3706).
+ */
+function readTypeFix(
+  rule: StoreRule,
+  text: string,
+  source: MessageSource,
+  diagnosed: Diagnosed,
+): string | null {
+  const { root, type } = rule;
+  const [step, ...deeper] = rule.steps;
+  if (root === null || !(root.kind === "let" || root.kind === "global")) return null;
+  if (step === undefined || !("collection" in step) || deeper.length > 0 || type.includes("object"))
+    return null;
+  const parsed = parsedExpression(text);
+  if (parsed === null || readByType(parsed.expression) === undefined || !source.takesType(root))
+    return null;
+  const element = typeText(type);
+  const written = element === null ? null : collectionText(step.collection, element);
+  const declared =
+    written === null ? null : declaration(root, written, source, diagnosed, `'${root.name}'`);
+  return declared === null
+    ? null
+    : `${capitalized(declared)}: a value of another type then gives the default.`;
 }
 
 /** A written type as code (V30 §13): `integer[]?[]`, `(integer | string) dict`. */
@@ -871,6 +897,9 @@ function valueFix(warned: WarnedUse, source: MessageSource, diagnosed: Diagnosed
       return (
         inPlace(whole.test) ?? checkFix(subject, whole.test, null, { source, site, diagnosed })
       );
+    const typed =
+      whole.given && rule.rule === "store" ? readTypeFix(rule, text, source, diagnosed) : null;
+    if (typed !== null) return typed;
     return variable(subject) !== null || source.target(site)
       ? `Check that ${whole.words} ${valueAgain(subject)} is ${whole.leaf} first.`
       : `${keepAndCheck(source, site, subject)} that ${whole.words} it is ${whole.leaf} first.`;

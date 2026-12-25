@@ -3,6 +3,7 @@ import baseTest from "node:test";
 
 import { compileSource } from "../../src/compiler.js";
 import { skipping } from "../helpers/core-refusals.js";
+import { playValid } from "../helpers/runtime/emitted-play.js";
 
 const test = skipping(baseTest, import.meta.url);
 
@@ -95,6 +96,117 @@ test("a global that cannot start with its value is told what its start value mus
     compiles(
       `if askBoolean "Add a name?" {\nlet names = ["Ana"]\n${lines}\n}\nglobal opening = team[0]\nsay opening\nexit`,
     );
+});
+
+test("a literal's outside value in a start value is sent to the story, where it is tested (#8504)", () => {
+  const speaker = (value: string): string => `speaker shop {\n  p: ${value}\n}\n`;
+  const WHOLE = "where a test shows that the value is a whole number (integer).";
+  const property = `Start the property without this value, and assign the property in the story`;
+  const variable = `Start 'p' without this value, and assign 'p' in the story`;
+  for (const [written, fix, start, assigned, type] of [
+    [speaker("[1, hostValue]"), `${property} ${WHOLE}`, speaker("[1]"), "shop.p", "integer"],
+    [
+      speaker("[{n: 1}, hostValue]"),
+      `${property} after a test of the value's type.`,
+      speaker("[{n: 1}]"),
+      "shop.p",
+      "object",
+    ],
+    ["global p = [1, hostValue][0]\n", `${variable} ${WHOLE}`, "global p = 1\n", "p", "integer"],
+    [
+      "global p = 1, default: [1, hostValue][0]\n",
+      `${variable} ${WHOLE}`,
+      "global p = 1, default: 1\n",
+      "p",
+      "integer",
+    ],
+    [
+      "global const p = [1, hostValue][0]\n",
+      `${variable} ${WHOLE} For that, change 'global const' to 'global'.`,
+      "global p = 1\n",
+      "p",
+      "integer",
+    ],
+  ] as const) {
+    const [warning] = compileSource(`${written}exit`, { globals: ["hostValue"] }).diagnostics;
+    assert.ok(warning?.message.includes(` A start value cannot test a type. ${fix}`), written);
+    const value = /(?:p: |p = (?:1, default: )?)(.*)\n/u.exec(written)![1]!;
+    const followed = `${start}if hostValue is ${type} {\n  ${assigned} = ${value}\n}\nexit`;
+    const fits = type === "integer" ? 3 : { kind: "object" as const, properties: [] };
+    for (const hostValue of [fits, 2.5])
+      assert.equal(playValid(followed, { globals: { hostValue } }).status, "halted", followed);
+  }
+});
+
+test("a literal's outside value beside a global's default is kept in a variable, which the story sets (#8504)", () => {
+  const [warning] = compileSource("global p = [1, hostValue][0], default: 1\nexit", {
+    globals: ["hostValue"],
+  }).diagnostics;
+  assert.match(warning!.message, /Keep 'hostValue' in a new variable declared with the type/u);
+  const followed = "let kept: integer = hostValue\nglobal p = [1, kept][0], default: 1\nexit";
+  const played = playValid(followed, { globals: { hostValue: 3 }, warnings: ["TSV041"] });
+  assert.equal(played.status, "halted");
+});
+
+test("the variable a literal's outside value is kept in has a name the script does not use (#8504)", () => {
+  const [warning] = compileSource("let checked = 3\nlet p = [1.5, hostValue][0]\nexit", {
+    globals: ["hostValue"],
+  }).diagnostics;
+  assert.match(warning!.message, /'let checked2: number = hostValue', and use 'checked2' here/u);
+});
+
+/** The warnings, in a script that loads `bag`, of a value from outside that may be of another type. */
+function loadedWarnings(source: string): string[] {
+  return messages(`${source}\nexit`, "TSV041").filter((message) =>
+    message.includes("may be a value of another type here"),
+  );
+}
+
+test("a loaded collection whose later lines decide its elements is told the type to write on its variable (#8849)", () => {
+  const load = 'load("bag", default: [])';
+  for (const [source, plain, typed] of [
+    [`let bag = ${load}\nbag.add("key")\nsave bag as "bag"`, "let bag =", "let bag: string[] ="],
+    [`global bag = ${load}\nbag.add(1)`, "global bag =", "global bag: integer[] ="],
+    [`let bag = []\nbag = ${load}\nbag.add("key")`, "let bag =", "let bag: string[] ="],
+    ['let bag = load("bag", default: set[])\nbag.add(1.5)', "let bag =", "let bag: number set ="],
+    [
+      'let bag = fromJson("{}", default: dict{})\nbag["a"] = true',
+      "let bag =",
+      "let bag: boolean dict =",
+    ],
+  ] as const) {
+    const followed = source.replace(plain, typed);
+    const [line] = followed.split("\n");
+    const fix = ` Declare 'bag' as '${line!}': a value of another type then gives the default.`;
+    const warnings = loadedWarnings(source);
+    assert.equal(warnings.length, 1, source);
+    assert.ok(warnings[0]!.endsWith(fix), `${source}: ${warnings[0]!}`);
+    compiles(`${followed}\nexit`);
+  }
+});
+
+test("a loaded collection keeps the check of its elements where a type on its variable would not do (#8849)", () => {
+  const start = 'let bag = load("bag", default: [])\nbag.add("key")';
+  for (const source of [
+    // The variable's type does not read the value.
+    'let bag = []\nbag.addAll(load("bag", default: []))\nbag.add("key")',
+    // A list between the variable and its elements may be null, which the message does not know.
+    'let bag = load("bag", default: dict{})\nbag["a"] = [1]\nbag["b"] = null',
+    // The type of a key would reach another line.
+    `${start}\nlet other = load("bag", default: [])\nother.add(1)`,
+    `${start}\nbag = load("old", default: [])\nsave [1] as "old"`,
+    `${start}\nsave [1] as "bag"`,
+    `function f {\n  let bag = [1]\n  save bag as "bag"\n}\nfunction g {\n${start}\n}\nf()\ng()`,
+    // The variable is given what the type does not take.
+    `${start}\nbag = fromJson("[]", default: null)`,
+    `${start}\nbag.add(1)`,
+    // No add to a written `object[]` compiles yet (#3706).
+    'let bag = load("bag", default: [])\nbag.add({n: 1})',
+  ]) {
+    const warnings = loadedWarnings(source).join("\n");
+    assert.match(warnings, /heck that every element of /u, source);
+    assert.doesNotMatch(warnings, /Declare '/u, source);
+  }
 });
 
 test("a missing argument is named in words that hold at every place in the call", () => {

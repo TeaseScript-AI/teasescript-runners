@@ -349,12 +349,12 @@
 ], "variables": []},
 {"source": "global g: integer = hostValue\nexit", "fresh": {"seed":7,"globals":{"hostValue":null}}, "ending": "failed", "operations": [
 {"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
-{"kind":"runtimeFailure","sequence":1,"code":"TSR058","message":"'g' holds a whole number (integer), so it cannot take null. Check that the value is not null first.","path":"main.tease","span":{"start":{"offset":20,"line":0,"column":20},"end":{"offset":29,"line":0,"column":29}}}
+{"kind":"runtimeFailure","sequence":1,"code":"TSR058","message":"'g' holds a whole number (integer), so it cannot take null. Give a value to use instead of null with 'otherwise'.","path":"main.tease","span":{"start":{"offset":20,"line":0,"column":20},"end":{"offset":29,"line":0,"column":29}}}
 ], "changed": {
 "globals": [{"name":"hostValue","value":null}],
 "nextEventSequence": 2,
 "status": "failed",
-"failure": {"code":"TSR058","message":"'g' holds a whole number (integer), so it cannot take null. Check that the value is not null first.","path":"main.tease","span":{"start":{"offset":20,"line":0,"column":20},"end":{"offset":29,"line":0,"column":29}}}
+"failure": {"code":"TSR058","message":"'g' holds a whole number (integer), so it cannot take null. Give a value to use instead of null with 'otherwise'.","path":"main.tease","span":{"start":{"offset":20,"line":0,"column":20},"end":{"offset":29,"line":0,"column":29}}}
 }}
 ], "variables": []},
 {"source": "global g = hostValue\ng[0] = 9\nexit", "fresh": {"seed":7,"globals":{"hostValue":{"kind":"list","items":[1]}}}, "ending": "halted", "operations": [

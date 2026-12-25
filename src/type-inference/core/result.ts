@@ -841,6 +841,19 @@ export function ofWrittenRange(diagnostic: CheckedDiagnostic): boolean {
   );
 }
 
+/**
+ * The warning of a possible `null` at a range's end or as a `load`'s key (`NullWarned`): the run checks the read, and it
+ * still only warns in the start value, fallback or comparison a fix quotes it into. As the range written in a `for` or a
+ * `randomInteger`, it is an error (V30 §6).
+ */
+export function ofPossibleNull(diagnostic: CheckedDiagnostic): boolean {
+  return (
+    "rule" in diagnostic &&
+    diagnostic.rule.rule === "run-checked" &&
+    diagnostic.rule.warned !== undefined
+  );
+}
+
 export interface CoreResult {
   readonly outcome: CoreOutcome;
   readonly diagnostics: readonly CheckedDiagnostic[];
