@@ -13,7 +13,9 @@
 // diagnostic (by code, or at a place) the answer names or does not expect (`judge.mjs`' `newAtHead`), whatever else
 // the base misses; or the base refused
 // rightly, and the head plans with runs (`--run`) that no answer the case admits gives, its checks and warnings aside
-// (`judge.mjs`' `runsAdmitted`; with runs it does give, a head's other miss stays `newly missed`). Then
+// (`judge.mjs`' `runsAdmitted`; with runs it does give, a head's other miss stays `newly missed`). A lost check alone
+// is not `newly wrong` where the answer gives runs and each run the head misses is the base's, its storage
+// and end included (`judge.mjs`' `sameMisses`). Then
 // `(base: …; head: …)`, each side's what differs or the `anyOf` answers it passed on, `(both: …)` where the two say the
 // same, `; lost: …` what the head's plan lacks, comma-separated, and `; new: …` what it newly misses, under the first
 // such answer with the fewest, as its verdict says it or by name;
@@ -24,10 +26,10 @@
 // It fails where C, W, K or E is above 0. With `byCase` (`--by-case`) a case's lines are one, `"<case>": <base> ->
 // <head>, <class> <n>, …`, each side `right`, `missed` or `right in K of N` over the modes judged at both, then each
 // class with its modes, then `; new at head: …`, what the head newly misses in any mode, by name (`run <input>
-// (<build> <continuation>)`, `warning <code> at <place>`, …), then `; only in base <n>` (or `head`) for the modes not
-// judged; the counts, as the summary's.
+// (<build> <continuation>)`, `warning <code> at <place>`, …), then `; lost at head: …`, what the head's plan lacks in
+// any mode where both miss, then `; only in base <n>` (or `head`) for the modes not judged; the counts, as the summary's.
 import { lostAtHead, recordsOf } from "./compare.mjs";
-import { expectedOf, newAtHead, oneLine, runsAdmitted, verdictOf } from "./judge.mjs";
+import { expectedOf, newAtHead, oneLine, runsAdmitted, sameMisses, verdictOf } from "./judge.mjs";
 
 const CLASSES = ["right at both", "missed at both", "newly missed", "newly wrong", "newly right"];
 /** The outcomes that make a miss `newly wrong` where the head gives one and the base none. */
@@ -79,7 +81,7 @@ export function judgeJoined(expectedText, baseText, headText, byCase = false) {
       ];
       const notes = parts.length === 0 ? "" : ` (${parts.join("; ")})`;
       const transition = `${a.outcome}->${b.outcome}, ${kind}`;
-      return { mode, kind, rights, fresh, transition, text: `${transition}${notes}` };
+      return { mode, kind, rights, fresh, lost, transition, text: `${transition}${notes}` };
     });
     for (const { kind, transition } of found) {
       if (kind === null) unjudged += 1;
@@ -127,6 +129,8 @@ function caseLine(found) {
     parts.push(`${side(0)} -> ${side(1)}, ${named.join(", ")}`);
     const fresh = [...new Set(judged.flatMap((each) => each.fresh.map(({ key }) => key)))];
     if (fresh.length > 0) parts.push(`new at head: ${oneLine(fresh.join(", "))}`);
+    const lost = [...new Set(judged.flatMap((each) => each.lost))];
+    if (lost.length > 0) parts.push(`lost at head: ${oneLine(lost.join(", "))}`);
   }
   const apart = Map.groupBy(
     found.filter(({ kind }) => kind === null),
@@ -156,5 +160,9 @@ function classOf(want, a, b, [baseRight, headRight], lost, fresh) {
   if (headRight) return "newly right";
   const planned = PLAN_OR_THROW.has(b.outcome) && !PLAN_OR_THROW.has(a.outcome);
   const erred = a.outcome === "refused" && b.outcome === "errors" && plansOnly(want);
-  return planned || erred || lost.length > 0 || fresh.length > 0 ? "newly wrong" : "missed at both";
+  const worse =
+    fresh.length > 0 ||
+    lost.some((each) => !each.startsWith("check ")) ||
+    (lost.length > 0 && !sameMisses(want, a, b));
+  return planned || erred || worse ? "newly wrong" : "missed at both";
 }

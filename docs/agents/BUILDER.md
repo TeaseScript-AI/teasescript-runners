@@ -75,9 +75,10 @@ writes code.
   `focused-run node_modules/.bin/tsc --noEmit -p tsconfig.json`: about 10 s, here at low priority, never plainly; it
   also runs where `node_modules` is a symlink, where `pnpm exec` refuses to run. The whole suite is not among them; it
   runs in the landing's CI run.
-- Before a queue job, check a `--route` case file for syntax errors and `TSV001` (a declared name that is protected or
-  already in use, as a parameter named like a global) with `pnpm run probe --syntax --cases <file.json>`, and one name
-  against the protected ones with `node tools/protected-names.mjs [NAME]`; both read the source with no build.
+- Before a queue job, check a `--route` case file for syntax errors, `TSV001` (a declared name that is protected or
+  already in use, as a parameter named like a global) and `TSV052` (a case that can run past its end, so plays nothing)
+  with `pnpm run probe --syntax --cases <file.json>`, and one name against the protected ones with
+  `node tools/protected-names.mjs [NAME]`; both read the source with no build.
 - Format once, at the end of an edit batch, with the repository's formatter on the files you changed, not after every
   edit: a reformat changes the text the next edit must match, so it forces a re-read first.
 - In evidence, cite functions and tests by name; a line number is only an approximate pointer beside the name. Exact

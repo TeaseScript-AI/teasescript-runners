@@ -82,19 +82,20 @@
 // Standard output stays the records (or `--summary`'s lines) alone.
 import { join } from "node:path";
 
-import { caseList, compileOptionsFor, domainInputs } from "./probe/cases.mjs";
+import { caseList, compileOptionsFor, domainInputs, shardOf } from "./probe/cases.mjs";
 import { builtModule as load, namedExports } from "./probe/tree.mjs";
 import { refusalPlaces } from "./refusal-count.mjs";
 
 /**
- * Prints each case's line. `caseFile` is a case file's text, else `one` the one case; `domain` a domain file's text;
- * `workLimit` `--work-limit`'s; `play(plan, input, path)` a run of a plan on an input, `null` without --run; `paths`
- * the paths each input is played on (`PATHS`), `null` for one run as today, `path` then `undefined`; `print(record)`
- * prints a case's record; `fail(message)` ends the probe with exit 2.
+ * Prints each case's line. `caseFile` is a case file's text, of which `shard` gives a part (`shardOf`), else `one` the
+ * one case; `workLimit` `--work-limit`'s; `play(plan, input, path)` a run of a plan on an input, `null` without --run;
+ * `paths` the paths each input is played on (`PATHS`), `null` for one run, `path` then `undefined`; `print(record)`
+ * prints a case's record.
  */
 export async function probeRoute({
   dist,
   caseFile,
+  shard = undefined,
   one,
   domain,
   globals,
@@ -176,7 +177,7 @@ export async function probeRoute({
       });
   };
 
-  const cases = caseFile === undefined ? [one] : caseList(caseFile, fail);
+  const cases = caseFile === undefined ? [one] : shardOf(caseList(caseFile, fail), shard, fail);
   const domainList = domain === undefined ? undefined : domainInputs(domain, "--domain", fail);
   for (const each of cases) {
     const inputs = each.inputs ?? domainList ?? [{}];
