@@ -88,6 +88,9 @@ definition after that narrowing's entry that reaches the read answers it instead
 **Changed by [r4-462](#r4-462)** for a store of a value a type test proved: on the paths r4-462 names, the receiving
 place takes the proved kind.
 
+**Changed by [r4-579](admission.md#r4-579)** for "any other value" of its last case: one that may be text plans with a
+warning, without a `default:`.
+
 ## Rules of the port's designs
 
 ### section-diagnostic-sites

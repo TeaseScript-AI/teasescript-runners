@@ -202,7 +202,7 @@ test("runtimeTimedWork lists the work that comes due by time, which is where a h
   // A failed session settles nothing further.
   const failed = (
     await opened(
-      'timer async 1 s {\n  say "x", instant\n}\nlet parts = "x,abc".split(",")\nsay "${toInteger(parts[1])}"\nexit',
+      'timer async 1 s {\n  say "x", instant\n}\nlet parts = "x,abc".split(",")\nsay parts[5]\nexit',
       immediate,
     )
   ).session;
