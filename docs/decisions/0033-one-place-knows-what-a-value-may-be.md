@@ -1,7 +1,6 @@
 # ADR 0033: One place knows what a value may be
 
-**Status:** Accepted; the table is built (`src/type-inference/core/moments/`); its first reader asks it what another call
-can bring (#8235)
+**Status:** Accepted; the table is built (`src/type-inference/core/moments/`), and nothing in a compile asks it yet
 **Decision source:** Owner decision of 2026-12-24, relayed by the owner's assistant (comment 176341 on #7927); before it
 the compiler coordinator's of 2026-12-22 there (comment 153377, with 153383); the prototype and its review on #7611 and
 #7927 (comment 153352)
@@ -46,9 +45,7 @@ if p is integer[] {
    arm of a test that no value passes, the value tested is marked, and so is what is made of it, but for a text that
    shows it and an `and` or `or`; both end with the arm. Anything else that the arm stores goes on after it, as from any
    code that may run.
-5. **The table belongs to one compile** and is made on the first question. No second whole analysis stands behind it. For
-   what a function's own code may meet at any call that may come (ADR 0021 rule 1.11), the same walk is made a second
-   time on the first question about it, with each function entered as any call may enter it.
+5. **The table belongs to one compile** and is made on the first question. No second whole analysis stands behind it.
 6. **A reader moves with its old code deleted in the same change**, one family of readers per change, or several
    together where they cannot be told apart safely (ruling 165743 on #7927).
 
@@ -90,9 +87,8 @@ stays, and the older answers and this table of families go.
 
 ## Cost while the older answers stand beside it
 
-A compile pays for the walk beside the older answers until the last family has moved; since #8235 one that asks about a
-test or an `otherwise` makes it, and makes it twice where the script has a function. Measured on 209 real packages, one
-walk alone beside the whole compile without it:
+Today nothing: no compile makes the table. When the first family moves, a compile pays for the walk beside the older
+answers until the last has moved. Measured on 209 real packages, the walk alone beside today's whole compile:
 
 | | The 149 with a plan | The 60 without a plan |
 | --- | --- | --- |

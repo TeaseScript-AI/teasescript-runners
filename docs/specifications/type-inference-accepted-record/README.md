@@ -375,5 +375,3 @@ reviewer ("Codex r2's B1", "#1422 B1", "the owner's reviewer's F1") is a review 
 | [r4-570](admission.md#r4-570) | admission | A whole store's own outside data at its own level, into a place no contribution decides, gets its check's warning. |
 | [r4-569](admission.md#r4-569) | admission | An operand of outside data in a part that its place's written type leaves open is admitted, with the warning unless a test of it still holds. |
 | [r4-572](admission.md#r4-572) | admission | A storage key, and a message's `position`, `align` or `font`, has a row in the operand table: a kind it does not take is an error, a kind it may have is a warning. |
-| [r4-573](contract.md#r4-573) | contract | A function's own code is judged for every call that may come, however many calls there are. |
-| [r4-574](contract.md#r4-574) | contract | A prefill whose own test leaves it none of today's values is taken where that test proves its kind and the run stops at a wrong value. |

@@ -1,7 +1,7 @@
 import type { ValueKind } from "../../../values/value-kinds.js";
 import type { PlaceId } from "../../graph.js";
 import type { DefinitionIndex } from "../definitions.js";
-import { type Allowed, NULL } from "../narrowing/kind-bits.js";
+import { NULL } from "../narrowing/kind-bits.js";
 import type { CoreProgram } from "../program.js";
 import { retainedModule } from "../retained/retained.js";
 import {
@@ -18,7 +18,7 @@ import {
   type Value,
 } from "./values.js";
 import { find } from "./maps.js";
-import { type Found, walk, type Walked } from "./walk.js";
+import { type Found, walk } from "./walk.js";
 
 /**
  * What a value may be: a kind in it is one the walk could not rule out, never one that surely comes. `not known`: ask
@@ -60,23 +60,7 @@ export type MayHold = Answer & { readonly when: "ever" };
 
 /** What each expression may hold where it stands, and what each place may ever hold (README). */
 export class Moments {
-  private readonly found: Found;
-
-  public constructor(private readonly walked: Walked) {
-    this.found = walked.found();
-  }
-
-  /** The same table with each function entered as any call that may come may enter it (README, "Any call"). */
-  public ofAnyCall(): Moments {
-    return new Moments(this.walked.ofAnyCall());
-  }
-
-  /** Every kind that `now` has for a whole value: 0 where no value arrives, `null` where it is not known or from outside. */
-  public kindsNow(value: PlaceId): Allowed | null {
-    const at = this.found.seen.get(value);
-    if (at === undefined || (at.marks & (UNKNOWN | SUMMED | OUTSIDE)) !== 0) return null;
-    return (at.marks & UNMET) === 0 ? at.kinds : 0;
-  }
+  public constructor(private readonly found: Found) {}
 
   /** What the part at `path` of the expression `value` may hold where it stands; not known where no way leads. */
   public now(value: PlaceId, path: readonly string[] = []): HoldsNow {
@@ -129,19 +113,10 @@ export class Moments {
 }
 
 const MOMENTS = retainedModule<CoreProgram, Moments>("moments.MOMENTS", "weakMap");
-const OF_ANY_CALL = retainedModule<CoreProgram, Moments>("moments.OF_ANY_CALL", "weakMap");
 
 /** The table of `program`, made on its first question: a compile that asks none pays nothing. */
 export function momentsOf(program: CoreProgram, definitions: DefinitionIndex): Moments {
   let made = MOMENTS().get(program);
   if (made === undefined) MOMENTS().set(program, (made = new Moments(walk(program, definitions))));
-  return made;
-}
-
-/** The table of `program` for any call that may come, made on its first question. */
-export function momentsOfAnyCall(program: CoreProgram, definitions: DefinitionIndex): Moments {
-  let made = OF_ANY_CALL().get(program);
-  if (made === undefined)
-    OF_ANY_CALL().set(program, (made = momentsOf(program, definitions).ofAnyCall()));
   return made;
 }

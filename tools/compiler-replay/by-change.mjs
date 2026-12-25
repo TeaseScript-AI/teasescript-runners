@@ -54,7 +54,7 @@ export function changesOf({ base, head }) {
 export function queuedByChange(campaign, commits, sources, text, { dry, submissions }) {
   if (sources.length > MOST)
     throw new Usage(
-      `--by-change: ${sources.length} sources, over ${MOST}: choose by --part or --class`,
+      `--by-change: ${sources.length} sources, over ${MOST}: choose by --part, --class or --sources`,
     );
   return inTemporaryFolder((folder) => {
     const file = path.join(folder, "sources.jsonl");
@@ -72,7 +72,7 @@ export function queuedByChange(campaign, commits, sources, text, { dry, submissi
   });
 }
 
-const word = (outcome) => outcome.split(":", 1)[0];
+export const word = (outcome) => outcome.split(":", 1)[0];
 
 /** What moves between a source's runs on two trees: the parts, and how the runs that end otherwise ended. */
 function movedIn(before, after) {
@@ -115,7 +115,7 @@ export function movesOf(changes, sources, rows) {
 }
 
 /** `values` counted, the most first: `a 3, b 1`. */
-function counted(values) {
+export function counted(values) {
   const counts = new Map();
   for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1);
   return [...counts]

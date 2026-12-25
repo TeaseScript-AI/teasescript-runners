@@ -388,7 +388,6 @@ src/type-inference/core/flow-graph/liveness.ts
 src/type-inference/core/flow-graph/may-run.ts
 src/type-inference/core/flow-graph/model.ts
 src/type-inference/core/flow-graph/statements.ts
-src/type-inference/core/flow-graph/stops.ts
 src/type-inference/core/function-requirements/compose.ts
 src/type-inference/core/function-requirements/derive.ts
 src/type-inference/core/function-requirements/model.ts
@@ -430,16 +429,6 @@ src/type-inference/core/messages/transfers.ts
 src/type-inference/core/messages/warnings.ts
 src/type-inference/core/messages/words.ts
 src/type-inference/core/method-categories.ts
-src/type-inference/core/moments/expressions.ts
-src/type-inference/core/moments/maps.ts
-src/type-inference/core/moments/moments.ts
-src/type-inference/core/moments/pairs.ts
-src/type-inference/core/moments/script.ts
-src/type-inference/core/moments/steps.ts
-src/type-inference/core/moments/types.ts
-src/type-inference/core/moments/values.ts
-src/type-inference/core/moments/walk.ts
-src/type-inference/core/moments/work-queue.ts
 src/type-inference/core/named-forms.ts
 src/type-inference/core/narrowing/events.ts
 src/type-inference/core/narrowing/kind-bits.ts

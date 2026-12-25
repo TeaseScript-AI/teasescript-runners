@@ -6,7 +6,6 @@ import {
   type HoldsNow,
   type MayHold,
   momentsOf,
-  momentsOfAnyCall,
 } from "../../../src/type-inference/core/moments/moments.js";
 import { CoreProgram } from "../../../src/type-inference/core/program.js";
 import { propertyStep } from "../../../src/type-inference/core/projection-steps.js";
@@ -142,38 +141,6 @@ test("no value that a program of the flow corpus gives a whole variable or a par
       wrong.push(`${program.name}: nothing compared`);
   }
   assert.deepEqual(wrong, []);
-});
-
-test("what any call may bring a script of the rows or the corpus holds all that its own calls bring (ADR 0021 rule 1.11)", () => {
-  const found: string[] = [];
-  let wider = 0;
-  const scripts = [
-    ...MOMENT_ROWS.map(({ claim, script, files }) => ({
-      name: claim,
-      files: Object.entries({ "main.tease": script, ...files }).map(([path, source]) => ({
-        path,
-        source,
-      })),
-    })),
-    ...FLOW_PROGRAMS.map((program) => ({ name: program.name, files: filesOf(program) })),
-  ];
-  for (const { name, files } of scripts) {
-    const request = coreRequest(files);
-    if (request === null) continue;
-    const program = new CoreProgram(request);
-    program.index();
-    const definitions = new DefinitionIndex(program);
-    const today = momentsOf(program, definitions);
-    const any = momentsOfAnyCall(program, definitions);
-    for (const { id, label } of program.places) {
-      const [now, ever] = [today.kindsNow(id), any.kindsNow(id)];
-      if (now === null || ever === null) continue;
-      if ((now & ~ever) !== 0) found.push(`${name}: ${label}`);
-      else if (now !== ever) wider += 1;
-    }
-  }
-  assert.deepEqual(found, []);
-  assert.ok(wider > 0);
 });
 
 test("a source of any depth is walked, and a part that the table does not keep or the value does not have is not known", () => {

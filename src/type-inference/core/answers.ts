@@ -89,8 +89,7 @@ import { FunctionSummaries } from "./invocations/summary.js";
 import { GuardIndex } from "./indexes/guards.js";
 import { HandlerIndex } from "./indexes/handlers.js";
 import { inItsOrder, kindsInOrder, REASON, type Item, type ItemTag } from "./items.js";
-import { momentsOf, momentsOfAnyCall } from "./moments/moments.js";
-import { type Allowed, EVERY, tagBits } from "./narrowing/kind-bits.js";
+import type { Allowed } from "./narrowing/kind-bits.js";
 import { keepMentions } from "./narrowing/mentions.js";
 import { provedAllowed, testedKinds } from "./narrowing/proof-query.js";
 import { dictList, methodCategory } from "./method-categories.js";
@@ -842,12 +841,6 @@ export interface Answers {
    */
   provedAllowed(node: FlowNode): Allowed | null;
   /**
-   * The kinds the value at `node`, which the analysis answers with `items` for the calls there are, may be of whatever a
-   * call of its function passes (ADR 0021 rule 1.11): those, and each that the table has for any call and not for these;
-   * the table's alone where `items` say nothing. `null` where another call brings nothing new, or the table does not know.
-   */
-  ofAnyCall(node: FlowNode, items: readonly Item[]): Allowed | null;
-  /**
    * The kinds that the tests covering the value read at `node`, `path` below it, allow, a lost one that may hold included
    * (`testedKinds`); `null` as `provedAllowed`'s.
    */
@@ -1435,8 +1428,6 @@ class CoreAnswers implements Answers {
   readonly #consumers: Consumers;
   readonly #obligations = new Map<string, Obligation[]>();
   #stores: Map<FlowNode, Definition> | null = null;
-  /** For the table, which itself finds where a selecting store lands: the pass's own index has the analysis's targets. */
-  #plainDefinitions: DefinitionIndex | null = null;
   /**
    * The first transfer definition, or dead call's argument, of each `how` at each site, built on the first
    * `transferPlace`.
@@ -1977,19 +1968,6 @@ class CoreAnswers implements Answers {
   public provedAllowed(node: FlowNode): Allowed | null {
     const read = this.#provedRead(node);
     return read === null ? null : this.#pass.solver.run(provedAllowed(this.#pass, read, []));
-  }
-
-  public ofAnyCall(node: FlowNode, items: readonly Item[]): Allowed | null {
-    const program = this.#program;
-    const value = this.#valueOf(node);
-    if (value === null) return null;
-    const definitions = (this.#plainDefinitions ??= new DefinitionIndex(program));
-    const any = momentsOfAnyCall(program, definitions).kindsNow(value);
-    if (any === null || any === 0) return null;
-    const now = items.reduce((kinds, { tag }) => kinds | tagBits(tag), 0);
-    if (now === 0 || now === EVERY) return any;
-    const more = any & ~(momentsOf(program, definitions).kindsNow(value) ?? 0);
-    return more === 0 ? null : now | more;
   }
 
   public testedKinds(node: FlowNode, path: readonly string[]): Allowed | null {

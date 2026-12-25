@@ -2,18 +2,7 @@ import type { ValueKind } from "../../../values/value-kinds.js";
 import { declaredProperty, kindElement } from "../method-categories.js";
 import { kindBits, NULL } from "../narrowing/kind-bits.js";
 import type { StepOp } from "../projection-steps.js";
-import {
-  COLLECTIONS,
-  DICT,
-  kindsIn,
-  LIST,
-  OBJECT,
-  OPEN,
-  OUTSIDE,
-  SET,
-  type Value,
-  type Values,
-} from "./values.js";
+import { DICT, kindsIn, LIST, OBJECT, OUTSIDE, SET, type Value, type Values } from "./values.js";
 
 /** A step from a value to a part of it. */
 export interface Step {
@@ -53,18 +42,16 @@ export function below(values: Values, owner: Value, step: Step): Value {
 
 function partOf(values: Values, owner: Value, step: Step): Value {
   const kinds = owner.kinds & ~NULL;
-  // (what a call may pass is of many kinds: a step that they do not share may give anything)
-  const mixed = (owner.marks & OPEN) === 0 ? values.unknown : values.any;
   switch (stepOn(owner, step)) {
     case "part":
       return values.part(owner, values.name(step.name));
     case "element":
-      return (kinds & ~COLLECTIONS) === 0 ? values.cell(owner, positionIn(owner, step)) : mixed;
+      return (kinds & ~(LIST | SET | DICT)) === 0
+        ? values.cell(owner, positionIn(owner, step))
+        : values.unknown;
     case "either":
-      return mixed;
+      return values.unknown;
     case "member":
-      if (mixed === values.any && step.op === "iteration" && (kinds & ~COLLECTIONS) !== 0)
-        return mixed;
       return (owner.marks & OUTSIDE) !== 0 && step.op !== "iteration"
         ? values.outside
         : member(values, owner, step);
@@ -123,7 +110,7 @@ export function changed(
     const how = stepOn(at, step);
     // (a dict's `values` and `keys` are lists that nothing holds, #2378)
     if (how === "member") return value;
-    if (how === "either") return (at.marks & OPEN) === 0 ? values.unknown : value;
+    if (how === "either") return values.unknown;
     if (exact && how === "element" && !values.placed(at, positionIn(at, step))) return value;
     owners.push(at);
     // (what stands in a value that may also be of another kind is not known, so neither is what a store there leaves)

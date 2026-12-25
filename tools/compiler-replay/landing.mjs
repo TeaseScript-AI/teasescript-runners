@@ -102,6 +102,13 @@ const INTEGRATION = path.join(ROOT, "tools", "issues", "integration.mjs");
 const RECORD = "landing-replay.json";
 /** The printed wait's bound, the queue's most for one wait (`sx-job --help`, `sx-job wait`). */
 const WAIT_MAX = "55m";
+/**
+ * The wait for a landing replay's jobs, to their last (Q-778): a comparison job that finds a difference ends 1, and
+ * without `--remaining 0` the wait ends some minutes after the first. One that broke does not end it either: a job of
+ * several shards ends 1 for that as well, and `landing-read` names it, with its rerun, once all have ended.
+ */
+const waitFor = (owner, prefix) =>
+  `sx-job wait --owner ${owner} --campaign '${prefix}-*' --passive --remaining 0 --max ${WAIT_MAX}`;
 /** The states `sx-job status` gives a job that has ended. */
 const ENDED = ["done", "failed", "cancelled"];
 /** A group of the reading that `some` lists names this many identities at most, and its count; unparsed ones all. */
@@ -397,8 +404,7 @@ export function landingSubmit({ positional: [list], options }, ctx = context()) 
   writeFileSync(list, `${JSON.stringify(raw, null, 2)}\n`);
   ctx.out.write(
     `LIST: "adopt" ${raw.adopt}, #${raw.changes.at(-1).pull}'s "replayed" ${batch}\n` +
-      `wait, as a background command with a timeout over an hour: sx-job wait --owner ${options.owner} ` +
-      `--campaign '${prefix}-*' --passive --max ${WAIT_MAX}\n` +
+      `wait, as a background command with a timeout over an hour: ${waitFor(options.owner, prefix)}\n` +
       `  (on NOT ENDED, exit 3: start the same wait as a new background command)\n`,
   );
   return 0;
@@ -516,8 +522,8 @@ export async function landingRead({ positional: [folder], options }, given = con
   const running = jobs.filter(({ state }) => !ENDED.includes(state));
   if (running.length > 0) {
     ctx.out.write(
-      `${running.length} of ${jobs.length} jobs have not ended: run sx-job wait --owner ${record.owner} ` +
-        `--campaign '${replay.prefix}-*' --passive as a background command, then this again\n`,
+      `${running.length} of ${jobs.length} jobs have not ended: run ${waitFor(record.owner, replay.prefix)} ` +
+        `as a background command with a timeout over an hour, then this again\n`,
     );
     return 3;
   }
