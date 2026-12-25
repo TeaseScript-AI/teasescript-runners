@@ -468,37 +468,80 @@ test("assemble --dry-run names a change without its approval beside every other 
   assert.equal(await run(setup()), 'change 2: "approval" is not one non-empty line\n');
 });
 
+const RECORD = "docs/specifications/type-inference-accepted-record";
+const POINTERS = join(import.meta.dirname, "../accepted-record/pointers.mjs");
+
+/**
+ * `assemble LIST ...more` of #102, and of #101 where it has `a`, over pages of the accepted record by name: `start`'s,
+ * and those that #101 (`a`), #102 (`b`, on #101 where `stacked`) and then `main` write. `repaired(steps)` merges each
+ * step's first branch into its second, repairs the pointers there, and gives what `assemble` then says.
+ */
+async function landRecord({ start, a, b, main, stacked = false }, ...more) {
+  const paths = (pages) =>
+    Object.fromEntries(Object.entries(pages).map(([name, text]) => [`${RECORD}/${name}`, text]));
+  const repo = setup({
+    start: { ".gitattributes": `${RECORD}/*.md merge=union\n`, ...paths(start) },
+    extra: paths(b),
+  });
+  const { work, list, forge } = repo;
+  const write = (branch, pages) => {
+    git(work, "switch", "-q", branch);
+    for (const [path, text] of Object.entries(paths(pages))) writeFileSync(join(work, path), text);
+    git(work, "add", ".");
+    git(work, "commit", "-q", "-m", "Edit the record");
+    moved(branch);
+  };
+  /** The forge and the list on `branch`'s head now. */
+  const moved = (branch) => {
+    git(work, "push", "-q", "--force", "origin", branch);
+    const at = forge.pulls.findIndex((pull) => pull.head.ref === branch);
+    if (at === -1) return;
+    const { number, head } = forge.pulls[at];
+    head.sha = git(work, "rev-parse", branch);
+    forge.comments[at].body = `Approved at ${head.sha}`;
+    list.changes.find(({ pull }) => pull === number).head = head.sha;
+    git(work, "push", "-q", "--force", "origin", `${branch}:refs/pull/${number}/head`);
+  };
+  if (a !== undefined) write("fix/a", a);
+  if (stacked) {
+    git(work, "switch", "-q", "-C", "move/b", "fix/a");
+    write("move/b", b);
+  }
+  if (a === undefined) list.changes.shift();
+  if (main !== undefined) write("main", main);
+  if (more.includes("--dry-run")) delete list.changes[0].approval;
+  const fake = fakeForge(forge);
+  const { status, stderr } = await integration(repo, fake, ["assemble", "LIST", ...more]);
+  const repaired = async (steps) => {
+    for (const [from, into] of steps) {
+      git(work, "switch", "-q", into);
+      git(work, "merge", "-q", "--no-edit", from);
+      execFileSync(process.execPath, [POINTERS, "--write"], { cwd: work });
+      git(work, "commit", "-q", "--allow-empty", "-am", "Repair the pointers");
+      moved(into);
+    }
+    const again = await integration(repo, fakeForge(forge), ["assemble", "LIST", "--local"]);
+    return [again.status, again.stderr];
+  };
+  return { status, stderr, writes: writes(fake), repaired };
+}
+
 test("assemble refuses two entries of one accepted-record number, which its union merge joins without a conflict, and names who holds them, in a dry run beside a missing approval; not one that main or an edit holds alone (Q-782)", async () => {
-  const folder = "docs/specifications/type-inference-accepted-record";
-  const page = `${folder}/a.md`;
   const entry = (number, what, rule = what) =>
     `\n### r4-${number}\n\n**${what}**\n\n**Rule.** ${rule}\n\n**Reason.** Why ${what}.\n`;
   const start = `# A page\n${entry(1, "one")}`;
-  const lands = async ({ a = "", b = "", main = "", other, extra = page }, ...more) => {
-    const repo = setup({
-      start: { ".gitattributes": `${folder}/*.md merge=union\n`, [page]: start },
-      extra: { [extra]: `${extra === page ? start : "# B\n"}${b}` },
-    });
-    const { work, list, forge } = repo;
-    const write = (branch, text) => {
-      git(work, "switch", "-q", branch);
-      writeFileSync(join(work, page), text);
-      git(work, "commit", "-q", "-am", "Edit the record");
-      git(work, "push", "-q", "origin", branch);
-      return git(work, "rev-parse", "HEAD");
-    };
-    if (a !== "") {
-      const head = write("fix/a", `${start}${a}`);
-      list.changes[0].head = forge.pulls[0].head.sha = head;
-      forge.comments[0].body = `Approved at ${head}`;
-      git(work, "push", "-q", "origin", "fix/a:refs/pull/101/head");
-    } else list.changes.shift();
-    if (main !== "") write("main", other ?? `${start}${main}`);
-    if (more.includes("--dry-run")) delete list.changes[0].approval;
-    const fake = fakeForge(forge);
-    const { status, stderr } = await integration(repo, fake, ["assemble", "LIST", ...more]);
-    return { status, stderr, writes: writes(fake) };
-  };
+  // (the index has the rows of the entries that land beforehand)
+  const index = `## Index\n\n| [r4-2](a.md#r4-2) | a | a's |\n| [r4-3](b.md#r4-3) | b | b's |\n`;
+  const lands = ({ a, b, main, other, extra = "a.md" }, ...more) =>
+    landRecord(
+      {
+        start: { "a.md": start, "README.md": index },
+        ...(a === undefined ? {} : { a: { "a.md": `${start}${a}` } }),
+        b: { [extra]: `${extra === "a.md" ? start : "# B\n"}${b}` },
+        ...(main === undefined ? {} : { main: { "a.md": other ?? `${start}${main}` } }),
+      },
+      ...more,
+    );
   const refusal = (first, second, places) =>
     `${first} and ${second} each give r4-2 to an entry of their own (${places}), which the accepted record's union ` +
     `merge joins without a conflict: give ${second}'s the number node tools/accepted-record/entry-numbers.mjs prints, ` +
@@ -519,16 +562,85 @@ test("assemble refuses two entries of one accepted-record number, which its unio
       "joins without a conflict: merge main into #102 and keep one version there\n",
   );
   // (two changes, on two pages)
-  const two = { a: entry(2, "a's"), b: entry(2, "b's"), extra: `${folder}/b.md` };
+  const two = { a: entry(2, "a's"), b: entry(2, "b's"), extra: "b.md" };
   assert.equal((await lands(two, "--local")).stderr, refusal("#101", "#102", "a.md:11 and b.md:3"));
   // (another number; and a number that main itself doubles, which the change beside it does not hold)
   assert.equal((await lands({ ...two, b: entry(3, "b's") }, "--local")).status, 0);
   const doubled = `${start}${entry(2, "x")}${entry(2, "y")}`;
   assert.equal(
-    (await lands({ ...two, a: "", b: entry(3, "b's"), main: "x", other: doubled }, "--local"))
-      .status,
+    (
+      await lands(
+        { ...two, a: undefined, b: entry(3, "b's"), main: "x", other: doubled },
+        "--local",
+      )
+    ).status,
     0,
   );
+});
+
+test("assemble refuses a pointer or index row of the accepted record that is wrong once merged, naming the changes that hold its lines and the repair; not one that main has wrong, nor beside a doubled number (Q-794)", async () => {
+  const row = (number, page, title) =>
+    `| [r4-${number}](${page}.md#r4-${number}) | ${page} | ${title} |\n`;
+  const index = (...rows) => `## Index\n\n${rows.join("")}`;
+  const entry = (number, title, more = "", rule = title) =>
+    `### r4-${number}\n\n**${title}**\n\n**Rule.** ${rule}\n${more}`;
+  // (main's row of r4-1 is wrong all along)
+  const first = row(1, "a", "Wrong.");
+  const start = { "a.md": `# A\n\n${entry(1, "One.")}`, "README.md": index(first) };
+  const pointer = (number, page, words) =>
+    `\n**Changed by [r4-${number}](${page}.md#r4-${number})** for its rule: ${words}.\n`;
+  const old = (more, rule = "One.") => ({ "a.md": `# A\n\n${entry(1, "One.", more, rule)}` });
+  const newer = (number, page, words) => ({
+    [`${page}.md`]: `# New\n\n${entry(number, "New.", `\n**Changes [r4-1](a.md#r4-1)** for its rule: ${words}.\n`)}`,
+  });
+  /** A change that adds entry `number`, which changes r4-1, on a page of its own. */
+  const adds = (number, page) => ({
+    ...old(pointer(number, page, "new")),
+    ...newer(number, page, "new"),
+    "README.md": index(first, row(number, page, "New.")),
+  });
+  const refusal = (named, merges, findings) =>
+    `${named}: the accepted record as merged holds a wrong pointer or index row: ${findings}. Merge ${merges} run node ` +
+    "tools/accepted-record/pointers.mjs --write there, do by hand what it asks, and commit\n";
+  const alone = await landRecord({ start, b: adds(2, "b") }, "--local");
+  assert.deepEqual([alone.status, alone.stderr], [0, ""]);
+  const mains = await landRecord({ start, b: adds(3, "c"), main: adds(2, "b") }, "--dry-run");
+  const joined =
+    "a.md:10: r4-1 has text right under the pointer to r4-2, without an empty line between them";
+  assert.equal(
+    mains.stderr,
+    `#102: no "approval" listed yet\n${refusal("#102", "main into #102, then", joined)}`,
+  );
+  // (a stack beside main's: its upper change alone is named, and the repair goes through the lower one)
+  const upper = await landRecord(
+    { start, a: { "z.md": "# Z\n" }, b: adds(3, "c"), main: adds(2, "b"), stacked: true },
+    "--local",
+  );
+  const chain = "main into #101, then #101 into #102, and after each merge";
+  assert.equal(upper.stderr, refusal("#102", chain, joined));
+  assert.deepEqual(
+    await upper.repaired([
+      ["main", "fix/a"],
+      ["fix/a", "move/b"],
+    ]),
+    [0, ""],
+  );
+  const doubled = await landRecord({ start, b: adds(2, "c"), main: adds(2, "b") }, "--local");
+  assert.match(doubled.stderr, /^main and #102 hold two versions of the entry r4-2 [^\n]*\n$/u);
+  // (#101 rewords the newer entry's paragraph; #102 the pointer too, or only the older entry's rule)
+  const paired = { ...start, ...adds(2, "b") };
+  const words = "a.md:9: r4-1 says in other words than r4-2 what that changed";
+  const a = newer(2, "b", "reworded");
+  const both = await landRecord(
+    { start: paired, a, b: old(pointer(2, "b", "otherwise")) },
+    "--local",
+  );
+  assert.equal(both.stderr, refusal("#101 and #102", chain, words));
+  const one = await landRecord(
+    { start: paired, a, b: old(pointer(2, "b", "new"), "Other.") },
+    "--local",
+  );
+  assert.equal(one.stderr, refusal("#101", "main into #101, then", words));
 });
 
 test("a number that two changes, or a change and main, set the same is named, as a merge keeps it once, also above a conflict (Q-764)", async () => {
