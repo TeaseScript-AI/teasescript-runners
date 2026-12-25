@@ -8,7 +8,7 @@ import {
 } from "../../tags.js";
 import { fault, internalFault } from "../errors.js";
 import {
-  type ActionKind,
+  type ParkedActions,
   assertEventSequenceCapacity,
   type OwingState,
   owedCompletionEvents,
@@ -59,7 +59,7 @@ export function requestCapture<Owner extends object>(
   state: CaptureRequestState,
   request: Pick<CaptureActionCore, "capture" | "tags">,
   owner: Owner,
-  parked: ActionKind,
+  parked: ParkedActions,
   span: SourceSpan,
 ): CaptureActionCore & Owner {
   if (!Number.isSafeInteger(state.nextActionId) || state.nextActionId >= Number.MAX_SAFE_INTEGER) {

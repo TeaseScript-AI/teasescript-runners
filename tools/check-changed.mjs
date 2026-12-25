@@ -64,8 +64,8 @@ const { changedDiagnostics, testsMentioning } = siblings[8];
 // `--quick`'s last line names apart what the changed paths call for and did not run (`STILL NEEDED`, #8704). The exit
 // status tells of what ran alone: most changes leave something.
 
-// Of more than `NAMED_AT_MOST` compiled tests that line gives the first few and `--quick --tests NAME`, which finds the
-// same files again and runs them alone, or part i of N. Its last line says how many ran, for a READY to quote.
+// Of more than `NAMED_AT_MOST` compiled tests that line gives the count and `--quick --tests NAME`, which finds the same
+// files again and runs them alone, or part i of N. Its last line says how many ran, for a READY to quote.
 //   node tools/check-changed.mjs --quick --tests NAME [--part i/N] [--base <ref>] [<file>...]
 
 // Both modes end with such a line for each suite that they never run and the change can fail (`suitesLeft`): a pull
@@ -250,6 +250,30 @@ export function unknownToCostly(paths) {
 
 /** The long-lived branch: the default base (`branchedFrom`), and what a merge commit may merge (`strayMerges`). */
 const TRUNK = "origin/main";
+
+/** The base this run was given or found, as `options` returns it. */
+let baseRef = TRUNK;
+
+/**
+ * The branch the change is merged into, for a queue job's `--merged-with`: the one `baseRef` names on `origin`; of a
+ * commit, as a job is given its base, main where main holds it, else the one branch whose tip it is. Where none is, or
+ * it is the change's own (a base since the last push), the caller fills it in, like the owner.
+ */
+function baseBranch() {
+  const unknown = "<its base branch>";
+  const own = git("branch", "--show-current");
+  if (baseRef.startsWith("origin/") && baseRef !== `origin/${own}`)
+    return baseRef.slice("origin/".length);
+  const onTrunk = spawnSync("git", ["merge-base", "--is-ancestor", baseRef, TRUNK]).status === 0;
+  if (baseRef === "main" || onTrunk) return "main";
+  const name = "--format=%(refname:lstrip=3)";
+  const tips = git("for-each-ref", name, "--points-at", baseRef, "refs/remotes/origin/");
+  return /^.+$/u.test(tips) && tips !== own ? tips : unknown;
+}
+
+/** `queuedLine` for the change since `onto`, on its merge with its base branch. */
+const queuedChange = (line, onto, parts = {}) =>
+  queuedLine(line, onto, process.env, undefined, { ...parts, mergedWith: baseBranch() });
 
 /**
  * The merge commits in `from..head` the workflow does not make (#2106): `<commit> <subject>: <why, what to do>`. A merge
@@ -465,7 +489,7 @@ export function branchedFrom() {
         ref: TRUNK,
         line:
           `check-changed: no --base and no pull request: base ${TRUNK}, whose own line HEAD's leaves at ` +
-          `${commit.slice(0, 9)}, ${back} commits back`,
+          `${commit.slice(0, 9)}, ${back} commits back (a change stacked on another branch: --base origin/<that branch>)`,
       };
   return cannotRun(
     `no --base and no pull request, and HEAD's line never meets ${TRUNK}'s: ${pass}`,
@@ -1001,9 +1025,8 @@ async function compiledTests(touched, say = (line) => process.stdout.write(line)
 /** `--tests`' last line, once its files are known. */
 let leftRun = null;
 
-/** The most compiled tests a line of `--quick` names; of more it names FEW, and `--tests` finds the others (#8814). */
+/** The most compiled tests a line of `--quick` names; of more it names none, as a few pass for the whole list (#8720). */
 const NAMED_AT_MOST = 20;
-const FEW = 3;
 
 /** A part's listed seconds: 339 test files in 18 queue jobs took 0.8 of theirs, 0.3 to 2 by machine (2026-12-24). */
 const PART_SECONDS = 600;
@@ -1046,10 +1069,10 @@ function leftTests(
     ...(parts > 1 ? ["--part {i1}/{n}"] : []),
     ...named.map(quoted),
   ].join(" ");
-  const queued = queuedLine(line, onto, process.env, undefined, { name: `quick-${key}`, parts });
+  const queued = queuedChange(line, onto, { name: `quick-${key}`, parts });
   return {
     ...left,
-    detail: `${detail}: ${files.slice(0, FEW).join(", ")} and ${files.length - FEW} more`,
+    detail,
     command:
       queued === line
         ? `pnpm run --silent build:focused && ${line.replace(" --part {i1}/{n}", "")}`
@@ -1111,7 +1134,7 @@ async function runLeftTests(change, key, part) {
  */
 function compiledCommand(files, onto, variables = "") {
   const tests = [`${variables}node tools/test-output-filter.mjs`, ...files.map(quoted)].join(" ");
-  const queued = queuedLine(tests, onto);
+  const queued = queuedChange(tests, onto);
   return queued === tests ? `pnpm run --silent build:focused && ${tests}` : queued;
 }
 
@@ -1144,9 +1167,9 @@ const RUNNER_TESTS_READ = (path) =>
 
 /**
  * The suites `touched` can fail that neither mode runs, for their cost, each with its command (`onto`, the change's
- * base); the whole one is `rest`, which is left whatever changed (`always`).
- * A change to `src/` or a held file can free held tests, whose entries then fail (#7711): two queue shards of 5 to 23
- * minutes. One that another file frees, the whole suite finds, but for a file held whole.
+ * base); the whole one is `rest`, which is left whatever changed (`always`). A change to `src/` or a held file can free
+ * held tests, whose entries then fail (#7711), or alter a recorded row of one, which no other run shows (Q-788): two
+ * queue shards of 5 to 23 minutes. One that another file frees, the whole suite finds, but for a file held whole.
  */
 function suitesLeft(touched, rest, onto) {
   if (touched.every(isDocument)) return [{ name: rest, always: true }];
@@ -1155,9 +1178,9 @@ function suitesLeft(touched, rest, onto) {
     ...(touched.some((path) => path.startsWith("src/") || held.has(path))
       ? [
           {
-            name: "held tests the change frees",
+            name: "held tests the change frees or alters",
             detail:
-              "an entry left in the held lists for one fails; push the commit first, and start it on the LXC, not in a job; " +
+              "an entry left in the held lists for a freed one fails; push the commit first, and start it on the LXC, not in a job; " +
               "--matching REGEX answers sooner, for the held files a pattern of the changed forms matches",
             command:
               'node tools/test-runner/main-listing.mjs compare --commit "$(git rev-parse HEAD)"',
@@ -1339,7 +1362,7 @@ async function quickPlan({ mergeBase, touched, changed, texts, named: onlyThese 
     notRun.push({
       ...COMMENT_FORECASTS,
       always: true,
-      command: queuedLine(COMMENT_FORECASTS.command, mergeBase),
+      command: queuedChange(COMMENT_FORECASTS.command, mergeBase),
     });
   notRun.push(
     ...suitesLeft(
@@ -1693,7 +1716,7 @@ async function quick(
       if (pinning.length > 0)
         notRun.unshift({
           name: `${pinning.length} pinning suite${pinning.length === 1 ? "" : "s"} listed`,
-          command: queuedLine(
+          command: queuedChange(
             `node tools/repository-checks/pin-suites.mjs --base ${mergeBase} --run`,
             mergeBase,
           ),
@@ -1760,6 +1783,7 @@ async function check(cleanups, approved) {
     return null;
   }
   openGate();
+  baseRef = ref;
   if (line !== undefined) process.stdout.write(`${line}\n`);
   // (the branch's commit: read before `--merged` enters its worktree, whose HEAD is the base's commit)
   const head =
@@ -2017,6 +2041,7 @@ export async function documentsOnlyQuick(argv) {
     } catch {
       return null;
     }
+    baseRef = ref;
     const change = quickChange(touchedSince(mergeBase, true), files, ref, mergeBase);
     if (!change.touched.every(isDocument)) return null;
     const plan = await quickPlan({ mergeBase, ...change, texts }, () => {});

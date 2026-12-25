@@ -35,7 +35,7 @@ import {
   updatePendingInteraction,
 } from "../operations/update-interaction.js";
 import type { ActionCompletionOutcomeOf, TimeObservationOutcome } from "../operations/model.js";
-import { blockMayStart, timerHandlerHoldsCatchUp } from "../operations/timer-lifecycle.js";
+import { timerHandlerHoldsCatchUp } from "../operations/timer-lifecycle.js";
 import { RuntimeFault, RuntimeSessionError } from "../errors.js";
 import type { SettlementOf } from "../actions/model.js";
 import {
@@ -81,7 +81,8 @@ import {
   frameView,
   type GeneratedState,
   heldReferences,
-  runningBlock,
+  runningBlocks,
+  runningButtons,
   type SlotValue,
 } from "./chain.js";
 import {
@@ -538,7 +539,7 @@ export class GeneratedRuntimeSession {
     this.#creators = creators;
     this.#flow = flow ?? {
       count: 0,
-      asked: runningBlock(chain) !== undefined,
+      asked: runningBlocks(chain).map(() => true),
       question: waitingQuestion(snapshot, chain),
     };
     this.#calls = { chain, request: null, region: 0 };
@@ -1010,13 +1011,13 @@ export class GeneratedRuntimeSession {
     const state = this.#state.snapshot;
     const execution = this.#execution;
     const target = completionTarget<PlaceOwner>(state, request, {
-      parkedAction: () => execution.parkedAction(state),
-      blockMayStart: () => blockMayStart(state, execution.blockRunning),
+      parkedActions: () => execution.parkedActions(state),
+      blockMayStart: () => execution.nextBlock(state) !== null,
       settlementOutcome: (settlement) => settlement,
     });
     if ("outcome" in target) return { events: [], outcome: target.outcome };
     const { active, value } = target;
-    const parked = execution.parkedAction(state);
+    const parked = execution.parkedActions(state);
     return completeWaiting(active, value, {
       state,
       speakers: this.#state.speakers,
@@ -1084,7 +1085,7 @@ export class GeneratedRuntimeSession {
         applyStorageEdit(
           this.#state.snapshot,
           edit,
-          this.#execution.parkedAction(this.#state.snapshot),
+          this.#execution.parkedActions(this.#state.snapshot),
           (key, stored) => this.#state.trace?.storageEdited(key, stored),
         ),
       options,
@@ -1105,8 +1106,8 @@ export class GeneratedRuntimeSession {
         const state = this.#state.snapshot;
         const execution = this.#execution;
         const outcome = updatePendingInteraction(state, request, {
-          parkedAction: () => execution.parkedAction(state),
-          blockMayStart: () => blockMayStart(state, execution.blockRunning),
+          parkedActions: () => execution.parkedActions(state),
+          blockMayStart: () => execution.nextBlock(state) !== null,
         });
         return { events: [], outcome };
       },
@@ -1116,9 +1117,8 @@ export class GeneratedRuntimeSession {
 
   /**
    * The host's load report for media `mediaId`: no code runs. An accepted report is recorded at the observed time and
-   * the session catches up; any other outcome changes nothing. At a statement stop with no block running, one whose
-   * drain would let a block start, which no statement stop admits, is `executionPending`, decided on a copy (#4396);
-   * while a block runs none can start.
+   * the session catches up; any other outcome changes nothing. At a statement stop, one whose drain would let a block
+   * start, which no statement stop admits, is `executionPending`, decided on a copy (#4396).
    */
   public reportMediaLoad(
     mediaId: unknown,
@@ -1129,7 +1129,6 @@ export class GeneratedRuntimeSession {
       noArguments,
       () => {
         if (
-          !this.#execution.blockRunning(this.#state.snapshot) &&
           generatedStatementStop(
             this.#state.snapshot,
             this.#chain,
@@ -1146,7 +1145,7 @@ export class GeneratedRuntimeSession {
           if (
             outcome.kind === "accepted" &&
             typeof mediaId === "number" &&
-            blockMayStart(copy.#state.snapshot, copy.#execution.blockRunning)
+            copy.#execution.nextBlock(copy.#state.snapshot) !== null
           )
             return { events: [], outcome: { kind: "executionPending", mediaId } };
           return this.#reportMedia(mediaId, value);
@@ -1167,7 +1166,7 @@ export class GeneratedRuntimeSession {
       report,
       this.#state.events,
       entryMediaHooks(this.#state),
-      this.#execution.blockRunning,
+      () => this.#execution.nextBlock(state) !== null,
     );
     if (outcome.kind !== "accepted") return { events: [], outcome };
     catchUpThrough(state, this.#state.events, null, this.#execution);
@@ -1190,13 +1189,11 @@ export class GeneratedRuntimeSession {
         const execution = this.#execution;
         const paused = randomDrawPending(state);
         if (paused !== null) return { events: [], outcome: paused };
-        const interruption = runningBlock(this.#chain)?.interruption;
         return pressButton(this.#build.plan, state, buttonId, {
-          running:
-            interruption !== undefined && "buttonId" in interruption ? interruption.buttonId : null,
-          mayStart: () => blockMayStart(state, execution.blockRunning),
+          running: runningButtons(this.#chain),
+          mayStart: () => execution.nextBlock(state) !== null,
           held: () => timerHandlerHoldsCatchUp<PlaceOwner>(state),
-          parked: execution.parkedAction(state),
+          parked: execution.parkedActions(state),
           entry: ({ button }, dueAtMs) => coreClick(button, dueAtMs),
         });
       },
@@ -1205,7 +1202,9 @@ export class GeneratedRuntimeSession {
   }
 
   public view(): GeneratedSessionView {
-    return this.#read(() => generatedView(this.#state.snapshot, this.#chain, this.#flow));
+    return this.#read(() =>
+      generatedView(this.#state.snapshot, this.#chain, this.#execution, this.#flow),
+    );
   }
 
   public statementStop(): StatementStopView | null {
@@ -1437,7 +1436,7 @@ export class GeneratedRuntimeSession {
       this.#state.builtins,
       randomPolicy,
       false,
-      { ...this.#flow },
+      { ...this.#flow, asked: [...this.#flow.asked] },
     );
     if (forked.#stops !== null && this.#stops !== null) forked.#stops.intent = this.#stops.intent;
     return forked;
@@ -1587,11 +1586,10 @@ export class GeneratedRuntimeSession {
     for (const invocation of this.#state.snapshot.pendingTimerHandlers)
       if ("timerId" in invocation) yield { kind: "timerHandle", timerId: invocation.timerId };
       else if ("mediaId" in invocation) yield { kind: "mediaHandle", mediaId: invocation.mediaId };
-    const interruption = runningBlock(this.#chain)?.interruption;
-    if (interruption !== undefined && "timerId" in interruption)
-      yield { kind: "timerHandle", timerId: interruption.timerId };
-    if (interruption !== undefined && "mediaId" in interruption)
-      yield { kind: "mediaHandle", mediaId: interruption.mediaId };
+    for (const { interruption } of runningBlocks(this.#chain))
+      if ("timerId" in interruption) yield { kind: "timerHandle", timerId: interruption.timerId };
+      else if ("mediaId" in interruption)
+        yield { kind: "mediaHandle", mediaId: interruption.mediaId };
   }
 
   /**

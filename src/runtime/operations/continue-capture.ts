@@ -40,12 +40,12 @@ export interface ContinueCaptureState extends Pick<
 
 /**
  * Records a Continue capture, or the time the device slept (`recordSleepIn`), in `current`, a session state whose
- * frames, if any, stay with its caller: `suspended` is the foreground action a running block interrupted, or `null`.
+ * frames, if any, stay with its caller: `suspended` are the foreground actions the running blocks interrupted.
  * Only `temporalCaptures` changes.
  */
 export function recordContinueCaptureIn(
   current: ContinueCaptureState,
-  suspended: ForegroundActionOf<object> | null,
+  suspended: readonly ForegroundActionOf<object>[],
   capture: unknown,
 ): ContinueCaptureOutcome {
   const invalid = (message: string) => ({ kind: "invalidCapture", message }) as const;
@@ -85,7 +85,7 @@ export function recordContinueCaptureIn(
  */
 function recordSleepIn(
   current: ContinueCaptureState,
-  suspended: ForegroundActionOf<object> | null,
+  suspended: readonly ForegroundActionOf<object>[],
   input: Readonly<Record<string, unknown>>,
 ): ContinueCaptureOutcome {
   const { sleptMs } = input;
@@ -113,7 +113,7 @@ function recordSleepIn(
 /** Adds the capture in force from the observed time on, and drops those the session can no longer use. */
 function addCapture(
   current: ContinueCaptureState,
-  suspended: ForegroundActionOf<object> | null,
+  suspended: readonly ForegroundActionOf<object>[],
   epochMs: number,
   context: TemporalContext,
 ): ContinueCaptureOutcome {
@@ -137,11 +137,11 @@ function addCapture(
  */
 function neededCaptures(
   snapshot: ContinueCaptureState,
-  suspended: ForegroundActionOf<object> | null,
+  suspended: readonly ForegroundActionOf<object>[],
   captures: readonly RuntimeTemporalCapture[],
 ): RuntimeTemporalCapture[] {
   const kept = new Set([temporalCaptureAt(captures, snapshot.currentSessionTimeMs)]);
-  for (const action of [snapshot.foregroundAction, suspended])
+  for (const action of [snapshot.foregroundAction, ...suspended])
     if (action?.kind === "interaction") {
       const shown = temporalCaptureShownAt(
         captures,

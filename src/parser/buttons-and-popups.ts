@@ -138,7 +138,7 @@ export function parseExportTextStatement(parser: Parser): ParseTask<ExportTextSt
   return parseCallOnlyCommand(
     parser,
     "exportTextStatement",
-    "exportText takes its text in parentheses, as in 'exportText(report)'.",
+    "exportText takes its text in parentheses, as in 'exportText(\"Day 1: done\")'.",
     true,
   );
 }

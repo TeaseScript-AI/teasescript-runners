@@ -20,6 +20,7 @@ import {
   type Callable,
   type FlowGraph,
   type FlowNode,
+  type NamingNode,
   type FlowRegion,
   type FunctionRegion,
   type HandlerRegion,
@@ -87,7 +88,10 @@ export interface CoreAnalysisRequest extends TypeAnalysisRequest {
   readonly onNullPart?: () => void;
 }
 
-/** A projection of an owner value into a place (`project`): its step as its resolver gives it, and its node. */
+/**
+ * A projection of an owner value into a place (`project`): its step as its resolver gives it, and its node; the node
+ * whose expression names it is `nameNode`'s.
+ */
 export interface Projection {
   readonly owner: PlaceId;
   readonly step: ResolvedStep;
@@ -455,7 +459,7 @@ export class CoreProgram implements AnalysisInput {
     };
     this.#graph = from?.graph ?? collectGraph(request);
     this.flow =
-      base?.flow ??
+      base?.flow.withSpeakerPaths(this.#graph.speakerPaths ?? []) ??
       buildFlowGraph(request.files, this.#graph.switchReads, (node) =>
         this.identity.sourceOf(node),
       );
@@ -908,8 +912,9 @@ export class CoreProgram implements AnalysisInput {
   }
 
   /** The node of the expression at `site`, or `null`. */
-  public exprAt(site: SourceSite): FlowNode | null {
-    return this.flow.expressionAt(site) ?? null;
+  public exprAt(site: SourceSite): NamingNode | null {
+    // EVIDENCE: invariant: the graph finds this node by the expression at `site`, so that expression names it.
+    return (this.flow.expressionAt(site) as NamingNode | undefined) ?? null;
   }
 
   /** The expression at `site` as the view writes it, or `null`. */
@@ -921,6 +926,17 @@ export class CoreProgram implements AnalysisInput {
   public readAt(site: SourceSite): FlowNode | null {
     const node = this.exprAt(site);
     return node === null ? null : this.flow.snapshotOf(node);
+  }
+
+  /**
+   * The node to look `read`'s path up from (`AnalysisInput.nameNode`); but a `speaker` read inside a message has the
+   * node where the message starts (`messageAt`), whose expression may be another variable's.
+   */
+  public nameNode(read: PlaceId): NamingNode | null {
+    const projection = this.projOf.get(read);
+    const node = projection === undefined ? (this.occNode.get(read) ?? null) : projection.node;
+    // EVIDENCE: invariant: it is the read's own expression's, or a store's or a typed call's (F18), which holds no path.
+    return node as NamingNode | null;
   }
 
   /**

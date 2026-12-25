@@ -2282,3 +2282,25 @@ its read still holds a `null` (#6833), where a block or a function reads it, and
 (`[null, 8][1]`: a list or dict has one element type, ADR 0021 rule 1.3) and at a call of a function whose written result
 type has a `?`, though its body returns `x otherwise 7` (V30 §17). When an edit is safe to name is #8615. When #6774
 judges the ends of every range, it takes over that half of this rule.
+
+### r4-575
+
+**A start the analysis knows is `null` is an error where the input opens empty; one that may be `null` has no message.**
+
+**Rule.** At a `prefill:` whose ask or `importText` opens empty on `null`, and at the `value:` of a typed field of an
+`askForm` whose descriptor is written in place with its `type:`, a value that may be `null` is taken as one of the
+position's own kind is. It is V30 §20's compile error where the read gives no kind but `null` and no call brings it,
+where each live way to it stores a literal `null`, or where a type test leaves only the `null` of its written type. A
+literal `null` or blank text there is V30 §20's warning instead. In a form with `onTimeout: "submit"` a field's start
+that may be `null` warns, as the form then stops the script.
+
+**Reason.** The run opens the input empty for each such value, so a refusal or a warning would name a fault no run has.
+The error asks whether any other kind can arrive, not whether one store certainly wrote the `null`: two branches that
+both store `null` leave no value to start with either.
+
+**Source.** #6581, from the owner's decision on #4794 (2026-11-29; comment 140734), 2026-12-24.
+
+**Bounded by:** a toggle's or a cycle's start, which may not be `null`; a blank text known only through a variable,
+which opens the field empty with no error (#7439); a `null` given through a call that returns its argument
+(`pass(null)`), which opens the field or prefill empty with no message; a descriptor in a dict or a variable, which the
+form checks as it opens.

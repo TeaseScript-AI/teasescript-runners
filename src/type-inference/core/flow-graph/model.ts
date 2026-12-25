@@ -13,7 +13,7 @@ import type {
   WhileStatement,
 } from "../../../ast.js";
 import type { SourceSpan } from "../../../source.js";
-import type { SourceSite } from "../../graph.js";
+import type { SourceSite, SpeakerPath } from "../../graph.js";
 import type { ConditionShape } from "../../narrowing-shapes.js";
 
 export type FlowNodeKind =
@@ -82,6 +82,14 @@ export interface FlowNode {
   /** For a label: the node it follows in the text, or `null` after code that does not go on. */
   readonly fallthrough?: FlowNode | null;
 }
+
+declare const naming: unique symbol;
+/**
+ * A node a reader may look a path or its text up from, which can hold no expression, or none that is a path. When the
+ * value is read is another question (`FlowGraph.usedAt`), whose answer is a plain `FlowNode`: the type check refuses
+ * that moment here.
+ */
+export type NamingNode = FlowNode & { readonly [naming]: true };
 
 interface RegionBase {
   readonly id: number;
@@ -282,6 +290,27 @@ export interface FlowGraph {
   snapshotOf(node: FlowNode): FlowNode;
   /** Whether a typed default contains a state read or computation needing the value-side snapshot reader. */
   snapshotNeedsValue(node: FlowNode): boolean;
+  /**
+   * Where the value `node`'s expression names is read (V30 §5): at its path's last step, after every key, or the method
+   * call (`call-in`) or store (`target-prepared`) on it; else, and in a typed call's default, `node`. Where the checker
+   * cannot tell whether a value on the way is a speaker, or the program binds no speaker's field, this and `steppedAt`
+   * answer as for an ordinary value: `node` then proves no moment.
+   */
+  usedAt(node: FlowNode): FlowNode;
+  /**
+   * Where the step on the value an expression's `node` names is taken, which fails there and then (V30 §5): after its
+   * own key, before a later key, a right side or a method's arguments run; for a method, where the run looks for it;
+   * for a store, where its target is resolved (`target-prepared`); without a step, and in a typed call's default, the
+   * node itself.
+   */
+  steppedAt(node: FlowNode): FlowNode;
+  /** What `usedAt` and `steppedAt` answer by, each node they move: data, which the program's walk sees. */
+  readonly pathMoments: Readonly<Record<"used" | "stepped", ReadonlyMap<FlowNode, FlowNode>>>;
+  /**
+   * This graph, its nodes and all, with the paths that start at a speaker's field too; a path to that speaker ends
+   * there (`ConstraintGraph.speakerPaths`).
+   */
+  withSpeakerPaths(paths: readonly SpeakerPath[]): FlowGraph;
   /** The function or file whose activation runs the region's code: a block's creator's; `null` for the startup. */
   callableOf(region: number): Callable | null;
   /** The node of the expression at `site`. */

@@ -101,6 +101,15 @@ test("a check focused-run refuses prints as its queue job on the LXC and in a jo
     queuedLine("node x.mjs --part {i1}/{n}", "abc", {}, command, { name: "x", parts: 3 }),
     `sx-job submit --owner <you> --campaign x --shards 3 --wait --worktree-onto abc -- bash -c 'cd "$SX_CHECKOUT" && node x.mjs --part {i1}/{n}'`,
   );
+  // (on the merge with the base branch, the change is counted from the merged base alone)
+  assert.equal(
+    queuedLine("node x.mjs --base abc", "abc", {}, command, { mergedWith: "next/a" }),
+    `sx-job submit --owner <you> --wait --worktree-onto abc --merged-with next/a -- bash -c 'cd "$SX_CHECKOUT" && node x.mjs --base "$SX_MERGED_BASE"'`,
+  );
+  assert.equal(
+    queuedLine("node x.mjs --base abc", "abc", {}, absent, { mergedWith: "main" }),
+    "node x.mjs --base abc",
+  );
   // (a quoted file name stays one word in the job's shell)
   const quoted = queuedLine("node 'a b.mjs'", "abc", {}, command);
   assert.ok(quoted.endsWith(String.raw` && node '\''a b.mjs'\'''`), quoted);

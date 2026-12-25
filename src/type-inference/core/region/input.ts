@@ -7,6 +7,7 @@ import type {
   Callable,
   FlowGraph,
   FlowNode,
+  NamingNode,
   FunctionRegion,
   HandlerRegion,
 } from "../flow-graph/model.js";
@@ -81,9 +82,15 @@ export interface AnalysisInput {
    * each of its call sites and one more.
    */
   singleBinding(fn: number): boolean;
-  exprAt(site: SourceSite): FlowNode | null;
+  exprAt(site: SourceSite): NamingNode | null;
   syntaxAt(site: SourceSite): Expression | null;
   readAt(site: SourceSite): FlowNode | null;
+  /**
+   * The node to look up the path a read reads from, `null` or one without a path where the read has none of its own. A
+   * reader takes the path or its text from no other: `occNode`, `readAt` and the graph's `usedAt` and `steppedAt` answer
+   * when alone.
+   */
+  nameNode(read: PlaceId): NamingNode | null;
   effectNode(site: SourceSite): FlowNode | null;
   isHost(id: PlaceId): boolean;
   /**

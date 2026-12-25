@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { compileSourceWithBackend } from "../../../src/compiler.js";
+import { compileSource, compileSourceWithBackend } from "../../../src/compiler.js";
 import { createSerializableList } from "../../../src/runtime/values/serializable-values.js";
 import { analyseCore } from "../../../src/type-inference/core/answers.js";
 import { CandidateOutsideSlice, CORE_BACKEND } from "../../../src/type-inference/core/backend.js";
@@ -17,6 +17,7 @@ import {
   type Span,
 } from "../../helpers/type-core/stop/type-core-contract-knowledge.js";
 import { HELD_MODES } from "../../helpers/type-core-held-host.js";
+import { NOT_WHOLE, hostValuesBut } from "../../helpers/type-core-route.js";
 
 /*
  * The contracts of stable admission (#1526 phase B; #1556): once admission settled, before the walk, the
@@ -153,12 +154,11 @@ test("a store through a chain of copies is captured with its whole contract (#15
   }
 });
 
-test("a whole stored object literal of independent host values is captured, planned and checked at its store", () => {
-  const L = (...items: Parameters<typeof createSerializableList>[0]) =>
-    createSerializableList(items);
-  const storeText = "b = {a: hostOther, z: hostValue}";
-  const source = `let a = {z: [[1]], a: ["s"]}\nlet b = a\nsay "BEFORE"\n${storeText}\nsay "AFTER"\nexit\n`;
-  const store = spanOf(source, storeText);
+const storeText = "b = {a: hostOther, z: hostValue}";
+const source = `let a = {z: [[1]], a: ["s"]}\nlet b = a\nsay "BEFORE"\n${storeText}\nsay "AFTER"\nexit\n`;
+const store = spanOf(source, storeText);
+
+test("the captured contract of both host fields reaches the same store in the plan", () => {
   const request = coreRequest([{ path: "main.tease", source }], GLOBALS)!;
   for (const mode of HELD_MODES) {
     const [captured] = capturedWithin(
@@ -170,15 +170,39 @@ test("a whole stored object literal of independent host values is captured, plan
       () => compileSourceWithBackend(source, { globals: GLOBALS }, CORE_BACKEND).plan,
     );
     assert.deepEqual(planChecks(plan), [captured.result.ref], mode.name);
-    // (a fitting value reaches AFTER; a wrong element in either host value fails at the store, after BEFORE)
+  }
+});
+
+test("a whole stored object literal checks both independent host values before the next effect", () => {
+  const L = (...items: Parameters<typeof createSerializableList>[0]) =>
+    createSerializableList(items);
+  for (const mode of HELD_MODES) {
+    const { plan, diagnostics } = mode.run(() => compileSource(source, { globals: GLOBALS }));
+    assert.ok(plan, mode.name);
+    assert.deepEqual(
+      diagnostics.map((d) => [d.severity, d.code, d.span.start.offset, d.span.end.offset]),
+      ["hostOther", "hostValue"].map((name) => [
+        "warning",
+        "TSV041",
+        source.indexOf(name),
+        source.indexOf(name) + name.length,
+      ]),
+      mode.name,
+    );
+    // (a fitting value reaches AFTER; every other kind, for a host value or an element, fails at the store, after BEFORE)
     assert.deepEqual(
       storeRunProblems(
-        plan!,
+        plan,
         store,
         [{ hostValue: L(L(2)), hostOther: L("t") }],
         [
-          { hostValue: L(L("x")), hostOther: L("t") },
-          { hostValue: L(L(2)), hostOther: L(3) },
+          ...hostValuesBut("list").flatMap((wrong) => [
+            { hostValue: wrong, hostOther: L("t") },
+            { hostValue: L(wrong), hostOther: L("t") },
+            { hostValue: L(L(2)), hostOther: wrong },
+          ]),
+          ...NOT_WHOLE.map((wrong) => ({ hostValue: L(L(wrong)), hostOther: L("t") })),
+          ...hostValuesBut("string").map((wrong) => ({ hostValue: L(L(2)), hostOther: L(wrong) })),
         ],
       ),
       [],

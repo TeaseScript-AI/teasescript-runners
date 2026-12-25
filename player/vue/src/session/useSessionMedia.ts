@@ -15,6 +15,7 @@ import {
   type MediaDeviceElement,
 } from "../../../media/media-device.js";
 import {
+  playerRuntimeAwaitsMedia,
   playerRuntimeMedia,
   playerRuntimeMediaOrigin,
   type PlayerSession,
@@ -197,12 +198,7 @@ export function useSessionMedia({
     },
     awaited: (mediaId) => {
       const state = session.value?.state;
-      return (
-        !held.value &&
-        [state?.foregroundAction, state?.suspendedAction].some(
-          (action) => action?.kind === "mediaPlayback" && action.mediaId === mediaId,
-        )
-      );
+      return !held.value && state !== undefined && playerRuntimeAwaitsMedia(state, mediaId);
     },
     hasFile,
     askingAgain: (ask) => askingAgain(ask, ASK_AGAIN_MS),

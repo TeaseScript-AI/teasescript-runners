@@ -312,7 +312,9 @@ export const leftovers = () =>
 export function compiledCommand(directory, files, variables = "") {
   const tests = [`${variables}node tools/test-output-filter.mjs`, ...files].join(" ");
   const onto = runSync("git", ["rev-parse", "main"], { cwd: directory, encoding: "utf8" });
-  const queued = queuedLine(tests, onto.stdout.trim(), environment);
+  const queued = queuedLine(tests, onto.stdout.trim(), environment, undefined, {
+    mergedWith: "main",
+  });
   return queued === tests ? `pnpm run --silent build:focused && ${tests}` : queued;
 }
 
@@ -327,7 +329,11 @@ export function longTestList(directory, key, files) {
   const parts = Math.ceil(seconds / 600);
   const command = `node tools/check-changed.mjs --quick --tests ${key} --base ${onto}`;
   const line = parts > 1 ? `${command} --part {i1}/{n}` : command;
-  const queued = queuedLine(line, onto, environment, undefined, { name: `quick-${key}`, parts });
+  const queued = queuedLine(line, onto, environment, undefined, {
+    name: `quick-${key}`,
+    parts,
+    mergedWith: "main",
+  });
   const run = queued === line ? `pnpm run --silent build:focused && ${command}` : queued;
-  return `(${files.length} files: ${files.slice(0, 3).join(", ")} and ${files.length - 3} more): ${run}`;
+  return `(${files.length} files): ${run}`;
 }

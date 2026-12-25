@@ -23,7 +23,7 @@ import { type NativeSpeaker, playerView } from "../native/operations/speakers.js
 import type { CatchUpExecution } from "../operations/observe-time.js";
 import type { EntryTrace } from "./trace-hooks.js";
 import type { OtherDueWork } from "../operations/timed-work.js";
-import type { ActionKind } from "../operations/support.js";
+import type { ParkedActions } from "../operations/support.js";
 import type { AwaitPlace, GeneratedBuild } from "./build.js";
 import type { GeneratedState, PlaceOwner } from "./chain.js";
 import type { ResumePlace } from "../../plan/instruction-places.js";
@@ -62,8 +62,8 @@ export interface FamilyCompletion {
   /** The plan's re-entries, `2i + 1` of a file store or a lock, with their instruction and its span. */
   readonly reentries: ReadonlyMap<ResumePlace, AwaitPlace>;
   readonly execution: CatchUpExecution<GeneratedState>;
-  /** The action a running block parked, which the completion's event sequence leaves room for. */
-  readonly parked: ActionKind;
+  /** The actions the running blocks parked, which the completion's event sequence leaves room for. */
+  readonly parked: ParkedActions;
   /** What the host vouches for of the media an answer names, which `completeAction`'s options gave; `undefined`: none. */
   readonly capturedMedia: CapturedMediaAdmission | undefined;
   /** The operation's trace, which records the answer; `null` when it is not traced. */
@@ -298,7 +298,7 @@ export function timeOutWaiting(
  */
 function generatedInteractions(
   awaits: ReadonlyMap<ResumePlace, AwaitPlace>,
-  parked: ActionKind,
+  parked: ParkedActions,
   speakers: readonly NativeSpeaker[],
   trace: EntryTrace | null,
 ): InteractionOwnership<PlaceOwner> {

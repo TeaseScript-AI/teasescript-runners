@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { compileSource } from "../../src/compiler.js";
+import { runGlobals } from "../helpers/type-core-route.js";
 import { analyseCore } from "../../src/type-inference/core/answers.js";
 import { checkedResult } from "../../src/type-inference/core/check-result/check-result.js";
 import { coreMessage, messageSource } from "../../src/type-inference/core/messages.js";
@@ -324,18 +326,29 @@ test("a statement that changes a list a dict's `values` or `keys` gives in place
 });
 
 test('`d.values.add("s")` on `dict{a: 1}` loses its change (TSV067) and `d["a"]` still reads a whole number; its copied form is TSV041 (#2378)', () => {
-  const inPlace = answer('let d = dict{a: 1}\nd.values.add("s")\nlet n: integer = d["a"]\nexit\n');
-  assert.deepEqual(
-    [inPlace.diagnostics.map((d) => `${d.at} ${d.line}`), inPlace.checks],
-    [["TSV067 compile-error 2"], []],
-  );
-  const copied = answer(
-    'let d = dict{a: 1}\nlet t = d.values\nt.add("s")\nlet n: integer = d["a"]\nexit\n',
-  );
-  assert.deepEqual(
-    copied.diagnostics.map((d) => `${d.at} ${d.line}`),
-    ["TSV041 compile-error 3"],
-  );
+  const before = "let d = dict{a: 1}\n";
+  const after = 'let n: integer = d["a"]\nexit\n';
+  for (const mode of MODES) {
+    for (const [statement, code, site] of [
+      ['d.values.add("s")', "TSV067", "d.values"],
+      ['let t = d.values\nt.add("s")', "TSV041", '"s"'],
+    ] as const) {
+      const source = before + statement + "\n" + after;
+      const { diagnostics, plan } = inMode(mode, () => compileSource(source));
+      assert.equal(plan, null);
+      assert.deepEqual(
+        diagnostics.map((d) => [d.severity, d.code, d.span.start.offset, d.span.end.offset]),
+        [["error", code, source.indexOf(site), source.indexOf(site) + site.length]],
+        source,
+      );
+    }
+    const valid =
+      before + "let t = d.values\nt.add(2)\n" + after.replace("exit", "say n\nsay t[1]\nexit");
+    const { plan } = inMode(mode, () => compileSource(valid));
+    assert.ok(plan);
+    const run = runGlobals(plan, {});
+    assert.deepEqual([run.status, run.said.map((s) => s.text)], ["halted", ["1", "2"]]);
+  }
 });
 
 test("a store below a dict's list goes into nothing too: an element of `d.values` is a copy nobody holds (#2378)", () => {
@@ -363,14 +376,24 @@ test("an object's own property named `values` or `keys` keeps its store, as any 
     ["keys", 'o.keys[0] = "s"'],
     ["list", 'o.list.add("s")'],
   ] as const) {
-    const { outcome, diagnostics } = answer(
-      `let item: integer = 1\nlet o = {${property}: [item]}\n${statement}\nexit\n`,
-    );
-    assert.equal(outcome, "compile-error", property);
-    assert.deepEqual(
-      diagnostics.map((d) => `${d.at} ${d.line}`),
-      ["TSV041 compile-error 3"],
-      property,
-    );
+    const source = `let item: integer = 1\nlet o = {${property}: [item]}\n${statement}\nexit\n`;
+    for (const mode of MODES) {
+      const wrong = inMode(mode, () => compileSource(source));
+      assert.equal(wrong.plan, null);
+      assert.deepEqual(
+        wrong.diagnostics.map((d) => [d.severity, d.code, d.span.start.offset, d.span.end.offset]),
+        [["error", "TSV041", source.indexOf('"s"'), source.indexOf('"s"') + 3]],
+        property,
+      );
+      const valid = source.replace('"s"', "1.5").replace("exit", `say o.${property}\nexit`);
+      const { plan } = inMode(mode, () => compileSource(valid));
+      assert.ok(plan, valid);
+      const run = runGlobals(plan, {});
+      assert.deepEqual(
+        [run.status, run.said.map((s) => s.text)],
+        ["halted", [property === "keys" ? "[1.5]" : "[1, 1.5]"]],
+        valid,
+      );
+    }
   }
 });

@@ -230,7 +230,10 @@ test("landing-submit pushes the batch, queues its replay, records it and sets on
     );
     assert.match(
       done.out.text,
-      new RegExp(`sx-job wait --owner o4-9 --campaign '${prefix}-\\*' --passive --max 55m\n`, "u"),
+      new RegExp(
+        `sx-job wait --owner o4-9 --campaign '${prefix}-\\*' --passive --remaining 0 --max 55m\n`,
+        "u",
+      ),
     );
 
     const again = run({});

@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { resolve } from "node:path";
 import baseTest from "node:test";
 import { pathToFileURL } from "node:url";
+import { compileSource } from "../../src/compiler.js";
+import { runGlobals } from "../helpers/type-core-route.js";
 import { analyseCore } from "../../src/type-inference/core/answers.js";
 import { coreRequest } from "../helpers/type-core-analysis.js";
 import { mixedSentences } from "../helpers/type-core/type-core-mixed-family.js";
@@ -52,29 +54,60 @@ test("a mixed-list error's work grows as its dimensions do (#1765)", async () =>
 /*
  * A list whose elements mix types the list cannot hold together is TSV044 (V30 §12, ADR 0021 rule 1.3): a nested list
  * of objects whose property holds a number in one and text in another, and a copy of a written `integer?[]` beside a
- * list of text; the published error's sentence is each mode's raw answer's. Lists of one type get none. A variable read
- * again after a call that stored to it is another element, bare or in an object (#8072).
+ * list of text; every mode gives the same error. Lists of one type get none. A variable read again after a call that
+ * stored to it is another element, bare or in an object (#8072).
  */
-test("a mixed list is TSV044, published and in each mode's raw answer with one sentence; one type gives none", () => {
+test("a mixed list gives one TSV044 at the conflicting value in every mode and a matching list plays", () => {
   const stored = (value: string, list: string): string =>
     `let box = null\nfunction make {\n  box = {n: ${value}}\n  return {n: 1}\n}\nlet xs = ${list}\nexit\n`;
   const again = ["[box, make(), box]", "[{a: box}, {a: make()}, {a: box}]"];
-  for (const source of [
-    'let xs = [[{count: 2}], [{count: "four"}]]\nexit\n',
-    'let d: integer?[] = [1]\nlet copy = d\nlet xs = [copy, ["word"]]\nexit\n',
-    ...again.map((list) => stored('"text"', list)),
-  ]) {
-    const { current, core } = mixedSentences(source);
-    assert.equal(current.length, 1, `${source}: ${JSON.stringify(current)}`);
-    for (const each of core) assert.deepEqual(each, current, source);
+  const mixes = (property: string): string[] => [
+    `This list mixes objects whose property '${property}' holds a whole number (integer) in one and text (string) in another. `,
+  ];
+  for (const [source, site, sentences] of [
+    ['let xs = [[{count: 2}], [{count: "four"}]]\nexit\n', '"four"', mixes("count")],
+    [
+      'let d: integer?[] = [1]\nlet copy = d\nlet xs = [copy, ["word"]]\nexit\n',
+      '"word"',
+      // (the copy by its written type, or by the whole numbers it holds)
+      ["integer?[]", "integer[]"].map(
+        (copied) => `This list mixes a list (${copied}) and a list (string[]). `,
+      ),
+    ],
+    [stored('"text"', again[0]!), "box", mixes("n")],
+    [stored('"text"', again[1]!), "box", mixes("a.n")],
+  ] as const) {
+    const start = source.lastIndexOf(site);
+    const [published, ...others] = MODES.map((mode) => inMode(mode, () => compileSource(source)));
+    assert.equal(published!.plan, null);
+    assert.deepEqual(
+      published!.diagnostics.map((d) => [
+        d.severity,
+        d.code,
+        d.span.start.offset,
+        d.span.end.offset,
+      ]),
+      [["error", "TSV044", start, start + site.length]],
+      source,
+    );
+    const { message } = published!.diagnostics[0]!;
+    assert.ok(
+      sentences.some((sentence) => message.startsWith(sentence)),
+      message,
+    );
+    for (const other of others) assert.deepEqual(other, published, source);
   }
   for (const source of [
     "let xs = [[{count: 2}], [{count: 4}]]\nexit\n",
     "let d: integer?[] = [1]\nlet copy = d\nlet xs = [copy, [2]]\nexit\n",
     ...again.map((list) => stored("5", list)),
   ]) {
-    const { current, core } = mixedSentences(source);
-    assert.deepEqual([current, ...core], [[], [], [], [], []], source);
+    for (const mode of MODES) {
+      const { diagnostics, plan } = inMode(mode, () => compileSource(source));
+      assert.deepEqual(diagnostics, [], source);
+      assert.ok(plan, source);
+      assert.deepEqual(runGlobals(plan, {}), { status: "halted", failure: null, said: [] }, source);
+    }
   }
 });
 
