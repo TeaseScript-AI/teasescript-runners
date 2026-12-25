@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       id: { required: true, description: "This run's name" }
-      kind: { required: true, description: "fill: a baseline of main; replay: the capped one of a batch about to land" }
+      kind: { required: true, description: "fill: a baseline of main; replay, early: the capped one of a batch about to land" }
       snapshot: { required: true, description: "The commit here that holds the files" }
       tree: { required: true, description: "The tree id it must have" }
       commit: { required: true, description: "The commit it stands for" }
