@@ -19,14 +19,13 @@ import {
   methodEffects,
 } from "../../../plan/effect-facts.js";
 import type { SourceSpan } from "../../../source.js";
-import { type StartValueOwner, startValueOwner } from "../../../start-value-rules.js";
 import type { SourceSite } from "../../graph.js";
 import { expressionParts, statementExpressions } from "../../../expression-children.js";
 import { dictMethod } from "../../../dict-operations.js";
 import { listDraw, listMethod } from "../../../list-methods.js";
 import { ungroupedCall } from "../program-syntax.js";
 import type { ItemTag } from "../items.js";
-import type { CheckedDiagnostic, StoreRoot, StoreStep } from "../result.js";
+import type { CheckedDiagnostic, StoreStep } from "../result.js";
 import { Retained, retainedModule } from "../retained/retained.js";
 import type { AskPlace, CompactAsk } from "./asks.js";
 
@@ -54,8 +53,6 @@ export interface MessageSource {
    * there (`keptBeforeSame`).
    */
   readonly keptBefore: (use: SourceSite, read: SourceSite) => boolean;
-  /** The global, constant or speaker whose start value holds a site, `null` where the story evaluates it (`startOf`). */
-  readonly startValue: (site: SourceSite) => StartValueOwner | null;
   /** Whether a site is the place an assignment on its line stores into, or a receiver on its path (`inTarget`). */
   readonly target: (site: SourceSite) => boolean;
   /**
@@ -90,14 +87,9 @@ export interface MessageSource {
   /** Whether a load of the project with another default than null may declare the type of the key `key` (`NameUses`). */
   readonly declaredKey: (key: string) => boolean;
   /**
-   * Whether the variable `root` can have the collection type its other lines give it written on it (`takesType`), with no
-   * error at a store that does not fit it.
-   */
-  readonly takesType: (root: StoreRoot) => boolean;
-  /**
    * Whether no diagnostic but `self` lies in the author's text at `held`, nor a "not checked (budget)" mark whose region
    * reaches into it (a stop's own warning claims none); apart from one at `self`'s site whose every type `rulesOut`
-   * rules out, and a warning that quoting leaves as it is (`siteIndex`). `codeAt`'s "no other diagnostic" fact.
+   * rules out, and a range's warning that nothing reads in place. `codeAt`'s "no other diagnostic" fact.
    */
   readonly alone: (
     self: CheckedDiagnostic,
@@ -324,17 +316,6 @@ export function keptBeforeSame(statement: Statement, use: SourceSite, read: Sour
   if (from < first[used]! || value > used) return false;
   const between = used > value ? changing[used]! - changing[value + 1]! : 0;
   return changing[from]! + between === 0 && comesFirst(evaluated, value, used);
-}
-
-/**
- * Whose start value holds `site`, inside `statement`: a speaker's property, or a global's value at the session's start.
- * The value beside a global's `default:` is no start value: the declaration assigns it in the story.
- */
-export function startOf(statement: Statement, site: SourceSite): StartValueOwner | null {
-  return statement.kind === "speakerDeclaration" ||
-    (statement.kind === "globalStatement" && holds(statement.initial.span, site))
-    ? startValueOwner(statement)
-    : null;
 }
 
 /** The operators whose right operand only some runs evaluate. */

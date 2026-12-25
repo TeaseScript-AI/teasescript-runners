@@ -210,7 +210,6 @@ function storageEntries(
           state.span(place),
           (message) => warn(state, "TSW016", message, state.span(constant.load)),
           () => rescuedStores(build, text, constant.load, false),
-          state.startValue,
         );
         // The load frame held its key's and its default's causes; its record replaces them.
         state.trace?.loadDefault(text, accepted);
@@ -254,7 +253,7 @@ function storageEntries(
             instruction: span,
           },
           () => state.execution.requestOwner(snapshot, awaitResumePlace(constant.resume)),
-          () => state.execution.parkedAction(snapshot),
+          () => state.execution.parkedActions(snapshot),
         );
         // Its record now, or when the host acknowledges a persistent write (#3027 step 7).
         if (write === null) {

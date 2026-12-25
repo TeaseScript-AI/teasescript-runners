@@ -31,9 +31,7 @@ import {
   type CoreCode,
   type DiagnosticRule,
   ofWrittenRange,
-  ofPossibleNull,
   type StaticRule,
-  type StoreRoot,
   type StoreStep,
 } from "./result.js";
 import {
@@ -48,7 +46,6 @@ import {
   changedBy,
   inTarget,
   keptBeforeSame,
-  startOf,
   type Landing,
   landingOf,
   ownerOf,
@@ -57,7 +54,7 @@ import {
   UNGUARDED,
 } from "./messages/site.js";
 import { type ProgramAsks, programAsks } from "./messages/asks.js";
-import { type NameUses, nameUses, takesType } from "./messages/name-uses.js";
+import { type NameUses, nameUses } from "./messages/name-uses.js";
 import { COUNT_RULES, ELEMENT_RULES, isLiteral, setsProperty } from "./messages/words.js";
 import { type Diagnosed } from "./messages/code-forms.js";
 import { numberBesideDuration } from "./messages/duration-numbers.js";
@@ -79,7 +76,7 @@ import {
 import { storageMessage } from "./messages/storage.js";
 import { storeSubject } from "./messages/stores.js";
 import { literalCellMessage } from "./messages/literal-cells.js";
-import { startValueMessage, type StartValueOwner } from "../../start-value-rules.js";
+import { startValueMessage } from "../../start-value-rules.js";
 import { unusedFallbackMessage } from "./check-result/otherwise.js";
 export type { Landing, MessageSource } from "./messages/site.js";
 export { described, pathPhrase } from "./messages/words.js";
@@ -172,18 +169,11 @@ export function messageSource(
   };
   // every statement of a file, on any number of lines, gathered once and uncharged, as the lines' are
   const nested = new Map<number, LineStatements>();
-  const statementAround = (site: SourceSite): Statement | undefined => {
-    let found = nested.get(site.file);
-    if (found === undefined) nested.set(site.file, (found = allStatements(programOf(site.file))));
-    return innermost(found, site);
-  };
   const keptBefore = (use: SourceSite, read: SourceSite): boolean => {
-    const held = statementAround(use);
+    let found = nested.get(use.file);
+    if (found === undefined) nested.set(use.file, (found = allStatements(programOf(use.file))));
+    const held = innermost(found, use);
     return held !== undefined && keptBeforeSame(held, use, read);
-  };
-  const startValue = (site: SourceSite): StartValueOwner | null => {
-    const held = statementAround(site);
-    return held === undefined ? null : startOf(held, site);
   };
   // the values a statement changes in place and the receivers on their paths, each file's by site, gathered once as
   // shared setup, as the statements are (#2752)
@@ -306,12 +296,6 @@ export function messageSource(
     if (found === undefined) uses.set(file, (found = nameUses(programOf(file))));
     return found;
   };
-  // the declarations of the variables that an error says a store does not fit, gathered once
-  let refused: ReadonlySet<string> | undefined;
-  const refusesStore = ({ site }: StoreRoot): boolean => {
-    refused ??= refusedDeclarations(diagnostics);
-    return site !== null && refused.has(declarationKey(site));
-  };
   return {
     freeName,
     charge: (units) => {
@@ -325,14 +309,7 @@ export function messageSource(
     inAsk: (site) => asksOf(site.file).places.get(`${site.start}:${site.end}`) ?? null,
     takesUnion: (name, file) => !usesOf(file).refusing.has(name),
     declaredKey: (key) => sources.some((_, file) => usesOf(file).keys.has(key)),
-    takesType: (root) =>
-      !refusesStore(root) &&
-      takesType(
-        sources.map((_, file) => usesOf(file)),
-        root.name,
-      ),
     keptBefore,
-    startValue,
     declared,
     target: (site) =>
       statementsOf(site.file)
@@ -345,20 +322,6 @@ export function messageSource(
     statement,
     alone: (self, held, rulesOut) => aloneIn(sitesOf(held.file), self, held, rulesOut),
   };
-}
-
-const declarationKey = ({ file, start }: SourceSite): string => `${file}:${start}`;
-
-/** The declarations of the variables that an error says a store does not fit. */
-function refusedDeclarations(diagnostics: readonly CheckedDiagnostic[]): ReadonlySet<string> {
-  const refused = new Set<string>();
-  for (const diagnostic of diagnostics) {
-    if (diagnostic.class !== "compile-error" || !("rule" in diagnostic)) continue;
-    const { rule } = diagnostic;
-    const site = rule.rule === "store" ? rule.root?.site : undefined;
-    if (site != null) refused.add(declarationKey(site));
-  }
-  return refused;
 }
 
 function lineStatements(program: Program): Map<number, LineStatements> {
@@ -445,8 +408,8 @@ function siteIndex(diagnostics: readonly CheckedDiagnostic[], file: number): Ind
   const sorted = diagnostics
     .flatMap((diagnostic): Covered[] => {
       const covers = diagnostic.site;
-      // (what these warn about compiles the same where a fix quotes it)
-      return covers.file !== file || ofWrittenRange(diagnostic) || ofPossibleNull(diagnostic)
+      // (a range warned about where it is written compiles the same where a fix quotes it)
+      return covers.file !== file || ofWrittenRange(diagnostic)
         ? []
         : [{ diagnostic, start: covers.start, end: covers.end }];
     })
@@ -733,7 +696,7 @@ function staticMessage(rule: StaticRule, site: SourceSite, source: MessageSource
     case "changed-copy":
       return rule.message;
     case "literal-cell":
-      return literalCellMessage(rule, site, source);
+      return literalCellMessage(rule, source.keptBefore(site, site));
     case "repeat-count":
       return repeatCountMessage("this", describeShownValue(rule.value), repeatCountFix(rule.value));
     case "negative-index":

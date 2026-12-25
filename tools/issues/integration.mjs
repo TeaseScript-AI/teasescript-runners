@@ -291,8 +291,9 @@ cleanup   once main holds the merge commit of the branch's pull request that lan
           paths; and a change that another has merged below it, with the merge to list it at (#8711). It reads the
           heads that are here, on the forge or not.
 --local   assemble's checks and commits, here only: print the head and push and open nothing, also when the branch
-          exists. The head of a landing replay of several changes (tools/compiler-replay.mjs): one chain of
-          single-parent commits on main's tip, which check-changed's "merge commits" step passes.
+          exists. The head of a landing replay (tools/compiler-replay.mjs): one chain of single-parent commits on
+          main's tip, which check-changed's "merge commits" step passes. A replay comes before the approval, so it
+          takes a change without one, and names it (Q-790).
 --fill-after
           assemble (but --local) and land refuse a landing that moves main's baseline key while no job of LIST's
           "adopt" campaign holds or will write a head store (cleanup cannot adopt one, and the landed baseline may
@@ -578,7 +579,7 @@ async function inspect(ctx, changes, main, stacks) {
   const owners = new Map();
   const read = await atOnce(changes, async (change) => {
     const error = await readChange(ctx, change);
-    // (only check and assemble's dry run read a change without an approval, readList, and each names it)
+    // (only check and assemble's dry run and --local read a change without an approval, readList, and each names it)
     if (error !== undefined || change.approval === undefined) return { error };
     const what = `${change.key}: the approval`;
     return { approval: await commentAt(ctx, change.approval, what, change.head) };
@@ -1340,11 +1341,11 @@ async function assemble(ctx, list, changes) {
     ? {}
     : await earlierRun(ctx, list, changes, main, refusals.length === 0);
   if (earlier.refusal !== undefined) refusals.push(earlier.refusal);
-  // (a dry run's alone, readList: they refuse, but hide no reason that assemble finds once they are there)
+  // (readList: in a dry run they refuse, but hide no reason that assemble finds once they are there; --local names them)
   const missing = changes
     .filter(({ approval }) => approval === undefined)
     .map(({ key }) => `${key}: no "approval" listed yet`);
-  if (refusals.length > 0) return { refusals: [...missing, ...refusals] };
+  if (refusals.length > 0) return { refusals: [...(ctx.local ? [] : missing), ...refusals] };
   if (earlier.held !== undefined) {
     const unadopted = unadoptable(ctx, list, main, earlier.tip);
     if (unadopted !== undefined) return { refusals: [...missing, unadopted] };
@@ -1356,12 +1357,14 @@ async function assemble(ctx, list, changes) {
     return rewritten;
   }
   const built = build(ctx, changes, main);
-  if (built.refusal !== undefined) return { refusals: [...missing, built.refusal] };
+  if (built.refusal !== undefined)
+    return { refusals: [...(ctx.local ? [] : missing), built.refusal] };
   const doubled = await doubledRecord(ctx, changes, main, built);
   if (ctx.local && doubled.length > 0) return { refusals: doubled };
   if (ctx.local) {
     ctx.out.write(
-      `${built.tip} on main ${main}, built here and not pushed:\n${describe(built.commits)}`,
+      `${built.tip} on main ${main}, built here and not pushed:\n${describe(built.commits)}` +
+        missing.map((line) => `${line}\n`).join(""),
     );
     return {};
   }
@@ -2779,7 +2782,8 @@ export async function run({
     );
     return 2;
   }
-  const unapproved = step === "check" || (step === "assemble" && values["dry-run"]);
+  const unapproved =
+    step === "check" || (step === "assemble" && (values["dry-run"] || values.local));
   const { list, changes, refusals } = readList(listPath, readFile, step, unapproved);
   if (refusals.length > 0) {
     stderr.write(`${refusals.join("\n")}\n`);

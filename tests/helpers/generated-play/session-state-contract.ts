@@ -22,13 +22,10 @@ const SAY_WRITES: readonly string[] = [
 const FACTS = { place: 0, label: null, name: null, literal: false };
 
 /**
- * The stage and commit contract every session state owes a `say`, on states `make` gives, staged selectively and not:
- * a say whose text draws and then faults, and a paced one whose pacing faults after its text drew, leave the state, its
- * generator, the event list, and the entries' rebound state and events as they were. One that succeeds changes only
- * the fields a say writes and appends its events: an instant one its event, and one that requests a reading time at
- * `resume`, an await place of the plan `make`'s states run, every write a request makes, its foreground action the one
- * its request event carries. With `parked`, a state whose running block interrupted an action, the say's event number
- * must leave room for that action's completion too, and failing for it changes nothing either.
+ * What every session state owes a `say`, on states `make` gives, staged selectively and not: one that faults leaves the
+ * state, its generator and the events as they were; one that succeeds changes only what a say writes. `resume` is an
+ * await place of their plan. With `parked`, a state whose running block interrupted an action, the say's event number
+ * also leaves room for that action's completion.
  */
 export function checkSayStaging<S extends EntryState<S>>(
   make: () => SessionState<S>,
@@ -110,10 +107,8 @@ export function checkSayStaging<S extends EntryState<S>>(
   }
   if (parked === undefined) return;
   const state = planned(parked(), true);
-  const action = state.execution.parkedAction(state.snapshot);
-  assert.ok(action !== null, "the state has a parked action");
-  const owed = owedCompletionEvents(state.snapshot, action);
-  assert.ok(owed > owedCompletionEvents(state.snapshot, null));
+  const owed = owedCompletionEvents(state.snapshot, state.execution.parkedActions(state.snapshot));
+  assert.ok(owed > owedCompletionEvents(state.snapshot, []), "the state has a parked action");
   // Room for every reserved completion but not the say's event as well: counting the parked action's completion fails
   // it, and one number more lets it through.
   const ping: SayConstant = {

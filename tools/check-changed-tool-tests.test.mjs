@@ -227,7 +227,7 @@ test("--quick runs the tool tests that load a changed module of tools/, over oth
 
 test("both runs name with its command each suite they leave that the change can fail: the held tests and the type core's (#7711, #7662); a families-runner change runs the runner's tests, which --quick names (#7282)", () => {
   const held =
-    "not run held tests the change frees (an entry left in the held lists for one fails; push the commit first, and " +
+    "not run held tests the change frees or alters (an entry left in the held lists for a freed one fails; push the commit first, and " +
     "start it on the LXC, not in a job; --matching REGEX answers sooner, for the held files a pattern of the changed forms " +
     'matches): node tools/test-runner/main-listing.mjs compare --commit "$(git rev-parse HEAD)"';
   const core = "not run the type core's suite: ";
@@ -385,7 +385,7 @@ test("check-changed also runs the checked tree's listed core inventory tests, an
           ]);
           assert.match(
             last,
-            /; STILL NEEDED for this change, not run: core inventory tests and source-reader tests, held tests the change frees, the type core's suite; .*; left by every quick run: test:lint, test:build:typescript, tool tests, /u,
+            /; STILL NEEDED for this change, not run: core inventory tests and source-reader tests, held tests the change frees or alters, the type core's suite; .*; left by every quick run: test:lint, test:build:typescript, tool tests, /u,
           );
           assert.match(
             last,
@@ -540,9 +540,9 @@ test("--quick runs type-core-kept from its source, also where its compiled file 
     [
       "src/type-inference/core/changed.ts",
       true,
-      "1 pinning suite listed, core inventory tests, held tests the change frees, the type core's suite",
+      "1 pinning suite listed, core inventory tests, held tests the change frees or alters, the type core's suite",
     ],
-    ["src/changed.ts", false, "held tests the change frees"],
+    ["src/changed.ts", false, "held tests the change frees or alters"],
     ["docs/changed.md", false, null],
   ]) {
     const { directory } = repository({
@@ -1091,7 +1091,7 @@ test("a selected test file the type core's list leaves out whole is not run, and
     writeFileSync(join(directory, "tests/runtime/chain/trace-inventory.test.ts"), "// edited\n");
     assert.match(
       quick("tests/runtime/chain/trace-inventory.test.ts").stdout,
-      /^not run held tests the change frees /mu,
+      /^not run held tests the change frees or alters /mu,
     );
     writeFileSync(
       list,

@@ -1167,9 +1167,9 @@ const RUNNER_TESTS_READ = (path) =>
 
 /**
  * The suites `touched` can fail that neither mode runs, for their cost, each with its command (`onto`, the change's
- * base); the whole one is `rest`, which is left whatever changed (`always`).
- * A change to `src/` or a held file can free held tests, whose entries then fail (#7711): two queue shards of 5 to 23
- * minutes. One that another file frees, the whole suite finds, but for a file held whole.
+ * base); the whole one is `rest`, which is left whatever changed (`always`). A change to `src/` or a held file can free
+ * held tests, whose entries then fail (#7711), or alter a recorded row of one, which no other run shows (Q-788): two
+ * queue shards of 5 to 23 minutes. One that another file frees, the whole suite finds, but for a file held whole.
  */
 function suitesLeft(touched, rest, onto) {
   if (touched.every(isDocument)) return [{ name: rest, always: true }];
@@ -1178,9 +1178,9 @@ function suitesLeft(touched, rest, onto) {
     ...(touched.some((path) => path.startsWith("src/") || held.has(path))
       ? [
           {
-            name: "held tests the change frees",
+            name: "held tests the change frees or alters",
             detail:
-              "an entry left in the held lists for one fails; push the commit first, and start it on the LXC, not in a job; " +
+              "an entry left in the held lists for a freed one fails; push the commit first, and start it on the LXC, not in a job; " +
               "--matching REGEX answers sooner, for the held files a pattern of the changed forms matches",
             command:
               'node tools/test-runner/main-listing.mjs compare --commit "$(git rev-parse HEAD)"',

@@ -79,7 +79,7 @@ export interface SayEntries {
    * 4. Whether it may be skipped: `K.skipPolicy`, else the speaker's `defaultSaySkippable`, the speaker read again by
    *    ID (`speakerWithId`) (`effectiveSaySkippable`, `TSR050`), for an instant say too.
    * 5. When the reading time is above 0, `validatePacingCreation` (`TSR051`, `TSR051`, `TSR050`).
-   * 6. The say's event with the speaker shown (`emitSay`, with `state.execution.parkedAction(staged)`).
+   * 6. The say's event with the speaker shown (`emitSay`, with `state.execution.parkedActions(staged)`).
    * 7. When the reading time is above 0: `K.resume`, checked as the say's await at its entry (condition 2), its owner
    *    `state.execution.requestOwner(staged, …)`, then `readingTimeRequest`; the action
    *    frozen in a snapshot's key order as the foreground action, skippable as step 4 found, the status `"waiting"`,
@@ -150,7 +150,7 @@ export function sayEntries<S extends EntryState<S>>(state: SessionState<S>): Say
   >();
   // A warning's sequence leaves room for the completions of the actions of the stage it is taken from.
   const owed = (snapshot: S) =>
-    owedCompletionEvents(snapshot, state.execution.parkedAction(snapshot));
+    owedCompletionEvents(snapshot, state.execution.parkedActions(snapshot));
   return {
     say: (constant, place, text, pacing, presentation, speaker) => {
       const selective = state.saySelective(place);
@@ -308,7 +308,7 @@ export function sayEntries<S extends EntryState<S>>(state: SessionState<S>): Say
             if (durationMs > 0) validatePacingCreation(staged, span, durationMs);
             const sequence = emitSay(
               staged,
-              state.execution.parkedAction(staged),
+              state.execution.parkedActions(staged),
               stagedEvents,
               span,
               output,
@@ -324,7 +324,7 @@ export function sayEntries<S extends EntryState<S>>(state: SessionState<S>): Say
               );
               const request = readingTimeRequest(
                 staged,
-                state.execution.parkedAction(staged),
+                state.execution.parkedActions(staged),
                 span,
                 durationMs,
                 skippable,

@@ -2,7 +2,7 @@ import type { InstructionPlan, PlanSourceLocation } from "../../plan/model.js";
 import type { SourceSpan } from "../../source.js";
 import { fault, internalFault } from "../errors.js";
 import {
-  type ActionKind,
+  type ParkedActions,
   assertEventSequenceCapacity,
   type OwingState,
   owedCompletionEvents,
@@ -62,7 +62,7 @@ export function requestStorageWrite<Owner extends object>(
   keyValue: SerializableRuntimeValue,
   spans: StorageWriteSpans,
   owner: () => Owner,
-  parked: () => ActionKind,
+  parked: () => ParkedActions,
 ): { readonly key: string; readonly write: (StorageWriteActionCore & Owner) | null } {
   const key = storageKey(keyValue, spans.value === null ? "delete" : "save", spans.key);
   assertPersistable(value, spans.instruction);

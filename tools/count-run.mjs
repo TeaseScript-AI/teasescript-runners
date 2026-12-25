@@ -74,9 +74,10 @@ const optionOf = (args, name, fallback) => {
 };
 
 /**
- * `run`'s options from `args` for the tool `tool` (`{ file, flags, valued, compareValued, compare }`: its path in a
- * tree, the count's flags it passes on, the count's options with a value, the compare's, and the compare's arguments
- * for the flags and options given, which may throw `RunUsage`).
+ * `run`'s options from `args` for the tool `tool` (`{ file, flags, valued, compareValued, compare, cutShort }`: its path
+ * in a tree, the count's flags it passes on, the count's options with a value, the compare's, the compare's arguments
+ * for the flags and options given, which may throw `RunUsage`, and which parts of a row have no answer, each with how
+ * its count ended).
  */
 export function runOptions(tool, args) {
   const known = new Set([
@@ -531,7 +532,7 @@ export function report(tool, owner, id) {
   process.stderr.write(err);
   if (reported.merged !== undefined)
     try {
-      process.stderr.write(keptReport(keptStore(tool), reported));
+      process.stderr.write(keptReport(keptStore(tool), reported, tool.cutShort));
     } catch (error) {
       process.stderr.write(`count-run: the base: not kept: ${error.message}\n`);
     }
@@ -556,12 +557,13 @@ export function run(tool, args) {
   const options = runOptions(tool, args);
   const token = randomBytes(8).toString("hex");
   const { key = null, packages = null, why } = keptKey(tool, options);
-  const kept = key === null || options.fresh ? null : keptEntry(keptStore(tool), key);
+  const kept =
+    key === null || options.fresh ? null : keptEntry(keptStore(tool), key, tool.cutShort);
   console.error(
     key === null
       ? `count-run: the shards count the base, which this run does not keep: ${why}`
       : kept === null
-        ? `count-run: the shards count the base${options.fresh ? " (--fresh-base)" : ": no kept base of this base, packages and options"}; the run keeps it`
+        ? `count-run: the shards count the base${options.fresh ? " (--fresh-base)" : ": no whole kept base of this base, packages and options"}; the run keeps it where every row comes out whole`
         : `count-run: the kept base ${kept.name} of ${new Date(kept.kept).toISOString()} is offered: each shard reuses it where its head's count loads the same files on the same Node, else counts the base`,
   );
   const submitted = spawnSync("sx-job", shardArgs(tool, options, token, kept), {

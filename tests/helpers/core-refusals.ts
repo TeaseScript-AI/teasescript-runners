@@ -16,7 +16,8 @@ import type { TypeAnalysisRequest } from "../../src/type-inference/backend.js";
  * route that it meets, the default, or `kind: "differs"`, where the route plans or errs and the test waits on a missing
  * or different error or warning; `refusals` (`MODES`) fails a default entry that meets no refusal. A listed test still
  * runs: reported skipped where it fails, failed where it passes; in a record run
- * (`RECORD_FROZEN`) only, skipped either way, its frozen rows kept, as a pass there checks no frozen answer (#5978).
+ * (`RECORD_FROZEN`) only, skipped either way, its frozen rows kept, as a pass there checks no frozen answer (#5978),
+ * but the plays of an expected file that a default entry makes before its refusal (`keepHeldRows`).
  * `test: "*"` lists a file that fails at load or in a hook: the suite leaves it out but under `MODES`
  * (`suiteTestFiles`), and `node tools/test-output-filter.mjs dist/<file>.js` must fail for each. One literal array,
  * read as text (ruling 76302 on #5692); by issue:
@@ -624,10 +625,10 @@ export interface Held {
   readonly issue: number;
   readonly kind?: "differs";
 }
-/** A held list as the mechanism reads it: its module, as a message names it, and its issue per `FILE\tNAME`. */
+/** A held list as the mechanism reads it: its module, as a message names it, and its entry per `FILE\tNAME`. */
 interface List {
   readonly module: string;
-  readonly issues: ReadonlyMap<string, number>;
+  readonly held: ReadonlyMap<string, Held>;
 }
 /**
  * Whether this is a record run: `frozen-files.ts`' flag, read here and not imported, as that module's reads would join
@@ -717,8 +718,8 @@ let compiledElsewhere: ((make: () => readonly Compile[]) => void) | undefined;
 if (CASES) await recordCases();
 /** Without a `MODE`, the issue of the listed body the running code is in (`heldIssue`). */
 const holding = new AsyncLocalStorage<number>();
-/** Without a `MODE`, each listed test this process skipped (in a record run, each it ran), as `FILE\tNAME`. */
-const skipped = new Set<string>();
+/** Without a `MODE`, each listed test this process skipped (in a record run, each it ran), by `FILE\tNAME`. */
+const skipped = new Map<string, SkippedRun>();
 
 type AssertionError = InstanceType<typeof assert.AssertionError>;
 type Method = (this: unknown, ...args: unknown[]) => void | Promise<void>;
@@ -937,10 +938,10 @@ function listFile(url: string): string | undefined {
   return file === undefined ? undefined : `${file}.ts`;
 }
 
-/** The issue the test `name` of the module at `url` is listed under in `list`, if it is. */
-function issueIn(list: List, url: string, name: string): number | undefined {
+/** The entry of the test `name` of the module at `url` in `list`, if it is there. */
+function entryIn(list: List, url: string, name: string): Held | undefined {
   const file = listFile(url);
-  return file === undefined ? undefined : list.issues.get(`${file}\t${name}`);
+  return file === undefined ? undefined : list.held.get(`${file}\t${name}`);
 }
 
 /**
@@ -950,11 +951,11 @@ function issueIn(list: List, url: string, name: string): number | undefined {
 export function heldList(module: string, listed: readonly Held[]) {
   const list: List = {
     module,
-    issues: new Map(listed.map(({ file, test, issue }) => [`${file}\t${test}`, issue])),
+    held: new Map(listed.map((held) => [`${held.file}\t${held.test}`, held])),
   };
   return {
     /** The issue the test `name` of the module at `url` is listed under, if it is. */
-    issueOf: (url: string, name: string): number | undefined => issueIn(list, url, name),
+    issueOf: (url: string, name: string): number | undefined => entryIn(list, url, name)?.issue,
     /** `test` for the module at `url`, which runs a test the list names there as a listed one (see the list). */
     skipping: (test: typeof nodeTest, url: string): typeof nodeTest =>
       Object.assign(listing(list, test, url, MODE), test),
@@ -966,9 +967,15 @@ export function heldIssue(): number | undefined {
   return holding.getStore();
 }
 
-/** Whether this process skipped the listed test `name` of the module at `url` (the list's header, #5978). */
-export function skippedListed(url: string, name: string): boolean {
-  return skipped.has(`${listFile(url)}\t${name}`);
+/** A listed test's run that this process skipped: its entry, and what stopped its body, `null` where it passed. */
+export interface SkippedRun {
+  readonly entry: Held;
+  readonly stop: string | null;
+}
+
+/** The run this process skipped of the listed test `name` of the module at `url`, if any (the list's header, #5978). */
+export function skippedListed(url: string, name: string): SkippedRun | undefined {
+  return skipped.get(`${listFile(url)}\t${name}`);
 }
 
 /**
@@ -1003,7 +1010,8 @@ function listing(list: List, register: Register, url: string, mode: Mode, nestin
   return (name, second, third) => {
     const options = typeof second === "object" ? second : {};
     const body = typeof second === "function" ? second : third;
-    const issue = issueIn(list, url, name);
+    const held = entryIn(list, url, name);
+    const issue = held?.issue;
     const file = listFile(url);
     const entry =
       mode !== undefined && issue !== undefined && file !== undefined
@@ -1016,7 +1024,7 @@ function listing(list: List, register: Register, url: string, mode: Mode, nestin
       options,
       body === undefined
         ? undefined
-        : listed(list, body, url, name, issue, mode, entry?.id, nesting),
+        : listed(list, body, url, name, held, mode, entry?.id, nesting),
     );
   };
 }
@@ -1030,7 +1038,7 @@ function listed(
   body: Body,
   url: string,
   name: string,
-  issue: number | undefined,
+  held: Held | undefined,
   mode: Mode,
   id: number | undefined,
   nesting: number,
@@ -1061,19 +1069,19 @@ function listed(
         }),
       );
     if (CASES) return keeping.run(undefined, () => body(context));
-    if (issue === undefined || mode !== undefined) return body(context);
-    let passed = true;
+    if (held === undefined || mode !== undefined) return body(context);
+    let stop: string | null = null;
     try {
-      await holding.run(issue, () => body(context));
-    } catch {
-      passed = false;
+      await holding.run(held.issue, () => body(context));
+    } catch (error) {
+      stop = String(error instanceof Error ? error.message : error);
     }
-    if (!passed || RECORD_FROZEN) {
-      skipped.add(`${listFile(url)}\t${name}`);
-      context.skip(`skipped until #${issue} lands (#5692)`);
+    if (stop !== null || RECORD_FROZEN) {
+      skipped.set(`${listFile(url)}\t${name}`, { entry: held, stop });
+      context.skip(`skipped until #${held.issue} lands (#5692)`);
       return;
     }
-    throw new Error(`listed under #${issue} in ${list.module} but passes: remove its entry`);
+    throw new Error(`listed under #${held.issue} in ${list.module} but passes: remove its entry`);
   };
 }
 

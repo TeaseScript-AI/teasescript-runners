@@ -35,7 +35,8 @@ import {
   type BlockInterruption,
   type ChainFrame,
   type GeneratedState,
-  runningBlock,
+  runningBlocks,
+  runningButtons,
 } from "./chain.js";
 import type { FlowBreaks } from "./driver.js";
 import type { GeneratedBuild } from "./build.js";
@@ -59,10 +60,11 @@ export interface GeneratedSessionView {
   readonly foregroundAction: GeneratedState["foregroundAction"];
   readonly place: ResumePlace | DebugPlace | null;
   readonly backgroundActions: GeneratedState["backgroundActions"];
-  /** The foreground action a running block interrupted, as the catch-up's `parkedAction` gives it, or `null`. */
-  readonly suspendedAction: BlockInterruption["suspendedAction"];
-  /** The scene time the running block started at, or `null` while none runs. */
-  readonly suspendedAtMs: number | null;
+  /**
+   * Per running block, outermost first: the foreground action it interrupted, `null` where none waited or it settled
+   * since, and the scene time the block started at, from which that action stands still.
+   */
+  readonly interruptions: readonly Pick<BlockInterruption, "suspendedAction" | "startedAtMs">[];
   /** How often the flow broke since the session started or was restored (`FlowBreaks`). */
   readonly flowBreaks: number;
   readonly cameraView: RuntimeCameraViewSnapshot | null;
@@ -75,6 +77,7 @@ export interface GeneratedSessionView {
 export function generatedView(
   state: GeneratedState,
   chain: readonly ChainFrame[],
+  execution: Pick<CatchUpExecution<GeneratedState>, "nextBlock">,
   flow: FlowBreaks,
 ): GeneratedSessionView {
   return copyPlainData(
@@ -84,14 +87,13 @@ export function generatedView(
       currentSessionTimeMs: state.currentSessionTimeMs,
       observedSessionTimeMs: state.observedSessionTimeMs,
       nextEventSequence: state.nextEventSequence,
-      runnable:
-        runnable(state, () => runningBlock(chain) !== undefined) &&
-        state.randomControl?.pending == null,
+      runnable: runnable(state, execution) && state.randomControl?.pending == null,
       foregroundAction: state.foregroundAction,
       place: chain.at(-1)?.place ?? null,
       backgroundActions: state.backgroundActions,
-      suspendedAction: runningBlock(chain)?.interruption.suspendedAction ?? null,
-      suspendedAtMs: runningBlock(chain)?.interruption.startedAtMs ?? null,
+      interruptions: runningBlocks(chain).map(
+        ({ interruption: { suspendedAction, startedAtMs } }) => ({ suspendedAction, startedAtMs }),
+      ),
       flowBreaks: flow.count,
       cameraView: state.cameraView,
       queuedBlocks: state.pendingTimerHandlers.length,
@@ -156,7 +158,7 @@ export function generatedEventStop(
   state: GeneratedState,
   chain: readonly ChainFrame[],
   build: Pick<GeneratedBuild<unknown>, "plan" | "events" | "unstoredHandles">,
-  execution: Pick<CatchUpExecution<GeneratedState>, "blockRunning">,
+  execution: Pick<CatchUpExecution<GeneratedState>, "nextBlock">,
 ): EventStopView | null {
   const place = chain.at(-1)?.place;
   const row =
@@ -170,6 +172,7 @@ export function generatedEventStop(
   const call = role === "completedCall" ? plan.instructions[instruction - 1] : undefined;
   const shown =
     call?.kind === "transfer" && call.mode === "call" ? call : plan.instructions[instruction]!;
+  const queued = execution.nextBlock(state);
   return copyPlainData(
     {
       row,
@@ -177,7 +180,7 @@ export function generatedEventStop(
       instruction,
       span: { ...shown.span },
       path: plan.files[fileOfInstruction(plan, instruction)]!.path,
-      blockDue: blockStartsAt(build, state, execution.blockRunning, chain.at(-1)!, resume),
+      blockDue: queued !== null && blockStartsAt(build, queued, chain.at(-1)!, resume),
     },
     "publish",
   );
@@ -289,15 +292,11 @@ export function generatedButtonProjection(
   state: GeneratedState,
   chain: readonly ChainFrame[],
 ): readonly PermanentButtonProjection[] {
-  const interruption = runningBlock(chain)?.interruption;
-  return projectPermanentButtons(
-    state,
-    interruption !== undefined && "buttonId" in interruption ? interruption.buttonId : null,
-  );
+  return projectPermanentButtons(state, runningButtons(chain));
 }
 
 /**
- * Records a Continue capture, the suspended action the one the catch-up's `parkedAction` gives. Only
+ * Records a Continue capture, the suspended actions those the catch-up's `parkedActions` gives. Only
  * `temporalCaptures` changes.
  */
 export function recordGeneratedContinueCapture(
@@ -305,5 +304,5 @@ export function recordGeneratedContinueCapture(
   execution: CatchUpExecution<GeneratedState>,
   capture: unknown,
 ): ContinueCaptureOutcome {
-  return recordContinueCaptureIn(state, execution.parkedAction(state), capture);
+  return recordContinueCaptureIn(state, execution.parkedActions(state), capture);
 }
