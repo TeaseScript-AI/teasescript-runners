@@ -802,7 +802,7 @@ test("of more than 20 compiled tests --quick names none but their count and a sh
         one.last,
         new RegExp(
           `^check-changed --quick --tests loading, part ${part}/${parts}: ${one.ran.length} of ${one.ran.length} test files ran, ` +
-            `of ${files.length} in all parts: passed \\(`,
+            `of ${files.length} in all parts: passed \\([\\d.]+ s\\); NONE OF THE CHECKS ran, which .*--quick\` runs$`,
           "u",
         ),
       );

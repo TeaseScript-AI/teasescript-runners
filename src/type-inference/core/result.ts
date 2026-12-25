@@ -322,12 +322,8 @@ export type DiagnosticRule =
        */
       readonly member?: "value" | "text";
       readonly within?: boolean;
-      /** The properties a choice object cannot have which the option or its element has, in `writtenNames`' order. */
-      readonly extra?: readonly string[];
-      /** The property every choice object needs, which the option or its element lacks. */
-      readonly lacks?: "text";
-      /** A `value` of the option's or its element's own, beside the one written before its `:`. */
-      readonly labelled?: true;
+      /** The part is missing, from the object or from a read before it: the route refuses the button (#8484). */
+      readonly missing?: true;
     }
   /**
    * C13: the iterable of a `for`, with a key and a value variable (`entries`) or one; `nullFrom`, the value that made it

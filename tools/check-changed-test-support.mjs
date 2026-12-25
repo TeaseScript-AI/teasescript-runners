@@ -70,6 +70,7 @@ export function repository({
       : "\n",
   );
   write("tools/oxlint/comments/check-comment-limits.mjs", "\n");
+  write("tools/oxlint/comments/check-comment-forecasts.mjs", "\n");
   write("tests/families/baseline-inputs.mjs", "\n");
   write("tools/check/player-readers.mjs", "\n");
   // (a stand-in for the pin-suite mapper that says how it was asked)
@@ -86,6 +87,7 @@ export function repository({
       "tools/repository-checks/doc-links.mjs",
       "tools/accepted-record/pointers.mjs",
       "tools/repository-checks/readme-paths.mjs",
+      "tools/repository-checks/runtime-only-messages.mjs",
       "tools/repository-checks/tools-readme.mjs",
     ])
       write(path, "\n");

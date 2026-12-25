@@ -1,11 +1,6 @@
 import type { Expression } from "../../../ast.js";
 import type { SourceSite } from "../../graph.js";
 import { ANGLE_ARITHMETIC_ROUTE, angleUnit } from "../../../angle.js";
-import {
-  CHOICE_PROPERTIES_RULE,
-  CHOICE_TEXT_MESSAGE,
-  CHOICE_VALUES_MESSAGE,
-} from "../../../choice-rules.js";
 import { choiceValueFix } from "../../../choice-values.js";
 import { unwritableJsonMessage, WRITABLE_JSON_FIX } from "../../../conversions.js";
 import { DICT_METHODS, DICT_PROPERTIES, dictMethod } from "../../../dict-operations.js";
@@ -50,7 +45,6 @@ import type { ItemTag } from "../items.js";
 import type { DiagnosticRule, SiteExpectation, WrittenTypeError } from "../result.js";
 import type { MessageSource } from "./site.js";
 import {
-  all,
   argumentFixOf,
   capitalized,
   choiceSubject,
@@ -1298,10 +1292,6 @@ export function errorSentence(
       return rule.nested ? unwritableJsonMessage(kind, holder) : unwritableJsonMessage(kind);
     }
     case "choice":
-      if (rule.extra !== undefined)
-        return `${CHOICE_PROPERTIES_RULE}, but ${choiceSubject(rule, text)} has ${all(rule.extra.map((name) => `'${name}'`))}.${choiceFix(rule, kinds, text)}`;
-      if (rule.lacks !== undefined) return CHOICE_TEXT_MESSAGE;
-      if (rule.labelled === true) return CHOICE_VALUES_MESSAGE;
       return `${operandRule(rule, text)}, but ${choiceSubject(rule, text)} is ${described(kinds)}.${choiceFix(rule, kinds, text)}`;
     // (today's checker's sentences: `shown-text-rules.ts` for a name or title, the rule and the value otherwise)
     case "speakerField": {
@@ -1482,22 +1472,13 @@ function iterableFix(
 
 /**
  * A TSV029 fix of one known kind: a value no button returns is picked from the answer (the buttons return text or
- * numbers, `choiceValueFix`), a range option is copied into a list. An extra property goes, or new objects without it
- * are offered where the script needs it elsewhere.
+ * numbers, `choiceValueFix`), a range option is copied into a list.
  */
 export function choiceFix(
   rule: Extract<DiagnosticRule, { rule: "choice" }>,
   kinds: readonly ItemTag[],
   text: string,
 ): string {
-  if (rule.extra !== undefined) {
-    const remove = rule.extra.length === 1 ? "Remove it" : "Remove them";
-    return rule.within === true
-      ? ` ${remove}, or fill a new list with objects that have only these, as in 'buttons.add({ text: ... })'.`
-      : ` ${remove}, or offer a new object that has only these, as in '{ text: ... }'.`;
-  }
-  if (rule.lacks !== undefined) return "";
-  if (rule.labelled === true) return " Keep one.";
   const kind = known(kinds).length === 1 ? known(kinds)[0] : undefined;
   if (kind === undefined) return "";
   if (rule.part === "value") return ` ${choiceValueFix(kind)}`;

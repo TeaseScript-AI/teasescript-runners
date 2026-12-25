@@ -32,9 +32,7 @@ export const EMPTY_CHOICE_MESSAGE =
 
 export const TOO_MANY_CHOICES_MESSAGE = `A choice can show at most ${MAX_INTERACTION_OPTION_ENTRIES} buttons.`;
 
-export const CHOICE_TEXT_RULE = "A choice object needs a 'text' property to label its button";
-
-export const CHOICE_TEXT_MESSAGE = `${CHOICE_TEXT_RULE}.`;
+export const CHOICE_TEXT_MESSAGE = "A choice object needs a 'text' property to label its button.";
 
 export const CHOICE_VALUES_MESSAGE =
   "This choice option has two values, one before ':' and one in its value property. Keep one.";
@@ -43,10 +41,6 @@ export function isChoiceObjectProperty(name: string): boolean {
   return name === "value" || name === "text" || name === "background";
 }
 
-/** What a choice object may have. */
-export const CHOICE_PROPERTIES_RULE =
-  "A choice object can only have 'value', 'text', and 'background'";
-
 export function choicePropertyMessage(name: string): string {
-  return `${CHOICE_PROPERTIES_RULE}, but this one has '${name}'. Remove it.`;
+  return `A choice object can only have 'value', 'text', and 'background', but this one has '${name}'. Remove it.`;
 }

@@ -6,7 +6,7 @@ import type {
   PropertyAccessExpression,
   Statement,
 } from "../../ast.js";
-import { CONVERSIONS, isConversion } from "../../conversions.js";
+import { CONVERSIONS, isConversion, type Conversion } from "../../conversions.js";
 import { dictProperty } from "../../dict-operations.js";
 import type { ConversionName } from "../../language-facts.js";
 import { isHandleKind, propertyTypeOn } from "../../handle-members.js";
@@ -30,6 +30,7 @@ import {
   temporaryAddRefusals,
 } from "./check-result/insertions.js";
 import {
+  convertedText,
   elementReadProofs,
   expressionTypes,
   knownNumber,
@@ -52,6 +53,8 @@ import {
   conversionDefaulted,
   conversionOperand,
   defaultProved,
+  failsOnText,
+  writtenNullDefault,
 } from "./check-result/conversion-operands.js";
 import {
   operandRules,
@@ -253,7 +256,11 @@ export function* outsideAnswers(
   for (const diagnostic of answers.diagnostics) {
     if (diagnostic.kind !== "operator") continue;
     const { rule } = diagnostic.rule;
-    if (!ROUTE_OPERAND_RULES.has(rule) || (rule === "key" && !index.isDictKey(diagnostic.site))) {
+    if (
+      !ROUTE_OPERAND_RULES.has(rule) ||
+      (diagnostic.rule.rule === "choice" && diagnostic.rule.missing === true) ||
+      (rule === "key" && !index.isDictKey(diagnostic.site))
+    ) {
       const refused = {
         file: diagnostic.site.file,
         span: at(diagnostic.site),
@@ -548,20 +555,27 @@ export function* outsideAnswers(
         yield outsideWarning(outside, argument.outside);
         continue;
       }
-      const before =
+      const taken =
         conversion !== null &&
-        admittedBeforeLift(answers, index, conversion, argument.position, argument.operand);
+        holdsTakenKinds(answers, index, conversion, argument.position, argument.operand);
       const run: RunCheck =
         conversion === null
           ? { check: "type", value: argument.operand }
           : { check: "conversion", value: argument.operand, call: conversion };
       // (beside a `default:` a value that does not convert gives it, so V30 §13 asks no warning there, also of a value
-      // this cut lifts beside a proved default (ruling 85907); a number's conversion keeps the base's gate beside a
-      // default it has not proved, decision 55284 on #4943)
+      // this cut lifts beside a proved default (ruling 85907); every conversion but `toString` keeps the base's gate
+      // beside a default it has not proved, decision 55284 on #4943)
       if (conversion !== null && conversionDefaulted(call)) {
         const contract = CONVERSIONS[conversion];
-        if (("kinds" in contract && contract.kinds === "shown") || before) continue;
-        if (!defaultProved(answers, index, call, conversion)) {
+        if (("kinds" in contract && contract.kinds === "shown") || taken) continue;
+        const proved = defaultProved(answers, index, call, conversion);
+        // (`null` never converts, so it gives the default, one written `null` too, #7849)
+        if (
+          (proved || writtenNullDefault(call) !== null) &&
+          holdsTakenKinds(answers, index, conversion, argument.position, argument.operand, true)
+        )
+          continue;
+        if (!proved) {
           yield { ...outside, because: () => "beside a default it has not proved" };
           break;
         }
@@ -570,14 +584,18 @@ export function* outsideAnswers(
         yield held;
         break;
       }
-      // (a value the row admitted without a warning before its position was lifted: it plans as then, with V30's warning)
-      const refused = before
-        ? runChecked(
-            { ...outside, span: unwrapped(argument.operand).span },
-            runCheckedWarning(run),
-            "creator can act",
-          )
-        : checkedAt(answers, index, nulls, call, argument.position, outside, run);
+      // (one that may not convert plans with V30's warning, whatever other kind it holds: the run checks it, r4-579)
+      const unsure =
+        conversion !== null &&
+        conversionOperand(answers, index, call, argument.operand).class === "unsure";
+      const refused =
+        taken || unsure
+          ? runChecked(
+              { ...outside, span: unwrapped(argument.operand).span },
+              runCheckedWarning(run),
+              "creator can act",
+            )
+          : checkedAt(answers, index, nulls, call, argument.position, outside, run);
       yield refused;
       if (!isRunChecked(refused)) break;
     }
@@ -1167,7 +1185,13 @@ function fromOutside(
       !admitted.kinds.every((kind) => kind === "null" || takes.includes(kind))
     );
   };
-  const { takes, elements } = rule;
+  const { elements } = rule;
+  // (text that a store's check let in may still not convert, so at a conversion it proves nothing, r4-579)
+  const callee = position.slice(0, position.indexOf("."));
+  const takes =
+    rule.checked === "conversion" && failsOnText(callee)
+      ? rule.takes.filter((kind) => kind !== "string")
+      : rule.takes;
   const list = unwrap(operand);
   const holds =
     open(operand, [], takes) ||
@@ -1177,7 +1201,7 @@ function fromOutside(
         : open(operand, ["element"], elements)));
   if (!holds) return null;
   if (rule.checked === "conversion" && node.kind === "callExpression")
-    return { check: "conversion", value: operand, call: position.slice(0, position.indexOf(".")) };
+    return { check: "conversion", value: operand, call: callee };
   return { check: "outside", value: operand };
 }
 
@@ -1372,21 +1396,26 @@ function runCheckedConversion(call: CallExpression, position: string): Conversio
 }
 
 /**
- * Whether a number conversion's value is one its row admitted before #5691 lifted the position: each kind one the
- * conversion takes, any unknown among them (`argument`'s rule, `operand-rules.ts`).
+ * Whether each kind the value of `conversion` may hold is one it takes, an unknown one, or `null` where `orNull` says so;
+ * never for `toString`, whose kinds are those that `${…}` shows.
  */
-function admittedBeforeLift(
+function holdsTakenKinds(
   answers: Answers,
   index: SliceIndex,
   conversion: ConversionName,
   position: string,
   operand: Expression,
+  orNull = false,
 ): boolean {
   const contract = CONVERSIONS[conversion];
   if (!("kinds" in contract) || contract.kinds === "shown") return false;
   const takes = operandRules("callExpression")?.[position]?.takes ?? [];
   return (answers.at(nodeOf(answers, index, operand))?.items ?? []).every(
-    (item) => item.tag === "empty" || item.tag === "unknown" || takes.includes(item.tag),
+    (item) =>
+      item.tag === "empty" ||
+      item.tag === "unknown" ||
+      (orNull && item.tag === "null") ||
+      takes.includes(item.tag),
   );
 }
 
@@ -1681,6 +1710,12 @@ function operandAdmitted(
   if (rule.checked === "conversion" && node.kind === "callExpression") {
     const found = conversionOperand(answers, index, node, operand).class;
     if (found === "converts" || found === "defaulted") return true;
+    // (in code that never runs no warning: TSV065 speaks there, `reportedDiagnostics`)
+    if (found === "unsure")
+      return (
+        knownToConvert(answers, index, node, operand) ||
+        mayRunAt(answers, index, index.site(operand), operand) === false
+      );
     if (found === "fails") return false;
   }
   return (
@@ -1694,6 +1729,20 @@ function operandAdmitted(
     transferRead(answers, index, operand, rule) ||
     openForm(answers, index, operand, rule) !== null
   );
+}
+
+/** Whether `call`, a conversion, has text the compiler sees and which converts, so that V30 §13 asks no warning. */
+function knownToConvert(
+  answers: Answers,
+  index: SliceIndex,
+  call: CallExpression,
+  operand: Expression,
+): boolean {
+  if (call.callee.kind !== "identifier" || !isConversion(call.callee.name)) return false;
+  const conversion: Conversion = CONVERSIONS[call.callee.name];
+  if (conversion.takes !== "value") return false;
+  const text = convertedText(answers, index, operand);
+  return text !== undefined && conversion.textProblem(text) === undefined;
 }
 
 /**

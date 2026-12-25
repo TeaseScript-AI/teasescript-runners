@@ -37,13 +37,6 @@ export function either(words: readonly string[]): string {
     : `${words.slice(0, -1).join(", ")}, or ${words.at(-1)!}`;
 }
 
-/** Words in a list: `a`, `a and b`, `a, b, and c`. */
-export function all(words: readonly string[]): string {
-  return words.length < 3
-    ? words.join(" and ")
-    : `${words.slice(0, -1).join(", ")}, and ${words.at(-1)!}`;
-}
-
 /** The kinds a sentence names: a whole number among numbers is one of them (V30 §2). */
 export function named(kinds: readonly ItemTag[]): Known[] {
   const found = known(kinds);

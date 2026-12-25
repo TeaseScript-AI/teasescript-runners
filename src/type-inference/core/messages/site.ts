@@ -26,7 +26,7 @@ import { dictMethod } from "../../../dict-operations.js";
 import { listDraw, listMethod } from "../../../list-methods.js";
 import { ungroupedCall } from "../program-syntax.js";
 import type { ItemTag } from "../items.js";
-import type { CheckedDiagnostic, StoreStep } from "../result.js";
+import type { CheckedDiagnostic, StoreRoot, StoreStep } from "../result.js";
 import { Retained, retainedModule } from "../retained/retained.js";
 import type { AskPlace, CompactAsk } from "./asks.js";
 
@@ -98,6 +98,11 @@ export interface MessageSource {
     speakers: readonly string[],
     property: string,
   ) => boolean;
+  /**
+   * Whether the variable `root` can have the collection type its other lines give it written on it (`takesType`), with no
+   * error at a store that does not fit it.
+   */
+  readonly takesType: (root: StoreRoot) => boolean;
   /**
    * Whether no diagnostic but `self` lies in the author's text at `held`, nor a "not checked (budget)" mark whose region
    * reaches into it (a stop's own warning claims none); apart from one at `self`'s site whose every type `rulesOut`

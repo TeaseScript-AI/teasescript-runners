@@ -46,7 +46,7 @@ function standInFill(file, fill) {
 
 /**
  * A folder with a bare remote, a repository cloned from it with one commit on main, which holds an area's file
- * (`landing-submit` compares the checkout's `tests/families/`), and a stand-in `sx-fill`.
+ * (`landing-submit` compares the checkout's `tests/families/`), a stand-in `sx-fill` and a queue that lists no job.
  */
 function fixture() {
   const root = mkdtempSync(join(tmpdir(), "landing-"));
@@ -63,7 +63,12 @@ function fixture() {
   return {
     root,
     work,
-    env: { ...ENV, SX_FILL: join(root, "sx-fill"), CASES_JSON: join(root, "cases.json") },
+    env: {
+      ...ENV,
+      SX_FILL: join(root, "sx-fill"),
+      SX_JOB: standInQueue(join(root, "sx-job-none"), []),
+      CASES_JSON: join(root, "cases.json"),
+    },
   };
 }
 
@@ -111,12 +116,7 @@ function standInQueue(file, jobs) {
 
 test("landing-submit pushes the batch, queues its replay, records it and sets only LIST's adopt and replayed; it refuses an incomplete main store and a prefix again; a step that fails with nothing queued records nothing and deletes the branch it pushed, and one that queued jobs stays recorded", () => {
   const { root, work, env: fixtureEnv } = fixture();
-  const env = {
-    ...fixtureEnv,
-    ...FORGE_ENV,
-    LANDING_LOG_DIR: join(root, "log"),
-    SX_JOB: standInQueue(join(root, "sx-job-none"), []),
-  };
+  const env = { ...fixtureEnv, ...FORGE_ENV, LANDING_LOG_DIR: join(root, "log") };
   try {
     const main = git(work, "rev-parse", "HEAD");
     const batch = commit(work, "batch");
@@ -189,8 +189,16 @@ test("landing-submit pushes the batch, queues its replay, records it and sets on
     assert.equal(git(work, "ls-remote", "origin", `refs/heads/replay/${prefix}`), "");
     assert.deepEqual(JSON.parse(readFileSync(list, "utf8")), listed);
 
-    const done = run({ packages: ["/p"] });
+    // (who makes the areas stands far above a step's last lines, and closes the whole)
+    const areas = "areas: run on our workers: landing 11111111111111: 3; its reason's second line";
+    const done = run({ packages: ["/p"] }, env, {
+      submit: {
+        stdout: `${areas.replace("; ", "\n    ")}\nplan: 1\njobs: 2\n3\ncampaigns: p-plan\n`,
+      },
+    });
     assert.equal(done.status, 0, done.out.text);
+    assert.ok(done.out.text.includes(`submit exit 0:\n${areas}\njobs: 2\n`), done.out.text);
+    assert.equal(done.out.text.trim().split("\n").at(-1), areas);
     assert.deepEqual(done.calls.slice(1), [
       [
         "compiler-replay.mjs",
@@ -279,13 +287,22 @@ test("landing-submit pushes the batch, queues its replay, records it and sets on
     );
     chmodSync(join(root, "sx-job-unread"), 0o755);
     const unread = { ...env, SX_JOB: join(root, "sx-job-unread") };
-    for (const [campaign, fill] of [
-      ["q", queued],
-      ["u", unread],
+    // (unread before the submission: it stops with the reason and has pushed nothing)
+    assert.throws(
+      () => run({ campaign: "u" }, unread),
+      (error) =>
+        error instanceof Usage && /^the queue's jobs of u-\* .*: cannot reach/u.test(error.message),
+    );
+    assert.equal(git(work, "ls-remote", "origin", "refs/heads/replay/u"), "");
+    const some = join(root, "sx-job-some");
+    for (const [campaign, after] of [
+      ["q", () => standInQueue(some, [{ id: "0".repeat(14) }])],
+      ["u", () => writeFileSync(some, "#!/bin/sh\nexit 1\n")],
     ]) {
-      const failed = run({ campaign }, fill, {
+      standInQueue(some, []);
+      const failed = run({ campaign }, queued, {
         get submit() {
-          standInQueue(join(root, "sx-job-some"), [{ id: "0".repeat(14) }]);
+          after();
           return { status: 1 };
         },
       });
