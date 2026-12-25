@@ -53,9 +53,10 @@
 //     landing's stack each moves. --sources: those of a file that --json wrote. It makes them again in queue jobs and
 //     waits for those; run it as a background command)
 //     e.g. CASES_JSON=/path/to/corpus-cases.json node tools/compiler-replay.mjs apart i4321-replay --owner o4-i4321
-//   node tools/compiler-replay.mjs messages <base> <head> --owner <owner> [--json <file>] [--jobs <id,id,…>] [--dry]
+//   node tools/compiler-replay.mjs messages (<base> <head> | [<base>] --patch <file> --onto <commit>) --owner <owner>
+//     [--json <file>] [--jobs <id,id,…>] [--dry]
 //     (the published errors and warnings, whole and by kind, that differ over every script of the corpus and of the
-//     checkout; run it as a background command)
+//     checkout; with --patch the head is that commit with the patch on it, not pushed; run it as a background command)
 //     e.g. node tools/compiler-replay.mjs messages origin/main HEAD --owner o4-i4321
 //   node tools/compiler-replay.mjs landing-submit LIST --owner <owner> --out <folder> [--packages <folder>]...
 //     [--campaign <prefix>] [--remote <remote>] [--dry]

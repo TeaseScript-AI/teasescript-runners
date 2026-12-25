@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -54,28 +55,25 @@ test("messages compiles every script of the corpus and the checkout on both tree
         writeFileSync(join(helpers, file), text);
     }
     const more = [];
+    let trees = ["HEAD", "HEAD"];
     const run = (texts, ...args) => {
       const cases = [...Object.entries(texts), ...more].map(([name, source]) => ({
         name,
         files: [{ path: "main.tease", source }],
       }));
       writeFileSync(join(home, "cases.json"), JSON.stringify(cases));
-      return spawnSync(
-        process.execPath,
-        [tool, "messages", "HEAD", "HEAD", "--owner", "o", ...args],
-        {
-          encoding: "utf8",
-          env: {
-            ...process.env,
-            HOME: home,
-            PATH: `${home}:${process.env.PATH}`,
-            CASES_JSON: join(home, "cases.json"),
-          },
+      return spawnSync(process.execPath, [tool, "messages", ...trees, "--owner", "o", ...args], {
+        encoding: "utf8",
+        env: {
+          ...process.env,
+          HOME: home,
+          PATH: `${home}:${process.env.PATH}`,
+          CASES_JSON: join(home, "cases.json"),
         },
-      );
+      });
     };
     const alike = run({ plain: "say" });
-    const count = Number(/^(\d+) of \1 scripts compared, 0 differ\n$/u.exec(alike.stdout)?.[1]);
+    const count = Number(/\n(\d+) of \1 scripts compared, 0 differ\n$/u.exec(alike.stdout)?.[1]);
     // (one of them is the corpus's, the rest the checkout's own)
     assert.ok(count > 5000, alike.stdout + alike.stderr);
     assert.equal(alike.status, 0);
@@ -98,7 +96,9 @@ test("messages compiles every script of the corpus and the checkout on both tree
     more.push(["first", "##loses, a second of its name"], ["a copy", texts.first]);
     const all = run(texts, "--json", json);
     assert.equal(all.status, 1, all.stderr);
-    assert.deepEqual(all.stdout.trimEnd().split("\n"), [
+    const [compared, ...lines] = all.stdout.trimEnd().split("\n");
+    const [, sha] = /^base ([0-9a-f]{40}) \| head \1$/u.exec(compared);
+    assert.deepEqual(lines, [
       `${count + 11} of ${count + 11} scripts compared, 11 differ`,
       "no messages on either tree: 1 threw",
       "gained: 3 in 3 scripts: corpus first, corpus second, corpus behind a name",
@@ -137,6 +137,39 @@ test("messages compiles every script of the corpus and the checkout on both tree
       changed.stderr,
       /job \d+ ran other scripts than this checkout and the corpus hold now/u,
     );
+    // (a patch on a commit as the head: named in the output, the file kept and the queue's records, and never the
+    // commit's own nor another patch's, Q-786)
+    const patch = join(home, "a.patch");
+    writeFileSync(patch, "a prototype\n");
+    trees = ["--patch", patch, "--onto", "HEAD"];
+    const patched = run(texts, "--json", json);
+    assert.equal(patched.status, 1, patched.stderr);
+    const [names, ...rest] = patched.stdout.trimEnd().split("\n");
+    const sha256 = createHash("sha256").update("a prototype\n").digest("hex");
+    assert.equal(
+      names,
+      `base ${sha} | head ${sha} WITH THE PATCH ${patch} (sha256 ${sha256.slice(0, 16)}), not the commit's own`,
+    );
+    assert.deepEqual(rest, lines);
+    const { base, head, onto, patch: kept } = JSON.parse(readFileSync(json, "utf8"));
+    assert.deepEqual([base, head, onto, kept], [sha, undefined, sha, { file: patch, sha256 }]);
+    const [, reading, ids] = / messages (.*) --owner .* --jobs (\S+)\n/u.exec(patched.stderr);
+    assert.equal(reading, `${sha} --patch '${patch}' --onto ${sha}`);
+    const submission = calls().findLast(([step]) => step !== "wait");
+    const given = (option) => submission[submission.indexOf(option) + 1];
+    assert.deepEqual(["--campaign", "--commit", "--checkout", "--patch"].map(given), [
+      `messages-${sha.slice(0, 10)}-p${sha256.slice(0, 8)}`,
+      `base=${sha}`,
+      `head=${sha}`,
+      `head=${patch}`,
+    ]);
+    assert.equal(run(texts, "--jobs", ids).stdout, patched.stdout);
+    writeFileSync(patch, "another\n");
+    const other = run(texts, "--jobs", ids);
+    assert.deepEqual([other.status, other.stdout], [2, ""]);
+    const was = `--jobs: they ran as messages-${sha.slice(0, 10)}-p${sha256.slice(0, 8)}, not as messages-${sha.slice(0, 10)}`;
+    assert.ok(other.stderr.includes(`${was}-p`), other.stderr);
+    trees = ["HEAD", "HEAD"];
     const at = join(
       home,
       "jobs/results/o",

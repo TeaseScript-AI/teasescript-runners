@@ -33,11 +33,12 @@
 // other jobs' sources are printed), or a part of the replay did not run whole.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { coverageText, ranWhole } from "../../tests/families/coverage.mjs";
 import { unitResolver } from "../../tests/families/units.mjs";
+import { treesOf } from "../count-run.mjs";
 import { queueBatch } from "./base-records.mjs";
 import { changesOf, linesByChange, madeIn, movesOf, queuedByChange } from "./by-change.mjs";
 import { differingIn, uncomparedIn, unitFiles } from "./class-sources.mjs";
@@ -159,12 +160,20 @@ async function sourcesOf(campaign, { part, class: wanted, place, sources: file }
 
 /**
  * The submissions of campaign `campaign` that make the `sources` of `file` on the two commits of `commits`, or its one:
- * `perJob` to a job, `atOnce` to a process.
+ * `perJob` to a job, `atOnce` to a process. With `commits.patch`, `{ file, sha256 }`, the head is that commit's tree with
+ * the patch on it.
  */
 function submissions(campaign, owner, commits, sources, file, perJob, atOnce) {
   const count = Math.min(MOST_JOBS, Math.ceil(sources.length / perJob));
   const [heap, memory] = ROOM[sources.some(({ part }) => part === "copies") ? "copies" : "other"];
-  const trees = Object.keys(commits).map((name) => `"$SX_TREE_${name}"`);
+  const { cut, patch } = commits;
+  const { trees, headTree } =
+    cut === undefined
+      ? treesOf(
+          { ...commits, "head-patch": patch?.file },
+          "a head named by its patch, file and sha256",
+        )
+      : { trees: ["--commit", `cut=${cut}`], headTree: "-" };
   return Array.from({ length: count }, (_, i) => [
     "--name",
     `${campaign.split("-", 1)[0]}-${i}of${count}`,
@@ -172,7 +181,7 @@ function submissions(campaign, owner, commits, sources, file, perJob, atOnce) {
     owner,
     "--campaign",
     campaign,
-    ...Object.entries(commits).flatMap(([name, commit]) => ["--commit", `${name}=${commit}`]),
+    ...trees,
     "--in",
     file,
     "--in",
@@ -184,7 +193,7 @@ function submissions(campaign, owner, commits, sources, file, perJob, atOnce) {
     "--",
     "bash",
     "-c",
-    `node --max-old-space-size=${heap} --stack-size=${STACK} --expose-gc "$SX_IN/${path.basename(COMPILE)}" ${trees[0]} ${trees[1] ?? "-"} ` +
+    `node --max-old-space-size=${heap} --stack-size=${STACK} --expose-gc "$SX_IN/${path.basename(COMPILE)}" "$SX_TREE_${cut === undefined ? "base" : "cut"}" ${headTree} ` +
       `"$SX_IN/${path.basename(file)}" ${i}/${count} ${atOnce} > "$SX_OUT/apart.jsonl"`,
   ]);
 }
@@ -208,7 +217,8 @@ export function queued(campaign, owner, commits, sources, { dry, perJob = PER_JO
 
 /**
  * Waits for the jobs `ids` of `campaign`, which make `sources`: `ended`, each one's record and folder or undefined where
- * it did not end well, and `short`, those, named on stderr with `again`, the command that reads them later.
+ * it did not end well, and `short`, those, named on stderr with `again`, the command that reads them later. Ids of another
+ * campaign, whose name says what they ran on, are a usage error: `again` would never read them.
  */
 function endedOf(campaign, owner, ids, sources, again) {
   process.stderr.write(
@@ -219,7 +229,16 @@ function endedOf(campaign, owner, ids, sources, again) {
     stdio: ["ignore", "pipe", "inherit"],
   });
   // (a job the queue ran again keeps its earlier attempts beside it, named after it: its own folder comes first)
-  const own = jobsOf(resultsOf(campaign, { owner }), campaign);
+  const results = resultsOf(campaign, { owner });
+  const own = jobsOf(results, campaign);
+  const strays = ids.filter((id) => !own.some((job) => job.id === id));
+  const other = (strays.length > 0 && existsSync(results) ? readdirSync(results) : []).find(
+    (name) => name !== campaign && strays.some((id) => existsSync(path.join(results, name, id))),
+  );
+  if (other !== undefined)
+    throw new Usage(
+      `--jobs: they ran as ${other}, not as ${campaign}: for another head or replay, or a patch that has changed since`,
+    );
   const ended = ids
     .map((id) => own.find((job) => job.id === id))
     .map((job) => (job !== undefined && ranOut(job.record, [0]) ? job : undefined));
@@ -251,7 +270,7 @@ function ranOn(ended, commits, sources) {
  * Waits for the jobs `ids` of `campaign` and gives each of `sources` its row; a source without one `{ part, place,
  * failed }`. `short`: the jobs that did not end well, named on stderr with `again`, the command that reads them later.
  * `given`: whether the ids are the caller's (`--jobs`), which can have run for another selection; with `commits`, one
- * that ran on others than `base` and `head`, or on other sources than all of these, is a usage error.
+ * that ran on others than those, or on other sources than all of these, is a usage error.
  */
 export function rowsOf(campaign, owner, ids, sources, { again, given, commits }) {
   const { ended, short } = endedOf(campaign, owner, ids, sources, again);

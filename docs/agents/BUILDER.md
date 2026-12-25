@@ -215,7 +215,8 @@ A count of the candidate route's refusals over a folder of packages, per sentenc
 change to the route's syntax screen, comes from `tools/refusal-count.mjs` at base and at head (its header says how to
 run it on a patched tree through the queue, and how to count a tree without the screen's `syntaxRefusals`).
 Which published errors and warnings a change gains, loses or rewords, each whole and by kind, over every script of the
-corpus and the repository: `node tools/compiler-replay.mjs messages BASE HEAD --owner O`, as a background command.
+corpus and the repository: `node tools/compiler-replay.mjs messages BASE HEAD --owner O`, as a background command; for a
+patch on a commit, as a prototype, `messages BASE --patch FILE --onto SHA --owner O`.
 What each held test meets (each refusal of the route, by stage, site and place, past the screen with its operand's
 position and its held reason, or its failing line where it meets none)
 prints on the queue with `sx-job submit --owner O --worktree-onto SHA -- bash -c 'cd "$SX_CHECKOUT" &&
