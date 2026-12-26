@@ -17,6 +17,9 @@ of `src/ast.ts`, with the parser's diagnostics.
   - `blocks.ts`: where a statement block starts and ends after a mistake, and what the error says there. Where the
     braces leave open which block lacks its `}`, `parse` lets the indentation name it, in the words of the result alone.
   - `closed-brackets.ts`: which reports of a missing closer `parse` leaves out, as they are certainly wrong.
+  - `slips.ts`: which one token may be missing, or stand where another belongs, at an error: a closed list, with what each
+    says. `slip-reading.ts`: reads the file again with such a token repaired, and publishes that reading where it proves
+    itself.
   - `literals.ts`, `types.ts`, `units.ts`: expressions.
   - `statement-end.ts`: how such a line is written, where it goes on after its statement or before the `{` of a block,
     or where no statement starts with its first word: one table, whose rows each give one of its fixed sentences. The

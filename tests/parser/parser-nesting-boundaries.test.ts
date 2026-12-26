@@ -264,6 +264,17 @@ test("a value that a say parses ahead over is read once, however deeply such val
   }
 });
 
+test("a file with many lost commas is read at most once more, and a fixed part", () => {
+  for (const [name, right] of [
+    ["a slip in each statement", "let v = [1, 2, 3, 4, 5, 6, 7]\n".repeat(4_000)],
+    ["one statement", `let v = [${"[1, 2], ".repeat(800)}[1, 2]]\n`],
+  ] as const) {
+    const slips = right.replaceAll("1, 2", "1 2");
+    const reads = parseCountingReads(slips).reads - 2 * parseCountingReads(right).reads;
+    assert.ok(reads < 32_000, `${name}: ${reads} tokens above twice the right file's`);
+  }
+});
+
 test("the errors in a value that a say parses ahead over are reported once, with their fixes", () => {
   const readings = "'(a otherwise 1) + 2' uses 1 when 'a' is null.";
   // The diagnostics each parser adds itself: a part taken over joins its log as one segment, not as a copy.
