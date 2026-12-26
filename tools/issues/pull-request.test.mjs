@@ -52,8 +52,7 @@ async function pullRequest(
   let clock = 0;
   const status = await run({
     argv,
-    // (the fake forge's own last: an `env` made of this process's holds a CI job's token)
-    env: { ...env, ...FORGE_ENV },
+    env: { ...FORGE_ENV, ...env },
     fetch: (...request) => {
       clock += perRequest;
       return forge.fetch(...request);

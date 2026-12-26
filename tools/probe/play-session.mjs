@@ -2,7 +2,6 @@
 // answers (`play.mjs`' header), and what it did as lines.
 import { createContext, Script } from "node:vm";
 
-import { endsForm, formWay, optionAt, takenHere } from "./play-way.mjs";
 import { builtModule } from "./tree.mjs";
 
 const maxSteps = 600;
@@ -201,12 +200,7 @@ function reply(session, action, answer, take, routeComposerText) {
     const done = session.completeAction({ ...about, payload }, anyMedia);
     take(done);
     const { kind, message } = done.outcome;
-    if (kind === "completed") return null;
-    const { ui } = action;
-    if (kind === "invalidPayload" && ui?.kind === "form" && !endsForm(payload))
-      return formWay(action, payload);
-    const taken = kind === "invalidPayload" && ui?.kind === "choice" ? takenHere(action) : "";
-    return `${kind} (${message ?? ""})${taken}`;
+    return kind === "completed" ? null : `${kind} (${message ?? ""})`;
   };
   const update = (edit) => {
     const { kind, message } = session.updateInteraction({ ...about, update: edit }).outcome;
@@ -234,7 +228,7 @@ function reply(session, action, answer, take, routeComposerText) {
     case "formStep":
       return update(stepOf(action, route.fieldId));
     case undefined:
-      return `nothing here takes that text${takenHere(action)}`;
+      return "nothing here takes that text";
     default:
       return `give a raw payload for a ${route.kind}`;
   }
@@ -242,10 +236,13 @@ function reply(session, action, answer, take, routeComposerText) {
 
 /** The edit a press on a form's field makes: a choice steps to its next option, another field opens. */
 function stepOf(action, fieldId) {
-  const field = action.ui.fields.find(({ id }) => id === fieldId);
+  const { fields } = action.ui;
+  const field = fields.find(({ id }) => id === fieldId);
   if (field.kind !== "boolean" && field.kind !== "cycle") return { kind: "edit", fieldId };
-  const next = (optionAt(action, field) + 1) % (field.options?.length ?? 2);
-  return { kind: "select", fieldId, optionIndex: next };
+  const { values } = action.form;
+  const held = Array.isArray(values) ? values[fields.indexOf(field)] : values[fieldId];
+  const index = Number(held?.value ?? held?.optionIndex ?? held);
+  return { kind: "select", fieldId, optionIndex: (index + 1) % (field.options?.length ?? 2) };
 }
 
 /** An event as a line; null for one that says nothing new. */

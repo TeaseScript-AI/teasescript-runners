@@ -195,10 +195,6 @@ object, or type. The rules for closed shapes and declared `object` still govern 
    error whose message names the check around the statement that uses it, as in `if n != null { say n + 1 }`, or in
    words where that code is not proved (owner decision of 2026-10-04 on #504; #1268). The check narrows the value
    (rule 5.1). Places and operands that accept `null` themselves still take it.
-
-   Accepted (owner, 2026-12-26): the message names that code for the creator's own statement only in a simple situation;
-   where it takes complex machinery, it gives a general hint
-   ([How far a hint goes](../DIAGNOSTICS.md#how-far-a-hint-goes)). Not built: #8978.
 10. Valid code compiles unless its analysis exceeds a limit of the compiler: its work limit, its statement nesting, its
     read depth or its value depth (the value depth is a recorded limit, #6874); every other compile error names a
     violation of a syntax, type, or required-check rule. Where the
