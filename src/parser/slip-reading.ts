@@ -3,7 +3,6 @@ import { createDiagnostic, DiagnosticSeverity, type Diagnostic } from "../diagno
 import type { Parser } from "../parser.js";
 import { createSourceSpan } from "../source.js";
 import { createToken, TokenKind, type Token } from "../token.js";
-import { bracesOf } from "./blocks.js";
 import { withoutClosedBrackets } from "./closed-brackets.js";
 import { nonFiniteDiagnostics } from "./finite-literals.js";
 import { firstAtLeast, slipsAt, type Slip } from "./slips.js";
@@ -35,9 +34,6 @@ interface Written {
   readonly isStart: ReadonlySet<number>;
   readonly statements: readonly number[];
   readonly readAgain: (tokens: Token[]) => Parser;
-  /** The `{` that no `}` closes, and how many of them the readings taken so far close. */
-  readonly unclosed: readonly Token[];
-  closed: number;
   /** How many tokens the readings with slips repaired may still read. */
   work: number;
 }
@@ -97,9 +93,7 @@ export function readPastSlips(
     if (from === undefined || from < covered || offsetOf(error) < covered) continue;
     const reading = readStatement(written, from);
     covered = reading?.end ?? starts[next] ?? Infinity;
-    if (reading === null) continue;
-    slips.push(...reading.slips);
-    written.closed += closedBy(reading.slips);
+    if (reading !== null) slips.push(...reading.slips);
   }
   if (slips.length === 0) return null;
 
@@ -122,9 +116,6 @@ export function readPastSlips(
   const reports = slips.map(({ code, message, span }) =>
     createDiagnostic(DiagnosticSeverity.Error, code, message, span),
   );
-  // (the indentation may show where a `}` belongs)
-  for (const [index, slip] of slips.entries())
-    if (isBrace(slip)) parser.shared.unsureBlocks.add(reports[index]!);
   const diagnostics = byOffset([...errors, ...reports]);
   // (a script with another error does not compile, which proves no line)
   const repair = errors.length > 0 ? null : repairOf(source, slips, reports);
@@ -145,14 +136,9 @@ function asWritten(parser: Parser, program: Program, readAgain: Written["readAga
     isStart: new Set(starts),
     statements: [...statementsIn(program.statements)].sort((left, right) => left - right),
     readAgain,
-    unclosed: bracesOf(parser).unclosed,
-    closed: 0,
     work: Math.min(EXTRA_WORK + tokens.length, MOST_WORK),
   };
 }
-
-const isBrace = ({ insert }: Slip) => insert.kind === TokenKind.RightBrace;
-const closedBy = (slips: readonly Slip[]) => slips.filter(isBrace).length;
 
 /** The reading of the statement of the file at offset `from` with the fewest errors that its slips give and prove. */
 function readStatement(written: Written, from: number): Reading | null {
@@ -177,8 +163,7 @@ function readStatement(written: Written, from: number): Reading | null {
     cause = 0;
     const count =
       reading.errors.length + reading.slips.length + written.errors.length - reading.rest;
-    // (of two with as many errors the later one explains more of them)
-    if (count <= fewest && holds(written, reading, from)) {
+    if ((best === null ? count <= fewest : count < fewest) && holds(written, reading, from)) {
       best = reading;
       fewest = count;
     }
@@ -210,13 +195,9 @@ function furthest(
       firstAtLeast(errors, offsetOf, nearest + 1),
     ),
   ]);
-  const closed = written.closed + closedBy(slips);
   for (const error of causes)
     for (const slip of slipsAt(parser, error)) {
       if (written.work <= 0) return best;
-      // (a `}` is missing only where a `{` before it lacks one)
-      if (isBrace(slip) && firstAtLeast(written.unclosed, offsetOf, offsetOf(error)) <= closed)
-        continue;
       const past = Math.max(offsetOf(error), slip.paste.end);
       const tried = readOn(written, from, [...slips, slip], past);
       if (tried === null) continue;

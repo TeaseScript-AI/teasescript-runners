@@ -16,8 +16,8 @@ export type AtFollower = (parser: Parser) => "certain" | "word" | null;
 
 /** What the braces of a file tell, paired without its `(` and `[`, so that a `)` forgotten on the way changes nothing. */
 export interface Braces {
-  /** Each `{` that no `}` closes, in order. */
-  readonly unclosed: readonly Token[];
+  /** The first `{` that no `}` closes. */
+  readonly unclosed: Token | undefined;
   /** Whether a `}` closes no `{`. */
   readonly stray: boolean;
   /** For each `{`, the one after it. */
@@ -35,7 +35,7 @@ const WORDS_BEFORE_A_BLOCK: ReadonlyMap<string, string> = new Map([
 ]);
 
 /** What to do where it is not certain which block lacks its `}`. */
-export const CLOSE_YOURS =
+const CLOSE_YOURS =
   "Write '}' on its own line after the last line of the block you meant to close.";
 
 /** The words that start a statement or a clause, where the search for a block's `{` ends: a `{` after one is its own. */
@@ -162,7 +162,7 @@ export function followerHere(
 ): ReturnType<AtFollower> {
   const follower = atFollower(parser);
   if (follower === null) return null;
-  const [unclosed] = bracesOf(parser).unclosed;
+  const { unclosed } = bracesOf(parser);
   return unclosed !== undefined && unclosed.span.start.offset <= leftBrace.span.start.offset
     ? follower
     : null;
@@ -213,7 +213,7 @@ function isLastBrace(parser: Parser, leftBrace: Token): boolean {
   return next === undefined || next.span.start.offset >= parser.peek().span.start.offset;
 }
 
-export function bracesOf({ shared, tokens }: Parser): Braces {
+function bracesOf({ shared, tokens }: Parser): Braces {
   if (shared.braces === null) {
     const open: Token[] = [];
     const next = new Map<Token, Token>();
@@ -226,7 +226,7 @@ export function bracesOf({ shared, tokens }: Parser): Braces {
       if (last !== undefined) next.set(last, token);
       last = token;
     }
-    shared.braces = { unclosed: open, stray, next };
+    shared.braces = { unclosed: open[0], stray, next };
   }
   return shared.braces;
 }
@@ -276,10 +276,7 @@ export function nameBlockByIndentation(
   const unsure = diagnostics.filter((each) => unsureBlocks.has(each));
   // (without a source the lexer had an error: a quote that is lost hides braces, or shows some that stand in a text)
   if (unsure.length !== 1 || source === null) return diagnostics;
-  const {
-    unclosed: [unclosed],
-    stray,
-  } = bracesOf(parser);
+  const { unclosed, stray } = bracesOf(parser);
   const { tokens } = parser;
   const work = INDENTATION_WORK - tokens.length;
   if (unclosed === undefined || stray || work < 0) return diagnostics;
