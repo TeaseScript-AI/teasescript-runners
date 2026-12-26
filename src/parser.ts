@@ -145,6 +145,7 @@ import {
   parseStringLiteral,
 } from "./parser/literals.js";
 import { parseDurationUnit, parseUnitSuffix } from "./parser/units.js";
+import { readPastSlips } from "./parser/slip-reading.js";
 import { syntaxNodes } from "./parser/syntax-nodes.js";
 
 /** See `Parser.noteAtEnd`. A function looks at what follows only where the statement does end there. */
@@ -275,6 +276,8 @@ interface SharedParse {
   readonly followUps: WeakSet<Diagnostic>;
   /** The reports of a missing closer, of which `parse` leaves out those that are certainly wrong. */
   readonly closerReports: WeakMap<Diagnostic, CloserReport>;
+  /** The index of each `{` that the parser read as that of an object or a dict. */
+  readonly literalBraces: Set<number>;
   /** Errors on a missing `}` that cannot tell which block lacks it (see `nameBlockByIndentation`). */
   readonly unsureBlocks: WeakSet<Diagnostic>;
   /**
@@ -409,16 +412,36 @@ export function parse(source: string): ParseResult {
     words.met && asWritten.result.diagnostics.some(isError)
       ? parseSource(source, true, words, asWritten)
       : asWritten;
-  const diagnostics = nameBlockByIndentation(parser, result, comments, (tokens) => {
-    const proof = new Parser(tokens);
+  const { smallLetters, wrongHeaderOpening } = parser.shared;
+  const readAgain = (tokens: Token[]) => {
+    const again = new Parser(tokens);
     // (a word with a capital that the published reading did not come to, as below an open `Switch`, is no mistake here)
-    proof.shared.capitalWords = words;
-    if (parser.shared.smallLetters !== null) proof.shared.smallLetters = { tokens, replaced: [] };
+    again.shared.capitalWords = words;
+    if (smallLetters !== null) again.shared.smallLetters = { tokens, replaced: [] };
+    again.shared.wrongHeaderOpening = wrongHeaderOpening;
+    return again;
+  };
+  const diagnostics = nameBlockByIndentation(parser, result, comments, (tokens) => {
+    const proof = readAgain(tokens);
     proof.parseProgram();
     return !proof.diagnostics.toArray().some(isError);
   });
   const shown = withoutClosedBrackets(parser, diagnostics);
-  return shown === result.diagnostics ? result : Object.freeze({ ...result, diagnostics: shown });
+  // (with an error of the lexer its tokens prove nothing)
+  const past =
+    parser.shared.source === null || !shown.some(isError)
+      ? null
+      : readPastSlips(parser, source, result.program, shown, readAgain);
+  if (past === null)
+    return shown === result.diagnostics ? result : Object.freeze({ ...result, diagnostics: shown });
+  const { statements, commands } = past.parser.ranges();
+  return Object.freeze({
+    ...result,
+    program: past.program,
+    diagnostics: Object.freeze(past.diagnostics),
+    statementRanges: Object.freeze(statements),
+    commandRanges: Object.freeze(commands),
+  });
 }
 
 /**
@@ -669,6 +692,7 @@ export class Parser {
       blocksAhead: new Map(),
       followUps: new WeakSet(),
       closerReports: new WeakMap(),
+      literalBraces: new Set(),
       unsureBlocks: new WeakSet(),
       divisions: null,
       source: null,
@@ -725,20 +749,29 @@ export class Parser {
     return this.tokens[index]!.span.end.offset;
   }
 
-  public parseProgram(): Program {
+  /** The token at which each statement of the file starts, also of one that did not parse. */
+  public readonly fileStarts: number[] = [];
+
+  /** Reads statements of the file up to its end, or to one at whose offset `stops` holds. */
+  public parseStatements(stops: (offset: number) => boolean = () => false): readonly Statement[] {
     const statements: Statement[] = [];
     this.skipNewlines();
-    while (!this.check(TokenKind.EndOfFile)) {
+    while (!this.check(TokenKind.EndOfFile) && !stops(this.peek().span.start.offset)) {
       const startIndex = this.current;
+      this.fileStarts.push(startIndex);
       const diagnosticCount = this.diagnostics.length;
       const statement = runParse(this.parseStatement());
       if (statement !== null) statements.push(statement);
       this.endStatement(statement, startIndex, diagnosticCount, false);
     }
+    return Object.freeze(statements);
+  }
 
+  public parseProgram(): Program {
+    const statements = this.parseStatements();
     return Object.freeze({
       kind: "program",
-      statements: Object.freeze(statements),
+      statements,
       span: createSourceSpan(createSourcePosition(0, 0, 0), this.peek().span.end),
     });
   }
@@ -2575,6 +2608,7 @@ export class Parser {
     if (this.checkIdentifier("dict") && this.peek(1).kind === TokenKind.LeftBrace) {
       this.advance();
       this.advance();
+      this.shared.literalBraces.add(this.current - 1);
       return yield* parseChild(this.withinDelimiters(parseDictLiteral(this, token)));
     }
     // The protected constant `pi` (V30 §13) is the number it names, and like a number it may take a unit: `pi rad`.
@@ -2628,6 +2662,7 @@ export class Parser {
     // The `{` of a block head's block is no value (see `#atHeadBlock`).
     if (this.check(TokenKind.LeftBrace) && !this.#atHeadBlock()) {
       this.advance();
+      this.shared.literalBraces.add(this.current - 1);
       return yield* parseChild(this.withinDelimiters(parseObjectLiteral(this, token)));
     }
     if (this.match(TokenKind.KeywordSet)) {

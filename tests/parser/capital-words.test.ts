@@ -110,7 +110,7 @@ test("a name with a capital and a line of text keep their reading", () => {
     [`${names}Say "a"\nlet = 5\nEnd`, "TSP001 10:1", "TSP013 11:5", "TSP001 12:1 capital"],
     ['Say("a")\nlet = 5\nexit', "TSP013 2:5"],
     // A list of names from elsewhere that lost a comma.
-    ["let all = [\n  Wait\n  Exit\n]\nexit", "TSP017 2:7", "TSP001 3:3", "TSP001 4:1"],
+    ["let all = [\n  Wait\n  Exit\n]\nexit", "TSP017 2:7"],
     ["Wait for me\nExit", "TSP001 1:1", "TSP001 2:1 capital"],
     ["Exit the room\nexit", "TSP001 1:1"],
     ["Let me =\nexit", "TSP001 1:1"],
