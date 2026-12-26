@@ -713,7 +713,7 @@ const protectedNames: ReadonlySet<string> = new Set(TEASESCRIPT_PROTECTED_NAMES)
 /** Declared speaker names; a protected name such as `set` is an invalid declaration, not a suggestion. */
 function declaredSpeakers(source: string): readonly string[] {
   // A speaker belongs to the whole script wherever it is declared.
-  const speakers = sessionDeclarations([parseDocument(source).program]).flatMap(
+  const speakers = sessionDeclarations([compileSource(source).program]).flatMap(
     ({ declaration }) =>
       declaration.kind === "speakerDeclaration" && !protectedNames.has(declaration.name.name)
         ? [declaration.name.name]

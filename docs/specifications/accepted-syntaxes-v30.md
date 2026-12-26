@@ -190,12 +190,16 @@ let total = score +
     bonus
 ```
 
-Inside `()`, `[]`, and object literals, where a line break does not end the expression, a binary operator may also
-start the next line, as a comma may; the expression means the same as on one line:
+Inside `()`, `[]`, and object literals, where a line break does not end the expression, a binary operator or the `.` of
+a property or method may also start the next line, as a comma may; the expression means the same as on one line:
 
 ```text
 let total = (score
     + bonus)
+
+say (name
+    .trim()
+    .uppercase())
 ```
 
 A command and its first argument remain on the same line:
@@ -2997,7 +3001,8 @@ say n + 1
 ```
 
 Where that code is not proved to compile in the statement's place, the message names the check in words, as in
-`Check that 'n' is not null first`.
+`Check that 'n' is not null first`. Not built: #8978, a general hint wherever the exact check or fallback takes complex
+machinery ([How far a hint goes](../DIAGNOSTICS.md#how-far-a-hint-goes)).
 
 The fallback is `0` for a number, `""` for text and `false` for a boolean, in parentheses where the value is an operand
 or has a property or method read, as in `(n otherwise 0) < 1`. For another value, or a value that may also have a type

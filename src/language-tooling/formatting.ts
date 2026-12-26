@@ -3,7 +3,6 @@
 
 import type { InteractionExpression, SayParts, ShowButtonParts } from "../ast.js";
 import { compileSource } from "../compiler.js";
-import type { Diagnostic } from "../diagnostics.js";
 import { lex } from "../lexer.js";
 import { createSourceSpan } from "../source.js";
 import { TokenKind, type Token } from "../token.js";
@@ -29,14 +28,16 @@ export interface LanguageFormatResult {
 }
 
 export function formatLanguageDocument(document: LanguageDocument): LanguageFormatResult {
-  const { diagnostics, regexStarts } = parseDocument(document.text);
-  const isError = ({ severity }: Diagnostic) => severity === "error";
-  // (a syntax error leaves no plan, and its compile may run twice, for a message that nobody sees here)
-  const compilation = diagnostics.some(isError) ? null : compileSource(document.text);
-  if (compilation === null || compilation.plan === null || compilation.diagnostics.some(isError)) {
+  const compilation = compileSource(document.text);
+  if (
+    compilation.plan === null ||
+    compilation.diagnostics.some((diagnostic) => diagnostic.severity === "error")
+  ) {
     return Object.freeze({ edits: Object.freeze([]), text: document.text });
   }
 
+  // Where the parse found regex literals that lexing a `say` alone could take for division.
+  const regexStarts = parseDocument(document.text).regexStarts;
   const rawEdits: OffsetEdit[] = [];
   visitProgram(compilation.program, {
     showButton(node) {
@@ -46,7 +47,6 @@ export function formatLanguageDocument(document: LanguageDocument): LanguageForm
       formatInteraction(document.text, node, rawEdits);
     },
     say(node) {
-      // (`regexStarts`: the regex literals that lexing a `say` alone could take for division)
       formatSay(document.text, node, regexStarts, rawEdits);
     },
   });

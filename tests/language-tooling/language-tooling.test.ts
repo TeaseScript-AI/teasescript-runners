@@ -32,7 +32,6 @@ import { MEDIA_ARGUMENTS } from "../../src/parser/media.js";
 import { TIMER_ARGUMENTS } from "../../src/parser/timers.js";
 import {
   classifyTokens,
-  compileProject,
   compileSource,
   createLanguageDocument,
   formatLanguageDocument,
@@ -41,10 +40,8 @@ import {
   languageDiagnostics,
   languageHover,
   languagePositionAt,
-  languageProjectOverview,
   languageSignatureHelp,
 } from "../../src/index.js";
-import { Parser } from "../../src/parser.js";
 import { firstStop, saidTexts } from "../helpers/type-core/emitted-build.js";
 import { skipping } from "../helpers/core-refusals.js";
 
@@ -866,37 +863,6 @@ test("formatter leaves malformed and incomplete source untouched", () => {
     const result = formatLanguageDocument(createLanguageDocument("file:///main.tease", source));
     assert.equal(result.text, source);
     assert.equal(result.edits.length, 0);
-  }
-});
-
-test("only what shows a message compiles a script again, to prove the line in it", () => {
-  const source =
-    'speaker guide { name: "Guide" }\nlet sizes = [1 2]\nsay   as guide   "Ready?"\nexit\n';
-  const files = [{ path: "main.tease", source, text: source }];
-  const document = createLanguageDocument("file:///main.tease", source);
-  const { parseProgram } = Parser.prototype;
-  let proofs = 0;
-  // Only the script with the comma written in it is a character longer.
-  Parser.prototype.parseProgram = function (this: Parser) {
-    if (this.tokens.at(-1)!.span.end.offset === source.length + 1) proofs += 1;
-    return parseProgram.call(this);
-  };
-  try {
-    assert.deepEqual(formatLanguageDocument(document), { edits: [], text: source });
-    assert.ok(labels(source, source.indexOf("guide   ")).includes("guide"));
-    assert.equal(proofs, 0);
-    for (const diagnosticsOf of [
-      () => compileSource(source).diagnostics,
-      () => compileProject(files).diagnostics,
-      () => languageDiagnostics(document),
-      () => languageProjectOverview(files)[0]!.diagnostics,
-    ]) {
-      proofs = 0;
-      assert.match(diagnosticsOf()[0]!.message, / Write 'let sizes = \[1, 2\]'\.$/u);
-      assert.equal(proofs, 1, String(diagnosticsOf));
-    }
-  } finally {
-    Parser.prototype.parseProgram = parseProgram;
   }
 });
 

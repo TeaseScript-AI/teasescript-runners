@@ -123,7 +123,7 @@ import {
   parseReturnStatement,
 } from "./parser/declarations.js";
 import { isTypeWord, notATypeAfter, parseTypeTask } from "./parser/types.js";
-import { EQUALS_FOR_COLON, equalsMessage, type EqualsRule } from "./parser/name-and-value.js";
+import { COMPARE_VALUES, EQUALS_FOR_COLON } from "./parser/name-and-value.js";
 import { rangeAfterIs } from "./parser/value-after-is.js";
 import {
   afterStatementMessage,
@@ -145,11 +145,10 @@ import {
   parseStringLiteral,
 } from "./parser/literals.js";
 import { parseDurationUnit, parseUnitSuffix } from "./parser/units.js";
-import { readPastSlips, type ScriptRepair } from "./parser/slip-reading.js";
 import { syntaxNodes } from "./parser/syntax-nodes.js";
 
 /** See `Parser.noteAtEnd`. A function looks at what follows only where the statement does end there. */
-type EndNote = string | EqualsRule | null | (() => string | undefined);
+type EndNote = string | null | (() => string | undefined);
 
 export interface ParseResult {
   readonly program: Program;
@@ -163,8 +162,6 @@ export interface ParseResult {
   /** The file's `---` header, or `null` when it has none. */
   readonly header: ScriptHeader | null;
   readonly diagnostics: readonly Diagnostic[];
-  /** The script with its slips repaired, which the compiler tries before a message shows a line of it, or `null`. */
-  readonly repair: ScriptRepair | null;
   /**
    * Every statement and media cue the parser read, also one it could not read and left out of the program, and the
    * inside of every statement block. Language tooling finds the statement at a position with them.
@@ -278,12 +275,6 @@ interface SharedParse {
   readonly followUps: WeakSet<Diagnostic>;
   /** The reports of a missing closer, of which `parse` leaves out those that are certainly wrong. */
   readonly closerReports: WeakMap<Diagnostic, CloserReport>;
-  /** The errors on a `=` where `:` belongs, each with what its place says to it. */
-  readonly equalsReports: WeakMap<Diagnostic, EqualsRule>;
-  /** The offset of each option that the parser reads though a later check refuses its name. */
-  readonly refusedOptions: Set<number>;
-  /** The index of each `{` that the parser read as that of an object or a dict. */
-  readonly literalBraces: Set<number>;
   /** Errors on a missing `}` that cannot tell which block lacks it (see `nameBlockByIndentation`). */
   readonly unsureBlocks: WeakSet<Diagnostic>;
   /**
@@ -339,10 +330,16 @@ interface FixOffer {
  * of a permanent button, or of media.
  */
 type PartForm = "sayValue" | "lineValue" | "block" | "permanentButtonBlock" | "mediaBlock";
+/**
+ * What a line break means where the parser is (V30 §1). In a `statement` it ends an expression. In a `group`, which is
+ * `()`, `[]`, or an object literal, it does not. A parser that reads ahead from inside a group into a compact `say` knows
+ * only that the `.` of a property may start the next line (`dotOnly`); one that tries what stands here keeps the state.
+ */
+type LineBreaks = "statement" | "group" | "dotOnly";
 /** A part that a speculation read at a token position in one form and parsing context, with what its parse left behind. */
 interface ParsedPart {
   readonly form: PartForm;
-  readonly insideDelimiters: boolean;
+  readonly lineBreaks: LineBreaks;
   readonly storageDelimiters: ReadonlySet<StorageDelimiter>;
   readonly blockEndsCompactInteraction: boolean;
   readonly recoveredAtStatementBoundary: boolean;
@@ -418,37 +415,16 @@ export function parse(source: string): ParseResult {
     words.met && asWritten.result.diagnostics.some(isError)
       ? parseSource(source, true, words, asWritten)
       : asWritten;
-  const { smallLetters, wrongHeaderOpening } = parser.shared;
-  const readAgain = (tokens: Token[]) => {
-    const again = new Parser(tokens);
-    // (a word with a capital that the published reading did not come to, as below an open `Switch`, is no mistake here)
-    again.shared.capitalWords = words;
-    if (smallLetters !== null) again.shared.smallLetters = { tokens, replaced: [] };
-    again.shared.wrongHeaderOpening = wrongHeaderOpening;
-    return again;
-  };
   const diagnostics = nameBlockByIndentation(parser, result, comments, (tokens) => {
-    const proof = readAgain(tokens);
+    const proof = new Parser(tokens);
+    // (a word with a capital that the published reading did not come to, as below an open `Switch`, is no mistake here)
+    proof.shared.capitalWords = words;
+    if (parser.shared.smallLetters !== null) proof.shared.smallLetters = { tokens, replaced: [] };
     proof.parseProgram();
     return !proof.diagnostics.toArray().some(isError);
   });
   const shown = withoutClosedBrackets(parser, diagnostics);
-  // (with an error of the lexer its tokens prove nothing)
-  const past =
-    parser.shared.source === null || !shown.some(isError)
-      ? null
-      : readPastSlips(parser, source, result.program, shown, readAgain);
-  if (past === null)
-    return shown === result.diagnostics ? result : Object.freeze({ ...result, diagnostics: shown });
-  const { statements, commands } = past.parser.ranges();
-  return Object.freeze({
-    ...result,
-    program: past.program,
-    diagnostics: Object.freeze(past.diagnostics),
-    repair: past.repair,
-    statementRanges: Object.freeze(statements),
-    commandRanges: Object.freeze(commands),
-  });
+  return shown === result.diagnostics ? result : Object.freeze({ ...result, diagnostics: shown });
 }
 
 /**
@@ -551,7 +527,6 @@ function parseSource(
       ]),
       statementRanges: Object.freeze(statements),
       commandRanges: Object.freeze(commands),
-      repair: null,
     });
     const fails = result.diagnostics.some(isError);
     const named: ParseResult =
@@ -607,7 +582,7 @@ export class Parser {
   #endNote: {
     readonly at: number;
     readonly note: EndNote;
-    readonly equals?: { readonly at: number; readonly note: EqualsRule };
+    readonly equals?: { readonly at: number; readonly note: string };
   } | null = null;
   /** The last `=` at which a call said that `:` belongs there, and at which an assignment to the call would start. */
   #equalsInCall: number | null = null;
@@ -646,8 +621,7 @@ export class Parser {
    * `save`; groupings such as parentheses start without them.
    */
   public storageDelimiters: ReadonlySet<StorageDelimiter> = NO_STORAGE_DELIMITERS;
-  /** Inside `()`, `[]`, or an object literal, where a line break does not end an expression (V30 §1). */
-  public insideDelimiters = false;
+  #lineBreaks: LineBreaks = "statement";
   /**
    * The index at which the condition of an `if` or `while` starts, or the part of it after a grouping `(`, `not`, `and`
    * or `or`: the comparison that starts there may have `=` for `==`. Whatever else a condition holds, such as an argument
@@ -700,9 +674,6 @@ export class Parser {
       blocksAhead: new Map(),
       followUps: new WeakSet(),
       closerReports: new WeakMap(),
-      equalsReports: new WeakMap(),
-      refusedOptions: new Set(),
-      literalBraces: new Set(),
       unsureBlocks: new WeakSet(),
       divisions: null,
       source: null,
@@ -759,29 +730,20 @@ export class Parser {
     return this.tokens[index]!.span.end.offset;
   }
 
-  /** The token at which each statement of the file starts, also of one that did not parse. */
-  public readonly fileStarts: number[] = [];
-
-  /** Reads statements of the file up to its end, or to one at whose offset `stops` holds. */
-  public parseStatements(stops: (offset: number) => boolean = () => false): readonly Statement[] {
+  public parseProgram(): Program {
     const statements: Statement[] = [];
     this.skipNewlines();
-    while (!this.check(TokenKind.EndOfFile) && !stops(this.peek().span.start.offset)) {
+    while (!this.check(TokenKind.EndOfFile)) {
       const startIndex = this.current;
-      this.fileStarts.push(startIndex);
       const diagnosticCount = this.diagnostics.length;
       const statement = runParse(this.parseStatement());
       if (statement !== null) statements.push(statement);
       this.endStatement(statement, startIndex, diagnosticCount, false);
     }
-    return Object.freeze(statements);
-  }
 
-  public parseProgram(): Program {
-    const statements = this.parseStatements();
     return Object.freeze({
       kind: "program",
-      statements,
+      statements: Object.freeze(statements),
       span: createSourceSpan(createSourcePosition(0, 0, 0), this.peek().span.end),
     });
   }
@@ -1024,7 +986,7 @@ export class Parser {
    */
   *#pastValueHere(): ParseTask<Parser | null> {
     const ahead = this.#speculation(this.current);
-    ahead.insideDelimiters = this.insideDelimiters;
+    ahead.#lineBreaks = this.#lineBreaks;
     ahead.storageDelimiters = this.storageDelimiters;
     ahead.blockEndsCompactInteraction = this.blockEndsCompactInteraction;
     const value = yield* parseChild(ahead.parseOnce("lineValue", ahead.parseOr()));
@@ -1036,6 +998,7 @@ export class Parser {
     if (!this.checkIdentifier("instant")) return false;
     const speculative = this.#speculation(this.current);
     speculative.advance();
+    speculative.current = speculative.#afterLineBreak(speculative.current);
     return speculative.#isSayBoundary(statement);
   }
 
@@ -1090,6 +1053,7 @@ export class Parser {
     speculative.current = at;
     speculative.#speculative = true;
     speculative.#braceDepth = this.#braceDepth;
+    speculative.#lineBreaks = this.#lineBreaks === "statement" ? "statement" : "dotOnly";
     return speculative;
   }
 
@@ -1111,7 +1075,7 @@ export class Parser {
     const known = parsed?.find(
       (part) =>
         part.form === form &&
-        part.insideDelimiters === this.insideDelimiters &&
+        part.lineBreaks === this.#lineBreaks &&
         sameStorageDelimiters(part.storageDelimiters, this.storageDelimiters) &&
         part.blockEndsCompactInteraction === this.blockEndsCompactInteraction &&
         part.recoveredAtStatementBoundary === this.recoveredAtStatementBoundary &&
@@ -1134,7 +1098,7 @@ export class Parser {
     if (!this.#speculative || this.#headOnly) return yield* parseChild(parse);
     const context = {
       form,
-      insideDelimiters: this.insideDelimiters,
+      lineBreaks: this.#lineBreaks,
       storageDelimiters: this.storageDelimiters,
       blockEndsCompactInteraction: this.blockEndsCompactInteraction,
       recoveredAtStatementBoundary: this.recoveredAtStatementBoundary,
@@ -1466,7 +1430,7 @@ export class Parser {
   }
 
   public *parseRequiredExpressionTask(
-    missing: string | EqualsRule = "Expected an expression.",
+    missing = "Expected an expression.",
   ): ParseTask<Expression | null> {
     const mark = this.mark();
     const expression = yield* parseChild(this.parseOr());
@@ -1505,19 +1469,15 @@ export class Parser {
    * then be a comparison, too. A command inside this one that ends here keeps its note where it has the option, or where
    * its own error is enough.
    */
-  public noteOptionWithEquals(
-    names: readonly string[],
-    message: EqualsRule | null,
-    otherwise?: string,
-  ): void {
+  public noteOptionWithEquals(names: readonly string[], message: string, otherwise?: string): void {
     if (this.keptNote() === null) return;
-    if (message !== null && this.atOptionWithEquals(names)) {
+    if (this.atOptionWithEquals(names)) {
       const equals = this.current + this.offsetAfterComma()! + 1;
       if (this.#endNote?.equals?.at !== equals)
         this.#endNote = {
           at: this.current,
           note: message,
-          equals: { at: equals, note: { ...message, mayCompare: true } },
+          equals: { at: equals, note: `${message} ${COMPARE_VALUES}` },
         };
     } else if (
       otherwise !== undefined &&
@@ -1548,7 +1508,7 @@ export class Parser {
   }
 
   /** What the note for the token here says, `undefined` without one. */
-  public noteHere(): string | EqualsRule | null | undefined {
+  public noteHere(): string | null | undefined {
     const note = this.keptNote();
     return typeof note === "function" ? note() : note;
   }
@@ -1556,7 +1516,7 @@ export class Parser {
   /** Reports that the part of a statement being read cannot go on here, as the command before it noted or as `message`. */
   public reportPartEnd(
     code: (typeof parserDiagnosticCode)[keyof typeof parserDiagnosticCode],
-    message: string | EqualsRule,
+    message: string,
     opener?: number,
   ): void {
     this.reportInsertion(code, this.noteHere() ?? message, opener);
@@ -1783,7 +1743,7 @@ export class Parser {
     )
       return false;
     const speculative = this.#speculation(this.current + 1);
-    speculative.insideDelimiters = this.insideDelimiters;
+    speculative.#lineBreaks = this.#lineBreaks;
     speculative.blockEndsCompactInteraction = this.blockEndsCompactInteraction;
     const right = yield* parseChild(speculative.#parseOtherwise());
     return (
@@ -1974,7 +1934,7 @@ export class Parser {
     // The test ends at the type's last token: a group without a postfix spans only its inner type, without the `)`.
     const last = this.previous();
     // A type test ends its operand too (see `#parseMultiplicative`).
-    this.#skipNewlinesBeforeOperator();
+    this.current = this.#afterLineBreak(this.current, true);
     return Object.freeze({
       kind: "typeTestExpression",
       value,
@@ -2304,8 +2264,8 @@ export class Parser {
   *#parseMultiplicative(): ParseTask<Expression | null> {
     let expression = yield* parseChild(this.#parseUnaryArithmetic());
     while (expression !== null) {
-      // Every operand but a type test ends here, so each level above finds an operator that starts the next line.
-      this.#skipNewlinesBeforeOperator();
+      // Every operand but a type test ends here, also one with a unit, so each level above finds what goes on.
+      this.current = this.#afterLineBreak(this.current, true);
       if (
         !this.check(TokenKind.Star) &&
         !this.check(TokenKind.Slash) &&
@@ -2384,6 +2344,7 @@ export class Parser {
     const start = this.current;
     let expression = yield* parseChild(this.#parsePrimary());
     while (expression !== null) {
+      this.current = this.#afterLineBreak(this.current);
       if (this.match(TokenKind.Dot)) {
         if (!isWord(this.peek())) {
           this.reportInsertion(
@@ -2622,7 +2583,6 @@ export class Parser {
     if (this.checkIdentifier("dict") && this.peek(1).kind === TokenKind.LeftBrace) {
       this.advance();
       this.advance();
-      this.shared.literalBraces.add(this.current - 1);
       return yield* parseChild(this.withinDelimiters(parseDictLiteral(this, token)));
     }
     // The protected constant `pi` (V30 §13) is the number it names, and like a number it may take a unit: `pi rad`.
@@ -2676,7 +2636,6 @@ export class Parser {
     // The `{` of a block head's block is no value (see `#atHeadBlock`).
     if (this.check(TokenKind.LeftBrace) && !this.#atHeadBlock()) {
       this.advance();
-      this.shared.literalBraces.add(this.current - 1);
       return yield* parseChild(this.withinDelimiters(parseObjectLiteral(this, token)));
     }
     if (this.match(TokenKind.KeywordSet)) {
@@ -2733,27 +2692,35 @@ export class Parser {
     );
   }
 
+  /**
+   * Inside `()`, `[]`, or an object literal, where a line break does not end an expression (V30 §1); `false` while a
+   * compact `say` there is read ahead (`dotOnly`).
+   */
+  public get insideDelimiters(): boolean {
+    return this.#lineBreaks === "group";
+  }
+
   /** Parses a `()`, `[]`, or object-literal grouping, where a line break does not end an expression. */
   public *withinDelimiters<T>(task: ParseTask<T>): ParseTask<T> {
-    const enclosing = this.insideDelimiters;
-    this.insideDelimiters = true;
+    const enclosing = this.#lineBreaks;
+    this.#lineBreaks = "group";
     try {
       return yield* parseChild(this.#withoutEnclosingDelimiters(task));
     } finally {
-      this.insideDelimiters = enclosing;
+      this.#lineBreaks = enclosing;
     }
   }
 
   /** Parses a block of statements, where a line break ends a complete statement again. */
   public *asStatements<T>(task: ParseTask<T>): ParseTask<T> {
-    const enclosing = this.insideDelimiters;
+    const enclosing = this.#lineBreaks;
     const braceDepth = this.#braceDepth;
-    this.insideDelimiters = false;
+    this.#lineBreaks = "statement";
     this.#braceDepth += 1;
     try {
       return yield* parseChild(this.#withoutEnclosingDelimiters(task));
     } finally {
-      this.insideDelimiters = enclosing;
+      this.#lineBreaks = enclosing;
       this.#braceDepth = braceDepth;
     }
   }
@@ -2800,8 +2767,13 @@ export class Parser {
     if (closer === undefined) return true;
     const after = afterNewlines[closer + 1]!;
     const next = this.tokens[after]!.kind;
-    // The block of a head on the next line, as in `if box == {}` and then `{` on a line of its own.
-    if (after > closer + 1) return next !== TokenKind.LeftBrace;
+    // The block of a head on the next line, as in `if box == {}` and then `{` on a line of its own. Empty braces may
+    // also be a value that goes on there.
+    if (after > closer + 1)
+      return (
+        next !== TokenKind.LeftBrace &&
+        (first !== closer || this.#afterLineBreak(closer + 1) === closer + 1)
+      );
     // A block ends its statement, or a button inside a grouping, as in `[showPermanentButton "Stop" { ... }]`. A comma
     // could also go on with the options of a compact `askChoice` in the head.
     return (
@@ -2868,7 +2840,7 @@ export class Parser {
    */
   public reportMissingCloser(
     code: (typeof parserDiagnosticCode)[keyof typeof parserDiagnosticCode],
-    message: string | EqualsRule,
+    message: string,
     opener?: number,
   ): void {
     this.#returnToLineEnd();
@@ -3133,16 +3105,19 @@ export class Parser {
   }
 
   /**
-   * Inside `()`, `[]`, and object literals, where a line break does not end an expression, a binary operator may also
-   * start the next line (V30 §1): skips the newlines before one, so that it continues the expression. Elsewhere a
-   * newline before an operator ends the statement.
+   * Where a value that ends before token `at` goes on. Inside `()`, `[]`, and object literals the `.` of a property may
+   * start the next line (V30 §1), and after an operand that is `whole`, a binary operator may too. Elsewhere, and in
+   * `${...}`, which V30 §1 does not list, a line break ends the expression, whatever encloses the string.
    */
-  #skipNewlinesBeforeOperator(): void {
-    if (!this.insideDelimiters || !this.check(TokenKind.Newline)) return;
-    // V30 §1 does not list `${...}`, so its own expression ends at the newline, whatever encloses the string.
-    if (this.#openerKind() === TokenKind.InterpolationStart) return;
-    const after = this.shared.newlineRuns.ends[this.current]!;
-    if (startsBinaryOperator(this.tokens, after)) this.current = after;
+  #afterLineBreak(at: number, whole = false): number {
+    if (this.#lineBreaks === "statement" || this.tokens[at]!.kind !== TokenKind.Newline) return at;
+    const { openers, newlineRuns } = this.shared;
+    if (this.tokens[openers[at] ?? -1]?.kind === TokenKind.InterpolationStart) return at;
+    const after = newlineRuns.ends[at]!;
+    const goesOn =
+      this.tokens[after]!.kind === TokenKind.Dot ||
+      (whole && this.insideDelimiters && startsBinaryOperator(this.tokens, after));
+    return goesOn ? after : at;
   }
 
   /** Reports the argument at `span`, which starts at token `start`. */
@@ -3177,7 +3152,7 @@ export class Parser {
   public reportMissing(
     mark: ParseMark,
     code: (typeof parserDiagnosticCode)[keyof typeof parserDiagnosticCode],
-    message: string | EqualsRule,
+    message: string,
     at?: SourceSpan,
   ): void {
     if (this.diagnostics.length !== mark.diagnostics) return;
@@ -3195,19 +3170,25 @@ export class Parser {
   /** Reports what is missing before the token here; the closer of a bracket with that bracket's `opener`. */
   public reportInsertion(
     code: (typeof parserDiagnosticCode)[keyof typeof parserDiagnosticCode],
-    message: string | EqualsRule,
+    message: string,
     opener?: number,
   ): void {
     const position = this.peek().span.start;
     const cause = this.diagnostics.at(-1);
-    const report = this.reportSpan(code, message, createSourceSpan(position, position));
+    const report = createDiagnostic(
+      DiagnosticSeverity.Error,
+      code,
+      message,
+      createSourceSpan(position, position),
+    );
+    this.diagnostics.push(report);
     if (opener !== undefined && cause !== undefined)
       this.shared.closerReports.set(report, { opener, at: this.current, cause });
   }
 
   public reportToken(
     code: (typeof parserDiagnosticCode)[keyof typeof parserDiagnosticCode],
-    message: string | EqualsRule,
+    message: string,
     token: Token,
   ): void {
     this.reportSpan(code, message, token.span);
@@ -3215,15 +3196,10 @@ export class Parser {
 
   public reportSpan(
     code: (typeof parserDiagnosticCode)[keyof typeof parserDiagnosticCode],
-    message: string | EqualsRule,
+    message: string,
     span: SourceSpan,
-  ): Diagnostic {
-    const isRule = typeof message !== "string";
-    const text = isRule ? equalsMessage(message) : message;
-    const report = createDiagnostic(DiagnosticSeverity.Error, code, text, span);
-    this.diagnostics.push(report);
-    if (isRule) this.shared.equalsReports.set(report, message);
-    return report;
+  ): void {
+    this.diagnostics.push(createDiagnostic(DiagnosticSeverity.Error, code, message, span));
   }
 
   public match(kind: TokenKind): boolean {

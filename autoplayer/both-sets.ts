@@ -1,0 +1,215 @@
+// A job of `new-teases.ts`: plays every N-th package of a folder with `new/HASH` and `old/HASH`, and tells which finds
+// the older one has too.
+//   node both-sets.js FOLDER OUT NEW_CHECKOUT OLD_CHECKOUT PART OF SECONDS [all]
+// OUT/played/HASH.json is a `Played`; the autoplayer's own reports lie beside it in OUT/new-SEED and OUT/old.
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { basename, join } from "node:path";
+import { faultOf, type Found } from "./earlier.js";
+import { scriptsOf, SEEDS, textOf } from "./new-teases.js";
+import type { Report } from "./report.js";
+
+/**
+ * Whether the older set has a find of the new one. `like`: only one of that kind on another line or by another way.
+ * `gone` and `unsure` as `Past` has them; `refused`, `failed`, `none`: it does not compile, was not played to the end,
+ * or lacks the package.
+ */
+export type Older = "same" | "like" | "gone" | "unsure" | "unclear" | "refused" | "failed" | "none";
+
+interface Find extends Pick<Found, "kind" | "code" | "at" | "message" | "way" | "replayed"> {
+  readonly calledAt: string | null;
+  readonly seeds: readonly number[];
+  readonly older: Older;
+  /** How long the session took, for a long one, and the older set's longest. */
+  readonly length: string | null;
+  readonly olderLength: string | null;
+}
+
+export interface Played {
+  readonly hash: string;
+  /** `unchanged`: both compile, with the same scripts. `failed`: the autoplayer brought no report. */
+  readonly state: "played" | "refused" | "unchanged" | "failed";
+  /** The paths of the scripts, in order. */
+  readonly files: readonly string[];
+  /** The first compile error. */
+  readonly refusal: Refusal | null;
+  readonly older: "played" | "refused" | "none" | "failed";
+  /** The better seed's share of the reachable code. */
+  readonly percent: number;
+  readonly olderPercent: number | null;
+  /** The lines that no seed reached. */
+  readonly unreached: readonly string[];
+  readonly finds: readonly Find[];
+}
+
+interface Refusal {
+  readonly code: string;
+  readonly at: string;
+}
+
+type Outcome = Report | Refusal | null;
+
+const isReport = (outcome: Outcome | undefined): outcome is Report =>
+  outcome !== null && outcome !== undefined && "findings" in outcome;
+const isRefusal = (outcome: Outcome | undefined): outcome is Refusal =>
+  outcome !== null && outcome !== undefined && "at" in outcome;
+
+/** Plays one package with a checkout's autoplayer, which can be an older one. */
+function play(checkout: string, path: string, out: string, given: readonly string[]): Outcome {
+  const command = [join(checkout, "dist/autoplayer/play.js"), "--out", out, ...given, path];
+  const { stdout, stderr, status, signal } = spawnSync(process.execPath, command, {
+    encoding: "utf8",
+    timeout: 240_000,
+    maxBuffer: 2 ** 28,
+  });
+  const [, code, at] = /does not compile: (\S+) (.*?:\d+): /u.exec(stdout) ?? [];
+  if (code !== undefined && at !== undefined) return { code, at };
+  const report = join(out, `${basename(path)}.json`);
+  if (existsSync(report)) {
+    // EVIDENCE: `play.js` writes this file, from a `Report`.
+    return JSON.parse(readFileSync(report, "utf8")) as Report;
+  }
+  mkdirSync(out, { recursive: true });
+  const end = `exit ${status}, signal ${signal}`;
+  writeFileSync(join(out, `${basename(path)}.failed.txt`), `${end}\n${stdout}\n${stderr}`);
+  return null;
+}
+
+const lengthOf = ({ kind, message }: Found): string | null =>
+  kind === "long" ? (/took (.+) to play/u.exec(message)?.[1] ?? null) : null;
+
+/** A freeze is `slow` where a longer wait ended it, which hangs on the machine. */
+const kindOf = ({ kind, code }: Found): string => `${kind === "slow" ? "frozen" : kind} ${code}`;
+
+/** Whether `steps` are some of those of `way`, in order: the same answers to the same questions. */
+function isPartOf(steps: Found["steps"], way: Found["steps"]): boolean {
+  const keys = (all: Found["steps"]): string[] =>
+    all.map(({ input, line = "" }) => `${input.do === "start" ? "start" : input.key} ${line}`);
+  const wanted = keys(steps);
+  let met = 0;
+  for (const key of keys(way)) if (key === wanted[met]) met += 1;
+  return met === wanted.length;
+}
+
+/** Whether `older`, a play of the older set that began with the finds of the new one, shows `found`. */
+export function inOlder(found: Found, older: Outcome | undefined): Older {
+  if (older === undefined) return "none";
+  if (older === null) return "failed";
+  if (!isReport(older)) return "refused";
+  const alike = older.findings.filter((each) => kindOf(each) === kindOf(found));
+  const where = ({ line, part = "", calledBy = "" }: Found): string =>
+    JSON.stringify([line, part, calledBy]);
+  // An older play can take another crash of this kind for the find, where that one's line is not in its script.
+  const same = (each: Found): boolean =>
+    found.kind === "long" || (where(each) === where(found) && isPartOf(each.steps, found.steps));
+  if (alike.some(same)) return "same";
+  const past = older.earlier
+    .filter((each) => faultOf(each) === faultOf(found))
+    .map(({ state }) => state);
+  if (past.includes("unsure")) return "unsure";
+  if (past.includes("gone")) return "gone";
+  return alike.length > 0 ? "like" : "unclear";
+}
+
+export function playPackage(
+  hash: string,
+  folder: string,
+  out: string,
+  checkouts: Readonly<Record<"new" | "old", string>>,
+  options: readonly string[],
+  all = false,
+): Played {
+  const [now, before] = [join(folder, "new", hash), join(folder, "old", hash)];
+  const files = scriptsOf(now);
+  const has = existsSync(before);
+  const newOut = (seed: number): string => join(out, `new-${seed}`);
+  const told = (state: Played["state"], older: Outcome | undefined): Played => ({
+    hash,
+    state,
+    files,
+    refusal: null,
+    older:
+      older === undefined
+        ? "none"
+        : older === null
+          ? "failed"
+          : isReport(older)
+            ? "played"
+            : "refused",
+    percent: 0,
+    olderPercent: isReport(older) ? older.percent : null,
+    unreached: [],
+    finds: [],
+  });
+  if (has && !all && textOf(now) === textOf(before)) {
+    const compile = (side: "new" | "old", path: string): Outcome =>
+      play(checkouts[side], path, join(out, `compiles-${side}`), ["--steps", "1"]);
+    const older = compile("old", before);
+    if (isReport(older) && isReport(compile("new", now))) return told("unchanged", older);
+  }
+  const plays = [];
+  for (const seed of SEEDS) {
+    const outcome = play(checkouts.new, now, newOut(seed), [...options, "--seed", String(seed)]);
+    plays.push({ seed, outcome });
+    if (isRefusal(outcome)) break;
+  }
+  const refusal = plays.map(({ outcome }) => outcome).find(isRefusal) ?? null;
+  const earlier = SEEDS.flatMap((seed) => ["--earlier", newOut(seed)]);
+  const older = has
+    ? play(checkouts.old, before, join(out, "old"), [
+        ...(refusal === null ? options : ["--steps", "1"]),
+        ...earlier,
+      ])
+    : undefined;
+  if (refusal !== null) return { ...told("refused", older), refusal };
+  const reports = plays.flatMap(({ seed, outcome }) =>
+    isReport(outcome) ? [{ seed, report: outcome }] : [],
+  );
+  if (reports.length < SEEDS.length) return told("failed", older);
+  const finds = new Map<string, Find>();
+  for (const { seed, report } of reports)
+    for (const found of report.findings) {
+      const { kind, code, at, calledAt = null, message, way, replayed } = found;
+      const known = finds.get(faultOf(found));
+      const shorter = known !== undefined && known.way.length <= way.length ? known : null;
+      const there = isReport(older) ? older.findings.map(lengthOf).find(Boolean) : null;
+      finds.set(faultOf(found), {
+        ...(shorter ?? {
+          kind,
+          code,
+          at,
+          calledAt,
+          message,
+          way,
+          replayed,
+          length: lengthOf(found),
+        }),
+        seeds: [...(known?.seeds ?? []), seed],
+        older: known?.older === "same" ? "same" : inOlder(found, older),
+        olderLength: kind === "long" ? (there ?? null) : null,
+      });
+    }
+  const [first, ...others] = reports.map(({ report }) => report);
+  return {
+    ...told("played", older),
+    percent: Math.max(...reports.map(({ report }) => report.percent)),
+    unreached: first!.unreached.filter((line) =>
+      others.every(({ unreached }) => unreached.includes(line)),
+    ),
+    finds: [...finds.values()],
+  };
+}
+
+if (import.meta.main) {
+  const [folder, out, now, old, part, of, seconds, all] = process.argv.slice(2);
+  const options = ["--seconds", seconds!, "--cache", join(process.env.SX_SCRATCH ?? out!, "cache")];
+  mkdirSync(join(out!, "played"), { recursive: true });
+  readdirSync(join(folder!, "new"))
+    .sort()
+    .filter((_, index) => index % Number(of) === Number(part))
+    .forEach((hash) => {
+      const checkouts = { new: now!, old: old! };
+      const played = playPackage(hash, folder!, out!, checkouts, options, all === "all");
+      writeFileSync(join(out!, "played", `${hash}.json`), JSON.stringify(played));
+    });
+}
