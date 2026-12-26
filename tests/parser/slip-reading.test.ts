@@ -182,6 +182,55 @@ test("a project shows every line that makes it right, or none", () => {
   assert.equal(reads, 1);
 });
 
+test("a '}' lost before an 'else' is told at its block, and the 'else' is right", () => {
+  const inIf = (inner: string) => `if true {\n${inner}\n} else {\n  say "c"\n}\nexit\n`;
+  const lost =
+    'let lucky = true\nrepeat 2 {\n  if lucky {\n    for toy in ["rope", "ball"] {\n      say toy\n  } else {\n    say "Nothing"\n  }\n}\nexit\n';
+  for (const [source, place, says, below] of [
+    [
+      lost,
+      "TSP007 5:14",
+      "close the '{' on line 4 with a '}' on a line of its own below line 5.",
+      5,
+    ],
+    // The indentation shows the block outside or inside, wherever the braces put it.
+    [inIf("  repeat 2 {\n    while true {\n      break\n    }"), "TSP007 5:6", "'{' on line 2 ", 5],
+    [inIf("  repeat 2 {\n    while true {\n      break\n  }"), "TSP007 5:4", "'{' on line 3 ", 4],
+    [
+      'let size = 1\nswitch size {\n  case 1 {\n    if true {\n      say "a"\n  } case 2 {\n    say "b"\n  }\n}\nexit\n',
+      "TSP007 5:14",
+      "'{' on line 4 ",
+      5,
+    ],
+    // Without it only one block can lack its '}', or several can.
+    [inIf('repeat 2 {\nsay "a"'), "TSP007 3:8", "The '{' on line 2 lacks its own '}'", 3],
+    [
+      inIf('repeat 2 {\nwhile true {\nbreak\n}\nsay "a"'),
+      "TSP007 6:8",
+      "Check the block that starts on line 2 and any block inside it.",
+      6,
+    ],
+  ] as const) {
+    const [[at, message] = ["", ""], ...others] = errors(source);
+    assert.deepEqual([at, others], [place, []], source);
+    assert.ok(message.includes(says), message);
+    assert.deepEqual(errors(source.split("\n").toSpliced(below, 0, "}").join("\n")), []);
+  }
+  // A comma lost in that block has its own error.
+  assert.deepEqual(places(inIf("  repeat 2 {\n    let v = [1 2]")), ["TSP017 3:16", "TSP007 3:18"]);
+  // Every '{' has its '}', so the 'else' of the loop is the mistake. A '}' lost further down, or before an 'else' above,
+  // changes nothing.
+  const loop = 'if true {\n  repeat 2 {\n    say "a"\n  } else {\n    say "c"\n  }\n}\n';
+  for (const source of [`${loop}exit\n`, `${loop}repeat 2 {\n  say "a"\nexit\n`])
+    assert.equal(places(source)[0], "TSP002 4:5", source);
+  const above = 'if true {\n  repeat 2 {\n    say "a"\n} else {\n  say "b"\n}\n';
+  assert.deepEqual(places(`${above}${loop}exit\n`).slice(0, 2), ["TSP007 3:12", "TSP002 10:5"]);
+  assert.deepEqual(places(`while true {\n${above}${loop}break\n}\nexit\n`).slice(0, 2), [
+    "TSP007 4:12",
+    "TSP002 11:5",
+  ]);
+});
+
 test("a slip may stand on another line than the first error that follows from it", () => {
   for (const [source, expected] of [
     // The second list was read as an index of the first, up to its comma.

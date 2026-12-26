@@ -4,6 +4,7 @@ import { KEYWORD_TOKENS, STATEMENT_WORDS } from "../language-facts.js";
 import type { Parser } from "../parser.js";
 import { createSourceSpan, type SourceSpan } from "../source.js";
 import { createToken, TokenKind, type Token } from "../token.js";
+import { CLOSE_YOURS } from "./blocks.js";
 import { parserDiagnosticCode } from "./diagnostic-codes.js";
 import { COLON_FOR_EQUALS, equalsMessage, orCompare } from "./name-and-value.js";
 import { isBinaryOperatorKind, isExpressionStart, isWord, OPENING_TOKENS } from "./tokens.js";
@@ -35,7 +36,11 @@ export function slipsAt(parser: Parser, error: Diagnostic): readonly Slip[] {
   let at = firstAtLeast(tokens, ({ span }) => span.start.offset, error.span.start.offset);
   // (a comma that an earlier slip put in has no width, and the error stands behind it)
   while (isInserted(tokens[at])) at += 1;
-  const slips = [equalsForColon(parser, error, at), missingComma(parser, error, at)];
+  const slips = [
+    equalsForColon(parser, error, at),
+    missingComma(parser, error, at),
+    missingBrace(parser, at),
+  ];
   // `[[1, 2] [3, 4]]`, where the second list was read as an index, and the error stands at its comma.
   const opener = parser.shared.openers[at];
   if (tokens[at]!.kind === TokenKind.Comma && opener !== undefined)
@@ -118,6 +123,45 @@ function missingComma(parser: Parser, { code }: Diagnostic, at: number): Slip | 
       ? `A ',' or an operator is missing between '${before.lexeme}' and '${following.lexeme}'. ${example} An operator makes one value of two, as in 'score + bonus'.`
       : `A ',' is missing here. ${example}`,
     aroundLine: unclear ? null : ["A ',' is missing here.", ""],
+  };
+}
+
+/**
+ * What stands behind the `}` of a block on its line: the `else` of an `if`, or the next clause of a `switch`. On a line of
+ * its own the parser knows them (see `followerHere`).
+ */
+const BEHIND_A_BLOCK: ReadonlySet<string> = new Set(["else", "case", "default"]);
+
+/**
+ * A `}` missing in a block before its `} else` or `} case`: the `}` there closed something inside that block, and the
+ * word stands behind a finished statement. The `}` is put in right before that one; `nameBlockByIndentation` says where
+ * the indentation shows its place.
+ */
+function missingBrace(parser: Parser, at: number): Slip | null {
+  const { tokens, shared } = parser;
+  const closer = at - 1;
+  const opener = shared.openers[closer];
+  const follower = tokens[at]!;
+  if (!BEHIND_A_BLOCK.has(follower.lexeme) || opener === undefined) return null;
+  if (tokens[closer]!.kind !== TokenKind.RightBrace) return null;
+  const place = lineEnd(parser, closer);
+  const { end } = tokens[place - 1]!.span;
+  const span = createSourceSpan(end, end);
+  const line = tokens[opener]!.span.start.line + 1;
+  // Each `}` goes to the innermost open `{`, so one inside may have taken the `}` of this one in place of its own.
+  const isOnly = !tokens.slice(opener + 1, closer).some(({ kind }) => kind === TokenKind.LeftBrace);
+  return {
+    at: tokens[place]!,
+    replaces: false,
+    name: null,
+    insert: createToken({ kind: TokenKind.RightBrace, lexeme: "}", span }),
+    paste: { start: end.offset, end: end.offset, code: "}" },
+    code: parserDiagnosticCode.expectedRightBrace,
+    span,
+    message: isOnly
+      ? `The '{' on line ${line} lacks its own '}', so the '}' before the '${follower.lexeme}' on line ${follower.span.start.line + 1} closes it. Write its '}' after the last line or value that belongs to it.`
+      : `A '}' is missing. Check the block that starts on line ${line} and any block inside it. ${CLOSE_YOURS}`,
+    aroundLine: null,
   };
 }
 
