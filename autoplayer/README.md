@@ -19,6 +19,26 @@ that report found (see below). `--earlier DIR` adds the reports of another folde
 `--off earlier` leaves all of them out, for a play that shows what the search finds by itself; give it another folder,
 since its report replaces the one there.
 
+## Newly converted Teases
+
+What a newly converted set changed is played once before a player meets it:
+
+```sh
+node autoplayer/new-teases.ts converted-NEW converted-OLD --owner NAME --size   # says how much it is, and stops
+node autoplayer/new-teases.ts converted-NEW converted-OLD --owner NAME          # queues it, waits and lists the finds
+```
+
+- **It plays the packages whose scripts differ,** 30 seconds with each of two seeds, and then the older set's version, which
+  first gets the ways of those finds. "In the older set too" means the same line crashes there, or never ends, after the
+  same answers. The other finds come first in the list; of one that is only like an older one, compare the two.
+- **It needs no build here,** but a pushed commit: this checkout's head, or the one in `converted-NEW@COMMIT`. With another
+  commit for the older set it also plays what compiles now and did not before, with the same scripts.
+- **`--all` plays every package.** With one set and two commits, that shows which finds the older commit gives too.
+- **The list names packages by hash** and holds no text of a Tease, so it can go on the forge. `ways.md` beside it holds
+  the ways, the file names and the lines never reached, and stays off it.
+- **Teases that are set aside are left out,** by the list that every tool reads and by one hash in `new-teases.ts`.
+- **After 50 minutes it stops waiting,** but not the jobs: the same command with `--read` lists what has come.
+
 ## How it plays
 
 - **It moves only by what a player or the world can do** (`world.ts`): answers, presses, time passing, random draws,
