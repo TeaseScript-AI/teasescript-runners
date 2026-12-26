@@ -6,26 +6,10 @@ export const COMPARE_VALUES = "To compare two values, write '=='.";
 
 /**
  * What each place says to a `=` where `:` belongs after a name. It names the place, since a `{` that was meant as a
- * block may be read as an object, and shows a fixed example (#8114, step 2f). The author's own line follows it, with
- * `withLine`, only where a reading of the script proves the `:` (#1147).
+ * block may be read as an object, and shows a fixed example, never the author's own code (#8114, step 2f).
  */
-const COLON_RULE = "':' stands between a name and its value, not '='";
 const colon = (place: string, example: string): string =>
-  `${place}, ${COLON_RULE}, as in '${example}'.`;
-
-/** What a `=` hears where the parser read a statement or a comparison, and `:` proves right (see `readPastSlips`). */
-export const COLON_FOR_EQUALS = colon("Here", 'name: "Bo"');
-export const isColonForEquals = (message: string): boolean => message.includes(COLON_RULE);
-/** Whether the command first needs parentheses, so that the line with only the `:` would not do what was meant. */
-export const needsParentheses = (message: string): boolean =>
-  message.includes(` There, ${COLON_RULE}`);
-
-/** `message` with the creator's own line as it should be. */
-export function withLine(message: string, line: string): string {
-  const compares = message.endsWith(` ${COMPARE_VALUES}`);
-  const rule = compares ? message.slice(0, -COMPARE_VALUES.length - 1) : message;
-  return `${rule} Write '${line}'.${compares ? ` ${COMPARE_VALUES}` : ""}`;
-}
+  `${place}, ':' stands between a name and its value, not '=', as in '${example}'.`;
 
 export const EQUALS_FOR_COLON = {
   object: colon("In an object", "{ size: 1 }"),
