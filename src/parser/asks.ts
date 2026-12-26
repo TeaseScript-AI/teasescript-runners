@@ -200,8 +200,6 @@ export function* parseInteractionExpression(
         parser.identifier(parser.advance()),
       );
       parser.advance();
-      if (!askOptionNames(interactionKind).includes(name.name))
-        parser.shared.refusedOptions.add(name.span.start.offset);
       const mark = parser.mark();
       const value = yield* parseChild(parser.parseColonValueTask(false));
       if (value === null) {
@@ -432,15 +430,13 @@ function* parseBoundedAsk(
     ),
   });
   // Only an askPassword that writes a `prefill:` is read with that name, which the type check refuses.
-  const prefill = call.arguments.find(
+  const writesPrefill = call.arguments.some(
     (argument) => argument.kind === "namedArgument" && argument.name.name === "prefill",
   );
-  if (prefill !== undefined && interactionKind === "password")
-    parser.shared.refusedOptions.add(prefill.span.start.offset);
   const parts = parser.boundedArguments(
     command,
     call,
-    prefill === undefined ? askOptionNames(interactionKind) : readAskOptionNames(interactionKind),
+    writesPrefill ? readAskOptionNames(interactionKind) : askOptionNames(interactionKind),
     parserDiagnosticCode.unsupportedInteractionForm,
   );
   if (parser.check(TokenKind.KeywordAs) && !parser.atStorageDelimiter()) {
