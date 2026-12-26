@@ -19,7 +19,7 @@ import { TokenKind, type Token } from "../token.js";
 import type { ParseMark, Parser } from "../parser.js";
 import { findBlock } from "./blocks.js";
 import { parserDiagnosticCode } from "./diagnostic-codes.js";
-import { EQUALS_FOR_COLON } from "./name-and-value.js";
+import { EQUALS_FOR_COLON, type EqualsRule } from "./name-and-value.js";
 import { afterStatementMessage } from "./statement-end.js";
 import { copySpan, spanFrom } from "./tokens.js";
 import { requireExactDuration } from "./units.js";
@@ -324,7 +324,7 @@ const LATE_SPEAKER = "The 'as speaker' clause must appear immediately after 'sho
  * What to say about the token after a button's `)` where the statement ends there, so where no list, call or command
  * around the button takes the comma as its own.
  */
-function afterButtonCall(parser: Parser, statement: boolean): string | null {
+function afterButtonCall(parser: Parser, statement: boolean): string | EqualsRule | null {
   // In a value the speaker may be meant for the `say` or the ask around the button.
   if (parser.check(TokenKind.KeywordAs))
     return statement
