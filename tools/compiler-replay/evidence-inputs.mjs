@@ -42,7 +42,8 @@
 // decide nothing: a shard's file of them that is missing or malformed is said, and leaves the evidence as whole as it is.
 // Their places and words are the packages' text: the step writes them to `<--json's file, else the manifest>` with
 // `.messages.txt` for `.json`, and nowhere else. For a landing's list it names the change that moves them where one alone
-// touches `src/`, else the command that asks it (`--by-change`, `package-changes.mjs`, its jobs' ids with `--jobs`).
+// touches `src/`, else the command that asks it (`--by-change`, `package-changes.mjs`, its jobs' ids with `--jobs`), which
+// also makes the packages whose shard's job had no time or memory left to tell them.
 // A missing manifest, or no prefix, is a usage error: 2; so is a manifest path the system cannot resolve (a link loop).
 // So is a manifest of another run than the prefix asked: its report would be that run's (#8049).
 import { createHash } from "node:crypto";
@@ -57,7 +58,8 @@ import { evidenceReport, reportLines } from "./evidence-report.mjs";
 import { DOMAINS, FORMS, faultOf } from "./forms.mjs";
 import { owedList } from "./owed.mjs";
 import { jsonLinesOf, readPackages, readSet } from "./records.mjs";
-import { byChangeCommand, listed, madeByChange } from "./package-changes.mjs";
+import { byChangeCommand, listed, madeByChange, movers } from "./package-changes.mjs";
+import { HEAP } from "./package-messages.mjs";
 import { ranOut, resultsOf, scriptOf, slotIn } from "./results.mjs";
 import { placesText } from "./told.mjs";
 
@@ -553,6 +555,17 @@ export function loadInputs(file, results) {
   };
 }
 
+/** `movers`, or none, with why on stderr, where packages are `left` to tell: a merge can hide what the head stands on. */
+function moversOr(manifest, left) {
+  try {
+    return movers(manifest);
+  } catch (error) {
+    if (!(error instanceof Usage) || !left) throw error;
+    process.stderr.write(`the changes are not told apart: ${error.message}\n`);
+    return [];
+  }
+}
+
 /**
  * Puts what the packages whose messages differ say at each change (`madeByChange`) into `inputs`, for the report to be
  * made again: the ids of the jobs that did not end well as `short`, or null for `--dry`.
@@ -560,16 +573,24 @@ export function loadInputs(file, results) {
 function askedByChange(prefix, file, inputs, r, options) {
   const { shown: labels, messages } = inputs.parts.packages ?? {};
   const { packages = [], missing = {} } = r.parts.packages?.messages ?? {};
-  const apart = [...packages.map((each) => each.package), ...Object.values(missing).flat()];
-  if (apart.length === 0) return { short: [] };
-  const wants = (name, root) => apart.includes(labels[JSON.stringify([root, name])]);
-  const made = madeByChange(prefix, json(file), messages.outs, wants, options);
+  const [apart, left] = [packages.map((each) => each.package), Object.values(missing).flat()];
+  if (apart.length + left.length === 0) return { short: [] };
+  const changes = moversOr(inputs.manifest, left.length > 0);
+  messages.changes = changes.map(({ name }) => name);
+  const asked = changes.length > 1 ? [...apart, ...left] : left;
+  if (asked.length === 0) return { short: [] };
+  const wants = (name, root) => asked.includes(labels[JSON.stringify([root, name])]);
+  const large = left.some((label) => messages.rows[label]?.failed.startsWith(HEAP));
+  const which = { wants, large };
+  const made = madeByChange(prefix, json(file), changes, messages.outs, which, options);
   if (made === null) return null;
-  messages.changes = made.changes;
-  if (made.changes.length > 1) {
-    const failed = "in no job of its changes that ended well";
-    messages.rows = Object.fromEntries(apart.map((label) => [label, { failed }]));
-    for (const out of made.outs) Object.assign(messages.rows, linesIn(out, labels));
+  const lines = Object.assign({}, ...made.outs.map((out) => linesIn(out, labels)));
+  for (const label of asked) {
+    const line = lines[label] ?? { failed: "in no job of its changes that ended well" };
+    const before = messages.rows[label];
+    // (what the replay told stays, where its changes were not told apart)
+    const kept = line.runs === undefined && before?.runs !== undefined;
+    messages.rows[label] = kept ? { ...before, notByChange: line.failed } : line;
   }
   return made;
 }
@@ -598,10 +619,15 @@ export function evidenceReportStep({ positional: [prefix], options }) {
     r = evidenceReport(inputs);
   }
   const messages = r.parts.packages?.messages;
-  if (messages?.packages.length > 0 && !options["by-change"]) {
-    const list = listed(inputs.manifest);
+  if (messages !== undefined && !options["by-change"]) {
+    const list = messages.packages.length > 0 ? listed(inputs.manifest) : [];
     if (list.length === 1) messages.changes = [list[0].name];
-    if (list.length > 1) messages.ask = { list: list.length, by: byChangeCommand(prefix, options) };
+    // (a line of the step's own, which names its package, that tells no messages)
+    const left = Object.values(inputs.parts.packages.messages.rows).some(
+      ({ name, failed }) => name !== undefined && failed !== undefined,
+    );
+    if (list.length > 1 || left)
+      messages.ask = { list: list.length, left, by: byChangeCommand(prefix, options) };
   }
   const places = `${(options.json ?? file).replace(/\.json$/u, "")}.messages.txt`;
   if (messages?.packages.length > 0) {

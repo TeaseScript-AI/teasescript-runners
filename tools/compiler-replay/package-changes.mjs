@@ -5,6 +5,9 @@
 // for, waits for them, and gives the report their lines. The trees are built for this alone: a list can hold forty
 // changes, and in the replay each of its workers would have built every one, one that does not build ending them all.
 //
+// It also makes the packages that the replay could not tell, as where its job had no time left (`package-messages.mjs`):
+// those alone, on base and head, where no two changes touch `src/`.
+//
 // `apart --by-change` makes sources of the areas and the set, and keeps a hash of each part: it does not fit messages.
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -12,6 +15,7 @@ import { endedOf } from "./apart.mjs";
 import { queueBatch } from "./base-records.mjs";
 import { changesOf } from "./by-change.mjs";
 import {
+  FACTS_MARGIN,
   FIRST_RUN_MEM,
   Usage,
   git,
@@ -20,6 +24,9 @@ import {
   quoted,
   raiseReading,
 } from "./common.mjs";
+
+/** The memory of the jobs that make a package again which needed a larger heap: three quarters of it hold `--memory`. */
+const LARGE = "9G";
 
 /** The compiles of one job, at about 4 seconds each, and the most jobs: each builds every tree on its worker. */
 const [PER_JOB, MOST_JOBS] = [200, 8];
@@ -44,17 +51,21 @@ export function listed(commits) {
   }
 }
 
-/** The step a job runs over `records`, a shell word, with its `trees` by name: the packages' lines to `messages.jsonl`. */
+/**
+ * The step a job runs over `records`, a shell word, with its `trees` by name: the packages' lines to `messages.jsonl`. It
+ * stops itself `FACTS_MARGIN` seconds before the job's limit (`SX_TIMEOUT`; bash's `SECONDS`, what the job has used).
+ */
 export const messagesCommand = (records, folders, trees, { timeout, memory }) =>
   `node "$SX_TREE_head/tools/compiler-replay.mjs" package-messages ${records} ` +
   `${folders.map((folder) => `--root ${quoted(folder)}`).join(" ")} ` +
   `${trees.map(([name, tree]) => `--tree "${name}=$SX_TREE_${tree}"`).join(" ")} ` +
-  `--timeout ${timeout} --memory ${memory} > "$SX_OUT/messages.jsonl" 2> "$SX_OUT/messages.err" < /dev/null`;
+  `--timeout ${timeout} --memory ${memory} --within "$((\${SX_TIMEOUT:-18000} - ${FACTS_MARGIN} - SECONDS))" ` +
+  `> "$SX_OUT/messages.jsonl" 2> "$SX_OUT/messages.err" < /dev/null`;
 
 /** Queues `records`, the packages' lines, on the trees of `changes`: the jobs' ids, or null where `dry` prints them. */
 function queued(
   campaign,
-  { owner, dry },
+  { owner, dry, memory = FIRST_RUN_MEM.packages },
   { base, head, packages: folders, bound },
   records,
   changes,
@@ -63,7 +74,7 @@ function queued(
   const trees = [
     ["base", "base"],
     ...between.map(({ name }, k) => [name, `change${k + 1}`]),
-    [changes.at(-1).name, "head"],
+    [changes.at(-1)?.name ?? "head", "head"],
   ];
   const commits = [
     `base=${base}`,
@@ -80,7 +91,7 @@ function queued(
       const file = path.join(folder, `packages-${i}.jsonl`);
       writeFileSync(file, records.filter((_line, k) => k % count === i).join(""));
       const flags = ["--name", `changes-${i}of${count}`, "--owner", owner, "--campaign", campaign];
-      const inputs = ["--in", file, "--mem", FIRST_RUN_MEM.packages, "--timeout", "5h"];
+      const inputs = ["--in", file, "--mem", memory, "--timeout", "5h"];
       const own = `"$SX_IN/${path.basename(file)}"`;
       return [
         ...flags,
@@ -102,13 +113,11 @@ function queued(
 }
 
 /**
- * The packages that `wants(name, root)` says, of the shards' result folders `outs`, compiled at every change: `{ changes,
- * outs, short }`, the names, the folders of the jobs that ended well and the ids of the others; null for `--dry`.
+ * The packages that `wants(name, root)` says, of the shards' result folders `outs`, compiled at each of `changes`
+ * (`movers`), in jobs of more memory where one was `large`: `{ outs, short }`, the folders of the jobs that ended well
+ * and the ids of the others; null for `--dry`.
  */
-export function madeByChange(prefix, manifest, outs, wants, options) {
-  const changes = movers(manifest);
-  const names = changes.map(({ name }) => name);
-  if (changes.length < 2) return { changes: names, outs: [], short: [] };
+export function madeByChange(prefix, manifest, changes, outs, { wants, large }, options) {
   const records = outs
     .flatMap((out) => readFileSync(path.join(out, "packages.jsonl"), "utf8").split("\n"))
     .filter((line) => line.trim() !== "")
@@ -124,14 +133,15 @@ export function madeByChange(prefix, manifest, outs, wants, options) {
       return `${JSON.stringify({ name, root, modes: own })}\n`;
     });
   const campaign = `changes-${prefix}`;
-  const ids = options.jobs?.split(",") ?? queued(campaign, options, manifest, records, changes);
+  const asked = { ...options, memory: large ? LARGE : undefined };
+  const ids = options.jobs?.split(",") ?? queued(campaign, asked, manifest, records, changes);
   if (ids === null) return null;
   // (a landing's evidence run is named after its replay, whose plan job tells the level)
   if (options.jobs === undefined)
     raiseReading(prefix.replace(/-evidence$/u, ""), options.owner, ids);
   const again = `${byChangeCommand(prefix, options)} --jobs ${ids.join(",")}`;
   const { ended, short } = endedOf(campaign, options.owner, ids, records, again);
-  return { changes: names, outs: ended.filter(Boolean).map(({ out }) => out), short };
+  return { outs: ended.filter(Boolean).map(({ out }) => out), short };
 }
 
 /** The command that asks this of the run `prefix`, with the caller's own files. */

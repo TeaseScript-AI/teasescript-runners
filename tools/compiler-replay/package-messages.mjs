@@ -2,8 +2,8 @@
 // (`package-changes.mjs`): the errors and warnings, whole, that each package's compile gives on one tree and not on the
 // other. `packages.mjs` records only their hash.
 //
-//   node tools/compiler-replay.mjs package-messages <packages.jsonl> --root <folder>... --tree <name>=<built tree>... [--memory <MB>]
-//     [--timeout <seconds>]
+//   node tools/compiler-replay.mjs package-messages <packages.jsonl> --root <folder>... --tree <name>=<built tree>...
+//     [--memory <MB>] [--timeout <seconds>] [--within <seconds>]
 //
 // The first tree is the base and the last the head, those between a list's changes in their order, each by its name, and
 // the head then by its change's. It reads the shard's records and compiles again only the packages whose compiles' hashes
@@ -11,12 +11,16 @@
 // a process a package, with the heap and time of the shard's own. A package whose research route or analysis alone
 // differs gives a creator the same messages, and is left out.
 //
-// One JSON line each, `{ name, root, runs }`, or `{ name, root, failed }` where its process gave none: a run's `modes`
-// that it stands for, `unlike` the trees of the two whose diagnostics hash another way than recorded, and `at`: first the
-// base against the head (`change` null), then each change of a list that moves something, each `{ change, new, gone,
-// reworded, ended, other }` (`told.mjs`; `ended` the two outcomes where they differ, else null, and no message
-// is new or gone beside one that has none, `declined` or `threw`; `other` where the messages are the same and the
-// diagnostics are not).
+// It never costs the shard its result: no process runs past `--within` seconds from the start, which the job counts from
+// its own limit, and none has a heap over three quarters of the job's memory (`SX_MEM_MIB`), so that V8 ends it before
+// the queue ends the job.
+//
+// One JSON line each, `{ name, root, runs }`, or `{ name, root, failed }` where its process gave none or there was no
+// time left for it, which `evidence-report --by-change` makes again: a run's `modes` that it stands for, `unlike` the
+// trees of the two whose diagnostics hash another way than recorded, and `at`: first the base against the head
+// (`change` null), then each change of a list that moves something, each `{ change, new, gone, reworded, ended, other
+// }` (`told.mjs`; `ended` the two outcomes where they differ, else null, and no message is new or gone beside one that
+// has none, `declined` or `threw`; `other` where the messages are the same and the diagnostics are not).
 //
 // These lines hold the packages' text: they stay in the job's results and in the file `evidence-report` writes.
 // Exit 0 when each such package has its line, whatever it says; 2 on a usage error.
@@ -30,6 +34,10 @@ import { ROOT, Usage } from "./common.mjs";
 import { apartIn, told } from "./told.mjs";
 
 const TOOL = path.join(ROOT, "tools", "compiler-replay.mjs");
+
+const LATE = "its job had no time left for it";
+/** How the reason of a package that needs a larger heap begins. */
+export const HEAP = "it needs a heap over";
 
 /** The runner's own (`packages.mjs`): a run made with others is `unlike` what it recorded. */
 const GLOBALS = ["hostValue", "hostOther", "hostInit"];
@@ -110,36 +118,54 @@ export async function packageMessagesCompile() {
   return 0;
 }
 
+/** Why a package's process, of `heap` MB, gave no line. */
+function failureOf({ error, signal, status, stderr }, heap, late) {
+  if (late) return LATE;
+  if (/heap out of memory|Reached heap limit/u.test(stderr)) return `${HEAP} ${heap} MB`;
+  return `its process ended with ${error?.code ?? signal ?? status}`;
+}
+
 /** The step (`package-messages`), its arguments parsed by the entry. */
 export function packageMessages({ positional, options }) {
-  const { root: roots = [], tree = [], memory = "6500", timeout = "3600" } = options;
+  const { root: roots = [], tree = [], memory = "6500", timeout = "3600", within } = options;
   if (positional.length !== 1 || roots.length === 0 || tree.length < 2)
     throw new Usage("package-messages: give a file of records, a --root and two --tree or more");
   const trees = tree.map((each) => {
     const at = each.indexOf("=");
     return [each.slice(0, at), each.slice(at + 1)];
   });
+  const until = Date.now() + Number(within ?? Infinity) * 1000;
+  const heap = Math.min(
+    Number(memory),
+    Math.floor(Number(process.env.SX_MEM_MIB ?? Infinity) * 0.75),
+  );
   const records = readFileSync(positional[0], "utf8").split("\n").filter(Boolean);
   for (const { name, root, ...record } of records.map((line) => JSON.parse(line))) {
     const runs = runsOf(record);
     if (runs.length === 0) continue;
+    const print = (made) => process.stdout.write(`${JSON.stringify({ name, root, ...made })}\n`);
+    const left = Math.floor(until - Date.now());
+    if (left <= 0) {
+      print({ failed: LATE });
+      continue;
+    }
     const child = spawnSync(
       process.execPath,
-      [`--max-old-space-size=${memory}`, TOOL, "package-messages-compile"],
+      [`--max-old-space-size=${heap}`, TOOL, "package-messages-compile"],
       {
         input: JSON.stringify({ folder: path.join(roots[root], name), trees, runs }),
         encoding: "utf8",
-        timeout: Number(timeout) * 1000,
+        timeout: Math.min(Number(timeout) * 1000, left),
         maxBuffer: 1 << 28,
         env: { ...process.env, NODE_OPTIONS: "" },
       },
     );
     const line = child.status === 0 ? child.stdout.split("\n", 1)[0] : "";
-    const made =
+    print(
       line === ""
-        ? { failed: `its process ended with ${child.error?.code ?? child.signal ?? child.status}` }
-        : { runs: JSON.parse(line) };
-    process.stdout.write(`${JSON.stringify({ name, root, ...made })}\n`);
+        ? { failed: failureOf(child, heap, Date.now() >= until) }
+        : { runs: JSON.parse(line) },
+    );
   }
   return 0;
 }
