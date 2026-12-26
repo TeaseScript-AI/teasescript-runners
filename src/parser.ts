@@ -330,10 +330,16 @@ interface FixOffer {
  * of a permanent button, or of media.
  */
 type PartForm = "sayValue" | "lineValue" | "block" | "permanentButtonBlock" | "mediaBlock";
+/**
+ * What a line break means where the parser is (V30 §1). In a `statement` it ends an expression. In a `group`, which is
+ * `()`, `[]`, or an object literal, it does not. A parser that reads ahead from inside a group, as into a compact `say`,
+ * knows only that the `.` of a property may start the next line (`dotOnly`).
+ */
+type LineBreaks = "statement" | "group" | "dotOnly";
 /** A part that a speculation read at a token position in one form and parsing context, with what its parse left behind. */
 interface ParsedPart {
   readonly form: PartForm;
-  readonly insideDelimiters: boolean;
+  readonly lineBreaks: LineBreaks;
   readonly storageDelimiters: ReadonlySet<StorageDelimiter>;
   readonly blockEndsCompactInteraction: boolean;
   readonly recoveredAtStatementBoundary: boolean;
@@ -615,8 +621,7 @@ export class Parser {
    * `save`; groupings such as parentheses start without them.
    */
   public storageDelimiters: ReadonlySet<StorageDelimiter> = NO_STORAGE_DELIMITERS;
-  /** Inside `()`, `[]`, or an object literal, where a line break does not end an expression (V30 §1). */
-  public insideDelimiters = false;
+  #lineBreaks: LineBreaks = "statement";
   /**
    * The index at which the condition of an `if` or `while` starts, or the part of it after a grouping `(`, `not`, `and`
    * or `or`: the comparison that starts there may have `=` for `==`. Whatever else a condition holds, such as an argument
@@ -981,7 +986,7 @@ export class Parser {
    */
   *#pastValueHere(): ParseTask<Parser | null> {
     const ahead = this.#speculation(this.current);
-    ahead.insideDelimiters = this.insideDelimiters;
+    ahead.#lineBreaks = this.#lineBreaks;
     ahead.storageDelimiters = this.storageDelimiters;
     ahead.blockEndsCompactInteraction = this.blockEndsCompactInteraction;
     const value = yield* parseChild(ahead.parseOnce("lineValue", ahead.parseOr()));
@@ -993,6 +998,7 @@ export class Parser {
     if (!this.checkIdentifier("instant")) return false;
     const speculative = this.#speculation(this.current);
     speculative.advance();
+    speculative.current = speculative.#afterLineBreak(speculative.current);
     return speculative.#isSayBoundary(statement);
   }
 
@@ -1047,6 +1053,7 @@ export class Parser {
     speculative.current = at;
     speculative.#speculative = true;
     speculative.#braceDepth = this.#braceDepth;
+    speculative.#lineBreaks = this.#lineBreaks === "statement" ? "statement" : "dotOnly";
     return speculative;
   }
 
@@ -1068,7 +1075,7 @@ export class Parser {
     const known = parsed?.find(
       (part) =>
         part.form === form &&
-        part.insideDelimiters === this.insideDelimiters &&
+        part.lineBreaks === this.#lineBreaks &&
         sameStorageDelimiters(part.storageDelimiters, this.storageDelimiters) &&
         part.blockEndsCompactInteraction === this.blockEndsCompactInteraction &&
         part.recoveredAtStatementBoundary === this.recoveredAtStatementBoundary &&
@@ -1091,7 +1098,7 @@ export class Parser {
     if (!this.#speculative || this.#headOnly) return yield* parseChild(parse);
     const context = {
       form,
-      insideDelimiters: this.insideDelimiters,
+      lineBreaks: this.#lineBreaks,
       storageDelimiters: this.storageDelimiters,
       blockEndsCompactInteraction: this.blockEndsCompactInteraction,
       recoveredAtStatementBoundary: this.recoveredAtStatementBoundary,
@@ -1736,7 +1743,7 @@ export class Parser {
     )
       return false;
     const speculative = this.#speculation(this.current + 1);
-    speculative.insideDelimiters = this.insideDelimiters;
+    speculative.#lineBreaks = this.#lineBreaks;
     speculative.blockEndsCompactInteraction = this.blockEndsCompactInteraction;
     const right = yield* parseChild(speculative.#parseOtherwise());
     return (
@@ -1927,7 +1934,7 @@ export class Parser {
     // The test ends at the type's last token: a group without a postfix spans only its inner type, without the `)`.
     const last = this.previous();
     // A type test ends its operand too (see `#parseMultiplicative`).
-    this.#skipNewlinesBeforeOperator();
+    this.current = this.#afterLineBreak(this.current, true);
     return Object.freeze({
       kind: "typeTestExpression",
       value,
@@ -2257,8 +2264,8 @@ export class Parser {
   *#parseMultiplicative(): ParseTask<Expression | null> {
     let expression = yield* parseChild(this.#parseUnaryArithmetic());
     while (expression !== null) {
-      // Every operand but a type test ends here, so each level above finds an operator that starts the next line.
-      this.#skipNewlinesBeforeOperator();
+      // Every operand but a type test ends here, also one with a unit, so each level above finds what goes on.
+      this.current = this.#afterLineBreak(this.current, true);
       if (
         !this.check(TokenKind.Star) &&
         !this.check(TokenKind.Slash) &&
@@ -2337,6 +2344,7 @@ export class Parser {
     const start = this.current;
     let expression = yield* parseChild(this.#parsePrimary());
     while (expression !== null) {
+      this.current = this.#afterLineBreak(this.current);
       if (this.match(TokenKind.Dot)) {
         if (!isWord(this.peek())) {
           this.reportInsertion(
@@ -2684,27 +2692,32 @@ export class Parser {
     );
   }
 
+  /** Inside `()`, `[]`, or an object literal, where a line break does not end an expression (V30 §1). */
+  public get insideDelimiters(): boolean {
+    return this.#lineBreaks === "group";
+  }
+
   /** Parses a `()`, `[]`, or object-literal grouping, where a line break does not end an expression. */
   public *withinDelimiters<T>(task: ParseTask<T>): ParseTask<T> {
-    const enclosing = this.insideDelimiters;
-    this.insideDelimiters = true;
+    const enclosing = this.#lineBreaks;
+    this.#lineBreaks = "group";
     try {
       return yield* parseChild(this.#withoutEnclosingDelimiters(task));
     } finally {
-      this.insideDelimiters = enclosing;
+      this.#lineBreaks = enclosing;
     }
   }
 
   /** Parses a block of statements, where a line break ends a complete statement again. */
   public *asStatements<T>(task: ParseTask<T>): ParseTask<T> {
-    const enclosing = this.insideDelimiters;
+    const enclosing = this.#lineBreaks;
     const braceDepth = this.#braceDepth;
-    this.insideDelimiters = false;
+    this.#lineBreaks = "statement";
     this.#braceDepth += 1;
     try {
       return yield* parseChild(this.#withoutEnclosingDelimiters(task));
     } finally {
-      this.insideDelimiters = enclosing;
+      this.#lineBreaks = enclosing;
       this.#braceDepth = braceDepth;
     }
   }
@@ -2751,8 +2764,13 @@ export class Parser {
     if (closer === undefined) return true;
     const after = afterNewlines[closer + 1]!;
     const next = this.tokens[after]!.kind;
-    // The block of a head on the next line, as in `if box == {}` and then `{` on a line of its own.
-    if (after > closer + 1) return next !== TokenKind.LeftBrace;
+    // The block of a head on the next line, as in `if box == {}` and then `{` on a line of its own. Empty braces may
+    // also be a value that goes on there.
+    if (after > closer + 1)
+      return (
+        next !== TokenKind.LeftBrace &&
+        (first !== closer || this.#afterLineBreak(closer + 1) === closer + 1)
+      );
     // A block ends its statement, or a button inside a grouping, as in `[showPermanentButton "Stop" { ... }]`. A comma
     // could also go on with the options of a compact `askChoice` in the head.
     return (
@@ -3084,16 +3102,19 @@ export class Parser {
   }
 
   /**
-   * Inside `()`, `[]`, and object literals, where a line break does not end an expression, a binary operator may also
-   * start the next line (V30 §1): skips the newlines before one, so that it continues the expression. Elsewhere a
-   * newline before an operator ends the statement.
+   * Where a value that ends before token `at` goes on. Inside `()`, `[]`, and object literals the `.` of a property may
+   * start the next line (V30 §1), and after an operand that is `whole`, a binary operator may too. Elsewhere, and in
+   * `${...}`, which V30 §1 does not list, a line break ends the expression, whatever encloses the string.
    */
-  #skipNewlinesBeforeOperator(): void {
-    if (!this.insideDelimiters || !this.check(TokenKind.Newline)) return;
-    // V30 §1 does not list `${...}`, so its own expression ends at the newline, whatever encloses the string.
-    if (this.#openerKind() === TokenKind.InterpolationStart) return;
-    const after = this.shared.newlineRuns.ends[this.current]!;
-    if (startsBinaryOperator(this.tokens, after)) this.current = after;
+  #afterLineBreak(at: number, whole = false): number {
+    if (this.#lineBreaks === "statement" || this.tokens[at]!.kind !== TokenKind.Newline) return at;
+    const { openers, newlineRuns } = this.shared;
+    if (this.tokens[openers[at] ?? -1]?.kind === TokenKind.InterpolationStart) return at;
+    const after = newlineRuns.ends[at]!;
+    const goesOn =
+      this.tokens[after]!.kind === TokenKind.Dot ||
+      (whole && this.insideDelimiters && startsBinaryOperator(this.tokens, after));
+    return goesOn ? after : at;
   }
 
   /** Reports the argument at `span`, which starts at token `start`. */
