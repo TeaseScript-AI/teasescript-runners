@@ -77,6 +77,14 @@ indentation does not prove what was meant (#8114). `nameBlockByIndentation` (`sr
 a line speaks against that block or the statement does not read with the `}` there. The sentence then says which blocks
 to check.
 
+A lost comma, or a `=` where `:` belongs, gets one error at the slip and none on a line below that is right (#1147).
+After an error the parser reads the file again with that one token repaired, and takes that reading only where it proves
+itself, as `readPastSlips` (`src/parser/slip-reading.ts`) says; elsewhere the errors stay as they were. The message then
+says the rule with an example. `compileSource` and `compileProject` show the creator's own line as it should be, after
+"Write", only where the script with its slips repaired compiles, which nothing less proves (#8978); not where the line
+is long. The message names no repair where two are as likely: two names side by side may lack a comma or an operator. Of
+two slips that one token explains, the second is told once the first is repaired.
+
 Once the name check reports a variable's protected name (`TSV001`), it skips the unknown-variable error and the error for
 a built-in used as a value (`TSV028`) on reads that can see that refusal, including reads through properties and indexes
 (#7815). These can include earlier function and handler bodies, which are checked later. A refusal stays in its scope and
