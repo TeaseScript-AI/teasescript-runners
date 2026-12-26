@@ -476,7 +476,9 @@ question alone: the sentence or the gap, the readings, and what a creator or pla
 Until he answers, the forms in question keep the base's behaviour and only work that does not depend on the choice goes
 on. Any other choice is made as [Normal flow](#normal-flow) says. Where the rule is clear and a fact the mechanism lacks
 is the cause, the steps above go on unchanged (owner, 2026-12-20,
-[#7542](http://agents.home.arpa:3000/TeaseScript-AI/teasescript-platform/issues/7542)).
+[#7542](http://agents.home.arpa:3000/TeaseScript-AI/teasescript-platform/issues/7542)). When something becomes
+too complex to build, also under a clear rule, agents tell the owner so as soon as it shows (owner, 2026-12-25). A simpler
+alternative beside it, with what a creator gains and loses, helps that choice.
 
 A scope cut splits its residual:
 

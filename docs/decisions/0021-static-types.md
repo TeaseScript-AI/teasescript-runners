@@ -1,7 +1,7 @@
 # ADR 0021: Static types (enforcement, unions, type tests, and narrowing)
 
 **Status:** Accepted. The object-shape amendment (#3930), its open shape included, is accepted and not yet implemented.
-The V30 specification update lands with its build.
+The V30 specification update lands with its build. Not built: #8964, what `fromJson` gives (rule 2.6).
 **Decision source:** Owner decisions in issues #504 and #536 (dicts) (2026-10-04); §6: Owner decision, 2026-10-07; the
 rules for the new type checker (O4): Owner decisions of 2026-10-19 to 2026-10-25; where an integer is required and
 what a read of a `number` place gives (rules 1.2, 1.3, 1.5, and 5.2): Owner decisions of 2026-10-27 (#1173, #1174,
@@ -16,7 +16,8 @@ written object shapes (rules 1.2–1.4, 1.7–1.8, 2.6, 3.1, 3.4, 3.6–3.7, 4.2
 decisions of 2026-11-29 (#4794); a list, set, or dict of objects or shapes read element by element (rules 2.6 and 6.5):
 Owner decision of 2026-12-06 (#1239, comment 79808); code that cannot run (rules 1.2, 1.5, 1.6, 1.8, and 1.11): Owner
 decisions of 2026-12-20 (#7542, comment 136056; #7492, comment 136369); a `null` from outside data (rule 1.7): Owner
-decision of 2026-12-25 (#7927, comment 180579)
+decision of 2026-12-25 (#7927, comment 180579); what `fromJson` gives (rule 2.6): Owner decision of 2026-12-25
+(#8964)
 
 Since #5692 the compiler checks these rules with the new type checker, as V30's transition note says.
 
@@ -306,7 +307,7 @@ object, or type. The rules for closed shapes and declared `object` still govern 
    that only returns its parameter, gives that written type, whatever value the variable holds at that line. An object
    default, or an expected object type, reads the JSON as that object: a missing key, or one whose value
    has the wrong type, takes that property's value from the default (in debug or test mode a developer warning names the
-   key), extra keys are ignored unless the destination is declared `object`, where V30 §13 keeps them all, or is an
+   key), extra keys are ignored (#8964 replaces this, below) unless the destination is declared `object`, where V30 §13 keeps them all, or is an
    open shape (rule 3.8), nested
    objects follow the same rules, and malformed text or JSON of another kind gives the whole default. In a list, set, or
    dict whose elements or values are read as objects, each of them is read by the same rule, with the first element or
@@ -327,6 +328,13 @@ object, or type. The rules for closed shapes and declared `object` still govern 
    call gives its default (a stored set is read by rule 6.5). The ordinary fallback warning rules apply. Accepted and
    not yet built (owner decision, 2026-11-29): where the expected type is a set, the array becomes that set and
    duplicates are dropped without a message. Not built: #4632.
+   Accepted and not yet built (owner decision, 2026-12-25; #8964): the default shows what the call gives. JSON with
+   names in it is an object at every level, also inside a list and with `default: null`, and a dict only where the
+   script writes `dict`. Without a written shape no key of the JSON is left out, also one the default does not name,
+   and assigning to a key that the object lacks does not add it. Where no default or written type names the keys, as
+   with `default: null` or `[]`, using one (`s.volume`) gives warning `TSV043` and is checked when the script runs; it
+   needs no `is`, unlike other unknown values (#4794). A key missing from an object default that names others stays a
+   compile error, as today.
 
    Not built: #6033, the proof of presence under a dict and where the compiler cannot prove which records reach the
    default. There, by the owner's decision A on #5087 (2026-12-08), JSON missing a property in an element gives the
@@ -456,8 +464,8 @@ object, or type. The rules for closed shapes and declared `object` still govern 
    `load`, with a developer warning, and stays stored (V30 §25). With an object default, `load` works per field, as
    `fromJson` does (rule 2.6): a missing or wrong-typed field takes that field's value from the default, and `TSW016`
    names the field. An undeclared `load` keeps stored properties its default lacks, with reads checked at runtime, so a
-   later save keeps them, including when a `fromJson` destination would drop them (rule 2.6). A load declared with a
-   shape follows the rules of reading JSON as a shape (rules 2.6, 3.7, and 3.8), using `TSW016` for a field or
+   later save keeps them, including when a `fromJson` destination would drop them (rule 2.6; after #8964 only a closed
+   shape drops them). A load declared with a shape follows the rules of reading JSON as a shape (rules 2.6, 3.7, and 3.8), using `TSW016` for a field or
    whole-value fallback; a stored list, set, or dict of shapes or objects is read by rule 2.6's rule for a collection,
    and `TSW016` names the element and the field. A
    closed-shaped load leaves out unnamed properties, which therefore do not survive saving the loaded value back. An
