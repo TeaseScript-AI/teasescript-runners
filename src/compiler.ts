@@ -21,6 +21,7 @@ import {
 } from "./compiler/compile-program.js";
 import { depthRefusal, STRUCTURE_DEPTH } from "./compiler/javascript/structure-depth.js";
 import { parse } from "./parser.js";
+import type { ScriptRepair } from "./parser/slip-reading.js";
 import type { ScriptHeader } from "./script-header.js";
 import { runsOnItsOwn } from "./project-globals.js";
 import type { Tag } from "./tags.js";
@@ -228,6 +229,7 @@ function compileProjectFiles(
   sources: readonly ProjectSourceFile[],
   options: CompileOptions,
   backend?: TypeAnalysisBackend,
+  showsLines = true,
 ): {
   readonly result: ProjectCompilationResult;
   readonly packageDiagnostics: readonly ProjectDiagnostic[];
@@ -325,6 +327,9 @@ function compileProjectFiles(
           ],
     ),
   ];
+  // (an error of the list of files or of an image stays, whatever a line repairs)
+  if (showsLines && inventory.diagnostics.length === 0 && !hasErrors(packageDiagnostics))
+    showProvenLines(sources, files, options, backend);
   const results = files.map((file) => file.result);
   const result = Object.freeze({
     files: Object.freeze(results),
@@ -403,6 +408,54 @@ function checkProjectFiles(
 
 function projectDiagnostic(path: string, message: string): ProjectDiagnostic {
   return packageFileDiagnostic(path, DiagnosticSeverity.Error, "TSC009", message);
+}
+
+/**
+ * Shows the author's own line, as it should be, in the errors on a slip of one token (`ScriptRepair`): in all of them or
+ * in none. It does so only where every error of the project is one that shows its line, and the project with exactly
+ * those lines compiles, since nothing less proves them right: a call may take no such name. So such a project is compiled
+ * once more.
+ */
+function showProvenLines(
+  sources: readonly ProjectSourceFile[],
+  files: readonly CompiledProjectFile[],
+  options: CompileOptions,
+  backend?: TypeAnalysisBackend,
+): void {
+  const repairs = new Map<string, ScriptRepair>();
+  for (const { result, parsed } of files) {
+    const errors = result.diagnostics.filter(
+      ({ severity }) => severity === DiagnosticSeverity.Error,
+    );
+    if (errors.length === 0) continue;
+    const repair = parsed?.repair ?? null;
+    if (repair?.messages.size !== errors.length) return;
+    if (!errors.every((each) => repair.messages.has(each))) return;
+    repairs.set(result.path, repair);
+  }
+  if (repairs.size === 0) return;
+  // (a host may give files whose path or source is a getter)
+  const repaired = sources.map(({ path, source }) => ({
+    path,
+    source: repairs.get(path)?.source ?? source,
+  }));
+  if (compileProjectFiles(repaired, options, backend, false).result.plan === null) return;
+  for (const file of files) {
+    const messages = repairs.get(file.result.path)?.messages;
+    if (messages === undefined) continue;
+    const withLines = (diagnostics: readonly Diagnostic[]) =>
+      Object.freeze(
+        diagnostics.map((each) => {
+          const message = messages.get(each);
+          return message === undefined ? each : Object.freeze({ ...each, message });
+        }),
+      );
+    file.result = Object.freeze({
+      ...file.result,
+      parserDiagnostics: withLines(file.result.parserDiagnostics),
+      diagnostics: withLines(file.result.diagnostics),
+    });
+  }
 }
 
 function parseFile(path: string, source: string): CompiledProjectFile {
