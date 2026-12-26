@@ -27,6 +27,26 @@ compiler code and its text.
 
 ## Messages
 
+### How far a hint goes
+
+A message is for the creator first, also for a beginner who asks no LLM. Many creators will paste it into an LLM that
+does not know TeaseScript, perhaps a local one, so it also says enough to write the right code (owner, 2026-12-26).
+
+- **In a simple situation the message shows the code for the creator's own script, and that code is right.** A creator
+  reads "write this instead" as the solution and pastes it. So it compiles there and solves the problem, without a new
+  error or a hint that leads back to the old code.
+- **As soon as that takes complex machinery, the message falls back on a general hint:** what the mistake is and how it
+  is solved, with an example that is plainly an example. Such an example need not compile in the creator's script.
+
+For an LLM a message is good enough when a small model (Haiku and Luna when the owner said this) makes the right code
+from it and the script; whether a creator understands it is judged from their side.
+
+A new or changed message follows this already, and where a rule under [Wording](#wording) asks for more, that rule gives
+way. Not built: #8978, which takes out the part of those rules, and of the code for messages, that proves exact code in
+complex cases. So that part is not extended or carried over to a new checker.
+
+### Wording
+
 A compiler diagnostic or runtime failure says what went wrong and why, naming the real operand or value, and what to do
 about it, as code only when that code compiles where the message says to put it and otherwise in words (owner decision,
 2026-10-28), in whole sentences without semicolons, and quotes source in single quotes, as in `'total / count'` (owner
