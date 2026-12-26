@@ -267,6 +267,29 @@ export const FORMS = {
     })),
     { ...PACKAGE_SOURCE, incomplete: "name" },
   ),
+  // (a line of `package-messages.mjs`: its texts are the package's)
+  "package messages": oneOf(
+    {
+      name: "name",
+      root: "count",
+      runs: list({
+        modes: list("name", 1),
+        unlike: list("tree"),
+        at: list(
+          {
+            change: "name|null",
+            new: list("text"),
+            gone: list("text"),
+            reworded: list(list("text", 2)),
+            ended: orNull(list("name", 2)),
+            other: "bool",
+          },
+          1,
+        ),
+      }),
+    },
+    { name: "name", root: "count", failed: "name" },
+  ),
   "owed head": {
     owed: { part: "owed part", listed: "count", modes: list("name"), sources: list("name") },
   },

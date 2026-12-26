@@ -275,6 +275,10 @@ test("landing-submit pushes the batch, queues its replay, records it and sets on
     for (const call of early.calls.slice(1))
       assert.equal(call[call.indexOf("--priority") + 1], "campaign");
     assert.match(early.out.text, /--campaign 'early-\*' --remaining 0 /u);
+    assert.match(
+      early.out.text,
+      /once the landing is ordered: sx-job priority landing --owner o4-9 --campaign 'early-\*'\n/u,
+    );
     writeFileSync(
       list,
       JSON.stringify({ ...listed, changes: [listed.changes[0], { ...unapproved, approval }] }),
@@ -1387,4 +1391,47 @@ test("readOut finds a package in a packages ledger by its input whatever its lab
   assert.deepEqual(reading.items, [
     "in no packages ledger: packages: forward: answers: 2: bbb; eee",
   ]);
+  // (a package apart alike in several modes is one item, in evidence not whole too; the messages that its report counts
+  // stand below the remainder)
+  const modes = ["forward", "reversed", "forward, unshared", "reversed, unshared"];
+  const at = [{ change: null, new: { "warning T": 2 }, gone: {}, reworded: {}, ended: [] }];
+  const messages = {
+    changes: [],
+    packages: [{ package: "package aaa", at }],
+    missing: {},
+    notByChange: {},
+    unlike: [],
+  };
+  const { items, lines } = readOut({
+    replay,
+    changes: [],
+    digest: "d",
+    jobs: [],
+    batch: collectOf([], {}),
+    evidence: {
+      status: 3,
+      reasons: modes.map((mode) => `packages: differs: package aaa: ${mode}: answers`),
+      parts: {
+        packages: {
+          differences: [
+            ...modes.map((mode) => `package aaa: ${mode} compile: diagnostics`),
+            ...modes.slice(0, 2).map((mode) => `package bbb: ${mode}: answers`),
+          ],
+          messages,
+        },
+      },
+    },
+    ledgers: new Map(),
+    packageLedgers: new Map(),
+    sources: { ledger: new Map(), packages: new Map(), notes: new Map() },
+  });
+  assert.deepEqual(items, [
+    "no ledger can hold: packages: packages: differs: package aaa: all 4 modes: answers",
+    "in no packages ledger: packages: all 4 modes compile: diagnostics: 1: aaa",
+    "in no packages ledger: packages: forward and reversed: answers: 1: bbb",
+  ]);
+  assert.deepEqual(
+    lines.slice(lines.indexOf("Packages, the base against the batch:") + 1)[1],
+    "errors and warnings of package aaa: new warning T 2",
+  );
 });

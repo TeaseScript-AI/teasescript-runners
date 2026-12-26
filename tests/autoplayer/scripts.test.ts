@@ -48,6 +48,10 @@ test("finds both answers that break a timer, and the session of years", async ()
   ]);
 });
 
+test("makes answers that match a pattern, have a length, or hold a part, also several at once", async () => {
+  assert.equal((await play("lost-luggage", 1_000)).percent, 100);
+});
+
 test("says which code it did not reach, and calls nothing unreachable that ran", async () => {
   const { unreached, contradictions } = await play("out-of-reach", 500);
   assert.deepEqual(unreached, ["main.tease:4", "main.tease:5"]);
@@ -204,7 +208,7 @@ exit
   assert.deepEqual(shown(await playChanged(pin(3, "1 s"), 0, first)), [["crash", "gone"]]);
 });
 
-test("calls a mended find gone though the script goes on with questions and draws", async () => {
+test("calls a mended find gone though the script goes on with questions and draws, and says why", async () => {
   const menu = `while true {
   let go = askChoice "Open", "Leave"
   if go == "Leave" {
@@ -214,14 +218,20 @@ test("calls a mended find gone though the script goes on with questions and draw
   timer (0 - size) * 1 s
 }
 `;
-  for (const script of [door, menu]) {
+  const again = /^the last answer was given again/u;
+  for (const [script, whys] of [
+    [door, [/^the way was played to its end, and by the plan/u, /^its line is no longer/u]],
+    [menu, [again, again]],
+  ] as const) {
     const first = await playChanged(script, 2_000);
     assert.equal(first.findings.length, 1);
-    for (const line of ["timer 1 s", "// No timer."]) {
+    for (const [index, line] of ["timer 1 s", "// No timer."].entries()) {
       const mended = script
         .replace(/timer .*/u, line)
         .replace("let bonus", "let extra = randomInteger(1..=9)\nlet bonus");
-      assert.deepEqual(shown(await playChanged(mended, 0, first)), [["crash", "gone"]], mended);
+      const later = await playChanged(mended, 0, first);
+      assert.deepEqual(shown(later), [["crash", "gone"]], mended);
+      assert.match(later.earlier[0]!.why, whys[index]!);
     }
   }
   const guarded = door.replace(/  (timer .*)/u, "  if die < 6 {\n    $1\n  }");

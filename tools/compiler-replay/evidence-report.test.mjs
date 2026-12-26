@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -21,7 +21,7 @@ import { CLASS, KIND } from "./outcome.mjs";
 import { owedList } from "./owed.mjs";
 import * as records from "./records.mjs";
 import { planText } from "../../tests/families/coverage.mjs";
-import { framed, jobId, tool, write } from "./test-fixtures.mjs";
+import { framed, jobId, queueThatRuns, tool, write } from "./test-fixtures.mjs";
 
 // (a fixture's labels as the runners' forms hold them: a digest, a trace, a questions hash, each from its label)
 const hexOf = (label) => Buffer.from(String(label)).toString("hex");
@@ -775,12 +775,13 @@ const meta = (part, name, id, fields = {}) => ({
 
 /**
  * A results folder of campaign `p` and its manifest (`manifest` with the jobs it names): the set's 16 shards
- * (`setRecords(i)`, the first `setShards` received), its owed job, the packages' one shard and the checks' job, each
+ * (`setRecords(i)`, the first `setShards` received), its owed job, the packages' one shard (its `messages` where given) and the checks' job, each
  * at its id's folder, none where `checks` is null. `{ root, file, jobs }`.
  */
 function evidenceResults({
   setRecords,
   packages = [],
+  messages,
   checks = [
     { step: "check-changed", status: 0 },
     { step: "pin-suites", status: 0 },
@@ -821,6 +822,7 @@ function evidenceResults({
     job("packages", "packages-0of1", jobId("c", 0), {
       "packages.log": [{ packages: "0/1", sources: packages.length, differing: 0, incomplete: 0 }],
       "packages.jsonl": packages,
+      ...(messages === undefined ? {} : { "messages.jsonl": messages }),
     });
   const passed = checks?.every((step) => step.status === 0);
   if (checks !== null)
@@ -1220,7 +1222,7 @@ test("evidence-report: a package is named by its label and a root by its ordinal
     );
     assert.equal(ran.status, 3, ran.stderr + ran.stdout);
     // (each the first 12 hex digits of its name's sha256: a row's, and an owed one not received)
-    assert.match(ran.stdout, /^packages: differs: package dab915597b82: forward: answers$/mu);
+    assert.match(ran.stdout, /^packages: differs: package dab915597b82: all 4 modes: answers$/mu);
     assert.match(
       ran.stdout,
       /^not run: packages: shard 0\/1: missing package e29308776d06 forward$/mu,
@@ -2145,5 +2147,239 @@ test("evidence-report: a job stopped or lost before it ran out is replaced by th
       "before it kept each job's command and Node",
     );
     assert.deepEqual(run("set", {}, { manifest }).again, [], field);
+  }
+});
+
+/** A package's line of `package-messages.mjs`, `at` its entries by change, each one new warning. */
+const messagesOf = (name, ...changes) => ({
+  name,
+  root: 0,
+  runs: [
+    {
+      modes: MODE_NAMES,
+      unlike: [],
+      at: changes.map((change) => ({
+        change,
+        new: [`warning TSV078 Rainy.tease:3:1 'secret' may fail`],
+        gone: [],
+        reworded: [],
+        ended: null,
+        other: false,
+      })),
+    },
+  ],
+});
+/** The results of three packages, the first two apart in their messages, the last in its work alone. */
+const TITLES = ["Rainy Garden", "Second Title", "Third"];
+const threePackages = (messages) => {
+  const ids = TITLES.map((name) => JSON.stringify([0, name]));
+  return evidenceResults({
+    packages: TITLES.map((name, k) =>
+      pkg(name, compiledRun(), compiledRun(k < 2 ? { diagnostics: "e" } : { trace: "u" })),
+    ),
+    messages,
+    manifest: manifest({
+      set: false,
+      owed: owedLines("packages", ids, [ids]),
+      inputs: { corpus: CORPUS, packages: Object.fromEntries(ids.map((id) => [id, INPUT])) },
+    }),
+  });
+};
+const [RAINY, SECOND] = TITLES.map((name) => {
+  const id = JSON.stringify([0, name]);
+  return packageLabels([id])[id];
+});
+/** `evidence-report` of `p` in `root` with `more`: its status, its lines of messages and its file of places, no text shown. */
+function messagesReported({ root, file }, env = process.env, ...more) {
+  const json = join(root, "report.json");
+  const places = join(root, "report.messages.txt");
+  writeFileSync(places, "of an earlier report\n");
+  const args = ["p", "--owner", "o", "--results", root, "--manifest", file, "--json", json];
+  const ran = spawnSync(process.execPath, [tool, "evidence-report", ...args, ...more], {
+    encoding: "utf8",
+    env,
+  });
+  for (const text of [ran.stdout, readFileSync(json, "utf8")])
+    assert.doesNotMatch(text, /Rainy|Second|Third|secret/u);
+  return {
+    status: ran.status,
+    lines: ran.stdout.split("\n").filter((line) => /errors and warnings/u.test(line)),
+    places: existsSync(places) ? readFileSync(places, "utf8") : null,
+    stderr: ran.stderr,
+  };
+}
+
+test("evidence-report: the errors and warnings that a package's compile gains, loses or rewords are counted, their places and words in a file beside the report alone; a shard without them is named and changes no verdict (Q-833)", () => {
+  const report = (messages) => {
+    const results = threePackages(messages);
+    try {
+      return messagesReported(results);
+    } finally {
+      rmSync(results.root, { recursive: true, force: true });
+    }
+  };
+  const { status, lines, places } = report([messagesOf(TITLES[0], null)]);
+  assert.equal(status, 1);
+  assert.deepEqual(lines.slice(0, -1), [
+    "packages errors and warnings: new 1 in 1 package (warning TSV078 1); gone 0; reworded 0",
+    `packages errors and warnings of ${RAINY}: new warning TSV078 1`,
+    `packages errors and warnings NOT TOLD of 1: no line of it: ${SECOND}`,
+  ]);
+  assert.match(lines.at(-1), /: \/.*\/report\.messages\.txt$/u);
+  assert.match(places, new RegExp(`^${RAINY}\\n[^]*'secret' may fail\\n$`, "u"));
+  for (const [messages, why] of [
+    [undefined, /its shard made none: .*: package \w+, package \w+$/u],
+    [
+      TITLES.map((name) => ({ name, root: 0, runs: "secret" })),
+      /its line is not of its form: package \w+, package \w+$/u,
+    ],
+  ]) {
+    const without = report(messages);
+    assert.deepEqual([without.status, without.lines.length, without.places], [1, 1, null]);
+    assert.match(without.lines[0], why);
+  }
+});
+
+test("evidence-report --by-change compiles the packages apart on each commit between that touches src/, in jobs raised with the landing, and lays each message at its change; the report of a list names the command, or the change where one alone touches src/, and that of a branch neither (Q-833)", () => {
+  const home = mkdtempSync(join(tmpdir(), "compiler-replay-packages-"));
+  const calls = queueThatRuns(home, home);
+  const results = threePackages(TITLES.slice(0, 2).map((name) => messagesOf(name, null)));
+  const env = { ...process.env, PATH: `${home}:${process.env.PATH}`, HOME: home };
+  const commits = [BASE, "1".repeat(40), "2".repeat(40), HEAD];
+  /** The commits' titles, and the text of `src/` at the base and at each. */
+  const stack = (titles, src) => {
+    const log = titles.map((title, k) => `${commits[k + 1]} ${commits[k]}\t${title}`);
+    writeFileSync(join(home, "log"), `${log.join("\n")}\n`);
+    writeFileSync(
+      join(home, "src"),
+      commits.map((commit, k) => `${commit}:src ${src[k]}\n`).join(""),
+    );
+  };
+  writeFileSync(
+    join(home, "git"),
+    `#!/bin/sh\ncase "$1" in log) cat '${home}/log' ;; rev-parse) grep "^$2 " '${home}/src' | cut -d ' ' -f 2 ;; *) exit 1 ;; esac\n`,
+    { mode: 0o755 },
+  );
+  // (the head's step, standing in: every package it is given gains one warning at the last tree)
+  mkdirSync(join(home, "head", "tools"), { recursive: true });
+  writeFileSync(
+    join(home, "head", "tools", "compiler-replay.mjs"),
+    `import { readFileSync } from "node:fs";
+const told = ${JSON.stringify(messagesOf("", null, "last"))};
+const { REASON } = process.env;
+for (const line of readFileSync(process.argv[3], "utf8").trim().split("\\n")) {
+  const { name, root, modes } = JSON.parse(line);
+  if (modes.length !== 4 || modes[0].base.compile.diagnostics === modes[0].head.compile.diagnostics) process.exit(1);
+  if (REASON) {
+    console.log(JSON.stringify({ name, root, failed: REASON }));
+    continue;
+  }
+  const last = process.argv.findLast((_, k) => process.argv[k - 1] === "--tree").split("=")[0];
+  console.log(JSON.stringify({ ...told, name, root }).replace('"last"', JSON.stringify(last)));
+}
+`,
+  );
+  const lines = (...more) => messagesReported(results, env, ...more).lines;
+  try {
+    const list = ["Words (#7)", "One (#1) (#8)", "Two (#9)"];
+    stack(list, ["a", "a", "b", "c"]);
+    const ask = lines().find((line) => line.includes("the list's"));
+    assert.match(ask, /list's 2 that touch src\/ .* evidence-report p --owner o --by-change /u);
+    const landing = { ...env, REPLAY_LEVEL: "landing" };
+    const { status, lines: said, stderr } = messagesReported(results, landing, "--by-change");
+    assert.equal(status, 1, stderr);
+    assert.deepEqual(said.slice(1, -1), [
+      "packages errors and warnings at #8: none",
+      "packages errors and warnings at #9: new 2 in 2 packages (warning TSV078 2); gone 0; reworded 0",
+      ...[RAINY, SECOND].map(
+        (label) => `packages errors and warnings of ${label}: new warning TSV078 1 at #9`,
+      ),
+    ]);
+    const [job, ...after] = calls();
+    assert.deepEqual(
+      job.filter((_, k) => job[k - 1] === "--commit"),
+      [`base=${BASE}`, `change1=${commits[2]}`, `head=${HEAD}`],
+    );
+    assert.match(
+      job.at(-1),
+      /--tree "base=\$SX_TREE_base" --tree "#8=\$SX_TREE_change1" --tree "#9=\$SX_TREE_head"/u,
+    );
+    const id = `${"0".repeat(13)}2`;
+    assert.deepEqual(after, [
+      ["priority", "landing", id],
+      ["wait", id, "--max", "50m"],
+    ]);
+    assert.deepEqual(lines("--by-change", "--jobs", id).slice(1, 3), said.slice(1, 3));
+    assert.equal(calls().filter(([step]) => step === "--name").length, 1);
+    const lost = messagesReported(results, { ...env, LOST: "1" }, "--by-change");
+    assert.equal(lost.status, 3);
+    // (what the replay told stays, whichever way its changes are not told apart)
+    const untold = messagesReported(
+      results,
+      { ...env, REASON: "its job had no time left for it" },
+      "--by-change",
+    );
+    assert.equal(untold.status, 1);
+    for (const [{ lines: kept, places }, why] of [
+      [lost, "in no job of its changes that ended well"],
+      [untold, "its job had no time left for it"],
+    ]) {
+      assert.match(kept[0], /: new 2 in 2 packages /u);
+      assert.ok(kept[3].includes(`NOT TOLD BY CHANGE of 2: ${why}: package `), kept[3]);
+      assert.match(places, /'secret' may fail/u);
+    }
+    stack(list, ["a", "a", "b", "b"]);
+    assert.match(
+      lines()[0],
+      /^packages errors and warnings, all at #8, the list's one change to src\/: new 2 /u,
+    );
+    // (a package its shard's job had no time for: the command makes that one alone, on base and head)
+    const late = { name: TITLES[1], root: 0, failed: "its job had no time left for it" };
+    const memory = () => {
+      const job = calls().findLast(([step]) => step === "--name");
+      return job[job.indexOf("--mem") + 1];
+    };
+    const part = threePackages([messagesOf(TITLES[0], null), late]);
+    try {
+      const { status, lines: some } = messagesReported(part, env);
+      assert.equal(status, 1);
+      assert.match(some.at(-3), /NOT TOLD of 1: its job had no time left for it: package \w+$/u);
+      assert.match(some.at(-2), /errors and warnings of those not told \(.* --by-change /u);
+      const { lines: whole } = messagesReported(part, env, "--by-change");
+      assert.match(whole[0], /, all at #8, .*: new 2 in 2 packages /u);
+      assert.ok(whole.every((line) => !line.includes("NOT TOLD")));
+      const own = calls().findLast(([step]) => step === "--name");
+      assert.deepEqual(
+        own.filter((_, k) => own[k - 1] === "--commit"),
+        [`base=${BASE}`, `head=${HEAD}`],
+      );
+      assert.equal(memory(), "5G");
+      // (a branch with a merge, whose changes cannot be told apart, has its rest made all the same)
+      writeFileSync(join(home, "log"), `${HEAD} ${commits[1]}\tMerge main\n`);
+      const merged = messagesReported(part, env, "--by-change");
+      assert.match(merged.lines[0], /^packages errors and warnings: new 2 in 2 packages /u);
+      assert.match(merged.stderr, /^the changes are not told apart: /mu);
+    } finally {
+      rmSync(part.root, { recursive: true, force: true });
+    }
+    // (one that needed a larger heap: jobs of more memory, beside the one told, at each change of a list)
+    stack(list, ["a", "a", "b", "c"]);
+    const large = threePackages([
+      messagesOf(TITLES[0], null),
+      { ...late, failed: "it needs a heap over 3840 MB" },
+    ]);
+    try {
+      const { lines: whole } = messagesReported(large, env, "--by-change");
+      assert.match(whole[2], / at #9: new 2 in 2 packages /u);
+      assert.equal(memory(), "9G");
+    } finally {
+      rmSync(large.root, { recursive: true, force: true });
+    }
+    // (a builder's commits, each titled with the one issue's number)
+    stack(["One (#5)", "Two (#5)", "Three (#5)"], ["a", "b", "c", "d"]);
+    assert.ok(lines().every((line) => !line.includes("the list's")));
+  } finally {
+    rmSync(results.root, { recursive: true, force: true });
+    rmSync(home, { recursive: true, force: true });
   }
 });

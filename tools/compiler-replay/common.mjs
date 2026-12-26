@@ -197,7 +197,7 @@ export function raiseReading(prefix, owner, ids) {
   if (raised.status !== 0) process.stderr.write(`not raised to landing: ${raised.stderr}`);
 }
 
-/** The seconds of a comparison job's limit its facts step (`facts.mjs`) leaves to the rest of the job (#2729). */
+/** The seconds of a job's limit that its last step (`facts.mjs`, `package-messages.mjs`) leaves to the rest (#2729). */
 export const FACTS_MARGIN = 900;
 
 /** How a dry run's line of job counts begins (`printDry`), by which `landing-submit` finds it. */

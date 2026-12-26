@@ -36,8 +36,11 @@
 //     (the set and the packages read the base from an earlier run's results where they fit, but with --two-trees, #7779)
 //     (the converted Teases to give --packages: ~/work/importer-corpus/README.md names the current set's folder first)
 //     e.g. CASES_JSON=/path/to/corpus-cases.json node tools/compiler-replay.mjs evidence main 9f3c2e1 --owner o4-i4321 --campaign i4321-evidence --dry
-//   node tools/compiler-replay.mjs evidence-report <prefix> --owner <owner> [--json <file>]
-//     reads a campaign `evidence` queued
+//   node tools/compiler-replay.mjs evidence-report <prefix> --owner <owner> [--json <file>] [--by-change [--jobs <id,id,…>] [--dry]]
+//     reads a campaign `evidence` queued: also which errors and warnings of the packages are new, gone or reworded, by
+//     code and package, their places in a file beside the report
+//     (--by-change: also at which change of a list each moves; it makes those packages again in queue jobs and waits
+//     for those: run it as a background command)
 //     e.g. node tools/compiler-replay.mjs evidence-report i4321-evidence --owner o4-i4321
 //   node tools/compiler-replay.mjs facts area|set <record> --head <tree> (--base <tree> | area's --base-commit <sha>) --out <file>
 //     [--memory <MB>] [--timeout <seconds>] [--within <seconds>]
@@ -123,7 +126,8 @@
 // the step each comparison job ends with, `facts.mjs`, the sources of a class of its places, `class-sources.mjs`, what
 // differs in each, `apart.mjs` with its job's `apart-compile.mjs`, `by-change.mjs` and `noticed.mjs`, the messages of
 // every script, `messages.mjs`, and the evidence command for a change meant to keep behaviour, `evidence.mjs`,
-// `evidence-inputs.mjs` and `evidence-report.mjs`, and the landing replay's, `landing.mjs`, whose headers give their
+// `evidence-inputs.mjs` and `evidence-report.mjs`, with `package-messages.mjs`, `package-changes.mjs` and `told.mjs` for the
+// packages' errors and warnings, and the landing replay's, `landing.mjs`, whose headers give their
 // options and exit status); `plan-checks` remains here.
 //
 // `plan-checks` prints each plan file's checks (`tests/helpers/plan-checks.ts`'s `planChecks`, from the built `dist/`).
@@ -148,10 +152,19 @@ import { evidenceReportStep } from "./compiler-replay/evidence-inputs.mjs";
 import { facts, factsCompile } from "./compiler-replay/facts.mjs";
 import { classSources } from "./compiler-replay/class-sources.mjs";
 import { messages } from "./compiler-replay/messages.mjs";
+import { packageMessages, packageMessagesCompile } from "./compiler-replay/package-messages.mjs";
 import { landingCleanup, landingRead, landingSubmit } from "./compiler-replay/landing.mjs";
 
 /** The options that may be given more than once, each a list. */
-const REPEATED = ["--packages", "--ledger", "--packages-ledger", "--notes", "--voided"];
+const REPEATED = [
+  "--packages",
+  "--ledger",
+  "--packages-ledger",
+  "--notes",
+  "--voided",
+  "--root",
+  "--tree",
+];
 /** The options that take no value. */
 const FLAGS = [
   "--dry",
@@ -212,6 +225,8 @@ const STEPS = {
   "evidence-report": evidenceReportStep,
   facts,
   "facts-compile": factsCompile,
+  "package-messages": packageMessages,
+  "package-messages-compile": packageMessagesCompile,
   sources: classSources,
   apart,
   messages,

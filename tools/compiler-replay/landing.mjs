@@ -4,7 +4,8 @@
 // each submission.
 //
 // `landing-submit`: `integration.mjs assemble LIST --local` builds the batch on main's tip, LIST's changes approved or not
-// yet, as a builder's replay comes before the approval, and at the level campaign then, not landing; refused (2) unless `sx-fill
+// yet, as a builder's replay comes before the approval, and at the level campaign then, not landing, with the command
+// that raises it once the landing is ordered printed last; refused (2) unless `sx-fill
 // baseline-status <main> --capped` says complete (a store of either kind, #5829), or when the remote already has the
 // prefix's branch: that replay is not voided. `submit --baseline` reads its checkout's
 // `tests/families/`, which must be the batch's: where this checkout's is not (`familiesDiffer`), it makes a checkout of
@@ -54,7 +55,8 @@
 // packages ledger names, and each change given no ledger. A source is its part and place (`rowPlace`): identities only,
 // never source text. What differs is the set's `setDifference`, an area's first differing part (`apartIn`); where an
 // answer no ledger holds does, or a base tree was not made, it prints the `apart` command, which shows both trees' (#8680), and with
-// `--by-change` the change where each moves. Of several
+// `--by-change` the change where each moves. Below the remainder stand the errors and warnings that the packages' report
+// counts, the file of their places and the command that tells the changes apart (`told.mjs`, Q-833). Of several
 // ledgers, a class names the first in LIST's order whose replay has each source apart at all ("first apart at"): the
 // layer to look at, not a claim that it holds this difference; a source in no ledger has no layer on record. A
 // source `<name>@<n>` no ledger names is held, as a note, by one whose largest size under n of the same generator and
@@ -91,10 +93,11 @@ import { homedir } from "node:os";
 import path from "node:path";
 import { DRY_COUNTS, ROOT, Usage, casesFile, usage } from "./common.mjs";
 import { cappedText, dailyLines } from "./collect.mjs";
-import { PACKAGES_LACK } from "./evidence-report.mjs";
+import { PACKAGES_LACK, foldedModes } from "./evidence-report.mjs";
 import { manifestPath } from "./evidence-inputs.mjs";
 import { jobsOf, resultsOf } from "./results.mjs";
 import { familiesDiffer } from "./submit.mjs";
+import { toldLines } from "./told.mjs";
 import {
   generatorFolders,
   generatorsOf,
@@ -483,7 +486,8 @@ export function landingSubmit({ positional: [list], options }, ctx = context()) 
       (level === "landing"
         ? "the landing's other runs (the smoke, the frozen survey) go before others only when raised: sx-job priority " +
           `now --for landing --owner ${options.owner} --campaign <each one's>\n`
-        : "") +
+        : "it waits at the level campaign; once the landing is ordered: sx-job priority landing " +
+          `--owner ${options.owner} --campaign '${prefix}-*'\n`) +
       areas.map((line) => `${line}\n`).join(""),
   );
   return 0;
@@ -559,7 +563,13 @@ function keepEarlier(folder, prefix) {
   let into = earlier;
   for (let n = 2; existsSync(path.join(folder, into)); n += 1) into = `${earlier}-${n}`;
   mkdirSync(path.join(folder, into));
-  for (const name of ["collect.json", "evidence-report.json", "reading.json", "reading.txt"])
+  for (const name of [
+    "collect.json",
+    "evidence-report.json",
+    "evidence-report.messages.txt",
+    "reading.json",
+    "reading.txt",
+  ])
     if (existsSync(at(name))) renameSync(at(name), at(name, into));
 }
 
@@ -1047,7 +1057,7 @@ export function readOut({
       cannot.push(`aside ${a.part} ${identity(a.place)} ${a.mode} apart`);
   if (evidence !== null) {
     if (evidence.status === 3)
-      cannot.push(...evidence.reasons.map((reason) => `packages: ${reason}`));
+      cannot.push(...foldedModes(evidence.reasons).map((reason) => `packages: ${reason}`));
     for (const run of evidence.notRun ?? [])
       cannot.push(`packages not run: ${JSON.stringify(run)}`);
     for (const [part, p] of Object.entries(evidence.parts ?? {}))
@@ -1121,7 +1131,9 @@ export function readOut({
     item(
       `another difference in its ledger: ${group}: ${members.length}: ${some(members.map((b) => identity(b.place)))}`,
     );
-  for (const [group, members] of grouped(packagesUnheld, (line) => line.replace(PACKAGE, "")))
+  for (const [group, members] of grouped(foldedModes(packagesUnheld), (line) =>
+    line.replace(PACKAGE, ""),
+  ))
     item(
       `in no packages ledger: ${group}: ${members.length}: ${some(members.map((line) => PACKAGE.exec(line)?.[1] ?? line))}`,
     );
@@ -1142,6 +1154,9 @@ export function readOut({
     "Remainder:",
     ...(items.length === 0 ? ["none"] : items.map((text) => `- ${text}`)),
   ];
+  const messages = evidence?.parts?.packages?.messages;
+  const saidApart = messages === undefined ? [] : toldLines(messages);
+  if (saidApart.length > 0) lines.push("", "Packages, the base against the batch:", ...saidApart);
   if (reruns.length > 0)
     lines.push("", "Reruns (each failed shard alone, then landing-read again):", ...reruns);
   // (work and questions alone are no answer: `apart` leaves them out)

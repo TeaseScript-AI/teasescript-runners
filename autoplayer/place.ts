@@ -92,25 +92,28 @@ export class Place {
   }
 
   /**
-   * Whether play is past the find where it first needs an answer to `question`, or a draw for `null`. `trail` is what ran
-   * since the last answer.
+   * How it shows that play is past the find where it first needs an answer to `question`, or a draw for `null`; "" where
+   * it does not. `trail` is what ran since the last answer.
    */
-  passed(trail: readonly number[], question: number | null): boolean {
+  passed(trail: readonly number[], question: number | null): string {
     const { plan, wording } = this.#script;
     const { kind, line } = this.#found;
-    if (typeof line !== "string") return false;
-    if (this.#at.size === 0) return true;
+    if (typeof line !== "string") return "";
+    if (this.#at.size === 0)
+      return "its line is no longer in the script, and no new line can be it";
     if (question !== null && kind === "long") {
       const here = wording.at(lineOf(this.#script, question));
       // A session of days ended at this very question.
-      if (here === line && wording.linesOf(here).length === 1) return true;
+      if (here === line && wording.linesOf(here).length === 1)
+        return "play is at the question where that session ended, and too soon";
     }
     let could = false;
     for (const id of trail) {
       if (id >= plan.instructions.length) continue;
       if (this.#leads[id] === 1) could = true;
-      else if (could) return true;
+      else if (could)
+        return "the way was played to its end, and by the plan no run comes to its line from there";
     }
-    return false;
+    return "";
   }
 }

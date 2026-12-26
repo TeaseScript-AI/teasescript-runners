@@ -265,11 +265,17 @@ test("evidence queues the plan job, then the set under that plan with its owed j
       ],
     );
     assert.equal(readFileSync(stood, "utf8").trim().split("\n").length, 2);
-    // (a package shard that ended 1 with its summary and none incomplete is a result, 0; one incomplete keeps the 1)
+    // (a package shard that ended 1 with its summary and none incomplete is a result, 0; one incomplete keeps the 1;
+    // its last step, the head's, keeps the packages' messages, and its own failure is not the shard's, Q-833)
     const packages = dryRun.find((args) => args.includes("packages-0of16"));
+    const step = join(home, "tree", "tools", "compiler-replay", "package-messages.mjs");
+    const entry = join(home, "tree", "tools", "compiler-replay.mjs");
+    mkdirSync(join(home, "tree", "tools", "compiler-replay"), { recursive: true });
+    writeFileSync(step, "");
     writeFileSync(
       join(steps, "node"),
-      `#!/bin/sh\ncase "$1" in -e) exec '${process.execPath}' "$@" ;; esac\nprintf '%s\\n' "$LAST"\nexit 1\n`,
+      `#!/bin/sh\ncase "$1" in -e) exec '${process.execPath}' "$@" ;; '${entry}') printf '%s\\n' "$@"; exit 5 ;; esac\n` +
+        `printf '%s\\n' "$LAST"\nexit 1\n`,
     );
     const ended = (incomplete) =>
       spawnSync("bash", ["-c", packages.at(-1)], {
@@ -278,6 +284,10 @@ test("evidence queues the plan job, then the set under that plan with its owed j
           ...process.env,
           PATH: `${steps}:${process.env.PATH}`,
           SX_OUT: out,
+          // (the job's limit: its last step ends in time to leave the shard its result)
+          SX_TIMEOUT: "2000",
+          SX_TREE_base: "/b",
+          SX_TREE_head: join(home, "tree"),
           LAST: JSON.stringify({
             packages: "0/16",
             sources: 2,
@@ -289,6 +299,17 @@ test("evidence queues the plan job, then the set under that plan with its owed j
         },
       }).status;
     assert.deepEqual([ended(0), ended(1)], [0, 1]);
+    const asked = readFileSync(join(out, "messages.jsonl"), "utf8").trimEnd().split("\n");
+    const within = Number(asked.pop());
+    assert.ok(within > 1000 && within <= 1100, `${within}`);
+    assert.equal(
+      asked.join("\n"),
+      `${entry}\npackage-messages\n${out}/packages.jsonl\n--root\n${folder}\n--tree\nbase=/b\n--tree\nhead=${home}/tree\n` +
+        "--timeout\n3600\n--memory\n6500\n--within",
+    );
+    rmSync(step);
+    rmSync(join(out, "messages.jsonl"));
+    assert.deepEqual([ended(0), existsSync(join(out, "messages.jsonl"))], [0, false]);
     const recorded = JSON.parse(
       readFileSync(join(home, "work", "replay-evidence", "p.json"), "utf8"),
     );

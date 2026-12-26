@@ -230,7 +230,7 @@ export function queued(campaign, owner, commits, sources, { dry, perJob = PER_JO
  * it did not end well, and `short`, those, named on stderr with `again`, the command that reads them later. Ids of another
  * campaign, whose name says what they ran on, are a usage error: `again` would never read them.
  */
-function endedOf(campaign, owner, ids, sources, again) {
+export function endedOf(campaign, owner, ids, sources, again) {
   process.stderr.write(
     `${sources.length} sources in ${ids.length} jobs; cut off, read them with: ${again}\n`,
   );

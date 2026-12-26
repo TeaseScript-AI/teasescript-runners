@@ -290,7 +290,7 @@ export function textOf(report: Report, limit = 12): string {
     out.push(
       `  ${state === "gone" ? "GONE" : "UNSURE"} ${kind} ${code}, last seen at ${at ?? "?"}: ${message.slice(0, 200)}`,
       state === "gone"
-        ? "    the same answers and the same luck no longer lead to it"
+        ? `    the same answers and the same luck no longer lead to it: ${why}`
         : `    its way could not be played as it was: ${why}`,
     );
   for (const line of report.missed.slice(0, limit)) out.push(`  missed ${line}`);
