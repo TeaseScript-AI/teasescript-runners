@@ -21,6 +21,7 @@ import {
 } from "./compiler/compile-program.js";
 import { depthRefusal, STRUCTURE_DEPTH } from "./compiler/javascript/structure-depth.js";
 import { parse } from "./parser.js";
+import type { ScriptRepair } from "./parser/slip-reading.js";
 import type { ScriptHeader } from "./script-header.js";
 import { runsOnItsOwn } from "./project-globals.js";
 import type { Tag } from "./tags.js";
@@ -240,30 +241,64 @@ function compileProjectFiles(
   )
     throw new RangeError("typeAnalysisWorkLimit must be a positive whole number.");
   const unreadable = options.unreadableFiles ?? [];
-  const inventory = checkProjectFiles(sources, unreadable);
+  const { files, diagnostics } = checkProjectFiles(sources, unreadable);
   const catalog = imageCatalog(options.images ?? [], unreadable);
-  const validationOptions: ProjectCheckOptions = {
-    ...options,
-    builtins: Object.freeze([...CORE_RUNTIME_BUILTINS, ...(options.builtins ?? [])]),
-    // (an image whose path is an error counts here as it will once the path is right, and one that could not be loaded
-    // as one that may match)
-    ...(options.images === undefined
-      ? {}
-      : { imageCatalog: [...catalog.images, ...catalog.leftOut] }),
-  };
-  const files = inventory.files.map(({ path, source }) => parseFile(path, source));
+  return compileReadFiles(files, {
+    listDiagnostics: diagnostics,
+    catalog,
+    unreadable,
+    // A host global or host function may give a script reference to any file (V30 §30).
+    givesValues: (options.globals?.length ?? 0) > 0 || (options.builtins?.length ?? 0) > 0,
+    options: {
+      ...options,
+      builtins: Object.freeze([...CORE_RUNTIME_BUILTINS, ...(options.builtins ?? [])]),
+      // (an image whose path is an error counts here as it will once the path is right, and one that could not be loaded
+      // as one that may match)
+      ...(options.images === undefined
+        ? {}
+        : { imageCatalog: [...catalog.images, ...catalog.leftOut] }),
+    },
+    backend,
+  });
+}
+
+/**
+ * What a compilation takes of the host beside its files, prepared once for both runs of `compileReadFiles`. The images are
+ * read by then, but a list of the host's in `unreadable` or `options` may be read again.
+ */
+interface HostInput {
+  /** The errors of the list of files. */
+  readonly listDiagnostics: readonly ProjectDiagnostic[];
+  readonly catalog: ReturnType<typeof imageCatalog>;
+  readonly unreadable: readonly UnreadablePackageFile[];
+  readonly givesValues: boolean;
+  readonly options: ProjectCheckOptions;
+  readonly backend: TypeAnalysisBackend | undefined;
+}
+
+/**
+ * The compilation of `sources`. It may run a second time (`showProvenLines`), from the text and the images that the first
+ * run read, since a host's file may read otherwise then.
+ */
+function compileReadFiles(
+  sources: readonly ProjectSourceFile[],
+  host: HostInput,
+  showsLines = true,
+): ReturnType<typeof compileProjectFiles> {
+  const { listDiagnostics, catalog, unreadable } = host;
+  const files = sources.map(({ path, source }) => parseFile(path, source));
   let plan: InstructionPlan | null = null;
   const checked = checkProject(
     files,
     {
-      ...validationOptions,
+      ...host.options,
       capturesTaggedPhotos: capturesTaggedPhotos(files.map((file) => file.result.program)),
       scriptCatalog: files.map((file) => ({
         path: file.result.path,
         tags: scriptTags(file.result),
       })),
     },
-    backend,
+    host.backend,
   );
   const named = new Set(files.flatMap((file) => [...(file.unreadableNamed ?? [])]));
   // A missing `main.tease` reports the one it lies in, as an error of the inventory.
@@ -272,7 +307,7 @@ function compileProjectFiles(
   let unused: ReadonlySet<UnreadablePackageFile> = new Set();
   // An image's error leaves no plan, but no way through the code depends on it, so what the checks of the plan find is
   // told beside it. One can depend on a script file left out of the list, so these checks wait for the list.
-  if (inventory.diagnostics.length === 0 && checked !== null) {
+  if (listDiagnostics.length === 0 && checked !== null) {
     const trace: LoweringTrace = { origins: new Map(), statements: new Map() };
     plan = lowerProject(
       files,
@@ -285,8 +320,6 @@ function compileProjectFiles(
     );
     // Which code can run, the endings, and the flow of speaker properties follow the plan, which runs exactly as the
     // session will (V30 §30, §37).
-    // A host global or host function may give a script reference to any file (V30 §30).
-    const hostValues = (options.globals?.length ?? 0) > 0 || (options.builtins?.length ?? 0) > 0;
     const lowered = plan;
     const deep = lowered === null ? null : depthRefusal(lowered);
     if (plan !== null)
@@ -295,7 +328,7 @@ function compileProjectFiles(
         plan,
         trace,
         checked,
-        hostValues,
+        host.givesValues,
         unreadable.filter((file) => !named.has(file.path)),
       ));
     if (lowered !== null && deep !== null) {
@@ -325,11 +358,14 @@ function compileProjectFiles(
           ],
     ),
   ];
+  // (an error of the list of files or of an image stays, whatever a line repairs; without one, `files` is the whole list)
+  if (showsLines && listDiagnostics.length === 0 && !hasErrors(packageDiagnostics))
+    showProvenLines(files, host);
   const results = files.map((file) => file.result);
   const result = Object.freeze({
     files: Object.freeze(results),
     diagnostics: Object.freeze([
-      ...inventory.diagnostics,
+      ...listDiagnostics,
       ...packageDiagnostics,
       ...results.flatMap((file) =>
         file.diagnostics.map((diagnostic) => Object.freeze({ ...diagnostic, path: file.path })),
@@ -403,6 +439,48 @@ function checkProjectFiles(
 
 function projectDiagnostic(path: string, message: string): ProjectDiagnostic {
   return packageFileDiagnostic(path, DiagnosticSeverity.Error, "TSC009", message);
+}
+
+/**
+ * Shows the author's own line, as it should be, in the errors on a slip of one token (`ScriptRepair`): in all of them or
+ * in none. It does so only where every error of the project is one that shows its line, and the project with exactly
+ * those lines compiles, since nothing less proves them right: a call may take no such name. So such a project is compiled
+ * once more.
+ */
+function showProvenLines(files: readonly CompiledProjectFile[], host: HostInput): void {
+  const repairs = new Map<string, ScriptRepair>();
+  for (const { result, parsed } of files) {
+    const errors = result.diagnostics.filter(
+      ({ severity }) => severity === DiagnosticSeverity.Error,
+    );
+    if (errors.length === 0) continue;
+    const repair = parsed?.repair ?? null;
+    if (repair?.messages.size !== errors.length) return;
+    if (!errors.every((each) => repair.messages.has(each))) return;
+    repairs.set(result.path, repair);
+  }
+  if (repairs.size === 0) return;
+  const repaired = files.map(({ result: { path }, source }) => ({
+    path,
+    source: repairs.get(path)?.source ?? source,
+  }));
+  if (compileReadFiles(repaired, host, false).result.plan === null) return;
+  for (const file of files) {
+    const messages = repairs.get(file.result.path)?.messages;
+    if (messages === undefined) continue;
+    const withLines = (diagnostics: readonly Diagnostic[]) =>
+      Object.freeze(
+        diagnostics.map((each) => {
+          const message = messages.get(each);
+          return message === undefined ? each : Object.freeze({ ...each, message });
+        }),
+      );
+    file.result = Object.freeze({
+      ...file.result,
+      parserDiagnostics: withLines(file.result.parserDiagnostics),
+      diagnostics: withLines(file.result.diagnostics),
+    });
+  }
 }
 
 function parseFile(path: string, source: string): CompiledProjectFile {
