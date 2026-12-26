@@ -33,6 +33,11 @@ timer async 1.75 s {
 }
 playAudio "a.mp3"
 exit
+=== wrong answers, then right ones
+@@ answers [{"lead": "Bo", "size": 4}, "Lead", "lead", "Bo", "size", "4", "OK", "yes", "Yes"]
+let party = askForm "Your party", fields: { lead: { type: "text" }, size: { type: "integer" } }
+let on = askChoice "Yes", "No"
+exit
 === never ends
 @@ globals {"on": true}
 while on {
@@ -50,7 +55,7 @@ test("probe --play answers a script as a player does, and gives each case's mess
     timeout: 60_000,
   });
   assert.equal(ran.status, 0, ran.stderr);
-  const [typed, timer, refused, media, endless, ...more] = ran.stdout
+  const [typed, timer, refused, media, wrong, endless, ...more] = ran.stdout
     .trim()
     .split("\n")
     .map((line) => JSON.parse(line));
@@ -73,5 +78,14 @@ test("probe --play answers a script as a player does, and gives each case's mess
   assert.equal(refused.plan, null);
   assert.equal(media.end, "halted at 1500 ms");
   assert.doesNotMatch(media.lines.join("\n"), /late/);
+  assert.deepEqual(lines(wrong), [
+    "say: Your party",
+    'answer {"lead":"Bo","size":4} refused: a form is answered field by field: ["lead", "Bo", "size", "4", "OK"]',
+    'answer "Lead" refused: nothing here takes that text; taken here: "OK", "lead", "size"',
+    "player: lead: Bo, size: 4",
+    'answer "yes" refused: invalidPayload (That is wrong. Type the exact text of one button, or use the choice buttons.); taken here: "Yes", "No"',
+    "player: Yes",
+    "exit",
+  ]);
   assert.match(endless.limited, /more than 4 s|too busy/);
 });
