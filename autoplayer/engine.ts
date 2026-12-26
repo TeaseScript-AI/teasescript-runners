@@ -1,5 +1,5 @@
 // Loads a package as the counted form of its program (`src/compiler/javascript/meter.ts`), with the runtime library
-// watched where the script compares values and reads the clock.
+// watched where the script compares values, reads the clock, or does what a value can break.
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
@@ -17,10 +17,13 @@ import {
   type ProgramParts,
 } from "../src/runtime/chain/build.js";
 import type { GeneratedLibrary } from "../src/runtime/entries/library.js";
+import { NativeSet } from "../src/runtime/native/values/native-set.js";
+import { NativeDict, type NativeValue } from "../src/runtime/native/values/native-value.js";
 import { serializeValidatedRuntimeJson } from "../src/runtime/snapshot/checkpoint-json.js";
 import { Meter } from "./meter.js";
 import { Wording } from "./earlier.js";
 import { Knowledge } from "./knowledge.js";
+import { type Risk, Risks } from "./risks.js";
 
 const BUILT = new URL("../src/", import.meta.url).pathname;
 
@@ -36,6 +39,10 @@ export interface Watch {
     result: unknown,
   ): void;
   clock(field: string, value: number): void;
+  /** Play came to `risk`, with these values where they are known there. */
+  near(risk: Risk, operands: readonly unknown[]): void;
+  /** The script looks `value` up among `items`. */
+  lookUp(value: unknown, items: Iterable<unknown>): void;
 }
 
 export interface Script {
@@ -44,10 +51,13 @@ export interface Script {
   readonly build: GeneratedBuild<GeneratedLibrary>;
   readonly meter: Meter;
   readonly flow: PlanControlFlow;
+  /** Whether the script calls a file, so that code of a file can have been called too. */
+  readonly callsFiles: boolean;
   readonly watch: { current: Watch | null };
   /** The instruction of each place of the generated table. */
   readonly placeInstruction: readonly number[];
   readonly knowledge: Knowledge;
+  readonly risks: Risks;
   readonly warnings: readonly Warning[];
   readonly wording: Wording;
   readonly loadMs: number;
@@ -71,6 +81,8 @@ export class DoesNotCompile extends Error {}
 
 const COMPARES = new Set(["==", "!=", "<", "<=", ">", ">="]);
 const CLOCK_KINDS = new Set(["date", "time", "datetime"]);
+/** The methods of a list, a set or a dict that look their argument up. */
+const LOOKS_UP = new Set(["contains", "count", "get", "indexOf", "lastIndexOf", "remove"]);
 
 function filesOf(folder: string): string[] {
   return readdirSync(folder, { recursive: true, encoding: "utf8" }).sort();
@@ -134,9 +146,11 @@ export async function loadScript(path: string, cache: string): Promise<Script> {
   };
   const watch: Script["watch"] = { current: null };
   const flow = new PlanControlFlow(plan);
+  const knowledge = new Knowledge(plan, flow);
+  const risks = new Risks(plan, table.places, knowledge, flow);
   const meter = new Meter(plan.instructions.length, loopHeads(flow));
   const build = loadBuild<GeneratedLibrary>(plan, table, (rt) =>
-    module.default(watched(rt, watch), meter),
+    module.default(watched(rt, watch, risks), meter),
   );
   return {
     name: basename(path).replace(/\.tease$/u, ""),
@@ -144,9 +158,11 @@ export async function loadScript(path: string, cache: string): Promise<Script> {
     build,
     meter,
     flow,
+    callsFiles: plan.instructions.some((each) => each.kind === "transfer" && each.mode === "call"),
     watch,
-    placeInstruction: table.places.map(({ instruction }) => instruction),
-    knowledge: new Knowledge(plan, flow),
+    placeInstruction: risks.placeInstruction,
+    knowledge,
+    risks,
     warnings,
     wording: new Wording(sources),
     loadMs: performance.now() - started,
@@ -162,23 +178,39 @@ function loopHeads(flow: PlanControlFlow): readonly number[] {
   return [...heads].sort((a, b) => a - b);
 }
 
-/** The session's library with its comparisons, text methods and clock fields told to the watch. It changes no result. */
-function watched(rt: GeneratedLibrary, watch: Script["watch"]): GeneratedLibrary {
+/**
+ * The session's library with its comparisons, text methods, clock fields and risky places told to the watch. It changes
+ * no result.
+ */
+function watched(rt: GeneratedLibrary, watch: Script["watch"], risks: Risks): GeneratedLibrary {
+  /** Tells what comes to `place`, before it runs, where a value can break it. */
+  const near = (place: number, first?: unknown, second?: unknown): void => {
+    const risk = risks.at[place];
+    if (risk !== undefined && risk.applies?.(first) !== false)
+      watch.current?.near(risk, [first, second]);
+  };
   return {
     ...rt,
     binary: (constant, place, left, right) => {
+      near(place, left, right);
       const result = rt.binary(constant, place, left, right);
       if (watch.current !== null && typeof result === "boolean" && COMPARES.has(constant.operator))
         watch.current.compare(place, constant.operator, left, right, result);
       return result;
     },
     method: (constant, place, receiver, args, handle) => {
+      if (watch.current !== null && typeof receiver === "object" && LOOKS_UP.has(constant.name))
+        watch.current.lookUp(args[0], itemsOf(receiver));
+      const risk = risks.at[place];
+      if (risk !== undefined && risk.applies?.(receiver) !== false)
+        watch.current?.near(risk, [receiver, ...args]);
       const result = rt.method(constant, place, receiver, args, handle);
       if (watch.current !== null && typeof receiver === "string")
         watch.current.text(place, constant.name, receiver, args, result);
       return result;
     },
     property: (constant, place, value, handle) => {
+      near(place, value);
       const result = rt.property(constant, place, value, handle);
       if (watch.current !== null && typeof result === "number" && CLOCK_KINDS.has(kindOf(value)))
         watch.current.clock(constant.name, result);
@@ -186,7 +218,57 @@ function watched(rt: GeneratedLibrary, watch: Script["watch"]): GeneratedLibrary
         watch.current.text(place, constant.name, value, [], result);
       return result;
     },
+    index: (constant, place, value, index, handle) => {
+      if (watch.current !== null && value instanceof NativeDict)
+        watch.current.lookUp(index, itemsOf(value));
+      near(place, value, index);
+      return rt.index(constant, place, value, index, handle);
+    },
+    prepareIndex: (constant, place, target, key) => {
+      near(place);
+      rt.prepareIndex(constant, place, target, key);
+    },
+    validateTarget: (constant, place, target, key) => {
+      if (typeof key !== "string") near(place, []);
+      rt.validateTarget(constant, place, target, key);
+    },
+    storeIndex: (constant, place, target, key, value) => {
+      if (typeof key !== "string") near(place, []);
+      rt.storeIndex(constant, place, target, key, value);
+    },
+    builtin: (constant, place, args) => {
+      const risk = risks.at[place];
+      if (risk !== undefined) watch.current?.near(risk, args);
+      return rt.builtin(constant, place, args);
+    },
+    list: (constant, place, items) => {
+      const risk = risks.choices[place];
+      if (risk !== undefined) watch.current?.near(risk, items);
+      return rt.list(constant, place, items);
+    },
+    repeatCount: (constant, place, count) => {
+      near(place, count);
+      return rt.repeatCount(constant, place, count);
+    },
+    wait: (constant, place, duration) => {
+      near(place, duration);
+      rt.wait(constant, place, duration);
+    },
+    timer: (constant, place, duration, display, label) => {
+      near(place, duration);
+      rt.timer(constant, place, duration, display, label);
+    },
+    startTimer: (constant, place, duration, display, label, captures) => {
+      near(place, duration);
+      return rt.startTimer(constant, place, duration, display, label, captures);
+    },
   };
+}
+
+/** The elements of a list or a set, or the keys of a dict. */
+function itemsOf(value: NativeValue): Iterable<unknown> {
+  if (Array.isArray(value) || value instanceof NativeSet) return value;
+  return value instanceof NativeDict ? value.entries.keys() : [];
 }
 
 /** The `kind` of a runtime value that has one, else its JavaScript type. */

@@ -5,8 +5,10 @@ import { kindOf, lineOf, type Script } from "./engine.js";
 import { Knowledge } from "./knowledge.js";
 import {
   amount,
+  callerOf,
   crashKey,
   type Finding,
+  partOf,
   type Search,
   type Step,
   stepsOf,
@@ -14,10 +16,17 @@ import {
 } from "./search.js";
 import { LIMITS, type World } from "./world.js";
 
-function sameFinding(world: World | null, finding: Finding): boolean {
+function sameFinding(search: Search, world: World | null, finding: Finding): boolean {
   if (world === null) return false;
   const { stop } = world;
-  if (finding.kind === "crash") return stop.kind === "failed" && finding.key === crashKey(world);
+  if (finding.kind === "crash") {
+    if (stop.kind !== "failed") return false;
+    const crash = crashKey(world);
+    const key = `${crash} by ${callerOf(world)}`;
+    return finding.caller === -1
+      ? finding.key === `${crash} by others` && !search.findings.has(key)
+      : finding.key === key;
+  }
   if (finding.kind === "frozen") return stop.kind === "frozen";
   if (finding.kind === "stuck")
     return stop.kind === "stuck" && finding.key === `stuck@${world.view.place}`;
@@ -37,7 +46,7 @@ export function shorten(
   let { message } = finding;
   const returns = (way: Step[]): boolean => {
     const world = search.replay(way);
-    if (!sameFinding(world, finding)) return false;
+    if (!sameFinding(search, world, finding)) return false;
     steps = way;
     if (world?.stop.kind === "failed") ({ message } = world.stop.failure);
     return true;
@@ -60,7 +69,7 @@ export function shorten(
 function sameElsewhere(search: Search, steps: readonly Witness[], finding: Finding): boolean {
   LIMITS.playOn = !LIMITS.playOn;
   try {
-    return sameFinding(search.replay(steps), finding);
+    return sameFinding(search, search.replay(steps), finding);
   } finally {
     LIMITS.playOn = !LIMITS.playOn;
   }
@@ -106,9 +115,46 @@ export interface Report {
   /** The script's lines (`Wording.prints`), by which a later play knows what is new since. */
   readonly prints: readonly string[];
   readonly unreached: readonly string[];
+  readonly risks: RiskCount;
   readonly missed: readonly string[];
   readonly contradictions: number;
   readonly curve: Search["curve"];
+}
+
+/** The places where a value can break the script, and what play made of them. */
+export interface RiskCount {
+  readonly places: number;
+  readonly crashed: number;
+  /** Those that ran and did not crash, each with how near a value came to breaking it, where that can be measured. */
+  readonly tried: readonly string[];
+  /** Those that never ran. */
+  readonly never: readonly string[];
+}
+
+function countRisks({ script, seen, came, broken, targets }: Search): RiskCount {
+  const { risks } = script;
+  const tried: string[] = [];
+  const never: string[] = [];
+  let crashed = 0;
+  // One that the plan calls safe counts once it broke all the same.
+  const list = risks.list.filter(({ id, safe, applies, instruction }) => {
+    if (broken[id] === 1) return true;
+    // What ran and never came was another kind of thing, as a list where a dict can break.
+    return !safe && !(applies !== null && came[id] === 0 && seen[instruction] === 1);
+  });
+  for (const risk of list) {
+    const { id, instruction, what, tests } = risk;
+    const at = `${lineOf(script, instruction)}: ${what}`;
+    if (broken[id] === 1) crashed += 1;
+    else if (came[id] === 0) never.push(at);
+    else {
+      const best = Math.min(
+        ...tests.map((_, n) => targets.get(risks.placeOf(risk, n))?.best ?? Infinity),
+      );
+      tried.push(Number.isFinite(best) ? `${at}; came no nearer than ${+best.toFixed(3)}` : at);
+    }
+  }
+  return { places: list.length, crashed, tried, never };
 }
 
 /** `steps` as a report keeps them, and what the player does in them. */
@@ -148,18 +194,23 @@ export function reportOf(search: Search): Report {
       if (kind === "frozen" && replayed) {
         // The fuel is this tool's own limit, so a freeze must outlast a much larger one.
         LIMITS.fuel *= 20;
-        if (!sameFinding(search.replay(steps), finding)) {
+        if (!sameFinding(search, search.replay(steps), finding)) {
           kind = "slow";
           message = "The script runs very long here before it waits for the player or the clock.";
         }
         LIMITS.fuel /= 20;
       }
       const at = finding.instruction === null ? null : lineOf(script, finding.instruction);
+      const { caller = null } = finding;
+      const calledAt = caller === null || caller < 0 ? null : lineOf(script, caller);
+      const end = kind === "crash" ? search.replay(steps) : null;
       return {
         kind,
         code: finding.code,
         at,
         ...standing(script, finding.instruction),
+        ...(end === null ? {} : { part: partOf(end) }),
+        ...(calledAt === null ? {} : { calledAt, calledBy: script.wording.at(calledAt) }),
         message,
         seen: finding.seen,
         earlier: finding.earlier,
@@ -203,7 +254,12 @@ export function reportOf(search: Search): Report {
     });
   }
   // The search may have met by another way what the earlier one no longer leads to.
-  const met = new Set(findings.flatMap((found) => [found, { ...found, line: null }]).map(faultOf));
+  const met = new Set(
+    findings.flatMap((found) => {
+      const { part: _part, calledBy: _calledBy, ...older } = found;
+      return [found, { ...found, line: null }, older, { ...older, line: null }].map(faultOf);
+    }),
+  );
   const reachedLines = [...lines.values()].filter(Boolean).length;
   return {
     name: script.name,
@@ -227,6 +283,7 @@ export function reportOf(search: Search): Report {
     replayed: search.replayed,
     prints: script.wording.prints(),
     unreached: [...lines].filter(([, ran]) => !ran).map(([line]) => line),
+    risks: countRisks(search),
     missed: search.missed.map((target) => missed(script, target)),
     contradictions,
     curve: search.curve,
@@ -253,9 +310,11 @@ function standing(
 
 /** The report as text; `limit` caps each list. */
 export function textOf(report: Report, limit = 12): string {
+  const { places, crashed, tried, never } = report.risks;
   const out = [
     `${report.name}: ${report.percent}% of the reachable code, ${report.percentOfAll}% of all (${report.instructions.reached} of ${report.instructions.reachable} of ${report.instructions.all} instructions, ${report.lines.reached} of ${report.lines.reachable} reachable lines)`,
     `  ${report.seconds} s, ${report.steps} steps (${report.stepsPerSecond}/s), ${report.sessions} sessions, ${report.ends} ended; stopped by ${report.stoppedBy}, last news at ${report.lastNews.seconds} s; longest session ${report.longestSessionHours} h`,
+    `  places of the kinds it checks where a value can crash the script: ${places}; ${crashed} crashed, ${tried.length} ran without a crash, ${never.length} never ran`,
   ];
   const { finds, shown: again, steps, seconds } = report.replayed;
   const past = new Map<string, Past>();
@@ -272,8 +331,10 @@ export function textOf(report: Report, limit = 12): string {
     out.push(`  ${report.contradictions} instructions ran that the control flow does not lead to`);
   for (const found of report.findings) {
     out.push(
-      `  FOUND ${found.kind} ${found.code} at ${found.at ?? "?"} (${found.earlier === true ? "known, " : ""}${found.seen}x${found.replayed ? "" : ", NOT REPLAYED"}): ${found.message.slice(0, 200)}`,
+      `  FOUND ${found.kind} ${found.code} at ${found.at ?? "?"}${typeof found.calledAt === "string" ? `, called at ${found.calledAt}` : ""} (${found.earlier === true ? "known, " : ""}${found.seen}x${found.replayed ? "" : ", NOT REPLAYED"}): ${found.message.slice(0, 200)}`,
     );
+    if (found.kind === "crash" && found.part && !found.message.includes(found.part))
+      out.push(`    in: ${found.part.replaceAll(/\s+/gu, " ")}`);
     const way =
       found.way.length > 14
         ? [
@@ -286,13 +347,20 @@ export function textOf(report: Report, limit = 12): string {
     if (found.behind > 0)
       out.push(`    no session got past it: ${found.behind}% of the reachable code lies behind it`);
   }
-  for (const { state, kind, code, at, message, why } of past.values())
+  for (const { state, kind, code, at, calledAt, message, why } of past.values())
     out.push(
-      `  ${state === "gone" ? "GONE" : "UNSURE"} ${kind} ${code}, last seen at ${at ?? "?"}: ${message.slice(0, 200)}`,
+      `  ${state === "gone" ? "GONE" : "UNSURE"} ${kind} ${code}, last seen at ${at ?? "?"}${typeof calledAt === "string" ? `, called at ${calledAt}` : ""}: ${message.slice(0, 200)}`,
       state === "gone"
         ? `    the same answers and the same luck no longer lead to it: ${why}`
         : `    its way could not be played as it was: ${why}`,
     );
+  for (const [list, words] of [
+    [never, "never ran"],
+    [tried, "ran without a crash"],
+  ] as const) {
+    for (const place of list.slice(0, limit)) out.push(`  ${words} ${place}`);
+    if (list.length > limit) out.push(`  ... ${list.length - limit} more ${words}`);
+  }
   for (const line of report.missed.slice(0, limit)) out.push(`  missed ${line}`);
   if (report.missed.length > limit)
     out.push(`  ... ${report.missed.length - limit} more missed comparisons`);
@@ -314,6 +382,16 @@ function shareBehind({ seen, script }: Search, instruction: number | null): numb
   // A `goto` to a computed place names no target here, so whether one went on is not known.
   if (went.some(({ edge, target }) => edge.kind === "computed" || seen[target ?? -1] === 1))
     return 0;
+  // A `return` goes on where its function was called.
+  const inside = flow.functionOf(instruction)?.id;
+  const returns = went.some(({ edge }) => edge.kind === "return");
+  const wentBack = plan.instructions.some(
+    (each) =>
+      each.kind === "callFunction" &&
+      each.functionId === inside &&
+      seen[each.returnInstruction] === 1,
+  );
+  if (returns && wentBack) return 0;
   const without = new Knowledge(plan, flow, new Set([instruction])).reachable;
   const reachable = knowledge.reachable.reduce((sum, each) => sum + each, 0);
   const left = without.reduce((sum, each) => sum + each, 0);
