@@ -190,12 +190,16 @@ let total = score +
     bonus
 ```
 
-Inside `()`, `[]`, and object literals, where a line break does not end the expression, a binary operator may also
-start the next line, as a comma may; the expression means the same as on one line:
+Inside `()`, `[]`, and object literals, where a line break does not end the expression, a binary operator or the `.` of
+a property or method may also start the next line, as a comma may; the expression means the same as on one line:
 
 ```text
 let total = (score
     + bonus)
+
+say (name
+    .trim()
+    .uppercase())
 ```
 
 A command and its first argument remain on the same line:
@@ -1995,7 +1999,8 @@ written: that is a compile error where the types show it, and a runtime error ot
 one (below), an array a list, and text, numbers, `true`, `false`, and `null` stay what they are; a whole number
 becomes an `integer` and any other number a `number`. A key that appears more than once keeps its first position with
 its last value, as in a dict ([§40](#40-dictionaries)). A date or time comes back as text, which `toDate`, `toTime`,
-`toDateTime`, and `toAbsoluteDateTime` read.
+`toDateTime`, and `toAbsoluteDateTime` read. [ADR 0021](../decisions/0021-static-types.md) rule 2.6, accepted and not yet
+built (#8964), changes this: an object becomes a dict only where the script writes `dict`, and otherwise stays an object.
 
 The result has an expected type: the written type of the place the call's value lands in directly
 ([§18](#defaults-follow-the-same-rule)). Without a written target, it comes from the default: `default: []` gives a list
@@ -2003,7 +2008,8 @@ whose element type is not settled yet, and `default: null`, or a default of unkn
 `fromJson`'s result, leaves the value's type unknown, to be tested with `is`. A
 value of unknown type is not rejected at compile time ([§12](#12-variable-declarations)), so a use of it without `is`
 compiles; accepted and not yet implemented (owner decision, 2026-11-29; #4794): an unknown value needs `is` before its use,
-and a use without it is a compile error. A default that is a variable with a written type, written bare, in
+and a use without it is a compile error, except reading a key that no default or written type names, as in `s.volume`
+after `default: null`: that keeps its warning (#8964). A default that is a variable with a written type, written bare, in
 parentheses, or as the one argument of a function that only returns its parameter, gives that written type, whatever
 value the variable holds at that line.
 A default that does not fit a written target is a compile error. Text that is not JSON, and JSON of the wrong shape for
@@ -2014,9 +2020,9 @@ An object default, or an expected object type, reads the JSON as that object: th
 have the default's types, so their uses are checked at compile time. The runtime checks the JSON once when it is read: a
 missing key takes that property's value from the default, unless some object the default can give lacks that property
 ([ADR 0021](../decisions/0021-static-types.md) rule 1.4), and so does a key whose value has the wrong type; in debug
-or test mode, the developer warning names the key. Extra keys are ignored, and nested objects follow the same rules
-inside. When the destination variable is explicitly declared as `object`, all JSON properties are preserved, including
-those in nested objects. Properties named in the default are checked against their default types. Subsequent accesses
+or test mode, the developer warning names the key. Extra keys are ignored (accepted and not yet built, #8964: without a
+written shape they are kept; ADR 0021 rule 2.6), and nested objects follow the same rules inside. When the destination variable is explicitly declared as
+`object`, all JSON properties are preserved, including those in nested objects. Properties named in the default are checked against their default types. Subsequent accesses
 are checked at compile time: one to a property proved absent, or of a type that cannot fit the use, is a compile error,
 and one to a property that may be absent or of another type, such as one the default does not name in JSON the
 compiler cannot know, gets a warning and is checked when the script runs. Malformed text, or JSON of another kind than
@@ -2041,7 +2047,7 @@ decision on #5087, 2026-12-08; #6033 holds the proof for them).
 let tasks: string[] = fromJson(saved, default: [])      // a string[]; JSON that is not a list of text gives []
 let count = fromJson(text, default: 0)                  // an integer
 let preset = fromJson(text, default: null)              // unknown: test it with is
-if preset is dict {
+if preset is dict {                                     // after #8964: is object
     say "${preset.length} settings"
 }
 let settings = fromJson(text, default: { volume: 5, muted: false })
@@ -2995,7 +3001,8 @@ say n + 1
 ```
 
 Where that code is not proved to compile in the statement's place, the message names the check in words, as in
-`Check that 'n' is not null first`.
+`Check that 'n' is not null first`. Not built: #8978, a general hint wherever the exact check or fallback takes complex
+machinery ([How far a hint goes](../DIAGNOSTICS.md#how-far-a-hint-goes)).
 
 The fallback is `0` for a number, `""` for text and `false` for a boolean, in parentheses where the value is an operand
 or has a property or method read, as in `(n otherwise 0) < 1`. For another value, or a value that may also have a type

@@ -4,7 +4,11 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
+
+import { isolateGit } from "../fixture-git.mjs";
 import { stackOrder } from "./stacks.mjs";
+
+isolateGit();
 
 const TEMP = mkdtempSync(join(tmpdir(), "stacks-"));
 after(() => rmSync(TEMP, { recursive: true, force: true }));
@@ -19,8 +23,7 @@ const withLines = (changed) => LINES.map((line, at) => `${changed[at] ?? line}\n
  */
 function repository() {
   const cwd = mkdtempSync(join(TEMP, "case-"));
-  const who = ["-c", "user.name=T", "-c", "user.email=t@example.test"];
-  const git = (...args) => execFileSync("git", [...who, ...args], { cwd, encoding: "utf8" }).trim();
+  const git = (...args) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
   const change = (from, files, ...merged) => {
     if (from !== undefined) git("checkout", "-q", "--detach", from);
     for (const commit of merged) git("merge", "-q", "--no-edit", commit);

@@ -1,5 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
-<controlsystems_project name="MilovanaAlternative" schema_version="1.0" last_updated="2026-12-23">
+<controlsystems_project name="MilovanaAlternative" schema_version="1.0" last_updated="2026-12-25">
   <wishlist_policy>
     <memory_note>Project memory is disabled. This XML file is the persistent wishlist artifact for this conversation.</memory_note>
     <retention_rule>Never delete a wish. When abandoned or superseded, change its status to retired or superseded and add a dated history note explaining why.</retention_rule>
@@ -794,6 +794,7 @@
       </tags>
       <history>
         <event date="2026-11-24" type="created">Added from the owner's idea while deciding that value checks warn only where the maker can act (V30, owner decision of 2026-11-24).</event>
+        <event date="2026-12-25" type="clarified">The owner sees a second use: an agent can work under the strict option and write out the unions and shapes, while the creator uses the normal compiler and stays with the story; what the compiler does not know is then checked when the script runs.</event>
       </history>
     </wish>
     <wish id="W-059" status="active">

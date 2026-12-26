@@ -7,7 +7,6 @@ import { CLOCK_FUNCTIONS } from "../src/language-facts.js";
 import {
   type Drawn,
   type Earlier,
-  type Found,
   LONG_MS,
   type Past,
   plain,
@@ -18,6 +17,7 @@ import {
 import { kindOf, lineOf, type Script, type Watch } from "./engine.js";
 import { Place } from "./place.js";
 import { PlayMap } from "./play-map.js";
+import type { Risk } from "./risks.js";
 import { fitting, foundPart, ofLength, partsOf, type Typed, typed, workedOut } from "./texts.js";
 import {
   chance,
@@ -87,12 +87,20 @@ interface Gate {
   tries: number;
 }
 
+/** An answer, and how far a value was from breaking an instruction with it. */
+interface Sample {
+  readonly given: number;
+  readonly away: number;
+}
+
 export interface Finding {
   readonly kind: "crash" | "frozen" | "stuck" | "broken";
   readonly key: string;
   readonly code: string;
   readonly message: string;
   readonly instruction: number | null;
+  /** For a crash: the call it came through (`callerOf`), or -1 for one of many others. */
+  readonly caller?: number | null;
   path: Step | null;
   /** How often the search met it, without the ways of earlier finds. */
   seen: number;
@@ -121,6 +129,15 @@ const FLIP: Readonly<Record<string, (left: number, right: number, want: boolean)
   ">=": (a, b, want) => (want ? b - a : a - b + 1),
 };
 const CELLS_PER_STAND = 24;
+/** Whether a risk's test holds, and how far past its bound the nearest whole number lies with which it does. */
+const HOLDS: Readonly<Record<string, (left: number, right: number) => boolean>> = {
+  "==": (a, b) => a === b,
+  "<": (a, b) => a < b,
+  "<=": (a, b) => a <= b,
+  ">": (a, b) => a > b,
+  ">=": (a, b) => a >= b,
+};
+const PAST: Readonly<Record<string, number>> = { "==": 0, "<": -1, "<=": 0, ">": 1, ">=": 0 };
 const NODES = 1500;
 /** How many of the answers to one question a walk tries before it takes the last. */
 const PEEKS = 12;
@@ -130,6 +147,28 @@ const BESIDE = 8;
 const FOLLOWS = 6;
 /** How often the way's last answer is given again where play comes back to its question. */
 const AGAIN = 30;
+/** How many answers that may break an instruction are kept for one question, the latest. */
+const BREAKERS = 24;
+/** Of how many elements of a list the script looks an answer up in each is tried as an answer. */
+const LOOKED_UP = 20;
+/** In one step, so many times an answer is looked up in a list count, and so many answers may move a value. */
+const LOOK_UPS = 8;
+const MOVERS = 8;
+/** No answer larger than this is worked out: from a guess at how a value moves, and from how it was seen to move. */
+const MOST_GUESSED = 1_000_000;
+const MOST_SOLVED = 1_000_000_000;
+/** So many calls that lead to one crash are findings of their own; the others are one together. */
+const CALLERS = 4;
+/** How many answers before the end of a session play goes back at most, and how long that session can be. */
+const BACK = 4;
+const LONGEST_BACK = 60;
+/** The share of the walks toward a comparison that go to one of a risk, where hardly any new code comes, and before. */
+const AT_RISKS = 1 / 3;
+const AT_RISKS_EARLY = 1 / 10;
+/** After so many walks in a row that brought a value no closer to breaking its instruction, play lets it be. */
+const IN_VAIN = 12;
+/** How often play that aims at no risk still gives an answer worked out to break one, in place of what it needs. */
+const BREAKS_ANYWAY = 1 / 10;
 /** Longer texts are neither followed nor typed, and no more than so many texts worked out from answers are kept. */
 const LONG_TEXT = 200;
 const MOST_PIECES = 1_000;
@@ -190,6 +229,9 @@ export class Search implements Watch {
   readonly findings = new Map<string, Finding>();
   readonly done: Uint8Array;
   readonly results: Uint8Array;
+  /** The risks that play came to, and those that broke, by their `id`. */
+  readonly came: Uint8Array;
+  readonly broken: Uint8Array;
   steps = 0;
   sessions = 1;
   ends = 0;
@@ -213,6 +255,26 @@ export class Search implements Watch {
   readonly #refused = new Set<string>();
   /** What to answer at an ask's place, learnt from comparisons. */
   readonly #answers = new Map<number, Set<string>>();
+  /** Likewise, what may break an instruction. */
+  readonly #breakers = new Map<number, Set<string>>();
+  /**
+   * How far a risk's test was from holding, by its place, with the number that the player had given by the question:
+   * the latest one, and the one that came nearest.
+   */
+  readonly #samples = new Map<number, Map<number, { latest: Sample; nearest: Sample }>>();
+  /** Whether a comparison is a risk's test and none of the script's. */
+  #testing = false;
+  /** The place of the risk's test that play now aims at. */
+  #aimedAt: number | null = null;
+  /**
+   * What came nearest in this step to breaking the risk that play aims at, and those that broke and may again for another
+   * call, by their test's place; the answers move that.
+   */
+  readonly #nearest = new Map<number, { readonly away: number; readonly guess: boolean }>();
+  #lookUps = 0;
+  /** How far each risk's test was from holding at first, by its place, `NaN` for not met; and whether that changed. */
+  readonly #firstAway: Float64Array;
+  readonly #moves: Uint8Array;
   readonly #fields = new Map<string, Set<number>>();
   readonly #moments = new Set<number>();
   readonly #gaps = new Set<number>();
@@ -220,6 +282,8 @@ export class Search implements Watch {
   readonly #ways: Uint8Array;
   /** The answers given on the way to where play stands, each by its `keyOf`. */
   #given = new Map<string, Typed>();
+  /** The numbers among them, by their questions: the latest answers that can move a value, the last one last. */
+  readonly #movers = new Map<number, number>();
   /** The texts worked out from them, likewise; a vague one only in the step that worked it out. */
   readonly #pieces = new Map<string, Typed>();
   /** The lengths measured in this step, each with the text that has it. */
@@ -262,6 +326,10 @@ export class Search implements Watch {
     this.#ways = new Uint8Array(count);
     this.done = new Uint8Array(script.placeInstruction.length);
     this.results = new Uint8Array(script.placeInstruction.length);
+    this.came = new Uint8Array(script.risks.list.length);
+    this.broken = new Uint8Array(script.risks.list.length);
+    this.#firstAway = new Float64Array(script.placeInstruction.length).fill(NaN);
+    this.#moves = new Uint8Array(script.placeInstruction.length);
     this.#random = options.seed >>> 0 || 1;
   }
 
@@ -291,7 +359,7 @@ export class Search implements Watch {
         (each) => each?.from.text === this.#typed,
       );
       if (wanted) {
-        [this.#hint = null] = wanted.answers;
+        if (!this.#testing || this.#hint === null) [this.#hint = null] = wanted.answers;
         if (result) this.#held = true;
         // Both results are known here, though not yet together with the condition's other tests.
         if (this.done[place] === 1 && this.#waysAt(place) === 1)
@@ -383,6 +451,89 @@ export class Search implements Watch {
     if (isClockField(field)) this.#clock.set(value, field);
   }
 
+  near(risk: Risk, operands: readonly unknown[]): void {
+    this.came[risk.id] = 1;
+    if (risk.safe || this.options.off.has("risks")) return;
+    for (let n = 0; n < risk.tests.length; n += 1) {
+      const place = this.script.risks.placeOf(risk, n);
+      const done = this.done[place] === 1;
+      const met = done && !risk.shared ? null : risk.tests[n]!(operands);
+      if (met === null) continue;
+      const [left, operator, right] = met;
+      const away = left - right - PAST[operator]!;
+      const first = this.#firstAway[place]!;
+      if (Number.isNaN(first)) this.#firstAway[place] = away;
+      else if (first !== away) this.#moves[place] = 1;
+      // A value that no answer ever moved has nothing to teach.
+      else if (this.#moves[place] === 0 && away !== 0) continue;
+      // A loop comes by many times in one step, and only its nearest value counts.
+      const nearest = this.#nearest.get(place);
+      if (nearest !== undefined && Math.abs(nearest.away) <= Math.abs(away)) continue;
+      const holds = HOLDS[operator]!(left, right);
+      const closer = !done && Math.abs(away) < (this.targets.get(place)?.best ?? Infinity);
+      if (done || place === this.#aimedAt)
+        // A time is counted in milliseconds, and no answer moves it one for one.
+        this.#nearest.set(place, { away, guess: kindOf(operands[0]) !== "duration" });
+      if (!done && (holds || closer)) {
+        this.#testing = true;
+        this.compare(place, operator, left, right, holds);
+        this.#testing = false;
+      }
+    }
+  }
+
+  lookUp(value: unknown, items: Iterable<unknown>): void {
+    if (this.#lookUps === LOOK_UPS || !isTyped(value) || this.options.off.has("risks")) return;
+    const from = this.#sourceOf(value);
+    if (from === undefined) return;
+    this.#lookUps += 1;
+    const texts: string[] = [];
+    for (const item of items) {
+      if (texts.length === LOOKED_UP) break;
+      if (typeof item === typeof value) texts.push(String(item));
+    }
+    this.#teach(from, texts);
+  }
+
+  /**
+   * Works out answers with which the risks that this step came by would break. Two different answers to one question
+   * show how a value moves with it; until then it may move one for one, either way.
+   */
+  #solve(): void {
+    if (this.#nearest.size === 0) return;
+    for (const [place, { away, guess }] of this.#movers.size === 0 ? [] : this.#nearest) {
+      let samples = this.#samples.get(place);
+      if (samples === undefined) this.#samples.set(place, (samples = new Map()));
+      for (const [asked, given] of this.#movers) {
+        const sample = { given, away };
+        const { latest, nearest } = samples.get(asked) ?? { latest: sample, nearest: sample };
+        // The same answer and the same value again work out nothing new.
+        if (latest !== sample && latest.given === given && latest.away === away) continue;
+        for (const known of new Set([latest, nearest]))
+          if (known.given !== given && known.away !== away)
+            this.#addBreaker(asked, given - (away * (given - known.given)) / (away - known.away));
+        const nearer = Math.abs(away) < Math.abs(nearest.away) ? sample : nearest;
+        samples.set(asked, { latest: sample, nearest: nearer });
+        if (guess)
+          for (const answer of [given - away, given + away])
+            if (Math.abs(answer) <= MOST_GUESSED) this.#addBreaker(asked, answer);
+      }
+    }
+    this.#nearest.clear();
+  }
+
+  #addBreaker(place: number, answer: number): void {
+    if (!(Math.abs(answer) <= MOST_SOLVED)) return;
+    let known = this.#breakers.get(place);
+    if (known === undefined) this.#breakers.set(place, (known = new Set()));
+    // A question may take whole numbers only, and a value may be cut to one.
+    for (const each of new Set([Math.floor(answer), Math.ceil(answer), +answer.toFixed(6)])) {
+      if (known.has(String(each))) continue;
+      if (known.size === BREAKERS) known.delete(known.values().next().value!);
+      known.add(String(each));
+    }
+  }
+
   /** Where `value` comes from, if from an answer: the latest one, since many questions first get the same text. */
   #sourceOf(value: string | number): Typed | undefined {
     if (typeof value === "string" && value.length >= LONG_TEXT) return undefined;
@@ -442,6 +593,11 @@ export class Search implements Watch {
   }
 
   #addAnswer(place: number, answer: string): void {
+    if (this.#testing) {
+      if (answer.trim() !== "" && Number.isFinite(Number(answer)))
+        this.#addBreaker(place, Number(answer));
+      return;
+    }
     let known = this.#answers.get(place);
     if (known === undefined) this.#answers.set(place, (known = new Set()));
     if (known.size < 60 && answer.length < LONG_TEXT) known.add(answer);
@@ -553,7 +709,13 @@ export class Search implements Watch {
     )
       options.push({ do: "wait", key: "let time pass" });
     const place = this.#placeOf(world);
-    const learnt = [...(this.#answers.get(place) ?? []), ...this.#wordsAt(place)];
+    const learnt = [
+      ...(this.#answers.get(place) ?? []),
+      ...(this.#aimedAt !== null || this.#draw() < BREAKS_ANYWAY
+        ? (this.#breakers.get(place) ?? [])
+        : []),
+      ...this.#wordsAt(place),
+    ];
     const { ui } = action;
     switch (ui.kind) {
       case "choice":
@@ -723,6 +885,8 @@ export class Search implements Watch {
     this.#typed = null;
     this.#held = false;
     this.#lengths.clear();
+    this.#nearest.clear();
+    this.#lookUps = 0;
     for (const key of this.#pieces.keys()) if (isVague(key)) this.#pieces.delete(key);
     this.#give(input, place);
     if (input.do === "answer" && typeof input.payload.submittedText === "string")
@@ -731,6 +895,7 @@ export class Search implements Watch {
     if (input.do === "again" && sceneMs > this.longest.ms) this.longest = { ms: sceneMs, path };
     if (input.do === "again" && sceneMs > LONG_MS && this.#recall === null) this.long += 1;
     const fits = world.do(input);
+    this.#solve();
     this.steps += 1;
     if (input.do === "again") this.sessions += 1;
     if (!fits) {
@@ -770,8 +935,14 @@ export class Search implements Watch {
     const give = (text: unknown): void => {
       if (typeof text !== "string") return;
       const key = keyOf(text);
+      // The latest answer comes last.
+      this.#given.delete(key);
       this.#given.set(key, typed(earlier && isVague(key) ? -1 : place, text));
       this.#pieces.delete(key);
+      if (text.trim() === "" || !Number.isFinite(Number(text))) return;
+      this.#movers.delete(place);
+      this.#movers.set(place, Number(text));
+      if (this.#movers.size > MOVERS) this.#movers.delete(this.#movers.keys().next().value!);
     };
     if (input.do === "answer") give(input.payload.submittedText);
     else if (input.do === "form") for (const { text } of input.edits) give(text);
@@ -789,9 +960,19 @@ export class Search implements Watch {
     if (stop.kind === "ask" || stop.kind === "pause" || stop.kind === "ended") return;
     let found: Omit<Finding, "path" | "seen" | "earlier">;
     if (stop.kind === "failed") {
-      const { code, message } = stop.failure;
+      const { code, message, span } = stop.failure;
       const instruction = Math.floor(Math.max(0, world.view.place ?? 0) / 2);
-      found = { kind: "crash", key: crashKey(world), code, message, instruction };
+      const risk = this.script.risks.brokenBy(instruction, span.start.offset, span.end.offset);
+      if (risk !== undefined) this.broken[risk.id] = 1;
+      const crash = crashKey(world);
+      let caller = callerOf(world);
+      let key = `${crash} by ${caller}`;
+      // A function that crashes for each of its many calls is one mistake.
+      if (caller !== null && !this.findings.has(key)) {
+        const others = [...this.findings.keys()].filter((each) => each.startsWith(`${crash} by `));
+        if (others.length >= CALLERS) [caller, key] = [-1, `${crash} by others`];
+      }
+      found = { kind: "crash", key, code, message, instruction, caller };
     } else if (stop.kind === "frozen")
       found = {
         kind: "frozen",
@@ -826,7 +1007,10 @@ export class Search implements Watch {
       return;
     }
     known.seen += own;
-    if ((step?.depth ?? 0) < (known.path?.depth ?? 0)) known.path = step;
+    const [now, before] = [step, known.path].map((each) => each?.depth ?? 0);
+    // Of two ways as short, the one with the shorter answer reads best.
+    const shorter = (step?.input.key.length ?? 0) < (known.path?.input.key.length ?? 0);
+    if (now! < before! || (now === before && shorter)) known.path = step;
   }
 
   // ---- The archive.
@@ -854,6 +1038,7 @@ export class Search implements Watch {
     for (const target of closer) {
       if (target.node !== null) this.#route(target, target.node, node);
       target.node = node;
+      if (this.script.risks.isTest(target.place)) target.tries = 0;
     }
     if (this.#archive.length > NODES) this.#prune();
     return node;
@@ -908,12 +1093,39 @@ export class Search implements Watch {
   #enter(node: Node): World {
     node.picks += 1;
     this.#given = new Map();
+    this.#movers.clear();
     this.#pieces.clear();
     this.#ways.fill(0);
     const steps: Step[] = [];
     for (let at = node.path; at !== null && steps.length < 200; at = at.from) steps.push(at);
     for (const { input, at } of steps.reverse()) this.#give(input, at, true);
     return node.world.fork();
+  }
+
+  /**
+   * Where to play toward `target` from. Where the play that came closest has ended its session, only other answers in
+   * that session come closer, so for a risk that is a few answers before its end, given by a new player.
+   */
+  #beforeEnd({ node, place }: Target): Node {
+    const { stop } = node!.world;
+    const over = stop.kind === "ended" || stop.kind === "failed";
+    if (!over || !this.script.risks.isTest(place)) return node!;
+    const session: Step[] = [];
+    for (let at = node!.path; at !== null; at = at.from) {
+      if (at.input.do === "again" || at.input.do === "start") break;
+      if (session.length === LONGEST_BACK) return node!;
+      session.push(at);
+    }
+    session.splice(0, 1 + Math.floor(this.#draw() * BACK));
+    const path = session.reduceRight<Step | null>(
+      (from, { input, draws, at }) => ({ from, input, draws, depth: (from?.depth ?? 0) + 1, at }),
+      null,
+    );
+    const { watch } = this.script;
+    watch.current = null;
+    const world = this.replay(stepsOf(path));
+    watch.current = this;
+    return world === null ? node! : { world, path, cell: "", picks: 0, news: 0 };
   }
 
   #roll(node: Node, length: number): void {
@@ -941,6 +1153,7 @@ export class Search implements Watch {
   /** Whether code that has not run lies behind the comparison of `target`, as far as its instruction shows. */
   #matters({ place }: Target): boolean {
     const { flow, knowledge, placeInstruction, plan } = this.script;
+    if (this.script.risks.isTest(place)) return false;
     const at = placeInstruction[place]!;
     const { kind } = plan.instructions[at]!;
     if (kind !== "jumpIfFalse" && kind !== "loopStart") return true;
@@ -1109,6 +1322,21 @@ export class Search implements Watch {
     }
   }
 
+  /** The comparisons to play toward now: the script's own that `fit`, or those of risks whose value play can move. */
+  #toAimAt(stale: boolean, fit: (target: Target) => boolean): Target[] {
+    const { risks } = this.script;
+    const own: Target[] = [];
+    const risky: Target[] = [];
+    for (const target of this.targets.values()) {
+      if (target.node === null) continue;
+      if (!risks.isTest(target.place)) {
+        if (fit(target)) own.push(target);
+      } else if (this.#moves[target.place] === 1 && target.tries < IN_VAIN) risky.push(target);
+    }
+    if (risky.length === 0) return own;
+    return own.length === 0 || this.#draw() < (stale ? AT_RISKS : AT_RISKS_EARLY) ? risky : own;
+  }
+
   /** Repeats the routes that brought `target` closer, as long as they do. */
   #drive(target: Target): void {
     target.tries += 1;
@@ -1186,17 +1414,18 @@ export class Search implements Watch {
         this.stoppedBy = "nothing new";
         break;
       }
+      // Where hardly any new code comes, more of play goes to looking for crashes and sessions without end.
+      const stale = this.steps - this.lastNews > Math.max(2_000, this.lastNews / 4);
+      this.#aimedAt = null;
       if (round % 4 === 1 && !this.options.off.has("drive")) {
-        const open = [...this.targets.values()].filter(
-          ({ node, routes }) => node !== null && routes.length > 0,
-        );
+        const open = this.#toAimAt(stale, () => true).filter(({ routes }) => routes.length > 0);
         if (open.length > 0) {
-          this.#drive(open.reduce((a, b) => (b.tries < a.tries ? b : a)));
+          const target = open.reduce((a, b) => (b.tries < a.tries ? b : a));
+          this.#aimedAt = this.script.risks.isTest(target.place) ? target.place : null;
+          this.#drive(target);
           continue;
         }
       }
-      // Where hardly any new code comes, more of play goes to looking for crashes and sessions without end.
-      const stale = this.steps - this.lastNews > Math.max(2_000, this.lastNews / 4);
       if (round % 4 === 3 && !(stale && this.#draw() < 0.5) && !this.options.off.has("gate")) {
         const gate = this.#aimAtGate();
         if (gate !== null) {
@@ -1211,14 +1440,13 @@ export class Search implements Watch {
       if (round % 4 >= 2 && !this.options.off.has("aim")) {
         // On the way to a comparison that keeps no code closed there can still be a crash or a session without end.
         const any = this.#draw() < (stale ? 0.75 : 0.25);
-        const open = [...this.targets.values()].filter(
-          (target) => target.node !== null && (any || this.#matters(target)),
-        );
+        const open = this.#toAimAt(stale, (target) => any || this.#matters(target));
         if (open.length > 0) {
           const target = this.#pick(open);
           target.tries += 1;
+          this.#aimedAt = this.script.risks.isTest(target.place) ? target.place : null;
           this.#walk(
-            target.node!,
+            this.#beforeEnd(target),
             this.script.placeInstruction[target.place]!,
             [],
             () => this.done[target.place] === 1,
@@ -1270,9 +1498,11 @@ export class Search implements Watch {
     this.#started += this.seconds;
   }
 
-  /** Whether `world` stands at the fault that `found` names. */
-  #shows(world: World, { kind, code, line }: Found): boolean {
+  /** Whether `world` stands at the fault that `found` names; `null` where another call may have led to it. */
+  #shows(world: World, found: Earlier): boolean | null {
+    const { kind, code, line, part } = found;
     const { stop } = world;
+    const { wording } = this.script;
     if (kind === "long") return stop.kind !== "broken" && world.sceneMs > LONG_MS;
     if (kind === "frozen" || kind === "slow") return stop.kind === "frozen";
     if (kind === "broken") return stop.kind === "broken";
@@ -1283,12 +1513,36 @@ export class Search implements Watch {
     )
       return false;
     // Where the line itself has changed, the same fault at the end of the same way is the one meant.
-    return (
-      line === undefined ||
-      line === null ||
-      line === this.#lineAt(world) ||
-      !this.script.wording.has(line)
-    );
+    if (typeof line === "string" && line !== this.#lineAt(world) && wording.has(line)) return false;
+    if (stop.kind !== "failed") return true;
+    // Another expression of the line is another fault, while both still stand.
+    if (part !== undefined && part !== partOf(world) && wording.hasPart(part)) return false;
+    return this.#sameCall(world, found);
+  }
+
+  /** Whether the failed `world` came through the call that `found` names; `null` where the script cannot tell. */
+  #sameCall(world: World, { calledBy, added }: Earlier): boolean | null {
+    if (typeof calledBy !== "string") return true;
+    const { wording } = this.script;
+    const caller = callerOf(world);
+    if (caller === null) return false;
+    const by = wording.at(lineOf(this.script, caller));
+    if (by === calledBy) return true;
+    // A line that stood there before holds another call; a new one is the old line reworded if that made the same call.
+    if (wording.has(calledBy) || !added.has(by)) return false;
+    return calledBy.includes(this.#callAt(caller)) ? true : null;
+  }
+
+  /** The source of the call that `instruction` makes, without its last parenthesis. */
+  #callAt(instruction: number): string {
+    const { plan, flow, wording } = this.script;
+    const call = plan.instructions[instruction]!;
+    const { path } = plan.files[flow.fileOf(instruction)]!;
+    if (call.kind !== "callFunction") return wording.part(path, call.span.so, call.span.eo);
+    const spans = call.arguments.map(({ span }) => span);
+    const start = Math.min(...spans.map(({ so }) => so));
+    const given = wording.part(path, start, Math.max(...spans.map(({ eo }) => eo)));
+    return `${plan.functions[call.functionId - 1]!.name}(${spans.length === 0 ? "" : given}`;
   }
 
   /**
@@ -1297,7 +1551,7 @@ export class Search implements Watch {
    * each `round`, and then the way says nothing about the find unless the find shows. Every other round takes a draw the
    * step does not know from the steps after it, as where the question between them is gone.
    */
-  #follow(found: Found, place: Place, round: number): Followed {
+  #follow(found: Earlier, place: Place, round: number): Followed {
     const { meter, wording } = this.script;
     const start = found.steps[0]?.input.do === "start" ? found.steps[0] : null;
     const way = start === null ? found.steps : found.steps.slice(1);
@@ -1327,6 +1581,7 @@ export class Search implements Watch {
       return round === 0 ? null : this.#outcome(draw);
     };
     this.#given = new Map();
+    this.#movers.clear();
     this.#pieces.clear();
     this.#ways.fill(0);
     this.#chosen = [];
@@ -1337,7 +1592,10 @@ export class Search implements Watch {
     this.#judge(world, path);
     let before: string | null = null;
     for (let at = 0, asked = 0, repeated = 0; ;) {
-      if (this.#shows(world, found)) {
+      const shows = this.#shows(world, found);
+      if (shows === null)
+        unsure ||= `a new call of its function crashes now, at ${lineOf(this.script, callerOf(world)!)}`;
+      if (shows === true) {
         if (found.kind === "long") {
           this.longAgain = true;
           if (world.sceneMs > this.longest.ms) this.longest = { ms: world.sceneMs, path };
@@ -1476,6 +1734,7 @@ export class Search implements Watch {
   replay(steps: readonly Witness[], written: Witness[] = []): World | null {
     chance.decide = (draw) => this.#decide(draw);
     this.#given = new Map();
+    this.#movers.clear();
     const start = steps[0]?.input.do === "start" ? steps[0] : null;
     this.#replaying = (start?.draws ?? []).map(plain);
     this.#chosen = [];
@@ -1502,11 +1761,43 @@ export function stepsOf(path: Step | null): Step[] {
 }
 
 /**
- * Which crash a failed world met: its code, its place and what its message says apart from the values in it, since one
- * line can fail in two ways, as a timer both below zero and too long.
+ * Which crash a failed world met: its code, its instruction, the expression in it that failed, and what its message
+ * says apart from the values in it, since one line can fail in two ways, as a timer both below zero and too long.
  */
 export function crashKey(world: World): string {
   if (world.stop.kind !== "failed") return "";
-  const { code, message } = world.stop.failure;
-  return `${code}@${Math.floor(Math.max(0, world.view.place ?? 0) / 2)} ${said(message)}`;
+  const { code, message, span } = world.stop.failure;
+  const instruction = Math.floor(Math.max(0, world.view.place ?? 0) / 2);
+  return `${code}@${instruction}:${span.start.offset} ${said(message)}`;
+}
+
+/** The source of what failed in a failed world. */
+export function partOf(world: World): string {
+  if (world.stop.kind !== "failed") return "";
+  const { path, span } = world.stop.failure;
+  return world.script.wording.part(path, span.start.offset, span.end.offset).slice(0, 80);
+}
+
+/**
+ * The instruction that called the function or the file in which a failed world stands; `null` in none. A function that
+ * calls itself, straight or through others, was called where play first came into it.
+ */
+export function callerOf(world: World): number | null {
+  const { flow, callsFiles } = world.script;
+  // Most crashes come through no call, and the stack takes time.
+  if (!callsFiles && flow.functionOf(Math.floor(Math.max(0, world.place) / 2)) === null)
+    return null;
+  const calls = world.session.callStack();
+  const last = calls.at(-1);
+  if (last === undefined || last.interruption !== null) return null;
+  if (last.functionId === null) return last.returnInstruction - 1;
+  const { returnInstruction } = calls.find(({ functionId }) => functionId === last.functionId)!;
+  const { instructions } = world.script.plan;
+  const calling = (at: number): boolean => {
+    const each = instructions[at];
+    return each?.kind === "callFunction" && each.returnInstruction === returnInstruction;
+  };
+  if (calling(returnInstruction - 1)) return returnInstruction - 1;
+  const at = instructions.findIndex((_, index) => calling(index));
+  return at < 0 ? null : at;
 }

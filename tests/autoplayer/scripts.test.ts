@@ -288,3 +288,111 @@ ${corner}`;
       ["long", "unsure"],
     ]);
 });
+
+test("finds the one answer that makes a divisor zero or a list empty, for each call of a function", async () => {
+  const { findings, risks } = await play("birthday-cake", 6_000);
+  assert.deepEqual(
+    findings.map(({ code, at, calledAt, replayed }) => [code, at, calledAt, replayed]).sort(),
+    [
+      ["TSR018", "main.tease:15", undefined, true],
+      ["TSR036", "main.tease:2", "main.tease:6", true],
+      ["TSR036", "main.tease:2", "main.tease:8", true],
+      ["TSR036", "main.tease:8", undefined, true],
+    ],
+  );
+  // The division by 4 can crash with no value, and so is no place to count.
+  assert.deepEqual(
+    [risks.places, risks.crashed, risks.tried, risks.never],
+    [4, 3, [], ["main.tease:17: a division by zero"]],
+  );
+});
+
+test("counts a loop or a recursion that crashes as one find, and many calls as five", async () => {
+  const share = "function share(parts: number): number {\n  return 100 / parts\n}\n";
+  const loop = `${share}function down(left: number): number {
+  if left < -2 {
+    return 0
+  }
+  return down(left - 1) + 100 / left
+}
+let n = askInteger("How many?")
+if n > 20 {
+  exit
+}
+for i in 0..5 {
+  say "\${share(i - n)}"
+}
+say "\${down(n)}"
+exit
+`;
+  const calls = [1, 2, 3, 4, 5, 6].map((n) => `if n == ${n} {\n  say "\${share(n - ${n})}"\n}\n`);
+  const many = `${share}let n = askInteger("Which?")\n${calls.join("")}exit\n`;
+  for (const [source, count] of [
+    [loop, 2],
+    [many, 5],
+  ] as const) {
+    const { findings } = await playChanged(source, 2_000);
+    assert.deepEqual([findings.length, findings.every(({ replayed }) => replayed)], [count, true]);
+  }
+});
+
+test("counts each place that a value can break, and none that the plan shows safe", async () => {
+  const source = (lines: string) => `let n = askInteger("How many?")
+let longest = 6
+let top = 6
+if hashText("\${n}") == "never" {
+  longest = 2
+  top = 2.5
+}
+let cards = ["ace", "king"]
+let steady = ["yes", "no"]
+let prices: number dict = dict{ "tea": 2 }
+${lines}
+exit
+`;
+  for (const [line, count] of [
+    // The function takes an element from the list by another name.
+    ['function drop(items) {\n  items.removeFirst()\n}\ndrop(cards)\nsay "${cards.first}"', 2],
+    ['say "${cards.removeAt(0)}"', 1],
+    ['say "${"abc".substring(n)}"', 1],
+    ['prices.remove("tea")', 1],
+    ['cards.remove("ace")', 0],
+    ["wait (4..longest) s", 1],
+    ['say "${randomInteger(1..=top)}"', 1],
+    ["wait (4..9) s", 0],
+    ['say "${steady.first} ${steady[1]} ${prices["tea"]} ${randomInteger(1..=6)} ${100 / 4}"', 0],
+  ] as const)
+    assert.equal((await playChanged(source(line), 60)).risks.places, count, line);
+});
+
+test("knows a crash's call again, and takes no other call for it", async () => {
+  const party = (first: string, second: string) => `function share(parts: number): number {
+  return 100 / parts
+}
+let guests = askInteger("How many guests?")
+say "${first}"
+let helpers = askInteger("How many helpers?")
+say "${second}"
+exit
+`;
+  const [guests, mended] = ["${share(guests - 31)}", "${share(max(guests - 31, 1))}"];
+  const both = await playChanged(party(guests, "${share(helpers - 58)}"), 3_000);
+  const calls = ({ findings }: Report) =>
+    findings.map(({ calledAt, earlier, behind }) => [calledAt, earlier, behind]).sort();
+  assert.deepEqual(calls(both), [
+    ["main.tease:5", false, 0],
+    ["main.tease:7", false, 0],
+  ]);
+  const later = await playChanged(party(mended, "${share(helpers - 58)}"), 0, both);
+  assert.deepEqual(calls(later), [["main.tease:7", true, 0]]);
+  assert.deepEqual(
+    later.earlier.map(({ calledAt }) => calledAt),
+    ["main.tease:5"],
+  );
+  // A call reworded and nothing else is the same call.
+  const reworded = await playChanged(party("So ${share(guests - 31)}", "Bye"), 0, both);
+  assert.deepEqual(calls(reworded), [["main.tease:5", true, 0]]);
+  // One that takes its place is not.
+  const other = await playChanged(party("Bye", "${share(helpers)}"), 1_000, both);
+  assert.deepEqual(calls(other), [["main.tease:7", false, 0]]);
+});

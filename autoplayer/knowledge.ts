@@ -4,6 +4,7 @@
 import type { PlanControlFlow } from "../src/plan/control-flow.js";
 import type { BinaryExpressionPlan, ExpressionPlan, InstructionPlan } from "../src/plan/model.js";
 import { type PlanNames, planNames } from "../src/plan/names.js";
+import { listMethod, receiverChangingMethodNames } from "../src/list-methods.js";
 
 type Scalar = string | number | boolean | null;
 /** The values something can hold; `null` for any. */
@@ -26,6 +27,14 @@ const NONE: Values = new Set();
 const JUST_NULL: Source = { kind: "oneOf", values: [null] };
 
 const COMPARES = new Set(["==", "!=", "<", "<=", ">", ">="]);
+
+/** The methods that can leave a list, a set or a dict with less than it had. */
+const SHRINKS = new Set(
+  receiverChangingMethodNames().filter((name) => {
+    const changes = listMethod(name)?.changes;
+    return changes !== "adds" && changes !== "reorders";
+  }),
+);
 
 /** Text in quotes or in bold, a word in capitals, or one with a digit in it. */
 const WORDS =
@@ -105,6 +114,10 @@ export class Knowledge {
   readonly #values = new Map<string, Values>();
   /** The keys that saves work out, by the slot each writes. A save under a written key has its slot by that key. */
   readonly #keys = new Map<string, Key>();
+  /** The variables whose list or dict can lose what it was written with. */
+  readonly #shrunk = new Set<string>();
+  /** Whether a list can lose elements through another name than the one it was written to. */
+  #shrinksUnnamed = false;
   readonly reachable: Uint8Array;
 
   /** `stops` are instructions no run gets past, such as one that crashes in each session. */
@@ -117,6 +130,10 @@ export class Knowledge {
     this.#flow = flow;
     this.#names = planNames(plan, flow);
     this.#collect();
+    for (const slot of this.#shrunk)
+      for (const { value } of this.#writes.get(slot) ?? [{ value: null }])
+        if (value === null || !["list", "set", "dict"].includes(value.kind))
+          this.#shrinksUnnamed = true;
     this.reachable = new Uint8Array(plan.instructions.length);
     this.#solve(stops);
   }
@@ -155,6 +172,7 @@ export class Knowledge {
       if (inside !== null) owner.set(at, inside.id);
     });
     instructions.forEach((instruction, at) => {
+      this.#findShrunk(instruction, at);
       const declared = (name: string) => {
         const variable = this.#names.declaredAt(at).find((each) => each.name === name);
         return variable === undefined ? null : `variable ${variable.id}`;
@@ -269,6 +287,83 @@ export class Knowledge {
     if (slot === null || !this.#writes.has(slot)) return null;
     const known = this.#values.get(slot);
     return known === undefined ? NONE : known;
+  }
+
+  /** The values `expression`, read at `at`, can give, once all is worked out; `null` for any. */
+  valuesOf(expression: ExpressionPlan, at: number): Values {
+    return this.#valuesOf(expression, at);
+  }
+
+  #findShrunk(node: unknown, at: number): void {
+    if (typeof node !== "object" || node === null) return;
+    if ("callee" in node && "kind" in node && node.kind === "call") {
+      // EVIDENCE: in a validated plan a node of kind `call` with a callee is a `CallExpressionPlan`.
+      const { callee } = node as Extract<ExpressionPlan, { kind: "call" }>;
+      if (callee.kind === "property" && SHRINKS.has(callee.name)) {
+        let root: ExpressionPlan = callee.object;
+        while ("object" in root) root = root.object;
+        const slot = root.kind === "identifier" ? this.#slotOf(root.name, at) : null;
+        if (slot !== null) this.#shrunk.add(slot);
+        else this.#shrinksUnnamed = true;
+      }
+    }
+    for (const [key, value] of Object.entries(node))
+      if (key !== "span") this.#findShrunk(value, at);
+  }
+
+  /** What each list, set or dict that `expression` can be was written as; `null` where that is not known. */
+  #writtenAs(expression: Source, at: number, depth = 0): readonly ExpressionPlan[] | null {
+    switch (expression?.kind) {
+      case "list":
+      case "set":
+      case "dict":
+        return [expression];
+      case "group":
+        return this.#writtenAs(expression.expression, at, depth);
+      case "identifier":
+      case "temporary": {
+        if (this.#shrinksUnnamed) return null;
+        const slot =
+          expression.kind === "identifier"
+            ? this.#slotOf(expression.name, at)
+            : `temporary ${expression.temporaryId}`;
+        const writes = slot === null || this.#shrunk.has(slot) ? undefined : this.#writes.get(slot);
+        if (writes === undefined || depth > 4) return null;
+        const found: ExpressionPlan[] = [];
+        for (const write of writes) {
+          const each = this.#writtenAs(write.value, write.at, depth + 1);
+          if (each === null) return null;
+          found.push(...each);
+        }
+        return found;
+      }
+      default:
+        return null;
+    }
+  }
+
+  /** The fewest elements that the list or set `expression` can have; 0 where that is not known. */
+  fewest(expression: ExpressionPlan, at: number): number {
+    const written = this.#writtenAs(expression, at) ?? [];
+    const counts = written.map((each) => {
+      if (each.kind === "list") return each.elements.length;
+      // Elements of a set may be equal.
+      return each.kind === "set" ? Math.min(1, each.elements.length) : 0;
+    });
+    return counts.length === 0 ? 0 : Math.min(...counts);
+  }
+
+  /** Whether the dict `expression` surely has `key`. */
+  hasKey(expression: ExpressionPlan, at: number, key: string): boolean {
+    const written = this.#writtenAs(expression, at) ?? [];
+    return (
+      written.length > 0 &&
+      written.every(
+        (each) =>
+          each.kind === "dict" &&
+          each.entries.some((entry) => entry.key.kind === "literal" && entry.key.value === key),
+      )
+    );
   }
 
   /** The values `expression`, read at `at`, can give; no value yet where code that gives it one is not reached yet. */

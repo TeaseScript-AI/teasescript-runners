@@ -19,6 +19,26 @@ that report found (see below). `--earlier DIR` adds the reports of another folde
 `--off earlier` leaves all of them out, for a play that shows what the search finds by itself; give it another folder,
 since its report replaces the one there.
 
+## Newly converted Teases
+
+What a newly converted set changed is played once before a player meets it:
+
+```sh
+node autoplayer/new-teases.ts converted-NEW converted-OLD --owner NAME --size   # says how much it is, and stops
+node autoplayer/new-teases.ts converted-NEW converted-OLD --owner NAME          # queues it, waits and lists the finds
+```
+
+- **It plays the packages whose scripts differ,** 30 seconds with each of two seeds, and then the older set's version, which
+  first gets the ways of those finds. "In the older set too" means the same line crashes there, or never ends, after the
+  same answers. The other finds come first in the list; of one that is only like an older one, compare the two.
+- **It needs no build here,** but a pushed commit: this checkout's head, or the one in `converted-NEW@COMMIT`. With another
+  commit for the older set it also plays what compiles now and did not before, with the same scripts.
+- **`--all` plays every package.** With one set and two commits, that shows which finds the older commit gives too.
+- **The list names packages by hash** and holds no text of a Tease, so it can go on the forge. `ways.md` beside it holds
+  the ways, the file names and the lines never reached, and stays off it.
+- **Teases that are set aside are left out,** by the list that every tool reads and by one hash in `new-teases.ts`.
+- **After 50 minutes it stops waiting,** but not the jobs: the same command with `--read` lists what has come.
+
 ## How it plays
 
 - **It moves only by what a player or the world can do** (`world.ts`): answers, presses, time passing, random draws,
@@ -31,10 +51,12 @@ since its report replaces the one there.
 - **It makes answers that fit what the script asks of a text** (`texts.ts`): one that matches the regex, has the length,
   or holds the part where the script looks for it, also in a piece of the answer or after its case was changed. Where the
   script looks the answer up in a text of its own, what stands there is tried. Where an answer already has one thing the
-  script asks for, the next is added to it.
+  script asks for, the next is added to it. The elements of a list and the keys of a dict in which the script looks the
+  answer up are tried too.
 - **It repeats what brings a comparison closer.** A comparison seen with one result only is a target. The stretch of
   play that brought it closer is played again for as long as that helps, over many sessions if need be, with about a
   third of the steps at most.
+- **It aims at the values that crash a script** (`risks.ts`), such as a divisor of exactly 0; see below.
 - **It walks to a missed comparison by a map** (`play-map.ts`) of what earlier play showed: which input at which place
   led where, and which code ran on the way. Mostly that is a comparison that keeps code closed, and one time in four any:
   such a walk also meets crashes and sessions of days that no closed code points to. Once new code hardly comes any more,
@@ -51,7 +73,8 @@ since its report replaces the one there.
 - The generator's `"counted"` form (`src/compiler/javascript/meter.ts`): the release program, which also tells its host
   each instruction that runs and each way a condition takes. The autoplayer's host side is `meter.ts` here, which also
   ends a run that never waits.
-- `engine.ts` wraps three entries of the library a program is given, to see comparisons, text methods and clock reads.
+- `engine.ts` wraps entries of the library a program is given, to see comparisons, text methods, clock reads, what is
+  looked up in a list or a dict, and what comes to a place that a value can crash.
 - `playOn` (`src/runtime/chain/session.ts`) plays a session on through its waits in one operation and asks its host at
   each stop. `--each-wait` plays through the single operations instead. Both must give the same play, which `--steps N`
   shows: compare steps, sessions and code reached.
@@ -68,6 +91,43 @@ finding that did not return. A `missed` line is a comparison only ever seen with
 
 `--seconds` counts processor time, so a busy machine changes a run less, though not nothing. One run says little about a
 change to the search: compare several seeds, over several scripts.
+
+A crash inside a function names the line that called it, and two calls that crash there are two finds: repairing one does
+not repair the other. Of more than four calls, the others are one find together. A function that calls itself was called
+where play first came into it, and a loop is one call.
+
+## Values that crash a script
+
+Some places run well with nearly every value and crash with one. The report counts them, since code that ran is not yet
+code that cannot crash: how many crashed, how many ran without a crash and how near a value came, and how many never ran.
+It counts the kinds in this table, so a script can still crash in another way.
+
+| Place | Breaks with | Aimed at |
+| --- | --- | --- |
+| `/`, `%`, `mod()` | a divisor of 0 | yes |
+| `list[i]`, `dict[key]` | an index past the end or below 0; a key that is not there | the index; not the key |
+| changing `list[i]` | an index past the end or below 0 | no |
+| `list.removeAt(i)`, `dict.remove(key)` | the same as `list[i]` and `dict[key]` | the index; not the key |
+| `.random`, `.first`, `.last`, `removeFirst()`, `removeLast()`, a list's choices offered to the player | an empty list | yes |
+| `text.substring()` | a position outside the text, an end before the start | yes |
+| `take()`, `takeLast()`, `repeat()`, `padStart()`, `padEnd()` | a count below 0; no text to pad with | the count |
+| `text.replace()`, `text.count()` | an empty text to look for | no |
+| `average()` and the other functions of a list | too few values | yes |
+| `chance()`, `sqrt()` and the other functions of one number | a number that the function does not take | yes |
+| `pow()` and others that judge two numbers together, `randomWeighted()` | likewise | no |
+| `randomInteger()` | an empty range | yes |
+| `wait`, a timer | a time below 0, an empty range | yes |
+| `repeat` | a count below 0 | yes |
+| `toNumber()` and `toInteger()` without `default:` | a text that is no number | no |
+
+"Aimed at" means that the search steers toward the breaking value. The other places it only counts, and breaks them with
+what it types anyway: a word where a number is asked for, a half, a number far too large.
+
+- **A place that the plan shows safe is left out** (`knowledge.ts`): a divisor that is always 4, a list written with
+  elements that nothing takes away.
+- **Two different answers to one question show how a value moves with it,** and so which answer brings it to the breaking
+  value: for `100 / (2 * n - 90)` that is 45. Where the value does not move in a straight line, each new answer gives a
+  better guess. A value that only takes the right one of many answers at random, such as a hash, stays out of reach.
 
 ## Earlier finds
 

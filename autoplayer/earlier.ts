@@ -16,6 +16,7 @@ const printOf = (text: string): string =>
 
 /** The lines of a script by what they say, since their numbers change with every edit above them. */
 export class Wording {
+  readonly #sources: ReadonlyMap<string, string>;
   /** Each `path:line` as `path: text`. */
   readonly #texts = new Map<string, string>();
   /** The how manieth line of its file with that text each `path:line` is. */
@@ -24,6 +25,7 @@ export class Wording {
   readonly #lines = new Map<string, string[]>();
 
   constructor(sources: readonly { readonly path: string; readonly source: string }[]) {
+    this.#sources = new Map(sources.map(({ path, source }) => [path, source]));
     for (const { path, source } of sources) {
       const had = new Map<string, number>();
       source.split("\n").forEach((line, index) => {
@@ -50,6 +52,15 @@ export class Wording {
 
   has(text: string): boolean {
     return this.#lines.has(text);
+  }
+
+  /** What the file `path` says from offset `start` to `end`. */
+  part(path: string, start: number, end: number): string {
+    return this.#sources.get(path)?.slice(start, end) ?? "";
+  }
+
+  hasPart(text: string): boolean {
+    return [...this.#sources.values()].some((source) => source.includes(text));
   }
 
   linesOf(text: string): readonly string[] {
@@ -94,6 +105,11 @@ export interface Found {
   readonly twins?: number;
   /** The kind of the instruction there. */
   readonly does?: string | null;
+  /** For a crash: the expression that failed, which one line can hold several of. */
+  readonly part?: string;
+  /** For a crash inside a function: the line that called it, and its text; `null` where many others do. */
+  readonly calledAt?: string | null;
+  readonly calledBy?: string | null;
   readonly message: string;
   /** How often the search met it, without the ways of earlier finds. */
   readonly seen: number;
@@ -129,15 +145,21 @@ export const LONG_MS = 24 * 3_600_000;
 /** How many ways to one fault are kept, so that one that is gone or unsure costs each play little. */
 const WAYS = 3;
 
-/** What a message says apart from the values in it. */
+/** What a message says apart from the values in it. A duration is one value: "-1 hour 30 minutes". */
 export const said = (message: string): string =>
-  message.replace(/'[^']*'|"[^"]*"|-?\d[\d.]*/gu, "#");
+  message.replace(
+    /'[^']*'|"[^"]*"|-?\d[\d.]*(?:(?: (?:calendar )?(?:year|month|day|hour|minute|second|millisecond)s?)(?: \d[\d.]*(?= ))?)*/gu,
+    "#",
+  );
 
 /** Which fault a find is, the same for each way that leads to it. */
-export function faultOf({ kind, code, at, line, count, message }: Found): string {
+export function faultOf(found: Found): string {
+  const { kind, code, at, line, count, message, part = "", calledBy = "" } = found;
   if (kind === "long") return kind;
   const where = typeof line === "string" ? `${line} ${count}` : (at ?? "");
-  return kind === "crash" ? `${code} ${where} ${said(message)}` : `${code} ${where}`;
+  return kind === "crash"
+    ? `${code} ${where} ${said(message)} ${part} ${calledBy}`
+    : `${code} ${where}`;
 }
 
 /** What the reports `DIR/<name>.json` found or still knew, by fault, with the shortest ways to each. */

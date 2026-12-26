@@ -1,0 +1,19 @@
+function slice(parts: number): number {
+  return 360 / parts
+}
+let candles = ["red", "blue"]
+let guests = askInteger("How many guests are coming?")
+say "Each guest gets a slice of ${slice(guests - 12)} degrees."
+let hungry = askInteger("How many of them want seconds?")
+say "That makes slices of ${slice(2 * hungry - 34)} degrees, and ${17 % (guests + hungry - 9)} left over."
+let blown = askText("Which candle goes out first?")
+if candles.contains(blown) {
+  candles.remove(blown)
+  let next = askText("And then?")
+  candles.remove(next)
+}
+say "Still burning: ${candles.first}. The cake has ${100 / 4} percent sugar."
+if guests == 5 and hashText(blown) == "cake" {
+  say "Everybody waits ${60 / hungry} minutes."
+}
+exit
