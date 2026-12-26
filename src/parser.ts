@@ -284,7 +284,7 @@ interface SharedParse {
   readonly refusedOptions: Set<number>;
   /** The index of each `{` that the parser read as that of an object or a dict. */
   readonly literalBraces: Set<number>;
-  /** Errors on a missing `}` that cannot tell which block lacks it (see `nameBlockByIndentation`). */
+  /** Errors on a missing `}` of which the indentation may show the block (see `nameBlockByIndentation`). */
   readonly unsureBlocks: WeakSet<Diagnostic>;
   /**
    * Where the texts of a source that does not compile are ended at their line, the divisions of the reading before that
@@ -433,28 +433,30 @@ export function parse(source: string): ParseResult {
     again.shared.wrongHeaderOpening = wrongHeaderOpening;
     return again;
   };
-  const diagnostics = nameBlockByIndentation(parser, result, comments, (tokens) => {
-    const proof = readAgain(tokens);
-    proof.parseProgram();
-    return !proof.diagnostics.toArray().some(isError);
-  });
-  const shown = withoutClosedBrackets(parser, diagnostics);
+  const shown = withoutClosedBrackets(parser, result.diagnostics);
   // (with an error of the lexer its tokens prove nothing)
   const past =
     parser.shared.source === null || !shown.some(isError)
       ? null
       : readPastSlips(parser, source, result.program, shown, readAgain);
-  if (past === null)
-    return shown === result.diagnostics ? result : Object.freeze({ ...result, diagnostics: shown });
-  const { statements, commands } = past.parser.ranges();
-  return Object.freeze({
-    ...result,
-    program: past.program,
-    diagnostics: Object.freeze(past.diagnostics),
-    repair: past.repair,
-    statementRanges: Object.freeze(statements),
-    commandRanges: Object.freeze(commands),
+  let published: ParseResult = { ...result, diagnostics: shown };
+  if (past !== null) {
+    const { statements, commands } = past.parser.ranges();
+    published = {
+      ...result,
+      program: past.program,
+      diagnostics: past.diagnostics,
+      repair: past.repair,
+      statementRanges: Object.freeze(statements),
+      commandRanges: Object.freeze(commands),
+    };
+  }
+  const diagnostics = nameBlockByIndentation(parser, published, comments, (tokens) => {
+    const proof = readAgain(tokens);
+    proof.parseProgram();
+    return !proof.diagnostics.toArray().some(isError);
   });
+  return Object.freeze({ ...published, diagnostics: Object.freeze(diagnostics) });
 }
 
 /**

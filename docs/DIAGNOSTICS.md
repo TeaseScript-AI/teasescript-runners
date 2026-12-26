@@ -107,6 +107,11 @@ one is too long or another error stays, or where one message names no repair bec
 side may lack a comma or an operator. Of two slips that one token explains, the second is told once the first is
 repaired.
 
+A `}` lost inside an `if` that has an `else` is such a slip too (#8565): the `}` before the `else` then closes the block
+inside, and the error says that a `}` is missing and not that the `else` is wrong. It names the `{` that lacks it where
+the indentation shows that, as above, or where only one can. It never shows a line, since the place is the creator's to
+choose.
+
 Once the name check reports a variable's protected name (`TSV001`), it skips the unknown-variable error and the error for
 a built-in used as a value (`TSV028`) on reads that can see that refusal, including reads through properties and indexes
 (#7815). These can include earlier function and handler bodies, which are checked later. A refusal stays in its scope and
