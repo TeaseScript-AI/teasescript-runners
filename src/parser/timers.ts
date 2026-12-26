@@ -60,7 +60,7 @@ export function parseWaitStatement(parser: Parser): WaitStatement | null {
     return null;
   }
   parser.recordCommand(keyword, duration.span.end.offset, false);
-  parser.noteOptionWithEquals([], null, WAIT_OPTION);
+  parser.noteOptionWithEquals([], WAIT_OPTION, WAIT_OPTION);
   if (parser.isNameWithEquals(duration)) parser.noteAtEnd(WAIT_OPTION);
   requireExactDuration(parser, duration, "A wait");
   const { duration: delay, unit } = timerDuration(parser, duration, "wait");

@@ -21,7 +21,6 @@ import {
 } from "./compiler/compile-program.js";
 import { depthRefusal, STRUCTURE_DEPTH } from "./compiler/javascript/structure-depth.js";
 import { parse } from "./parser.js";
-import type { ScriptRepair } from "./parser/slip-reading.js";
 import type { ScriptHeader } from "./script-header.js";
 import { runsOnItsOwn } from "./project-globals.js";
 import type { Tag } from "./tags.js";
@@ -241,24 +240,8 @@ function compileProjectFiles(
   )
     throw new RangeError("typeAnalysisWorkLimit must be a positive whole number.");
   const unreadable = options.unreadableFiles ?? [];
-  const { files, diagnostics } = checkProjectFiles(sources, unreadable);
+  const inventory = checkProjectFiles(sources, unreadable);
   const catalog = imageCatalog(options.images ?? [], unreadable);
-  return compileReadFiles(files, diagnostics, catalog, options, backend);
-}
-
-/**
- * The compilation of the files and images that were read of the host, with the errors of their list. It may run a second
- * time (`showProvenLines`), and a host's file may read otherwise then, so nothing of it is read again.
- */
-function compileReadFiles(
-  sources: readonly ProjectSourceFile[],
-  listDiagnostics: readonly ProjectDiagnostic[],
-  catalog: ReturnType<typeof imageCatalog>,
-  options: CompileOptions,
-  backend?: TypeAnalysisBackend,
-  showsLines = true,
-): ReturnType<typeof compileProjectFiles> {
-  const unreadable = options.unreadableFiles ?? [];
   const validationOptions: ProjectCheckOptions = {
     ...options,
     builtins: Object.freeze([...CORE_RUNTIME_BUILTINS, ...(options.builtins ?? [])]),
@@ -268,7 +251,7 @@ function compileReadFiles(
       ? {}
       : { imageCatalog: [...catalog.images, ...catalog.leftOut] }),
   };
-  const files = sources.map(({ path, source }) => parseFile(path, source));
+  const files = inventory.files.map(({ path, source }) => parseFile(path, source));
   let plan: InstructionPlan | null = null;
   const checked = checkProject(
     files,
@@ -289,7 +272,7 @@ function compileReadFiles(
   let unused: ReadonlySet<UnreadablePackageFile> = new Set();
   // An image's error leaves no plan, but no way through the code depends on it, so what the checks of the plan find is
   // told beside it. One can depend on a script file left out of the list, so these checks wait for the list.
-  if (listDiagnostics.length === 0 && checked !== null) {
+  if (inventory.diagnostics.length === 0 && checked !== null) {
     const trace: LoweringTrace = { origins: new Map(), statements: new Map() };
     plan = lowerProject(
       files,
@@ -342,14 +325,11 @@ function compileReadFiles(
           ],
     ),
   ];
-  // (an error of the list of files or of an image stays, whatever a line repairs; without one, `files` is the whole list)
-  if (showsLines && listDiagnostics.length === 0 && !hasErrors(packageDiagnostics))
-    showProvenLines(files, catalog, options, backend);
   const results = files.map((file) => file.result);
   const result = Object.freeze({
     files: Object.freeze(results),
     diagnostics: Object.freeze([
-      ...listDiagnostics,
+      ...inventory.diagnostics,
       ...packageDiagnostics,
       ...results.flatMap((file) =>
         file.diagnostics.map((diagnostic) => Object.freeze({ ...diagnostic, path: file.path })),
@@ -423,53 +403,6 @@ function checkProjectFiles(
 
 function projectDiagnostic(path: string, message: string): ProjectDiagnostic {
   return packageFileDiagnostic(path, DiagnosticSeverity.Error, "TSC009", message);
-}
-
-/**
- * Shows the author's own line, as it should be, in the errors on a slip of one token (`ScriptRepair`): in all of them or
- * in none. It does so only where every error of the project is one that shows its line, and the project with exactly
- * those lines compiles, since nothing less proves them right: a call may take no such name. So such a project is compiled
- * once more.
- */
-function showProvenLines(
-  files: readonly CompiledProjectFile[],
-  catalog: ReturnType<typeof imageCatalog>,
-  options: CompileOptions,
-  backend?: TypeAnalysisBackend,
-): void {
-  const repairs = new Map<string, ScriptRepair>();
-  for (const { result, parsed } of files) {
-    const errors = result.diagnostics.filter(
-      ({ severity }) => severity === DiagnosticSeverity.Error,
-    );
-    if (errors.length === 0) continue;
-    const repair = parsed?.repair ?? null;
-    if (repair?.messages.size !== errors.length) return;
-    if (!errors.every((each) => repair.messages.has(each))) return;
-    repairs.set(result.path, repair);
-  }
-  if (repairs.size === 0) return;
-  const repaired = files.map(({ result: { path }, source }) => ({
-    path,
-    source: repairs.get(path)?.source ?? source,
-  }));
-  if (compileReadFiles(repaired, [], catalog, options, backend, false).result.plan === null) return;
-  for (const file of files) {
-    const messages = repairs.get(file.result.path)?.messages;
-    if (messages === undefined) continue;
-    const withLines = (diagnostics: readonly Diagnostic[]) =>
-      Object.freeze(
-        diagnostics.map((each) => {
-          const message = messages.get(each);
-          return message === undefined ? each : Object.freeze({ ...each, message });
-        }),
-      );
-    file.result = Object.freeze({
-      ...file.result,
-      parserDiagnostics: withLines(file.result.parserDiagnostics),
-      diagnostics: withLines(file.result.diagnostics),
-    });
-  }
 }
 
 function parseFile(path: string, source: string): CompiledProjectFile {
