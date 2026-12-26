@@ -78,7 +78,6 @@ export class Moments {
     // (whether `at` itself may be data from outside, whatever its own marks say: an element of such a collection)
     let outside = false;
     for (const step of path) {
-      at = this.found.whole(at);
       if ((at.marks & (UNKNOWN | SUMMED)) !== 0) return { answer: "not known" };
       // (as `Values.part`: only an object's own properties are known)
       if (step !== "element" && (at.kinds & ~(OBJECT | NULL)) !== 0) return { answer: "not known" };
@@ -98,7 +97,7 @@ export class Moments {
       if (step === "element") outside = open;
       at = own;
     }
-    const { kinds, marks } = this.found.whole(at);
+    const { kinds, marks } = at;
     if ((marks & (UNKNOWN | SUMMED)) !== 0) return { answer: "not known" };
     outside ||= (marks & OUTSIDE) !== 0;
     if (kinds === 0 && !outside) return { answer: "nothing" };

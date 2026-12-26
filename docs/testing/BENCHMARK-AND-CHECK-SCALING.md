@@ -121,22 +121,3 @@ Recorded over the gate:
   into one place, and many of its properties each read there and stored back a level deeper), is 500.0 % over and grows
   faster than its size (#2914); its figures and where it reaches the work allowance are its row in
   [Accepted work products under the allowance](../RESOURCE-LIMITS.md#accepted-work-products-under-the-allowance).
-- **#8833, the moment table's walk, which nothing in a compile asks yet (2026-12-25):** it knows a tree that a script
-  builds of its own result at every level, where a depth cut left `n` or more reads of it not known. Steps at 32, 64 and
-  128:
-
-  | Shape | Steps | With the depth cut |
-  | --- | --- | --- |
-  | a builder of n kinds of node, three children each | 29,906, 64,444, 138,148 | 35,544, 73,113, 150,554 |
-  | blocks that wrap two globals around each other | 13,782, 36,030, 106,025 | 14,083, 28,579, 58,403 |
-  | blocks that wrap three globals in a ring | 15,012, 37,560, 105,207 | 14,536, 29,388, 59,878 |
-  | n functions that each wrap one global, called by chance in a loop | 20,053, 43,368, 93,754 | 28,232, 58,680, 122,664 |
-  | n builders, each of two others | 21,295, 61,685, 198,485 | 11,577, 38,526, 69,758 |
-  | n stores of one object into itself | 8,506, 21,416, 50,277 | 864, 1,440, 2,592 |
-  | a ring of n functions that hand n variables on | 80,694, 277,816, 630,656 | 52,718, 120,531, 251,779 |
-
-  In all but the last, each of the n stores puts in what the others put in too, so what stands in the tree is worked out
-  again as each brings its own part. The last grows no tree: the walk goes along with 72 rounds of it in place of 24.
-  Two shapes that grow no tree grow faster than the script too, for the notes that reads leave (#8948): 80, 160 and 320
-  guests put in one list, 61,954, 162,057 and 464,789 steps; 16, 32 and 64 rooms copied field by field, 81,875, 336,448
-  and 1,330,181.

@@ -235,13 +235,9 @@ const LISTED: Readonly<Record<string, readonly [number, string]>> = {
     1,
     "a memo key: an operator and the kinds of its one or two operands, no path",
   ],
-  "moments/values.ts #of step": [
-    7,
-    "the key a value is made once by: eight numbers, no path, its value charged where it is made",
-  ],
-  "moments/values.ts #stores spread": [
-    1,
-    "what stands in one value or map, three at most, no path",
+  "moments/values.ts of step": [
+    5,
+    "the key a value is made once by: six numbers, no path, its value charged where it is made",
   ],
   "moments/work-queue.ts asTheyRun spread": [1, "the graph's nodes that no way reaches, no path"],
   "check-result/operand-errors.ts givesDefault step": [

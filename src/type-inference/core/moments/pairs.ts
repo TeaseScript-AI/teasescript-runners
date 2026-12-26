@@ -5,18 +5,11 @@ const SLOT = 4;
 /** The most pairs in one table, whose slots then take 2 GiB. */
 const MOST = 2 ** 26;
 
-/** What is known of pairs of whole numbers, in order. */
-export interface PairMemory<T> {
-  get(left: number, right: number): T | undefined;
-  /** Adds a pair that `get` gives nothing for. */
-  set(left: number, right: number, value: T): void;
-}
-
 /**
  * What is known of pairs of whole numbers, in order. The walk asks it some millions of times: a `Map` would take one key
  * for both, a number so large that each question makes an object of it.
  */
-export class Pairs<T> implements PairMemory<T> {
+export class Pairs<T> {
   /** A power of two of slots, at most half of them taken, so that a search ends soon. */
   #slots = new Int32Array(SLOT * 16);
   readonly #values: (T | undefined)[] = [undefined];

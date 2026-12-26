@@ -46,10 +46,8 @@ a question adds it here.
   type that also counts what code that cannot run stores (#7492);
 - a part that the value does not have, and a variable that no running code fills;
 - an element that a test names by a key found only when the script runs;
-- what stands more than `DEEPEST` levels down in what the script writes out;
-- what stands below a part that a growing store put in (Growth, below) where it is not known at some moment: one answer
-  holds there for every moment;
-- what one of several like parts holds alone, where the walk has one name for them (Growth, below);
+- a level of a value with more than `DEEPEST` levels below it: a long chain of objects loses the fields of its head, not
+  those of its tail;
 - a variable that a node still finds changed after `PATIENCE` rounds: in a long chain of copies in a loop, in a long ring
   of functions that each call the next, or in a long run of calls that goes back to functions called before in no order;
 - all code that no way leads to or that cannot run.
@@ -92,41 +90,6 @@ So does a copy of a list that is still empty: it takes along what its source com
   but for what the calls cost (above), a chain of copies in a loop, a ring of functions and calls in no order, which cost
   up to `PATIENCE` rounds, and n keys that run code in one path, which come near n times n. Its own counter is
   `momentSteps`.
-- **Growth** (`Values.put`, `records.ts`, `places.ts`). No depth and no count ends a tree that a script builds of its own
-  result: the store that builds it does.
-  - Each part that a literal did not write carries the one step that made it as it stands: a store into a part, an `add`,
-    a place in a literal where a variable, a call or a read comes in, or the change, test or written type that made
-    something else of it. A part that several ways lead to carries the steps of each.
-  - A store that puts in what holds its own work, as `items.add(build(n - 1))` does, grows. From then on a part that it
-    put in keeps its kinds, and below it stands what ever stood in a part that is there by the same stores: read there,
-    level by level, and not written out again. So the tree is known at every level, also in the loop that walks it.
-  - Below such a part an answer holds for every moment, not for this one. It can name a kind that comes later, and what
-    is not known at one moment is not known at any.
-  - A read makes nothing. What its variable's type says of a part that a step made (how wide a number is, what an empty
-    collection holds, V30 §12) is left there as a note of the place that the type stood at, for whoever reads below it.
-    Each place reads the part as it stands, and the results are joined, so their order does not matter.
-  - The script alone names a place: by its variable, written list or record, by the steps that made the last part above it
-    together, and by the way down from there. No place is named by the one that it was read from, or there would be no end
-    to them.
-  - So one name may stand for several parts of a variable, as for the like parts of two things that one helper made. What
-    it holds counts only once nothing else changes any more and each of the parts is set against it (`Values.tellApart`):
-    what one of them never took is not known by that name, and in the sets of scripts that #8966 names no read gives it as
-    known. For every script that is not proved. Only the elements of an empty collection are as wide as every place it
-    stands at.
-  - Why it ends: a value gets deeper only where `put` puts one below another. What a growing store puts in holds no part of
-    a growing store written out, every other store puts its level in a value once, and between two of them stands what the
-    script writes in one literal, type or path. A note and what fills a collection add no level. Steps and places have an
-    end, and what a variable, a record or a place holds only grows. `tests/helpers/type-core/moment-depth.ts` holds every
-    method of `Values`, and each name, to that, and `moment-patience.ts` that no walk has to be ended by `PATIENCE`.
-  - What a read of it by a type gave is remembered (`Records.memory`), or each kind of node that a helper builds would be
-    read again for every other. All that the stores put in stands in one map, which is only ever replaced. A memory keeps
-    the part of that map that it read, and counts while the map of now has the same object there: so one that is too old
-    shows itself, and nothing has to say that a store put in more.
-  - What it costs: [Recorded over the gate](../../../../docs/testing/BENCHMARK-AND-CHECK-SCALING.md#scaling-diagnostics)
-    names the shapes whose work grows faster than the script.
-- **Empty lists** (`Values.countAll`). An empty collection of a place whose type is not known has elements that are not
-  known. That counts only once nothing changes any more: until then a later turn of the loop may fill the list, and what
-  is not known once stays so.
 - **Expressions** (`expressions.ts`, `types.ts`) say what each form gives, from the language's own tables
   (`operator-table.ts`, `../operation-rows/gives.ts`, `method-categories.ts`), and `script.ts` where in the script each
   thing stands.

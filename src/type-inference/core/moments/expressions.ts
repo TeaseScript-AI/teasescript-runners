@@ -39,7 +39,6 @@ import {
   LIST,
   OBJECT,
   OUTSIDE,
-  type Part,
   SET,
   UNION,
   UNKNOWN,
@@ -79,11 +78,6 @@ export class Expressions {
 
   readonly #stepOf: Script["stepOf"];
 
-  /** `given`, a copy of what the expression `value` gave, as a store or a literal puts it below another value. */
-  public put(given: Value, value: PlaceId): Part {
-    return this.values.put(given, this.#program.hasOf.has(value) ? null : value);
-  }
-
   /** What the expression `value` stands for gives; an expression of no form named here gives what is not known. */
   public valueOf(value: PlaceId, here: Here): Value {
     const { values } = this;
@@ -102,7 +96,7 @@ export class Expressions {
     return program.isHost(value) ? values.outside : values.unknown;
   }
 
-  #kinds(...tags: readonly ItemTag[]): Part {
+  #kinds(...tags: readonly ItemTag[]): Value {
     return this.values.of(tags.reduce((kinds, tag) => kinds | tagBits(tag), 0));
   }
 
@@ -111,7 +105,7 @@ export class Expressions {
     return this.values.of(this.#kinds(...tags).kinds, { element: this.#kinds(...element) });
   }
 
-  #items(items: readonly Item[]): Part {
+  #items(items: readonly Item[]): Value {
     return this.#kinds(...items.map(({ tag }) => tag));
   }
 
@@ -120,17 +114,16 @@ export class Expressions {
     let unmet = false;
     const cells = (place: PlaceId): readonly Definition[] =>
       (definitions.cellDefs.get(place) ?? []).filter(({ node }) => node.mayRun);
-    const given = ({ how, value }: Definition): Part => {
+    const given = ({ how, value }: Definition): Value => {
       this.#program.work.charge("momentSteps");
       if (value === undefined) return values.nothing;
       const whole = here.operand(value);
       unmet ||= (whole.marks & UNMET) !== 0;
-      const own = how === "elements" ? values.element(whole) : whole;
-      return this.put(values.stored(values.copied(own)), value);
+      return values.stored(values.copied(how === "elements" ? values.element(whole) : whole));
     };
-    const joined = (place: PlaceId): Part =>
+    const joined = (place: PlaceId): Value =>
       cells(place).reduce((sum, d) => values.join(sum, given(d)), values.nothing);
-    let made: Value = values.nothing;
+    let made = values.nothing;
     for (const { type } of this.#program.hasOf.get(literal)!) {
       let one: Value;
       const own =
@@ -139,7 +132,6 @@ export class Expressions {
         // (a list written in place knows its elements by position, up to one that brings an unknown number of them)
         one = values.of(LIST, { element: null, length: 0 });
         for (const d of own) one = values.added(one, given(d), d.how === "element");
-        one = values.evened(one, literal);
       } else one = typeValue(values, type, joined);
       made = values.join(made, one);
     }
@@ -274,8 +266,8 @@ export class Expressions {
   /** A new collection of `kinds` with the elements of both. */
   #together(kinds: Allowed, a: Value, b: Value): Value {
     const { values } = this;
-    const element = values.join(values.elementOf(a), values.elementOf(b));
-    return values.of(kinds, { element: element === values.nothing ? null : values.level(element) });
+    const element = values.join(values.element(a), values.element(b));
+    return values.of(kinds, { element: element === values.nothing ? null : element });
   }
 
   /** The kinds an operator gives by its table over each pair of its operands' kinds; `null` stands for every kind. */
@@ -330,10 +322,7 @@ export class Expressions {
           : values.join(element, this.#kinds("null"));
     }
     if (gives.kind !== "copy" || (kinds & ~(LIST | SET)) !== 0) return values.unknown;
-    const element = values.elements(receiver);
-    return values.of(gives.into === "list" ? LIST : SET, {
-      element: element && values.level(element),
-    });
+    return values.of(gives.into === "list" ? LIST : SET, { element: receiver.element });
   }
 
   /**

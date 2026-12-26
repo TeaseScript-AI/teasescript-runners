@@ -7,20 +7,10 @@ import type { CoreProgram } from "../program.js";
 import { Retained } from "../retained/retained.js";
 import { Expressions, type Here } from "./expressions.js";
 import { find, type Tree } from "./maps.js";
-import type { Stores } from "./records.js";
 import { type Change, type Entering, Script, type Test } from "./script.js";
 import { below, changed, chosenBefore, read } from "./steps.js";
 import { typeValue } from "./types.js";
-import {
-  type Below,
-  COLLECTIONS,
-  OBJECT,
-  type Part,
-  SUMMED,
-  UNMET,
-  type Value,
-  Values,
-} from "./values.js";
+import { COLLECTIONS, OBJECT, SUMMED, UNMET, type Value, Values } from "./values.js";
 import { WorkQueue } from "./work-queue.js";
 
 /*
@@ -68,10 +58,9 @@ interface Leads {
 /**
  * How often a node or the blocks' changes take a changed state, and how often a node is asked again for a value it reads
  * elsewhere, before what still changes counts as not known: a change that comes round once more for each variable or
- * property of a ring ends here. It bounds the work alone, since every value settles (`Values.put`): three rounds for each
- * of 24 variables in a row, as many as a value that a store puts around itself needs to come back and to be found settled.
+ * property of a ring ends here.
  */
-const PATIENCE = 72;
+const PATIENCE = 24;
 /** How often a function may have been entered another way for a call to wait until it is left again (`#enter`). */
 const WAITS = 3;
 const NOWHERE: State = { variables: null, blocks: null };
@@ -85,8 +74,6 @@ export interface Found {
   readonly took: ReadonlyMap<PlaceId, Value>;
   /** The number a value's parts have a property's name by. */
   readonly names: ReadonlyMap<string, number>;
-  /** A part of a value with what stands below it (`Values.whole`). */
-  readonly whole: (part: Value) => Value;
 }
 
 /** Walks a program, once. */
@@ -141,16 +128,11 @@ class Walk {
   /** Whether what no value passes a test to counts for its place by now, and the nodes that stored such a value before. */
   #unmetCounts = false;
   readonly #unmet = new Set<FlowNode>();
-  /** The nodes that met what counts only once nothing changes any more (`Values.countAll`). */
-  readonly #heldBack = new Set<FlowNode>();
-  /**
-   * The nodes to ask again: when a value they read from another node changes, and when a place's sum does or one of the
-   * records that they read together (`Records`).
-   */
+  /** The nodes to ask again: when a value they read from another node changes, and when a place's sum does. */
   readonly #readers = new Map<PlaceId, Set<FlowNode>>();
-  readonly #askers = new Map<PlaceId | Stores, Set<FlowNode>>();
-  /** What took more since those that ask for it were told (`#tellAskers`). */
-  readonly #grown = new Set<PlaceId | Stores>();
+  readonly #askers = new Map<PlaceId, Set<FlowNode>>();
+  /** The places that took more since those that ask for their sum were told (`#tellAskers`). */
+  readonly #grown = new Set<PlaceId>();
   /** How often a node was asked again because a value it read elsewhere or a place's sum had changed. */
   readonly #asked: Uint8Array;
   readonly #queue: WorkQueue;
@@ -159,11 +141,7 @@ class Walk {
     private readonly program: CoreProgram,
     definitions: DefinitionIndex,
   ) {
-    this.#values = new Values(charging(program), {
-      reads: (stores) => this.#asks(stores, this.#queue.at!),
-      grew: (stores) => this.#grew(stores),
-      heldBack: () => this.#heldBack.add(this.#queue.at!),
-    });
+    this.#values = new Values(() => program.work.charge("momentSteps"));
     this.#script = new Script(program, definitions, this.#values);
     this.#expressions = new Expressions(this.#script, definitions, this.#values);
     const { flow } = program;
@@ -215,8 +193,7 @@ class Walk {
         this.#fills(id)
       )
         took.set(id, this.#took(id));
-    const names = Retained.map("moments.names", this.#values.names);
-    return { seen, took, names, whole: this.#values.ended() };
+    return { seen, took, names: Retained.map("moments.names", this.#values.names) };
   }
 
   /** Whether anything that may run gives a place a value. */
@@ -251,8 +228,6 @@ class Walk {
         !this.#tellAskers() &&
         !this.#blocksRan() &&
         !this.#readApart() &&
-        !this.#tellApart() &&
-        !this.#countAll() &&
         !this.#countUnmet()
       )
         return;
@@ -331,18 +306,6 @@ class Walk {
     this.#unmetCounts = true;
     for (const node of this.#unmet) this.#queue.add(node);
     return this.#queue.waiting;
-  }
-
-  /** Asks the nodes again that met what did not count until now. */
-  #countAll(): boolean {
-    if (!this.#values.countAll()) return false;
-    for (const node of this.#heldBack) this.#queue.add(node);
-    return this.#queue.waiting;
-  }
-
-  /** Asks the nodes again that read a place by a name that stands for others too, where those hold something else. */
-  #tellApart(): boolean {
-    return this.#values.tellApart() && this.#tellAskers();
   }
 
   // Ways
@@ -793,16 +756,9 @@ class Walk {
 
   /** What a place ever took, for a node that is asked again when it takes more; `null` where that came too often. */
   #sum(place: PlaceId, node: FlowNode): Value | null {
-    // (a written place holds its type, whatever it takes)
-    if (this.#writtenValue(place) === null && !this.#asks(place, node)) return null;
-    return this.#took(place);
-  }
-
-  /** Has a node asked again when a place takes more, or one of these stores' records; false where that came too often. */
-  #asks(place: PlaceId | Stores, node: FlowNode): boolean {
-    if (this.#tired(node)) return false;
+    if (this.#writtenValue(place) === null && this.#tired(node)) return null;
     ask(this.#askers, place, node);
-    return true;
+    return this.#took(place);
   }
 
   /** A value as its place's type gives it: a written place's store has done that. */
@@ -810,7 +766,7 @@ class Walk {
     if (this.program.isHost(place) || this.#writtenValue(place) !== null) return value;
     if ((value.kinds & (PARTS | WHOLE)) === 0) return value;
     const sum = this.#sum(place, node);
-    return sum === null ? this.#values.unknown : this.#values.widened(value, sum, place);
+    return sum === null ? this.#values.unknown : this.#values.widened(value, sum);
   }
 
   #writtenValue(place: PlaceId): Value | null {
@@ -851,11 +807,6 @@ class Walk {
     const sum = this.#values.join(known, this.#values.timeless(value));
     if (sum === known) return;
     this.#sums.set(place, sum);
-    this.#grew(place);
-  }
-
-  /** A place took more, or one of these stores' records did. */
-  #grew(place: PlaceId | Stores): void {
     if (this.#askers.has(place)) this.#grown.add(place);
   }
 
@@ -908,49 +859,34 @@ class Walk {
     return known ? { ...state, variables: trees.set(state.variables, root, taken) } : state;
   }
 
-  /** The numbers by which the node being visited signs the levels that it makes otherwise. */
-  #maker(way: 0 | 1 | 2): (depth: number) => number {
-    const node = this.#queue.at!.id;
-    return (depth) => (1 << 29) + (node * 3 + way) * 16 + Math.min(depth, 15);
-  }
-
   /** What a variable holds after a change of it or of a part. */
   #made(change: Resolved, before: Value, given: Value, written: boolean): Value {
     const values = this.#values;
-    const { steps, does, elsewhere, value } = change;
+    const { steps, does, elsewhere } = change;
     this.program.work.charge("momentSteps", steps.length);
-    const own = (at: Value): Value => (written ? at : values.copied(at));
-    const by = this.#maker(0);
-    const again = <V extends Value>(at: V): V => values.remade(at, by(steps.length));
-    const put = (at: Value): Part =>
-      value === undefined ? values.nothing : this.#expressions.put(own(at), value);
-    if (steps.length === 0 && (does === "put" || does === "give")) return own(given);
-    const made = changed(
-      values,
-      before,
-      steps,
-      (at) => {
-        switch (does) {
-          case "put":
-          case "give":
-            return put(given);
-          case "add":
-            return again(values.added(at, put(given), true));
-          case "addAll":
-            return again(values.unplaced(values.added(at, put(values.element(given)), false)));
-          case "clear":
-            return again(values.emptied(at));
-          case "unplace":
-            return again(values.unplaced(at));
-          case "null":
-            return values.of(NULL);
-          case "text":
-            return values.of(kindBits("string"));
+    const made = changed(values, before, steps, (at) => {
+      switch (does) {
+        case "put":
+        case "give":
+          return written ? given : values.copied(given);
+        case "add":
+          return values.added(at, written ? given : values.copied(given), true);
+        case "addAll": {
+          const element = values.element(given);
+          return values.unplaced(
+            values.added(at, written ? element : values.copied(element), false),
+          );
         }
-      },
-      false,
-      by,
-    );
+        case "clear":
+          return values.emptied(at);
+        case "unplace":
+          return values.unplaced(at);
+        case "null":
+          return values.of(NULL);
+        case "text":
+          return values.of(kindBits("string"));
+      }
+    });
     return elsewhere === true ? values.join(before, made) : made;
   }
 
@@ -983,20 +919,16 @@ class Walk {
   #partAlone(value: Value, steps: Change["steps"]): Value {
     const values = this.#values;
     const names: string[] = [];
-    let part: Below | null = null;
-    let at: Value = value;
+    let at = value;
     for (const step of steps) {
       const isObject = (at.kinds & ~NULL) === OBJECT && (at.marks & UNMET) === 0;
       if (!isObject || (step.op !== "property" && step.op !== "selection")) break;
-      const read = below(values, at, step);
-      part = values.standing(at, values.name(step.name)) ?? read;
-      at = read;
+      at = below(values, at, step);
       names.push(step.name);
     }
-    if (part === null) return value;
     return names.reduceRight(
-      (made, name) => values.property(values.of(0), values.name(name), made),
-      values.level(part),
+      (part, name) => values.property(values.of(0), values.name(name), part),
+      at,
     );
   }
 
@@ -1018,28 +950,15 @@ class Walk {
     const values = this.#values;
     if (keyed || (find(state.variables, root) === null && !this.program.isHost(root))) return state;
     const holds = truth !== negated;
-    const by = this.#maker(truth ? 1 : 2);
     const before = this.#variable(root, state, this.#queue.at!);
-    // (a test changes what the variable holds, not what its type made of that for a read)
-    const held = find(state.variables, root) ?? before;
     const shown = changed(
       values,
       before,
       steps,
-      (read, stands) => {
-        // (a test for a kind alone says nothing of what stands below, and what has nothing below it is as it was read)
-        const kindOnly = type.element === null || type.element === values.unknown;
-        const at = kindOnly && (read.kinds & PARTS) !== 0 ? (stands ?? read) : read;
-        const passed = holds ? values.passing(at, type) : values.failing(at, type);
-        // (where it takes nothing away, what stands there stays as it stands)
-        const left = passed === at ? (stands ?? at) : passed;
-        return values.remade(left, by(steps.length));
-      },
+      (at) => (holds ? values.passing(at, type) : values.failing(at, type)),
       true,
-      by,
-      held,
     );
-    return shown === held
+    return shown === before
       ? state
       : { ...state, variables: values.trees.set(state.variables, root, shown) };
   }
@@ -1063,9 +982,4 @@ function ask<K>(asked: Map<K, Set<FlowNode>>, key: K, node: FlowNode): void {
   const nodes = asked.get(key);
   if (nodes === undefined) asked.set(key, new Set([node]));
   else nodes.add(node);
-}
-
-// (out here: the finished table keeps it, and a function made in the walk would hold all of it)
-function charging(program: CoreProgram): () => void {
-  return () => program.work.charge("momentSteps");
 }

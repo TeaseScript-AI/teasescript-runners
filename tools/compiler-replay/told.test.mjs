@@ -62,26 +62,24 @@ test("the packages' messages are counted by code, once whichever modes say them,
       ],
     },
     "package c": {
-      notByChange: "its job had no time left for it",
       runs: [{ ...run(["forward"], entry(null, { other: true })), unlike: ["head"] }],
     },
     "package d": { failed: "its process ended with SIGKILL" },
   };
   const of = packagesTold({ rows, changes: ["#1", "#2"] }, [...Object.keys(rows), "package e"]);
   assert.deepEqual(
-    toldLines({ ...of, ask: { list: 2, left: true, by: "the command" }, file: "/w/places.txt" }),
+    toldLines({ ...of, ask: { list: 2, by: "the command" }, file: "/w/places.txt" }),
     [
       "errors and warnings: new 3 in 1 package (warning TSV078 2, warning TSV043 1); gone 0; reworded 1 in 1 package (warning TSV078 → warning TSV041 1); 1 compiled otherwise; 1 with the same messages, another span, fix or order",
       "errors and warnings at #1: new 1 in 1 package (warning TSV078 1); gone 0; reworded 0",
       "errors and warnings at #2: new 3 in 1 package (warning TSV078 2, warning TSV043 1); gone 1 in 1 package (warning TSV078 1); reworded 1 in 1 package (warning TSV078 → warning TSV041 1); 1 compiled otherwise",
-      "errors and warnings NOT TOLD BY CHANGE of 1: its job had no time left for it: package c",
       "errors and warnings of package a: new warning TSV078 2, warning TSV043 1 at #2",
       "errors and warnings of package b: new warning TSV078 1 at #1; gone warning TSV078 1; reworded warning TSV078 → warning TSV041 1; compiled plan → errors at #2",
       "errors and warnings of package c: the same messages, another span, fix or order",
       "errors and warnings NOT TOLD of 1: its process ended with SIGKILL: package d",
       "errors and warnings NOT TOLD of 1: no line of it: package e",
       "errors and warnings made again otherwise than the run recorded, of 1: package c",
-      "errors and warnings by change, of the list's 2 that touch src/, and of those not told (a background command, which queues jobs and waits for them): the command",
+      "errors and warnings by change, of the list's 2 that touch src/ (a background command, which queues jobs and waits for them): the command",
       "errors and warnings with their places and words, the packages' own text, so keep it local: /w/places.txt",
     ],
   );

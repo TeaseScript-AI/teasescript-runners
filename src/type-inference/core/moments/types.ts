@@ -6,10 +6,10 @@ import {
   DICT,
   kindsIn,
   LIST,
-  type Part,
   SET,
   SEVERAL,
   UNION,
+  type Value,
   type Values,
 } from "./values.js";
 
@@ -20,9 +20,9 @@ import {
 export function typeValue(
   values: Values,
   term: TypeTerm,
-  cell: (place: number) => Part = () => values.unknown,
+  cell: (place: number) => Value = () => values.unknown,
   level = 1,
-): Part {
+): Value {
   if (level > DEEPEST) return values.unknown;
   let joined = values.nothing;
   const members = [term];
@@ -43,9 +43,9 @@ export function typeValue(
 function single(
   values: Values,
   term: Exclude<TypeTerm, { readonly kind: "union" }>,
-  cell: (place: number) => Part,
+  cell: (place: number) => Value,
   level: number,
-): Part {
+): Value {
   switch (term.kind) {
     case "atom":
     case "restricted":

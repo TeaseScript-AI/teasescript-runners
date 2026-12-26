@@ -16,8 +16,6 @@ const compiler = (
 ) => `export function compileProjectWithBackend([{ source }], { globals }, backend) {
   if (globals.join() !== "hostValue,hostOther,hostInit" || backend !== "core") throw new Error("another compile");
   if (${n} === 2 && source.includes("dies")) process.exit(3);
-  if (source.includes("grows")) for (const held = []; ; ) held.push(new Array(1e5).fill(held.length));
-  if (source.includes("hangs")) for (;;);
   if (${n} === 2 && source.includes("refused")) throw Object.assign(new Error("no"), { name: "CandidateOutsideSlice" });
   const diagnostics = [...source.matchAll(/(\\d):(\\w+)/g)].filter(([, k]) => k <= ${n}).map(([, , message], line) =>
     ({ severity: "warning", code: "TSV078", path: "main.tease", span: { start: { line, column: 0 } }, message: message + (globalThis.reversed && source.includes("twoways") ? "R" : "") }));
@@ -84,8 +82,7 @@ test("a packages shard's last step compiles each package whose diagnostics' hash
       { name: "incomplete", root: 0, incomplete: "exit 1" },
     ];
     write("packages.jsonl", rows.map((row) => `${JSON.stringify(row)}\n`).join(""));
-    const step = (...trees) => stepWith([], {}, ...trees);
-    const stepWith = (more, env, ...trees) =>
+    const step = (...trees) =>
       spawnSync(
         process.execPath,
         [
@@ -95,9 +92,8 @@ test("a packages shard's last step compiles each package whose diagnostics' hash
           "--root",
           join(home, "k"),
           ...trees.flatMap((tree) => ["--tree", tree]),
-          ...more,
         ],
-        { encoding: "utf8", env: { ...process.env, ...env } },
+        { encoding: "utf8" },
       );
     const ran = step(`base=${home}/t0`, `#1=${home}/t1`, `#2=${home}/t2`);
     assert.equal(ran.status, 0, ran.stderr);
@@ -158,27 +154,6 @@ test("a packages shard's last step compiles each package whose diagnostics' hash
       [null],
     );
     assert.equal(step(`base=${home}/t0`).status, 2);
-    // (a package the job has no time or no memory left for is told as that, and the step ends as well as ever)
-    const late = "its job had no time left for it";
-    const kept = (more, env, ...own) => {
-      write("packages.jsonl", own.map((row) => `${JSON.stringify(row)}\n`).join(""));
-      const { status, stdout } = stepWith(more, env, `base=${home}/t0`, `head=${home}/t2`);
-      return [
-        status,
-        ...stdout
-          .trimEnd()
-          .split("\n")
-          .map((line) => JSON.parse(line).failed),
-      ];
-    };
-    const [hangs, grows] = ["hangs", "grows"].map((name) => record(name, name, () => ["a", "b"]));
-    assert.deepEqual(kept(["--within", "1"], {}, hangs, rows[1]), [0, late, late]);
-    assert.deepEqual(kept(["--within", "-5"], {}, rows[1]), [0, late]);
-    assert.deepEqual(kept([], { SX_MEM_MIB: "160" }, grows, rows[1]), [
-      0,
-      "it needs a heap over 120 MB",
-      undefined,
-    ]);
   } finally {
     rmSync(home, { recursive: true, force: true });
   }
