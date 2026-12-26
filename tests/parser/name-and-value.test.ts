@@ -17,50 +17,64 @@ function errors(source: string): [string, string][] {
 }
 
 const COLON = "':' stands between a name and its value, not '=', as in";
+const COMPARE = " To compare two values, write '=='.";
 
-test("a '=' after a name hears that ':' belongs there, with an example that compiles", () => {
+test("a '=' after a name hears that ':' belongs there, with an example that compiles, and its own line where that is all it needs", () => {
   const examples = new Set<string>();
   for (const [message, example, ...slips] of [
     [
       `In an object, ${COLON} '{ size: 1 }'.`,
       "let box = { size: 1 }",
-      ["let box = { weight = 4 }", "TSP005 1:20"],
+      ["let box = { weight = 4 }", "TSP005 1:20", "let box = { weight: 4 }"],
     ],
     [
       `In a dict, ${COLON} 'dict{ "tea": 2 }'.`,
       'let prices = dict{ "tea": 2 }',
-      ['let prices = dict{ "milk" = 1 }', "TSP005 1:27"],
+      ['let prices = dict{ "milk" = 1 }', "TSP005 1:27", 'let prices = dict{ "milk": 1 }'],
     ],
     [
       `In a speaker's block, ${COLON} 'firstName: "Vera"'.`,
       'speaker vera {\n  firstName: "Vera"\n}',
-      ['speaker ann {\n  firstName = "Ann"\n}', "TSP005 2:13"],
+      ['speaker ann {\n  firstName = "Ann"\n}', "TSP005 2:13", 'firstName: "Ann"'],
+      [
+        'speaker ann {\n  firstName: "Ann"\n  textColor = "red"\n}',
+        "TSP005 3:13",
+        'textColor: "red"',
+      ],
     ],
     [
       `In the options of a message, ${COLON} 'say prose(align: "center") "Hello"'.`,
       'say prose(align: "center") "Hello"',
-      ['say bubble(color = "red") "Go"', "TSP005 1:18"],
+      ['say bubble(color = "red") "Go"', "TSP005 1:18", 'say bubble(color: "red") "Go"'],
     ],
     [
-      `In a call, ${COLON} 'greet(name: "Bo")'. To compare two values, write '=='.`,
+      `In a call, ${COLON} 'greet(name: "Bo")'.${COMPARE}`,
       'function greet(name) { say name }\ngreet(name: "Bo")',
-      ["let four = twice(n = 2)", "TSP017 1:20"],
+      ["let four = twice(n = 2)", "TSP005 1:20", "let four = twice(n: 2)"],
       // As a statement, where the assignment that seems to follow stands first.
-      ['greet(\n  who = "Bo"\n)', "TSP015 1:1"],
+      ['greet(\n  who = "Bo"\n)', "TSP005 2:7", 'who: "Bo"'],
       // In a condition too, where `==` alone would not do.
-      ['if same(who = "Bo") { exit }', "TSP017 1:13"],
+      ['if same(who = "Bo") { exit }', "TSP005 1:13", 'if same(who: "Bo") { exit }'],
       // A name that no value starts with.
-      ["let a = max(repeat = 3)", "TSP012 1:13"],
+      ["let a = max(repeat = 3)", "TSP005 1:20", "let a = max(repeat: 3)"],
     ],
     [
       `In a call, ${COLON} 'playAudio(file: "sounds/bell.mp3", volume: 0.5)'.`,
       'playAudio(file: "sounds/bell.mp3", volume: 0.5)',
-      ['playAudio(file: "a.mp3", volume = 1)', "TSP035 1:26"],
+      [
+        'playAudio(file: "a.mp3", volume = 1)',
+        "TSP005 1:33",
+        'playAudio(file: "a.mp3", volume: 1)',
+      ],
     ],
     [
       `In a call, ${COLON} 'playVideo(file: "videos/intro.mp4", volume: 0.5)'.`,
       'playVideo(file: "videos/intro.mp4", volume: 0.5)',
-      ['playVideo(file: "a.mp4", repeat = 3 times)', "TSP012 1:26"],
+      [
+        'playVideo(file: "a.mp4", repeat = 3 times)',
+        "TSP005 1:33",
+        'playVideo(file: "a.mp4", repeat: 3 times)',
+      ],
     ],
     [
       `'playAudio' takes named options only in parentheses. There, ${COLON} 'playAudio(file: "sounds/bell.mp3", volume: 0.5)'.`,
@@ -82,17 +96,29 @@ test("a '=' after a name hears that ':' belongs there, with an example that comp
     [
       `In the options of a button, ${COLON} 'showButton "Go on", timeout: 5 s'.`,
       'showButton "Go on", timeout: 5 s',
-      ['showButton "Go", background = "red"', "TSP032 1:16"],
-      ['let on = showButton "Go", timeout = 5 s', "TSP002 1:25"],
+      ['showButton "Go", background = "red"', "TSP005 1:29", 'showButton "Go", background: "red"'],
+      [
+        'let on = showButton "Go", timeout = 5 s',
+        "TSP005 1:35",
+        'let on = showButton "Go", timeout: 5 s',
+      ],
     ],
     [
       `In the options of a button, ${COLON} 'showPermanentButton "Stop", persist: true { goto stopped }'.`,
       'showPermanentButton "Stop", persist: true { goto stopped }\nlabel stopped',
-      ['showPermanentButton "Out", persist = true { exit }', "TSP018 1:26"],
+      [
+        'showPermanentButton "Out", persist = true { exit }',
+        "TSP005 1:36",
+        'showPermanentButton "Out", persist: true { exit }',
+      ],
     ],
   ] as const) {
-    for (const [slip, place] of slips)
-      assert.deepEqual(errors(`${slip}\nexit`)[0], [place, message], slip);
+    for (const [slip, place, line] of slips) {
+      const compares = message.endsWith(COMPARE) ? COMPARE : "";
+      const rule = message.slice(0, message.length - compares.length);
+      const told = line === undefined ? message : `${rule} Write '${line}'.${compares}`;
+      assert.deepEqual(errors(`${slip}\nexit`)[0], [place, told], slip);
+    }
     examples.add(example);
   }
   for (const example of examples) assert.deepEqual(errors(`${example}\nexit`), [], example);
@@ -119,6 +145,8 @@ test("a '=' that is no name's keeps the error it had", () => {
   const later = errors('greet(playAudio "a.mp3", volume = 1)\nlet b = 1, c = 2\nexit').at(-1);
   assert.equal(later?.[0], "TSP002 2:10");
   assert.ok(later[1].includes("is already complete before ','"), later[1]);
+  // The command needs parentheses first, so the line with only the `:` is not shown.
+  assert.ok(!errors('greet(playAudio "a.mp3", volume = 1)\nexit')[0]![1].includes(" Write '"));
   // A name that no value starts with hears it once.
   for (const source of ["playAudio(repeat = 3 times)\nexit", "let a = max(repeat = 3)\nexit"])
     assert.equal(errors(source).filter(([, words]) => words.includes(COLON)).length, 1, source);
