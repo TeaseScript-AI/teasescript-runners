@@ -19,7 +19,7 @@ import type { SourceSpan } from "../source.js";
 import { TokenKind, type Token } from "../token.js";
 import type { Parser } from "../parser.js";
 import { parserDiagnosticCode } from "./diagnostic-codes.js";
-import { EQUALS_FOR_COLON, QUOTED_OBJECT_NAME, type EqualsRule } from "./name-and-value.js";
+import { EQUALS_FOR_COLON, QUOTED_OBJECT_NAME } from "./name-and-value.js";
 import { amountLiteral } from "./finite-literals.js";
 import { copySpan, isWord, spanFrom } from "./tokens.js";
 import { allowCalendarDuration } from "./units.js";
@@ -172,9 +172,7 @@ function* parseBracedEntries<Key, Entry>(
   parser: Parser,
   readKey: (parser: Parser) => ParseTask<Key | null>,
   entry: (key: Key, keyStart: Token, value: Expression) => Entry,
-  messages: Readonly<Record<"colon" | "afterComma" | "close", string>> & {
-    readonly equals: EqualsRule;
-  },
+  messages: Readonly<Record<"colon" | "equals" | "afterComma" | "close", string>>,
 ): ParseTask<{ readonly entries: readonly Entry[]; readonly end: SourceSpan }> {
   const opener = parser.current - 1;
   const entries: Entry[] = [];

@@ -34,44 +34,35 @@ test("a '=' after an option of an ask without parentheses is named wherever the 
   assertTold(
     (
       [
-        ['let a = askText "Name?", prefill = "Bo"', `TSP005 1:34 ${TEXT}`],
+        ['let a = askText "Name?", prefill = "Bo"', `TSP002 1:24 ${TEXT}`],
+        // The option was read as the question, which may be compared.
+        ['let a = askText hint = "First"', `TSP002 1:22 ${TEXT} ${COMPARE}`],
         [
           'let a = askPassword "Code?", hint = "Digits"',
-          `TSP005 1:35 ${option('askPassword "Code?", hint: "Four digits"')}`,
+          `TSP002 1:28 ${option('askPassword "Code?", hint: "Four digits"')}`,
         ],
         [
           'let a = askForm "You", fields = { age: 3 }',
-          `TSP005 1:31 ${option('askForm "About you", fields: { age: 30 }')}`,
+          `TSP002 1:22 ${option('askForm "About you", fields: { age: 30 }')}`,
         ],
         [
           'let a = askBooleans "Which?", texts = ["A"], prefill: [true]',
-          `TSP005 1:37 ${option('askBooleans "Choose", texts: ["A", "B"], prefill: [true, false]')}`,
+          `TSP002 1:29 ${option('askBooleans "Choose", texts: ["A", "B"], prefill: [true, false]')}`,
         ],
         // The option belongs to the ask inside.
-        ['let a = askText askBoolean "First?", yesText = "Yes"', `TSP005 1:46 ${BOOLEAN}`],
-        ['let a = askText askBoolean "First?", prefill = true', `TSP005 1:46 ${BOOLEAN}`],
-        ['let a = (askText "Name?", prefill = "Bo")', `TSP005 1:35 ${TEXT}`],
+        ['let a = askText askBoolean "First?", yesText = "Yes"', `TSP002 1:36 ${BOOLEAN}`],
+        ['let a = askText askBoolean "First?", prefill = true', `TSP002 1:36 ${BOOLEAN}`],
+        ['let a = (askText "Name?", prefill = "Bo")', `TSP017 1:25 ${TEXT}`],
         // The list and the `say` took the comma, so what follows may be a value of its own, which is compared.
-        ['let a = [askText "Name?", prefill = "Bo"]', `TSP005 1:35 ${TEXT}`, ` ${COMPARE}`],
-        ['let a = [4, 5][askInteger "Which?", prefill = 1]', `TSP005 1:45 ${TEXT}`],
-        ['say askText "Name?", prefill = "Bo"', `TSP005 1:30 ${TEXT}`, ` ${COMPARE}`],
-        ['say "Hi ${askText "Name?", prefill = "Bo"}"', `TSP005 1:36 ${TEXT}`],
-        ['save askText "Name?", prefill = "Bo" as "name"', `TSP005 1:31 ${TEXT}`],
-        ['if askBoolean "Ready?", yesText = "Go" {\n  say "x"\n}', `TSP005 1:33 ${BOOLEAN}`],
+        ['let a = [askText "Name?", prefill = "Bo"]', `TSP017 1:35 ${TEXT} ${COMPARE}`],
+        ['let a = [4, 5][askInteger "Which?", prefill = 1]', `TSP017 1:35 ${TEXT}`],
+        ['say askText "Name?", prefill = "Bo"', `TSP002 1:30 ${TEXT} ${COMPARE}`],
+        ['say "Hi ${askText "Name?", prefill = "Bo"}"', `TSP009 1:26 ${TEXT}`],
+        ['save askText "Name?", prefill = "Bo" as "name"', `TSP036 1:21 ${TEXT}`],
+        ['if askBoolean "Ready?", yesText = "Go" {\n  say "x"\n}', `TSP018 1:23 ${BOOLEAN}`],
       ] as const
-    ).map(([wrong, told, rest = ""]) => {
-      const right = wrong.replace(/(?<!let a) = /u, ": ");
-      return [wrong, `${told} Write '${right.split("\n")[0]}'.${rest}`, right];
-    }),
+    ).map(([wrong, told]) => [wrong, told, wrong.replace(/(?<!let a) = /u, ": ")]),
   );
-  assertTold([
-    // The option was read as the question, which may be compared.
-    [
-      'let a = askText hint = "First"',
-      `TSP002 1:22 ${TEXT} ${COMPARE}`,
-      'let a = askText hint: "First"',
-    ],
-  ]);
   // The error in the button inside is enough.
   assert.deepEqual(errors('let a = askBoolean showButton("Go", time: 3 s), yesText = "Go"'), [
     "TSP032 1:37 Unknown showButton option 'time'. Use 'background:' or 'timeout:'.",

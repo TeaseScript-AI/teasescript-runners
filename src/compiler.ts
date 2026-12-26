@@ -228,7 +228,6 @@ function compileProjectFiles(
   sources: readonly ProjectSourceFile[],
   options: CompileOptions,
   backend?: TypeAnalysisBackend,
-  showsLines = true,
 ): {
   readonly result: ProjectCompilationResult;
   readonly packageDiagnostics: readonly ProjectDiagnostic[];
@@ -253,7 +252,6 @@ function compileProjectFiles(
       : { imageCatalog: [...catalog.images, ...catalog.leftOut] }),
   };
   const files = inventory.files.map(({ path, source }) => parseFile(path, source));
-  if (showsLines) showProvenLines(files, options, backend);
   let plan: InstructionPlan | null = null;
   const checked = checkProject(
     files,
@@ -405,40 +403,6 @@ function checkProjectFiles(
 
 function projectDiagnostic(path: string, message: string): ProjectDiagnostic {
   return packageFileDiagnostic(path, DiagnosticSeverity.Error, "TSC009", message);
-}
-
-/**
- * Shows the author's own line, as it should be, in the errors on a slip of one token (`ScriptRepair`), only where the
- * project compiles with it: nothing less proves that the line is right, as a call may take no such name. So a project
- * whose every error so far is such a slip is compiled once more.
- */
-function showProvenLines(
-  files: readonly CompiledProjectFile[],
-  options: CompileOptions,
-  backend?: TypeAnalysisBackend,
-): void {
-  const broken = files.filter((file) => hasErrors(file.result.diagnostics));
-  if (broken.length === 0 || broken.some(({ parsed }) => (parsed?.repair ?? null) === null)) return;
-  const repaired = files.map(({ result, source, parsed }) => ({
-    path: result.path,
-    source: parsed?.repair?.source ?? source,
-  }));
-  if (compileProjectFiles(repaired, options, backend, false).result.plan === null) return;
-  for (const file of broken) {
-    const { messages } = file.parsed!.repair!;
-    const withLines = (diagnostics: readonly Diagnostic[]) =>
-      Object.freeze(
-        diagnostics.map((each) => {
-          const message = messages.get(each);
-          return message === undefined ? each : Object.freeze({ ...each, message });
-        }),
-      );
-    file.result = Object.freeze({
-      ...file.result,
-      parserDiagnostics: withLines(file.result.parserDiagnostics),
-      diagnostics: withLines(file.result.diagnostics),
-    });
-  }
 }
 
 function parseFile(path: string, source: string): CompiledProjectFile {

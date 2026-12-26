@@ -264,42 +264,6 @@ test("a value that a say parses ahead over is read once, however deeply such val
   }
 });
 
-test("a file with many lost commas is read at most once more, and a fixed part", () => {
-  for (const [name, right] of [
-    ["a slip in each statement", "let v = [1, 2, 3, 4, 5, 6, 7]\n".repeat(4_000)],
-    ["one statement", `let v = [${"[1, 2], ".repeat(800)}[1, 2]]\n`],
-  ] as const) {
-    const slips = right.replaceAll("1, 2", "1 2");
-    const reads = parseCountingReads(slips).reads - 2 * parseCountingReads(right).reads;
-    assert.ok(reads < 32_000, `${name}: ${reads} tokens above twice the right file's`);
-  }
-});
-
-test("errors that no slip explains are looked at in proportion to their number", () => {
-  const visits = (count: number) => {
-    const { toArray } = DiagnosticLog.prototype;
-    let looks = 0;
-    DiagnosticLog.prototype.toArray = function (this: DiagnosticLog) {
-      return toArray.call(this).map((each) => ({
-        ...each,
-        get span() {
-          looks += 1;
-          return each.span;
-        },
-      }));
-    };
-    try {
-      parse(`if true {\n${"  wait 1 mins\n".repeat(count)}}\nexit\n`);
-    } finally {
-      DiagnosticLog.prototype.toArray = toArray;
-    }
-    return looks;
-  };
-  // Each error is found by halving the list, so a little more than twice.
-  const ratio = visits(1_000) / visits(500);
-  assert.ok(ratio < 2.5, `${ratio.toFixed(2)} times the looks for twice the errors`);
-});
-
 test("the errors in a value that a say parses ahead over are reported once, with their fixes", () => {
   const readings = "'(a otherwise 1) + 2' uses 1 when 'a' is null.";
   // The diagnostics each parser adds itself: a part taken over joins its log as one segment, not as a copy.
