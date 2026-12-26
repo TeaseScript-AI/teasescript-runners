@@ -212,7 +212,7 @@ test("recovery from a typing mistake keeps the closers and statements around it"
     // A mistake in the bracket itself is still reported, also after an error in the part before it,
     ["let v = { a: (1, 2), b: 4 }", ["TSP017", "TSP017"], [], ["let", "exit"]],
     ["let v = (xs., 4)", ["TSP010", "TSP017"], [], ["exit"]],
-    ["let v = [1 +, f(2 3)]", ["TSP012", "TSP017", "TSP017"], [2], ["let", "exit"]],
+    ["let v = [1 +, f(2 3)]", ["TSP012", "TSP017"], [2, 3], ["let", "exit"]],
     // and so is a closer that is missing, or that may belong to a bracket around this one.
     ['let v = (askBoolean "Q", yes: 1', ["TSP032", "TSP017"], [], ["exit"]],
     ['let v = [(askBoolean "Q", yes: 1], 4)', ["TSP032", "TSP017", "TSP017"], [], ["let", "exit"]],
