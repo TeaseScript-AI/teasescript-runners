@@ -4,6 +4,7 @@ import type { ParseResult, Parser } from "../parser.js";
 import { createSourceSpan, type SourceSpan } from "../source.js";
 import { createToken, TokenKind, type Token } from "../token.js";
 import { parserDiagnosticCode } from "./diagnostic-codes.js";
+import type { EqualsRule } from "./name-and-value.js";
 import { statementEndMessage } from "./statement-end.js";
 import { isAssignmentOperator, isBinaryOperatorKind, isWord } from "./tokens.js";
 
@@ -50,7 +51,11 @@ const STARTING_WORDS: ReadonlySet<string> = new Set([
  * read, so that its lines and its `}` report nothing more. Without a `{` that can be the block's, reports that and
  * stays. With `onItsLine`, the `{` of this block may not open the next line, so such a word above one is not the slip.
  */
-export function findBlock(parser: Parser, missing: string, onItsLine = false): boolean {
+export function findBlock(
+  parser: Parser,
+  missing: string | EqualsRule,
+  onItsLine = false,
+): boolean {
   if (parser.check(TokenKind.LeftBrace)) return true;
   const brace = blockAhead(parser);
   const word = parser.peek().lexeme;
