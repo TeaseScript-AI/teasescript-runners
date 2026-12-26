@@ -264,6 +264,127 @@ test("a value that a say parses ahead over is read once, however deeply such val
   }
 });
 
+test("a file with many lost commas is read at most once more, and a fixed part", () => {
+  for (const [name, right] of [
+    ["a slip in each statement", "let v = [1, 2, 3, 4, 5, 6, 7]\n".repeat(4_000)],
+    ["one statement", `let v = [${"[1, 2], ".repeat(800)}[1, 2]]\n`],
+  ] as const) {
+    const slips = right.replaceAll("1, 2", "1 2");
+    const reads = parseCountingReads(slips).reads - 2 * parseCountingReads(right).reads;
+    assert.ok(reads < 32_000, `${name}: ${reads} tokens above twice the right file's`);
+  }
+});
+
+test("errors that no slip explains are looked at in proportion to their number", () => {
+  const visits = (count: number) => {
+    const { toArray } = DiagnosticLog.prototype;
+    let looks = 0;
+    DiagnosticLog.prototype.toArray = function (this: DiagnosticLog) {
+      return toArray.call(this).map((each) => ({
+        ...each,
+        get span() {
+          looks += 1;
+          return each.span;
+        },
+      }));
+    };
+    try {
+      parse(`if true {\n${"  wait 1 mins\n".repeat(count)}}\nexit\n`);
+    } finally {
+      DiagnosticLog.prototype.toArray = toArray;
+    }
+    return looks;
+  };
+  // Each error is found by halving the list, so a little more than twice.
+  const ratio = visits(1_000) / visits(500);
+  assert.ok(ratio < 2.5, `${ratio.toFixed(2)} times the looks for twice the errors`);
+});
+
+/** How often parsing `source` reads a token or its bracket behind a finished reading, and an error to find or take one. */
+function parseCountingLookups(source: string) {
+  const { parseStatements } = Parser.prototype;
+  const { map, shift } = Array.prototype;
+  const counts = { tokens: 0, openers: 0, errors: 0 };
+  const wrapped = new WeakSet<Parser>();
+  const counted = <L extends readonly unknown[]>(list: L, name: keyof typeof counts): L =>
+    new Proxy(list, {
+      get(target, key) {
+        if (/^\d/u.test(String(key))) counts[name] += 1;
+        // EVIDENCE: language contract: a proxy asks its handler for a property of its target.
+        return target[key as keyof L];
+      },
+    });
+  const holdsErrors = ([first]: readonly unknown[]) =>
+    typeof first === "object" &&
+    first !== null &&
+    "severity" in first &&
+    first.severity === "error";
+  Parser.prototype.parseStatements = function (this: Parser, ...until) {
+    const statements = parseStatements.apply(this, until);
+    if (!wrapped.has(this)) {
+      wrapped.add(this);
+      const { tokens, shared } = this;
+      Object.assign(this, { tokens: counted(tokens, "tokens") });
+      Object.assign(shared, { openers: counted(shared.openers, "openers") });
+    }
+    return statements;
+  };
+  // The errors that the last reading keeps are such a list, whichever way it is searched.
+  Array.prototype.map = function <T, U>(
+    this: T[],
+    toValue: (value: T, index: number, array: T[]) => U,
+  ): U[] {
+    const mapped = Array.from(this, (value, index) => toValue(value, index, this));
+    return holdsErrors(mapped) ? counted(mapped, "errors") : mapped;
+  };
+  Array.prototype.shift = function <T>(this: T[]): T | undefined {
+    if (holdsErrors(this)) counts.errors += this.length;
+    return shift.call(this);
+  };
+  try {
+    return { counts, diagnostics: parse(source).diagnostics };
+  } finally {
+    Parser.prototype.parseStatements = parseStatements;
+    Object.assign(Array.prototype, { map, shift });
+  }
+}
+
+test("beside its token limit, the reading past a slip looks up no more than the file's size asks", () => {
+  const slip = "let sizes = [1 2]\n";
+  // Each with how many other errors one part of it leaves.
+  const shapes: readonly (readonly [string, number, (count: number) => string])[] = [
+    [
+      "two kinds of errors",
+      2,
+      (n) => `${slip}${'Say "Yes"\n'.repeat(n)}${"wait 1 mins\n".repeat(n)}`,
+    ],
+    ["lines of a list read as calls", 0, (n) => `let v = [1 2,\n${"  f(1),\n".repeat(n)}  3\n]\n`],
+    [
+      "errors behind one run of line breaks",
+      1,
+      (n) => `${slip}let v = ${"items[".repeat(n)}${"\n".repeat(n)}`,
+    ],
+    ["errors at one place", 2, (n) => `${slip}let v = ${"[0,{value:".repeat(n)}1\n`],
+  ];
+  for (const [name, others, make] of shapes) {
+    const [small, large] = [128, 256].map((count) => {
+      const { counts, diagnostics } = parseCountingLookups(`${make(count)}exit\n`);
+      assert.match(diagnostics[0]!.message, /^A ',' is missing here\./u, name);
+      assert.equal(diagnostics.length, 1 + others * count, name);
+      return counts;
+    });
+    for (const kind of ["tokens", "openers", "errors"] as const)
+      assert.ok(
+        large![kind] <= 2.5 * small![kind],
+        `${name}: ${small![kind]} and ${large![kind]} lookups of ${kind}`,
+      );
+  }
+  // Errors at one place keep their order.
+  const rest = `let v = ${"[0,{value:".repeat(4)}1\nexit\n`;
+  const told = (source: string) => parse(source).diagnostics.map(({ message }) => message);
+  assert.deepEqual(told(slip + rest).slice(1), told(`let sizes = [1, 2]\n${rest}`));
+});
+
 test("the errors in a value that a say parses ahead over are reported once, with their fixes", () => {
   const readings = "'(a otherwise 1) + 2' uses 1 when 'a' is null.";
   // The diagnostics each parser adds itself: a part taken over joins its log as one segment, not as a copy.
