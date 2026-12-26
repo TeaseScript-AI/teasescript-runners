@@ -981,6 +981,7 @@ export class Parser {
    */
   *#pastValueHere(): ParseTask<Parser | null> {
     const ahead = this.#speculation(this.current);
+    ahead.insideDelimiters = this.insideDelimiters;
     ahead.storageDelimiters = this.storageDelimiters;
     ahead.blockEndsCompactInteraction = this.blockEndsCompactInteraction;
     const value = yield* parseChild(ahead.parseOnce("lineValue", ahead.parseOr()));
@@ -992,7 +993,6 @@ export class Parser {
     if (!this.checkIdentifier("instant")) return false;
     const speculative = this.#speculation(this.current);
     speculative.advance();
-    speculative.#continueLine();
     return speculative.#isSayBoundary(statement);
   }
 
@@ -1047,7 +1047,6 @@ export class Parser {
     speculative.current = at;
     speculative.#speculative = true;
     speculative.#braceDepth = this.#braceDepth;
-    speculative.insideDelimiters = this.insideDelimiters;
     return speculative;
   }
 
@@ -1737,6 +1736,7 @@ export class Parser {
     )
       return false;
     const speculative = this.#speculation(this.current + 1);
+    speculative.insideDelimiters = this.insideDelimiters;
     speculative.blockEndsCompactInteraction = this.blockEndsCompactInteraction;
     const right = yield* parseChild(speculative.#parseOtherwise());
     return (
@@ -1927,7 +1927,7 @@ export class Parser {
     // The test ends at the type's last token: a group without a postfix spans only its inner type, without the `)`.
     const last = this.previous();
     // A type test ends its operand too (see `#parseMultiplicative`).
-    this.#continueLine();
+    this.#skipNewlinesBeforeOperator();
     return Object.freeze({
       kind: "typeTestExpression",
       value,
@@ -2257,8 +2257,8 @@ export class Parser {
   *#parseMultiplicative(): ParseTask<Expression | null> {
     let expression = yield* parseChild(this.#parseUnaryArithmetic());
     while (expression !== null) {
-      // Every operand but a type test ends here, also one with a unit, so each level above finds what goes on.
-      this.#continueLine();
+      // Every operand but a type test ends here, so each level above finds an operator that starts the next line.
+      this.#skipNewlinesBeforeOperator();
       if (
         !this.check(TokenKind.Star) &&
         !this.check(TokenKind.Slash) &&
@@ -2337,7 +2337,6 @@ export class Parser {
     const start = this.current;
     let expression = yield* parseChild(this.#parsePrimary());
     while (expression !== null) {
-      this.#continueLine();
       if (this.match(TokenKind.Dot)) {
         if (!isWord(this.peek())) {
           this.reportInsertion(
@@ -2752,13 +2751,8 @@ export class Parser {
     if (closer === undefined) return true;
     const after = afterNewlines[closer + 1]!;
     const next = this.tokens[after]!.kind;
-    // The block of a head on the next line, as in `if box == {}` and then `{` on a line of its own. Empty braces may
-    // also be a value that goes on there.
-    if (after > closer + 1)
-      return (
-        next !== TokenKind.LeftBrace &&
-        (first !== closer || this.#afterLineBreak(closer + 1) === closer + 1)
-      );
+    // The block of a head on the next line, as in `if box == {}` and then `{` on a line of its own.
+    if (after > closer + 1) return next !== TokenKind.LeftBrace;
     // A block ends its statement, or a button inside a grouping, as in `[showPermanentButton "Stop" { ... }]`. A comma
     // could also go on with the options of a compact `askChoice` in the head.
     return (
@@ -3090,23 +3084,16 @@ export class Parser {
   }
 
   /**
-   * Where a value that ends before token `at` goes on. Inside `()`, `[]`, and object literals, where a line break does not
-   * end an expression, a binary operator or the `.` of a property may start the next line (V30 §1). Elsewhere, and in
-   * `${...}`, which V30 §1 does not list, a line break ends the expression, whatever encloses the string.
+   * Inside `()`, `[]`, and object literals, where a line break does not end an expression, a binary operator may also
+   * start the next line (V30 §1): skips the newlines before one, so that it continues the expression. Elsewhere a
+   * newline before an operator ends the statement.
    */
-  #afterLineBreak(at: number): number {
-    if (!this.insideDelimiters || this.tokens[at]!.kind !== TokenKind.Newline) return at;
-    const { openers, newlineRuns } = this.shared;
-    if (this.tokens[openers[at] ?? -1]?.kind === TokenKind.InterpolationStart) return at;
-    const after = newlineRuns.ends[at]!;
-    const goesOn =
-      this.tokens[after]!.kind === TokenKind.Dot || startsBinaryOperator(this.tokens, after);
-    return goesOn ? after : at;
-  }
-
-  /** Goes on with the value before the line break here where the next line continues it (see `#afterLineBreak`). */
-  #continueLine(): void {
-    this.current = this.#afterLineBreak(this.current);
+  #skipNewlinesBeforeOperator(): void {
+    if (!this.insideDelimiters || !this.check(TokenKind.Newline)) return;
+    // V30 §1 does not list `${...}`, so its own expression ends at the newline, whatever encloses the string.
+    if (this.#openerKind() === TokenKind.InterpolationStart) return;
+    const after = this.shared.newlineRuns.ends[this.current]!;
+    if (startsBinaryOperator(this.tokens, after)) this.current = after;
   }
 
   /** Reports the argument at `span`, which starts at token `start`. */
