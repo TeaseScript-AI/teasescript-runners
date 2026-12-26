@@ -10,8 +10,6 @@
 //   === case-name
 //   @@ expect what should happen, in words (repeat the line for more)
 //   @@ answers ["4", "Go", {"press": "Menu"}, {"waitMs": 5000}, {"kind": "skip"}]
-//   @@ answers ["lead", "Bo", "size", "4", "OK"]   (a form: its labels as they are shown, small letters too; its button
-//                                    is OK unless the script names another)
 //   @@ clock 2026-10-04T18:30:00Z
 //   @@ zone Europe/Amsterdam
 //   @@ locale nl-NL                 (dates and times as that player sees them; without it a neutral form)
