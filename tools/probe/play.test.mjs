@@ -9,6 +9,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { readCases } from "./play-cases.mjs";
+import { formWay, takenHere } from "./play-way.mjs";
 
 const probe = fileURLToPath(new URL("../probe.mjs", import.meta.url));
 const STAND_IN = {
@@ -80,6 +81,57 @@ test("a cases file gives each case its files and values, and each malformed line
       "c.txt:6 @@ answers",
     ],
   );
+});
+
+test("an object given to a form is told as its answers field by field, with what the form still needs, a choice stepped from where it stands; a refused text is told a few that are taken (Q-853)", () => {
+  const named = (texts) => texts.map((text) => ({ text }));
+  const options = [
+    { text: "Low", value: 1 },
+    { text: "Mid", value: 2 },
+    { text: "High", value: 3 },
+  ];
+  const yesFirst = [
+    { text: "Yes", value: true },
+    { text: "No", value: false },
+  ];
+  const action = {
+    ui: {
+      kind: "form",
+      fields: [
+        { id: "lead", text: "Who leads", kind: "text" },
+        { id: "on", text: "on", kind: "boolean", options: null },
+        { id: "level", text: "level", kind: "cycle", options },
+        { id: "size", text: "size", kind: "integer", optional: true, min: 10, max: null },
+        { id: "late", text: "late", kind: "boolean", options: yesFirst },
+      ],
+      submit: { text: "Send" },
+      cancel: null,
+    },
+    form: { values: [null, true, 1, null, false] },
+  };
+  const way = (given) => /\[.*\]/u.exec(formWay(action, given))[0];
+  assert.equal(
+    formWay(action, { "Who leads": "Bo" }),
+    'a form is answered field by field: ["Who leads", "Bo", "Send"]',
+  );
+  // (`on` stands right, and `level` goes round from its second option to its first)
+  assert.equal(
+    way({ lead: 7, on: true, level: "Low" }),
+    '["Who leads", "7", "level", "level", "Send"]',
+  );
+  assert.equal(way({ on: false, size: null }), '["Who leads", "Bo", "on", "Send"]');
+  assert.equal(way({ lead: "Al", late: false }), '["Who leads", "Al", "Send"]');
+  assert.equal(way({ lead: "Al", late: true }), '["Who leads", "Al", "late", "Send"]');
+  assert.equal(way(["Bo"]), '["Who leads", "Bo", "on", "level", "size", "10", "late", "Send"]');
+  assert.equal(
+    takenHere(action),
+    '; taken here: "Send", "Who leads", "on", "level", "size", "late"',
+  );
+  const choice = (...texts) => takenHere({ ui: { kind: "choice", options: named(texts) } });
+  assert.equal(choice(..."abcdefgh"), '; taken here: "a", "b", "c", "d", "e", "f", and 2 more');
+  assert.equal(choice("Yes", "No", "No"), '; taken here: "Yes"');
+  assert.equal(takenHere({ ui: { kind: "popup" } }), '; taken here: {"kind": "activate"}');
+  assert.equal(takenHere({ kind: "lock" }), "");
 });
 
 test("a module the build lacks ends the call with exit 2 and its name, not as a case's own fault", (t) => {

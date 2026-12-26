@@ -85,8 +85,6 @@ src/parser/media.ts
 src/parser/name-and-value.ts
 src/parser/say.ts
 src/parser/signs-no-reading-accepts.ts
-src/parser/slip-reading.ts
-src/parser/slips.ts
 src/parser/statement-end.ts
 src/parser/storage.ts
 src/parser/syntax-nodes.ts

@@ -123,7 +123,7 @@ import {
   parseReturnStatement,
 } from "./parser/declarations.js";
 import { isTypeWord, notATypeAfter, parseTypeTask } from "./parser/types.js";
-import { EQUALS_FOR_COLON, equalsMessage, type EqualsRule } from "./parser/name-and-value.js";
+import { COMPARE_VALUES, EQUALS_FOR_COLON } from "./parser/name-and-value.js";
 import { rangeAfterIs } from "./parser/value-after-is.js";
 import {
   afterStatementMessage,
@@ -145,11 +145,10 @@ import {
   parseStringLiteral,
 } from "./parser/literals.js";
 import { parseDurationUnit, parseUnitSuffix } from "./parser/units.js";
-import { readPastSlips } from "./parser/slip-reading.js";
 import { syntaxNodes } from "./parser/syntax-nodes.js";
 
 /** See `Parser.noteAtEnd`. A function looks at what follows only where the statement does end there. */
-type EndNote = string | EqualsRule | null | (() => string | undefined);
+type EndNote = string | null | (() => string | undefined);
 
 export interface ParseResult {
   readonly program: Program;
@@ -276,10 +275,6 @@ interface SharedParse {
   readonly followUps: WeakSet<Diagnostic>;
   /** The reports of a missing closer, of which `parse` leaves out those that are certainly wrong. */
   readonly closerReports: WeakMap<Diagnostic, CloserReport>;
-  /** The errors on a `=` where `:` belongs, each with what its place says to it. */
-  readonly equalsReports: WeakMap<Diagnostic, EqualsRule>;
-  /** The index of each `{` that the parser read as that of an object or a dict. */
-  readonly literalBraces: Set<number>;
   /** Errors on a missing `}` that cannot tell which block lacks it (see `nameBlockByIndentation`). */
   readonly unsureBlocks: WeakSet<Diagnostic>;
   /**
@@ -414,36 +409,16 @@ export function parse(source: string): ParseResult {
     words.met && asWritten.result.diagnostics.some(isError)
       ? parseSource(source, true, words, asWritten)
       : asWritten;
-  const { smallLetters, wrongHeaderOpening } = parser.shared;
-  const readAgain = (tokens: Token[]) => {
-    const again = new Parser(tokens);
-    // (a word with a capital that the published reading did not come to, as below an open `Switch`, is no mistake here)
-    again.shared.capitalWords = words;
-    if (smallLetters !== null) again.shared.smallLetters = { tokens, replaced: [] };
-    again.shared.wrongHeaderOpening = wrongHeaderOpening;
-    return again;
-  };
   const diagnostics = nameBlockByIndentation(parser, result, comments, (tokens) => {
-    const proof = readAgain(tokens);
+    const proof = new Parser(tokens);
+    // (a word with a capital that the published reading did not come to, as below an open `Switch`, is no mistake here)
+    proof.shared.capitalWords = words;
+    if (parser.shared.smallLetters !== null) proof.shared.smallLetters = { tokens, replaced: [] };
     proof.parseProgram();
     return !proof.diagnostics.toArray().some(isError);
   });
   const shown = withoutClosedBrackets(parser, diagnostics);
-  // (with an error of the lexer its tokens prove nothing)
-  const past =
-    parser.shared.source === null || !shown.some(isError)
-      ? null
-      : readPastSlips(parser, source, result.program, shown, readAgain);
-  if (past === null)
-    return shown === result.diagnostics ? result : Object.freeze({ ...result, diagnostics: shown });
-  const { statements, commands } = past.parser.ranges();
-  return Object.freeze({
-    ...result,
-    program: past.program,
-    diagnostics: Object.freeze(past.diagnostics),
-    statementRanges: Object.freeze(statements),
-    commandRanges: Object.freeze(commands),
-  });
+  return shown === result.diagnostics ? result : Object.freeze({ ...result, diagnostics: shown });
 }
 
 /**
@@ -601,7 +576,7 @@ export class Parser {
   #endNote: {
     readonly at: number;
     readonly note: EndNote;
-    readonly equals?: { readonly at: number; readonly note: EqualsRule };
+    readonly equals?: { readonly at: number; readonly note: string };
   } | null = null;
   /** The last `=` at which a call said that `:` belongs there, and at which an assignment to the call would start. */
   #equalsInCall: number | null = null;
@@ -694,8 +669,6 @@ export class Parser {
       blocksAhead: new Map(),
       followUps: new WeakSet(),
       closerReports: new WeakMap(),
-      equalsReports: new WeakMap(),
-      literalBraces: new Set(),
       unsureBlocks: new WeakSet(),
       divisions: null,
       source: null,
@@ -752,29 +725,20 @@ export class Parser {
     return this.tokens[index]!.span.end.offset;
   }
 
-  /** The token at which each statement of the file starts, also of one that did not parse. */
-  public readonly fileStarts: number[] = [];
-
-  /** Reads statements of the file up to its end, or to one at whose offset `stops` holds. */
-  public parseStatements(stops: (offset: number) => boolean = () => false): readonly Statement[] {
+  public parseProgram(): Program {
     const statements: Statement[] = [];
     this.skipNewlines();
-    while (!this.check(TokenKind.EndOfFile) && !stops(this.peek().span.start.offset)) {
+    while (!this.check(TokenKind.EndOfFile)) {
       const startIndex = this.current;
-      this.fileStarts.push(startIndex);
       const diagnosticCount = this.diagnostics.length;
       const statement = runParse(this.parseStatement());
       if (statement !== null) statements.push(statement);
       this.endStatement(statement, startIndex, diagnosticCount, false);
     }
-    return Object.freeze(statements);
-  }
 
-  public parseProgram(): Program {
-    const statements = this.parseStatements();
     return Object.freeze({
       kind: "program",
-      statements,
+      statements: Object.freeze(statements),
       span: createSourceSpan(createSourcePosition(0, 0, 0), this.peek().span.end),
     });
   }
@@ -1459,7 +1423,7 @@ export class Parser {
   }
 
   public *parseRequiredExpressionTask(
-    missing: string | EqualsRule = "Expected an expression.",
+    missing = "Expected an expression.",
   ): ParseTask<Expression | null> {
     const mark = this.mark();
     const expression = yield* parseChild(this.parseOr());
@@ -1498,19 +1462,15 @@ export class Parser {
    * then be a comparison, too. A command inside this one that ends here keeps its note where it has the option, or where
    * its own error is enough.
    */
-  public noteOptionWithEquals(
-    names: readonly string[],
-    message: EqualsRule | null,
-    otherwise?: string,
-  ): void {
+  public noteOptionWithEquals(names: readonly string[], message: string, otherwise?: string): void {
     if (this.keptNote() === null) return;
-    if (message !== null && this.atOptionWithEquals(names)) {
+    if (this.atOptionWithEquals(names)) {
       const equals = this.current + this.offsetAfterComma()! + 1;
       if (this.#endNote?.equals?.at !== equals)
         this.#endNote = {
           at: this.current,
           note: message,
-          equals: { at: equals, note: { ...message, mayCompare: true } },
+          equals: { at: equals, note: `${message} ${COMPARE_VALUES}` },
         };
     } else if (
       otherwise !== undefined &&
@@ -1541,7 +1501,7 @@ export class Parser {
   }
 
   /** What the note for the token here says, `undefined` without one. */
-  public noteHere(): string | EqualsRule | null | undefined {
+  public noteHere(): string | null | undefined {
     const note = this.keptNote();
     return typeof note === "function" ? note() : note;
   }
@@ -1549,7 +1509,7 @@ export class Parser {
   /** Reports that the part of a statement being read cannot go on here, as the command before it noted or as `message`. */
   public reportPartEnd(
     code: (typeof parserDiagnosticCode)[keyof typeof parserDiagnosticCode],
-    message: string | EqualsRule,
+    message: string,
     opener?: number,
   ): void {
     this.reportInsertion(code, this.noteHere() ?? message, opener);
@@ -2615,7 +2575,6 @@ export class Parser {
     if (this.checkIdentifier("dict") && this.peek(1).kind === TokenKind.LeftBrace) {
       this.advance();
       this.advance();
-      this.shared.literalBraces.add(this.current - 1);
       return yield* parseChild(this.withinDelimiters(parseDictLiteral(this, token)));
     }
     // The protected constant `pi` (V30 §13) is the number it names, and like a number it may take a unit: `pi rad`.
@@ -2669,7 +2628,6 @@ export class Parser {
     // The `{` of a block head's block is no value (see `#atHeadBlock`).
     if (this.check(TokenKind.LeftBrace) && !this.#atHeadBlock()) {
       this.advance();
-      this.shared.literalBraces.add(this.current - 1);
       return yield* parseChild(this.withinDelimiters(parseObjectLiteral(this, token)));
     }
     if (this.match(TokenKind.KeywordSet)) {
@@ -2861,7 +2819,7 @@ export class Parser {
    */
   public reportMissingCloser(
     code: (typeof parserDiagnosticCode)[keyof typeof parserDiagnosticCode],
-    message: string | EqualsRule,
+    message: string,
     opener?: number,
   ): void {
     this.#returnToLineEnd();
@@ -3170,7 +3128,7 @@ export class Parser {
   public reportMissing(
     mark: ParseMark,
     code: (typeof parserDiagnosticCode)[keyof typeof parserDiagnosticCode],
-    message: string | EqualsRule,
+    message: string,
     at?: SourceSpan,
   ): void {
     if (this.diagnostics.length !== mark.diagnostics) return;
@@ -3188,19 +3146,25 @@ export class Parser {
   /** Reports what is missing before the token here; the closer of a bracket with that bracket's `opener`. */
   public reportInsertion(
     code: (typeof parserDiagnosticCode)[keyof typeof parserDiagnosticCode],
-    message: string | EqualsRule,
+    message: string,
     opener?: number,
   ): void {
     const position = this.peek().span.start;
     const cause = this.diagnostics.at(-1);
-    const report = this.reportSpan(code, message, createSourceSpan(position, position));
+    const report = createDiagnostic(
+      DiagnosticSeverity.Error,
+      code,
+      message,
+      createSourceSpan(position, position),
+    );
+    this.diagnostics.push(report);
     if (opener !== undefined && cause !== undefined)
       this.shared.closerReports.set(report, { opener, at: this.current, cause });
   }
 
   public reportToken(
     code: (typeof parserDiagnosticCode)[keyof typeof parserDiagnosticCode],
-    message: string | EqualsRule,
+    message: string,
     token: Token,
   ): void {
     this.reportSpan(code, message, token.span);
@@ -3208,15 +3172,10 @@ export class Parser {
 
   public reportSpan(
     code: (typeof parserDiagnosticCode)[keyof typeof parserDiagnosticCode],
-    message: string | EqualsRule,
+    message: string,
     span: SourceSpan,
-  ): Diagnostic {
-    const isRule = typeof message !== "string";
-    const text = isRule ? equalsMessage(message) : message;
-    const report = createDiagnostic(DiagnosticSeverity.Error, code, text, span);
-    this.diagnostics.push(report);
-    if (isRule) this.shared.equalsReports.set(report, message);
-    return report;
+  ): void {
+    this.diagnostics.push(createDiagnostic(DiagnosticSeverity.Error, code, message, span));
   }
 
   public match(kind: TokenKind): boolean {
