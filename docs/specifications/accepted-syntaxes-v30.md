@@ -2997,8 +2997,7 @@ say n + 1
 ```
 
 Where that code is not proved to compile in the statement's place, the message names the check in words, as in
-`Check that 'n' is not null first`. Not built: #8978, a general hint wherever the exact check or fallback takes complex
-machinery ([How far a hint goes](../DIAGNOSTICS.md#how-far-a-hint-goes)).
+`Check that 'n' is not null first`.
 
 The fallback is `0` for a number, `""` for text and `false` for a boolean, in parentheses where the value is an operand
 or has a property or method read, as in `(n otherwise 0) < 1`. For another value, or a value that may also have a type

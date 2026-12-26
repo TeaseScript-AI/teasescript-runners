@@ -118,7 +118,7 @@ export async function loadScript(path: string, cache: string): Promise<Script> {
     if (compiled.plan === null) {
       const error = compiled.diagnostics.find(({ severity }) => severity === "error")!;
       throw new DoesNotCompile(
-        `${error.code} ${error.path}:${error.span.start.line + 1}: ${error.message}`,
+        `${error.code} ${error.path}:${error.span.start.line}: ${error.message}`,
       );
     }
     const program = generateJavaScript(compiled.plan, { form: "counted" });
@@ -129,7 +129,7 @@ export async function loadScript(path: string, cache: string): Promise<Script> {
       warnings: compiled.diagnostics.map((found) => ({
         code: found.code,
         path: found.path,
-        line: found.span.start.line + 1,
+        line: found.span.start.line,
         message: found.message,
       })),
     };
