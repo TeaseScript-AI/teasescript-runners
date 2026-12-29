@@ -6,7 +6,7 @@ analyses that read a plan alone. It is the layer that the compiler writes and th
 state.
 
 - **Format:** `model.ts` (`INSTRUCTION_PLAN_FORMAT`, `INSTRUCTION_PLAN_VERSION`), `source-location.ts` (spans),
-  `freeze.ts`, `part-steps.ts` (`readPartStep`: a part check's step by its shape; a shape given its own row of
+  `part-steps.ts` (`readPartStep`: a part check's step by its shape; a shape given its own row of
   `PartStepShapes` needs a handler in every `PartStepReader`, though no type check sees a pattern index in a row or an
   old field's new meaning).
 - **Places:** `instruction-places.ts`, the conversions between an instruction and its resume places (`beforePlace`,
@@ -24,6 +24,7 @@ state.
   - `validation.ts` (`validateInstructionPlan`, `validateCapturedInstructionPlan`) checks the envelope. It hands shapes
     to `validation/` and checks across instructions with `instruction-stream-analyses.ts` and its folder.
   - `load.ts` (`loadInstructionPlan`) reads JSON text.
+  - `freeze.ts` freezes the plan the compiler built, and says whether a plan is frozen throughout.
   - `validated-immutable.ts` remembers a plan that passed.
 
   Callers: `src/compiler.ts` validates; `src/source-debug-sidecar.ts` and the runtime's session, snapshot, checkpoint,
@@ -68,7 +69,15 @@ state.
     expression reads a prepared reference or a temporary (`preparedReference`, `temporaryRead`) and what a call calls
     (`callTarget`), the second what a store writes (`storeTarget`): the analyses here and the generator ask these, so a
     new kind is decided there once.
-  - `speaker-temporaries.ts`: the generator (`src/compiler/javascript/generate.ts`).
+  - `instruction-roles.ts` (`hasRole`): what several readers ask of an instruction, yes or no, in one table that names
+    every kind; the analyses here and the generator ask it. A question that one place asks is a complete `switch` there,
+    and so is `isDeclaration` (`model.ts`), which the Playroom's main realm loads.
+  - `prepared-parts.ts` (`preparedPart`): which part of a message or question an instruction prepares; asked by
+    `continuation-analysis.ts` and `speaker-temporaries.ts`, the second for the generator
+    (`src/compiler/javascript/generate.ts`).
+  - `held-results.ts` (`hostResult`, `takersOfHeldResults`): the result an instruction gets from the host, with its slot,
+    and the instruction that takes one no block interrupts; `resume-rows.ts`, `slot-order.ts` and the generator ask the
+    first.
   - `instruction-draws.ts` (`instructionDraws`, `drawsByEffect`, `drawsTimerDuration`): which draws an instruction can
     take, at its own sites, and whether its work's effects can draw: the sites the runtime's random control lists
     (`listRandomSites`) and the Debug form's unit rows (`drawUnits`, `src/compiler/javascript/statement-marks.ts`).

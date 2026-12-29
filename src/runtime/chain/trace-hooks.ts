@@ -35,9 +35,19 @@ import type { HandleKind } from "../../handle-members.js";
 import { type GeneratedBuild, regionOf } from "./build.js";
 import type { ChainFrame } from "./chain.js";
 import { tablePlace } from "./places.js";
-import type { Instruction, PlanSourceLocation } from "../../plan/model.js";
-import { expressionPlanChildren } from "../../plan/expression-children.js";
-import { instructionExpressions } from "../../plan/instruction-expressions.js";
+import type {
+  ExpressionPlan,
+  Instruction,
+  PlanSourceLocation,
+  PreparedReferenceExpressionPlan,
+} from "../../plan/model.js";
+import {
+  callTarget,
+  expressionPlanChildren,
+  preparedReference,
+  temporaryRead,
+} from "../../plan/expression-children.js";
+import { instructionExpressions, storeTarget } from "../../plan/instruction-expressions.js";
 import { instructionOfPlace, type ResumePlace } from "../../plan/instruction-places.js";
 import {
   frameScopeNumber,
@@ -216,16 +226,57 @@ function handedTemporary(instruction: Instruction, operand: HandedOperand): numb
     case "text":
       return instruction.kind === "say" ? instruction.textTemporary : undefined;
     case "presentation":
-      return instruction.kind === "say" && instruction.presentation?.kind === "temporary"
-        ? instruction.presentation.temporaryId
+      return instruction.kind === "say" && instruction.presentation !== null
+        ? (temporaryRead(instruction.presentation) ?? undefined)
         : undefined;
-    case "index":
-      return (instruction.kind === "assign" || instruction.kind === "validateAssignmentTarget") &&
-        instruction.target.kind === "index" &&
-        instruction.target.index.kind === "temporary"
-        ? instruction.target.index.temporaryId
-        : undefined;
+    case "index": {
+      if (instruction.kind !== "assign" && instruction.kind !== "validateAssignmentTarget")
+        return undefined;
+      const { element } = storeTarget(instruction.target);
+      return element === null ? undefined : (temporaryRead(element.index) ?? undefined);
+    }
   }
+}
+
+/**
+ * The prepared reference that `expression` calls a method on, or `null`. Every kind has its case, so a second kind of
+ * call must decide here.
+ */
+function methodReceiver(expression: ExpressionPlan): PreparedReferenceExpressionPlan | null {
+  switch (expression.kind) {
+    case "call": {
+      const { method } = callTarget(expression.callee);
+      return method === null ? null : preparedReference(method.object);
+    }
+    case "literal":
+    case "regex":
+    case "duration":
+    case "calendarDuration":
+    case "identifier":
+    case "debugMode":
+    case "playerProfileField":
+    case "temporary":
+    case "preparedReference":
+    case "list":
+    case "set":
+    case "object":
+    case "dict":
+    case "group":
+    case "template":
+    case "property":
+    case "index":
+    case "unary":
+    case "unit":
+    case "angleUnit":
+    case "typeTest":
+    case "binary":
+    case "range":
+    case "storageLoad":
+    case "tagQuery":
+      return null;
+  }
+  expression satisfies never;
+  return null;
 }
 
 /**
@@ -684,14 +735,9 @@ export class GeneratedTrace implements EntryTrace {
       const instruction = this.build.plan.instructions[at.instruction];
       const pending = instruction === undefined ? [] : [...instructionExpressions(instruction)];
       for (let expression = pending.pop(); expression !== undefined; expression = pending.pop()) {
-        if (
-          expression.kind === "call" &&
-          expression.callee.kind === "property" &&
-          expression.callee.object.kind === "preparedReference"
-        ) {
-          const { temporaryId, span } = expression.callee.object;
-          found.add(`${temporaryId}@${span.so}:${span.eo}`);
-        }
+        const receiver = methodReceiver(expression);
+        if (receiver !== null)
+          found.add(`${receiver.temporaryId}@${receiver.span.so}:${receiver.span.eo}`);
         // One by one: a wide list's children exceed the native argument limit as spread arguments.
         for (const child of expressionPlanChildren(expression)) pending.push(child);
       }

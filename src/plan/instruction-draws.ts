@@ -1,6 +1,7 @@
 import type { SemanticRandomDrawKind } from "../language-facts.js";
 import { drawKind, evaluatedChildren, expressionEffects, writeDraws } from "./effect-facts.js";
 import { instructionExpressions, storeTarget } from "./instruction-expressions.js";
+import { hasRole } from "./instruction-roles.js";
 import type { ExpressionPlan, Instruction, PlanSourceLocation } from "./model.js";
 
 /** A draw an instruction can take, by its kind, at the span its site names. */
@@ -71,7 +72,7 @@ export function instructionDraws(instruction: Instruction): readonly Instruction
  * site is the timer's own), or a call whose effects the engine does not know. Over-offers by name.
  */
 export function drawsByEffect(instruction: Instruction): boolean {
-  if (instruction.kind === "assign") {
+  if (hasRole(instruction, "assignment")) {
     const { property } = storeTarget(instruction.target);
     if (property !== null && writeDraws(property.name)) return true;
   }
@@ -101,7 +102,7 @@ function entryDraws(instruction: Instruction): readonly InstructionDraw[] {
       // Each round of a repeating ranged timer draws where its duration stands. Restore refuses a range on a timer whose
       // duration has no duration unit after it or is written as a number, so other repeating timers never draw a
       // round.
-      return instruction.kind === "startTimer" && instruction.repeat
+      return "repeat" in instruction && instruction.repeat
         ? [first, { kind: "timerRepeat", span: instruction.duration.span }]
         : [first];
     }
@@ -165,9 +166,9 @@ function entryDraws(instruction: Instruction): readonly InstructionDraw[] {
  */
 export function drawsTimerDuration(
   instruction: Instruction,
-): instruction is Extract<Instruction, { kind: "startTimer" | "wait" }> {
+): instruction is Extract<Instruction, { readonly duration: unknown }> {
   return (
-    (instruction.kind === "startTimer" || instruction.kind === "wait") &&
+    "duration" in instruction &&
     instruction.unit !== null &&
     instruction.duration.kind !== "literal" &&
     instruction.duration.kind !== "duration" &&
