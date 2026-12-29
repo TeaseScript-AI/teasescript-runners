@@ -342,6 +342,8 @@ export type DiagnosticRule =
       readonly receiver: string;
       readonly member: string;
       readonly use: "read" | "call" | "store";
+      /** Whether the read is a step on the tested path of `is`: a receiver without the member stops only by its type. */
+      readonly tested?: true;
       /** The speakers `receiver` may be whose blocks do not declare the property, where it may be only speakers. */
       readonly lacking?: readonly string[];
       /** A list's `join` read: its elements' type's kinds, which decide whether a fix's call is valid. */

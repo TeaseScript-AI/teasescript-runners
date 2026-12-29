@@ -2,8 +2,7 @@
 
 **Status:** Accepted. The object-shape amendment (#3930), its open shape included, is accepted and not yet implemented.
 The V30 specification update lands with its build. Not built: #8964, what `fromJson` gives (rule 2.6); #7927, one rule
-for data from outside (rule 1.7), one rule for every copy (rule 1.3), and a `default:` under a computed key (rule 6.2);
-#9157, a type test that always answers (rule 4.6).
+for data from outside (rule 1.7), one rule for every copy (rule 1.3), and a `default:` under a computed key (rule 6.2).
 **Decision source:** Owner decisions in issues #504 and #536 (dicts) (2026-10-04); §6: Owner decision, 2026-10-07; the
 rules for the new type checker (O4): Owner decisions of 2026-10-19 to 2026-10-25; where an integer is required and
 what a read of a `number` place gives (rules 1.2, 1.3, and 5.2): Owner decisions of 2026-10-27 (#1173, #1174, and
@@ -571,7 +570,9 @@ object, or type. The rules for closed shapes and declared `object` still govern 
    missing: `s.volume is integer` is `false` when `s` has no `volume`. The owner had assumed so: "Ging ik ervan uit dat
    hij gewoon true of false zou retourneren" (I assumed that it would simply return true or false). The owner's
    assistant applies this to a missing dict key and to an index past the end of a list too, and told the owner so. A
-   property that the compiler knows is nowhere on an object of the script's own stays a compile error (rule 1.8).
+   negative index is missing too, as for `get` (#9157, comment 191549). A property that the compiler knows is nowhere
+   on an object of the script's own stays a compile error (rule 1.8). V30 §13 says which steps answer and what still
+   stops the script.
 
    **One kind of empty:** `s.volume is null` is `true` also where `volume` is missing (owner, 2026-12-29; #7927, comment
    191647): "één soort leegte is helemaal prima. We houden het lekker bij één soort leegte" (one kind of empty is quite
@@ -579,11 +580,9 @@ object, or type. The rules for closed shapes and declared `object` still govern 
    JavaScript's two kinds are a known annoyance, and that in languages with one kind few ask for the difference, mostly
    for programs that send only changes.
 
-   Not built: #9157; until then a test of something missing stops the script.
-
    The assistant reads from the words "gewoon true of false" that `s.a.volume is integer` is `false` also where `a` is a
    text or a number; on 2026-12-29 the owner was told so for a text, and not asked. Not built: #7927; until then such a
-   test stops the script, also once #9157 is built.
+   test stops the script.
 
 ### 5. Narrowing
 

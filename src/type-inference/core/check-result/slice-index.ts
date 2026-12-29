@@ -50,11 +50,22 @@ import {
 import type { FactSite } from "../../backend.js";
 import type { SourceSite, PlaceId } from "../../graph.js";
 import { type Answers } from "../answers.js";
+import type { WorkLedger } from "../budget.js";
 import { SLICE_DEPTH, VALUE_DEPTH } from "../contract-descriptors.js";
 import { methodCategory } from "../method-categories.js";
 import { type FlowNode } from "../flow-graph.js";
 
 export { unwrap } from "../../../expression-children.js";
+
+/** `expression` without its parentheses, each charged as it is read through. */
+export function unwrapped(work: WorkLedger, expression: Expression): Expression {
+  let node = expression;
+  while (node.kind === "parenthesizedExpression") {
+    work.charge("indexSteps");
+    node = node.expression;
+  }
+  return node;
+}
 
 /**
  * The store of the slice that brings an expression into its place: a statement, a `global`'s start value at the

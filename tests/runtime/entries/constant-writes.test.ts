@@ -35,7 +35,7 @@ function team() {
   };
   const held = (member: number) => {
     const handle = reach(member, true);
-    const value = toCanonical(rt.referenceValue({}, 0, handle));
+    const value = toCanonical(rt.referenceValue({}, 0, handle)!);
     rt.release(handle);
     return value;
   };
@@ -66,7 +66,7 @@ const WRITES: Readonly<Record<string, (team: Team, member: number) => void>> = {
         constantWrite,
       },
       0,
-      rt.referenceValue({}, 0, handle),
+      rt.referenceValue({}, 0, handle)!,
       ["a"],
       handle,
     );

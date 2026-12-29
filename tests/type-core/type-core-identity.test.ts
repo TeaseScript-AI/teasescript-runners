@@ -530,8 +530,8 @@ const UNWRAPPING: Readonly<Record<string, readonly [number, string]>> = {
     "values: a reserved cell's value, by its site and as the rule's key (`reservedCells`, #4551)",
   ],
   "core/check-result/ruled-out-selections.ts": [
-    2,
-    "values: a comparison's operand read for the `.length` of a list known empty; `unwrapped` itself, each parenthesis charged",
+    1,
+    "a value: a comparison's operand read for the `.length` of a list known empty",
   ],
   "core/check-result/runtime-plan.ts": [
     6,
@@ -542,8 +542,8 @@ const UNWRAPPING: Readonly<Record<string, readonly [number, string]>> = {
     "values: a join's stored list, the call's argument, a seed's literal and its items, a joined item, an add's receiver (`#prove`, `seededKind`, `#uses`)",
   ],
   "core/check-result/slice-index.ts": [
-    8,
-    "places: a store's target chain (P1, a stored parameter's or global's root, `targetRoot`); the rest values: a method's callee read through parentheses, its receiver visited as without them, an operand's sites, a count's or an index's role, a node's site, a transferred value's site, a dict literal key's site, a `remove`'s key site",
+    10,
+    "places: a store's target chain (P1, a stored parameter's or global's root, `targetRoot`); the rest values: a method's callee read through parentheses, its receiver visited as without them, an operand's sites, a count's or an index's role, a node's site, a transferred value's site, a dict literal key's site, a `remove`'s key site; `unwrapped` itself, each parenthesis charged",
   ],
   "core/check-result/start-values.ts": [
     2,
@@ -562,9 +562,13 @@ const UNWRAPPING: Readonly<Record<string, readonly [number, string]>> = {
     "values: literal data, a level's collections and objects, a value's provenance",
   ],
   "core/check-result/stored-asks.ts": [1, "a stored value that is an `askChoice`"],
+  "core/check-result/tested-steps.ts": [
+    4,
+    "values: a tested read, what a step of its path reads from or by, the list or dict a store changes, and the receiver of a call that takes from it",
+  ],
   "core/check-result/ways.ts": [
-    9,
-    "values: the read a way's test or a `switch` reads and its producer, a condition and a comparison's operands as `conditionShape` reads them, a case value and a signed one's operand, a `repeat` count's parts; `unwrapped` itself, each parenthesis charged",
+    8,
+    "values: the read a way's test or a `switch` reads and its producer, a condition and a comparison's operands as `conditionShape` reads them, a case value and a signed one's operand, a `repeat` count's parts",
   ],
   "core/consumers/operations/fallback-source.ts": [
     3,

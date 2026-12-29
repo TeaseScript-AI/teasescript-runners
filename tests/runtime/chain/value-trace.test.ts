@@ -212,6 +212,27 @@ test("a receiver kept for the rest of its statement is explained by the value it
   }
 });
 
+test("a type test that a missing step answers before its key runs is explained by the values that step read", async () => {
+  const source =
+    "function at { return 0 }\nlet rows = [[5]]\nlet i = 3\nlet answer = rows[i][at()] is null\nsay answer\nexit";
+  const item = { name: "a tested step that finds nothing", source };
+  const plan = tracePlan(source);
+  const [debug, release] = [await debugBuild(plan), await releaseBuild(plan)];
+  for (const mode of ["run", "step", "event"] as const) {
+    const { records } = lastObservation(item, mode, debug, release);
+    const answer = records.find(({ target }) => target === "answer");
+    assert.equal(answer?.preview, "true", mode);
+    const read = new Set<string | null>();
+    const pending = [...answer.dependencies];
+    for (let cause = pending.pop(); cause !== undefined; cause = pending.pop()) {
+      const record = records.find(({ id }) => id === cause.id)!;
+      read.add(record.target);
+      pending.push(...record.dependencies);
+    }
+    assert.ok(read.has("rows") && read.has("i"), `${mode}: ${JSON.stringify([...read])}`);
+  }
+});
+
 test("the trace files are written in their layout, both or neither; a case named twice or missing, a trace of no case, and modes given twice or that chose otherwise are refused", (t) => {
   const folder = mkdtempSync(join(tmpdir(), "value-trace-"));
   t.after(() => rmSync(folder, { recursive: true, force: true }));

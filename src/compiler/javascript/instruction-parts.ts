@@ -2,7 +2,12 @@ import { type HANDED, handedOperand, temporaryWrite } from "./trace-hooks.js";
 import type { TraceSite } from "./trace-declarations.js";
 import type { ExpressionPlan, TypeCheckPlan } from "../../plan/model.js";
 import { entryCode } from "./entries.js";
-import { type ExpressionCode, expressionCode, type ExpressionContext } from "./expressions.js";
+import {
+  type ExpressionCode,
+  expressionCode,
+  type ExpressionContext,
+  type TestExit,
+} from "./expressions.js";
 import type { Generation, SharedField } from "./generate.js";
 
 /** Where a variable's value is: its frame slot, or the field of a record a block shares it in. */
@@ -114,12 +119,14 @@ export function fileExpression(
   from = 0,
   join = false,
   probe = false,
+  tested?: TestExit,
 ): ExpressionCode {
   const code = expressionCode(expression, {
     ...expressionContext(generation, index, depth),
     from,
     join,
     probe,
+    ...(tested === undefined ? {} : { tested }),
   });
   generation.expressionSlots = Math.max(generation.expressionSlots, code.slots);
   return code;
