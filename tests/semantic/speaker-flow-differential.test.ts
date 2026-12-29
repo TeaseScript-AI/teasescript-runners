@@ -13,19 +13,10 @@ import { skipping } from "../helpers/player-refusals.js";
 const test = skipping(baseTest, import.meta.url);
 
 /*
- * The flow check of speaker properties against the runtime (V30 §37): for small scripts that store a property on some
- * ways and read it once, every way is run. Where the check reports the read, a run must fail there with TSR017; where
- * it accepts a custom property's read, no run may fail there. A built-in field is checked by the weaker rule, "no way
- * gives it", so where the check accepts its read, some run must read it, unless a case says that only a way it cannot
- * tell apart from the failing one gives it. A recursion counts as
- * assigning everything, so the cases with one only check that the read is accepted.
- *
- * The cases cover the constructs that order what runs: branches and switches, loops, labels and gotos, functions and
- * their defaults, the lazy operators and the `default:` of a `load` or a call, the parts of an ask, a say, a named
- * timer, timer blocks and the helpers they call, permanent buttons, waits, lock calls and their dialogs, and other
- * statements between a store and a read, compound assignment, exits, a fallback, and other files. A construct whose order the check gets wrong fails here. An
- * instruction kind without a case here is caught only by the type check of the plan helpers (`satisfies never`), so a
- * new kind that can stand between a store and a read needs a case.
+ * The flow check of speaker properties against every run of small scripts (V30 §37): a read it reports must fail with
+ * TSR017; one it accepts must fail in no run (custom property), or not in every run that reaches or skips it (built-in
+ * field), but for the cases marked `fieldMayFail` or `conservative`. An instruction kind that can stand between a
+ * store and a read needs a case here: a wrong order of one without a case fails no test.
  */
 
 /** What a case stores and reads: a custom property, which every way must assign, or a built-in field. */
@@ -49,10 +40,6 @@ interface Template {
   readonly ask?: boolean;
   /** For a built-in field: the check accepts the read for a way it cannot tell apart from one every run fails on. */
   readonly fieldMayFail?: boolean;
-  /** The read may be skipped, as a lazy operator's right side or a `get` default: a skipping run says "after" without it. */
-  readonly skips?: boolean;
-  /** The state of the knob `k1`, present or absent, in which a run skips the read. */
-  readonly skippedWith?: "present" | "absent";
   /**
    * The check accepts the read by policy, since a recursion counts as assigning everything, so a run may fail at the
    * read: only the acceptance is checked.
@@ -463,8 +450,6 @@ const TEMPLATES: readonly Template[] = [
   {
     name: "a read in the default of a get",
     knobs: [undefined],
-    skips: true,
-    skippedWith: "present",
     main: (k) => [
       KNOB(1),
       "let names: string[] = []",
@@ -476,13 +461,10 @@ const TEMPLATES: readonly Template[] = [
   {
     name: "a read in the right side of and",
     knobs: [undefined],
-    skips: true,
-    skippedWith: "absent",
     main: (k) => [KNOB(1), `let same = k1 and ${k.expr} == "x" // READ`, k.set],
   },
   {
     name: "a read after false and",
-    skips: true,
     main: (k) => [`let same = false and ${k.expr} == "x" // READ`, k.set],
   },
   {
@@ -831,31 +813,50 @@ function caseFiles(
 }
 
 /**
- * The case with its read through a variable, which the check does not follow, so that the runtime can take the way
- * the check names. The variable stands at the top of the read's file, which moves the read down one line.
+ * The case with its read through a variable. Every run leaves it at the case's speaker, but for all the check knows it
+ * holds another speaker, whose declaration gives the property, so the check leaves the read to the runtime (V30 §37),
+ * which can then take the way the check names. The variable's lines move the read down to `readLine`.
  */
 function throughVariable(
   files: readonly ProjectSourceFile[],
   marked: number,
   kind: Kind,
-): ProjectSourceFile[] {
+): { readonly files: ProjectSourceFile[]; readonly readLine: number } {
   const dot = kind.expr.indexOf(".");
   const speaker = kind.expr.slice(0, dot);
   const property = kind.expr.slice(dot + 1);
-  return files.map((file, index) => {
-    if (index !== marked) return file;
-    const lines = file.source.split("\n");
-    const read = lines.findIndex((line) => line.endsWith("// READ"));
-    lines[read] = lines[read]!.replaceAll(kind.expr, `viaVariable.${property}`);
-    const head = index === 0 && kind.head !== "" ? kind.head.split("\n").length : 0;
-    lines.splice(head, 0, `let viaVariable = ${speaker}`);
-    return { ...file, source: lines.join("\n") };
-  });
+  const value = kind.set.slice(kind.set.indexOf(" = ") + 3);
+  const lines = files[marked]!.source.split("\n");
+  const read = lines.findIndex((line) => line.endsWith("// READ"));
+  lines[read] = lines[read]!.replaceAll(kind.expr, `viaVariable.${property}`);
+  const head = marked === 0 && kind.head !== "" ? kind.head.split("\n").length : 0;
+  const variable = [
+    "speaker another {",
+    `    ${property}: ${value}`,
+    "}",
+    `let viaVariable = ${speaker}`,
+    'if load "another", default: false { viaVariable = another }',
+  ];
+  lines.splice(head, 0, ...variable);
+  return {
+    files: files.map((file, index) =>
+      index === marked ? { ...file, source: lines.join("\n") } : file,
+    ),
+    readLine: read + variable.length + 1,
+  };
 }
 
-test("the flow check of speaker properties agrees with the runtime on every way through each construct", () => {
+test("the flow check of built-in speaker fields agrees with the runtime on every way through each construct", () => {
+  compareWithRuntime("field");
+});
+
+test("the flow check of custom speaker properties agrees with the runtime on every way through each construct", () => {
+  compareWithRuntime("custom");
+});
+
+function compareWithRuntime(name: "custom" | "field"): void {
   for (const template of TEMPLATES)
-    for (const name of template.kinds ?? (["custom", "field"] as const)) {
+    if (template.kinds?.includes(name) !== false) {
       const base = KINDS[name];
       const kind: Kind =
         template.custom === undefined || name !== "custom"
@@ -872,13 +873,10 @@ test("the flow check of speaker properties agrees with the runtime on every way 
         (line: number) =>
         (run: FlowRun): boolean =>
           run.failure?.code === "TSR017" && run.failure.path === path && run.failure.line === line;
-      const skipped = (run: FlowRun): boolean =>
-        template.skippedWith !== undefined &&
-        run.present.includes("k1") === (template.skippedWith === "present");
-      const readOk = (run: FlowRun): boolean =>
+      const gotPast = (run: FlowRun): boolean =>
         template.ask === true
           ? run.status === "waiting" && run.failure === null
-          : run.says.includes("after") && !skipped(run);
+          : run.says.includes("after");
       const noOtherFailure = (
         runs: readonly FlowRun[],
         atRead: (run: FlowRun) => boolean,
@@ -910,26 +908,21 @@ test("the flow check of speaker properties agrees with the runtime on every way 
       if (errors.length > 0) {
         // The runtime takes the way the check names: some run fails at the read, and for a built-in field every run
         // that reaches it.
-        const taken = compileAndPlayVariants(
-          throughVariable(files, marked, kind),
-          knobs,
-          {},
-          null,
-          lock,
-        );
+        const twin = throughVariable(files, marked, kind);
+        const taken = compileAndPlayVariants(twin.files, knobs, {}, null, lock);
         assert.deepEqual(
           taken.diagnostics.filter((diagnostic) => diagnostic.severity === "error"),
           [],
           `${label}: the read through a variable`,
         );
-        const atRead = failedAtRead(readLine + 1);
+        const atRead = failedAtRead(twin.readLine);
         noOtherFailure(taken.runs, atRead);
         assert.ok(taken.runs.some(atRead), `${label}: reported, but no run fails at the read`);
-        if (kind.rule === "some" && template.skips !== true)
+        if (kind.rule === "some")
           assert.deepEqual(
-            taken.runs.filter(readOk).map((run) => run.present),
+            taken.runs.filter(gotPast).map((run) => run.present),
             [],
-            `${label}: reported, but a run reads the field`,
+            `${label}: reported, but a run gets past the read`,
           );
         continue;
       }
@@ -944,8 +937,8 @@ test("the flow check of speaker properties agrees with the runtime on every way 
         );
       else if (template.fieldMayFail !== true)
         assert.ok(
-          runs.some(readOk) || !runs.some(atRead),
-          `${label}: accepted, but no run successfully reads the field`,
+          runs.some(gotPast) || !runs.some(atRead),
+          `${label}: accepted, but every run that reaches the read fails there`,
         );
     }
-});
+}

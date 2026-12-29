@@ -96,7 +96,8 @@ async function holdEnter(cdp, focused) {
   await cdp.call("Input.dispatchKeyEvent", { type: "keyUp", ...enter });
 }
 
-async function scrollKeys(cdp, origin) {
+/** Opens `smart-follow` past Start: its conversation at the end, only the rows there drawn yet. */
+async function openSmartFollow(cdp, origin) {
   await navigate(cdp, `${origin}/player/?package=smart-follow`);
   await waitFor(cdp, `!!document.querySelector('[data-session-activation] button')`);
   await physicalClick(cdp, "[data-session-activation] button");
@@ -107,6 +108,10 @@ async function scrollKeys(cdp, origin) {
     "Keyboard: the smart-follow package did not show its 41 rows and an editable field",
   );
   await evaluate(cdp, KEYS);
+}
+
+async function scrollKeys(cdp, origin) {
+  await openSmartFollow(cdp, origin);
   await focusSeen(cdp, field);
   await key(cdp, "Home");
   const home = await settled(cdp);
@@ -180,6 +185,19 @@ async function scrollKeys(cdp, origin) {
     bottom,
     twice,
   });
+}
+
+// Page Up pressed quickly, more often than the conversation has pages, while the rows it passes are drawn for the first
+// time and turn out lower than counted (#9241, at 175 %).
+async function pageUpToStart(cdp, origin) {
+  await openSmartFollow(cdp, origin);
+  const end = await settled(cdp);
+  for (let press = 0; press < 9; press += 1) await key(cdp, "PageUp");
+  const start = await settled(cdp);
+  expect(start.top <= 1, "quick Page Ups reach the start of the conversation", { end, start });
+  await key(cdp, "PageDown");
+  const next = await settled(cdp);
+  expect(next.top > start.top, "Page Down goes on from the start", { start, next });
 }
 
 async function buttonKeys(cdp, origin) {
@@ -519,6 +537,7 @@ export const withPointers = (pointers, run) => withMachine({ pointers }, run);
 export async function keyboardScenario(cdp, origin) {
   await setViewport(cdp, 1280, 800);
   await scrollKeys(cdp, origin);
+  await pageUpToStart(cdp, origin);
   await buttonKeys(cdp, origin);
   await focusedRowKept(cdp, origin);
   await linkAddresses(cdp, origin);

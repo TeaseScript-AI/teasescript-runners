@@ -1099,13 +1099,13 @@ export function useKeptSession({
           : result;
   }
   /**
-   * Returns to the start page from a session that ended by `exit` or failed, as the player leaves the end dialog or a
-   * fault of ours. It asks to keep the ended session first (`settleKeepAttempt`), so that a reload starts anew.
+   * Returns to the start page once the session ended by `exit`, which the host does when the player closes the end
+   * dialog; the ended session is kept first, so a reload starts anew.
    */
   async function toStartPage(): Promise<void> {
-    if (!hasEnded(session.value)) return;
+    if (session.value?.state.status !== "halted") return;
     await settleKeepAttempt();
-    if (isDisposed() || !hasEnded(session.value)) return;
+    if (isDisposed() || session.value?.state.status !== "halted") return;
     endSession();
     await prepareKept();
   }
@@ -1176,10 +1176,11 @@ export function useKeptSession({
             ? `lock ${foreground.actionId} ${foreground.resumes}`
             : (presented?.actionId.toString() ?? null);
         const importDraft = presented?.importDraft ?? null;
+        const ended = current.state.status === "halted" || current.state.status === "failed";
         if (
           (presentation === null ||
             (presentation === keptPresentation && importDraft === keptImportDraft)) &&
-          !hasEnded(current)
+          !ended
         )
           return;
         keptPresentation = presentation;
@@ -1256,12 +1257,6 @@ interface ImportUnknown {
  * candidate (`none`), `"resolved"` with the writes that settles, or `"unresolved"` with none; or the candidate a Continue
  * restores, with its import if any, the unselected stage it drops and the stage standing. `commit`: this page's import.
  */
-/** Whether the session ended, by `exit` or a failure: it runs no more. */
-function hasEnded(session: PlayerSession | null): boolean {
-  const status = session?.state.status;
-  return status === "halted" || status === "failed";
-}
-
 function offerOf(seen: Observation, commit: ImportCommit | undefined): Offer {
   // Evidence of an import beyond a stage: this page's own commit, or a marker the head names.
   const context =

@@ -1,10 +1,4 @@
 import type { PlayerDebugCall } from "../../../runtime/runtime-view.js";
-import type { RuntimeFailureSnapshot } from "../../../../src/index.js";
-
-/** Where a session failed, as the stop dialog and its report name it: "main.tease, line 12". */
-export function failurePlace(failure: Pick<RuntimeFailureSnapshot, "path" | "span">): string {
-  return `${failure.path}, line ${failure.span.start.line + 1}`;
-}
 
 /**
  * A time in the stop and wait dialogs' Technical details (docs/ui/playroom-ui/START-RESUME-AND-END-A-SESSION.md "Session end and failure"):
