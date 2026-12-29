@@ -80,12 +80,42 @@ function isLowSurrogate(unit: number): boolean {
 }
 
 /**
- * The UTF-16 offsets, in order, of the literal matches of a non-empty `search` that start and end on code points. With
- * `overlapping`, every match; otherwise each match starts at or after the end of the previous one, as `count`, `split`,
- * and `replace` consume them. One Knuth-Morris-Pratt pass over the text keeps the work linear even when many candidate
- * matches fall inside a surrogate pair and must be skipped.
+ * The longest search the engine's own `indexOf` and `lastIndexOf` get, in UTF-16 code units. On a repetitive text an
+ * engine can compare most of the search at every place, where `walkedMatches` stays linear: up to 8 units Chromium,
+ * Firefox and WebKit keep up with it, at 16 Firefox's `indexOf` and WebKit's `lastIndexOf` do not (#9148).
  */
-function* literalMatches(text: string, search: string, overlapping: boolean): Generator<number> {
+const ENGINE_SEARCH_UNITS = 8;
+
+/**
+ * Whether the non-empty `search` gets the engine's own search: within the cost bound, where neither of its edges can
+ * split a pair, as only a low surrogate at its start or a high one at its end can.
+ */
+function engineSearches(search: string): boolean {
+  return (
+    search.length <= ENGINE_SEARCH_UNITS &&
+    !isLowSurrogate(search.charCodeAt(0)) &&
+    !isHighSurrogate(search.charCodeAt(search.length - 1))
+  );
+}
+
+/**
+ * The UTF-16 offsets, in order, of the literal matches of a non-empty `search` that start and end on code points, each
+ * at or after the end of the previous one, as `count`, `split`, and `replace` consume them.
+ */
+function* literalMatches(text: string, search: string): Generator<number> {
+  if (!engineSearches(search)) {
+    yield* walkedMatches(text, search, false);
+    return;
+  }
+  for (let at = text.indexOf(search); at >= 0; at = text.indexOf(search, at + search.length))
+    yield at;
+}
+
+/**
+ * `literalMatches` for any non-empty `search`, or with `overlapping` every match. One Knuth-Morris-Pratt pass over the
+ * text keeps the work linear even when many candidate matches fall inside a surrogate pair and must be skipped.
+ */
+function* walkedMatches(text: string, search: string, overlapping: boolean): Generator<number> {
   const fallback = new Int32Array(search.length);
   for (let index = 1, matched = 0; index < search.length; index += 1) {
     while (matched > 0 && search.charCodeAt(index) !== search.charCodeAt(matched))
@@ -129,8 +159,17 @@ function reversedText(text: string): string {
 /** The UTF-16 offset of the first literal match, or -1; an empty `search` matches at the start. */
 function firstMatch(text: string, search: string): number {
   if (search === "") return 0;
-  for (const offset of literalMatches(text, search, false)) return offset;
+  for (const offset of literalMatches(text, search)) return offset;
   return -1;
+}
+
+/** The UTF-16 offset of the last literal match, or -1; an empty `search` matches at the end. */
+function lastMatch(text: string, search: string): number {
+  if (search === "") return text.length;
+  if (engineSearches(search)) return text.lastIndexOf(search);
+  let last = -1;
+  for (const offset of walkedMatches(text, search, true)) last = offset;
+  return last;
 }
 
 export function callStringMethod(
@@ -161,15 +200,13 @@ export function callStringMethod(
       return offset < 0 ? null : stringLength(text, offset);
     }
     case "lastIndexOf": {
-      if (texts[0] === "") return stringLength(text);
-      let offset = -1;
-      for (const match of literalMatches(text, texts[0]!, true)) offset = match;
+      const offset = lastMatch(text, texts[0]!);
       return offset < 0 ? null : stringLength(text, offset);
     }
     // Occurrences counted from the start, each after the end of the previous one, as `split` and `replace` find them.
     case "count": {
       let occurrences = 0;
-      for (const _match of literalMatches(text, texts[0]!, false)) occurrences += 1;
+      for (const _match of literalMatches(text, texts[0]!)) occurrences += 1;
       return occurrences;
     }
     // The domains proved that start and end are within the text, and end not before start.
@@ -192,12 +229,12 @@ export function callStringMethod(
       }
       if (Math.floor(text.length / texts[0]!.length) + 1 > MAX_COLLECTION_LENGTH) {
         let count = 1;
-        for (const _match of literalMatches(text, texts[0]!, false)) count += 1;
+        for (const _match of literalMatches(text, texts[0]!)) count += 1;
         checkCollectionLength("list", count, 0, "split(...)", span);
       }
       const parts: string[] = [];
       let last = 0;
-      for (const match of literalMatches(text, texts[0]!, false)) {
+      for (const match of literalMatches(text, texts[0]!)) {
         parts.push(text.slice(last, match));
         last = match + texts[0]!.length;
       }
@@ -213,12 +250,12 @@ export function callStringMethod(
         text.length + Math.floor(text.length / texts[0]!.length) * growth > textLengthLimit()
       ) {
         let matches = 0;
-        for (const _match of literalMatches(text, texts[0]!, false)) matches += 1;
+        for (const _match of literalMatches(text, texts[0]!)) matches += 1;
         checkTextLength(text.length + matches * growth, "replace", span);
       }
       let result = "";
       let last = 0;
-      for (const match of literalMatches(text, texts[0]!, false)) {
+      for (const match of literalMatches(text, texts[0]!)) {
         result += text.slice(last, match) + texts[1]!;
         last = match + texts[0]!.length;
       }

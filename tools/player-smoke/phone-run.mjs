@@ -14,10 +14,14 @@
 //    with `PIXEL_SERIAL`, `PHONE_OUT` (OUT) and `PLAYWRIGHT_PACKAGE` (the bench's) set, its output and exit in
 //    `probe.log`; after N minutes (default 15) its process group gets SIGTERM, and SIGKILL once COMMAND has exited or
 //    10 s later;
-// 4. removes each `adb reverse` COMMAND left behind, as a stopped one does, naming it in `probe.log`, or says there that
-//    it removed none because adb gave no list before or after COMMAND; lists `/data/local/tmp` into `data-local-tmp.txt`
-//    and `adb reverse` into `reverse-after.txt` (`not read` where adb gives no list), and reads the battery again, with
-//    the same `LOW` and `NOT CHARGING` lines, whatever COMMAND did.
+// 4. cleans up what COMMAND left, whatever its end, each step named in `probe.log`: first closes the Chrome tabs it
+//    opened, and any other on a port it left an `adb reverse` for, until Chrome lists none, or stops Chrome where that
+//    fails; only then removes each `adb reverse` it left, since one removed under an open tab ends the host's adb server
+//    (`phone-tabs.mjs`). It removes none where Chrome could not be stopped either, or adb gave no list before or after
+//    COMMAND. So COMMAND leaves its reverses to this step. A page in another app than Chrome is not seen: COMMAND closes
+//    that itself;
+// 5. lists `/data/local/tmp` into `data-local-tmp.txt` and `adb reverse` into `reverse-after.txt` (`not read` where adb
+//    gives no list), and reads the battery again, with the same `LOW` and `NOT CHARGING` lines.
 // It installs nothing and keeps no picture; what COMMAND writes is its own.
 // Exit status: 0 when COMMAND exited 0 in time; 1 when it failed or ran out of time, whatever its exit; 2 for usage;
 // 3 when the phone did not connect; 4 when the battery was under 25 % before the run; 5 when the battery could not be
@@ -34,6 +38,7 @@ import {
   mayStart,
   readBattery,
 } from "./phone-battery.mjs";
+import { chromePages, closePages } from "./phone-tabs.mjs";
 
 const USAGE =
   "usage: node tools/player-smoke/phone-run.mjs OUT [--minutes N] -- COMMAND [ARG...]\n";
@@ -74,7 +79,9 @@ if (serial === "") {
   );
   process.exit(3);
 }
-const adb = (...args) => spawnSync("adb", ["-s", serial, ...args], { encoding: "utf8" });
+// A call that hangs would hold the caller's lock on the phone.
+const adb = (...args) =>
+  spawnSync("adb", ["-s", serial, ...args], { encoding: "utf8", timeout: 30_000 });
 const shell = (...args) => (adb("shell", ...args).stdout ?? "").trim();
 
 /** Reads the battery as `when`, writes its line and the rules' lines to `battery.txt`, and prints them. */
@@ -122,6 +129,10 @@ const reverseList = () => {
 /** The phone's ports in `reverseList`'s text. */
 const reversed = (list) => list.split("\n").flatMap((line) => line.split(" ")[1] ?? []);
 const reverseBefore = reverseList();
+const tabsBefore = await chromePages().then(
+  (pages) => new Set(pages.map(({ id }) => id)),
+  () => null,
+);
 const log = openSync(join(out, "probe.log"), "a");
 const probe = spawn(command[0], command.slice(1), {
   stdio: ["ignore", log, log],
@@ -159,26 +170,39 @@ clearTimeout(stop);
 clearTimeout(kill);
 if (late) signal("SIGKILL");
 for (const name of ["SIGINT", "SIGTERM", "SIGHUP"]) process.off(name, passOn);
-appendFileSync(
-  join(out, "probe.log"),
-  late ? `probe ended after ${minutes} min (exit ${ended})\n` : `probe exit ${ended}\n`,
-);
+const note = (line) => appendFileSync(join(out, "probe.log"), `${line}\n`);
+note(late ? `probe ended after ${minutes} min (exit ${ended})` : `probe exit ${ended}`);
+
 const reverseAfter = reverseList();
-if (reverseBefore === null || reverseAfter === null)
-  appendFileSync(
-    join(out, "probe.log"),
-    "adb reverse gave no list: none that COMMAND left is removed\n",
-  );
-else {
-  const before = reversed(reverseBefore);
-  for (const port of reversed(reverseAfter).filter((each) => !before.includes(each))) {
-    const { status } = adb("reverse", "--remove", port);
-    appendFileSync(
-      join(out, "probe.log"),
-      `left by COMMAND: adb reverse ${port}, ${status === 0 ? "removed" : "not removed"}\n`,
+const listed = reverseBefore !== null && reverseAfter !== null;
+const ports = listed
+  ? reversed(reverseAfter).filter((port) => !reversed(reverseBefore).includes(port))
+  : [];
+
+/** Closes the tabs COMMAND left and those on `ports`, or stops Chrome; whether none can use a reverse any more. */
+async function closeTabsLeft() {
+  try {
+    if (tabsBefore === null) throw new Error("Chrome's tabs were not read before COMMAND");
+    const closed = await closePages(
+      ({ id, url }) => !tabsBefore.has(id) || ports.includes(`tcp:${URL.parse(url)?.port}`),
     );
+    for (const url of closed) note(`left by COMMAND: tab ${url}, closed`);
+    return true;
+  } catch (error) {
+    const { status } = adb("shell", "am", "force-stop", "com.android.chrome");
+    note(
+      `COMMAND's tabs not closed (${error.message}): Chrome ${status === 0 ? "stopped" : "not stopped"}`,
+    );
+    return status === 0;
   }
 }
+const tabsGone = await closeTabsLeft();
+if (!listed) note("adb reverse gave no list: none that COMMAND left is removed");
+else
+  for (const port of ports) {
+    const removed = tabsGone && adb("reverse", "--remove", port).status === 0;
+    note(`left by COMMAND: adb reverse ${port}, ${removed ? "removed" : "not removed"}`);
+  }
 
 writeFileSync(
   join(out, "data-local-tmp.txt"),

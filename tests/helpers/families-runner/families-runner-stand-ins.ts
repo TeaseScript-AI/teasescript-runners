@@ -61,7 +61,16 @@ export const baselines = resolve(process.cwd(), "tests/families/baselines.mjs");
 export const baselineKey = resolve(process.cwd(), "tests/families/baseline-key.mjs");
 export const stalls = resolve(process.cwd(), "tests/families/stalls.mjs");
 export const contract = resolve(process.cwd(), "tests/families/run-contract.mjs");
-const clockModule = pathToFileURL(resolve(process.cwd(), "tests/families/run-clock.mjs")).href;
+/**
+ * A stand-in library's `wait(ms)`: on the fake clock where the runner runs on one (`FAMILIES_CLOCK`,
+ * `tests/families/run-clock.mjs`, #5833), so that no load reaches a net in its place; else real.
+ */
+export const WAIT = `import { fakeClock } from ${JSON.stringify(
+  pathToFileURL(resolve(process.cwd(), "tests/families/run-clock.mjs")).href,
+)};
+const wait = (ms) =>
+  fakeClock === undefined ? Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms) : fakeClock.advance(ms);
+`;
 
 export const { writeLibrary } = fixtures;
 
@@ -184,18 +193,14 @@ export function publicationHashes(files) {
  * stderr, then charges 5,000; `slowall` waits 1.8 s in each tree's first run where `SLOWALL` is 1, and `hang` 6 s in the
  * head's first unless `HANG` is 0 (#1850). Where `between`, the modes wait 1.5 s before the first: between the source's
  * runs, in none; `grow` charges 90,000 on the head on a ledger of allowance 100,000, within 4 times it; without a
- * `ledger`, it charges a ledger of its own, which no runner counts. Each wait (`wait`) is on the fake clock where the
- * runner runs on one (`FAMILIES_CLOCK`, `tests/families/run-clock.mjs`, #5833), else real.
+ * `ledger`, it charges a ledger of its own, which no runner counts. Each wait is `WAIT`'s.
  */
 export const unitsLibrary = (
   head: boolean,
   between = false,
   ledger = true,
 ): string => `${ledger ? 'import { WorkLedger } from "../../src/type-inference/core/budget.js";' : "class WorkLedger { charge() {} }"}
-import { fakeClock } from ${JSON.stringify(clockModule)};
-const wait = (ms) =>
-  fakeClock === undefined ? Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms) : fakeClock.advance(ms);
-const modes = [false, true].flatMap((reversed) =>
+${WAIT}const modes = [false, true].flatMap((reversed) =>
   [false, true].map((unshared) => ({ reversed, unshared })),
 );
 export const MODES = ${between} ? { *[Symbol.iterator]() { wait(1500); yield* modes; } } : modes;

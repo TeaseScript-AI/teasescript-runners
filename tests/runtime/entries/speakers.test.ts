@@ -5,6 +5,7 @@ import { ProgramTable } from "../../../src/compiler/javascript/places.js";
 import { validatedPlanSha256 } from "../../../src/runtime/debug/source-sidecar.js";
 import { planLabel } from "../../../src/operand-labels.js";
 import type { ExpressionPlan, InstructionPlan } from "../../../src/plan/model.js";
+import { PLAYER } from "../../../src/speaker-terms.js";
 import { continuationAnalysis } from "../../../src/plan/continuation-analysis.js";
 import { sayStagesSelectively } from "../../../src/plan/say-staging.js";
 import { speakerTemporaries } from "../../../src/plan/speaker-temporaries.js";
@@ -507,8 +508,8 @@ test("a say whose operands do not match its constant, and a declaration without 
 });
 
 /**
- * `dom` declared with a list `names`, a dict `moods` and an object `options`, and the names it is read by; its says
- * stage as `selective` ones.
+ * `dom` declared with a list `names`, a dict `moods`, an object `options` and `kept`, no value yet, and the names it is
+ * read by; its says stage as `selective` ones.
  */
 function declaredDom(selective = true) {
   const { rt, state } = direct({}, selective ? SAYS : WHOLE, {
@@ -521,6 +522,7 @@ function declaredDom(selective = true) {
         { name: "names", place: 0 },
         { name: "moods", place: 0 },
         { name: "options", place: 0 },
+        { name: "kept", place: 0 },
       ],
     },
     0,
@@ -528,6 +530,7 @@ function declaredDom(selective = true) {
       () => [["a"], "b"],
       () => fromCanonical({ kind: "dict", entries: [{ key: "calm", value: 1 }] }),
       () => fromCanonical({ kind: "object", properties: [{ name: "tone", value: "a" }] }),
+      () => null,
     ],
   );
   const dom = rt.global({ name: "dom" }, 0);
@@ -587,14 +590,14 @@ test("a speaker's property is its own value: a store, a join and a changing meth
   rt.method(change("add", 1), 0, own, ["g"]);
   const k = rt.prepareGlobal({ name: "dom", keepsRoot: false, last: true }, 0);
   const stored = ["h"];
-  rt.storeProperty({ property: "list", object: 0, requireExisting: false }, 0, k, stored);
+  rt.storeProperty({ property: "kept", object: 0, requireExisting: false }, 0, k, stored);
   rt.release(k);
   stored.push("i");
   assert.deepEqual(held(), {
     names: { kind: "list", items: [{ kind: "list", items: ["a", "e"] }, "c", "d", "f"] },
     moods: { kind: "dict", entries: [] },
     options: { kind: "object", properties: [{ name: "tone", value: "b" }] },
-    list: { kind: "list", items: ["h"] },
+    kept: { kind: "list", items: ["h"] },
   });
 });
 
@@ -759,21 +762,30 @@ test("built-in and host functions read copies of their arguments: what they give
     kind: "list",
     items: [{ kind: "object", properties: [{ name: "v", value: 2 }] }],
   });
-  rt.storeProperty({ property: "ranked", object: 0, requireExisting: false }, 0, h, ranked);
+  rt.storeProperty({ property: "kept", object: 0, requireExisting: false }, 0, h, ranked);
   rt.release(h);
   // `randomWeighted` gives one of its first argument's items.
   const fromBuiltin = rt.builtin(
     { name: "randomWeighted", names: [null, "weight"], labels: [null, null] },
     0,
-    [read("ranked"), "v"],
+    [read("kept"), "v"],
   );
   assert.ok(fromBuiltin instanceof NativeObject);
   fromBuiltin.properties.set("v", 9);
   assert.deepEqual(held().names, { kind: "list", items: [{ kind: "list", items: ["a"] }, "b"] });
-  assert.deepEqual(held().ranked, {
+  assert.deepEqual(held().kept, {
     kind: "list",
     items: [{ kind: "object", properties: [{ name: "v", value: 2 }] }],
   });
+});
+
+test("a store gives the player any property (V30 §37)", () => {
+  const { rt, state } = direct();
+  rt.declareSpeaker({ name: PLAYER, properties: [] }, 0, []);
+  const h = rt.prepareGlobal({ name: PLAYER, keepsRoot: false, last: true }, 0);
+  rt.storeProperty({ property: "points", object: 0, requireExisting: false }, 0, h, 7);
+  rt.release(h);
+  assert.deepEqual([...state.speakers[0]!.properties], [["points", 7]]);
 });
 
 test("a read of a property a speaker lacks is today's TSR017", () => {

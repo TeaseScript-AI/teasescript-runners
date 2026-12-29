@@ -26,15 +26,9 @@ import { execFileSync, spawn } from "node:child_process";
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
+import { chromePages, closePages } from "../phone-tabs.mjs";
 import { treeServer } from "./serve.mjs";
 import { plays, table, withPreferences } from "./sitting-table.mjs";
-
-const DEVTOOLS = "http://127.0.0.1:9222";
-
-async function chromePages() {
-  const list = await (await fetch(`${DEVTOOLS}/json/list`)).json();
-  return list.filter((target) => target.type === "page");
-}
 
 async function run(list, trace, packageDir, timer) {
   const out = process.env.PHONE_OUT;
@@ -53,7 +47,7 @@ async function run(list, trace, packageDir, timer) {
     log(`${dir.split("/").at(-1)} battery ${line}`);
   };
   const before = await chromePages();
-  for (const page of before) await fetch(`${DEVTOOLS}/json/close/${page.id}`);
+  await closePages(({ id }) => before.some((page) => page.id === id));
   log(`closed ${before.length} Chrome tabs over DevTools`);
   let failed = 0;
   for (const [index, { label, tree, preferences }] of list.entries()) {

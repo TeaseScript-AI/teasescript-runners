@@ -6,7 +6,6 @@ import type {
 } from "../../src/playback.js";
 import { captureExternalData } from "../../src/external-data-capture.js";
 import { CheckpointError, serializeValidatedRuntimeJson } from "../../src/canonical-json.js";
-import type { DebugAnswerInput } from "./debug-export-file.js";
 
 /*
  * The recording of a session of generated code (#3040; design: #3040 comment 54365): an anchor (a save, its build form,
@@ -14,6 +13,13 @@ import type { DebugAnswerInput } from "./debug-export-file.js";
  * the same state (`generated-replay.ts`), for input that is data: it copies inputs here, not where the engine reads
  * them (#4916). docs/DEBUGGER.md, "Debug export".
  */
+
+/**
+ * How the player gave the answer a `completeAction` passed: Enter in the composer (`enter`), its Send button (`send`), a
+ * button of the request, clicked or activated by key (`button`), or the key that activates the preselected button from
+ * the composer (`preselectedKey`).
+ */
+export type DebugAnswerInput = "enter" | "send" | "button" | "preselectedKey";
 
 /** A recorded invocation: each runner command the recording keeps, and the switch into the debug form. */
 export type RecordedKind =

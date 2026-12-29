@@ -136,15 +136,16 @@ Playroom goes offline later.
 - Every call waits for the Playroom, and the engine records its result: a restore or a replay reuses it without the
   network, the store, or the password ([`runtime/VALUES-AND-STORAGE.md`](runtime/VALUES-AND-STORAGE.md#locks)).
 - K, a KEK, a password typed in a Playroom dialog or in the password field of `password: askPassword(...)`, a key pasted
-  in the unlock dialog, and the beacon never reach the engine, so no snapshot, checkpoint, save, event, recorded call,
-  Debug view, or debug export holds them. Debug shows a lock step's call, phase, whether a password was written or its
+  in the unlock dialog, and the beacon never reach the engine, so no snapshot, checkpoint, save, event, recorded call or
+  Debug view holds them. Debug shows a lock step's call, phase, whether a password was written or its
   field asks for one, how many public keys it has, whether a key was written, its time lock's moment, and the openers
   the player sets in the lock dialog. Public keys are not secret.
 - A password, key, text, or file the script passes is a script value: like any value it is in the state while the script
-  holds it, and so in a debug export's replay data, which the player chooses. `askPassword(...)` anywhere but directly
-  in `password:` gives the script the hash of the typed text, which is recorded like any answer; a lock made with that
-  hash as its password opens for anyone who can read it. A decrypt call's result is recorded as its answer and is in the
-  replay data too. Readable sections of a debug export never show a lock step's text, password, or key.
+  holds it. `askPassword(...)` anywhere but directly in `password:` gives the script the hash of the typed text, which is
+  recorded like any answer; a lock made with that hash as its password opens for anyone who can read it. A decrypt
+  call's result is recorded as its answer.
+- For the [debug export](DEBUGGER.md#debug-export), which is rebuilt under #3040: the replay data the player chooses can
+  contain those script values and results; its readable sections never show a lock step's text, file, password, or key.
 
 ## Honest limits
 

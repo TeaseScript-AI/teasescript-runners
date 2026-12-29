@@ -1,6 +1,7 @@
 import type { PlanControlFlow } from "../../plan/control-flow.js";
-import { expressionPlanChildren } from "../../plan/expression-children.js";
+import { callTarget, expressionPlanChildren } from "../../plan/expression-children.js";
 import { instructionExpressions } from "../../plan/instruction-expressions.js";
+import { hasRole } from "../../plan/instruction-roles.js";
 import {
   beforePlace,
   debugAddress,
@@ -40,9 +41,9 @@ function emits(expression: ExpressionPlan): boolean {
       case "storageLoad":
         return true;
       case "call": {
-        const { callee } = next;
-        if (callee.kind === "property" && EMITTING_METHODS.has(callee.name)) return true;
-        if (callee.kind === "identifier" && callee.name === "fromJson") return true;
+        const { fn, method } = callTarget(next.callee);
+        if (method !== null && EMITTING_METHODS.has(method.name)) return true;
+        if (fn?.name === "fromJson") return true;
         break;
       }
       case "literal":
@@ -154,26 +155,40 @@ function settlesByTime(instruction: Instruction): boolean {
  * computed (`goto tagged` too), each runnable file's entry, in file order; then each file `call`'s continuation, where
  * an `end` returns to: every file's root ends in one.
  */
-function transferDestinations(plan: InstructionPlan): [TransferCleanupRow["role"], ResumePlace][] {
+function transferDestinations(
+  plan: InstructionPlan,
+  flow: PlanControlFlow,
+): [TransferCleanupRow["role"], ResumePlace][] {
   const offers: [TransferCleanupRow["role"], ResumePlace][] = [];
-  const calls: number[] = [];
+  const fileCalls: number[] = [];
   let computed = false;
-  plan.instructions.forEach((instruction, index) => {
-    if (instruction.kind === "goto") offers.push(["label", beforePlace(instruction.target)]);
-    if (instruction.kind !== "transfer") return;
-    const { destination } = instruction;
-    if (instruction.mode === "call") calls.push(index);
-    else if ("value" in destination) computed = true;
-    else
-      for (const { target } of "pick" in destination ? destination.pick : [destination])
-        offers.push(["entry", beforePlace(target)]);
+  plan.instructions.forEach((_, index) => {
+    let calls = false;
+    for (const { edge, target } of flow.successors(index))
+      if (edge.kind === "goto") offers.push(["label", beforePlace(target!)]);
+      else if (!("mode" in edge)) continue;
+      else if (edge.mode === "call") calls = true;
+      else if (edge.kind === "computed") computed = true;
+      else offers.push(["entry", beforePlace(target!)]);
+    if (calls) fileCalls.push(index);
   });
   if (computed)
     plan.files.forEach((file, at) => {
       if (!runsNothing(plan, at)) offers.push(["entry", beforePlace(file.entryInstruction)]);
     });
-  for (const call of calls) offers.push(["completedCall", beforePlace(call + 1)]);
+  for (const call of fileCalls) offers.push(["completedCall", beforePlace(call + 1)]);
   return offers;
+}
+
+function callsByFunction(plan: InstructionPlan): ReadonlyMap<number, readonly number[]> {
+  const calls = new Map<number, number[]>();
+  plan.instructions.forEach((instruction, index) => {
+    if (!hasRole(instruction, "call")) return;
+    const own = calls.get(instruction.functionId) ?? [];
+    own.push(index);
+    calls.set(instruction.functionId, own);
+  });
+  return calls;
 }
 
 /**
@@ -190,13 +205,7 @@ export function eventEdges(
   const { instructions, files } = plan;
   // The first position past every instruction's (`POSITIONS`), where the rows' addresses begin.
   const firstRow = POSITIONS.of(beforePlace(instructions.length));
-  const callers = new Map<number, number[]>();
-  instructions.forEach((instruction, index) => {
-    if (instruction.kind !== "callFunction") return;
-    const list = callers.get(instruction.functionId) ?? [];
-    list.push(index);
-    callers.set(instruction.functionId, list);
-  });
+  const callers = callsByFunction(plan);
   const rows: (DebugEventRow | TransferCleanupRow)[] = [];
   const indexes = new Map<string, number>();
   const add = (role: DebugEventRow["role"], resume: ResumePlace): number => {
@@ -307,7 +316,7 @@ export function eventEdges(
         instruction satisfies never;
     }
   });
-  for (const [role, resume] of transferDestinations(plan)) {
+  for (const [role, resume] of transferDestinations(plan, flow)) {
     const key = `${role}:${String(resume)}`;
     if (indexes.has(key)) continue;
     indexes.set(key, rows.length);

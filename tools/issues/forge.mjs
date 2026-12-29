@@ -101,12 +101,18 @@ export function redactingOutput(stream, env) {
 }
 
 /**
- * One request to `/api/v1/repos/<repository><path>`. Returns `{ data, total, more }`: the parsed JSON (null for an empty
- * reply), the `X-Total-Count` header as a number and `X-HasMore` as a boolean (each null without one). A failed request
- * or reply, a reply outside 2xx, or a count or `X-HasMore` of another form throws a ForgeError with the method, path,
- * status and the forge's message. A `body` that is a FormData goes as a multipart form (an upload), any other as JSON.
+ * One request to `/api/v1<root><path>`: `{ data, total, more }`, the parsed JSON (null for an empty reply), the
+ * `X-Total-Count` header as a number and `X-HasMore` as a boolean (each null without one). What fails, or gives another
+ * form of these two, throws a ForgeError. A FormData `body` goes as a multipart form, any other as JSON.
  */
-export async function forgeRequest(forge, fetch, method, path, body) {
+export async function forgeRequest(
+  forge,
+  fetch,
+  method,
+  path,
+  body,
+  root = `/repos/${forge.repository}`,
+) {
   const options = {
     method,
     headers: { Authorization: `token ${forge.token}`, Accept: "application/json" },
@@ -119,7 +125,7 @@ export async function forgeRequest(forge, fetch, method, path, body) {
   let reply;
   let text;
   try {
-    reply = await fetch(`${forge.server}/api/v1/repos/${forge.repository}${path}`, options);
+    reply = await fetch(`${forge.server}/api/v1${root}${path}`, options);
     text = await reply.text();
   } catch (error) {
     throw new ForgeError(`${method} ${path}: ${error.cause?.message ?? error.message}`);

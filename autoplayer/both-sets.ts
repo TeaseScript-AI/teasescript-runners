@@ -7,14 +7,15 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { basename, join } from "node:path";
 import { faultOf, type Found, isFailure } from "./earlier.js";
 import { scriptsOf, SEEDS, textOf } from "./new-teases.js";
-import type { Report } from "./report.js";
+import type { KindPlace, Report } from "./report.js";
 
 /**
  * Whether the older set has a find of the new one. `like`: only one of that kind on another line or by another way.
- * `gone` and `unsure` as `Past` has them; `refused`, `failed`, `none`: it does not compile, was not played to the end,
- * or lacks the package.
+ * `gone` and `unsure` as `Past` has them; `unseen`: a search of the older set did not come to it; `refused`, `failed`,
+ * `none`: that does not compile, was not played to the end, or lacks the package.
  */
-export type Older = "same" | "like" | "gone" | "unsure" | "unclear" | "refused" | "failed" | "none";
+export type Older =
+  "same" | "like" | "gone" | "unsure" | "unclear" | "unseen" | "refused" | "failed" | "none";
 
 interface Find extends Pick<Found, "kind" | "code" | "at" | "message" | "way" | "replayed"> {
   readonly calledAt: string | null;
@@ -40,8 +41,18 @@ export interface Played {
   /** The lines that no seed reached. */
   readonly unreached: readonly string[];
   readonly finds: readonly Find[];
-  /** The watches on the engine that were on, for each seed. */
-  readonly watches: readonly Pick<Report["watches"][number], "name" | "waits">[];
+  /** The watches that were on, for each seed. */
+  readonly watches: readonly Pick<
+    Report["watches"][number],
+    "name" | "waits" | "places" | "looks" | "lost"
+  >[];
+  /** The places that held several kinds, of all seeds together. */
+  readonly kinds: readonly KindsPlayed[];
+}
+
+export interface KindsPlayed extends KindPlace {
+  readonly seeds: readonly number[];
+  readonly older: Older;
 }
 
 interface Refusal {
@@ -49,21 +60,37 @@ interface Refusal {
   readonly at: string;
 }
 
-type Outcome = Report | Refusal | null;
+export type Outcome = Report | Refusal | null;
 
-const isReport = (outcome: Outcome | undefined): outcome is Report =>
+export const isReport = (outcome: Outcome | undefined): outcome is Report =>
   outcome !== null && outcome !== undefined && "findings" in outcome;
 const isRefusal = (outcome: Outcome | undefined): outcome is Refusal =>
   outcome !== null && outcome !== undefined && "at" in outcome;
 
-/** Plays one package with a checkout's autoplayer, which can be an older one. */
-function play(checkout: string, path: string, out: string, given: readonly string[]): Outcome {
-  const command = [join(checkout, "dist/autoplayer/play.js"), "--out", out, ...given, path];
-  const { stdout, stderr, status, signal } = spawnSync(process.execPath, command, {
-    encoding: "utf8",
-    timeout: 240_000,
-    maxBuffer: 2 ** 28,
-  });
+/** The arguments of Node for a play of one package with a checkout's autoplayer, which can be an older one. */
+export const commandOf = (
+  checkout: string,
+  path: string,
+  out: string,
+  given: readonly string[],
+): string[] => [join(checkout, "dist/autoplayer/play.js"), "--out", out, ...given, path];
+
+/** The longest a play may last, in milliseconds. */
+export const PLAY_MS = 240_000;
+
+/** How the play of `path` into `out` ended, and what it printed. */
+export interface Ended {
+  readonly stdout: string;
+  readonly stderr: string;
+  readonly status: number | null;
+  readonly signal: NodeJS.Signals | null;
+}
+
+export function outcomeOf(
+  path: string,
+  out: string,
+  { stdout, stderr, status, signal }: Ended,
+): Outcome {
   const [, code, at] = /does not compile: (\S+) (.*?:\d+): /u.exec(stdout) ?? [];
   if (code !== undefined && at !== undefined) return { code, at };
   const report = join(out, `${basename(path)}.json`);
@@ -75,6 +102,15 @@ function play(checkout: string, path: string, out: string, given: readonly strin
   const end = `exit ${status}, signal ${signal}`;
   writeFileSync(join(out, `${basename(path)}.failed.txt`), `${end}\n${stdout}\n${stderr}`);
   return null;
+}
+
+function play(checkout: string, path: string, out: string, given: readonly string[]): Outcome {
+  const ended = spawnSync(process.execPath, commandOf(checkout, path, out, given), {
+    encoding: "utf8",
+    timeout: PLAY_MS,
+    maxBuffer: 2 ** 28,
+  });
+  return outcomeOf(path, out, ended);
 }
 
 const lengthOf = ({ kind, message }: Found): string | null =>
@@ -89,6 +125,14 @@ const kindOf = ({ kind, code }: Found): string =>
 
 /** The watches that were on in `report`; one of before there were any names none. */
 const watchesOf = ({ watches = [] }: Partial<Report>): Report["watches"] => watches;
+/** The places that held several kinds; a report of before there was that watch has none. */
+export const kindsOf = ({ kinds = [] }: Partial<Report>): Report["kinds"] => kinds;
+
+const hasWatch = (report: Report, wanted: string): boolean =>
+  watchesOf(report).some(({ name }) => name === wanted);
+/** Why an older outcome says nothing about a find, or `null` where it is a report. */
+const noReport = (older: Outcome | undefined): Older | null =>
+  older === undefined ? "none" : older === null ? "failed" : isReport(older) ? null : "refused";
 
 /** Whether `steps` are some of those of `way`, in order: the same answers to the same questions. */
 function isPartOf(steps: Found["steps"], way: Found["steps"]): boolean {
@@ -102,12 +146,9 @@ function isPartOf(steps: Found["steps"], way: Found["steps"]): boolean {
 
 /** Whether `older`, a play of the older set that began with the finds of the new one, shows `found`. */
 export function inOlder(found: Found, older: Outcome | undefined): Older {
-  if (older === undefined) return "none";
-  if (older === null) return "failed";
-  if (!isReport(older)) return "refused";
+  if (!isReport(older)) return noReport(older)!;
   // An older autoplayer, or one with the watch off, does not see what a save loses.
-  if (found.kind === "save" && !watchesOf(older).some(({ name }) => name === "save"))
-    return "unclear";
+  if (found.kind === "save" && !hasWatch(older, "save")) return "unclear";
   const alike = older.findings.filter((each) => kindOf(each) === kindOf(found));
   const where = ({ line, part = "", calledBy = "" }: Found): string =>
     JSON.stringify([line, part, calledBy]);
@@ -123,6 +164,15 @@ export function inOlder(found: Found, older: Outcome | undefined): Older {
   if (past.includes("unsure")) return "unsure";
   if (past.includes("gone")) return "gone";
   return alike.length > 0 ? "like" : "unclear";
+}
+
+/** Whether the place `found` held the same kinds in `older`: another search, which can also have missed it. */
+function kindsInOlder(found: KindPlace, older: Outcome | undefined): Older {
+  if (!isReport(older)) return noReport(older)!;
+  const held = ({ place, about, seen }: KindPlace): string =>
+    JSON.stringify([place, about, [...new Set(seen.map(({ kind }) => kind))].sort()]);
+  if (kindsOf(older).some((each) => held(each) === held(found))) return "same";
+  return hasWatch(older, "kinds") ? "unseen" : "unclear";
 }
 
 export function playPackage(
@@ -157,6 +207,7 @@ export function playPackage(
     unreached: [],
     finds: [],
     watches: [],
+    kinds: [],
   });
   if (has && !all && textOf(now) === textOf(before)) {
     const compile = (side: "new" | "old", path: string): Outcome =>
@@ -206,6 +257,17 @@ export function playPackage(
         olderLength: kind === "long" ? (there ?? null) : null,
       });
     }
+  const kinds = new Map<string, KindsPlayed>();
+  for (const { seed, report } of reports)
+    for (const found of kindsOf(report)) {
+      const known = kinds.get(found.id);
+      const seen = [...(known?.seen ?? [])];
+      for (const each of found.seen)
+        if (!seen.some(({ at, kind }) => at === each.at && kind === each.kind)) seen.push(each);
+      const all = { ...found, seen };
+      const seeds = [...(known?.seeds ?? []), seed];
+      kinds.set(found.id, { ...all, seeds, older: kindsInOlder(all, older) });
+    }
   const [first, ...others] = reports.map(({ report }) => report);
   return {
     ...told("played", older),
@@ -215,6 +277,7 @@ export function playPackage(
     ),
     finds: [...finds.values()],
     watches: reports.flatMap(({ report }) => watchesOf(report)),
+    kinds: [...kinds.values()],
   };
 }
 

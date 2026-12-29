@@ -1,7 +1,12 @@
 import { PlanControlFlow } from "./control-flow.js";
-import { instructionExpressions } from "./instruction-expressions.js";
-import { expressionPlanChildren } from "./expression-children.js";
-import type { ExpressionPlan, Instruction, InstructionPlan } from "./model.js";
+import { instructionExpressions, storeTarget } from "./instruction-expressions.js";
+import { callTarget, expressionPlanChildren } from "./expression-children.js";
+import {
+  isDeclaration,
+  type ExpressionPlan,
+  type Instruction,
+  type InstructionPlan,
+} from "./model.js";
 import { PLAYER } from "../speaker-terms.js";
 
 /**
@@ -105,8 +110,7 @@ function walkNames(
   const problems: NameProblem[] = [];
   const projectNames = new Set<string>();
   for (const instruction of plan.instructions)
-    if (instruction.kind === "declareGlobal" || instruction.kind === "declareSpeaker")
-      projectNames.add(instruction.name);
+    if (isDeclaration(instruction)) projectNames.add(instruction.name);
   const fileFunctions = plan.files.map(() => new Set<string>());
   for (const definition of plan.functions)
     if (definition.handler === null)
@@ -355,11 +359,7 @@ function walkNames(
 
 /** The variables the blocks an instruction creates share with the code that creates it. */
 function capturesOf(instruction: Instruction): readonly string[] {
-  return instruction.kind === "startTimer" ||
-    instruction.kind === "showPermanentButton" ||
-    instruction.kind === "playMedia"
-    ? instruction.captures
-    : [];
+  return "captures" in instruction ? instruction.captures : [];
 }
 
 /** The names an instruction reads, in no particular order, each once. */
@@ -375,7 +375,7 @@ function namesRead(instruction: Instruction): readonly string[] {
         break;
       case "call":
         // A callee name is a builtin's, which the engine does not look up among variables.
-        if (expression.callee.kind !== "identifier") pending.push(expression.callee);
+        if (callTarget(expression.callee).fn === null) pending.push(expression.callee);
         for (const argument of expression.arguments) pending.push(argument.value);
         break;
       case "literal":
@@ -412,18 +412,17 @@ function namesRead(instruction: Instruction): readonly string[] {
 }
 
 /**
- * The names an instruction reads outside its expressions and the captures of the blocks it creates (`capturesOf`): an
- * assignment's target, a speaker it names or changes. Every name the engine looks up while it runs an instruction is in
- * one of the three, except lookups that only refuse an inconsistent plan (a declaration or parameter whose name is
- * already visible) or only choose a fault's words; `names.test.ts` classifies each lookup site of the engine's source.
- * An instruction whose speaker was prepared into a temporary reads no speaker name: the `prepare…Speaker` instruction
- * that prepared it read the name.
+ * The names an instruction reads outside its expressions and `capturesOf`. The three hold every name the engine looks
+ * up while it runs the instruction, but a lookup that only refuses an inconsistent plan or only chooses a fault's words
+ * (`names.test.ts` classifies each). A speaker prepared into a temporary was read by its `prepare…Speaker` instruction.
  */
 function namesOutsideExpressions(instruction: Instruction): readonly string[] {
   switch (instruction.kind) {
     case "assign":
-    case "validateAssignmentTarget":
-      return instruction.target.kind === "identifier" ? [instruction.target.name] : [];
+    case "validateAssignmentTarget": {
+      const { variable } = storeTarget(instruction.target);
+      return variable === null ? [] : [variable.name];
+    }
     case "setDefaultSpeaker":
       return [instruction.name];
     case "say":

@@ -451,11 +451,11 @@ test("check-changed also runs the checked tree's listed core inventory tests, an
         if (changed.endsWith(".ts")) {
           assert.deepEqual(named, [
             `not run core inventory tests and source-reader tests ${longTestList(directory, "selected", files.sort())}`,
-            `not run tool tests (1 files): ${compiledCommand(directory, ["dist/tests/runs-tool.test.js"])}`,
+            `not run tool tests not called for (1 files): ${compiledCommand(directory, ["dist/tests/runs-tool.test.js"])}`,
           ]);
           assert.match(
             last,
-            /; STILL NEEDED for this change, not run: core inventory tests and source-reader tests, held tests the change frees or alters, the type core's suite; .*; left by every quick run: test:lint, test:build:typescript, tool tests, /u,
+            /; STILL NEEDED for this change, not run: core inventory tests and source-reader tests \(--tests selected\), held tests the change frees or alters, the type core's suite \(--tests type-core\); .*; left by every quick run: test:lint, test:build:typescript, tool tests not called for \(--tests uncalled-tools\), /u,
           );
           assert.match(
             last,
@@ -546,7 +546,7 @@ test("check-changed also runs the frozen subset and the instrument's test for a 
           ...(selects
             ? [`not run the frozen subset (2 files): ${compiledCommand(directory, subset)}`]
             : []),
-          `not run tool tests (1 files): ${compiledCommand(directory, ["dist/tests/runs-tool.test.js"])}`,
+          `not run tool tests not called for (1 files): ${compiledCommand(directory, ["dist/tests/runs-tool.test.js"])}`,
         ],
         changed,
       );
@@ -610,7 +610,7 @@ test("--quick runs type-core-kept from its source, also where its compiled file 
     [
       "src/type-inference/core/changed.ts",
       true,
-      "1 pinning suite listed, core inventory tests, held tests the change frees or alters, the type core's suite",
+      "1 pinning suite listed, core inventory tests (--tests selected), held tests the change frees or alters, the type core's suite (--tests type-core)",
     ],
     ["src/changed.ts", false, "held tests the change frees or alters"],
     ["docs/changed.md", false, null],
@@ -760,6 +760,19 @@ test("--quick names the changed tests and those that load a changed test helper,
       );
     return line?.[0] ?? null;
   };
+  /** The names of `--tests` in the last line, each of which runs its tests. */
+  const runnable = () => {
+    const names = [...last.matchAll(/\(--tests ([\w-]+)\)/gu)].map(([, name]) => name);
+    for (const name of names) {
+      const { status, stdout, stderr } = runSync(
+        process.execPath,
+        [tool, "--quick", "--base", "main", "--tests", name],
+        { cwd: directory, encoding: "utf8", env: { ...environment, TOOL_TESTS_CALLS: calls } },
+      );
+      assert.equal(status, 0, `${name}: ${stdout}${stderr}`);
+    }
+    return names;
+  };
   const files = (...names) =>
     `not run changed tests and those that load a changed test helper (${names.length} files): ` +
     compiledCommand(
@@ -788,12 +801,13 @@ test("--quick names the changed tests and those that load a changed test helper,
       assert.equal(runSync("git", args, { cwd: directory }).status, 0);
     write("src/changed.ts", "export const changed = 3;\n");
     assert.equal(named(), null);
-    assert.match(last, /; left by every quick run: .*tool tests/u);
+    assert.match(last, /; left by every quick run: .*tool tests not called for/u);
+    assert.deepEqual(runnable(), ["uncalled-tools"]);
     write("tests/helpers/text.ts", "export const text = 2;\n");
     assert.equal(named(), files("runtime/through", "type-core/loads", "type-core/same"));
     // (a tool test that loads the helper is needed, in the tool tests' line)
     assert.match(last, /^not run tool tests \(1 files\): .*dist\/tests\/runtime\/tool\.test\.js/mu);
-    assert.match(last, /; STILL NEEDED for this change, not run: [^;]*\btool tests/u);
+    assert.match(last, /; STILL NEEDED for this change, not run: tool tests \(--tests selected\)/u);
     // (a changed type-core test runs frozen in this run; a changed one of another folder nothing else names)
     write(
       "tests/type-core/loads.test.ts",
@@ -807,6 +821,13 @@ test("--quick names the changed tests and those that load a changed test helper,
     // (as the recorded plays are in theirs)
     write("src/plan/changed.ts", "export const e = 1;\n");
     assert.equal(named(), files("runtime/other"));
+    assert.deepEqual(runnable(), [
+      "selected",
+      "loading",
+      "type-core",
+      "recorded-plays",
+      "uncalled-tools",
+    ]);
   } finally {
     rmSync(directory, { recursive: true, force: true });
     rmSync(calls, { force: true });
@@ -937,6 +958,25 @@ test("of more than 20 compiled tests --quick names none but their count and a sh
     assert.deepEqual(merged.ran.toSorted(), files);
     const old = quick(["--tests", "loading", "--base", based]);
     assert.deepEqual(old.ran.toSorted(), [...files, "dist/tests/other.test.js"].toSorted());
+    // (where the queue made that merge, its base is taken whatever `--base` names, and a job starts from the fork, Q-883)
+    git("switch", "-q", "--detach", "feature");
+    git("merge", "-q", "--no-ff", "--no-edit", "moved^1");
+    const queue = {
+      SX_JOB: "1",
+      SX_MERGED_HEAD: git("rev-parse", "feature"),
+      SX_MERGED_BASE: git("rev-parse", "moved^1"),
+    };
+    const own = quick(["--tests", "loading", "--base", based], queue);
+    assert.deepEqual(own.ran.toSorted(), files);
+    const inJob = quick(["--base", based], queue).stdout;
+    assert.match(
+      inJob,
+      new RegExp(`those that load a changed test helper \\(${files.length} files`, "u"),
+    );
+    assert.deepEqual(
+      new Set([...inJob.matchAll(/--worktree-onto (\S+)/gu)].map(([, onto]) => onto)),
+      new Set([based]),
+    );
   } finally {
     rmSync(directory, { recursive: true, force: true });
     rmSync(calls, { force: true });

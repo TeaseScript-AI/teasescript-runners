@@ -18,12 +18,13 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { parseArgs } from "node:util";
 import type { Older, Played } from "./both-sets.js";
+import type { About } from "./kinds-watch.js";
 
-const SETS = join(homedir(), "work/importer-corpus/sets");
+export const SETS = join(homedir(), "work/importer-corpus/sets");
 /** A run's folder lies here: `set/`, what its jobs read, and a folder with the two lists of each campaign. */
-const RUNS = join(homedir(), "work/autoplayer-sets");
+export const RUNS = join(homedir(), "work/autoplayer-sets");
 /** The Teases no agent plays: each bullet is one folder name in backticks. */
-const SET_ASIDE = join(homedir(), "work/evidence/teases-set-aside-2026-12-22/README.md");
+export const SET_ASIDE = join(homedir(), "work/evidence/teases-set-aside-2026-12-22/README.md");
 
 /** Each package is played with these seeds in the new set, and once in the older one. */
 export const SEEDS = [1, 2] as const;
@@ -107,6 +108,24 @@ export function copyForPlay(from: string, to: string, tagged: Map<number, boolea
 
 // ---- The list.
 
+/** The headings of the places that held several kinds, by whom they are about, for a play's report too; the last is no fault. */
+export const KIND_HEADS: readonly (readonly [About, string])[] = [
+  ["compiler", "Places where the compiler let another kind through"],
+  ["unsure", "Places that held several kinds, not sure whose fault that is"],
+  ["outside", "Places that take whatever comes from outside, with the kinds seen there"],
+];
+/** What the watch on kinds does not see, for whoever reads that it found nothing. README.md gives the reasons. */
+export const KINDS_UNSEEN = [
+  "a wrong value where no second kind ever comes",
+  "one that no place keeps, that a function gives back or that goes into a save, until a place takes it",
+  "an emptied value under another name",
+  "a store into what a call gives back, but for a speaker",
+  "a function's own variables more than 12 calls deep, or behind 200 newer calls or blocks",
+  "other values from outside than came, and than those it put in itself",
+  "whose fault it is where the way back of a value leads to one variable again, more than six steps deeper: it says not sure",
+  "what the language allows: whole beside half numbers, null, and what comes out of a written union or object",
+].join("; ");
+
 /** `path:line` without the path, which can hold a title. */
 function placeIn({ files }: Played, at: string): string {
   const [, path, line] = /^(.*):(\d+)$/u.exec(at)!;
@@ -119,6 +138,7 @@ const OLDER: Readonly<Record<Older, string>> = {
   gone: "not in the older set",
   unsure: "not seen in the older set, where its way could not be played",
   unclear: "not known whether the older set has it",
+  unseen: "not seen in the older set",
   refused: "the older set does not compile",
   failed: "not known whether the older set has it: its play did not end",
   none: "the older set lacks the package",
@@ -133,6 +153,53 @@ function tell(each: Played, find: Played["finds"][number], full: boolean): strin
   return [
     `- \`${each.hash}\` ${kind} ${code}${took}${where}${called}; seed ${seeds.join(" and ")}, ${way.length} inputs${replayed ? "" : ", NOT REPLAYED"}; ${OLDER[older]}`,
     ...(full ? [`  - ${message}`, `  - way: ${way.join(" > ") || "start"}`] : []),
+  ];
+}
+
+/** A place that held several kinds, by the lines that brought them; its name is the script's. */
+function tellPlace(each: Played, found: Played["kinds"][number], full: boolean): string[] {
+  const { seen, written, seeds, older, place } = found;
+  const lines = seen.map(({ kind, at, changed }) => {
+    const by = at === null ? "stood there" : `at ${placeIn(each, at)}`;
+    const after =
+      changed === null
+        ? ""
+        : ` (after a ${changed.kind} was put into what ${placeIn(each, changed.at)} reads)`;
+    return `${kind} ${by}${after}`;
+  });
+  const type = written === null ? "" : "against its written type, ";
+  return [
+    `- \`${each.hash}\` ${type}${lines.join(", ")}; seed ${seeds.join(" and ")}; ${OLDER[older]}`,
+    ...(full
+      ? [
+          `  - place: ${place}${written === null ? "" : `, written as ${written}`}`,
+          ...seen.map(
+            ({ kind, way }) => `  - way to the ${kind}: ${way?.join(" > ") ?? "not known"}`,
+          ),
+        ]
+      : []),
+  ];
+}
+
+/** What the watches of `all` plays did together. */
+export function watchesOf(all: Played["watches"]): string[] {
+  const sum = (name: string, of: (each: (typeof all)[number]) => number | undefined): number =>
+    all.reduce((total, each) => total + (each.name === name ? (of(each) ?? 0) : 0), 0);
+  const words = [];
+  if (all.some(({ name }) => name === "save"))
+    words.push(
+      `save looked at ${sum("save", ({ waits }) => waits?.looked)} of the ${sum("save", ({ waits }) => waits?.met)} waits play came to`,
+    );
+  const kinds = all.some(({ name }) => name === "kinds");
+  if (kinds) {
+    const [looks, lost] = [sum("kinds", ({ looks }) => looks), sum("kinds", ({ lost }) => lost)];
+    words.push(
+      `kinds looked at ${looks} of ${looks + lost} stores, into ${sum("kinds", ({ places }) => places?.filled)} places, ${sum("kinds", ({ places }) => places?.single)} of them filled by one line only`,
+    );
+  }
+  return [
+    `Watches: ${words.join("; ") || "none"}.`,
+    ...(kinds ? [`The watch on kinds does not see: ${KINDS_UNSEEN}.`] : []),
   ];
 }
 
@@ -152,16 +219,8 @@ export function listOf(
   const out = [
     `${expected.length} packages: ${ran.length} played, ${refused.length} do not compile, ${state("unchanged").length} unchanged and not played, ${failed.length} failed, ${missing.length} still to come.`,
   ];
-  const waits = new Map<string, { met: number; looked: number }>();
   // Results kept from before there were watches have none.
-  for (const { name, waits: each } of ran.flatMap(({ watches = [] }) => watches)) {
-    const { met, looked } = waits.get(name) ?? { met: 0, looked: 0 };
-    waits.set(name, { met: met + each.met, looked: looked + each.looked });
-  }
-  const watched = [...waits].map(
-    ([name, { met, looked }]) => `${name} looked at ${looked} of the ${met} waits play came to`,
-  );
-  if (ran.length > 0) out.push(`Watches on the engine: ${watched.join("; ") || "none"}.`);
+  if (ran.length > 0) out.push(...watchesOf(ran.flatMap(({ watches = [] }) => watches)));
   const names = (hashes: readonly string[]): string =>
     hashes.map((hash) => `\`${hash}\``).join(", ");
   const lists: [string, readonly Played[], boolean][] = [
@@ -204,6 +263,14 @@ export function listOf(
     out.push("", `**${title}: ${some.length}**`, "");
     for (const { each, find } of some) out.push(...tell(each, find, full));
   }
+  // Results kept from before there was a watch on kinds have none.
+  const places = ran.flatMap((each) => (each.kinds ?? []).map((found) => ({ each, found })));
+  for (const [about, title] of KIND_HEADS) {
+    const some = places.filter(({ found }) => found.about === about);
+    if (some.length === 0) continue;
+    out.push("", `**${title}: ${some.length}**`, "");
+    for (const { each, found } of some) out.push(...tellPlace(each, found, full));
+  }
   const share = ({ hash, percent, olderPercent, older }: Played): string =>
     `\`${hash}\` ${percent} (${olderPercent ?? (older === "failed" ? "did not end" : "none")})`;
   if (ran.length > 0)
@@ -235,12 +302,15 @@ interface Side {
 
 function sideOf(text: string): Side {
   const [set, commit] = text.split("@");
-  const asked = commit ?? "HEAD";
-  const sha = execFileSync("git", ["rev-parse", "--verify", `${asked}^{commit}`], {
+  if (!existsSync(join(SETS, set!))) throw new Error(`There is no set ${set} in ${SETS}.`);
+  return { set: set!, commit: commitOf(commit ?? "HEAD") };
+}
+
+export function commitOf(name: string): string {
+  const sha = execFileSync("git", ["rev-parse", "--verify", `${name}^{commit}`], {
     encoding: "utf8",
   });
-  if (!existsSync(join(SETS, set!))) throw new Error(`There is no set ${set} in ${SETS}.`);
-  return { set: set!, commit: sha.trim() };
+  return sha.trim();
 }
 
 /** One direction: its run's folder, its campaign on the queue, and the folder and the first lines of its lists. */
@@ -263,11 +333,11 @@ No find means none within these seeds and seconds, not that none is possible.
   return { run, campaign, lists: join(run, campaign), head };
 }
 
-/** Lays out what the jobs read in the run's folder, once for each choice of packages. */
-function layOut(
+/** Lays out what the jobs read in the run's folder, `set/SIDE/HASH`, once for each choice of packages. */
+export function layOut(
   run: string,
   hashes: readonly string[],
-  sides: Readonly<Record<"new" | "old", ReadonlyMap<string, string>>>,
+  sides: Readonly<Record<string, ReadonlyMap<string, string>>>,
 ): void {
   if (existsSync(join(run, "set"))) return;
   const making = join(run, `making-${process.pid}`);
@@ -288,15 +358,39 @@ function layOut(
   }
 }
 
-function resultsOf(owner: string, campaign: string): Played[] {
+/** Queues `play` in so many jobs and waits for them; `play` finds the two checkouts by their names. */
+export function onQueue(
+  { owner, campaign }: Readonly<Record<"owner" | "campaign", string>>,
+  checkouts: Readonly<Record<string, string>>,
+  data: string,
+  jobs: number,
+  play: string,
+): void {
+  // prettier-ignore
+  execFileSync("sx-job", [
+    "submit", "--owner", owner, "--campaign", campaign, "--class", "light", "--timeout", "10m", "--mem", "3G",
+    ...Object.entries(checkouts).flatMap(([name, commit]) => ["--checkout", `${name}=${commit}`]), "--data", data,
+    "--shards", String(jobs), "--", "bash", "-c", play,
+  ], { stdio: ["ignore", "ignore", "inherit"] });
+  // It says itself what is still running, or failed.
+  spawnSync("sx-job", ["wait", "--owner", owner, "--campaign", campaign, "--max", "50m"], {
+    stdio: ["ignore", "ignore", "inherit"],
+  });
+}
+
+/** The files that the jobs of `campaign` left in `folder` of their results, those of a later job last. */
+export function filesFrom(owner: string, campaign: string, folder: string): string[] {
   const root = join(homedir(), "jobs/results", owner, campaign);
   if (!existsSync(root)) return [];
-  const files = readdirSync(root)
+  return readdirSync(root)
     .sort()
-    .map((job) => join(root, job, "out/played"))
-    .filter((folder) => existsSync(folder))
-    .flatMap((folder) => readdirSync(folder).map((file) => join(folder, file)));
-  const played = files.map((file) => {
+    .map((job) => join(root, job, "out", folder))
+    .filter((path) => existsSync(path))
+    .flatMap((path) => readdirSync(path).map((file) => join(path, file)));
+}
+
+function resultsOf(owner: string, campaign: string): Played[] {
+  const played = filesFrom(owner, campaign, "played").map((file) => {
     // EVIDENCE: `both-sets.ts` alone writes these files, each from a `Played`.
     return JSON.parse(readFileSync(file, "utf8")) as Played;
   });
@@ -341,16 +435,8 @@ function command(): void {
   if (!values.read) {
     layOut(run, hashes, sides);
     const play = `node "$SX_CHECKOUT_new/dist/autoplayer/both-sets.js" ${run}/set "$SX_OUT" "$SX_CHECKOUT_new" "$SX_CHECKOUT_old" {i} {n} ${values.seconds}${values.all ? " all" : ""}`;
-    // prettier-ignore
-    execFileSync("sx-job", [
-      "submit", "--owner", owner, "--campaign", campaign, "--class", "light", "--timeout", "10m", "--mem", "3G",
-      "--checkout", `new=${now.commit}`, "--checkout", `old=${before.commit}`, "--data", join(run, "set"),
-      "--shards", String(jobs), "--", "bash", "-c", play,
-    ], { stdio: ["ignore", "ignore", "inherit"] });
-    // It says itself what is still running, or failed.
-    spawnSync("sx-job", ["wait", "--owner", owner, "--campaign", campaign, "--max", "50m"], {
-      stdio: ["ignore", "ignore", "inherit"],
-    });
+    const commits = { new: now.commit, old: before.commit };
+    onQueue({ owner, campaign }, commits, join(run, "set"), jobs, play);
   }
   const played = resultsOf(owner, campaign);
   if (played.length === 0)

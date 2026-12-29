@@ -15,11 +15,9 @@ import {
   type Told,
 } from "./accounted.js";
 import { withoutClosedBrackets } from "./closed-brackets.js";
-import { parserDiagnosticCode } from "./diagnostic-codes.js";
 import { nonFiniteDiagnostics } from "./finite-literals.js";
 import {
   blockSlips,
-  BRACE_BESIDE_CLOSER,
   firstAtLeast,
   isBrace,
   isOpenComma,
@@ -60,13 +58,9 @@ interface Proven extends Reading {
   readonly from: number;
   readonly saved: number;
   readonly accounted: Accounted;
+  /** Whether another one that holds saves as many with other errors told, so that neither is published. */
+  readonly isTied: boolean;
 }
-
-/**
- * The meanings of a `}` behind a head that lacks its `{`: any; only the end of an empty block, or of a block above; or only
- * that of a block above, which leaves the head its error.
- */
-const CLOSERS = ["any", "empty", "above"] as const;
 
 /** The file as it is written, against which a reading with slips repaired is held. */
 interface Written {
@@ -82,22 +76,12 @@ interface Written {
   readonly statementOf: ReadonlyMap<Diagnostic, number>;
   readonly told: Told;
   readonly readAgain: (tokens: Token[]) => Parser;
-  /** What a `}` behind a head without its `{` may be. */
-  readonly closers: (typeof CLOSERS)[number];
-  /** Whether a reading had a slip at such a `}` to try. */
-  hadCloser: boolean;
-  /** Whether the braces spent the work. */
-  isSpent: boolean;
   /** How many tokens the readings with slips repaired may still read. */
   work: number;
-  /** The reports that name an edit for a brace of a block. */
-  readonly namesEdit: Set<Diagnostic>;
   /** The readings that hold so far, from which others go on. */
   found: readonly Proven[];
-  /** What `work` is at first, and again for the words behind a number's dot. */
+  /** What `work` is at first, and again for the words behind a number's dot and for the braces of blocks. */
   readonly allowance: number;
-  /** What it is for the braces of blocks, of which each may have more than one meaning. */
-  readonly forBraces: number;
 }
 
 /** What one statement of the file, and those that follow it up to `end`, gave with `slips` repaired. */
@@ -114,14 +98,13 @@ interface Reading {
 }
 
 /**
- * The tokens that the readings of single statements may read together beside as many as the file has, up to `MOST_WORK`;
- * again with a word behind a number's dot; and with the braces of blocks beside three times the file, up to
- * `MOST_FOR_BRACES`, and twice the file more where they spend that. `readTwice` can double it all, and `readPastSlips` do
- * it once per kind of meaning. So a large file costs a few more readings of the whole, and a fixed time.
+ * The readings of single statements may read this many tokens together beside as many as the file has, up to `MOST_WORK`,
+ * and those with a word behind a number's dot and those with the braces of blocks as many again each, so that a large file
+ * costs at most three more readings of the whole, and a fixed time. A file that is read twice (see `readPastSlips`) costs
+ * twice that.
  */
 const EXTRA_WORK = 8_000;
 const MOST_WORK = 32_000;
-const MOST_FOR_BRACES = 64_000;
 /** How far behind the next statement of the file a reading looks at first, and how much wider each time after that. */
 const AHEAD = 8;
 const WIDER = 4;
@@ -147,41 +130,12 @@ export function readPastSlips(
   readAgain: (tokens: Token[]) => Parser,
 ): SlipReading | null {
   const written = asWritten(parser, program, shown, readAgain);
-  let best: Reread | null = null;
-  let isSpent = false;
-  // A `}` behind a head changes what each block below it ends with, so the file is read with each kind of meaning. The one
-  // that tells the fewest errors stands, or of two that tell as many the one that explains more.
-  for (const closers of CLOSERS) {
-    // (what cost too much is not read once more for one meaning less)
-    if (isSpent && closers === "empty") continue;
-    const one = { ...written, closers };
-    const answer = readTwice(one, source, shown);
-    isSpent = one.isSpent;
-    const fewer = (best?.diagnostics ?? shown).length - (answer?.diagnostics ?? shown).length;
-    if (fewer > 0 || (fewer === 0 && (answer?.slips.length ?? 0) > (best?.slips.length ?? 0)))
-      best = answer;
-    // (no reading tells fewer than one)
-    if (!one.hadCloser || best?.diagnostics.length === 1) break;
-  }
-  if (best === null) return null;
-  // (what a `}` behind a head is may decide which other brace is wrong)
-  const isAtCloser = (each: Diagnostic) =>
-    each.code === parserDiagnosticCode.expectedBlock &&
-    parser.tokens[firstAtLeast(parser.tokens, offsetOf, offsetOf(each))]?.kind ===
-      TokenKind.RightBrace;
-  if (!best.diagnostics.some(isAtCloser)) return best;
-  const inGeneral = (each: Diagnostic) => Object.freeze({ ...each, message: BRACE_BESIDE_CLOSER });
-  const diagnostics = best.diagnostics.map((each) =>
-    written.namesEdit.has(each) ? inGeneral(each) : each,
-  );
-  return { ...best, diagnostics };
-}
-
-/** What the file is told where a `{` at which the parser started a statement is that of an object, and then of a block. */
-function readTwice(written: Written, source: string, shown: readonly Diagnostic[]): Reread | null {
   const plain = readWith(written, source, shown);
-  if (plain?.diagnostics.length === 1 || !startsAtBrace(written.told)) return plain;
-  // Read again with such a `{` as that of a block, which is told only where `takenAway` says.
+  if (!startsAtBrace(written.told)) return plain;
+  // (a script that may be shown repaired is the one that the first reading proves)
+  if (plain === null ? shown.some((each) => parser.shared.unsureBlocks.has(each)) : plain.repair)
+    return plain;
+  // Read again with such a `{` as that of a block. That only takes errors away, and only where `takenAway` says.
   const again = {
     ...written,
     told: { ...written.told, mayBeBlocks: true },
@@ -189,8 +143,6 @@ function readTwice(written: Written, source: string, shown: readonly Diagnostic[
     found: [],
   };
   const blocks = readWith(again, source, shown);
-  written.hadCloser ||= again.hadCloser;
-  written.isSpent ||= again.isSpent;
   if (blocks === null) return plain;
   const diagnostics = takenAway(written.told, shown, plain, blocks);
   return diagnostics === null ? plain : { ...blocks, diagnostics };
@@ -220,7 +172,7 @@ function pastOpenCommas(
   written.work = written.allowance;
   written.found = [];
   const readings = new Map(ordinary);
-  takeReadings(written, readings, slipsBehindDots);
+  takeReadings(written, readings, slipsBehindDots, [], ordinary);
   const added = [...readings.values()].filter(({ from }) => !ordinary.has(from));
   const commas = added.flatMap(({ slips }) => slips.filter((slip) => isOpenComma(parser, slip)));
   if (commas.length === 0) return null;
@@ -257,6 +209,7 @@ function published(
   const known = Map.groupBy(shown.toReversed(), keyOf);
   const kept = left.map((each) => known.get(keyOf(each))?.pop());
   if (!kept.every((each) => each !== undefined)) return null;
+  const again = new Map(kept.map((each, index) => [each, left[index]!]));
   const isKept = new Set(kept);
   // (a report of a closer that is there after all is no error, so what `left` leaves out needs no proof)
   if (!leavesOutNoMore(written.told, last, whole.statements, reported, accounted)) return null;
@@ -264,19 +217,16 @@ function published(
   const others = shown.filter((each) => !written.keys.has(keyOf(each)) && !isKept.has(each));
   const errors = [...others, ...kept];
   if (errors.length + slips.length > shown.length) return null;
-  const reports = slips.map((slip) => {
-    const { own, code, message, span } = slip;
-    const report =
+  const reports = slips.map(
+    ({ own, code, message, span }) =>
       (own && known.get(keyOf(own))?.pop()) ??
-      createDiagnostic(DiagnosticSeverity.Error, code, message, span);
-    if (isBrace(slip) && !slip.atCloser) written.namesEdit.add(report);
-    return report;
-  });
+      createDiagnostic(DiagnosticSeverity.Error, code, message, span),
+  );
   const diagnostics = byOffset([...errors, ...reports]);
   // (a script with another error does not compile, which proves no line)
   const repair = errors.length > 0 ? null : repairOf(source, slips, reports);
   const { statements } = whole;
-  return { parser: last, program: whole, statements, diagnostics, repair, slips, reports, left };
+  return { parser: last, program: whole, statements, diagnostics, repair, slips, reports, again };
 }
 
 function asWritten(
@@ -306,63 +256,41 @@ function asWritten(
     statementOf,
     told: told(parser, program.statements, byOffset(shown.filter((each) => keys.has(keyOf(each))))),
     readAgain,
-    closers: "any",
-    hadCloser: false,
-    isSpent: false,
-    namesEdit: new Set(),
     work: allowance,
     found: [],
     allowance,
-    forBraces: Math.min(EXTRA_WORK + 3 * tokens.length, MOST_FOR_BRACES),
   };
 }
 
 /**
  * The readings that leave the fewest errors, by the offset at which each starts. Those of a block have work of their own, so
- * that they take none from the others, and then all kinds go on from what the readings before proved. Where that spends the
- * work, each is read once more, for twice the file at most, with what those before proved in it, so that none is lost.
+ * that they take none from the others, and then all kinds go on from what the readings before proved.
  */
 function provenReadings(written: Written): Map<number, Proven> {
   const readings = new Map<number, Proven>();
   takeReadings(written, readings, separatorSlips);
   takeReadings(written, readings, slipsInBrackets);
   const found = [...readings.values()];
-  const before = [...found];
-  written.work = written.forBraces;
+  const before = new Map(readings);
+  written.work = written.allowance;
   written.found = found;
-  found.push(...takeReadings(written, readings, blockSlips));
+  found.push(...takeReadings(written, readings, blockSlips, [], before));
   // (without a brace to try, those before had every slip there is)
-  if (written.work < written.forBraces) takeReadings(written, readings, slipsAt, found);
-  if (written.work > 0) return readings;
-  written.isSpent = true;
-  written.work = 2 * written.parser.tokens.length;
-  for (const over of readings.values()) {
-    const { from, end, slips } = over;
-    const lost = before.flatMap((each) =>
-      each.from >= from && each.from < end && !each.slips.every((slip) => slips.includes(slip))
-        ? each.slips
-        : [],
-    );
-    if (lost.length === 0) continue;
-    const all = [...slips, ...lost];
-    const past = Math.max(...all.map(reachOf));
-    const joined = readOn(written, from, all, past);
-    if (joined === null) break;
-    readings.set(from, proves(written, joined, from, errorsFrom(written, from), over)!);
-  }
+  if (written.work < written.allowance) takeReadings(written, readings, slipsAt, found, before);
   return readings;
 }
 
 /**
  * Reads each statement of the file that has an error with the slips of `offered`, going on from those that the readings of
- * `found` proved in it, and puts it into `readings` in place of those inside it where it `isBetter`. Returns each reading
- * that holds.
+ * `found` proved in it, and puts it into `readings` in place of those inside it that save fewer errors. In place of a tie
+ * stand those of `before` again. Returns each reading that holds.
  */
 function takeReadings(
   written: Written,
   readings: Map<number, Proven>,
   offered: typeof slipsAt,
   found: readonly Proven[] = [],
+  before: ReadonlyMap<number, Proven> = readings,
 ): readonly Proven[] {
   const { errors, starts } = written;
   const all: Proven[] = [];
@@ -387,14 +315,11 @@ function takeReadings(
     let reading: Proven | null = null;
     for (const slips of startingSlips(found, from, end)) {
       const tried = readStatement(written, from, end, offered, slips);
-      if (tried !== null && (reading === null || isBetter(tried, [reading]))) reading = tried;
+      if (tried !== null) reading = reading === null ? tried : better(written, tried, reading);
       if (reading?.errors.length === 0) break;
     }
     if (reading === null) continue;
-    // One that only gives a `}` a meaning, and saves none, covers no statement that it reaches.
-    if (reading.saved === 0 && reading.end > end && reading.slips.some(({ atCloser }) => atCloser))
-      continue;
-    all.push(reading);
+    if (!reading.isTied) all.push(reading);
     // (one inside what another covers is for the next pass, which reads both together)
     if (held === undefined && from < reached) continue;
     const within = starts.slice(
@@ -402,30 +327,60 @@ function takeReadings(
       firstAtLeast(starts, (start) => start, reading.end),
     );
     const inside = within.flatMap((start) => readings.get(start) ?? []);
-    // A closer too early may come further than two separators that are right, so it has to be better.
-    if (inside.length > 0 && !isBetter(reading, inside)) continue;
+    // A closer too early may come further than two separators that are right, so it has to save more errors.
+    const more = inside.length > 0 || reading.isTied ? compared(written, reading, inside) : 1;
+    if (more < 0) continue;
     for (const each of inside) readings.delete(each.from);
-    readings.set(reading.from, reading);
+    const stand =
+      more > 0 && !reading.isTied ? [reading] : within.flatMap((start) => before.get(start) ?? []);
+    for (const each of stand) readings.set(each.from, each);
     covered = reading.end;
   }
   return all;
 }
 
 /**
- * Whether a reading saves more errors than `than` together, or, with a brace of a block among the slips, as many with more
- * slips, which leaves fewer errors unexplained. Without such a brace the first stands: one slip more, as a closer that is
- * missing, may stand in the way of the brace.
+ * Above 0 where a reading saves more errors than `than` together, below 0 where it does not, and 0 for a tie: as many, with
+ * the `{` of a block among the slips and other errors told.
  */
-function isBetter(reading: Proven, than: readonly Proven[]): boolean {
+function compared(written: Written, reading: Proven, than: readonly Proven[]): number {
   const more = reading.saved - than.reduce((sum, each) => sum + each.saved, 0);
-  if (more !== 0) return more > 0;
-  if (![reading, ...than].some(({ slips }) => slips.some(isBrace))) return false;
-  return reading.slips.length > than.reduce((sum, { slips }) => sum + slips.length, 0);
+  if (more !== 0) return more;
+  if ([reading, ...than].some(({ isTied }) => isTied)) return 0;
+  if (![reading, ...than].some(({ slips }) => slips.some(isBrace))) return -1;
+  const first = errorsFrom(written, reading.from);
+  const rest = Math.max(reading.rest, ...than.map((each) => each.rest));
+  const [ours, theirs] = [[reading], than].map((each) => toldWith(written, first, rest, each));
+  return ours === theirs ? -1 : 0;
+}
+
+/** The keys of the errors told with `readings` in place of the file's own from index `first` up to `rest`. */
+function toldWith(
+  written: Written,
+  first: number,
+  rest: number,
+  readings: readonly Proven[],
+): string {
+  const { errors } = written;
+  const all: Pick<Diagnostic, "code" | "span">[] = [];
+  let at = first;
+  for (const each of readings) {
+    all.push(...errors.slice(at, errorsFrom(written, each.from)), ...each.errors);
+    all.push(...each.slips.map((slip) => slip.own ?? slip));
+    at = each.rest;
+  }
+  return [...all, ...errors.slice(at, rest)].map(keyOf).sort().join("\n");
+}
+
+/** The one of two readings from one statement that saves more, or `best`, tied, where neither does. */
+function better(written: Written, reading: Proven, best: Proven): Proven {
+  const more = compared(written, reading, [best]);
+  return more > 0 ? reading : more < 0 ? best : { ...best, isTied: true };
 }
 
 /**
  * The slips from which a reading of the statements from offset `from` up to `end` goes on: all that `found` has there, and
- * none, since one of them may stand in the way, as a closer for a bracket that is one too many.
+ * the braces alone, since another slip may close a bracket that is one too many.
  */
 function startingSlips(
   found: readonly Proven[],
@@ -435,16 +390,13 @@ function startingSlips(
   let reach = end;
   for (const each of found) if (each.from === from) reach = Math.max(reach, each.end);
   const slips = found.flatMap((each) => (each.from >= from && each.from < reach ? each.slips : []));
-  return slips.length > 0 ? [slips, []] : [slips];
+  const braces = slips.filter(isBrace);
+  return braces.length > 0 && braces.length < slips.length ? [slips, braces] : [slips];
 }
-
-/** Up to where a reading with `slip` repaired has to go to tell anything of it. */
-const reachOf = (slip: Slip): number => (isBrace(slip) ? offsetOf(slip.at) : slip.paste.end);
 
 /**
  * The reading of the statements of the file from offset `from` up to `end` with the fewest errors that the slips of
- * `offered` give and prove, and how many errors it saves. It goes on from `proven`. Of two meanings of a `}` that come as
- * far, each is read on from there, and the better reading stands, also where they end at different statements.
+ * `offered` give and prove, and how many errors it saves. It goes on from `proven`.
  */
 function readStatement(
   written: Written,
@@ -454,39 +406,31 @@ function readStatement(
   proven: readonly Slip[],
 ): Proven | null {
   const first = errorsFrom(written, from);
-  const past = proven.reduce((furthest, slip) => Math.max(furthest, reachOf(slip)), -1);
+  const past = proven.reduce((furthest, { paste }) => Math.max(furthest, paste.end), -1);
   const start = proven.length === 0 ? null : readOn(written, from, proven, past);
   let best = start === null ? null : proves(written, start, from, first, null);
-  // The errors up to `settled` stay: no slip explains them, or one that is repaired does.
-  const paths = [{ reading: start ?? ownReading(written, end, first), settled: -1 }];
-  for (const path of paths) {
-    const before = best;
-    const others: typeof paths = [];
-    let { reading, settled } = path;
-    // The first error that the parser reported behind that offset, which may stand below one that follows from it.
-    let cause = 0;
-    if (path !== paths[0]) best = proves(written, reading, from, first, best);
-    for (;;) {
-      const nearest: Diagnostic | undefined = openAfter(reading.errors, settled);
-      if (nearest === undefined || written.work <= 0) break;
-      while (offsetOf(reading.reported[cause]!) <= settled) cause += 1;
-      const [further, ...as] = furthest(written, from, reading, cause, nearest, settled, offered);
-      if (further === undefined) {
-        settled = offsetOf(nearest);
-        continue;
-      }
-      for (const each of as) others.push({ reading: each, settled });
-      reading = further;
-      cause = 0;
-      best = proves(written, reading, from, first, best);
+  // The errors up to this offset stay: no slip explains them, or one that is repaired does.
+  let settled = -1;
+  let reading = start ?? ownReading(written, end, first);
+  // The first error that the parser reported behind that offset, which may stand below one that follows from it.
+  let cause = 0;
+  for (;;) {
+    const nearest: Diagnostic | undefined = openAfter(reading.errors, settled);
+    if (nearest === undefined || written.work <= 0) break;
+    while (offsetOf(reading.reported[cause]!) <= settled) cause += 1;
+    const further = furthest(written, from, reading, cause, offsetOf(nearest), settled, offered);
+    if (further === null) {
+      settled = offsetOf(nearest);
+      continue;
     }
-    // (one that is no better opens no other choice, so that many of them cost no more than their number)
-    if (best === null || best.slips !== before?.slips) paths.push(...others);
+    reading = further;
+    cause = 0;
+    best = proves(written, reading, from, first, best);
   }
   return best;
 }
 
-/** `reading`, whose first error in the file has index `first`, where it holds and `isBetter` than `best`; else `best`. */
+/** `reading`, whose first error in the file has index `first`, where it holds and is `better` than `best`; else `best`. */
 function proves(
   written: Written,
   reading: Reading,
@@ -501,8 +445,8 @@ function proves(
   if (saved < least) return best;
   const accounted = holds(written, reading, from);
   if (accounted === null) return best;
-  const proven = { ...reading, from, saved, accounted };
-  return best === null || isBetter(proven, [best]) ? proven : best;
+  const proven = { ...reading, from, saved, accounted, isTied: false };
+  return best === null ? proven : better(written, proven, best);
 }
 
 const openAfter = (errors: readonly Diagnostic[], offset: number): Diagnostic | undefined =>
@@ -516,45 +460,38 @@ function errorsFrom({ errors, statementOf }: Written, offset: number): number {
 }
 
 /**
- * The reading with one more slip that comes furthest behind the error `nearest` without another, and behind it those with
- * another meaning of the same `}` that come as far; none where none comes further. The errors up to `settled` stay, and
- * `cause` is the index of the first one reported behind it.
+ * The reading with one more slip that comes furthest behind the error at `nearest` without another, or `null` where none
+ * comes further. The errors up to `settled` stay, and `cause` is the index of the first one reported behind it.
  */
 function furthest(
   written: Written,
   from: number,
   { parser, slips, errors, reported }: Reading,
   cause: number,
-  nearest: Diagnostic,
+  nearest: number,
   settled: number,
   offered: typeof slipsAt,
-): readonly Reading[] {
-  let best: Reading[] = [];
-  const place = offsetOf(nearest);
-  let reach = place;
+): Reading | null {
+  let best: Reading | null = null;
+  let reach = nearest;
   const causes = new Set([
     reported[cause]!,
     ...errors.slice(
-      firstAtLeast(errors, offsetOf, place),
-      firstAtLeast(errors, offsetOf, place + 1),
+      firstAtLeast(errors, offsetOf, nearest),
+      firstAtLeast(errors, offsetOf, nearest + 1),
     ),
   ]);
   for (const error of causes)
     for (const slip of offered(parser, error)) {
       if (written.work <= 0) return best;
-      if (slip.atCloser) {
-        written.hadCloser = true;
-        if (written.closers === "above") continue;
-        if (written.closers === "empty" && slip.leavesOut.length > 0) continue;
-      }
-      const past = Math.max(offsetOf(error), reachOf(slip));
+      const past = Math.max(offsetOf(error), slip.paste.end);
       const tried = readOn(written, from, [...slips, slip], past);
       if (tried === null) continue;
       const next = openAfter(tried.errors, settled) ?? written.errors[tried.rest];
       const at = next === undefined ? Infinity : offsetOf(next);
-      if (at > reach) best = [tried];
-      else if (at === reach && slip.atCloser && best[0]?.slips.at(-1)!.atCloser) best.push(tried);
-      reach = Math.max(reach, at);
+      if (at <= reach) continue;
+      best = tried;
+      reach = at;
     }
   return best;
 }

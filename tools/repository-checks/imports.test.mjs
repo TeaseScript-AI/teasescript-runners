@@ -96,7 +96,7 @@ const FILES = {
   ...LAYER,
   // B1, and B2 with a built-in and a package not admitted beside an admitted one
   "src/crosses.ts":
-    'import { p } from "../player/p.js";\nimport fs from "fs";\nimport { ref } from "vue";\nimport Color from "colorjs.io";\nexport const x = [p, fs, ref, Color];\n',
+    'import { p } from "../player/p.js";\nimport fs from "fs";\nimport { ref } from "vue";\nimport { RE2JS } from "re2js";\nexport const x = [p, fs, ref, RE2JS];\n',
   "player/p.ts": "export const p = 1;\n",
   // B3, twice: player/vue/ and a built-in; the Vue project's cruise also reaches this file, through uses-adapter.ts
   "player/adapter.ts":
@@ -110,13 +110,13 @@ const FILES = {
   "player/engine-bridge/other.ts":
     'import { readFileSync } from "node:fs";\nexport const r = readFileSync;\n',
   // a package whose name a pattern of `colorjs.io` would match, unescaped: refused
-  "src/lookalike.ts": 'import x from "colorjsXio";\nexport const y = x;\n',
-  "src/node_modules/colorjsXio/package.json": JSON.stringify({
+  "player/lookalike.ts": 'import x from "colorjsXio";\nexport const y = x;\n',
+  "player/node_modules/colorjsXio/package.json": JSON.stringify({
     name: "colorjsXio",
     type: "module",
     exports: "./index.js",
   }),
-  "src/node_modules/colorjsXio/index.js": "export default 1;\n",
+  "player/node_modules/colorjsXio/index.js": "export default 1;\n",
   // a folder whose name starts with `src` is not `src/`
   "src-extra/a.ts": 'import { p } from "../player/p.js";\nexport const x = p;\n',
   // files Git ignores, which a cruise reaches from a tracked file of the other project: refused, both ways
@@ -236,7 +236,7 @@ test(
           "src/crosses.ts B1 player/p.ts",
           "src/crosses.ts B2 fs",
           "src/crosses.ts B2 package vue",
-          "src/lookalike.ts B2 package colorjsXio",
+          "player/lookalike.ts B3 package colorjsXio",
           "src/parser/x.ts B6 src/static-evaluation.ts",
           "src/type-inference/core/check-result/reader.ts B8 src/type-inference/core/solver.ts",
           "src/runtime/values/shared.ts B7 src/runtime/debug/limits.ts",

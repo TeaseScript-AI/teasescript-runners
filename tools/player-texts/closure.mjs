@@ -5,6 +5,9 @@ import { HTML_ENTRIES, isTextSource } from "./inputs.mjs";
 const DEV_PREVIEW = "player/vue/src/development/DevelopmentPreview.vue";
 const CSS = "player/vue/src/style.css";
 const BUILD_LOADER = "player/engine-bridge/build-source.ts";
+/** The one address `BUILD_LOADER` imports that is no file, its line breaks as spaces: a module it makes of its text. */
+const MADE_MODULE =
+  '"process" in globalThis ? `data:text/javascript;charset=utf-8,${encodeURIComponent(moduleText)}` : (blob = URL.createObjectURL(new Blob([moduleText], { type: "text/javascript" })))';
 const VUE_CONFIG = "player/vue/tsconfig.json";
 const VITE_CONFIG = "player/vue/vite.config.ts";
 const SUPPORT = new Set([
@@ -241,9 +244,7 @@ export function loadClosure(reader, table, makeDocument, problem) {
           if (offset === undefined) return;
           if (ts.isStringLiteralLike(node)) edge(node.text, offset);
           else if (!(
-            path === BUILD_LOADER &&
-            node.getText() ===
-              "`data:text/javascript;charset=utf-8,${encodeURIComponent(moduleText)}`"
+            path === BUILD_LOADER && node.getText().replaceAll(/\s+/gu, " ") === MADE_MODULE
           ))
             problem(path, document.line(offset), node.getText());
         },

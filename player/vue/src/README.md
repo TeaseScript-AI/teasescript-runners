@@ -39,9 +39,8 @@ rule in `AGENTS.md`. The copied code may need changes for the Playroom's TypeScr
   - `session/usePlayerSession.ts`, the composition root: the options, the shared state, the owners' composition in setup
     order, the one disposal hook and the return surface;
   - `session/activation/`: the activation under way (`session/activation/useSessionActivation.ts`, the scheduler: prepared Start or
-    Continue, begin, the error stop's tokens and the loss), the record (`session/activation/useActivationRun.ts`: each activation's origin,
-    its admission, the resources it owns until it retires, and the settlement of its replies), its failure recording
-    and a debug export's candidate;
+    Continue, begin, the error stop's tokens and the loss) and the record (`session/activation/useActivationRun.ts`: each activation's origin,
+    its admission, and the settlement of its replies);
   - `session/activation/work/`: the work an activation does, acting only through its origin: the trusted adapter
     (`session/activation/work/target.ts`, the session and stop targets, each operation admitting its origin right before it acts), Continue's
     begin (`session/activation/work/continue.ts`), the error stop (`session/activation/work/stop.ts`), the adoption (`session/activation/work/adopt.ts`)
@@ -107,8 +106,8 @@ rule in `AGENTS.md`. The copied code may need changes for the Playroom's TypeScr
   `hostedScript.ts` prepares the script before Start, in the development preview too: it loads the generated build the
   server makes of the package's files (#1695, #2708); one that does not compile, or a published script it refuses, or a
   Tease that cannot be opened, shows `start-and-end/ScriptProblems.vue` instead of Start. `shell/PlayerApp.vue`
-  composes the Debug panel where the page offers it (`debugOffered`), and the debug export where the page offers that
-  (`debugExportOffered`; what Debug holds today: [`DEBUGGER.md`](../../../docs/DEBUGGER.md#playroom-debug)).
+  composes the Debug panel where the page offers it (`debugOffered`; what Debug holds today:
+  [`DEBUGGER.md`](../../../docs/DEBUGGER.md#playroom-debug)).
   `debug/usePlayerDebug.ts` owns the Debug menu and Debug switches, the countdown line that
   `interaction/RuntimeInteraction.vue` shows, and the scopes of `debug/useDebugLog.ts`, of the time controls that
   `debug/useDevelopmentTime.ts` drives through the session host's `publishJump`. `debug/history/useDebugRewind.ts`

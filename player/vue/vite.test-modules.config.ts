@@ -18,7 +18,6 @@ export const TEST_MODULES = [
   "player/theme/palette.ts",
   "player/theme/material.ts",
   "player/theme/photo-theme.ts",
-  "player/vue/src/debug/debugStageImage.ts",
   "player/vue/src/debug/random/randomDrawPresentation.ts",
   "player/vue/src/session/runtime-input.ts",
   "player/vue/src/hostedScript.ts",

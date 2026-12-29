@@ -61,7 +61,10 @@ test("crossing plays right scripts with mistakes on two trees and says of each w
     const cross = (crossing, ...args) =>
       spawnSync(
         process.execPath,
-        [tool, "crossing", crossing, "HEAD", "HEAD", "--owner", "o", ...args],
+        [tool, "crossing", crossing, ...(args.includes("--patch") ? [] : ["HEAD", "HEAD"])].concat(
+          ["--owner", "o"],
+          args,
+        ),
         {
           encoding: "utf8",
           env: { ...process.env, HOME: home, PATH: `${home}:${process.env.PATH}` },
@@ -123,6 +126,12 @@ test("crossing plays right scripts with mistakes on two trees and says of each w
         ["one lost, one gained", ["not right", "lost"], []],
       ],
     );
+
+    // (the same with the head as a patch on a commit)
+    const patch = join(home, "a.patch");
+    writeFileSync(patch, "a prototype\n");
+    const patched = run(CROSSING, "--patch", patch, "--onto", "HEAD");
+    assert.deepEqual(patched.stdout.trimEnd().split("\n").slice(1), lines, patched.stderr);
 
     // (its jobs read again without a new submission, and not as those of another crossing)
     const submitted = () => calls().filter(([step]) => step !== "wait").length;

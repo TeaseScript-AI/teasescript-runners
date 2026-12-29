@@ -6,7 +6,7 @@ import baseTest from "node:test";
 import { isDeepStrictEqual } from "node:util";
 
 import { isArgumentKindPosition } from "../../../src/argument-kind-rules.js";
-import { normalizeOpaqueColor } from "../../../src/color.js";
+import { normalizeColor } from "../../../src/color.js";
 import { compileProject, compileProjectWithBackend } from "../../../src/compiler.js";
 import { parse } from "../../../src/parser.js";
 import type { InstructionPlan } from "../../../src/plan/model.js";
@@ -613,10 +613,7 @@ test("askForm opens each written submit button shape", () => {
     };
     assert.deepEqual(
       open(compileProject(files, OPTIONS).plan),
-      {
-        text: "Go",
-        ...(background === null ? {} : { background: normalizeOpaqueColor(background) }),
-      },
+      { text: "Go", ...(background === null ? {} : { background: normalizeColor(background) }) },
       source,
     );
   }

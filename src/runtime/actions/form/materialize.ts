@@ -7,7 +7,7 @@ import {
 } from "../../../argument-kind-rules.js";
 import { booleansLengthProblem, EMPTY_FORM_MESSAGE } from "../../../ask-options.js";
 import { buttonBackgroundMessage } from "../../../choice-rules.js";
-import { normalizeOpaqueColor } from "../../../color.js";
+import { normalizeColor } from "../../../color.js";
 import {
   type Conversion,
   CONVERSIONS,
@@ -449,7 +449,7 @@ function materializeField(
   const backgroundValue = read("background");
   let background: string | undefined;
   if (backgroundValue !== undefined) {
-    const normalized = normalizeOpaqueColor(backgroundValue);
+    const normalized = normalizeColor(backgroundValue);
     if (normalized === null)
       throw problem(buttonBackgroundMessage(describeShownValue(backgroundValue), "background:"));
     background = normalized;
@@ -692,7 +692,7 @@ function formButton(
   const label = argumentText(rule, text, context, span, "text");
   const background = getSerializableProperty(value, "background");
   if (background === undefined) return { text: label };
-  const normalized = normalizeOpaqueColor(background);
+  const normalized = normalizeColor(background);
   if (normalized === null)
     throw fault(
       buttonBackgroundMessage(describeShownValue(background), `${subject}: background`),

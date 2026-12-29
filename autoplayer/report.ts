@@ -3,6 +3,8 @@
 import { faultOf, type Found, isFailure, LONG_MS, type Past, type Witness } from "./earlier.js";
 import { kindOf, lineOf, type Script } from "./engine.js";
 import { Knowledge } from "./knowledge.js";
+import type { KindSeen, KindsFound } from "./kinds-watch.js";
+import { KIND_HEADS, KINDS_UNSEEN } from "./new-teases.js";
 import { SaveWatch } from "./save-watch.js";
 import {
   amount,
@@ -134,16 +136,41 @@ export interface Report {
   readonly contradictions: number;
   readonly curve: Search["curve"];
   /**
-   * The watches on the engine that were on, with how often each looked during the search and how long that took; without
-   * the looks at the ways of finds, earlier or its own.
+   * The watches that were on, with how often each looked during the search and how long that took; without the looks at
+   * the ways of finds, earlier or its own.
    */
-  readonly watches: readonly {
-    readonly name: string;
-    readonly looks: number;
-    /** How many waits play came to, and at how many of them it looked. */
-    readonly waits: SaveWatch["waits"];
-    readonly seconds: number;
-  }[];
+  readonly watches: readonly Watched[];
+  /** The places that held several kinds of value, by the watch on kinds. */
+  readonly kinds: readonly KindPlace[];
+}
+
+interface Watched {
+  readonly name: "save" | "kinds";
+  /** For `kinds` the stores, those of the plays with a changed value from outside among them, as in `lost`. */
+  readonly looks: number;
+  /** For `save`: how many waits play came to, and at how many of them it looked. */
+  readonly waits?: SaveWatch["waits"];
+  /**
+   * For `kinds`: the places it saw filled, those that a single line filled, the stores it could not look at because it
+   * did not know the call, and the plays in which GOD gave a value from outside another kind.
+   */
+  readonly places?: { readonly filled: number; readonly single: number };
+  readonly lost?: number;
+  readonly changed?: { readonly plays: number; readonly left: number };
+  /** For `kinds` only those plays: a store is too small to time. */
+  readonly seconds: number;
+}
+
+/** A place that held several kinds; `KindsFound` says what each field is. */
+export interface KindPlace extends Omit<KindsFound, "seen"> {
+  readonly seen: readonly (Pick<KindSeen, "kind" | "visits" | "plays"> & {
+    /** The line that brought it, or `null` where only the value standing there was seen. */
+    readonly at: string | null;
+    /** The inputs on the way play first took there; `null` where that is not known. */
+    readonly way: readonly string[] | null;
+    /** What GOD had put into which line's value from outside, where it came only after that. */
+    readonly changed: { readonly at: string; readonly kind: string } | null;
+  })[];
 }
 
 /** The places where a value can break the script, and what play made of them. */
@@ -303,7 +330,10 @@ export function reportOf(search: Search): Report {
     ends: search.ends,
     longestSessionHours: +(search.longest.ms / 3_600_000).toFixed(2),
     stoppedBy: search.stoppedBy,
-    lastNews: { step: search.lastNews, seconds: search.curve.at(-1)?.seconds ?? 0 },
+    lastNews: {
+      step: search.lastNews,
+      seconds: search.curve.findLast(({ step }) => step <= search.lastNews)?.seconds ?? 0,
+    },
     findings,
     earlier: search.past.filter((past) => !met.has(faultOf(past))),
     replayed: search.replayed,
@@ -313,18 +343,81 @@ export function reportOf(search: Search): Report {
     missed: search.missed.map((target) => missed(script, target)),
     contradictions,
     curve: search.curve,
-    watches:
-      search.saves === null
+    watches: [
+      ...(search.saves === null
         ? []
         : [
             {
-              name: "save",
+              name: "save" as const,
               looks: search.saves.looks,
               waits: search.saves.waits,
               seconds: +(search.saves.ms / 1000).toFixed(2),
             },
-          ],
+          ]),
+      ...(search.options.off.has("kinds")
+        ? []
+        : [
+            {
+              name: "kinds" as const,
+              looks: script.kinds.looks,
+              places: script.kinds.places,
+              lost: script.kinds.lost,
+              changed: { plays: search.changed.plays, left: search.changed.left },
+              seconds: search.changed.seconds,
+            },
+          ]),
+    ],
+    kinds: search.kinds.map((found) => ({
+      ...found,
+      seen: found.seen.map(({ kind, visits, plays, instruction, way, change }) => ({
+        kind,
+        visits,
+        plays,
+        at: instruction === null ? null : lineOf(script, instruction),
+        way:
+          way === undefined
+            ? null
+            : stepsOf(way).flatMap(({ input }) => (input.do === "start" ? [] : [input.key])),
+        changed: change === null ? null : { at: lineOf(script, change.at), kind: change.kind },
+      })),
+    })),
   };
+}
+
+/** What a watch did, in words. */
+function watchedText({ name, looks, waits, places, lost, changed, seconds }: Watched): string {
+  if (waits !== undefined)
+    return `${name} (looked ${looks} times, at ${waits.looked} of ${waits.met} waits, ${seconds} s)`;
+  return `${name} (looked at ${looks} stores into ${places!.filled} places, ${places!.single} of them filled by one line only, and could not at ${lost} more; ${changed!.plays} plays with another value from outside, ${changed!.left} left to try, ${seconds} s)`;
+}
+
+/** `way` for a reader: its first and last steps where it is long. */
+function wayText(way: readonly string[]): string {
+  const shown =
+    way.length > 14
+      ? [...way.slice(0, 7), `... ${way.length - 14} more ...`, ...way.slice(-7)]
+      : way;
+  return shown.join(" > ") || "start";
+}
+
+function kindsText({ kinds, watches }: Report): string[] {
+  if (!watches.some(({ name }) => name === "kinds")) return [];
+  const out: string[] = [];
+  for (const [about, title] of KIND_HEADS) {
+    const some = kinds.filter((each) => each.about === about);
+    if (some.length > 0) out.push(`  ${title}: ${some.length}`);
+    for (const { place, written, seen } of some) {
+      out.push(`    ${place}${written === null ? "" : `, written as ${written}`}`);
+      for (const { kind, at, visits, plays, way, changed } of seen) {
+        const by = at === null ? "stood there" : `by ${at}, ${visits}x in ${plays} plays`;
+        const after =
+          changed === null ? "" : `, after GOD put a ${changed.kind} into what ${changed.at} reads`;
+        const reached = way === null ? "" : `; way: ${wayText(way)}`;
+        out.push(`      ${kind} ${by}${after}${reached}`);
+      }
+    }
+  }
+  return [...out, `  The watch on kinds does not see: ${KINDS_UNSEEN}.`];
 }
 
 /** What a report says of the line of `instruction`, by which a later play finds it in a script that changed. */
@@ -352,7 +445,7 @@ export function textOf(report: Report, limit = 12): string {
     `${report.name}: ${report.percent}% of the reachable code, ${report.percentOfAll}% of all (${report.instructions.reached} of ${report.instructions.reachable} of ${report.instructions.all} instructions, ${report.lines.reached} of ${report.lines.reachable} reachable lines)`,
     `  ${report.seconds} s, ${report.steps} steps (${report.stepsPerSecond}/s), ${report.sessions} sessions, ${report.ends} ended; stopped by ${report.stoppedBy}, last news at ${report.lastNews.seconds} s; longest session ${report.longestSessionHours} h`,
     `  places of the kinds it checks where a value can crash the script: ${places}; ${crashed} crashed, ${tried.length} ran without a crash, ${never.length} never ran`,
-    `  watches on the engine: ${report.watches.map(({ name, looks, waits, seconds }) => `${name} (looked ${looks} times, at ${waits.looked} of ${waits.met} waits, ${seconds} s)`).join(", ") || "none"}`,
+    `  watches: ${report.watches.map(watchedText).join(", ") || "none"}`,
   ];
   const { finds, shown: again, steps, seconds } = report.replayed;
   const past = new Map<string, Past>();
@@ -373,15 +466,7 @@ export function textOf(report: Report, limit = 12): string {
     );
     if (isFailure(found.kind) && found.part && !found.message.includes(found.part))
       out.push(`    in: ${found.part.replaceAll(/\s+/gu, " ")}`);
-    const way =
-      found.way.length > 14
-        ? [
-            ...found.way.slice(0, 7),
-            `... ${found.way.length - 14} more ...`,
-            ...found.way.slice(-7),
-          ]
-        : found.way;
-    out.push(`    way: ${way.join(" > ") || "start"}`);
+    out.push(`    way: ${wayText(found.way)}`);
     if (found.behind > 0)
       out.push(`    no session got past it: ${found.behind}% of the reachable code lies behind it`);
   }
@@ -392,6 +477,7 @@ export function textOf(report: Report, limit = 12): string {
         ? `    the same answers and the same luck no longer lead to it: ${why}`
         : `    its way could not be played as it was: ${why}`,
     );
+  out.push(...kindsText(report));
   for (const [list, words] of [
     [never, "never ran"],
     [tried, "ran without a crash"],
