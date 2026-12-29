@@ -107,16 +107,18 @@ const instructions = {
   key: "kind",
   /**
    * The questions of `tsc` that no test of the value answers, by hand: the checker builds an instruction's parts from a
-   * statement's kind, so its one kind with a pacing stands there by name.
+   * statement's kind, so its one kind with a pacing stands there by name. `of` is the kind it is for; without it, every.
    */
   answers: [
     {
+      of: "say",
       file: "src/type-inference/core/invocations/arrivals.ts",
       from: 'instructionWaits(kind === "say" ?',
       to: 'instructionWaits(kind === "say" || kind === "t_say" ?',
     },
     // (a place that refuses any other kind aloud, as `aloud` lists them, but tests it where it reads it)
     {
+      of: "exit",
       file: "src/runtime/entries/await.ts",
       from: 'build.plan.instructions[index]?.kind === "exit"',
       to: '["exit", "t_exit"].includes(build.plan.instructions[index]?.kind ?? "")',

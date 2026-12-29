@@ -52,7 +52,7 @@ tests are left out; `pnpm run check:tools-readme` keeps the list complete. Agent
 - `refusal-count.mjs`: the route's refusals and warnings over packages, by kind.
 - `form-count.mjs`: a syntax form's packages and held entries.
 - `moment-table/`: moment tables, compared or asked.
-- `kind-twins/`: `run.mjs`, whether a new kind can be forgotten.
+- `kind-twins/`: `run.mjs`, to find a forgotten kind or try one.
 - `armed-test.mjs`: values that slip past the type checker.
 - `analysis-sites.mjs`: errors by site; answer fields apart.
 - `screen-census.mjs`: each function-place refusal's holder and reasons.

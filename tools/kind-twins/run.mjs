@@ -4,6 +4,8 @@
 //   node tools/kind-twins/run.mjs run --owner O --campaign C --head SHA [--base SHA] [--family NAME] [--cases FILE]
 //     [--shards N | --cases-only | --asks-only] [--runtime]
 //   node tools/kind-twins/run.mjs report --owner O ID...
+//   node tools/kind-twins/run.mjs plant TREE --kind KIND [--family NAME] [--script FILE]
+//   node tools/kind-twins/run.mjs show TREE --script FILE
 //
 // What it plants (`plant.mjs`): for each kind of the family's union a twin, its name after `t_`, and the family's
 // further twins (`named_reference`, a second prepared reference that has a name). Each is answered as its kind only
@@ -38,6 +40,19 @@
 // functions (`aloud`), and they take a twin as its kind. The row `(as compiled)` tells which plays end in a throw
 // without any twin.
 //
+// To try one new kind by hand, `plant` plants KIND's twins, a kind of the family or one of its further twins, into TREE
+// on this machine and prints where `tsc` asks. TREE is a checkout with node_modules and no change of its own, best a
+// worktree made for it: it stays planted, `git diff` there shows the answers and `git reset --hard` takes them back.
+// It takes 5 GB and one to three minutes. So plant in a queue job's checkout (`plant .`, with 6 GB), or, where the tree
+// must stay, here under `agent-heavy`. `run --asks-only` prints the asks of a whole family.
+// `show` then compiles FILE, one script, with TREE's source as it stands, no build, some ten seconds, and prints for
+// each twin that its plan can hold what the compiler makes of the twin beside its kind: the plan's facts, what holds a
+// variable (`held`) and the release, debug and counted code, each `equal` or with the lines apart, or the error it
+// throws, which begins with `!`. Here a twin also stands where the generator refuses any other kind aloud. To see what
+// an answer does to the compile, change it in TREE and run `show` again; `plant --script` does both at once. It plays
+// nothing: a difference is no fault by itself, and `equal` no proof that an answer is right, as of one in
+// `src/runtime/` or one that this script does not reach.
+//
 // `run` queues one job a commit that plants, prints the asks (`--base`: those of one commit alone, and how many both
 // have), then N jobs (default 60) that play at HEAD, over the scripts of HEAD's tests and `.tease` files and the cases
 // of `cases.mjs`, or FILE in its place (`export const cases`, script by title); `--cases-only` plays the cases alone in
@@ -50,19 +65,26 @@
 // Exit status: 0 `equal`, no play differs; 1 `differs`; 3 `incomplete`, a job failed or has not ended, a shard is
 // missing or twice, or, where nothing differs, a case is unplayed or no plan was played; 2 a usage error, a refused
 // submit, or a question of `tsc` that `plant.mjs` has no answer to, which it names.
+// Exit status of `plant` and `show`: 0 planted, and `equal` where a script is shown; 1 a twin `differs`; 2 a usage
+// error, a TREE that cannot be planted, is not to the end or does not load, an unanswered question, or a script with no
+// plan or no such kind.
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { JOB_ID, queuedIds, resultOf } from "../count-run.mjs";
 import { FAMILIES } from "./families.mjs";
+import { plant, refusalOf, Unanswered, Unknown } from "./plant.mjs";
+import { show } from "./show.mjs";
 
 const here = (name) => fileURLToPath(new URL(name, import.meta.url));
 const COMMAND = "node tools/kind-twins/run.mjs";
 const USAGE = `usage: ${COMMAND} run --owner O --campaign C --head SHA [--base SHA] [--family ${Object.keys(FAMILIES).join("|")}] [--cases FILE] [--shards N | --cases-only | --asks-only] [--runtime]
-       ${COMMAND} report --owner O ID...`;
+       ${COMMAND} report --owner O ID...
+       ${COMMAND} plant TREE --kind KIND [--family ${Object.keys(FAMILIES).join("|")}] [--script FILE]
+       ${COMMAND} show TREE --script FILE`;
 const SHA = /^[0-9a-f]{40}$/u;
 /** The longest that one wait of the two takes. */
 const WAIT = "50m";
@@ -239,18 +261,19 @@ function plants({ owner, campaign, family }, commits) {
   return folders;
 }
 
+function listAsks(title, asks) {
+  console.log(`${title}: ${asks.length}`);
+  for (const { file, place, code } of asks) console.log(`  ${file} ${place} TS${code}`);
+}
+
 function printAsks(folders, base, head) {
   const asksAt = (commit) =>
     JSON.parse(readFileSync(path.join(folders.get(commit), "asks.json"), "utf8"));
-  const list = (title, asks) => {
-    console.log(`${title}: ${asks.length}`);
-    for (const { file, place, code } of asks) console.log(`  ${file} ${place} TS${code}`);
-  };
   const at = asksAt(head);
-  if (base === undefined) return list("tsc asks at", at);
+  if (base === undefined) return listAsks("tsc asks at", at);
   const before = asksAt(base);
-  list("tsc asks at the head alone", only(at, before));
-  list("tsc asks at the base alone", only(before, at));
+  listAsks("tsc asks at the head alone", only(at, before));
+  listAsks("tsc asks at the base alone", only(before, at));
   console.log(`tsc asks at both: ${at.length - only(at, before).length}`);
 }
 
@@ -297,16 +320,51 @@ function run(options) {
   return report(owner, ids);
 }
 
+function plantHere(tree, { family = "expressions", kind, script }) {
+  if (kind === undefined) throw new Usage("plant needs --kind");
+  if (FAMILIES[family] === undefined) throw new Usage(`no family ${family}`);
+  if (script !== undefined && !existsSync(script)) throw new Usage(`there is no ${script}`);
+  const refusal = refusalOf(tree);
+  if (refusal !== null) throw new Usage(refusal);
+  try {
+    listAsks("tsc asks at", plant(tree, FAMILIES[family], kind));
+  } catch (error) {
+    if (error instanceof Unknown) throw new Usage(error.message);
+    if (!(error instanceof Unanswered)) throw error;
+    console.error(`${error.message}\n${tree} holds the answers given before it.`);
+    return 2;
+  }
+  return script === undefined ? 0 : showHere(tree, { script });
+}
+
+async function showHere(tree, { script }) {
+  if (script === undefined) throw new Usage("show needs --script");
+  try {
+    const { lines, status } = await show(tree, script);
+    for (const line of lines) (status === 2 ? console.error : console.log)(line);
+    return status;
+  } catch (error) {
+    // (an answer changed by hand can keep the tree from loading)
+    console.error(error);
+    return 2;
+  }
+}
+
+/** The steps that take a TREE of this machine, with the options each takes; the others go through the queue. */
+const LOCAL = new Map([
+  ["plant", { work: plantHere, options: ["family", "kind", "script"] }],
+  ["show", { work: showHere, options: ["script"] }],
+]);
+
 if (import.meta.main) {
   try {
     const { values, positionals } = parseArgs({
       allowPositionals: true,
       options: {
         ...Object.fromEntries(
-          ["owner", "campaign", "base", "head", "family", "cases", "shards"].map((name) => [
-            name,
-            { type: "string" },
-          ]),
+          ["owner", "campaign", "base", "head", "family", "cases", "shards", "kind", "script"].map(
+            (name) => [name, { type: "string" }],
+          ),
         ),
         "cases-only": { type: "boolean" },
         "asks-only": { type: "boolean" },
@@ -314,8 +372,16 @@ if (import.meta.main) {
       },
     });
     const [step, ...rest] = positionals;
-    if (!values.owner) throw new Usage("--owner is needed");
-    if (step === "run" && rest.length === 0) process.exitCode = run(values);
+    const local = LOCAL.get(step);
+    const stray = Object.keys(values).find((name) =>
+      local === undefined ? name === "kind" || name === "script" : !local.options.includes(name),
+    );
+    if (stray !== undefined) throw new Usage(`${step} takes no --${stray}`);
+    if (local !== undefined) {
+      if (rest.length !== 1) throw new Usage(`${step} takes one TREE`);
+      process.exitCode = await local.work(path.resolve(rest[0]), values);
+    } else if (!values.owner) throw new Usage("--owner is needed");
+    else if (step === "run" && rest.length === 0) process.exitCode = run(values);
     else if (step === "report") process.exitCode = report(values.owner, rest);
     else throw new Usage(step === undefined ? "no step" : `${step} does not take these arguments`);
   } catch (error) {

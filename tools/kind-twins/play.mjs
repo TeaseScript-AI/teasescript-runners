@@ -13,7 +13,7 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { FAMILIES } from "./families.mjs";
-import { twinsOf } from "./plant.mjs";
+import { plantedTwins, twinsOf } from "./plant.mjs";
 import { runtimeOf, traceCasesOf } from "./runtime.mjs";
 
 /** Of a plan's nodes of one kind, how many are planted one at a time, after all of them at once. */
@@ -57,6 +57,22 @@ export function planted(plan, family, pick) {
   };
 }
 
+/** Of a plan, each node's twin among `twins`, one a kind, or `null`: but where the family plants none, and for `except`. */
+export function everyNode(family, twins, except = []) {
+  return (plan) => {
+    const filled = new Map(
+      twins.map(({ of, as, fills }) => [of, { as, adds: fills?.[family.every.fill](plan) }]),
+    );
+    return (node, at) => {
+      const kind = node[family.key];
+      const twin = filled.get(kind);
+      if (twin === undefined || except.some((e) => e.kind === kind && (e.place ?? at) === at))
+        return null;
+      return { as: twin.as, adds: twin.adds?.(node) };
+    };
+  };
+}
+
 /** The plantings of `family` whose kinds are `kinds`: `{ row, place, twin(plan) }`, `twin` giving a node's twin or `null`. */
 export function plantings(family, kinds) {
   const twins = twinsOf(family, kinds);
@@ -78,27 +94,7 @@ export function plantings(family, kinds) {
           : Object.entries(twin.fills).map(([variant, fill]) => one(place, twin, variant, fill)),
       ),
   );
-  const { every } = family;
-  const all = new Map(twins.map((twin) => [twin.of, twin]));
-  list.push({
-    row: "every",
-    singles: false,
-    twin: (plan) => {
-      const filled = new Map(
-        [...all].map(([of, { as, fills }]) => [of, { as, adds: fills?.[every.fill](plan) }]),
-      );
-      return (node, at) => {
-        const kind = node[family.key];
-        const twin = filled.get(kind);
-        if (
-          twin === undefined ||
-          every.except.some((e) => e.kind === kind && (e.place ?? at) === at)
-        )
-          return null;
-        return { as: twin.as, adds: twin.adds?.(node) };
-      };
-    },
-  });
+  list.push({ row: "every", singles: false, twin: everyNode(family, twins, family.every.except) });
   return list;
 }
 
@@ -166,9 +162,8 @@ function sourcesOf(tree, cases, corpus) {
   return [...sources];
 }
 
-/** What of `tree`'s build a play needs. */
-async function engineOf(tree) {
-  const at = (file) => import(pathToFileURL(path.join(tree, "dist", file)).href);
+/** What of a planted tree a play needs, `at` loading a module of it by its built name. */
+export async function engineOf(at) {
   const { compileProject, compileSource, adoptMark } = await at("src/compiler.js");
   const { generateJavaScript } = await at("src/compiler/javascript/generate.js");
   const { playGenerated } = await at("tests/helpers/generated-play/generated-play.js");
@@ -292,7 +287,9 @@ function count(row, reason) {
 }
 
 async function shard({ tree, family, kinds, shard, shards, cases, runtimeCases, onRuntime }) {
-  const engine = await engineOf(tree);
+  const engine = await engineOf(
+    (file) => import(pathToFileURL(path.join(tree, "dist", file)).href),
+  );
   const runtime = onRuntime ? await runtimeOf(tree, text, PLAYS) : null;
   const sources = sourcesOf(tree, cases, shards > 0).map(([script, from]) => ({ script, from }));
   if (onRuntime) {
@@ -418,10 +415,8 @@ if (import.meta.main) {
     );
     process.exit(2);
   }
-  // The planted model's own support lists the kinds, so that the plays and the plants know the same ones.
-  const support = readFileSync(path.join(tree, "src/kind-twins-support.ts"), "utf8");
-  const twins = Object.values(JSON.parse(/ = (\{.*\});$/mu.exec(support)[1]));
-  const kinds = [...new Set(twins.map(([kind]) => kind))];
+  // (the planted tree says which twins it has, so that the plays and the plants know the same ones)
+  const kinds = [...new Set(plantedTwins(tree).twins.map(({ of }) => of))];
   const { cases, runtimeCases = [] } = await import(pathToFileURL(path.resolve(casesFile)).href);
   const [which, among] = [Number(at), Number(of)];
   const result = await shard({
