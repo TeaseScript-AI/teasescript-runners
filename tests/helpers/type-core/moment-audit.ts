@@ -3,7 +3,7 @@ import { registerHooks } from "node:module";
 
 import type { DefinitionIndex } from "../../../src/type-inference/core/definitions.js";
 import type { FlowNode, FlowRegion } from "../../../src/type-inference/core/flow-graph/model.js";
-import { entriesOf, find, type Tree } from "../../../src/type-inference/core/moments/maps.js";
+import { find, type Tree } from "../../../src/type-inference/core/moments/maps.js";
 import type { Script } from "../../../src/type-inference/core/moments/script.js";
 import {
   COLLECTIONS,
@@ -150,12 +150,12 @@ function within(values: Values, value: Value, among: Value): boolean {
   const closed = !open && (among.marks & PARTIAL) === 0 && (among.kinds & ~(OBJECT | NULL)) === 0;
   if (closed && (value.marks & PARTIAL) !== 0) return false;
   for (const parts of [value.parts, among.parts])
-    for (const [name] of entriesOf(parts))
+    for (const [name] of values.trees.entries(parts))
       if (!within(values, values.part(value, name), values.part(among, name))) return false;
   // (a list whose places are known apart)
   if ((value.kinds & LIST) === 0 || !values.placed(among, 0)) return true;
   if (value.length !== among.length) return false;
-  for (const [at] of entriesOf(among.cells))
+  for (const [at] of values.trees.entries(among.cells))
     if (!within(values, values.cell(value, at), values.cell(among, at))) return false;
   return true;
 }
@@ -164,6 +164,7 @@ function within(values: Values, value: Value, among: Value): boolean {
 export function audit(program: CoreProgram, definitions: DefinitionIndex, states: States): Audit {
   const { values, script, begins, took } = states;
   const { flow } = program;
+  const { trees } = values;
   const found: string[] = [];
   const compared = { left: 0, anew: 0, stop: 0, late: 0, back: 0, ever: 0, again: 0 };
   const hold = (
@@ -189,8 +190,8 @@ export function audit(program: CoreProgram, definitions: DefinitionIndex, states
     if (begins !== null && find(script.kept, place) !== null)
       hold(rule, place, node, find(variables, place) ?? took(place), find(begins.variables, place));
   };
-  const named = [...entriesOf(script.blockNames)].map(([place]) => place);
-  const kept = [...entriesOf(script.kept)].map(([place]) => place);
+  const named = [...trees.entries(script.blockNames)].map(([place]) => place);
+  const kept = [...trees.entries(script.kept)].map(([place]) => place);
 
   for (const region of flow.regions)
     for (const state of [states.left.get(region), states.ended.get(region)])
@@ -203,7 +204,7 @@ export function audit(program: CoreProgram, definitions: DefinitionIndex, states
           forBlocks("left", place, region.exit, state!.variables);
       }
   if (begins !== null)
-    for (const [place, value] of entriesOf(states.late))
+    for (const [place, value] of trees.entries(states.late))
       if (find(script.blockNames, place) !== null)
         hold("late", place, null, value, find(begins.variables, place));
 
@@ -211,7 +212,7 @@ export function audit(program: CoreProgram, definitions: DefinitionIndex, states
     const state = states.at(node);
     if (state === null) continue;
     const { variables } = state;
-    for (const [place, value] of entriesOf(variables))
+    for (const [place, value] of trees.entries(variables))
       if (script.defined.has(place)) hold("ever", place, node, value, took(place));
     for (const { root, steps } of script.changesAt(node))
       if (steps.length === 0 && script.makes(node, root)) forBlocks("anew", root, node, variables);
@@ -227,7 +228,7 @@ export function audit(program: CoreProgram, definitions: DefinitionIndex, states
         forBlocks("anew", parameter, node, variables);
     const after = states.at(site.callOut);
     if (after === null) continue;
-    for (const [place, value] of entriesOf(after.variables)) {
+    for (const [place, value] of trees.entries(after.variables)) {
       const owner = definitions.declaringCallable(place);
       const ofFile = owner?.kind === "file" && owner.file === node.file;
       if (owner === null || (owner !== flow.callableOf(node.region) && !ofFile)) continue;

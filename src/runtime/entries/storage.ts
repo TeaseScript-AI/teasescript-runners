@@ -1,11 +1,5 @@
 import type { ResumePlace } from "../../plan/instruction-places.js";
-import { temporaryRead } from "../../plan/expression-children.js";
-import type {
-  ExpressionPlan,
-  StorageLoadExpressionPlan,
-  TypeCheckPlan,
-  TypePlan,
-} from "../../plan/model.js";
+import type { ExpressionPlan, TypeCheckPlan, TypePlan } from "../../plan/model.js";
 import { awaitResumePlace } from "../../plan/resume-rows.js";
 import type { GeneratedBuild } from "../chain/build.js";
 import type { GeneratedState } from "../chain/chain.js";
@@ -116,42 +110,6 @@ export interface StorageWriteConstant {
   readonly resume: ResumePlace;
 }
 
-/** `expression` where it is a load, or `null`. Every kind has its case, so a second kind of load must decide here. */
-function storedLoad(expression: ExpressionPlan): StorageLoadExpressionPlan | null {
-  switch (expression.kind) {
-    case "storageLoad":
-      return expression;
-    case "literal":
-    case "regex":
-    case "duration":
-    case "calendarDuration":
-    case "identifier":
-    case "debugMode":
-    case "playerProfileField":
-    case "temporary":
-    case "preparedReference":
-    case "list":
-    case "set":
-    case "object":
-    case "dict":
-    case "group":
-    case "template":
-    case "property":
-    case "index":
-    case "call":
-    case "unary":
-    case "unit":
-    case "angleUnit":
-    case "typeTest":
-    case "binary":
-    case "range":
-    case "tagQuery":
-      return null;
-  }
-  expression satisfies never;
-  return null;
-}
-
 /**
  * Whether the load at `place` is a lowered default's probe: the value of a `storeTemporary` with `defaultTemporary`,
  * which runs the load without its default (`StoreTemporaryInstruction`); its miss is recorded there.
@@ -162,10 +120,13 @@ function loadProbe(
 ): boolean {
   const site = build.places[place];
   const instruction = site === undefined ? undefined : build.plan.instructions[site.instruction];
-  if (instruction?.kind !== "storeTemporary" || instruction.defaultTemporary === undefined)
-    return false;
-  const load = storedLoad(instruction.value);
-  return load !== null && load.span.so === site!.span.so && load.span.eo === site!.span.eo;
+  return (
+    instruction?.kind === "storeTemporary" &&
+    instruction.defaultTemporary !== undefined &&
+    instruction.value.kind === "storageLoad" &&
+    instruction.value.span.so === site!.span.so &&
+    instruction.value.span.eo === site!.span.eo
+  );
 }
 
 /**
@@ -186,11 +147,14 @@ function rescuedStores(
   const { instructions } = build.plan;
   const at = instructions[site.instruction]!;
   const store = ran ? instructions[site.instruction + 1] : at;
-  const isResult = (value: ExpressionPlan) => {
-    if (ran) return at.kind === "storeTemporary" && temporaryRead(value) === at.temporaryId;
-    const load = storedLoad(value);
-    return load !== null && load.span.so === site.span.so && load.span.eo === site.span.eo;
-  };
+  const isResult = (value: ExpressionPlan) =>
+    ran
+      ? value.kind === "temporary" &&
+        at.kind === "storeTemporary" &&
+        value.temporaryId === at.temporaryId
+      : value.kind === "storageLoad" &&
+        value.span.so === site.span.so &&
+        value.span.eo === site.span.eo;
   switch (store?.kind) {
     case "declareGlobal":
     case "declareBinding":

@@ -40,7 +40,7 @@ test("the lint runner refuses an argument, before linting anything, and names ox
   }
 });
 
-const LAST = "the other own checks did not run (pnpm run lint, check-changed)";
+const LAST = "the repository's own cross-file checks did not run (pnpm run lint, check-changed)";
 
 test("a type-core check's module run by itself checks nothing, so it exits 2 and names the command that runs it (#6076)", () => {
   const folder = fileURLToPath(new URL("./type-core/", import.meta.url));
@@ -63,9 +63,10 @@ test("a type-core check's module run by itself checks nothing, so it exits 2 and
     );
   }
 });
-const ONE_FILE = "oxlint and the own checks of comments only (evidence, forecasts, declarations)";
+const ONE_FILE =
+  "oxlint and the own checks' one-file rules only (evidence comments, comment forecasts)";
 
-test("--files lints named files only, a comment that forecasts or names nothing declared refused too, and says so on its last line, clean or failing, naming the type core's checks for a file of the core; no file, a missing or an uncovered one cannot run (#2583, #6862)", (t) => {
+test("--files lints named files only, a forecast comment refused too, and says so on its last line, clean or failing, naming the type core's checks for a file of the core; no file, a missing or an uncovered one cannot run (#2583, #6862)", (t) => {
   const lint = (cwd, ...files) =>
     spawnSync(process.execPath, ["tools/oxlint/run.mjs", "--files", ...files], {
       cwd,
@@ -126,18 +127,6 @@ test("--files lints named files only, a comment that forecasts or names nothing 
   assert.match(
     forecast.stderr,
     /^tools\/forecast\.mjs:1:1: a comment forecasts later work \("until #1234", form "until #N"\)/mu,
-  );
-  // a comment that names nothing declared, which only the queue's run told (#9240); a name another file declares passes
-  const nowhere = ["nowhere", "Declared"].join("");
-  writeFileSync(
-    join(copy, "tools/named.mjs"),
-    `// Reads \`${nowhere}\`, as \`checkedFiles\` does.\nexport const named = 1;\n`,
-  );
-  const undeclared = lint(copy, "tools/named.mjs");
-  assert.equal(undeclared.status, 1, undeclared.stdout + undeclared.stderr);
-  assert.equal(
-    undeclared.stderr,
-    `tools/named.mjs:1:1: \`${nowhere}\` names nothing the repository declares or reads\n`,
   );
   // a citation counted against the lint's list, which only the merge checklist found (#8909)
   writeFileSync(

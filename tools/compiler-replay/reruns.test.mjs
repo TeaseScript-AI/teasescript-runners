@@ -6,19 +6,16 @@ import { createHash } from "node:crypto";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { areasOf, baselineNameOf } from "./common.mjs";
-import { refusalOf } from "./queue-refusals.mjs";
 import { FACTS_BUDGET, submissions } from "./submit.mjs";
-import { shardSubmission } from "./reruns.mjs";
+import { shardSubmission, stallsSubmission } from "./reruns.mjs";
 import {
   ROOT,
   areaAttempt,
-  dryJob,
   headCommit,
   jobId,
   killed,
   planJob,
   ran,
-  standInQueue,
   tool,
   write,
 } from "./test-fixtures.mjs";
@@ -124,7 +121,6 @@ test("rerun-shard submits submit's own shard, its index written in and its recor
       .split("\n")
       .map((line) => JSON.parse(line));
     assert.equal(call[call.indexOf("--host") + 1], "laptop");
-    assert.equal(refusalOf(call.slice(1)), null);
     assert.equal(call[call.indexOf("--priority") + 1], "landing");
     // (a prefix this clone cannot resolve goes as the recorded commit it names, never for the queue to read again)
     assert.equal(call[call.indexOf(`base=${"b".repeat(40)}`)], `base=${"b".repeat(40)}`);
@@ -141,31 +137,20 @@ test("rerun-shard submits submit's own shard, its index written in and its recor
   }
 });
 
-test("rerun-stalls submits the replay's stalled sources and passes --host to the queue, and none without it", () => {
-  const root = mkdtempSync(join(tmpdir(), "compiler-replay-results-"));
-  try {
-    planJob(root, { n: 1, set: null });
-    const stalled = { stalled: { head: "units" } };
-    areaAttempt(root, jobId("a", 0), 0, {
-      n: 1,
-      differences: [stalled],
-      rowFields: { "s0.0": stalled },
-    });
-    const calls = standInQueue(root);
-    for (const pin of [[], ["--host", "desktop"]]) {
-      const { status, stdout, stderr } = spawnSync(
-        process.execPath,
-        [tool, "rerun-stalls", "p", "b", "h", "--owner", "o", "--results", root, ...pin],
-        { encoding: "utf8", env: { ...process.env, PATH: `${root}:${process.env.PATH}` } },
-      );
-      assert.deepEqual([status, stdout], [0, "11111111111111\n"], stderr);
-      const { args, inputs } = calls().at(-1);
-      assert.deepEqual(args.slice(args.indexOf("3h") + 1, args.indexOf("--")), pin);
-      assert.equal(JSON.parse(inputs["index.json"]).entries.length, 1);
-    }
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
+test("rerun-stalls passes --host to the queue, and none without it", () => {
+  const pinned = stallsSubmission("p", "b", "h", "/i.json", {
+    owner: "o",
+    memory: "12288",
+    host: "desktop",
+  });
+  assert.deepEqual(pinned.slice(pinned.indexOf("--host"), pinned.indexOf("--") + 1), [
+    "--host",
+    "desktop",
+    "--",
+  ]);
+  assert.ok(
+    !stallsSubmission("p", "b", "h", "/i.json", { owner: "o", memory: "12288" }).includes("--host"),
+  );
 });
 
 test("rerun-shard reruns a rerun, by its id or its first attempt's folder where that is its only one (#5429), and takes any name of the recorded commits; another command's shape is refused", () => {
@@ -196,22 +181,22 @@ test("rerun-shard reruns a rerun, by its id or its first attempt's folder where 
     job(["bash", "-c", `: replaces ${jobId("a", 5)}; ${script}`]);
     const again = rerun(`${commit}^0`, `${jobId("c", 5)}.attempt1`);
     assert.equal(again.status, 0, again.stderr);
-    assert.equal(dryJob(again.stdout).at(-1), `: replaces ${jobId("c", 5)}; ${script}`);
+    assert.equal(JSON.parse(again.stdout).at(-2), `: replaces ${jobId("c", 5)}; ${script}`);
     // (a symbolic name, which Git resolves, goes as its full commit)
-    assert.ok(dryJob(again.stdout).includes(`head=${commit}`), again.stdout);
-    assert.ok(dryJob(again.stdout).includes(`base=${commit}`), again.stdout);
+    assert.ok(JSON.parse(again.stdout).includes(`head=${commit}`), again.stdout);
+    assert.ok(JSON.parse(again.stdout).includes(`base=${commit}`), again.stdout);
     // (a name, here an abbreviation, is submitted as the commit it was checked as, never for the queue's clone to read
     // again)
     const named = rerun(commit.slice(0, 12));
     assert.equal(named.status, 0, named.stderr);
-    assert.ok(dryJob(named.stdout).includes(`head=${commit}`), named.stdout);
-    assert.ok(dryJob(named.stdout).includes(`base=${commit}`), named.stdout);
+    assert.ok(JSON.parse(named.stdout).includes(`head=${commit}`), named.stdout);
+    assert.ok(JSON.parse(named.stdout).includes(`base=${commit}`), named.stdout);
     // (a job submitted with the facts budget of before, at most its comparison's seconds: rerun with today's)
     const budget = 'w=$((17100 - SECONDS)); [ "$w" -gt "$SECONDS" ] && w=$SECONDS; ';
     job(["bash", "-c", script.replace(FACTS_BUDGET, () => budget)]);
     const earlier = rerun(commit);
     assert.equal(earlier.status, 0, earlier.stderr);
-    assert.equal(dryJob(earlier.stdout).at(-1), `: replaces ${jobId("c", 5)}; ${script}`);
+    assert.equal(JSON.parse(earlier.stdout).at(-2), `: replaces ${jobId("c", 5)}; ${script}`);
     // (the script given beside another one that ran, as Bash's `$0`: refused)
     job(["bash", "-c", "exit 1", script]);
     assert.equal(rerun(commit).status, 2);
@@ -268,7 +253,6 @@ test("rerun-shard reruns a rerun, by its id or its first attempt's folder where 
       );
     const kept = rerunCapped(commit);
     assert.equal(kept.status, 0, kept.stderr);
-    assert.ok(dryJob(kept.stdout).includes("--capped"));
     assert.equal(rerunCapped(commit, jobId("c", 7)).status, 0);
     const index = join(root, "index");
     const git = (args, input) =>
@@ -394,9 +378,9 @@ test("rerun-shard reruns a split shard by the costs file its record names, refus
     writeFileSync(file, text);
     const again = rerun();
     assert.equal(again.status, 0, again.stderr);
-    const args = dryJob(again.stdout);
+    const args = JSON.parse(again.stdout);
     assert.equal(args[args.indexOf("--in") + 1], `costs.json=${file}`);
-    assert.equal(args.at(-1), `: replaces ${jobId("a", 3)}; ${script}`);
+    assert.equal(args.at(-2), `: replaces ${jobId("a", 3)}; ${script}`);
   } finally {
     rmSync(home, { recursive: true, force: true });
   }

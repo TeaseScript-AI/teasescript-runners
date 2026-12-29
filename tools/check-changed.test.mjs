@@ -761,8 +761,8 @@ test("--quick prints a line per check, skipped ones with why, and a summary; a f
 
     // A change to the type core runs the type core's own lint checks that read it, and a linted file's the comment
     // declarations and waiting lists, and prints their findings; the type check and the pin-suite mapper, whose list it
-    // prints; one to the runtime the expression kinds; one to the families their project check, run as the full run runs
-    // it; and one to a workflow, the workflows check.
+    // prints; one to the families their project check, run as the full run runs it; and one to a workflow, the
+    // workflows check.
     writeFileSync(join(directory, "tools/repository-checks/readme-paths.mjs"), "\n");
     writeFileSync(join(directory, "tools/repository-checks/doc-links.mjs"), "\n");
     writeFileSync(
@@ -771,8 +771,6 @@ test("--quick prints a line per check, skipped ones with why, and a summary; a f
     );
     mkdirSync(join(directory, "src/type-inference/core"), { recursive: true });
     writeFileSync(join(directory, "src/type-inference/core/answers.ts"), "export const a = 1;\n");
-    mkdirSync(join(directory, "src/runtime"), { recursive: true });
-    writeFileSync(join(directory, "src/runtime/read.ts"), "export const r = 1;\n");
     writeFileSync(join(directory, "orphan.mjs"), "export const o = 1;\n");
     mkdirSync(join(directory, "tests/families"), { recursive: true });
     writeFileSync(join(directory, "tests/families/probe.mjs"), "export const p = 1;\n");
@@ -783,7 +781,6 @@ test("--quick prints a line per check, skipped ones with why, and a summary; a f
     );
     const core = quick(
       "src/type-inference/core/answers.ts",
-      "src/runtime/read.ts",
       "tests/families/probe.mjs",
       ".github/workflows/ci.yml",
     );
@@ -794,7 +791,7 @@ test("--quick prints a line per check, skipped ones with why, and a summary; a f
     );
     assert.match(
       core.stdout,
-      /^FAIL own lint checks\n {2}comment-declarations expression-kinds waiting-overrides$/mu,
+      /^FAIL own lint checks\n {2}comment-declarations waiting-overrides$/mu,
     );
     assert.match(core.stdout, /^ok tsc /mu);
     assert.match(core.stdout, /^ok test:families /mu);

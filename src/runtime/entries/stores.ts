@@ -11,7 +11,6 @@ import {
   type IndexStoreContext,
 } from "../native/operations/access.js";
 import { refuseConstantWrite } from "../native/operations/constant-writes.js";
-import { undeclaredSpeakerProperty } from "../expression-rules/access.js";
 import { noValueYet, undeclaredName } from "../expression-rules/bindings.js";
 import {
   type BindingsRecord,
@@ -180,8 +179,8 @@ export interface StoreEntries {
   ): void;
   /**
    * What `target` leads to now, read at `K.object`; with `K.constantWrite` its check (`refuseConstantWrite`, at `P`),
-   * then `TSR017` for a declared speaker without the custom property, or with `K.requireExisting` an object without it;
-   * then a copy of `value` there, else by the receiver's rule (`storeMessage`, `writeCameraProperty`, `storeTimer`,
+   * then with `K.requireExisting` an object without the property `TSR017`; then a copy of `value` in an object's
+   * property, else by the receiver's rule (`setSpeakerProperty`, `storeMessage`, `writeCameraProperty`, `storeTimer`,
    * `storeMedia`); a handle that takes no store is a defect, any other value `TSR003`.
    */
   storeProperty(
@@ -388,6 +387,12 @@ export function storeEntries<S extends EntryState<S>>(
     });
   const receiver = (object: StepReceiver, target: PendingReference) =>
     object === "reference" ? referenceLabel(target) : object.label;
+  const storeSpeakerProperty = (
+    reference: Extract<NativeValue, { readonly kind: "speakerReference" }>,
+    name: string,
+    value: NativeValue,
+    span: PlanSourceLocation,
+  ): void => setSpeakerProperty(referencedSpeaker(references, reference, span), name, value, span);
   /** The root of a reference at the global `name`; a name the host did not supply is `TSR006`. */
   const globalRoot = (name: string, place: PlaceId): PreparationRoot => {
     const value = state.globals.get(name);
@@ -516,20 +521,18 @@ export function storeEntries<S extends EntryState<S>>(
           );
         // A speaker keeps its properties as the session's state, which every name for it reads.
         if (isSpeakerReference(object)) {
-          const speaker = referencedSpeaker(references, object, state.span(place));
-          // V30 §37: only `player` takes a custom property its declaration does not give, whatever the plan asks
-          if (
-            !SPEAKER_FIELD_DOMAINS.has(property) &&
-            speaker.identifier !== PLAYER &&
-            !speaker.properties.has(property)
-          )
-            throw undeclaredSpeakerProperty(
-              speaker.identifier,
-              property,
-              [...speaker.properties.keys()],
-              state.span(place),
-            );
-          setSpeakerProperty(speaker, property, value, state.span(place));
+          // V30 §37: only `player` takes a property its declaration does not give
+          if (requireExisting && !SPEAKER_FIELD_DOMAINS.has(property)) {
+            const speaker = referencedSpeaker(references, object, state.span(place));
+            if (speaker.identifier !== PLAYER && !speaker.properties.has(property))
+              throw missingObjectProperty(
+                referenceLabel(target),
+                property,
+                [...speaker.properties.keys()],
+                state.span(place),
+              );
+          }
+          storeSpeakerProperty(object, property, value, state.span(place));
           state.trace?.stateWritten(object, property, value, state.span(place), { property });
           return;
         }
