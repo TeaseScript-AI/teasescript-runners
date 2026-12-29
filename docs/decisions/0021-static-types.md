@@ -3,7 +3,7 @@
 **Status:** Accepted. The object-shape amendment (#3930), its open shape included, is accepted and not yet implemented.
 The V30 specification update lands with its build. Not built: #8964, what `fromJson` gives (rule 2.6); #7927, one rule
 for data from outside and what the `let` line says of it (rule 1.7), one rule for every copy (rule 1.3), and a
-`default:` under a computed key (rule 6.2); #9308, a value from outside in a sentence (rule 1.7).
+`default:` under a computed key (rule 6.2); #9157, a type test that always answers (rule 4.6).
 **Decision source:** Owner decisions in issues #504 and #536 (dicts) (2026-10-04); §6: Owner decision, 2026-10-07; the
 rules for the new type checker (O4): Owner decisions of 2026-10-19 to 2026-10-25; where an integer is required and
 what a read of a `number` place gives (rules 1.2, 1.3, and 5.2): Owner decisions of 2026-10-27 (#1173, #1174, and
@@ -24,7 +24,7 @@ decision of 2026-12-25 (#7927, comment 180579); what `fromJson` gives (rule 2.6)
 Owner decisions of 2026-12-28 (#7927, comments 191025 and 191063); one rule for every copy, a `default:` under a
 computed key, and one kind of empty (rules 1.3, 4.6, and 6.2): Owner decisions of 2026-12-29 (#7927, comment 191647);
 the `let` line says what goes into a variable from outside (rule 1.7): Owner decision of 2026-12-29 (#7927, comment
-193764); a value from outside in a sentence (rule 1.7): Owner decision of 2026-12-29 (#9308)
+193764)
 
 Since #5692 the compiler checks these rules with the new type checker, as V30's transition note says.
 
@@ -276,23 +276,14 @@ object, or type. The rules for closed shapes and declared `object` still govern 
      that asks a kind, as `wait` asks a duration, and a read or a store of a part where the value must have such parts
      (comments 191808, point 14, 191980, point 3, and 192360, point 5). Point 2's "anything may be put in" speaks of a
      value that is known to be a container, as `data` is in the example (191980, point 3).
-   - **No such use, so without a test,** and this list is closed: showing the value, as `say` does, also in a sentence or
-     with `join()` (below), saving it, `toJson`, handing it on (a copy, an argument for a parameter without a type, a
-     `return`), comparing it with `==` or `!=`, `otherwise` (191808, point 14), and converting it with a built-in of V30
-     §13 that turns a value of one kind into another (191980, point 8). What `==`, `!=`, and `otherwise` answer is not
-     said here.
+   - **No such use, so without a test,** and this list is closed: showing the value, as `say` does, saving it, `toJson`,
+     handing it on (a copy, an argument for a parameter without a type, a `return`), comparing it with `==` or `!=`,
+     `otherwise` (191808, point 14), and converting it with a built-in of V30 §13 that turns a value of one kind into
+     another (191980, point 8). What `==`, `!=`, and `otherwise` answer is not said here.
    - **A store into a place that has a type is that place's check and no use,** an argument for a parameter with a
      written type included, and so is what a method such as `add` puts into a list with an element type (192370 on
      #9211). With `page` unknown, `f(page)` for `function f(n: integer)` compiles, with the warning and the check at the
      call, as `let n: integer = page` does (192018, point 1).
-
-   **A value from outside or from a save may stand in a sentence, `"${…}"`, without a test** (owner, 2026-12-29;
-   #9308): "Ja, en laten we ook maar een regel toevoegen dan" (yes, and let us add a rule too then). That rule is
-   [ADR 0011](0011-say-string-literals.md#say-x-and-x-show-the-same)'s: a sentence shows what `say` shows. They were
-   shown `"Last opened: ${game.rooms.last}."` after a `load`: no test and no warning are needed, and an object, which
-   stops the Tease there today, shows as `{ n: 1 }`, with a message for the developer. They were told what it costs: a
-   player can read something strange, such as "Hello null." when the website sends no name. The assistant's reading, not
-   the owner's words: `join()` follows the same rule. Not built: #9308.
 
    These lists do not decide the example of `s.volume` in the paragraph on `null` below. It waits for the owner: whether
    a store may add a new name to an object from outside, and how far one kind of empty reaches (192360, point 4).
@@ -598,9 +589,7 @@ object, or type. The rules for closed shapes and declared `object` still govern 
    missing: `s.volume is integer` is `false` when `s` has no `volume`. The owner had assumed so: "Ging ik ervan uit dat
    hij gewoon true of false zou retourneren" (I assumed that it would simply return true or false). The owner's
    assistant applies this to a missing dict key and to an index past the end of a list too, and told the owner so. A
-   negative index is missing too, as for `get` (#9157, comment 191549). A property that the compiler knows is nowhere
-   on an object of the script's own stays a compile error (rule 1.8). V30 §13 says which steps answer and what still
-   stops the script.
+   property that the compiler knows is nowhere on an object of the script's own stays a compile error (rule 1.8).
 
    **One kind of empty:** `s.volume is null` is `true` also where `volume` is missing (owner, 2026-12-29; #7927, comment
    191647): "één soort leegte is helemaal prima. We houden het lekker bij één soort leegte" (one kind of empty is quite
@@ -608,9 +597,11 @@ object, or type. The rules for closed shapes and declared `object` still govern 
    JavaScript's two kinds are a known annoyance, and that in languages with one kind few ask for the difference, mostly
    for programs that send only changes.
 
+   Not built: #9157; until then a test of something missing stops the script.
+
    The assistant reads from the words "gewoon true of false" that `s.a.volume is integer` is `false` also where `a` is a
    text or a number; on 2026-12-29 the owner was told so for a text, and not asked. Not built: #7927; until then such a
-   test stops the script.
+   test stops the script, also once #9157 is built.
 
 ### 5. Narrowing
 

@@ -98,7 +98,7 @@ export function consume(
     }
   }
   program.work.charge("checks");
-  const items = kindsOf(walk, value, node, rest);
+  const items = withoutEmpty(walk.valueItems(value, node, rest));
   if (
     policy.whole === true &&
     soft === false &&

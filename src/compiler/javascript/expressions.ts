@@ -2,8 +2,7 @@ import type { ResumePlace } from "../../plan/instruction-places.js";
 import { loweredOperand, planLabel } from "../../operand-labels.js";
 import type { ExpressionPlan, InstructionPlan, PlanSourceLocation } from "../../plan/model.js";
 import type { NameTarget } from "../../plan/names.js";
-import { mayFindNothing } from "../../plan/tested-paths.js";
-import { type ConstantPool, copyCode, entryCode, releaseCode } from "./entries.js";
+import { type ConstantPool, copyCode, entryCode } from "./entries.js";
 import { type Step, STEPS } from "./expression-steps.js";
 import type { PlaceId } from "./model.js";
 import type { PathContext, ReferencePath } from "./reference-paths.js";
@@ -51,8 +50,6 @@ export interface ExpressionContext {
   readonly join?: boolean;
   /** Whether the root is a default's probe, a `load` or call whose entry gives `[value, owed]` (`DefaultPair`). */
   readonly probe?: boolean;
-  /** The test whose tested path the root stands on, for a prepared path's key (`referenceCode`). */
-  readonly tested?: TestExit;
   /** A label for one block of the function, new at each call. */
   label(): string;
   /** `K[n]` for a JSON-safe constant. */
@@ -89,15 +86,6 @@ interface BinaryJoin {
   readonly close: readonly string[];
 }
 
-/**
- * How the code of a tested path leaves its test where nothing is there (`src/plan/tested-paths.ts`): the block to
- * leave, and what the code around the expression ends first.
- */
-export interface TestExit {
-  readonly label: string;
-  readonly ending: readonly string[];
-}
-
 /** An expression being written: the slot its value goes to, how far its code is, and the slots it holds. */
 export interface Frame {
   readonly expression: ExpressionPlan;
@@ -128,10 +116,6 @@ export interface Frame {
    */
   path?: ReferencePath;
   handle?: string;
-  /** The test whose tested path this expression stands on, or that it is. */
-  tested?: TestExit;
-  /** Whether `handle` holds a reference now, which leaving the test releases. */
-  holdsReference?: boolean;
   /** For a call: whether its receiver is read after its arguments (`callStep`). */
   late?: boolean;
   /** A template's placeholder, whose frame `rt.textPart` settles, not the walk. */
@@ -214,7 +198,6 @@ export class ExpressionWalk {
     this.traced = context.traced === true;
     this.labels = new OperandLabels(context.plan);
     this.#frame = frameOf(root, context.from ?? 0);
-    if (context.tested !== undefined && mayFindNothing(root)) this.#frame.tested = context.tested;
     this.#stack = [this.#frame];
   }
 
@@ -244,7 +227,6 @@ export class ExpressionWalk {
       this.statements,
       this.join?.call ?? (this.inSlot ? this.written : null),
       this.instruction,
-      this.#context.tested?.label ?? null,
     );
     return {
       statements: this.statements,
@@ -324,36 +306,7 @@ export class ExpressionWalk {
   public child(next: ExpressionPlan, block?: string): void {
     const frame = frameOf(next, this.#frame.at + this.#frame.held);
     if (block !== undefined) frame.block = block;
-    if (this.#frame.tested !== undefined && mayFindNothing(next)) frame.tested = this.#frame.tested;
     this.#stack.push(frame);
-  }
-
-  /** Opens the block of the current expression, a type test, and gives its label; the caller closes it. */
-  public openTest(): string {
-    const label = this.#context.label();
-    this.#frame.tested = { label, ending: [] };
-    return label;
-  }
-
-  /** After a read into `slot` whose constant is `TESTED` on a tested path: the way out of the test where nothing is. */
-  public leavesWhereNothing(slot: string): void {
-    const leave = this.leaveTest(`${slot} === undefined`);
-    if (leave !== null) this.statements.push(leave);
-  }
-
-  /**
-   * The statement that, where `nothing` holds, leaves the test the current expression stands on, the references its
-   * path holds released; `null` off a tested path.
-   */
-  public leaveTest(nothing: string): string | null {
-    const { tested } = this.#frame;
-    if (tested === undefined) return null;
-    const ending = this.#stack.flatMap((frame) =>
-      frame.tested === tested && frame.holdsReference === true
-        ? [`${releaseCode(frame.handle!)};`]
-        : [],
-    );
-    return leaveCode(nothing, { label: tested.label, ending: [...ending, ...tested.ending] });
   }
 
   /** Opens a block of the expression, a new label, at a level the compile keeps within `STRUCTURE_DEPTH`. */
@@ -418,13 +371,6 @@ export class ExpressionWalk {
   }
 }
 
-/** The statement that leaves a test by `exit` where `nothing` holds. */
-export function leaveCode(nothing: string, { label, ending }: TestExit): string {
-  return ending.length === 0
-    ? `if (${nothing}) break ${label};`
-    : `if (${nothing}) { ${ending.join(" ")} break ${label}; }`;
-}
-
 /**
  * The declarations of a function's `slots` expression slots, once at its top: the locals, then the array of the
  * others.
@@ -446,16 +392,19 @@ const SLOT = /\b(?:e\d+|s\[\d+\])/gu;
 const STRING = /"(?:[^"\\]|\\.)*"/gu;
 
 /**
- * Throws unless every slot `statements` read, and `value` at their end, is written before on every way there. A block is
- * left at its end or by `if (…) break B<n>;` out of the innermost one; its slots written after its first way out are
- * dropped at its end. A form this does not know is refused. `outer` is the block that a tested path's key leaves whole
- * (`TestExit`): nothing after such a way out reads a slot of the statements.
+ * Throws unless every expression slot `statements` read is written before, on every way to the read, in these
+ * statements, and `value`, the slot the expression's value is left in, likewise at their end: the slots a function's
+ * instructions share hold nothing an earlier expression left there that any of them reads. A labelled block
+ * (`B<n>: {` … `}`) is left at its end or by `if (…) break B<n>;` out of the innermost block, the only way out the walk
+ * writes (any other throws). So the slots written in a block before its first way out are written on every way out,
+ * and those written after it are not, and its end drops them: linear work, since each slot written is dropped at most
+ * once. Any other statement is read whole, a write only at its start (`slot = …;`); a form this does not know is
+ * therefore at worst refused, never let through.
  */
 export function checkSlotWrites(
   statements: readonly string[],
   value: string | null,
   instruction: number,
-  outer: string | null = null,
 ): void {
   // The slots written on every way here, and the order they were written in.
   const written = new Set<string>();
@@ -484,12 +433,11 @@ export function checkSlotWrites(
       while (order.length > kept) written.delete(order.pop()!);
       continue;
     }
-    const broken = /^if \((.*)\) (?:\{ (.*) )?break (B\d+);(?: \})?$/u.exec(line);
+    const broken = /^if \((.*)\) break (B\d+);$/u.exec(line);
     if (broken !== null) {
-      read(`${broken[1]!} ${broken[2] ?? ""}`);
+      read(broken[1]!);
       const block = blocks.at(-1);
-      if (block === undefined && broken[3] === outer) continue;
-      if (block?.label !== broken[3])
+      if (block?.label !== broken[2])
         throw new Error(
           `Instruction ${instruction}'s code leaves a block that is not its innermost.`,
         );

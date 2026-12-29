@@ -12,20 +12,18 @@ import type { SerializableRuntimeList } from "../../values/value-shapes.js";
 import { currentTemporalContext, type RuntimeSnapshot } from "../snapshot/state.js";
 import { playerProfileFieldValue } from "../host-data/player-profile.js";
 import { messageText } from "../values/text-length.js";
-import type { Missing } from "../values/access-rules.js";
 import { quotedText } from "../values/value-text.js";
 import { type SourceSpan } from "./support.js";
 
 /**
- * `playerProfile.<name>` (V30 §37): the profile's field as a speaker reads its own, `""` for an `alias` it lacks;
- * `missing` with `TSR017` when it lacks another.
+ * `playerProfile.<name>` (V30 §37): the profile's field as a speaker reads its own, `""` for an `alias` it lacks,
+ * `TSR017` when it lacks another.
  */
-export function playerProfileFieldOf<M extends undefined>(
+export function playerProfileFieldOf(
   state: Pick<RuntimeSnapshot, "playerProfile" | "temporalCaptures" | "currentSessionTimeMs">,
   name: string,
   span: SourceSpan,
-  missing: Missing<M>,
-): string | SerializableRuntimeList | M {
+): string | SerializableRuntimeList {
   const value = playerProfileFieldValue(
     state.playerProfile,
     name,
@@ -33,12 +31,10 @@ export function playerProfileFieldOf<M extends undefined>(
     currentTemporalContext(state),
   );
   if (value === undefined)
-    return missing(() =>
-      fault(
-        "TSR017",
-        `'playerProfile' has no '${name}': the player's profile does not give one. Give 'player.${name}' a value and read 'player.${name}' instead.`,
-        span,
-      ),
+    throw fault(
+      "TSR017",
+      `'playerProfile' has no '${name}': the player's profile does not give one. Give 'player.${name}' a value and read 'player.${name}' instead.`,
+      span,
     );
   return value;
 }

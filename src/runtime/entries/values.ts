@@ -17,7 +17,6 @@ import {
   unitAmountValue,
   type RangeContext,
 } from "../values/literal-rules.js";
-import { missingIn, type TestedRead } from "../values/access-rules.js";
 import { binaryValues, inRange, numbersResult, unaryValue } from "../values/operator-rules.js";
 import type { SerializableRuntimeRange } from "../../values/value-shapes.js";
 import { templateText } from "../values/text-length.js";
@@ -131,14 +130,13 @@ export interface ValueEntries {
    * speaker's property fails as the speaker registry's rules do (`readSpeakerProperty`), a message handle's as
    * `readMessage`, a camera view's as `cameraProperty`, a timer handle's as `readTimer`, a media handle's as
    * `readMedia` and a button handle's as `readButton` (`TSR017`). `handle` as `receiver`'s.
-   * With `K.tested`, `undefined` where nothing is there (`Missing`).
    */
   property(
-    constant: TestedRead & { readonly name: string; readonly object: StepReceiver },
+    constant: { readonly name: string; readonly object: StepReceiver },
     place: PlaceId,
     value: NativeValue,
     handle?: PendingReference,
-  ): NativeValue | undefined;
+  ): NativeValue;
   /**
    * A place kept in the emitted order before an index read's key, which checks nothing of the receiver (`index` checks
    * it after the key, V30 §5). `handle` is given exactly for a receiver read through a prepared reference (`K.object`
@@ -154,7 +152,7 @@ export interface ValueEntries {
    * `value[index]`, read as they are (converted only for a fault): the element itself, not a copy, else by
    * `indexValue`'s rule. `value` is checked first; an index that is no whole number, outside a list, or no text for a
    * dict fails at `K.index`'s span, a dict's missing key and a receiver that is no list or dict at `P`'s span.
-   * `handle` as `receiver`'s. With `K.tested`, `undefined` where nothing is there (`Missing`).
+   * `handle` as `receiver`'s.
    */
   index(
     constant: IndexConstant,
@@ -162,7 +160,7 @@ export interface ValueEntries {
     value: NativeValue,
     index: NativeValue,
     handle?: PendingReference,
-  ): NativeValue | undefined;
+  ): NativeValue;
   /**
    * A duration of `amount` units, on a canonical copy with the context object its rule reads (`unitAmountValue`): the
    * amount's kind fails at its span (`K.amount`), the whole value at `P`'s span.
@@ -218,7 +216,7 @@ export interface BinaryConstant {
  * An index read's receiver and index. A failure names the receiver as `object` says: `{ label }`, its `planLabel`, or
  * `"reference"` for one read through a prepared reference, by that reference as it stands.
  */
-export interface IndexConstant extends TestedRead {
+export interface IndexConstant {
   readonly object: StepReceiver;
   readonly index: OperandFacts;
 }
@@ -299,9 +297,8 @@ export function valueEntries<S extends EntryState<S>>(state: SessionState<S>): V
         }
         return new NativeDict(entries);
       }),
-    property: (constant, place, value, handle) =>
+    property: ({ name, object }, place, value, handle) =>
       atPlace(state, place, () => {
-        const { name, object } = constant;
         // Checked before the value's kind is known, so a mismatched handle is a defect for every receiver.
         const receiver = receiverLabel(object, handle);
         // A speaker's or a handle's property is state, read before the property is.
@@ -319,7 +316,6 @@ export function valueEntries<S extends EntryState<S>>(state: SessionState<S>): V
                   previewCanonical(select(index)),
                 )
             : NO_DRAW,
-          missingIn(constant),
         );
         return result;
       }),
@@ -401,26 +397,20 @@ function binaryAtPlace(
 /** `index` of any receiver and key, at a `place` already checked, its faults there. */
 function indexAtPlace(
   state: Pick<SessionState, "instructionSpan" | "span">,
-  constant: IndexConstant,
+  { object, index }: IndexConstant,
   place: PlaceId,
   value: NativeValue,
   key: NativeValue,
   handle: PendingReference | undefined,
-): NativeValue | undefined {
-  const { object, index } = constant;
+): NativeValue {
   return faultsAt(state, place, () =>
-    indexValue(
-      value,
-      key,
-      {
-        owner: receiverLabel(object, handle).label,
-        index: index.label,
-        key: index.name,
-        indexSpan: state.span(index.place),
-        span: state.span(place),
-      },
-      missingIn(constant),
-    ),
+    indexValue(value, key, {
+      owner: receiverLabel(object, handle).label,
+      index: index.label,
+      key: index.name,
+      indexSpan: state.span(index.place),
+      span: state.span(place),
+    }),
   );
 }
 

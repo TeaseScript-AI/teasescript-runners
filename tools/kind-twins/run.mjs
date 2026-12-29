@@ -2,7 +2,7 @@
 // means the same, lists where `tsc` asks for it at two commits, and plays the plans that hold it, through the queue.
 //
 //   node tools/kind-twins/run.mjs run --owner O --campaign C --head SHA [--base SHA] [--family NAME] [--cases FILE]
-//     [--shards N | --cases-only | --asks-only] [--runtime]
+//     [--shards N | --cases-only | --asks-only]
 //   node tools/kind-twins/run.mjs report --owner O ID...
 //
 // What it plants (`plant.mjs`): for each kind of the family's union a twin, its name after `t_`, and the family's
@@ -31,22 +31,14 @@
 // tests that lead to it, so a second test of the same value that `tsc` does not ask about stays unanswered, and shows
 // in a play.
 //
-// The runtime reads the plan beside its code, so with equal code nothing above can differ by it. `--runtime` plays the
-// runtime alone (`runtime.mjs`): each planted copy with the code of its plan as compiled, in the release form and the
-// debug form traced and stepped, all of a row's nodes at once, over the repository's cases of the value trace and the
-// event holds too. A place whose test ends the play or its trace aloud cannot forget a kind unseen: a family names those
-// functions (`aloud`), and they take a twin as its kind. The row `(as compiled)` tells which plays end in a throw
-// without any twin.
-//
 // `run` queues one job a commit that plants, prints the asks (`--base`: those of one commit alone, and how many both
 // have), then N jobs (default 60) that play at HEAD, over the scripts of HEAD's tests and `.tease` files and the cases
 // of `cases.mjs`, or FILE in its place (`export const cases`, script by title); `--cases-only` plays the cases alone in
 // one job, `--asks-only` none. HEAD and BASE are pushed commits. It prints the ids and the `report` command, then
-// reports: one line a row, then `{ family, verdict, plans, refused, unplayed, uncompiled, failed, notEnded, missing }`,
-// `unplayed` the cases that give no plan, `uncompiled` the repository's own of `--runtime` that give none. A row with
-// `programs 0` met no plan. The first plans that differ, with what differs, are in each job's `out/twins.json`. Run it
-// as a background command with a limit of two hours: it waits up to 50 minutes for the plants, then as long for the
-// plays, and says which jobs had not ended.
+// reports: one line a row, then `{ verdict, plans, refused, unplayed, failed, notEnded, missing }`, `unplayed` the cases
+// that give no plan. The first plans that differ, with what differs, are in each job's `out/twins.json`. Run it as a
+// background command with a limit of two hours: it waits up to 50 minutes for the plants, then as long for the plays,
+// and says which jobs had not ended.
 // Exit status: 0 `equal`, no play differs; 1 `differs`; 3 `incomplete`, a job failed or has not ended, a shard is
 // missing or twice, or, where nothing differs, a case is unplayed or no plan was played; 2 a usage error, a refused
 // submit, or a question of `tsc` that `plant.mjs` has no answer to, which it names.
@@ -61,7 +53,7 @@ import { FAMILIES } from "./families.mjs";
 
 const here = (name) => fileURLToPath(new URL(name, import.meta.url));
 const COMMAND = "node tools/kind-twins/run.mjs";
-const USAGE = `usage: ${COMMAND} run --owner O --campaign C --head SHA [--base SHA] [--family ${Object.keys(FAMILIES).join("|")}] [--cases FILE] [--shards N | --cases-only | --asks-only] [--runtime]
+const USAGE = `usage: ${COMMAND} run --owner O --campaign C --head SHA [--base SHA] [--family ${Object.keys(FAMILIES).join("|")}] [--cases FILE] [--shards N | --cases-only | --asks-only]
        ${COMMAND} report --owner O ID...`;
 const SHA = /^[0-9a-f]{40}$/u;
 /** The longest that one wait of the two takes. */
@@ -102,33 +94,22 @@ export function reportOf(jobs) {
   const failed = [];
   const notEnded = [];
   const unplayed = [];
-  const uncompiled = [];
   const seen = new Map();
   let plans = 0;
   let shards;
-  let family;
   for (const { id, outcome, result } of jobs) {
     if (outcome === "not ended") {
       notEnded.push(id);
       continue;
     }
-    if (result !== undefined) {
-      shards ??= result.shards;
-      family ??= result.family;
-    }
-    if (
-      outcome !== "done" ||
-      result === undefined ||
-      result.shards !== shards ||
-      result.family !== family
-    ) {
+    if (result !== undefined) shards ??= result.shards;
+    if (outcome !== "done" || result === undefined || result.shards !== shards) {
       failed.push(id);
       continue;
     }
     seen.set(result.shard, (seen.get(result.shard) ?? 0) + 1);
     plans += result.plans;
     unplayed.push(...result.unplayed);
-    uncompiled.push(...result.uncompiled);
     for (const [name, own] of Object.entries(result.rows)) {
       const row = rows.get(name) ?? {};
       rows.set(name, row);
@@ -165,17 +146,7 @@ export function reportOf(jobs) {
   return {
     lines: [
       ...lines,
-      JSON.stringify({
-        family,
-        verdict,
-        plans,
-        refused,
-        unplayed,
-        uncompiled,
-        failed,
-        notEnded,
-        missing,
-      }),
+      JSON.stringify({ verdict, plans, refused, unplayed, failed, notEnded, missing }),
     ],
     status: { equal: 0, differs: 1, incomplete: 3 }[verdict],
   };
@@ -283,9 +254,9 @@ function run(options) {
       campaign,
       name: alone ? "cases" : "twins-{i1}of{n}",
       timeout: "30m",
-      files: ["play.mjs", "runtime.mjs", "plant.mjs", "families.mjs"],
+      files: ["play.mjs", "plant.mjs", "families.mjs"],
       options: [...tree, "--in", `cases.mjs=${cases}`, ...(alone ? [] : ["--shards", shards])],
-      command: `node "$SX_IN/play.mjs" "$SX_CHECKOUT" "$0" ${alone ? "0 0" : "{i} {n}"} "$SX_IN/cases.mjs" "$SX_OUT"${options.runtime ? " runtime" : ""}`,
+      command: `node "$SX_IN/play.mjs" "$SX_CHECKOUT" "$0" ${alone ? "0 0" : "{i} {n}"} "$SX_IN/cases.mjs" "$SX_OUT"`,
       argument: family,
     },
     alone ? 1 : Number(shards),
@@ -310,7 +281,6 @@ if (import.meta.main) {
         ),
         "cases-only": { type: "boolean" },
         "asks-only": { type: "boolean" },
-        runtime: { type: "boolean" },
       },
     });
     const [step, ...rest] = positionals;
