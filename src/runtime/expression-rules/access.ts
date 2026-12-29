@@ -1,6 +1,13 @@
 import { fault, RuntimeFault } from "../errors.js";
-import { genderWithoutTermMessage } from "../../object-properties.js";
-import { GENDER_TERMS } from "../../speaker-terms.js";
+import {
+  genderWithoutTermMessage,
+  missingSpeakerPropertyMessage,
+} from "../../object-properties.js";
+import {
+  BUILT_IN_SPEAKER_PROPERTIES,
+  GENDER_TERMS,
+  SPEAKER_FIELD_DOMAINS,
+} from "../../speaker-terms.js";
 import type { SerializableRuntimeList } from "../../values/value-shapes.js";
 import { currentTemporalContext, type RuntimeSnapshot } from "../snapshot/state.js";
 import { playerProfileFieldValue } from "../host-data/player-profile.js";
@@ -44,4 +51,26 @@ export function noSpeakerProperty(
       ? genderWithoutTermMessage(identifier, name, quotedText(messageText(gender)))
       : `Speaker '${identifier}' has no property '${name}'.`;
   return fault("TSR017", message, span);
+}
+
+/**
+ * `TSR017`: a store into the custom property `name` that the block of the speaker `speaker`, which has the properties
+ * `held`, does not declare (V30 §37), in the compile error's sentence.
+ */
+export function undeclaredSpeakerProperty(
+  speaker: string,
+  name: string,
+  held: readonly string[],
+  span: SourceSpan,
+): RuntimeFault {
+  const properties = held.filter((each) => !SPEAKER_FIELD_DOMAINS.has(each));
+  const names = [...properties, ...BUILT_IN_SPEAKER_PROPERTIES];
+  return fault(
+    "TSR017",
+    missingSpeakerPropertyMessage(
+      { speaker, name, sources: [], example: speaker },
+      { kind: "never", properties, names },
+    ),
+    span,
+  );
 }
