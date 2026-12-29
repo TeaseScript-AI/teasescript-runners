@@ -20,7 +20,8 @@ accepted construct, updates the affected entries here in the same pull request.
 - **Takes** is what goes in, **Gives** what comes out or happens, **Fails** what the compiler rejects or, when it
   cannot know the value, what fails at runtime; "warns" means the script goes on. Empty fields are left out.
 - **Status:** **Implemented** works today. **Partly built** names the part that does not work yet. **Not built** is
-  part of the language but rejected by the compiler today.
+  part of the language but rejected by the compiler today. Issue #7581 lists what is not built, and what the owner only
+  considers.
 - Examples are fragments: they assume a speaker `mistress` and the files they name, and a script needs a reachable
   `exit`. A line such as `// rooms/hall.tease` starts another file; a comment such as `// -1` shows a result.
 
@@ -464,7 +465,8 @@ let photos = findImages(where: "bedroom", none: ["outdoor"])
 
 - **Takes:** any value; text gets [markup](#message-markup), collections show in code notation.
 - **Gives:** a chat message; the next statement waits for its reading time.
-- **Status:** Implemented · [§9](specifications/accepted-syntaxes-v30.md#9-commands)
+- **Status:** Implemented. Not built: `say x` shows the same as `"${x}"`, so one random element of a list and a
+  speaker's chat name (#9308) · [§9](specifications/accepted-syntaxes-v30.md#9-commands)
 
 ```tease
 say "Kneel."
@@ -565,7 +567,8 @@ say bubble(background: "oklch(.5 .1 30)") "Notice."
 
 - **Gives:** a `messageHandle`; a new `text` changes the message in place without reading time; `remove()` deletes it.
 - **Fails:** saving or interpolating a handle.
-- **Status:** Implemented · [updatable messages](specifications/accepted-syntaxes-v30.md#updatable-messages)
+- **Status:** Implemented. Not built: `${line}` shows what `say line` shows (#9308) ·
+  [updatable messages](specifications/accepted-syntaxes-v30.md#updatable-messages)
 
 ```tease
 let count = 0
@@ -1056,7 +1059,9 @@ say """
 - **Takes:** text, numbers, booleans, `null`, durations, angles, dates and times, scripts, regexes, or a list of them.
 - **Gives:** text. A list picks **one random element** each time; `list.join()` shows all.
 - **Fails:** objects, sets and dicts; an empty list.
-- **Status:** Implemented · [§8](specifications/accepted-syntaxes-v30.md#8-strings-and-interpolation)
+- **Status:** Implemented. Not built: an object, set, dict, speaker or handle shows too, as in
+  `say`, and a value from outside needs no test (#9308) ·
+  [§8](specifications/accepted-syntaxes-v30.md#8-strings-and-interpolation)
 
 ```tease
 let names = ["Ada", "Bo"]
@@ -1142,7 +1147,8 @@ say "2026-10-14".replace(/(\d+)-(\d+)-(\d+)/, "$3.$2.$1")
   `[label](${address})`; only `http` and `https` addresses become links. The script does not wait for a link: where it
   must, a `showButton` after it does.
 - **Fails:** malformed markup stays plain text; a literal invalid colour is a compile error.
-- **Status:** Implemented · [message markup](specifications/message-markup.md)
+- **Status:** Implemented. Not built: GitHub's Markdown as in a GitHub comment, with HTML as plain text, the bracket
+  forms above, and a picture by address as a link (#9310) · [message markup](specifications/message-markup.md)
 
 ```tease
 say "# Rules\n- **Kneel**\n- [color=red]Do not move[/color]"
@@ -1240,8 +1246,8 @@ tasks.sort()
 - **Fails:** `join` of values that cannot be shown.
 - **Status:** Implemented; the `get` default does not decide the type of an empty list, a default of another type
   needs a declared union, and an index of unknown type that is no whole number fails when the script runs. Not built: on
-  unknown data from outside, `get` giving the default also for a value of another kind (#7927) ·
-  [§16](specifications/accepted-syntaxes-v30.md#16-lists)
+  unknown data from outside, `get` giving the default also for a value of another kind (#7927), and `join` showing
+  every value (#9308) · [§16](specifications/accepted-syntaxes-v30.md#16-lists)
 
 ```tease
 let deck = ["ace", "king", "ace"]
