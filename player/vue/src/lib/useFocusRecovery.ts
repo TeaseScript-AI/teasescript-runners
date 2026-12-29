@@ -2,15 +2,12 @@ import { onBeforeUpdate, onUpdated, type Ref } from "vue";
 
 /**
  * Keeps keyboard focus when an update removes the focused button from `container`, such as a dismissed notice or a
- * permanent button: focus moves to the button now at the same position, or the last one; with none left, `noneLeft`
- * decides. Call it in the component that renders the buttons, whose updates it follows.
+ * permanent button: focus moves to the button now at the same position, or the last one. Call it in the component that
+ * renders the buttons, whose updates it follows.
  */
 export function useFocusRecovery(
   container: Readonly<Ref<HTMLElement | null>>,
-  {
-    noneLeft,
-    preventScroll = false,
-  }: { readonly noneLeft?: () => void; readonly preventScroll?: boolean },
+  options?: { readonly preventScroll: boolean },
 ) {
   let focusedIndex: number | null = null;
   let focused: HTMLElement | undefined;
@@ -37,8 +34,6 @@ export function useFocusRecovery(
     )
       return;
     const remaining = controls();
-    const next = remaining[Math.min(index, remaining.length - 1)];
-    if (next) next.focus({ preventScroll });
-    else noneLeft?.();
+    remaining[Math.min(index, remaining.length - 1)]?.focus(options);
   });
 }
