@@ -94,7 +94,9 @@ is [Handle methods and writes by state](../expression-rules/README.md#handle-met
   appends, which give whether they joined, `forSource`, which gives a `LoopSource`, `scope`, which gives a
   `ScopeRecord`, and `builtin`, `method` and `storageLoad` with `K.defaulted` and a completed `fileStore` or `lock` with
   a `defaultTemporary`, which give a `DefaultPair`. Generated code evaluates an entry's operands before it calls the
-  entry, so a fault in an operand comes first. A caller's obligation for every entry stands here, one for a family or an
+  entry, so a fault in an operand comes first. A read or a reference's step with `K.tested`, a step on the tested path
+  of `is` (V30 §13), tells where nothing is there instead of failing: it gives `undefined`, or `false` where the entry
+  gives whether its step was there; any other failure stands. A caller's obligation for every entry stands here, one for a family or an
   entry in that entry's comment, and one at a region's re-entry in `../chain/README.md`, "A region in the waiting form".
 - **Ownership:** `list`, `object`, `dict` and `set` adopt the member values they are given without copying them, and
   `list` its items array itself. The caller gives a fresh items array, and copies with `rt.copy` a composite another

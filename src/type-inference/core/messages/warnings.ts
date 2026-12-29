@@ -226,6 +226,8 @@ export function warningSentence(
         return `'${rule.receiver}' may be ${alternatives(rule.lacking)} here, which has no ${noun}. If it is, ${STOPS}`;
       if (context === "missing")
         return `'${rule.receiver}' may hold an object without ${noun} here. If it does, ${STOPS}`;
+      if (rule.tested)
+        return `'${rule.receiver}' may be of a type that never has ${noun} here. If it is, ${STOPS}`;
       // (only a property is set by a store: a method is called, an element stored at its index)
       const settable = setsProperty(rule);
       // a store into a speaker sets a built-in field; it adds a property to `player` alone (V30 §37)

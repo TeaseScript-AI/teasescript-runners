@@ -273,6 +273,11 @@ export const PERSON_FIELDS: ReadonlySet<string> = new Set([
  */
 const TEXT_FIELD_DEFAULTS: ReadonlyMap<string, string> = new Map([["alias", ""]]);
 
+/** Whether a read of the built-in field `name` always finds a value: a text (`TEXT_FIELD_DEFAULTS`), or its own. */
+export function readsDefault(name: string): boolean {
+  return TEXT_FIELD_DEFAULTS.has(name);
+}
+
 /**
  * What a speaker whose own properties `own` gives reads as its property `name`: its own value; else for `title` its
  * `shortTitle` and for `shortTitle` its `title`; else for `displayName` the name that `displayName` gives (see
@@ -304,7 +309,7 @@ const DISPLAY_NAME_FIELDS: readonly string[] = ["title", "shortTitle", "firstNam
  * fields for `displayName`, `gender` for a term; none for a field that reads a default (`alias`).
  */
 export function fieldSources(name: string): readonly string[] {
-  if (TEXT_FIELD_DEFAULTS.has(name)) return [];
+  if (readsDefault(name)) return [];
   if (name === "title") return ["title", "shortTitle"];
   if (name === "shortTitle") return ["shortTitle", "title"];
   if (name === "displayName") return ["displayName", ...DISPLAY_NAME_FIELDS];

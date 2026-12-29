@@ -1057,6 +1057,13 @@ test("--quick runs a code change's light checks before the queue: one that fails
     quick().stdout,
     /^FAIL runtime-only messages\n {2}lateMessage is not on the list$/mu,
   );
+  // (a test missing from a list was told by the queue run alone in 8 of 34 failed runs, Q-892)
+  mkdirSync(join(directory, "tools/test-runner"), { recursive: true });
+  writeFileSync(
+    join(directory, "tools/test-runner/test-uses.test.mjs"),
+    'console.log("tests/a.test.ts is unlisted");\nprocess.exitCode = 1;\n',
+  );
+  assert.match(quick().stdout, /^FAIL test lists\n {2}tests\/a\.test\.ts is unlisted$/mu);
 });
 
 test("check-changed runs the pin-suite rules for a change to a family or any test module, in both modes, and skips them for one to neither (#5602)", () => {

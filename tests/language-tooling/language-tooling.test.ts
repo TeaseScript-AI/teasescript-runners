@@ -757,8 +757,7 @@ const DEEP_SAY = 'say   "deep"  ,instant';
 
 /**
  * The deepest `say` has irregular owned whitespace, so formatting that stops descending leaves it unchanged. With
- * `refusal`, the source nests past a bound, so it does not compile but gives that error, and formatting, which takes only
- * source that compiles, leaves it as it is.
+ * `refusal`, the source nests past a bound, so it does not compile but gives that error; it parses, so it is formatted.
  */
 function assertDeepSayTooling(source: string, refusal?: "TSC012"): void {
   const document = createLanguageDocument("file:///main.tease", source);
@@ -773,14 +772,13 @@ function assertDeepSayTooling(source: string, refusal?: "TSC012"): void {
       },
       { errors: [refusal], planned: false },
     );
-    assert.deepEqual(formatted, { edits: [], text: source });
   } else {
     assert.notEqual(compileSource(source).plan, null);
-    assert.equal(formatted.text, source.replace(DEEP_SAY, 'say "deep", instant'));
-    assert.notEqual(formatted.edits.length, 0);
-    for (const edit of formatted.edits) {
-      assert.ok(edit.range.start.offset > start && edit.range.end.offset < start + DEEP_SAY.length);
-    }
+  }
+  assert.equal(formatted.text, source.replace(DEEP_SAY, 'say "deep", instant'));
+  assert.notEqual(formatted.edits.length, 0);
+  for (const edit of formatted.edits) {
+    assert.ok(edit.range.start.offset > start && edit.range.end.offset < start + DEEP_SAY.length);
   }
   const say = classifyTokens(source).find((token) => token.span.start.offset === start);
   assert.equal(say?.kind, "keyword");
@@ -796,7 +794,7 @@ function assertDeepSayTooling(source: string, refusal?: "TSC012"): void {
   );
 }
 
-test("hover handles deeply nested source inside a timer expiry block, which formatting leaves as it does not compile", () => {
+test("hover and formatting handle deeply nested source inside a timer expiry block, which the analysis refuses", () => {
   const depth = 4_000;
   assertDeepSayTooling(
     `timer async 1 s {\n${"if true {\n".repeat(depth)}${DEEP_SAY}\n${"}\n".repeat(depth)}}\nexit\n`,
@@ -853,6 +851,29 @@ test("formatter preserves block-string values and is idempotent", () => {
     assert.deepEqual(compiled.diagnostics, []);
     assert.notEqual(compiled.plan, null);
     assert.equal(saidTexts(firstStop(compiled.plan!).events)[0], "First\n  Second 2");
+  }
+});
+
+test("formatter formats a file that uses what another file declares, and its project still compiles", () => {
+  const main =
+    'speaker guide { name: "Guide" }\nglobal line = { say: "Done!" }\ngoto "room.tease"\n';
+  for (const [room, expected] of [
+    ['say   as guide "Hello"\nexit\n', 'say as guide "Hello"\nexit\n'],
+    // (a property named `say` ends its statement: it is no command, whose value would follow)
+    [
+      "say   (timer async 5 s {\n  let done = line.say\n  say   done\n}).remaining\nexit\n",
+      "say (timer async 5 s {\n  let done = line.say\n  say done\n}).remaining\nexit\n",
+    ],
+  ] as const) {
+    const document = createLanguageDocument("file:///room.tease", room);
+    assert.equal(formatLanguageDocument(document).text, expected);
+    for (const source of [room, expected]) {
+      const { diagnostics } = compileProject([
+        { path: "main.tease", source: main },
+        { path: "room.tease", source },
+      ]);
+      assert.deepEqual(diagnostics, []);
+    }
   }
 });
 
@@ -967,7 +988,7 @@ test("editor functions read one text once, and answer for the text they are give
   const changed = answers(second);
   assert.deepEqual(
     [changed.hover, changed.diagnostics, changed.formatted],
-    [10, ["TSV002"], second],
+    [10, ["TSV002"], second.replace("say   ", "say ")],
   );
   assert.deepEqual(answers(first), expected);
 
@@ -1362,7 +1383,6 @@ test("a problem the lexer reports leaves every other token its class", () => {
 test("editor tooling formats nested media blocks, and handles them without native recursion where the analysis refuses their depth", () => {
   const media = (depth: number) =>
     `${'playAudio async "a" {\n'.repeat(depth)}${DEEP_SAY}\n${"}\n".repeat(depth)}exit\n`;
-  // Formatting descends into media blocks where the script compiles.
   assertDeepSayTooling(media(8));
   // Statements nested deeper than the analysis proves are refused with TSC012 and no plan (V30 §13).
   assertDeepSayTooling(media(2_500), "TSC012");
