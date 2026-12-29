@@ -19,6 +19,7 @@ import {
   type RuntimeSpeakerSnapshot,
 } from "../../snapshot/state.js";
 import { derivedDisplayName } from "../../values/speaker-text.js";
+import type { Missing } from "../../values/access-rules.js";
 import { fromCanonical, toCanonical } from "../values/codec.js";
 import { copyNativeValue } from "../values/copy.js";
 import type { NativeValue } from "../values/native-value.js";
@@ -137,19 +138,22 @@ function speakerProperty(
 }
 
 /**
- * Property `name` of the speaker `reference` names, at `span`: `TSR023` without one, `TSR017` where the read has no value
- * after the defaults (`speakerProperty`).
+ * Property `name` of the speaker `reference` names, at `span`: `TSR023` without one, `missing` with `TSR017` where the
+ * read has no value after the defaults (`speakerProperty`).
  */
-export function readSpeakerProperty(
+export function readSpeakerProperty<M extends undefined>(
   reads: SpeakerReads,
   reference: SpeakerReference,
   name: string,
   span: SourceSpan,
-): NativeValue {
+  missing: Missing<M>,
+): NativeValue | M {
   const speaker = referencedSpeaker(reads, reference, span);
   const value = speakerProperty(reads, speaker, name, span);
   if (value === undefined)
-    throw noSpeakerProperty(speaker.identifier, name, speaker.properties.get("gender"), span);
+    return missing(() =>
+      noSpeakerProperty(speaker.identifier, name, speaker.properties.get("gender"), span),
+    );
   if (Array.isArray(value)) holdNameList(reads.heldNameLists, value, speaker, name);
   return value;
 }

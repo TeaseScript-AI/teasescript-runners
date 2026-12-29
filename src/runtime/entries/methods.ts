@@ -42,7 +42,7 @@ import {
 } from "../native/values/native-value.js";
 import type { EntryState } from "../operations/catch-up-state.js";
 import { currentTemporalContext } from "../snapshot/state.js";
-import { missingKeyValue, notWholeIndexValue } from "../values/access-rules.js";
+import { missingKeyValue, notWholeIndexValue, STOPS } from "../values/access-rules.js";
 import { readNativeCollection } from "../values/collection-operations.js";
 import { dictKeyValue } from "../values/literal-rules.js";
 import { missingMemberMessage, callStringMethod } from "../values/string-operations.js";
@@ -220,6 +220,7 @@ export function methodEntries<S extends EntryState<S>>(state: SessionState<S>): 
           },
           target,
           span,
+          STOPS,
         );
         // A collection's check reads only its kind; any other receiver is a scalar or a leaf, whose canonical copy is
         // constant-size, or an object, which has no method and is copied only for its failure.

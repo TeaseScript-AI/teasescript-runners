@@ -1691,6 +1691,19 @@ if reward is integer {
   [§35](#35-date-time-and-durations).
 - A test works on every value, including untyped storage, host data, and parameters without a type. The operand is
   evaluated once, and the test has no side effects.
+- A test always answers `true` or `false`, also where a step on the path it tests leads to nothing: a property, a dict
+  key or a list index that is missing, a negative index, or the `first`, `last` or `random` of an empty list or set.
+  What is missing counts as `null` ([ADR 0021](../decisions/0021-static-types.md) rule 4.6). So with an `s` that has no
+  `volume`, `s.volume is integer` and `s.volume is not null` are `false`, and `s.volume is integer?` and
+  `s.volume is null` are `true`. The rest of the path does not run: in `rows[9][next()] is integer`, `next()` is not
+  called when `rows` has no index 9.
+  - The steps of a key that is itself a path answer too, as in `toys[names[9]] is integer`. A calculation stops the
+    script as anywhere, as in `toys["x${names[9]}"] is integer`, and so do a call's arguments and a `switch` with type
+    cases ([§32](#32-switch-statements)), whose value is no tested path.
+  - A step on a value of another type still stops the script, such as a property of a number or of `null`
+    ([ADR 0021](../decisions/0021-static-types.md) rule 4.6 says what replaces this when #7927 builds it), and so does an
+    index that is not a whole number. A property that the compiler knows is missing is still a compile error
+    ([§15](#15-objects)); a key or an element that it knows is missing is not.
 - `x is "happy"` is a compile error: `is` checks a type, and `==` compares values.
 - The compiler warns about a test that is provably always true or always false, such as `5 is number`.
 
@@ -1772,10 +1785,6 @@ let level: integer = saved   // valid: saved is an integer here
   property, key, or index exists while the path still selects the same value. Otherwise the missing-property,
   missing-key, and bounds rules apply. Use `contains` to test for a key before a direct read, or `get` to read with a
   fallback ([§40](#40-dictionaries)).
-  These rules also stop the script at a type test, as at `s.volume is integer` when `s` has no `volume`.
-  [ADR 0021](../decisions/0021-static-types.md) rule 4.6 has a type test always answer `true` or `false`, here
-  `false`, when #9157 builds it (owner decision, 2026-12-28); `s.volume is null` is then `true` (owner decision,
-  2026-12-29).
 
 ```text
 let box = { n: 1 }
@@ -2470,7 +2479,8 @@ Only `player`, which has no block, takes a custom property from an assignment ([
 A read or store, including `+=` and `-=`, is a compile error when every receiver it can reach lacks the property.
 The error names the properties the receiver can have and, where known, points to its literal. For names known only
 when the script runs, use a dict ([§40](#40-dictionaries)). Where some receiver it can reach may lack the property,
-the compiler warns and checks the receiver when the script runs; where every one has it, no warning is given:
+the compiler warns and checks the receiver when the script runs, but for a read that `is` tests, which answers
+([§13](#type-tests-and-narrowing)); where every one has it, no warning is given:
 
 ```text
 say door.colour                    // compile error that names name and locked
@@ -2710,9 +2720,10 @@ Runtime behavior:
 - An invalid index raises a runtime error rather than returning `null`; for a position the list lacks,
   `get(index, default: value)` gives a default instead ([§16](#reading-an-element-with-a-default)). A subscript such
   as `items[i]`, or `removeAt(i)`, at a position the compiler can prove the list lacks is a compile error, such as
-  `items[-1]` or `[1][1]`. An index of type `number` is a compile error wherever a list takes an index, `get`
-  included ([§12](#12-variable-declarations)), such as `items.removeAt(0.5)`; `get` shares only that type check with
-  the subscript, and a position its list lacks, negative or past the end, gives its default.
+  `items[-1]` or `[1][1]`, except for a subscript on a tested path ([§13](#type-tests-and-narrowing)). An index of
+  type `number` is a compile error wherever a list takes an index, `get` included ([§12](#12-variable-declarations)),
+  such as `items.removeAt(0.5)`; `get` shares only that type check with the subscript, and a position its list lacks,
+  negative or past the end, gives its default.
 - Interpolating an empty list raises a runtime error because no element can be selected. It is a compile error where
   the compiler can prove that the list is empty there, also when it is not written as a literal.
 - The empty-list error identifies the interpolated expression and explains that interpolation needs at least one
@@ -2742,7 +2753,8 @@ Runtime behavior:
 - `removeFirst()` and `removeLast()` on an empty list raise a runtime error, like `.first` and `.last`. `.first`,
   `.last`, `.random`, `removeFirst()`, and `removeLast()` on a list that the compiler can prove is empty at that use
   are compile errors ([§13](#compile-errors-warnings-and-checks-when-the-script-runs)); a list that may be empty keeps
-  the runtime error.
+  the runtime error. Except on a tested path ([§13](#type-tests-and-narrowing)): a type test of `.first`, `.last` or
+  `.random` of an empty list answers, also where the compiler can prove that it is empty.
 - `add(value)`, `addAll(other)`, `remove(value)`, `clear()`, `sort()`, `shuffle()`, and `reverse()` return `null`.
   Set `remove(value)` of an absent value is a no-op: the set stays unchanged and execution continues without an error
   or warning.
@@ -6443,7 +6455,8 @@ Its person fields are those of a speaker: `title`, `shortTitle`, `firstName`, `l
 `gender`, the terms, and the three name lists, as in `playerProfile.firstName`, `playerProfile.heShe`, and
 `playerProfile.petNames`. They read like a speaker's, so a term follows the profile's `gender` unless the profile sets
 it. The host gives them when the session starts, and the session keeps them, also across a checkpoint. Reading a field
-that the profile lacks fails when the script runs, except `alias`, which reads `""`.
+that the profile lacks fails when the script runs, except `alias`, which reads `""`, and except in a type test, which
+answers ([§13](#type-tests-and-narrowing)).
 
 `player.copyFrom(playerProfile)` replaces the player's person fields with the profile's: the name fields, `alias`,
 `gender`, the terms the profile sets explicitly, and copies of the name lists, so `player.petNames.add(...)` never
@@ -7144,7 +7157,8 @@ for name, toy in toys { ... }           // the keys with a copy of each value
 - **Missing keys:** reading or removing a key that the dict does not have is runtime error `TSR061`, which names the
   check, such as `Dictionary has no key "collar". Check toys.contains(name) first.` A missing key that the compiler can
   prove is missing is a compile error ([§13](#compile-errors-warnings-and-checks-when-the-script-runs)), as in
-  `dict{ a: 1 }["b"]`. Where a key may be missing, check `contains(key)` first or read with `get`.
+  `dict{ a: 1 }["b"]`. Where a key may be missing, check `contains(key)` first or read with `get`. A type test answers
+  for a missing key instead ([§13](#type-tests-and-narrowing)).
   `get(key, default: value)` gives `value` for a missing key. As for a list
   ([§16](#reading-an-element-with-a-default)), its `default:` is required and has the value type or is `null`: on an
   `integer dict`, `default: 0` gives an `integer` and `default: null` an `integer?`, and on a `string[] dict`,

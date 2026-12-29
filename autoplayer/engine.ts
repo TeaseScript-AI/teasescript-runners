@@ -248,7 +248,7 @@ function watched(rt: GeneratedLibrary, watch: Script["watch"], risks: Risks): Ge
     },
     prepareIndex: (constant, place, target, key) => {
       near(place);
-      prepareIndex(constant, place, target, key);
+      return prepareIndex(constant, place, target, key);
     },
     validateTarget: (constant, place, target, key) => {
       if (typeof key !== "string") near(place, []);

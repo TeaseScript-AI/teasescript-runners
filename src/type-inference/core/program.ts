@@ -273,12 +273,14 @@ function measureSyntax(programs: readonly Program[]): {
   readonly deep: readonly SourceSite[];
   readonly named: ReadonlySet<string>;
   readonly typeTest: boolean;
+  readonly tested: ReadonlySet<string>;
 } {
   let nodes = 0;
   let nesting = 0;
   let typeTest = false;
   const deep: SourceSite[] = [];
   const named = new Set<string>();
+  const tested = new Set<string>();
   programs.forEach((program, file) => {
     const syntax = programSyntax(program);
     nodes += syntax.nodes;
@@ -286,8 +288,9 @@ function measureSyntax(programs: readonly Program[]): {
     nesting = Math.max(nesting, syntax.nesting);
     for (const { start, end } of syntax.deep) deep.push({ file, start, end });
     for (const { start, end } of syntax.named) named.add(siteKey({ file, start, end }));
+    for (const { start, end } of syntax.tested) tested.add(siteKey({ file, start, end }));
   });
-  return { nodes, nesting, deep, named, typeTest };
+  return { nodes, nesting, deep, named, typeTest, tested };
 }
 
 /** Every property access of the programs, with its file, by one walk of their parsed nodes. */
@@ -363,6 +366,8 @@ export class CoreProgram implements AnalysisInput {
    * no property access gets there (`region/eligible.ts`).
    */
   readonly holdsTypeTest: boolean;
+  /** The steps on the tested paths of `is` (`testedPathSteps`), by their sites' keys. */
+  readonly #tested: ReadonlySet<string>;
 
   /** A read's occurrence place, by the binding it reads. */
   readonly occurrenceOf = new Map<PlaceId, PlaceId>();
@@ -428,6 +433,7 @@ export class CoreProgram implements AnalysisInput {
     this.deep = [...syntax.deep].sort((a, b) => a.file - b.file || a.start - b.start);
     this.namedForms = syntax.named;
     this.holdsTypeTest = syntax.typeTest;
+    this.#tested = syntax.tested;
     const callMode = asked.callMode ?? { kind: "environments" };
     this.environments = callMode.kind === "environments";
     this.regional = callMode.kind === "regional";
@@ -707,6 +713,7 @@ export class CoreProgram implements AnalysisInput {
       graph: program.#graph,
       parameterPlaces: program.#parameterPlaces,
       sources: program.#sources,
+      tested: program.#tested,
     }));
     Retained.program(this);
   }
@@ -978,6 +985,14 @@ export class CoreProgram implements AnalysisInput {
   public accessStep(access: PropertyAccessExpression): ResolvedStep {
     // (one lookup, no text: every access of the programs is indexed by its node; another node is no program's)
     return this.#accessSteps.get(access) ?? baseStep({ property: access.property.name });
+  }
+
+  /**
+   * Whether the read at `site` is a step on the tested path of `is`: where it leads to nothing, the test answers
+   * instead of the read failing (ADR 0021 rule 4.6).
+   */
+  public onTestedPath(site: SourceSite): boolean {
+    return this.#tested.has(siteKey(site));
   }
 
   /** A property access's projection place, where it makes one (`accessStep`): one lookup by its node. */

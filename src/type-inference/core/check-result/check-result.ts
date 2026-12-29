@@ -745,7 +745,12 @@ const ELEMENT_READS = new WeakMap<Answers, ElementReads>();
 function elementReadsOf(answers: Answers, index: SliceIndex): ElementReads {
   let found = ELEMENT_READS.get(answers);
   if (found === undefined)
-    ELEMENT_READS.set(answers, (found = knownElementReads(index, knownAsToday(answers, index))));
+    ELEMENT_READS.set(
+      answers,
+      (found = knownElementReads(index, knownAsToday(answers, index), (read) =>
+        answers.program().onTestedPath(index.site(read)),
+      )),
+    );
   return found;
 }
 
