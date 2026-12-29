@@ -225,14 +225,13 @@ export function compileProjectWithBackend(
 /**
  * `compileProject` for a check that nobody asked for, as an editor's while the creator types: its errors never tell
  * their repairs (`showProvenLines`), since the proof of one may cost a whole second compilation. `src/index.ts` does not
- * export it. `parseSource` gives the parse of each file's text, for a caller that keeps one.
+ * export it.
  */
 export function compileProjectUnasked(
   sources: readonly ProjectSourceFile[],
   options: CompileOptions = {},
-  parseSource = parse,
 ): ProjectCompilationResult {
-  return compileProjectFiles(sources, options, undefined, false, parseSource).result;
+  return compileProjectFiles(sources, options, undefined, false).result;
 }
 
 /**
@@ -245,7 +244,6 @@ function compileProjectFiles(
   options: CompileOptions,
   backend?: TypeAnalysisBackend,
   showsLines = true,
-  parseSource = parse,
 ): {
   readonly result: ProjectCompilationResult;
   readonly packageDiagnostics: readonly ProjectDiagnostic[];
@@ -276,7 +274,6 @@ function compileProjectFiles(
         : { imageCatalog: [...catalog.images, ...catalog.leftOut] }),
     },
     backend,
-    parseSource,
   };
   return compileReadFiles(files, host, showsLines);
 }
@@ -293,7 +290,6 @@ interface HostInput {
   readonly givesValues: boolean;
   readonly options: ProjectCheckOptions;
   readonly backend: TypeAnalysisBackend | undefined;
-  readonly parseSource: typeof parse;
 }
 
 /**
@@ -306,7 +302,7 @@ function compileReadFiles(
   showsLines: boolean,
 ): ReturnType<typeof compileProjectFiles> {
   const { listDiagnostics, catalog, unreadable } = host;
-  const files = sources.map(({ path, source }) => parseFile(path, source, host.parseSource));
+  const files = sources.map(({ path, source }) => parseFile(path, source));
   let plan: InstructionPlan | null = null;
   const checked = checkProject(
     files,
@@ -537,10 +533,10 @@ function namesStayWrong(
   }
 }
 
-function parseFile(path: string, source: string, parseSource = parse): CompiledProjectFile {
+function parseFile(path: string, source: string): CompiledProjectFile {
   let parsed: ReturnType<typeof parse>;
   try {
-    parsed = parseSource(source);
+    parsed = parse(source);
   } catch (error) {
     if (!isNativeStackExhaustion(error)) throw error;
     return { result: stackExhaustionResult(path, source, null, null), source, parsed: null };

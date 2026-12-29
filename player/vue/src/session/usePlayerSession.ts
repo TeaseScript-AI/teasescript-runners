@@ -66,6 +66,7 @@ import { useScreenWakeLock } from "./useScreenWakeLock";
 import { useCallView } from "./useCallView.js";
 import { usePlayerCameraLifecycle, useSessionCamera } from "./usePlayerCameras.js";
 import { usePlayerSessionServices } from "./usePlayerSessionServices.js";
+import { useExportCandidate } from "./activation/useExportCandidate.js";
 import type { Origin } from "./activation/useActivationRun.js";
 import { useRandomControl } from "./useRandomControl.js";
 import { useDebugModeAndTrace } from "./useDebugModeAndTrace.js";
@@ -140,6 +141,8 @@ export interface PlayerSessionOptions {
    * player's own; without it they cover only the script this Playroom shows.
    */
   savedData?: SavedDataHost;
+  /** What the trusted host knows of the script, for debug exports; unknown fields are `null`. */
+  debugPackage?: { readonly id: string | null; readonly version: string | null };
   /** Decodes a chosen image file before it is stored; the browser's decoder by default. */
   decodeImage?: ImageDecoder;
   /**
@@ -1359,6 +1362,16 @@ export function usePlayerSession(options: PlayerSessionOptions) {
     return roomChange;
   }
 
+  const exportCandidate = useExportCandidate({
+    session,
+    bridge: bridgeNow,
+    activation: activationRun,
+    halting,
+    build: playerBuildIdentity,
+    package: options.debugPackage ?? { id: null, version: null },
+    readPhoto: (reference) => capturedMedia.read(reference),
+  });
+
   rewind.followSessions();
 
   /**
@@ -1524,6 +1537,8 @@ export function usePlayerSession(options: PlayerSessionOptions) {
     inspecting: computed(() => inspecting.value),
     /** Whether a seek runs now, or the hold's release waits. */
     working: rewindOwner.busy,
+    /** Whether the session is a restored state: when, and how many rewinds led to it; for its debug export. */
+    rewound: computed(() => rewound.value),
     /** Whether this browser keeps the session's history, which Debug's rewind needs. */
     canRewind: computed(() => options.recorder?.keepsHistory === true),
     /** Debug's rewind over the Playroom's lifetime: its points, its hold and its lifecycle (`rewindOwner.ts`). */
@@ -1578,6 +1593,8 @@ export function usePlayerSession(options: PlayerSessionOptions) {
     resolveRandomDraw,
     /** Whether the page offers Debug: the host's `debug` option. */
     debugOffered: options.debug !== false,
+    /** Whether the page offers the debug export (DEBUGGER.md "Playroom Debug"). */
+    debugExportOffered: false,
     /**
      * The normal room and the debug room (DEBUGGER.md "Debug room"). `reloadDebug` and `resetDebug` start a new debug
      * session from the debug room's start page on the player's click.
@@ -1658,7 +1675,7 @@ export function usePlayerSession(options: PlayerSessionOptions) {
       /** The running session's own write waits for the host; Debug edits wait until it settled. */
       scriptSaving: scriptSaving(),
     })),
-    /** Whether Debug changed this session's saved values: from which scene time and how often. */
+    /** Whether Debug changed this session's saved values: from which scene time and how often; for its debug export. */
     debugEdits: computed(() => debugEdits.value),
     /** A saved photo, loaded on first use: its URL once ready, or whether it still loads or is missing. */
     savedPhoto(reference: string) {
@@ -1785,6 +1802,8 @@ export function usePlayerSession(options: PlayerSessionOptions) {
     stoppable: options.nextConnection !== undefined,
     stopUnanswered,
     reportHostError,
+    /** What a debug export can contain, frozen (`useExportCandidate`). */
+    debugExportCandidate: exportCandidate.debugExportCandidate,
     /** Whether Debug's value trace is asked for (`setDebugTracing`). */
     debugTracing: computed(() => debugTracing.value),
     /** The trace the host named in its answer to `setDebugTracing`; `null` without one. */

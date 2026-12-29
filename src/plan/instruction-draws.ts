@@ -1,7 +1,6 @@
 import type { SemanticRandomDrawKind } from "../language-facts.js";
 import { drawKind, evaluatedChildren, expressionEffects, writeDraws } from "./effect-facts.js";
-import { instructionExpressions, storeTarget } from "./instruction-expressions.js";
-import { hasRole } from "./instruction-roles.js";
+import { instructionExpressions } from "./instruction-expressions.js";
 import type { ExpressionPlan, Instruction, PlanSourceLocation } from "./model.js";
 
 /** A draw an instruction can take, by its kind, at the span its site names. */
@@ -72,10 +71,12 @@ export function instructionDraws(instruction: Instruction): readonly Instruction
  * site is the timer's own), or a call whose effects the engine does not know. Over-offers by name.
  */
 export function drawsByEffect(instruction: Instruction): boolean {
-  if (hasRole(instruction, "assignment")) {
-    const { property } = storeTarget(instruction.target);
-    if (property !== null && writeDraws(property.name)) return true;
-  }
+  if (
+    instruction.kind === "assign" &&
+    instruction.target.kind === "property" &&
+    writeDraws(instruction.target.name)
+  )
+    return true;
   for (const expression of instructionExpressions(instruction)) {
     const pending: ExpressionPlan[] = [expression];
     while (pending.length > 0) {
@@ -102,7 +103,7 @@ function entryDraws(instruction: Instruction): readonly InstructionDraw[] {
       // Each round of a repeating ranged timer draws where its duration stands. Restore refuses a range on a timer whose
       // duration has no duration unit after it or is written as a number, so other repeating timers never draw a
       // round.
-      return "repeat" in instruction && instruction.repeat
+      return instruction.kind === "startTimer" && instruction.repeat
         ? [first, { kind: "timerRepeat", span: instruction.duration.span }]
         : [first];
     }
@@ -166,9 +167,9 @@ function entryDraws(instruction: Instruction): readonly InstructionDraw[] {
  */
 export function drawsTimerDuration(
   instruction: Instruction,
-): instruction is Extract<Instruction, { readonly duration: unknown }> {
+): instruction is Extract<Instruction, { kind: "startTimer" | "wait" }> {
   return (
-    "duration" in instruction &&
+    (instruction.kind === "startTimer" || instruction.kind === "wait") &&
     instruction.unit !== null &&
     instruction.duration.kind !== "literal" &&
     instruction.duration.kind !== "duration" &&

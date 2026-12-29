@@ -31,7 +31,6 @@ import { scriptOf, shardsIn, wordsIn } from "./results.mjs";
 import { areasApart, batchOf, splitOf, submissions } from "./submit.mjs";
 import {
   CASES_FILE,
-  dryJob,
   dryJobs,
   headCommit,
   headStore,
@@ -522,8 +521,8 @@ test("submit --baseline --computed compares the base's full store with the head'
     const again = (id) => step("", "rerun-shard", "c", base, head, id, "--baseline", "--dry");
     const rerun = again(`${jobId("a", 5)}/${name}`);
     assert.equal(rerun.status, 0, rerun.stderr);
-    const alone = dryJob(rerun.stdout);
-    assert.equal(alone.at(-1), `: replaces ${jobId("a", 5)}/${name}; ${script}`);
+    const alone = JSON.parse(rerun.stdout);
+    assert.equal(alone.at(-2), `: replaces ${jobId("a", 5)}/${name}; ${script}`);
     assert.equal(of(alone, "--name"), name);
     const whole = again(jobId("a", 5));
     assert.equal(whole.status, 2);
@@ -591,7 +590,7 @@ test("submit --baseline --computed compares the base's full store with the head'
     ]);
     const own = step("", "rerun-shard", "l", base, head, jobId("b", 5), "--baseline", "--dry");
     assert.equal(own.status, 0, own.stderr);
-    assert.equal(dryJob(own.stdout).at(-1), `: replaces ${jobId("b", 5)}; ${command}`);
+    assert.equal(JSON.parse(own.stdout).at(-2), `: replaces ${jobId("b", 5)}; ${command}`);
     const uncapped = step("", "submit", base, head, "--baseline", "--store", "--github");
     assert.equal(uncapped.status, 2);
     assert.match(uncapped.stderr, /--github has a landing's capped store made on GitHub/u);

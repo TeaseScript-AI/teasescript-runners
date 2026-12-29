@@ -96,4 +96,6 @@ export const REPLAY_CENSUS = {
   rewindCommit: "refusal",
   rewindDrop: "refusal",
   rewindAdopt: "refusal",
+  captureExport: "refusal",
+  exportPrepare: "refusal",
 } as const satisfies { readonly [O in RequestOp]: ReplayClass };

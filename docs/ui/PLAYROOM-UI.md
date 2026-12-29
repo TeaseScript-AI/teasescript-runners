@@ -111,7 +111,7 @@ Playroom work while non-empty, regardless of which surface file the task uses.
 | --- | --- |
 | [LAYOUT-INPUT-AND-THEMES.md](playroom-ui/LAYOUT-INPUT-AND-THEMES.md) | Changing shared Playroom geometry, viewport and keyboard fit, input behavior, overlays or themes. |
 | [ANSWER-AND-USE-DIALOGS.md](playroom-ui/ANSWER-AND-USE-DIALOGS.md) | Changing the composer, choices, forms, foreground controls, dialogs or the action button. |
-| [START-RESUME-AND-END-A-SESSION.md](playroom-ui/START-RESUME-AND-END-A-SESSION.md) | Changing activation, Continue, progress, failure, recovery, exit or Playroom notices. |
+| [START-RESUME-AND-END-A-SESSION.md](playroom-ui/START-RESUME-AND-END-A-SESSION.md) | Changing activation, Continue, progress, failure, recovery, exit, the debug export or Playroom notices. |
 | [STAGE-MEDIA-AND-TIMERS.md](playroom-ui/STAGE-MEDIA-AND-TIMERS.md) | Changing the Stage, media or camera, or the timer and background rail. |
 | [OPEN-TOOLS-AND-CHANGE-SETTINGS.md](playroom-ui/OPEN-TOOLS-AND-CHANGE-SETTINGS.md) | Changing the top bar, Playroom Settings, data and session transfer, tool panels or dock and drawer behavior. |
 | [READ-AND-SCROLL-THE-CONVERSATION.md](playroom-ui/READ-AND-SCROLL-THE-CONVERSATION.md) | Changing how conversation content enters, renders, follows or keeps a reading position. |
@@ -174,10 +174,7 @@ A dialog's buttons stand in `player/vue/src/components/DialogActions.vue`, which
 [button placement rule](DESIGN-AND-REVIEW-UI.md#defaults-and-the-control-baseline) says (owner, 2026-12-10), stacking
 them only where they do not fit the row's own width (#6203). Its exceptions: the Import text dialog's four buttons, two
 rows of equal buttons on a phone and one row from the `sm` width; and Unlock's Copy and Download beside its key, which
-are that field's controls. Controls that stand with the part they act on: Unlock's Try again, in place of the lock's
-moment; Export's Select all and Select none, over its list; Import's Choose file…, in its drop area; the Random draw
-dialog's outcomes; and Playroom Settings' Export…, Import… and Clear, each under its setting. Another button outside
-the row is first named here: `tests/player/player-dialog-buttons.test.ts` fails it until then.
+are that field's controls.
 
 The Playroom's design follows Jakob Nielsen's usability heuristics, Luke Wroblewski on forms and small screens, and
 Apple's Human Interface Guidelines, with Material Design 3 as a reference for patterns: the Playroom runs in browsers on

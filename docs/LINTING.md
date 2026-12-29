@@ -224,8 +224,6 @@ quotes. `FIXME`, `XXX` and `HACK` are refused in every comment with `TODO`, by t
 `tools/oxlint/comments/check-comment-declarations.mjs` refuses a backticked name in a comment that names nothing the repository
 declares or reads: it proves only that the name exists somewhere, not that it names what the comment's site means.
 `comment-external-names.json` declares names no file can, each with its kind and source; that list may grow.
-`check-changed --quick` judges the changed files' comments before its queue run (`run.mjs --files`), and in it every
-file's, as a change can remove the name that a comment elsewhere cites.
 
 ## Em dashes
 
@@ -341,16 +339,6 @@ It cannot see, and review covers: recursion between two roots (two functions or 
 the solver's read chain), a call through a value (a parameter, a table, `.call`, `.bind`), an interface or an override,
 recursion through files outside the two folders, and implicit calls (a getter, `toString`). So a green check does not
 mean no recursion: `inheritedAt` and `inheritedAtKey` call each other, a cycle it does not see (bounded today).
-
-## Kinds of expression in the runtime
-
-`tools/oxlint/runtime/check-expression-kinds.mjs` refuses, in `src/runtime/`, code that a new kind of expression passes
-through without a word (#9247). The `kind` of an expression of the plan is read there only as the subject of a `switch`
-that names every kind, without a `default`. Every other read is refused, also one that decides nothing, such as a label in
-an error. Refused? Ask a shared answer, such as `callTarget` or `temporaryRead`, or write the whole `switch`. Where every
-case returns, end it with `satisfies never`, as `methodReceiver` does, so that a new kind fails `tsc` too; where one goes on
-after the `switch`, that line would not type-check, and this check alone holds it. The check's header says what it cannot
-see.
 
 ## Evidence and exceptions
 

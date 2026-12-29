@@ -403,12 +403,13 @@ function postsOf(context: TestContext, bridge: PlayerBridge) {
     posts,
     /** Marks the retirement: what is posted from now on is after it. */
     retired: () => void (state.phase = 1),
-    /** The page's diagnostic work after the retirement: error halts and incidents; plain halts apart. */
+    /** The page's diagnostic work after the retirement: error halts, incidents, failure captures; plain halts apart. */
     afterRetirement() {
       const after = posts.filter((post) => post.phase === 1);
       return {
         diagnosticHalts: after.filter((post) => post.op === "halt" && post.args !== null).length,
         incidents: after.filter((post) => post.op === "commitIncident").length,
+        captures: after.filter((post) => post.op === "captureRecording").length,
         plainHalts: after.filter((post) => post.op === "halt" && post.args === null).length,
       };
     },
@@ -480,6 +481,7 @@ function lifetimeExpected(c: LifetimeCase): LifetimeObserved {
       ? {
           diagnosticHalts: 0,
           incidents: 0,
+          captures: 0,
           // A Start's late session of a retired activation is only stopped.
           plainHalts:
             c.boundary === "startReply" &&

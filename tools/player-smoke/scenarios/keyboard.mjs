@@ -35,7 +35,6 @@ const KEYS = `window.__keys = {
     const first = view.querySelector('.transcript-entry[aria-posinset="1"]');
     return {
       top: Math.round(view.scrollTop),
-      height: view.clientHeight,
       // The first message's top below the view's top, or null where it is not drawn.
       first: first && Math.round(first.getBoundingClientRect().top - view.getBoundingClientRect().top),
       distance: Math.round(view.scrollHeight - view.clientHeight - view.scrollTop),
@@ -96,8 +95,7 @@ async function holdEnter(cdp, focused) {
   await cdp.call("Input.dispatchKeyEvent", { type: "keyUp", ...enter });
 }
 
-/** Opens `smart-follow` past Start: its conversation at the end, only the rows there drawn yet. */
-async function openSmartFollow(cdp, origin) {
+async function scrollKeys(cdp, origin) {
   await navigate(cdp, `${origin}/player/?package=smart-follow`);
   await waitFor(cdp, `!!document.querySelector('[data-session-activation] button')`);
   await physicalClick(cdp, "[data-session-activation] button");
@@ -108,10 +106,6 @@ async function openSmartFollow(cdp, origin) {
     "Keyboard: the smart-follow package did not show its 41 rows and an editable field",
   );
   await evaluate(cdp, KEYS);
-}
-
-async function scrollKeys(cdp, origin) {
-  await openSmartFollow(cdp, origin);
   await focusSeen(cdp, field);
   await key(cdp, "Home");
   const home = await settled(cdp);
@@ -172,32 +166,17 @@ async function scrollKeys(cdp, origin) {
     "Space and Shift+Space on the conversation do not scroll it",
     { before, space, shiftSpace },
   );
-  // Two presses in a row scroll about two pages, each seven eighths of the view; how far exactly is no requirement
-  // (owner, #3632). Counted from the end: rows drawn above for the first time change `top` by up to half a page.
+  // Two presses in a row each scroll their page, the second from where the first goes.
   await key(cdp, "End");
   const bottom = await settled(cdp);
   await key(cdp, "PageUp");
   await key(cdp, "PageUp");
   const twice = await settled(cdp);
-  const pages = (twice.distance - bottom.distance) / (0.875 * bottom.height);
-  expect(pages > 1.5 && pages < 2.5, "two Page Ups in a row scroll about two pages", {
-    pages,
-    bottom,
-    twice,
-  });
-}
-
-// Page Up pressed quickly, more often than the conversation has pages, while the rows it passes are drawn for the first
-// time and turn out lower than counted (#9241, at 175 %).
-async function pageUpToStart(cdp, origin) {
-  await openSmartFollow(cdp, origin);
-  const end = await settled(cdp);
-  for (let press = 0; press < 9; press += 1) await key(cdp, "PageUp");
-  const start = await settled(cdp);
-  expect(start.top <= 1, "quick Page Ups reach the start of the conversation", { end, start });
-  await key(cdp, "PageDown");
-  const next = await settled(cdp);
-  expect(next.top > start.top, "Page Down goes on from the start", { start, next });
+  expect(
+    twice.distance - bottom.distance >= 2 * (page.distance - typed.distance) - 2,
+    "two Page Ups in a row scroll two pages",
+    { bottom, page, twice },
+  );
 }
 
 async function buttonKeys(cdp, origin) {
@@ -537,7 +516,6 @@ export const withPointers = (pointers, run) => withMachine({ pointers }, run);
 export async function keyboardScenario(cdp, origin) {
   await setViewport(cdp, 1280, 800);
   await scrollKeys(cdp, origin);
-  await pageUpToStart(cdp, origin);
   await buttonKeys(cdp, origin);
   await focusedRowKept(cdp, origin);
   await linkAddresses(cdp, origin);

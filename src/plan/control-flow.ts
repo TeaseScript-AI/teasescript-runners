@@ -1,4 +1,4 @@
-import { isDeclaration, type CompiledFunctionDefinition, type InstructionPlan } from "./model.js";
+import type { CompiledFunctionDefinition, InstructionPlan } from "./model.js";
 
 /**
  * One way the runtime can continue after an instruction (see {@link PlanControlFlow.successors}). `target` is the
@@ -267,7 +267,8 @@ export class PlanControlFlow {
   /** The file whose source the instruction at `index` comes from; a start value names its own file. */
   public fileOf(index: number): number {
     const instruction = this.plan.instructions[index];
-    if (isDeclaration(instruction)) return instruction.file;
+    if (instruction?.kind === "declareGlobal" || instruction?.kind === "declareSpeaker")
+      return instruction.file;
     const files = this.plan.files;
     let low = 0;
     let high = files.length;

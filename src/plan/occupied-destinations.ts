@@ -1,6 +1,5 @@
 import { PlanControlFlow } from "./control-flow.js";
 import { solveForward } from "./dataflow.js";
-import { hasRole } from "./instruction-roles.js";
 import { producedTemporaryIds } from "./instruction-stream-analyses/instruction-facts.js";
 import type { InstructionPlan } from "./model.js";
 import { type StoredSet, StoredTemporaries, temporaryRuns } from "./temporary-runs.js";
@@ -29,7 +28,7 @@ export function occupiedCallDestinations(
   const slotOf = new Map<number, number>();
   const idOf: number[] = [];
   for (const instruction of instructions)
-    if (hasRole(instruction, "call") && !slotOf.has(instruction.destinationTemporary)) {
+    if (instruction.kind === "callFunction" && !slotOf.has(instruction.destinationTemporary)) {
       slotOf.set(instruction.destinationTemporary, idOf.length);
       idOf.push(instruction.destinationTemporary);
     }
@@ -65,7 +64,7 @@ export function occupiedCallDestinations(
     for (let node = runStarts[run]!, end = runEnd(run); node < end; node += 1) {
       const at = instructionOf(node);
       const instruction = instructions[at]!;
-      if (hasRole(instruction, "call")) {
+      if (instruction.kind === "callFunction") {
         const slot = slotOf.get(instruction.destinationTemporary)!;
         if (markedBy[slot] !== run) exposed.push(run, at, slot);
         else if (stored[slot] === 1) setInRun.push(at);
@@ -128,7 +127,7 @@ export function occupiedCallDestinations(
   for (const at of setInRun) {
     const state = states[runOf[at]!];
     const instruction = instructions[at]!;
-    if (state !== null && state !== undefined && hasRole(instruction, "call"))
+    if (state !== null && state !== undefined && instruction.kind === "callFunction")
       found.push({ instruction: at, temporaryId: instruction.destinationTemporary });
   }
   recordValidationTestWork("occupiedDestinationRuns", runCount);

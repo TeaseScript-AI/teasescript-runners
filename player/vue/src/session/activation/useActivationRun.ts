@@ -3,6 +3,7 @@ import type {
   StopArguments,
 } from "../../../../engine-bridge/recording/export-observation.js";
 import type { PlayerBridge } from "../../../../runtime/player-bridge.js";
+import { useFailureRecording } from "./useFailureRecording.js";
 
 /*
  * The diagnostic run of each Playroom activation: the one owner that admits what an activation's completions do. Work
@@ -11,15 +12,16 @@ import type { PlayerBridge } from "../../../../runtime/player-bridge.js";
  * rewind, a Return and Debug-off keep it.
  */
 
-/** One activation's run: its bridge, and its begin as the host receives it. */
+/** One activation's run: its bridge, its begin as the host receives it, and its failure recording. */
 export interface RunOrigin {
   readonly kind: "run";
   readonly bridge: PlayerBridge;
   readonly begin: RunBegin;
+  readonly failure: ReturnType<typeof useFailureRecording>;
 }
 /**
- * The Playroom's record before its first activation: it admits the page's error stop, never an incident (it has no
- * run), and the first begin or the Playroom's disposal retires it for good.
+ * The Playroom's record before its first activation: it admits the no-session export and the page's error stop, never an
+ * incident or a failure recording (it has no run), and the first begin or the Playroom's disposal retires it for good.
  */
 export interface InitialOrigin {
   readonly kind: "initial";
@@ -52,11 +54,20 @@ export function useActivationRun({
   // What `current()` gives after disposal: a record no completion is admitted for.
   const disposed: InitialOrigin = Object.freeze({ kind: "initial" });
 
-  /** Retires the live record, which admits nothing more: the run it was, or `null`. */
+  // What each live record owns until it retires: cleanups that release its resources (`own`).
+  const owned = new Map<Origin, Set<() => void>>();
+
+  /** Retires the live record (its owned resources and a run's failure recording with it); it admits nothing more. */
   function end(): RunOrigin | null {
     const ended = live;
     live = null;
-    return ended?.kind === "run" ? ended : null;
+    if (ended === null) return null;
+    const cleanups = owned.get(ended);
+    owned.delete(ended);
+    for (const cleanup of cleanups ?? []) cleanup();
+    if (ended.kind !== "run") return null;
+    ended.failure.retire();
+    return ended;
   }
 
   return {
@@ -74,9 +85,26 @@ export function useActivationRun({
         kind: "run",
         bridge: host,
         begin: Object.freeze({ run: host.nextRun(), retires: previous?.begin.run ?? null }),
+        failure: useFailureRecording(),
       };
       live = next;
       return next;
+    },
+    /**
+     * Makes `cleanup` run when `origin` retires (the next activation, the connection's loss, the Playroom's disposal),
+     * or at once when it already has: what `origin` holds is released then, without waiting for its work to come back.
+     * The returned function hands the resource on (to the dialog, say), so the retirement no longer releases it.
+     */
+    own(origin: Origin, cleanup: () => void): () => void {
+      if (origin !== live) {
+        cleanup();
+        return () => {};
+      }
+      let cleanups = owned.get(origin);
+      if (cleanups === undefined) owned.set(origin, (cleanups = new Set()));
+      cleanups.add(cleanup);
+      const held = cleanups;
+      return () => void held.delete(cleanup);
     },
     /**
      * Settles a reply for `origin`, inside the one reaction its entry attaches to the reply (so the reaction stays the
@@ -97,8 +125,8 @@ export function useActivationRun({
       }
     },
     /**
-     * Revokes the live record for good at the loss of its connection: nothing of it acts from now on. The dead
-     * connection is asked nothing.
+     * Revokes the live record for good at the loss of its connection: its failure recording goes, and nothing of it
+     * acts from now on. The dead connection is asked nothing.
      */
     revoke(): void {
       end();

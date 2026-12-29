@@ -7,9 +7,8 @@ import {
 } from "./trace-hooks.js";
 import { loweredLogicalOperator } from "../../operand-labels.js";
 import { mayChangeHeld, mayChangeValue } from "../../plan/effect-facts.js";
-import { expressionPlanChildren, preparedReference } from "../../plan/expression-children.js";
-import { instructionExpressions, storeTarget } from "../../plan/instruction-expressions.js";
-import { hasRole } from "../../plan/instruction-roles.js";
+import { expressionPlanChildren } from "../../plan/expression-children.js";
+import { instructionExpressions } from "../../plan/instruction-expressions.js";
 import type { ExpressionPlan, Instruction, InstructionPlan } from "../../plan/model.js";
 import { booleanCheck, copyCode, entryCode, releaseCode } from "./entries.js";
 import { owned } from "./expression-steps.js";
@@ -26,7 +25,6 @@ import {
   typeCheckCode,
   variableAccess,
 } from "./instruction-parts.js";
-import { writeCode } from "./visits.js";
 
 /** A prepared reference: the parts of its path in their order (`referencePath`), whose last call ends it. */
 export function referenceCode(
@@ -115,15 +113,17 @@ export function targetCode(
   index: number,
   depth: number,
 ): string[] {
-  const { property, element } = storeTarget(instruction.target);
-  const target = property ?? element;
-  const id = target === null ? null : (preparedReference(target.object)?.temporaryId ?? null);
+  const { target } = instruction;
+  const id =
+    target.kind !== "identifier" && target.object.kind === "preparedReference"
+      ? target.object.temporaryId
+      : null;
   const handleOf = id === null ? undefined : generation.handles.get(id);
   if (
-    target === null ||
+    target.kind === "identifier" ||
     id === null ||
     handleOf === undefined ||
-    (handleOf.speaker && element !== null)
+    (handleOf.speaker && target.kind === "index")
   )
     throw new GenerationRefused(
       instruction.kind === "assign"
@@ -142,17 +142,17 @@ export function targetCode(
   const lines: string[] = [];
   // The lowering stores a target's index in a temporary, read as it stands, so no expression slot holds it.
   let key: string | null = null;
-  let facts: ReturnType<typeof indexFacts> | null = null;
-  if (element !== null) {
-    if (element.index.kind !== "temporary")
+  if (target.kind === "index") {
+    if (target.index.kind !== "temporary")
       throw new GenerationRefused(`instruction:${instruction.kind}:index`, index);
-    key = handedSlot(generation, "targetIndex", element.index.temporaryId, index);
-    facts = indexFacts(pathContext(generation, index), element.index);
+    key = handedSlot(generation, "targetIndex", target.index.temporaryId, index);
   }
+  const facts =
+    target.kind === "index" ? indexFacts(pathContext(generation, index), target.index) : null;
   if (instruction.kind === "validateAssignmentTarget") {
     lines.push(
-      property !== null
-        ? `${entryCode(generation.pool, "validateTarget", { property: property.name, object, requireExisting: false }, place, handle)};`
+      target.kind === "property"
+        ? `${entryCode(generation.pool, "validateTarget", { property: target.name, object, requireExisting: false }, place, handle)};`
         : `${entryCode(generation.pool, "validateTarget", { index: facts!, object }, place, handle, key!)};`,
     );
     return ["{", ...lines.map((line) => `  ${line}`), "}"];
@@ -168,8 +168,8 @@ export function targetCode(
     instruction.constantWrite === undefined ? {} : { constantWrite: instruction.constantWrite };
   const store = [
     ...valueChecks(generation, instruction, index, value.value),
-    property !== null
-      ? `${entryCode(generation.pool, "storeProperty", { property: property.name, object, requireExisting: instruction.requireExisting === true, ...guard }, place, handle, value.value)};`
+    target.kind === "property"
+      ? `${entryCode(generation.pool, "storeProperty", { property: target.name, object, requireExisting: instruction.requireExisting === true, ...guard }, place, handle, value.value)};`
       : `${entryCode(generation.pool, "storeIndex", { index: facts!, object, ...guard }, place, handle, key!, value.value)};`,
   ];
   const { join } = value;
@@ -177,11 +177,11 @@ export function targetCode(
   else {
     const typeCheck = instruction.typeCheck ?? null;
     const append =
-      property !== null
+      target.kind === "property"
         ? entryCode(
             generation.pool,
             "appendProperty",
-            { typeCheck, property: property.name, object },
+            { typeCheck, property: target.name, object },
             valuePlace(),
             handle,
             join.left,
@@ -219,8 +219,8 @@ function changesBeforeJoin(generation: Generation, at: number, id: number): bool
     own === null ? mayChangeValue(expression) : mayChangeHeld(own, expression);
   for (let index = at + 1; index < plan.instructions.length; index += 1) {
     const instruction = plan.instructions[index]!;
-    if (hasRole(instruction, "assignment") && readsTemporary(instruction.value, id)) return false;
-    if (hasRole(instruction, "call") && own === null) return true;
+    if (instruction.kind === "assign" && readsTemporary(instruction.value, id)) return false;
+    if (instruction.kind === "callFunction" && own === null) return true;
     if (own === null && (waits.waitsAt(index) || waits.mayStartBlockWithoutWaitingAt(index)))
       return true;
     if (instructionExpressions(instruction).some(changes)) return true;
@@ -232,7 +232,7 @@ function changesBeforeJoin(generation: Generation, at: number, id: number): bool
 function readsTemporary(expression: ExpressionPlan, id: number): boolean {
   const pending = [expression];
   for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
-    if (preparedReference(next)?.temporaryId === id) return true;
+    if (next.kind === "preparedReference" && next.temporaryId === id) return true;
     for (const child of expressionPlanChildren(next)) pending.push(child);
   }
   return false;
@@ -274,7 +274,6 @@ export function declarationCode(
       index,
       depth,
       localSlot(generation, variable.id, index),
-      { read: "undefined" },
       false,
       undefined,
       field === undefined
@@ -293,7 +292,6 @@ export function declarationCode(
     index,
     depth,
     rootField(instruction.name),
-    { read: "undefined" },
     false,
     undefined,
     traced({ owner: "root" }, `a.bindings.get(${JSON.stringify(instruction.name)})`),
@@ -386,7 +384,6 @@ export function assignmentCode(
       depth,
       (value) =>
         `${entryCode(generation.pool, "assignGlobal", { name: target.name }, place, value)};`,
-      null,
       true,
       joins
         ? (valuePlace, left, right) =>
@@ -417,7 +414,6 @@ export function assignmentCode(
         index,
         depth,
         access.store,
-        { read: access.read },
         false,
         joins
           ? (place, left, right) =>
@@ -439,7 +435,6 @@ export function assignmentCode(
       index,
       depth,
       access.store,
-      { read: access.read },
       false,
       joins
         ? (place, left, right) =>
@@ -475,7 +470,6 @@ export function assignmentCode(
       index,
       depth,
       rootField(target.name),
-      { read: rootRead },
       false,
       field,
       written({ owner: "root" }, rootRead),
@@ -484,7 +478,6 @@ export function assignmentCode(
   // (`unsetStore`), never a global of the name (V30 §29).
   const key = JSON.stringify(target.name);
   const place = generation.table.place(index, target.span);
-  const isSet = `a.bindings.has(${key})`;
   // The root arm's write is its own; the `unsetStore` arm writes nothing (#3027).
   const rootWritten = written({ owner: "root" }, rootRead, "function root");
   return storeCode(
@@ -495,10 +488,9 @@ export function assignmentCode(
     (value) => {
       const unset = entryCode(generation.pool, "unsetStore", { name: target.name }, place, value);
       return rootWritten === undefined
-        ? `if (${isSet}) ${rootField(target.name)(value)} else ${unset};`
-        : `if (${isSet}) { ${rootField(target.name)(value)} ${rootWritten} } else ${unset};`;
+        ? `if (a.bindings.has(${key})) ${rootField(target.name)(value)} else ${unset};`
+        : `if (a.bindings.has(${key})) { ${rootField(target.name)(value)} ${rootWritten} } else ${unset};`;
     },
-    { read: rootRead, when: isSet },
     false,
     field,
   );
@@ -576,9 +568,6 @@ function storeCode(
   index: number,
   depth: number,
   store: (value: string) => string,
-  // The read of what the variable holds, `undefined` where the store begins it, and the condition of a store that may
-  // not be made; `null` for a global, whose entry tells the counted form's host by itself.
-  held: { readonly read: string; readonly when?: string } | null,
   copies = false,
   // The call of the entry a `+`'s operands are offered to (`joinsInPlace`); where it returns `false`, the join is stored.
   append?: (place: number, left: string, right: string) => string,
@@ -588,7 +577,7 @@ function storeCode(
   // Every `let` first checks, before it evaluates the value, that the session's globals do not hold its name
   // (`TSR001` at the declaration): a host value supplied under the name is the one binding the plan cannot rule out.
   const declare =
-    "name" in instruction
+    instruction.kind === "declareBinding"
       ? [
           `${entryCode(generation.pool, "declare", { name: instruction.name }, generation.table.place(index))};`,
         ]
@@ -605,22 +594,15 @@ function storeCode(
   const stored =
     copies || owned(instruction.value, value.literal) ? value.value : copyCode(value.value);
   const { join } = value;
-  const told =
-    held === null
-      ? []
-      : writeCode(generation, index, held.read, value.value).map((line) =>
-          held.when === undefined ? line : `if (${held.when}) ${line}`,
-        );
   const written =
     join === undefined || append === undefined
-      ? [...check, ...told, store(stored), ...(traced === undefined ? [] : [traced])]
+      ? [...check, store(stored), ...(traced === undefined ? [] : [traced])]
       : [
           `if (!${append(generation.table.place(index, instruction.value.span), join.left, join.right)}) {`,
           ...[
             `${value.value} = ${join.call};`,
             ...join.close,
             ...check,
-            ...told,
             store(stored),
             ...(traced === undefined ? [] : [traced]),
           ].map((line) => `  ${line}`),
@@ -723,7 +705,7 @@ export function temporaryCode(
     const opener = defaultOpener(generation, instruction.temporaryId, index);
     const load = generation.plan.instructions[opener]!;
     const key =
-      hasRole(load, "temporary") &&
+      load.kind === "storeTemporary" &&
       load.value.kind === "storageLoad" &&
       load.value.key.kind === "literal" &&
       typeof load.value.key.value === "string"
@@ -857,8 +839,8 @@ function valueChecks(
 const DEFAULT_OPENERS = new WeakMap<InstructionPlan, Map<number, number>>();
 
 /**
- * The probe before `index`, an instruction with a `defaultTemporary`, that leaves in `temporaryId` the record the
- * default's fallback store, at `index`, replaces or repairs (`StoreTemporaryInstruction.defaultTemporary`).
+ * The `fileStore` or `storeTemporary` probe before `index` that leaves in `temporaryId` the record the default's
+ * fallback store, at `index`, replaces or repairs (`StoreTemporaryInstruction.defaultTemporary`).
  */
 function defaultOpener(generation: Generation, temporaryId: number, index: number): number {
   const { plan } = generation;
@@ -866,11 +848,13 @@ function defaultOpener(generation: Generation, temporaryId: number, index: numbe
   if (openers === undefined) {
     const found = new Map<number, number>();
     plan.instructions.forEach((instruction, at) => {
-      if (!("defaultTemporary" in instruction) || instruction.defaultTemporary === null) return;
-      found.set(
-        "temporaryId" in instruction ? instruction.temporaryId : instruction.destinationTemporary,
-        at,
-      );
+      const temporary =
+        instruction.kind === "fileStore" && instruction.defaultTemporary !== null
+          ? instruction.destinationTemporary
+          : instruction.kind === "storeTemporary" && instruction.defaultTemporary !== undefined
+            ? instruction.temporaryId
+            : undefined;
+      if (temporary !== undefined) found.set(temporary, at);
     });
     openers = found;
     DEFAULT_OPENERS.set(plan, openers);
@@ -884,7 +868,7 @@ function defaultOpener(generation: Generation, temporaryId: number, index: numbe
 /** The place of the call or the load a default opener (`defaultOpener`) runs, where its repair warns. */
 function openerPlace(generation: Generation, opener: number): number {
   const instruction = generation.plan.instructions[opener]!;
-  return hasRole(instruction, "temporary")
+  return instruction.kind === "storeTemporary"
     ? generation.table.place(opener, instruction.value.span)
     : generation.table.place(opener);
 }

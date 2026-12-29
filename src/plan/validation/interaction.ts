@@ -1,4 +1,4 @@
-import { isNormalizedColor } from "../../color.js";
+import { isNormalizedOpaqueColor } from "../../color.js";
 import { isInteractionChoiceValue } from "../../choice-values.js";
 import { isValidInteractionPrefill } from "../../interaction-answers.js";
 import { validImageRequestFields } from "../../image-input.js";
@@ -189,7 +189,7 @@ function validateStaticInteractionUi(
   }
   if (kind === "button") {
     countString(ui.buttonLabel, `${path}.buttonLabel`);
-    if ("background" in ui && !isNormalizedColor(ui.background))
+    if ("background" in ui && !isNormalizedOpaqueColor(ui.background))
       errors.push(planError("TSC002", "Invalid opaque button background.", `${path}.background`));
   }
   if (kind === "password" && ui.hint !== null) countString(ui.hint, `${path}.hint`);
@@ -251,7 +251,7 @@ function validateStaticInteractionUi(
             planError("TSC002", "Choice option contains unsupported fields.", optionPath),
           );
         }
-        if ("background" in option && !isNormalizedColor(option.background))
+        if ("background" in option && !isNormalizedOpaqueColor(option.background))
           errors.push(
             planError("TSC002", "Invalid opaque choice background.", `${optionPath}.background`),
           );

@@ -156,7 +156,7 @@ test("a fill on any worker: a seed, its shards computed and imported into a cent
     assert.ok(existsSync(shard("small", 0)));
     // the seed's limits (#1647), at which its shards are stored: a run over its unit limit stalls whatever its time,
     // listed with the run it cut (`mixed`, 3,500 units, at 3 times its allowance), and ends within 4 times it; a run
-    // that reaches its safety net (`flaky`, which waits far past its 2 s) is uncharged work, stored so, no stall
+    // that reaches its safety net (`flaky`, which waits 2.6 s once at 2 s) is uncharged work, stored so, no stall
     assert.equal(
       // (each child's start waits apart from the 2 s net, #2882)
       sh(
@@ -184,8 +184,7 @@ test("a fill on any worker: a seed, its shards computed and imported into a cent
         at(out),
       );
     };
-    // (on the fake clock, on which no load reaches the net, #2882)
-    const heavy = short("heavy", 1, { HEAVY: "mixed", FAMILIES_CLOCK: "fake" });
+    const heavy = short("heavy", 1, { HEAVY: "mixed" });
     assert.equal(heavy.status, 0, heavy.stderr);
     assert.deepEqual(
       listed("heavy").map(({ source, stalled, cut }: Record<string, unknown>) => [
@@ -206,7 +205,7 @@ test("a fill on any worker: a seed, its shards computed and imported into a cent
       ),
       [3500, 3500, 3500, 3500],
     );
-    const slow = short("slow", 2, { SLOW: "600000" });
+    const slow = short("slow", 2, { SLOW: "2600" });
     assert.equal(slow.status, 0, slow.stderr);
     assert.deepEqual(listed("slow"), []);
     const [reached, slowEnd] = readFileSync(shard("slow", 2), "utf8")

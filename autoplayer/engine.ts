@@ -20,8 +20,6 @@ import type { GeneratedLibrary } from "../src/runtime/entries/library.js";
 import { NativeSet } from "../src/runtime/native/values/native-set.js";
 import { NativeDict, type NativeValue } from "../src/runtime/native/values/native-value.js";
 import { serializeValidatedRuntimeJson } from "../src/runtime/snapshot/checkpoint-json.js";
-import { tellingKinds } from "./kind-stores.js";
-import { KindsWatch } from "./kinds-watch.js";
 import { Meter } from "./meter.js";
 import { Wording } from "./earlier.js";
 import { Knowledge } from "./knowledge.js";
@@ -60,8 +58,6 @@ export interface Script {
   readonly placeInstruction: readonly number[];
   readonly knowledge: Knowledge;
   readonly risks: Risks;
-  /** The watch on what each place holds. */
-  readonly kinds: KindsWatch;
   readonly warnings: readonly Warning[];
   readonly wording: Wording;
   readonly loadMs: number;
@@ -152,15 +148,10 @@ export async function loadScript(path: string, cache: string): Promise<Script> {
   const flow = new PlanControlFlow(plan);
   const knowledge = new Knowledge(plan, flow);
   const risks = new Risks(plan, table.places, knowledge, flow);
-  const kinds = new KindsWatch(plan, flow, table.places);
-  const meter = new Meter(plan.instructions.length, loopHeads(flow), kinds);
-  const build = loadBuild<GeneratedLibrary>(plan, table, (rt) => {
-    const library = watched(rt, watch, risks);
-    return module.default(
-      kinds.on ? tellingKinds(kinds, plan, table, library, rt) : library,
-      meter,
-    );
-  });
+  const meter = new Meter(plan.instructions.length, loopHeads(flow));
+  const build = loadBuild<GeneratedLibrary>(plan, table, (rt) =>
+    module.default(watched(rt, watch, risks), meter),
+  );
   return {
     name: basename(path).replace(/\.tease$/u, ""),
     plan,
@@ -172,7 +163,6 @@ export async function loadScript(path: string, cache: string): Promise<Script> {
     placeInstruction: risks.placeInstruction,
     knowledge,
     risks,
-    kinds,
     warnings,
     wording: new Wording(sources),
     loadMs: performance.now() - started,

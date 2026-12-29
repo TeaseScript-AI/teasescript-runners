@@ -12,10 +12,10 @@ compiled script through every way the script allows, side streets included, and 
   "this goes wrong, and this is how a player gets here", so the creator knows whether the warning matters.
 - **For us:** where the compiler accepted a script and the run then crashes, the compiler let something wrong through.
   That is a compiler defect, found without anyone playing.
-- **For us, what never stops a script:** watches show a fault of the engine or the compiler before a player meets it,
-  such as a save that loses something, or a text where the compiler promised a number. A watch only looks and never
-  changes the play. It is on unless the owner is asked, and can be switched off by name, so that a dear one does not
-  keep the autoplayer from code it would otherwise reach (owner, 2026-12-28, #9137).
+- **For us, what never stops a script:** watches on the engine show a fault in its plays before a player meets it, such
+  as a save that loses something. A watch only looks and never changes the play. It is on unless the owner is asked, and
+  can be switched off by name, so that a dear one does not keep the autoplayer from code it would otherwise reach (owner,
+  2026-12-28, #9137).
 - **Slow scripts:** code it has played to the end gets the "works, just slow" mark of the release roadmap's
   [Autoplayer mark for slow scripts](RELEASE-ROADMAP.md).
 - **An idea to weigh, not decided:** the types it sees for values from outside could be written into the script as
