@@ -3,8 +3,8 @@
 **Status:** Accepted. The object-shape amendment (#3930), its open shape included, is accepted and not yet implemented.
 The V30 specification update lands with its build. Not built: #8964, what `fromJson` gives (rule 2.6); #7927, one rule
 for data from outside and what the `let` line says of it (rule 1.7), one rule for every copy (rule 1.3), a call that
-skips a side of a test (rule 1.11), and a `default:` under a computed key (rule 6.2); #9308, a value from outside in a
-sentence (rule 1.7).
+skips a side of a test (rule 1.11), a test for a speaker, in a helper, or kept in a variable (rule 5.1), and a
+`default:` under a computed key (rule 6.2); #9308, a value from outside in a sentence (rule 1.7).
 **Decision source:** Owner decisions in issues #504 and #536 (dicts) (2026-10-04); §6: Owner decision, 2026-10-07; the
 rules for the new type checker (O4): Owner decisions of 2026-10-19 to 2026-10-25; where an integer is required and
 what a read of a `number` place gives (rules 1.2, 1.3, and 5.2): Owner decisions of 2026-10-27 (#1173, #1174, and
@@ -26,7 +26,9 @@ Owner decisions of 2026-12-28 (#7927, comments 191025 and 191063); one rule for 
 computed key, and one kind of empty (rules 1.3, 4.6, and 6.2): Owner decisions of 2026-12-29 (#7927, comment 191647);
 the `let` line says what goes into a variable from outside (rule 1.7): Owner decision of 2026-12-29 (#7927, comment
 193764); a value from outside in a sentence (rule 1.7): Owner decision of 2026-12-29 (#9308); a call skips the side of
-a test that it can never take (rules 1.6, 1.11, and 5.1): Owner decision of 2026-12-29 (#9344; #7927, comment 195207)
+a test that it can never take (rules 1.6, 1.11, and 5.1): Owner decision of 2026-12-29 (#9344; #7927, comment 195207);
+a test for a speaker, and the long form of a test in a helper (rule 5.1): Owner decisions of 2026-12-29 (#9349; #7927,
+comment 195311)
 
 Since #5692 the compiler checks these rules with the new type checker, as V30's transition note says. What stands here
 as the compiler coordinator's reading with a comment on #7927 binds that build; today's compiler may answer otherwise.
@@ -544,8 +546,8 @@ object, or type. The rules for closed shapes and declared `object` still govern 
 
     The research for the owner's assistant reads three things in it that were not put to the owner: `is`, `!=`, and
     `case` with a value of another kind count as `== null` and `day == 5` do; it holds outside a function too; and the
-    warning of rule 4.5 is for a test that has the same answer in every call. Not decided: the same test in a helper or
-    kept in a variable (rule 5.1), and whether `who` counts as Vera after `if who == vera`.
+    warning of rule 4.5 is for a test that has the same answer in every call. Rule 5.1 says what holds for a test for a
+    speaker, in a helper, or kept in a variable.
 
     Not built: #7927. Until then the script above plays, and so it does with a `reward(10)` before its last `say`.
 
@@ -748,9 +750,42 @@ object, or type. The rules for closed shapes and declared `object` still govern 
    call with a number gives `part` nothing. A `return` in the branch follows V30 §17, by which results may differ where
    the argument's type chooses between them (the compiler coordinator's reading, #7927, comment 192241, point 1).
 
-   Open with the owner: whether a store of another kind behind a helper's answer counts in every call, as with
-   `function isWord(v) { return v is string }` and `if isWord(v) { bag = bag + [v] }` in a call that passes 3 (#7927,
-   comment 194753, point 2), and the same with the test kept in a variable.
+   **After `if who == vera`, `who` is Vera** (owner, 2026-12-29; #9349). They were shown
+   `function award(who) { if who == vera { who.points += 5 } }`, called with `mia`, who has no `points`, and with
+   `vera`: "in deze situatie is het heel duidelijk dat alleen Vera die who points kan zijn" (in this situation it is
+   very clear that only Vera can be the `who` of `who.points`). They see the logic of dead code in it, so the call with
+   `mia` skips the branch by rule 1.11.
+
+   **A test in a helper that returns it, or kept in a variable, counts as in the `if` itself.** The owner's assistant
+   put this to them as working in any case, and asked them only about the long form below (2026-12-29; #9349). That the
+   same rules then hold as for a test written in the `if` is the compiler coordinator's reading (#7927, comment 195311).
+   This plays without a message:
+
+   ```text
+   function isTask(what) { return what is string }
+   function note(what) {
+       if isTask(what) { say "Task: ${what.length}" } else { say "Points: ${what}" }
+   }
+   note("crawl")
+   note(5)                             // skips the first side
+   ```
+
+   So it is with `let isTask = what is string` and then `if isTask`. The owner was told that the answer goes along
+   through a variable and through `return`, and nowhere else. How far variables are followed beyond this is not decided,
+   a fixed `true` or `false` that a call passes included: they would like it where it needs no complex machinery, and
+   asked how other languages do it. Until they decide, rule 1.11 stands.
+
+   **The long form is wanted on a condition, and is not settled:** `if what is string { return true }` and then
+   `return false`. The choice was between an error that shows the short form (A) and that it works too (B). They prefer
+   B, as the most logical for a creator, "tenzij dat het problemen geeft met implementeren en dat de machinerie erg
+   complex wordt, dan wil ik het opnieuw overwegen" (unless it gives problems to implement and the machinery becomes
+   very complex; then I want to reconsider). They said B twice and once, before this condition, A; their assistant took
+   that as a slip of the speech-to-text and told them that it reads B. A prototype has to show that it can be done
+   reliably. Where it is too hard, it becomes the error, and they decide that again.
+
+   All this holds for a `switch` as for an `if`, since V30 §32 has it narrow as an `if` chain. That `case vera` is
+   meant too is the reading of the owner's assistant, told to the owner on 2026-12-29. Not built: #7927; until then
+   `award` with its `if` and `note` with the short helper each play with a needless warning.
 2. An assignment narrows the variable to the assigned value's type, but never a `number` to `integer`: directly after
    `let reward: integer | string = 10`, `reward` is known to be an `integer`, and after `let n: number? = null` and
    `n = 1`, `n` is known to be a `number`. Only a type test such as `n is integer` narrows a `number` to `integer`

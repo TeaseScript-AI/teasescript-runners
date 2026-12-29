@@ -1723,6 +1723,9 @@ After a test, the compiler knows the narrower type:
 - `x != null` and `x == null` narrow like `x is not null` and `x is null`.
 
 After a `while` that no `break` leaves, the compiler knows the opposite of its condition.
+[ADR 0021](../decisions/0021-static-types.md) rule 5.1 adds two things when #7927 builds them: after `who == vera`,
+`who` is that speaker (owner decision, 2026-12-29), and a test counts too in a helper that returns it or kept in a
+variable.
 
 ```text
 let saved: integer | string = load("level", default: 0)
@@ -5504,6 +5507,8 @@ Rules:
   `if`/`else if` chain: the block of `case is T` knows
   the type `T`, the block of `case is not T` what remains without `T`, and a `case null` block knows `null`. Every later
   case and `default` know only what the cases above did not take.
+  By [ADR 0021](../decisions/0021-static-types.md) rule 5.1 the block of `case vera` knows that speaker, when #7927
+  builds it.
 
 ```text
 function describe(answer: integer | string?) {
