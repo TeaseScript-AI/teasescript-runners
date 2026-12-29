@@ -1,7 +1,7 @@
 import type { PlanControlFlow } from "../../plan/control-flow.js";
 import { callTarget, expressionPlanChildren } from "../../plan/expression-children.js";
 import { instructionExpressions } from "../../plan/instruction-expressions.js";
-import { hasRole } from "../../plan/instruction-roles.js";
+import { callsFunction } from "../../plan/instruction-roles.js";
 import {
   beforePlace,
   debugAddress,
@@ -183,7 +183,7 @@ function transferDestinations(
 function callsByFunction(plan: InstructionPlan): ReadonlyMap<number, readonly number[]> {
   const calls = new Map<number, number[]>();
   plan.instructions.forEach((instruction, index) => {
-    if (!hasRole(instruction, "call")) return;
+    if (!callsFunction(instruction)) return;
     const own = calls.get(instruction.functionId) ?? [];
     own.push(index);
     calls.set(instruction.functionId, own);
