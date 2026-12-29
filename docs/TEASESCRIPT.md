@@ -93,12 +93,14 @@ only the V30 points it names; unrelated V30 syntax remains authoritative.
 
 ## Colour and regex engines
 
-`src/color.ts` alone reads and converts a script's colours, for the compiler, which validates constants, and for the
-runtime, which converts what a message shows. It holds the grammar of the supported CSS notations and the few formulas
-they need; the engine loads no colour library. If each number has at most 20 significant digits, every JavaScript engine
-prints the same OKLCH text. The formulas are those of `colorjs.io@0.7.1`, against which
-`tests/runtime/values/colour-conversion.test.ts` holds it. The Playroom's themes and readable text colours use that
-library itself (MIT, no runtime dependencies), bundled; an upgrade needs a review of its conversions.
+Concrete colour parsing/conversion uses exact `colorjs.io@0.7.1` (MIT, no runtime dependencies) through `src/color.ts`.
+It supplies colour-space conversion behind the shared supported-notation grammar and CSS input-channel validation.
+The compiler validates constants; runtime output preparation converts authored colours without recompiling converted values. Hand-written
+conversion would duplicate specialised parsing/math; separate per-layer parsers would risk different accepted values.
+The unbundled playground uses an import map and one explicit local module route; the Vue builds bundle the dependency.
+The dependency adds browser bundle weight and requires reviewing upstream parser/conversion changes on upgrades. Its
+input is restricted to concrete colour forms; it does not execute CSS, fetch resources or access the DOM. Dependency
+updates remain explicit and the accepted colour contract stays repository-owned.
 
 Regexes ([§8](specifications/accepted-syntaxes-v30.md#regexes)) use exact `re2js@2.8.6` (MIT, no runtime dependencies)
 through `src/regex-engine.ts`, its only importer, with RE2's own syntax. A script instruction cannot be interrupted, so
@@ -114,10 +116,10 @@ limit](RESOURCE-LIMITS.md#retained-poc-policies-and-defaults): `doExecuteNFA`, i
 for every match, which take quadratic time in the worst case, then end at the limit. Patterns are data compiled within the [regex
 limits](RESOURCE-LIMITS.md#retained-poc-policies-and-defaults), never JavaScript. The engine is imported eagerly;
 loading it on demand needs only `src/regex-engine.ts` to load re2js before the host compiles source or validates or runs
-data that may hold a regex. The unbundled playground loads it by an import map and one local module route. The lexer
-tells a regex from division by the token before a `/`, also after `say as speaker`; where a parse with errors expected a
-value at a `/` that the lexer took for division, as after a message mode or a skip word, the parser lexes and parses the
-source again with a regex there, and tooling that lexes part of the source again reads those places the same way.
+data that may hold a regex. The unbundled playground maps it like `colorjs.io`. The lexer tells a regex from division by
+the token before a `/`, also after `say as speaker`; where a parse with errors expected a value at a `/` that the lexer
+took for division, as after a message mode or a skip word, the parser lexes and parses the source again with a regex
+there, and tooling that lexes part of the source again reads those places the same way.
 
 The RE2 dialect differs from JavaScript in ways authors meet: `\d`, `\w`, and `\s` match ASCII characters only, so
 `\p{Nd}` matches every decimal digit and `\p{L}` every letter; `i` folds single characters, so `ß` does not match `ss`;

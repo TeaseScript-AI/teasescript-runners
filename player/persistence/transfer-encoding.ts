@@ -1,6 +1,6 @@
 /**
- * Encoding shared by the files the Playroom writes for players to move by hand: unpadded base64url for binary data
- * inside JSON, and native gzip with a plain-JSON fallback where the browser cannot compress.
+ * Encoding shared by the files the Playroom writes for players and developers to move by hand: unpadded base64url for
+ * binary data inside JSON, and native gzip with a plain-JSON fallback where the browser cannot compress.
  */
 
 const BASE64URL = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
@@ -21,13 +21,29 @@ export function gzipSupported(): boolean {
 
 /** A JSON document written from `pieces`: compressed with gzip, or plain without `gzip`. */
 export async function jsonFile(pieces: Iterable<string>, gzip: boolean): Promise<Blob> {
-  if (!gzip) return new Blob([...batched(pieces)], { type: "application/json;charset=utf-8" });
+  return (await measuredJsonFile(pieces, gzip)).file;
+}
+
+/** `jsonFile`, with the size of the uncompressed JSON in UTF-8 bytes. */
+export async function measuredJsonFile(
+  pieces: Iterable<string>,
+  gzip: boolean,
+): Promise<{ readonly file: Blob; readonly jsonBytes: number }> {
+  if (!gzip) {
+    const file = new Blob([...batched(pieces)], { type: "application/json;charset=utf-8" });
+    return { file, jsonBytes: file.size };
+  }
   const compression = new CompressionStream("gzip");
   const compressed = new Response(compression.readable).blob();
   const writer = compression.writable.getWriter();
   const encoder = new TextEncoder();
+  let jsonBytes = 0;
   try {
-    for (const piece of batched(pieces)) await writer.write(encoder.encode(piece));
+    for (const piece of batched(pieces)) {
+      const bytes = encoder.encode(piece);
+      jsonBytes += bytes.length;
+      await writer.write(bytes);
+    }
   } catch (error) {
     // `pieces` refused (as `readableBy` does): the compression ends, and its output is dropped.
     await writer.abort(error).catch(() => {});
@@ -35,7 +51,7 @@ export async function jsonFile(pieces: Iterable<string>, gzip: boolean): Promise
     throw error;
   }
   await writer.close();
-  return new Blob([await compressed], { type: "application/gzip" });
+  return { file: new Blob([await compressed], { type: "application/gzip" }), jsonBytes };
 }
 
 /** Joins small pieces into ones of about `PIECE_LENGTH` characters; a longer piece stays as it is. */

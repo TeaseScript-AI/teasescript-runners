@@ -2,7 +2,7 @@ import { previewCanonical } from "../chain/variable-previews.js";
 import type { AngleUnit, CalendarDurationUnit, DurationUnit } from "../../ast.js";
 import { calendarDuration, wholeDuration } from "../../duration.js";
 import type { BinaryExpressionPlan, TypePlan, UnaryExpressionPlan } from "../../plan/model.js";
-import { elementAt, indexValue, propertyValue } from "../native/operations/access.js";
+import { indexValue, propertyValue } from "../native/operations/access.js";
 import { type PendingReference, referenceLabel } from "../native/operations/prepared-references.js";
 import { fromCanonical, toCanonical } from "../native/values/codec.js";
 import { copyNativeValue } from "../native/values/copy.js";
@@ -17,13 +17,12 @@ import {
   unitAmountValue,
   type RangeContext,
 } from "../values/literal-rules.js";
-import { binaryValues, inRange, numbersResult, unaryValue } from "../values/operator-rules.js";
+import { binaryValues, inRange, unaryValue } from "../values/operator-rules.js";
 import type { SerializableRuntimeRange } from "../../values/value-shapes.js";
 import { templateText } from "../values/text-length.js";
 import {
   interpolationTextOf,
   type InterpolationPart,
-  type LabelSource,
   type TextLeaf,
 } from "../values/value-text.js";
 import type { EntryState } from "../operations/catch-up-state.js";
@@ -34,7 +33,7 @@ import { isMessageHandleValue, readMessage } from "./messages.js";
 import { cameraProperty } from "../expression-rules/handles.js";
 import { isTimerHandleValue, readTimer } from "./timers.js";
 import { isButtonHandleValue, readButton } from "./buttons.js";
-import { atPlace, draw, type DrawState, faultsAt } from "./support.js";
+import { atPlace, draw, type DrawState } from "./support.js";
 import type { PropertyReads } from "../native/operations/access.js";
 import type { PlanSourceLocation } from "../../plan/model.js";
 import { sourceSpanToPlanLocation } from "../../plan/source-location.js";
@@ -80,7 +79,11 @@ export interface ValueEntries {
    * its span (`K.left`, `K.right`), a combination or result at `P`'s span.
    */
   binary(
-    constant: BinaryConstant,
+    constant: {
+      readonly operator: BinaryExpressionPlan["operator"];
+      readonly left: OperandFacts;
+      readonly right: OperandFacts;
+    },
     place: PlaceId,
     left: NativeValue,
     right: NativeValue,
@@ -149,10 +152,10 @@ export interface ValueEntries {
     handle?: PendingReference,
   ): void;
   /**
-   * `value[index]`, read as they are (converted only for a fault): the element itself, not a copy, else by
-   * `indexValue`'s rule. `value` is checked first; an index that is no whole number, outside a list, or no text for a
-   * dict fails at `K.index`'s span, a dict's missing key and a receiver that is no list or dict at `P`'s span.
-   * `handle` as `receiver`'s.
+   * `value[index]`, both read as they are (a non-text dict key or non-number list index converted only for its fault),
+   * with the context object its rule reads (`indexValue`): the element itself, not a copy. `value` is checked first
+   * (`checkIndexable`); an index that is no whole number, outside a list, or no text for a dict fails at `K.index`'s
+   * span, a dict's missing key and a receiver that is no list or dict at `P`'s span. `handle` as `receiver`'s.
    */
   index(
     constant: IndexConstant,
@@ -205,13 +208,6 @@ export interface OperandFacts {
   readonly literal: boolean;
 }
 
-/** A binary operator and what its failures say of its operands. */
-export interface BinaryConstant {
-  readonly operator: BinaryExpressionPlan["operator"];
-  readonly left: OperandFacts;
-  readonly right: OperandFacts;
-}
-
 /**
  * An index read's receiver and index. A failure names the receiver as `object` says: `{ label }`, its `planLabel`, or
  * `"reference"` for one read through a prepared reference, by that reference as it stands.
@@ -249,14 +245,21 @@ export function valueEntries<S extends EntryState<S>>(state: SessionState<S>): V
       atPlace(state, place, () =>
         unaryValue({ operator, label: operand.label, span: state.span(operand.place) }, value),
       ),
-    binary: (constant, place, a, b) => {
-      if (typeof a === "number" && typeof b === "number") {
-        state.here(place);
-        const result = numbersResult(constant.operator, a, b);
-        if (result !== undefined) return result;
-      }
-      return binaryAtPlace(state, constant, place, a, b);
-    },
+    binary: ({ operator, left, right }, place, a, b) =>
+      atPlace(state, place, () =>
+        operator === "in"
+          ? inRange(a, isRangeLeaf(b) ? b : toCanonical(b), state.span(place))
+          : binaryValues(
+              {
+                operator,
+                span: state.span(place),
+                left: { label: left.label, span: state.span(left.place) },
+                right: { label: right.label, span: state.span(right.place) },
+              },
+              a,
+              b,
+            ),
+      ),
     textPart: ({ part, next, template }, place, text, value) =>
       atPlace(state, place, () => {
         const span = state.span(template);
@@ -299,15 +302,15 @@ export function valueEntries<S extends EntryState<S>>(state: SessionState<S>): V
       }),
     property: ({ name, object }, place, value, handle) =>
       atPlace(state, place, () => {
-        // Checked before the value's kind is known, so a mismatched handle is a defect for every receiver.
-        const receiver = receiverLabel(object, handle);
+        // Named before the value's kind is known, so a mismatched handle is a defect for every receiver.
+        const label = receiverName(object, handle);
         // A speaker's or a handle's property is state, read before the property is.
         state.trace?.propertyRead(value, name, state.speakers);
         const result = propertyValue(
           reads,
           value,
           name,
-          receiver,
+          { label },
           state.span(place),
           // Only `.random` draws, so only it builds the draw at its place.
           name === "random"
@@ -319,18 +322,18 @@ export function valueEntries<S extends EntryState<S>>(state: SessionState<S>): V
         );
         return result;
       }),
-    receiver: ({ object }, place, _value, handle) => {
-      state.here(place);
-      checkReceiver(object, handle);
-    },
-    index: (constant, place, value, key, handle) => {
-      state.here(place);
-      checkReceiver(constant.object, handle);
-      const element = elementAt(value, key);
-      return element === undefined
-        ? indexAtPlace(state, constant, place, value, key, handle)
-        : element;
-    },
+    receiver: ({ object }, place, _value, handle) =>
+      atPlace(state, place, () => void receiverName(object, handle)),
+    index: ({ object, index }, place, value, key, handle) =>
+      atPlace(state, place, () =>
+        indexValue(value, key, {
+          owner: receiverName(object, handle),
+          index: index.label,
+          key: index.name,
+          indexSpan: state.span(index.place),
+          span: state.span(place),
+        }),
+      ),
     unit: (constant, place, amount) =>
       atPlace(state, place, () =>
         fromCanonical(
@@ -365,53 +368,6 @@ export function valueEntries<S extends EntryState<S>>(state: SessionState<S>): V
     typeTest: ({ type, negated }, place, value) =>
       atPlace(state, place, () => VIEW_TYPES.matchesValueType(value, type) !== negated),
   };
-}
-
-// `binary` and `index` answer the ordinary case themselves; the rest of each builds its closure in a function of its
-// own, so that the ordinary case creates none.
-
-/** `binary` of any two operands, its faults at `place`. */
-function binaryAtPlace(
-  state: Pick<SessionState, "here" | "instructionSpan" | "span">,
-  { operator, left, right }: BinaryConstant,
-  place: PlaceId,
-  a: NativeValue,
-  b: NativeValue,
-): NativeValue {
-  return atPlace(state, place, () =>
-    operator === "in"
-      ? inRange(a, isRangeLeaf(b) ? b : toCanonical(b), state.span(place))
-      : binaryValues(
-          {
-            operator,
-            span: state.span(place),
-            left: { label: left.label, span: state.span(left.place) },
-            right: { label: right.label, span: state.span(right.place) },
-          },
-          a,
-          b,
-        ),
-  );
-}
-
-/** `index` of any receiver and key, at a `place` already checked, its faults there. */
-function indexAtPlace(
-  state: Pick<SessionState, "instructionSpan" | "span">,
-  { object, index }: IndexConstant,
-  place: PlaceId,
-  value: NativeValue,
-  key: NativeValue,
-  handle: PendingReference | undefined,
-): NativeValue {
-  return faultsAt(state, place, () =>
-    indexValue(value, key, {
-      owner: receiverLabel(object, handle).label,
-      index: index.label,
-      key: index.name,
-      indexSpan: state.span(index.place),
-      span: state.span(place),
-    }),
-  );
 }
 
 /** Whether `value` is a range, a frozen canonical record that the value rules read as it is. */
@@ -492,27 +448,11 @@ export function propertyReads<S extends EntryState<S>>(state: SessionState<S>): 
   };
 }
 
-/** Holds `handle` to `object`: a receiver read through a prepared reference passes it, and no other does. */
-function checkReceiver(object: StepReceiver, handle: PendingReference | undefined): void {
+/** How a read's failure names its receiver: by `handle` as it stands for `"reference"`, else by its label. */
+function receiverName(object: StepReceiver, handle: PendingReference | undefined): string | null {
   if ((object === "reference") !== (handle !== undefined))
     throw new Error(
       "A receiver read through a prepared reference passes its handle, and only such a receiver.",
     );
-}
-
-/** How a read's failure names its receiver: by `handle` as it stands for `"reference"`, else by its label. */
-function receiverLabel(object: StepReceiver, handle: PendingReference | undefined): LabelSource {
-  checkReceiver(object, handle);
-  return object === "reference" ? new ReferenceName(handle!) : object;
-}
-
-/** A prepared reference's name (`referenceLabel`), spelled only where a failure reads it. */
-class ReferenceName implements LabelSource {
-  readonly #reference: PendingReference;
-  constructor(reference: PendingReference) {
-    this.#reference = reference;
-  }
-  get label(): string | null {
-    return referenceLabel(this.#reference);
-  }
+  return object === "reference" ? referenceLabel(handle!) : object.label;
 }

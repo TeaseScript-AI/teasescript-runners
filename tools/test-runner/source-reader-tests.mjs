@@ -192,11 +192,6 @@ export const SOURCE_READER_TESTS = {
     what: "the Playroom's style sheet, compiled by its Tailwind",
     reads: ["player/vue/src/style.css", "package.json", "pnpm-lock.yaml"],
   },
-  "player/player-dialog-buttons.test.ts": {
-    what: "every .vue file under player/vue/src, the buttons its dialogs hold outside their button row, and the document that names the exceptions",
-    reads: ["player/vue/src/"],
-    documents: ["docs/ui/PLAYROOM-UI.md"],
-  },
   "player/player-random-control.test.ts": {
     what: "each module under player/engine-bridge/ and the session's modules it lists, the random ops each sends",
     reads: [
@@ -333,6 +328,7 @@ export const UNSELECTED_READERS = {
   "tests/families-runner/families-runner-limits.test.ts": "what it writes in a temporary tree",
   "tests/families-runner/families-split.test.ts": "what it writes in a temporary tree",
   "tests/families-runner/families-stalls.test.ts": "what it writes in a temporary tree",
+  "tests/player/player-debug-export-assembly.test.ts": "tests/fixtures/debug-export-sessions/",
   "tests/player/player-activation-family.test.ts":
     "nothing: its import() of node:fs/promises takes writeFile alone, and the Playroom modules it names it loads",
   "tests/bridge/player-bridge-generated.test.ts":

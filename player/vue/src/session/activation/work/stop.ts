@@ -2,9 +2,9 @@ import type { Origin } from "../useActivationRun.js";
 import type { StopTarget } from "./target.js";
 
 /*
- * The Playroom error stop's work: stopping the session at the error, and the commit once the host acknowledged, each
- * for the stop's origin and stop token. It acts on the page only through the scheduler's page operations, each admitted
- * at its action.
+ * The Playroom error stop's work: stopping the session at the error, its failure capture, and the commit once the host
+ * acknowledged, each for the stop's origin and stop token. It acts on the page only through the scheduler's page
+ * operations, each admitted at its action.
  */
 
 /** What the stop's work needs from its scheduler. */
@@ -23,7 +23,8 @@ export interface StopPage {
 /**
  * Stops at `target` in `origin`'s run: once its store froze at the host's acknowledgement, its last publication is the
  * shown session, and the stop renders. A later activation, preparation or unmount
- * supersedes it: a retired `origin` or a replaced `stop` stops nothing, and the halt is not sent (`false`).
+ * supersedes it: a retired `origin` or a replaced `stop` stops nothing, and the halt and capture are not sent
+ * (`false`).
  */
 export function stopAt(
   target: StopTarget,
@@ -37,6 +38,7 @@ export function stopAt(
     return false;
   }
   const acknowledged = target.halt(name, stop);
+  target.captureFailure();
   const commit = () => {
     if (!page.admits(origin) || !page.isCurrent(stop)) return page.endHalting(stop);
     // The final publication shows, then the stop; the halt holds the session stopped until then, so nothing reacting
@@ -58,7 +60,7 @@ export function stopAt(
  * The stop of a Start still beginning when its Playroom error came: at its session once the host names it, or the
  * run's incident when it fails, while its activation lives and the stop is still current. A late session no stop
  * claims (its activation retired, or a later activation, preparation or end replaced the stop) is only stopped, with
- * no incident; a later error stop of the same Start claims it, with the first error.
+ * no incident and no capture; a later error stop of the same Start claims it, with the first error.
  */
 export function stopLateStart<T>(
   starting: Promise<T>,
@@ -70,7 +72,7 @@ export function stopLateStart<T>(
     readonly target: (begun: T) => StopTarget;
     /** Whether a later stop, still current, waits for the same Start: it claims the late session then. */
     readonly claimedLater: () => boolean;
-    /** Plain-halts a late session no stop claims: resource-bound cleanup, no incident. */
+    /** Plain-halts a late session no stop claims: resource-bound cleanup, no incident or capture. */
     readonly haltObsolete: (begun: T) => void;
     /** Shows the error `name` without a session (the first error stays), and commits the run's incident. */
     readonly incident: () => void;

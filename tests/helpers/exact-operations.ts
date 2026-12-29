@@ -3,9 +3,26 @@ import { relative, resolve } from "node:path";
 import ts from "typescript";
 
 /*
- * The colour conversion's static checks: a normalized colour is the same text in every engine (#2147). Not checked: a
- * callable reached by property; aliased writes and a NaN's bits in float storage; host state or an implicit conversion
- * in the arithmetic; a written number of over 20 digits; a finite argument that gives `decompose` a non-finite value.
+ * The colour conversion's static checks (#2147, `tests/runtime/values/colour-conversion.test.ts`). With the counted
+ * throwing-`Math` run in that test, they are what the claim "a normalized colour is the same text in every engine"
+ * rests on beyond the conversion as it stands, whose evidence is the four-engine job over the sample, not a guard that
+ * runs. The checks, over `color.ts`, `color-text.ts`, `deterministic-math.ts` and `numeric-functions.ts`:
+ * 1. `Math` only as a direct call of an exact member or a read of `PI`; no `**` on numbers; the identifiers
+ *    `globalThis`, `window`, `self` and `require` occur nowhere outside a property-name position; each file's module
+ *    references, as the compiler collects them, equal to `PINNED_IMPORTS`, its import declarations equal to it, and no
+ *    `import()`;
+ * 2. `src/color-text.ts` closed as a whole: numbers become text only by `toPrecision(15)` or `toPrecision(17)`;
+ * 3. the exported `normalizeColor` is one exported function declaration whose every return is `null` or the one
+ *    template of three calls of the text module's exported `formatNumber`, itself one exported function declaration,
+ *    all resolved through the exports by the compiler;
+ * 4. every decimal numeric literal has at most 20 significant digits, which ECMAScript reads exactly; non-decimal
+ *    integer literals have exactly specified values.
+ * Not checked (the residual): a callable reached by property and called (`Number.constructor`, `module.require`); float storage
+ * (`DataView` writes and their NaN bits); aliased writes to support data; an implicit number-to-text conversion or a
+ * read of host state inside the conversion, which cannot reach the output as text (check 3) but could enter the
+ * arithmetic as a value; string-to-number parsing or coercion of a long decimal inside the conversion; colorjs.io's
+ * parser beyond 20 significant digits; and that a finite argument to the four
+ * deterministic functions the colour path calls never brings a non-finite value to `decompose`.
  */
 
 const CHECKED_FILES = [
@@ -19,9 +36,9 @@ const TEXT_MODULE = "src/color-text.ts";
 /** Each file's import declarations: a module, its default binding, its named bindings (`type` marked). */
 const PINNED_IMPORTS: Readonly<Record<string, readonly string[]>> = {
   "src/color.ts": [
+    "colorjs.io: Color {}",
     "./deterministic-math.js: {atan2Degrees, cosDegrees, cubeRoot, sinDegrees}",
     "./color-text.js: {formatNumber}",
-    "./named-colors.js: {NAMED_COLORS}",
     "./numeric-functions.js: {positivePower}",
   ],
   "src/color-text.ts": [],

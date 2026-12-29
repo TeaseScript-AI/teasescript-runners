@@ -12,7 +12,7 @@ import type { GeneratedRecording, RecordedInvocation } from "./generated-recordi
  * A recording of a session of generated code played again from its anchor (#3040; its design, #3040 comment 54365),
  * each invocation as recorded: its arguments, its media store's answers, its control's decisions. The replay records
  * itself, and the two recordings are compared whole: each invocation, how they end, and a given end. A recording read
- * from outside is its reader's to check first. docs/DEBUGGER.md, "Debug export".
+ * from outside is the export reader's to check first. docs/DEBUGGER.md, "Debug export".
  */
 
 /** The builds a recording's invocations run on: its plan's release build and, where it has one, its debug form. */

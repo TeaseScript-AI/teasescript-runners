@@ -6,7 +6,7 @@ import { kindBits, NULL, WHOLE } from "../narrowing/kind-bits.js";
 import type { CoreProgram } from "../program.js";
 import { Retained } from "../retained/retained.js";
 import { Expressions, type Here } from "./expressions.js";
-import { entriesOf, find, type Tree } from "./maps.js";
+import { find, type Tree } from "./maps.js";
 import { type Change, type Entering, Script, type Test } from "./script.js";
 import { below, changed, chosenBefore, read } from "./steps.js";
 import { typeValue } from "./types.js";
@@ -212,7 +212,7 @@ class Walk {
   #run(): void {
     const { trees, nothing } = this.#values;
     // (what a block reads is undeclared until it is declared, not unknown)
-    const read = [...entriesOf(this.#script.blockNames)].map(([place]) => place);
+    const read = [...trees.entries(this.#script.blockNames)].map(([place]) => place);
     const variables = trees.of(
       read.filter((place) => !this.program.isHost(place)),
       nothing,
@@ -273,7 +273,7 @@ class Walk {
       this.#meanwhileChanged = false;
       const { blocks } = this.#meanwhile!;
       const state = { variables: this.#begun(), blocks };
-      for (const [region] of entriesOf(blocks))
+      for (const [region] of this.#values.trees.entries(blocks))
         this.#arrive(flow.regions[region]!.entry, both(state));
     }
     return this.#queue.waiting;
@@ -556,7 +556,7 @@ class Walk {
     const { trees } = this.#values;
     const { keeps } = this.#script.reachOf(callee);
     this.#holds(trees.merge(state.variables, keeps, trees.within));
-    for (const [place] of entriesOf(trees.merge(keeps, state.variables, trees.less)))
+    for (const [place] of trees.entries(trees.merge(keeps, state.variables, trees.less)))
       this.#madeAnew(place, state, node);
   }
 

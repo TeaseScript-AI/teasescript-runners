@@ -11,7 +11,6 @@ import {
   missingObjectProperty,
   notIndexableValue,
 } from "../../values/access-rules.js";
-import { listHasPosition } from "../../values/collection-operations.js";
 import { dictKeyValue } from "../../values/literal-rules.js";
 import type { LabelSource } from "../../values/value-text.js";
 import { fromCanonical, toCanonical } from "../values/codec.js";
@@ -82,17 +81,6 @@ export function indexValue(
     context.indexSpan,
   );
   return value[position]!;
-}
-
-/** The value at `selector` of a list or dict; `undefined` for any other receiver, or no such element or key. */
-export function elementAt(object: NativeValue, selector: NativeValue): NativeValue | undefined {
-  if (Array.isArray(object))
-    return typeof selector === "number" && listHasPosition(object.length, selector)
-      ? object[selector]
-      : undefined;
-  if (object instanceof NativeDict)
-    return typeof selector === "string" ? object.entries.get(selector) : undefined;
-  return undefined;
 }
 
 /**

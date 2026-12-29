@@ -5,11 +5,7 @@ import type { ConstantWrite } from "../../constant-rules.js";
 import { hasAssignableProperties, handleKindOf } from "../../handle-members.js";
 import { PLAYER, SPEAKER_FIELD_DOMAINS } from "../../speaker-terms.js";
 import type { PlanSourceLocation, TypeCheckPlan } from "../../plan/model.js";
-import {
-  checkIndexTarget,
-  elementAt,
-  type IndexStoreContext,
-} from "../native/operations/access.js";
+import { checkIndexTarget, type IndexStoreContext } from "../native/operations/access.js";
 import { refuseConstantWrite } from "../native/operations/constant-writes.js";
 import { noValueYet, undeclaredName } from "../expression-rules/bindings.js";
 import {
@@ -34,11 +30,13 @@ import { toCanonical } from "../native/values/codec.js";
 import { copyNativeValue } from "../native/values/copy.js";
 import {
   isNativeComposite,
+  NativeDict,
   NativeObject,
   type NativeValue,
 } from "../native/values/native-value.js";
 import { missingObjectProperty, noAssignablePropertiesValue } from "../values/access-rules.js";
 import { collectionTooLong, MAX_COLLECTION_LENGTH } from "../values/collection-size.js";
+import { listHasPosition } from "../values/collection-operations.js";
 import type { EntryState } from "../operations/catch-up-state.js";
 import type { PlaceId, SessionState } from "./library.js";
 import { warn } from "./calls.js";
@@ -703,4 +701,15 @@ class IndexTargetContext implements IndexStoreContext {
   read(key: NativeValue): void {
     this.#state.trace?.handed(this.#place, "index", key);
   }
+}
+
+/** The value at `selector` of a list or dict; `undefined` for any other receiver, or no such element or key. */
+function elementAt(object: NativeValue, selector: NativeValue): NativeValue | undefined {
+  if (object instanceof NativeDict)
+    return typeof selector === "string" ? object.entries.get(selector) : undefined;
+  if (Array.isArray(object))
+    return typeof selector === "number" && listHasPosition(object.length, selector)
+      ? object[selector]
+      : undefined;
+  return undefined;
 }

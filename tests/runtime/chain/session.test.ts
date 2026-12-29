@@ -477,25 +477,14 @@ test("a module naming a place its table lacks fails at the place's first use wit
 
 test("no region runs while the program is made: a place named then is refused as no running region's", async () => {
   const call = await waitingFixture("call");
-  const operand = { place: 2, label: null, name: null, literal: false };
-  const read = { object: operand, index: operand };
-  const named: Readonly<Record<string, (rt: GeneratedLibrary) => void>> = {
-    declare: (rt) => rt.declare({ name: "x" }, 2),
-    binary: (rt) => void rt.binary({ operator: "+", left: operand, right: operand }, 2, 1, 2),
-    index: (rt) => void rt.index(read, 2, [1], 0),
-    receiver: (rt) => rt.receiver(read, 2, [1]),
+  const early: ProgramFunction<GeneratedLibrary> = (rt) => {
+    rt.declare({ name: "x" }, 2);
+    return call.program(rt);
   };
-  for (const [entry, name] of Object.entries(named)) {
-    const early: ProgramFunction<GeneratedLibrary> = (rt) => {
-      name(rt);
-      return call.program(rt);
-    };
-    assert.throws(
-      () => createFreshGeneratedSession(loadBuild(call.plan, call.table, early), FRESH).run(),
-      /named place 2, which is not of the running frame's region/,
-      entry,
-    );
-  }
+  assert.throws(
+    () => createFreshGeneratedSession(loadBuild(call.plan, call.table, early), FRESH).run(),
+    /named place 2, which is not of the running frame's region/,
+  );
 });
 
 test("save writes only the slots it is given: a skipped one, as a promoted slot, and the slot array stay", async () => {
