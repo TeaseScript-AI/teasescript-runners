@@ -16,10 +16,8 @@ A research prototype handed to a change from outside it, such as an experiment's
 what is feasible under the conditions it was tested in; it is not by itself the design to adopt. Take its findings,
 counterexamples and measurements as leads, choose the production design against the accepted requirements and the
 current architecture, and verify the result through the normal workflow, with the change's evidence run on its own
-head. It may serve as the plan's prototype where the page says so and the prototype review reads it; it replaces
-neither the page nor the prototype review. Whether its commits apply cleanly measures only the cost of reusing them,
-and a design that differs from it owes no justification, unless the change's accepted plan adopted its construction
-(owner, 2026-12-12).
+head. Whether its commits apply cleanly measures only the cost of reusing them, and a design that differs from it owes
+no justification, unless the change's plan adopted its construction (owner, 2026-12-12).
 
 A test or a comparison used as evidence states beforehand what each case must give; it never decides from the answers
 it checks whether a case may differ (owner, 2026-11-22 and 2026-11-23).
@@ -149,11 +147,11 @@ first review:
 - A generated test family covers the rule's axes (for example sites × forms × kinds, in both orders), with a check
   that every combination is covered.
 
-This holds for every claim over an open set, not only for the forms a rule admits: also, for example, the faults a
-check must catch and the files a removal touches. The page names the command that lists the members beforehand
-([The plan](../DEVELOPMENT-WORKFLOW.md#the-plan)), read from what decides them (the code, or a type check of the
-projected change over the whole repository), never from a search or from examples; a fault found outside a check's
-list goes to an issue, not to a review round (owner, 2026-11-24).
+This holds for every claim over an open set, not only for the forms a rule admits: also, for example, the faults a check
+must catch and the files a removal touches. The pull request names the command that lists the members before its first
+review round, read from what decides them (the code, or a type check of the projected change over the whole repository),
+never from a search or from examples; a fault found outside a check's list goes to an issue, not to a review round
+(owner, 2026-11-24).
 
 A sibling a reviewer finds later is then a missing row in that family, or a case the default already refuses, not a
 new mechanism. Before each new review round, rerun the earlier rounds' reproductions and generators on the new head,
@@ -246,9 +244,9 @@ The other tools in `tools/moves/` write those declarations, compare two built tr
 packages, so that no open pull request's hunks collide. A feature pull request never moves files another open pull
 request changes.
 
-Before it writes production code, a builder that finds its change meeting bad coupling on `main`, or that will put
-a rule in another place than the prototype did, asks its coordinator first, with its proposal ([Builder messages
-and READY](../DEVELOPMENT-WORKFLOW.md#builder-messages-and-ready)) (owner, 2026-12-16).
+Before it writes production code, a builder that finds its change meeting bad coupling on `main` asks its coordinator
+first, with its proposal ([Builder messages and READY](../DEVELOPMENT-WORKFLOW.md#builder-messages-and-ready)) (owner,
+2026-12-16).
 
 Report a structure concern as [friction](#report-what-cost-a-wrong-turn), class `structure`. Each pull request can be
 reasonable while the whole drifts, so the coordinator also checks the whole
@@ -263,7 +261,7 @@ them: builders, reviewers, researchers and coordinators.
 - **What:** anything that cost you a wrong turn, a wasted run or a question nobody owned, or would cost the next agent
   one. That includes a tax that never felt like a wrong turn: anything you worked around, did by hand because a tool
   did not, or repeated in more than one change.
-- **How:** one line in your next regular message (the page, READY, a question, a review round or a report): its class
+- **How:** one line in your next regular message (READY, a question, a review round or a report): its class
   from [`FRICTION.md`](../FRICTION.md), what happened, and what you did: fixed here, the issue you filed, or the rule
   you propose. A line that fits no class is tagged `other` with a proposed class name. READY and every review report
   carry the line "Worked around or repeated by hand:", with "none" when there was nothing.
@@ -285,7 +283,7 @@ A step you repeat by hand becomes a script, shared with everyone who would repea
 
 ## Self-review and assigned review
 
-An assigned review is read-only by default: its only write is the one comment [Review rounds](#review-rounds) names. Do not push fixes, resolve another reviewer's thread, change pull-request state, merge, or modify the implementation branch unless a separate repair assignment is accepted and the handoff is visible. Examine the complete current diff and enough surrounding code, tests, documentation, and behavior to find every material consequence. For removed or replaced behavior, identify the obligation it served and where the new result preserves it, or why the change is authorized. Apply test admission to every test the change adds, grows or removes: the prototype review's scripts, probes, mutants and a crossed family or table, one a ruling orders included, are evidence, their output in the evidence folder and their script where [The plan](../DEVELOPMENT-WORKFLOW.md#the-plan) puts a generator, and only a case that guards a failure mode no other case guards becomes a maintained test; the case a clause's mutant dies on is such a case (owner, 2026-12-09). Changed-file lists, green CI, author claims, and earlier approval are evidence, not proof.
+An assigned review is read-only by default: its only write is the one comment [Review rounds](#review-rounds) names. Do not push fixes, resolve another reviewer's thread, change pull-request state, merge, or modify the implementation branch unless a separate repair assignment is accepted and the handoff is visible. Examine the complete current diff and enough surrounding code, tests, documentation, and behavior to find every material consequence. For removed or replaced behavior, identify the obligation it served and where the new result preserves it, or why the change is authorized. Apply test admission to every test the change adds, grows or removes: a prototype's scripts, probes, mutants and a crossed family or table, one a ruling orders included, are evidence, their output in the evidence folder and their script where [The plan](../DEVELOPMENT-WORKFLOW.md#the-plan) puts a generator, and only a case that guards a failure mode no other case guards becomes a maintained test; the case a clause's mutant dies on is such a case (owner, 2026-12-09). Changed-file lists, green CI, author claims, and earlier approval are evidence, not proof.
 
 Review is proportional and change-scoped: every material part deep enough for the landing decision, with no audit-only
 ceremony or unrelated cleanup. Apply the relevant lenses below; preference alone is not a blocker. Apply the
@@ -304,8 +302,8 @@ bounded through a separately assigned [`AUDIT.md`](AUDIT.md).
   ownership, architecture and dependency direction, coherent boundaries, ordering, state, determinism, serialization,
   persistence, compatibility, readability, debuggability, KISS, YAGNI, useful DRY, fragmentation, and dependency cost.
   A rule that a reader cannot see in the code gets a mechanical guard or is not relied on (owner, 2026-12-15).
-  Where a change adds or reshapes how something works, the reviewer of its plan, of its first code round and of the
-  round after a design round thinks of a likely next change that the author did not name, and lists the files somebody
+  Where a change adds or reshapes how something works, the reviewer of a first or a second build and of the round after
+  a design round thinks of a likely next change that the author did not name, and lists the files somebody
   would have to know and touch for it. More than it needs is a finding on the complexity that is there; it never asks
   for code for that next change (owner, 2026-12-28).
 - **Tests and evidence:** suitable layers, assertions, independently derived or explicitly scoped regression oracles,
@@ -326,7 +324,7 @@ bounded through a separately assigned [`AUDIT.md`](AUDIT.md).
   its maker judges the screens in their real flow, from pictures of the real page or, before the build, of the prototype
   or the design, against the approved screens and the [UI design and engineering guide](../ui/DESIGN-AND-REVIEW-UI.md);
   the review names each perspective it used, with a score and one sentence on why (owner, 2026-12-04). To carry it out
-  before the build as well, a page, a prototype review or a design report that holds a picture of a screen says in its
+  before the build as well, a prototype's answer or a design report that holds a picture of a screen says in its
   second line which review covers it or that none has run, the coordinator starts that review before anything of it goes
   to the owner, and the note that brings it to him names the review. A prototype he takes into a session of his own is
   his to see when he chooses (owner, 2026-12-19).
@@ -343,7 +341,7 @@ scope.
 
 ### Review rounds
 
-The builder starts the first code review round as a new reviewer session on the whole production diff, with the test review ([Review rounds you start](../agents/BUILDER.md#review-rounds-you-start)) and, for UI work, the UI design review beside it (owner, 2026-12-15). Every later round goes to a new reviewer session, with the diff since the last round, the earlier rounds' findings and the answers to them, and is scoped to the open findings and what the repairs touched, under the bar the first round set (owner, 2026-11-24). It reads more only after a design round (the whole change, [Design rounds](../DEVELOPMENT-WORKFLOW.md#design-rounds)), for a repair that adds or widens a rule over an open set (that rule's whole supported domain), and where no final review follows (the complete diff, [Merge](../DEVELOPMENT-WORKFLOW.md#merge)). A reviewer leaves the checkout it starts in untouched and reads the head in a detached worktree of its own.
+The builder starts the first code review round as a new reviewer session on the whole production diff, with the test review ([Review rounds you start](../agents/BUILDER.md#review-rounds-you-start)) and, for UI work, the UI design review beside it (owner, 2026-12-15). Every later round goes to a new reviewer session, with the diff since the last round, the earlier rounds' findings and the answers to them, and is scoped to the open findings and what the repairs touched, under the bar the first round set (owner, 2026-11-24). It reads more only for a second build and after a design round (the whole change, [Build, ask, build again](../DEVELOPMENT-WORKFLOW.md#build-ask-build-again), [Design rounds](../DEVELOPMENT-WORKFLOW.md#design-rounds)), for a repair that adds or widens a rule over an open set (that rule's whole supported domain), and where no final review follows (the complete diff, [Merge](../DEVELOPMENT-WORKFLOW.md#merge)). A reviewer leaves the checkout it starts in untouched and reads the head in a detached worktree of its own.
 The final review stays whole, in a fresh session that reviewed none of the rounds (owner, 2026-11-20,
 2026-11-28). The reviewer's only write is one comment on the pull request, with the content in
 [Findings and outcome](#findings-and-outcome); where evidence contradicts what the brief assumes, it says so first. A
@@ -370,22 +368,21 @@ moves to a reviewer's model (owner, 2026-12-15).
 
 A final review is a fresh, whole look at a change whose rounds showed it wrong, so a change gets none when no round
 found a blocker in what it ships and no stored format or contract moves (owner, 2026-11-28); otherwise one follows
-READY. A blocker repaired without changing a production line, or one that the repository's own checks find and confirm
-gone and whose repair changes nothing a creator, player or host can meet, such as a stale row in a check or an unused
-export, is closed by the round that reads its repair and starts none. A large change that alters what the compiler
-decides is always read whole a second time, by a fresh reviewer, also when the first found nothing (owner, 2026-12-25):
-a final review is that second reading, and where none is due the coordinator starts one after READY, whole and not as a
-scoped round. This adds no reader for a small change or a text. The coordinator posts the final review's numbered items
-on the pull request and starts the final reviewer, whose brief carries that comment's address
-([Briefs](../DEVELOPMENT-WORKFLOW.md#briefs)).
-Each item gives the claim and the cases to construct beyond the pull request's own tests: it points the reviewer to
-where to look. What blocks stays the owner's one bar ([Realism and outcome](#realism-and-outcome)), which an item never
-widens, since a reviewer reads a bar an item words as the bar; an item that names a harm therefore says who meets it and
-by which action. The builder's weakest claim comes first, preceded after a design round by READY's list of where the
-build departed from the design report (owner, 2026-12-15), and where the coordinator doubts a claim the item asks the
-reviewer to break it.
-The items may point to READY's "what the final review should cover" and add the coordinator's doubts. Beside the items,
-the final reviewer checks, and reports as [Findings and outcome](#findings-and-outcome) says:
+READY. For a change built again, the rounds of the build that ships count. A blocker repaired without changing a
+production line, or one that the repository's own checks find and confirm gone and whose repair changes nothing a
+creator, player or host can meet, such as a stale row in a check or an unused export, is closed by the round that reads
+its repair and starts none. A large change that alters what the compiler decides is always read whole a second time, by
+a fresh reviewer, also when the first found nothing (owner, 2026-12-25): a final review is that second reading, and
+where none is due the coordinator starts one after READY, whole and not as a scoped round. This adds no reader for a
+small change or a text. The coordinator posts the final review's numbered items on the pull request and starts the final
+reviewer, whose brief carries that comment's address ([Briefs](../DEVELOPMENT-WORKFLOW.md#briefs)). Each item gives the
+claim and the cases to construct beyond the pull request's own tests: it points the reviewer to where to look. What
+blocks stays the owner's one bar ([Realism and outcome](#realism-and-outcome)), which an item never widens, since a
+reviewer reads a bar an item words as the bar; an item that names a harm therefore says who meets it and by which
+action. The builder's weakest claim comes first, preceded after a design round by READY's list of where the build
+departed from the design report (owner, 2026-12-15), and where the coordinator doubts a claim the item asks the reviewer
+to break it. The items may point to READY's "what the final review should cover" and add the coordinator's doubts.
+Beside the items, the final reviewer checks, and reports as [Findings and outcome](#findings-and-outcome) says:
 
 - clarity and structure: does anything the change adds or touches mislead, or sit outside the module and folder its
   owner names, as in [Code that does not mislead](#code-that-does-not-mislead) and [Code structure](#code-structure);
@@ -394,15 +391,18 @@ the final reviewer checks, and reports as [Findings and outcome](#findings-and-o
 
 The builder's own summary is never the reviewer's only input.
 
-The builder repairs each blocker and reruns the evidence the repair can invalidate
-([Verification](../DEVELOPMENT-WORKFLOW.md#verification)).
-The round reviewer checks the repair in one round scoped to those findings, which also repeats the delta item at the
-new head. A narrow check is for narrow repairs, not for newly added behaviour (owner, 2026-12-15). Before that round
-the coordinator states its bar, and it is the last: what it still finds above the bar comes to the coordinator before
-any repair, who cuts it out of the change, the form keeping the base's behaviour under an issue, or holds the change; no further repair round follows (owner, 2026-12-08). After that check no design
-round starts by itself: a sibling found there comes to the coordinator, who cuts it to an issue or holds the landing.
-A head changed by such a cut is read by one check of that cut alone, which is no repair round, and its approval names
-that head. A second final review happens only when the repair changed the construction.
+At a sign the change goes as [Build, ask, build again](../DEVELOPMENT-WORKFLOW.md#build-ask-build-again) says. Otherwise
+the builder repairs each blocker and reruns the evidence the repair can invalidate
+([Verification](../DEVELOPMENT-WORKFLOW.md#verification)). The round reviewer checks the repair in one round scoped to
+those findings, which also repeats the delta item at the new head. A narrow check is for narrow repairs, not for newly
+added behaviour (owner, 2026-12-15). Before that round the coordinator states its bar, and it is the last: what it still
+finds above the bar comes to the coordinator before any repair, who cuts it out of the change, the form keeping the
+base's behaviour under an issue, or holds the change; no further repair round follows (owner, 2026-12-08). A cut never
+takes out [what the owner agreed to](../DEVELOPMENT-WORKFLOW.md#what-the-owner-agreed-to) before they have answered.
+After that check no design round starts by itself: a sibling found there comes to the coordinator, who cuts it to an
+issue or holds the landing. A head changed by such a cut is read by one check of that cut alone, which is no repair
+round, and its approval names that head. The final review is repeated only where the construction changed or the change
+was built again since.
 
 A repair that only deletes or corrects comments, or only corrects a document's wording without changing a rule, a
 decision, a figure a claim rests on or an example's result, needs no review round; the coordinator reads its changed lines before the landing order, and a repair of test or type lines is not declined but gets a scoped round (owner, 2026-12-09).
@@ -418,11 +418,12 @@ simplification, check nearby and shared code, then name the existing helper or s
 and the concrete cost removed; and where the change works out a fact another part already owns,
 gives a rule a second place or builds a parallel path, the review names apart, whether or not
 anything is wrong with the result, the second computation, its existing owner and what could be
-retired, for the coordinator, who judges whether it is cut as ballast before landing or kept for now
-under an issue (owner, 2026-12-18). One that leaves the code harder to change than it needs to be blocks, as point 2 of
+retired, which is a sign to [build again](../DEVELOPMENT-WORKFLOW.md#build-ask-build-again); where that sign does not
+hold, the coordinator judges whether it is cut as ballast before landing or kept for now under an issue (owner,
+2026-12-18). One that leaves the code harder to change than it needs to be blocks, as point 2 of
 [Realism and outcome](#realism-and-outcome) says (owner, 2026-12-28).
 A reviewer who finds one instance of a kind of defect checks the whole change for that kind and lists every instance in
-the same round; the builder repairs that kind across the change, not only the lines named.
+the same round; where that kind is repaired, the builder repairs it across the change, not only the lines named.
 
 The four rules below hold for the code review; the test review, the UI design review and an audit keep their own forms
 (owner decision, 2026-11-18).
@@ -430,8 +431,8 @@ The four rules below hold for the code review; the test review, the UI design re
 - **Single case or family.** For each finding, the reviewer names its cause in one clause and states which it is: a
   single case, with what was checked to rule out other forms of that cause, or a family, with every member it found and
   where it searched. A member in code the change does not touch is listed apart, as an existing defect for an issue, not
-  a finding against this change. Purpose: a family is repaired as a class in one round, where reviews had found one
-  sibling per round.
+  a finding against this change. Purpose: a family is seen whole at once, where reviews had found one sibling per
+  round.
 - **Coverage.** A review examines every changed file against the change's claims and the review lenses: it checks that
   the code does what it claims and looks for ways it can fail with cases of its own, which the report lists; it does not
   only read. A blocker does not end the review. The report ends with a coverage list: each changed file with the claim
@@ -451,8 +452,8 @@ The four rules below hold for the code review; the test review, the UI design re
 - **Score.** Each review round gives the reviewer's own score of the change from 1 to 10, for information and without a
   fixed rubric. The pull request body holds a "Review scores" section: a "Rounds: N" line and a table with one row per
   review model and one column per round (such as "| Astra | 6/10 | 8/10 |"); a round without a score says "no score",
-  never an invented one. The `Rounds:` line also counts the prototype review, and names apart the closing rounds, those whose
-  outcome is `closed`, as in `Rounds: 4 (plan: 1, closing: 1)`, where `plan:` counts the prototype review; `closing:` is written only above 0 (owner, 2026-11-22,
+  never an invented one. The `Rounds:` line names apart the closing rounds, those whose outcome is `closed`,
+  as in `Rounds: 4 (closing: 1)`; `closing:` is written only above 0 (owner, 2026-11-22,
   2026-11-28). A test review is not a review round: it has no score column and no place in the `Rounds: N` line.
   Purpose: the owner sees how a change's scores develop per round and how the models differ, each judging as it does; a
   score decides nothing. The worker monitor's Counters tab reads the body's last `Rounds: N` line (`Rounds: 0` for a
@@ -479,22 +480,23 @@ their record. The builder opens the approved ones; where it has ended, the landi
 review with no builder the coordinator files or drops them itself.
 
 **When a round is owed.** A further code review round exists to check that a wrong behaviour on a supported path, or
-needless complexity that blocks, is gone: it is owed while such a finding is open or its repair needs its check, and for nothing else. A
-wording, a comment, the pull-request body or a code change no such finding asks for is fixed alongside or declined in
-one line; nobody reads a pull request's text after it merges. The coordinator applies this and [Review
-convergence](#review-convergence) itself and does not ask the owner (owner, 2026-11-21).
+needless complexity that blocks, is gone: it is owed while such a finding is open or its repair needs its check, for a
+second build, and for nothing else. A wording, a comment, the pull-request body or a code change no such finding asks
+for is fixed alongside or declined in one line; nobody reads a pull request's text after it merges. The coordinator
+decides whether a round is owed and does not ask the owner (owner, 2026-11-21).
 
-The review comment records the exact head SHA, comparison base, scope, blockers and non-blocking
-findings, from the second round on whether each earlier finding is closed, checks and outcomes,
-including failures, warnings, skips, unavailable checks, remaining uncertainty, and whether the
-change can land. Landing requires no blocker and sufficient evidence for the complete result.
-Its first line is `Review round <n> (<reviewer>, <head>): <outcome>`, so rounds can be counted per pull request:
-`<n>` counts this pull request's review rounds from 1, scoped and final checks included; `<reviewer>` names the model
-or role, with `final` for a final review (`Astra final`); `<head>` is the short SHA it judged; and `<outcome>` is
-`approve`, `request changes`, `cannot land`, or `closed` for a check bounded to earlier findings that finds them all
-closed. A coordinator's own check and a builder's repair note are not rounds and do not use this line.
+The review comment records the exact head SHA, comparison base, scope, blockers and non-blocking findings, from the
+second round on whether each earlier finding is closed, checks and outcomes, including failures, warnings, skips,
+unavailable checks, remaining uncertainty, the answer to [the
+question](../DEVELOPMENT-WORKFLOW.md#build-ask-build-again) where it is asked, and whether the change can land. Landing
+requires no blocker, no unsettled sign, and sufficient evidence for the complete result. Its first line is `Review round
+<n> (<reviewer>, <head>): <outcome>`, so rounds can be counted per pull request: `<n>` counts this pull request's review
+rounds from 1, scoped and final checks included; `<reviewer>` names the model or role, with `final` for a final review
+(`Astra final`); `<head>` is the short SHA it judged; and `<outcome>` is `approve`, `request changes`, `cannot land`, or
+`closed` for a check bounded to earlier findings that finds them all closed. A coordinator's own check and a builder's
+repair note are not rounds and do not use this line.
 
-Where a blocker against this change is a member of a cause that the prototype review or an earlier round found, no design report's construction already covers it, and fewer than two design rounds ran on it, the report's second line is `Due: design round (<family>)`, and the family goes as [Review convergence](#review-convergence) says. A finding that [Issue sizing](../DEVELOPMENT-WORKFLOW.md#issue-sizing) makes `spare capacity` is no blocker and no sibling: it goes as [Realism and outcome](#realism-and-outcome) says (owner, 2026-11-24).
+Where the review shows a sign, also when it approves, its second line names what [Build, ask, build again](../DEVELOPMENT-WORKFLOW.md#build-ask-build-again) makes due, and the sign, as in `Due: build again (<sign>)`. A finding that [Issue sizing](../DEVELOPMENT-WORKFLOW.md#issue-sizing) makes `spare capacity` is no blocker and no sibling: it goes as [Realism and outcome](#realism-and-outcome) says (owner, 2026-11-24).
 
 ### Review finding classes
 
@@ -509,8 +511,8 @@ A blocking correctness finding should normally include a reproducible case; who 
 
 ### Realism and outcome
 
-One bar decides whether a finding blocks, becomes an issue, or is dropped (owner, 2026-12-08). It passes when all
-three hold:
+One bar decides whether a finding blocks, becomes an issue, or is dropped (owner, 2026-12-08). It never decides that
+[what the owner agreed to](../DEVELOPMENT-WORKFLOW.md#what-the-owner-agreed-to) stays out. It passes when all three hold:
 
 1. **Ordinary use.** Somebody writes or does it with a purpose, also where no Tease uses the form yet: one plain
    sentence says what a creator, player or host wanted there, naming no internal state of the compiler or the runtime.
@@ -535,7 +537,7 @@ The outcome, where "in scope" means within the plan's claim:
   lost, a clear refusal, one action) and repairing it now would widen the change.
 - **Ordinary use, no listed harm:** it is not artificial. It is repaired alongside where that is a few lines, and
   otherwise not filed (owner, 2026-12-09).
-- **Artificial:** it fails the ordinary-use sentence or the test of timing and size, or only a planted change against a fact the page and the check do not state, or an input that no supported path produces and no real boundary admits, shows it; a file a player or host hands in is admitted (owner, 2026-11-24), an exported file a player edited by hand only for what the import boundary must hold (no crash, no damage to other saved data, no crossed trust boundary), which refusing it safely always meets; anything else it alone shows is artificial (owner, 2026-12-09). It is no blocker, no issue and
+- **Artificial:** it fails the ordinary-use sentence or the test of timing and size, or only a planted change against a fact the pull request and the check do not state, or an input that no supported path produces and no real boundary admits, shows it; a file a player or host hands in is admitted (owner, 2026-11-24), an exported file a player edited by hand only for what the import boundary must hold (no crash, no damage to other saved data, no crossed trust boundary), which refusing it safely always meets; anything else it alone shows is artificial (owner, 2026-12-09). It is no blocker, no issue and
   no sibling ([Review
   convergence](#review-convergence)). The reviewer lists it under "Artificial setup", one line each: the delay or size
   at which it occurs, what a player or creator would meet, how they get on (nothing, one key, a reload, not at all),
@@ -561,41 +563,30 @@ Rarity in real use still counts; an artificial setup does not. Examples:
 ### Review convergence
 
 A review is not converging when successive substantive findings come from the same invariant or problem family and each
-repair addresses only one newly found sibling without reducing uncertainty about the remaining supported behavior space;
-repeated one-off patches do not prove convergence, and no fixed review count applies. Both the implementer and the
-reviewer are responsible for recognizing and reporting the pattern without waiting to be asked: every review report
-states, for each substantive finding, whether it is a single case or one member of a family ([Findings and
-outcome](#findings-and-outcome)); from the second round on, every review report and every repair report also states, for
-each finding, whether it is a member of a family an earlier round found, and if so why that round's list missed it (its
-search was too narrow, or the repair made it); the report then says whether the review is converging and why, and names
-the common invariant or coverage gap when it is not. The builder keeps one line per family found in the prototype review
-and the pull request's rounds, with the repair chosen for it, in `families.md`, which it puts in each round's folder, and the reviewer
-states for each finding whether it belongs to a listed family, which makes it that family's next sibling (owner,
-2026-11-22). At a family's second member the builder stops repairing members one by one and reports the family to the
-coordinator, which starts the design round ([Design rounds](../DEVELOPMENT-WORKFLOW.md#design-rounds)) or takes the
-whole family out of the change to an issue, so that the change neither repairs nor relies on any of it. A family is
-what shares one cause, read where that cause is decided, not what looks alike (owner, 2026-11-25, 2026-11-28). The reason a round missed a member shows whether the search or the repair has to change. Whoever
-coordinates the work compares those answers across rounds and decides how a non-converging review continues, choosing
-from the design report the cheapest candidate that makes the claim true: a narrower claim (one of the three shapes in
-[Rules over an open set](#rules-over-an-open-set), with the fact that supports it shown in the pull request: the forms
-actually used, a log, a count), one systematic structure, an invariant; a scope cut to an issue is possible at any
-candidate. A later candidate is owed only when the earlier one leaves a sibling live. When the family's mechanism is
-another tool's or the runtime's semantics (a linter's configuration, a renderer, runtime provenance read by a static
-check are illustrations, not the list), the narrower claim names what the repository owns and the residual, and makes
-the other tool's own run, or the runtime evidence, the oracle for it; that run is then part of the change's required
-evidence, not an option. A narrowed claim that gains a sibling of its own takes the next candidate. A rule over an open
-set is built as in [Rules over an open set](#rules-over-an-open-set) from the start. The structure and the invariant are
-bounded models, not a generalized framework, which still needs an owner decision ([Proportional
-repair](#proportional-repair-and-owner-escalation)). The owner decides only when the outcome changes product behavior or
-product scope, including an owner-approved acceptance criterion. Without a separate coordinator, the implementer brings
-the pattern to the owner with a proposal.
-
-Isolated findings, unrelated defects, and a known finite repair list whose remaining coverage is understood may continue
-through ordinary repair and review.
-
-When the revised approach is a redesign or an issue split, or materially changes scope or execution strategy, present
-the pattern, options, recommendation, cost, and exclusions to whoever decides under the first paragraph of this section
-before proceeding.
+repair addresses only one newly found sibling; no fixed review count applies. Both the implementer and the reviewer
+report the pattern without waiting to be asked: every review report states, for each substantive finding, whether it is
+a single case or one member of a family ([Findings and outcome](#findings-and-outcome)); from the second round on, every
+review report and every repair report also states, for each finding, whether it is a member of a family an earlier round
+found, and if so why that round's list missed it (its search was too narrow, or the repair made it); the report then
+says whether the review is converging and why, and names the common invariant or coverage gap when it is not. The
+builder keeps one line per family found in the rounds, the first build's included, with the repair chosen for it, in
+`families.md` in each round's folder; a finding that belongs to a listed family is its next sibling (owner, 2026-11-22).
+At a family's second member the builder stops repairing members one by one, and the change goes as [Build, ask, build
+again](../DEVELOPMENT-WORKFLOW.md#build-ask-build-again) says. Where the change promises less, the whole family goes out
+of it to an issue, so that it neither repairs nor relies on any of it. A family is what shares one cause, read where
+that cause is decided, not what looks alike (owner, 2026-11-25, 2026-11-28). The reason a round missed a member shows
+whether the search or the repair has to change. Whoever coordinates the work compares those answers across rounds and
+decides how a non-converging review continues, choosing from the design report the cheapest candidate that makes the
+claim true: a narrower claim (one of the three shapes in [Rules over an open set](#rules-over-an-open-set), with the
+fact that supports it shown in the pull request: the forms actually used, a log, a count), one systematic structure, an
+invariant; a scope cut to an issue is possible at any candidate. A later candidate is owed only when the earlier one
+leaves a sibling live. When the family's mechanism is another tool's or the runtime's semantics (such as a linter's
+configuration, a renderer or runtime provenance read by a static check), the narrower claim names what the repository
+owns and the residual, and makes the other tool's own run, or the runtime evidence, the oracle for it, as part of the
+change's required evidence. A narrowed claim that gains a sibling of its own takes the next candidate. The owner decides
+when the outcome changes product behavior, product scope or [what they agreed
+to](../DEVELOPMENT-WORKFLOW.md#what-the-owner-agreed-to), and only then. Without a separate coordinator, the implementer
+brings the pattern to the owner with a proposal.
 
 ### Proportional repair and owner escalation
 

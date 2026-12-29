@@ -1,7 +1,9 @@
 import type { ResumePlace } from "../../plan/instruction-places.js";
 import { temporaryRead } from "../../plan/expression-children.js";
+import { hasRole } from "../../plan/instruction-roles.js";
 import type {
   ExpressionPlan,
+  Instruction,
   StorageLoadExpressionPlan,
   TypeCheckPlan,
   TypePlan,
@@ -162,7 +164,7 @@ function loadProbe(
 ): boolean {
   const site = build.places[place];
   const instruction = site === undefined ? undefined : build.plan.instructions[site.instruction];
-  if (instruction?.kind !== "storeTemporary" || instruction.defaultTemporary === undefined)
+  if (!hasRole(instruction, "temporary") || instruction.defaultTemporary === undefined)
     return false;
   const load = storedLoad(instruction.value);
   return load !== null && load.span.so === site!.span.so && load.span.eo === site!.span.eo;
@@ -185,19 +187,76 @@ function rescuedStores(
   const site = build.places[place]!;
   const { instructions } = build.plan;
   const at = instructions[site.instruction]!;
-  const store = ran ? instructions[site.instruction + 1] : at;
+  const store = valueStore(ran ? instructions[site.instruction + 1] : at);
   const isResult = (value: ExpressionPlan) => {
-    if (ran) return at.kind === "storeTemporary" && temporaryRead(value) === at.temporaryId;
+    if (ran) return hasRole(at, "temporary") && temporaryRead(value) === at.temporaryId;
     const load = storedLoad(value);
     return load !== null && load.span.so === site.span.so && load.span.eo === site.span.eo;
   };
-  switch (store?.kind) {
+  if (store !== null && isResult(store.value)) stores.push(store);
+  return stores;
+}
+
+/** The instruction where it gives a variable its `value`, checked as it says, else `null`: every kind is named. */
+function valueStore(
+  instruction: Instruction | undefined,
+): (StoreChecks & { readonly value: ExpressionPlan }) | null {
+  switch (instruction?.kind) {
     case "declareGlobal":
     case "declareBinding":
     case "assign":
-      if (isResult(store.value)) stores.push(store);
+      return instruction;
+    case undefined:
+    case "declareSpeaker":
+    case "setDefaultSpeaker":
+    case "copyPlayerProfile":
+    case "enterScope":
+    case "leaveScope":
+    case "prepareReference":
+    case "validateAssignmentTarget":
+    case "validateCallReceiver":
+    case "evaluate":
+    case "jumpIfFalse":
+    case "jump":
+    case "loopStart":
+    case "loopControl":
+    case "storeTemporary":
+    case "prepareSaySpeaker":
+    case "prepareSayContextualSpeaker":
+    case "prepareSayText":
+    case "prepareInteractionSpeaker":
+    case "clearTemporary":
+    case "clearTemporaries":
+    case "callFunction":
+    case "bindSuppliedParameter":
+    case "beginFunctionDefaults":
+    case "prepareParameterDefault":
+    case "bindDefaultParameter":
+    case "enterFunctionBody":
+    case "returnValue":
+    case "returnVoid":
+    case "say":
+    case "wait":
+    case "startTimer":
+    case "showImage":
+    case "showCamera":
+    case "hideCamera":
+    case "showPermanentButton":
+    case "storageWrite":
+    case "playMedia":
+    case "stopAudio":
+    case "interaction":
+    case "capture":
+    case "fileStore":
+    case "lock":
+    case "goto":
+    case "transfer":
+    case "end":
+    case "exit":
+      return null;
   }
-  return stores;
+  instruction satisfies never;
+  return null;
 }
 
 /** The storage entries of the session `state` is: `build` gives its plan's storage types and its table's places. */

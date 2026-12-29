@@ -1,3 +1,4 @@
+import { PlanControlFlow } from "../../plan/control-flow.js";
 import type { InstructionPlan, PlanSourceLocation } from "../../plan/model.js";
 import type { Variable } from "../../plan/names.js";
 import type { SessionMediaAction } from "../actions/model.js";
@@ -457,35 +458,26 @@ function savedClick(click: Click, creators: Creators, records: SaveRecordNumberi
   };
 }
 
-/** `buttonShows`' index of each plan, built at its first read. */
-const BUTTON_SHOWS = new WeakMap<InstructionPlan, ReadonlyMap<number, number>>();
+/** `blockCreators`' index of each plan, built at its first read. */
+const BLOCK_CREATORS = new WeakMap<InstructionPlan, ReadonlyMap<number, number>>();
 
-/** `blockStarts`' index of each plan, built at its first read. */
-const BLOCK_STARTS = new WeakMap<InstructionPlan, ReadonlyMap<number, number>>();
-
-/** Each timer block's `startTimer` instruction index by the block's plan function ID, which the plan makes the only one. */
-export function blockStarts(plan: InstructionPlan): ReadonlyMap<number, number> {
-  const known = BLOCK_STARTS.get(plan);
-  if (known !== undefined) return known;
-  const starts = new Map<number, number>();
-  plan.instructions.forEach((instruction, index) => {
-    if (instruction.kind === "startTimer" && instruction.handlerFunctionId !== null)
-      starts.set(instruction.handlerFunctionId, index);
+/**
+ * The instruction that starts the timer, shows the button or plays the media of each block, by the block's plan function
+ * ID, which the plan gives one alone.
+ */
+export function blockCreators(
+  plan: InstructionPlan,
+  known?: PlanControlFlow,
+): ReadonlyMap<number, number> {
+  const indexed = BLOCK_CREATORS.get(plan);
+  if (indexed !== undefined) return indexed;
+  const flow = known ?? new PlanControlFlow(plan);
+  const creators = new Map<number, number>();
+  plan.instructions.forEach((_, index) => {
+    for (const block of flow.handlersOf(index)) creators.set(block, index);
   });
-  BLOCK_STARTS.set(plan, starts);
-  return starts;
-}
-
-/** Each button block's `showPermanentButton` instruction index by the block's plan function ID. */
-export function buttonShows(plan: InstructionPlan): ReadonlyMap<number, number> {
-  const known = BUTTON_SHOWS.get(plan);
-  if (known !== undefined) return known;
-  const shows = new Map<number, number>();
-  plan.instructions.forEach((instruction, index) => {
-    if (instruction.kind === "showPermanentButton") shows.set(instruction.handlerFunctionId, index);
-  });
-  BUTTON_SHOWS.set(plan, shows);
-  return shows;
+  BLOCK_CREATORS.set(plan, creators);
+  return creators;
 }
 
 // Background media with blocks and its queued blocks in a save: a snapshot's, who played it written in the place of
@@ -542,21 +534,4 @@ function savedMediaBlock(block: MediaBlock, creators: Creators, records: SaveRec
     dueAtMs: block.dueAtMs,
     count: block.count,
   };
-}
-
-/** `mediaPlays`' index of each plan, built at its first read. */
-const MEDIA_PLAYS = new WeakMap<InstructionPlan, ReadonlyMap<number, number>>();
-
-/** Each media cue's and finish block's `playMedia` instruction index by the block's plan function ID. */
-export function mediaPlays(plan: InstructionPlan): ReadonlyMap<number, number> {
-  const known = MEDIA_PLAYS.get(plan);
-  if (known !== undefined) return known;
-  const plays = new Map<number, number>();
-  plan.instructions.forEach((instruction, index) => {
-    if (instruction.kind !== "playMedia") return;
-    for (const cue of instruction.cues) plays.set(cue.functionId, index);
-    if (instruction.finishFunctionId !== null) plays.set(instruction.finishFunctionId, index);
-  });
-  MEDIA_PLAYS.set(plan, plays);
-  return plays;
 }
