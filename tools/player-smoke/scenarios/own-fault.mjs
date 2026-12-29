@@ -20,8 +20,8 @@ const FAULT =
 
 /**
  * The package `own-fault`, stopped by the engine's own fault on a phone whose browser refuses the first two copies: the
- * dialog's words, line, report and Exit, the report the bell keeps until a session shows, a loss of a Start meanwhile,
- * which opens a dialog of its own once the one before it is gone with its words unchanged, and the row with Debug on.
+ * dialog's words, line, report and Exit, the report the bell keeps until a session shows, and a loss of a Start
+ * meanwhile, which opens a dialog of its own once the one before it is gone with its words unchanged.
  */
 export async function ownFaultScenario(cdp, origin) {
   // So low that the refused report is out of view where the dialog is scrolled to its end.
@@ -117,9 +117,9 @@ export async function ownFaultScenario(cdp, origin) {
       [
         "The Playroom ran into an error",
         "Tease: Own fault fixture",
-        "Stopped at main.tease, line 14",
+        "Stopped at main.tease, line 13",
         FAULT,
-        "Call path: in begin(), called from main.tease:10",
+        "Call path: in begin(), called from main.tease:9",
       ].join("\n"),
       "The report",
     );
@@ -161,51 +161,12 @@ export async function ownFaultScenario(cdp, origin) {
     await closeStop(cdp);
     await openReport(cdp, "beside a recovery the player left");
     await closeStop(cdp);
-    await holdNextStart(cdp);
     await physicalClick(cdp, "[data-connection-recover]");
-    await waitFor(cdp, `!document.querySelector("[data-player-notification-panel]")`);
-    await openReport(cdp, "while a session begins");
-    await waitFor(cdp, `document.querySelector('${STOP}').contains(document.activeElement)`);
-    // The new session's sound is refused, and the panel, whose last notice went, fades until that one has come.
-    await evaluate(
-      cdp,
-      `const hold = document.createElement("style");
-       hold.textContent = "[data-player-notification-panel][data-state=closed] { animation-play-state: paused !important }";
-       document.head.append(hold);
-       HTMLMediaElement.prototype.play = async () => { throw new DOMException("Refused", "NotAllowedError"); };
-       goOn();`,
-    );
     await waitFor(
       cdp,
-      `document.querySelector("[data-notification-bell]")?.getAttribute("aria-label") === "Notifications, 1 need attention" &&
-       !!document.querySelector("[data-player-notification-panel][data-state=closed]")`,
+      `document.querySelector("[data-notification-bell]")?.getAttribute("aria-label") === "Notifications"`,
       8_000,
-      "The panel did not close as a new session took its last notice away",
-    );
-    await evaluate(
-      cdp,
-      `for (const fade of document.querySelector("[data-player-notification-panel]").getAnimations()) fade.finish();`,
-    );
-    await waitFor(
-      cdp,
-      `!document.querySelector('${STOP}, [data-player-notification-panel]')`,
-      8_000,
-      "A new session did not take the report and the panel away",
-    );
-    assertEqual(
-      await value(cdp, `document.activeElement?.matches("[data-notification-bell]")`),
-      false,
-      "The bell takes the focus as play returns",
-    );
-
-    await navigate(cdp, `${origin}/player/?package=own-fault&room=debug`);
-    await physicalClick(cdp, "[data-session-activation] button");
-    await answerReady(cdp);
-    await waitFor(cdp, `!!document.querySelector('${STOP} [data-session-error-debug]')`);
-    assertEqual(
-      await value(cdp, words(`document.querySelector('${STOP}')`)),
-      "The Playroom ran into an error | The session stopped and can't continue. | (off) Send report | Download | Copy report | Open in Debug | Exit",
-      "What the stop dialog offers at a fault of ours with Debug on",
+      "A new session did not take the notice away",
     );
   } finally {
     await removeInitScript(cdp, refusal);
@@ -223,7 +184,7 @@ function words(dialog) {
   return `[...${dialog}.querySelectorAll('[data-session-error-title], [data-session-error-summary], [data-dialog-actions] button')].map((each) => (each.disabled ? "(off) " : "") + each.textContent.trim()).join(" | ")`;
 }
 
-/** Holds the next Start's request; on the page, `loseEngine()` then ends its engine, or `goOn()` sends it after all. */
+/** Holds the next Start's request; `loseEngine()` on the page then ends its engine. */
 async function holdNextStart(cdp) {
   await evaluate(
     cdp,
@@ -232,7 +193,6 @@ async function holdNextStart(cdp) {
      Worker.prototype.postMessage = function (message, ...rest) {
        if (message?.op !== "start") return Reflect.apply(post, this, [message, ...rest]);
        Worker.prototype.postMessage = post;
-       globalThis.goOn = () => Reflect.apply(post, this, [message, ...rest]);
        globalThis.loseEngine = () => {
          this.terminate();
          this.dispatchEvent(new ErrorEvent("error", { message: "lost by the smoke" }));

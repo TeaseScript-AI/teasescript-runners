@@ -58,7 +58,7 @@ export function useStopDialog(host: {
   opened(open: boolean): void;
   /** The player closed the dialog of `stop`, which still stands. */
   dismissed(stop: Stop): void | Promise<void>;
-  /** The dialog the player closed is gone, and none follows. One that its stop ended leaves the focus to play. */
+  /** The dialog is gone and handed the focus to nothing else. */
   gone(): void;
 }) {
   const opening = shallowRef<StopOpening | null>(null);
@@ -107,7 +107,7 @@ export function useStopDialog(host: {
     const dismissal = stop === null ? undefined : host.dismissed(stop);
     if (next !== null) ask(next);
     await dismissal;
-    if (opening.value === null && stop !== null) host.gone();
+    if (opening.value === null && !handedOver) host.gone();
   }
   return { opening, open, ask, closed };
 }

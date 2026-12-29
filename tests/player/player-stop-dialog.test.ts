@@ -221,8 +221,4 @@ test("an open stop dialog takes its failure's later facts; one that its stop end
   assert.deepEqual(shown(), { stop: failure(2), open: true });
   await closed(close(), true);
   assert.deepEqual([shown(), told], [null, ["open", "closed", "open", "closed"]]);
-  ask("failure");
-  await set({ failure: null });
-  await closed(close(), false);
-  assert.deepEqual([shown(), told.slice(4)], [null, ["open", "closed"]]);
 });

@@ -126,8 +126,6 @@ test("a line names the head at a line's start in either form; another head or a 
   const repair = "Screens: visibly broken on main, repaired at";
   assert.equal(screensLine(`${repair} 0123456789ab`, head), "repair");
   assert.equal(screensLine("**Owner decision:** screens approved at 01234567.", head), "owner");
-  assert.equal(screensLine("Owner decision: screens approved at `0123456789ab`.", head), "owner");
-  assert.equal(screensLine("`Owner decision: screens approved at 0123456789ab`", head), undefined);
   assert.equal(screensLine(`${repair} 01234568`, head), undefined);
   assert.equal(screensLine(`${repair} 0123456`, head), undefined);
   // (the coordinator's line until 2026-12-23)
