@@ -156,7 +156,7 @@ import {
 } from "./scenarios/pacing.mjs";
 import { destructiveTextScenario } from "./scenarios/destructive-text.mjs";
 import {
-  stopDebugOffScenario,
+  debugExportScenario,
   debugHistoryStorageScenario,
   generatedSessionTransferScenario,
   generatedStoragePlayScenario,
@@ -344,7 +344,7 @@ async function main() {
         ],
         ["generatedButton", () => generatedButtonScenario(cdp, origin)],
         ["generatedPackage", () => generatedPackageScenario(cdp, origin)],
-        ["stopDebugOff", () => stopDebugOffScenario(cdp, origin, profile)],
+        ["debugExport", () => debugExportScenario(cdp, origin, profile)],
         ["debugMenuOff", () => debugMenuOffScenario(cdp, origin)],
         ["debugRoom", () => debugRoomScenario(cdp, origin, profile)],
         ["debugRecording", () => debugRecordingScenario(cdp, origin)],

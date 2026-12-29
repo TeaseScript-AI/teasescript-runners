@@ -111,7 +111,7 @@ Playroom work while non-empty, regardless of which surface file the task uses.
 | --- | --- |
 | [LAYOUT-INPUT-AND-THEMES.md](playroom-ui/LAYOUT-INPUT-AND-THEMES.md) | Changing shared Playroom geometry, viewport and keyboard fit, input behavior, overlays or themes. |
 | [ANSWER-AND-USE-DIALOGS.md](playroom-ui/ANSWER-AND-USE-DIALOGS.md) | Changing the composer, choices, forms, foreground controls, dialogs or the action button. |
-| [START-RESUME-AND-END-A-SESSION.md](playroom-ui/START-RESUME-AND-END-A-SESSION.md) | Changing activation, Continue, progress, failure, recovery, exit or Playroom notices. |
+| [START-RESUME-AND-END-A-SESSION.md](playroom-ui/START-RESUME-AND-END-A-SESSION.md) | Changing activation, Continue, progress, failure, recovery, exit, the debug export or Playroom notices. |
 | [STAGE-MEDIA-AND-TIMERS.md](playroom-ui/STAGE-MEDIA-AND-TIMERS.md) | Changing the Stage, media or camera, or the timer and background rail. |
 | [OPEN-TOOLS-AND-CHANGE-SETTINGS.md](playroom-ui/OPEN-TOOLS-AND-CHANGE-SETTINGS.md) | Changing the top bar, Playroom Settings, data and session transfer, tool panels or dock and drawer behavior. |
 | [READ-AND-SCROLL-THE-CONVERSATION.md](playroom-ui/READ-AND-SCROLL-THE-CONVERSATION.md) | Changing how conversation content enters, renders, follows or keeps a reading position. |

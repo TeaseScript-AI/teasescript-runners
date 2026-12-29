@@ -1,5 +1,4 @@
-import { contrastAPCA, deltaEOK, OKLCH, sRGB, to, toGamut } from "colorjs.io/fn";
-import { bytesColor, type SrgbBytes } from "../../../theme/color.js";
+import Color from "colorjs.io";
 import { RecentResults } from "../../../theme/recent-results.js";
 
 const ADAPTIVE_WCAG_TARGET = 3.5;
@@ -54,11 +53,8 @@ function rgb(channels: readonly [number, number, number]) {
 }
 
 function chromaOf(channels: readonly [number, number, number]) {
-  return to(bytesColor(channels), OKLCH).coords[1]!;
+  return new Color(rgb(channels)).to("oklch").coords[1]!;
 }
-
-const apcaOf = (background: SrgbBytes, ink: SrgbBytes) =>
-  contrastAPCA(bytesColor(background), bytesColor(ink));
 
 function byte(value: number | null | undefined) {
   if (value == null || !Number.isFinite(value))
@@ -118,32 +114,27 @@ export function searchReadability(
   const background = backgrounds[0]!;
   const inkLuminance = luminance(ink);
   const backgroundLuminance = luminance(background);
-  const originalApca = apcaOf(background, ink);
+  const originalApca = Color.contrast(rgb(background), rgb(ink), "APCA");
   const lighterInk = originalApca === 0 ? inkLuminance >= backgroundLuminance : originalApca < 0;
   const inkPole = lighterInk ? 255 : 0;
   const backgroundPole = lighterInk ? 0 : 255;
-  const [lightness, chroma, hue] = to(bytesColor(ink), OKLCH).coords;
+  const authoredInk = new Color(rgb(ink)).to("oklch");
+  const [lightness, chroma, hue] = authoredInk.coords;
   const adjustInk = (amount: number): [number, number, number] => {
-    const mapped = toGamut(
-      {
-        space: OKLCH,
-        coords: [
-          Math.max(0, Math.min(1, lightness!)) * (1 - amount) + (inkPole / 255) * amount,
-          chroma!,
-          Number.isFinite(hue) ? hue! : 0,
-        ],
-        alpha: 1,
-      },
-      { space: sRGB, method: "css" },
-    );
-    const adjusted = to(mapped, sRGB);
+    const adjusted = new Color("oklch", [
+      Math.max(0, Math.min(1, lightness!)) * (1 - amount) + (inkPole / 255) * amount,
+      chroma!,
+      Number.isFinite(hue) ? hue! : 0,
+    ])
+      .toGamut({ space: "srgb", method: "css" })
+      .to("srgb");
     return [byte(adjusted.coords[0]), byte(adjusted.coords[1]), byte(adjusted.coords[2])];
   };
   const scoreOn = (
     adjustedInk: readonly [number, number, number],
     adjustedBackground: readonly [number, number, number],
   ) => {
-    const apca = Math.abs(apcaOf(adjustedBackground, adjustedInk));
+    const apca = Math.abs(Color.contrast(rgb(adjustedBackground), rgb(adjustedInk), "APCA"));
     const wcag = ratio(luminance(adjustedInk), luminance(adjustedBackground));
     // A WCAG pass must not override very weak APCA on a chromatic pair.
     return enhanced
@@ -172,7 +163,7 @@ export function searchReadability(
     );
   const readable = (layer: readonly [number, number, number]) => {
     const wcag = ratio(inkLuminance, luminance(layer));
-    const apca = Math.abs(apcaOf(layer, ink));
+    const apca = Math.abs(Color.contrast(rgb(layer), rgb(ink), "APCA"));
     return enhanced
       ? wcag >= ENHANCED_WCAG_TARGET && apca >= STANDARD_APCA_TARGET
       : apca >= STANDARD_APCA_TARGET ||
@@ -188,9 +179,9 @@ export function searchReadability(
   }, target);
   if (cover !== null && cover <= SUBTLE_COVER_LIMIT) {
     const coveredBackground = covered(cover)[0]!;
-    const backingChange = deltaEOK(bytesColor(background), bytesColor(coveredBackground));
+    const backingChange = Color.deltaE(rgb(background), rgb(coveredBackground), "OK");
     const inkChange =
-      inkAmount === null ? Infinity : deltaEOK(bytesColor(ink), bytesColor(adjustInk(inkAmount)));
+      inkAmount === null ? Infinity : Color.deltaE(rgb(ink), rgb(adjustInk(inkAmount)), "OK");
     if (backingChange < inkChange)
       return {
         ink: colour,

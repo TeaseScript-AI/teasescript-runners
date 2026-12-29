@@ -9,7 +9,7 @@ import {
 import { isListFunction } from "../list-function-rules.js";
 import { listDraw, listMethod } from "../list-methods.js";
 import { isNumericFunction } from "../numeric-functions.js";
-import { callTarget, expressionPlanChildren } from "./expression-children.js";
+import { expressionPlanChildren } from "./expression-children.js";
 import type { ExpressionPlan } from "./model.js";
 import { isRandomFunction } from "../random-functions.js";
 import { isClockFunction, isTemporalMethod } from "../temporal-builtins.js";
@@ -56,11 +56,10 @@ export function changesAnything(facts: EffectFacts): boolean {
 /** What evaluating `node` may do itself, apart from its children. Every kind of expression has its case. */
 export function expressionEffects(node: ExpressionPlan): EffectFacts {
   switch (node.kind) {
-    case "call": {
-      const { fn, method } = callTarget(node.callee);
-      if (fn !== null) return functionEffects(fn.name);
-      return method === null ? ANY : methodEffects(method.name);
-    }
+    case "call":
+      if (node.callee.kind === "identifier") return functionEffects(node.callee.name);
+      if (node.callee.kind === "property") return methodEffects(node.callee.name);
+      return ANY;
     // A list read of `random` draws, whatever value it turns out to be read from.
     case "property":
     case "tagQuery":
@@ -185,11 +184,11 @@ export function writeDraws(name: string): boolean {
  */
 export function drawKind(node: ExpressionPlan): SemanticRandomDrawKind | null {
   switch (node.kind) {
-    case "call": {
-      const { fn, method } = callTarget(node.callee);
-      if (fn !== null) return isRandomFunction(fn.name) ? fn.name : null;
-      return method === null ? null : (listDraw(method.name, "method") ?? null);
-    }
+    case "call":
+      if (node.callee.kind === "identifier" && isRandomFunction(node.callee.name))
+        return node.callee.name;
+      if (node.callee.kind === "property") return listDraw(node.callee.name, "method") ?? null;
+      return null;
     case "property":
       return listDraw(node.name, "property") ?? null;
     case "tagQuery":
@@ -233,10 +232,10 @@ function unknown(_kind: never): EffectFacts {
 
 /** The children of `node` that evaluating it evaluates, in evaluation order: a method's callee only by its receiver. */
 export function evaluatedChildren(node: ExpressionPlan): readonly ExpressionPlan[] {
-  if (node.kind !== "call") return expressionPlanChildren(node);
-  const values = node.arguments.map((argument) => argument.value);
-  const { method } = callTarget(node.callee);
-  return method === null ? values : [method.object, ...values];
+  if (node.kind === "call" && node.callee.kind === "property")
+    return [node.callee.object, ...node.arguments.map((argument) => argument.value)];
+  if (node.kind === "call") return node.arguments.map((argument) => argument.value);
+  return expressionPlanChildren(node);
 }
 
 const changingExpressions = new WeakMap<ExpressionPlan, boolean>();

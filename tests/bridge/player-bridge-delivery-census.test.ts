@@ -159,8 +159,6 @@ const MODULE_STATE: Readonly<Record<string, string>> = {
   "delivery.ts › states": "the owners' own state, weakly keyed by its owner",
   "delivery.ts › OwnedMap.#entries": "an owned registry's map, private to it",
   "instruction-facts.ts › cache": "immutable facts, weakly keyed by their plan",
-  "build-source.ts › imported":
-    "the realm's imported programs by their module's text: the realm holds their modules for good, and no client does",
   "transport.ts › nativePrototypes": "the transport's memo of native prototypes, weakly keyed",
   "transport.ts › FLAT_KEYS": "a constant table",
   "protocol.ts › REQUEST_KEYS": "a constant table",

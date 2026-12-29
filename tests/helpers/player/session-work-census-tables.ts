@@ -237,6 +237,14 @@ export const ENTRIES: Readonly<Record<string, readonly [Policy, readonly string[
     "read",
     ["BridgeClient.request"],
   ],
+  "player/vue/src/debug/history/useDebugExport.ts useDebugExport": [
+    "none",
+    ["BridgeClient.request"],
+  ],
+  "player/vue/src/debug/history/useDebugExport.ts useDebugExport > watch:callback#1": [
+    "none",
+    ["BridgeClient.request"],
+  ],
   "player/vue/src/debug/random/useDebugRandom.ts useDebugRandom > resolveLeastTried": [
     "own observation",
     ["BridgeClient.request", "BridgeClient.signal"],
@@ -445,7 +453,7 @@ export const ENTRIES: Readonly<Record<string, readonly [Policy, readonly string[
     ["lifecycle", ["BridgeClient.request", "BridgeClient.signal"]],
   "player/vue/src/session/activation/work/stop.ts stopLateStart > then:callback.1": [
     "lifecycle",
-    ["BridgeClient.signal"],
+    ["BridgeClient.request", "BridgeClient.signal"],
   ],
   "player/vue/src/session/activation/work/draw.ts resolveDrawFor > catch:callback": [
     "lifecycle",
@@ -599,6 +607,20 @@ export const ENTRIES: Readonly<Record<string, readonly [Policy, readonly string[
     "clock scheduling",
     ["BridgeClient.request"],
   ],
+  "player/vue/src/session/activation/useFailureRecording.ts useFailureRecording > stopped > then:callback.1":
+    ["lifecycle", ["BridgeClient.request"]],
+  "player/vue/src/session/activation/useFailureRecording.ts useFailureRecording > stopped > then:callback.2":
+    ["lifecycle", ["BridgeClient.request"]],
+  "player/vue/src/debug/history/useDebugExport.ts useDebugExport > onScopeDispose:callback": [
+    "lifecycle",
+    ["BridgeClient.request"],
+  ],
+  "player/vue/src/debug/history/useDebugExport.ts useDebugExport > watch:callback#2": [
+    "read",
+    ["BridgeClient.request"],
+  ],
+  "player/vue/src/session/activation/useExportCandidate.ts useExportCandidate > debugExportCandidate > capture > captureExport:callback":
+    ["lifecycle", ["BridgeClient.request"]],
   "player/vue/src/session/activation/work/stop.ts stopLateStart > then:callback.2": [
     "lifecycle",
     ["BridgeClient.request"],
@@ -610,6 +632,14 @@ export const ESCAPES: Readonly<Record<string, Policy>> = {
   // An import prepares its own plan in the host, beside the running session.
   "player/vue/src/session/persistence/useSessionTransfer.ts useSessionTransfer > reviewedImport {openRelease}":
     "creation",
+  // The reply hooks a request passes on: a debug export's capture releases its ticket from its hook.
+  "player/engine-bridge/client.ts openBridge > Promise:callback > request > exclusive:callback {onReply}":
+    "bridge plumbing",
+  // A request of no session passes its hook to the post it makes at once.
+  "player/engine-bridge/client.ts openBridge > Promise:callback > request {onReply}":
+    "bridge plumbing",
+  "player/runtime/player-bridge.ts PlayerBridge > request > #send:callback {onReply}":
+    "bridge plumbing",
   "player/encryption/lock-service.ts LockService > #present > wake {wake}": "own observation",
   // Clear asked on the parent's page, which the frame's hold runs (`heldForParent`), as its entry point is classified.
   "player/vue/src/session/usePlayerSession.ts usePlayerSession > clearScriptStorage {clearScriptStorage}":
@@ -637,6 +667,12 @@ export const ESCAPES: Readonly<Record<string, Policy>> = {
   "player/vue/src/session/persistence/useKeptSession.ts useKeptSession > restoreKept {releasing}":
     "lifecycle",
   "player/vue/src/session/useCallView.ts useCallView {followCallView}": "lifecycle",
+  // The export lease's release, which the activation's retirement (`own`) and the dialog's cancellation run, and which
+  // the handoff takes back from the cancellation.
+  "player/vue/src/session/activation/useExportCandidate.ts useExportCandidate > deliver {release}":
+    "lifecycle",
+  "player/vue/src/session/activation/useExportCandidate.ts useExportCandidate > deliver > handOver {release}":
+    "lifecycle",
   "player/vue/src/session/useSessionMedia.ts useSessionMedia > watchMedia {catchUp}":
     "clock scheduling",
   "player/vue/src/session/useRuntimeSceneClock.ts useRuntimeSceneClock > scheduleWakeUp {catchUp}":
@@ -666,6 +702,9 @@ export const FOLLOWED: readonly string[] = [
   "player/vue/src/session/usePlayerSession.ts usePlayerSession > reviewSessionImport {reviewSessionImport}",
   "player/engine-bridge/client.ts openBridge > Promise:callback > request {request}",
   "player/engine-bridge/client.ts openBridge > Promise:callback > post {post}",
+  "player/runtime/player-bridge.ts PlayerBridge > captureExport > onReply {onReply}",
+  "player/runtime/player-bridge.ts PlayerBridge > request > #send:callback > onReply {onReply}",
+  "player/runtime/player-bridge.ts PlayerBridge > viewCalls > #send:callback > onReply {onReply}",
   "player/engine-bridge/client.ts openBridge > Promise:callback > signal {signal}",
   "player/vue/src/session/useCallView.ts useCallView > demandCallView {demandCallView}",
   "player/vue/src/session/usePlayerSessionServices.ts usePlayerSessionServices > section {serviceSection}",
@@ -679,6 +718,9 @@ export const FOLLOWED: readonly string[] = [
   "player/vue/src/parent/dialogs.ts mountDialog > setup {setup}",
   "player/vue/src/session/usePlayerSession.ts usePlayerSession > activate {activate}",
   "player/vue/src/session/useDebugModeAndTrace.ts useDebugModeAndTrace > debugView {debugView}",
+  "player/vue/src/session/activation/useExportCandidate.ts useExportCandidate > debugExportCandidate {debugExportCandidate}",
+  "player/vue/src/session/activation/useExportCandidate.ts useExportCandidate > deliver > release {release}",
+  "player/vue/src/session/usePlayerSession.ts usePlayerSession > debugExportCandidate {debugExportCandidate}",
   "player/vue/src/session/usePlayerSession.ts usePlayerSession > demandCallView {demandCallView}",
   "player/vue/src/session/usePlayerSession.ts usePlayerSession > editSavedData {editSavedData}",
   "player/vue/src/session/usePlayerSession.ts usePlayerSession > exportSession {exportSession}",
@@ -808,6 +850,7 @@ export const FOLLOWED: readonly string[] = [
   "player/vue/src/session/activation/useSessionActivation.ts useSessionActivation > prepareRestore {prepareRestore}",
   "player/vue/src/session/activation/useSessionActivation.ts useSessionActivation > prepareStart {prepareStart}",
   "player/vue/src/session/activation/useSessionActivation.ts useSessionActivation > supersede {supersede}",
+  "player/vue/src/session/activation/useSessionActivation.ts useSessionActivation > stopByPlayer {stopByPlayer}",
   "player/vue/src/session/activation/useSessionActivation.ts useSessionActivation {adoptRandom}",
   "player/vue/src/session/activation/useSessionActivation.ts useSessionActivation {settleBeginningDebugMode}",
   "player/vue/src/session/activation/useSessionActivation.ts useSessionActivation {showSession}",
@@ -816,6 +859,7 @@ export const FOLLOWED: readonly string[] = [
   "player/vue/src/session/usePlayerSession.ts usePlayerSession {prepareStart}",
   "player/vue/src/session/usePlayerSession.ts usePlayerSession {prepare}",
   "player/vue/src/session/usePlayerSession.ts usePlayerSession {supersede}",
+  "player/vue/src/session/usePlayerSession.ts usePlayerSession {stopByPlayer}",
   "player/vue/src/session/activation/useSessionActivation.ts useSessionActivation > reportActivationError {reportActivationError}",
   "player/vue/src/session/activation/useSessionActivation.ts useSessionActivation > reportPageError {reportPageError}",
   "player/vue/src/session/useDebugModeAndTrace.ts useDebugModeAndTrace {reportActivationError}",
@@ -944,11 +988,11 @@ export const ADOPTIONS: Readonly<Record<string, readonly [Adoption, readonly str
 };
 /** The adoption census's followed escapes: the op tables' `run` members, and the facade's exposures. */
 export const ADOPTION_ESCAPES: readonly string[] = [
-  "player/engine-bridge/ops/recording.ts recordingOps > captureRecording > run {run}",
-  "player/engine-bridge/ops/recording.ts recordingOps > commitIncident > run {run}",
-  "player/engine-bridge/ops/recording.ts recordingOps > readRecording > run {run}",
-  "player/engine-bridge/ops/recording.ts recordingOps > releaseRecording > run {run}",
-  "player/engine-bridge/ops/recording.ts recordingOps > retireRun > run {run}",
+  "player/engine-bridge/ops/recording.ts recordingRunOps > captureRecording > run {run}",
+  "player/engine-bridge/ops/recording.ts recordingRunOps > commitIncident > run {run}",
+  "player/engine-bridge/ops/recording.ts recordingRunOps > readRecording > run {run}",
+  "player/engine-bridge/ops/recording.ts recordingRunOps > releaseRecording > run {run}",
+  "player/engine-bridge/ops/recording.ts recordingRunOps > retireRun > run {run}",
   "player/engine-bridge/ops/transfer.ts transferOps > readTransfer > run {run}",
   "player/engine-bridge/ops/transfer.ts transferOps > releaseTransfer > run {run}",
   "player/engine-bridge/ops/transfer.ts transferOps > reviewTransfer > run {run}",

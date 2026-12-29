@@ -94,9 +94,7 @@ is [Handle methods and writes by state](../expression-rules/README.md#handle-met
   appends, which give whether they joined, `forSource`, which gives a `LoopSource`, `scope`, which gives a
   `ScopeRecord`, and `builtin`, `method` and `storageLoad` with `K.defaulted` and a completed `fileStore` or `lock` with
   a `defaultTemporary`, which give a `DefaultPair`. Generated code evaluates an entry's operands before it calls the
-  entry, so a fault in an operand comes first. A read or a reference's step with `K.tested`, a step on the tested path
-  of `is` (V30 §13), tells where nothing is there instead of failing: it gives `undefined`, or `false` where the entry
-  gives whether its step was there; any other failure stands. A caller's obligation for every entry stands here, one for a family or an
+  entry, so a fault in an operand comes first. A caller's obligation for every entry stands here, one for a family or an
   entry in that entry's comment, and one at a region's re-entry in `../chain/README.md`, "A region in the waiting form".
 - **Ownership:** `list`, `object`, `dict` and `set` adopt the member values they are given without copying them, and
   `list` its items array itself. The caller gives a fresh items array, and copies with `rt.copy` a composite another
@@ -120,16 +118,14 @@ is [Handle methods and writes by state](../expression-rules/README.md#handle-met
   3. _Frame:_ a region call runs, and an entry that uses the frame it takes holds it to the running one: `save`,
      `load`, and `fault`, which returns before it reads the frame for a fault it does not record.
 
-  `atPlace`, or an entry itself where it answers without it, checks condition 1 for `P`; an entry that takes a resume
-  place, names its await or takes a frame checks the others itself, and `declareSpeaker` each property's place. The
-  conditions are assertions that end a session as a
+  `atPlace` checks condition 1 for `P`; an entry that takes a resume place, names its await or takes a frame checks
+  the others itself, and `declareSpeaker` each property's place. The conditions are assertions that end a session as a
   defect of the generated code, not a security boundary: the boundary for a Tease's code is the Playroom's sandbox,
   with no inner one (`docs/SECURITY.md`, "Playroom isolation and external data"), and `loadBuild` (`../chain/build.ts`)
   checks that a module's table is of this plan and this engine interface, not who made the module; where a module of
   the published site comes from is open (#3266). Not asserted: an argument's type, which the interface gives (a value
   that indexes as a number is taken as that number), and a place nested in `K` that only names a fault's span (a
-  duration's, an operand's), which is only checked to be in the table where its span is read; `unadmitted`, which only
-  a build of the stage's
+  duration's, an operand's), which is only checked to be in the table; `unadmitted`, which only a build of the stage's
   `unadmitted: "stop"` exposes, checks none. Their cost, measured on 2026-11-19 as CPU per play in five batches per variant on one loaded
   worker: on the waiting fixture `fib`, about 10% above the same code without these checks; on `speakers`, no clear
   difference.
@@ -142,10 +138,8 @@ is [Handle methods and writes by state](../expression-rules/README.md#handle-met
   the room for completions an event must leave, outside a reading time's preflight (an instant `say`'s event, `exit`'s)
   is a `RuntimeDataError` `TSR101`, with no place or span. Anything else that escapes is a defect, not a failure
   of the script.
-- **Built per call:** an entry that runs its work through `atPlace` or `faultsAt` builds a closure for it. `receiver`,
-  `binary` of two numbers with a result and `index` of an element that is there check their region directly and build
-  none. An entry that reads an operand as it is converts it, if at all, for a failure's message only. The families'
-  costs are stated at their
+- **Built per call:** every entry but `copy` and `release` builds the closure `atPlace` runs. An entry that reads an
+  operand as it is converts it, if at all, for a failure's message only. The families' costs are stated at their
   interfaces: `StageImageEntries`, `CheckEntries`, `GlobalEntries`, `LoopEntries`, `ValueEntries`, `CallEntries`,
   `SpeakerEntries`, `SayEntries` and `StoreEntries`.
 - **`EXIT`:** `rt.exit` returns `rt.EXIT`, one frozen object compared by identity, and every generated function returns

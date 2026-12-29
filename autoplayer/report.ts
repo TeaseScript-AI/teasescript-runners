@@ -303,10 +303,7 @@ export function reportOf(search: Search): Report {
     ends: search.ends,
     longestSessionHours: +(search.longest.ms / 3_600_000).toFixed(2),
     stoppedBy: search.stoppedBy,
-    lastNews: {
-      step: search.lastNews,
-      seconds: search.curve.findLast(({ step }) => step <= search.lastNews)?.seconds ?? 0,
-    },
+    lastNews: { step: search.lastNews, seconds: search.curve.at(-1)?.seconds ?? 0 },
     findings,
     earlier: search.past.filter((past) => !met.has(faultOf(past))),
     replayed: search.replayed,

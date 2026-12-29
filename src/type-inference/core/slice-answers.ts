@@ -219,9 +219,9 @@ function throughProjection(expression: Expression): boolean {
 
 /**
  * Where a selection the analysis gives no element is admitted (#3748), the closed list: a read the route's own fold
- * proves fails (its error stands), and a `say`'s whole value that the fold did not stop at undecided, where the run
- * fails; and one that `is` tests, which needs no type. Any other use would lose today's check of its type (#4337); a
- * proved read's use loses it too, never planning (ruling 44754 on #3748).
+ * proves fails (its error stands), and a `say`'s whole value that the fold did not stop at undecided; the run
+ * fails at such a read. Any other use would lose today's check of its type (#4337); a proved read's use loses it too,
+ * never planning (ruling 44754 on #3748).
  */
 function selectionAdmitted(
   answers: Answers,
@@ -234,7 +234,7 @@ function selectionAdmitted(
     const value = unwrap(statement.value);
     if (!undecided.has(value)) admitted.add(value);
   }
-  return (read) => admitted.has(read) || answers.program().onTestedPath(index.site(read));
+  return (read) => admitted.has(read);
 }
 
 /**

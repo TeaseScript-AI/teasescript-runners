@@ -113,6 +113,8 @@ const props = defineProps<{
      */
     readonly parent?: { readonly open: (kind: "export" | "import") => Promise<boolean> } | null;
   } | null;
+  /** Whether a session or a Playroom error can be exported for a developer; the action opens the export dialog. */
+  debugExport?: { readonly available: boolean; readonly open: () => void } | null;
   /** A hosted room's way back to its hallway, at once and asking nothing (#6159); absent where there is none. */
   exit?: { readonly leave: () => void } | null;
 }>();
@@ -943,6 +945,25 @@ async function updateSidebarVisibility(open: boolean) {
                           Adds the A/B tests panel to the tools menu: variants of the Playroom's
                           look that are being compared.
                         </p>
+                        <template v-if="debugExport">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            class="min-h-11 justify-self-start"
+                            :disabled="!debugExport.available"
+                            data-player-setting="debug-export"
+                            @click="debugExport.open"
+                          >
+                            Download debug export…
+                          </Button>
+                          <p class="text-muted-foreground">
+                            {{
+                              debugExport.available
+                                ? "A file that helps a developer find what went wrong; you choose what it includes."
+                                : "Available once a session has started."
+                            }}
+                          </p>
+                        </template>
                       </section>
                       <section
                         v-if="savedData"

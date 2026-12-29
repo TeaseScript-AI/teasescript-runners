@@ -26,7 +26,7 @@ Without host builtins, as the Playroom runs it, execution reads no clock or host
 arguments of each operation, except a media store's answer whether it holds a captured-media or stored-file reference.
 Each draw samples the snapshot's serialized generator; [controlled randomness](DEBUGGING.md#controlled-randomness)
 from an operation's arguments can replace the result without changing how the generator advances. Running the same operations with the same arguments
-and store answers from a restored snapshot therefore reaches the same state and events; the replay of a recording relies
+and store answers from a restored snapshot therefore reaches the same state and events; a debug export's replay relies
 on this ([`DEBUGGER.md`](../DEBUGGER.md#debug-export)). The Playroom records the operations of the sessions named there
 beside the session, outside runtime state, and recording never changes them.
 
@@ -119,9 +119,9 @@ The code constants `INSTRUCTION_PLAN_VERSION`, `RUNTIME_SNAPSHOT_VERSION`, and `
 
 | Format           | Current revision | Reason for current revision                                                                                                                                                                                                                                                                                                                                                     |
 | ---------------- | ---------------: | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Instruction plan |              114 | A type test answers where its tested path leads to nothing (ADR 0021 rule 4.6), and a `prepareReference` of such a path may hold `answer`, the temporary of that answer (#9157); plan validation of revision 113 refuses the field. |
+| Instruction plan |              113 | A plan holds no interaction of kind `url`: `openUrl` went out of the language (ADR 0034); plan validation refuses the kind. |
 | Runtime snapshot |              100 | No foreground action, parked action or last settlement is of interaction kind `url` (ADR 0034). The generated save's version is 10, so a session kept while it waited at an `openUrl` is refused: its envelope ends with the checksum of its text (#6034); a debug build's save may also hold a statement stop's or an event hold's place, an address resolved through the loaded Debug table (#3027, #4388). |
-| Checkpoint       |              145 | A checkpoint carries a revision 114 plan, whose type tests answer where their path leads to nothing (#9157), and a revision 100 snapshot. |
+| Checkpoint       |              144 | A checkpoint carries a revision 113 plan and a revision 100 snapshot, neither with an interaction of kind `url` (ADR 0034). |
 
 Keep current numeric revisions only in this table. Other general documentation must link to this section instead of repeating the moving numbers; retain numeric revisions elsewhere only when they describe a clearly historical contract change or a separate independently versioned identifier.
 
@@ -205,5 +205,5 @@ The revisions:
 | `CANONICAL`, `save` | `tests/runtime/save/save-envelope.test.ts` | the save version; the file's refusals name the version before it |
 | `outputs.txt` | `tests/fixtures/generator-version/` | the generator's record of each plan's outputs, renewed by a queue job when the plan revision or `RUNTIME_ABI` moves: `node tools/generated-comparison/version.mjs write`, run on the agents' host, prints its command |
 
-The stored forms around the session (kept sessions, a session transfer, the bridge) have revisions of
+The stored forms around the session (kept sessions, a session transfer, the bridge, a debug export) have revisions of
 their own, which `rg -n '^\s*(export )?const [A-Z_]*(VERSION|ABI|REVISION|FORMAT)[A-Z_]*\s*=' src player playground` lists.

@@ -1,11 +1,6 @@
 import { loweredOperand } from "../../operand-labels.js";
 import { mayChangeValue } from "../../plan/effect-facts.js";
-import {
-  heldRoot,
-  pathStep,
-  type PathStepPlan,
-  preparedReference,
-} from "../../plan/expression-children.js";
+import { heldRoot, pathStep, type PathStepPlan } from "../../plan/expression-children.js";
 import type {
   ExpressionPlan,
   IndexExpressionPlan,
@@ -48,15 +43,6 @@ type PathPart =
  * an operand each its own way.
  */
 export type ReferencePath = readonly PathPart[];
-
-/** On a tested path, how the path's code leaves its test, and that its handle holds a reference from here on. */
-export interface PathExit {
-  leave(nothing: string): string;
-  rooted(): void;
-}
-
-/** The mark in the constant of a read on a tested path (`TestedRead`). */
-export const TESTED = { tested: true } as const;
 
 /** Where a path starts: the operand that gives its root's value, if one does, and the root's statements. */
 interface PathRoot {
@@ -102,7 +88,6 @@ export function settled(expression: ExpressionPlan): boolean {
 /**
  * The path of `expression`, or `refused`'s refusal: one from a reference `earlier` gives none for (`:extension`), a
  * variable without a slot here (`:<kind>`). An index step stands at its access, `K.index.place` at its key.
- * `exit` for a tested path, whose steps leave its test where nothing is there.
  */
 export function referencePath(
   context: PathContext,
@@ -110,7 +95,6 @@ export function referencePath(
   keepsRoot: boolean,
   refused: (detail: string) => Error,
   site: (variant: string) => TraceSite,
-  exit?: PathExit,
 ): ReferencePath {
   const nodes: PathStepPlan[] = [];
   let root = expression;
@@ -119,9 +103,8 @@ export function referencePath(
     root = step.object;
   }
   nodes.reverse();
-  const extended = preparedReference(root);
-  const earlier = extended === null ? null : context.earlier(extended.temporaryId);
-  if (extended !== null && earlier === null) throw refused(":extension");
+  const earlier = root.kind === "preparedReference" ? context.earlier(root.temporaryId) : null;
+  if (root.kind === "preparedReference" && earlier === null) throw refused(":extension");
   const { pool } = context;
   const prepare = { keepsRoot, last: nodes.length === 0 };
   const place = context.place(root.span);
@@ -137,11 +120,7 @@ export function referencePath(
   const code = (statements: (handle: string, operand: string) => readonly string[]): void => {
     parts.push({ kind: "code", statements });
   };
-  const mark = exit === undefined ? {} : TESTED;
-  /** A step's `call`, and the way out where it finds nothing. */
-  const taken = (call: string): string =>
-    exit === undefined ? `${call};` : exit.leave(`!${call}`);
-  const start = pathRoot(context, root, earlier, prepare, place, deferred, refused, site, exit);
+  const start = pathRoot(context, root, earlier, prepare, place, deferred, refused, site);
   if (!deferred) {
     if (start.value !== null) operand(start.value);
     code(start.statements);
@@ -150,20 +129,20 @@ export function referencePath(
     const last = at === nodes.length - 1;
     // A step on from the earlier handle names it as it stands.
     const object =
-      preparedReference(node.object) !== null
+      node.object.kind === "preparedReference"
         ? ("reference" as const)
         : { label: context.labels.name(node.object) };
     if (node.kind === "property") {
-      const constant = { ...mark, name: node.name, object, last };
+      const constant = { name: node.name, object, last };
       const stepPlace = context.place(node.span);
-      code((handle) => [taken(entryCode(pool, "prepareProperty", constant, stepPlace, handle))]);
+      code((handle) => [`${entryCode(pool, "prepareProperty", constant, stepPlace, handle)};`]);
       continue;
     }
     node satisfies IndexExpressionPlan;
-    const constant = { ...mark, object, index: indexFacts(context, node.index), last };
+    const constant = { object, index: indexFacts(context, node.index), last };
     const indexPlace = context.place(node.span);
     const step = (handle: string, key: string): string =>
-      taken(entryCode(pool, "prepareIndex", constant, indexPlace, handle, key));
+      `${entryCode(pool, "prepareIndex", constant, indexPlace, handle, key)};`;
     if (deferred && at === 0) {
       // (the trace reads the earlier reference where it stands, before the key)
       if (start.before !== undefined) code(start.before);
@@ -177,44 +156,15 @@ export function referencePath(
     operand(node.index);
     const again = mayChangeValue(node.index);
     code((handle, key) => [
-      ...(again ? [taken(entryCode(pool, "prepareAgain", mark, indexPlace, handle))] : []),
+      ...(again ? [`${entryCode(pool, "prepareAgain", {}, indexPlace, handle)};`] : []),
       step(handle, key),
     ]);
   }
   return parts;
 }
 
-/**
- * The root of `referencePath`'s path; `deferred` where the first step's key stands before the root's statements. On a
- * tested path only an earlier reference can lead to nothing.
- */
+/** The root of `referencePath`'s path; `deferred` where the first step's key stands before the root's statements. */
 function pathRoot(
-  context: PathContext,
-  root: ExpressionPlan,
-  earlier: { readonly slot: string } | null,
-  prepare: { readonly keepsRoot: boolean; readonly last: boolean },
-  place: PlaceId,
-  deferred: boolean,
-  refused: (detail: string) => Error,
-  site: (variant: string) => TraceSite,
-  exit: PathExit | undefined,
-): PathRoot {
-  if (exit === undefined)
-    return heldPathRoot(context, root, earlier, prepare, place, deferred, refused, site);
-  const constant = earlier === null ? prepare : { ...prepare, ...TESTED };
-  const start = heldPathRoot(context, root, earlier, constant, place, deferred, refused, site);
-  return {
-    ...start,
-    statements: (handle, value) => {
-      const statements = [...start.statements(handle, value)];
-      if (earlier !== null) statements.push(exit.leave(`${handle} === undefined`));
-      exit.rooted();
-      return statements;
-    },
-  };
-}
-
-function heldPathRoot(
   context: PathContext,
   root: ExpressionPlan,
   earlier: { readonly slot: string } | null,
@@ -225,20 +175,20 @@ function heldPathRoot(
   site: (variant: string) => TraceSite,
 ): PathRoot {
   const { pool } = context;
-  const extended = preparedReference(root);
-  if (earlier !== null && extended !== null) {
+  if (earlier !== null && root.kind === "preparedReference") {
     const traced = context.traced === true;
     const { slot } = earlier;
-    const { temporaryId } = extended;
     const from =
-      traced && !deferred ? tracedReference(site("extension"), temporaryId, place, slot) : slot;
+      traced && !deferred
+        ? tracedReference(site("extension"), root.temporaryId, place, slot)
+        : slot;
     return {
       value: null,
       statements: (handle) => [
         `${handle} = ${entryCode(pool, "prepareFrom", prepare, place, from)};`,
       ],
       ...(traced && deferred
-        ? { before: () => [referenceRead(site("extension"), temporaryId, place, slot)] }
+        ? { before: () => [referenceRead(site("extension"), root.temporaryId, place, slot)] }
         : {}),
     };
   }

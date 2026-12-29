@@ -133,6 +133,7 @@ const OUTSIDE: Readonly<Record<string, Readonly<Record<string, string>>>> = {
     heldForParent:
       "runs a request to the parent's page under the frame's input hold, from the options (`parentInput.ts`): it writes no store",
     startDebugSessionAnew: MOVE,
+    "usePlayerSession.readPhoto": READ,
     "usePlayerSession.clearRecordings": RECORDING,
     askedByParent:
       "whether the parent's page asks Clear, from the host's option and the room: it reaches no store",
@@ -271,6 +272,21 @@ const OUTSIDE: Readonly<Record<string, Readonly<Record<string, string>>>> = {
     randomTried: SESSION,
     "useRandomControl.dispose": SETUP,
   },
+  "session/activation/useExportCandidate.ts": {
+    useExportCandidate: READ,
+    lives: READ,
+    release: READ,
+    deliver: READ,
+    "candidate.prepare": READ,
+    stopShown: READ,
+    debugExportCandidate: READ,
+    capture: READ,
+  },
+  "session/activation/useFailureRecording.ts": {
+    settle: READ,
+    "useFailureRecording.stopped": READ,
+    "useFailureRecording.retire": READ,
+  },
   "session/activation/useLossRecovery.ts": { start: RECORDING, "start.end": RECORDING },
   "session/usePlayerCameras.ts": { useSessionCamera: CAMERA, usePlayerCameraLifecycle: CAMERA },
   "session/usePlayerSessionServices.ts": {
@@ -311,6 +327,8 @@ const DERIVED: Readonly<Record<string, string>> = {
   unpairedRefuses:
     "whether the host keeps sessions without session imports, from the options: a flag, no store",
   keptScope: "the saved values' scope, a name: no store",
+  exportCandidate:
+    "a debug export's candidate, reading the media store's photos through `readPhoto`: it writes no store",
   keptOwner:
     "the kept session's owner, made from the options, the route and the media store: its own places are checked in its module",
   savedValues:
@@ -386,6 +404,9 @@ const BRIDGE = {
   readRecorded: "host",
   debugView: "host",
   restoreKept: "host",
+  releaseRecording: "host",
+  captureExport: "host",
+  exportPrepare: "host",
   retireRun: "host",
   commitIncident: "host",
   request: "host",

@@ -1,4 +1,4 @@
-import { normalizeColor } from "./color.js";
+import { normalizeOpaqueColor } from "./color.js";
 import { MAX_INTERACTION_OPTION_ENTRIES } from "./interaction-limits.js";
 
 /**
@@ -7,7 +7,7 @@ import { MAX_INTERACTION_OPTION_ENTRIES } from "./interaction-limits.js";
  */
 
 export function isButtonBackground(value: unknown): boolean {
-  return normalizeColor(value) !== null;
+  return normalizeOpaqueColor(value) !== null;
 }
 
 /**

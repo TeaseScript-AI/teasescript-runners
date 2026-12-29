@@ -51,8 +51,6 @@ export interface AnalysisInput {
   readonly identity: IdentityView;
   /** Whether the script holds a type test (`CoreProgram.holdsTypeTest`). */
   readonly holdsTypeTest: boolean;
-  /** Whether the read at `site` is a step on the tested path of `is` (`CoreProgram.onTestedPath`). */
-  onTestedPath(site: SourceSite): boolean;
   /** The places the pass analyses, by id: the root's are every place of the program. */
   readonly ownPlaces: readonly Place[];
   readonly constraints: readonly CoreConstraint[];

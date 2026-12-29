@@ -10,9 +10,9 @@
 // adds the page script; Chrome opens `/player/?package=page-timed` by an Android VIEW intent, and every touch is real
 // (`adb shell input tap`). A first tap at a blank point of the start page, which the page reports in client pixels, maps
 // client to screen pixels (up to three tries, 4 s apart). Then Start and each offered button in turn (option
-// `taps % count`), at least 2.3 s apart, until the session ends. Only after the play are the tab closed and its origin's
-// data cleared through DevTools, each attempted and, where it fails, named in `pass.log` and `pass.json`'s `cleanup`; a
-// pass that is killed does neither. The reverse is `phone-run.mjs`'s to remove, once no tab uses it.
+// `taps % count`), at least 2.3 s apart, until the session ends. Only after the play are the reverse removed, and the tab
+// closed and its origin's data cleared through DevTools, each attempted and, where it fails, named in `pass.log` and
+// `pass.json`'s `cleanup`; a pass that is stopped does none of the three (`phone-run.mjs` then removes the reverse).
 // During the play no debugger is attached. With `--dry`, the queue's headless Chromium plays
 // instead, its touches dispatched over a DevTools session at the client points, no calibration and no adb (`SX_OUT`
 // for PHONE_OUT): to check a change before a phone run; its figures are not the phone's.
@@ -189,14 +189,19 @@ function phoneDevice(serial, log, traceFile) {
       return at;
     },
     /**
-     * Ends the trace; closes the play's tab and clears its origin's data over DevTools, each attempted, and throws naming
-     * each that failed.
+     * Ends the trace; removes the reverse, closes the play's tab and clears its origin's data over DevTools, each
+     * attempted, and throws naming each that failed.
      */
     async close() {
       await closing(stopTrace, async () => {
         if (port === null) return;
         const failures = [];
         const firstLine = (error) => error.message.split("\n")[0];
+        try {
+          adb("reverse", "--remove", `tcp:${port}`);
+        } catch (error) {
+          failures.push(`the port's reverse not removed: ${firstLine(error)}`);
+        }
         let engine = null;
         try {
           const { openEngine } = await import("../../player-gate/lib/engines.mjs");

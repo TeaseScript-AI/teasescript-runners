@@ -46,25 +46,6 @@ node autoplayer/new-teases.ts converted-NEW converted-OLD --owner NAME          
 - **Teases that are set aside are left out of both sets,** also with `--all`: those that the set-aside list names.
 - **After 50 minutes it stops waiting,** but not the jobs: the same command with `--read` lists what has come.
 
-## What a watch costs, and whether a change makes play faster
-
-One command gives the owner's four figures (#9137): how much slower play gets, how much it still reaches in the same
-time, what it finds, and how often that is wrong. It plays the same packages, seeds and seconds with and without a watch,
-or on two commits, and prints the noise, the base against itself, beside the first three:
-
-```sh
-node autoplayer/compare-plays.ts converted-SET --owner NAME --watch save --hard --rounds 3   # with and without a watch
-node autoplayer/compare-plays.ts converted-SET --owner NAME --base COMMIT --hard --rounds 3  # this checkout's head beside another commit
-```
-
-- **`--hard` plays the six Teases it reaches least of,** `--only HASH,...` those you name, and neither the whole set.
-  Add rounds until the noise is well below what you want to see; for the whole set one round does, over so many Teases.
-- **What each figure counts, and when two runs may be compared,** stands at the head of `compare-plays.ts`, with what
-  the plays' clocks leave out.
-- **You judge the finds:** the list gives each find that only the head gave an ID, and `finds.md` has its text and way.
-  The same command with `--read --right ID,... --wrong ID,...` counts them.
-- The set-aside Teases, the pushed commit, the hashes and the 50 minutes are as for newly converted Teases.
-
 ## How it plays
 
 - **It moves only by what a player or the world can do** (`world.ts`): answers, presses, time passing, random draws,

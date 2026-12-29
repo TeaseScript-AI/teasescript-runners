@@ -169,9 +169,7 @@ new reader the list lacks, within the forms and exceptions `test-uses.mjs`'s hea
   READY names the file and its count. Plant them with the mutant runner, not a script of your own:
   `sx-job mutants --patches DIR --owner O --worktree-onto SHA -- COMMAND…` on the queue (`sx-job mutants --help`), as
   `-- node tools/test-output-filter.mjs FILES`, or, where a worktree may run builds and tests, `node
-  tools/run-mutants.mjs --patches DIR -- COMMAND…` there (its header is the contract). That a forgotten kind fails the
-  type check, and that a new one plays right, is shown with `node tools/kind-twins/run.mjs run`, whose families
-  `tools/kind-twins/families.mjs` lists, not with planted kinds of your own.
+  tools/run-mutants.mjs --patches DIR -- COMMAND…` there (its header is the contract).
 - Every change to the head after the round that approved it, a deletion or a rebase included, is reviewed as
   [Review rounds](../review-and-audit/IMPLEMENTATION-AND-REVIEW.md#review-rounds),
   [The final review](../review-and-audit/IMPLEMENTATION-AND-REVIEW.md#the-final-review),

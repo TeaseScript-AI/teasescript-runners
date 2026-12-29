@@ -7,17 +7,16 @@ import {
 } from "./trace-hooks.js";
 import { loweredLogicalOperator } from "../../operand-labels.js";
 import { mayChangeHeld, mayChangeValue } from "../../plan/effect-facts.js";
-import { expressionPlanChildren, preparedReference } from "../../plan/expression-children.js";
-import { instructionExpressions, storeTarget } from "../../plan/instruction-expressions.js";
+import { expressionPlanChildren } from "../../plan/expression-children.js";
+import { instructionExpressions } from "../../plan/instruction-expressions.js";
 import type { ExpressionPlan, Instruction, InstructionPlan } from "../../plan/model.js";
 import { booleanCheck, copyCode, entryCode, releaseCode } from "./entries.js";
 import { owned } from "./expression-steps.js";
-import { leaveCode, slotName, type TestExit } from "./expressions.js";
+import { slotName } from "./expressions.js";
 import { indexFacts, referencePath, type PathContext } from "./reference-paths.js";
 import { GenerationRefused } from "./refusal.js";
 import type { Generation } from "./generate.js";
 import {
-  expressionContext,
   fileExpression,
   handedSlot,
   instructionSite,
@@ -27,53 +26,25 @@ import {
   variableAccess,
 } from "./instruction-parts.js";
 
-/**
- * A prepared reference: the parts of its path in their order (`referencePath`), whose last call ends it. On a tested
- * path (`answer`) they stand in a block, left where nothing is there with no reference and the test's answer.
- */
+/** A prepared reference: the parts of its path in their order (`referencePath`), whose last call ends it. */
 export function referenceCode(
   generation: Generation,
   instruction: Extract<Instruction, { kind: "prepareReference" }>,
   index: number,
   depth: number,
 ): string[] {
-  const { destinationTemporary, answer } = instruction;
+  const { destinationTemporary } = instruction;
   const { keepsRoot, currentValue } = generation.handles.get(destinationTemporary)!;
   // A `+=` reads its current value before its right side runs (V30 §5): where that side may change it, a copy is kept.
   const keep = currentValue && changesBeforeJoin(generation, index, destinationTemporary);
-  const handle = temporarySlot(generation, destinationTemporary, index);
-  const test =
-    answer === undefined
-      ? null
-      : {
-          answer: temporarySlot(generation, answer.temporaryId, index),
-          nothing: answer.nothing,
-          label: expressionContext(generation, index, depth).label(),
-        };
-  let rooted = false;
-  /** The way out of a tested path from here, where its handle holds a reference or not yet. */
-  const exit = (): TestExit | undefined =>
-    test === null
-      ? undefined
-      : {
-          label: test.label,
-          ending: rooted ? [`${releaseCode(handle)};`, `${handle} = undefined;`] : [],
-        };
   const path = referencePath(
     pathContext(generation, index),
     instruction.expression,
     keepsRoot,
     (detail) => new GenerationRefused(`instruction:prepareReference${detail}`, index),
     (variant) => ({ of: "instruction", kind: "prepareReference", variant }),
-    test === null
-      ? undefined
-      : {
-          leave: (nothing) => leaveCode(nothing, exit()!),
-          rooted: () => {
-            rooted = true;
-          },
-        },
   );
+  const handle = temporarySlot(generation, destinationTemporary, index);
   const lines: string[] = [];
   let operand = "";
   for (const part of path) {
@@ -82,7 +53,7 @@ export function referenceCode(
       operand = "";
       continue;
     }
-    const code = fileExpression(generation, part.expression, index, depth, 0, false, false, exit());
+    const code = fileExpression(generation, part.expression, index, depth);
     for (const statement of code.statements) lines.push(statement);
     operand = code.value;
   }
@@ -114,15 +85,7 @@ export function referenceCode(
       ),
     );
   }
-  if (test === null) return ["{", ...lines.map((line) => `  ${line}`), "}"];
-  return [
-    `${test.answer} = ${test.nothing};`,
-    `${test.label}: {`,
-    ...lines.map((line) => `  ${line}`),
-    `  ${test.answer} = ${!test.nothing};`,
-    "}",
-    ...resultWrite(generation, answer?.temporaryId, index, "answer"),
-  ];
+  return ["{", ...lines.map((line) => `  ${line}`), "}"];
 }
 
 /** What a path read at instruction `index` reads from the generation (`referencePath`). */
@@ -150,15 +113,17 @@ export function targetCode(
   index: number,
   depth: number,
 ): string[] {
-  const { property, element } = storeTarget(instruction.target);
-  const target = property ?? element;
-  const id = target === null ? null : (preparedReference(target.object)?.temporaryId ?? null);
+  const { target } = instruction;
+  const id =
+    target.kind !== "identifier" && target.object.kind === "preparedReference"
+      ? target.object.temporaryId
+      : null;
   const handleOf = id === null ? undefined : generation.handles.get(id);
   if (
-    target === null ||
+    target.kind === "identifier" ||
     id === null ||
     handleOf === undefined ||
-    (handleOf.speaker && element !== null)
+    (handleOf.speaker && target.kind === "index")
   )
     throw new GenerationRefused(
       instruction.kind === "assign"
@@ -177,17 +142,17 @@ export function targetCode(
   const lines: string[] = [];
   // The lowering stores a target's index in a temporary, read as it stands, so no expression slot holds it.
   let key: string | null = null;
-  let facts: ReturnType<typeof indexFacts> | null = null;
-  if (element !== null) {
-    if (element.index.kind !== "temporary")
+  if (target.kind === "index") {
+    if (target.index.kind !== "temporary")
       throw new GenerationRefused(`instruction:${instruction.kind}:index`, index);
-    key = handedSlot(generation, "targetIndex", element.index.temporaryId, index);
-    facts = indexFacts(pathContext(generation, index), element.index);
+    key = handedSlot(generation, "targetIndex", target.index.temporaryId, index);
   }
+  const facts =
+    target.kind === "index" ? indexFacts(pathContext(generation, index), target.index) : null;
   if (instruction.kind === "validateAssignmentTarget") {
     lines.push(
-      property !== null
-        ? `${entryCode(generation.pool, "validateTarget", { property: property.name, object, requireExisting: false }, place, handle)};`
+      target.kind === "property"
+        ? `${entryCode(generation.pool, "validateTarget", { property: target.name, object, requireExisting: false }, place, handle)};`
         : `${entryCode(generation.pool, "validateTarget", { index: facts!, object }, place, handle, key!)};`,
     );
     return ["{", ...lines.map((line) => `  ${line}`), "}"];
@@ -203,8 +168,8 @@ export function targetCode(
     instruction.constantWrite === undefined ? {} : { constantWrite: instruction.constantWrite };
   const store = [
     ...valueChecks(generation, instruction, index, value.value),
-    property !== null
-      ? `${entryCode(generation.pool, "storeProperty", { property: property.name, object, requireExisting: instruction.requireExisting === true, ...guard }, place, handle, value.value)};`
+    target.kind === "property"
+      ? `${entryCode(generation.pool, "storeProperty", { property: target.name, object, requireExisting: instruction.requireExisting === true, ...guard }, place, handle, value.value)};`
       : `${entryCode(generation.pool, "storeIndex", { index: facts!, object, ...guard }, place, handle, key!, value.value)};`,
   ];
   const { join } = value;
@@ -212,11 +177,11 @@ export function targetCode(
   else {
     const typeCheck = instruction.typeCheck ?? null;
     const append =
-      property !== null
+      target.kind === "property"
         ? entryCode(
             generation.pool,
             "appendProperty",
-            { typeCheck, property: property.name, object },
+            { typeCheck, property: target.name, object },
             valuePlace(),
             handle,
             join.left,
@@ -267,7 +232,7 @@ function changesBeforeJoin(generation: Generation, at: number, id: number): bool
 function readsTemporary(expression: ExpressionPlan, id: number): boolean {
   const pending = [expression];
   for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
-    if (preparedReference(next)?.temporaryId === id) return true;
+    if (next.kind === "preparedReference" && next.temporaryId === id) return true;
     for (const child of expressionPlanChildren(next)) pending.push(child);
   }
   return false;
