@@ -8,11 +8,12 @@
 // What it plants (`plant.mjs`): for each kind of the family's union a twin, its name after `t_`, and the family's
 // further twins (`named_reference`, a second prepared reference that has a name). Each is answered as its kind only
 // where `tsc` asks for it, so a place that forgets a new kind treats it as any other. The functions that only word a
-// message always take it as its kind. A family is an entry of `families.mjs`: `expressions` is the default.
+// message always take it as its kind, and a family answers by hand (`answers`) what no test of the value can. A family
+// is an entry of `families.mjs`: `expressions` is the default.
 //
 // Where it plants (`play.mjs`), one row a twin and place: `stored`, a store's target; `called`, a call's callee;
-// `held`, the reference a store's own target is read through; `node`, anywhere else an expression stands, but where
-// the generator refuses any other kind aloud (`places` in `families.mjs`); and `every`, all of a plan's nodes at once.
+// `held`, the reference a store's own target is read through; `node`, anywhere else a node stands, but where the
+// generator refuses any other kind aloud (`places` in `families.mjs`); and `every`, all of a plan's nodes at once.
 // A row's nodes of one plan are planted all together, then the first twelve one at a time; the report counts those left
 // out.
 //
@@ -25,8 +26,10 @@
 //
 // What it cannot stand for: a kind with a role that no kind has today, since a twin only repeats one. Nor does it show
 // a place that no script here reaches, a check of data from outside (a copy keeps its plan's mark, so validation is not
-// asked), a warning or an error of a compile, or the debug form played. A `tsc` question is answered by the tests that
-// lead to it, so a second test of the same value that `tsc` does not ask about stays unanswered, and shows in a play.
+// asked), a warning or an error of a compile, or the debug form played; nor what a function forgets that a call gives
+// one kind alone, or a few (`asKind` in `plant.mjs`): it gets the twin as its kind. A `tsc` question is answered by the
+// tests that lead to it, so a second test of the same value that `tsc` does not ask about stays unanswered, and shows
+// in a play.
 //
 // `run` queues one job a commit that plants, prints the asks (`--base`: those of one commit alone, and how many both
 // have), then N jobs (default 60) that play at HEAD, over the scripts of HEAD's tests and `.tease` files and the cases

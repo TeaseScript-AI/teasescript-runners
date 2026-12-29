@@ -68,6 +68,8 @@ import {
 import { writeJson } from "./json.js";
 import type { GeneratedPlace, GeneratedProgram } from "./model.js";
 import { planNames, type PlanNames, type Variable } from "../../plan/names.js";
+import { hostResult } from "../../plan/held-results.js";
+import { hasRole } from "../../plan/instruction-roles.js";
 import { ProgramTable } from "./places.js";
 import { programModule } from "./program-module.js";
 import { regionCode } from "./region.js";
@@ -87,6 +89,7 @@ import {
   blockStartAfter,
   enteredPlaces,
   type PlanRegion,
+  reenters,
   wayPlaces,
 } from "../../plan/resume-rows.js";
 import { planWaits, type PlanWaits } from "../../plan/waits.js";
@@ -352,17 +355,13 @@ function generated(
   counted = false,
 ): { readonly program: GeneratedProgram; readonly constants: readonly unknown[] } {
   const positions = stops === null ? PLACES : POSITIONS;
-  const speakers = new Set(
-    plan.instructions.flatMap((instruction) =>
-      instruction.kind === "declareSpeaker" ? [instruction.name] : [],
-    ),
-  );
   const constants: unknown[] = [...(release?.constants ?? [])];
   // A capture's result is handed off as an ask's, so no read names its destination's slot (`frameSlotNames`).
   const handedOff = new Set(
-    plan.instructions.flatMap((instruction) =>
-      instruction.kind === "capture" ? [instruction.destinationTemporary] : [],
-    ),
+    plan.instructions.flatMap((instruction) => {
+      const result = hostResult(instruction);
+      return result?.slot === "unset" ? [result.temporary] : [];
+    }),
   );
   // Each timer's, button's and media block, with the variables it shares, as the runtime's build lists them: all
   // blocks of one play share one row (V30 §22), made once.
@@ -382,6 +381,7 @@ function generated(
     for (const id of blocks) shares.set(id, row);
   }
   const destinations = destinationPlaces(plan, waits);
+  const programTable = new ProgramTable(plan, validatedPlanSha256(plan), flow, release?.places);
   const shared = {
     shares,
     waits,
@@ -391,13 +391,13 @@ function generated(
     destinationPositions: new Set([...destinations].map((place) => positions.of(place))),
     plan,
     names,
-    table: new ProgramTable(plan, validatedPlanSha256(plan), flow, release?.places),
+    table: programTable,
     labels: new OperandLabels(plan),
     constants,
     constantIndexes: new Map(constants.map((value, at) => [writeJson(value), at])),
     stop,
     contextualTemporaries: speakerTemporaries(plan),
-    handles: referenceHandles(plan, speakers),
+    handles: referenceHandles(plan, new Set(programTable.speakers.map(({ name }) => name))),
     held,
     fixed: callFixedReferences(plan, flow, names),
     lifetimes: slotLifetimes(plan, names, flow),
@@ -834,7 +834,6 @@ function rootCode(
         // bind (`Generation.destinations`), and in a sequence that is no switch's, which the boundary then ends. After a
         // call, a return or a file transfer it starts where the driver installs.
         const place = beforePlace(index + 1);
-        const { kind } = instructions[index]!;
         let due: string[] | null = null;
         if (
           boundary === undefined &&
@@ -844,11 +843,9 @@ function rootCode(
           due =
             switched && !generation.destinations.has(place) ? resumeCase(generation, place) : [];
         }
-        // A file conversion's or a lock's visit is its re-entry's, after `case R:` (`reentryCode`).
+        // The visit of a step that runs again at its re-entry stands there, after `case R:` (`reentryCode`).
         const code = [
-          ...(kind === "fileStore" || kind === "lock"
-            ? []
-            : visitCode(generation, RUN_VISIT, index)),
+          ...(reenters(instructions[index]!) ? [] : visitCode(generation, RUN_VISIT, index)),
           ...instructionCode(generation, instructions[index]!, index, depth),
         ];
         if (boundary !== undefined) return [...code, ...released(generation, index - 1, boundary)];
@@ -1166,9 +1163,19 @@ function instructionCode(
       return [
         `return ${entryCode(generation.pool, "gotoLabel", null, generation.table.place(index))};`,
       ];
+    // The constructs, which `constructCode` writes around their instructions.
+    case "enterScope":
+    case "leaveScope":
+    case "jump":
+    case "jumpIfFalse":
+    case "loopStart":
+    case "loopControl":
+    case "prepareParameterDefault":
+      break;
     default:
-      throw new GenerationRefused(`instruction:${instruction.kind}`, index);
+      instruction satisfies never;
   }
+  throw new GenerationRefused(`instruction:${instruction.kind}`, index);
 }
 
 /**
@@ -1391,7 +1398,7 @@ function released(generation: Generation, step: number, boundary: ResumePlace): 
 function handOff(generation: Generation, destination: number, index: number): void {
   const consumer = generation.plan.instructions[index + 1];
   if (
-    consumer?.kind !== "storeTemporary" ||
+    !hasRole(consumer, "temporary") ||
     consumer.value.kind !== "temporary" ||
     consumer.value.temporaryId !== destination ||
     consumer.expectBoolean ||
@@ -2055,7 +2062,7 @@ function referenceHandles(
   speakers: ReadonlySet<string>,
 ): ReadonlyMap<number, Handle> {
   const prepared = plan.instructions.flatMap((instruction, index) =>
-    instruction.kind === "prepareReference" ? [[instruction, index] as const] : [],
+    hasRole(instruction, "reference") ? [[instruction, index] as const] : [],
   );
   if (prepared.length === 0) return new Map();
   const { preparedReferenceTemporaries: keepsRoot, currentValueTemporaries } =
