@@ -125,7 +125,10 @@ export function collectPayloadTemporaryReads(instruction: unknown, output: Set<n
   }
 }
 
-/** The temporaries an instruction sets: its result's, and the one that says whether a call needs its default. */
+/**
+ * The temporaries an instruction sets: its result's, the one that says whether a call needs its default, and that of the
+ * answer of a type test whose path it prepares.
+ */
 export function producedTemporaryIds(instruction: Record<string, unknown>): readonly number[] {
   let value: unknown = null;
   if (instruction.kind === "storeTemporary") {
@@ -152,8 +155,9 @@ export function producedTemporaryIds(instruction: Record<string, unknown>): read
   ) {
     value = instruction.destinationTemporary;
   }
+  const answer = isRecord(instruction.answer) ? instruction.answer.temporaryId : undefined;
   // EVIDENCE: validation: Number.isSafeInteger proves the returned numeric values.
-  return [value, instruction.defaultTemporary].filter((id): id is number =>
+  return [value, instruction.defaultTemporary, answer].filter((id): id is number =>
     Number.isSafeInteger(id),
   );
 }

@@ -24,6 +24,7 @@ import type {
   ExpressionPlan,
   Instruction,
   PrepareParameterDefaultInstruction,
+  PrepareReferenceInstruction,
   TemplatePartPlan,
   TypeCheckPlan,
   PreparedFormShape,
@@ -66,6 +67,7 @@ import {
   lowerLazyDefaultTask,
   lowerLoadTask,
 } from "./calls.js";
+import { lowerTypeTestTask, type TestedPath } from "./tested-paths.js";
 import { lowerFileStoreTask, lowerLockTask } from "./file-store-and-lock.js";
 import {
   compileIf,
@@ -86,7 +88,6 @@ import {
   unitOf,
   planSpan,
   tagQueryPlan,
-  typeTestPlan,
 } from "./expression-plans.js";
 
 /**
@@ -842,13 +843,20 @@ export class InstructionCompiler {
     return runCompileTask(this.lowerExpressionTask(expression));
   }
 
-  public *lowerExpressionTask(expression: Expression): CompileTask<LoweredExpression> {
-    const lowered = yield* compileChild(this.lowerUncheckedExpressionTask(expression));
+  /** `tested`, the test whose tested path `expression` stands on, which only a step of a path takes further. */
+  public *lowerExpressionTask(
+    expression: Expression,
+    tested: TestedPath | null = null,
+  ): CompileTask<LoweredExpression> {
+    const lowered = yield* compileChild(this.lowerUncheckedExpressionTask(expression, tested));
     const cellCheck = this.coreChecks.cellChecks?.get(unwrap(expression));
     return cellCheck === undefined ? lowered : { ...lowered, plan: { ...lowered.plan, cellCheck } };
   }
 
-  private *lowerUncheckedExpressionTask(expression: Expression): CompileTask<LoweredExpression> {
+  private *lowerUncheckedExpressionTask(
+    expression: Expression,
+    tested: TestedPath | null,
+  ): CompileTask<LoweredExpression> {
     expression = unwrap(expression);
     if (this.contextualSpeakerTemporary === null && !this.emitsInstructions(expression))
       return {
@@ -1052,7 +1060,7 @@ export class InstructionCompiler {
             },
             temporaryIds: [],
           };
-        const object = yield* compileChild(this.lowerExpressionTask(expression.object));
+        const object = yield* compileChild(this.lowerExpressionTask(expression.object, tested));
         return {
           plan: {
             kind: "property",
@@ -1064,11 +1072,15 @@ export class InstructionCompiler {
         };
       }
       case "indexExpression": {
-        let object = yield* compileChild(this.lowerExpressionTask(expression.object));
+        let object = yield* compileChild(this.lowerExpressionTask(expression.object, tested));
         if (this.emitsInstructions(expression.index)) {
-          object = this.prepareReferenceExpression(object, expression.object.span);
+          const { span } = expression.object;
+          object =
+            tested === null
+              ? this.prepareReferenceExpression(object, span)
+              : tested.prepare(object, span);
         }
-        const index = yield* compileChild(this.lowerExpressionTask(expression.index));
+        const index = yield* compileChild(this.lowerExpressionTask(expression.index, tested));
         return {
           plan: {
             kind: "index",
@@ -1183,10 +1195,8 @@ export class InstructionCompiler {
           temporaryIds: [...start!.temporaryIds, ...end!.temporaryIds],
         };
       }
-      case "typeTestExpression": {
-        const value = yield* compileChild(this.lowerExpressionTask(expression.value));
-        return { plan: typeTestPlan(expression, value.plan), temporaryIds: value.temporaryIds };
-      }
+      case "typeTestExpression":
+        return yield* compileChild(lowerTypeTestTask(this, expression));
     }
   }
 
@@ -1267,9 +1277,11 @@ export class InstructionCompiler {
     };
   }
 
+  /** `answer`, for the steps of a tested path: the temporary of the test's answer, and what they give it. */
   public prepareReferenceExpression(
     lowered: LoweredExpression,
     span: SourceSpan,
+    answer?: PrepareReferenceInstruction["answer"],
   ): LoweredExpression {
     if (lowered.plan.kind === "preparedReference") return lowered;
     const temporaryId = this.allocateTemporary();
@@ -1277,6 +1289,7 @@ export class InstructionCompiler {
       kind: "prepareReference",
       expression: lowered.plan,
       destinationTemporary: temporaryId,
+      ...(answer === undefined ? {} : { answer }),
       span: planSpan(span),
     });
     return {

@@ -33,6 +33,21 @@ export function marksSeveralCalls(item: Pick<Item, "tag" | "reasons">): boolean 
   return item.tag === "unknown" && item.reasons === REASON.deferred;
 }
 
+/** A property read that found no such property. */
+export const isMissing = (item: Item): boolean =>
+  item.tag === "unknown" && (item.reasons & REASON.missing) !== 0;
+
+/** Items without their missing alternative: an unknown only missing goes, one with another reason keeps that reason. */
+export function withoutMissing(items: readonly Item[]): Item[] {
+  return items.flatMap((item) =>
+    !isMissing(item)
+      ? [item]
+      : item.reasons === REASON.missing
+        ? []
+        : [{ ...item, reasons: item.reasons & ~REASON.missing }],
+  );
+}
+
 /**
  * The handle kinds of a receiver that holds handles and nothing else but `null`, an `empty` kind and a parameter's mark
  * of several calls; else `null`.
