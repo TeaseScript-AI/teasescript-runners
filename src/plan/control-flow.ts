@@ -1,4 +1,3 @@
-import { hasRole } from "./instruction-roles.js";
 import { isDeclaration, type CompiledFunctionDefinition, type InstructionPlan } from "./model.js";
 
 /**
@@ -22,8 +21,8 @@ export type FlowEdge =
   /** After a `callFunction` or a file `call` once it returns. */
   | { readonly kind: "resume" }
   /** `prepareParameterDefault`: the call supplied the argument, or left it out so that its default runs. */
-  | { readonly kind: "supplied"; readonly parameterIndex: number }
-  | { readonly kind: "omitted"; readonly parameterIndex: number }
+  | { readonly kind: "supplied" }
+  | { readonly kind: "omitted" }
   | { readonly kind: "return" }
   /** `goto label` of the same file. */
   | { readonly kind: "goto" }
@@ -48,6 +47,8 @@ const EXHAUSTED: FlowSuccessor["edge"] = { kind: "exhausted" };
 const CONTINUE: FlowSuccessor["edge"] = { kind: "continue" };
 const BREAK: FlowSuccessor["edge"] = { kind: "break" };
 const RESUME: FlowSuccessor["edge"] = { kind: "resume" };
+const SUPPLIED: FlowSuccessor["edge"] = { kind: "supplied" };
+const OMITTED: FlowSuccessor["edge"] = { kind: "omitted" };
 const RETURN: FlowSuccessor["edge"] = { kind: "return" };
 const GOTO: FlowSuccessor["edge"] = { kind: "goto" };
 const END: FlowSuccessor["edge"] = { kind: "end" };
@@ -71,7 +72,7 @@ export class PlanControlFlow {
       (left, right) => left.entryInstruction - right.entryInstruction,
     );
     plan.instructions.forEach((instruction, index) => {
-      if (hasRole(instruction, "loop")) this.#loopStarts.set(instruction.loopId, index);
+      if (instruction.kind === "loopStart") this.#loopStarts.set(instruction.loopId, index);
     });
     plan.files.forEach((file, index) => {
       for (const label of file.labels)
@@ -108,13 +109,11 @@ export class PlanControlFlow {
           },
           { edge: RESUME, target: instruction.returnInstruction },
         ];
-      case "prepareParameterDefault": {
-        const { parameterIndex, target } = instruction;
+      case "prepareParameterDefault":
         return [
-          { edge: { kind: "omitted", parameterIndex }, target: index + 1 },
-          { edge: { kind: "supplied", parameterIndex }, target },
+          { edge: OMITTED, target: index + 1 },
+          { edge: SUPPLIED, target: instruction.target },
         ];
-      }
       case "returnValue":
       case "returnVoid":
         return [{ edge: RETURN, target: null }];
@@ -184,7 +183,7 @@ export class PlanControlFlow {
    */
   public handlersOf(index: number): readonly number[] {
     const instruction = this.plan.instructions[index];
-    if (!hasRole(instruction, "blocks")) return [];
+    if (instruction === undefined) return [];
     switch (instruction.kind) {
       case "startTimer":
         return instruction.handlerFunctionId === null ? [] : [instruction.handlerFunctionId];
@@ -195,7 +194,56 @@ export class PlanControlFlow {
           ...instruction.cues.map((cue) => cue.functionId),
           ...(instruction.finishFunctionId === null ? [] : [instruction.finishFunctionId]),
         ];
+      case "declareGlobal":
+      case "declareSpeaker":
+      case "setDefaultSpeaker":
+      case "copyPlayerProfile":
+      case "enterScope":
+      case "leaveScope":
+      case "declareBinding":
+      case "prepareReference":
+      case "validateAssignmentTarget":
+      case "assign":
+      case "validateCallReceiver":
+      case "evaluate":
+      case "jumpIfFalse":
+      case "jump":
+      case "loopStart":
+      case "loopControl":
+      case "storeTemporary":
+      case "prepareSaySpeaker":
+      case "prepareSayContextualSpeaker":
+      case "prepareSayText":
+      case "prepareInteractionSpeaker":
+      case "clearTemporary":
+      case "clearTemporaries":
+      case "callFunction":
+      case "bindSuppliedParameter":
+      case "beginFunctionDefaults":
+      case "prepareParameterDefault":
+      case "bindDefaultParameter":
+      case "enterFunctionBody":
+      case "returnValue":
+      case "returnVoid":
+      case "say":
+      case "wait":
+      case "showImage":
+      case "showCamera":
+      case "hideCamera":
+      case "storageWrite":
+      case "stopAudio":
+      case "interaction":
+      case "capture":
+      case "fileStore":
+      case "lock":
+      case "goto":
+      case "transfer":
+      case "end":
+      case "exit":
+        return [];
     }
+    instruction satisfies never;
+    return [];
   }
 
   public functionById(id: number): CompiledFunctionDefinition | undefined {

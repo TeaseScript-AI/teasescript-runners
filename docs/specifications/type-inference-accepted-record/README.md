@@ -100,7 +100,7 @@ reviewer ("Codex r2's B1", "#1422 B1", "the owner's reviewer's F1") is a review 
 | `C7` | arguments and returned values must fit written parameter and result types |
 | `C9` | validate external data at its ingress store against the admitted type, or at its own read when no store brings it |
 | `C10` | A fallback may be null; otherwise check the direct family (after a value with a written type, that type: [r4-484](contract.md#r4-484)), typed ingress’s expected type, or a directly receiving union |
-| `C11` | interpolation requires showable values and showable list elements; [ADR 0011](../../decisions/0011-say-string-literals.md#say-x-and-x-show-the-same) replaces this when #9308 builds it |
+| `C11` | interpolation requires showable values and showable list elements |
 | `C12` | dictionary keys must be strings |
 | `C13` | built-in signatures check receiver, argument, iterable, and content suitability with certainty |
 | `F1` | declaration initializers contribute facts; inherited-field admission tracks named contents and finite copy-cycle landings; as "the owner's F1", the owner's review finding that a boundary check is owed where external data lands in an admitted place, read or not |
