@@ -17,7 +17,7 @@ test("the list refuses an entry that names no scenario of the smoke", () => {
 
 test("a listed script that compiles fails the list's check, which names each of its entries and the file", async () => {
   const listed = [
-    { scenario: "debugExport", script: "package debug-failure", issue: 5796 },
+    { scenario: "stopDebugOff", script: "package debug-failure", issue: 5796 },
     { scenario: "debugRoom", script: "package debug-room", issue: 3966 },
     { scenario: "debugRoom", script: "package debug-failure", issue: 5796 },
   ];
@@ -25,7 +25,7 @@ test("a listed script that compiles fails the list's check, which names each of 
     await staleEntriesText(refusing(["package debug-room"]), listed),
     [
       "tools/player-smoke/core-refusals.mjs: remove these entries, whose script no longer gets TSC014:",
-      '  { scenario: "debugExport", script: "package debug-failure", issue: 5796 },',
+      '  { scenario: "stopDebugOff", script: "package debug-failure", issue: 5796 },',
       '  { scenario: "debugRoom", script: "package debug-failure", issue: 5796 },',
     ].join("\n"),
   );

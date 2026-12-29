@@ -19,11 +19,11 @@ import { dirname, join } from "node:path";
 import { parseArgs } from "node:util";
 import type { Older, Played } from "./both-sets.js";
 
-const SETS = join(homedir(), "work/importer-corpus/sets");
+export const SETS = join(homedir(), "work/importer-corpus/sets");
 /** A run's folder lies here: `set/`, what its jobs read, and a folder with the two lists of each campaign. */
-const RUNS = join(homedir(), "work/autoplayer-sets");
+export const RUNS = join(homedir(), "work/autoplayer-sets");
 /** The Teases no agent plays: each bullet is one folder name in backticks. */
-const SET_ASIDE = join(homedir(), "work/evidence/teases-set-aside-2026-12-22/README.md");
+export const SET_ASIDE = join(homedir(), "work/evidence/teases-set-aside-2026-12-22/README.md");
 
 /** Each package is played with these seeds in the new set, and once in the older one. */
 export const SEEDS = [1, 2] as const;
@@ -235,12 +235,15 @@ interface Side {
 
 function sideOf(text: string): Side {
   const [set, commit] = text.split("@");
-  const asked = commit ?? "HEAD";
-  const sha = execFileSync("git", ["rev-parse", "--verify", `${asked}^{commit}`], {
+  if (!existsSync(join(SETS, set!))) throw new Error(`There is no set ${set} in ${SETS}.`);
+  return { set: set!, commit: commitOf(commit ?? "HEAD") };
+}
+
+export function commitOf(name: string): string {
+  const sha = execFileSync("git", ["rev-parse", "--verify", `${name}^{commit}`], {
     encoding: "utf8",
   });
-  if (!existsSync(join(SETS, set!))) throw new Error(`There is no set ${set} in ${SETS}.`);
-  return { set: set!, commit: sha.trim() };
+  return sha.trim();
 }
 
 /** One direction: its run's folder, its campaign on the queue, and the folder and the first lines of its lists. */
@@ -263,11 +266,11 @@ No find means none within these seeds and seconds, not that none is possible.
   return { run, campaign, lists: join(run, campaign), head };
 }
 
-/** Lays out what the jobs read in the run's folder, once for each choice of packages. */
-function layOut(
+/** Lays out what the jobs read in the run's folder, `set/SIDE/HASH`, once for each choice of packages. */
+export function layOut(
   run: string,
   hashes: readonly string[],
-  sides: Readonly<Record<"new" | "old", ReadonlyMap<string, string>>>,
+  sides: Readonly<Record<string, ReadonlyMap<string, string>>>,
 ): void {
   if (existsSync(join(run, "set"))) return;
   const making = join(run, `making-${process.pid}`);
@@ -288,15 +291,39 @@ function layOut(
   }
 }
 
-function resultsOf(owner: string, campaign: string): Played[] {
+/** Queues `play` in so many jobs and waits for them; `play` finds the two checkouts by their names. */
+export function onQueue(
+  { owner, campaign }: Readonly<Record<"owner" | "campaign", string>>,
+  checkouts: Readonly<Record<string, string>>,
+  data: string,
+  jobs: number,
+  play: string,
+): void {
+  // prettier-ignore
+  execFileSync("sx-job", [
+    "submit", "--owner", owner, "--campaign", campaign, "--class", "light", "--timeout", "10m", "--mem", "3G",
+    ...Object.entries(checkouts).flatMap(([name, commit]) => ["--checkout", `${name}=${commit}`]), "--data", data,
+    "--shards", String(jobs), "--", "bash", "-c", play,
+  ], { stdio: ["ignore", "ignore", "inherit"] });
+  // It says itself what is still running, or failed.
+  spawnSync("sx-job", ["wait", "--owner", owner, "--campaign", campaign, "--max", "50m"], {
+    stdio: ["ignore", "ignore", "inherit"],
+  });
+}
+
+/** The files that the jobs of `campaign` left in `folder` of their results, those of a later job last. */
+export function filesFrom(owner: string, campaign: string, folder: string): string[] {
   const root = join(homedir(), "jobs/results", owner, campaign);
   if (!existsSync(root)) return [];
-  const files = readdirSync(root)
+  return readdirSync(root)
     .sort()
-    .map((job) => join(root, job, "out/played"))
-    .filter((folder) => existsSync(folder))
-    .flatMap((folder) => readdirSync(folder).map((file) => join(folder, file)));
-  const played = files.map((file) => {
+    .map((job) => join(root, job, "out", folder))
+    .filter((path) => existsSync(path))
+    .flatMap((path) => readdirSync(path).map((file) => join(path, file)));
+}
+
+function resultsOf(owner: string, campaign: string): Played[] {
+  const played = filesFrom(owner, campaign, "played").map((file) => {
     // EVIDENCE: `both-sets.ts` alone writes these files, each from a `Played`.
     return JSON.parse(readFileSync(file, "utf8")) as Played;
   });
@@ -341,16 +368,8 @@ function command(): void {
   if (!values.read) {
     layOut(run, hashes, sides);
     const play = `node "$SX_CHECKOUT_new/dist/autoplayer/both-sets.js" ${run}/set "$SX_OUT" "$SX_CHECKOUT_new" "$SX_CHECKOUT_old" {i} {n} ${values.seconds}${values.all ? " all" : ""}`;
-    // prettier-ignore
-    execFileSync("sx-job", [
-      "submit", "--owner", owner, "--campaign", campaign, "--class", "light", "--timeout", "10m", "--mem", "3G",
-      "--checkout", `new=${now.commit}`, "--checkout", `old=${before.commit}`, "--data", join(run, "set"),
-      "--shards", String(jobs), "--", "bash", "-c", play,
-    ], { stdio: ["ignore", "ignore", "inherit"] });
-    // It says itself what is still running, or failed.
-    spawnSync("sx-job", ["wait", "--owner", owner, "--campaign", campaign, "--max", "50m"], {
-      stdio: ["ignore", "ignore", "inherit"],
-    });
+    const commits = { new: now.commit, old: before.commit };
+    onQueue({ owner, campaign }, commits, join(run, "set"), jobs, play);
   }
   const played = resultsOf(owner, campaign);
   if (played.length === 0)

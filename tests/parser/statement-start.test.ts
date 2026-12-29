@@ -196,6 +196,7 @@ test("a first word or sign that may be another slip keeps the general answer", (
     ["let a = set score", /^Expected '\['/],
     ["set = 5", /^Expected '\['/],
     ["score ** 3", /^Expected an expression after/],
+    ["if true } exit }", /^Expected '\{'/],
   ] as const)
     assert.match(firstError(`${slip}\nexit`)?.[2] ?? "", answer, slip);
 });

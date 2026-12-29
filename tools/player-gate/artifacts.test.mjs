@@ -32,6 +32,12 @@ const PLAYER = {
   "assets/compiler-g.js": "export const compile = 1;",
   "assets/photo.png": "png",
 };
+const PARENT = {
+  "parent.html": '<script type="module" src="/player/assets/parent-p.js"></script>',
+  "assets/parent-p.js":
+    'import { v } from "./vue-b.js";\nconst ask = () => import("./dialogs-q.js");',
+  "assets/dialogs-q.js": "export {};",
+};
 
 test("the engine Worker's entry, its host and its lazily loaded compiler are the Worker's; the page's import() is lazy", (context) => {
   const inventory = inventoryOf(buildOf(context, PLAYER), "worker");
@@ -58,10 +64,18 @@ test("the engine Worker's entry, its host and its lazily loaded compiler are the
 });
 
 test("a JavaScript file no root reaches fails the inventory", (context) => {
-  const app = buildOf(context, { ...PLAYER, "assets/stray-h.js": "export {};" });
-  assert.throws(() => inventoryOf(app, "worker"), /no root reaches assets\/stray-h\.js/u);
+  const app = buildOf(context, { ...PLAYER, ...PARENT, "assets/stray-h.js": "export {};" });
+  assert.throws(() => inventoryOf(app, "worker"), /no root reaches assets\/stray-h\.js:/u);
 });
 
+test("the parent page's files are told apart from the Playroom's, a shared one in both", (context) => {
+  const inventory = inventoryOf(buildOf(context, { ...PLAYER, ...PARENT }), "worker");
+  const classes = Object.fromEntries(inventory.files.map((file) => [file.file, file.classes]));
+  assert.deepEqual(classes["parent.html"], ["parent eager"]);
+  assert.deepEqual(classes["assets/parent-p.js"], ["parent eager"]);
+  assert.deepEqual(classes["assets/dialogs-q.js"], ["parent lazy"]);
+  assert.deepEqual(classes["assets/vue-b.js"], ["eager", "parent eager"]);
+});
 test("an import of a file the build does not hold fails the inventory", (context) => {
   const app = buildOf(context, {
     ...PLAYER,
@@ -82,6 +96,8 @@ test("an import() of a form the inventory does not read fails it", (context) => 
     "import(`data:text/javascript,${encodeURIComponent(name)}`)",
     "import(`data:text/javascript;charset=utf-8,${encodeURIComponent?.(name)}`)",
     "import(`data:text/javascript;charset=utf-8,${encodeURIComponent(...[name])}`)",
+    'import(name ? "./compiler-g.js" : (name = URL.createObjectURL(new Blob([name]))))',
+    "import(name = `./compiler-g.js`)",
   ]) {
     const app = buildOf(context, {
       ...PLAYER,
@@ -108,11 +124,11 @@ test("text that only looks like an import, in a string or a comment, is none", (
   ]);
 });
 
-test("the generated-build loader's data: import() adds no file", (context) => {
+test("the generated-build loader's import() of a module it makes adds no file", (context) => {
   const app = buildOf(context, {
     "index.html": "",
     "assets/engine.worker-a.js":
-      "const load = (text) => import(`data:text/javascript;charset=utf-8,${encodeURIComponent(text)}`);",
+      "let n;const load=t=>`process`in globalThis?import(`data:text/javascript;charset=utf-8,${encodeURIComponent(t)}`):import(n=URL.createObjectURL(new Blob([t],{type:`text/javascript`})));",
   });
   assert.deepEqual(
     inventoryOf(app, "worker").files.map((file) => [file.file, file.classes]),

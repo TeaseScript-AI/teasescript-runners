@@ -49,21 +49,37 @@ interface Refusal {
   readonly at: string;
 }
 
-type Outcome = Report | Refusal | null;
+export type Outcome = Report | Refusal | null;
 
-const isReport = (outcome: Outcome | undefined): outcome is Report =>
+export const isReport = (outcome: Outcome | undefined): outcome is Report =>
   outcome !== null && outcome !== undefined && "findings" in outcome;
 const isRefusal = (outcome: Outcome | undefined): outcome is Refusal =>
   outcome !== null && outcome !== undefined && "at" in outcome;
 
-/** Plays one package with a checkout's autoplayer, which can be an older one. */
-function play(checkout: string, path: string, out: string, given: readonly string[]): Outcome {
-  const command = [join(checkout, "dist/autoplayer/play.js"), "--out", out, ...given, path];
-  const { stdout, stderr, status, signal } = spawnSync(process.execPath, command, {
-    encoding: "utf8",
-    timeout: 240_000,
-    maxBuffer: 2 ** 28,
-  });
+/** The arguments of Node for a play of one package with a checkout's autoplayer, which can be an older one. */
+export const commandOf = (
+  checkout: string,
+  path: string,
+  out: string,
+  given: readonly string[],
+): string[] => [join(checkout, "dist/autoplayer/play.js"), "--out", out, ...given, path];
+
+/** The longest a play may last, in milliseconds. */
+export const PLAY_MS = 240_000;
+
+/** How the play of `path` into `out` ended, and what it printed. */
+export interface Ended {
+  readonly stdout: string;
+  readonly stderr: string;
+  readonly status: number | null;
+  readonly signal: NodeJS.Signals | null;
+}
+
+export function outcomeOf(
+  path: string,
+  out: string,
+  { stdout, stderr, status, signal }: Ended,
+): Outcome {
   const [, code, at] = /does not compile: (\S+) (.*?:\d+): /u.exec(stdout) ?? [];
   if (code !== undefined && at !== undefined) return { code, at };
   const report = join(out, `${basename(path)}.json`);
@@ -75,6 +91,15 @@ function play(checkout: string, path: string, out: string, given: readonly strin
   const end = `exit ${status}, signal ${signal}`;
   writeFileSync(join(out, `${basename(path)}.failed.txt`), `${end}\n${stdout}\n${stderr}`);
   return null;
+}
+
+function play(checkout: string, path: string, out: string, given: readonly string[]): Outcome {
+  const ended = spawnSync(process.execPath, commandOf(checkout, path, out, given), {
+    encoding: "utf8",
+    timeout: PLAY_MS,
+    maxBuffer: 2 ** 28,
+  });
+  return outcomeOf(path, out, ended);
 }
 
 const lengthOf = ({ kind, message }: Found): string | null =>

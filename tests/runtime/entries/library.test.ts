@@ -218,6 +218,22 @@ test("notBoolean words each rule its key names as the interpreter did", () => {
     );
 });
 
+test("an index read refuses a handle its receiver does not say, and a receiver by reference without one", () => {
+  const { rt } = directState(compileValidPlan("exit"));
+  const facts = { place: 0, label: "xs", name: "xs", literal: false };
+  const list = [1];
+  const handle = rt.prepareValue({ last: true, keepsRoot: false }, 0, list);
+  const defect = /passes its handle, and only such a receiver/;
+  for (const [object, given] of [
+    [facts, handle],
+    ["reference", undefined],
+  ] as const) {
+    assert.throws(() => rt.receiver({ object, index: facts }, 0, list, given), defect);
+    assert.throws(() => rt.index({ object, index: facts }, 0, list, 0, given), defect);
+  }
+  assert.equal(rt.index({ object: "reference", index: facts }, 0, list, 0, handle), 1);
+});
+
 /** A project of `main.tease`, which exits, and `other.tease`, and the index of `other.tease`'s first instruction. */
 function twoFiles(): { plan: InstructionPlan; table: ProgramTable; other: number } {
   const result = compileProject(

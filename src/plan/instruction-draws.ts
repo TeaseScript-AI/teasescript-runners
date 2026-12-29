@@ -1,6 +1,6 @@
 import type { SemanticRandomDrawKind } from "../language-facts.js";
 import { drawKind, evaluatedChildren, expressionEffects, writeDraws } from "./effect-facts.js";
-import { instructionExpressions } from "./instruction-expressions.js";
+import { instructionExpressions, storeTarget } from "./instruction-expressions.js";
 import type { ExpressionPlan, Instruction, PlanSourceLocation } from "./model.js";
 
 /** A draw an instruction can take, by its kind, at the span its site names. */
@@ -71,12 +71,10 @@ export function instructionDraws(instruction: Instruction): readonly Instruction
  * site is the timer's own), or a call whose effects the engine does not know. Over-offers by name.
  */
 export function drawsByEffect(instruction: Instruction): boolean {
-  if (
-    instruction.kind === "assign" &&
-    instruction.target.kind === "property" &&
-    writeDraws(instruction.target.name)
-  )
-    return true;
+  if (instruction.kind === "assign") {
+    const { property } = storeTarget(instruction.target);
+    if (property !== null && writeDraws(property.name)) return true;
+  }
   for (const expression of instructionExpressions(instruction)) {
     const pending: ExpressionPlan[] = [expression];
     while (pending.length > 0) {

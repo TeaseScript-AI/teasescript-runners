@@ -10,7 +10,7 @@ import {
   isChoiceObjectProperty,
   TOO_MANY_CHOICES_MESSAGE,
 } from "../../choice-rules.js";
-import { normalizeOpaqueColor } from "../../color.js";
+import { normalizeColor } from "../../color.js";
 import { MAX_INTERACTION_OPTION_ENTRIES } from "../../interaction-limits.js";
 import type {
   InteractionChoiceOption,
@@ -123,7 +123,7 @@ function choiceValue(value: SerializableRuntimeValue, span: SourceSpan): Interac
 
 /** A button's background: `value` as an opaque color, else `TSR052`. */
 export function backgroundColor(value: SerializableRuntimeValue, span: SourceSpan): string {
-  const normalized = normalizeOpaqueColor(value);
+  const normalized = normalizeColor(value);
   if (normalized === null)
     throw fault("TSR052", buttonBackgroundMessage(describeShownValue(value)), span);
   return normalized;

@@ -133,6 +133,94 @@ export function heldRoot(
   return null;
 }
 
+/** `expression` where it reads a prepared reference, or `null`: a `heldRoot` that is no variable. */
+export function preparedReference(
+  expression: ExpressionPlan,
+): PreparedReferenceExpressionPlan | null {
+  const held = heldRoot(expression);
+  return held === null || held.kind === "identifier" ? null : held;
+}
+
+/** The temporary that `expression` reads itself, apart from its children, or `null`. */
+export function temporaryRead(expression: ExpressionPlan): number | null {
+  switch (expression.kind) {
+    case "temporary":
+    case "preparedReference":
+      return expression.temporaryId;
+    case "literal":
+    case "regex":
+    case "duration":
+    case "calendarDuration":
+    case "identifier":
+    case "debugMode":
+    case "playerProfileField":
+    case "list":
+    case "set":
+    case "object":
+    case "dict":
+    case "group":
+    case "template":
+    case "property":
+    case "index":
+    case "call":
+    case "unary":
+    case "unit":
+    case "angleUnit":
+    case "typeTest":
+    case "binary":
+    case "range":
+    case "storageLoad":
+    case "tagQuery":
+      return null;
+  }
+  expression satisfies never;
+  return null;
+}
+
+/** What a call calls: a function by its name, or a method by its name on a receiver; both `null` for anything else. */
+interface CallTarget {
+  readonly fn: IdentifierExpressionPlan | null;
+  readonly method: PropertyExpressionPlan | null;
+}
+
+const NO_CALL_TARGET: CallTarget = { fn: null, method: null };
+
+export function callTarget(callee: ExpressionPlan): CallTarget {
+  switch (callee.kind) {
+    case "identifier":
+      return { fn: callee, method: null };
+    case "property":
+      return { fn: null, method: callee };
+    case "literal":
+    case "regex":
+    case "duration":
+    case "calendarDuration":
+    case "debugMode":
+    case "playerProfileField":
+    case "temporary":
+    case "preparedReference":
+    case "list":
+    case "set":
+    case "object":
+    case "dict":
+    case "group":
+    case "template":
+    case "index":
+    case "call":
+    case "unary":
+    case "unit":
+    case "angleUnit":
+    case "typeTest":
+    case "binary":
+    case "range":
+    case "storageLoad":
+    case "tagQuery":
+      return NO_CALL_TARGET;
+  }
+  callee satisfies never;
+  return NO_CALL_TARGET;
+}
+
 /**
  * The children that the runtime evaluates only on some ways: the right side of `and`, `or`, and `otherwise`, which
  * runs only when the left side does not decide the result (V30 §18), the default of a `load`, which runs only when
@@ -191,13 +279,11 @@ interface CallShape {
 
 /** The operation of a call whose `default:` runs only when the call needs it, or `null` (see `LazyDefaultOperation`). */
 export function lazyDefaultCallOperation(call: CallShape): LazyDefaultOperation | null {
-  const { kind, name } = call.callee;
+  const { name } = call.callee;
   if (typeof name !== "string") return null;
-  return kind === "identifier"
-    ? lazyDefaultOperation(name, false)
-    : kind === "property"
-      ? lazyDefaultOperation(name, true)
-      : null;
+  // EVIDENCE: `callTarget` reads only the kind of a callee not validated yet, and a kind no plan has calls nothing.
+  const { fn, method } = callTarget(call.callee as ExpressionPlan);
+  return fn === null && method === null ? null : lazyDefaultOperation(name, method !== null);
 }
 
 /**

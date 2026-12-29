@@ -81,7 +81,9 @@ whose row then holds the error.
   and settled asks. On the Pixel (`--engine pixel`) it runs from the gate tree as `generated-wait.mjs` does.
 - **`cells.mjs`** lists the values each axis of a row may have; `drive.mjs` refuses any other.
 - **`artifacts.mjs`** lists a build's files with raw, gzip and brotli sizes, each marked eager, lazy or Worker (what a
-  Worker entry imports, also by `import()`); a JavaScript file no root reaches, or an `import(` it cannot read, fails it.
+  Worker entry imports, also by `import()`), and for the page that frames a hosted Playroom parent eager or parent lazy;
+  a JavaScript file no root reaches, or an `import(` it cannot read, fails it. `tests/player/player-build.test.ts` runs
+  the marking, not the sizes, on the real build.
   It reads the imports written in the build's own files: what a package's module, handed to the generated-build loader
   as data, imports when it runs is not counted, so its Worker total holds for the module text of the measured packages.
 

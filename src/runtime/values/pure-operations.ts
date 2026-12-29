@@ -133,7 +133,7 @@ export function callNumbers(
   const { parameters, named: names = [] } = signature;
   const problem = argumentShapeProblem(
     name,
-    { ...positionalShape(parameters), names },
+    positionalShape(parameters, names),
     positional.length,
     Object.keys(named),
     parameters.length > 0,

@@ -11,6 +11,7 @@ import {
   reframed,
   runner,
   stalls,
+  WAIT,
   writeLibrary,
 } from "../helpers/families-runner/families-runner-stand-ins.js";
 
@@ -560,11 +561,12 @@ test("the corpus runner and the stall index count a run left unanswered alike on
 /**
  * A built tree's library whose publication of `aborts`, `head-slow` and `head-dies` ends the process as V8's heap abort
  * does, in the sharing-off source-order mode, where `aborting`; else answers them, `aborts` leaving 2 nodes unanswered
- * (`memory`) in the reversed modes, `head-slow` waiting 6 s and `head-dies` aborting in the sharing-on reversed mode.
+ * (`memory`) in the reversed modes, `head-slow` waiting 6 s (`WAIT`) and `head-dies` aborting in the sharing-on reversed
+ * mode.
  */
 const abortingLibrary = (aborting: boolean): string => `import { createHash } from "node:crypto";
 import { writeSync } from "node:fs";
-export const MODES = [false, true].flatMap((reversed) =>
+${WAIT}export const MODES = [false, true].flatMap((reversed) =>
   [false, true].map((unshared) => ({ reversed, unshared })),
 );
 export function publicationHashes(files, mode) {
@@ -575,7 +577,7 @@ export function publicationHashes(files, mode) {
   };
   if (${aborting} && source !== "fine" && mode.unshared && !mode.reversed) fatal();
   if (!${aborting} && mode.reversed && !mode.unshared) {
-    if (source === "head-slow") Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 6000);
+    if (source === "head-slow") wait(6000);
     if (source === "head-dies") fatal();
     if (source === "head-throws") throw new Error("head-throws: the head's own exception");
   }
@@ -609,21 +611,9 @@ test("a base whose run ends its process leaves the head's runs from that one on 
     const out = join(directory, "aborts.jsonl");
     const ran = spawnSync(
       process.execPath,
-      [
-        runner,
-        folder,
-        base,
-        head,
-        "--work",
-        work,
-        "--out",
-        out,
-        "--timeout",
-        "3",
-        "--ready",
-        "600",
-      ],
-      { encoding: "utf8" },
+      [runner, folder, base, head, "--work", work, "--out", out, "--timeout", "3"],
+      // (no run but `head-slow`'s can reach the net, whatever the load, #2882)
+      { encoding: "utf8", env: { ...process.env, FAMILIES_CLOCK: "fake" } },
     );
     assert.equal(ran.status, 1, ran.stderr);
     const lines = readFileSync(work, "utf8")

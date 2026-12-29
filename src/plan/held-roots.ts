@@ -1,8 +1,8 @@
 import { PlanControlFlow } from "./control-flow.js";
 import { sameSet, setUnion, solveBackward } from "./dataflow.js";
 import { mayChangeHeld, mayChangeValue } from "./effect-facts.js";
-import { heldRoot, pathStep } from "./expression-children.js";
-import { instructionExpressions } from "./instruction-expressions.js";
+import { heldRoot, pathStep, preparedReference } from "./expression-children.js";
+import { instructionExpressions, storeTarget } from "./instruction-expressions.js";
 import type { InstructionPlan } from "./model.js";
 import { planNames, type PlanNames } from "./names.js";
 import { temporaryRuns } from "./temporary-runs.js";
@@ -29,7 +29,7 @@ export function heldRootWrites(
     for (let step = pathStep(root); step !== null; step = pathStep(root)) root = step.object;
     const start = heldRoot(root);
     if (start === null) return;
-    if (start.kind === "preparedReference") {
+    if (start.kind !== "identifier") {
       // An extended reference: the earlier one is prepared before it in plan order. A calculated root has no variable.
       const earlier = rootOf.get(start.temporaryId);
       if (earlier !== undefined) rootOf.set(instruction.destinationTemporary, earlier);
@@ -73,8 +73,9 @@ export function heldRootWrites(
       for (const id of node === null ? NONE : (live[node] ?? NONE)) held.add(rootOf.get(id)!);
     if (held.size === 0) return;
     const written = names.declaredAt(index).map(({ id }) => id);
-    if (instruction.kind === "assign" && instruction.target.kind === "identifier") {
-      const read = names.readsAt(index).get(instruction.target.name);
+    if (instruction.kind === "assign") {
+      const { variable } = storeTarget(instruction.target);
+      const read = variable === null ? undefined : names.readsAt(index).get(variable.name);
       if (read?.kind === "variable") written.push(read.variable.id);
     }
     if (written.some((id) => held.has(id))) writes.push(index);
@@ -118,8 +119,7 @@ export function callFixedReferences(
       if (
         instruction.kind === "prepareReference" ||
         (instruction.kind === "assign" &&
-          instruction.target.kind === "identifier" &&
-          instruction.target.name === name) ||
+          storeTarget(instruction.target).variable?.name === name) ||
         changing.some((expression) => mayChangeHeld(name, expression))
       ) {
         setIn(touchedBy, target.variable.id).add(region.id);
@@ -132,12 +132,9 @@ export function callFixedReferences(
   // A `+=`'s current value: the join that reads it, whose author calls stand between it and the reference.
   const joinOf = new Map<number, number>();
   plan.instructions.forEach((instruction, index) => {
-    if (
-      instruction.kind === "assign" &&
-      instruction.value.kind === "binary" &&
-      instruction.value.left.kind === "preparedReference"
-    )
-      joinOf.set(instruction.value.left.temporaryId, index);
+    if (instruction.kind !== "assign" || instruction.value.kind !== "binary") return;
+    const left = preparedReference(instruction.value.left);
+    if (left !== null) joinOf.set(left.temporaryId, index);
   });
   const fixed = new Set<number>();
   plan.instructions.forEach((instruction, index) => {

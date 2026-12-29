@@ -365,10 +365,19 @@ export function textMethodSyntax(name: TextMethodName): string {
   return `text.${name}(${required.map((parameter) => parameter.name).join(", ")}${optional.map((parameter) => ` [, ${parameter.name}]`).join("")})`;
 }
 
-/** The number of characters of a text, its Unicode code points, before UTF-16 `end`, a code-point boundary. */
+/** A half of a surrogate pair, or a lone one. */
+const SURROGATE = /[\ud800-\udfff]/;
+
+/**
+ * The number of characters of a text, its Unicode code points, before UTF-16 `end`, a code-point boundary from 0 to the
+ * text's length.
+ */
 export function stringLength(text: string, end = text.length): number {
-  let length = 0;
-  for (let index = 0; index < end; index += codePointWidth(text, index)) length += 1;
+  // Before its first surrogate, a text has a code point per unit.
+  const first = text.slice(0, end).search(SURROGATE);
+  if (first < 0) return end;
+  let length = first;
+  for (let index = first; index < end; index += codePointWidth(text, index)) length += 1;
   return length;
 }
 
