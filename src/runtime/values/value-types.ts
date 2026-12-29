@@ -15,7 +15,7 @@ import {
 } from "../../conversions.js";
 import { formatAngle } from "../../angle.js";
 import { formatDuration } from "../../duration.js";
-import { ownFault, RuntimeFault } from "../errors.js";
+import { RuntimeFault } from "../errors.js";
 import { messageText } from "./text-length.js";
 import { quotedText } from "./value-text.js";
 import type {
@@ -152,11 +152,11 @@ export interface StoreChecks {
   readonly partChecks?: readonly PartCheckPlan[];
 }
 
-/** Only owed checks may select a load's fallback. A broken proof must reach the store and stop there. */
+/** What the checks of the store that receives `value` would fail with (`TSR058`), or `null` where it takes the value. */
 export function storeMismatch(value: SerializableRuntimeValue, checks: StoreChecks): string | null {
   const { typeCheck, partChecks } = checks;
   const whole =
-    typeCheck === undefined || typeCheck.proved
+    typeCheck === undefined
       ? null
       : valueTypeMismatch(canonicalParts, value, typeCheck, "expression");
   return (
@@ -197,85 +197,8 @@ function checkValueType<V>(
   span: Span,
   checked: Checked,
 ): void {
-  if (check.proved && confirms(parts, value, check.type)) return;
   const mismatch = valueTypeMismatch(parts, value, check, checked);
-  if (mismatch !== null && check.proved)
-    throw ownFault("TSR103", "The compiler proved a type that the value does not have.", span);
   if (mismatch !== null) throw new RuntimeFault("TSR058", mismatch, copySpan(span));
-}
-
-// A successful proof needs no path or mismatch message. In a long list, avoid
-// allocating a match frame and building a path for every scalar. Anything this
-// cannot confirm goes through the ordinary matcher, including unions of lists.
-function scalarKinds(type: TypePlan): number {
-  switch (type.kind) {
-    case "null":
-      return 1;
-    case "boolean":
-      return 2;
-    case "string":
-      return 4;
-    case "integer":
-      return 8;
-    case "number":
-      return 8 | 16;
-    default:
-      return 0;
-  }
-}
-
-function takesScalar(value: unknown, kinds: number): boolean {
-  if (typeof value === "number")
-    return !!(kinds & 16) || (!!(kinds & 8) && Number.isInteger(value));
-  if (typeof value === "string") return !!(kinds & 4);
-  if (typeof value === "boolean") return !!(kinds & 2);
-  return value === null && !!(kinds & 1);
-}
-
-function scalarOptions(type: TypePlan): number {
-  if (type.kind !== "union") return scalarKinds(type);
-  let kinds = 0;
-  for (const member of type.members) kinds |= scalarKinds(member);
-  return kinds;
-}
-
-function confirms<V>(parts: (value: V) => TypeParts<V>, value: V, type: TypePlan): boolean {
-  if (type.kind !== "list" && type.kind !== "set" && type.kind !== "dict" && type.kind !== "object")
-    return takesScalar(value, scalarOptions(type));
-  const pending: [V, TypePlan][] = [[value, type]];
-  while (pending.length) {
-    const [item, expected] = pending.pop()!;
-    if (takesScalar(item, scalarOptions(expected))) continue;
-    const read = parts(item);
-    if (isTypeLeaf(read) || read.kind !== expected.kind) return false;
-    if (read.kind === "object" && expected.kind === "object") {
-      const fields = read.properties();
-      for (const property of expected.properties) {
-        const held = fields.get(property.name);
-        if (held !== undefined) pending.push([held, property.type]);
-      }
-    } else if (read.kind !== "object" && "element" in expected && expected.element) {
-      const kinds = scalarOptions(expected.element);
-      if (read.kind === "dict") {
-        for (const [, part] of read.entries)
-          if (!takesScalar(part, kinds)) pending.push([part, expected.element]);
-      } else if (Array.isArray(read.items)) {
-        const items: readonly V[] = read.items;
-        if (expected.element.kind === "integer") {
-          for (let i = 0; i < items.length; i++) if (!Number.isInteger(items[i])) return false;
-        } else {
-          for (let i = 0; i < items.length; i++) {
-            const part = items[i]!;
-            if (!takesScalar(part, kinds)) pending.push([part, expected.element]);
-          }
-        }
-      } else {
-        for (const part of read.items)
-          if (!takesScalar(part, kinds)) pending.push([part, expected.element]);
-      }
-    }
-  }
-  return true;
 }
 
 /**

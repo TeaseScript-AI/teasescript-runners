@@ -205,7 +205,6 @@ const PLAYER_PATH = /^(?:player|tests\/fixtures\/packages)\//u;
 
 /** The core, a change to which prints the suites that pin its work. */
 const CORE = "src/type-inference/core/";
-const CHECKER = "src/type-inference/checker/";
 /** The accepted record's pages, which merge by union. */
 const ACCEPTED_RECORD = "docs/specifications/type-inference-accepted-record/";
 /**
@@ -214,7 +213,6 @@ const ACCEPTED_RECORD = "docs/specifications/type-inference-accepted-record/";
  */
 const PINS_READ = (path) =>
   path.startsWith(CORE) ||
-  path.startsWith(CHECKER) ||
   (path.startsWith("tests/") && path.endsWith(".ts")) ||
   path === "tools/repository-checks/pin-suites.mjs";
 /**
@@ -912,7 +910,6 @@ const TYPE_CORE_READS = {
   "obligation-inventory": (path) => path.startsWith(CORE),
   recursion: (path) =>
     path.startsWith(CORE) ||
-    path.startsWith(CHECKER) ||
     path.startsWith("src/compiler/javascript/") ||
     path === "docs/RESOURCE-LIMITS.md",
   "retained-state": (path) =>
@@ -1278,7 +1275,7 @@ function suitesLeft(touched, rest, onto, named = []) {
           },
         ]
       : []),
-    ...(touched.some((path) => path.startsWith(CORE) || path.startsWith(CHECKER))
+    ...(touched.some((path) => path.startsWith(CORE))
       ? [
           leftTests(
             {

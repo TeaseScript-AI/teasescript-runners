@@ -40,7 +40,6 @@ export function collectFunctionIds(value: unknown): ReadonlySet<number> {
 
 const FUNCTION_FIELDS = [
   "id",
-  "specializationOf",
   "handler",
   "higherLevel",
   "global",
@@ -109,14 +108,15 @@ export function validateFunctionDefinitions(
   }
   const ids = new Set<number>();
   const validatedRanges: ValidatedFunctionRange[] = [];
-  // Function ranges fill the block after the root. A name can recur for another body of the same declaration.
+  // Function ranges fill each file's block after its root region, file by file; non-handler function names are unique
+  // within a file.
   let file = 0;
-  const names = new Map<string, number>();
+  let names = new Set<string>();
   let expectedEntry = files?.[0]?.rootEndInstruction ?? null;
   const skipCompletedFiles = (): void => {
     while (files !== null && file < files.length && expectedEntry === files[file]!.endInstruction) {
       file += 1;
-      names.clear();
+      names = new Set();
       expectedEntry = files[file]?.rootEndInstruction ?? null;
     }
   };
@@ -172,35 +172,12 @@ export function validateFunctionDefinitions(
     }
     skipCompletedFiles();
     if (typeof definition.name === "string" && definition.handler === null) {
-      const first = names.get(definition.name);
-      if (first === undefined) names.set(definition.name, definitionIndex + 1);
-      if (first !== definition.specializationOf) {
+      if (names.has(definition.name)) {
         errors.push(
-          planError(
-            "TSC002",
-            "Each function name identifies one declaration within a file.",
-            `${path}.name`,
-          ),
+          planError("TSC002", "Function names must be unique within a file.", `${path}.name`),
         );
       }
-      if (first !== undefined) {
-        const original = value[first - 1];
-        if (
-          !isRecord(original) ||
-          original.global !== definition.global ||
-          !isRecord(original.declarationSpan) ||
-          !isRecord(definition.declarationSpan) ||
-          original.declarationSpan.so !== definition.declarationSpan.so ||
-          original.declarationSpan.eo !== definition.declarationSpan.eo ||
-          !sameParameters(original.parameters, definition.parameters)
-        ) {
-          errors.push(
-            planError("TSC002", "A specialization must have the same declaration.", path),
-          );
-        }
-      }
-    } else if (Object.hasOwn(definition, "specializationOf")) {
-      errors.push(planError("TSC002", "A handler cannot specialize a function.", path));
+      names.add(definition.name);
     }
     validateFunctionParameters(definition.parameters, `${path}.parameters`, errors);
     const points = [
@@ -475,23 +452,6 @@ export function validateFunctionDefinitions(
   }
   validateCreationForest(creators, errors);
   return index;
-}
-
-function sameParameters(first: unknown, other: unknown): boolean {
-  if (!Array.isArray(first) || !Array.isArray(other) || first.length !== other.length) return false;
-  return first.every((parameter: unknown, index) => {
-    const next: unknown = other[index];
-    return (
-      isRecord(parameter) &&
-      isRecord(next) &&
-      parameter.name === next.name &&
-      parameter.hasDefault === next.hasDefault &&
-      isRecord(parameter.declarationSpan) &&
-      isRecord(next.declarationSpan) &&
-      parameter.declarationSpan.so === next.declarationSpan.so &&
-      parameter.declarationSpan.eo === next.declarationSpan.eo
-    );
-  });
 }
 
 /**
