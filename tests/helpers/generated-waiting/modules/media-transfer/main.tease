@@ -1,0 +1,9 @@
+global music = null
+music = playAudio async repeat "music.mp3"
+function start {
+  let held = playAudio async repeat "held.mp3"
+  wait 1 s
+  goto "next.tease"
+}
+start()
+exit

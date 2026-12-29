@@ -1,0 +1,14 @@
+let m = say "hello", 1 s
+m.text = "bye"
+m.text = "bye"
+say m.text, instant
+let n = say "gone", instant
+n.remove()
+n.remove()
+n.text = "after"
+wait 1 s
+m = say "again", instant
+say m, instant
+wait 1 s
+m.text = "end"
+exit

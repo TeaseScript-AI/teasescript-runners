@@ -1,0 +1,6224 @@
+{
+ "format": 2,
+ "tests": {
+  "globalsLocals": [
+   {
+    "label": "start",
+    "answer": [
+     {
+      "key": "globals",
+      "label": "Globals",
+      "total": 1,
+      "variables": [
+       [
+        "global",
+        "g",
+        "1",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "root#1",
+      "label": "main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "top",
+        "\"a\"",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "call#1",
+      "label": "f() in main.tease",
+      "total": 3,
+      "variables": [
+       [
+        0,
+        "p",
+        "2",
+        false
+       ],
+       [
+        0,
+        "local",
+        "3",
+        false
+       ],
+       [
+        1,
+        "inner",
+        "6",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 1000",
+    "answer": [
+     {
+      "key": "globals",
+      "label": "Globals",
+      "total": 1,
+      "variables": [
+       [
+        "global",
+        "g",
+        "1",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "root#1",
+      "label": "main.tease",
+      "total": 2,
+      "variables": [
+       [
+        0,
+        "top",
+        "\"a\"",
+        false
+       ],
+       [
+        0,
+        "r",
+        "3",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 2000",
+    "answer": "sameAnswer"
+   }
+  ],
+  "twice": [
+   {
+    "label": "start",
+    "answer": [
+     {
+      "key": "call#1",
+      "label": "f() in main.tease",
+      "total": 2,
+      "variables": [
+       [
+        0,
+        "x",
+        "1",
+        false
+       ],
+       [
+        0,
+        "y",
+        "2",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 1000",
+    "answer": [
+     {
+      "key": "call#2",
+      "label": "f() in main.tease",
+      "total": 2,
+      "variables": [
+       [
+        0,
+        "x",
+        "2",
+        false
+       ],
+       [
+        0,
+        "y",
+        "3",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 2000",
+    "answer": [
+     {
+      "key": "root#1",
+      "label": "main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "total",
+        "5",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "call#3",
+      "label": "g() in main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "x",
+        "5",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "call#4",
+      "label": "f() in main.tease",
+      "total": 2,
+      "variables": [
+       [
+        0,
+        "x",
+        "6",
+        false
+       ],
+       [
+        0,
+        "y",
+        "7",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 3000",
+    "answer": [
+     {
+      "key": "root#1",
+      "label": "main.tease",
+      "total": 2,
+      "variables": [
+       [
+        0,
+        "total",
+        "5",
+        false
+       ],
+       [
+        0,
+        "nested",
+        "7",
+        false
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "recursion": [
+   {
+    "label": "start",
+    "answer": [
+     {
+      "key": "call#1",
+      "label": "down() in main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "n",
+        "2",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "call#2",
+      "label": "down() in main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "n",
+        "1",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "call#3",
+      "label": "down() in main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "n",
+        "0",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 1000",
+    "answer": [
+     {
+      "key": "root#1",
+      "label": "main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "summed",
+        "3",
+        false
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "loops": [
+   {
+    "label": "start",
+    "answer": [
+     {
+      "key": "root#1",
+      "label": "main.tease",
+      "total": 3,
+      "variables": [
+       [
+        0,
+        "items",
+        "[3, 4]",
+        false
+       ],
+       [
+        1,
+        "x",
+        "3",
+        false
+       ],
+       [
+        1,
+        "doubled",
+        "6",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 1000",
+    "answer": [
+     {
+      "key": "root#1",
+      "label": "main.tease",
+      "total": 3,
+      "variables": [
+       [
+        0,
+        "items",
+        "[3, 4]",
+        false
+       ],
+       [
+        1,
+        "x",
+        "4",
+        false
+       ],
+       [
+        1,
+        "doubled",
+        "8",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 2000",
+    "answer": [
+     {
+      "key": "root#1",
+      "label": "main.tease",
+      "total": 2,
+      "variables": [
+       [
+        0,
+        "items",
+        "[3, 4]",
+        false
+       ],
+       [
+        1,
+        "again",
+        "1",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 3000",
+    "answer": "sameAnswer"
+   },
+   {
+    "label": "observe 4000",
+    "answer": [
+     {
+      "key": "root#1",
+      "label": "main.tease",
+      "total": 3,
+      "variables": [
+       [
+        0,
+        "items",
+        "[3, 4]",
+        false
+       ],
+       [
+        0,
+        "k",
+        "1",
+        false
+       ],
+       [
+        1,
+        "w",
+        "0",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 5000",
+    "answer": [
+     {
+      "key": "root#1",
+      "label": "main.tease",
+      "total": 2,
+      "variables": [
+       [
+        0,
+        "items",
+        "[3, 4]",
+        false
+       ],
+       [
+        0,
+        "k",
+        "1",
+        false
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "pairs": [
+   {
+    "label": "start",
+    "answer": [
+     {
+      "key": "call#1",
+      "label": "walk() in main.tease",
+      "total": 4,
+      "variables": [
+       [
+        0,
+        "entries",
+        "dict{ \"a\": [1, 2], \"b\": [3] }",
+        false
+       ],
+       [
+        1,
+        "key",
+        "\"a\"",
+        false
+       ],
+       [
+        1,
+        "value",
+        "[1, 2]",
+        false
+       ],
+       [
+        2,
+        "n",
+        "1",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 1000",
+    "answer": [
+     {
+      "key": "call#1",
+      "label": "walk() in main.tease",
+      "total": 4,
+      "variables": [
+       [
+        0,
+        "entries",
+        "dict{ \"a\": [1, 2], \"b\": [3] }",
+        false
+       ],
+       [
+        1,
+        "key",
+        "\"a\"",
+        false
+       ],
+       [
+        1,
+        "value",
+        "[1, 2]",
+        false
+       ],
+       [
+        2,
+        "n",
+        "2",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 2000",
+    "answer": [
+     {
+      "key": "call#1",
+      "label": "walk() in main.tease",
+      "total": 4,
+      "variables": [
+       [
+        0,
+        "entries",
+        "dict{ \"a\": [1, 2], \"b\": [3] }",
+        false
+       ],
+       [
+        1,
+        "key",
+        "\"b\"",
+        false
+       ],
+       [
+        1,
+        "value",
+        "[3]",
+        false
+       ],
+       [
+        2,
+        "n",
+        "3",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 3000",
+    "answer": []
+   }
+  ],
+  "nested": [
+   {
+    "label": "start",
+    "answer": [
+     {
+      "key": "call#1",
+      "label": "f() in main.tease",
+      "total": 4,
+      "variables": [
+       [
+        0,
+        "p",
+        "2",
+        false
+       ],
+       [
+        1,
+        "lexical",
+        "2",
+        false
+       ],
+       [
+        2,
+        "b",
+        "2",
+        false
+       ],
+       [
+        3,
+        "picked",
+        "3",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 1000",
+    "answer": [
+     {
+      "key": "root#1",
+      "label": "main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "result",
+        "2",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "call#2",
+      "label": "f() in main.tease",
+      "total": 3,
+      "variables": [
+       [
+        0,
+        "p",
+        "1",
+        false
+       ],
+       [
+        1,
+        "lexical",
+        "1",
+        false
+       ],
+       [
+        2,
+        "a",
+        "1",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 2000",
+    "answer": [
+     {
+      "key": "root#1",
+      "label": "main.tease",
+      "total": 2,
+      "variables": [
+       [
+        0,
+        "result",
+        "2",
+        false
+       ],
+       [
+        0,
+        "second",
+        "1",
+        false
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "defaults": [
+   {
+    "label": "start",
+    "answer": [
+     {
+      "key": "call#1",
+      "label": "f() in main.tease",
+      "total": 5,
+      "variables": [
+       [
+        0,
+        "b",
+        "20",
+        false
+       ],
+       [
+        0,
+        "d",
+        "40",
+        false
+       ],
+       [
+        0,
+        "a",
+        "1",
+        false
+       ],
+       [
+        0,
+        "c",
+        "3",
+        false
+       ],
+       [
+        0,
+        "body",
+        "64",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 1000",
+    "answer": [
+     {
+      "key": "root#1",
+      "label": "main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "r",
+        "64",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 2000",
+    "answer": "sameAnswer"
+   }
+  ],
+  "defaultsMixed": [
+   {
+    "label": "start",
+    "answer": [
+     {
+      "key": "call#1",
+      "label": "f() in main.tease",
+      "total": 6,
+      "variables": [
+       [
+        0,
+        "b",
+        "20",
+        false
+       ],
+       [
+        0,
+        "d",
+        "40",
+        false
+       ],
+       [
+        0,
+        "a",
+        "1",
+        false
+       ],
+       [
+        0,
+        "c",
+        "3",
+        false
+       ],
+       [
+        0,
+        "t",
+        "<timer>",
+        false
+       ],
+       [
+        0,
+        "body",
+        "64",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 1000",
+    "answer": [
+     {
+      "key": "root#1",
+      "label": "main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "r",
+        "64",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "kept#1",
+      "label": "Kept for timer, media, and button blocks",
+      "total": 2,
+      "variables": [
+       [
+        0,
+        "a",
+        "1",
+        false
+       ],
+       [
+        0,
+        "c",
+        "3",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 2000",
+    "answer": [
+     {
+      "key": "root#1",
+      "label": "main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "r",
+        "64",
+        false
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "defaultsKept": [
+   {
+    "label": "start",
+    "answer": [
+     {
+      "key": "root#1",
+      "label": "main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "armed",
+        "1",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "kept#1",
+      "label": "Kept for timer, media, and button blocks",
+      "total": 3,
+      "variables": [
+       [
+        0,
+        "b",
+        "20",
+        false
+       ],
+       [
+        0,
+        "a",
+        "1",
+        false
+       ],
+       [
+        0,
+        "c",
+        "3",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 1000",
+    "answer": "sameAnswer"
+   },
+   {
+    "label": "observe 2000",
+    "answer": [
+     {
+      "key": "root#1",
+      "label": "main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "armed",
+        "1",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 3000",
+    "answer": "sameAnswer"
+   }
+  ],
+  "defaultCall": [
+   {
+    "label": "start",
+    "answer": [
+     {
+      "key": "call#1",
+      "label": "f() in main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "b",
+        "20",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "call#2",
+      "label": "get() in main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "local",
+        "7",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 1000",
+    "answer": [
+     {
+      "key": "call#1",
+      "label": "f() in main.tease",
+      "total": 3,
+      "variables": [
+       [
+        0,
+        "b",
+        "20",
+        false
+       ],
+       [
+        0,
+        "a",
+        "7",
+        false
+       ],
+       [
+        0,
+        "c",
+        "3",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 2000",
+    "answer": [
+     {
+      "key": "root#1",
+      "label": "main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "r",
+        "30",
+        false
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "block": [
+   {
+    "label": "start",
+    "answer": [
+     {
+      "key": "root#1",
+      "label": "main.tease",
+      "total": 2,
+      "variables": [
+       [
+        0,
+        "n",
+        "1",
+        false
+       ],
+       [
+        0,
+        "t",
+        "<timer>",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 1000",
+    "answer": [
+     {
+      "key": "root#1",
+      "label": "main.tease",
+      "total": 2,
+      "variables": [
+       [
+        0,
+        "n",
+        "1",
+        false
+       ],
+       [
+        0,
+        "t",
+        "<timer>",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "call#1",
+      "label": "Timer block in main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "inner",
+        "2",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 6000",
+    "answer": [
+     {
+      "key": "root#1",
+      "label": "main.tease",
+      "total": 2,
+      "variables": [
+       [
+        0,
+        "n",
+        "1",
+        false
+       ],
+       [
+        0,
+        "t",
+        "<timer>",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 10000",
+    "answer": "sameAnswer"
+   }
+  ],
+  "shared": [
+   {
+    "label": "start",
+    "answer": [
+     {
+      "key": "root#1",
+      "label": "main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "button",
+        "<timer>",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "kept#1",
+      "label": "Kept for timer, media, and button blocks",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "count",
+        "0",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 2000",
+    "answer": [
+     {
+      "key": "root#1",
+      "label": "main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "button",
+        "<timer>",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "call#1",
+      "label": "Timer block in main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "seen",
+        "1",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "kept#1",
+      "label": "Kept for timer, media, and button blocks",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "count",
+        "1",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 3000",
+    "answer": [
+     {
+      "key": "root#1",
+      "label": "main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "button",
+        "<timer>",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 10000",
+    "answer": "sameAnswer"
+   }
+  ],
+  "twoBlocks": [
+   {
+    "label": "start",
+    "answer": [
+     {
+      "key": "root#1",
+      "label": "main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "armed",
+        "3",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "kept#1",
+      "label": "Kept for timer, media, and button blocks",
+      "total": 2,
+      "variables": [
+       [
+        0,
+        "a",
+        "1",
+        false
+       ],
+       [
+        0,
+        "b",
+        "2",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 1000",
+    "answer": [
+     {
+      "key": "root#1",
+      "label": "main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "armed",
+        "3",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "kept#1",
+      "label": "Kept for timer, media, and button blocks",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "b",
+        "2",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 5000",
+    "answer": [
+     {
+      "key": "root#1",
+      "label": "main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "armed",
+        "3",
+        false
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "mixedOrder": [
+   {
+    "label": "start",
+    "answer": [
+     {
+      "key": "call#1",
+      "label": "work() in main.tease",
+      "total": 8,
+      "variables": [
+       [
+        0,
+        "p",
+        "1",
+        false
+       ],
+       [
+        0,
+        "before",
+        "1",
+        false
+       ],
+       [
+        0,
+        "shared",
+        "2",
+        false
+       ],
+       [
+        0,
+        "after",
+        "3",
+        false
+       ],
+       [
+        0,
+        "t",
+        "<timer>",
+        false
+       ],
+       [
+        1,
+        "x",
+        "7",
+        false
+       ],
+       [
+        1,
+        "y",
+        "7",
+        false
+       ],
+       [
+        1,
+        "u",
+        "<timer>",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 1000",
+    "answer": [
+     {
+      "key": "call#1",
+      "label": "work() in main.tease",
+      "total": 8,
+      "variables": [
+       [
+        0,
+        "p",
+        "1",
+        false
+       ],
+       [
+        0,
+        "before",
+        "1",
+        false
+       ],
+       [
+        0,
+        "shared",
+        "3",
+        false
+       ],
+       [
+        0,
+        "after",
+        "3",
+        false
+       ],
+       [
+        0,
+        "t",
+        "<timer>",
+        false
+       ],
+       [
+        1,
+        "x",
+        "7",
+        false
+       ],
+       [
+        1,
+        "y",
+        "7",
+        false
+       ],
+       [
+        1,
+        "u",
+        "<timer>",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 2000",
+    "answer": "sameAnswer"
+   },
+   {
+    "label": "observe 3000",
+    "answer": "sameAnswer"
+   },
+   {
+    "label": "observe 5000",
+    "answer": [
+     {
+      "key": "root#1",
+      "label": "main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "r",
+        "3",
+        false
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "sharedLater": [
+   {
+    "label": "start",
+    "answer": [
+     {
+      "key": "call#1",
+      "label": "f() in main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "p",
+        "4",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 1000",
+    "answer": [
+     {
+      "key": "call#1",
+      "label": "f() in main.tease",
+      "total": 3,
+      "variables": [
+       [
+        0,
+        "p",
+        "4",
+        false
+       ],
+       [
+        0,
+        "s",
+        "4",
+        false
+       ],
+       [
+        0,
+        "t",
+        "<timer>",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 2000",
+    "answer": [
+     {
+      "key": "root#1",
+      "label": "main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "r",
+        "0",
+        false
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "loopKept": [
+   {
+    "label": "start",
+    "answer": [
+     {
+      "key": "kept#1",
+      "label": "Kept for timer, media, and button blocks",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "y",
+        "7",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 2000",
+    "answer": [
+     {
+      "key": "root#1",
+      "label": "main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "r",
+        "0",
+        false
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "timerSelf": [
+   {
+    "label": "start",
+    "answer": [
+     {
+      "key": "root#1",
+      "label": "main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "t",
+        "<timer>",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 1000",
+    "answer": [
+     {
+      "key": "root#1",
+      "label": "main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "t",
+        "<timer>",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "call#1",
+      "label": "Timer block in main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "remaining",
+        "0 seconds",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 2000",
+    "answer": [
+     {
+      "key": "root#1",
+      "label": "main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "t",
+        "<timer>",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 3000",
+    "answer": "sameAnswer"
+   }
+  ],
+  "queued": [
+   {
+    "label": "start",
+    "answer": [
+     {
+      "key": "kept#1",
+      "label": "Kept for timer, media, and button blocks",
+      "total": 2,
+      "variables": [
+       [
+        0,
+        "a",
+        "1",
+        false
+       ],
+       [
+        0,
+        "b",
+        "2",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 1000",
+    "answer": "sameAnswer"
+   },
+   {
+    "label": "observe 3000",
+    "answer": [
+     {
+      "key": "kept#1",
+      "label": "Kept for timer, media, and button blocks",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "b",
+        "2",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 4000",
+    "answer": []
+   },
+   {
+    "label": "observe 6000",
+    "answer": []
+   }
+  ],
+  "fault": [
+   {
+    "label": "start",
+    "answer": [
+     {
+      "key": "root#1",
+      "label": "main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "start",
+        "1",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "call#1",
+      "label": "outer() in main.tease",
+      "total": 2,
+      "variables": [
+       [
+        0,
+        "w",
+        "1",
+        false
+       ],
+       [
+        0,
+        "shifted",
+        "6",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "call#2",
+      "label": "inner() in main.tease",
+      "total": 2,
+      "variables": [
+       [
+        0,
+        "v",
+        "6",
+        false
+       ],
+       [
+        0,
+        "values",
+        "[1]",
+        false
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "loopFault": [
+   {
+    "label": "start",
+    "answer": [
+     {
+      "key": "root#1",
+      "label": "main.tease",
+      "total": 2,
+      "variables": [
+       [
+        0,
+        "values",
+        "[1]",
+        false
+       ],
+       [
+        1,
+        "x",
+        "3",
+        false
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "terminalNested": [
+   {
+    "label": "start",
+    "answer": [
+     {
+      "key": "root#1",
+      "label": "main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "r",
+        "1",
+        false
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "files": [
+   {
+    "label": "start",
+    "answer": [
+     {
+      "key": "root#1",
+      "label": "main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "m",
+        "1",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 1000",
+    "answer": [
+     {
+      "key": "root#2",
+      "label": "side.tease",
+      "total": 2,
+      "variables": [
+       [
+        0,
+        "s",
+        "2",
+        false
+       ],
+       [
+        1,
+        "deep",
+        "2",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 2000",
+    "answer": [
+     {
+      "key": "root#2",
+      "label": "side.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "s",
+        "2",
+        false
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "fileCall": [
+   {
+    "label": "start",
+    "answer": [
+     {
+      "key": "root#1",
+      "label": "main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "m",
+        "1",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "root#2",
+      "label": "side.tease",
+      "total": 2,
+      "variables": [
+       [
+        0,
+        "s",
+        "2",
+        false
+       ],
+       [
+        1,
+        "deep",
+        "3",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 1000",
+    "answer": [
+     {
+      "key": "root#1",
+      "label": "main.tease",
+      "total": 2,
+      "variables": [
+       [
+        0,
+        "m",
+        "1",
+        false
+       ],
+       [
+        0,
+        "after",
+        "2",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 2000",
+    "answer": "sameAnswer"
+   }
+  ],
+  "labelGoto": [
+   {
+    "label": "start",
+    "answer": [
+     {
+      "key": "root#1",
+      "label": "main.tease",
+      "total": 2,
+      "variables": [
+       [
+        0,
+        "i",
+        "1",
+        false
+       ],
+       [
+        0,
+        "tens",
+        "10",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 1000",
+    "answer": [
+     {
+      "key": "root#1",
+      "label": "main.tease",
+      "total": 2,
+      "variables": [
+       [
+        0,
+        "i",
+        "2",
+        false
+       ],
+       [
+        0,
+        "tens",
+        "20",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 2000",
+    "answer": "sameAnswer"
+   }
+  ],
+  "buttonBlock": [
+   {
+    "label": "start",
+    "answer": [
+     {
+      "key": "kept#1",
+      "label": "Kept for timer, media, and button blocks",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "shared",
+        "1",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "press 1",
+    "answer": [
+     {
+      "key": "call#1",
+      "label": "Button block in main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "inner",
+        "2",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "kept#1",
+      "label": "Kept for timer, media, and button blocks",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "shared",
+        "1",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 1000",
+    "answer": [
+     {
+      "key": "kept#1",
+      "label": "Kept for timer, media, and button blocks",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "shared",
+        "1",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 5000",
+    "answer": "sameAnswer"
+   }
+  ],
+  "calledButton": [
+   {
+    "label": "start",
+    "answer": [
+     {
+      "key": "root#1",
+      "label": "main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "parent",
+        "1",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "root#2",
+      "label": "side.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "child",
+        "2",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "press 1",
+    "answer": [
+     {
+      "key": "root#1",
+      "label": "main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "parent",
+        "1",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "root#2",
+      "label": "side.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "child",
+        "2",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "call#1",
+      "label": "Button block in side.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "pressed",
+        "3",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 1000",
+    "answer": [
+     {
+      "key": "root#1",
+      "label": "main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "parent",
+        "1",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "root#2",
+      "label": "side.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "child",
+        "2",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 2000",
+    "answer": "sameAnswer"
+   },
+   {
+    "label": "press 1",
+    "answer": [
+     {
+      "key": "root#1",
+      "label": "main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "parent",
+        "1",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "root#2",
+      "label": "side.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "child",
+        "2",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "call#2",
+      "label": "Button block in side.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "pressed",
+        "3",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 3000",
+    "answer": [
+     {
+      "key": "root#1",
+      "label": "main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "parent",
+        "1",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "root#2",
+      "label": "side.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "child",
+        "2",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 3500",
+    "answer": "sameAnswer"
+   },
+   {
+    "label": "observe 7000",
+    "answer": [
+     {
+      "key": "root#1",
+      "label": "main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "parent",
+        "1",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "root#2",
+      "label": "side.tease (left, kept for blocks)",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "child",
+        "2",
+        false
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "buttonBehindTimer": [
+   {
+    "label": "start",
+    "answer": [
+     {
+      "key": "kept#1",
+      "label": "Kept for timer, media, and button blocks",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "captured",
+        "7",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 1000",
+    "answer": [
+     {
+      "key": "call#1",
+      "label": "Timer block in main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "timed",
+        "9",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "kept#1",
+      "label": "Kept for timer, media, and button blocks",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "captured",
+        "7",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "press 1",
+    "answer": "sameAnswer"
+   },
+   {
+    "label": "observe 3000",
+    "answer": [
+     {
+      "key": "call#2",
+      "label": "Button block in main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "pressed",
+        "8",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "kept#1",
+      "label": "Kept for timer, media, and button blocks",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "captured",
+        "7",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 4000",
+    "answer": [
+     {
+      "key": "kept#1",
+      "label": "Kept for timer, media, and button blocks",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "captured",
+        "7",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 8000",
+    "answer": "sameAnswer"
+   }
+  ],
+  "callGoneWhileBlockWaiting": [
+   {
+    "label": "start",
+    "answer": [
+     {
+      "key": "root#1",
+      "label": "main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "parent",
+        "1",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "root#2",
+      "label": "side.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "child",
+        "2",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 1000",
+    "answer": [
+     {
+      "key": "root#1",
+      "label": "main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "parent",
+        "1",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "root#2",
+      "label": "side.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "child",
+        "2",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "call#1",
+      "label": "Timer block in side.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "timed",
+        "3",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 2000",
+    "answer": "sameAnswer"
+   },
+   {
+    "label": "observe 3000",
+    "answer": [
+     {
+      "key": "root#1",
+      "label": "main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "parent",
+        "1",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "root#2",
+      "label": "side.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "child",
+        "2",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 4000",
+    "answer": "sameAnswer"
+   },
+   {
+    "label": "observe 8000",
+    "answer": [
+     {
+      "key": "root#1",
+      "label": "main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "parent",
+        "1",
+        false
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "leftReentered": [
+   {
+    "label": "start",
+    "answer": [
+     {
+      "key": "root#1",
+      "label": "side.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "side",
+        "7",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "root#2",
+      "label": "main.tease (left, kept for blocks)",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "left",
+        "9",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "press 1",
+    "answer": [
+     {
+      "key": "root#2",
+      "label": "main.tease",
+      "total": 2,
+      "variables": [
+       [
+        0,
+        "left",
+        "9",
+        false
+       ],
+       [
+        0,
+        "arrived",
+        "10",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 1000",
+    "answer": "sameAnswer"
+   },
+   {
+    "label": "observe 5000",
+    "answer": "sameAnswer"
+   }
+  ],
+  "mediaCue": [
+   {
+    "label": "start",
+    "answer": [
+     {
+      "key": "root#1",
+      "label": "main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "before",
+        "2",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "call#1",
+      "label": "play() in main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "local",
+        "5",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "load 1",
+    "answer": [
+     {
+      "key": "root#1",
+      "label": "main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "before",
+        "2",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "kept#1",
+      "label": "Kept for timer, media, and button blocks",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "local",
+        "5",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 1500",
+    "answer": [
+     {
+      "key": "root#1",
+      "label": "main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "before",
+        "2",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "call#2",
+      "label": "Media cue block in main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "cued",
+        "5",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "kept#1",
+      "label": "Kept for timer, media, and button blocks",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "local",
+        "5",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 2600",
+    "answer": [
+     {
+      "key": "root#1",
+      "label": "main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "before",
+        "2",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "kept#1",
+      "label": "Kept for timer, media, and button blocks",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "local",
+        "5",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 3000",
+    "answer": [
+     {
+      "key": "root#1",
+      "label": "main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "before",
+        "2",
+        false
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "finishAfterLeave": [
+   {
+    "label": "start",
+    "answer": [
+     {
+      "key": "root#1",
+      "label": "main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "left",
+        "9",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "load 1",
+    "answer": [
+     {
+      "key": "root#2",
+      "label": "side.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "next",
+        "7",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "root#1",
+      "label": "main.tease (left, kept for blocks)",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "left",
+        "9",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 2000",
+    "answer": [
+     {
+      "key": "root#2",
+      "label": "side.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "next",
+        "7",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "call#1",
+      "label": "Media cue block in main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "done",
+        "10",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "root#1",
+      "label": "main.tease (left, kept for blocks)",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "left",
+        "9",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 3000",
+    "answer": [
+     {
+      "key": "root#2",
+      "label": "side.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "next",
+        "7",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 4000",
+    "answer": "sameAnswer"
+   },
+   {
+    "label": "observe 5000",
+    "answer": "sameAnswer"
+   }
+  ],
+  "messages": [
+   {
+    "label": "start",
+    "answer": [
+     {
+      "key": "root#1",
+      "label": "main.tease",
+      "total": 3,
+      "variables": [
+       [
+        0,
+        "m",
+        "<message 1 \"bye\">",
+        false
+       ],
+       [
+        0,
+        "n",
+        "<message 3 removed \"gone\">",
+        false
+       ],
+       [
+        0,
+        "long",
+        "\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        true
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "bigValues": [
+   {
+    "label": "start",
+    "answer": [
+     {
+      "key": "root#1",
+      "label": "main.tease",
+      "total": 2,
+      "variables": [
+       [
+        0,
+        "flat",
+        "[\"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\", \"v\"",
+        true
+       ],
+       [
+        0,
+        "nested",
+        "[[1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2],",
+        true
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "speakersGlobals": [
+   {
+    "label": "start",
+    "answer": [
+     {
+      "key": "globals",
+      "label": "Globals",
+      "total": 2,
+      "variables": [
+       [
+        "global",
+        "dom",
+        "<speaker dom>",
+        false
+       ],
+       [
+        "global",
+        "g",
+        "2",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "root#1",
+      "label": "main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "local",
+        "3",
+        false
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "settlement": [
+   {
+    "label": "settled 1000",
+    "answer": [
+     {
+      "key": "root#1",
+      "label": "main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "a",
+        "1",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "call#1",
+      "label": "f() in main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "p",
+        "2",
+        false
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "keptRoot": [
+   {
+    "label": "start",
+    "answer": [
+     {
+      "key": "root#1",
+      "label": "side.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "s",
+        "3",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "root#2",
+      "label": "main.tease (left, kept for blocks)",
+      "total": 2,
+      "variables": [
+       [
+        0,
+        "m",
+        "1",
+        false
+       ],
+       [
+        0,
+        "t",
+        "<timer>",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 2000",
+    "answer": "sameAnswer"
+   },
+   {
+    "label": "observe 3000",
+    "answer": [
+     {
+      "key": "root#1",
+      "label": "side.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "s",
+        "3",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 5000",
+    "answer": "sameAnswer"
+   }
+  ],
+  "keptOrder": [
+   {
+    "label": "start",
+    "answer": [
+     {
+      "key": "root#1",
+      "label": "main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "armed",
+        "0",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "kept#1",
+      "label": "Kept for timer, media, and button blocks",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "early",
+        "1",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "kept#2",
+      "label": "Kept for timer, media, and button blocks",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "late",
+        "2",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 5000",
+    "answer": [
+     {
+      "key": "root#1",
+      "label": "main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "armed",
+        "0",
+        false
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "keptRestoreOrder": [
+   {
+    "label": "start",
+    "answer": [
+     {
+      "key": "kept#1",
+      "label": "Kept for timer, media, and button blocks",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "a",
+        "1",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "kept#2",
+      "label": "Kept for timer, media, and button blocks",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "b",
+        "2",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 1000",
+    "answer": "sameAnswer"
+   },
+   {
+    "label": "observe 3000",
+    "answer": [
+     {
+      "key": "kept#2",
+      "label": "Kept for timer, media, and button blocks",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "b",
+        "2",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 4000",
+    "answer": []
+   },
+   {
+    "label": "observe 6000",
+    "answer": []
+   }
+  ],
+  "keptMixed": [
+   {
+    "label": "start",
+    "answer": [
+     {
+      "key": "call#1",
+      "label": "arm() in main.tease",
+      "total": 2,
+      "variables": [
+       [
+        0,
+        "a",
+        "1",
+        false
+       ],
+       [
+        1,
+        "c",
+        "3",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "load 1",
+    "answer": [
+     {
+      "key": "kept#1",
+      "label": "Kept for timer, media, and button blocks",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "a",
+        "1",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "kept#2",
+      "label": "Kept for timer, media, and button blocks",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "b",
+        "2",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "kept#3",
+      "label": "Kept for timer, media, and button blocks",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "c",
+        "3",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 1000",
+    "answer": "sameAnswer"
+   },
+   {
+    "label": "observe 2000",
+    "answer": "sameAnswer"
+   }
+  ],
+  "pagesAcrossGoto": [
+   {
+    "label": "start",
+    "answer": [
+     {
+      "key": "globals",
+      "label": "Globals",
+      "total": 25,
+      "variables": [
+       [
+        "global",
+        "g0",
+        "0",
+        false
+       ],
+       [
+        "global",
+        "g1",
+        "1",
+        false
+       ],
+       [
+        "global",
+        "g2",
+        "2",
+        false
+       ],
+       [
+        "global",
+        "g3",
+        "3",
+        false
+       ],
+       [
+        "global",
+        "g4",
+        "4",
+        false
+       ],
+       [
+        "global",
+        "g5",
+        "5",
+        false
+       ],
+       [
+        "global",
+        "g6",
+        "6",
+        false
+       ],
+       [
+        "global",
+        "g7",
+        "7",
+        false
+       ],
+       [
+        "global",
+        "g8",
+        "8",
+        false
+       ],
+       [
+        "global",
+        "g9",
+        "9",
+        false
+       ],
+       [
+        "global",
+        "g10",
+        "10",
+        false
+       ],
+       [
+        "global",
+        "g11",
+        "11",
+        false
+       ],
+       [
+        "global",
+        "g12",
+        "12",
+        false
+       ],
+       [
+        "global",
+        "g13",
+        "13",
+        false
+       ],
+       [
+        "global",
+        "g14",
+        "14",
+        false
+       ],
+       [
+        "global",
+        "g15",
+        "15",
+        false
+       ],
+       [
+        "global",
+        "g16",
+        "16",
+        false
+       ],
+       [
+        "global",
+        "g17",
+        "17",
+        false
+       ],
+       [
+        "global",
+        "g18",
+        "18",
+        false
+       ],
+       [
+        "global",
+        "g19",
+        "19",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "root#1",
+      "label": "main.tease",
+      "total": 25,
+      "variables": [
+       [
+        0,
+        "first0",
+        "0",
+        false
+       ],
+       [
+        0,
+        "first1",
+        "1",
+        false
+       ],
+       [
+        0,
+        "first2",
+        "2",
+        false
+       ],
+       [
+        0,
+        "first3",
+        "3",
+        false
+       ],
+       [
+        0,
+        "first4",
+        "4",
+        false
+       ],
+       [
+        0,
+        "first5",
+        "5",
+        false
+       ],
+       [
+        0,
+        "first6",
+        "6",
+        false
+       ],
+       [
+        0,
+        "first7",
+        "7",
+        false
+       ],
+       [
+        0,
+        "first8",
+        "8",
+        false
+       ],
+       [
+        0,
+        "first9",
+        "9",
+        false
+       ],
+       [
+        0,
+        "first10",
+        "10",
+        false
+       ],
+       [
+        0,
+        "first11",
+        "11",
+        false
+       ],
+       [
+        0,
+        "first12",
+        "12",
+        false
+       ],
+       [
+        0,
+        "first13",
+        "13",
+        false
+       ],
+       [
+        0,
+        "first14",
+        "14",
+        false
+       ],
+       [
+        0,
+        "first15",
+        "15",
+        false
+       ],
+       [
+        0,
+        "first16",
+        "16",
+        false
+       ],
+       [
+        0,
+        "first17",
+        "17",
+        false
+       ],
+       [
+        0,
+        "first18",
+        "18",
+        false
+       ],
+       [
+        0,
+        "first19",
+        "19",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 1000",
+    "answer": [
+     {
+      "key": "globals",
+      "label": "Globals",
+      "total": 25,
+      "variables": [
+       [
+        "global",
+        "g0",
+        "0",
+        false
+       ],
+       [
+        "global",
+        "g1",
+        "1",
+        false
+       ],
+       [
+        "global",
+        "g2",
+        "2",
+        false
+       ],
+       [
+        "global",
+        "g3",
+        "3",
+        false
+       ],
+       [
+        "global",
+        "g4",
+        "4",
+        false
+       ],
+       [
+        "global",
+        "g5",
+        "5",
+        false
+       ],
+       [
+        "global",
+        "g6",
+        "6",
+        false
+       ],
+       [
+        "global",
+        "g7",
+        "7",
+        false
+       ],
+       [
+        "global",
+        "g8",
+        "8",
+        false
+       ],
+       [
+        "global",
+        "g9",
+        "9",
+        false
+       ],
+       [
+        "global",
+        "g10",
+        "10",
+        false
+       ],
+       [
+        "global",
+        "g11",
+        "11",
+        false
+       ],
+       [
+        "global",
+        "g12",
+        "12",
+        false
+       ],
+       [
+        "global",
+        "g13",
+        "13",
+        false
+       ],
+       [
+        "global",
+        "g14",
+        "14",
+        false
+       ],
+       [
+        "global",
+        "g15",
+        "15",
+        false
+       ],
+       [
+        "global",
+        "g16",
+        "16",
+        false
+       ],
+       [
+        "global",
+        "g17",
+        "17",
+        false
+       ],
+       [
+        "global",
+        "g18",
+        "18",
+        false
+       ],
+       [
+        "global",
+        "g19",
+        "19",
+        false
+       ],
+       [
+        "global",
+        "g20",
+        "20",
+        false
+       ],
+       [
+        "global",
+        "g21",
+        "21",
+        false
+       ],
+       [
+        "global",
+        "g22",
+        "22",
+        false
+       ],
+       [
+        "global",
+        "g23",
+        "23",
+        false
+       ],
+       [
+        "global",
+        "g24",
+        "24",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "root#2",
+      "label": "side.tease",
+      "total": 25,
+      "variables": [
+       [
+        0,
+        "second0",
+        "0",
+        false
+       ],
+       [
+        0,
+        "second1",
+        "1",
+        false
+       ],
+       [
+        0,
+        "second2",
+        "2",
+        false
+       ],
+       [
+        0,
+        "second3",
+        "3",
+        false
+       ],
+       [
+        0,
+        "second4",
+        "4",
+        false
+       ],
+       [
+        0,
+        "second5",
+        "5",
+        false
+       ],
+       [
+        0,
+        "second6",
+        "6",
+        false
+       ],
+       [
+        0,
+        "second7",
+        "7",
+        false
+       ],
+       [
+        0,
+        "second8",
+        "8",
+        false
+       ],
+       [
+        0,
+        "second9",
+        "9",
+        false
+       ],
+       [
+        0,
+        "second10",
+        "10",
+        false
+       ],
+       [
+        0,
+        "second11",
+        "11",
+        false
+       ],
+       [
+        0,
+        "second12",
+        "12",
+        false
+       ],
+       [
+        0,
+        "second13",
+        "13",
+        false
+       ],
+       [
+        0,
+        "second14",
+        "14",
+        false
+       ],
+       [
+        0,
+        "second15",
+        "15",
+        false
+       ],
+       [
+        0,
+        "second16",
+        "16",
+        false
+       ],
+       [
+        0,
+        "second17",
+        "17",
+        false
+       ],
+       [
+        0,
+        "second18",
+        "18",
+        false
+       ],
+       [
+        0,
+        "second19",
+        "19",
+        false
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "pagesSequentialCalls": [
+   {
+    "label": "start",
+    "answer": [
+     {
+      "key": "call#1",
+      "label": "f() in main.tease",
+      "total": 25,
+      "variables": [
+       [
+        0,
+        "local0",
+        "0",
+        false
+       ],
+       [
+        0,
+        "local1",
+        "1",
+        false
+       ],
+       [
+        0,
+        "local2",
+        "2",
+        false
+       ],
+       [
+        0,
+        "local3",
+        "3",
+        false
+       ],
+       [
+        0,
+        "local4",
+        "4",
+        false
+       ],
+       [
+        0,
+        "local5",
+        "5",
+        false
+       ],
+       [
+        0,
+        "local6",
+        "6",
+        false
+       ],
+       [
+        0,
+        "local7",
+        "7",
+        false
+       ],
+       [
+        0,
+        "local8",
+        "8",
+        false
+       ],
+       [
+        0,
+        "local9",
+        "9",
+        false
+       ],
+       [
+        0,
+        "local10",
+        "10",
+        false
+       ],
+       [
+        0,
+        "local11",
+        "11",
+        false
+       ],
+       [
+        0,
+        "local12",
+        "12",
+        false
+       ],
+       [
+        0,
+        "local13",
+        "13",
+        false
+       ],
+       [
+        0,
+        "local14",
+        "14",
+        false
+       ],
+       [
+        0,
+        "local15",
+        "15",
+        false
+       ],
+       [
+        0,
+        "local16",
+        "16",
+        false
+       ],
+       [
+        0,
+        "local17",
+        "17",
+        false
+       ],
+       [
+        0,
+        "local18",
+        "18",
+        false
+       ],
+       [
+        0,
+        "local19",
+        "19",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 1000",
+    "answer": [
+     {
+      "key": "root#1",
+      "label": "main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "one",
+        "0",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "call#2",
+      "label": "f() in main.tease",
+      "total": 25,
+      "variables": [
+       [
+        0,
+        "local0",
+        "0",
+        false
+       ],
+       [
+        0,
+        "local1",
+        "1",
+        false
+       ],
+       [
+        0,
+        "local2",
+        "2",
+        false
+       ],
+       [
+        0,
+        "local3",
+        "3",
+        false
+       ],
+       [
+        0,
+        "local4",
+        "4",
+        false
+       ],
+       [
+        0,
+        "local5",
+        "5",
+        false
+       ],
+       [
+        0,
+        "local6",
+        "6",
+        false
+       ],
+       [
+        0,
+        "local7",
+        "7",
+        false
+       ],
+       [
+        0,
+        "local8",
+        "8",
+        false
+       ],
+       [
+        0,
+        "local9",
+        "9",
+        false
+       ],
+       [
+        0,
+        "local10",
+        "10",
+        false
+       ],
+       [
+        0,
+        "local11",
+        "11",
+        false
+       ],
+       [
+        0,
+        "local12",
+        "12",
+        false
+       ],
+       [
+        0,
+        "local13",
+        "13",
+        false
+       ],
+       [
+        0,
+        "local14",
+        "14",
+        false
+       ],
+       [
+        0,
+        "local15",
+        "15",
+        false
+       ],
+       [
+        0,
+        "local16",
+        "16",
+        false
+       ],
+       [
+        0,
+        "local17",
+        "17",
+        false
+       ],
+       [
+        0,
+        "local18",
+        "18",
+        false
+       ],
+       [
+        0,
+        "local19",
+        "19",
+        false
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "pagesReadBeforeCatchUp": [
+   {
+    "label": "start",
+    "answer": [
+     {
+      "key": "call#1",
+      "label": "f() in main.tease",
+      "total": 25,
+      "variables": [
+       [
+        0,
+        "local0",
+        "0",
+        false
+       ],
+       [
+        0,
+        "local1",
+        "1",
+        false
+       ],
+       [
+        0,
+        "local2",
+        "2",
+        false
+       ],
+       [
+        0,
+        "local3",
+        "3",
+        false
+       ],
+       [
+        0,
+        "local4",
+        "4",
+        false
+       ],
+       [
+        0,
+        "local5",
+        "5",
+        false
+       ],
+       [
+        0,
+        "local6",
+        "6",
+        false
+       ],
+       [
+        0,
+        "local7",
+        "7",
+        false
+       ],
+       [
+        0,
+        "local8",
+        "8",
+        false
+       ],
+       [
+        0,
+        "local9",
+        "9",
+        false
+       ],
+       [
+        0,
+        "local10",
+        "10",
+        false
+       ],
+       [
+        0,
+        "local11",
+        "11",
+        false
+       ],
+       [
+        0,
+        "local12",
+        "12",
+        false
+       ],
+       [
+        0,
+        "local13",
+        "13",
+        false
+       ],
+       [
+        0,
+        "local14",
+        "14",
+        false
+       ],
+       [
+        0,
+        "local15",
+        "15",
+        false
+       ],
+       [
+        0,
+        "local16",
+        "16",
+        false
+       ],
+       [
+        0,
+        "local17",
+        "17",
+        false
+       ],
+       [
+        0,
+        "local18",
+        "18",
+        false
+       ],
+       [
+        0,
+        "local19",
+        "19",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "catch-up 500",
+    "answer": null
+   },
+   {
+    "label": "adopt",
+    "answer": [
+     {
+      "key": "call#1",
+      "label": "f() in main.tease",
+      "total": 25,
+      "variables": [
+       [
+        0,
+        "local0",
+        "0",
+        false
+       ],
+       [
+        0,
+        "local1",
+        "1",
+        false
+       ],
+       [
+        0,
+        "local2",
+        "2",
+        false
+       ],
+       [
+        0,
+        "local3",
+        "3",
+        false
+       ],
+       [
+        0,
+        "local4",
+        "4",
+        false
+       ],
+       [
+        0,
+        "local5",
+        "5",
+        false
+       ],
+       [
+        0,
+        "local6",
+        "6",
+        false
+       ],
+       [
+        0,
+        "local7",
+        "7",
+        false
+       ],
+       [
+        0,
+        "local8",
+        "8",
+        false
+       ],
+       [
+        0,
+        "local9",
+        "9",
+        false
+       ],
+       [
+        0,
+        "local10",
+        "10",
+        false
+       ],
+       [
+        0,
+        "local11",
+        "11",
+        false
+       ],
+       [
+        0,
+        "local12",
+        "12",
+        false
+       ],
+       [
+        0,
+        "local13",
+        "13",
+        false
+       ],
+       [
+        0,
+        "local14",
+        "14",
+        false
+       ],
+       [
+        0,
+        "local15",
+        "15",
+        false
+       ],
+       [
+        0,
+        "local16",
+        "16",
+        false
+       ],
+       [
+        0,
+        "local17",
+        "17",
+        false
+       ],
+       [
+        0,
+        "local18",
+        "18",
+        false
+       ],
+       [
+        0,
+        "local19",
+        "19",
+        false
+       ],
+       [
+        0,
+        "local20",
+        "20",
+        false
+       ],
+       [
+        0,
+        "local21",
+        "21",
+        false
+       ],
+       [
+        0,
+        "local22",
+        "22",
+        false
+       ],
+       [
+        0,
+        "local23",
+        "23",
+        false
+       ],
+       [
+        0,
+        "local24",
+        "24",
+        false
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "pagesReadAfterFork": [
+   {
+    "label": "start",
+    "answer": null
+   },
+   {
+    "label": "catch-up 500",
+    "answer": [
+     {
+      "key": "call#1",
+      "label": "f() in main.tease",
+      "total": 25,
+      "variables": [
+       [
+        0,
+        "local0",
+        "0",
+        false
+       ],
+       [
+        0,
+        "local1",
+        "1",
+        false
+       ],
+       [
+        0,
+        "local2",
+        "2",
+        false
+       ],
+       [
+        0,
+        "local3",
+        "3",
+        false
+       ],
+       [
+        0,
+        "local4",
+        "4",
+        false
+       ],
+       [
+        0,
+        "local5",
+        "5",
+        false
+       ],
+       [
+        0,
+        "local6",
+        "6",
+        false
+       ],
+       [
+        0,
+        "local7",
+        "7",
+        false
+       ],
+       [
+        0,
+        "local8",
+        "8",
+        false
+       ],
+       [
+        0,
+        "local9",
+        "9",
+        false
+       ],
+       [
+        0,
+        "local10",
+        "10",
+        false
+       ],
+       [
+        0,
+        "local11",
+        "11",
+        false
+       ],
+       [
+        0,
+        "local12",
+        "12",
+        false
+       ],
+       [
+        0,
+        "local13",
+        "13",
+        false
+       ],
+       [
+        0,
+        "local14",
+        "14",
+        false
+       ],
+       [
+        0,
+        "local15",
+        "15",
+        false
+       ],
+       [
+        0,
+        "local16",
+        "16",
+        false
+       ],
+       [
+        0,
+        "local17",
+        "17",
+        false
+       ],
+       [
+        0,
+        "local18",
+        "18",
+        false
+       ],
+       [
+        0,
+        "local19",
+        "19",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "adopt",
+    "answer": [
+     {
+      "key": "call#1",
+      "label": "f() in main.tease",
+      "total": 25,
+      "variables": [
+       [
+        0,
+        "local0",
+        "0",
+        false
+       ],
+       [
+        0,
+        "local1",
+        "1",
+        false
+       ],
+       [
+        0,
+        "local2",
+        "2",
+        false
+       ],
+       [
+        0,
+        "local3",
+        "3",
+        false
+       ],
+       [
+        0,
+        "local4",
+        "4",
+        false
+       ],
+       [
+        0,
+        "local5",
+        "5",
+        false
+       ],
+       [
+        0,
+        "local6",
+        "6",
+        false
+       ],
+       [
+        0,
+        "local7",
+        "7",
+        false
+       ],
+       [
+        0,
+        "local8",
+        "8",
+        false
+       ],
+       [
+        0,
+        "local9",
+        "9",
+        false
+       ],
+       [
+        0,
+        "local10",
+        "10",
+        false
+       ],
+       [
+        0,
+        "local11",
+        "11",
+        false
+       ],
+       [
+        0,
+        "local12",
+        "12",
+        false
+       ],
+       [
+        0,
+        "local13",
+        "13",
+        false
+       ],
+       [
+        0,
+        "local14",
+        "14",
+        false
+       ],
+       [
+        0,
+        "local15",
+        "15",
+        false
+       ],
+       [
+        0,
+        "local16",
+        "16",
+        false
+       ],
+       [
+        0,
+        "local17",
+        "17",
+        false
+       ],
+       [
+        0,
+        "local18",
+        "18",
+        false
+       ],
+       [
+        0,
+        "local19",
+        "19",
+        false
+       ],
+       [
+        0,
+        "local20",
+        "20",
+        false
+       ],
+       [
+        0,
+        "local21",
+        "21",
+        false
+       ],
+       [
+        0,
+        "local22",
+        "22",
+        false
+       ],
+       [
+        0,
+        "local23",
+        "23",
+        false
+       ],
+       [
+        0,
+        "local24",
+        "24",
+        false
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "finishLive": [
+   {
+    "label": "start",
+    "answer": null
+   },
+   {
+    "label": "load 1",
+    "answer": [
+     {
+      "key": "call#1",
+      "label": "play() in main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "local",
+        "5",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 2000",
+    "answer": [
+     {
+      "key": "call#1",
+      "label": "play() in main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "local",
+        "5",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "call#2",
+      "label": "Media cue block in main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "finished",
+        "5",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 3000",
+    "answer": [
+     {
+      "key": "call#1",
+      "label": "play() in main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "local",
+        "5",
+        false
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "mediaQueued": [
+   {
+    "label": "start",
+    "answer": [
+     {
+      "key": "call#1",
+      "label": "arm() in main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "x",
+        "11",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "load 1",
+    "answer": [
+     {
+      "key": "kept#1",
+      "label": "Kept for timer, media, and button blocks",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "x",
+        "11",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 1000",
+    "answer": [
+     {
+      "key": "call#2",
+      "label": "Timer block in main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "timed",
+        "13",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "kept#1",
+      "label": "Kept for timer, media, and button blocks",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "x",
+        "11",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 2000",
+    "answer": "sameAnswer"
+   },
+   {
+    "label": "observe 3000",
+    "answer": "sameAnswer"
+   },
+   {
+    "label": "observe 4000",
+    "answer": [
+     {
+      "key": "call#3",
+      "label": "Media cue block in main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "cue",
+        "11",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "kept#1",
+      "label": "Kept for timer, media, and button blocks",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "x",
+        "11",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 5000",
+    "answer": [
+     {
+      "key": "call#4",
+      "label": "Media cue block in main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "finishValue",
+        "12",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "kept#1",
+      "label": "Kept for timer, media, and button blocks",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "x",
+        "11",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 6000",
+    "answer": []
+   }
+  ],
+  "calledButtonAfterReturn": [
+   {
+    "label": "start",
+    "answer": [
+     {
+      "key": "root#1",
+      "label": "main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "parent",
+        "1",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "root#2",
+      "label": "side.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "child",
+        "2",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 2000",
+    "answer": [
+     {
+      "key": "root#1",
+      "label": "main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "parent",
+        "1",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "root#2",
+      "label": "side.tease (left, kept for blocks)",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "child",
+        "2",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 2100",
+    "answer": null
+   },
+   {
+    "label": "press 1",
+    "answer": [
+     {
+      "key": "root#1",
+      "label": "main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "parent",
+        "1",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "call#1",
+      "label": "Button block in side.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "pressed",
+        "3",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "root#2",
+      "label": "side.tease (left, kept for blocks)",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "child",
+        "2",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 3100",
+    "answer": [
+     {
+      "key": "root#1",
+      "label": "main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "parent",
+        "1",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "root#2",
+      "label": "side.tease (left, kept for blocks)",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "child",
+        "2",
+        false
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "liveButtonLeftTimer": [
+   {
+    "label": "start",
+    "answer": [
+     {
+      "key": "root#1",
+      "label": "main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "root",
+        "1",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "kept#1",
+      "label": "Kept for timer, media, and button blocks",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "retained",
+        "2",
+        false
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "buttonRemoved": [
+   {
+    "label": "start",
+    "answer": [
+     {
+      "key": "root#1",
+      "label": "main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "b",
+        "<permanent button>",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "kept#1",
+      "label": "Kept for timer, media, and button blocks",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "shared",
+        "1",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 1000",
+    "answer": [
+     {
+      "key": "root#1",
+      "label": "main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "b",
+        "<permanent button>",
+        false
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "loopTimer": [
+   {
+    "label": "start",
+    "answer": [
+     {
+      "key": "call#1",
+      "label": "work() in main.tease",
+      "total": 2,
+      "variables": [
+       [
+        0,
+        "n",
+        "1",
+        false
+       ],
+       [
+        0,
+        "local",
+        "10",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 1000",
+    "answer": [
+     {
+      "key": "call#1",
+      "label": "work() in main.tease",
+      "total": 2,
+      "variables": [
+       [
+        0,
+        "n",
+        "2",
+        false
+       ],
+       [
+        0,
+        "local",
+        "20",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "kept#1",
+      "label": "Kept for timer, media, and button blocks",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "local",
+        "10",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 2000",
+    "answer": [
+     {
+      "key": "kept#1",
+      "label": "Kept for timer, media, and button blocks",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "local",
+        "10",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "kept#2",
+      "label": "Kept for timer, media, and button blocks",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "local",
+        "20",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 3000",
+    "answer": [
+     {
+      "key": "call#2",
+      "label": "Timer block in main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "roundValue",
+        "10",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "kept#1",
+      "label": "Kept for timer, media, and button blocks",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "local",
+        "10",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "kept#2",
+      "label": "Kept for timer, media, and button blocks",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "local",
+        "20",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 4000",
+    "answer": [
+     {
+      "key": "call#3",
+      "label": "Timer block in main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "roundValue",
+        "20",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "kept#2",
+      "label": "Kept for timer, media, and button blocks",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "local",
+        "20",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 5000",
+    "answer": []
+   }
+  ],
+  "leftBlockStartsTimer": [
+   {
+    "label": "start",
+    "answer": [
+     {
+      "key": "root#1",
+      "label": "side.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "next",
+        "7",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "root#2",
+      "label": "main.tease (left, kept for blocks)",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "left",
+        "9",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "press 1",
+    "answer": [
+     {
+      "key": "root#1",
+      "label": "side.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "next",
+        "7",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "call#1",
+      "label": "Button block in main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "local",
+        "10",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "root#2",
+      "label": "main.tease (left, kept for blocks)",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "left",
+        "9",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 1000",
+    "answer": [
+     {
+      "key": "root#1",
+      "label": "side.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "next",
+        "7",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "root#2",
+      "label": "main.tease (left, kept for blocks)",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "left",
+        "9",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "kept#1",
+      "label": "Kept for timer, media, and button blocks",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "local",
+        "10",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 2000",
+    "answer": [
+     {
+      "key": "root#1",
+      "label": "side.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "next",
+        "7",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "call#2",
+      "label": "Timer block in main.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "seen",
+        "19",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "root#2",
+      "label": "main.tease (left, kept for blocks)",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "left",
+        "9",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "kept#1",
+      "label": "Kept for timer, media, and button blocks",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "local",
+        "10",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 3000",
+    "answer": [
+     {
+      "key": "root#1",
+      "label": "side.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "next",
+        "7",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "root#2",
+      "label": "main.tease (left, kept for blocks)",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "left",
+        "9",
+        false
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "pagesKeptRoot": [
+   {
+    "label": "start",
+    "answer": [
+     {
+      "key": "root#1",
+      "label": "main.tease",
+      "total": 25,
+      "variables": [
+       [
+        0,
+        "first0",
+        "0",
+        false
+       ],
+       [
+        0,
+        "first1",
+        "1",
+        false
+       ],
+       [
+        0,
+        "first2",
+        "2",
+        false
+       ],
+       [
+        0,
+        "first3",
+        "3",
+        false
+       ],
+       [
+        0,
+        "first4",
+        "4",
+        false
+       ],
+       [
+        0,
+        "first5",
+        "5",
+        false
+       ],
+       [
+        0,
+        "first6",
+        "6",
+        false
+       ],
+       [
+        0,
+        "first7",
+        "7",
+        false
+       ],
+       [
+        0,
+        "first8",
+        "8",
+        false
+       ],
+       [
+        0,
+        "first9",
+        "9",
+        false
+       ],
+       [
+        0,
+        "first10",
+        "10",
+        false
+       ],
+       [
+        0,
+        "first11",
+        "11",
+        false
+       ],
+       [
+        0,
+        "first12",
+        "12",
+        false
+       ],
+       [
+        0,
+        "first13",
+        "13",
+        false
+       ],
+       [
+        0,
+        "first14",
+        "14",
+        false
+       ],
+       [
+        0,
+        "first15",
+        "15",
+        false
+       ],
+       [
+        0,
+        "first16",
+        "16",
+        false
+       ],
+       [
+        0,
+        "first17",
+        "17",
+        false
+       ],
+       [
+        0,
+        "first18",
+        "18",
+        false
+       ],
+       [
+        0,
+        "first19",
+        "19",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "observe 1000",
+    "answer": [
+     {
+      "key": "root#2",
+      "label": "side.tease",
+      "total": 25,
+      "variables": [
+       [
+        0,
+        "second0",
+        "0",
+        false
+       ],
+       [
+        0,
+        "second1",
+        "1",
+        false
+       ],
+       [
+        0,
+        "second2",
+        "2",
+        false
+       ],
+       [
+        0,
+        "second3",
+        "3",
+        false
+       ],
+       [
+        0,
+        "second4",
+        "4",
+        false
+       ],
+       [
+        0,
+        "second5",
+        "5",
+        false
+       ],
+       [
+        0,
+        "second6",
+        "6",
+        false
+       ],
+       [
+        0,
+        "second7",
+        "7",
+        false
+       ],
+       [
+        0,
+        "second8",
+        "8",
+        false
+       ],
+       [
+        0,
+        "second9",
+        "9",
+        false
+       ],
+       [
+        0,
+        "second10",
+        "10",
+        false
+       ],
+       [
+        0,
+        "second11",
+        "11",
+        false
+       ],
+       [
+        0,
+        "second12",
+        "12",
+        false
+       ],
+       [
+        0,
+        "second13",
+        "13",
+        false
+       ],
+       [
+        0,
+        "second14",
+        "14",
+        false
+       ],
+       [
+        0,
+        "second15",
+        "15",
+        false
+       ],
+       [
+        0,
+        "second16",
+        "16",
+        false
+       ],
+       [
+        0,
+        "second17",
+        "17",
+        false
+       ],
+       [
+        0,
+        "second18",
+        "18",
+        false
+       ],
+       [
+        0,
+        "second19",
+        "19",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "root#1",
+      "label": "main.tease (left, kept for blocks)",
+      "total": 25,
+      "variables": [
+       [
+        0,
+        "first0",
+        "0",
+        false
+       ],
+       [
+        0,
+        "first1",
+        "1",
+        false
+       ],
+       [
+        0,
+        "first2",
+        "2",
+        false
+       ],
+       [
+        0,
+        "first3",
+        "3",
+        false
+       ],
+       [
+        0,
+        "first4",
+        "4",
+        false
+       ],
+       [
+        0,
+        "first5",
+        "5",
+        false
+       ],
+       [
+        0,
+        "first6",
+        "6",
+        false
+       ],
+       [
+        0,
+        "first7",
+        "7",
+        false
+       ],
+       [
+        0,
+        "first8",
+        "8",
+        false
+       ],
+       [
+        0,
+        "first9",
+        "9",
+        false
+       ],
+       [
+        0,
+        "first10",
+        "10",
+        false
+       ],
+       [
+        0,
+        "first11",
+        "11",
+        false
+       ],
+       [
+        0,
+        "first12",
+        "12",
+        false
+       ],
+       [
+        0,
+        "first13",
+        "13",
+        false
+       ],
+       [
+        0,
+        "first14",
+        "14",
+        false
+       ],
+       [
+        0,
+        "first15",
+        "15",
+        false
+       ],
+       [
+        0,
+        "first16",
+        "16",
+        false
+       ],
+       [
+        0,
+        "first17",
+        "17",
+        false
+       ],
+       [
+        0,
+        "first18",
+        "18",
+        false
+       ],
+       [
+        0,
+        "first19",
+        "19",
+        false
+       ],
+       [
+        0,
+        "first20",
+        "20",
+        false
+       ],
+       [
+        0,
+        "first21",
+        "21",
+        false
+       ],
+       [
+        0,
+        "first22",
+        "22",
+        false
+       ],
+       [
+        0,
+        "first23",
+        "23",
+        false
+       ],
+       [
+        0,
+        "first24",
+        "24",
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "label": "press 1",
+    "answer": [
+     {
+      "key": "root#3",
+      "label": "main.tease",
+      "total": 25,
+      "variables": [
+       [
+        0,
+        "first0",
+        "0",
+        false
+       ],
+       [
+        0,
+        "first1",
+        "1",
+        false
+       ],
+       [
+        0,
+        "first2",
+        "2",
+        false
+       ],
+       [
+        0,
+        "first3",
+        "3",
+        false
+       ],
+       [
+        0,
+        "first4",
+        "4",
+        false
+       ],
+       [
+        0,
+        "first5",
+        "5",
+        false
+       ],
+       [
+        0,
+        "first6",
+        "6",
+        false
+       ],
+       [
+        0,
+        "first7",
+        "7",
+        false
+       ],
+       [
+        0,
+        "first8",
+        "8",
+        false
+       ],
+       [
+        0,
+        "first9",
+        "9",
+        false
+       ],
+       [
+        0,
+        "first10",
+        "10",
+        false
+       ],
+       [
+        0,
+        "first11",
+        "11",
+        false
+       ],
+       [
+        0,
+        "first12",
+        "12",
+        false
+       ],
+       [
+        0,
+        "first13",
+        "13",
+        false
+       ],
+       [
+        0,
+        "first14",
+        "14",
+        false
+       ],
+       [
+        0,
+        "first15",
+        "15",
+        false
+       ],
+       [
+        0,
+        "first16",
+        "16",
+        false
+       ],
+       [
+        0,
+        "first17",
+        "17",
+        false
+       ],
+       [
+        0,
+        "first18",
+        "18",
+        false
+       ],
+       [
+        0,
+        "first19",
+        "19",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "root#1",
+      "label": "main.tease (left, kept for blocks)",
+      "total": 25,
+      "variables": [
+       [
+        0,
+        "first0",
+        "0",
+        false
+       ],
+       [
+        0,
+        "first1",
+        "1",
+        false
+       ],
+       [
+        0,
+        "first2",
+        "2",
+        false
+       ],
+       [
+        0,
+        "first3",
+        "3",
+        false
+       ],
+       [
+        0,
+        "first4",
+        "4",
+        false
+       ],
+       [
+        0,
+        "first5",
+        "5",
+        false
+       ],
+       [
+        0,
+        "first6",
+        "6",
+        false
+       ],
+       [
+        0,
+        "first7",
+        "7",
+        false
+       ],
+       [
+        0,
+        "first8",
+        "8",
+        false
+       ],
+       [
+        0,
+        "first9",
+        "9",
+        false
+       ],
+       [
+        0,
+        "first10",
+        "10",
+        false
+       ],
+       [
+        0,
+        "first11",
+        "11",
+        false
+       ],
+       [
+        0,
+        "first12",
+        "12",
+        false
+       ],
+       [
+        0,
+        "first13",
+        "13",
+        false
+       ],
+       [
+        0,
+        "first14",
+        "14",
+        false
+       ],
+       [
+        0,
+        "first15",
+        "15",
+        false
+       ],
+       [
+        0,
+        "first16",
+        "16",
+        false
+       ],
+       [
+        0,
+        "first17",
+        "17",
+        false
+       ],
+       [
+        0,
+        "first18",
+        "18",
+        false
+       ],
+       [
+        0,
+        "first19",
+        "19",
+        false
+       ],
+       [
+        0,
+        "first20",
+        "20",
+        false
+       ],
+       [
+        0,
+        "first21",
+        "21",
+        false
+       ],
+       [
+        0,
+        "first22",
+        "22",
+        false
+       ],
+       [
+        0,
+        "first23",
+        "23",
+        false
+       ],
+       [
+        0,
+        "first24",
+        "24",
+        false
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "keptRootsOrder": [
+   {
+    "label": "start",
+    "answer": [
+     {
+      "key": "root#1",
+      "label": "last.tease",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "c",
+        "3",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "root#2",
+      "label": "middle.tease (left, kept for blocks)",
+      "total": 2,
+      "variables": [
+       [
+        0,
+        "b",
+        "2",
+        false
+       ],
+       [
+        0,
+        "t",
+        "<timer>",
+        false
+       ]
+      ]
+     },
+     {
+      "key": "root#3",
+      "label": "main.tease (left, kept for blocks)",
+      "total": 1,
+      "variables": [
+       [
+        0,
+        "a",
+        "1",
+        false
+       ]
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

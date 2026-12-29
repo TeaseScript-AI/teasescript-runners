@@ -1,0 +1,3 @@
+call "room.tease"
+wait 20 s
+exit

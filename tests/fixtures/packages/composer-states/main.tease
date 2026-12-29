@@ -1,0 +1,12 @@
+// The Playroom browser smoke's composer states scenario (#2430): Space in the empty composer, and a popup whose close the
+// block's question overtakes once the smoke's clock passes its timer.
+timer async 600 s {
+    let aside = askText "A block's question?"
+}
+let word = askText "Your word?"
+let which = askChoice "End", "Popup"
+if which == "Popup" {
+    showPopup "Hello"
+    say "After the popup.", instant
+}
+exit

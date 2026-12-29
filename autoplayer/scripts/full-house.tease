@@ -1,0 +1,24 @@
+let welcome = say "The party starts.", instant
+function receive(name: string) {
+  let rung = 0
+  let late = rung * -1
+  let bell = timer async 30 s {
+    rung = rung + 1
+    say "The bell rang ${rung} times for ${name}.", instant
+  }
+  showPermanentButton "Ring" {
+    rung = rung + 10
+    say "Ring number ${rung}.", instant
+  }
+  let oven = timer async 60 s
+  let kettle = timer async 1 s
+  wait 2 s
+  oven.pause()
+  let picture = takePhoto(tags: ["hall"])
+  let answer = askChoice "Come in", "Not yet"
+  say "${name}: ${answer}. ${kettle.state} ${oven.state} ${bell.state} ${rung} ${late}", instant
+}
+receive("Ann")
+let leaves = askChoice "Go home", "Stay"
+say "${welcome.text} ${leaves}", instant
+exit

@@ -1,0 +1,26 @@
+let order = ""
+let xs = [1]
+function first {
+  order = order + "a"
+  return 11
+}
+function change {
+  order = order + "b"
+  xs.add(2)
+  return 9
+}
+function last {
+  order = order + "c"
+  return 10
+}
+function take(n, a, b, c) {
+  a.add(b + c)
+  return a
+}
+let answer = take(first(), xs, change(), last())
+answer.add(88)
+say order, instant
+say answer, instant
+say xs, instant
+wait 100 ms
+exit

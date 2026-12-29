@@ -1,0 +1,3 @@
+xs = ["gone.tease"]
+wait 1 s
+exit

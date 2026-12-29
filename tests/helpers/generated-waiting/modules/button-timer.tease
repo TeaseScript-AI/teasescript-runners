@@ -1,0 +1,10 @@
+let b = showPermanentButton "Later" {
+    say "button ran", instant
+}
+timer async 1 s {
+    say "timer start", instant
+    wait 1 s
+    say "timer end", instant
+}
+wait 4 s
+exit

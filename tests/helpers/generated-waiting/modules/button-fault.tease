@@ -1,0 +1,7 @@
+let xs = [1]
+let b = showPermanentButton "Break" {
+    let i = 3
+    say "item ${xs[i]}", instant
+}
+wait 3 s
+exit

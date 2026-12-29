@@ -1,0 +1,9 @@
+let keep = timer(duration: 20 s, async: true, persist: true)
+let inner = timer(duration: 1 s, async: true, persist: true) {
+    timer async 5 s
+    wait 1 s
+}
+let quit = timer(duration: 4 s, async: true, persist: true) {
+    exit
+}
+goto "room.tease"

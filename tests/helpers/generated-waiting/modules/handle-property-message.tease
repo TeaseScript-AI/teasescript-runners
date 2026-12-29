@@ -1,0 +1,12 @@
+function g(x) {
+  wait 1 s
+  return x
+}
+function f(a) {
+  wait 1 s
+  a[1].text.remove(g(1))
+}
+let h = say "hi", instant
+let m = say "ho", instant
+f([h, m])
+exit

@@ -1,0 +1,12 @@
+showPermanentButton "Run" {
+    playAudio async "voice.mp3"
+    playVideo "inner.mp4"
+    say "block returned", instant
+}
+playAudio "tone.mp3"
+wait 1 s
+playVideo async "clip.mp4"
+wait 1 s
+playVideo "film.mp4"
+say "root continued", instant
+exit

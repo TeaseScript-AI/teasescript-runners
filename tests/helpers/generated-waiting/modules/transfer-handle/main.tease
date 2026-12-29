@@ -1,0 +1,19 @@
+global xs = ["room.tease"]
+global lv = [3]
+let box = { text: "" }
+let how = hostThing(1)
+function idx {
+  wait 1 s
+  return 0
+}
+function leave(go) {
+  if go {
+    goto script(xs[idx()])
+  }
+  return "x"
+}
+if how == "tagged" {
+  goto tagged "punishment" > lv[idx()]
+}
+box.text = leave(true)
+exit

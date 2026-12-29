@@ -1,0 +1,8 @@
+let z = timer async 0 s {
+    wait 1 s
+}
+let t = timer async 2 s {
+    wait 1 s
+}
+wait 3 s
+exit

@@ -1,0 +1,5 @@
+speaker vera {
+ displayName: "Vera"
+}
+say as vera "Here.", instant
+goto "room.tease"

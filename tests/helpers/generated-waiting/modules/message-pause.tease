@@ -1,0 +1,7 @@
+function runIt(x) {
+  x.pause()
+}
+let m = say "hi", instant
+runIt(m)
+runIt(timer async 1 s)
+exit

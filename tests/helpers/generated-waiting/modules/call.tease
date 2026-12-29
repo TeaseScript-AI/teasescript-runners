@@ -1,0 +1,8 @@
+function greet(name, mark = "!") {
+  return name + mark
+}
+let x = greet("hi")
+wait 1 s
+say x, instant
+wait 1 s
+exit

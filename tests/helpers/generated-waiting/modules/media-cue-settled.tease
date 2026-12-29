@@ -1,0 +1,18 @@
+function start(n) {
+    let tune = playAudio async "t.mp3" {
+        at 500 ms {
+            say "cue ${n}", instant
+        }
+        finish {
+            say "finish ${n}", instant
+        }
+    }
+    return tune
+}
+let a = start(1)
+let b = start(2)
+timer async 0 s {
+    wait 5 s
+}
+wait 10 s
+exit

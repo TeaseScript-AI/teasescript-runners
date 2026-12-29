@@ -1,0 +1,9 @@
+function leave(n) {
+    let m = n + 1
+    wait 1 s
+    goto "room.tease"
+}
+for i in [1, 2] {
+    leave(i)
+}
+exit

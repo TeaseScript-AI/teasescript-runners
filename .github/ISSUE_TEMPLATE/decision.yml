@@ -1,0 +1,29 @@
+name: Decision
+description: A question the owner must decide.
+type: Task
+labels:
+  - decision
+  - "owner: input"
+body:
+  - type: textarea
+    id: question
+    attributes:
+      label: Question
+      description: In plain words, the choice to be made, with a small example if it helps.
+    validations:
+      required: true
+  - type: textarea
+    id: affects
+    attributes:
+      label: What it affects
+      description: What depends on the answer, and whether work waits on it.
+  - type: textarea
+    id: options
+    attributes:
+      label: Options and trade-offs
+      description: The viable choices and their consequences, with a code example where it helps.
+  - type: textarea
+    id: recommendation
+    attributes:
+      label: Recommendation
+      description: The preferred choice, and why.

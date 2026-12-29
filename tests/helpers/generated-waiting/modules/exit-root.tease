@@ -1,0 +1,3 @@
+let answer = "kept"
+wait 1 s
+exit

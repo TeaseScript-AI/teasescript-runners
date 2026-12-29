@@ -1,0 +1,9 @@
+---
+title: "Import text"
+---
+// importText's dialog (V30 §31, #1129): the title, the field, Paste, Load file, Import and Cancel. Import says the text,
+// Cancel the fallback.
+let notes = importText(title: "Paste your saved notes")
+say notes otherwise "Nothing imported.", instant
+showButton "Done"
+exit

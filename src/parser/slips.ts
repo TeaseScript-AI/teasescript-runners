@@ -1,0 +1,512 @@
+import type { DiagnosticCode } from "../diagnostic-codes.js";
+import type { Diagnostic } from "../diagnostics.js";
+import { KEYWORD_TOKENS, STATEMENT_WORDS } from "../language-facts.js";
+import type { Parser } from "../parser.js";
+import { createSourceSpan, type SourceSpan } from "../source.js";
+import { createToken, TokenKind, type Token } from "../token.js";
+import { parserDiagnosticCode } from "./diagnostic-codes.js";
+import { COLON_FOR_EQUALS, equalsMessage, orCompare } from "./name-and-value.js";
+import {
+  isBinaryOperatorKind,
+  isExpressionStart,
+  isWord,
+  CLOSERS,
+  CUE_WORDS,
+  OPENERS,
+  OPENING_TOKENS,
+} from "./tokens.js";
+import { touchesDot, wordBehindDot } from "./word-behind-dot.js";
+
+/** One token that is missing or stands where another belongs, or a part that belongs nowhere. */
+export interface Slip {
+  /** The token of the file before which `insert` belongs. */
+  readonly at: Token;
+  readonly insert: Token | null;
+  /** The tokens that the repair leaves out. */
+  readonly leavesOut: readonly Token[];
+  /** The error that says already what the slip is, or `null`. */
+  readonly own: Diagnostic | null;
+  /** Whether `message` says it in words of its own, and not in those of `own`. */
+  readonly hasWords: boolean;
+  /** The error for which it puts a `,` or a `:` between two parts, or `null` where it does something else. */
+  readonly separates: Diagnostic | null;
+  /** Where the bracket opens whose closer the error calls missing, or `null` where it does not. */
+  readonly closes: number | null;
+  /** Where the name before a `:` starts, or `null` without one. */
+  readonly name: number | null;
+  /** What the repair does to the source, where its line may be shown: `code` in place of what stands from `start` to `end`. */
+  readonly paste: { readonly start: number; readonly end: number; readonly code: string };
+  readonly code: DiagnosticCode;
+  readonly span: SourceSpan;
+  /** What it says where the creator's own line is not shown repaired. */
+  readonly message: string;
+  /** What it says before and after that line where it is shown, or `null` where another repair is as likely. */
+  readonly aroundLine: readonly [before: string, after: string] | null;
+}
+
+/**
+ * The slips that may explain `error` in what `parser` read: a closed list. Each is only an offer, which reading on with
+ * it proves or not (see `readPastSlips`).
+ */
+export function slipsAt(parser: Parser, error: Diagnostic): readonly Slip[] {
+  return [...slipsInBrackets(parser, error), ...blockSlips(parser, error)];
+}
+
+/** Those of them that stand in a bracket, or between the names of a `for`. */
+export function slipsInBrackets(parser: Parser, error: Diagnostic): readonly Slip[] {
+  const separators = separatorSlips(parser, error).filter((slip) => !isBehindDot(parser, slip));
+  return [...separators, ...partSlips(parser, error)];
+}
+
+/** Those, and the `,` before a word behind a number's dot, where it says that a closer may be missing instead (#9047). */
+export function slipsBehindDots(parser: Parser, error: Diagnostic): readonly Slip[] {
+  const separators = separatorSlips(parser, error).filter(
+    (slip) => isOpenComma(parser, slip) || !isBehindDot(parser, slip),
+  );
+  return [...separators, ...partSlips(parser, error)];
+}
+
+function partSlips(parser: Parser, error: Diagnostic): readonly Slip[] {
+  const at = tokenOf(parser, error);
+  if (at === null) return [];
+  return [
+    unknownOption(parser, error, at),
+    ...missingValue(parser, error, at),
+    ...missingCloser(parser, error, at),
+  ].filter((slip) => slip !== null);
+}
+
+/** Those of them that are a lost `,`, or a `=` for `:`, whose repair the message can show. */
+export function separatorSlips(parser: Parser, error: Diagnostic): readonly Slip[] {
+  const { tokens } = parser;
+  const at = tokenOf(parser, error);
+  if (at === null) return [];
+  const slips = [equalsForColon(parser, error, at), missingComma(parser, error, at)];
+  // `[[1, 2] [3, 4]]`, where the second list was read as an index, and the error stands at its comma.
+  const opener = parser.shared.openers[at];
+  if (tokens[at]!.kind === TokenKind.Comma && opener !== undefined)
+    slips.push(missingComma(parser, error, opener));
+  return slips.filter((slip) => slip !== null);
+}
+
+/** Whether `slip` is the `,` between a number's dot and a word right behind it. */
+const isBehindDot = ({ tokens }: Parser, { at, insert }: Slip): boolean =>
+  insert?.kind === TokenKind.Comma && touchesDot(tokens, tokens.indexOf(at));
+
+/** Whether `slip` is one of those whose words leave open that a closer is missing instead (see `wordBehindDot`). */
+export const isOpenComma = (parser: Parser, slip: Slip): boolean =>
+  slip.aroundLine === null && isBehindDot(parser, slip);
+
+/** The token at which `error` stands, or `null` for the `,` of a pacing, which is right (V30 §37). */
+function tokenOf({ tokens, shared }: Parser, error: Diagnostic): number | null {
+  let at = firstAtLeast(tokens, ({ span }) => span.start.offset, error.span.start.offset);
+  // (a token that an earlier slip put in has no width, and the error stands behind it)
+  while (isInserted(tokens[at])) at += 1;
+  return shared.pacingCommas.has(at) ? null : at;
+}
+
+/** `size = 1` where `size: 1` belongs. The error stands at the `=`, at the name, or at the comma before it. */
+function equalsForColon(parser: Parser, error: Diagnostic, at: number): Slip | null {
+  const { tokens, shared } = parser;
+  const name = tokens[at]!.kind === TokenKind.Comma ? pastNewlines(parser, at + 1) : at;
+  const equal = tokens[at]!.kind === TokenKind.Equal ? at : name + 1;
+  const token = tokens[equal];
+  const start = nameStart(parser, equal - 1);
+  if (token?.kind !== TokenKind.Equal || start === undefined) return null;
+  const rule = shared.equalsReports.get(error) ?? COLON_FOR_EQUALS;
+  const onOwnLines = rule.onOwnLines === true;
+  const inGroup = onOwnLines || isGroup(parser, shared.openers[equal]);
+  // Outside brackets a line of its own is an assignment, and `let = 5` lacks its name wherever it stands.
+  if (
+    tokens[start - 1]?.kind === TokenKind.Newline &&
+    (!inGroup || startsStatement(tokens[start]!))
+  )
+    return null;
+  const before = tokens[lineEnd(parser, start) - 1]?.kind;
+  if (!onOwnLines && before !== TokenKind.Comma && !(inGroup && OPENING_TOKENS.has(before)))
+    return null;
+  const { end } = token.span;
+  return {
+    at: token,
+    leavesOut: [token],
+    own: null,
+    hasWords: true,
+    separates: error,
+    closes: null,
+    name: tokens[start]!.span.start.offset,
+    insert: createToken({ kind: TokenKind.Colon, lexeme: ":", span: token.span }),
+    paste: {
+      start: tokens[equal - 1]!.span.end.offset,
+      end: end.offset,
+      code: tokens[equal + 1]!.span.start.offset === end.offset ? ": " : ":",
+    },
+    code: parserDiagnosticCode.expectedColon,
+    span: token.span,
+    message: equalsMessage(rule),
+    aroundLine: [rule.says, orCompare(rule)],
+  };
+}
+
+/**
+ * A `,` missing before the token `at`, between two parts of a list, an object, a dict, a call, or the parameters of a
+ * function, or between the two names of a loop.
+ */
+function missingComma(parser: Parser, error: Diagnostic, at: number): Slip | null {
+  const { tokens, shared } = parser;
+  const { code } = error;
+  // `5 mins` and `1 h 30 min`: the error on a unit names its own repair.
+  if (code === parserDiagnosticCode.unsupportedDurationUnit) return null;
+  const place = lineEnd(parser, at);
+  const before = tokens[place - 1];
+  const next = pastNewlines(parser, place);
+  const following = tokens[next]!;
+  const opener = isGroup(parser, shared.openers[place]) ? shared.openers[place]! : null;
+  if (opener === null && code !== parserDiagnosticCode.expectedIn) return null;
+  if (before === undefined || !endsPart(before)) return null;
+  if (!isExpressionStart(following) && !isWord(following)) return null;
+  const isName = isWord(following) && tokens[next + 1]?.kind !== TokenKind.Colon;
+  const inParentheses = opener !== null && tokens[opener]!.kind === TokenKind.LeftParenthesis;
+  // A line that starts with a word may be a statement, and the call lacks its closer.
+  if (next > place && isName && inParentheses) return null;
+  const { end } = before.span;
+  const { start } = tokens[place]!.span;
+  const isDeclared = opener === null || tokens[opener - 2]?.kind === TokenKind.KeywordFunction;
+  const unclear = next === place && isName && isWord(before) && !isDeclared;
+  const example = exampleOf(tokens, opener);
+  const behindDot = wordBehindDot(parser, opener ?? undefined, place);
+  return {
+    at: tokens[place]!,
+    leavesOut: [],
+    own: null,
+    hasWords: true,
+    separates: error,
+    closes: null,
+    name: null,
+    insert: createToken({ kind: TokenKind.Comma, lexeme: ",", span: createSourceSpan(end, end) }),
+    paste: { start: end.offset, end: end.offset, code: "," },
+    code: parserDiagnosticCode.expectedDelimiter,
+    span: createSourceSpan(start, start),
+    message:
+      behindDot ??
+      (unclear
+        ? `A ',' or an operator is missing between '${before.lexeme}' and '${following.lexeme}'. ${example} An operator makes one value of two, as in 'score + bonus'.`
+        : `A ',' is missing here. ${example}`),
+    aroundLine: unclear || behindDot !== null ? null : ["A ',' is missing here.", ""],
+  };
+}
+
+/**
+ * `yes: 1` in `(askBoolean "Ready?", yes: 1)`, an option behind a comma that its command does not have. The error stands
+ * at its name, and the command reads on without it.
+ */
+function unknownOption(parser: Parser, error: Diagnostic, at: number): Slip | null {
+  const { tokens, shared } = parser;
+  if (!isWord(tokens[at]!) || tokens[at + 1]?.kind !== TokenKind.Colon) return null;
+  const comma = lineEnd(parser, at) - 1;
+  if (tokens[comma]?.kind !== TokenKind.Comma || shared.pacingCommas.has(comma)) return null;
+  const end = parser.endOfValue(at + 2);
+  if (end === null) return null;
+  return { ...ownSlip(error, tokens[end]!), leavesOut: tokens.slice(comma, end) };
+}
+
+/** The errors that say that a value is missing where they stand. */
+const VALUE_MISSING: ReadonlySet<string> = new Set([
+  parserDiagnosticCode.expectedExpression,
+  parserDiagnosticCode.expectedInteractionText,
+  parserDiagnosticCode.expectedChoiceOption,
+  parserDiagnosticCode.expectedString,
+]);
+
+/**
+ * A value missing before the token `at` in a bracket, as in `{ size: , weight: 4 }`, read on as if `null` stood there, or
+ * `true` behind a name, since a command may take nothing else, as after `async:`.
+ */
+function missingValue(parser: Parser, error: Diagnostic, at: number): readonly Slip[] {
+  if (!VALUE_MISSING.has(error.code)) return [];
+  const { tokens } = parser;
+  const place = lineEnd(parser, at);
+  if (!isGroup(parser, parser.shared.openers[place])) return [];
+  const before = tokens[place - 1]!;
+  const span = createSourceSpan(before.span.end, before.span.end);
+  const slip = ownSlip(error, tokens[place]!);
+  const read = [createToken({ kind: TokenKind.KeywordNull, lexeme: "null", span })];
+  if (before.kind === TokenKind.Colon)
+    read.push(createToken({ kind: TokenKind.KeywordTrue, lexeme: "true", span }));
+  return read.map((insert) => ({ ...slip, insert }));
+}
+
+/**
+ * The closer of the bracket around the token `at`, missing there, at the end of the line above, or before the comma of the
+ * part that starts there, or one of another kind in its place. The words name no place for it: `[1, 2[0]` may lack it
+ * before the index too.
+ */
+function missingCloser(parser: Parser, error: Diagnostic, at: number): readonly Slip[] {
+  const { tokens, shared } = parser;
+  const here = lineEnd(parser, at);
+  const line = firstAtLeast(tokens, ({ span }) => span.start.line, tokens[at]!.span.start.line);
+  const places = new Set([here, lineEnd(parser, line)]);
+  const isName = at > 0 && tokens[at]!.kind === TokenKind.Colon && isWord(tokens[at - 1]!);
+  const comma = lineEnd(parser, isName ? at - 1 : at) - 1;
+  if (tokens[comma]?.kind === TokenKind.Comma) places.add(comma);
+  const slips: Slip[] = [];
+  for (const place of places) {
+    const opener = shared.openers[place];
+    if (place <= 0 || !isGroup(parser, opener)) continue;
+    const { kind, lexeme, span: opened } = tokens[opener]!;
+    const closer = CLOSERS.get(kind)!;
+    const { end } = tokens[place - 1]!.span;
+    // (on a line below, its own error would name a line that has no mistake)
+    const says = shared.closerReports.get(error)?.opener === opener && place === at;
+    const slip: Slip = {
+      ...ownSlip(error, tokens[place]!),
+      own: says ? error : null,
+      hasWords: true,
+      closes: opened.start.offset,
+      insert: createToken({ ...closer, span: createSourceSpan(end, end) }),
+      code: parserDiagnosticCode.expectedDelimiter,
+      // (behind a part that is left out, the last token before it ends too early)
+      span: says ? error.span : createSourceSpan(end, end),
+      message: `The '${lexeme}' on line ${opened.start.line + 1} has no '${closer.lexeme}'. Every '${lexeme}' needs its own '${closer.lexeme}', as in '${BRACKET_EXAMPLES[lexeme]}'.`,
+    };
+    slips.push(slip);
+    const other = tokens[pastNewlines(parser, place)]!;
+    if (place === here && OPENERS[other.kind] !== undefined && other.kind !== closer.kind)
+      slips.push({
+        ...slip,
+        at: other,
+        own: says && other === tokens[at] ? error : null,
+        leavesOut: [other],
+        span: other.span,
+        // (the source does not tell whether a `}` was typed for the closer or the closer is missing before it)
+        message: `The '${lexeme}' on line ${opened.start.line + 1} ends with '${closer.lexeme}', not with '${other.lexeme}'.${other.kind === TokenKind.RightBrace ? ` If this '}' ends a block or an object, the '${closer.lexeme}' is missing before it.` : ""}`,
+      });
+  }
+  return slips;
+}
+
+const BRACKET_EXAMPLES: Readonly<Record<string, string>> = {
+  "(": "max(1, 2)",
+  "[": "[1, 2]",
+  "{": "{ size: 1 }",
+};
+
+/** Those of them that are the `{` of a block, lost or one too many. */
+export function blockSlips(parser: Parser, error: Diagnostic): readonly Slip[] {
+  const at = tokenOf(parser, error);
+  if (at === null) return [];
+  const spare = spareBrace(parser, error, at);
+  return [...missingBrace(parser, error, at), ...(spare === null ? [] : [spare])];
+}
+
+/**
+ * The `{` missing at the end of a head: where the parser says that a block must start, behind the name of a speaker, and
+ * before a cue or behind its position. What may stand without a block, as a timer, is no head here.
+ */
+function missingBrace(parser: Parser, error: Diagnostic, at: number): readonly Slip[] {
+  const { tokens } = parser;
+  const here = lineEnd(parser, at);
+  // (a `}` there may stand for the `{`, or be one too many before it)
+  const braceAtHead = (place: number) => {
+    if (tokens[place]!.kind === TokenKind.RightBrace) return [];
+    const brace = braceAt(tokens, error, place);
+    return [mayHoldCommand(parser, place) ? { ...brace, message: BRACE_BEFORE_COMMAND } : brace];
+  };
+  if (error.code === parserDiagnosticCode.expectedBlock) return braceAtHead(here);
+  if (here === 0 || !mayBelongAbove(parser, error)) return [];
+  const { lexeme } = tokens[at]!;
+  if (!CUE_WORDS.has(lexeme)) return [braceAt(tokens, error, here)];
+  const end = lexeme === "finish" ? at + 1 : parser.endOfBlockHead(at + 1);
+  const own = end === null ? [] : braceAtHead(lineEnd(parser, end));
+  return [braceAt(tokens, error, here), ...own];
+}
+
+/** Whether `error` stands behind the name of a speaker or at a word of a cue, so that it may be in a block of what is above. */
+export function mayBelongAbove(parser: Parser, error: Diagnostic): boolean {
+  const { tokens } = parser;
+  const at = tokenOf(parser, error);
+  if (at === null) return false;
+  const before = tokens[lineEnd(parser, at) - 2];
+  return before?.kind === TokenKind.KeywordSpeaker || CUE_WORDS.has(tokens[at]!.lexeme);
+}
+
+/** Whether `slip` is a `{` of a block, put in or left out. */
+export const isBrace = ({ insert, leavesOut }: Slip): boolean =>
+  (insert ?? leavesOut[0])?.kind === TokenKind.LeftBrace;
+
+/** `tokens` with `slips` repaired. */
+export function repaired(tokens: readonly Token[], slips: readonly Slip[]): Token[] {
+  const slipsBefore = Map.groupBy(slips, ({ at }) => at);
+  const leftOut = new Set(slips.flatMap((slip) => slip.leavesOut));
+  return tokens.flatMap((token) => {
+    const read = leftOut.has(token) ? [] : [token];
+    const inserted = slipsBefore.get(token)?.flatMap(({ insert }) => insert ?? []);
+    return inserted === undefined ? read : [...inserted, ...read];
+  });
+}
+
+/** The `{` at the token `at`, directly behind the `{` of a block, where no statement starts with one. */
+function spareBrace(parser: Parser, error: Diagnostic, at: number): Slip | null {
+  const { tokens, shared } = parser;
+  const brace = tokens[at]!;
+  const before = tokens[lineEnd(parser, at) - 1];
+  if (brace.kind !== TokenKind.LeftBrace || before === undefined) return null;
+  if (!shared.blockBraces.has(before)) return null;
+  return {
+    ...ownSlip(error, brace),
+    own: null,
+    hasWords: true,
+    leavesOut: [brace],
+    code: parserDiagnosticCode.expectedStatement,
+    span: brace.span,
+    message: `This '{' is one too many. ${BLOCK_EXAMPLE}`,
+  };
+}
+
+const BLOCK_EXAMPLE = `A block starts with one '{' and ends with one '}', as in 'if score > 3 { say "Yes" }'.`;
+const BRACE_BEFORE_COMMAND = `A '{' is missing on the line that starts this block, before the block's first command, as in 'if score > 3 { (say "Yes").remove() }'.`;
+
+/**
+ * Whether a bracket on the line before token `end`, read as a call or an index of the head there, may start the first
+ * command of its block instead, as in `if late (clock).stop()`. `if names [0].startsWith("a")` reads no differently.
+ */
+function mayHoldCommand({ tokens, shared }: Parser, end: number): boolean {
+  for (let at = end - 1; at > 0 && tokens[at]!.kind !== TokenKind.Newline; at -= 1) {
+    if (OPENERS[tokens[at]!.kind] !== undefined) at = shared.openers[at] ?? 0;
+    if (shared.bracketsApart.has(at)) return true;
+  }
+  return false;
+}
+
+/** The `{` that belongs before the token `place`, at the end of a line or before the first statement of its block. */
+function braceAt(tokens: readonly Token[], error: Diagnostic, place: number): Slip {
+  const { end } = tokens[place - 1]!.span;
+  const span = createSourceSpan(end, end);
+  return {
+    ...ownSlip(error, tokens[place]!),
+    own: null,
+    hasWords: true,
+    insert: createToken({ kind: TokenKind.LeftBrace, lexeme: "{", span }),
+    code: parserDiagnosticCode.expectedBlock,
+    span,
+    message: `A '{' is missing here. ${BLOCK_EXAMPLE}`,
+  };
+}
+
+/** A slip before the token `at` that `error` names already, whose line is not shown. */
+function ownSlip(error: Diagnostic, at: Token): Slip {
+  const { code, message, span } = error;
+  const { offset } = at.span.start;
+  return {
+    at,
+    insert: null,
+    leavesOut: [],
+    own: error,
+    hasWords: false,
+    separates: null,
+    closes: null,
+    name: null,
+    paste: { start: offset, end: offset, code: "" },
+    // EVIDENCE: invariant: an error of the parser has a code of `DiagnosticCode`.
+    code: code as DiagnosticCode,
+    span,
+    message,
+    aroundLine: null,
+  };
+}
+
+function exampleOf(tokens: readonly Token[], opener: number | null): string {
+  if (opener === null)
+    return "A comma stands between the two names of a loop, as in 'for name, score in scores {'.";
+  const { kind } = tokens[opener]!;
+  if (kind === TokenKind.LeftBracket)
+    return "A comma stands between two parts of a list, as in '[1, 2]'.";
+  if (kind === TokenKind.LeftParenthesis)
+    return `A comma stands between two parts in parentheses, as in 'greet("Bo", 3)'.`;
+  return tokens[opener - 1]?.lexeme === "dict"
+    ? `A comma stands between two parts of a dict, as in 'dict{ "tea": 2, "cake": 1 }'.`
+    : "A comma stands between two parts of an object, as in '{ size: 1, weight: 4 }'.";
+}
+
+/** Whether `opener` is a bracket, or the brace of an object or a dict and not that of a block. */
+export function isGroup({ tokens, shared }: Parser, opener: number | undefined): opener is number {
+  if (opener === undefined) return false;
+  const { kind } = tokens[opener]!;
+  if (kind === TokenKind.LeftBrace) return shared.partGroups.has(opener);
+  return kind === TokenKind.LeftParenthesis || kind === TokenKind.LeftBracket;
+}
+
+/** Where the name that ends with token `last` starts: a word, a text in quotes, or a dict's `[key]`. */
+function nameStart({ tokens, shared }: Parser, last: number): number | undefined {
+  const token = tokens[last];
+  if (token === undefined) return undefined;
+  if (isWord(token)) return last;
+  if (token.kind === TokenKind.RightBracket) return shared.openers[last];
+  if (token.kind !== TokenKind.StringEnd) return undefined;
+  const start = tokens[last - 1]?.kind === TokenKind.StringText ? last - 2 : last - 1;
+  return tokens[start]?.kind === TokenKind.StringStart ? start : undefined;
+}
+
+function startsStatement({ kind, lexeme }: Token): boolean {
+  // (an engine name such as `goto` may name a property, whose `=` starts no statement)
+  return STATEMENT_WORDS.has(lexeme) && KEYWORD_TOKENS.get(lexeme) === kind;
+}
+
+/** Whether `token` can be the last one of a value or a name. */
+function endsPart(token: Token): boolean {
+  switch (token.kind) {
+    case TokenKind.NumberLiteral:
+    case TokenKind.StringEnd:
+    case TokenKind.RegexLiteral:
+    case TokenKind.RightParenthesis:
+    case TokenKind.RightBracket:
+    case TokenKind.RightBrace:
+      return true;
+    case TokenKind.KeywordNot:
+    case TokenKind.KeywordIn:
+    case TokenKind.KeywordAs:
+      return false;
+    default:
+      return isWord(token) && !isBinaryOperatorKind(token.kind);
+  }
+}
+
+/** The index behind the last token before `index` that is no newline. */
+export function lineEnd({ tokens, shared }: Parser, index: number): number {
+  const before = tokens[index - 1];
+  return before?.kind === TokenKind.Newline ? shared.newlineRuns.starts[index - 1]! : index;
+}
+
+function pastNewlines({ shared }: Parser, index: number): number {
+  return shared.newlineRuns.ends[index] ?? index;
+}
+
+/** Whether a slip put `token` in. */
+export function isInserted(token: Token | undefined): boolean {
+  return INSERTED.has(token?.kind) && token!.span.start.offset === token!.span.end.offset;
+}
+
+const INSERTED: ReadonlySet<TokenKind | undefined> = new Set([
+  TokenKind.LeftBrace,
+  TokenKind.Comma,
+  TokenKind.KeywordNull,
+  TokenKind.KeywordTrue,
+  TokenKind.RightParenthesis,
+  TokenKind.RightBracket,
+  TokenKind.RightBrace,
+]);
+
+/** The first index of the ascending `list` whose value is at least `value`. */
+export function firstAtLeast<T>(
+  list: readonly T[],
+  valueOf: (each: T) => number,
+  value: number,
+): number {
+  let low = 0;
+  let high = list.length;
+  while (low < high) {
+    const middle = (low + high) >>> 1;
+    if (valueOf(list[middle]!) < value) low = middle + 1;
+    else high = middle;
+  }
+  return low;
+}

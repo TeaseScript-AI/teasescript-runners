@@ -1,0 +1,28 @@
+// The turns `tools/player-smoke/page-timed/` times: each of 12 steps a choice answered by text, a choice that shows
+// another photo, and a plain button. Photos: 1067 x 1600 (ImageMagick: `-seed N plasma:fractal -blur 0x8 -quality 80
+// -strip`, seeds 1 to 3 for a to c); each step's photo differs from the one before.
+speaker guide {
+    title: "Guide"
+}
+speaker guide
+showImage "images/photo-a.jpg"
+say "12 steps follow.", instant
+for step in 1..=12 {
+    say "Step ${step}: pick a side.", instant
+    let side = askChoice left: "Left", right: "Right"
+    say "Step ${step}: you picked ${side}.", instant
+    say "Step ${step}: pick a photo.", instant
+    let photo = askChoice near: "Near", far: "Far"
+    if step % 3 == 1 {
+        showImage "images/photo-b.jpg"
+    } else if step % 3 == 2 {
+        showImage "images/photo-c.jpg"
+    } else {
+        showImage "images/photo-a.jpg"
+    }
+    say "Step ${step}: the ${photo} photo is shown. Press Next.", instant
+    showButton "Next"
+    say "Step ${step}: Next was pressed.", instant
+}
+say "The steps are over.", instant
+exit

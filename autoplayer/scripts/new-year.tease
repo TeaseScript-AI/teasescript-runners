@@ -1,0 +1,20 @@
+let points: integer = load("points", default: 0)
+let visits: integer = load("visits", default: 0)
+let today = getDate()
+if today.month == 1 and today.day == 1 {
+  visits = visits + 1
+  save visits as "visits"
+}
+if visits >= 5 and points >= 1000000 {
+  say "The door opens. Happy New Year."
+  exit
+}
+let answer = askChoice "Work", "Rest"
+if answer == "Work" {
+  points = points + 25000
+  save points as "points"
+  say "You earned points."
+} else {
+  say "You rested."
+}
+exit

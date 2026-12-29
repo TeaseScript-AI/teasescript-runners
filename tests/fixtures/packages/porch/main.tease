@@ -1,0 +1,9 @@
+---
+title: "The porch"
+---
+showImage "images/hall.svg"
+greet("guest")
+wait 1 s
+playAudio "sounds/chime.wav"
+say "Goodbye."
+exit

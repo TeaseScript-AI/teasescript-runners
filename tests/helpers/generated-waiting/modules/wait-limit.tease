@@ -1,0 +1,3 @@
+wait 9007199254740991 ms
+timer (1..=1) ms
+exit

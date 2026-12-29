@@ -1,0 +1,7 @@
+let f = { value: 1 }
+repeat 2 {
+  let a = askForm fields: { x: f }
+  let n: integer = a.x
+  f.type = "number"
+}
+exit

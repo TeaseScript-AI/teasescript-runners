@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "compact|resume",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo 'After a compaction, reread your brief and the sections docs/agents/README.md names for your role before your next action.'",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

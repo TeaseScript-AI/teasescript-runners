@@ -1,0 +1,6744 @@
+{
+  "recorded": {
+    "commit": "74d68bfdb7a7f50bf25804cb682048f5461952de",
+    "sweep": "TEASESCRIPT_SWEEP=full",
+    "how": "each play of a row whose run V30 does not state, on generated code (playGenerated with its records), first recorded where compareGenerated matched today's engine on the same play; recorded again with TEASESCRIPT_SWEEP=full node tools/test-runner/record-frozen.mjs on the test file (tests/helpers/type-core/per-call-route.ts, frozenPlays), a play recorded again reviewed as the change's difference, never accepted wholesale",
+    "what": "per play: how it ended, the 16-hex SHA-256 digest of each operation's projected record with its call stack (canonicalDigest), and each operation's projected events; a play equal to that of a key sorted before it is stored as that key's name"
+  },
+  "plays": {
+    "a loop's head, grouped, integer then number | hostValue null": {
+      "ended": "halted",
+      "records": [
+        "2475f8940d95c3c7",
+        "fa647714f0935011",
+        "20165dca707f7971",
+        "23d9240bbbb8d4bf",
+        "c04811b351bf1c26",
+        "4e7000ca979cda0a",
+        "dca93a2dd0d89bb0",
+        "7ed3f03dba6025a0",
+        "5fed41857208f0b8"
+      ],
+      "events": [
+        [
+          {
+            "kind": "say",
+            "presentation": {
+              "kind": "bubble",
+              "position": null,
+              "align": null,
+              "font": null,
+              "color": null,
+              "background": null
+            },
+            "sequence": 1,
+            "speaker": null,
+            "content": {
+              "kind": "messageMarkup",
+              "blocks": [
+                {
+                  "kind": "paragraph",
+                  "lines": [
+                    {
+                      "text": "6",
+                      "spans": [],
+                      "ending": ""
+                    }
+                  ]
+                }
+              ],
+              "visibleText": "6"
+            },
+            "text": "6",
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          },
+          {
+            "kind": "actionRequested",
+            "sequence": 2,
+            "action": {
+              "kind": "chatPacingGate",
+              "actionId": 1,
+              "owningInstruction": 16,
+              "createdAtMs": 0,
+              "deadlineMs": 1800,
+              "skippable": true,
+              "requestEventSequence": 2
+            },
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "actionCompleted",
+            "sequence": 3,
+            "settlement": {
+              "actionId": 1,
+              "actionKind": "chatPacingGate",
+              "settlementKind": "completed",
+              "owningInstruction": 16,
+              "requestEventSequence": 2,
+              "completionEventSequence": 3,
+              "deadlineMs": 1800,
+              "completedAtMs": 1800
+            },
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "say",
+            "presentation": {
+              "kind": "bubble",
+              "position": null,
+              "align": null,
+              "font": null,
+              "color": null,
+              "background": null
+            },
+            "sequence": 4,
+            "speaker": null,
+            "content": {
+              "kind": "messageMarkup",
+              "blocks": [
+                {
+                  "kind": "paragraph",
+                  "lines": [
+                    {
+                      "text": "5",
+                      "spans": [],
+                      "ending": ""
+                    }
+                  ]
+                }
+              ],
+              "visibleText": "5"
+            },
+            "text": "5",
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          },
+          {
+            "kind": "actionRequested",
+            "sequence": 5,
+            "action": {
+              "kind": "chatPacingGate",
+              "actionId": 2,
+              "owningInstruction": 16,
+              "createdAtMs": 1800,
+              "deadlineMs": 3600,
+              "skippable": true,
+              "requestEventSequence": 5
+            },
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "actionCompleted",
+            "sequence": 6,
+            "settlement": {
+              "actionId": 2,
+              "actionKind": "chatPacingGate",
+              "settlementKind": "completed",
+              "owningInstruction": 16,
+              "requestEventSequence": 5,
+              "completionEventSequence": 6,
+              "deadlineMs": 3600,
+              "completedAtMs": 3600
+            },
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "say",
+            "presentation": {
+              "kind": "bubble",
+              "position": null,
+              "align": null,
+              "font": null,
+              "color": null,
+              "background": null
+            },
+            "sequence": 7,
+            "speaker": null,
+            "content": {
+              "kind": "messageMarkup",
+              "blocks": [
+                {
+                  "kind": "paragraph",
+                  "lines": [
+                    {
+                      "text": "body",
+                      "spans": [],
+                      "ending": ""
+                    }
+                  ]
+                }
+              ],
+              "visibleText": "body"
+            },
+            "text": "body",
+            "span": {
+              "start": {
+                "offset": 107,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 117,
+                "line": 6,
+                "column": 12
+              }
+            }
+          },
+          {
+            "kind": "actionRequested",
+            "sequence": 8,
+            "action": {
+              "kind": "chatPacingGate",
+              "actionId": 3,
+              "owningInstruction": 5,
+              "createdAtMs": 3600,
+              "deadlineMs": 5400,
+              "skippable": true,
+              "requestEventSequence": 8
+            },
+            "span": {
+              "start": {
+                "offset": 107,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 117,
+                "line": 6,
+                "column": 12
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "actionCompleted",
+            "sequence": 9,
+            "settlement": {
+              "actionId": 3,
+              "actionKind": "chatPacingGate",
+              "settlementKind": "completed",
+              "owningInstruction": 5,
+              "requestEventSequence": 8,
+              "completionEventSequence": 9,
+              "deadlineMs": 5400,
+              "completedAtMs": 5400
+            },
+            "span": {
+              "start": {
+                "offset": 107,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 117,
+                "line": 6,
+                "column": 12
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "say",
+            "presentation": {
+              "kind": "bubble",
+              "position": null,
+              "align": null,
+              "font": null,
+              "color": null,
+              "background": null
+            },
+            "sequence": 10,
+            "speaker": null,
+            "content": {
+              "kind": "messageMarkup",
+              "blocks": [
+                {
+                  "kind": "paragraph",
+                  "lines": [
+                    {
+                      "text": "body",
+                      "spans": [],
+                      "ending": ""
+                    }
+                  ]
+                }
+              ],
+              "visibleText": "body"
+            },
+            "text": "body",
+            "span": {
+              "start": {
+                "offset": 107,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 117,
+                "line": 6,
+                "column": 12
+              }
+            }
+          },
+          {
+            "kind": "actionRequested",
+            "sequence": 11,
+            "action": {
+              "kind": "chatPacingGate",
+              "actionId": 4,
+              "owningInstruction": 5,
+              "createdAtMs": 5400,
+              "deadlineMs": 7200,
+              "skippable": true,
+              "requestEventSequence": 11
+            },
+            "span": {
+              "start": {
+                "offset": 107,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 117,
+                "line": 6,
+                "column": 12
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "actionCompleted",
+            "sequence": 12,
+            "settlement": {
+              "actionId": 4,
+              "actionKind": "chatPacingGate",
+              "settlementKind": "completed",
+              "owningInstruction": 5,
+              "requestEventSequence": 11,
+              "completionEventSequence": 12,
+              "deadlineMs": 7200,
+              "completedAtMs": 7200
+            },
+            "span": {
+              "start": {
+                "offset": 107,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 117,
+                "line": 6,
+                "column": 12
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "exit",
+            "sequence": 13,
+            "span": {
+              "start": {
+                "offset": 120,
+                "line": 8,
+                "column": 0
+              },
+              "end": {
+                "offset": 124,
+                "line": 8,
+                "column": 4
+              }
+            }
+          }
+        ]
+      ]
+    },
+    "a loop's head, grouped, integer then other integer | hostValue null": {
+      "ended": "halted",
+      "records": [
+        "2475f8940d95c3c7",
+        "fa647714f0935011",
+        "ad02d5b823d77bcc",
+        "5d97663e0b330f08",
+        "cab778e54cfd5b4c",
+        "b817f23d3393b55c",
+        "52f33597e3835423",
+        "4b582d545549afec",
+        "53878c39b4d807be"
+      ],
+      "events": [
+        [
+          {
+            "kind": "say",
+            "presentation": {
+              "kind": "bubble",
+              "position": null,
+              "align": null,
+              "font": null,
+              "color": null,
+              "background": null
+            },
+            "sequence": 1,
+            "speaker": null,
+            "content": {
+              "kind": "messageMarkup",
+              "blocks": [
+                {
+                  "kind": "paragraph",
+                  "lines": [
+                    {
+                      "text": "6",
+                      "spans": [],
+                      "ending": ""
+                    }
+                  ]
+                }
+              ],
+              "visibleText": "6"
+            },
+            "text": "6",
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          },
+          {
+            "kind": "actionRequested",
+            "sequence": 2,
+            "action": {
+              "kind": "chatPacingGate",
+              "actionId": 1,
+              "owningInstruction": 16,
+              "createdAtMs": 0,
+              "deadlineMs": 1800,
+              "skippable": true,
+              "requestEventSequence": 2
+            },
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "actionCompleted",
+            "sequence": 3,
+            "settlement": {
+              "actionId": 1,
+              "actionKind": "chatPacingGate",
+              "settlementKind": "completed",
+              "owningInstruction": 16,
+              "requestEventSequence": 2,
+              "completionEventSequence": 3,
+              "deadlineMs": 1800,
+              "completedAtMs": 1800
+            },
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "say",
+            "presentation": {
+              "kind": "bubble",
+              "position": null,
+              "align": null,
+              "font": null,
+              "color": null,
+              "background": null
+            },
+            "sequence": 4,
+            "speaker": null,
+            "content": {
+              "kind": "messageMarkup",
+              "blocks": [
+                {
+                  "kind": "paragraph",
+                  "lines": [
+                    {
+                      "text": "8",
+                      "spans": [],
+                      "ending": ""
+                    }
+                  ]
+                }
+              ],
+              "visibleText": "8"
+            },
+            "text": "8",
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          },
+          {
+            "kind": "actionRequested",
+            "sequence": 5,
+            "action": {
+              "kind": "chatPacingGate",
+              "actionId": 2,
+              "owningInstruction": 16,
+              "createdAtMs": 1800,
+              "deadlineMs": 3600,
+              "skippable": true,
+              "requestEventSequence": 5
+            },
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "actionCompleted",
+            "sequence": 6,
+            "settlement": {
+              "actionId": 2,
+              "actionKind": "chatPacingGate",
+              "settlementKind": "completed",
+              "owningInstruction": 16,
+              "requestEventSequence": 5,
+              "completionEventSequence": 6,
+              "deadlineMs": 3600,
+              "completedAtMs": 3600
+            },
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "say",
+            "presentation": {
+              "kind": "bubble",
+              "position": null,
+              "align": null,
+              "font": null,
+              "color": null,
+              "background": null
+            },
+            "sequence": 7,
+            "speaker": null,
+            "content": {
+              "kind": "messageMarkup",
+              "blocks": [
+                {
+                  "kind": "paragraph",
+                  "lines": [
+                    {
+                      "text": "body",
+                      "spans": [],
+                      "ending": ""
+                    }
+                  ]
+                }
+              ],
+              "visibleText": "body"
+            },
+            "text": "body",
+            "span": {
+              "start": {
+                "offset": 105,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 115,
+                "line": 6,
+                "column": 12
+              }
+            }
+          },
+          {
+            "kind": "actionRequested",
+            "sequence": 8,
+            "action": {
+              "kind": "chatPacingGate",
+              "actionId": 3,
+              "owningInstruction": 5,
+              "createdAtMs": 3600,
+              "deadlineMs": 5400,
+              "skippable": true,
+              "requestEventSequence": 8
+            },
+            "span": {
+              "start": {
+                "offset": 105,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 115,
+                "line": 6,
+                "column": 12
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "actionCompleted",
+            "sequence": 9,
+            "settlement": {
+              "actionId": 3,
+              "actionKind": "chatPacingGate",
+              "settlementKind": "completed",
+              "owningInstruction": 5,
+              "requestEventSequence": 8,
+              "completionEventSequence": 9,
+              "deadlineMs": 5400,
+              "completedAtMs": 5400
+            },
+            "span": {
+              "start": {
+                "offset": 105,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 115,
+                "line": 6,
+                "column": 12
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "say",
+            "presentation": {
+              "kind": "bubble",
+              "position": null,
+              "align": null,
+              "font": null,
+              "color": null,
+              "background": null
+            },
+            "sequence": 10,
+            "speaker": null,
+            "content": {
+              "kind": "messageMarkup",
+              "blocks": [
+                {
+                  "kind": "paragraph",
+                  "lines": [
+                    {
+                      "text": "body",
+                      "spans": [],
+                      "ending": ""
+                    }
+                  ]
+                }
+              ],
+              "visibleText": "body"
+            },
+            "text": "body",
+            "span": {
+              "start": {
+                "offset": 105,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 115,
+                "line": 6,
+                "column": 12
+              }
+            }
+          },
+          {
+            "kind": "actionRequested",
+            "sequence": 11,
+            "action": {
+              "kind": "chatPacingGate",
+              "actionId": 4,
+              "owningInstruction": 5,
+              "createdAtMs": 5400,
+              "deadlineMs": 7200,
+              "skippable": true,
+              "requestEventSequence": 11
+            },
+            "span": {
+              "start": {
+                "offset": 105,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 115,
+                "line": 6,
+                "column": 12
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "actionCompleted",
+            "sequence": 12,
+            "settlement": {
+              "actionId": 4,
+              "actionKind": "chatPacingGate",
+              "settlementKind": "completed",
+              "owningInstruction": 5,
+              "requestEventSequence": 11,
+              "completionEventSequence": 12,
+              "deadlineMs": 7200,
+              "completedAtMs": 7200
+            },
+            "span": {
+              "start": {
+                "offset": 105,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 115,
+                "line": 6,
+                "column": 12
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "exit",
+            "sequence": 13,
+            "span": {
+              "start": {
+                "offset": 118,
+                "line": 8,
+                "column": 0
+              },
+              "end": {
+                "offset": 122,
+                "line": 8,
+                "column": 4
+              }
+            }
+          }
+        ]
+      ]
+    },
+    "a loop's head, grouped, integer then text | hostValue null": {
+      "ended": "halted",
+      "records": [
+        "2475f8940d95c3c7",
+        "fa647714f0935011",
+        "76b9d95ec0681422",
+        "23d9240bbbb8d4bf",
+        "c04811b351bf1c26",
+        "4e7000ca979cda0a",
+        "dca93a2dd0d89bb0",
+        "7ed3f03dba6025a0",
+        "5fed41857208f0b8"
+      ],
+      "events": [
+        [
+          {
+            "kind": "say",
+            "presentation": {
+              "kind": "bubble",
+              "position": null,
+              "align": null,
+              "font": null,
+              "color": null,
+              "background": null
+            },
+            "sequence": 1,
+            "speaker": null,
+            "content": {
+              "kind": "messageMarkup",
+              "blocks": [
+                {
+                  "kind": "paragraph",
+                  "lines": [
+                    {
+                      "text": "6",
+                      "spans": [],
+                      "ending": ""
+                    }
+                  ]
+                }
+              ],
+              "visibleText": "6"
+            },
+            "text": "6",
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          },
+          {
+            "kind": "actionRequested",
+            "sequence": 2,
+            "action": {
+              "kind": "chatPacingGate",
+              "actionId": 1,
+              "owningInstruction": 16,
+              "createdAtMs": 0,
+              "deadlineMs": 1800,
+              "skippable": true,
+              "requestEventSequence": 2
+            },
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "actionCompleted",
+            "sequence": 3,
+            "settlement": {
+              "actionId": 1,
+              "actionKind": "chatPacingGate",
+              "settlementKind": "completed",
+              "owningInstruction": 16,
+              "requestEventSequence": 2,
+              "completionEventSequence": 3,
+              "deadlineMs": 1800,
+              "completedAtMs": 1800
+            },
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "say",
+            "presentation": {
+              "kind": "bubble",
+              "position": null,
+              "align": null,
+              "font": null,
+              "color": null,
+              "background": null
+            },
+            "sequence": 4,
+            "speaker": null,
+            "content": {
+              "kind": "messageMarkup",
+              "blocks": [
+                {
+                  "kind": "paragraph",
+                  "lines": [
+                    {
+                      "text": "xx",
+                      "spans": [],
+                      "ending": ""
+                    }
+                  ]
+                }
+              ],
+              "visibleText": "xx"
+            },
+            "text": "xx",
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          },
+          {
+            "kind": "actionRequested",
+            "sequence": 5,
+            "action": {
+              "kind": "chatPacingGate",
+              "actionId": 2,
+              "owningInstruction": 16,
+              "createdAtMs": 1800,
+              "deadlineMs": 3600,
+              "skippable": true,
+              "requestEventSequence": 5
+            },
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "actionCompleted",
+            "sequence": 6,
+            "settlement": {
+              "actionId": 2,
+              "actionKind": "chatPacingGate",
+              "settlementKind": "completed",
+              "owningInstruction": 16,
+              "requestEventSequence": 5,
+              "completionEventSequence": 6,
+              "deadlineMs": 3600,
+              "completedAtMs": 3600
+            },
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "say",
+            "presentation": {
+              "kind": "bubble",
+              "position": null,
+              "align": null,
+              "font": null,
+              "color": null,
+              "background": null
+            },
+            "sequence": 7,
+            "speaker": null,
+            "content": {
+              "kind": "messageMarkup",
+              "blocks": [
+                {
+                  "kind": "paragraph",
+                  "lines": [
+                    {
+                      "text": "body",
+                      "spans": [],
+                      "ending": ""
+                    }
+                  ]
+                }
+              ],
+              "visibleText": "body"
+            },
+            "text": "body",
+            "span": {
+              "start": {
+                "offset": 107,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 117,
+                "line": 6,
+                "column": 12
+              }
+            }
+          },
+          {
+            "kind": "actionRequested",
+            "sequence": 8,
+            "action": {
+              "kind": "chatPacingGate",
+              "actionId": 3,
+              "owningInstruction": 5,
+              "createdAtMs": 3600,
+              "deadlineMs": 5400,
+              "skippable": true,
+              "requestEventSequence": 8
+            },
+            "span": {
+              "start": {
+                "offset": 107,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 117,
+                "line": 6,
+                "column": 12
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "actionCompleted",
+            "sequence": 9,
+            "settlement": {
+              "actionId": 3,
+              "actionKind": "chatPacingGate",
+              "settlementKind": "completed",
+              "owningInstruction": 5,
+              "requestEventSequence": 8,
+              "completionEventSequence": 9,
+              "deadlineMs": 5400,
+              "completedAtMs": 5400
+            },
+            "span": {
+              "start": {
+                "offset": 107,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 117,
+                "line": 6,
+                "column": 12
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "say",
+            "presentation": {
+              "kind": "bubble",
+              "position": null,
+              "align": null,
+              "font": null,
+              "color": null,
+              "background": null
+            },
+            "sequence": 10,
+            "speaker": null,
+            "content": {
+              "kind": "messageMarkup",
+              "blocks": [
+                {
+                  "kind": "paragraph",
+                  "lines": [
+                    {
+                      "text": "body",
+                      "spans": [],
+                      "ending": ""
+                    }
+                  ]
+                }
+              ],
+              "visibleText": "body"
+            },
+            "text": "body",
+            "span": {
+              "start": {
+                "offset": 107,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 117,
+                "line": 6,
+                "column": 12
+              }
+            }
+          },
+          {
+            "kind": "actionRequested",
+            "sequence": 11,
+            "action": {
+              "kind": "chatPacingGate",
+              "actionId": 4,
+              "owningInstruction": 5,
+              "createdAtMs": 5400,
+              "deadlineMs": 7200,
+              "skippable": true,
+              "requestEventSequence": 11
+            },
+            "span": {
+              "start": {
+                "offset": 107,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 117,
+                "line": 6,
+                "column": 12
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "actionCompleted",
+            "sequence": 12,
+            "settlement": {
+              "actionId": 4,
+              "actionKind": "chatPacingGate",
+              "settlementKind": "completed",
+              "owningInstruction": 5,
+              "requestEventSequence": 11,
+              "completionEventSequence": 12,
+              "deadlineMs": 7200,
+              "completedAtMs": 7200
+            },
+            "span": {
+              "start": {
+                "offset": 107,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 117,
+                "line": 6,
+                "column": 12
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "exit",
+            "sequence": 13,
+            "span": {
+              "start": {
+                "offset": 120,
+                "line": 8,
+                "column": 0
+              },
+              "end": {
+                "offset": 124,
+                "line": 8,
+                "column": 4
+              }
+            }
+          }
+        ]
+      ]
+    },
+    "a loop's head, named, integer then number | hostValue null": {
+      "ended": "halted",
+      "records": [
+        "2ec8f8c5898a46cf",
+        "cdddf3fb8ac5aec8",
+        "38259dc3ef95ce84",
+        "7cd611dadf739c9c",
+        "cab778e54cfd5b4c",
+        "b817f23d3393b55c",
+        "52f33597e3835423",
+        "4b582d545549afec",
+        "53878c39b4d807be"
+      ],
+      "events": [
+        [
+          {
+            "kind": "say",
+            "presentation": {
+              "kind": "bubble",
+              "position": null,
+              "align": null,
+              "font": null,
+              "color": null,
+              "background": null
+            },
+            "sequence": 1,
+            "speaker": null,
+            "content": {
+              "kind": "messageMarkup",
+              "blocks": [
+                {
+                  "kind": "paragraph",
+                  "lines": [
+                    {
+                      "text": "6",
+                      "spans": [],
+                      "ending": ""
+                    }
+                  ]
+                }
+              ],
+              "visibleText": "6"
+            },
+            "text": "6",
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          },
+          {
+            "kind": "actionRequested",
+            "sequence": 2,
+            "action": {
+              "kind": "chatPacingGate",
+              "actionId": 1,
+              "owningInstruction": 16,
+              "createdAtMs": 0,
+              "deadlineMs": 1800,
+              "skippable": true,
+              "requestEventSequence": 2
+            },
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "actionCompleted",
+            "sequence": 3,
+            "settlement": {
+              "actionId": 1,
+              "actionKind": "chatPacingGate",
+              "settlementKind": "completed",
+              "owningInstruction": 16,
+              "requestEventSequence": 2,
+              "completionEventSequence": 3,
+              "deadlineMs": 1800,
+              "completedAtMs": 1800
+            },
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "say",
+            "presentation": {
+              "kind": "bubble",
+              "position": null,
+              "align": null,
+              "font": null,
+              "color": null,
+              "background": null
+            },
+            "sequence": 4,
+            "speaker": null,
+            "content": {
+              "kind": "messageMarkup",
+              "blocks": [
+                {
+                  "kind": "paragraph",
+                  "lines": [
+                    {
+                      "text": "5",
+                      "spans": [],
+                      "ending": ""
+                    }
+                  ]
+                }
+              ],
+              "visibleText": "5"
+            },
+            "text": "5",
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          },
+          {
+            "kind": "actionRequested",
+            "sequence": 5,
+            "action": {
+              "kind": "chatPacingGate",
+              "actionId": 2,
+              "owningInstruction": 16,
+              "createdAtMs": 1800,
+              "deadlineMs": 3600,
+              "skippable": true,
+              "requestEventSequence": 5
+            },
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "actionCompleted",
+            "sequence": 6,
+            "settlement": {
+              "actionId": 2,
+              "actionKind": "chatPacingGate",
+              "settlementKind": "completed",
+              "owningInstruction": 16,
+              "requestEventSequence": 5,
+              "completionEventSequence": 6,
+              "deadlineMs": 3600,
+              "completedAtMs": 3600
+            },
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "say",
+            "presentation": {
+              "kind": "bubble",
+              "position": null,
+              "align": null,
+              "font": null,
+              "color": null,
+              "background": null
+            },
+            "sequence": 7,
+            "speaker": null,
+            "content": {
+              "kind": "messageMarkup",
+              "blocks": [
+                {
+                  "kind": "paragraph",
+                  "lines": [
+                    {
+                      "text": "body",
+                      "spans": [],
+                      "ending": ""
+                    }
+                  ]
+                }
+              ],
+              "visibleText": "body"
+            },
+            "text": "body",
+            "span": {
+              "start": {
+                "offset": 105,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 115,
+                "line": 6,
+                "column": 12
+              }
+            }
+          },
+          {
+            "kind": "actionRequested",
+            "sequence": 8,
+            "action": {
+              "kind": "chatPacingGate",
+              "actionId": 3,
+              "owningInstruction": 5,
+              "createdAtMs": 3600,
+              "deadlineMs": 5400,
+              "skippable": true,
+              "requestEventSequence": 8
+            },
+            "span": {
+              "start": {
+                "offset": 105,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 115,
+                "line": 6,
+                "column": 12
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "actionCompleted",
+            "sequence": 9,
+            "settlement": {
+              "actionId": 3,
+              "actionKind": "chatPacingGate",
+              "settlementKind": "completed",
+              "owningInstruction": 5,
+              "requestEventSequence": 8,
+              "completionEventSequence": 9,
+              "deadlineMs": 5400,
+              "completedAtMs": 5400
+            },
+            "span": {
+              "start": {
+                "offset": 105,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 115,
+                "line": 6,
+                "column": 12
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "say",
+            "presentation": {
+              "kind": "bubble",
+              "position": null,
+              "align": null,
+              "font": null,
+              "color": null,
+              "background": null
+            },
+            "sequence": 10,
+            "speaker": null,
+            "content": {
+              "kind": "messageMarkup",
+              "blocks": [
+                {
+                  "kind": "paragraph",
+                  "lines": [
+                    {
+                      "text": "body",
+                      "spans": [],
+                      "ending": ""
+                    }
+                  ]
+                }
+              ],
+              "visibleText": "body"
+            },
+            "text": "body",
+            "span": {
+              "start": {
+                "offset": 105,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 115,
+                "line": 6,
+                "column": 12
+              }
+            }
+          },
+          {
+            "kind": "actionRequested",
+            "sequence": 11,
+            "action": {
+              "kind": "chatPacingGate",
+              "actionId": 4,
+              "owningInstruction": 5,
+              "createdAtMs": 5400,
+              "deadlineMs": 7200,
+              "skippable": true,
+              "requestEventSequence": 11
+            },
+            "span": {
+              "start": {
+                "offset": 105,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 115,
+                "line": 6,
+                "column": 12
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "actionCompleted",
+            "sequence": 12,
+            "settlement": {
+              "actionId": 4,
+              "actionKind": "chatPacingGate",
+              "settlementKind": "completed",
+              "owningInstruction": 5,
+              "requestEventSequence": 11,
+              "completionEventSequence": 12,
+              "deadlineMs": 7200,
+              "completedAtMs": 7200
+            },
+            "span": {
+              "start": {
+                "offset": 105,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 115,
+                "line": 6,
+                "column": 12
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "exit",
+            "sequence": 13,
+            "span": {
+              "start": {
+                "offset": 118,
+                "line": 8,
+                "column": 0
+              },
+              "end": {
+                "offset": 122,
+                "line": 8,
+                "column": 4
+              }
+            }
+          }
+        ]
+      ]
+    },
+    "a loop's head, named, integer then other integer | hostValue null": {
+      "ended": "halted",
+      "records": [
+        "2ec8f8c5898a46cf",
+        "cdddf3fb8ac5aec8",
+        "970a983d1ea426f1",
+        "81e3ee496e693e9a",
+        "80d5d2b2e87486b7",
+        "4f8bdbddac70026b",
+        "ab8370fa347b1c7c",
+        "48f87b4a672cc7ab",
+        "ce32ce9783e5660f"
+      ],
+      "events": [
+        [
+          {
+            "kind": "say",
+            "presentation": {
+              "kind": "bubble",
+              "position": null,
+              "align": null,
+              "font": null,
+              "color": null,
+              "background": null
+            },
+            "sequence": 1,
+            "speaker": null,
+            "content": {
+              "kind": "messageMarkup",
+              "blocks": [
+                {
+                  "kind": "paragraph",
+                  "lines": [
+                    {
+                      "text": "6",
+                      "spans": [],
+                      "ending": ""
+                    }
+                  ]
+                }
+              ],
+              "visibleText": "6"
+            },
+            "text": "6",
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          },
+          {
+            "kind": "actionRequested",
+            "sequence": 2,
+            "action": {
+              "kind": "chatPacingGate",
+              "actionId": 1,
+              "owningInstruction": 16,
+              "createdAtMs": 0,
+              "deadlineMs": 1800,
+              "skippable": true,
+              "requestEventSequence": 2
+            },
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "actionCompleted",
+            "sequence": 3,
+            "settlement": {
+              "actionId": 1,
+              "actionKind": "chatPacingGate",
+              "settlementKind": "completed",
+              "owningInstruction": 16,
+              "requestEventSequence": 2,
+              "completionEventSequence": 3,
+              "deadlineMs": 1800,
+              "completedAtMs": 1800
+            },
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "say",
+            "presentation": {
+              "kind": "bubble",
+              "position": null,
+              "align": null,
+              "font": null,
+              "color": null,
+              "background": null
+            },
+            "sequence": 4,
+            "speaker": null,
+            "content": {
+              "kind": "messageMarkup",
+              "blocks": [
+                {
+                  "kind": "paragraph",
+                  "lines": [
+                    {
+                      "text": "8",
+                      "spans": [],
+                      "ending": ""
+                    }
+                  ]
+                }
+              ],
+              "visibleText": "8"
+            },
+            "text": "8",
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          },
+          {
+            "kind": "actionRequested",
+            "sequence": 5,
+            "action": {
+              "kind": "chatPacingGate",
+              "actionId": 2,
+              "owningInstruction": 16,
+              "createdAtMs": 1800,
+              "deadlineMs": 3600,
+              "skippable": true,
+              "requestEventSequence": 5
+            },
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "actionCompleted",
+            "sequence": 6,
+            "settlement": {
+              "actionId": 2,
+              "actionKind": "chatPacingGate",
+              "settlementKind": "completed",
+              "owningInstruction": 16,
+              "requestEventSequence": 5,
+              "completionEventSequence": 6,
+              "deadlineMs": 3600,
+              "completedAtMs": 3600
+            },
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "say",
+            "presentation": {
+              "kind": "bubble",
+              "position": null,
+              "align": null,
+              "font": null,
+              "color": null,
+              "background": null
+            },
+            "sequence": 7,
+            "speaker": null,
+            "content": {
+              "kind": "messageMarkup",
+              "blocks": [
+                {
+                  "kind": "paragraph",
+                  "lines": [
+                    {
+                      "text": "body",
+                      "spans": [],
+                      "ending": ""
+                    }
+                  ]
+                }
+              ],
+              "visibleText": "body"
+            },
+            "text": "body",
+            "span": {
+              "start": {
+                "offset": 103,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 113,
+                "line": 6,
+                "column": 12
+              }
+            }
+          },
+          {
+            "kind": "actionRequested",
+            "sequence": 8,
+            "action": {
+              "kind": "chatPacingGate",
+              "actionId": 3,
+              "owningInstruction": 5,
+              "createdAtMs": 3600,
+              "deadlineMs": 5400,
+              "skippable": true,
+              "requestEventSequence": 8
+            },
+            "span": {
+              "start": {
+                "offset": 103,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 113,
+                "line": 6,
+                "column": 12
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "actionCompleted",
+            "sequence": 9,
+            "settlement": {
+              "actionId": 3,
+              "actionKind": "chatPacingGate",
+              "settlementKind": "completed",
+              "owningInstruction": 5,
+              "requestEventSequence": 8,
+              "completionEventSequence": 9,
+              "deadlineMs": 5400,
+              "completedAtMs": 5400
+            },
+            "span": {
+              "start": {
+                "offset": 103,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 113,
+                "line": 6,
+                "column": 12
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "say",
+            "presentation": {
+              "kind": "bubble",
+              "position": null,
+              "align": null,
+              "font": null,
+              "color": null,
+              "background": null
+            },
+            "sequence": 10,
+            "speaker": null,
+            "content": {
+              "kind": "messageMarkup",
+              "blocks": [
+                {
+                  "kind": "paragraph",
+                  "lines": [
+                    {
+                      "text": "body",
+                      "spans": [],
+                      "ending": ""
+                    }
+                  ]
+                }
+              ],
+              "visibleText": "body"
+            },
+            "text": "body",
+            "span": {
+              "start": {
+                "offset": 103,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 113,
+                "line": 6,
+                "column": 12
+              }
+            }
+          },
+          {
+            "kind": "actionRequested",
+            "sequence": 11,
+            "action": {
+              "kind": "chatPacingGate",
+              "actionId": 4,
+              "owningInstruction": 5,
+              "createdAtMs": 5400,
+              "deadlineMs": 7200,
+              "skippable": true,
+              "requestEventSequence": 11
+            },
+            "span": {
+              "start": {
+                "offset": 103,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 113,
+                "line": 6,
+                "column": 12
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "actionCompleted",
+            "sequence": 12,
+            "settlement": {
+              "actionId": 4,
+              "actionKind": "chatPacingGate",
+              "settlementKind": "completed",
+              "owningInstruction": 5,
+              "requestEventSequence": 11,
+              "completionEventSequence": 12,
+              "deadlineMs": 7200,
+              "completedAtMs": 7200
+            },
+            "span": {
+              "start": {
+                "offset": 103,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 113,
+                "line": 6,
+                "column": 12
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "exit",
+            "sequence": 13,
+            "span": {
+              "start": {
+                "offset": 116,
+                "line": 8,
+                "column": 0
+              },
+              "end": {
+                "offset": 120,
+                "line": 8,
+                "column": 4
+              }
+            }
+          }
+        ]
+      ]
+    },
+    "a loop's head, named, integer then text | hostValue null": {
+      "ended": "halted",
+      "records": [
+        "2ec8f8c5898a46cf",
+        "cdddf3fb8ac5aec8",
+        "dd55ceadcf3db011",
+        "7cd611dadf739c9c",
+        "cab778e54cfd5b4c",
+        "b817f23d3393b55c",
+        "52f33597e3835423",
+        "4b582d545549afec",
+        "53878c39b4d807be"
+      ],
+      "events": [
+        [
+          {
+            "kind": "say",
+            "presentation": {
+              "kind": "bubble",
+              "position": null,
+              "align": null,
+              "font": null,
+              "color": null,
+              "background": null
+            },
+            "sequence": 1,
+            "speaker": null,
+            "content": {
+              "kind": "messageMarkup",
+              "blocks": [
+                {
+                  "kind": "paragraph",
+                  "lines": [
+                    {
+                      "text": "6",
+                      "spans": [],
+                      "ending": ""
+                    }
+                  ]
+                }
+              ],
+              "visibleText": "6"
+            },
+            "text": "6",
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          },
+          {
+            "kind": "actionRequested",
+            "sequence": 2,
+            "action": {
+              "kind": "chatPacingGate",
+              "actionId": 1,
+              "owningInstruction": 16,
+              "createdAtMs": 0,
+              "deadlineMs": 1800,
+              "skippable": true,
+              "requestEventSequence": 2
+            },
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "actionCompleted",
+            "sequence": 3,
+            "settlement": {
+              "actionId": 1,
+              "actionKind": "chatPacingGate",
+              "settlementKind": "completed",
+              "owningInstruction": 16,
+              "requestEventSequence": 2,
+              "completionEventSequence": 3,
+              "deadlineMs": 1800,
+              "completedAtMs": 1800
+            },
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "say",
+            "presentation": {
+              "kind": "bubble",
+              "position": null,
+              "align": null,
+              "font": null,
+              "color": null,
+              "background": null
+            },
+            "sequence": 4,
+            "speaker": null,
+            "content": {
+              "kind": "messageMarkup",
+              "blocks": [
+                {
+                  "kind": "paragraph",
+                  "lines": [
+                    {
+                      "text": "xx",
+                      "spans": [],
+                      "ending": ""
+                    }
+                  ]
+                }
+              ],
+              "visibleText": "xx"
+            },
+            "text": "xx",
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          },
+          {
+            "kind": "actionRequested",
+            "sequence": 5,
+            "action": {
+              "kind": "chatPacingGate",
+              "actionId": 2,
+              "owningInstruction": 16,
+              "createdAtMs": 1800,
+              "deadlineMs": 3600,
+              "skippable": true,
+              "requestEventSequence": 5
+            },
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "actionCompleted",
+            "sequence": 6,
+            "settlement": {
+              "actionId": 2,
+              "actionKind": "chatPacingGate",
+              "settlementKind": "completed",
+              "owningInstruction": 16,
+              "requestEventSequence": 5,
+              "completionEventSequence": 6,
+              "deadlineMs": 3600,
+              "completedAtMs": 3600
+            },
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "say",
+            "presentation": {
+              "kind": "bubble",
+              "position": null,
+              "align": null,
+              "font": null,
+              "color": null,
+              "background": null
+            },
+            "sequence": 7,
+            "speaker": null,
+            "content": {
+              "kind": "messageMarkup",
+              "blocks": [
+                {
+                  "kind": "paragraph",
+                  "lines": [
+                    {
+                      "text": "body",
+                      "spans": [],
+                      "ending": ""
+                    }
+                  ]
+                }
+              ],
+              "visibleText": "body"
+            },
+            "text": "body",
+            "span": {
+              "start": {
+                "offset": 105,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 115,
+                "line": 6,
+                "column": 12
+              }
+            }
+          },
+          {
+            "kind": "actionRequested",
+            "sequence": 8,
+            "action": {
+              "kind": "chatPacingGate",
+              "actionId": 3,
+              "owningInstruction": 5,
+              "createdAtMs": 3600,
+              "deadlineMs": 5400,
+              "skippable": true,
+              "requestEventSequence": 8
+            },
+            "span": {
+              "start": {
+                "offset": 105,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 115,
+                "line": 6,
+                "column": 12
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "actionCompleted",
+            "sequence": 9,
+            "settlement": {
+              "actionId": 3,
+              "actionKind": "chatPacingGate",
+              "settlementKind": "completed",
+              "owningInstruction": 5,
+              "requestEventSequence": 8,
+              "completionEventSequence": 9,
+              "deadlineMs": 5400,
+              "completedAtMs": 5400
+            },
+            "span": {
+              "start": {
+                "offset": 105,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 115,
+                "line": 6,
+                "column": 12
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "say",
+            "presentation": {
+              "kind": "bubble",
+              "position": null,
+              "align": null,
+              "font": null,
+              "color": null,
+              "background": null
+            },
+            "sequence": 10,
+            "speaker": null,
+            "content": {
+              "kind": "messageMarkup",
+              "blocks": [
+                {
+                  "kind": "paragraph",
+                  "lines": [
+                    {
+                      "text": "body",
+                      "spans": [],
+                      "ending": ""
+                    }
+                  ]
+                }
+              ],
+              "visibleText": "body"
+            },
+            "text": "body",
+            "span": {
+              "start": {
+                "offset": 105,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 115,
+                "line": 6,
+                "column": 12
+              }
+            }
+          },
+          {
+            "kind": "actionRequested",
+            "sequence": 11,
+            "action": {
+              "kind": "chatPacingGate",
+              "actionId": 4,
+              "owningInstruction": 5,
+              "createdAtMs": 5400,
+              "deadlineMs": 7200,
+              "skippable": true,
+              "requestEventSequence": 11
+            },
+            "span": {
+              "start": {
+                "offset": 105,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 115,
+                "line": 6,
+                "column": 12
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "actionCompleted",
+            "sequence": 12,
+            "settlement": {
+              "actionId": 4,
+              "actionKind": "chatPacingGate",
+              "settlementKind": "completed",
+              "owningInstruction": 5,
+              "requestEventSequence": 11,
+              "completionEventSequence": 12,
+              "deadlineMs": 7200,
+              "completedAtMs": 7200
+            },
+            "span": {
+              "start": {
+                "offset": 105,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 115,
+                "line": 6,
+                "column": 12
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "exit",
+            "sequence": 13,
+            "span": {
+              "start": {
+                "offset": 118,
+                "line": 8,
+                "column": 0
+              },
+              "end": {
+                "offset": 122,
+                "line": 8,
+                "column": 4
+              }
+            }
+          }
+        ]
+      ]
+    },
+    "a loop's head, positional, integer then number | hostValue null": {
+      "ended": "halted",
+      "records": [
+        "09c40422621073db",
+        "977ae9d199ba0133",
+        "850725eef1fa1ffb",
+        "0fa2db4464d0e6e7",
+        "472657c107c6dac0",
+        "79fd6c3bb906270c",
+        "d00937b92eef40e4",
+        "f92a4f93da539870",
+        "f0e4bdaf8dc35c14"
+      ],
+      "events": [
+        [
+          {
+            "kind": "say",
+            "presentation": {
+              "kind": "bubble",
+              "position": null,
+              "align": null,
+              "font": null,
+              "color": null,
+              "background": null
+            },
+            "sequence": 1,
+            "speaker": null,
+            "content": {
+              "kind": "messageMarkup",
+              "blocks": [
+                {
+                  "kind": "paragraph",
+                  "lines": [
+                    {
+                      "text": "6",
+                      "spans": [],
+                      "ending": ""
+                    }
+                  ]
+                }
+              ],
+              "visibleText": "6"
+            },
+            "text": "6",
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          },
+          {
+            "kind": "actionRequested",
+            "sequence": 2,
+            "action": {
+              "kind": "chatPacingGate",
+              "actionId": 1,
+              "owningInstruction": 16,
+              "createdAtMs": 0,
+              "deadlineMs": 1800,
+              "skippable": true,
+              "requestEventSequence": 2
+            },
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "actionCompleted",
+            "sequence": 3,
+            "settlement": {
+              "actionId": 1,
+              "actionKind": "chatPacingGate",
+              "settlementKind": "completed",
+              "owningInstruction": 16,
+              "requestEventSequence": 2,
+              "completionEventSequence": 3,
+              "deadlineMs": 1800,
+              "completedAtMs": 1800
+            },
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "say",
+            "presentation": {
+              "kind": "bubble",
+              "position": null,
+              "align": null,
+              "font": null,
+              "color": null,
+              "background": null
+            },
+            "sequence": 4,
+            "speaker": null,
+            "content": {
+              "kind": "messageMarkup",
+              "blocks": [
+                {
+                  "kind": "paragraph",
+                  "lines": [
+                    {
+                      "text": "5",
+                      "spans": [],
+                      "ending": ""
+                    }
+                  ]
+                }
+              ],
+              "visibleText": "5"
+            },
+            "text": "5",
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          },
+          {
+            "kind": "actionRequested",
+            "sequence": 5,
+            "action": {
+              "kind": "chatPacingGate",
+              "actionId": 2,
+              "owningInstruction": 16,
+              "createdAtMs": 1800,
+              "deadlineMs": 3600,
+              "skippable": true,
+              "requestEventSequence": 5
+            },
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "actionCompleted",
+            "sequence": 6,
+            "settlement": {
+              "actionId": 2,
+              "actionKind": "chatPacingGate",
+              "settlementKind": "completed",
+              "owningInstruction": 16,
+              "requestEventSequence": 5,
+              "completionEventSequence": 6,
+              "deadlineMs": 3600,
+              "completedAtMs": 3600
+            },
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "say",
+            "presentation": {
+              "kind": "bubble",
+              "position": null,
+              "align": null,
+              "font": null,
+              "color": null,
+              "background": null
+            },
+            "sequence": 7,
+            "speaker": null,
+            "content": {
+              "kind": "messageMarkup",
+              "blocks": [
+                {
+                  "kind": "paragraph",
+                  "lines": [
+                    {
+                      "text": "body",
+                      "spans": [],
+                      "ending": ""
+                    }
+                  ]
+                }
+              ],
+              "visibleText": "body"
+            },
+            "text": "body",
+            "span": {
+              "start": {
+                "offset": 99,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 109,
+                "line": 6,
+                "column": 12
+              }
+            }
+          },
+          {
+            "kind": "actionRequested",
+            "sequence": 8,
+            "action": {
+              "kind": "chatPacingGate",
+              "actionId": 3,
+              "owningInstruction": 5,
+              "createdAtMs": 3600,
+              "deadlineMs": 5400,
+              "skippable": true,
+              "requestEventSequence": 8
+            },
+            "span": {
+              "start": {
+                "offset": 99,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 109,
+                "line": 6,
+                "column": 12
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "actionCompleted",
+            "sequence": 9,
+            "settlement": {
+              "actionId": 3,
+              "actionKind": "chatPacingGate",
+              "settlementKind": "completed",
+              "owningInstruction": 5,
+              "requestEventSequence": 8,
+              "completionEventSequence": 9,
+              "deadlineMs": 5400,
+              "completedAtMs": 5400
+            },
+            "span": {
+              "start": {
+                "offset": 99,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 109,
+                "line": 6,
+                "column": 12
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "say",
+            "presentation": {
+              "kind": "bubble",
+              "position": null,
+              "align": null,
+              "font": null,
+              "color": null,
+              "background": null
+            },
+            "sequence": 10,
+            "speaker": null,
+            "content": {
+              "kind": "messageMarkup",
+              "blocks": [
+                {
+                  "kind": "paragraph",
+                  "lines": [
+                    {
+                      "text": "body",
+                      "spans": [],
+                      "ending": ""
+                    }
+                  ]
+                }
+              ],
+              "visibleText": "body"
+            },
+            "text": "body",
+            "span": {
+              "start": {
+                "offset": 99,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 109,
+                "line": 6,
+                "column": 12
+              }
+            }
+          },
+          {
+            "kind": "actionRequested",
+            "sequence": 11,
+            "action": {
+              "kind": "chatPacingGate",
+              "actionId": 4,
+              "owningInstruction": 5,
+              "createdAtMs": 5400,
+              "deadlineMs": 7200,
+              "skippable": true,
+              "requestEventSequence": 11
+            },
+            "span": {
+              "start": {
+                "offset": 99,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 109,
+                "line": 6,
+                "column": 12
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "actionCompleted",
+            "sequence": 12,
+            "settlement": {
+              "actionId": 4,
+              "actionKind": "chatPacingGate",
+              "settlementKind": "completed",
+              "owningInstruction": 5,
+              "requestEventSequence": 11,
+              "completionEventSequence": 12,
+              "deadlineMs": 7200,
+              "completedAtMs": 7200
+            },
+            "span": {
+              "start": {
+                "offset": 99,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 109,
+                "line": 6,
+                "column": 12
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "exit",
+            "sequence": 13,
+            "span": {
+              "start": {
+                "offset": 112,
+                "line": 8,
+                "column": 0
+              },
+              "end": {
+                "offset": 116,
+                "line": 8,
+                "column": 4
+              }
+            }
+          }
+        ]
+      ]
+    },
+    "a loop's head, positional, integer then other integer | hostValue null": {
+      "ended": "halted",
+      "records": [
+        "09c40422621073db",
+        "977ae9d199ba0133",
+        "8d83052be6da8fc6",
+        "09274f6458de01d0",
+        "91e112024b0bbe4e",
+        "431bd05696d81e53",
+        "c0054c588f0b4251",
+        "febc06047b1acfb8",
+        "e29f09edbb2dabeb"
+      ],
+      "events": [
+        [
+          {
+            "kind": "say",
+            "presentation": {
+              "kind": "bubble",
+              "position": null,
+              "align": null,
+              "font": null,
+              "color": null,
+              "background": null
+            },
+            "sequence": 1,
+            "speaker": null,
+            "content": {
+              "kind": "messageMarkup",
+              "blocks": [
+                {
+                  "kind": "paragraph",
+                  "lines": [
+                    {
+                      "text": "6",
+                      "spans": [],
+                      "ending": ""
+                    }
+                  ]
+                }
+              ],
+              "visibleText": "6"
+            },
+            "text": "6",
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          },
+          {
+            "kind": "actionRequested",
+            "sequence": 2,
+            "action": {
+              "kind": "chatPacingGate",
+              "actionId": 1,
+              "owningInstruction": 16,
+              "createdAtMs": 0,
+              "deadlineMs": 1800,
+              "skippable": true,
+              "requestEventSequence": 2
+            },
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "actionCompleted",
+            "sequence": 3,
+            "settlement": {
+              "actionId": 1,
+              "actionKind": "chatPacingGate",
+              "settlementKind": "completed",
+              "owningInstruction": 16,
+              "requestEventSequence": 2,
+              "completionEventSequence": 3,
+              "deadlineMs": 1800,
+              "completedAtMs": 1800
+            },
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "say",
+            "presentation": {
+              "kind": "bubble",
+              "position": null,
+              "align": null,
+              "font": null,
+              "color": null,
+              "background": null
+            },
+            "sequence": 4,
+            "speaker": null,
+            "content": {
+              "kind": "messageMarkup",
+              "blocks": [
+                {
+                  "kind": "paragraph",
+                  "lines": [
+                    {
+                      "text": "8",
+                      "spans": [],
+                      "ending": ""
+                    }
+                  ]
+                }
+              ],
+              "visibleText": "8"
+            },
+            "text": "8",
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          },
+          {
+            "kind": "actionRequested",
+            "sequence": 5,
+            "action": {
+              "kind": "chatPacingGate",
+              "actionId": 2,
+              "owningInstruction": 16,
+              "createdAtMs": 1800,
+              "deadlineMs": 3600,
+              "skippable": true,
+              "requestEventSequence": 5
+            },
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "actionCompleted",
+            "sequence": 6,
+            "settlement": {
+              "actionId": 2,
+              "actionKind": "chatPacingGate",
+              "settlementKind": "completed",
+              "owningInstruction": 16,
+              "requestEventSequence": 5,
+              "completionEventSequence": 6,
+              "deadlineMs": 3600,
+              "completedAtMs": 3600
+            },
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "say",
+            "presentation": {
+              "kind": "bubble",
+              "position": null,
+              "align": null,
+              "font": null,
+              "color": null,
+              "background": null
+            },
+            "sequence": 7,
+            "speaker": null,
+            "content": {
+              "kind": "messageMarkup",
+              "blocks": [
+                {
+                  "kind": "paragraph",
+                  "lines": [
+                    {
+                      "text": "body",
+                      "spans": [],
+                      "ending": ""
+                    }
+                  ]
+                }
+              ],
+              "visibleText": "body"
+            },
+            "text": "body",
+            "span": {
+              "start": {
+                "offset": 97,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 107,
+                "line": 6,
+                "column": 12
+              }
+            }
+          },
+          {
+            "kind": "actionRequested",
+            "sequence": 8,
+            "action": {
+              "kind": "chatPacingGate",
+              "actionId": 3,
+              "owningInstruction": 5,
+              "createdAtMs": 3600,
+              "deadlineMs": 5400,
+              "skippable": true,
+              "requestEventSequence": 8
+            },
+            "span": {
+              "start": {
+                "offset": 97,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 107,
+                "line": 6,
+                "column": 12
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "actionCompleted",
+            "sequence": 9,
+            "settlement": {
+              "actionId": 3,
+              "actionKind": "chatPacingGate",
+              "settlementKind": "completed",
+              "owningInstruction": 5,
+              "requestEventSequence": 8,
+              "completionEventSequence": 9,
+              "deadlineMs": 5400,
+              "completedAtMs": 5400
+            },
+            "span": {
+              "start": {
+                "offset": 97,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 107,
+                "line": 6,
+                "column": 12
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "say",
+            "presentation": {
+              "kind": "bubble",
+              "position": null,
+              "align": null,
+              "font": null,
+              "color": null,
+              "background": null
+            },
+            "sequence": 10,
+            "speaker": null,
+            "content": {
+              "kind": "messageMarkup",
+              "blocks": [
+                {
+                  "kind": "paragraph",
+                  "lines": [
+                    {
+                      "text": "body",
+                      "spans": [],
+                      "ending": ""
+                    }
+                  ]
+                }
+              ],
+              "visibleText": "body"
+            },
+            "text": "body",
+            "span": {
+              "start": {
+                "offset": 97,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 107,
+                "line": 6,
+                "column": 12
+              }
+            }
+          },
+          {
+            "kind": "actionRequested",
+            "sequence": 11,
+            "action": {
+              "kind": "chatPacingGate",
+              "actionId": 4,
+              "owningInstruction": 5,
+              "createdAtMs": 5400,
+              "deadlineMs": 7200,
+              "skippable": true,
+              "requestEventSequence": 11
+            },
+            "span": {
+              "start": {
+                "offset": 97,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 107,
+                "line": 6,
+                "column": 12
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "actionCompleted",
+            "sequence": 12,
+            "settlement": {
+              "actionId": 4,
+              "actionKind": "chatPacingGate",
+              "settlementKind": "completed",
+              "owningInstruction": 5,
+              "requestEventSequence": 11,
+              "completionEventSequence": 12,
+              "deadlineMs": 7200,
+              "completedAtMs": 7200
+            },
+            "span": {
+              "start": {
+                "offset": 97,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 107,
+                "line": 6,
+                "column": 12
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "exit",
+            "sequence": 13,
+            "span": {
+              "start": {
+                "offset": 110,
+                "line": 8,
+                "column": 0
+              },
+              "end": {
+                "offset": 114,
+                "line": 8,
+                "column": 4
+              }
+            }
+          }
+        ]
+      ]
+    },
+    "a loop's head, positional, integer then text | hostValue null": {
+      "ended": "halted",
+      "records": [
+        "09c40422621073db",
+        "977ae9d199ba0133",
+        "af0324cb2626789f",
+        "0fa2db4464d0e6e7",
+        "472657c107c6dac0",
+        "79fd6c3bb906270c",
+        "d00937b92eef40e4",
+        "f92a4f93da539870",
+        "f0e4bdaf8dc35c14"
+      ],
+      "events": [
+        [
+          {
+            "kind": "say",
+            "presentation": {
+              "kind": "bubble",
+              "position": null,
+              "align": null,
+              "font": null,
+              "color": null,
+              "background": null
+            },
+            "sequence": 1,
+            "speaker": null,
+            "content": {
+              "kind": "messageMarkup",
+              "blocks": [
+                {
+                  "kind": "paragraph",
+                  "lines": [
+                    {
+                      "text": "6",
+                      "spans": [],
+                      "ending": ""
+                    }
+                  ]
+                }
+              ],
+              "visibleText": "6"
+            },
+            "text": "6",
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          },
+          {
+            "kind": "actionRequested",
+            "sequence": 2,
+            "action": {
+              "kind": "chatPacingGate",
+              "actionId": 1,
+              "owningInstruction": 16,
+              "createdAtMs": 0,
+              "deadlineMs": 1800,
+              "skippable": true,
+              "requestEventSequence": 2
+            },
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "actionCompleted",
+            "sequence": 3,
+            "settlement": {
+              "actionId": 1,
+              "actionKind": "chatPacingGate",
+              "settlementKind": "completed",
+              "owningInstruction": 16,
+              "requestEventSequence": 2,
+              "completionEventSequence": 3,
+              "deadlineMs": 1800,
+              "completedAtMs": 1800
+            },
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "say",
+            "presentation": {
+              "kind": "bubble",
+              "position": null,
+              "align": null,
+              "font": null,
+              "color": null,
+              "background": null
+            },
+            "sequence": 4,
+            "speaker": null,
+            "content": {
+              "kind": "messageMarkup",
+              "blocks": [
+                {
+                  "kind": "paragraph",
+                  "lines": [
+                    {
+                      "text": "xx",
+                      "spans": [],
+                      "ending": ""
+                    }
+                  ]
+                }
+              ],
+              "visibleText": "xx"
+            },
+            "text": "xx",
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          },
+          {
+            "kind": "actionRequested",
+            "sequence": 5,
+            "action": {
+              "kind": "chatPacingGate",
+              "actionId": 2,
+              "owningInstruction": 16,
+              "createdAtMs": 1800,
+              "deadlineMs": 3600,
+              "skippable": true,
+              "requestEventSequence": 5
+            },
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "actionCompleted",
+            "sequence": 6,
+            "settlement": {
+              "actionId": 2,
+              "actionKind": "chatPacingGate",
+              "settlementKind": "completed",
+              "owningInstruction": 16,
+              "requestEventSequence": 5,
+              "completionEventSequence": 6,
+              "deadlineMs": 3600,
+              "completedAtMs": 3600
+            },
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "say",
+            "presentation": {
+              "kind": "bubble",
+              "position": null,
+              "align": null,
+              "font": null,
+              "color": null,
+              "background": null
+            },
+            "sequence": 7,
+            "speaker": null,
+            "content": {
+              "kind": "messageMarkup",
+              "blocks": [
+                {
+                  "kind": "paragraph",
+                  "lines": [
+                    {
+                      "text": "body",
+                      "spans": [],
+                      "ending": ""
+                    }
+                  ]
+                }
+              ],
+              "visibleText": "body"
+            },
+            "text": "body",
+            "span": {
+              "start": {
+                "offset": 99,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 109,
+                "line": 6,
+                "column": 12
+              }
+            }
+          },
+          {
+            "kind": "actionRequested",
+            "sequence": 8,
+            "action": {
+              "kind": "chatPacingGate",
+              "actionId": 3,
+              "owningInstruction": 5,
+              "createdAtMs": 3600,
+              "deadlineMs": 5400,
+              "skippable": true,
+              "requestEventSequence": 8
+            },
+            "span": {
+              "start": {
+                "offset": 99,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 109,
+                "line": 6,
+                "column": 12
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "actionCompleted",
+            "sequence": 9,
+            "settlement": {
+              "actionId": 3,
+              "actionKind": "chatPacingGate",
+              "settlementKind": "completed",
+              "owningInstruction": 5,
+              "requestEventSequence": 8,
+              "completionEventSequence": 9,
+              "deadlineMs": 5400,
+              "completedAtMs": 5400
+            },
+            "span": {
+              "start": {
+                "offset": 99,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 109,
+                "line": 6,
+                "column": 12
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "say",
+            "presentation": {
+              "kind": "bubble",
+              "position": null,
+              "align": null,
+              "font": null,
+              "color": null,
+              "background": null
+            },
+            "sequence": 10,
+            "speaker": null,
+            "content": {
+              "kind": "messageMarkup",
+              "blocks": [
+                {
+                  "kind": "paragraph",
+                  "lines": [
+                    {
+                      "text": "body",
+                      "spans": [],
+                      "ending": ""
+                    }
+                  ]
+                }
+              ],
+              "visibleText": "body"
+            },
+            "text": "body",
+            "span": {
+              "start": {
+                "offset": 99,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 109,
+                "line": 6,
+                "column": 12
+              }
+            }
+          },
+          {
+            "kind": "actionRequested",
+            "sequence": 11,
+            "action": {
+              "kind": "chatPacingGate",
+              "actionId": 4,
+              "owningInstruction": 5,
+              "createdAtMs": 5400,
+              "deadlineMs": 7200,
+              "skippable": true,
+              "requestEventSequence": 11
+            },
+            "span": {
+              "start": {
+                "offset": 99,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 109,
+                "line": 6,
+                "column": 12
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "actionCompleted",
+            "sequence": 12,
+            "settlement": {
+              "actionId": 4,
+              "actionKind": "chatPacingGate",
+              "settlementKind": "completed",
+              "owningInstruction": 5,
+              "requestEventSequence": 11,
+              "completionEventSequence": 12,
+              "deadlineMs": 7200,
+              "completedAtMs": 7200
+            },
+            "span": {
+              "start": {
+                "offset": 99,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 109,
+                "line": 6,
+                "column": 12
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "exit",
+            "sequence": 13,
+            "span": {
+              "start": {
+                "offset": 112,
+                "line": 8,
+                "column": 0
+              },
+              "end": {
+                "offset": 116,
+                "line": 8,
+                "column": 4
+              }
+            }
+          }
+        ]
+      ]
+    },
+    "another function's default, grouped, integer then number | hostValue null": {
+      "ended": "halted",
+      "records": [
+        "166b8aa1ad2036f1",
+        "908a7372e4614df9",
+        "0512ba9d5767ccd4",
+        "6166f11e4c8a6ace",
+        "044bca1252935bfa",
+        "9d8c93cc2f3d8f00",
+        "a06b07a499560085"
+      ],
+      "events": [
+        [
+          {
+            "kind": "say",
+            "presentation": {
+              "kind": "bubble",
+              "position": null,
+              "align": null,
+              "font": null,
+              "color": null,
+              "background": null
+            },
+            "sequence": 1,
+            "speaker": null,
+            "content": {
+              "kind": "messageMarkup",
+              "blocks": [
+                {
+                  "kind": "paragraph",
+                  "lines": [
+                    {
+                      "text": "6",
+                      "spans": [],
+                      "ending": ""
+                    }
+                  ]
+                }
+              ],
+              "visibleText": "6"
+            },
+            "text": "6",
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          },
+          {
+            "kind": "actionRequested",
+            "sequence": 2,
+            "action": {
+              "kind": "chatPacingGate",
+              "actionId": 1,
+              "owningInstruction": 10,
+              "createdAtMs": 0,
+              "deadlineMs": 1800,
+              "skippable": true,
+              "requestEventSequence": 2
+            },
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "actionCompleted",
+            "sequence": 3,
+            "settlement": {
+              "actionId": 1,
+              "actionKind": "chatPacingGate",
+              "settlementKind": "completed",
+              "owningInstruction": 10,
+              "requestEventSequence": 2,
+              "completionEventSequence": 3,
+              "deadlineMs": 1800,
+              "completedAtMs": 1800
+            },
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "say",
+            "presentation": {
+              "kind": "bubble",
+              "position": null,
+              "align": null,
+              "font": null,
+              "color": null,
+              "background": null
+            },
+            "sequence": 4,
+            "speaker": null,
+            "content": {
+              "kind": "messageMarkup",
+              "blocks": [
+                {
+                  "kind": "paragraph",
+                  "lines": [
+                    {
+                      "text": "5",
+                      "spans": [],
+                      "ending": ""
+                    }
+                  ]
+                }
+              ],
+              "visibleText": "5"
+            },
+            "text": "5",
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          },
+          {
+            "kind": "actionRequested",
+            "sequence": 5,
+            "action": {
+              "kind": "chatPacingGate",
+              "actionId": 2,
+              "owningInstruction": 10,
+              "createdAtMs": 1800,
+              "deadlineMs": 3600,
+              "skippable": true,
+              "requestEventSequence": 5
+            },
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "actionCompleted",
+            "sequence": 6,
+            "settlement": {
+              "actionId": 2,
+              "actionKind": "chatPacingGate",
+              "settlementKind": "completed",
+              "owningInstruction": 10,
+              "requestEventSequence": 5,
+              "completionEventSequence": 6,
+              "deadlineMs": 3600,
+              "completedAtMs": 3600
+            },
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "say",
+            "presentation": {
+              "kind": "bubble",
+              "position": null,
+              "align": null,
+              "font": null,
+              "color": null,
+              "background": null
+            },
+            "sequence": 7,
+            "speaker": null,
+            "content": {
+              "kind": "messageMarkup",
+              "blocks": [
+                {
+                  "kind": "paragraph",
+                  "lines": [
+                    {
+                      "text": "2",
+                      "spans": [],
+                      "ending": ""
+                    }
+                  ]
+                }
+              ],
+              "visibleText": "2"
+            },
+            "text": "2",
+            "span": {
+              "start": {
+                "offset": 125,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 130,
+                "line": 6,
+                "column": 7
+              }
+            }
+          },
+          {
+            "kind": "actionRequested",
+            "sequence": 8,
+            "action": {
+              "kind": "chatPacingGate",
+              "actionId": 3,
+              "owningInstruction": 22,
+              "createdAtMs": 3600,
+              "deadlineMs": 5400,
+              "skippable": true,
+              "requestEventSequence": 8
+            },
+            "span": {
+              "start": {
+                "offset": 125,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 130,
+                "line": 6,
+                "column": 7
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "actionCompleted",
+            "sequence": 9,
+            "settlement": {
+              "actionId": 3,
+              "actionKind": "chatPacingGate",
+              "settlementKind": "completed",
+              "owningInstruction": 22,
+              "requestEventSequence": 8,
+              "completionEventSequence": 9,
+              "deadlineMs": 5400,
+              "completedAtMs": 5400
+            },
+            "span": {
+              "start": {
+                "offset": 125,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 130,
+                "line": 6,
+                "column": 7
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "exit",
+            "sequence": 10,
+            "span": {
+              "start": {
+                "offset": 137,
+                "line": 9,
+                "column": 0
+              },
+              "end": {
+                "offset": 141,
+                "line": 9,
+                "column": 4
+              }
+            }
+          }
+        ]
+      ]
+    },
+    "another function's default, grouped, integer then other integer | hostValue null": {
+      "ended": "halted",
+      "records": [
+        "5f45e59ac1c2b62b",
+        "cc687500ced0fe6b",
+        "ad029732de873e57",
+        "34b5cdff28438a3a",
+        "e55c14d80217e35d",
+        "4207288e0e0926d2",
+        "80aed5747f9b8071"
+      ],
+      "events": [
+        [
+          {
+            "kind": "say",
+            "presentation": {
+              "kind": "bubble",
+              "position": null,
+              "align": null,
+              "font": null,
+              "color": null,
+              "background": null
+            },
+            "sequence": 1,
+            "speaker": null,
+            "content": {
+              "kind": "messageMarkup",
+              "blocks": [
+                {
+                  "kind": "paragraph",
+                  "lines": [
+                    {
+                      "text": "6",
+                      "spans": [],
+                      "ending": ""
+                    }
+                  ]
+                }
+              ],
+              "visibleText": "6"
+            },
+            "text": "6",
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          },
+          {
+            "kind": "actionRequested",
+            "sequence": 2,
+            "action": {
+              "kind": "chatPacingGate",
+              "actionId": 1,
+              "owningInstruction": 10,
+              "createdAtMs": 0,
+              "deadlineMs": 1800,
+              "skippable": true,
+              "requestEventSequence": 2
+            },
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "actionCompleted",
+            "sequence": 3,
+            "settlement": {
+              "actionId": 1,
+              "actionKind": "chatPacingGate",
+              "settlementKind": "completed",
+              "owningInstruction": 10,
+              "requestEventSequence": 2,
+              "completionEventSequence": 3,
+              "deadlineMs": 1800,
+              "completedAtMs": 1800
+            },
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "say",
+            "presentation": {
+              "kind": "bubble",
+              "position": null,
+              "align": null,
+              "font": null,
+              "color": null,
+              "background": null
+            },
+            "sequence": 4,
+            "speaker": null,
+            "content": {
+              "kind": "messageMarkup",
+              "blocks": [
+                {
+                  "kind": "paragraph",
+                  "lines": [
+                    {
+                      "text": "8",
+                      "spans": [],
+                      "ending": ""
+                    }
+                  ]
+                }
+              ],
+              "visibleText": "8"
+            },
+            "text": "8",
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          },
+          {
+            "kind": "actionRequested",
+            "sequence": 5,
+            "action": {
+              "kind": "chatPacingGate",
+              "actionId": 2,
+              "owningInstruction": 10,
+              "createdAtMs": 1800,
+              "deadlineMs": 3600,
+              "skippable": true,
+              "requestEventSequence": 5
+            },
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "actionCompleted",
+            "sequence": 6,
+            "settlement": {
+              "actionId": 2,
+              "actionKind": "chatPacingGate",
+              "settlementKind": "completed",
+              "owningInstruction": 10,
+              "requestEventSequence": 5,
+              "completionEventSequence": 6,
+              "deadlineMs": 3600,
+              "completedAtMs": 3600
+            },
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "say",
+            "presentation": {
+              "kind": "bubble",
+              "position": null,
+              "align": null,
+              "font": null,
+              "color": null,
+              "background": null
+            },
+            "sequence": 7,
+            "speaker": null,
+            "content": {
+              "kind": "messageMarkup",
+              "blocks": [
+                {
+                  "kind": "paragraph",
+                  "lines": [
+                    {
+                      "text": "2",
+                      "spans": [],
+                      "ending": ""
+                    }
+                  ]
+                }
+              ],
+              "visibleText": "2"
+            },
+            "text": "2",
+            "span": {
+              "start": {
+                "offset": 123,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 128,
+                "line": 6,
+                "column": 7
+              }
+            }
+          },
+          {
+            "kind": "actionRequested",
+            "sequence": 8,
+            "action": {
+              "kind": "chatPacingGate",
+              "actionId": 3,
+              "owningInstruction": 22,
+              "createdAtMs": 3600,
+              "deadlineMs": 5400,
+              "skippable": true,
+              "requestEventSequence": 8
+            },
+            "span": {
+              "start": {
+                "offset": 123,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 128,
+                "line": 6,
+                "column": 7
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "actionCompleted",
+            "sequence": 9,
+            "settlement": {
+              "actionId": 3,
+              "actionKind": "chatPacingGate",
+              "settlementKind": "completed",
+              "owningInstruction": 22,
+              "requestEventSequence": 8,
+              "completionEventSequence": 9,
+              "deadlineMs": 5400,
+              "completedAtMs": 5400
+            },
+            "span": {
+              "start": {
+                "offset": 123,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 128,
+                "line": 6,
+                "column": 7
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "exit",
+            "sequence": 10,
+            "span": {
+              "start": {
+                "offset": 135,
+                "line": 9,
+                "column": 0
+              },
+              "end": {
+                "offset": 139,
+                "line": 9,
+                "column": 4
+              }
+            }
+          }
+        ]
+      ]
+    },
+    "another function's default, grouped, integer then text | hostValue null": {
+      "ended": "halted",
+      "records": [
+        "166b8aa1ad2036f1",
+        "908a7372e4614df9",
+        "6eeec82fac8f0bdc",
+        "6166f11e4c8a6ace",
+        "044bca1252935bfa",
+        "9d8c93cc2f3d8f00",
+        "a06b07a499560085"
+      ],
+      "events": [
+        [
+          {
+            "kind": "say",
+            "presentation": {
+              "kind": "bubble",
+              "position": null,
+              "align": null,
+              "font": null,
+              "color": null,
+              "background": null
+            },
+            "sequence": 1,
+            "speaker": null,
+            "content": {
+              "kind": "messageMarkup",
+              "blocks": [
+                {
+                  "kind": "paragraph",
+                  "lines": [
+                    {
+                      "text": "6",
+                      "spans": [],
+                      "ending": ""
+                    }
+                  ]
+                }
+              ],
+              "visibleText": "6"
+            },
+            "text": "6",
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          },
+          {
+            "kind": "actionRequested",
+            "sequence": 2,
+            "action": {
+              "kind": "chatPacingGate",
+              "actionId": 1,
+              "owningInstruction": 10,
+              "createdAtMs": 0,
+              "deadlineMs": 1800,
+              "skippable": true,
+              "requestEventSequence": 2
+            },
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "actionCompleted",
+            "sequence": 3,
+            "settlement": {
+              "actionId": 1,
+              "actionKind": "chatPacingGate",
+              "settlementKind": "completed",
+              "owningInstruction": 10,
+              "requestEventSequence": 2,
+              "completionEventSequence": 3,
+              "deadlineMs": 1800,
+              "completedAtMs": 1800
+            },
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "say",
+            "presentation": {
+              "kind": "bubble",
+              "position": null,
+              "align": null,
+              "font": null,
+              "color": null,
+              "background": null
+            },
+            "sequence": 4,
+            "speaker": null,
+            "content": {
+              "kind": "messageMarkup",
+              "blocks": [
+                {
+                  "kind": "paragraph",
+                  "lines": [
+                    {
+                      "text": "xx",
+                      "spans": [],
+                      "ending": ""
+                    }
+                  ]
+                }
+              ],
+              "visibleText": "xx"
+            },
+            "text": "xx",
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          },
+          {
+            "kind": "actionRequested",
+            "sequence": 5,
+            "action": {
+              "kind": "chatPacingGate",
+              "actionId": 2,
+              "owningInstruction": 10,
+              "createdAtMs": 1800,
+              "deadlineMs": 3600,
+              "skippable": true,
+              "requestEventSequence": 5
+            },
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "actionCompleted",
+            "sequence": 6,
+            "settlement": {
+              "actionId": 2,
+              "actionKind": "chatPacingGate",
+              "settlementKind": "completed",
+              "owningInstruction": 10,
+              "requestEventSequence": 5,
+              "completionEventSequence": 6,
+              "deadlineMs": 3600,
+              "completedAtMs": 3600
+            },
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "say",
+            "presentation": {
+              "kind": "bubble",
+              "position": null,
+              "align": null,
+              "font": null,
+              "color": null,
+              "background": null
+            },
+            "sequence": 7,
+            "speaker": null,
+            "content": {
+              "kind": "messageMarkup",
+              "blocks": [
+                {
+                  "kind": "paragraph",
+                  "lines": [
+                    {
+                      "text": "2",
+                      "spans": [],
+                      "ending": ""
+                    }
+                  ]
+                }
+              ],
+              "visibleText": "2"
+            },
+            "text": "2",
+            "span": {
+              "start": {
+                "offset": 125,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 130,
+                "line": 6,
+                "column": 7
+              }
+            }
+          },
+          {
+            "kind": "actionRequested",
+            "sequence": 8,
+            "action": {
+              "kind": "chatPacingGate",
+              "actionId": 3,
+              "owningInstruction": 22,
+              "createdAtMs": 3600,
+              "deadlineMs": 5400,
+              "skippable": true,
+              "requestEventSequence": 8
+            },
+            "span": {
+              "start": {
+                "offset": 125,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 130,
+                "line": 6,
+                "column": 7
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "actionCompleted",
+            "sequence": 9,
+            "settlement": {
+              "actionId": 3,
+              "actionKind": "chatPacingGate",
+              "settlementKind": "completed",
+              "owningInstruction": 22,
+              "requestEventSequence": 8,
+              "completionEventSequence": 9,
+              "deadlineMs": 5400,
+              "completedAtMs": 5400
+            },
+            "span": {
+              "start": {
+                "offset": 125,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 130,
+                "line": 6,
+                "column": 7
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "exit",
+            "sequence": 10,
+            "span": {
+              "start": {
+                "offset": 137,
+                "line": 9,
+                "column": 0
+              },
+              "end": {
+                "offset": 141,
+                "line": 9,
+                "column": 4
+              }
+            }
+          }
+        ]
+      ]
+    },
+    "another function's default, named, integer then number | hostValue null": {
+      "ended": "halted",
+      "records": [
+        "cbd3e3a31f7e8b1a",
+        "929c287323ce8805",
+        "8ef0eae9c4c25d11",
+        "f55450addcd9991a",
+        "e55c14d80217e35d",
+        "4207288e0e0926d2",
+        "80aed5747f9b8071"
+      ],
+      "events": [
+        [
+          {
+            "kind": "say",
+            "presentation": {
+              "kind": "bubble",
+              "position": null,
+              "align": null,
+              "font": null,
+              "color": null,
+              "background": null
+            },
+            "sequence": 1,
+            "speaker": null,
+            "content": {
+              "kind": "messageMarkup",
+              "blocks": [
+                {
+                  "kind": "paragraph",
+                  "lines": [
+                    {
+                      "text": "6",
+                      "spans": [],
+                      "ending": ""
+                    }
+                  ]
+                }
+              ],
+              "visibleText": "6"
+            },
+            "text": "6",
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          },
+          {
+            "kind": "actionRequested",
+            "sequence": 2,
+            "action": {
+              "kind": "chatPacingGate",
+              "actionId": 1,
+              "owningInstruction": 10,
+              "createdAtMs": 0,
+              "deadlineMs": 1800,
+              "skippable": true,
+              "requestEventSequence": 2
+            },
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "actionCompleted",
+            "sequence": 3,
+            "settlement": {
+              "actionId": 1,
+              "actionKind": "chatPacingGate",
+              "settlementKind": "completed",
+              "owningInstruction": 10,
+              "requestEventSequence": 2,
+              "completionEventSequence": 3,
+              "deadlineMs": 1800,
+              "completedAtMs": 1800
+            },
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "say",
+            "presentation": {
+              "kind": "bubble",
+              "position": null,
+              "align": null,
+              "font": null,
+              "color": null,
+              "background": null
+            },
+            "sequence": 4,
+            "speaker": null,
+            "content": {
+              "kind": "messageMarkup",
+              "blocks": [
+                {
+                  "kind": "paragraph",
+                  "lines": [
+                    {
+                      "text": "5",
+                      "spans": [],
+                      "ending": ""
+                    }
+                  ]
+                }
+              ],
+              "visibleText": "5"
+            },
+            "text": "5",
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          },
+          {
+            "kind": "actionRequested",
+            "sequence": 5,
+            "action": {
+              "kind": "chatPacingGate",
+              "actionId": 2,
+              "owningInstruction": 10,
+              "createdAtMs": 1800,
+              "deadlineMs": 3600,
+              "skippable": true,
+              "requestEventSequence": 5
+            },
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "actionCompleted",
+            "sequence": 6,
+            "settlement": {
+              "actionId": 2,
+              "actionKind": "chatPacingGate",
+              "settlementKind": "completed",
+              "owningInstruction": 10,
+              "requestEventSequence": 5,
+              "completionEventSequence": 6,
+              "deadlineMs": 3600,
+              "completedAtMs": 3600
+            },
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "say",
+            "presentation": {
+              "kind": "bubble",
+              "position": null,
+              "align": null,
+              "font": null,
+              "color": null,
+              "background": null
+            },
+            "sequence": 7,
+            "speaker": null,
+            "content": {
+              "kind": "messageMarkup",
+              "blocks": [
+                {
+                  "kind": "paragraph",
+                  "lines": [
+                    {
+                      "text": "2",
+                      "spans": [],
+                      "ending": ""
+                    }
+                  ]
+                }
+              ],
+              "visibleText": "2"
+            },
+            "text": "2",
+            "span": {
+              "start": {
+                "offset": 123,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 128,
+                "line": 6,
+                "column": 7
+              }
+            }
+          },
+          {
+            "kind": "actionRequested",
+            "sequence": 8,
+            "action": {
+              "kind": "chatPacingGate",
+              "actionId": 3,
+              "owningInstruction": 22,
+              "createdAtMs": 3600,
+              "deadlineMs": 5400,
+              "skippable": true,
+              "requestEventSequence": 8
+            },
+            "span": {
+              "start": {
+                "offset": 123,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 128,
+                "line": 6,
+                "column": 7
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "actionCompleted",
+            "sequence": 9,
+            "settlement": {
+              "actionId": 3,
+              "actionKind": "chatPacingGate",
+              "settlementKind": "completed",
+              "owningInstruction": 22,
+              "requestEventSequence": 8,
+              "completionEventSequence": 9,
+              "deadlineMs": 5400,
+              "completedAtMs": 5400
+            },
+            "span": {
+              "start": {
+                "offset": 123,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 128,
+                "line": 6,
+                "column": 7
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "exit",
+            "sequence": 10,
+            "span": {
+              "start": {
+                "offset": 135,
+                "line": 9,
+                "column": 0
+              },
+              "end": {
+                "offset": 139,
+                "line": 9,
+                "column": 4
+              }
+            }
+          }
+        ]
+      ]
+    },
+    "another function's default, named, integer then other integer | hostValue null": {
+      "ended": "halted",
+      "records": [
+        "078398f06584ae4d",
+        "f429b1153da37bc2",
+        "a979a0978160fc1a",
+        "23db1ab342657aa3",
+        "d07ea8bccfbac893",
+        "e63cc89507625f21",
+        "44bda5f93d8801fc"
+      ],
+      "events": [
+        [
+          {
+            "kind": "say",
+            "presentation": {
+              "kind": "bubble",
+              "position": null,
+              "align": null,
+              "font": null,
+              "color": null,
+              "background": null
+            },
+            "sequence": 1,
+            "speaker": null,
+            "content": {
+              "kind": "messageMarkup",
+              "blocks": [
+                {
+                  "kind": "paragraph",
+                  "lines": [
+                    {
+                      "text": "6",
+                      "spans": [],
+                      "ending": ""
+                    }
+                  ]
+                }
+              ],
+              "visibleText": "6"
+            },
+            "text": "6",
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          },
+          {
+            "kind": "actionRequested",
+            "sequence": 2,
+            "action": {
+              "kind": "chatPacingGate",
+              "actionId": 1,
+              "owningInstruction": 10,
+              "createdAtMs": 0,
+              "deadlineMs": 1800,
+              "skippable": true,
+              "requestEventSequence": 2
+            },
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "actionCompleted",
+            "sequence": 3,
+            "settlement": {
+              "actionId": 1,
+              "actionKind": "chatPacingGate",
+              "settlementKind": "completed",
+              "owningInstruction": 10,
+              "requestEventSequence": 2,
+              "completionEventSequence": 3,
+              "deadlineMs": 1800,
+              "completedAtMs": 1800
+            },
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "say",
+            "presentation": {
+              "kind": "bubble",
+              "position": null,
+              "align": null,
+              "font": null,
+              "color": null,
+              "background": null
+            },
+            "sequence": 4,
+            "speaker": null,
+            "content": {
+              "kind": "messageMarkup",
+              "blocks": [
+                {
+                  "kind": "paragraph",
+                  "lines": [
+                    {
+                      "text": "8",
+                      "spans": [],
+                      "ending": ""
+                    }
+                  ]
+                }
+              ],
+              "visibleText": "8"
+            },
+            "text": "8",
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          },
+          {
+            "kind": "actionRequested",
+            "sequence": 5,
+            "action": {
+              "kind": "chatPacingGate",
+              "actionId": 2,
+              "owningInstruction": 10,
+              "createdAtMs": 1800,
+              "deadlineMs": 3600,
+              "skippable": true,
+              "requestEventSequence": 5
+            },
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "actionCompleted",
+            "sequence": 6,
+            "settlement": {
+              "actionId": 2,
+              "actionKind": "chatPacingGate",
+              "settlementKind": "completed",
+              "owningInstruction": 10,
+              "requestEventSequence": 5,
+              "completionEventSequence": 6,
+              "deadlineMs": 3600,
+              "completedAtMs": 3600
+            },
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "say",
+            "presentation": {
+              "kind": "bubble",
+              "position": null,
+              "align": null,
+              "font": null,
+              "color": null,
+              "background": null
+            },
+            "sequence": 7,
+            "speaker": null,
+            "content": {
+              "kind": "messageMarkup",
+              "blocks": [
+                {
+                  "kind": "paragraph",
+                  "lines": [
+                    {
+                      "text": "2",
+                      "spans": [],
+                      "ending": ""
+                    }
+                  ]
+                }
+              ],
+              "visibleText": "2"
+            },
+            "text": "2",
+            "span": {
+              "start": {
+                "offset": 121,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 126,
+                "line": 6,
+                "column": 7
+              }
+            }
+          },
+          {
+            "kind": "actionRequested",
+            "sequence": 8,
+            "action": {
+              "kind": "chatPacingGate",
+              "actionId": 3,
+              "owningInstruction": 22,
+              "createdAtMs": 3600,
+              "deadlineMs": 5400,
+              "skippable": true,
+              "requestEventSequence": 8
+            },
+            "span": {
+              "start": {
+                "offset": 121,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 126,
+                "line": 6,
+                "column": 7
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "actionCompleted",
+            "sequence": 9,
+            "settlement": {
+              "actionId": 3,
+              "actionKind": "chatPacingGate",
+              "settlementKind": "completed",
+              "owningInstruction": 22,
+              "requestEventSequence": 8,
+              "completionEventSequence": 9,
+              "deadlineMs": 5400,
+              "completedAtMs": 5400
+            },
+            "span": {
+              "start": {
+                "offset": 121,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 126,
+                "line": 6,
+                "column": 7
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "exit",
+            "sequence": 10,
+            "span": {
+              "start": {
+                "offset": 133,
+                "line": 9,
+                "column": 0
+              },
+              "end": {
+                "offset": 137,
+                "line": 9,
+                "column": 4
+              }
+            }
+          }
+        ]
+      ]
+    },
+    "another function's default, named, integer then text | hostValue null": {
+      "ended": "halted",
+      "records": [
+        "cbd3e3a31f7e8b1a",
+        "929c287323ce8805",
+        "6ec0d5bd02c832bd",
+        "f55450addcd9991a",
+        "e55c14d80217e35d",
+        "4207288e0e0926d2",
+        "80aed5747f9b8071"
+      ],
+      "events": [
+        [
+          {
+            "kind": "say",
+            "presentation": {
+              "kind": "bubble",
+              "position": null,
+              "align": null,
+              "font": null,
+              "color": null,
+              "background": null
+            },
+            "sequence": 1,
+            "speaker": null,
+            "content": {
+              "kind": "messageMarkup",
+              "blocks": [
+                {
+                  "kind": "paragraph",
+                  "lines": [
+                    {
+                      "text": "6",
+                      "spans": [],
+                      "ending": ""
+                    }
+                  ]
+                }
+              ],
+              "visibleText": "6"
+            },
+            "text": "6",
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          },
+          {
+            "kind": "actionRequested",
+            "sequence": 2,
+            "action": {
+              "kind": "chatPacingGate",
+              "actionId": 1,
+              "owningInstruction": 10,
+              "createdAtMs": 0,
+              "deadlineMs": 1800,
+              "skippable": true,
+              "requestEventSequence": 2
+            },
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "actionCompleted",
+            "sequence": 3,
+            "settlement": {
+              "actionId": 1,
+              "actionKind": "chatPacingGate",
+              "settlementKind": "completed",
+              "owningInstruction": 10,
+              "requestEventSequence": 2,
+              "completionEventSequence": 3,
+              "deadlineMs": 1800,
+              "completedAtMs": 1800
+            },
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "say",
+            "presentation": {
+              "kind": "bubble",
+              "position": null,
+              "align": null,
+              "font": null,
+              "color": null,
+              "background": null
+            },
+            "sequence": 4,
+            "speaker": null,
+            "content": {
+              "kind": "messageMarkup",
+              "blocks": [
+                {
+                  "kind": "paragraph",
+                  "lines": [
+                    {
+                      "text": "xx",
+                      "spans": [],
+                      "ending": ""
+                    }
+                  ]
+                }
+              ],
+              "visibleText": "xx"
+            },
+            "text": "xx",
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          },
+          {
+            "kind": "actionRequested",
+            "sequence": 5,
+            "action": {
+              "kind": "chatPacingGate",
+              "actionId": 2,
+              "owningInstruction": 10,
+              "createdAtMs": 1800,
+              "deadlineMs": 3600,
+              "skippable": true,
+              "requestEventSequence": 5
+            },
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "actionCompleted",
+            "sequence": 6,
+            "settlement": {
+              "actionId": 2,
+              "actionKind": "chatPacingGate",
+              "settlementKind": "completed",
+              "owningInstruction": 10,
+              "requestEventSequence": 5,
+              "completionEventSequence": 6,
+              "deadlineMs": 3600,
+              "completedAtMs": 3600
+            },
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "say",
+            "presentation": {
+              "kind": "bubble",
+              "position": null,
+              "align": null,
+              "font": null,
+              "color": null,
+              "background": null
+            },
+            "sequence": 7,
+            "speaker": null,
+            "content": {
+              "kind": "messageMarkup",
+              "blocks": [
+                {
+                  "kind": "paragraph",
+                  "lines": [
+                    {
+                      "text": "2",
+                      "spans": [],
+                      "ending": ""
+                    }
+                  ]
+                }
+              ],
+              "visibleText": "2"
+            },
+            "text": "2",
+            "span": {
+              "start": {
+                "offset": 123,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 128,
+                "line": 6,
+                "column": 7
+              }
+            }
+          },
+          {
+            "kind": "actionRequested",
+            "sequence": 8,
+            "action": {
+              "kind": "chatPacingGate",
+              "actionId": 3,
+              "owningInstruction": 22,
+              "createdAtMs": 3600,
+              "deadlineMs": 5400,
+              "skippable": true,
+              "requestEventSequence": 8
+            },
+            "span": {
+              "start": {
+                "offset": 123,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 128,
+                "line": 6,
+                "column": 7
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "actionCompleted",
+            "sequence": 9,
+            "settlement": {
+              "actionId": 3,
+              "actionKind": "chatPacingGate",
+              "settlementKind": "completed",
+              "owningInstruction": 22,
+              "requestEventSequence": 8,
+              "completionEventSequence": 9,
+              "deadlineMs": 5400,
+              "completedAtMs": 5400
+            },
+            "span": {
+              "start": {
+                "offset": 123,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 128,
+                "line": 6,
+                "column": 7
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "exit",
+            "sequence": 10,
+            "span": {
+              "start": {
+                "offset": 135,
+                "line": 9,
+                "column": 0
+              },
+              "end": {
+                "offset": 139,
+                "line": 9,
+                "column": 4
+              }
+            }
+          }
+        ]
+      ]
+    },
+    "another function's default, positional, integer then number | hostValue null": {
+      "ended": "halted",
+      "records": [
+        "1863085d34e59dda",
+        "41769f4a82db31fb",
+        "1dcb78d7b4ad5279",
+        "8f41ce4aa582cdd5",
+        "eef165f3e7c0fe92",
+        "ccf9de84c7135868",
+        "f38b4d4724fabba9"
+      ],
+      "events": [
+        [
+          {
+            "kind": "say",
+            "presentation": {
+              "kind": "bubble",
+              "position": null,
+              "align": null,
+              "font": null,
+              "color": null,
+              "background": null
+            },
+            "sequence": 1,
+            "speaker": null,
+            "content": {
+              "kind": "messageMarkup",
+              "blocks": [
+                {
+                  "kind": "paragraph",
+                  "lines": [
+                    {
+                      "text": "6",
+                      "spans": [],
+                      "ending": ""
+                    }
+                  ]
+                }
+              ],
+              "visibleText": "6"
+            },
+            "text": "6",
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          },
+          {
+            "kind": "actionRequested",
+            "sequence": 2,
+            "action": {
+              "kind": "chatPacingGate",
+              "actionId": 1,
+              "owningInstruction": 10,
+              "createdAtMs": 0,
+              "deadlineMs": 1800,
+              "skippable": true,
+              "requestEventSequence": 2
+            },
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "actionCompleted",
+            "sequence": 3,
+            "settlement": {
+              "actionId": 1,
+              "actionKind": "chatPacingGate",
+              "settlementKind": "completed",
+              "owningInstruction": 10,
+              "requestEventSequence": 2,
+              "completionEventSequence": 3,
+              "deadlineMs": 1800,
+              "completedAtMs": 1800
+            },
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "say",
+            "presentation": {
+              "kind": "bubble",
+              "position": null,
+              "align": null,
+              "font": null,
+              "color": null,
+              "background": null
+            },
+            "sequence": 4,
+            "speaker": null,
+            "content": {
+              "kind": "messageMarkup",
+              "blocks": [
+                {
+                  "kind": "paragraph",
+                  "lines": [
+                    {
+                      "text": "5",
+                      "spans": [],
+                      "ending": ""
+                    }
+                  ]
+                }
+              ],
+              "visibleText": "5"
+            },
+            "text": "5",
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          },
+          {
+            "kind": "actionRequested",
+            "sequence": 5,
+            "action": {
+              "kind": "chatPacingGate",
+              "actionId": 2,
+              "owningInstruction": 10,
+              "createdAtMs": 1800,
+              "deadlineMs": 3600,
+              "skippable": true,
+              "requestEventSequence": 5
+            },
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "actionCompleted",
+            "sequence": 6,
+            "settlement": {
+              "actionId": 2,
+              "actionKind": "chatPacingGate",
+              "settlementKind": "completed",
+              "owningInstruction": 10,
+              "requestEventSequence": 5,
+              "completionEventSequence": 6,
+              "deadlineMs": 3600,
+              "completedAtMs": 3600
+            },
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "say",
+            "presentation": {
+              "kind": "bubble",
+              "position": null,
+              "align": null,
+              "font": null,
+              "color": null,
+              "background": null
+            },
+            "sequence": 7,
+            "speaker": null,
+            "content": {
+              "kind": "messageMarkup",
+              "blocks": [
+                {
+                  "kind": "paragraph",
+                  "lines": [
+                    {
+                      "text": "2",
+                      "spans": [],
+                      "ending": ""
+                    }
+                  ]
+                }
+              ],
+              "visibleText": "2"
+            },
+            "text": "2",
+            "span": {
+              "start": {
+                "offset": 117,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 122,
+                "line": 6,
+                "column": 7
+              }
+            }
+          },
+          {
+            "kind": "actionRequested",
+            "sequence": 8,
+            "action": {
+              "kind": "chatPacingGate",
+              "actionId": 3,
+              "owningInstruction": 22,
+              "createdAtMs": 3600,
+              "deadlineMs": 5400,
+              "skippable": true,
+              "requestEventSequence": 8
+            },
+            "span": {
+              "start": {
+                "offset": 117,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 122,
+                "line": 6,
+                "column": 7
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "actionCompleted",
+            "sequence": 9,
+            "settlement": {
+              "actionId": 3,
+              "actionKind": "chatPacingGate",
+              "settlementKind": "completed",
+              "owningInstruction": 22,
+              "requestEventSequence": 8,
+              "completionEventSequence": 9,
+              "deadlineMs": 5400,
+              "completedAtMs": 5400
+            },
+            "span": {
+              "start": {
+                "offset": 117,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 122,
+                "line": 6,
+                "column": 7
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "exit",
+            "sequence": 10,
+            "span": {
+              "start": {
+                "offset": 129,
+                "line": 9,
+                "column": 0
+              },
+              "end": {
+                "offset": 133,
+                "line": 9,
+                "column": 4
+              }
+            }
+          }
+        ]
+      ]
+    },
+    "another function's default, positional, integer then other integer | hostValue null": {
+      "ended": "halted",
+      "records": [
+        "2b30ac0a7ff79e82",
+        "782bb30b150bb17e",
+        "44dfd4c6b98a3498",
+        "9d2f534bb42f7c81",
+        "f2ed59bcd3e65c07",
+        "e43210a4e6196e80",
+        "b0448fbc1129f8de"
+      ],
+      "events": [
+        [
+          {
+            "kind": "say",
+            "presentation": {
+              "kind": "bubble",
+              "position": null,
+              "align": null,
+              "font": null,
+              "color": null,
+              "background": null
+            },
+            "sequence": 1,
+            "speaker": null,
+            "content": {
+              "kind": "messageMarkup",
+              "blocks": [
+                {
+                  "kind": "paragraph",
+                  "lines": [
+                    {
+                      "text": "6",
+                      "spans": [],
+                      "ending": ""
+                    }
+                  ]
+                }
+              ],
+              "visibleText": "6"
+            },
+            "text": "6",
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          },
+          {
+            "kind": "actionRequested",
+            "sequence": 2,
+            "action": {
+              "kind": "chatPacingGate",
+              "actionId": 1,
+              "owningInstruction": 10,
+              "createdAtMs": 0,
+              "deadlineMs": 1800,
+              "skippable": true,
+              "requestEventSequence": 2
+            },
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "actionCompleted",
+            "sequence": 3,
+            "settlement": {
+              "actionId": 1,
+              "actionKind": "chatPacingGate",
+              "settlementKind": "completed",
+              "owningInstruction": 10,
+              "requestEventSequence": 2,
+              "completionEventSequence": 3,
+              "deadlineMs": 1800,
+              "completedAtMs": 1800
+            },
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "say",
+            "presentation": {
+              "kind": "bubble",
+              "position": null,
+              "align": null,
+              "font": null,
+              "color": null,
+              "background": null
+            },
+            "sequence": 4,
+            "speaker": null,
+            "content": {
+              "kind": "messageMarkup",
+              "blocks": [
+                {
+                  "kind": "paragraph",
+                  "lines": [
+                    {
+                      "text": "8",
+                      "spans": [],
+                      "ending": ""
+                    }
+                  ]
+                }
+              ],
+              "visibleText": "8"
+            },
+            "text": "8",
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          },
+          {
+            "kind": "actionRequested",
+            "sequence": 5,
+            "action": {
+              "kind": "chatPacingGate",
+              "actionId": 2,
+              "owningInstruction": 10,
+              "createdAtMs": 1800,
+              "deadlineMs": 3600,
+              "skippable": true,
+              "requestEventSequence": 5
+            },
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "actionCompleted",
+            "sequence": 6,
+            "settlement": {
+              "actionId": 2,
+              "actionKind": "chatPacingGate",
+              "settlementKind": "completed",
+              "owningInstruction": 10,
+              "requestEventSequence": 5,
+              "completionEventSequence": 6,
+              "deadlineMs": 3600,
+              "completedAtMs": 3600
+            },
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "say",
+            "presentation": {
+              "kind": "bubble",
+              "position": null,
+              "align": null,
+              "font": null,
+              "color": null,
+              "background": null
+            },
+            "sequence": 7,
+            "speaker": null,
+            "content": {
+              "kind": "messageMarkup",
+              "blocks": [
+                {
+                  "kind": "paragraph",
+                  "lines": [
+                    {
+                      "text": "2",
+                      "spans": [],
+                      "ending": ""
+                    }
+                  ]
+                }
+              ],
+              "visibleText": "2"
+            },
+            "text": "2",
+            "span": {
+              "start": {
+                "offset": 115,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 120,
+                "line": 6,
+                "column": 7
+              }
+            }
+          },
+          {
+            "kind": "actionRequested",
+            "sequence": 8,
+            "action": {
+              "kind": "chatPacingGate",
+              "actionId": 3,
+              "owningInstruction": 22,
+              "createdAtMs": 3600,
+              "deadlineMs": 5400,
+              "skippable": true,
+              "requestEventSequence": 8
+            },
+            "span": {
+              "start": {
+                "offset": 115,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 120,
+                "line": 6,
+                "column": 7
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "actionCompleted",
+            "sequence": 9,
+            "settlement": {
+              "actionId": 3,
+              "actionKind": "chatPacingGate",
+              "settlementKind": "completed",
+              "owningInstruction": 22,
+              "requestEventSequence": 8,
+              "completionEventSequence": 9,
+              "deadlineMs": 5400,
+              "completedAtMs": 5400
+            },
+            "span": {
+              "start": {
+                "offset": 115,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 120,
+                "line": 6,
+                "column": 7
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "exit",
+            "sequence": 10,
+            "span": {
+              "start": {
+                "offset": 127,
+                "line": 9,
+                "column": 0
+              },
+              "end": {
+                "offset": 131,
+                "line": 9,
+                "column": 4
+              }
+            }
+          }
+        ]
+      ]
+    },
+    "another function's default, positional, integer then text | hostValue null": {
+      "ended": "halted",
+      "records": [
+        "1863085d34e59dda",
+        "41769f4a82db31fb",
+        "5a00b0bd7872cc7b",
+        "8f41ce4aa582cdd5",
+        "eef165f3e7c0fe92",
+        "ccf9de84c7135868",
+        "f38b4d4724fabba9"
+      ],
+      "events": [
+        [
+          {
+            "kind": "say",
+            "presentation": {
+              "kind": "bubble",
+              "position": null,
+              "align": null,
+              "font": null,
+              "color": null,
+              "background": null
+            },
+            "sequence": 1,
+            "speaker": null,
+            "content": {
+              "kind": "messageMarkup",
+              "blocks": [
+                {
+                  "kind": "paragraph",
+                  "lines": [
+                    {
+                      "text": "6",
+                      "spans": [],
+                      "ending": ""
+                    }
+                  ]
+                }
+              ],
+              "visibleText": "6"
+            },
+            "text": "6",
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          },
+          {
+            "kind": "actionRequested",
+            "sequence": 2,
+            "action": {
+              "kind": "chatPacingGate",
+              "actionId": 1,
+              "owningInstruction": 10,
+              "createdAtMs": 0,
+              "deadlineMs": 1800,
+              "skippable": true,
+              "requestEventSequence": 2
+            },
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "actionCompleted",
+            "sequence": 3,
+            "settlement": {
+              "actionId": 1,
+              "actionKind": "chatPacingGate",
+              "settlementKind": "completed",
+              "owningInstruction": 10,
+              "requestEventSequence": 2,
+              "completionEventSequence": 3,
+              "deadlineMs": 1800,
+              "completedAtMs": 1800
+            },
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "say",
+            "presentation": {
+              "kind": "bubble",
+              "position": null,
+              "align": null,
+              "font": null,
+              "color": null,
+              "background": null
+            },
+            "sequence": 4,
+            "speaker": null,
+            "content": {
+              "kind": "messageMarkup",
+              "blocks": [
+                {
+                  "kind": "paragraph",
+                  "lines": [
+                    {
+                      "text": "xx",
+                      "spans": [],
+                      "ending": ""
+                    }
+                  ]
+                }
+              ],
+              "visibleText": "xx"
+            },
+            "text": "xx",
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          },
+          {
+            "kind": "actionRequested",
+            "sequence": 5,
+            "action": {
+              "kind": "chatPacingGate",
+              "actionId": 2,
+              "owningInstruction": 10,
+              "createdAtMs": 1800,
+              "deadlineMs": 3600,
+              "skippable": true,
+              "requestEventSequence": 5
+            },
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "actionCompleted",
+            "sequence": 6,
+            "settlement": {
+              "actionId": 2,
+              "actionKind": "chatPacingGate",
+              "settlementKind": "completed",
+              "owningInstruction": 10,
+              "requestEventSequence": 5,
+              "completionEventSequence": 6,
+              "deadlineMs": 3600,
+              "completedAtMs": 3600
+            },
+            "span": {
+              "start": {
+                "offset": 43,
+                "line": 2,
+                "column": 2
+              },
+              "end": {
+                "offset": 60,
+                "line": 2,
+                "column": 19
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "say",
+            "presentation": {
+              "kind": "bubble",
+              "position": null,
+              "align": null,
+              "font": null,
+              "color": null,
+              "background": null
+            },
+            "sequence": 7,
+            "speaker": null,
+            "content": {
+              "kind": "messageMarkup",
+              "blocks": [
+                {
+                  "kind": "paragraph",
+                  "lines": [
+                    {
+                      "text": "2",
+                      "spans": [],
+                      "ending": ""
+                    }
+                  ]
+                }
+              ],
+              "visibleText": "2"
+            },
+            "text": "2",
+            "span": {
+              "start": {
+                "offset": 117,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 122,
+                "line": 6,
+                "column": 7
+              }
+            }
+          },
+          {
+            "kind": "actionRequested",
+            "sequence": 8,
+            "action": {
+              "kind": "chatPacingGate",
+              "actionId": 3,
+              "owningInstruction": 22,
+              "createdAtMs": 3600,
+              "deadlineMs": 5400,
+              "skippable": true,
+              "requestEventSequence": 8
+            },
+            "span": {
+              "start": {
+                "offset": 117,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 122,
+                "line": 6,
+                "column": 7
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "actionCompleted",
+            "sequence": 9,
+            "settlement": {
+              "actionId": 3,
+              "actionKind": "chatPacingGate",
+              "settlementKind": "completed",
+              "owningInstruction": 22,
+              "requestEventSequence": 8,
+              "completionEventSequence": 9,
+              "deadlineMs": 5400,
+              "completedAtMs": 5400
+            },
+            "span": {
+              "start": {
+                "offset": 117,
+                "line": 6,
+                "column": 2
+              },
+              "end": {
+                "offset": 122,
+                "line": 6,
+                "column": 7
+              }
+            }
+          }
+        ],
+        [
+          {
+            "kind": "exit",
+            "sequence": 10,
+            "span": {
+              "start": {
+                "offset": 129,
+                "line": 9,
+                "column": 0
+              },
+              "end": {
+                "offset": 133,
+                "line": 9,
+                "column": 4
+              }
+            }
+          }
+        ]
+      ]
+    },
+    "the actual a host value | hostValue null": {
+      "ended": "failed",
+      "records": [
+        "d487ed4844b60c0f"
+      ],
+      "events": [
+        [
+          {
+            "kind": "runtimeFailure",
+            "sequence": 1,
+            "code": "TSR027",
+            "message": "'local + local' needs a number for 'local', but received null. Check that 'local' is not null before using it.",
+            "path": "main.tease",
+            "span": {
+              "start": {
+                "offset": 38,
+                "line": 2,
+                "column": 6
+              },
+              "end": {
+                "offset": 43,
+                "line": 2,
+                "column": 11
+              }
+            }
+          }
+        ]
+      ]
+    }
+  }
+}

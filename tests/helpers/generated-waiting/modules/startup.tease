@@ -1,0 +1,5 @@
+global n = 1
+global title = "a"
+let x = n + 1
+wait 1 s
+exit

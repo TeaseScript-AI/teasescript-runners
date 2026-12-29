@@ -1,0 +1,6 @@
+function bad {
+  return 0 s - 1 s
+}
+let xs = ["a", "b", "c"]
+say "${xs}", bad()
+exit

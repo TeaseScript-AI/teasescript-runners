@@ -1,0 +1,7 @@
+let name = askText("Name?")
+say name, instant
+showButton "Continue"
+global picked = ""
+picked = askChoice "left", "right"
+say picked, instant
+exit

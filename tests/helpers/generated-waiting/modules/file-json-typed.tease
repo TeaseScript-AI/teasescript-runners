@@ -1,0 +1,5 @@
+let settings = fromJson("{\"name\": \"Ada\", \"age\": \"old\", \"photo\": \"data:image/png;base64,iVBORw0KGgoAAAANSUhEUg==\"}", default: { name: "x", age: 3 })
+let pictures = fromJson("[\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUg==\"]", default: [])
+say settings, instant
+say pictures, instant
+exit

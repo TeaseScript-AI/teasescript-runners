@@ -1,0 +1,36 @@
+let mail = askText("Your e-mail address?")
+let tag = askText("The number on your label?")
+if tag.matches(/[A-Z]{2}-\d{4}/) {
+  say "That is one of ours."
+}
+let route = askText("From where to where, with a slash between?").split("/")
+let colour = askChoice "Red", "Blue"
+if route.length == 2 and route[0] == "Oslo" {
+  say "The night train."
+}
+let what = askText("What did you lose?").trim().lowercase()
+if what.contains("shirt") and what.substring(0, 1) == "t" {
+  say "We have a ${colour} T-shirt."
+}
+let code = askText("Your code?")
+if code.length == 7 and code.startsWith("ab") and code.endsWith("z") {
+  say "A good code."
+}
+let shelf = askText("Your shelf, a letter and a digit?")
+if shelf.length == 2 {
+  let row = "ABCD".indexOf(shelf.substring(0, 1).uppercase()) otherwise -1
+  let place = "123456".indexOf(shelf.substring(1, 2)) otherwise -1
+  if row >= 0 and place >= 0 {
+    say "It lies there."
+  }
+}
+let day = askText("Which day, as in 2-10?").split("-")
+if day.length == 2 {
+  if day[1] == "12" {
+    say "In December."
+  }
+}
+if mail.matches(/[^@\s]{1,50}@[a-z0-9.]{5,50}/) {
+  say "We will write to ${mail}."
+}
+exit

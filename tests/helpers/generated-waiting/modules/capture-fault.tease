@@ -1,0 +1,5 @@
+showCamera
+let first = takePhoto()
+let t = ["ok", "x: 1", "x: 2"]
+takePhoto(tags: t)
+exit

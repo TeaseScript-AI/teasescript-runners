@@ -1,0 +1,15 @@
+function make {
+    let count = 10
+    let b = showPermanentButton "Count" {
+        count += 1
+        say "count ${count}", instant
+    }
+    wait 2 s
+    say "make sees ${count}", instant
+    return b
+}
+let h = make()
+wait 2 s
+h.remove()
+say "gone", instant
+exit

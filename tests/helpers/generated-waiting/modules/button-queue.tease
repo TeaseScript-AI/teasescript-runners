@@ -1,0 +1,13 @@
+let b = showPermanentButton "B" {
+    say "B ran", instant
+}
+let a = showPermanentButton "A" {
+    say "A start", instant
+    wait 1 s
+    b.remove()
+    a.remove()
+    wait 500 ms
+    say "after remove", instant
+}
+wait 4 s
+exit

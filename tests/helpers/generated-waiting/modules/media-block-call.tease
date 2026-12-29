@@ -1,0 +1,10 @@
+function tune {
+    playAudio "tone.mp3"
+}
+showPermanentButton "Run" {
+    tune()
+    say "block returned", instant
+}
+tune()
+say "root continued", instant
+exit

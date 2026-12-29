@@ -1,0 +1,24 @@
+{
+  "copies": [
+    ["aggregate-wave-ring-and-switch-narrowing-work.mjs", 256, "publication"],
+    ["call-default-and-choice-narrowing-families.mjs", 256, "publication"],
+    ["choice-event-and-store-timing-controls.mjs", 256, "publication"],
+    ["choice-option-ownership-and-residuals.mjs", 256, "publication"],
+    ["choice-value-redefinition-chain-work.mjs", 256, "publication"],
+    ["collection-add-copy-and-work-growth.mjs", 256, "publication"],
+    ["collection-type-test-width-and-read-work.mjs", 256, "publication"],
+    ["diamond-and-opaque-copy-scale-series.mjs", 256, "publication"],
+    ["guard-call-handler-and-store-flow-products.mjs", 256, "publication"],
+    ["guard-call-narrowing-work.mjs", 256, "publication"],
+    ["guard-call-narrowing-work.mjs", 256, "stops"],
+    ["landing-chain-narrow-read-work.mjs", 64, "stops"],
+    ["landing-chain-narrow-read-work.mjs", 128, "stops"],
+    ["layered-field-store-and-reader-matrix.mjs", 256, "publication"],
+    ["loaded-choice-payload-read-memoization.mjs", 256, "publication"],
+    ["mixed-field-nested-and-local-copy-projections.mjs", 256, "publication"],
+    ["named-and-nested-composite-admission.mjs", 256, "publication"],
+    ["nested-diamonds-opaque-and-rejected-copy-neighbours.mjs", 256, "publication"],
+    ["nullable-reset-call-and-switch-work.mjs", 256, "publication"],
+    ["sparse-overlap-choice-provenance.mjs", 256, "publication"]
+  ]
+}

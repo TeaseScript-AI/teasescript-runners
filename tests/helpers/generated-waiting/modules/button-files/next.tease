@@ -1,0 +1,3 @@
+say "next", instant
+wait 1 s
+exit

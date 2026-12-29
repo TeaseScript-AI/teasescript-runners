@@ -1,0 +1,28 @@
+name: Task
+description: Planned work that is neither a bug fix nor a new feature.
+type: Task
+labels:
+  - task
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: In plain words, what should be achieved, and why.
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope
+      description: What is included, and what is not.
+  - type: textarea
+    id: done-when
+    attributes:
+      label: Done when
+      description: How to tell that the work is complete.
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: Dependencies and related work
+      description: What must happen first, and related issues or pull requests.

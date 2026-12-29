@@ -1,0 +1,3 @@
+let quick = askForm "Quick", fields: { on: false }, timeout: 2 s, onTimeout: "submit"
+let slow = askForm "Slow", fields: { n: { type: "integer" } }, timeout: 3 s, onTimeout: "cancel"
+exit

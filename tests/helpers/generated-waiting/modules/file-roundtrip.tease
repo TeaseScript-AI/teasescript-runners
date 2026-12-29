@@ -1,0 +1,10 @@
+let picture = fileFromBase64("iVBORw0KGgoAAAANSUhEUg==", default: "")
+let digest = hashFile(picture)
+let data = fileToBase64(picture)
+let text = toJson([picture, "x", picture])
+let pictures = fromJson("[\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUg==\", \"data:image/png;base64,iVBORw0KGgoAAAANSUhEUg==\", 1]", default: [])
+say digest, instant
+say data, instant
+say text, instant
+say pictures, instant
+exit

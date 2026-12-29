@@ -1,0 +1,16 @@
+function play {
+    let music = playAudio async repeat "music.mp3"
+    showPermanentButton "Run" {
+        say music.state, instant
+        music.pause()
+        say music.state, instant
+        music.stop()
+        say music.state, instant
+        wait 1 s
+    }
+    wait 1 s
+    playAudio "tone.mp3"
+    say music.state, instant
+}
+play()
+exit

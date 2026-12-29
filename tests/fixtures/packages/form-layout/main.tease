@@ -1,0 +1,5 @@
+// The browser smoke's long form (`tools/player-smoke/scenarios/form-layout.mjs`, #6991): 20 toggles, every other one on.
+say "Tick what you want to bring along.", instant
+let plan = askForm "What do you bring?", fields: { tea: false, coffee: true, umbrella: false, notebook: true, bicycle: false, sunglasses: true, lantern: false, compass: true, blanket: false, pillow: true, scarf: false, gloves: true, kettle: false, teapot: true, sandwich: false, apple: true, orange: false, banana: true, mushroom: false, chocolate: true }, submit: "OK", cancel: "Cancel"
+showButton "Done"
+exit

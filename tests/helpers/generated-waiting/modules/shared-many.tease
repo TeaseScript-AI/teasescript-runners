@@ -1,0 +1,15 @@
+function many {
+    let total = 0
+    for k in 1..=10 {
+        let seen = k
+        timer async 1 ms {
+            total += seen
+        }
+        wait 2 ms
+    }
+    wait 10 ms
+    say "total ${total}", instant
+    wait 1 s
+}
+many()
+exit

@@ -1,0 +1,98 @@
+// Light a garden with a few lamps. Light runs along rows and columns until a hedge or the wall stops it. Each move puts
+// one lamp on another path and stays unless fewer paths are lit; 80 moves without a gain start a new layout.
+let side = 9
+let hedges = 14
+let lamps = 5
+let moves = 10000
+let headingX = [1, 0, -1, 0]
+let headingY = [0, 1, 0, -1]
+let steps = 0
+
+function freePath(plot, taken) {
+  let cell = randomInteger(0..plot.length)
+  while plot[cell] == 1 or taken.contains(cell) {
+    cell = randomInteger(0..plot.length)
+  }
+  return cell
+}
+
+function newLayout(plot) {
+  let spots = []
+  repeat lamps {
+    spots.add(freePath(plot, spots))
+  }
+  return spots
+}
+
+function countLit(plot, spots) {
+  let rays = []
+  for cell in plot {
+    rays.add(0)
+  }
+  for lamp in spots {
+    rays[lamp] += 1
+    for heading in 0..4 {
+      let x = lamp % side + headingX[heading]
+      let y = floor(lamp / side) + headingY[heading]
+      while x >= 0 and x < side and y >= 0 and y < side {
+        let cell = y * side + x
+        if plot[cell] == 1 {
+          break
+        }
+        rays[cell] += 1
+        steps += 1
+        x += headingX[heading]
+        y += headingY[heading]
+      }
+    }
+  }
+  let count = 0
+  for ray in rays {
+    if ray > 0 {
+      count += 1
+    }
+  }
+  return count
+}
+
+let garden = []
+repeat side * side {
+  garden.add(0)
+}
+repeat hedges {
+  garden[freePath(garden, [])] = 1
+}
+let placed = newLayout(garden)
+let lit = countLit(garden, placed)
+let best = lit
+let bestPlaced = placed
+let layouts = 1
+let idle = 0
+for move in 0..moves {
+  let index = randomInteger(0..lamps)
+  let before = placed[index]
+  placed[index] = freePath(garden, placed)
+  let now = countLit(garden, placed)
+  if now > lit {
+    idle = 0
+  } else {
+    idle += 1
+  }
+  if now >= lit {
+    lit = now
+  } else {
+    placed[index] = before
+  }
+  if lit > best {
+    best = lit
+    bestPlaced = placed
+  }
+  if idle == 80 {
+    placed = newLayout(garden)
+    lit = countLit(garden, placed)
+    layouts += 1
+    idle = 0
+  }
+}
+say "garden:${moves}:${steps}:${layouts}:${best}:${bestPlaced.join(",")}:${garden.join("")}", instant
+exit

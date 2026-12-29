@@ -1,0 +1,4 @@
+let lo = hostThing(0)
+timer(duration: (lo..3) s, display: hostThing(1), label: hostThing(2))
+let after = randomInteger(1..1000)
+exit

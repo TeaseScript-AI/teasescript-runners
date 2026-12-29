@@ -1,0 +1,7 @@
+let photo = fileFromBase64("iVBORw0KGgoAAAANSUhEUg==", default: "")
+let locked = encryptFile(photo, password: askPassword("Choose", hint: "four letters"), publicKey: false, timeLock: false)
+let picked = encryptText("pick", password: true, publicKey: false, timeLock: false)
+let back = decryptFile(locked, password: askPassword("Password"), default: "")
+say picked, instant
+say back, instant
+exit

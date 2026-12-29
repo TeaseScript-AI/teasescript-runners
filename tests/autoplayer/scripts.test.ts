@@ -1,0 +1,541 @@
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test, { after, afterEach } from "node:test";
+
+import { readEarlier } from "../../autoplayer/earlier.js";
+import { loadScript } from "../../autoplayer/engine.js";
+import { playScript } from "../../autoplayer/play.js";
+import { type Report, reportOf } from "../../autoplayer/report.js";
+import { Search } from "../../autoplayer/search.js";
+import { LIMITS } from "../../autoplayer/world.js";
+import { GeneratedRuntimeSession } from "../../src/runtime/chain/session.js";
+import { writeSave } from "../../src/runtime/snapshot/save-envelope.js";
+
+// Small examples, among them the planning document's own (docs/planning/AUTOPLAYER.md), each played for a set number of
+// steps.
+
+const cache = mkdtempSync(join(tmpdir(), "autoplayer-"));
+after(() => rmSync(cache, { recursive: true }));
+
+const { exportSave } = GeneratedRuntimeSession.prototype;
+afterEach(() => {
+  GeneratedRuntimeSession.prototype.exportSave = exportSave;
+});
+
+const play = (name: string, steps: number, off = "") =>
+  playScript(`autoplayer/scripts/${name}.tease`, cache, {
+    seconds: 30,
+    steps,
+    seed: 1,
+    patience: 20_000,
+    off: new Set([off]),
+  });
+
+test("comes back on the days a script asks for, and later for what it stored", async () => {
+  for (const name of ["new-year", "play-again"])
+    assert.equal((await play(name, 5_000)).percent, 100, name);
+});
+
+test("finds the password, and the count below zero that never ends", async () => {
+  const { fuel } = LIMITS;
+  LIMITS.fuel = 500_000;
+  const { percent, findings } = await play("password-door", 60).finally(() => (LIMITS.fuel = fuel));
+  assert.equal(percent, 100);
+  assert.deepEqual(
+    findings.map(({ kind, at, way, replayed }) => [kind, at, way.at(-1), replayed]),
+    [["frozen", "main.tease:18", 'type "-1"', true]],
+  );
+});
+
+test("finds both answers that break a timer, and the session of years", async () => {
+  const { findings } = await play("corner-time", 500);
+  assert.deepEqual(findings.map(({ kind, way, replayed }) => [kind, ...way, replayed]).sort(), [
+    ["crash", 'type "-1"', true],
+    ["crash", 'type "999999999999999"', true],
+    ["long", 'type "1000000"', true],
+  ]);
+});
+
+test("makes answers that match a pattern, have a length, or hold a part, also several at once", async () => {
+  assert.equal((await play("lost-luggage", 1_000)).percent, 100);
+});
+
+test("says which code it did not reach, and calls nothing unreachable that ran", async () => {
+  const { unreached, contradictions } = await play("out-of-reach", 500);
+  assert.deepEqual(unreached, ["main.tease:4", "main.tease:5"]);
+  assert.equal(contradictions, 0);
+});
+
+test("says how much code lies behind a crash no session gets past", async () => {
+  const { findings, unreached } = await play("empty-shelf", 200);
+  assert.deepEqual(unreached, ["main.tease:5", "main.tease:6"]);
+  assert.deepEqual(
+    findings.map(({ kind, at, behind }) => [kind, at, behind > 0]),
+    [["crash", "main.tease:4", true]],
+  );
+});
+
+test("gets eleven of twelve guesses right by looking before it answers", async () => {
+  assert.equal((await play("quiz", 5_000)).percent, 100);
+});
+
+test("knows what a small random range and a key built from it leave closed", async () => {
+  const { percent, percentOfAll, contradictions } = await play("three-rooms", 300);
+  assert.deepEqual([percent, percentOfAll < 100, contradictions], [100, true, 0]);
+});
+
+test("plays the same through playOn as wait by wait, over a resumed sound and a stored file", async () => {
+  const played = async (name: string, playOn: boolean) => {
+    LIMITS.playOn = playOn;
+    const { percent, sessions, ends, findings, longestSessionHours } = await play(name, 300);
+    return { percent, sessions, ends, findings, longestSessionHours };
+  };
+  for (const name of ["resumed-tune", "stored-file"]) {
+    const through = await played(name, true);
+    assert.deepEqual(through, await played(name, false), name);
+    assert.deepEqual([through.findings, through.ends > 0], [[], true], name);
+  }
+  LIMITS.playOn = true;
+});
+
+/** Plays `source` as the script `door`, first what the report `from` found, and gives the report. */
+async function playChanged(
+  source: string,
+  steps: number,
+  from?: Report,
+  off = "",
+): Promise<Report> {
+  const folder = mkdtempSync(join(cache, "door-"));
+  mkdirSync(join(folder, "earlier"));
+  if (from !== undefined) writeFileSync(join(folder, "earlier", "door.json"), JSON.stringify(from));
+  writeFileSync(join(folder, "door.tease"), source);
+  const options = { seconds: 30, steps, seed: 1, patience: 20_000, off: new Set([off]) };
+  return playScript(join(folder, "door.tease"), cache, options, [join(folder, "earlier")]);
+}
+
+const corner = `let level = askInteger("Choose a level from 1 to 10.")
+say "Stand in the corner."
+timer level * 4 min
+say "You may sit down."
+exit
+`;
+/** What a report found, with whether only an earlier way led there, and what it holds of earlier finds besides. */
+const shown = ({ findings, earlier }: Report) => [
+  ...findings.map(({ kind, at, seen, earlier: known }) => [kind, at, known === true && seen === 0]),
+  ...earlier.map(({ kind, state }) => [kind, state]),
+];
+
+test("meets earlier finds again without a search, where lines moved or a question came or went", async () => {
+  const pose = 'let pose = askChoice "Stand", "Kneel"\n';
+  const first = await playChanged(pose + corner, 1_000);
+  assert.deepEqual(first.findings.map(({ kind }) => kind).sort(), ["crash", "crash", "long"]);
+  for (const [changed, line] of [
+    [pose + corner, 4],
+    [`\n\n${pose}${corner}`, 6],
+    [corner, 3],
+    [`${pose}let light = askChoice "On", "Off"\n${corner}`, 5],
+  ] as const)
+    assert.deepEqual(
+      shown(await playChanged(changed, 0, first)),
+      [
+        ["crash", `main.tease:${line}`, true],
+        ["crash", `main.tease:${line}`, true],
+        ["long", null, true],
+      ],
+      changed,
+    );
+});
+
+test("says that a mended find is gone, keeps it, and meets it when it is back", async () => {
+  const first = await playChanged(corner, 500);
+  const mended = await playChanged(corner.replace("level * 4 min", "4 min"), 500, first);
+  assert.deepEqual(shown(mended), [
+    ["crash", "gone"],
+    ["crash", "gone"],
+    ["long", "gone"],
+  ]);
+  assert.equal(shown(await playChanged(corner, 0, mended)).length, 3);
+});
+
+const door = `function key(most): integer {
+  return randomInteger(1..=most)
+}
+let go = askChoice "Open", "Leave"
+let die = randomInteger(1..=6)
+if go == "Leave" {
+  let code = askInteger("The code?")
+  say "\${code}"
+}
+if go == "Open" and die == 6 {
+  timer (0 - die) * 1 s
+}
+let bonus = randomInteger(1..=100)
+let next = askChoice "On", "Off"
+say "\${bonus} \${next}"
+exit
+`;
+
+test("lists a stop that is the engine's or the compiler's own fault as ours, also when met again", async () => {
+  const folder = mkdtempSync(join(cache, "ours-"));
+  const path = join(folder, "greeting.tease");
+  const source = `speaker dom {
+  displayName: "Dom"
+}
+let go = askChoice "Open", "Leave"
+if go == "Open" {
+  say as dom "Come in."
+}
+exit
+`;
+  writeFileSync(path, source);
+  const script = await loadScript(path, cache);
+  const { build } = script;
+  // The program names a speaker the script does not have, as a wrong compiler would make it.
+  const wrong: typeof build = {
+    ...build,
+    program: (rt) =>
+      build.program({
+        ...rt,
+        say: (constant, ...rest) => rt.say({ ...constant, speaker: "go" }, ...rest),
+      }),
+  };
+  const played = (steps: number, reports: readonly string[]): Report => {
+    const search = new Search(
+      { ...script, build: wrong },
+      {
+        seconds: 30,
+        steps,
+        seed: 1,
+        patience: 20_000,
+        off: new Set(),
+        earlier: readEarlier(reports, script.name, script.wording),
+      },
+    );
+    search.run();
+    return reportOf(search);
+  };
+  const first = played(50, []);
+  const found = ({ findings }: Report) =>
+    findings.map(({ kind, code: said, at, replayed, earlier }) => [
+      kind,
+      said,
+      at,
+      replayed,
+      earlier,
+    ]);
+  assert.deepEqual(found(first), [["ours", "TSR023", "main.tease:6", true, false]]);
+  writeFileSync(join(folder, "greeting.json"), JSON.stringify(first));
+  assert.deepEqual(found(played(0, [folder])), [["ours", "TSR023", "main.tease:6", true, true]]);
+});
+
+test("never calls a find gone while an answer or a draw it does not know can still lead there", async () => {
+  const first = await playChanged(door, 2_000);
+  assert.deepEqual(shown(first), [["crash", "main.tease:11", false]]);
+  const locked = (value: string) =>
+    door.replace(/  (timer .*)/u, `  let guess = ${value}\n  if guess == 42 {\n    $1\n  }`);
+  /** The script with the line `from` moved before the branch that crashes, which asks for 42 there too. */
+  const moved = (from: RegExp, name: string) =>
+    door
+      .replace(from, "")
+      .replace('if go == "Open"', `${from.exec(door)![1]}\nif ${name} == 42 and go == "Open"`);
+  for (const changed of [
+    locked('askInteger("The code?")'),
+    locked("randomInteger(1..=100)"),
+    locked("key(100)"),
+    // The same line runs before without a crash, and a reworded line stands further on.
+    door.replace(
+      /  (timer .*)/u,
+      `  for turn in 0..=1 {\n    let size = turn * (0 - die)\n    timer size * 1 s\n    let guess = key(100)\n  }`,
+    ),
+    moved(/(let bonus .*)\n/u, "bonus"),
+    moved(/if go == "Leave" \{\n  (let code .*)\n.*\n\}\n/u, "code"),
+  ]) {
+    // A guess may be right, and then the find shows.
+    const later = await playChanged(changed, 0, first);
+    assert.equal(shown(later).length, 1, changed);
+    assert.ok(!shown(later).flat().includes("gone"), changed);
+  }
+});
+
+test("gives the last answer again where a script now asks for it more often", async () => {
+  const pin = (times: number, wait = "(0 - pin) * 1 s") => `let pin = 0
+repeat ${times} {
+  pin = askInteger("Enter 7.")
+  if pin != 7 {
+    exit
+  }
+}
+timer ${wait}
+exit
+`;
+  const first = await playChanged(pin(1), 500);
+  assert.deepEqual(shown(await playChanged(pin(3), 0, first)), [["crash", "main.tease:8", true]]);
+  assert.deepEqual(shown(await playChanged(pin(50), 0, first)), [["crash", "unsure"]]);
+  assert.deepEqual(shown(await playChanged(pin(3, "1 s"), 0, first)), [["crash", "gone"]]);
+});
+
+test("calls a mended find gone though the script goes on with questions and draws, and says why", async () => {
+  const menu = `while true {
+  let go = askChoice "Open", "Leave"
+  if go == "Leave" {
+    exit
+  }
+  let size = randomInteger(0..=1)
+  timer (0 - size) * 1 s
+}
+`;
+  const again = /^the last answer was given again/u;
+  for (const [script, whys] of [
+    [door, [/^the way was played to its end, and by the plan/u, /^its line is no longer/u]],
+    [menu, [again, again]],
+  ] as const) {
+    const first = await playChanged(script, 2_000);
+    assert.equal(first.findings.length, 1);
+    for (const [index, line] of ["timer 1 s", "// No timer."].entries()) {
+      const mended = script
+        .replace(/timer .*/u, line)
+        .replace("let bonus", "let extra = randomInteger(1..=9)\nlet bonus");
+      const later = await playChanged(mended, 0, first);
+      assert.deepEqual(shown(later), [["crash", "gone"]], mended);
+      assert.match(later.earlier[0]!.why, whys[index]!);
+    }
+  }
+  const guarded = door.replace(/  (timer .*)/u, "  if die < 6 {\n    $1\n  }");
+  const gone = await playChanged(guarded, 0, await playChanged(door, 2_000));
+  assert.deepEqual(shown(gone), [["crash", "gone"]]);
+});
+
+test("gives an earlier way its luck back, also where the script draws more than it did", async () => {
+  const script = (more: string) => `${more}let go = askChoice "Go on", "Leave"
+${more}let dice = randomInteger(1..=1000)
+if dice == 1000 {
+  timer (0 - dice) * 1 s
+}
+exit
+`;
+  const first = await playChanged(script(""), 500);
+  assert.deepEqual(shown(first), [["crash", "main.tease:4", false]]);
+  const drawn = script("let other = randomInteger(1..=50)\n").replace("let other", "let another");
+  assert.deepEqual(shown(await playChanged(drawn, 0, first)), [["crash", "main.tease:6", true]]);
+});
+
+test("keeps an earlier way's luck where a question among its draws comes or goes", async () => {
+  const script = (first: string, last = "") => `let one = randomInteger(1..=6)
+${first}let two = randomInteger(1..=6)
+let go = askChoice "Go on", "Leave"
+${last}let three = randomInteger(1..=6)
+if one + two + three == 18 {
+  timer (0 - three) * 1 s
+}
+exit
+`;
+  const asks = `let ready = askChoice "Ready", "Not yet"\n`;
+  const found = (at: number) => [["crash", `main.tease:${at}`, true]];
+  const long = await playChanged(script(asks), 6_000);
+  assert.deepEqual(shown(long), [["crash", "main.tease:7", false]]);
+  assert.deepEqual(shown(await playChanged(script(""), 0, long)), found(6));
+  const short = await playChanged(script(""), 0, long);
+  assert.deepEqual(shown(await playChanged(script(asks), 0, short)), found(7));
+  assert.deepEqual(shown(await playChanged(script("", asks), 0, short)), found(7));
+});
+
+test("is unsure of a find whose way now needs an answer it does not know", async () => {
+  const first = await playChanged(corner, 500);
+  const locked = `let code = askInteger("The code?")
+if code * code != 1369 {
+  exit
+}
+${corner}`;
+  const reworded = corner.replace("level from", "level, from").replace("level * 4 min", "4 min");
+  for (const changed of [locked, reworded])
+    assert.deepEqual(shown(await playChanged(changed, 0, first)), [
+      ["crash", "unsure"],
+      ["crash", "unsure"],
+      ["long", "unsure"],
+    ]);
+});
+
+test("finds the one answer that makes a divisor zero or a list empty, for each call of a function", async () => {
+  const { findings, risks } = await play("birthday-cake", 6_000);
+  assert.deepEqual(
+    findings.map(({ code, at, calledAt, replayed }) => [code, at, calledAt, replayed]).sort(),
+    [
+      ["TSR018", "main.tease:15", undefined, true],
+      ["TSR036", "main.tease:2", "main.tease:6", true],
+      ["TSR036", "main.tease:2", "main.tease:8", true],
+      ["TSR036", "main.tease:8", undefined, true],
+    ],
+  );
+  // The division by 4 can crash with no value, and so is no place to count.
+  assert.deepEqual(
+    [risks.places, risks.crashed, risks.tried, risks.never],
+    [4, 3, [], ["main.tease:17: a division by zero"]],
+  );
+});
+
+test("counts a loop or a recursion that crashes as one find, and many calls as five", async () => {
+  const share = "function share(parts: number): number {\n  return 100 / parts\n}\n";
+  const loop = `${share}function down(left: number): number {
+  if left < -2 {
+    return 0
+  }
+  return down(left - 1) + 100 / left
+}
+let n = askInteger("How many?")
+if n > 20 {
+  exit
+}
+for i in 0..5 {
+  say "\${share(i - n)}"
+}
+say "\${down(n)}"
+exit
+`;
+  const calls = [1, 2, 3, 4, 5, 6].map((n) => `if n == ${n} {\n  say "\${share(n - ${n})}"\n}\n`);
+  const many = `${share}let n = askInteger("Which?")\n${calls.join("")}exit\n`;
+  for (const [source, count] of [
+    [loop, 2],
+    [many, 5],
+  ] as const) {
+    const { findings } = await playChanged(source, 2_000);
+    assert.deepEqual([findings.length, findings.every(({ replayed }) => replayed)], [count, true]);
+  }
+});
+
+test("counts each place that a value can break, and none that the plan shows safe", async () => {
+  const source = (lines: string) => `let n = askInteger("How many?")
+let longest = 6
+let top = 6
+if hashText("\${n}") == "never" {
+  longest = 2
+  top = 2.5
+}
+let cards = ["ace", "king"]
+let steady = ["yes", "no"]
+let prices: number dict = dict{ "tea": 2 }
+${lines}
+exit
+`;
+  for (const [line, count] of [
+    // The function takes an element from the list by another name.
+    ['function drop(items) {\n  items.removeFirst()\n}\ndrop(cards)\nsay "${cards.first}"', 2],
+    ['say "${cards.removeAt(0)}"', 1],
+    ['say "${"abc".substring(n)}"', 1],
+    ['prices.remove("tea")', 1],
+    ['cards.remove("ace")', 0],
+    ["wait (4..longest) s", 1],
+    ['say "${randomInteger(1..=top)}"', 1],
+    ["wait (4..9) s", 0],
+    ['say "${steady.first} ${steady[1]} ${prices["tea"]} ${randomInteger(1..=6)} ${100 / 4}"', 0],
+  ] as const)
+    assert.equal((await playChanged(source(line), 60)).risks.places, count, line);
+});
+
+test("knows a crash's call again, and takes no other call for it", async () => {
+  const party = (first: string, second: string) => `function share(parts: number): number {
+  return 100 / parts
+}
+let guests = askInteger("How many guests?")
+say "${first}"
+let helpers = askInteger("How many helpers?")
+say "${second}"
+exit
+`;
+  const [guests, mended] = ["${share(guests - 31)}", "${share(max(guests - 31, 1))}"];
+  const both = await playChanged(party(guests, "${share(helpers - 58)}"), 3_000);
+  const calls = ({ findings }: Report) =>
+    findings.map(({ calledAt, earlier, behind }) => [calledAt, earlier, behind]).sort();
+  assert.deepEqual(calls(both), [
+    ["main.tease:5", false, 0],
+    ["main.tease:7", false, 0],
+  ]);
+  const later = await playChanged(party(mended, "${share(helpers - 58)}"), 0, both);
+  assert.deepEqual(calls(later), [["main.tease:7", true, 0]]);
+  assert.deepEqual(
+    later.earlier.map(({ calledAt }) => calledAt),
+    ["main.tease:5"],
+  );
+  // A call reworded and nothing else is the same call.
+  const reworded = await playChanged(party("So ${share(guests - 31)}", "Bye"), 0, both);
+  assert.deepEqual(calls(reworded), [["main.tease:5", true, 0]]);
+  // One that takes its place is not.
+  const other = await playChanged(party("Bye", "${share(helpers)}"), 1_000, both);
+  assert.deepEqual(calls(other), [["main.tease:7", false, 0]]);
+});
+
+/** What a play was, without its finds of a save and what the machine's speed gives. */
+const played = ({ watches: _watches, ...report }: Report) => ({
+  ...report,
+  findings: report.findings.filter(({ kind }) => kind !== "save"),
+  earlier: report.earlier.filter(({ kind }) => kind !== "save"),
+  seconds: 0,
+  loadMs: 0,
+  stepsPerSecond: 0,
+  lastNews: report.lastNews.step,
+  replayed: { ...report.replayed, shown: 0, seconds: 0 },
+  curve: report.curve.map(({ step, covered }) => [step, covered]),
+});
+
+test("plays the same with the watch on as off, finds nothing in a right save, and names it", async () => {
+  for (const name of ["full-house", "resumed-tune", "stored-file"]) {
+    const [on, off] = [await play(name, 300), await play(name, 300, "save")];
+    assert.deepEqual(played(on), played(off), name);
+    assert.deepEqual([on.watches.map((each) => each.name), off.watches], [["save"], []]);
+    assert.ok(on.watches[0]!.looks > 0, name);
+    assert.ok(!on.findings.some(({ kind }) => kind === "save"), name);
+  }
+});
+
+test("reports each thing an engine forgets to save or refuses to read, and plays its way again", async () => {
+  const lamp = (more = "") => `let first = askChoice "On", "Off"
+${more}let second = askChoice "Up", "Down"
+say "\${first} \${second}"
+exit
+`;
+  /** Both only where the script asks "Up" or "Down". */
+  const forgets = function (this: GeneratedRuntimeSession): string {
+    const save = exportSave.call(this);
+    if (!save.includes('"Up"')) return save;
+    const { code, state } = JSON.parse(save);
+    return writeSave(code, { ...state, lastSettlement: null, nextActionId: 1 });
+  };
+  const refuses = function (this: GeneratedRuntimeSession): string {
+    const save = exportSave.call(this);
+    return save.includes('"Up"') ? `${save} ` : save;
+  };
+  const saves = ({ findings, earlier }: Report) => [
+    ...findings.flatMap(({ kind, part, way, replayed, earlier: known }) =>
+      kind === "save" ? [[part!.replace(/:.*/u, ""), way.length, replayed, known]] : [],
+    ),
+    ...earlier.flatMap(({ kind, state }) => (kind === "save" ? [state] : [])),
+  ];
+  for (const [engine, parts] of [
+    [forgets, ["The save loses state.lastSettlement", "The save loses state.nextActionId"]],
+    [refuses, ["The engine refuses the save it wrote"]],
+  ] as const) {
+    const found = (known: boolean) => parts.map((part) => [part, 1, true, known]);
+    GeneratedRuntimeSession.prototype.exportSave = engine;
+    const first = await playChanged(lamp(), 200);
+    assert.deepEqual(saves(first).sort(), found(false));
+    assert.deepEqual(saves(await playChanged(lamp(), 0, first)).sort(), found(true));
+    // A question before the wait that showed it: the way says nothing any more.
+    const asks = lamp('let between = askChoice "Left", "Right"\n');
+    const unsure = parts.map(() => "unsure");
+    assert.deepEqual(saves(await playChanged(asks, 0, first)), unsure);
+    const [on, off] = [
+      await playChanged(lamp(), 40, first),
+      await playChanged(lamp(), 40, first, "save"),
+    ];
+    assert.deepEqual(played(on), played(off));
+    assert.deepEqual(saves(off), unsure);
+    GeneratedRuntimeSession.prototype.exportSave = exportSave;
+    assert.deepEqual(
+      saves(await playChanged(lamp(), 0, first)),
+      parts.map(() => "gone"),
+    );
+    const draws = lamp("let dice = randomInteger(1..=6)\n");
+    assert.deepEqual(saves(await playChanged(draws, 0, first)), unsure);
+  }
+});

@@ -1,0 +1,239 @@
+# The autoplayer
+
+A prototype that plays a compiled script every way a player could and reports what it found. What it is for is in
+[`docs/planning/AUTOPLAYER.md`](../docs/planning/AUTOPLAYER.md); its state and results are on issue #7745. Experiments
+live on the branch `poc/autoplayer`, and a version that works better comes here.
+
+```sh
+pnpm run build:typescript                # once, and after a change to src/ or autoplayer/
+node dist/autoplayer/play.js --seconds 20 autoplayer/scripts/corner-time.tease
+node dist/autoplayer/play.js --seconds 20 --jobs 4 --out DIR PACKAGE_FOLDER...
+```
+
+`scripts/` holds small example scripts, among them the planning document's own. Converted Teases stay outside the
+repository.
+A play uses a whole core for as long as it lasts, so on a machine others work on it goes through its job queue.
+
+With `--out DIR`, a report is kept as `DIR/<name>.json`, and the next play into the same folder first plays again what
+that report found (see below). `--earlier DIR` adds the reports of another folder, as often as you name one;
+`--off earlier` leaves all of them out, for a play that shows what the search finds by itself; give it another folder,
+since its report replaces the one there.
+
+## Newly converted Teases
+
+What a newly converted set changed is played once before a player meets it:
+
+```sh
+node autoplayer/new-teases.ts converted-NEW converted-OLD --owner NAME --size   # says how much it is, and stops
+node autoplayer/new-teases.ts converted-NEW converted-OLD --owner NAME          # queues it, waits and lists the finds
+```
+
+- **It plays the packages whose scripts differ,** 30 seconds with each of two seeds, and then the older set's version, which
+  first gets the ways of those finds. "In the older set too" means the same line crashes there, or never ends, after the
+  same answers. The other finds come first in the list; of one that is only like an older one, compare the two.
+- **It needs no build here,** but a pushed commit: this checkout's head, or the one in `converted-NEW@COMMIT`. With another
+  commit for the older set it also plays what compiles now and did not before, with the same scripts.
+- **`--all` plays every package.** With one set and two commits, that shows which finds the older commit gives too.
+- **It searches the first side you name** and replays its finds on the second, so what only the second has is not listed.
+  Compare a landing head with `main` both ways, at the same time if you like: `SET@HEAD SET@MAIN` and
+  `SET@MAIN SET@HEAD`. Each list begins with which side was searched, and with which seeds and seconds: no find means none
+  within those, not that none is possible.
+- **Each direction has its own lists,** `list.md` and `ways.md`, in
+  `~/work/autoplayer-sets/NEW-OLD-HASH/new-NEW-OLD-NEWCOMMIT-OLDCOMMIT/`: the searched side comes first in the name. With
+  one commit it stands there once; `--all` and other `--seconds` are added to it. The last line printed gives the path.
+- **The list names packages by hash** and holds no text of a Tease, so it can go on the forge. `ways.md` beside it holds
+  the ways, the file names and the lines never reached, and stays off it.
+- **Teases that are set aside are left out of both sets,** also with `--all`: those that the set-aside list names.
+- **After 50 minutes it stops waiting,** but not the jobs: the same command with `--read` lists what has come.
+
+## What a watch costs, and whether a change makes play faster
+
+One command gives the owner's four figures (#9137): how much slower play gets, how much it still reaches in the same
+time, what it finds, and how often that is wrong. It plays the same packages, seeds and seconds with and without a watch,
+or on two commits, and prints the noise, the base against itself, beside the first three:
+
+```sh
+node autoplayer/compare-plays.ts converted-SET --owner NAME --watch save --hard --rounds 3   # with and without a watch
+node autoplayer/compare-plays.ts converted-SET --owner NAME --base COMMIT --hard --rounds 3  # this checkout's head beside another commit
+```
+
+- **`--hard` plays the six Teases it reaches least of,** `--only HASH,...` those you name, and neither the whole set.
+  Add rounds until the noise is well below what you want to see; for the whole set one round does, over so many Teases.
+- **What each figure counts, and when two runs may be compared,** stands at the head of `compare-plays.ts`, with what
+  the plays' clocks leave out.
+- **You judge the finds:** the list gives each find that only the head gave an ID, and `finds.md` has its text and way.
+  The same command with `--read --right ID,... --wrong ID,...` counts them.
+- The set-aside Teases, the pushed commit, the hashes and the 50 minutes are as for newly converted Teases.
+
+## How it plays
+
+- **It moves only by what a player or the world can do** (`world.ts`): answers, presses, time passing, random draws,
+  taking a while, leaving, playing again later. It reads the session, and never sets a value in it.
+- **It plays long stretches from an archive of live sessions** (`search.ts`). A session is copied with `fork` wherever
+  play showed something new, and later play starts from those copies, mostly the ones used least.
+- **It learns what to answer from what the script compares.** When an answer meets another value in a comparison, that
+  value, and for a number its neighbours, become answers to try at that question. A month or a day read from the clock
+  gives dates to come back on, and a measured time gives how long to wait or think.
+- **It makes answers that fit what the script asks of a text** (`texts.ts`): one that matches the regex, has the length,
+  or holds the part where the script looks for it, also in a piece of the answer or after its case was changed. Where the
+  script looks the answer up in a text of its own, what stands there is tried. Where an answer already has one thing the
+  script asks for, the next is added to it. The elements of a list and the keys of a dict in which the script looks the
+  answer up are tried too.
+- **It repeats what brings a comparison closer.** A comparison seen with one result only is a target. The stretch of
+  play that brought it closer is played again for as long as that helps, over many sessions if need be, with about a
+  third of the steps at most.
+- **It aims at the values that crash a script** (`risks.ts`), such as a divisor of exactly 0; see below.
+- **It walks to a missed comparison by a map** (`play-map.ts`) of what earlier play showed: which input at which place
+  led where, and which code ran on the way. Mostly that is a comparison that keeps code closed, and one time in four any:
+  such a walk also meets crashes and sessions of days that no closed code points to. Once new code hardly comes any more,
+  most walks are of that kind.
+- **It asks the plan what a condition waits for** (`knowledge.ts`) when play took one of its ways only: which
+  instructions write the variable or the stored value it reads. It walks to one of those by the map, then to the
+  condition. Often it does so as a new player, who has not yet given the answer that a script keeps. Where the code is a
+  count, it comes by many times, and where an input should lead there and does not, it goes back and tries the others.
+- **It reads the question** for what it names as an answer: a text in quotes or bold, a word in capitals, a number.
+- **It stops when nothing new comes** for as many steps as it had made by its last news, and at least `--patience`.
+
+## What it knows of the run
+
+- The generator's `"counted"` form (`src/compiler/javascript/meter.ts`): the release program, which also tells its host
+  each instruction that runs and each way a condition takes. The autoplayer's host side is `meter.ts` here, which also
+  ends a run that never waits.
+- `engine.ts` wraps entries of the library a program is given, to see comparisons, text methods, clock reads, what is
+  looked up in a list or a dict, and what comes to a place that a value can crash.
+- `playOn` (`src/runtime/chain/session.ts`) plays a session on through its waits in one operation and asks its host at
+  each stop. `--each-wait` plays through the single operations instead. Both must give the same play, which `--steps N`
+  shows: compare steps, sessions and code reached.
+
+## Watches on the engine
+
+A watch looks for a fault of the engine that never stops a script, so that no other find shows it. It only reads the
+session that plays on: with the same `--steps` and seed, the play is the same with and without it. Each watch is on
+unless `--off` names it. The report says which were on, how often each looked during the search, at how many of the
+waits that play came to, and how long that took. The list over a set adds up the waits of all its plays, since "none
+found" says little where a watch looked at few of them.
+
+**`save`** (`save-watch.ts`): where the script waits, it writes the session's save, reads it back with the engine's own
+reader and compares the session that gives with the one that plays on. A find of the kind `save` is one of these:
+
+- **The save loses something:** the two sessions differ. They are compared by all that `inspectState` shows and by the
+  variables that only a timer, a button or a sound still keeps; where those are equal, by the save that the session read
+  back writes itself.
+- **The engine refuses the save it wrote,** or writes none.
+
+Each thing lost is one find, however many lines and values it shows with; the report names a line that shows it.
+
+It looks at the first, second, fourth, eighth and so on time that play comes to a wait. A wait counts as another one
+where another number of time limits (its own included), sounds or buttons (none, one, more) runs beside it. Looking at
+every wait made play four to seven times slower. In a script with thousands of waits and a large state even this took up
+to four fifths of the time, so looking stops for a while once it took a twentieth of the play's time, or half of that
+for a wait it looked at before. A long play therefore looks at more waits than a short one.
+
+An earlier find of a save is played again apart from the search, with the watch at every wait. It is gone only where the
+same questions and draws came and the watch looked at its line; else it is unsure.
+
+What it does not see:
+
+- **What a block lost while another still keeps it.** A timer, a button and a sound can keep the same variables, and the
+  engine shows those once, without whose they are.
+- **The end of a long text, and the difference between two handles that read alike,** in a variable that only a block
+  still keeps: the engine shows those as Debug's previews.
+- **The sign of a zero.** A save turns `-0` into `0`, and everywhere in a script the two are the same.
+- **What the engine keeps outside `inspectState` and `variables`.** Of that, how often the flow broke (`flowBreaks`)
+  starts from 0 in a session read back, which is meant so.
+
+## Reading a report
+
+The report gives two percentages: of the code a run can reach, and of all code. Before any play, `knowledge.ts` works out
+from the plan which values each variable can hold and which code that leaves in reach; what it cannot tell counts as
+reachable. Code that ran though it was called out of reach is reported, and means that working-out is wrong.
+
+`crash`, `frozen`, `slow`, `stuck` and `long` are findings about the script. `ours`, `broken` and `save` are faults of the
+engine or the compiler, in a script that need hold no mistake: a session that failed with a code marked a defect in
+[the runtime's error codes](../docs/runtime/ERRORS.md#code-catalog), a runtime that threw, and what the watch on saves
+found. A finding's
+way is shortened, then played again both through `playOn` and through the ordinary operations; `NOT REPLAYED` marks a
+finding that did not return. A `missed` line is a comparison only ever seen with one result, with how close play came.
+
+`--seconds` counts processor time, so a busy machine changes a run less, though not nothing. One run says little about a
+change to the search: compare several seeds, over several scripts.
+
+A crash inside a function names the line that called it, and two calls that crash there are two finds: repairing one does
+not repair the other. Of more than four calls, the others are one find together. A function that calls itself was called
+where play first came into it, and a loop is one call.
+
+## Values that crash a script
+
+Some places run well with nearly every value and crash with one. The report counts them, since code that ran is not yet
+code that cannot crash: how many crashed, how many ran without a crash and how near a value came, and how many never ran.
+It counts the kinds in this table, so a script can still crash in another way.
+
+| Place | Breaks with | Aimed at |
+| --- | --- | --- |
+| `/`, `%`, `mod()` | a divisor of 0 | yes |
+| `list[i]`, `dict[key]` | an index past the end or below 0; a key that is not there | the index; not the key |
+| changing `list[i]` | an index past the end or below 0 | no |
+| `list.removeAt(i)`, `dict.remove(key)` | the same as `list[i]` and `dict[key]` | the index; not the key |
+| `.random`, `.first`, `.last`, `removeFirst()`, `removeLast()`, a list's choices offered to the player | an empty list | yes |
+| `text.substring()` | a position outside the text, an end before the start | yes |
+| `take()`, `takeLast()`, `repeat()`, `padStart()`, `padEnd()` | a count below 0; no text to pad with | the count |
+| `text.replace()`, `text.count()` | an empty text to look for | no |
+| `average()` and the other functions of a list | too few values | yes |
+| `chance()`, `sqrt()` and the other functions of one number | a number that the function does not take | yes |
+| `pow()` and others that judge two numbers together, `randomWeighted()` | likewise | no |
+| `randomInteger()` | an empty range | yes |
+| `wait`, a timer | a time below 0, an empty range | yes |
+| `repeat` | a count below 0 | yes |
+| `toNumber()` and `toInteger()` without `default:` | a text that is no number | no |
+
+"Aimed at" means that the search steers toward the breaking value. The other places it only counts, and breaks them with
+what it types anyway: a word where a number is asked for, a half, a number far too large.
+
+- **A place that the plan shows safe is left out** (`knowledge.ts`): a divisor that is always 4, a list written with
+  elements that nothing takes away.
+- **Two different answers to one question show how a value moves with it,** and so which answer brings it to the breaking
+  value: for `100 / (2 * n - 90)` that is 45. Where the value does not move in a straight line, each new answer gives a
+  better guess. A value that only takes the right one of many answers at random, such as a hash, stays out of reach.
+
+## Earlier finds
+
+A search finds something in one play and misses it in the next. So a play begins with what earlier reports found
+(`earlier.ts`; `#follow` in `search.ts`): it gives the same answers at the same questions, with the same outcome for each
+random draw. This costs the search none of its time. Each earlier find ends in one of three ways:
+
+- **Shown again:** it is a finding of this report, marked `known`, with the place where it is now.
+- **`GONE`:** the whole way was played and no longer leads to it, and the report says what that rests on: nothing had to be
+  guessed, or one of the three reasons below. Another way still may: the search looks for that.
+- **`UNSURE`:** the way could not be played as it was, so it says nothing; the report names what stood in the way.
+
+What is gone or unsure stays in the report, with the three shortest ways to it, so that every next play tries it again.
+
+The script may have changed since the report. A question and a draw are known by the text of their line:
+
+- A line that moved is the same line.
+- An answer whose question is no longer in the script is left out; the draws around it still get their outcomes.
+- A question whose line now reads differently gets the answer the way had for it, if it still takes one.
+- A question or a draw that the way does not know gets an answer of the autoplayer's own.
+
+In the last two cases the way is tried up to six times, with other answers and other guesses at what changed. If the find
+shows, it is shown; else it is unsure.
+
+A script with a mended find often goes on, with questions and draws the way never came to. So after the way's last answer
+a guess does not matter once play is past the find (`place.ts`):
+
+- By the plan, no run can come to the find's line any more. If that line is no longer in the script, it can be any line
+  that is new since the report and does the same kind of thing; the report keeps a fingerprint of each line for that.
+- Play is back at the question that the way answered last. It gives that answer again, up to 30 times, until the find
+  shows or a round leaves everything as it was. If neither happens, the find is unsure.
+- For a session of days: play is at the question where that session ended, and too soon.
+
+In a script whose code goes round, a mended find is therefore sometimes unsure.
+
+## What it does not do yet
+
+- Tell a loop with no way out from one it has not left yet.
+- Find every session that a patient player can make last for days: one play meets it and the next does not, so play a
+  script with several seeds. What one of them found, the next plays show again.
+- Make a text for a regex with a flag group, a Unicode class or quoted text in it, or one of 200 characters or more.
+- Fail a save, a photo upload or a lock, or answer a form with more than a few combinations.
+- Try the draws of a shuffle or a normal distribution by choice.

@@ -1,0 +1,11 @@
+speaker vera {
+ displayName: "Vera"
+}
+function later {
+ wait 1 s
+ return "later"
+}
+say as vera "${speaker.displayName} ${later()}", instant
+speaker vera
+say "${later()}", 1 s
+exit

@@ -1,0 +1,12 @@
+function f {
+    say "in f", instant
+    wait 1500 ms
+}
+let t = timer async 1 s {
+    say "block", instant
+    wait 500 ms
+    f()
+}
+f()
+wait 2 s
+exit

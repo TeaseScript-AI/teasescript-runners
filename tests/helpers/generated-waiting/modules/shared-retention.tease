@@ -1,0 +1,17 @@
+function make {
+    let x = [1, 2, 3]
+    let y = "kept"
+    let z = 0
+    timer async 1 s {
+        say "x ${x.length}", instant
+    }
+    timer async 3 s {
+        say "y ${y}", instant
+    }
+    z = 1
+}
+make()
+wait 2 s
+say "between", instant
+wait 2 s
+exit

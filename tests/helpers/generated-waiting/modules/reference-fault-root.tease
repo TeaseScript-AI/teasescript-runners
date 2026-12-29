@@ -1,0 +1,4 @@
+speaker dom {}
+wait 1 s
+dom.defaultSaySkippable = hostThing(1)
+exit

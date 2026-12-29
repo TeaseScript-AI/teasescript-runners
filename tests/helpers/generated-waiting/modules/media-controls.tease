@@ -1,0 +1,18 @@
+let music = playAudio async repeat "music.mp3"
+let all = [music]
+wait 2 s
+music.pause()
+music.pause()
+say music.position, instant
+all[0].resume()
+music.position += 5 s
+music.volume = 0.25
+wait 1 s
+say music, instant
+music.remaining = 0 s
+all[0].stop()
+music.stop()
+music.volume = 1
+say music.state, instant
+say music.remaining, instant
+exit

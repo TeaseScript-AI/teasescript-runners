@@ -1,0 +1,4 @@
+let seen = ["a", "b"]
+wait 1 s
+say seen[visits], instant
+goto "hall.tease"

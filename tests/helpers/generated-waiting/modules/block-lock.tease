@@ -1,0 +1,7 @@
+let t = timer async 1 s {
+    wait 500 ms
+    say "tick", instant
+}
+let s = encryptText("pick", password: true, publicKey: false, timeLock: false)
+say "got it", instant
+exit

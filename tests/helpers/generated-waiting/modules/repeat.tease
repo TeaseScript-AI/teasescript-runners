@@ -1,0 +1,7 @@
+repeat 2 {
+  let word = "tick"
+  wait 1 s
+  say word, instant
+}
+wait 1 s
+exit

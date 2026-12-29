@@ -1,0 +1,13 @@
+function p {
+    let xs = ["p", "q"]
+    let ys = ["p", "q"]
+    timer async 1 s {
+        xs = ["new"]
+        let answer = askText("Block?")
+        ys[1] = answer
+    }
+    xs[0] = askText("First?")
+    say "${xs[0]} ${xs.length} ${ys[1]}", instant
+}
+p()
+exit
