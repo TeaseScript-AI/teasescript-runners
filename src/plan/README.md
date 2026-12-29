@@ -6,7 +6,7 @@ analyses that read a plan alone. It is the layer that the compiler writes and th
 state.
 
 - **Format:** `model.ts` (`INSTRUCTION_PLAN_FORMAT`, `INSTRUCTION_PLAN_VERSION`), `source-location.ts` (spans),
-  `freeze.ts`, `part-steps.ts` (`readPartStep`: a part check's step by its shape; a shape given its own row of
+  `part-steps.ts` (`readPartStep`: a part check's step by its shape; a shape given its own row of
   `PartStepShapes` needs a handler in every `PartStepReader`, though no type check sees a pattern index in a row or an
   old field's new meaning).
 - **Places:** `instruction-places.ts`, the conversions between an instruction and its resume places (`beforePlace`,
@@ -24,6 +24,7 @@ state.
   - `validation.ts` (`validateInstructionPlan`, `validateCapturedInstructionPlan`) checks the envelope. It hands shapes
     to `validation/` and checks across instructions with `instruction-stream-analyses.ts` and its folder.
   - `load.ts` (`loadInstructionPlan`) reads JSON text.
+  - `freeze.ts` freezes the plan the compiler built, and says whether a plan is frozen throughout.
   - `validated-immutable.ts` remembers a plan that passed.
 
   Callers: `src/compiler.ts` validates; `src/source-debug-sidecar.ts` and the runtime's session, snapshot, checkpoint,
