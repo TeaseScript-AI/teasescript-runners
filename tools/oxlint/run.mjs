@@ -11,9 +11,9 @@
 //
 //   node tools/oxlint/run.mjs --files FILE…
 //
-// a builder's quick look at named files, not the lint: oxlint with the same options and the own checks of comments (the
-// evidence, the forecasts with what a comment cites, and the declarations, looked up in every file) on those files only;
-// the other own checks do not run. Its last line, in every outcome, says so, and for a named file of the type core
+// a builder's quick look at named files, not the lint: oxlint with the same options and the own checks' rules that read
+// one file alone (the evidence comments, and the comment forecasts with what a comment cites) on those files only; the
+// own cross-file checks do not run. Its last line, in every outcome, says so, and for a named file of the type core
 // names the `--type-core` command for its checks, whose charged-iteration check failed first in a merged check (#6862).
 // No file, or a file that does not exist or that the lint does not cover (`lintFiles`), exits 2 and names it.
 //
@@ -73,18 +73,15 @@ if (process.argv[2] === "--files") {
     if (!covered.has(path)) refuse(`${file} is outside what the lint covers`);
     return path;
   });
-  const [{ checkEvidenceComments }, { checkCommentForecasts }, { checkCommentDeclarations }] =
-    await Promise.all([
-      import("./comments/check-evidence.mjs"),
-      import("./comments/check-comment-forecasts.mjs"),
-      import("./comments/check-comment-declarations.mjs"),
-    ]);
+  const [{ checkEvidenceComments }, { checkCommentForecasts }] = await Promise.all([
+    import("./comments/check-evidence.mjs"),
+    import("./comments/check-comment-forecasts.mjs"),
+  ]);
   const found = [
     ...files.flatMap((file) =>
       checkEvidenceComments(file, readFileSync(resolve(repositoryRoot, file), "utf8")),
     ),
     ...checkCommentForecasts(repositoryRoot, new Set(files)),
-    ...checkCommentDeclarations(repositoryRoot, files),
   ];
   found.forEach(print);
   // (Node's types beside them: a JavaScript file is in no project and gets the types of the files it is linted with, so
@@ -99,7 +96,7 @@ if (process.argv[2] === "--files") {
     ? `; the type core's: node tools/oxlint/run.mjs --type-core ${TYPE_CORE.join(" ")}`
     : "";
   console.log(
-    `lint --files: ${files.length} named files, oxlint and the own checks of comments only (evidence, forecasts, declarations); the other own checks did not run (pnpm run lint, check-changed)${core}`,
+    `lint --files: ${files.length} named files, oxlint and the own checks' one-file rules only (evidence comments, comment forecasts); the repository's own cross-file checks did not run (pnpm run lint, check-changed)${core}`,
   );
   if (result.error) process.exit(2);
   if (result.signal) process.kill(process.pid, result.signal);
