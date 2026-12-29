@@ -3,7 +3,6 @@ import { isNativeStackExhaustion } from "../../src/stack-exhaustion.js";
 import type { SourceDebugFile, SourceDebugSpan } from "../../src/playback.js";
 import {
   CONTEXT_ROWS,
-  markLine,
   type CodeLine,
   type CodeSegment,
   type CodeTokenClass,
@@ -12,9 +11,8 @@ import {
 
 /*
  * The code Debug's random-draw picker shows (DEBUGGER.md "Random draws"), made in the engine's Worker: the draw's file
- * from the plan's source debug sidecar, and earlier outcomes classified as code; and the line the stop dialog shows.
- * The Playroom's page loads neither the parser nor the compiler for it. This module loads the authoring entry, so the
- * Worker imports it only when one of them asks.
+ * from the plan's source debug sidecar, and earlier outcomes classified as code. The Playroom's page loads neither the
+ * parser nor the compiler for it. This module loads the authoring entry, so the Worker imports it only when Debug asks.
  */
 
 interface ClassedRange {
@@ -85,33 +83,20 @@ export function drawCode(code: FileCode, site: SitePlace): DrawCode | null {
 export function outcomeLines(outcomes: readonly string[], first = 1): readonly CodeLine[] {
   return outcomes.map((outcome, index) => {
     const text = outcome.replace(/\r?\n/g, " ");
-    return { ...renderLines(text, [0], classed(text), 1, 1)[0]!, number: first + index };
+    const tokens = classifyTokens(text, parseOutcome(text)).map(({ kind, span }) => ({
+      kind,
+      start: span.start.offset,
+      end: span.end.offset,
+    }));
+    return { ...renderLines(text, [0], tokens, 1, 1)[0]!, number: first + index };
   });
 }
 
 /**
- * Line `number`, one-based, of the script file `source`, classified in the whole file, since a text of several lines
- * reads as code on its own; `null` where the file has no such line.
+ * The parse an outcome is classified by: its own, not the editor's cached last parse, which would keep a session's
+ * outcome past its connection's teardown. As the editor's, none when parsing exhausted the call stack.
  */
-export function sourceLine(source: string, number: number): CodeLine | null {
-  const starts = lineStarts(source);
-  if (number < 1 || number > starts.length) return null;
-  return renderLines(source, starts, classed(source), number, number)[0]!;
-}
-
-function classed(text: string): ClassedRange[] {
-  return classifyTokens(text, ownParse(text)).map(({ kind, span }) => ({
-    kind,
-    start: span.start.offset,
-    end: span.end.offset,
-  }));
-}
-
-/**
- * The parse a text is classified by: its own, not the editor's cached last parse, which would keep a session's text
- * past its connection's teardown. As the editor's, none when parsing exhausted the call stack.
- */
-function ownParse(text: string): ParseResult {
+function parseOutcome(text: string): ParseResult {
   try {
     return parse(text);
   } catch (error) {
@@ -178,6 +163,36 @@ function renderLines(
     lines.push({ number, segments });
   }
   return lines;
+}
+
+/**
+ * `line`, which starts at offset `lineStart`, with its segments split at the draw's ends, so the draw is marked over its
+ * tokens' own colours.
+ */
+function markLine(
+  line: CodeLine,
+  lineStart: number,
+  mark: { readonly from: number; readonly to: number },
+): CodeLine {
+  const segments: CodeSegment[] = [];
+  let from = lineStart;
+  for (const segment of line.segments) {
+    const to = from + segment.text.length;
+    const cuts = [from, mark.from, mark.to, to]
+      .filter((cut) => cut >= from && cut <= to)
+      .sort((left, right) => left - right);
+    for (let index = 0; index + 1 < cuts.length; index += 1) {
+      const [start, end] = [cuts[index]!, cuts[index + 1]!];
+      if (end > start)
+        segments.push({
+          text: segment.text.slice(start - from, end - from),
+          kind: segment.kind,
+          mark: start >= mark.from && end <= mark.to,
+        });
+    }
+    from = to;
+  }
+  return { number: line.number, segments };
 }
 
 /**

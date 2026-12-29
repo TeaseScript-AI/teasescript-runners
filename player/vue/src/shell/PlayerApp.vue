@@ -54,7 +54,6 @@ import SessionEndDialog from "../start-and-end/SessionEndDialog.vue";
 import SessionErrorDialog from "../start-and-end/SessionErrorDialog.vue";
 import RestartDetailsDialog from "../notifications/RestartDetailsDialog.vue";
 import SessionWaitDialog from "../start-and-end/SessionWaitDialog.vue";
-import { useLeftFault, type StopFacts } from "../start-and-end/useLeftFault";
 import { useUnansweredWait } from "../start-and-end/useUnansweredWait";
 import RandomDrawPicker from "../debug/random/RandomDrawPicker.vue";
 import { useRandomDrawGuard } from "../debug/random/useRandomDrawGuard";
@@ -355,9 +354,6 @@ watch(endDialogOpen, (open, wasOpen) => {
     startPage.value?.focusIfIdle();
   });
 });
-const leftFault = useLeftFault(props.player.session, props.player.hostError);
-/** The failure the stop dialog and the bell tell of. */
-const toldFailure = computed(() => sessionFailure.value ?? leftFault.value?.failure ?? null);
 const errorDialogOpen = ref(false);
 const errorDialogOpening = ref(0);
 // At once, so that the session never takes a closed dialog for an open one.
@@ -385,7 +381,7 @@ const stopLoss = computed(() => {
     : { offer: recovery.offer, error, after: props.player.lossAfter.value };
 });
 watch(
-  () => [toldFailure.value, props.player.hostError.value] as const,
+  () => [session.value?.state.failure ?? null, props.player.hostError.value] as const,
   ([failure, hostError]) => {
     if (failure === null && hostError === null) {
       props.player.withdrawNotice(playerNoticeKeys.sessionError);
@@ -401,22 +397,20 @@ watch(
 // With nothing left to say, as once a recovery click is under way or a new session starts, the dialog closes.
 watch(
   () =>
-    stopLoss.value === null && toldFailure.value === null && props.player.hostError.value === null,
+    stopLoss.value === null &&
+    !session.value?.state.failure &&
+    props.player.hostError.value === null,
   (none) => none && (errorDialogOpen.value = false),
 );
-// Close or Escape moves recovery to the start page in Start's place, and leaves a session that a fault of ours stopped
-// as the end dialog leaves one that ended. If focus is idle, it goes to the start page's button or to the bell, where
-// the error can be reopened. An open dialog or drawer keeps focus, as does a control the player focused meanwhile.
+// Close or Escape moves recovery to the start page in Start's place. If focus is idle, it goes to the start
+// page's button or to the bell, where the error can be reopened. An open dialog or drawer keeps focus,
+// as does a control the player focused while the dialog closed.
 async function stopDialogClosed() {
   // A loss held behind the closed dialog opened its own meanwhile (`stopDialogOpened`).
   if (errorDialogOpen.value) return;
   // A hosted room's stop dialog closes only as the room goes (its Exit), except after a lost engine connection.
   if (roomExit.value !== null && stopLoss.value === null) return;
   if (props.player.recovery.value?.where === "session") props.player.recoveryToStartPage();
-  else if (sessionFailure.value !== null && isOwnFault(sessionFailure.value)) {
-    leftFault.value = shownStop;
-    await props.player.toStartPage();
-  }
   await nextTick();
   if (document.querySelector('[role="dialog"][data-state="open"]') !== null) return;
   if (onStartPage.value) startPage.value?.focusIfIdle();
@@ -486,16 +480,6 @@ watch(
 onBeforeUnmount(() => failureCallView?.release());
 const failureCalls = computed(() =>
   failureShown.value && session.value ? (playerRuntimeCalls(session.value) ?? []) : [],
-);
-// What the dialog last told of the shown session's failure: its calls go once the dialog closes.
-let shownStop: StopFacts | null = null;
-watch(
-  [failureShown, sessionFailure, failureCalls],
-  () => {
-    if (failureShown.value && sessionFailure.value !== null)
-      shownStop = { failure: sessionFailure.value, calls: failureCalls.value };
-  },
-  { flush: "sync" },
 );
 // Open in Debug shows the Debug panel's Now tab, which names the error and its statement, and focuses the tab.
 async function openFailureInDebug() {
@@ -894,12 +878,10 @@ async function toggleFullscreen() {
             v-if="errorDialogOpening > 0"
             :key="errorDialogOpening"
             v-model:open="errorDialogOpen"
-            :tease="title || packageName"
-            :engine="player.engineClient.value"
-            :failure="toldFailure"
+            :failure="sessionFailure"
             :host-error="player.hostError.value"
-            :source="toldFailure ? player.scriptSource(toldFailure.path) : null"
-            :calls="sessionFailure ? failureCalls : (leftFault?.calls ?? [])"
+            :source="sessionFailure ? player.scriptSource(sessionFailure.path) : null"
+            :calls="failureCalls"
             :debug-available="debug.time.value !== null && !!sessionFailure"
             :loss="stopLoss"
             :worker-loss="player.workerLoss.value"
