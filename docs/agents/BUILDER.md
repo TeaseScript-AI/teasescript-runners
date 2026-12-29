@@ -121,7 +121,7 @@ new reader the list lacks, within the forms and exceptions `test-uses.mjs`'s hea
   in the list of `node tools/review-list.mjs --base <merge base>` against the code at the head. Found by a reviewer,
   either costs review time, but starts no round by itself.
 - A run before a reviewer: where something says what is right (today's checker, the change's base), the first code round
-  starts only when your comparison over the build's case file (not the prototype's few deciding cases) is clean, or
+  starts only when your comparison over the build's case file is clean, or
   every difference is classed in the comparison ledger as an improvement or neutral; where nothing does, first write the script that lists every member (form, consumer,
   place), and put its output in the round's folder beside `review-list.txt` (owner, 2026-11-28).
 - Play rows with host globals, stored values, answers (a lock's and a file store's replies, and a press of a shown
@@ -254,13 +254,13 @@ header gives the cases' form and what fails). `run.mjs` beside it compares two c
 
 ## Fixes and families
 
-A fix or a cleanup is defined by its defect family and is complete. Its page, its issue or its pull request names the family and the command that
+A fix or a cleanup is defined by its defect family and is complete. Its issue or its pull request names the family and the command that
 lists every place it has (code, comments, test titles, strings and documents alike). Within the scope agreed under
 [Review convergence](../review-and-audit/IMPLEMENTATION-AND-REVIEW.md#review-convergence) and
 [Design rounds](../DEVELOPMENT-WORKFLOW.md#design-rounds), a narrower claim with its residual included, done means that
 command counts 0 at the head and a check refuses a new case, with no exemption for the family itself.
 
-Before you write a repair or a page, run each claim it rests on once at the base: that the named mutant survives the
+Before you write a repair, run each claim it rests on once at the base: that the named mutant survives the
 test files the change touches, and that each source it names gives, on each route it names, the result it says the
 base gives. A claim not run at the base is a guess; a finding or a row the run disproves
 is reported, not repaired.

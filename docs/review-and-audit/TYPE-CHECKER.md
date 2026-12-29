@@ -73,19 +73,19 @@ Where this section lets a proof remove a run-time check, moves a check to compil
 was not proved, it speaks of the old checker (#7927). In the new one maxim 3 holds, and a check looks at what is
 stored or read, not at a whole collection at each copy (ADR 0033, decision 7).
 
-- **Phase 1: the form compiles.** What the checker does not prove keeps its run-time check and V30's warning. A
-  review asks for no proof that removes such a check: that is phase-2 work, and the change that makes the form
-  compile files its phase-2 issue with the form's warning count. A builder may still prove a case where that costs
-  about as much as the run-time check, stating how many sites it proves over the converted set. A proof or a lifted
-  refusal that a round shows unsafe is taken out, back to the base's answer for the whole form the deciding place
-  sees, not repaired in that change. A gate that keeps part of a lifted refusal is a new construction (owner,
-  2026-12-08, 2026-12-09), built only where (owner, 2026-12-12, 2026-12-17) that part lets a creator write a form V30
-  accepts that the base refuses; the count over the converted scripts stands beside that, not as its measure. Such a
-  gate is meant to end the family, not to open the next round's: it is shown by scripts that pass the ordinary-use
-  sentence ([Realism and outcome](IMPLEMENTATION-AND-REVIEW.md#realism-and-outcome), point 1) with their answers
-  written first, it is written as the closed list of forms it admits, and it is built once, with one round that reads
-  it whole; where that round shows the gate unsafe too, the whole lift comes out. A proof shown unsafe gets no gate:
-  it comes out whole and its run-time check stays.
+- **Phase 1: the form compiles.** What the checker does not prove keeps its run-time check and V30's warning. A review
+  asks for no proof that removes such a check: that is phase-2 work, and the change that makes the form compile files
+  its phase-2 issue with the form's warning count. A builder may still prove a case where that costs about as much as
+  the run-time check, stating how many sites it proves over the converted set. A proof or a lifted refusal that a round
+  shows unsafe is taken out, back to the base's answer for the whole form the deciding place sees, neither repaired nor
+  built again in that change. A gate that keeps part of a lifted refusal is a new construction (owner, 2026-12-08,
+  2026-12-09), built only where (owner, 2026-12-12, 2026-12-17) that part lets a creator write a form V30 accepts that
+  the base refuses; the count over the converted scripts stands beside that, not as its measure. Such a gate is meant to
+  end the family, not to open the next round's: it is shown by scripts that pass the ordinary-use sentence ([Realism and
+  outcome](IMPLEMENTATION-AND-REVIEW.md#realism-and-outcome), point 1) with their answers written first, it is written
+  as the closed list of forms it admits, and it is built once, with one round that reads it whole; where that round
+  shows the gate unsafe too, the whole lift comes out. A proof shown unsafe gets no gate: it comes out whole and its
+  run-time check stays.
 - **Phase 2: the checker takes over.** Checks move to compile time, the most frequent and easiest first, so that a
   creator can write a script without warnings by giving outside data a written type. Where a language rule from
   before the type checker makes a check costly for little use to creators, the coordinator may propose a small change
@@ -101,13 +101,13 @@ no ground to refuse the script, and none to keep a proof made without it.
 
 ## Before a proof or a run-time check
 
-A change that adds a proof or chooses a run-time check starts from what the checker already answers (maxim 4), so
-that what was found is not lost. Its prototype's page, and the prototype review, answer: which existing answer did you
-try, on what inputs, where does it stop being valid, and what remains to compute? They show two cases that force the
-distinction and the checks each plan emits; where a case cannot yet produce a plan, its exact refusal stands in its
-place. A proof must also be worth the code that every later builder has to understand (maxim 9).
-[Which query answers a question](../../src/type-inference/core/README.md#which-query-answers-a-question) names each
-existing answer and where it ends.
+A change that adds a proof or chooses a run-time check starts from what the checker already answers (maxim 4), so that
+what was found is not lost. READY and the first review answer: which existing answer did you try, on what inputs, where
+does it stop being valid, and what remains to compute? They show two cases that force the distinction and the checks
+each plan emits; where a case cannot yet produce a plan, its exact refusal stands in its place. A proof must also be
+worth the code that every later builder has to understand (maxim 9). [Which query answers a
+question](../../src/type-inference/core/README.md#which-query-answers-a-question) names each existing answer and where
+it ends.
 
 In the new checker of [ADR 0033](../decisions/0033-one-place-knows-what-a-value-may-be.md), decision 6, also:
 

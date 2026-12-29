@@ -62,13 +62,15 @@ and read any section you are unsure applies.
 | [KISS, pragmatic YAGNI, and DRY](../DEVELOPMENT-WORKFLOW.md#kiss-pragmatic-yagni-and-dry) | B R F C |  |
 | [Execution discipline](../DEVELOPMENT-WORKFLOW.md#execution-discipline) | B C | Executing or integrating assigned work. |
 | [Normal flow](../DEVELOPMENT-WORKFLOW.md#normal-flow) | B C | Taking a task through issue, branch, pull request, or handoff. |
+| [What the owner agreed to](../DEVELOPMENT-WORKFLOW.md#what-the-owner-agreed-to) | B R F C |  |
 | [Review routes](../DEVELOPMENT-WORKFLOW.md#review-routes) | B R F C |  |
 | [Roles](../DEVELOPMENT-WORKFLOW.md#roles) | B R F C |  |
 | [Choosing the route](../DEVELOPMENT-WORKFLOW.md#choosing-the-route) | B R F C |  |
 | [The plan](../DEVELOPMENT-WORKFLOW.md#the-plan) | B R F C |  |
-| [Design rounds](../DEVELOPMENT-WORKFLOW.md#design-rounds) |  | A finding is the second member of one cause, a chosen invariant gains a clause in each round, or a design round or a scope cut is proposed or assigned. |
+| [Build, ask, build again](../DEVELOPMENT-WORKFLOW.md#build-ask-build-again) | B R F C |  |
+| [Design rounds](../DEVELOPMENT-WORKFLOW.md#design-rounds) |  | A family shows, or an invariant gains a clause in each round, in a change that was already built again, or a design round or a scope cut is proposed or assigned. |
 | [Evidence](../DEVELOPMENT-WORKFLOW.md#evidence) | B R F C |  |
-| [Builder messages and READY](../DEVELOPMENT-WORKFLOW.md#builder-messages-and-ready) | B C | Writing the page, READY, a question or a review comment; all but the question carry a `Critical questions:` line. |
+| [Builder messages and READY](../DEVELOPMENT-WORKFLOW.md#builder-messages-and-ready) | B C | Writing a prototype's answer, READY, a question or a review comment; all but the question carry a `Critical questions:` line. |
 | [Briefs](../DEVELOPMENT-WORKFLOW.md#briefs) | B R F C |  |
 | [Pull requests and rebases](../DEVELOPMENT-WORKFLOW.md#pull-requests-and-rebases) |  | Opening, marking ready, rebasing or retargeting a pull request, or correcting a pushed head after a review. |
 | [Merge](../DEVELOPMENT-WORKFLOW.md#merge) | C | Approving a change or merging it. |
