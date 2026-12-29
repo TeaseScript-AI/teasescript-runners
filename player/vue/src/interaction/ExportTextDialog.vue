@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref } from "vue";
+import { computed, ref } from "vue";
 import DialogActions from "@/components/DialogActions.vue";
 import { useElementBounding } from "@vueuse/core";
 import { Copy, Download } from "@lucide/vue";
@@ -9,6 +9,7 @@ import DialogContent from "@/components/ui/dialog/DialogContent.vue";
 import DialogHeader from "@/components/ui/dialog/DialogHeader.vue";
 import DialogTitle from "@/components/ui/dialog/DialogTitle.vue";
 import { Textarea } from "@/components/ui/textarea";
+import { useTextCopy, useTextDownload } from "@/lib/takeText";
 
 // A script's `exportText` (docs/ui/playroom-ui/ANSWER-AND-USE-DIALOGS.md "Foreground
 // interaction presentation"): its title and its text in a read-only code
@@ -35,7 +36,11 @@ const emit = defineEmits<{ close: [] }>();
 
 const copyButton = ref<InstanceType<typeof Button> | null>(null);
 const textArea = ref<InstanceType<typeof Textarea> | null>(null);
-const copyStatus = ref<"" | "copied" | "failed">("");
+const { status: copyStatus, copy: copyText } = useTextCopy(() => props.text, textArea);
+const download = useTextDownload(
+  () => props.text,
+  () => props.fileName,
+);
 const bounds = useElementBounding(() => (props.modal ? null : (props.area ?? null)));
 const placement = computed(() =>
   props.modal || !props.area
@@ -46,53 +51,6 @@ const placement = computed(() =>
         maxWidth: `min(42rem, ${Math.max(0, bounds.width.value - 32)}px)`,
       },
 );
-// A copy that settles after the dialog closed says nothing about it.
-let mounted = true;
-let fileUrl: string | null = null;
-onBeforeUnmount(() => {
-  mounted = false;
-  if (fileUrl !== null) URL.revokeObjectURL(fileUrl);
-});
-
-function textElement(): HTMLTextAreaElement | null {
-  const element: unknown = textArea.value?.$el;
-  return element instanceof HTMLTextAreaElement ? element : null;
-}
-function selectText() {
-  const element = textElement();
-  element?.focus();
-  element?.select();
-}
-async function copyText() {
-  copyStatus.value = "";
-  let copied: boolean;
-  try {
-    // Unavailable outside secure contexts, refusable, and limited in size on some systems; the selected text then
-    // copies the older way where the browser allows it, and otherwise stays selected for the player.
-    await navigator.clipboard.writeText(props.text);
-    copied = true;
-  } catch {
-    copied = false;
-  }
-  if (!mounted) return;
-  if (!copied) {
-    const focused = document.activeElement;
-    selectText();
-    copied = document.execCommand("copy");
-    if (copied && focused instanceof HTMLElement) focused.focus();
-  }
-  copyStatus.value = copied ? "copied" : "failed";
-}
-function download() {
-  fileUrl ??= URL.createObjectURL(new Blob([props.text], { type: "text/plain;charset=utf-8" }));
-  // In the document while it is clicked, as some browsers download only from a link there.
-  const link = document.createElement("a");
-  link.href = fileUrl;
-  link.download = props.fileName;
-  document.body.append(link);
-  link.click();
-  link.remove();
-}
 
 function focusCopy(event: Event) {
   event.preventDefault();

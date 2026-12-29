@@ -190,7 +190,7 @@ export const playerNotices = {
   sessionError: (cause: "script" | "engine" | "player", showDetails: () => void): PlayerNotice => ({
     key: playerNoticeKeys.sessionError,
     level: "error",
-    message: cause === "player" ? "The Playroom ran into an error." : "This Tease stopped.",
+    message: cause === "script" ? "This Tease stopped." : "The Playroom ran into an error.",
     action: { label: "Details", run: showDetails },
     toast: false,
   }),

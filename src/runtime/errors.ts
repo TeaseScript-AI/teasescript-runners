@@ -92,15 +92,11 @@ export function fault(
   return new RuntimeFault(code, message, copySpan(span));
 }
 
-/** A fault that is not the script's, at a copy of `span`: `what` failed, worded for a bug report. */
+/** A fault that is not the script's, at a copy of `span`: `what` failed. */
 export function ownFault(
   code: OwnFaultCode,
   what: string,
   span: SourceSpan | PlanSourceLocation,
 ): RuntimeFault {
-  return fault(
-    code,
-    `${what} This is a fault in the Playroom, not in the script. Report it with a debug export.`,
-    span,
-  );
+  return fault(code, `${what} This is a fault in the Playroom, not in the script.`, span);
 }

@@ -198,6 +198,7 @@ const PHOTO = compilePlayerProject(
 const ENDS = compilePlayerProject(
   'let score: number = load("score", default: 0)\nsay "Done ${score}", instant\nexit',
 ).plan!;
+const FAILS = compilePlayerProject('let empty: list = []\nsay "${empty[1]}"\nexit').plan!;
 const OTHER_START = compilePlayerProject('let other = askText("Other")\nexit').plan!;
 
 /**
@@ -546,6 +547,23 @@ test("the start page's own read offers Start, and a read answered after unmount 
   await closing.preparing;
   await settle();
   assert.equal(closing.host.activation.value, null);
+});
+
+test("a failed session the player leaves is kept as ended, so a reload plays anew", async (context) => {
+  stubBrowser(context);
+  const at = await browser();
+  const { host } = page(context, at);
+  await host.loadScriptStorage();
+  await prepare(host, await token(host, FAILS));
+  await host.activate();
+  await until(() => host.session.value?.state.status === "failed", "the session did not fail");
+  await host.toStartPage();
+  assert.equal(host.session.value, null);
+  assert.equal(host.activation.value, "start");
+  const reloaded = page(context, at).host;
+  await reloaded.loadScriptStorage();
+  await prepare(reloaded, await token(reloaded, FAILS));
+  assert.equal(reloaded.activation.value, "start");
 });
 
 test("a saved-data import whose discard of the kept session cannot be staged leaves the script's data, and a reload continues it", async (context) => {

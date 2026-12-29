@@ -1099,13 +1099,17 @@ export function useKeptSession({
           : result;
   }
   /**
-   * Returns to the start page once the session ended by `exit`, which the host does when the player closes the end
-   * dialog; the ended session is kept first, so a reload starts anew.
+   * Returns to the start page from a session that ended by `exit` or failed, as the player leaves the end dialog or a
+   * fault of ours; the ended session is kept first, so a reload starts anew.
    */
   async function toStartPage(): Promise<void> {
-    if (session.value?.state.status !== "halted") return;
+    const ended = () => {
+      const status = session.value?.state.status;
+      return status === "halted" || status === "failed";
+    };
+    if (!ended()) return;
     await settleKeepAttempt();
-    if (isDisposed() || session.value?.state.status !== "halted") return;
+    if (isDisposed() || !ended()) return;
     endSession();
     await prepareKept();
   }

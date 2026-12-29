@@ -12,8 +12,8 @@ import { asMalformed } from "../helpers/bridge/untyped.js";
 import { buildsOf, generatedBuildOf, preparedBuild } from "../helpers/player/generated-builds.js";
 
 /*
- * Debug's source views from the host: `codeLines` numbers and classifies outcomes, and both it and `drawCode` refuse
- * malformed arguments.
+ * Debug's source views from the host: `codeLines` numbers and classifies outcomes, and both it and
+ * `drawCode` refuse malformed arguments; and the stop dialog's line, which `sourceLine` gives.
  */
 
 const BUILD = { commit: null, dirty: null, mode: null, appVersion: null };
@@ -36,6 +36,12 @@ test("outcomes are numbered from the caller's first line, and malformed argument
       lines.map(({ number }) => number),
       [4, 5],
     );
+    const [source, line] = ['say """\n  for that\n  """', 2];
+    assert.deepEqual((await worker.client.request("sourceLine", { source, line })).result, {
+      number: line,
+      segments: [{ text: "  for that", kind: "string", mark: false }],
+    });
+    assert.equal((await worker.client.request("sourceLine", { source, line: 4 })).result, null);
     for (const args of [
       { plan, path: "main.tease" },
       { plan, path: "main.tease", site: { ...sites[0]!, line: 0 } },
