@@ -112,8 +112,13 @@ test("a notice for Debug shows, toasts and counts only while the debug room is s
 
 test("a stop's notice, which its dialog already says, is in the panel and the bell without a toast", async (context) => {
   const { channel, notifications, keys, shown } = setup(context);
-  channel.publish(playerNotices.sessionError("script", () => {}));
+  channel.publish(playerNotices.sessionError("engine", () => {}));
   await settle();
+  assert.equal(
+    notifications.notifications.value[0]?.notice.message,
+    "The Playroom ran into an error.",
+    "a fault of ours is told as the Tease's",
+  );
   assert.deepEqual(keys(), ["session-error"]);
   assert.equal(notifications.attentionCount.value, 1);
   assert.deepEqual(shown, []);
