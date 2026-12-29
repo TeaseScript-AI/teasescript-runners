@@ -3,7 +3,7 @@ import { sameSet, setUnion, solveBackward } from "./dataflow.js";
 import { mayChangeHeld, mayChangeValue } from "./effect-facts.js";
 import { heldRoot, pathStep, preparedReference } from "./expression-children.js";
 import { instructionExpressions, storeTarget } from "./instruction-expressions.js";
-import { callsFunction, hasRole } from "./instruction-roles.js";
+import { hasRole } from "./instruction-roles.js";
 import type { InstructionPlan } from "./model.js";
 import { planNames, type PlanNames } from "./names.js";
 import { temporaryRuns } from "./temporary-runs.js";
@@ -107,7 +107,7 @@ export function callFixedReferences(
   plan.instructions.forEach((instruction, index) => {
     const region = flow.functionOf(index);
     if (region === null) return;
-    if (callsFunction(instruction)) {
+    if (hasRole(instruction, "call")) {
       setIn(callers, instruction.functionId).add(region.id);
       setIn(callees, region.id).add(instruction.functionId);
     }
@@ -153,7 +153,7 @@ export function callFixedReferences(
     if (join === undefined || join < index) return;
     for (let at = index + 1; at < join; at += 1) {
       const between = plan.instructions[at]!;
-      if (callsFunction(between) && changers(variable.id).has(between.functionId)) return;
+      if (hasRole(between, "call") && changers(variable.id).has(between.functionId)) return;
     }
     fixed.add(destinationTemporary);
   });

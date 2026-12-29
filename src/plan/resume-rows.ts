@@ -5,7 +5,7 @@ import {
   startedPlace,
 } from "./instruction-places.js";
 import { hostResult } from "./held-results.js";
-import { callsFunction, hasRole, playsMedia } from "./instruction-roles.js";
+import { hasRole } from "./instruction-roles.js";
 import type { ExpressionPlan, Instruction, InstructionPlan } from "./model.js";
 import type { PlanWaits } from "./waits.js";
 
@@ -126,7 +126,7 @@ export function resumePlaces(
   plan.instructions.forEach((instruction, index) => {
     const own = resumeFacts(instruction);
     if (waits.waitsAt(index)) add(startedPlace(index), own.reenters ? "reentry" : "await");
-    const calls = callsFunction(instruction);
+    const calls = hasRole(instruction, "call");
     if (calls || own.callsFile) {
       add(beforePlace(index), calls ? "call" : "fileCall");
       add(beforePlace(index + 1), "completedCall");
@@ -165,7 +165,7 @@ export function resumeRows(plan: InstructionPlan, waits: PlanWaits): ResumeRows 
     const taker = waits.takerOfHeldResult(index);
     if (taker !== null)
       for (filled = Math.max(filled, index + 1); filled <= taker; filled += 1) untaken.add(filled);
-    if (!playsMedia(instruction) || instruction.destinationTemporary === null) return;
+    if (!hasRole(instruction, "media") || instruction.destinationTemporary === null) return;
     const store = storeOfPlay(plan.instructions, index);
     if (store === null) return;
     for (let at = index; at < store; at += 1)
@@ -225,7 +225,7 @@ function resumeRow(
   const index = instructionOfPlace(place);
   const region = regionOf(index);
   const instruction = plan.instructions[index];
-  return role === "call" && callsFunction(instruction)
+  return role === "call" && hasRole(instruction, "call")
     ? { place, role, region, call: callRow(plan, instruction) }
     : { place, role, region };
 }
@@ -319,7 +319,7 @@ function startsBlocksOfStoredHandle(
 /** The instruction that binds or assigns the handle of the play with blocks at `index` as it is, else `null`. */
 function storeOfPlay(instructions: readonly Instruction[], index: number): number | null {
   const play = instructions[index];
-  return playsMedia(play) && (play.cues.length > 0 || play.finishFunctionId !== null)
+  return hasRole(play, "media") && (play.cues.length > 0 || play.finishFunctionId !== null)
     ? storeOfHandle(instructions, index)
     : null;
 }
@@ -378,7 +378,7 @@ export function startOfStoredHandle(
   let at = index - 1;
   while (hasRole(instructions[at], "clear")) at -= 1;
   const start = instructions[at];
-  return (hasRole(start, "timer") || playsMedia(start)) &&
+  return (hasRole(start, "timer") || hasRole(start, "media")) &&
     start.destinationTemporary === value.temporaryId
     ? at
     : null;
@@ -543,7 +543,7 @@ function consumerReleases(consumer: Instruction | undefined): boolean {
 
 function callRow(
   plan: InstructionPlan,
-  instruction: Extract<Instruction, { returnInstruction: number }>,
+  instruction: Extract<Instruction, { kind: "callFunction" }>,
 ): CallRow {
   const definition = plan.functions[instruction.functionId - 1];
   const names = new Set(instruction.arguments.map((argument) => argument.parameterName));

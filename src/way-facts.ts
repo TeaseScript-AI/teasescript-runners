@@ -105,12 +105,13 @@ export class DeadWays {
    */
   public roundEnd(index: number): { readonly edge: FlowEdge; readonly target: number } | null {
     const { instructions } = this.flow.plan;
-    const instruction = instructions[index]!;
-    if (!("action" in instruction) || instruction.action !== "continue") return null;
+    const instruction = instructions[index];
+    if (instruction?.kind !== "loopControl" || instruction.action !== "continue") return null;
     const start = this.flow.loopStart(instruction.loopId);
-    if (start === undefined) return null;
-    const loop = instructions[start]!;
-    return "loopKind" in loop && ((this.#flags.get(start) ?? 0) & RUNS_ONCE) !== 0
+    const loop = start === undefined ? undefined : instructions[start];
+    return start !== undefined &&
+      loop?.kind === "loopStart" &&
+      ((this.#flags.get(start) ?? 0) & RUNS_ONCE) !== 0
       ? { edge: { kind: "exhausted" }, target: loop.target }
       : null;
   }
