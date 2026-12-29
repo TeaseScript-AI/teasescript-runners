@@ -12,7 +12,7 @@
 import { readFileSync } from "node:fs";
 import { createRequire, registerHooks } from "node:module";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { caseList, compileOptionsFor } from "./cases.mjs";
 import { builtModule } from "./tree.mjs";
@@ -128,11 +128,11 @@ async function nameModules(load) {
 }
 
 /**
- * What imports a module of this checkout's source by its name in `src/`, each `.ts` module transpiled as it loads by the
- * `typescript` package the repository installs: Node strips types alone, and the parser's classes have parameter
- * properties, which stripping refuses.
+ * What imports a module of the source of the checkout `root`, this one by default, by its name in `src/`, each `.ts`
+ * module transpiled as it loads by the `typescript` package this repository installs: Node strips types alone, and the
+ * parser's classes have parameter properties, which stripping refuses.
  */
-export function sourceModules() {
+export function sourceModules(root = fileURLToPath(new URL("../../", import.meta.url))) {
   const ts = createRequire(import.meta.url)("typescript");
   registerHooks({
     // (the source imports its modules by their built `.js` names: each resolves to its `.ts` source)
@@ -154,7 +154,7 @@ export function sourceModules() {
       return { format: "module", source: outputText, shortCircuit: true };
     },
   });
-  return (name) => import(new URL(`../../src/${name}.ts`, import.meta.url).href);
+  return (name) => import(pathToFileURL(join(root, "src", `${name}.ts`)).href);
 }
 
 /**

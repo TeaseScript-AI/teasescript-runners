@@ -9,7 +9,7 @@ import { loweredLogicalOperator } from "../../operand-labels.js";
 import { mayChangeHeld, mayChangeValue } from "../../plan/effect-facts.js";
 import { expressionPlanChildren, preparedReference } from "../../plan/expression-children.js";
 import { instructionExpressions, storeTarget } from "../../plan/instruction-expressions.js";
-import { hasRole } from "../../plan/instruction-roles.js";
+import { callsFunction, hasRole } from "../../plan/instruction-roles.js";
 import type { ExpressionPlan, Instruction, InstructionPlan } from "../../plan/model.js";
 import { booleanCheck, copyCode, entryCode, releaseCode } from "./entries.js";
 import { owned } from "./expression-steps.js";
@@ -257,7 +257,7 @@ function changesBeforeJoin(generation: Generation, at: number, id: number): bool
   for (let index = at + 1; index < plan.instructions.length; index += 1) {
     const instruction = plan.instructions[index]!;
     if (hasRole(instruction, "assignment") && readsTemporary(instruction.value, id)) return false;
-    if (hasRole(instruction, "call") && own === null) return true;
+    if (callsFunction(instruction) && own === null) return true;
     if (own === null && (waits.waitsAt(index) || waits.mayStartBlockWithoutWaitingAt(index)))
       return true;
     if (instructionExpressions(instruction).some(changes)) return true;

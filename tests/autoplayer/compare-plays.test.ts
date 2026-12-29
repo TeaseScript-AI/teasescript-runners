@@ -5,7 +5,7 @@ import { join } from "node:path";
 import test, { after } from "node:test";
 
 import { type Play, playUnit, type Unit } from "../../autoplayer/compare-plays-job.js";
-import { type Asked, figuresOf } from "../../autoplayer/compare-plays.js";
+import { type Asked, figuresOf, misjudged, tellWhatCame } from "../../autoplayer/compare-plays.js";
 import { hashOf } from "../../autoplayer/new-teases.js";
 
 const root = mkdtempSync(join(tmpdir(), "compare-plays-"));
@@ -60,16 +60,12 @@ test("gives the four figures over the units that completed, three with their noi
     ),
     // The head takes half the time.
     unit("fast", 1, { base, head: playOf(0.5, ["old"]), again: base }),
-    unit("fast", 2, { base, head: "failed", again: base }),
+    unit("fast", 2, { base: "failed", head: "skipped", again: "skipped" }),
     unit("refused", 1, { base: "unplayed", head: "refused", again: "unplayed" }),
   ];
   const text = figuresOf(units, asked);
-  assert.match(
-    text,
-    /\*\*11 of 18 plays completed;\*\* 3 not played, .* 1 failed, 3 still to come/u,
-  );
+  assert.match(text, /\*\*9 of 18 plays completed;\*\* 3 not played, /u);
   assert.match(text, /from the 3 units, of 6,/u);
-  assert.equal(lineOf(text, "- Failed"), "- Failed: `fast`");
   assert.equal(lineOf(text, "- Compile"), "- Compile on the base only: `refused`");
   assert.match(
     lineOf(text, "**1."),
@@ -92,11 +88,43 @@ test("gives the four figures over the units that completed, three with their noi
     lineOf(figuresOf(units, { ...asked, wrong: [id, id] }), "**4."),
     /1 of the 1 finds .* 0 right, 0 not judged yet/u,
   );
-  assert.throws(() => figuresOf(units, { ...asked, right: ["other"] }), /that only the head gave/u);
-  assert.throws(() => figuresOf(units, { ...asked, right: [id], wrong: [id] }), /both right and/u);
+  assert.equal(misjudged(units, { ...asked, wrong: [id, id] }), null);
+  assert.match(misjudged(units, { ...asked, right: [id], wrong: [id] })!, /both right and/u);
+  // A judgment is not passed over where nothing was measured.
+  assert.match(misjudged(units.slice(3), { ...asked, wrong: [id] })!, /that only the head gave/u);
   assert.equal(lineOf(text, `- ${id}`), `- ${id}: \`slow\` crash TSR036 at line 7, 1 inputs`);
   assert.doesNotMatch(text, /story/u);
   assert.match(figuresOf(units, asked, true), /The story's own words/u);
+});
+
+test("keeps the verdict and the figures where a judgment fits no find, and names the side that failed", (t) => {
+  const log = t.mock.method(console, "log", () => undefined);
+  const { exitCode } = process;
+  const play = playOf(1);
+  const unit = (seed: number, plays: Unit["plays"]): Unit => ({
+    hash: "tease",
+    seed,
+    round: 1,
+    plays,
+  });
+  const came = new Map(
+    [
+      unit(1, { base: play, head: play, again: play }),
+      unit(2, { base: "failed", head: "skipped", again: "skipped" }),
+    ].map((outcome) => [`tease-${outcome.seed}-1`, [{ outcome, job: "1", submitted: 1 }]] as const),
+  );
+  tellWhatCame(null, came, { ...asked, right: ["other"] }, "Much.");
+  assert.equal(process.exitCode, 1);
+  process.exitCode = exitCode;
+  const text = String(log.mock.calls[0]!.arguments[0]);
+  assert.match(
+    text,
+    /^\*\*Incomplete\*\*: of 2 timed units 1 failed .*\n- Failed: `tease-2-1` \(base, before the clock ran\)\n/u,
+  );
+  assert.match(
+    text,
+    /\*\*Judged, but no find that only the head gave: other\.\*\*\nMuch\.\n[^]*\n\*\*4\. /u,
+  );
 });
 
 test("reads the reach at the asked time, and not what a play still did past it", () => {
@@ -156,17 +184,28 @@ test("plays a unit with the watch off, on and off, and says what does not compil
   };
   const refuses = 'console.log("does not compile: TSV001 main.tease:1: No.");';
   const head = checkout("refuses", refuses);
-  for (const [base, told] of [
-    [process.cwd(), "unplayed"],
-    [checkout("fails", "process.exit(1);"), "failed"],
+  // Fails only before the clock runs, which the timed plays alone would not show.
+  const fails = checkout("fails", 'if (process.argv.includes("--steps")) process.exit(1);');
+  for (const [base, side, wanted] of [
+    [process.cwd(), head, ["unplayed", "refused", "unplayed"]],
+    [fails, head, ["failed", "refused", "skipped"]],
+    [fails, process.cwd(), ["failed", "skipped", "skipped"]],
+    [process.cwd(), fails, ["skipped", "failed", "skipped"]],
   ] as const) {
-    const { plays: some } = await play("plays", null, { base, head });
-    assert.deepEqual(some, { base: told, head: "refused", again: told });
+    const { plays: some } = await play("plays", null, { base, head: side });
+    assert.deepEqual([some.base, some.head, some.again], wanted);
   }
-  // Refuses only where the other plays' turns passed without its clock.
+  // Refuses only where the other plays' turns passed without its clock; before the clock runs it plays well.
+  const report = { steps: 1, curve: [], watches: [], instructions: { reachable: 1 }, findings: [] };
   const waits = checkout(
     "waits",
     `const [clock, wall] = [performance.now(), Date.now()];
+    const { mkdirSync, writeFileSync } = require("node:fs");
+    if (process.argv.includes("--steps")) {
+      const out = process.argv[process.argv.indexOf("--out") + 1];
+      mkdirSync(out, { recursive: true });
+      writeFileSync(out + "/plays.json", ${JSON.stringify(JSON.stringify(report))});
+    }
     while (performance.now() - clock < 300);
     if (!process.argv.includes("--steps") && Date.now() - wall > 500) ${refuses}`,
   );

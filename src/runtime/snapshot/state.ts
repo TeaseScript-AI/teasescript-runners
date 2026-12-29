@@ -238,8 +238,8 @@ export type SessionFields = {
 /**
  * A session's state in the removed interpreter's record shapes: speakers in the state, actions and settlements that
  * name their instruction and frame, and queued blocks that name their creator's activation and captures. A session of
- * generated code keeps a `GeneratedState` instead. Only the tests' projection (#6066) and the Playroom's debug export
- * (#6036) still read the whole shape; other code picks single fields of it.
+ * generated code keeps a `GeneratedState` instead. Only the tests' projection (#6066) still reads the whole shape;
+ * other code picks single fields of it.
  */
 export interface RuntimeSnapshot extends SessionFields {
   readonly speakers: RuntimeSpeakerSnapshot[];

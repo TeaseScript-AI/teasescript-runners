@@ -518,12 +518,16 @@ The engine does so today; [`runtime/TIME-AND-MEDIA.md`](../runtime/TIME-AND-MEDI
 details:
 
 - **The script waits** at a `wait`, a blocking timer, a message's reading time, a question, a button, a popup or a
-  lock's dialog, or for media to load or end. While a `save` or `delete`, a photo, a stored file or a lock's own work
-  is under way no block starts; one that came due meanwhile starts when that is done at the earliest.
+  lock's dialog, or for media to load or end. A line that starts a play waits for the load, also with `async`. While a
+  `save` or `delete`, a photo, a stored file or a lock's own work is under way no block starts; one that came due
+  meanwhile starts when that is done at the earliest.
 - **A line itself starts a block** when it makes one due, as a timer of 0 seconds, `t.remaining = 0 s` or a move of
-  media to its end does. A line that changes a timer or media can also bring in a block that its time or playback had
-  already reached. The block runs before the next line; in a line of several parts it can run before the later parts.
-- A line that does neither, such as a calculation or an `instant` message, lets no block in, however long it takes.
+  media to its end does. Pausing a timer whose deadline has been reached can start its expiry block. A media control can
+  also start a block for playback already reached on the media it affects. Neither by itself starts a due block of an
+  unrelated timer or media item. The block runs before the next line; in a line of several parts it can run before the
+  later parts.
+- A line that does neither, such as a calculation, an `instant` message or `t.stop()`, lets no block in, however long it
+  takes.
 - A block that comes due while another runs starts when that one ends.
 
 ## Implementation sequence

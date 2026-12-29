@@ -1,8 +1,10 @@
 // long-comment -- an invariant: what each figure counts, and when two may be compared
 // The owner's four figures of a watch, or of a change that should make the autoplayer faster, through the job queue:
 //   node autoplayer/compare-plays.ts SET --owner NAME (--watch NAME | --base COMMIT) [--head COMMIT]
-//     [--hard | --only HASH,...] [--seconds 30] [--rounds 1] [--size | --read] [--right ID,...] [--wrong ID,...]
+//     [--hard | --only HASH,...] [--seconds 30] [--rounds 1] [--size | --read] [--passive] [--right ID,...]
+//     [--wrong ID,...]
 // The head is a pushed commit, this checkout's if none is named. With --watch, the base is the head without that watch.
+// --passive: the jobs wait their turn in the queue, for a run over a whole set that others should not wait for.
 // A unit is one package with one seed: the base, the head and the base again, side by side on one worker, each for a
 // tenth of a second in turn. One after another, the worker's load made a play differ by 9 % from itself, so by 3 %.
 //
@@ -28,39 +30,31 @@
 // Both commits must mark their steps (#9158), or a play cannot be timed. This checkout's head, a pushed commit too,
 // plays them, so that both sides and every commit get the same turns and clocks.
 //
+// Whether a change alters anything that the autoplayer finds, `equal-plays.ts` tells.
+//
+// It fails where a play failed or a unit lacks (README.md, "What a run says of itself").
+//
 // It runs without a build. What it prints holds no text of a Tease; `finds.md` does.
 import { spawnSync } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { extname, join } from "node:path";
 import { parseArgs } from "node:util";
 import type { Play, Side, Unit } from "./compare-plays-job.js";
+import type { Came, Run } from "./runs.js";
 
-// Node runs this file as it stands, and then the module beside it is a `.ts` too.
-const beside = `./new-teases${extname(import.meta.url)}`;
+// Node runs this file as it stands, and then the modules beside it are `.ts` too.
+const [beside, runs, timed] = ["./new-teases", "./runs", "./timed-units"].map(
+  (name) => name + extname(import.meta.url),
+);
 // EVIDENCE: `beside` is that module, by the ending it has here.
-const {
-  commitOf,
-  filesFrom,
-  hashOf,
-  layOut,
-  onQueue,
-  packagesOf,
-  RUNS,
-  SEEDS,
-  SET_ASIDE,
-  SETS,
-  watchesOf,
-} = (await import(beside)) as typeof import("./new-teases.js");
+const { chosenFrom, commitOf, hashOf, layOut, listed, SEEDS, watchesOf } = (await import(
+  beside!
+)) as typeof import("./new-teases.js");
+// EVIDENCE: likewise.
+const { collect, lastRun, newest, newRun, questionOf, standOf, submit, tellRun, waitFor } =
+  (await import(runs!)) as typeof import("./runs.js");
+// EVIDENCE: likewise.
+const { nameOf, unitsOf } = (await import(timed!)) as typeof import("./timed-units.js");
 
-/** The yardstick of #9137: the six Teases that the autoplayer reaches least of. */
-const HARD = [
-  "827e33568641",
-  "ac128be9a2ba",
-  "b5e2319c0367",
-  "7c6c0234c61e",
-  "388113510975",
-  "4a6df5f8edf2",
-];
 /** So much play in a job that it stays under the ten minutes of a light one, also where plays overrun. */
 const JOB_SECONDS = 180;
 /** For the base's two plays together, over all units of a package. */
@@ -206,13 +200,9 @@ function tell(
   ];
 }
 
-/** The four figures over `units`, by hash; `full` gives every package and the finds with their text. */
-export function figuresOf(units: readonly Unit[], asked: Asked, full = false): string {
-  const { seconds, rounds, watch } = asked;
-  const [right, wrong] = [new Set(asked.right), new Set(asked.wrong)];
-  const twice = [...right].filter((id) => wrong.has(id));
-  if (twice.length > 0) throw new Error(`Judged both right and wrong: ${twice.join(", ")}.`);
-  const complete = units.filter(isComplete);
+/** What was asked for, and how many of the plays completed or were left out. */
+function playsOf(units: readonly Unit[], asked: Asked): string[] {
+  const { seconds, rounds } = asked;
   const outcomes = units.flatMap(({ hash, plays }) =>
     Object.entries(plays).map(([side, play]) => ({ hash, side, play })),
   );
@@ -224,36 +214,57 @@ export function figuresOf(units: readonly Unit[], asked: Asked, full = false): s
     ),
   ];
   const expected = asked.packages * SEEDS.length * rounds * 3;
-  const count = (wanted: string): number => outcomes.filter(({ play }) => play === wanted).length;
-  const [refused, failed] = [count("refused") + count("unplayed"), count("failed")];
+  const completed = outcomes.filter(({ play }) => typeof play !== "string").length;
+  const refused = outcomes.filter(({ play }) => play === "refused" || play === "unplayed").length;
+  const complete = units.filter(isComplete);
   const names = (some: readonly string[]): string =>
     some.map((hash) => `\`${hash}\``).join(", ") || "none";
-  const out = [
+  return [
     `Base: ${asked.base}. Head: ${asked.head}.`,
     `${asked.packages} packages, seeds ${SEEDS.join(" and ")}, at most ${seconds} seconds of processor time a play, ${rounds} rounds of base, head and base again. Compare with a run of the same set, packages, seeds, seconds and measured units only, and then the differences and not the seconds or the percent of a play.`,
-    `**${outcomes.length - refused - failed} of ${expected} plays completed;** ${refused} not played, since the package does not compile on one side or both, ${failed} failed, ${expected - outcomes.length} still to come. The figures are from the ${complete.length} units, of ${expected / 3}, whose three plays all completed; the table names them.`,
-    ...(failed > 0 ? [`- Failed: ${names(hashes("failed"))}`] : []),
+    `**${completed} of ${expected} plays completed;** ${refused} not played, since the package does not compile on one side or both. The figures are from the ${complete.length} units, of ${expected / 3}, whose three plays all completed; the table names them.`,
     ...(["base", "head"] as const).flatMap((side) => {
       const some = hashes("unplayed", side);
       return some.length > 0 ? [`- Compile on the ${side} only: ${names(some)}`] : [];
     }),
   ];
+}
+
+const SIDES = ["base", "head", "again"] as const;
+
+/** The finds that no play of the base gave. */
+function gainedIn(units: readonly Complete[]): Find[] {
+  const [base, head, again] = SIDES.map((side) => findsOf(units, side));
+  return [...head!.values()].filter(({ id }) => !base!.has(id) && !again!.has(id));
+}
+
+/** What is wrong with the judgments that were given, if anything: each must fit a find that a person can judge. */
+export function misjudged(units: readonly Unit[], { right, wrong }: Asked): string | null {
+  const twice = right.filter((id) => wrong.includes(id));
+  if (twice.length > 0) return `Judged both right and wrong: ${twice.join(", ")}.`;
+  const gained = gainedIn(units.filter(isComplete));
+  const unknown = [...right, ...wrong].filter((id) => !gained.some((find) => find.id === id));
+  if (unknown.length === 0) return null;
+  return `Judged, but no find that only the head gave: ${unknown.join(", ")}.`;
+}
+
+/** The four figures over `units`, by hash; `full` gives every package and the finds with their text. */
+export function figuresOf(units: readonly Unit[], asked: Asked, full = false): string {
+  const { seconds, watch } = asked;
+  const [right, wrong] = [new Set(asked.right), new Set(asked.wrong)];
+  const complete = units.filter(isComplete);
+  const out = playsOf(units, asked);
   if (complete.length === 0) return `${out.join("\n")}\n`;
   const rows = [...Map.groupBy(complete, ({ hash }) => hash)].map(([hash, some]) =>
     rowOf(hash, some, seconds),
   );
   const [head, noise] = [costOf(rows, "head"), costOf(rows, "again")];
   const percent = (side: Side): string => mean(rows.map((row) => row.percent[side])).toFixed(2);
-  const [base, found, again] = (["base", "head", "again"] as const).map((side) =>
-    findsOf(complete, side),
-  );
+  const [base, found, again] = SIDES.map((side) => findsOf(complete, side));
   const without = (some: Map<string, Find>, ...others: Map<string, Find>[]): Find[] =>
     [...some.values()].filter(({ id }) => others.every((other) => !other.has(id)));
-  const gained = without(found!, base!, again!);
+  const gained = gainedIn(complete);
   const lost = without(base!, found!).filter(({ id }) => again!.has(id));
-  const unknown = [...right, ...wrong].filter((id) => !gained.some((find) => find.id === id));
-  if (unknown.length > 0)
-    throw new Error(`Judged, but no find that only the head gave: ${unknown.join(", ")}.`);
   const open = gained.filter(({ id }) => !right.has(id) && !wrong.has(id));
   out.push(
     "",
@@ -299,17 +310,29 @@ export function figuresOf(units: readonly Unit[], asked: Asked, full = false): s
   return `${out.join("\n")}\n`;
 }
 
-/** What the jobs brought; of a unit that was played twice, the later one, unless only the earlier one completed. */
-function unitsFrom(owner: string, campaign: string): Unit[] {
-  const units = new Map<string, Unit>();
-  for (const file of filesFrom(owner, campaign, "units")) {
-    // EVIDENCE: `compare-plays-job.ts` alone writes these files, each from a `Unit`.
-    const unit = JSON.parse(readFileSync(file, "utf8")) as Unit;
-    const key = `${unit.hash} ${unit.seed} ${unit.round}`;
-    const known = units.get(key);
-    if (known === undefined || !isComplete(known) || isComplete(unit)) units.set(key, unit);
-  }
-  return [...units.values()];
+/** The units with a play that failed, each with the sides on which one did. */
+const failedOf = (units: ReadonlyMap<string, Unit>): string[] =>
+  [...units].flatMap(([name, { plays }]) => {
+    const sides = Object.entries(plays).flatMap(([side, play]) => (play === "failed" ? side : []));
+    const when = Object.values(plays).includes("skipped") ? ", before the clock ran" : "";
+    return sides.length === 0 ? [] : [`\`${name}\` (${sides.join(" and ")}${when})`];
+  });
+
+/** Tells and keeps the figures of what came; `size` says how much was asked for. */
+export function tellWhatCame(run: Run | null, came: Came<Unit>, asked: Asked, size: string): void {
+  const played = newest(came);
+  const missing = [...came.keys()].filter((name) => !played.has(name));
+  const { text, isWhole } = standOf(run, "timed units", came.size, failedOf(played), missing);
+  const units = [...played.values()];
+  const problem = misjudged(units, asked);
+  // The figures stand without judgments that do not fit.
+  const judged = problem === null ? asked : { ...asked, right: [], wrong: [] };
+  const about = problem === null ? size : `**${problem}**\n${size}`;
+  const [figures, finds] = [false, true].map(
+    (full) => `${text}\n${about}\n${figuresOf(units, judged, full)}`,
+  );
+  const files = { "figures.md": figures!, "finds.md": finds! };
+  tellRun(run, figures!, files, isWhole && problem === null);
 }
 
 function command(): void {
@@ -325,6 +348,7 @@ function command(): void {
       rounds: { type: "string", default: "1" },
       size: { type: "boolean", default: false },
       read: { type: "boolean", default: false },
+      passive: { type: "boolean", default: false },
       right: { type: "string", default: "" },
       wrong: { type: "string", default: "" },
     },
@@ -351,29 +375,23 @@ function command(): void {
   for (const commit of [head, base])
     if (spawnSync("git", marks.with(3, commit)).status !== 0)
       throw new Error(`${commit} marks no steps to be timed by (#9158): merge main into it first.`);
-  const tool = commitOf("HEAD");
-  const all = packagesOf(join(SETS, set), readFileSync(SET_ASIDE, "utf8"));
-  const list = (text: string): string[] => text.split(",").filter((each) => each !== "");
-  const only = values.hard ? HARD : values.only === undefined ? [...all.keys()] : list(values.only);
-  const lacking = only.filter((hash) => !all.has(hash));
-  if (lacking.length > 0) throw new Error(`Not in ${set}, or set aside: ${lacking.join(", ")}.`);
-  const hashes = [...new Set(only)].sort();
-  const units = hashes.length * SEEDS.length * rounds;
-  const jobs = Math.ceil(units / perJob);
-  console.log(
-    `${hashes.length} packages of ${set}: ${units * 3} plays, at most ${Math.ceil((units * 3 * seconds) / 60)} minutes of play in ${jobs} jobs.`,
-  );
-  if (values.size) return;
-  const short = `plays-${set.replace(/^converted-/u, "")}-${hashOf(JSON.stringify([set, hashes]))}`;
-  const run = join(RUNS, short);
-  const campaign = `${short}-${head.slice(0, 8)}-${watch ?? base.slice(0, 8)}-${seconds}s-${rounds}r-by-${tool.slice(0, 8)}`;
-  if (!values.read) {
-    layOut(run, hashes, { plays: all });
-    const play = `node "$SX_CHECKOUT_tool/dist/autoplayer/compare-plays-job.js" ${run}/set/plays "$SX_OUT" "$SX_CHECKOUT_base" "$SX_CHECKOUT_head" ${watch ?? "-"} ${seconds} ${rounds} ${perJob} {i}`;
-    onQueue({ owner, campaign }, { base, head, tool }, join(run, "set"), jobs, play);
+  const { packages, hashes, folder } = chosenFrom(set, values);
+  const units = unitsOf(hashes, SEEDS, rounds);
+  const jobs = Math.ceil(units.length / perJob);
+  const size = `${hashes.length} packages of ${set}: ${units.length * 3} plays, at most ${Math.ceil((units.length * 3 * seconds) / 60)} minutes of play in ${jobs} jobs.`;
+  if (values.size) {
+    console.log(size);
+    return;
   }
-  const played = unitsFrom(owner, campaign);
-  if (played.length === 0) throw new Error(`There are no results of ${campaign}.`);
+  const commits = { base, head, tool: commitOf("HEAD") };
+  const all = { set, commits, hashes, watch, seconds, rounds };
+  const question = questionOf(folder, owner, "compare-plays", all);
+  const run = values.read ? lastRun(question) : newRun(question);
+  if (run !== null && !values.read) {
+    layOut(folder, hashes, { plays: packages });
+    const play = `node "$SX_CHECKOUT_tool/dist/autoplayer/compare-plays-job.js" ${folder}/set/plays "$SX_OUT" "$SX_CHECKOUT_base" "$SX_CHECKOUT_head" ${watch ?? "-"} ${seconds} ${rounds} ${perJob} {i}`;
+    waitFor(submit(run, commits, join(folder, "set"), jobs, play), values.passive);
+  }
   const asked: Asked = {
     packages: hashes.length,
     seconds,
@@ -381,17 +399,10 @@ function command(): void {
     base: watch === null ? `${set} on ${base}` : `${set} on ${head} without the watch \`${watch}\``,
     head: watch === null ? `the same on ${head}` : "the same with it",
     watch,
-    right: list(values.right),
-    wrong: list(values.wrong),
+    right: listed(values.right),
+    wrong: listed(values.wrong),
   };
-  const lists = join(run, campaign);
-  const figures = figuresOf(played, asked);
-  mkdirSync(lists, { recursive: true });
-  writeFileSync(join(lists, "figures.md"), figures);
-  writeFileSync(join(lists, "finds.md"), figuresOf(played, asked, true));
-  console.log(
-    `${figures}\nIn ${lists}: figures.md, and finds.md with every package and the finds' text and ways. While jobs still run, the same command with --read tells what has come; with --right and --wrong it counts what you judged.`,
-  );
+  tellWhatCame(run, collect<Unit>(run, "units", units.map(nameOf)), asked, size);
 }
 
 if (import.meta.main) command();

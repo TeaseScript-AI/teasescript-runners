@@ -20,7 +20,8 @@ accepted construct, updates the affected entries here in the same pull request.
 - **Takes** is what goes in, **Gives** what comes out or happens, **Fails** what the compiler rejects or, when it
   cannot know the value, what fails at runtime; "warns" means the script goes on. Empty fields are left out.
 - **Status:** **Implemented** works today. **Partly built** names the part that does not work yet. **Not built** is
-  part of the language but rejected by the compiler today.
+  part of the language but rejected by the compiler today. Issue #7581 lists what is not built, and what the owner only
+  considers.
 - Examples are fragments: they assume a speaker `mistress` and the files they name, and a script needs a reachable
   `exit`. A line such as `// rooms/hall.tease` starts another file; a comment such as `// -1` shows a result.
 
@@ -141,9 +142,9 @@ let missing = null
 **Syntax:** `let name = value` · `let name: T = value` · `name = value` · `+=` · `-=`
 
 - **Gives:** a variable (see [Copies](#copies)). Without a declared type, the first non-null value decides the type
-  (`null`, `[]`, `set[]` leave it open); an `integer` variable that any assignment gives a fraction is a `number`, also
-  before that assignment, and so are its copies, sums and arguments; where an integer is required, a `number` fails,
-  even a whole one.
+  (`null` leaves it open; `[]`, `set[]` and `dict{}` leave open what is in them); an `integer` variable that any
+  assignment gives a fraction is a `number`, also before that assignment, and so are its copies, sums and arguments;
+  where an integer is required, a `number` fails, even a whole one.
 - **Fails:** a missing start value; redeclaring a visible name; assigning an undeclared name or another type.
 - **Status:** Implemented; storing `null` later makes an inferred variable optional. Not built: for a value from
   outside, only the `let` line decides; after `let points = null` it stays unknown, `points = 0` or not (#7927) ·
@@ -240,7 +241,8 @@ say score otherwise 0
 
 - **Gives:** a `boolean`, also where the tested property, key or index is missing, which counts as `null`. After
   `if x is T` (also `!= null`, `while`, a `switch` type case or an early `return`), `x` counts as that type: narrowing.
-- **Fails:** a value instead of a type (`is "happy"`; use `==`); a test that is always true or false warns.
+- **Fails:** a value instead of a type (`is "happy"`; use `==`); a property that the script's own object surely lacks; a
+  test that is always true or false warns.
 - **Status:** Implemented; paths such as `box.door` narrow too ·
   [narrowing](specifications/accepted-syntaxes-v30.md#type-tests-and-narrowing)
 
@@ -464,7 +466,8 @@ let photos = findImages(where: "bedroom", none: ["outdoor"])
 
 - **Takes:** any value; text gets [markup](#message-markup), collections show in code notation.
 - **Gives:** a chat message; the next statement waits for its reading time.
-- **Status:** Implemented · [§9](specifications/accepted-syntaxes-v30.md#9-commands)
+- **Status:** Implemented. Not built: `say x` shows the same as `"${x}"`, so one random element of a list and a
+  speaker's chat name (#9308) · [§9](specifications/accepted-syntaxes-v30.md#9-commands)
 
 ```tease
 say "Kneel."
@@ -565,7 +568,8 @@ say bubble(background: "oklch(.5 .1 30)") "Notice."
 
 - **Gives:** a `messageHandle`; a new `text` changes the message in place without reading time; `remove()` deletes it.
 - **Fails:** saving or interpolating a handle.
-- **Status:** Implemented · [updatable messages](specifications/accepted-syntaxes-v30.md#updatable-messages)
+- **Status:** Implemented. Not built: `${line}` shows what `say line` shows (#9308) ·
+  [updatable messages](specifications/accepted-syntaxes-v30.md#updatable-messages)
 
 ```tease
 let count = 0
@@ -1056,7 +1060,9 @@ say """
 - **Takes:** text, numbers, booleans, `null`, durations, angles, dates and times, scripts, regexes, or a list of them.
 - **Gives:** text. A list picks **one random element** each time; `list.join()` shows all.
 - **Fails:** objects, sets and dicts; an empty list.
-- **Status:** Implemented · [§8](specifications/accepted-syntaxes-v30.md#8-strings-and-interpolation)
+- **Status:** Implemented. Not built: an object, set, dict, speaker or handle shows too, as in
+  `say`, and a value from outside needs no test (#9308) ·
+  [§8](specifications/accepted-syntaxes-v30.md#8-strings-and-interpolation)
 
 ```tease
 let names = ["Ada", "Bo"]
@@ -1142,7 +1148,10 @@ say "2026-10-14".replace(/(\d+)-(\d+)-(\d+)/, "$3.$2.$1")
   `[label](${address})`; only `http` and `https` addresses become links. The script does not wait for a link: where it
   must, a `showButton` after it does.
 - **Fails:** malformed markup stays plain text; a literal invalid colour is a compile error.
-- **Status:** Implemented · [message markup](specifications/message-markup.md)
+- **Status:** Implemented. Not built: GitHub's Markdown as in a GitHub comment, with HTML as plain text, the bracket
+  forms above, a picture by address as a link, and a few differences, such as a countdown and blank lines that stay as
+  written (#9310) · [ADR 0011](decisions/0011-say-string-literals.md#a-messages-markup-is-githubs-markdown) ·
+  [message markup](specifications/message-markup.md)
 
 ```tease
 say "# Rules\n- **Kneel**\n- [color=red]Do not move[/color]"
@@ -1183,8 +1192,8 @@ Assigning, passing, returning or storing a list, set, dict or object makes a dee
 shared references.
 
 - **Fails:** changing a value no variable holds, such as `[1, 2][0] = 3`.
-- **Status:** Implemented. Not built: a copy of a written union whose kind the compiler does not know there keeps the
-  whole union; now the first later store decides, and the script can stop at the copy (#7927) ·
+- **Status:** Implemented. Not built: a copy of a written union keeps the whole union; now it takes the kind that the
+  compiler knows there, or else the first later store decides and the script can stop at the copy (#7927) ·
   [ADR 0014](decisions/0014-core-runtime-value-semantics.md)
 
 ```tease
@@ -1240,8 +1249,8 @@ tasks.sort()
 - **Fails:** `join` of values that cannot be shown.
 - **Status:** Implemented; the `get` default does not decide the type of an empty list, a default of another type
   needs a declared union, and an index of unknown type that is no whole number fails when the script runs. Not built: on
-  unknown data from outside, `get` giving the default also for a value of another kind (#7927) ·
-  [§16](specifications/accepted-syntaxes-v30.md#16-lists)
+  unknown data from outside, `get` giving the default also for a value of another kind or a `null` (#7927), and `join`
+  showing every value (#9308) · [§16](specifications/accepted-syntaxes-v30.md#16-lists)
 
 ```tease
 let deck = ["ace", "king", "ace"]
@@ -1431,7 +1440,9 @@ delete "progress"
   wrong type is still repaired (#6033).
 - **Fails:** no default; `default: null` on a literal key without a declared type.
 - **Status:** Implemented. Not built: with a computed key too, the default says what comes, and a stored value of the
-  wrong type takes it (#7927) · [§25](specifications/accepted-syntaxes-v30.md#25-persistent-storage-and-keys)
+  wrong type takes it (#7927); of a list, set or dict that is wrong only in part, only that part is lost or replaced,
+  while a written type with `default: null` stays all or nothing (#9359) ·
+  [§25](specifications/accepted-syntaxes-v30.md#25-persistent-storage-and-keys)
 
 ```tease
 let score = load("score", default: 0)
@@ -1453,7 +1464,9 @@ let nickname: string? = load("nickname", default: null)
   of the wrong type is still repaired (#6033).
 - **Fails:** calendar durations, ranges, scripts, regexes and handles in JSON.
 - **Status:** Implemented. Not built: contents that the script does not name stay unknown, also after a store, and need
-  `is` before their use (#7927) · [JSON](specifications/accepted-syntaxes-v30.md#json-and-base64)
+  `is` before their use (#7927); of JSON that is wrong only in part, only that part is lost or replaced, while
+  a written type with `default: null` stays all or nothing (#9359) ·
+  [JSON](specifications/accepted-syntaxes-v30.md#json-and-base64)
 
 ```tease
 let text = toJson({ rounds: 3 })

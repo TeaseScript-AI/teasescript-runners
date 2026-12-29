@@ -526,7 +526,10 @@ function place(changes: readonly ResizeObserverEntry[] = []) {
     keyMove = null;
   }
   endOwed = shortOfEnd > 0 && (endOwed || updated || insetChanged || room !== previousRoom);
-  if (endOwed && restTimer === undefined) shortOfEnd = 0;
+  if (endOwed && restTimer === undefined) {
+    shortOfEnd = 0;
+    endOwed = false;
+  }
   updated = false;
   insetChanged = false;
   let target = base + shift;

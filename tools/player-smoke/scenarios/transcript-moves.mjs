@@ -147,6 +147,7 @@ const MOVES = [
   "estimatedFit",
   "clearanceFirst",
   "awayNearEndGrows",
+  "restsNearEnd",
   "stationaryTouch",
   "thumbPresses",
   "readerDecision",
@@ -167,6 +168,7 @@ const DRIVEN = new Set([
   "estimatedFit",
   "clearanceFirst",
   "awayNearEndGrows",
+  "restsNearEnd",
   "stationaryTouch",
   "thumbPresses",
   "readerDecision",
@@ -240,6 +242,7 @@ const QUERIES = {
   estimatedFit: "?view=140&rows=40",
   clearanceFirst: "?view=340&rows=40",
   awayNearEndGrows: "?view=320&rows=41&rowHeight=20",
+  restsNearEnd: "?view=320&rows=41&rowHeight=20",
   stationaryTouch: "?rows=40",
   thumbPresses: "?view=320&rows=41&rowHeight=20",
   readerDecision: "?view=320&rows=41&rowHeight=20",
@@ -646,6 +649,14 @@ async function awayNearEndMissed(cdp) {
     : `40 px from the end after a slow scroll back with a message under way, then row 35 where it was after a row below grows, each read on a visible page: ${JSON.stringify(result)}`;
 }
 
+/** What `restsNearEnd` missed: 16 px from the end as the message comes in, at the end, then 16 px from it at rest. */
+async function restsNearEndMissed(cdp) {
+  const result = await evaluate(cdp, "return window.fixture.restsNearEnd();");
+  return String(result) === "16,0,16"
+    ? null
+    : `the view 16, 0 and 16 px from the end, as a message comes in, at rest, and at the rest of a scroll back with nothing new: ${JSON.stringify(result)}`;
+}
+
 /** What `stationaryTouch` missed: after the release and after the cancel, the view at the end with Return to latest hidden. */
 async function stationaryTouchMissed(cdp) {
   const result = await evaluate(cdp, "return window.fixture.stationaryTouch();");
@@ -855,7 +866,9 @@ async function playMoves(cdp, port) {
                                     ? await selectionBoundMissed(cdp)
                                     : move === "keysByPreference"
                                       ? await keysByPreferenceMissed(cdp)
-                                      : await wheelMissed(cdp, move);
+                                      : move === "restsNearEnd"
+                                        ? await restsNearEndMissed(cdp)
+                                        : await wheelMissed(cdp, move);
           if (missed !== null) failures.push(`${move}: expected ${missed}`);
         } catch (error) {
           failures.push(`${move}: ${error.message}`);

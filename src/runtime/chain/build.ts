@@ -1,5 +1,5 @@
 import { type CallSlot, callSlots } from "../../plan/call-slots.js";
-import { blockStarts, buttonShows, mediaPlays } from "./creators.js";
+import { blockCreators } from "./creators.js";
 import { PlanControlFlow } from "../../plan/control-flow.js";
 import {
   beforePlace,
@@ -339,7 +339,7 @@ export function loadBuild<Library>(
   const captured = new Map<number, readonly Variable[]>();
   // One list per creating instruction: every block of one play shares it.
   const lists = new Map<number, readonly Variable[]>();
-  for (const [block, at] of [...blockStarts(plan), ...buttonShows(plan), ...mediaPlays(plan)]) {
+  for (const [block, at] of blockCreators(plan, flow)) {
     const known = lists.get(at);
     if (known !== undefined) {
       captured.set(block, known);

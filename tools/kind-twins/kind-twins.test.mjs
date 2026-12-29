@@ -5,9 +5,10 @@ import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { FAMILIES } from "./families.mjs";
-import { plant, Unanswered } from "./plant.mjs";
+import { plant, Unanswered, Unknown } from "./plant.mjs";
 import { counted, planted, plantings } from "./play.mjs";
 import { only, reportOf } from "./run.mjs";
+import { show } from "./show.mjs";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 
@@ -31,8 +32,8 @@ const FAMILY = {
   further: [{ as: "named_held", of: "held", adds: { name: "string" } }],
 };
 
-/** The asks at `source`, a file beside `model`, and its text once planted. */
-function plantedText(t, source, model = MODEL, family = FAMILY) {
+/** The asks at `source`, a file beside `model`, and its text once planted, with the twins of `kind` alone if given. */
+function plantedText(t, source, model = MODEL, family = FAMILY, kind = undefined) {
   const root = mkdtempSync(path.join(tmpdir(), "kind-twins-test-"));
   t.after(() => rmSync(root, { recursive: true }));
   mkdirSync(path.join(root, "src"));
@@ -49,7 +50,7 @@ function plantedText(t, source, model = MODEL, family = FAMILY) {
     path.join(root, "src/read.ts"),
     `import type { Held, Name, Node, Step } from "./model.js";\n${source}`,
   );
-  const asks = plant(root, family).filter(({ file }) => file === "src/read.ts");
+  const asks = plant(root, family, kind).filter(({ file }) => file === "src/read.ts");
   return {
     places: asks.map(({ place }) => place),
     text: readFileSync(path.join(root, "src/read.ts"), "utf8"),
@@ -116,7 +117,9 @@ export function write(node: Step | Held): string {
     MODEL,
     {
       ...FAMILY,
-      answers: [{ file: "src/read.ts", from: '"held" => node.kind', to: '"held" => "held"' }],
+      answers: [
+        { of: "held", file: "src/read.ts", from: '"held" => node.kind', to: '"held" => "held"' },
+      ],
     },
   );
   // (`label` has the family's answer by hand)
@@ -182,6 +185,31 @@ export const label = (node: Held): "held" => node.kind;
   assert.throws(
     () => plantedText(t, source),
     (error) => error instanceof Unanswered && /src\/read\.ts\(3,\d+\): TS2322/u.test(error.message),
+  );
+});
+
+test("one kind is planted alone, with the family's further twins of it and the hand answers for it", (t) => {
+  const source = `export const COST = { name: 1, step: 2, held: 3 } as const satisfies Record<Node["kind"], number>;
+export function word(node: Node) { return node; }`;
+  const file = "src/read.ts";
+  const answers = [
+    { of: "name", file, from: "name: 1", to: "name: 9" },
+    { file, from: "step: 2", to: "step: 8" },
+  ];
+  const family = { ...FAMILY, answers, words: [{ file, names: ["word"] }] };
+  const { text } = plantedText(t, source, MODEL, family, "held");
+  assert.match(text, /t_held: 3/u);
+  assert.match(text, /named_held: 3/u);
+  assert.match(text, /step: 8/u);
+  assert.doesNotMatch(text, /t_name|t_step|name: 9/u);
+  // (a function that only words a message takes a twin planted alone as its kind too)
+  assert.match(
+    plantedText(t, source, MODEL, family, "step").text,
+    /return kindTwinOriginal\(node\)/u,
+  );
+  assert.throws(
+    () => plantedText(t, source, MODEL, family, "hold"),
+    (error) => error instanceof Unknown && error.message.endsWith(": name step held named_held"),
   );
 });
 
@@ -253,12 +281,16 @@ test("a planting changes the nodes it names and leaves the plan as it was", () =
   assert.equal(one.instructions[1].value.arguments[0].value.kind, "t_identifier");
 });
 
-const job = (shard, { differs = 0, threw = 0, shards = 2, plans = 3, unplayed = [] } = {}) => {
+const job = (
+  shard,
+  { differs = 0, threw = 0, shards = 2, plans = 3, unplayed = [], family = "expressions" } = {},
+) => {
   const row = { plants: 2, refused: 1, threw, differs, reasons: { "GenerationRefused: x": 1 } };
+  const rows = { "node t_call": row };
   return {
     id: `job${shard}`,
     outcome: "done",
-    result: { shard, shards, plans, unplayed, rows: { "node t_call": row } },
+    result: { family, shard, shards, plans, unplayed, uncompiled: [`held ${shard}`], rows },
   };
 };
 
@@ -269,10 +301,12 @@ test("the report sums the shards and is equal only where all was played and noth
     /^node t_call +plants 4 refused 2 threw 0 differs 0 \{"GenerationRefused: x":2\}$/u,
   );
   assert.deepEqual(JSON.parse(lines[1]), {
+    family: "expressions",
     verdict: "equal",
     plans: 6,
     refused: 2,
     unplayed: [],
+    uncompiled: ["held 0", "held 1"],
     failed: [],
     notEnded: [],
     missing: [],
@@ -286,6 +320,7 @@ test("the report sums the shards and is equal only where all was played and noth
     [job(0, { differs: 1 }), { id: "b", outcome: "failed" }],
     [job(0, { shards: 0, unplayed: ["a case"] })],
     [job(0, { shards: 0, plans: 0 })],
+    [job(0), job(1, { family: "instructions --runtime" })],
   ])
     assert.equal(reportOf(jobs).status, 3);
 });
@@ -296,4 +331,62 @@ test("the asks of one commit alone are told by file and place", () => {
     only([ask("a", "f", 1), ask("a", "g", 1)], [ask("a", "f", 2), ask("b", "g", 1)]),
     [ask("a", "g", 1)],
   );
+});
+
+test("a script of a planted tree is shown from its source, equal or with what is apart", async (t) => {
+  const tree = mkdtempSync(path.join(tmpdir(), "kind-twins-show-test-"));
+  t.after(() => rmSync(tree, { recursive: true }));
+  symlinkSync(path.join(ROOT, "node_modules"), path.join(tree, "node_modules"));
+  const analyses = `const none = () => [];
+export { none as playGenerated, none as planWaits, none as resumePlaces, none as instructionDraws, none as drawsByEffect,
+  none as drawsTimerDuration, none as continuationAnalysis, none as heldRootWrites, none as callFixedReferences };`;
+  const files = {
+    "package.json": '{ "type": "module" }',
+    "src/kind-twins-support.ts": `// family instructions\nconst OF: object = {"t_exit":["exit",[]]};\n`,
+    // (each word of the script is an instruction; the generator knows `exit` alone)
+    "src/compiler.ts": `
+import { kindsOf } from "./words.js";
+export const compileSource = (text: string) =>
+  text === "" ? { plan: null, diagnostics: [{ code: "TSP001", message: "Empty.", span: { start: { line: 0, column: 0 } } }] }
+    : { plan: { instructions: kindsOf(text).map((kind) => ({ kind, span: {} })) } };
+export function adoptMark(): void {}`,
+    "src/words.ts": `export const kindsOf = (text: string): string[] => text.trim().split(" ");`,
+    "src/compiler/javascript/generate.ts": `
+export const generateJavaScript = (plan: any, form?: any) => {
+  const kinds = plan.instructions.map(({ kind }: any) => (form === undefined ? "any" : kind === "exit" ? "exit" : "other"));
+  if (form?.form === "counted" && !kinds.includes("exit")) throw new Error("no exit");
+  return { module: \`const K = JSON.parse(\${JSON.stringify(JSON.stringify(kinds))});\nrun();\`, table: {} };
+};`,
+    "tests/helpers/generated-play/generated-play.ts": analyses,
+    "src/plan/waits.ts": analyses,
+    "src/plan/resume-rows.ts": analyses,
+    "src/plan/instruction-draws.ts": analyses,
+    "src/plan/continuation-analysis.ts": analyses,
+    "src/plan/held-roots.ts": analyses,
+    "exit.tease": "say exit",
+    "say.tease": "say",
+    "empty.tease": "",
+  };
+  for (const [file, text] of Object.entries(files)) {
+    mkdirSync(path.dirname(path.join(tree, file)), { recursive: true });
+    writeFileSync(path.join(tree, file), text);
+  }
+  const shown = async (script) => {
+    const { lines, status } = await show(tree, path.join(tree, script));
+    return { text: lines.join("\n"), status };
+  };
+  const { text, status } = await shown("exit.tease");
+  assert.equal(status, 1);
+  assert.match(text, /^t_exit: 1 of .*exit\.tease\n/u);
+  assert.match(text, /^ {2}release: equal$/mu);
+  assert.match(
+    text,
+    /debug: differs\n@@.*\n K\[0\] = "other"\n-K\[1\] = "exit"\n\+K\[1\] = "other"\n run/u,
+  );
+  assert.match(text, /counted: differs\n!Error: no exit$/u);
+  assert.deepEqual((await shown("say.tease")).status, 2);
+  assert.match((await shown("empty.tease")).text, /gives no plan:\n {2}1:1 TSP001 Empty\./u);
+  // A plant that was stopped has written no mark yet.
+  writeFileSync(path.join(tree, "src/compiler.ts"), "");
+  assert.equal((await shown("exit.tease")).status, 2);
 });
