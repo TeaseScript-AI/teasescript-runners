@@ -7,15 +7,9 @@ export interface Meter {
   at(instruction: number): void;
   /** `holds`: a `jumpIfFalse`'s true way, or a round of a loop taken. */
   way(instruction: number, holds: boolean): void;
-  /**
-   * Instruction `instruction` puts `value`, checked, into a variable that held `old`, or `undefined` where the variable
-   * begins there: a store, a parameter's binding, or a round of a `for`, which tells its `variable` as 0 and its
-   * `valueVariable` as 1. What goes into a global or a part of a value goes through the library's entries.
-   */
-  write(instruction: number, old: unknown, value: unknown, nth?: number): void;
 }
 
-const [AT, WAY, WRITE]: readonly [keyof Meter, keyof Meter, keyof Meter] = ["at", "way", "write"];
+const [AT, WAY]: readonly [keyof Meter, keyof Meter] = ["at", "way"];
 
 /** The count of a run of instruction `index`. */
 export function countVisit(index: number): string {
@@ -25,9 +19,4 @@ export function countVisit(index: number): string {
 /** The count of the way the condition of instruction `index` took, `holds` its checked value. */
 export function countWay(index: number, holds: string): string {
   return `m.${WAY}(${index}, ${holds});`;
-}
-
-/** The word that instruction `index` puts `value` into a variable, `old` the code that reads what it holds. */
-export function countWrite(index: number, old: string, value: string, nth = 0): string {
-  return `m.${WRITE}(${index}, ${old}, ${value}${nth === 0 ? "" : `, ${nth}`});`;
 }

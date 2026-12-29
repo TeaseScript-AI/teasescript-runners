@@ -1,10 +1,8 @@
 // long-comment -- an invariant: what each figure counts, and when two may be compared
 // The owner's four figures of a watch, or of a change that should make the autoplayer faster, through the job queue:
 //   node autoplayer/compare-plays.ts SET --owner NAME (--watch NAME | --base COMMIT) [--head COMMIT]
-//     [--hard | --only HASH,...] [--seconds 30] [--rounds 1] [--size | --read] [--passive] [--right ID,...]
-//     [--wrong ID,...]
+//     [--hard | --only HASH,...] [--seconds 30] [--rounds 1] [--size | --read] [--right ID,...] [--wrong ID,...]
 // The head is a pushed commit, this checkout's if none is named. With --watch, the base is the head without that watch.
-// --passive: the jobs wait their turn in the queue, for a run over a whole set that others should not wait for.
 // A unit is one package with one seed: the base, the head and the base again, side by side on one worker, each for a
 // tenth of a second in turn. One after another, the worker's load made a play differ by 9 % from itself, so by 3 %.
 //
@@ -13,9 +11,7 @@
 //    two sides play differently, it compares different work.
 // 2. Reach: the share of the reachable code that ran within the asked seconds of processor time, as each side played.
 //    What a side would lose by being slower is not estimated from figure 1.
-// 3. Found: a fault counts once for a package. The head's plays stand against the base's first ones, one a unit. A
-//    place that held several kinds is one too, but not where it only takes what comes from outside: those are counted
-//    apart. The plays after the search, with other values from outside, are not in figure 1.
+// 3. Found: a fault counts once for a package. The head's plays stand against the base's first ones, one a unit.
 // 4. Wrong: how many of the finds that no play of the base gave a person judged wrong. The tool cannot tell.
 //
 // The clocks of a play are changed here, on both sides alike: its processor time leaves out the kernel's, and
@@ -40,19 +36,8 @@ import type { Play, Side, Unit } from "./compare-plays-job.js";
 // Node runs this file as it stands, and then the module beside it is a `.ts` too.
 const beside = `./new-teases${extname(import.meta.url)}`;
 // EVIDENCE: `beside` is that module, by the ending it has here.
-const {
-  commitOf,
-  filesFrom,
-  hashOf,
-  layOut,
-  onQueue,
-  packagesOf,
-  RUNS,
-  SEEDS,
-  SET_ASIDE,
-  SETS,
-  watchesOf,
-} = (await import(beside)) as typeof import("./new-teases.js");
+const { commitOf, filesFrom, hashOf, layOut, onQueue, packagesOf, RUNS, SEEDS, SET_ASIDE, SETS } =
+  (await import(beside)) as typeof import("./new-teases.js");
 
 /** The yardstick of #9137: the six Teases that the autoplayer reaches least of. */
 const HARD = [
@@ -271,15 +256,11 @@ export function figuresOf(units: readonly Unit[], asked: Asked, full = false): s
     const watches = complete.flatMap(({ plays }) =>
       plays.head.watches.filter(({ name }) => name === watch),
     );
-    out.push(...watchesOf(watches).map((line) => `- ${line}`));
-  }
-  const outside = complete.flatMap(({ hash, plays }) =>
-    plays.head.outside.map((id) => ({ hash, id: `${hash} ${id}` })),
-  );
-  if (outside.length > 0)
+    const total = (of: (each: Play["watches"][number]) => number): number => sum(watches.map(of));
     out.push(
-      `- Not among the faults: ${new Set(outside.map(({ id }) => id)).size} places in ${new Set(outside.map(({ hash }) => hash)).size} packages take whatever comes from outside.`,
+      `- The watch \`${watch}\` looked ${total(({ looks }) => looks)} times, at ${total(({ waits }) => waits.looked)} of the ${total(({ waits }) => waits.met)} waits that play came to.`,
     );
+  }
   out.push(
     `**4. How often it was wrong:** ${
       gained.length === 0
@@ -327,7 +308,6 @@ function command(): void {
       rounds: { type: "string", default: "1" },
       size: { type: "boolean", default: false },
       read: { type: "boolean", default: false },
-      passive: { type: "boolean", default: false },
       right: { type: "string", default: "" },
       wrong: { type: "string", default: "" },
     },
@@ -373,14 +353,7 @@ function command(): void {
   if (!values.read) {
     layOut(run, hashes, { plays: all });
     const play = `node "$SX_CHECKOUT_tool/dist/autoplayer/compare-plays-job.js" ${run}/set/plays "$SX_OUT" "$SX_CHECKOUT_base" "$SX_CHECKOUT_head" ${watch ?? "-"} ${seconds} ${rounds} ${perJob} {i}`;
-    onQueue(
-      { owner, campaign },
-      { base, head, tool },
-      join(run, "set"),
-      jobs,
-      play,
-      values.passive,
-    );
+    onQueue({ owner, campaign }, { base, head, tool }, join(run, "set"), jobs, play);
   }
   const played = unitsFrom(owner, campaign);
   if (played.length === 0) throw new Error(`There are no results of ${campaign}.`);

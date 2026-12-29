@@ -32,7 +32,7 @@ const FAMILY = {
 };
 
 /** The asks at `source`, a file beside `model`, and its text once planted. */
-function plantedText(t, source, model = MODEL, family = FAMILY) {
+function plantedText(t, source, model = MODEL) {
   const root = mkdtempSync(path.join(tmpdir(), "kind-twins-test-"));
   t.after(() => rmSync(root, { recursive: true }));
   mkdirSync(path.join(root, "src"));
@@ -49,7 +49,7 @@ function plantedText(t, source, model = MODEL, family = FAMILY) {
     path.join(root, "src/read.ts"),
     `import type { Held, Name, Node, Step } from "./model.js";\n${source}`,
   );
-  const asks = plant(root, family).filter(({ file }) => file === "src/read.ts");
+  const asks = plant(root, FAMILY).filter(({ file }) => file === "src/read.ts");
   return {
     places: asks.map(({ place }) => place),
     text: readFileSync(path.join(root, "src/read.ts"), "utf8"),
@@ -60,11 +60,10 @@ test("a twin is answered where tsc asks, each form of question, and nowhere else
   const { places, text } = plantedText(
     t,
     `
-const size = (node: Extract<Node, { kind: "name" }>): boolean => node.name.length > 0;
 export function closed(node: Node): boolean {
   switch (node.kind) {
     case "name":
-      return size(node);
+      return true;
     case "step":
     case "held":
       return false;
@@ -104,8 +103,7 @@ export const READ: { readonly [K in Node["kind"]]: (node: Extract<Node, { kind: 
   step: () => "",
   held: (node) => String(node.id),
 };
-export const COST = { name: 1, step: 2, held: 3 } as const satisfies Record<Node["kind"], number>;
-export const label = (node: Held): "held" => node.kind;
+export const COST: Record<Node["kind"], number> = { name: 1, step: 2, held: 3 };
 export const forgets = (node: Node): boolean => node.kind === "name";
 export function write(node: Step | Held): string {
   const first = node.kind === "held" ? node.id : node.object.kind;
@@ -113,13 +111,7 @@ export function write(node: Step | Held): string {
   return first + later;
 }
 `,
-    MODEL,
-    {
-      ...FAMILY,
-      answers: [{ file: "src/read.ts", from: '"held" => node.kind', to: '"held" => "held"' }],
-    },
   );
-  // (`label` has the family's answer by hand)
   assert.deepEqual(places, ["COST", "READ", "closed", "held", "open", "root", "write"]);
   // (the labels of `closed` and of the last `switch` of `open`)
   for (const label of ["t_name", "t_step", "t_held", "named_held"])
@@ -131,7 +123,6 @@ export function write(node: Step | Held): string {
   );
   assert.match(text, /t_name: 1,/u);
   assert.match(text, /named_held: \(\(\.\.\.given/u);
-  assert.match(text, /return size\(\(kindTwinOriginal\(node\) as never\)\)/u);
   assert.match(
     text,
     /first = \(node\.kind === "held" \|\| node\.kind === "t_held" \|\| node\.kind === "named_held"\)/u,

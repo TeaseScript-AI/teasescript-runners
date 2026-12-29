@@ -6,10 +6,10 @@ import { spawn } from "node:child_process";
 import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { commandOf, type Ended, isReport, kindsOf, outcomeOf, PLAY_MS } from "./both-sets.js";
+import { commandOf, type Ended, isReport, outcomeOf, PLAY_MS } from "./both-sets.js";
 import { faultOf, type Found } from "./earlier.js";
 import { SEEDS } from "./new-teases.js";
-import type { KindPlace, Report } from "./report.js";
+import type { Report } from "./report.js";
 
 /** How long each play goes on before the next one of its unit does. */
 const TURN_MS = 100;
@@ -25,30 +25,10 @@ const CLOCKS = `data:text/javascript,${encodeURIComponent(`
 
 export interface Play extends Pick<Report, "steps" | "curve" | "watches"> {
   readonly reachable: number;
-  readonly finds: readonly (Pick<Found, "code" | "at" | "message" | "way" | "replayed"> & {
-    readonly kind: Found["kind"] | "kinds";
+  readonly finds: readonly (Pick<Found, "kind" | "code" | "at" | "message" | "way" | "replayed"> & {
     /** `faultOf`, by which two plays have the same find. */
     readonly fault: string;
   })[];
-  /** The places that take whatever comes from outside, which is no fault. */
-  readonly outside: readonly string[];
-}
-
-/** A place that held several kinds, as a find; its way is the last one that the report has for a kind. */
-function findOf({ id, about, place, written, seen }: KindPlace): Play["finds"][number] {
-  const kinds = seen.map(({ kind, at, changed }) => {
-    const after = changed === null ? "" : ` after a ${changed.kind} into what ${changed.at} reads`;
-    return `${kind} ${at ?? "stood there"}${after}`;
-  });
-  return {
-    kind: "kinds",
-    code: about,
-    at: seen[0]!.at,
-    message: `${place}${written === null ? "" : `, written as ${written}`}: ${kinds.join(", ")}`,
-    way: seen.findLast(({ way }) => way !== null)?.way ?? [],
-    replayed: false,
-    fault: `kinds ${id}`,
-  };
 }
 
 export type Side = "base" | "head" | "again";
@@ -132,16 +112,7 @@ export async function playUnit(
         const { kind, code, at, message, way, replayed } = found;
         return { kind, code, at, message, way, replayed, fault: faultOf(found) };
       });
-      const places = kindsOf(outcome);
-      const isOutside = ({ about }: KindPlace): boolean => about === "outside";
-      return {
-        steps,
-        curve,
-        watches,
-        reachable: instructions.reachable,
-        finds: [...finds, ...places.filter((each) => !isOutside(each)).map(findOf)],
-        outside: places.filter(isOutside).map(({ id }) => id),
-      };
+      return { steps, curve, watches, reachable: instructions.reachable, finds };
     });
   };
   // The first play of a package compiles it too, which would make that side look slower.

@@ -1,6 +1,6 @@
 import type { Generation } from "./generate.js";
 import { instructionSite } from "./instruction-parts.js";
-import { countVisit, countWay, countWrite } from "./meter.js";
+import { countVisit, countWay } from "./meter.js";
 import type { TraceSite } from "./trace-declarations.js";
 import { defaultVisit, roundVisit, tracedBranch, visit } from "./trace-hooks.js";
 
@@ -45,15 +45,4 @@ export function roundCode(generation: Generation, index: number, over: string): 
   return generation.marks === null
     ? []
     : [roundVisit(instructionSite(generation, index, "round"), generation.table.place(index))];
-}
-
-/** What tells the host that instruction `index` puts `value` into a variable (`Meter.write`): the counted form's call. */
-export function writeCode(
-  generation: Generation,
-  index: number,
-  old: string,
-  value: string,
-  nth?: number,
-): string[] {
-  return generation.counted ? [countWrite(index, old, value, nth)] : [];
 }

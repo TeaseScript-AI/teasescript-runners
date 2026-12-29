@@ -3,8 +3,9 @@
 **Status:** Accepted
 **Decision source:** Owner, 2026-11-14, for the route ("That JavaScript route, I think that is good"), and 2026-11-20
 for this text; point 10 and what follows from it, owner, 2026-11-21 and 2026-11-22 (#1695); point 10's amendment, owner,
-2026-11-22, and the runtime coordinator's choice (#3027); point 1's amendments, owner, 2026-11-24 (#4082) and
-2026-12-29 (#6047); point 5's check of a save, owner, 2026-12-08 (#5653); the Owner's choices on the route are
+2026-11-22, and the runtime coordinator's choice (#3027); point 1's amendment, owner, 2026-11-24 (#4082); point 5's
+check of a save, owner, 2026-12-08 (#5653); the Owner's
+choices on the route are
 [ADR 0027](0027-generated-javascript-runtime-choices.md)
 
 ## Context
@@ -29,17 +30,6 @@ Equality of the complete state, whole sessions and the entire accepted language 
    A plan not compiled in the same process has no positions, and so no debug form. The plan's format, every plan hash
    and the release form are unchanged by the positions, and they move no generator version. AST nodes and the plan are
    compile-time data.
-
-   **The table holds every fact a play needs, so that play reads no plan** (amended, #6047; owner, 2026-12-29). Not
-   built: #6047.
-   - The table is checked whole when it loads.
-   - It is a JSON table of its own beside the module: two separate files.
-   - What is needed before the start stands in one small manifest, which can be extended later. `published.json` goes.
-   - Each file has a name a person can read, with a short hash.
-
-   Two subjects are still open with the owner: the form of Debug (the debug bundle and bug reports), and how the
-   module is loaded in the Worker (from a `data:`, a `blob:` or a real address), with the frame's content policy.
-
 2. **The runtime executes the generated module, not the plan.** The module calls the runtime's library for values,
    operations, draws, time and actions. A module holds constants only: it has no mutable state of its own, so two
    sessions of one module share nothing but the module.

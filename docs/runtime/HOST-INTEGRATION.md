@@ -125,8 +125,6 @@ refuses a second publication under its name (`playground/package-releases.ts`).
 release's `published.json`, `generated-build.json`, `generated-debug-build.json`, `hallway.json`, `catalog.json` and
 `files/<path>`, the files with byte ranges, all as `Cache-Control: public, max-age=31536000, immutable`; a release
 removed from the host, and a pointer to it, answer 404. The package's own addresses keep serving its folder.
-[ADR 0028](../decisions/0028-generated-javascript-execution.md) point 1 replaces `published.json` and
-`generated-build.json` with a manifest, a table and a module. Not built: #6047.
 
 Continue waits for the result of one uncached `HEAD` of the kept release's `published.json`. A 404 gives the latest
 Start even with a warm cache. Otherwise the browser can reuse the release's publication and build, including its

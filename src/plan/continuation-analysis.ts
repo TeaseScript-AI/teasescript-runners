@@ -1,8 +1,6 @@
 import { givesNewDictList } from "../dict-operations.js";
 import { expressionPlanChildren, preparedReference } from "./expression-children.js";
-import { hasRole } from "./instruction-roles.js";
 import type { ExpressionPlan, InstructionPlan } from "./model.js";
-import { preparedPart } from "./prepared-parts.js";
 import { isValidatedImmutableInstructionPlan } from "./validated-immutable.js";
 import { recordValidationTestWork } from "../validation-testing.js";
 
@@ -53,14 +51,17 @@ function createContinuationAnalysis(plan: InstructionPlan): ContinuationAnalysis
 }
 
 /**
- * Whether each prepared reference keeps a copy of its root. A change that could break a reference's path first fixes it
- * to its value, so a copy serves only a reference whose preparation calls after it read the root, one that a keeping one
- * extends, and one through a dict's `keys` or `values`, made anew each time and so never fixed, with what extends it.
+ * An attached prepared reference resolves through its variable, and every change that could break its path first fixes
+ * it to the value it reaches. Its copy of the root is then read only while a preparation runs: by its own, when a call
+ * after the root was read can change the value it selects, and by a later preparation that extends it and keeps a copy
+ * too. A path through the `keys` or `values` of a dict is the exception: those lists are made anew each time, so no
+ * change of the dict fixes a reference through them, and such a reference, and each one that extends it, falls back to
+ * its copy once its path leads nowhere. Only these references keep one.
  */
 function collectPreparedReferenceTemporaries(plan: InstructionPlan): ReadonlyMap<number, boolean> {
   const preparations: { readonly temporaryId: number; readonly scan: PreparationScan }[] = [];
   for (const instruction of plan.instructions) {
-    if (!hasRole(instruction, "reference")) continue;
+    if (instruction?.kind !== "prepareReference") continue;
     preparations.push({
       temporaryId: instruction.destinationTemporary,
       scan: scanPreparation(instruction.expression),
@@ -92,7 +93,7 @@ function collectPreparedReferenceTemporaries(plan: InstructionPlan): ReadonlyMap
 function collectCurrentValueTemporaries(plan: InstructionPlan): ReadonlySet<number> {
   const temporaries = new Set<number>();
   for (const instruction of plan.instructions) {
-    if (!hasRole(instruction, "assignment")) continue;
+    if (instruction?.kind !== "assign") continue;
     const { value } = instruction;
     switch (value.kind) {
       case "binary": {
@@ -200,18 +201,17 @@ function collectPreparedSayTemporaryOwnership(
   const nullableSaySpeakerSources = new Set<number>();
   for (const instruction of plan.instructions) {
     if (instruction === undefined) continue;
-    const prepared = preparedPart(instruction);
-    if (prepared === null) continue;
-    const { part, temporary } = prepared;
-    if (part === "saySpeaker") {
-      outputSpeakerIds.add(temporary);
-      if (prepared.name === null) nullableSaySpeakerSources.add(temporary);
-    } else if (part === "sayText") {
-      textIds.add(temporary);
-    } else if (part === "textSpeaker") {
-      contextualSpeakerIds.add(temporary);
-      if (nullableSaySpeakerSources.has(prepared.shownBy))
-        nullableContextualSpeakerIds.add(temporary);
+    if (instruction.kind === "prepareSaySpeaker") {
+      outputSpeakerIds.add(instruction.destinationTemporary);
+      if (instruction.speaker === null)
+        nullableSaySpeakerSources.add(instruction.destinationTemporary);
+    } else if (instruction.kind === "prepareSayText") {
+      textIds.add(instruction.destinationTemporary);
+    } else if (instruction.kind === "prepareSayContextualSpeaker") {
+      contextualSpeakerIds.add(instruction.destinationTemporary);
+      if (nullableSaySpeakerSources.has(instruction.speakerTemporary)) {
+        nullableContextualSpeakerIds.add(instruction.destinationTemporary);
+      }
     }
   }
   return {
