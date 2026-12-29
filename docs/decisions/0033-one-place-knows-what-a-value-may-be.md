@@ -49,8 +49,9 @@ if p is integer[] {
      for halves (ADR 0021 rule 1.5). What the script's variables hold at the call does not count, since a body does not
      inherit it (decision 2).
    - **A kind is a list of facts,** so that one can be added without touching the walk. A text, number or boolean that a
-     call passes and the body compares is not one of them: which text, number or boolean it is switches no branch off,
-     only its kind can (ADR 0021 rule 1.11; comment 191003 on #7927).
+     call passes and the body compares is not one of them: which text or number it is switches no branch off, only its
+     kind can (ADR 0021 rule 1.11; comment 191003 on #7927). A fixed `true` or `false` follows the same rule until the
+     owner has decided on it (ADR 0021 rule 5.1).
    - **A default is checked once, at its function** (V30 §11), apart from every call. What that check stores reaches
      nothing outside it, and only a call that leaves the argument out brings the default into the script.
    - **Which bodies a call may run,** by the text, **and which it runs,** by the value, are two questions, each answered
@@ -65,10 +66,12 @@ if p is integer[] {
    "Here and now" is answered for each kind of call. Where a function's body or a timer, media or button block starts, a
    variable from outside it may hold all that it may ever hold, and with a written type all that the type allows, since
    a body does not inherit the checks of the code around it (V30 §13). A constant keeps its one value. A copy may hold
-   what its source can hold at that point, as far as the compiler knows it there (owner, 2026-12-29; comment 191647 on
-   #7927). So a body's copy of a script's variable with a written union has that union as its type, unless the body
-   itself has tested that variable or stored into it, and then what the compiler knows there. No later store decides it,
-   and none makes the Tease stop at the copy. The copy is a store like any other and has its check (decision 7).
+   what its source can hold at that point, and a union that the creator wrote goes along with it (owner, 2026-12-29;
+   comments 191647 and 195417 on #7927; ADR 0021 rule 1.3). So a body's copy of a script's variable with a written union
+   has that union as its type, also where the body itself has stored into that variable. That it is so after a test in
+   the body too, and that what the compiler knows there is what the copy holds here and now, is the reading of the
+   owner's assistant, being reviewed. No later store decides the copy, and none makes the Tease stop at it. The copy is
+   a store like any other and has its check (decision 7).
 3. **"Not known" is an answer, and what is not settled yet waits.**
    - **Not known:** where the walk does not follow a form, it says so. No reader may read it as "anything" or as
      "nothing": it decides no type, and its uses keep the warning and the check. A test that the walk does not follow
@@ -200,7 +203,7 @@ if p is integer[] {
    - **These checks are always on,** unless the owner is asked whether that may change. In the autoplayer some of them
      may have to be optional, where they make the plays so slow that parts of a script are no longer reached.
 
-   Open with the owner: the words in which a player is told of such a stop (#8962), and how the autoplayer tells it.
+   Open with the owner: how the autoplayer tells of such a stop.
 8. **The editor checks the whole script when the creator pauses typing** (owner, 2026-12-28), and that check is made fast
    enough. The design leaves room for checking again only what changed, so that this can be added later without building
    the type checker again.

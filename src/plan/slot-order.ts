@@ -1,6 +1,6 @@
 import { continuationAnalysis, type ContinuationAnalysis } from "./continuation-analysis.js";
 import { hostResult } from "./held-results.js";
-import type { InstructionPlan, LoopStartInstruction } from "./model.js";
+import type { Instruction, InstructionPlan } from "./model.js";
 import type { PlanNames, Variable, VariableScope } from "./names.js";
 import type { PlanRegion } from "./resume-rows.js";
 import { instructionKilledTemporaries, requiredInstructionTemporaries } from "./temporary-uses.js";
@@ -103,15 +103,15 @@ export function regionSlots(
   const analysis = continuationAnalysis(plan);
   const { ids: shared, byOpener } = sharedVariables(plan, names);
   const slots: RegionSlot[] = [];
-  // The variables blocks share, by the record that holds them; a record is placed once, where its scope opens.
+  // The variables blocks share, by the record that holds them; a record is placed once, at its opener.
   const records = new Map<string, Variable[]>();
-  let next = 0;
-  for (let high = byOpener.length; next < high;) {
-    const middle = (next + high) >> 1;
-    if (byOpener[middle]!.scope.at < start) next = middle + 1;
+  let low = 0;
+  for (let high = byOpener.length; low < high;) {
+    const middle = (low + high) >> 1;
+    if (byOpener[middle]!.scope.at < start) low = middle + 1;
     else high = middle;
   }
-  for (let at = next; at < byOpener.length && byOpener[at]!.scope.at < end; at += 1) {
+  for (let at = low; at < byOpener.length && byOpener[at]!.scope.at < end; at += 1) {
     const variable = byOpener[at]!;
     const key = recordKey(variable.scope);
     const fields = records.get(key);
@@ -152,15 +152,19 @@ export function regionSlots(
   };
   for (let index = start; index < end; index += 1) {
     const instruction = plan.instructions[index]!;
-    for (; byOpener[next]?.scope.at === index; next += 1) record(byOpener[next]!.scope);
+    if (instruction.kind === "enterScope") record({ kind: "scope", at: index });
+    if (instruction.kind === "loopStart") record({ kind: "loop", at: index });
     for (const variable of names.declaredAt(index))
       if (keeps(variable)) slots.push({ kind: "variable", variable });
     for (const id of instructionKilledTemporaries(instruction)) temporary(id);
     for (const id of requiredInstructionTemporaries(instruction, null)) temporary(id);
-    if ("loopKind" in instruction)
+    if (instruction.kind === "loopStart")
       for (const part of loopParts(instruction))
         slots.push({ kind: "loop", loopId: instruction.loopId, part });
   }
+  const unopened = [...records.keys()];
+  if (unopened.length > 0)
+    throw new Error(`No instruction of the region opens the record ${unopened.join(", ")}.`);
   return slots;
 }
 
@@ -169,7 +173,7 @@ function recordKey(scope: VariableScope): string {
 }
 
 function loopParts(
-  instruction: LoopStartInstruction,
+  instruction: Extract<Instruction, { kind: "loopStart" }>,
 ): readonly ("remaining" | "source" | "position")[] {
   if (instruction.loopKind === "repeat") return ["remaining"];
   if (instruction.loopKind === "for") return ["source", "position"];

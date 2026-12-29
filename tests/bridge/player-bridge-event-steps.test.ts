@@ -639,6 +639,7 @@ const NO_STATE: ReadonlySet<string> = new Set([
   "randomControl",
   "drawCode",
   "codeLines",
+  "sourceLine",
   "planText",
   "restoreKept",
   "readTransfer",

@@ -1,6 +1,5 @@
-import { hasRole } from "./plan/instruction-roles.js";
 import type { ExpressionPlan, InstructionPlan } from "./plan/model.js";
-import { instructionSetTemporaries } from "./plan/temporary-uses.js";
+import { instructionKilledTemporaries } from "./plan/temporary-uses.js";
 import { quotedText } from "./runtime/values/value-text.js";
 import { messageText } from "./runtime/values/text-length.js";
 
@@ -24,7 +23,8 @@ function loweredOperands(program: InstructionPlan): LoweredOperands {
   const { instructions } = program;
   const setters = new Map<number, number[]>();
   instructions.forEach((instruction, index) => {
-    for (const temporaryId of instructionSetTemporaries(instruction)) {
+    if (instruction.kind === "clearTemporary" || instruction.kind === "clearTemporaries") return;
+    for (const temporaryId of instructionKilledTemporaries(instruction)) {
       const indexes = setters.get(temporaryId);
       if (indexes === undefined) setters.set(temporaryId, [index]);
       else indexes.push(index);
@@ -34,7 +34,7 @@ function loweredOperands(program: InstructionPlan): LoweredOperands {
   const logical = new Map<number, "and" | "or">();
   for (const [temporaryId, indexes] of setters) {
     const first = instructions[indexes[0]!]!;
-    if (!hasRole(first, "temporary") || first.temporaryId !== temporaryId) continue;
+    if (first.kind !== "storeTemporary" || first.temporaryId !== temporaryId) continue;
     if (indexes.length === 1) {
       // An operand kept before a later operand runs instructions. Only the lowering's own form is followed, which
       // stores a value that is not itself a temporary, so a label is found in one step.
@@ -58,9 +58,9 @@ function loweredOperands(program: InstructionPlan): LoweredOperands {
     if (
       indexes.length === 2 &&
       first.expectBoolean &&
-      hasRole(right, "temporary") &&
+      right.kind === "storeTemporary" &&
       right.expectBoolean &&
-      hasRole(branch, "branch") &&
+      branch?.kind === "jumpIfFalse" &&
       branch.condition.kind === "temporary" &&
       branch.condition.temporaryId === temporaryId
     )

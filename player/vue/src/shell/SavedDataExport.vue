@@ -14,6 +14,7 @@ import DialogTrigger from "@/components/ui/dialog/DialogTrigger.vue";
 import ScrollArea from "@/components/ui/scroll-area/ScrollArea.vue";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+import { saveFile } from "@/lib/takeText";
 import {
   sessionTransferFile,
   sessionTransferFileName,
@@ -394,17 +395,7 @@ function held() {
   return prepared.value === null || view.value === null || stale.value || handing.value;
 }
 function download() {
-  void handedOver((ready) => {
-    // A link for this download alone: none stays on the page to download the file again later.
-    const url = URL.createObjectURL(ready.file);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = ready.fileName;
-    document.body.append(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 10_000);
-  });
+  void handedOver((ready) => saveFile(ready.file, ready.fileName));
 }
 function reveal() {
   return handedOver(() => {

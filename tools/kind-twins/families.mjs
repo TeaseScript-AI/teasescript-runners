@@ -129,6 +129,7 @@ const instructions = {
       to: '![kind, `t_${kind}`].includes(this.#plan.instructions[instruction]?.kind ?? "")',
     },
   ],
+  words: [{ file: "src/operand-labels.ts", names: ["loweredOperands"] }],
   /**
    * The functions that end a play, or its trace, aloud where an instruction is not of the kind they are for, by file: a
    * new kind cannot be forgotten there unseen, and a twin is given as its kind, so that the play goes on. A function
@@ -156,8 +157,8 @@ const instructions = {
   places: [],
   planted: { node: { except: CONSTRUCTS } },
   every: { except: CONSTRUCTS.map((kind) => ({ kind })) },
-  // The code is of the plan as compiled, so a construct can be planted too, but the two that open a scope: a session
-  // ends aloud there (`StatementStops.scope`).
+  // The code is of the plan as compiled, so a construct can be planted too, but the two that open a scope: a frame's
+  // slots (`regionSlots`) are read from them by name, and a session ends aloud there (`StatementStops.scope`).
   runtime: {
     planted: { node: { except: ["enterScope", "loopStart"] } },
     every: { except: [{ kind: "enterScope" }, { kind: "loopStart" }] },

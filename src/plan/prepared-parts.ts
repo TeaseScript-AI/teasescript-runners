@@ -7,8 +7,8 @@ type PreparedPart = { readonly temporary: number } & (
   | { readonly part: "saySpeaker"; readonly name: string | null }
   /** Whom a message's text reads as `speaker`: the one prepared in `shownBy`. */
   | { readonly part: "textSpeaker"; readonly shownBy: number }
-  /** Whom a question's texts read as `speaker`: the one its command names, `null` for the default one. */
-  | { readonly part: "questionSpeaker"; readonly name: string | null }
+  /** Whom a question's texts read as `speaker`. */
+  | { readonly part: "questionSpeaker" }
 );
 
 /** The part that an instruction prepares, `null` for any other one: every kind is named, so a new one is decided here. */
@@ -29,11 +29,7 @@ export function preparedPart(instruction: Instruction): PreparedPart | null {
         shownBy: instruction.speakerTemporary,
       };
     case "prepareInteractionSpeaker":
-      return {
-        part: "questionSpeaker",
-        temporary: instruction.destinationTemporary,
-        name: instruction.speaker,
-      };
+      return { part: "questionSpeaker", temporary: instruction.destinationTemporary };
     case "declareGlobal":
     case "declareSpeaker":
     case "setDefaultSpeaker":
