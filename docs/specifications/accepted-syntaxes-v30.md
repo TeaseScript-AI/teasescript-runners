@@ -1395,9 +1395,7 @@ picks.add("three")    // compile error
   [ADR 0021](../decisions/0021-static-types.md) rule 1.7 says where a `null` from outside passes here, when #7927 builds
   it.
   It then also replaces this for data from outside (owner decision, 2026-12-28): where the creator does not write what
-  comes, the contents stay unknown whatever the script puts in, and a use without `is` is a compile error. What goes
-  into a variable from outside, only its `let` line says (owner decision, 2026-12-29): after `let points = null` and
-  `points = 0`, a text from outside goes in.
+  comes, the contents stay unknown whatever the script puts in, and a use without `is` is a compile error.
   An arithmetic operator on such a value may also give a value of unknown type. A division whose left side is a number
   does not: it is a `number` whatever its right side, and a right side that turns out to be text or zero stops the
   script at the `/`, as in any division. After `let n = 2`, `n = n / x` therefore makes `n` a `number` as `n = n / 4`
@@ -1931,11 +1929,9 @@ A value obtained from input, storage, files, or network data is known only when 
 known before: `askInteger` gives an `integer`, and the uses of that value are checked at compile time. When a value
 whose type the compiler cannot know ([§12](#12-variable-declarations)) is stored in a variable, list or set element,
 dict value, object property, parameter, or function result whose type is known, the runtime checks the value before
-storing it; a value that does not fit is runtime error `TSR058`, which names the place and the value. Where a value from
-outside goes into a variable, only the variable's `let` line says which type that is, when #7927 builds
-[ADR 0021](../decisions/0021-static-types.md) rule 1.7 (owner decision, 2026-12-29). An `integer` place takes any whole
-number, including a stored `2.0`, because the runtime does not keep a number's spelling. A list, set, or dict fits when
-every element or value fits, and an object fits when each known property that it has fits.
+storing it; a value that does not fit is runtime error `TSR058`, which names the place and the value. An `integer`
+place takes any whole number, including a stored `2.0`, because the runtime does not keep a number's spelling. A list,
+set, or dict fits when every element or value fits, and an object fits when each known property that it has fits.
 
 `toString`, `toNumber`, `toInteger`, and `toBoolean` convert these values:
 

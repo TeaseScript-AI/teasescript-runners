@@ -62,8 +62,7 @@ node autoplayer/compare-plays.ts converted-SET --owner NAME --base COMMIT --hard
 - **What each figure counts, and when two runs may be compared,** stands at the head of `compare-plays.ts`, with what
   the plays' clocks leave out.
 - **You judge the finds:** the list gives each find that only the head gave an ID, and `finds.md` has its text and way.
-  The same command with `--read --right ID,... --wrong ID,...` counts them. Of the watch on kinds, a place that only
-  takes what comes from outside is counted apart: that is no fault.
+  The same command with `--read --right ID,... --wrong ID,...` counts them.
 - The set-aside Teases, the pushed commit, the hashes and the 50 minutes are as for newly converted Teases.
 
 ## How it plays
@@ -98,21 +97,21 @@ node autoplayer/compare-plays.ts converted-SET --owner NAME --base COMMIT --hard
 ## What it knows of the run
 
 - The generator's `"counted"` form (`src/compiler/javascript/meter.ts`): the release program, which also tells its host
-  each instruction that runs, each way a condition takes, and what goes into each variable. The autoplayer's host side
-  is `meter.ts` here, which also ends a run that never waits.
+  each instruction that runs and each way a condition takes. The autoplayer's host side is `meter.ts` here, which also
+  ends a run that never waits.
 - `engine.ts` wraps entries of the library a program is given, to see comparisons, text methods, clock reads, what is
   looked up in a list or a dict, and what comes to a place that a value can crash.
 - `playOn` (`src/runtime/chain/session.ts`) plays a session on through its waits in one operation and asks its host at
   each stop. `--each-wait` plays through the single operations instead. Both must give the same play, which `--steps N`
   shows: compare steps, sessions and code reached.
 
-## Watches
+## Watches on the engine
 
-A watch looks for a fault of the engine or the compiler that never stops a script, so that no other find shows it. It
-only reads the session that plays on: with the same `--steps` and seed, the play is the same with and without it. Each
-watch is on unless `--off` names it. The report says which were on, how often each looked during the search, how much
-it left out and what that took. The list over a set adds these up over all its plays, since "none found" says little
-where a watch looked at little.
+A watch looks for a fault of the engine that never stops a script, so that no other find shows it. It only reads the
+session that plays on: with the same `--steps` and seed, the play is the same with and without it. Each watch is on
+unless `--off` names it. The report says which were on, how often each looked during the search, at how many of the
+waits that play came to, and how long that took. The list over a set adds up the waits of all its plays, since "none
+found" says little where a watch looked at few of them.
 
 **`save`** (`save-watch.ts`): where the script waits, it writes the session's save, reads it back with the engine's own
 reader and compares the session that gives with the one that plays on. A find of the kind `save` is one of these:
@@ -142,45 +141,6 @@ What it does not see:
 - **The sign of a zero.** A save turns `-0` into `0`, and everywhere in a script the two are the same.
 - **What the engine keeps outside `inspectState` and `variables`.** Of that, how often the flow broke (`flowBreaks`)
   starts from 0 in a session read back, which is meant so.
-
-**`kinds`** (`kinds-watch.ts`): a place holds one kind of value unless the script says otherwise. At every store the
-watch takes the kind of what comes, and over all plays it keeps which line brought which kind to which place: a
-variable, a global, or a part of one. So a number in one play and a text in another show too. A speaker's properties are
-one place under all its names. It also looks at what the value takes the place of, for a kind that no line was seen to
-bring. A place that held several kinds is one of these:
-
-- **The compiler let another kind through:** nothing from outside comes there without a type, or the script wrote a type
-  that a value breaks. The line that is wrong is one of those the report names.
-- **Not sure:** what nobody described comes there from outside, and values of the script's own too. Or the watch cannot
-  tell where a value came from: a variable keeps taking a part of itself, as `node = node.next`, or the way back leads to
-  one variable again, more than six steps deeper. Or a second kind came only in a play in which GOD had changed a value,
-  though no such value goes there.
-- **It takes whatever comes from outside:** a creator who writes no type for a save or JSON may find anything there.
-  That is no fault, and the compiler cannot check it, so it stands under a heading of its own.
-
-Where data from outside comes without a type, the plan tells (`unknown.ts`, `origins.ts`): no value carries a mark. A
-report gives each line with its kinds, how often it brought them, in how many plays at least, and the way play first
-came there.
-
-After the search it plays up to 20 of its ways again, each with one part of a stored value or of JSON of another kind.
-It starts no other and takes no further step once they took a twentieth of the play's time and a quarter of a second.
-The report names what it put in, and counts the stores of these plays among those it looked at. Nothing else that
-happens in them counts.
-
-What it does not see, and why:
-
-- **A wrong value where no second kind ever comes,** as `let n = "a"` where a number was meant, and an emptied value
-  that goes on under another name. There is nothing to compare with; only the compiler knows what belongs there.
-- **What a function gives back and what goes into a save,** until a place takes it. That is not built yet. A value that
-  no place ever keeps has only the run's own checks.
-- **A store into what a call gives back,** as `pick().size = 1`, but for a speaker: the plan names no place there.
-- **A function's own variables more than 12 calls deep, or of a call or a block that 200 newer ones stand after.** A
-  function that calls itself would have no end of them. The report counts these stores.
-- **What the language allows:** a whole number beside a half one, `null`, and the kinds that a written union or `object`
-  leaves open, also in a copy: it does not follow the `is` that tells them apart.
-- **Other values from outside than came and than it tried:** two of a number, a text and `true` at each of the first 12
-  parts of a value, down to six steps deep. It puts in no `null`, list or missing part, and only into what the search
-  read. More would take time from the search.
 
 ## Reading a report
 

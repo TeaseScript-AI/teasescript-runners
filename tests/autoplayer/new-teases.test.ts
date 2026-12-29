@@ -10,7 +10,6 @@ import {
   copyForPlay,
   directionOf,
   hashOf,
-  KINDS_UNSEEN,
   listOf,
   packagesOf,
 } from "../../autoplayer/new-teases.js";
@@ -109,16 +108,10 @@ test("tells which finds the older set has too, and lists them without a word of 
   const played = Object.keys(sets).map((hash) =>
     playPackage(hash, join(root, "set"), join(root, "out", hash), checkouts, options),
   );
-  // How many stores there are follows from the search; none of them may be left out.
-  const list = listOf(played, [...Object.keys(sets), "awaited"]).replace(
-    /kinds looked at ([1-9]\d*) of \1 stores/u,
-    "kinds looked at all stores",
-  );
   assert.equal(
-    list,
+    listOf(played, [...Object.keys(sets), "awaited"]),
     `8 packages: 6 played, 1 do not compile, 0 unchanged and not played, 0 failed, 1 still to come.
-Watches: save looked at 16 of the 16 waits play came to; kinds looked at all stores, into 14 places, 12 of them filled by one line only.
-The watch on kinds does not see: ${KINDS_UNSEEN}.
+Watches on the engine: save looked at 16 of the 16 waits play came to.
 - Compiled in the older set, and no more: \`refused\` TSV001 at line 2
 - Still to come: \`awaited\`
 
@@ -170,17 +163,6 @@ test("lists a fault of the engine or the compiler apart from the finds about a T
           { ...find, kind: "save", code: "SAVE" },
         ],
         watches: [],
-        kinds: (["compiler", "outside"] as const).map((about) => ({
-          id: about,
-          place: "a name of the script",
-          about,
-          written: null,
-          seen: [
-            { kind: "number", at: "main.tease:2", visits: 1, plays: 1, way: [], changed: null },
-          ],
-          seeds: [1],
-          older: "none",
-        })),
       },
     ],
     ["tease"],
@@ -195,13 +177,8 @@ test("lists a fault of the engine or the compiler apart from the finds about a T
       "**New, or not known to be old: 1**",
       "- `tease` crash TSR036",
       "**In the older set too: 0**",
-      "**Places where the compiler let another kind through: 1**",
-      "- `tease` number at",
-      "**Places that take whatever comes from outside, with the kinds seen there: 1**",
-      "- `tease` number at",
     ],
   );
-  assert.doesNotMatch(list, /a name of the script/u);
 });
 
 test("sees whether a package compiles with the options it was given", () => {

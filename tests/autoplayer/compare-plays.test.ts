@@ -38,7 +38,7 @@ function playOf(each: number, faults: readonly string[] = []): Play {
   for (let mark = 0; mark * each <= 20; mark += 1)
     curve.push({ step: mark * 100, seconds: mark * each, covered: mark });
   const steps = curve.at(-1)!.step;
-  return { steps, curve, reachable: 100, watches: [], finds: faults.map(find), outside: ["a"] };
+  return { steps, curve, reachable: 100, watches: [], finds: faults.map(find) };
 }
 
 const lineOf = (text: string, start: string): string =>
@@ -85,7 +85,6 @@ test("gives the four figures over the units that completed, three with their noi
   );
   assert.match(text, /itself: 4 faults, 0 of them not among those, and 2 missed\.$/mu);
   assert.match(lineOf(text, "- No play"), / gave 1 of the head's, and both gave 3 that/u);
-  assert.match(lineOf(text, "- Not among"), / 2 places in 2 packages take whatever comes/u);
   const id = hashOf("slow new").slice(0, 8);
   assert.match(lineOf(text, "**4."), /0 of the 1 finds .* 1 not judged yet/u);
   assert.match(
@@ -113,8 +112,7 @@ test("reads the reach at the asked time, and not what a play still did past it",
 test("plays a unit with the watch off, on and off, and says what does not compile", async () => {
   const packages = join(root, "packages");
   for (const [hash, text] of Object.entries({
-    plays:
-      'let a = { n: 1, inner: { inner: { n: "deep" } } }\nrepeat 2 { a = a.inner }\nlet name = askText("Who?")\nsay "Hello {name}"\nwait 1 s\nexit\n',
+    plays: 'let name = askText("Who?")\nsay "Hello {name}"\nwait 1 s\nexit\n',
     refused: "let let = 1\n",
   })) {
     mkdirSync(join(packages, hash), { recursive: true });
@@ -134,12 +132,7 @@ test("plays a unit with the watch off, on and off, and says what does not compil
   const plays = Object.values((await play("plays", "save")).plays);
   assert.deepEqual(
     plays.map((each) => typeof each !== "string" && each.watches.map(({ name }) => name)),
-    [["kinds"], ["save", "kinds"], ["kinds"]],
-  );
-  const kinds = Object.values((await play("plays", "kinds")).plays);
-  assert.deepEqual(
-    kinds.map((each) => typeof each !== "string" && each.finds.map(({ message }) => message)),
-    [[], ["a.n: number main.tease:1, string main.tease:2"], []],
+    [[], ["save"], []],
   );
   // The three can be timed over the same steps, up to the last.
   for (const each of plays) {
