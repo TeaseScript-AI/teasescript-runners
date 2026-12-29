@@ -431,11 +431,6 @@ const ROWS = {
       },
     },
   ),
-  sourceLine: record(
-    { source: "exit", line: 1 },
-    { source: S, line: N },
-    { rejected: { "a line before the first": { source: "exit", line: 0 } } },
-  ),
   submitComposer: answering({ text: "answer" }, { text: S }),
   selectChoice: answering({ optionId: "o1" }, { optionId: S }),
   activateButton: answering({}, {}),

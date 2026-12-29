@@ -27,8 +27,8 @@ compiler errors; invalid dynamic colour values use the enclosing presentation co
 The first surface contains only the forms defined below. It does not include raw HTML, arbitrary CSS, author classes or
 selectors, images, tables, fenced code blocks, scriptable content, event handlers, iframes, or general BBCode aliases.
 Angle-bracket text has no special meaning and remains literal.
-GitHub's Markdown, with the differences that ADR 0011 names, decides which forms there are when #9310 builds that ADR;
-HTML still shows as plain text, and an image by address shows as a link.
+GitHub's Markdown decides which forms there are when #9310 builds ADR 0011; HTML still shows as plain text, and an image
+by address shows as a link.
 
 ## Lines and block forms
 

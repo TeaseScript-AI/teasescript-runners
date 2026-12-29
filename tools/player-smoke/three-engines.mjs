@@ -54,8 +54,6 @@
 // (`HTMLMediaElement.prototype.play`) where that matters. While the browser's bar has the focus, Firefox there still says
 // `document.hasFocus()` and gives the window no `blur`: only which keys reach the page tells. WebKit names Shift+Tab's
 // key "Unidentified". At a phone's size, Firefox leaves the real keys with the first window where the page opens another.
-// In a tree with a patch Debug cannot look back ("Couldn't show this point."): only an unchanged build reads its
-// recordings, so commit and push the change to play that.
 // Not here: a real phone (`phone-run.mjs`), and what only Chromium's debugging port does, such as discarding a tab
 // (PLAYER_SMOKE_EXTRA gives that port).
 //
@@ -79,7 +77,6 @@ const RUNNER_FILES = [
   RUNNER,
   "tools/player-smoke/real-keys.mjs",
   "tools/player-smoke/script-refusal.mjs",
-  "tools/player-smoke/phone-tabs.mjs",
   "tools/player-gate/lib/engines.mjs",
   "tools/test-runner/focused-run-route.mjs",
 ];

@@ -241,8 +241,7 @@ say score otherwise 0
 
 - **Gives:** a `boolean`, also where the tested property, key or index is missing, which counts as `null`. After
   `if x is T` (also `!= null`, `while`, a `switch` type case or an early `return`), `x` counts as that type: narrowing.
-- **Fails:** a value instead of a type (`is "happy"`; use `==`); a property that the script's own object surely lacks; a
-  test that is always true or false warns.
+- **Fails:** a value instead of a type (`is "happy"`; use `==`); a test that is always true or false warns.
 - **Status:** Implemented; paths such as `box.door` narrow too ·
   [narrowing](specifications/accepted-syntaxes-v30.md#type-tests-and-narrowing)
 
@@ -1149,9 +1148,7 @@ say "2026-10-14".replace(/(\d+)-(\d+)-(\d+)/, "$3.$2.$1")
   must, a `showButton` after it does.
 - **Fails:** malformed markup stays plain text; a literal invalid colour is a compile error.
 - **Status:** Implemented. Not built: GitHub's Markdown as in a GitHub comment, with HTML as plain text, the bracket
-  forms above, a picture by address as a link, and a few differences, such as a countdown and blank lines that stay as
-  written (#9310) · [ADR 0011](decisions/0011-say-string-literals.md#a-messages-markup-is-githubs-markdown) ·
-  [message markup](specifications/message-markup.md)
+  forms above, and a picture by address as a link (#9310) · [message markup](specifications/message-markup.md)
 
 ```tease
 say "# Rules\n- **Kneel**\n- [color=red]Do not move[/color]"
@@ -1192,8 +1189,8 @@ Assigning, passing, returning or storing a list, set, dict or object makes a dee
 shared references.
 
 - **Fails:** changing a value no variable holds, such as `[1, 2][0] = 3`.
-- **Status:** Implemented. Not built: a copy of a written union keeps the whole union; now it takes the kind that the
-  compiler knows there, or else the first later store decides and the script can stop at the copy (#7927) ·
+- **Status:** Implemented. Not built: a copy of a written union whose kind the compiler does not know there keeps the
+  whole union; now the first later store decides, and the script can stop at the copy (#7927) ·
   [ADR 0014](decisions/0014-core-runtime-value-semantics.md)
 
 ```tease
@@ -1440,9 +1437,7 @@ delete "progress"
   wrong type is still repaired (#6033).
 - **Fails:** no default; `default: null` on a literal key without a declared type.
 - **Status:** Implemented. Not built: with a computed key too, the default says what comes, and a stored value of the
-  wrong type takes it (#7927); of a list, set or dict that is wrong only in part, only that part is lost or replaced,
-  while a written type with `default: null` stays all or nothing (#9359) ·
-  [§25](specifications/accepted-syntaxes-v30.md#25-persistent-storage-and-keys)
+  wrong type takes it (#7927) · [§25](specifications/accepted-syntaxes-v30.md#25-persistent-storage-and-keys)
 
 ```tease
 let score = load("score", default: 0)
@@ -1464,9 +1459,7 @@ let nickname: string? = load("nickname", default: null)
   of the wrong type is still repaired (#6033).
 - **Fails:** calendar durations, ranges, scripts, regexes and handles in JSON.
 - **Status:** Implemented. Not built: contents that the script does not name stay unknown, also after a store, and need
-  `is` before their use (#7927); of JSON that is wrong only in part, only that part is lost or replaced, while
-  a written type with `default: null` stays all or nothing (#9359) ·
-  [JSON](specifications/accepted-syntaxes-v30.md#json-and-base64)
+  `is` before their use (#7927) · [JSON](specifications/accepted-syntaxes-v30.md#json-and-base64)
 
 ```tease
 let text = toJson({ rounds: 3 })

@@ -38,34 +38,13 @@ node autoplayer/new-teases.ts converted-NEW converted-OLD --owner NAME          
   Compare a landing head with `main` both ways, at the same time if you like: `SET@HEAD SET@MAIN` and
   `SET@MAIN SET@HEAD`. Each list begins with which side was searched, and with which seeds and seconds: no find means none
   within those, not that none is possible.
-- **Each run has its own lists,** `list.md` and `ways.md`, apart for each owner and direction. The last line printed gives
-  their folder, under `~/work/autoplayer-sets/`.
+- **Each direction has its own lists,** `list.md` and `ways.md`, in
+  `~/work/autoplayer-sets/NEW-OLD-HASH/new-NEW-OLD-NEWCOMMIT-OLDCOMMIT/`: the searched side comes first in the name. With
+  one commit it stands there once; `--all` and other `--seconds` are added to it. The last line printed gives the path.
 - **The list names packages by hash** and holds no text of a Tease, so it can go on the forge. `ways.md` beside it holds
   the ways, the file names and the lines never reached, and stays off it.
 - **Teases that are set aside are left out of both sets,** also with `--all`: those that the set-aside list names.
 - **After 50 minutes it stops waiting,** but not the jobs: the same command with `--read` lists what has come.
-
-### What a run says of itself
-
-For this command and the two below, on a run and with `--read` alike:
-
-- **The first line says whether the run is whole,** also in the files it keeps: "Complete", or "Incomplete" with how many
-  of what it asked for failed or have no result. The lines below name them.
-- **It fails, with exit status 1, unless the run is whole.** A script that calls one of these commands must expect that, and
-  find the list or the figures printed and kept all the same. Where the queue refuses the jobs it ends without them, and a
-  `--read` with no saved request keeps none.
-- **A job that failed shows by what it did not bring.** `sx-job status --owner OWNER --campaign MARK`, which an incomplete
-  run prints with its own MARK, finds that job; `sx-job again ID` runs it again, and `--read` then counts what it brings.
-- **`--read` tells the last run that this owner asked for with the same sets, packages, commits and options.** Given again
-  without it, this command and `compare-plays.ts` play everything anew, and count only what that brings.
-- **It tells what it saw.** The queue removes a job with its results a day or two after it ended. Each call keeps what has
-  come by then, so a later one still counts it; what went before any call saw it has no result, and the whole reports of
-  the plays go with their jobs.
-- **For this command and `compare-plays.ts` the last result counts.** A result that cannot be read counts as none: where an
-  earlier try brought a sound one, that one stands, and the run can then read as complete.
-- **A play counts only if it ended well,** whatever it left. This checkout judges that, not the commit it plays.
-- **A named set must not change:** a result is found again by the names of its set and packages, and by the commits and
-  the options.
 
 ## What a watch costs, and whether a change makes play faster
 
@@ -87,24 +66,6 @@ node autoplayer/compare-plays.ts converted-SET --owner NAME --base COMMIT --hard
   The same command with `--read --right ID,... --wrong ID,...` counts them. Of the watch on kinds, a place that only
   takes what comes from outside is counted apart: that is no fault.
 - The set-aside Teases, the pushed commit, the hashes and the 50 minutes are as for newly converted Teases.
-
-## Whether a change alters nothing
-
-For a change that should leave what it plays, finds and reports as it was:
-
-```sh
-node autoplayer/equal-plays.ts converted-SET --owner NAME --base COMMIT --steps 2000   # this checkout's head beside another commit
-```
-
-- **It asks each play for the same number of steps,** with both seeds and a clock that stands still, and compares the two
-  reports field by field. Every pair of plays is told once: equal, different, not compiling, failed or without a result.
-  The command succeeds only if the run is whole, some pairs are equal, and the others compile on neither side.
-- **It shows equal reports and nothing of time.** `compare-plays.ts` ends its plays by time, so that two versions of
-  different speed play different stretches and their reports cannot be held against each other.
-- **The same command goes on where it stopped:** it waits for its jobs that still run, or plays what has no result or
-  failed. What has one is not played again. `--read` only tells what has come.
-- **`--hard`, `--only` and `--size` are as above.** Its jobs wait their turn in the queue. The whole set at 2,000 steps
-  is about two hours of play in some fifty jobs: `--background` puts them behind all others.
 
 ## How it plays
 

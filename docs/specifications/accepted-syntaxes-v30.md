@@ -1387,8 +1387,8 @@ picks.add("three")    // compile error
   and the copy gets a warning that advises writing the union (`let v: integer | string = u`).
   A copy that is only tested with `is`, shown or passed on decides nothing and gets no warning.
   [ADR 0021](../decisions/0021-static-types.md) rule 1.3 replaces this when #7927 builds it (owner decision, 2026-12-29):
-  a written union goes along with the copy, so `v = "text"` above is right, no later store decides, and the copy brings
-  neither a warning nor a stop.
+  a copy whose kind the compiler does not know there may hold every kind written in the union, no later store decides,
+  and the copy brings neither a warning nor a stop.
 
   A copy of an object, a list or a dict whose written type leaves its parts open (`object`, a bare `list` or `dict`) is
   typed as if its value were written there. After `let items: object[] = [{price: 1}]` and `let item = items[0]`,
@@ -1704,8 +1704,7 @@ if reward is integer {
   What is missing counts as `null` ([ADR 0021](../decisions/0021-static-types.md) rule 4.6). So with an `s` that has no
   `volume`, `s.volume is integer` and `s.volume is not null` are `false`, and `s.volume is integer?` and
   `s.volume is null` are `true`. The rest of the path does not run: in `rows[9][next()] is integer`, `next()` is not
-  called when `rows` has no index 9. `== null` and `!= null` answer the same when #7927 builds it (rule 4.6 there);
-  until then such a comparison stops the script.
+  called when `rows` has no index 9.
   - The steps of a key that is itself a path answer too, as in `toys[names[9]] is integer`. A calculation stops the
     script as anywhere, as in `toys["x${names[9]}"] is integer`, and so do a call's arguments and a `switch` with type
     cases ([§32](#32-switch-statements)), whose value is no tested path.
@@ -2098,10 +2097,6 @@ whole collection takes its default. [ADR 0021](../decisions/0021-static-types.md
 the compiler cannot prove which objects reach the default, JSON missing a property in an element gives the whole
 default; a property of the wrong type is repaired ([ADR 0021](../decisions/0021-static-types.md) rule 2.6: owner
 decision on #5087, 2026-12-08; #6033 holds the proof for them).
-
-ADR 0021 rule 2.6 replaces the whole default for JSON that is wrong only in part when #9359 builds it (owner decision,
-2026-12-29): only the odd part is lost or replaced, so `[12, "DNS", 11]` read as an `integer[]` with `default: []` gives
-`[12, 11]`. With a written type and `default: null` it stays all or nothing.
 
 ```text
 let tasks: string[] = fromJson(saved, default: [])      // a string[]; JSON that is not a list of text gives []
@@ -4735,9 +4730,7 @@ the unknown contents of a save and of JSON when #7927 builds it (owner decision,
 
 A stored value that does not fit the load's type, such as a value that an older version of the script saved, is not
 returned. `load` reports developer warning `TSW016`, which names the key and both types, and evaluates and returns the
-default. Of a value that is wrong only in part, only that part is lost or replaced when #9359 builds it; with a written
-type and `default: null` it stays all or nothing ([ADR 0021](../decisions/0021-static-types.md) rule 2.6: owner
-decision, 2026-12-29). With an object default, `load` works per field, as `fromJson`
+default. With an object default, `load` works per field, as `fromJson`
 reads JSON as an object
 ([§13](#json-and-base64)): a missing field that every object the default can give has, or one whose stored value has
 the wrong type, takes that field's value from the default, and `TSW016` names the field, instead of the whole default

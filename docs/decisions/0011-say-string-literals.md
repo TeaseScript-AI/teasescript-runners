@@ -55,7 +55,7 @@ asked which it becomes.
 ### A message's markup is GitHub's Markdown
 
 [GitHub's Markdown](https://github.github.com/gfm/) as in a GitHub comment, where every new line stays a new line, with
-these differences (owner, 2026-12-29; #9310):
+three differences (owner, 2026-12-29; #9310):
 
 - HTML shows as plain text;
 - our own `[color]`, `[bg]`, `[u]`, `[size]` and `[weight]` stay;
@@ -69,40 +69,15 @@ What they want it for: "iets wat agents kennen, zonder dat ze het hoeven te lere
 to learn it), "niet allemaal losse regeltjes" (not all kinds of loose rules), and no questions to them on whether our
 Markdown should support something.
 
-They were told that text right under a list belongs to its last item unless a blank line stands between.
-
-**It differs from GitHub in six more places, and the rest stays as on GitHub** (owner, later the same day; #9310). They
-went through a picture of seven messages, GitHub beside the advice, and took the advice at each: "Dus dat is optie A
-kies ik daarbij" (so I choose option A there).
-
-Four of GitHub's forms are ordinary text:
-
-- text with four spaces or a tab in front, which GitHub can make a code block. They had found it odd that spaces can do
-  that;
-- `---` or `===` under a line, which makes that line a heading: `---` is a line across, `===` is text;
-- `[Anna]: Hello`, which GitHub hides as the address of a link;
-- a single `~`, as in `10~20 or 5~6 minutes`, which strikes through the text between two of them.
-
-Code between two lines of three backticks, `# Round 1`, `[text](https://…)`, and `~~text~~` keep working.
-
-Two rules are our own:
-
-- **A numbered list shows the numbers as written:** 3, 2, 1 stays 3, 2, 1, where GitHub shows 3, 4, 5, and also right
-  under a line of text. Where every item is written `1. `, it counts on as on GitHub, which they had called a
-  good idea.
-- **Blank lines inside a message stay,** for suspense between "Wait..." and "Now!"; GitHub makes one small gap of them.
-
-They could also have taken only the four forms (B), by which a countdown shows 3, 4, 5 and blank lines shrink to one
-small gap, or only the code block (C), by which `[Anna]: Hello` can vanish without a trace.
+They were told that a list written 3, 2, 1 shows as 3, 4, 5, and that text right under a list belongs to its last item
+unless a blank line stands between. A repeated `1. ` counts on, which they had called a good idea.
 
 The assistant's reading, not the owner's words: what belongs to GitHub's website and not to its Markdown, such as `@name`
 and `#123`, is no part of this, `escapeMarkup()` and reading time keep what they promise, and only an `http` or `https`
 address becomes a link ([ADR 0034](0034-a-website-is-a-link-in-a-message.md)).
 
-The study's readings, not the owner's words: a footnote (`[^1]`) is ordinary text too; another number that every
-item repeats counts on as `1. ` does; 1, 1, 3 stays 1, 1, 3; blank
-lines at the start and end of a message go; `:heart:` stays as typed; and a mail address becomes a link, as on GitHub,
-against the reading above.
+Open with the owner: whether we differ from GitHub in more places. They find it odd that spaces at the start of a line can
+make a code block, and a study of all such places is under way.
 
 ## Rationale and consequences
 
