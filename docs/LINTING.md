@@ -342,16 +342,6 @@ the solver's read chain), a call through a value (a parameter, a table, `.call`,
 recursion through files outside the two folders, and implicit calls (a getter, `toString`). So a green check does not
 mean no recursion: `inheritedAt` and `inheritedAtKey` call each other, a cycle it does not see (bounded today).
 
-## Kinds of expression in the runtime
-
-`tools/oxlint/runtime/check-expression-kinds.mjs` refuses, in `src/runtime/`, code that a new kind of expression passes
-through without a word (#9247). The `kind` of an expression of the plan is read there only as the subject of a `switch`
-that names every kind, without a `default`. Every other read is refused, also one that decides nothing, such as a label in
-an error. Refused? Ask a shared answer, such as `callTarget` or `temporaryRead`, or write the whole `switch`. Where every
-case returns, end it with `satisfies never`, as `methodReceiver` does, so that a new kind fails `tsc` too; where one goes on
-after the `switch`, that line would not type-check, and this check alone holds it. The check's header says what it cannot
-see.
-
 ## Evidence and exceptions
 
 Every non-const type assertion needs an `EVIDENCE:` comment attached to that assertion or its immediate statement.

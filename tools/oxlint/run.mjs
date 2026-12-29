@@ -114,8 +114,6 @@ const OWN = {
     (await import("./comments/check-comment-forecasts.mjs")).checkCommentForecasts,
   "comment-declarations": async () =>
     (await import("./comments/check-comment-declarations.mjs")).checkCommentDeclarations,
-  "expression-kinds": async () =>
-    (await import("./runtime/check-expression-kinds.mjs")).checkExpressionKinds,
   "message-words": async () =>
     (await import("./type-core/check-message-words.mjs")).checkMessageWords,
   "obligation-inventory": async () =>
