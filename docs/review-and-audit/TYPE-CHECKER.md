@@ -61,14 +61,6 @@ wrong.
   either grow says which rule it stands for, or that part is cut (coordinator, 2026-12-28).
 - **A repair solves the family, not the one place where the fault showed** (owner, 2026-12-24, #1430). Whoever finds a
   fault, builder or reviewer, asks at the first one what caused it and what else shares that cause (coordinator).
-- **In the new checker (`src/type-inference/checker/`), whether a file or a function holds a second job is asked earlier
-  and more critically** than [Code structure](IMPLEMENTATION-AND-REVIEW.md#code-structure) asks it (owner, 2026-12-29,
-  comment 195221 on #1430). The old checker had functions of over a thousand lines; the new one starts clean, and later
-  parts and several agents at once build on it. No number steers this: a large file or a large function may be the best
-  solution, but often it is not (owner, 2026-12-29, comment 195008 on #7927). How this is done is the coordinator's
-  (comment 195221): the question is asked at every READY, every first review and every landing there, whatever the size,
-  and READY and the first review each say of the files and the long functions whether each is one thing, and where two
-  agents who each add a part would edit the same function.
 
 ## Two phases
 

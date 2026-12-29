@@ -214,8 +214,7 @@ The code's architecture is right by construction, not repaired after someone not
 - **Ownership:** each piece of state or behavior has one owning module, and a module's folder names its owner.
 - **Direction:** dependencies run one way, without cycles. `pnpm run check:imports` checks the declared import
   boundaries and the cycles in dependency-cruiser's graph; its header defines the scope and the exceptions.
-- **Granularity:** one job per file, and one per function. A file or a function that gains a second job is split at that
-  seam.
+- **Granularity:** one job per file. A file that gains a second job is split at that seam.
 - **Folders:** grouped by feature or owner, typically 5 to 20 files, never a folder per file. A new file never lands at
   the top level of a component that already has a folder for its concern; creating a missing folder is part of the
   change.
@@ -228,9 +227,8 @@ The goal is local reasoning: keep how much of the rest of the codebase a builder
 without surprising side effects as small as possible. Weigh that heavily in design choices: a simpler, self-contained
 design beats a slightly faster or cleverer one that couples state across layers. The rules above hold for a file of any
 size. Split only where
-the split makes the architecture easier to follow, judged with common sense: a file's or a function's size is never a
-reason to split it, nor a reason to leave a second job in it (owner, 2026-11-24; for functions 2026-12-29). After a
-landing that adds lines to a file over 2,000
+the split makes the architecture easier to follow, judged with common sense: a file's size is never a reason to split
+it, nor a reason to leave a second job in it (owner, 2026-11-24). After a landing that adds lines to a file over 2,000
 lines or brings a file over it, the coordinator asks of that file whether it holds a second job, one that reads on its
 own and meets the rest through a small interface, and keeps the answer as one line in its overview; otherwise nothing
 changes and no reason is owed.

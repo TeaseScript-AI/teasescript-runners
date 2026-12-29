@@ -8,8 +8,7 @@ the compiler coordinator's of 2026-12-22 there (comment 153377, with 153383); th
 190793 on #7927); decision 8, owner, 2026-12-28 (comment 190215 on #7927); decisions 6, 9 and 10, owner, 2026-12-28
 (comments 189724 on #8953 and 188564, 189758, 189760, 189764, 189849, 190243 and 190693 on #7927); unknown contents in
 decision 3, owner, 2026-12-28 (comment 191025 on #7927); the rule for a copy in decision 2, owner, 2026-12-29 (comment
-191647 on #7927); one logic for which code runs, and the side of a test that a call skips, in decision 4, owner,
-2026-12-29 (#9344); decisions 1 to 5 and 11 and the sections after them, the compiler coordinator, 2026-12-28 and
+191647 on #7927); decisions 1 to 5 and 11 and the sections after them, the compiler coordinator, 2026-12-28 and
 2026-12-29 (comments 189939, 190201, 190215, 190218, 190360, 190464, 190601, 190774, 190792, 190947, 190980, 191003,
 191297 and 193588 on #7927, and 190500 and 190685 on #9123), with the owner's yes of 2026-12-29 (comment 193762 on
 #9123)
@@ -49,8 +48,8 @@ if p is integer[] {
      for halves (ADR 0021 rule 1.5). What the script's variables hold at the call does not count, since a body does not
      inherit it (decision 2).
    - **A kind is a list of facts,** so that one can be added without touching the walk. A text, number or boolean that a
-     call passes and the body compares is not one of them: which text, number or boolean it is switches no branch off,
-     only its kind can (ADR 0021 rule 1.11; comment 191003 on #7927).
+     call passes and the body compares is not one of them: such a comparison switches no branch off (ADR 0021 rule 1.11;
+     comment 191003 on #7927).
    - **A default is checked once, at its function** (V30 §11), apart from every call. What that check stores reaches
      nothing outside it, and only a call that leaves the argument out brings the default into the script.
    - **Which bodies a call may run,** by the text, **and which it runs,** by the value, are two questions, each answered
@@ -134,12 +133,11 @@ if p is integer[] {
      during the walk and is not known at its end is refused.
    - **A value that goes a level deeper on each turn** is known as far as ADR 0021 rule 1.1 says, whichever way it goes
      round.
-4. **One logic answers which code runs,** once to say that code is dead and once to say which side of a test a call can
-   never take, and it is used again everywhere (owner, 2026-12-29; #9344). Its rule is ADR 0021 rule 1.11, and the walk
-   has no second answer beside it. Code that cannot run by it gives nothing to the code that runs. A side that a call
-   skips gives nothing from that call, neither the value tested nor anything else that is stored there. Code that may
-   run counts for its places, also where no way arrives, as after a call that ends the session; what an expression there
-   holds is not known.
+4. **The walk decides nothing about what runs.** ADR 0021 rule 1.11 alone does. Code that cannot run by it gives nothing
+   to the code that runs. Code that may run counts for its places, also where no way arrives, as after a call that ends
+   the session; what an expression there holds is not known. In the arm of a test that no value passes, the value tested
+   is marked, and so is what is made of it, but for a text that shows it and an `and` or `or`; both end with the arm.
+   Anything else that the arm stores goes on after it, as from any code that may run.
 
    Where other code can come in between two lines is
    [ADR 0016](0016-resumable-pending-action-runtime-contract.md#where-other-code-runs)'s: where the script waits, where
@@ -193,8 +191,7 @@ if p is integer[] {
 
    **The run checks more than types** (owner, 2026-12-28; comment 190793 on #7927):
    - **In every play, at once:** that code which the compiler says never runs does not run; that a function with more
-     than one body runs the right one; and that a fault of our own engine is told as ours (#8962). The first holds also
-     for the side of a test that the compiler left out for one call (owner, 2026-12-29; #9344).
+     than one body runs the right one; and that a fault of our own engine is told as ours (#8962).
    - **First in the autoplayer,** then measured, and then the owner gets the figures: six more, which stand in
      [the autoplayer's plan](../planning/AUTOPLAYER.md#checks-while-it-plays).
    - **These checks are always on,** unless the owner is asked whether that may change. In the autoplayer some of them

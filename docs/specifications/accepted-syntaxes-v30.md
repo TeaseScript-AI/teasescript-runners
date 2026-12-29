@@ -792,8 +792,6 @@ say "${greetings}, ${playerName}"
 
 Only `${...}` interpolation selects from a list; it is not a general list-to-string conversion. The complete rules are
 defined under [Lists](#16-lists).
-[ADR 0011](../decisions/0011-say-string-literals.md#say-x-and-x-show-the-same) has `say` of a list select too, when #9308
-builds it.
 
 ### String escape sequences
 
@@ -1057,10 +1055,8 @@ playAudio "door.mp3"
 ```
 
 `say` shows a list, set, dict, or object in code-like notation; only `${...}` interpolation selects one random element
-from a list ([§16](#16-lists)).
-[ADR 0011](../decisions/0011-say-string-literals.md#say-x-and-x-show-the-same) replaces this when #9308 builds it:
-`say x` shows the same as `say "${x}"`. Used as a value, `say` gives a handle whose text can change in place,
-and also has a form in parentheses, `say("Strokes: 0", instant)` ([Updatable messages](#updatable-messages)).
+from a list ([§16](#16-lists)). Used as a value, `say` gives a handle whose text can change in place, and also has a form
+in parentheses, `say("Strokes: 0", instant)` ([Updatable messages](#updatable-messages)).
 
 Only engine-provided built-ins use command syntax. User-defined behavior uses normal functions.
 
@@ -1174,8 +1170,7 @@ Rules:
   by itself, also for halves, so `shake()` and `shake(2)` are right, and only the call `shake(0.5)` is a compile error
   at the `repeat` (owner decision, 2026-12-28).
   [ADR 0021](../decisions/0021-static-types.md) rule 1.11 replaces "any call" here with any call that may run when
-  #7492 builds it. By the same rule a call skips the side of a test that what it passes can never take, by its kind,
-  when #7927 builds that (owner decision, 2026-12-29).
+  #7492 builds it.
   Where the compiler cannot show that a call fits, the call compiles and the value is checked when the script runs:
 
   ```text
@@ -1273,7 +1268,6 @@ picks.add("three")    // compile error
 - A variable that starts as `null` takes the type of its first non-null value and may still hold `null`, and storing
   `null` later makes a variable optional too: after `let count = 1`, `count = null` makes `count` an `integer?`.
   [ADR 0021](../decisions/0021-static-types.md) rule 1.11 counts only a store that may run here when #7492 builds it.
-  It counts none from a call that skips the store when #7927 builds that.
   A known
   `default: null` also makes a place optional when the value's other types are unknown:
   `[fromJson(t, default: null), 1]` is a list of `integer?`, so using an element where an integer is required needs a
@@ -1284,7 +1278,7 @@ picks.add("three")    // compile error
   non-whole number, wherever that assignment is. A parameter's assignments also include the arguments of all its calls
   and its default ([§11](#11-function-definitions)).
   [ADR 0021](../decisions/0021-static-types.md) rule 1.11 counts only the assignments and calls that may run here when
-  #7492 builds it. It counts no assignment from a call that skips it when #7927 builds that.
+  #7492 builds it.
   Its rule 1.5 counts a parameter's arguments and default for each call by itself when #7927 builds it.
   The elements and properties inside such a variable widen by the
   same rule. A declared type, such as `integer`, `integer[]`, or `integer set`, stays strict. A read of a `number` place
@@ -1339,7 +1333,7 @@ picks.add("three")    // compile error
   then the others by path, each from top to bottom, wherever the store is, also in a function body or in a timer,
   media, or button block.
   [ADR 0021](../decisions/0021-static-types.md) rule 1.11 counts only the stores that may run here when #7492 builds
-  it. It counts none from a call that skips the store when #7927 builds that.
+  it.
   `null`, a value whose type the compiler cannot know, and the elements of an empty list, set,
   or dict settle nothing. A written type settles the type from the start and is strict.
   [ADR 0021](../decisions/0021-static-types.md) rule 1.7 replaces this for data from outside when #7927 builds
@@ -1671,9 +1665,7 @@ let mixed = ["Level", 2]                       // compile error: declare (string
 
 An operation on a union is allowed when every member supports it with a compatible result. `==`, `!=`, and storing into
 an equal or wider union always work; `${...}` and text fields need every member to be a value they can show
-([§16](#16-lists)); `${...}` can show every value when #9308 builds
-[ADR 0011](../decisions/0011-say-string-literals.md#say-x-and-x-show-the-same). Otherwise the error names
-the test the author needs:
+([§16](#16-lists)). Otherwise the error names the test the author needs:
 
 ```text
 let points = reward + 1
@@ -1851,8 +1843,7 @@ them when the script runs.
 A fault that exists only in code that cannot run, or only because of it, is a warning, so that an unfinished side-track
 does not stop the script from compiling (owner decision, 2026-12-20). [ADR 0021](../decisions/0021-static-types.md) rule
 1.11 says which code that is and which errors stay, such as a misspelled name. Built for a fault of a type or of a
-known value that exists only in it; not built: a fault only because of it (#7492), and, for every such side, a fault in
-the side of a test that no call can take (#7927).
+known value that exists only in it; not built: a fault only because of it (#7492).
 
 A value that a run makes unfit for a later use, through branches, calls, or buttons, is a compile error only where that
 run can really happen, never for a path that exists only in the compiler's analysis, and only where the compiler can
@@ -2574,8 +2565,6 @@ let newest = tasks.removeLast()
 `["pet", "puppy"].join()` is `"pet, puppy"`. Use `${items.join()}` to show every element where `${items}` selects one.
 Elements may be text, numbers, `true` or `false`, `null`, durations, angles, date and time values, script references,
 and regexes, shown as `${...}` shows them; any other element raises an error.
-[ADR 0021](../decisions/0021-static-types.md) rule 1.7 changes this for an element from outside when #9308 builds it
-(the assistant's reading there).
 
 List properties:
 
@@ -2600,9 +2589,8 @@ decision, 2026-11-29; #4794): an operation that the compiler can prove would mak
 
 ### Lists in text
 
-Interpolation is the only place where a list turns into one random element; a bare `say` is one too when #9308 builds
-[ADR 0011](../decisions/0011-say-string-literals.md#say-x-and-x-show-the-same). Each `${...}` evaluation
-selects one element with the deterministic session RNG:
+Interpolation is the only place where a list turns into one random element. Each `${...}` evaluation selects one
+element with the deterministic session RNG:
 
 ```text
 say "Good ${playerProfile.petNames}"
@@ -2612,10 +2600,8 @@ say "Come closer, ${playerProfile.petNames}"
 The two evaluations may choose different elements. Replay and debugging reproduce the same session sequence.
 
 An interpolated list may contain any value that `${...}` shows on its own: text, numbers, `true` and `false`, `null`,
-durations, angles, date and time values, script references ([§29](#29-script-files-and-paths)), and regexes; every value
-when #9308 builds [ADR 0011](../decisions/0011-say-string-literals.md#say-x-and-x-show-the-same). A list holds one
-element type ([§12](#12-variable-declarations)), and integers and numbers together are numbers. The selected element is
-shown as that value would be:
+durations, angles, date and time values, script references ([§29](#29-script-files-and-paths)), and regexes. A list holds one element type ([§12](#12-variable-declarations)), and integers and
+numbers together are numbers. The selected element is shown as that value would be:
 
 ```text
 let waits = [30 seconds, 90 seconds]
@@ -2633,10 +2619,8 @@ say "Current: ${values}"  // for example "Current: 1 minute 30 seconds"
 
 The whole list is checked before the selection, so a list that also contains a list, a set, an object, or a media or
 resource reference is rejected whichever element would have been selected. This stays a compile error (owner decision,
-2026-11-29).
-[ADR 0011](../decisions/0011-say-string-literals.md#say-x-and-x-show-the-same) replaces this when #9308 builds it: a
-sentence shows every value. The example is written in the spelling of
-[ADR 0029](../decisions/0029-collection-types.md), accepted and not yet built (#4762):
+2026-11-29); the example is written in the spelling of [ADR 0029](../decisions/0029-collection-types.md), accepted and
+not yet built (#4762):
 
 ```text
 let picks: list[string | object] = ["Ada", {n: 1}]
@@ -2670,9 +2654,6 @@ say mistress                   // <speaker mistress>
 say music                      // <media "music.mp3", playing at 12 seconds>
 say beat                       // <timer "Beat", 7 seconds left>
 ```
-
-[ADR 0011](../decisions/0011-say-string-literals.md#say-x-and-x-show-the-same) replaces this when #9308 builds it:
-`say x` shows the same as `say "${x}"`, one random element of a list and a speaker's chat name.
 
 In this notation, text is quoted with the string escapes of [§8](#8-strings-and-interpolation), a duration or an angle
 shows as it does on its own, a set shows like a list, an object shows its properties in order, a dict shows its quoted
@@ -2749,8 +2730,6 @@ Runtime behavior:
   element to select from.
 - A value `${...}` cannot show, or a list literal inside it that is empty or holds such a value, is a compile error
   when the compiler can see it.
-  [ADR 0011](../decisions/0011-say-string-literals.md#say-x-and-x-show-the-same) has `${...}` show every value when
-  #9308 builds it; what an empty list gives is not decided.
 - Two lists are equal (`==`) when they have the same length and equal elements in the same order; two sets are equal
   when they have the same members in any order; two ranges are equal when they are written with the same bounds and
   the same inclusiveness, so `1..=2 != 1..3` although both produce `1` and `2`. Values of different kinds, such as a
@@ -2878,8 +2857,7 @@ result, never the list: after `let ys = []`, `let v = ys.get(0, default: 0)` mak
 element type of `ys` open. The default is evaluated only when it is used, when the list has no such position (owner
 decision, 2026-10-16).
 On unknown contents of data from outside, `get` also gives the default where a value of another kind stands, when #7927
-builds [ADR 0021](../decisions/0021-static-types.md) rule 1.7 (owner decision, 2026-12-28), which says what it gives for
-a `null`, an object or a dict there.
+builds [ADR 0021](../decisions/0021-static-types.md) rule 1.7 (owner decision, 2026-12-28).
 The compiler checks the index as for `items[index]`, except that a negative index gives the
 default: an index of type `number` ([§12](#12-variable-declarations)), such as `0.5`, or one that may be `null`, is an
 error.
@@ -3157,7 +3135,7 @@ conversions ([§13](#type-conversion)), `toRegex` ([§8](#regexes)), `fromJson` 
 ([§13](#encryption)), and `load` ([§25](#25-persistent-storage-and-keys)).
 [ADR 0021](../decisions/0021-static-types.md) rule 1.7 changes two things here for data from outside when #7927
 builds it (owner decision, 2026-12-28): a use of an unknown value without `is` is a compile error, and `get` on unknown
-contents gives its default also where a value of another kind stands, or a `null` (the compiler coordinator's reading).
+contents gives its default also where a value of another kind stands.
 Rule 6.2 there has the `default:` of a `load` under a computed key say what comes, when #7927 builds it
 ([§25](#25-persistent-storage-and-keys)).
 
@@ -5352,8 +5330,7 @@ Static analysis should warn, but not necessarily fail compilation, when:
   ([ADR 0021](../decisions/0021-static-types.md) rule 1.11 says which code cannot run, which this warning reports too;
   a fault there, of a type or of a known value, is a warning as well and does not stop compilation, but for what the rule
   keeps a compile error there: written types, declarations, a storage key's type, a default's check, names, syntax, and
-  transfers; by that rule, a value there that does not fit a written type is a warning too, and the side of a test that
-  no call can take is such code, both #7927);
+  transfers; by that rule, a value there that does not fit a written type is a warning too, #7927);
 - an `exit` is declared but unreachable (`TSV066`);
 - a `wait` or timer has a length written in days or weeks, which counts only time while the Playroom is open (`TSV061`,
   [§27](#time));
@@ -6185,11 +6162,8 @@ let strokes = [say("First", instant), say("Second", instant)]
   same message, and `==` compares messages, not texts. Until removed, a message stays changeable while a handle to it
   remains, also an older or another speaker's message, and across `goto`, `call`, and `end` through a global, a caller,
   or a block.
-  `say line` shows `<message N>`; `${line}` and `toString(line)` are errors, so use `line.text`.
-  `${line}` shows what `say line` shows when #9308 builds
-  [ADR 0011](../decisions/0011-say-string-literals.md#say-x-and-x-show-the-same) (the assistant's reading there). A
-  handle belongs to its session: `save` refuses it ([§25](#25-persistent-storage-and-keys)), and saved data and host
-  values cannot hold one.
+  `say line` shows `<message N>`; `${line}` and `toString(line)` are errors, so use `line.text`. A handle belongs to its
+  session: `save` refuses it ([§25](#25-persistent-storage-and-keys)), and saved data and host values cannot hold one.
 - **Types.** `messageHandle` is a protected type name ([§38](#38-keywords-and-protected-built-ins)) that annotations
   and unions use like `timer`; `message` remains an ordinary name. A literal replacement text assigned with `=` to what
   can only be a message handle has its markup colours checked like the text of `say`.
@@ -7198,10 +7172,8 @@ for name, toy in toys { ... }           // the keys with a copy of each value
 - **Equality:** two dicts are equal (`==`) when they have the same keys with equal values, in any order. A dict and an
   object are never equal.
 - **Text:** `say` shows a dict as `dict{ "collar": "leather collar" }` ([§16](#lists-in-text)). `${toys}` is an error
-  that names the fix: select one value with `toys[key]`, or show every value with `toys.values.join()`.
-  [ADR 0011](../decisions/0011-say-string-literals.md#say-x-and-x-show-the-same) replaces this when #9308 builds it:
-  `${toys}` shows what `say toys` shows. A dict is not a text field or, today, an `askChoice` option
-  (the accepted change is in
+  that names the fix: select one value with `toys[key]`, or show every value with `toys.values.join()`. A dict is not a
+  text field or, today, an `askChoice` option (the accepted change is in
   [§20](#askchoice-questions-askchoices-and-greyed-out-buttons)); it may be a set member ([§16](#16-lists)).
 - **Copies and storage:** dicts are copied like lists ([ADR 0014](../decisions/0014-core-runtime-value-semantics.md)),
   and `keys` and `values` are new lists. Storage ([§25](#25-persistent-storage-and-keys)) and checkpoints keep a dict
