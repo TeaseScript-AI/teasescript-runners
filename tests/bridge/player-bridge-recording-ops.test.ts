@@ -44,9 +44,9 @@ import { skipping } from "../helpers/core-refusals.js";
 const test = skipping(baseTest, import.meta.url);
 
 /*
- * The recording ops' surfaces (`ops/recording.ts`): each op's argument forms, refused when malformed and otherwise
- * admitted; the halt's stop arguments likewise; and the run's lifecycle outcomes, the same in-process and over a
- * Worker.
+ * The recording and debug-export ops' surfaces (`ops/recording.ts`): each op's argument forms, refused when malformed
+ * and otherwise admitted; the halt's stop arguments likewise; and the run's lifecycle outcomes, the same in-process and
+ * over a Worker.
  */
 
 const BUILD = { commit: null, dirty: null, mode: null, appVersion: null };
@@ -108,6 +108,8 @@ const ARGUMENTS = {
     { required: { error: "string", run: "integer", stop: "integer", retires: "nullableInteger" } },
   ],
   captureRecording: [{ required: { session: "string" } }],
+  captureExport: [{ required: { session: "nullableString", recording: "selector" } }],
+  exportPrepare: [{ required: { ticket: "string", replay: "boolean" } }],
   releaseRecording: [{ required: { ticket: "string" } }],
   readRecording: [{ required: { ticket: "nullableString" } }],
 } as const satisfies Record<string, readonly ArgumentForm[]>;

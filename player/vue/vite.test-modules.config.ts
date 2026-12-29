@@ -18,6 +18,7 @@ export const TEST_MODULES = [
   "player/theme/palette.ts",
   "player/theme/material.ts",
   "player/theme/photo-theme.ts",
+  "player/vue/src/debug/debugStageImage.ts",
   "player/vue/src/debug/random/randomDrawPresentation.ts",
   "player/vue/src/session/runtime-input.ts",
   "player/vue/src/hostedScript.ts",
@@ -54,9 +55,6 @@ export const TEST_MODULES = [
   "player/vue/src/stage/useStagePhoto.ts",
   "player/vue/src/start-and-end/useUnansweredWait.ts",
   "player/vue/src/start-and-end/technical-details.ts",
-  "player/vue/src/start-and-end/fault-report.ts",
-  "player/vue/src/start-and-end/useLeftFault.ts",
-  "player/vue/src/start-and-end/useStoppedLine.ts",
 ];
 
 // One server-side bundle for all test processes, built with the other UI builds, instead of every test file

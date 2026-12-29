@@ -162,7 +162,7 @@ const MENU_OFF = WIDTHS.map(([width]) => ({
 
 /**
  * With the Debug menu off on a plain package address, only Settings' Debug menu switch is new; its stop dialog is
- * `stopDebugOffScenario`'s.
+ * `debugExportScenario`'s.
  */
 export async function debugMenuOffScenario(cdp, origin) {
   assertEqual(
@@ -226,6 +226,7 @@ async function waitingRoom(cdp) {
     cdp,
     `({
       tabs: [...document.querySelectorAll('[data-debug-tab]')].map((each) => each.dataset.debugTab),
+      exportButton: !!document.querySelector('[data-debug-export-open]'),
       image: [document.querySelector('[data-debug-now-image-path]')?.textContent.trim(), document.querySelector('[data-debug-now-image] [data-status]')?.dataset.status],
       calls: document.querySelector('[data-debug-now-calls-toggle]')?.textContent.trim().replace(/\\s+/g, ' '),
       timers: document.querySelector('[data-debug-now-timers-toggle]')?.textContent.trim().replace(/\\s+/g, ' '),
@@ -248,6 +249,7 @@ async function waitingRoom(cdp) {
 }
 const WAITING_ROOM = {
   tabs: ["now", "variables", "log", "storage"],
+  exportButton: false,
   image: ["images/hall.svg", "displayed"],
   calls: "Call chain (1)",
   timers: "Timers (1)",
@@ -454,6 +456,30 @@ export async function debugRoomScenario(cdp, origin, profile) {
         "true true",
         "Open in Debug shows the Now tab and focuses it",
       );
+      const all = await posts(cdp);
+      const handover = all.slice(stopped);
+      const calls = (list) => [
+        ...new Set(list.filter(({ op }) => op === "viewCalls").map(({ session }) => session)),
+      ];
+      assertEqual(
+        calls(all.slice(0, stopped)).length > 0 && calls(handover).length > 0,
+        true,
+        "Both call views were asked",
+      );
+      assertEqual(
+        JSON.stringify(
+          calls(handover).filter((session) => !calls(all.slice(0, stopped)).includes(session)),
+        ),
+        "[]",
+        "Open in Debug shows the failed session",
+      );
+      assertEqual(
+        JSON.stringify(
+          handover.filter(({ op }) => ["prepare", "start", "restoreKept"].includes(op)),
+        ),
+        "[]",
+        "Open in Debug starts or restores nothing",
+      );
       await showTab(cdp, "variables");
       await waitFor(cdp, `document.querySelectorAll('[data-debug-variable]').length === 3`);
       assertEqual(
@@ -463,22 +489,6 @@ export async function debugRoomScenario(cdp, origin, profile) {
         ),
         "name picture zero",
         "The failed session's live variables",
-      );
-      const all = await posts(cdp);
-      const handover = all.slice(stopped);
-      const sessions = (list) => new Set(list.flatMap(({ session }) => session ?? []));
-      const before = sessions(all.slice(0, stopped));
-      assertEqual(
-        sessions(handover).size > 0 && [...sessions(handover)].every((each) => before.has(each)),
-        true,
-        "Open in Debug and its variables ask, and of the failed session alone",
-      );
-      assertEqual(
-        JSON.stringify(
-          handover.filter(({ op }) => ["prepare", "start", "restoreKept"].includes(op)),
-        ),
-        "[]",
-        "Open in Debug starts or restores nothing",
       );
     }
   } finally {

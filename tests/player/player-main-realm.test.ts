@@ -31,6 +31,10 @@ test("the main realm loads no reader of an exported file: the engine host reads 
   assert.equal(graph.modules.includes("player/engine-bridge/ops/transfer.ts"), false);
 });
 
+test("the main realm writes a debug export itself (#2296)", () => {
+  assert.equal(graph.modules.includes("player/debug/debug-export-file.ts"), true);
+});
+
 test("the main realm loads exactly the src modules ALLOWED_SOURCE lists", () => {
   assert.equal(new Set(allowed).size, allowed.length, "ALLOWED_SOURCE lists a module twice");
   assert.deepEqual(

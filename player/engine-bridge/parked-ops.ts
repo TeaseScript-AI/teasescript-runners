@@ -62,7 +62,6 @@ export const PARKED_OPS = {
   releaseRecording: "refused",
   drawCode: "posts",
   codeLines: "posts",
-  sourceLine: "posts",
   loadDebugForm: "refused",
   debugStep: "refused",
   debugStepToEvent: "refused",
@@ -86,4 +85,6 @@ export const PARKED_OPS = {
   rewindCommit: "refused",
   rewindDrop: "refused",
   rewindAdopt: "refused",
+  captureExport: "refused",
+  exportPrepare: "refused",
 } as const satisfies { readonly [O in RequestOp]: "posts" | "refused" };

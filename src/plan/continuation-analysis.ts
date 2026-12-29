@@ -1,6 +1,6 @@
 import { givesNewDictList } from "../dict-operations.js";
-import { expressionPlanChildren, preparedReference } from "./expression-children.js";
-import type { ExpressionPlan, InstructionPlan } from "./model.js";
+import { expressionPlanChildren, heldRoot } from "./expression-children.js";
+import type { ExpressionPlan, InstructionPlan, PreparedReferenceExpressionPlan } from "./model.js";
 import { isValidatedImmutableInstructionPlan } from "./validated-immutable.js";
 import { recordValidationTestWork } from "../validation-testing.js";
 
@@ -97,8 +97,9 @@ function collectCurrentValueTemporaries(plan: InstructionPlan): ReadonlySet<numb
     const { value } = instruction;
     switch (value.kind) {
       case "binary": {
-        const left = preparedReference(value.left);
-        if (left !== null) temporaries.add(left.temporaryId);
+        const left = heldRoot(value.left);
+        if (left !== null && left.kind !== "identifier")
+          temporaries.add((left satisfies PreparedReferenceExpressionPlan).temporaryId);
         break;
       }
       case "literal":

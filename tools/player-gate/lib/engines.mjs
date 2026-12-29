@@ -4,7 +4,6 @@
 // ~/opt/browser-bench/package.json, on the LXC ~/opt/phone-bench/package.json). Without it the kit cannot run, which is
 // exit 2, never a skip.
 import { execFileSync } from "node:child_process";
-import { closePages } from "../../player-smoke/phone-tabs.mjs";
 import { clearOriginsThrough } from "./cdp.mjs";
 import { createRequire } from "node:module";
 
@@ -38,15 +37,6 @@ function phoneSerial() {
 /** Runs `adb -s <serial> <args>` and returns its output. */
 export function adb(serial, ...args) {
   return execFileSync("adb", ["-s", serial, ...args], { encoding: "utf8" });
-}
-
-/**
- * Removes the phone's `adb reverse` of `port` once Chrome lists no tab on it (`phone-tabs.mjs` says why); throws, the
- * reverse left, where one stays or Chrome gives no list.
- */
-export async function removeReverse(serial, port) {
-  await closePages(({ url }) => URL.parse(url)?.port === String(port));
-  adb(serial, "reverse", "--remove", `tcp:${port}`);
 }
 
 /** The phone's battery level, temperature and power source, which each of its samples records. */

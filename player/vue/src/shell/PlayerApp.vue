@@ -49,17 +49,19 @@ import { enhancedTranscriptContrast } from "../transcript/transcriptContrast";
 import { isRemovedEntry } from "../transcript/transcriptPresentation";
 import { explainValues } from "../transcript/explainValues";
 import { usePlayerDebug } from "../debug/usePlayerDebug";
+import { debugStageImage } from "../debug/debugStageImage";
 import { playerLastKnownPlace, playerRuntimeCalls } from "../../../runtime/runtime-view.js";
+import DebugExportDialog from "../debug/history/DebugExportDialog.vue";
 import SessionEndDialog from "../start-and-end/SessionEndDialog.vue";
 import SessionErrorDialog from "../start-and-end/SessionErrorDialog.vue";
 import RestartDetailsDialog from "../notifications/RestartDetailsDialog.vue";
 import SessionWaitDialog from "../start-and-end/SessionWaitDialog.vue";
-import { useLeftFault, type StopFacts } from "../start-and-end/useLeftFault";
 import { useUnansweredWait } from "../start-and-end/useUnansweredWait";
 import RandomDrawPicker from "../debug/random/RandomDrawPicker.vue";
 import { useRandomDrawGuard } from "../debug/random/useRandomDrawGuard";
 import RewindInspection from "../debug/history/RewindInspection.vue";
 import { rewindRows } from "../debug/history/rewindPresentation";
+import { useDebugExport } from "../debug/history/useDebugExport";
 import { playerNoticeKeys, playerNotices } from "../../../presentation/notices.js";
 import { isOwnFault } from "../../../../src/published-view.js";
 import { usePlayerKeyboardFocus } from "./usePlayerKeyboardFocus";
@@ -278,7 +280,64 @@ const randomPicker = computed(() => {
   };
 });
 useRandomDrawGuard(() => randomPicker.value !== null);
-// An exception in the Playroom's own interface is a Playroom error: it is reported and logged.
+// A debug export for a developer, from the error dialog, Settings or the Debug panel where the page offers it
+// (`debugExportOffered`, DEBUGGER.md "Debug export").
+const debugExport = useDebugExport(
+  props.player,
+  () => props.title,
+  // Read as the export's capture is delivered: what derives from a session reads `shown`, the store's matching view.
+  (shown) => ({
+    player: {
+      viewportWidth: window.innerWidth,
+      viewportHeight: window.innerHeight,
+      devicePixelRatio: window.devicePixelRatio,
+      coarsePointer: window.matchMedia("(any-pointer: coarse)").matches,
+      hover: window.matchMedia("(any-hover: hover)").matches,
+      theme: themeIntent.value.mode,
+      contrast: themeIntent.value.contrast,
+      activation: props.player.activation.value,
+      userAgent: navigator.userAgent,
+      language: navigator.language,
+    },
+    // What the Playroom observed, as Debug's Now view and the notices show it, also with the Debug panel closed.
+    host: {
+      stage: (({ status, path }) => ({ status, path }))(
+        debugStageImage(props.player, {
+          covered: stageCamera.value !== null,
+          overridden: props.media !== undefined,
+          session: shown,
+        }),
+      ),
+      // The active media, as Debug's Now view lists them, from the critical view.
+      media: (shown === null ||
+      (shown.state.status !== "running" && shown.state.status !== "waiting")
+        ? []
+        : shown.state.media
+      ).map(({ mediaId, media, loaded, state, source }) => ({
+        mediaId,
+        media,
+        loaded,
+        state,
+        source,
+      })),
+      notices: props.player.notices.value.map(({ key, level, message }) => ({
+        key,
+        level,
+        message,
+      })),
+      debugLog: debug.log.value?.lines.value.map((line) => line.text) ?? null,
+    },
+  }),
+);
+// Each opening mounts the dialog anew: a dialog stacks by when it was mounted, so it then stays above one mounted since
+// the page loaded, such as Settings in the narrow tools drawer, which it opens from.
+const debugExportOpening = ref(0);
+function openDebugExport() {
+  if (!debugExport.open.value) debugExportOpening.value += 1;
+  debugExport.open.value = true;
+}
+// An exception in the Playroom's own interface is a Playroom error: it is reported and logged, and can be exported where
+// the page offers the debug export.
 onErrorCaptured((error) => {
   props.player.reportHostError(error);
 });
@@ -286,8 +345,8 @@ const debugTool: PlayerTool = { name: "Debug", icon: Bug };
 const abTestsTool: PlayerTool = { name: "A/B tests", icon: SquareSplitHorizontal };
 const toolsShell = ref<InstanceType<typeof PlayerToolsShell> | null>(null);
 // Session end and failure (docs/ui/playroom-ui/START-RESUME-AND-END-A-SESSION.md "Session end and failure"). An ordinary end opens the end
-// dialog by itself, and each stop the stop dialog. Each opening of either dialog mounts it anew: a dialog
-// stacks by when it was mounted, so it stays above Settings or the notification panel.
+// dialog by itself, and each stop the stop dialog. Like the debug export, each opening of either dialog mounts it anew,
+// so it stays above Settings or the notification panel.
 const endDialogOpen = ref(false);
 const endDialogOpening = ref(0);
 // Building the end dialog takes a phone about 100 ms, so it waits for the frame that shows the last message (#7822): the
@@ -318,7 +377,7 @@ const interaction = ref<InstanceType<typeof RuntimeInteraction> | null>(null);
 const startPage = ref<InstanceType<typeof SessionActivation> | null>(null);
 // For a script with storage, turning Debug on in the normal room (DEBUGGER.md "Debug room") goes on in the debug room,
 // with a copy of the normal session that runs. Overwriting a debug session with it is confirmed first, the only
-// confirmation; it stacks above Settings, which it opens from.
+// confirmation; it stacks above Settings, which it opens from, as the debug export dialog does.
 const overwritingDebugSession = ref(false);
 const overwriteOpening = ref(0);
 function setDebugMenu(on = false) {
@@ -355,34 +414,13 @@ watch(endDialogOpen, (open, wasOpen) => {
     startPage.value?.focusIfIdle();
   });
 });
-const leftFault = useLeftFault(props.player.session, props.player.hostError);
-const shownFacts = computed((): StopFacts | null =>
-  session.value !== null && sessionFailure.value !== null
-    ? {
-        failure: sessionFailure.value,
-        calls: playerRuntimeCalls(session.value) ?? [],
-        tease: props.title || props.packageName,
-        source: props.player.scriptSource(sessionFailure.value.path),
-      }
-    : null,
-);
-/** What the stop dialog and the bell tell of a failed session: the shown one's facts, or the left fault's. */
-const stopFacts = computed(() => shownFacts.value ?? leftFault.value);
-const toldFailure = computed(() => stopFacts.value?.failure ?? null);
 const errorDialogOpen = ref(false);
 const errorDialogOpening = ref(0);
-/** Whether the dialog tells a left fault's report, asked for at the bell, beside a recovery that waits on the page. */
-const leftReportAsked = ref(false);
 // At once, so that the session never takes a closed dialog for an open one.
 watch(errorDialogOpen, (open) => props.player.stopDialogOpened(open), { flush: "sync" });
 function showErrorDetails() {
-  leftReportAsked.value = false;
   if (!errorDialogOpen.value) errorDialogOpening.value += 1;
   errorDialogOpen.value = true;
-}
-function showNoticeDetails() {
-  showErrorDetails();
-  leftReportAsked.value = shownFacts.value === null && leftFault.value !== null;
 }
 // The stop dialog opens by itself when a session fails as it plays (not when Debug's rewind restores a failure), at the
 // Playroom's error stop, and once a lost connection's recovery is offered, also again after a recovery click failed.
@@ -403,37 +441,36 @@ const stopLoss = computed(() => {
     : { offer: recovery.offer, error, after: props.player.lossAfter.value };
 });
 watch(
-  () => [toldFailure.value, props.player.hostError.value, sessionFailure.value !== null] as const,
-  ([failure, hostError, sessionShown]) => {
+  () => [session.value?.state.failure ?? null, props.player.hostError.value] as const,
+  ([failure, hostError]) => {
     if (failure === null && hostError === null) {
       props.player.withdrawNotice(playerNoticeKeys.sessionError);
-      return;
-    }
-    const cause = failure === null ? "player" : isOwnFault(failure) ? "engine" : "script";
-    // After Open in Debug its Details is the way back to Exit.
-    const onlyWayOut = cause === "engine" && sessionShown;
-    props.player.publishNotice(playerNotices.sessionError(cause, showNoticeDetails, onlyWayOut));
+    } else
+      props.player.publishNotice(
+        playerNotices.sessionError(
+          failure === null ? "player" : isOwnFault(failure) ? "engine" : "script",
+          showErrorDetails,
+        ),
+      );
   },
 );
 // With nothing left to say, as once a recovery click is under way or a new session starts, the dialog closes.
 watch(
   () =>
-    stopLoss.value === null && toldFailure.value === null && props.player.hostError.value === null,
+    stopLoss.value === null &&
+    !session.value?.state.failure &&
+    props.player.hostError.value === null,
   (none) => none && (errorDialogOpen.value = false),
 );
-// Close or Escape moves recovery to the start page in Start's place, and leaves a session that a fault of ours stopped
-// as the end dialog leaves one that ended. If focus is idle, it goes to the start page's button or to the bell, where
-// the error can be reopened. An open dialog or drawer keeps focus, as does a control the player focused meanwhile.
+// Close or Escape moves recovery to the start page in Start's place. If focus is idle, it goes to the start
+// page's button or to the bell, where the error can be reopened. An open dialog or drawer keeps focus,
+// as does a control the player focused while the dialog closed.
 async function stopDialogClosed() {
   // A loss held behind the closed dialog opened its own meanwhile (`stopDialogOpened`).
   if (errorDialogOpen.value) return;
   // A hosted room's stop dialog closes only as the room goes (its Exit), except after a lost engine connection.
   if (roomExit.value !== null && stopLoss.value === null) return;
   if (props.player.recovery.value?.where === "session") props.player.recoveryToStartPage();
-  else if (sessionFailure.value !== null && isOwnFault(sessionFailure.value)) {
-    leftFault.value = shownFacts.value;
-    await props.player.toStartPage();
-  }
   await nextTick();
   if (document.querySelector('[role="dialog"][data-state="open"]') !== null) return;
   if (onStartPage.value) startPage.value?.focusIfIdle();
@@ -485,13 +522,14 @@ async function stopWaiting(stopped: UnansweredRequest | null) {
   await nextTick();
   startPage.value?.focusIfIdle();
 }
-// The calls a failed session stopped in (`shownFacts`): its call view, which the stop froze with it, or the shown
-// session's from the first publication with it on.
+// The calls a script error happened in, for the error dialog while it is open with a failure: its session's call view,
+// which the stop froze with it, or the shown session's from the first publication with it on.
+const failureShown = computed(() => errorDialogOpen.value && !!session.value?.state.failure);
 let failureCallView: { release(): void } | null = null;
 watch(
-  () => sessionFailure.value !== null,
-  (failed) => {
-    if (failed) failureCallView ??= props.player.demandCallView();
+  failureShown,
+  (shown) => {
+    if (shown) failureCallView ??= props.player.demandCallView();
     else {
       failureCallView?.release();
       failureCallView = null;
@@ -500,6 +538,9 @@ watch(
   { immediate: true },
 );
 onBeforeUnmount(() => failureCallView?.release());
+const failureCalls = computed(() =>
+  failureShown.value && session.value ? (playerRuntimeCalls(session.value) ?? []) : [],
+);
 // Open in Debug shows the Debug panel's Now tab, which names the error and its statement, and focuses the tab.
 async function openFailureInDebug() {
   debug.tab.value = "now";
@@ -750,6 +791,11 @@ async function toggleFullscreen() {
     :stage-height="stageHeight"
     :fullscreen="fullscreen"
     :saved-data="savedData"
+    :debug-export="
+      player.debugExportOffered
+        ? { available: debugExport.available.value, open: openDebugExport }
+        : null
+    "
     v-model:contrast="contrast"
     v-model:ab-tests-menu="abTestsMenu"
     :debug-menu="player.debugOffered ? debug.menu.value : undefined"
@@ -769,6 +815,9 @@ async function toggleFullscreen() {
         :player="player"
         :stage-covered="stageCamera !== null"
         :stage-overridden="media !== undefined"
+        :export-offered="player.debugExportOffered"
+        :export-available="debugExport.available.value"
+        @export="openDebugExport"
       >
         <template v-if="player.hasScriptStorage" #storage>
           <DebugStorage :player="player" />
@@ -883,6 +932,12 @@ async function toggleFullscreen() {
             @confirm="overwriteDebugSession"
             @cancel="overwritingDebugSession = false"
           />
+          <DebugExportDialog
+            v-if="debugExportOpening > 0"
+            :key="debugExportOpening"
+            :exporter="debugExport"
+            :photo-url="player.resolveAsset"
+          />
           <SessionEndDialog
             v-if="endDialogOpening > 0"
             :key="endDialogOpening"
@@ -897,14 +952,17 @@ async function toggleFullscreen() {
             v-if="errorDialogOpening > 0"
             :key="errorDialogOpening"
             v-model:open="errorDialogOpen"
-            :engine="player.engineClient.value"
-            :facts="stopFacts"
+            :failure="sessionFailure"
             :host-error="player.hostError.value"
+            :source="sessionFailure ? player.scriptSource(sessionFailure.path) : null"
+            :calls="failureCalls"
             :debug-available="debug.time.value !== null && !!sessionFailure"
-            :loss="leftReportAsked ? null : stopLoss"
+            :export-offered="player.debugExportOffered"
+            :loss="stopLoss"
             :worker-loss="player.workerLoss.value"
             :session-shown="!onStartPage"
             :exit="roomExit === null ? null : { leave: () => roomExit?.exit() }"
+            @export="openDebugExport"
             @debug="void openFailureInDebug()"
             @recover="player.activate"
             @closed="void stopDialogClosed()"

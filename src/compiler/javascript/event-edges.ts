@@ -1,5 +1,5 @@
 import type { PlanControlFlow } from "../../plan/control-flow.js";
-import { callTarget, expressionPlanChildren } from "../../plan/expression-children.js";
+import { expressionPlanChildren } from "../../plan/expression-children.js";
 import { instructionExpressions } from "../../plan/instruction-expressions.js";
 import {
   beforePlace,
@@ -40,9 +40,9 @@ function emits(expression: ExpressionPlan): boolean {
       case "storageLoad":
         return true;
       case "call": {
-        const { fn, method } = callTarget(next.callee);
-        if (method !== null && EMITTING_METHODS.has(method.name)) return true;
-        if (fn?.name === "fromJson") return true;
+        const { callee } = next;
+        if (callee.kind === "property" && EMITTING_METHODS.has(callee.name)) return true;
+        if (callee.kind === "identifier" && callee.name === "fromJson") return true;
         break;
       }
       case "literal":

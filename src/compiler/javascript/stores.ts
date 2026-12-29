@@ -7,8 +7,8 @@ import {
 } from "./trace-hooks.js";
 import { loweredLogicalOperator } from "../../operand-labels.js";
 import { mayChangeHeld, mayChangeValue } from "../../plan/effect-facts.js";
-import { expressionPlanChildren, preparedReference } from "../../plan/expression-children.js";
-import { instructionExpressions, storeTarget } from "../../plan/instruction-expressions.js";
+import { expressionPlanChildren } from "../../plan/expression-children.js";
+import { instructionExpressions } from "../../plan/instruction-expressions.js";
 import type { ExpressionPlan, Instruction, InstructionPlan } from "../../plan/model.js";
 import { booleanCheck, copyCode, entryCode, releaseCode } from "./entries.js";
 import { owned } from "./expression-steps.js";
@@ -113,15 +113,17 @@ export function targetCode(
   index: number,
   depth: number,
 ): string[] {
-  const { property, element } = storeTarget(instruction.target);
-  const target = property ?? element;
-  const id = target === null ? null : (preparedReference(target.object)?.temporaryId ?? null);
+  const { target } = instruction;
+  const id =
+    target.kind !== "identifier" && target.object.kind === "preparedReference"
+      ? target.object.temporaryId
+      : null;
   const handleOf = id === null ? undefined : generation.handles.get(id);
   if (
-    target === null ||
+    target.kind === "identifier" ||
     id === null ||
     handleOf === undefined ||
-    (handleOf.speaker && element !== null)
+    (handleOf.speaker && target.kind === "index")
   )
     throw new GenerationRefused(
       instruction.kind === "assign"
@@ -140,17 +142,17 @@ export function targetCode(
   const lines: string[] = [];
   // The lowering stores a target's index in a temporary, read as it stands, so no expression slot holds it.
   let key: string | null = null;
-  let facts: ReturnType<typeof indexFacts> | null = null;
-  if (element !== null) {
-    if (element.index.kind !== "temporary")
+  if (target.kind === "index") {
+    if (target.index.kind !== "temporary")
       throw new GenerationRefused(`instruction:${instruction.kind}:index`, index);
-    key = handedSlot(generation, "targetIndex", element.index.temporaryId, index);
-    facts = indexFacts(pathContext(generation, index), element.index);
+    key = handedSlot(generation, "targetIndex", target.index.temporaryId, index);
   }
+  const facts =
+    target.kind === "index" ? indexFacts(pathContext(generation, index), target.index) : null;
   if (instruction.kind === "validateAssignmentTarget") {
     lines.push(
-      property !== null
-        ? `${entryCode(generation.pool, "validateTarget", { property: property.name, object, requireExisting: false }, place, handle)};`
+      target.kind === "property"
+        ? `${entryCode(generation.pool, "validateTarget", { property: target.name, object, requireExisting: false }, place, handle)};`
         : `${entryCode(generation.pool, "validateTarget", { index: facts!, object }, place, handle, key!)};`,
     );
     return ["{", ...lines.map((line) => `  ${line}`), "}"];
@@ -166,8 +168,8 @@ export function targetCode(
     instruction.constantWrite === undefined ? {} : { constantWrite: instruction.constantWrite };
   const store = [
     ...valueChecks(generation, instruction, index, value.value),
-    property !== null
-      ? `${entryCode(generation.pool, "storeProperty", { property: property.name, object, requireExisting: instruction.requireExisting === true, ...guard }, place, handle, value.value)};`
+    target.kind === "property"
+      ? `${entryCode(generation.pool, "storeProperty", { property: target.name, object, requireExisting: instruction.requireExisting === true, ...guard }, place, handle, value.value)};`
       : `${entryCode(generation.pool, "storeIndex", { index: facts!, object, ...guard }, place, handle, key!, value.value)};`,
   ];
   const { join } = value;
@@ -175,11 +177,11 @@ export function targetCode(
   else {
     const typeCheck = instruction.typeCheck ?? null;
     const append =
-      property !== null
+      target.kind === "property"
         ? entryCode(
             generation.pool,
             "appendProperty",
-            { typeCheck, property: property.name, object },
+            { typeCheck, property: target.name, object },
             valuePlace(),
             handle,
             join.left,
@@ -230,7 +232,7 @@ function changesBeforeJoin(generation: Generation, at: number, id: number): bool
 function readsTemporary(expression: ExpressionPlan, id: number): boolean {
   const pending = [expression];
   for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
-    if (preparedReference(next)?.temporaryId === id) return true;
+    if (next.kind === "preparedReference" && next.temporaryId === id) return true;
     for (const child of expressionPlanChildren(next)) pending.push(child);
   }
   return false;

@@ -8,7 +8,7 @@ import ts from "typescript-vue";
 import { registerTS } from "vue/compiler-sfc";
 import { rekaScrollThumbPatch } from "./reka-scroll-thumb-patch.ts";
 
-/** The build's identity: the commit and whether it had uncommitted changes, `null` when unknown. */
+/** The build's identity for debug exports: the commit and whether it had uncommitted changes, `null` when unknown. */
 function buildIdentity(mode: string) {
   const git = (...args: string[]): string | null => {
     try {

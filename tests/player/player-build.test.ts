@@ -99,16 +99,6 @@ test("the engine Worker's host statically loads no development scenario, no gene
   }
 });
 
-// Nothing else runs the inventory regularly, so a build it could not read went unseen (#9213).
-test("the inventory of the build's files knows what loads each of them", async () => {
-  // The path stands in the import itself: elsewhere it would make this file, which needs the app's build, a tool test.
-  // EVIDENCE: tools/player-gate/artifacts.mjs exports `fileClasses`, which throws for a file it cannot class.
-  const { fileClasses } = (await import("../../../tools/player-gate/artifacts.mjs" as string)) as {
-    fileClasses: (app: string) => Map<string, string[]>;
-  };
-  assert.deepEqual(fileClasses(buildRoot).get("parent.html"), ["parent eager"]);
-});
-
 // `build:tree` is what a worker's tree builds (`sx-tree`): what the compiled suite reads, the TypeScript, the Playroom app
 // and its test modules, so that the Playroom tests run there; `build` is the same with the Playroom's typecheck beside them
 test("build:tree builds what the compiled suite reads: the TypeScript, the Playroom app and its test modules", async () => {

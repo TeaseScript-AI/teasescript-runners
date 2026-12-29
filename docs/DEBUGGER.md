@@ -35,7 +35,7 @@ validates the layout, file list and plan digest before accepting it.
   `applyExternalStorageEdit` ([`runtime/VALUES-AND-STORAGE.md`](runtime/VALUES-AND-STORAGE.md#script-storage)), or new
   input to a state Debug's [rewind](#rewind) restored, turns the active session into a diagnostic fork in place, without
   a separate fork object. The Playroom marks the session edited or rewound while debugging, in its own session data
-  rather than the checkpoint, keeps the mark with a restore, and never treats it as normal play.
+  rather than the checkpoint, keeps the mark with its debug export and restore, and never treats it as normal play.
 - **Step and Run** of a session of generated code act on the shown session, not on a fork: a statement stop holds its
   execution, an observation there is recorded without advancing scene time or running the script, and Run lets it go
   on. A stop holds the script, not the host: the media samples an observation there brings are recorded when it
@@ -97,9 +97,10 @@ room goes on in it; otherwise both stay in the normal room. On generated code, w
 and steps. The **Log** runs while the menu is on; the time controls, countdowns, **Now**, **Variables** with the
 live variables only (**Live variables**, open), and **Storage**, where the host persists script storage, run while the
 panel's own **Debug** switch is on too, and so does a script error's **Open in Debug**, which opens Now on the failed
-session. [Rewind](#rewind) runs without adoption where the page records on disk. The [debug export](#debug-export) is
-removed. The value trace with Explain values, Recent chat and Selected message, and Next event are absent: the host
-answers their requests, but the panel does not offer them yet. In the
+session. [Rewind](#rewind) runs without adoption where the page records on disk. The debug export is absent, as the
+engine's host refuses its requests (`player/engine-bridge/ops/`), and so are the value trace with Explain values,
+Recent chat and Selected message, and Next event, whose requests the host answers but which the panel does not offer
+yet. In the
 debug room, [Random draws](#random-draws) offers Choose outcomes, the picker, Next time, the sites' list and Earlier
 outcomes as designed. The Playroom admits a save paused at a draw, which Continue
 goes on from naturally; one paused in Step or Step to event, or at an author's draw, where the Tease has no debug form
@@ -140,7 +141,9 @@ turned on, pauses the Debug features without leaving the panel. The Debug log li
 features run only while both are on, and turning either off stops auto-skip, ends a jump at its next yield, and, where
 they run, drops the value trace and its history. The time controls, and in the debug room [Random draws](#random-draws)
 where they run, stand above the tabs **Now** (first), **Variables**, **Log**, and **Storage**, which appears when the
-host persists script storage. Where it runs, [Rewind](#rewind) runs while both switches are on.
+host persists script storage. Where a page offers the debug export, **Download debug export…** in the panel opens its
+[dialog](#debug-export) from any tab, also with Debug off. Where it runs, [Rewind](#rewind) runs while both switches are
+on.
 
 - **Time controls** (Skip event, +10 s, +1 min, Auto-skip) advance the canonical session's own scene time through
   ordinary observations ([`runtime/TIME-AND-MEDIA.md`](runtime/TIME-AND-MEDIA.md#timers-and-scene-time)). They are
@@ -220,7 +223,7 @@ host persists script storage. Where it runs, [Rewind](#rewind) runs while both s
     Editing waits while the session waits for Continue, which the tab names ("Continue the debug session to edit saved
     values."), and, without a text, while a start, a camera request, or an import or clear passes.
   - The first applied edit marks the session **Edited while debugging** (with the scene time of the first edit and
-    the number of edits) in the Playroom's own session data.
+    the number of edits) in the Playroom's own session data, which a debug export carries.
 
 ### Debug room
 
@@ -356,7 +359,7 @@ the script's [random draws](runtime/DEBUGGING.md#controlled-randomness) while th
   sidebar's `Ctrl/Meta+B`, Settings, the panel's switches and buttons, the Storage tab's controls, and the chat wait for
   the outcome.
 - The switch, the Next time settings, and the sites' outcomes last as long as the Debug features run, and nothing
-  stores them. A chosen outcome is a host input that the [session's recording](#debug-export) records.
+  stores them. A chosen outcome is a host input that the [debug export](#debug-export)'s replay data records.
 - **The engine's host** (`player/engine-bridge/ops/random.ts`, `player/debug/random-decisions.ts`) holds the switch,
   the settings and each site's outcomes for the Playroom that sent them, and gives a session of generated code that
   control with `mayPause` ([controlled randomness](runtime/DEBUGGING.md#controlled-randomness)): it pauses at a ranged
@@ -678,14 +681,34 @@ and the Debug panel says "Rewind unavailable: this browser keeps no history of t
 
 ## Debug export
 
-The Playroom has no debug export: it is rebuilt on the saves of generated code under #3040, which decides its format and
-its screen. These owner decisions hold for it. A debug export lets a developer find why a Playroom session failed.
-Noise, such as whole histories, unrelated media, browser storage, credentials, or host objects, is never included;
-useful but personal content (saved values, submitted answers, session text, photos, and Playroom/browser details) is a
-separate choice for each export, off by default and previewed before download; a selected photo carries its original
-bytes and links to the call or action that used it. The technical report, always included, locates the failure without
-runtime values. Replay data discloses state that copies saved values, answers, and session text, so it requires all
-three.
+A debug export (`<script>-debug.teasedebug.json.gz`, or `.teasedebug.json` where the browser cannot compress) lets a
+developer find why a Playroom session failed. Owner decision: noise, such as whole histories, unrelated media, browser
+storage, credentials, or host objects, is never included; useful but personal content (saved values, submitted
+answers, session text, photos, and Playroom/browser details) is a separate choice for each export, off by default and
+previewed before download; a selected photo carries its original bytes and links to the call or action that used it.
+The technical report, always included, locates the failure without runtime values. Replay data discloses state that
+copies saved values, answers, and session text, so it requires all three.
+
+`player/debug/debug-export-file.ts` owns the format and writes the file; no reader is kept (this section's last paragraph). The format is a versioned JSON document (`format: "teasescript-debug-export"`,
+`version: 7`) with the build and its checkpoint, plan, and snapshot revisions; what the host knows of the package
+(unknown fields are `null`); the incident (code and one-based source location, or a Playroom exception's error name);
+`editedWhileDebugging`, the Debug storage editor's mark (`firstEditSceneTimeMs` and `editCount`, or `null`), which also
+covers edits before the replay anchor, and `rewoundWhileDebugging`, the [rewind](#rewind)'s mark (`restoredSceneTimeMs`
+and `rewindCount`, or `null`); the selection and omissions; the canonical checkpoint
+and its role, `current` or `lastGood`; the replay data; photos; and readable sections. Replay data is the anchor snapshot from an earlier boundary, or the last good checkpoint itself, and
+every elementary engine call the Playroom made since, in order: `run` with its options, `observeTime`, `completeAction`
+with the media store's recorded answers and how the player gave the answer (`input`: Enter in the composer, its Send
+button, a button of the request, or the key that activates the preselected button, else `null`), `reportMediaLoad`, `pressPermanentButton`, `recordContinueCapture`, and
+`applyExternalStorageEdit` with the edit, `updateInteraction` with the form edit or import draft, and `setDebugMode` with whether Debug
+is on, each with its plain arguments, outcome, emitted event range, resulting
+status, or thrown error name and the status the call started from, the random outcomes chosen during it, and the
+[random draw](runtime/DEBUGGING.md#controlled-randomness) it stands paused at, or `null`. Recorded argument lists omit the plan and snapshot. `observeTime` carries the time and media reports; `completeAction`
+its request; `reportMediaLoad` the medium and report; `pressPermanentButton` the button; `recordContinueCapture` the
+capture, or `{ sleptMs }` after the device slept; and a standalone `resumeRandomDraw` the draw resolution. A call that paused stays one
+record while the Playroom resolves its draws: each resolution adds its events to it, and a chosen one also its outcome;
+calls the engine refuses meanwhile are not recorded; only a resolution of a draw that paused before the
+anchor is a `resumeRandomDraw` call of its own. Replay decides each recorded draw as recorded, every other one
+naturally, and pauses where the call stood paused. It adds no plan, snapshot, or checkpoint revision.
 
 A session of generated code is recorded from its Start, before its
 first command, and from Continue (`player/debug/generated-recording.ts`; its design, #3040 comment 54365). Its anchor
@@ -720,7 +743,38 @@ before it is outside its replay.
 `readRecording` reads the connection's recording, which follows the latest Start or Continue (a Start whose first
 command threw keeps it once its own error reply crossed; a recording begun drops a catch-up copy); `captureRecording`
 keeps it under a ticket while it follows the named session (`stale` otherwise); `releaseRecording` lets a ticket go; a
-replay plays a recording again (`generated-replay.ts`). The Playroom's page sends none of the three.
+replay plays a recording again (`generated-replay.ts`). The host still refuses `captureExport` and `exportPrepare` by
+name. The rest is #3040's.
+
+The rest of this section is the design of the export presentation the Playroom keeps
+([what runs today](#playroom-debug)). The Playroom assembles an export when its dialog opens ([Playroom UI](ui/playroom-ui/START-RESUME-AND-END-A-SESSION.md#session-end-and-failure)), from the
+session, the record, and the photos frozen then (`player/debug/debug-export-assembly.ts`), so play may continue meanwhile. The
+technical report carries the build and its revisions, the package's storage scope and a SHA-256 of its compiled plan
+where the browser can hash, the incident as the session's actual state shows it, also a state it cannot export, the
+storage editor's and the rewind's marks, the sequence and kind of the last 256 events, and what the Playroom itself observed, as Debug's Now view and the notices show it: the
+Stage image's status (such as an unresolved path or a failed load), each playing medium's kind, load, and state, and
+each notice's kind and level, such as blocked audio. These describe this browser; a replay of the engine calls does not
+reproduce them. Saved values add the session's storage view; answers add the recorded interaction completions with their `input`; session
+text adds the last 50 transcript messages the chat shows, so not a removed one, the Stage image's authored path, media
+sources, notice messages, and the Debug log while the Debug menu is on, and the events with their content: messages and
+their changes and removals, the player's own
+transcript text, and button labels always, but the details of requests, settlements, warnings, failures, and storage edits, which can hold
+saved values, answers, or storage keys, only when saved values and answers are chosen too, and never a lock step's text,
+file, or password ([`ENCRYPTION.md`](ENCRYPTION.md#what-is-stored-and-recorded)); replay data adds the
+checkpoint of the state a complete record reaches (of the actual state when the record is incomplete), or of its anchor
+as the last good state when that state cannot be exported or checkpointed; photos add the chosen originals of the
+photos the export refers to and their uses (a recorded image answer or capture, or a saved value; none for one it holds only otherwise,
+such as in a variable of the replay's state), where a state's `storedFiles`, which names every stored file the session
+knew, does not count as referring to one; Playroom and browser details add the presentation settings, screen
+geometry, pointer, language, and user agent. Text that looks like a credential, or a rooted, drive, or network file path
+or a file URL outside another URL, is replaced in every readable section, and replay data containing it is left out
+entirely, since changing it would change the replay; such detection in free text is best effort and cannot prove text
+safe, so the export is never called anonymous: the protection is that each category is the player's choice, and the
+dialog asks the player to check its preview before sharing.
+
+An export file is read only with the tagged old version: in a checkout of `v1-engine-reference-at-switch`, after
+`pnpm run build:typescript`, `node tools/debug-export.mjs inspect <file>` summarizes it and `replay <file>` runs its
+calls again on the engine that version holds (`docs/DEBUGGER.md` there). The current code keeps no reader.
 
 Debugger history may snapshot selected boundaries; this does not imply that production execution persists every internal
 instruction. Simulation is debugger tooling when execution uses disposable or test state, not an editor semantic.

@@ -431,11 +431,6 @@ const ROWS = {
       },
     },
   ),
-  sourceLine: record(
-    { source: "exit", line: 1 },
-    { source: S, line: N },
-    { rejected: { "a line before the first": { source: "exit", line: 0 } } },
-  ),
   submitComposer: answering({ text: "answer" }, { text: S }),
   selectChoice: answering({ optionId: "o1" }, { optionId: S }),
   activateButton: answering({}, {}),
@@ -598,6 +593,29 @@ const ROWS = {
   captureRecording: SESSION,
   releaseRecording: TICKET,
   readRecording: record({ ticket: null }, { ticket: NS }, { also: [{ ticket: "r1" }] }),
+  captureExport: record(
+    { session: null, recording: "current" },
+    { session: NS, recording: ["string", "object"] },
+    {
+      also: [
+        { session: "s1", recording: "none" },
+        { session: "s1", recording: { ticket: "r1" } },
+      ],
+      rejected: {
+        "a recording of no kind": { session: null, recording: "other" },
+        "a ticket of a number": { session: null, recording: { ticket: 1 } },
+        "a ticket with an unknown key": {
+          session: null,
+          recording: { ticket: "r1", kind: "recording" },
+        },
+      },
+    },
+  ),
+  exportPrepare: record(
+    { ticket: "r1", replay: true },
+    { ticket: S, replay: B },
+    { also: [{ ticket: "r1", replay: false }] },
+  ),
   captureStorage: SESSION,
   historyRenew: record(
     { intent: 1, owner: 0, session: null, closes: [] },

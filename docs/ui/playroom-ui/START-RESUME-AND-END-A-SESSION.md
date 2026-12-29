@@ -186,18 +186,18 @@ lost, also while the stop still waits for the engine's answer, the exception's d
 Its **Close** gives the loss its turn as below: the Playroom restarts the session, or the loss's dialog opens (#3143).
 The dialog opens when a session fails as it plays, not for a failure Debug's [rewind](../../DEBUGGER.md#rewind)
 restores where rewind runs, and at the Playroom's error stop. After a script error it says "This Tease stopped" and "The
-creator needs to fix an error in this Tease.", without advice to reload a Tease that holds the same error (#5823);
-after a fault of the engine or the compiler ([a defect](../../runtime/ERRORS.md#runtime-errors)) it differs as
-[A stop by a fault of ours](#a-stop-by-a-fault-of-ours) says; after a Playroom exception, "The Playroom ran into an
-error" and "The session stopped. This Tease did not cause
+creator needs to fix an error in this Tease.", without advice to reload a Tease that holds the same error (#5823), and
+after a fault of the engine or the compiler ([a defect](../../runtime/ERRORS.md#runtime-errors)) the same words, until
+the owner has chosen others (#8962); after
+a Playroom exception, "The Playroom ran into an error" and "The session stopped. This Tease did not cause
 this. You can reload the page to try again.", without its first sentence when no session shows. Its **Technical
 details**, collapsed, give the script error's file and line ("rules.tease, line 3"), the error code with the runtime's
 message ("TSR036: Division by zero: '1 / zero' has no result because 'zero' is 0. Check that 'zero' is not 0 first."),
-the failing line in the colours Debug gives code, with the failing expression marked, when the host supplied the
-script's source, and, for an error
+the failing line with the failing expression marked, when the host supplied the script's source, and, for an error
 inside a function, called file, or timer, media, or button block, the call path, such as "in punish(), called from
 main.tease:6"; after a Playroom exception, the error's name. For a script error while Debug runs, **Open in Debug**
-closes it and opens the Debug panel's Now tab, which names the error and its statement. **Close**, which takes focus when the dialog opens, and Escape close it, not a click beside
+closes it and opens the Debug panel's Now tab, which names the error and its statement. On a page that offers the debug
+export, **Download debug export** closes it and opens the debug export dialog. **Close**, which takes focus when the dialog opens, and Escape close it, not a click beside
 it; focus then goes to the start page's control where the start page shows, else to the notification bell. An error
 notice with **Details**, which opens the dialog again, stays until a new session starts. In a hosted room its **Close** is
 **Exit**, as Escape is, after a lost engine connection too: back to the hallway, which offers what was last kept. Media warnings are notices,
@@ -256,8 +256,7 @@ differs from the offered one in whether it contains a photo-capture or camera-vi
 ([security model](../../SECURITY.md#accepted-pending-action-boundary)) shows the start page with Start. Activity after the kept point can happen again, such as a
 question asked again, and saved values written since then stay. A start page lost before its click looks unchanged,
 and its Start or Continue recovers. A session that already ended keeps its end as shown: after `exit`, the start page's
-Start recovers; after a script error, as before, nothing does, and after a fault of ours Start recovers once **Exit**
-left the session. A loss before the start page is ready stays a failure to
+Start recovers; after a script error, as before, nothing does. A loss before the start page is ready stays a failure to
 open the script. A session import's reading and review close; a confirmed import under way still settles, its result
 staying in the dialog while the dialog is open, and one that committed is the session Continue goes on with where
 Continue can be offered ([session transfer](../../DATA-AND-API.md#session-transfer)).
@@ -278,31 +277,17 @@ wait then shows the dialog again); saved values, and photos a saved value uses, 
 offers Start, whose click opens a fresh connection, as a recovery does. The development preview, which cannot open a
 fresh connection, has no such dialog.
 
-### A stop by a fault of ours
-
-When the engine or the compiler is at fault, the player reads so in plain words, can keep a report, and leaves without
-playing into the same fault (owner, 2026-12-28, 2026-12-29,
-[191239](http://agents.home.arpa:3000/TeaseScript-AI/teasescript-platform/issues/8962#issuecomment-191239),
-[192312](http://agents.home.arpa:3000/TeaseScript-AI/teasescript-platform/issues/8962#issuecomment-192312) and
-[193311](http://agents.home.arpa:3000/TeaseScript-AI/teasescript-platform/issues/8962#issuecomment-193311) on #8962).
-The stop dialog says "The Playroom ran into an error" and "The session stopped and can't continue.", without advice to
-reload. Its heading takes focus, so that another Enter does not close it. All its buttons stand in the bottom row:
-**Send report**, unavailable, with "You can't send reports from the Playroom yet."; **Download**, which saves
-`playroom-report.txt`; **Copy report**; with Debug on **Open in Debug**; and last **Exit**, the main action.
-
-The report holds the heading, the Tease's title or its package's name, the file and line, the error code with the whole
-message, the call path, and the Playroom's build or "unknown"; not the script's text, the conversation, photos or saved
-values, though a message can quote a value. Copy says "Copied." to a screen reader and shows a check mark; where the
-browser refuses, the report shows above the row, in view and selected, with "Could not copy. The text is selected, so
-copy it by hand or use Download.", and stays; another try moves nothing. Technical details reads "Stopped at main.tease,
-line 12" and marks nothing in the line, as the script is not to blame. The dialog is wider than the other stops', so that
-its buttons stand in one row on a desktop.
-
-**Exit** or Escape ends the session as closing the end dialog does, and gives Start. The error notice, "The Playroom ran
-into an error.", stays until a new session starts; its **Details** opens the dialog with the same report and **Close**.
-In a hosted room **Exit** goes back to the hallway, which keeps nothing of the fault.
-
-No screen offers a debug export; it is rebuilt under #3040 ([`DEBUGGER.md`](../../DEBUGGER.md#debug-export)).
+On a page that offers the debug export, the error dialog, Playroom Settings, and the Debug panel open one **Download debug
+export** dialog for a developer ([`DEBUGGER.md`](../../DEBUGGER.md#debug-export)). The technical report is always
+included; each personal category is a
+labelled switch with its help text, off whenever the dialog opens, and engine replay data can be turned on only after
+saved values, answers, and session text, which its state copies. With photos on, the photos the session used are listed
+with a thumbnail, size, and the recorded call or saved value that used them, if any, each with its own checkbox. The
+dialog warns that the file is not encrypted and that removing credentials and paths from text is best effort, so the
+player checks the preview; it states the file's size and whether the error can be replayed exactly, and previews what
+the file contains; every change prepares the file again, and **Download debug export** saves exactly that file from the
+player's press. An export larger than an issue attachment allows is not offered. The dialog fits narrow screens and
+scrolls, and its rows and buttons are at least 44px tall.
 
 ## One tab per Tease
 

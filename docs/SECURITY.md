@@ -81,9 +81,9 @@ on only its results.
   remains literal text, controlled style values cannot carry arbitrary CSS, and only canonical HTTP(S) targets become
   links. The Playroom renders this structure without a raw-HTML path and opens links with opener isolation. A Tease
   opens no website by itself: only the player's own press on a link does.
-- The Playroom writes and reads no debug export today; it is rebuilt under #3040
-  ([`DEBUGGER.md`](DEBUGGER.md#debug-export)), within these boundaries. An export is untrusted external data wherever it
-  is read, and is neither encrypted nor signed. The Playroom
+- A debug export ([`DEBUGGER.md`](DEBUGGER.md#debug-export)) is untrusted external data wherever it is read; the
+  current code reads none (the tagged old version's offline tool does, `v1-engine-reference-at-switch`). Exports are
+  neither encrypted nor signed. The Playroom
   writes one only on the player's request and downloads it only from the player's press, with no upload; personal
   content is off until chosen for that export. Cookies, browser credentials, storage outside the session, DOM, and host
   objects are never read; text the player entered can still contain a secret. Recognizing credentials and paths in
@@ -197,7 +197,6 @@ Exact iframe sandbox flags and frame permissions (the Playroom's screen wake loc
 frame of another origin, and the framing page needs `interactive-widget=resizes-content`, see
 [`playroom-ui/ANSWER-AND-USE-DIALOGS.md`](ui/playroom-ui/ANSWER-AND-USE-DIALOGS.md#input-growth-focus-and-keyboard-behavior); the Playroom's engine runs in a module Worker loaded
 from its own origin, which does not start in a frame whose origin is opaque (the Playroom's frame has an origin of its
-own, above) and needs a CSP that allows it, such as `worker-src 'self'`; the engine's and the recovery Worker's own CSP
-must have `blob:` among its script sources, since they import a Tease's module from an address they make), CSP, message
-schemas, capability negotiation, signing, moderation workflows, the rest of the captured-media privacy policy, and
-time-integrity policy remain to be specified.
+own, above) and needs a CSP that allows it, such as `worker-src 'self'`), CSP, message schemas, capability negotiation,
+signing, moderation workflows, the rest of the captured-media privacy policy, and time-integrity policy remain to be
+specified.

@@ -89,7 +89,7 @@ changes for the new type checker of decision 6 is the compiler coordinator's to 
    - **These checks are always on,** unless the owner is asked whether that may change. In the autoplayer some of them
      may have to be optional, where they make the plays so slow that parts of a script are no longer reached.
 
-   Open with the owner: how the autoplayer tells of such a stop.
+   Open with the owner: the words in which a player is told of such a stop (#8962), and how the autoplayer tells it.
 8. **The editor checks the whole script when the creator pauses typing** (owner, 2026-12-28), and that check is made fast
    enough. The design leaves room for checking again only what changed, so that this can be added later without building
    the type checker again.

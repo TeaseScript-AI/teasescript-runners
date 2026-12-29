@@ -111,7 +111,7 @@ Playroom work while non-empty, regardless of which surface file the task uses.
 | --- | --- |
 | [LAYOUT-INPUT-AND-THEMES.md](playroom-ui/LAYOUT-INPUT-AND-THEMES.md) | Changing shared Playroom geometry, viewport and keyboard fit, input behavior, overlays or themes. |
 | [ANSWER-AND-USE-DIALOGS.md](playroom-ui/ANSWER-AND-USE-DIALOGS.md) | Changing the composer, choices, forms, foreground controls, dialogs or the action button. |
-| [START-RESUME-AND-END-A-SESSION.md](playroom-ui/START-RESUME-AND-END-A-SESSION.md) | Changing activation, Continue, progress, failure, recovery, exit or Playroom notices. |
+| [START-RESUME-AND-END-A-SESSION.md](playroom-ui/START-RESUME-AND-END-A-SESSION.md) | Changing activation, Continue, progress, failure, recovery, exit, the debug export or Playroom notices. |
 | [STAGE-MEDIA-AND-TIMERS.md](playroom-ui/STAGE-MEDIA-AND-TIMERS.md) | Changing the Stage, media or camera, or the timer and background rail. |
 | [OPEN-TOOLS-AND-CHANGE-SETTINGS.md](playroom-ui/OPEN-TOOLS-AND-CHANGE-SETTINGS.md) | Changing the top bar, Playroom Settings, data and session transfer, tool panels or dock and drawer behavior. |
 | [READ-AND-SCROLL-THE-CONVERSATION.md](playroom-ui/READ-AND-SCROLL-THE-CONVERSATION.md) | Changing how conversation content enters, renders, follows or keeps a reading position. |
@@ -127,7 +127,7 @@ Each row's topic holds the conditions, the exact wording and the exceptions.
 | A Playroom notice: something about the session's environment, such as blocked audio, or a refused Paste or file in an import dialog | A toast, and the notification panel behind the bell; a restart after a lost engine connection only the panel | [Playroom notices](playroom-ui/START-RESUME-AND-END-A-SESSION.md#playroom-notices) |
 | A condition that matters only to a creator debugging | A Playroom notice shown only in the debug room | [Playroom notices](playroom-ui/START-RESUME-AND-END-A-SESSION.md#playroom-notices) |
 | A Tease that cannot start or cannot be opened, or an explained refusal to continue a kept session | A card on the start page, or a hosted Tease's [hallway](playroom-ui/START-RESUME-AND-END-A-SESSION.md#the-hallway), in place of **Start** or above it, with **Technical details** collapsed when available | [Session start and user activation](playroom-ui/START-RESUME-AND-END-A-SESSION.md#session-start-and-user-activation) |
-| A session that stopped, or the end | A dialog over the page with **Close**, after a lost engine connection **Continue** or **Start again** and **Exit**, after a fault of ours a report to keep and **Exit**, and after a stop a collapsed **Technical details** (**Exit** for **Close** in a hosted room, back to the hallway); after a script or Playroom error, also an error notice in the notification panel, without a toast, whose **Details** opens the dialog again | [Session end and failure](playroom-ui/START-RESUME-AND-END-A-SESSION.md#session-end-and-failure) |
+| A session that stopped, or the end | A dialog over the page with **Close**, after a lost engine connection **Continue** or **Start again** and **Exit**, and after a stop a collapsed **Technical details** (**Exit** for **Close** in a hosted room, back to the hallway); after a script or Playroom error, also an error notice in the notification panel, without a toast, whose **Details** opens the dialog again | [Session end and failure](playroom-ui/START-RESUME-AND-END-A-SESSION.md#session-end-and-failure) |
 | A hosted Tease's kept session that could not be read | A card of the hallway in place of its choices, with **Try again** | [The hallway](playroom-ui/START-RESUME-AND-END-A-SESSION.md#the-hallway) |
 | A long wait for the engine | A dialog over the page with **Keep waiting**, **Stop this Tease** and a collapsed **Technical details** | [Session end and failure](playroom-ui/START-RESUME-AND-END-A-SESSION.md#session-end-and-failure) |
 | Debug's countdown of a foreground wait | Not decided. Today it is a muted status line below the foreground controls, which moves the conversation; the owner rejected it on 2026-11-18, and where it belongs waits for Debug's redesign | [Playroom Debug](../DEBUGGER.md#playroom-debug) |
@@ -174,10 +174,7 @@ A dialog's buttons stand in `player/vue/src/components/DialogActions.vue`, which
 [button placement rule](DESIGN-AND-REVIEW-UI.md#defaults-and-the-control-baseline) says (owner, 2026-12-10), stacking
 them only where they do not fit the row's own width (#6203). Its exceptions: the Import text dialog's four buttons, two
 rows of equal buttons on a phone and one row from the `sm` width; and Unlock's Copy and Download beside its key, which
-are that field's controls. Controls that stand with the part they act on: Unlock's Try again, in place of the lock's
-moment; Export's Select all and Select none, over its list; Import's Choose file…, in its drop area; the Random draw
-dialog's outcomes; and Playroom Settings' Export…, Import… and Clear, each under its setting. Another button outside
-the row is first named here: `tests/player/player-dialog-buttons.test.ts` fails it until then.
+are that field's controls.
 
 The Playroom's design follows Jakob Nielsen's usability heuristics, Luke Wroblewski on forms and small screens, and
 Apple's Human Interface Guidelines, with Material Design 3 as a reference for patterns: the Playroom runs in browsers on

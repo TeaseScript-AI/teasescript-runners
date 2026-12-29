@@ -17,7 +17,7 @@ const adb = (...args) => execFileSync("adb", ["-s", serial(), ...args], { encodi
 /**
  * A new tab in the phone's Chrome on `server`'s origin, reached through `adb reverse` as `http://localhost:<port>`,
  * its site data cleared first: `cdp` is the driver's connection to it, `page` Playwright's, `version` Chrome's, and
- * `done()` closes the tab; `phone-run.mjs` removes the reverse, once no tab uses it.
+ * `done()` closes the tab and removes the reverse.
  */
 export async function openPhonePage(server) {
   const port = server.address().port;
@@ -45,6 +45,7 @@ export async function openPhonePage(server) {
       await cdp.call("Page.navigate", { url: "about:blank" }).catch(() => {});
       await close();
       await engine.close();
+      adb("reverse", "--remove", `tcp:${port}`);
     },
   };
 }

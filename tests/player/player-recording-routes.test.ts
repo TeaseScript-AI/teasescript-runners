@@ -6,8 +6,9 @@ import { pathToFileURL } from "node:url";
 import ts from "typescript";
 
 /*
- * The diagnostic runs' static censuses, over the Playroom's code with the session-work census's reference walk
- * (`tools/session-work-census.mjs`'s `uses`): each test below claims wiring only.
+ * The debug export's static censuses, over the Playroom's code with the session-work census's reference walk
+ * (`tools/session-work-census.mjs`'s `uses`): each test below claims wiring only. That a retired activation's capture
+ * reply shows nothing is `player-rewind-activations.test.ts`'s and `player-export-candidate.test.ts`'s.
  */
 
 interface Use {
@@ -36,9 +37,40 @@ function callers(targets: readonly { readonly file: string; readonly path: strin
   ].sort();
 }
 
+test("the failure capture's and the export capture's replies each reach one settle function only", () => {
+  assert.deepEqual(
+    callers([
+      {
+        file: "player/vue/src/session/activation/useFailureRecording.ts",
+        path: "useFailureRecording > settle",
+      },
+      { file: "player/runtime/player-bridge.ts", path: "PlayerBridge > captureExport" },
+      {
+        file: "player/vue/src/session/activation/useExportCandidate.ts",
+        path: "useExportCandidate > deliver",
+      },
+    ]),
+    [
+      "player/runtime/player-bridge.ts PlayerBridge > captureExport <- player/vue/src/session/activation/useExportCandidate.ts useExportCandidate > debugExportCandidate > capture",
+      "player/vue/src/session/activation/useExportCandidate.ts useExportCandidate > deliver <- player/vue/src/session/activation/useExportCandidate.ts useExportCandidate > debugExportCandidate > capture > captureExport:callback",
+      "player/vue/src/session/activation/useFailureRecording.ts useFailureRecording > settle <- player/vue/src/session/activation/useFailureRecording.ts useFailureRecording > stopped > then:callback.1",
+      "player/vue/src/session/activation/useFailureRecording.ts useFailureRecording > settle <- player/vue/src/session/activation/useFailureRecording.ts useFailureRecording > stopped > then:callback.2",
+    ],
+  );
+  // Nothing is chained after the capture's settlement: its handlers only settle.
+  const failure = readFileSync(
+    resolve(process.cwd(), "player/vue/src/session/activation/useFailureRecording.ts"),
+    "utf8",
+  );
+  assert.match(
+    failure,
+    /\.read\(stopped, "captureRecording"\)\.then\(\s*\(reply\) => settle\(bridge, reply\),\s*\(\) => settle\(bridge, null\),\s*\);/u,
+  );
+});
+
 // Retirement at the page: every place the page sends an activation's diagnostic work (its error halt's and its
-// incident's stop arguments, its incident) checks that activation's admission there itself, and only an activation's
-// begin and the Playroom's disposal begin or retire a record. Wiring only: that a retired
+// incident's stop arguments, its incident, its failure capture) checks that activation's admission there itself, and
+// only an activation's begin and the Playroom's disposal begin or retire a record. Wiring only: that a retired
 // activation sends nothing is the completion-lifetime family's runtime claim (`player-rewind-activations.test.ts`).
 test("the page's diagnostic senders each check their activation's admission, and only Start and disposal change it", () => {
   const SESSION = "player/vue/src/session/usePlayerSession.ts usePlayerSession";
@@ -48,6 +80,10 @@ test("the page's diagnostic senders each check their activation's admission, and
   const senders = callers([
     { file: "player/runtime/player-bridge.ts", path: "PlayerBridge > commitIncident" },
     { file: OWNER, path: "stopArguments" },
+    {
+      file: "player/vue/src/session/activation/useFailureRecording.ts",
+      path: "useFailureRecording > stopped",
+    },
   ]);
   // The error stop's work reaches them only through its targets (`work/target.ts`).
   const TARGET = "player/vue/src/session/activation/work/target.ts";
@@ -55,6 +91,7 @@ test("the page's diagnostic senders each check their activation's admission, and
     `player/runtime/player-bridge.ts PlayerBridge > commitIncident <- ${TARGET} commitIncident`,
     `${OWNER} stopArguments <- ${TARGET} commitIncident`,
     `${OWNER} stopArguments <- ${TARGET} stopTarget > halt`,
+    `player/vue/src/session/activation/useFailureRecording.ts useFailureRecording > stopped <- ${TARGET} stopTarget > captureFailure`,
   ]);
   const admitting = new Set(
     callers([{ file: OWNER, path: "useActivationRun > admits" }]).map(
@@ -80,8 +117,8 @@ test("the page's diagnostic senders each check their activation's admission, and
 const HELD = "player/engine-bridge/ops/session.ts";
 
 /**
- * Routes that supply a run's diagnostic facts: every publication passes `publish`, every Playroom error stop the host's
- * halt, and every session binds its run as it is made or handed over. An unclassified or stale route fails.
+ * Routes that supply export facts: every publication passes `publish`, every Playroom error stop the host's halt, and
+ * every session binds its run as it is made or handed over. An unclassified or stale route fails.
  */
 const OBSERVATION_ROUTES: Readonly<Record<string, string>> = {
   [`${HELD} HeldSession > publish <- ${HELD} HeldSession > introduce`]:
@@ -147,9 +184,12 @@ const ACTIVATION_FILES = [
   "player/vue/src/session/activation/work/draw.ts",
   "player/vue/src/session/activation/work/stop.ts",
   "player/vue/src/session/activation/work/target.ts",
+  "player/vue/src/session/activation/useExportCandidate.ts",
   // The Debug setting's transition, which the activation's handoff runs (`settleBeginningDebugMode`).
   "player/vue/src/session/debugModeTransition.ts",
+  "player/vue/src/session/activation/useFailureRecording.ts",
   "player/vue/src/session/activation/useActivationRun.ts",
+  "player/vue/src/debug/history/useDebugExport.ts",
   // `ownedSection`'s member call `clock.section`, followed into the clock's section and its observation (#1983).
   "player/vue/src/session/useRuntimeSceneClock.ts",
 ] as const;
@@ -181,6 +221,25 @@ const KEPT_SESSION =
 const SAVED_DATA =
   "reads the page's saved data, before an activation's record begins or for the page; it acts for no activation";
 const ACTIVATION_WAITS: Readonly<Record<string, string>> = {
+  "useExportCandidate.ts: useExportCandidate > debugExportCandidate: await origin.failure.selection":
+    READMITS,
+  "useExportCandidate.ts: useExportCandidate > debugExportCandidate: await capture":
+    "what follows acts only through a capture, which admits before it is sent, the stop's wait, which admits its own, or `goesOn`, which admits before the candidate goes on",
+  "useExportCandidate.ts: useExportCandidate > debugExportCandidate: await stopShown":
+    "what follows is the capture again, which admits its activation and the dialog's wish before it is sent",
+  "useExportCandidate.ts: useExportCandidate > debugExportCandidate: await options.readPhoto":
+    READMITS,
+  "useExportCandidate.ts: useExportCandidate > debugExportCandidate > read: await record.data.arrayBuffer":
+    "a photo's bytes, read by the dialog's candidate once handed over: a handed-over export stays valid",
+  "useFailureRecording.ts: useFailureRecording > stopped: then bridge.read":
+    "the capture's settlement, which releases what lands after retirement (`settle`) and acts for nothing else",
+  "useFailureRecording.ts: useFailureRecording > selection: await state.settled":
+    "reads the settled outcome only; its caller re-admits after it (`debugExportCandidate`)",
+  "useDebugExport.ts: useDebugExport > watch:callback: await player.debugExportCandidate":
+    "the dialog's: what it gets is handed over, or `null`; a later opening releases it",
+  "useDebugExport.ts: useDebugExport > watch:callback: await assembleDebugExport":
+    "assembles a handed-over candidate, which stays valid",
+  "useDebugExport.ts: useDebugExport > watch:callback: await measuredDebugExportFile": "as above",
   "useSessionActivation.ts: useSessionActivation > activate: await begunInFlight":
     "before the activation's record begins (`startFrom`); the click's token decides",
   "useSessionActivation.ts: useSessionActivation > activate: await beginClicked":
@@ -254,6 +313,12 @@ const ACTIVATION_WAITS: Readonly<Record<string, string>> = {
     "drops the incident's refusal; nothing follows",
   "useActivationRun.ts: useActivationRun > retire: catch ended.bridge.retireRun":
     "drops the retirement's refusal: the record retired already, and nothing follows",
+  "useExportCandidate.ts: useExportCandidate > deliver > release: catch host.releaseRecording":
+    "drops a release's refusal; nothing follows",
+  "useFailureRecording.ts: useFailureRecording > retire: catch state.bridge.releaseRecording":
+    "drops a release's refusal; nothing follows",
+  "useFailureRecording.ts: useFailureRecording > settle: catch bridge.releaseRecording":
+    "drops a release's refusal; nothing follows",
   "stop.ts: stopLateStart: then starting":
     "its session goes to `stopAt`, which admits the origin and the stop token before its halt, and only stops it otherwise; its failure ends the halting, then admits both before the incident",
   "stop.ts: stopAt: then acknowledged": READMITS,
@@ -318,9 +383,9 @@ const ACTIVATION_WAITS: Readonly<Record<string, string>> = {
   "useKeptSession.ts: useKeptSession > forgetKeptSession: then discard": KEPT_SESSION,
 };
 /** Calls that re-admit an activation, and calls that request or act for one. */
-const ADMITS = /^(?:owned|work\.owned|page\.admits|activationRun\.admits)$/u;
+const ADMITS = /^(?:goesOn|lives|owned|work\.owned|page\.admits|activationRun\.admits)$/u;
 const ACTS =
-  /^(?:host\.request|host\.halt|stopAt|started|startedSession|reportActivationError|origin\.bridge\.commitIncident|incident)$/u;
+  /^(?:capture|options\.readPhoto|host\.request|host\.halt|stopAt|started|startedSession|reportActivationError|origin\.bridge\.commitIncident|origin\.failure\.stopped|host\.captureExport|incident)$/u;
 
 /** Each wait of `file`'s functions within `scope`, with what follows it there. */
 function waitsOf(file: string, scope: (path: string) => boolean) {
