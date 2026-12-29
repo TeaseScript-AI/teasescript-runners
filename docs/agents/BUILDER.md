@@ -111,7 +111,10 @@ new reader the list lacks, within the forms and exceptions `test-uses.mjs`'s hea
 ## Review rounds you start
 
 - Give each round you start the effort that the coordinators' role-to-model table names for it, which your brief
-  names; the coordinator starts a design round and the final review, not you (owner, 2026-12-15).
+  names; the coordinator starts a design round and the final review, not you (owner, 2026-12-15). Each reviewer's
+  brief, a test reviewer's included, carries as a settled entry the owner's decision that builds, tests, plays and
+  benchmarks are queue jobs
+  ([143352 on #7745](http://agents.home.arpa:3000/TeaseScript-AI/teasescript-platform/issues/7745#issuecomment-143352)).
 - Before the first round, and before a full test wave, sweep the change twice and repair what you find. Where it
   removes or renames a mechanism (a function, an option, a refusal, the word the text uses for it), search `src`,
   `tests` and `docs` for the old words and correct each place that still describes it as it was. Then read each comment
