@@ -68,7 +68,7 @@ export function plantings(family, kinds) {
   });
   const list = Object.entries(family.planted).flatMap(([place, only]) =>
     twins
-      .filter(({ of }) => only === null || only.includes(of))
+      .filter(({ of }) => (Array.isArray(only) ? only.includes(of) : !only?.except.includes(of)))
       .flatMap((twin) =>
         twin.fills === undefined
           ? [one(place, twin)]

@@ -134,6 +134,30 @@ function mayHoldScript(type: TypePlan | null): boolean {
       case "union":
         for (const member of part.members) pending.push(member);
         break;
+      case "integer":
+      case "number":
+      case "string":
+      case "boolean":
+      case "duration":
+      case "calendarDuration":
+      case "angle":
+      case "date":
+      case "time":
+      case "datetime":
+      case "absoluteDateTime":
+      case "regex":
+      case "range":
+      case "speaker":
+      case "timer":
+      case "media":
+      case "camera":
+      case "permanentButton":
+      case "messageHandle":
+      case "null":
+      case "never":
+        break;
+      default:
+        part satisfies never;
     }
   }
   return false;
@@ -232,7 +256,7 @@ function transferOf(
   const range = trace.statements.get(statement);
   if (range === undefined) return undefined;
   for (let index = range.end - 1; index >= range.start; index -= 1)
-    if (plan.instructions[index]!.kind === "transfer") return index;
+    if ("destination" in plan.instructions[index]!) return index;
   return undefined;
 }
 
