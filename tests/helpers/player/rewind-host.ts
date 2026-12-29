@@ -19,7 +19,7 @@ import {
 } from "../../../player/runtime/runtime-view.js";
 import type { ScriptStorageProvider } from "../../../player/persistence/script-storage.js";
 import type { KeptRoomStore } from "../../../player/persistence/kept-sessions.js";
-import type { RuntimeSnapshot, SerializableRuntimeValue } from "../../../src/index.js";
+import type { SerializableRuntimeValue } from "../../../src/index.js";
 import { loadPlayerModule } from "../player-modules.js";
 import { loadHostFacade, onHost } from "./host-sessions.js";
 import type { PlayerBridge } from "../../../player/runtime/player-bridge.js";
@@ -89,24 +89,6 @@ export interface RewindHost {
     readonly { readonly key: string; readonly value: SerializableRuntimeValue }[]
   >;
   demandCallView(): { release(): void };
-  debugExportCandidate(
-    details: () => Record<string, never>,
-    wanted: AbortSignal,
-  ): Promise<{
-    readonly session: {
-      readonly snapshot: RuntimeSnapshot;
-      readonly events: readonly { readonly sequence: number }[];
-      readonly transcriptEntries: readonly { readonly text: string }[];
-    } | null;
-    readonly recording: {
-      readonly operations: readonly { readonly kind: string; readonly thrown: string | null }[];
-      readonly complete: boolean;
-    } | null;
-    readonly rewoundWhileDebugging: { restoredSceneTimeMs: number; rewindCount: number } | null;
-    readonly editedWhileDebugging: { firstEditSceneTimeMs: number; editCount: number } | null;
-    readonly hostError: string | null;
-    release(): void;
-  }>;
 }
 export let usePlayerSession: (options: {
   bridge: Promise<PlayerBridge>;

@@ -41,6 +41,7 @@ test("a call with too many arguments says what else the function takes", () => {
     ["let x = toInteger()", "toInteger() takes 1 argument (value), received 0."],
     ["let x = randomInteger()", "randomInteger() takes 1 argument (range), received 0."],
     ['let x = hashText("a", 1)', "hashText() takes 1 argument (text), received 2."],
+    ['let x = escapeMarkup("a", "b")', "escapeMarkup() takes 1 argument (text), received 2."],
     // A date and a time are combined, not converted.
     [
       'let x = toDateTime("2026-01-01", "10:00", null)',

@@ -85,12 +85,45 @@ function leafOrFaultCopy(value: NativeView): SerializableRuntimeValue {
   return isNativeComposite(value) ? toCanonical(value) : value;
 }
 
+/**
+ * `a operator b` for two numbers, an order or an equality too; `undefined` where it has no finite result or `operator`
+ * takes no two numbers, which `binaryValues` gives its fault.
+ */
+export function numbersResult(
+  operator: BinaryContext["operator"],
+  a: number,
+  b: number,
+): number | boolean | undefined {
+  switch (operator) {
+    case "==":
+      return a === b;
+    case "!=":
+      return a !== b;
+    case "<":
+      return a < b;
+    case "<=":
+      return a <= b;
+    case ">":
+      return a > b;
+    case ">=":
+      return a >= b;
+    default: {
+      const result = numberArithmetic(operator, a, b);
+      return result !== undefined && Number.isFinite(result) ? result : undefined;
+    }
+  }
+}
+
 /** A binary operator other than `and`, `or`, `otherwise` and `in`. Only list joins can borrow mutable parts. */
 export function binaryValues(
   expression: BinaryContext,
   a: NativeValue,
   b: NativeValue,
 ): NativeValue {
+  if (typeof a === "number" && typeof b === "number") {
+    const result = numbersResult(expression.operator, a, b);
+    if (result !== undefined) return result;
+  }
   if (expression.operator === "==" || expression.operator === "!=") {
     let equal: boolean;
     if (a === null || b === null || typeof a !== "object" || typeof b !== "object") equal = a === b;
@@ -115,15 +148,13 @@ export function binaryValues(
     return Object.freeze(durationBinary(expression, left, right));
   const leftNumber = operandNumber(expression, "left", left);
   const rightNumber = operandNumber(expression, "right", right);
-  const result = numberArithmetic(expression.operator, leftNumber, rightNumber);
-  if (result === undefined)
+  if (numberArithmetic(expression.operator, leftNumber, rightNumber) === undefined)
     throw ownFault(
       "TSR035",
       `The engine has no arithmetic for the operator '${expression.operator}'.`,
       expression.span,
     );
-  if (!Number.isFinite(result)) throw noArithmeticResult(expression, left, right);
-  return result;
+  throw noArithmeticResult(expression, left, right);
 }
 
 /**
@@ -391,8 +422,7 @@ function orderWithin(
 ): number {
   switch (family) {
     case "number":
-      if (typeof left === "number" && typeof right === "number")
-        return left < right ? -1 : left > right ? 1 : 0;
+      // Two numbers are ordered by `numbersResult`.
       break;
     case "string":
       if (typeof left === "string" && typeof right === "string")

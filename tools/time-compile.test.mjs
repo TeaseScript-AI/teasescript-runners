@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -76,20 +76,72 @@ test("two trees are compiled in turn on a package and on every Nth case, a deare
     assert.match(other.stdout, /answers DIFFER$/mu);
     const failed = run(join(root, "none"), join(root, "package"));
     assert.equal(failed.status, 2);
-    assert.match(failed.stderr, /^time-compile: head's compile of subject 1 failed/u);
+    assert.match(failed.stderr, /^time-compile: head's run of subject 1 failed/u);
     const thrown = 'files[0].source === "exit\\n" ? 1 : (() => { throw new Error("no plan"); })()';
     writeFileSync(join(root, "package", "main.tease"), "say 1\nexit\n");
     const throws = run(tree("throws", 1, thrown), join(root, "package"));
     assert.equal(throws.status, 2, throws.stdout);
-    assert.match(throws.stderr, /head's compile of subject 1 failed: [^]*no plan/u);
+    assert.match(throws.stderr, /head's run of subject 1 failed: [^]*no plan/u);
     writeFileSync(cases, "[]");
     assert.equal(run(base, cases).status, 2);
     // (what the measuring itself allocates is not counted a case)
     writeFileSync(cases, JSON.stringify(Array(1000).fill({ source: "exit\n" })));
-    const idle = spawnSync(process.execPath, [tool, "--one", tree("idle", 0, "1"), cases], {
+    const idle = spawnSync(process.execPath, [tool, "--one", tree("idle", 0, "1"), cases, "1"], {
       encoding: "utf8",
     });
     assert.ok(JSON.parse(idle.stdout).allocated < 10, idle.stdout);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("a function that a `.mjs` exports is timed on two trees by one run after its first, equally often on both, whatever it prints or returns, and one that throws exits 2 (#9201)", () => {
+  const root = mkdtempSync(join(tmpdir(), "time-compile-"));
+  const run = (head, subject) =>
+    spawnSync(
+      process.execPath,
+      [tool, "--base", join(root, "2"), "--head", join(root, head), "--rounds", "6", subject],
+      { encoding: "utf8" },
+    );
+  // (0.13 MB times its size and the tree's name, after 60 MB that its first call alone needs)
+  const stage = join(root, "stage.mjs");
+  writeFileSync(
+    stage,
+    `import { appendFileSync } from "node:fs";
+    import { basename } from "node:path";
+    const fill = (mb) => Array.from({ length: mb * 10 }, () => new Array(12_500).fill(mb));
+    let kept;
+    let calls = 0;
+    export default function stage({ tree, size }) {
+      if (kept === undefined) {
+        console.log("prepared");
+        process.on("exit", () => appendFileSync(\`\${tree}.calls\`, \`\${calls} \`));
+      }
+      kept ??= fill(50);
+      calls += 1;
+      const times = Number(basename(tree));
+      if (Number.isNaN(times)) throw new Error("no such tree");
+      return fill((times * size) / 10);
+    }\n`,
+  );
+  try {
+    const cheaper = run("1", `${stage}:3`);
+    assert.equal(cheaper.status, 0, cheaper.stderr);
+    assert.match(
+      cheaper.stdout,
+      /^subject 1 \(a function, size 3\), 6 rounds, base to head; answers not compared\n {2}allocated: 0\.[78]\d\d to 0\.[34]\d\d MB, -\d+\.\d % \(.*\): less$/mu,
+    );
+    // (the base once more, to tell how often)
+    const [base, head] = ["2", "1"].map((name) =>
+      readFileSync(join(root, `${name}.calls`), "utf8")
+        .trim()
+        .split(" "),
+    );
+    assert.deepEqual(base, Array(7).fill(head[0]));
+    assert.deepEqual(head, base.slice(1));
+    const thrown = run("none", stage);
+    assert.equal(thrown.status, 2, thrown.stdout);
+    assert.match(thrown.stderr, /^time-compile: head's run of subject 1 failed: [^]*no such tree/u);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

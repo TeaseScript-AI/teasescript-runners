@@ -328,7 +328,6 @@ export const UNSELECTED_READERS = {
   "tests/families-runner/families-runner-limits.test.ts": "what it writes in a temporary tree",
   "tests/families-runner/families-split.test.ts": "what it writes in a temporary tree",
   "tests/families-runner/families-stalls.test.ts": "what it writes in a temporary tree",
-  "tests/player/player-debug-export-assembly.test.ts": "tests/fixtures/debug-export-sessions/",
   "tests/player/player-activation-family.test.ts":
     "nothing: its import() of node:fs/promises takes writeFile alone, and the Playroom modules it names it loads",
   "tests/bridge/player-bridge-generated.test.ts":

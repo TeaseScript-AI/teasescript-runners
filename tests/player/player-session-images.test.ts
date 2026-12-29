@@ -592,15 +592,9 @@ test("a Debug mode change whose failure arrives after a Continue of the same lin
   const { heldRuns } = facade as { heldRuns: (bridge: PlayerBridge) => number[] };
   host.prepare(await sourceStart(host.bridge, 'let old = askText "Old"\nexit'));
   await host.activate();
-  const request = bridge.client.request.bind(bridge.client);
   let open!: () => void;
   const gate = new Promise<void>((resolve) => (open = resolve));
   const held = { completed: false };
-  const posted: string[] = [];
-  context.mock.method(bridge.client, "request", (...args: Parameters<typeof request>) => {
-    posted.push(args[0]);
-    return request(...args);
-  });
   // Debug mode goes in a section of the session's queue (`debugModeTransition`).
   const section = bridge.client.section.bind(bridge.client);
   context.mock.method(
@@ -610,7 +604,6 @@ test("a Debug mode change whose failure arrives after a Continue of the same lin
       section(session, ticket, (send) => {
         // EVIDENCE: fixture: the wrapper forwards each call to the section's own `send` unchanged.
         const sends = ((...call: Parameters<SectionSend>) => {
-          posted.push(call[0]);
           const answered = send(...call);
           if (call[0] !== "setDebugMode" || held.completed) return answered;
           // The host ran the change; its failure reaches the page only once the Continue began.
@@ -638,7 +631,6 @@ test("a Debug mode change whose failure arrives after a Continue of the same lin
   // while it waits.
   const continuing = host.activate();
   await new Promise((resolve) => setTimeout(resolve, 0));
-  const from = posted.length;
   open();
   await continuing;
   const successor = identityOf(host.session.value);
@@ -649,7 +641,6 @@ test("a Debug mode change whose failure arrives after a Continue of the same lin
     sameLineage: predecessor?.lineage === successor?.lineage,
     error: host.hostError.value,
     stopped: host.stopped.value,
-    captures: posted.slice(from).filter((op) => op === "captureRecording").length,
     sameState: JSON.stringify(host.session.value?.state) === state,
   };
   scope.stop();
@@ -657,14 +648,7 @@ test("a Debug mode change whose failure arrives after a Continue of the same lin
   assert.deepEqual(
     { observed, runs: heldRuns(bridge) },
     {
-      observed: {
-        runs: [1, 2],
-        sameLineage: true,
-        error: null,
-        stopped: false,
-        captures: 0,
-        sameState: true,
-      },
+      observed: { runs: [1, 2], sameLineage: true, error: null, stopped: false, sameState: true },
       runs: [],
     },
   );

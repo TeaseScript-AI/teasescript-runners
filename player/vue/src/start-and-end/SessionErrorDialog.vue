@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import DialogActions from "@/components/DialogActions.vue";
-import { Bug, Download } from "@lucide/vue";
+import { Bug } from "@lucide/vue";
 import { Button } from "@/components/ui/button";
 import Collapsible from "@/components/ui/collapsible/Collapsible.vue";
 import CollapsibleContent from "@/components/ui/collapsible/CollapsibleContent.vue";
@@ -18,9 +18,9 @@ import type { RuntimeFailureSnapshot } from "../../../../src/index.js";
 import { isOwnFault } from "../../../../src/published-view.js";
 
 // The stop dialog (docs/ui/playroom-ui/START-RESUME-AND-END-A-SESSION.md "Session end and failure"): that a script error, a fault of the
-// engine's own, the Playroom's own error or a lost connection stopped the session, in the player's words, with the technical details collapsed. Download
-// debug export, Open in Debug and the loss's recovery close it and hand over; otherwise only Close (Exit over a lost
-// session) and Escape close it, not a click beside it.
+// engine's own, the Playroom's own error or a lost connection stopped the session, in the player's words, with the
+// technical details collapsed. Open in Debug and the loss's recovery close it and hand over; otherwise only Close (Exit
+// over a lost session) and Escape close it, not a click beside it.
 const props = defineProps<{
   failure: RuntimeFailureSnapshot | null;
   /** The error name of an exception of the Playroom itself. */
@@ -31,8 +31,6 @@ const props = defineProps<{
   calls: readonly PlayerDebugCall[];
   /** Whether the Debug panel can show the failure: Debug is on and the run failed. */
   debugAvailable: boolean;
-  /** Whether the dialog offers the debug export: the page offers it (`debugExportOffered`). */
-  exportOffered: boolean;
   /**
    * After a lost connection, what its click recovers, the error the loss reported and what the loss came after: a
    * restart that showed its session, or the Playroom's own restart that failed (#5955); `null` otherwise.
@@ -53,7 +51,7 @@ const props = defineProps<{
   exit?: { readonly leave: () => void } | null;
 }>();
 const open = defineModel<boolean>("open", { required: true });
-const emit = defineEmits<{ export: []; debug: []; recover: []; closed: [] }>();
+const emit = defineEmits<{ debug: []; recover: []; closed: [] }>();
 
 // A loss while Debug inspects a failed state is the loss's stop, not the failure's.
 const runFailure = computed(() => (props.loss ? null : props.failure));
@@ -110,11 +108,10 @@ const callPath = computed(() => {
   return lossFacts.value?.calls ? technicalCallPath(lossFacts.value.calls) : null;
 });
 let handedOver = false;
-function handOver(next: "export" | "debug" | "recover") {
+function handOver(next: "debug" | "recover") {
   handedOver = true;
   open.value = false;
-  if (next === "export") emit("export");
-  else if (next === "debug") emit("debug");
+  if (next === "debug") emit("debug");
   else emit("recover");
 }
 // Continue takes focus where the loss offers it; otherwise Close does, as in the end dialog. The start page behind it
@@ -237,16 +234,6 @@ function exitOnEscape(event: KeyboardEvent) {
       </Collapsible>
 
       <DialogActions>
-        <Button
-          v-if="!loss && exportOffered"
-          variant="outline"
-          class="min-h-11"
-          data-session-error-export
-          @click="handOver('export')"
-        >
-          <Download />
-          Download debug export
-        </Button>
         <Button
           :variant="loss ? 'outline' : 'default'"
           class="min-h-11"

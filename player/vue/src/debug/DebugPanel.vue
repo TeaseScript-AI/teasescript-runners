@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { Download } from "@lucide/vue";
 import { Button } from "@/components/ui/button";
 import Collapsible from "@/components/ui/collapsible/Collapsible.vue";
 import CollapsibleContent from "@/components/ui/collapsible/CollapsibleContent.vue";
@@ -17,9 +16,9 @@ import type { DebugRandom, DebugRandomNext } from "./random/useDebugRandom";
 import type { PlayerDebugExplained } from "./usePlayerDebug";
 import type { PlayerSessionHost } from "../session/usePlayerSession";
 
-// The Debug panel (DEBUGGER.md "Playroom Debug"): its Debug switch, the debug export where offered, and, while Debug is
-// on, the time controls (#615), Step and Run, and random draws where they run, above the tabs: Now, Variables, the Debug
-// log, newest line first, and Storage when the host persists script storage.
+// The Debug panel (DEBUGGER.md "Playroom Debug"): its Debug switch and, while Debug is on, the time controls (#615),
+// Step and Run, and random draws where they run, above the tabs: Now, Variables, the Debug log, newest line first, and
+// Storage when the host persists script storage.
 // Explanations open from their labels, by click, tap or keyboard, several at once.
 defineProps<{
   time: DevelopmentTime | null;
@@ -32,14 +31,9 @@ defineProps<{
   stageCovered: boolean;
   /** Whether the development preview shows a Stage media fixture instead of the session's image. */
   stageOverridden: boolean;
-  /** Whether the page offers the debug export (`debugExportOffered`). */
-  exportOffered: boolean;
-  /** Whether there is a session or a Playroom error to export. */
-  exportAvailable: boolean;
   /** The message Explain values selected, for the Variables tab. */
   explained?: PlayerDebugExplained | null;
 }>();
-const emit = defineEmits<{ export: [] }>();
 const active = defineModel<boolean>("active", { required: true });
 const tab = defineModel<string>("tab", { default: "now" });
 const nextLabels: Record<Exclude<DebugRandomNext, "ask">, string> = {
@@ -69,22 +63,6 @@ const nextLabels: Record<Exclude<DebugRandomNext, "ask">, string> = {
     >
       Rewind unavailable: this browser keeps no history of this session.
     </p>
-    <template v-if="exportOffered">
-      <Button
-        variant="outline"
-        size="sm"
-        class="h-auto min-h-11 max-w-full justify-self-start whitespace-normal text-start"
-        :disabled="!exportAvailable"
-        data-debug-export-open
-        @click="emit('export')"
-      >
-        <Download />
-        Download debug export…
-      </Button>
-      <p v-if="!exportAvailable" class="text-muted-foreground" data-debug-export-unavailable>
-        Available once a session has started.
-      </p>
-    </template>
     <section v-if="time" aria-labelledby="debug-time" class="grid gap-2">
       <h3 id="debug-time" class="font-semibold">Time</h3>
       <Collapsible class="grid gap-1">

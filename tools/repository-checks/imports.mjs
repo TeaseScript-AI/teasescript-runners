@@ -143,7 +143,6 @@ const CODE = /\.(?:ts|tsx|mts|cts|js|mjs|cjs|vue)$/u;
 /** The packages each framework-independent area may import, each with why it may. */
 export const PACKAGES = {
   "src/": {
-    "colorjs.io": "colour values' conversions and contrast (`src/color.ts`)",
     re2js: "regular expressions on RE2, as the built-ins rule requires (`src/regex-engine.ts`)",
   },
   "player/": {

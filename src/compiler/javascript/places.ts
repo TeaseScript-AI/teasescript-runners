@@ -1,11 +1,5 @@
 import { PlanControlFlow } from "../../plan/control-flow.js";
-import {
-  isDeclaration,
-  type DeclareGlobalInstruction,
-  type DeclareSpeakerInstruction,
-  type InstructionPlan,
-  type PlanSourceLocation,
-} from "../../plan/model.js";
+import type { InstructionPlan, PlanSourceLocation } from "../../plan/model.js";
 // The interface level of the entries the module calls, read without loading them.
 import { RUNTIME_ABI } from "../../runtime/entries/abi.js";
 import {
@@ -32,7 +26,7 @@ export class ProgramTable {
   readonly #files: GeneratedTable["files"];
   readonly #functions: GeneratedTable["functions"];
   readonly #blocks: GeneratedTable["blocks"];
-  public readonly speakers: GeneratedTable["speakers"];
+  readonly #speakers: GeneratedTable["speakers"];
   readonly #globals: GeneratedTable["globals"];
 
   /**
@@ -87,13 +81,18 @@ export class ProgramTable {
             },
           ],
     );
-    const declaredIn = (list: "speakers" | "globals") =>
-      plan.instructions.flatMap((instruction, index) => {
-        if (!isDeclaration(instruction) || DECLARED_IN[instruction.kind] !== list) return [];
-        return [{ name: instruction.name, file: instruction.file, place: this.place(index) }];
-      });
-    this.speakers = declaredIn("speakers");
-    this.#globals = declaredIn("globals");
+    const speakers: { name: string; file: number; place: PlaceId }[] = [];
+    const globals: { name: string; file: number; place: PlaceId }[] = [];
+    plan.instructions.forEach((instruction, index) => {
+      if (instruction.kind === "declareSpeaker")
+        speakers.push({ name: instruction.name, file: instruction.file, place: this.place(index) });
+    });
+    plan.instructions.forEach((instruction, index) => {
+      if (instruction.kind === "declareGlobal")
+        globals.push({ name: instruction.name, file: instruction.file, place: this.place(index) });
+    });
+    this.#speakers = speakers;
+    this.#globals = globals;
   }
 
   /** The place of `span` in instruction `index`, by default the instruction's own span; registered once. */
@@ -123,19 +122,13 @@ export class ProgramTable {
       files: this.#files,
       functions: this.#functions,
       blocks: this.#blocks,
-      speakers: this.speakers,
+      speakers: this.#speakers,
       globals: this.#globals,
       storageTypes: this.#plan.storageTypes,
       ...(unadmitted === "stop" ? { unadmitted } : {}),
     };
   }
 }
-
-/** The table's list each declaration stands in. */
-const DECLARED_IN = { declareSpeaker: "speakers", declareGlobal: "globals" } as const satisfies {
-  readonly [K in (DeclareGlobalInstruction | DeclareSpeakerInstruction)["kind"]]:
-    "speakers" | "globals";
-};
 
 /** The instructions that register each block, by block ID, in plan order. */
 function blockCreators(flow: PlanControlFlow): Map<number, number[]> {

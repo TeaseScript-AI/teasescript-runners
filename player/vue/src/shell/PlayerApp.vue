@@ -49,9 +49,7 @@ import { enhancedTranscriptContrast } from "../transcript/transcriptContrast";
 import { isRemovedEntry } from "../transcript/transcriptPresentation";
 import { explainValues } from "../transcript/explainValues";
 import { usePlayerDebug } from "../debug/usePlayerDebug";
-import { debugStageImage } from "../debug/debugStageImage";
 import { playerLastKnownPlace, playerRuntimeCalls } from "../../../runtime/runtime-view.js";
-import DebugExportDialog from "../debug/history/DebugExportDialog.vue";
 import SessionEndDialog from "../start-and-end/SessionEndDialog.vue";
 import SessionErrorDialog from "../start-and-end/SessionErrorDialog.vue";
 import RestartDetailsDialog from "../notifications/RestartDetailsDialog.vue";
@@ -61,7 +59,6 @@ import RandomDrawPicker from "../debug/random/RandomDrawPicker.vue";
 import { useRandomDrawGuard } from "../debug/random/useRandomDrawGuard";
 import RewindInspection from "../debug/history/RewindInspection.vue";
 import { rewindRows } from "../debug/history/rewindPresentation";
-import { useDebugExport } from "../debug/history/useDebugExport";
 import { playerNoticeKeys, playerNotices } from "../../../presentation/notices.js";
 import { isOwnFault } from "../../../../src/published-view.js";
 import { usePlayerKeyboardFocus } from "./usePlayerKeyboardFocus";
@@ -280,64 +277,7 @@ const randomPicker = computed(() => {
   };
 });
 useRandomDrawGuard(() => randomPicker.value !== null);
-// A debug export for a developer, from the error dialog, Settings or the Debug panel where the page offers it
-// (`debugExportOffered`, DEBUGGER.md "Debug export").
-const debugExport = useDebugExport(
-  props.player,
-  () => props.title,
-  // Read as the export's capture is delivered: what derives from a session reads `shown`, the store's matching view.
-  (shown) => ({
-    player: {
-      viewportWidth: window.innerWidth,
-      viewportHeight: window.innerHeight,
-      devicePixelRatio: window.devicePixelRatio,
-      coarsePointer: window.matchMedia("(any-pointer: coarse)").matches,
-      hover: window.matchMedia("(any-hover: hover)").matches,
-      theme: themeIntent.value.mode,
-      contrast: themeIntent.value.contrast,
-      activation: props.player.activation.value,
-      userAgent: navigator.userAgent,
-      language: navigator.language,
-    },
-    // What the Playroom observed, as Debug's Now view and the notices show it, also with the Debug panel closed.
-    host: {
-      stage: (({ status, path }) => ({ status, path }))(
-        debugStageImage(props.player, {
-          covered: stageCamera.value !== null,
-          overridden: props.media !== undefined,
-          session: shown,
-        }),
-      ),
-      // The active media, as Debug's Now view lists them, from the critical view.
-      media: (shown === null ||
-      (shown.state.status !== "running" && shown.state.status !== "waiting")
-        ? []
-        : shown.state.media
-      ).map(({ mediaId, media, loaded, state, source }) => ({
-        mediaId,
-        media,
-        loaded,
-        state,
-        source,
-      })),
-      notices: props.player.notices.value.map(({ key, level, message }) => ({
-        key,
-        level,
-        message,
-      })),
-      debugLog: debug.log.value?.lines.value.map((line) => line.text) ?? null,
-    },
-  }),
-);
-// Each opening mounts the dialog anew: a dialog stacks by when it was mounted, so it then stays above one mounted since
-// the page loaded, such as Settings in the narrow tools drawer, which it opens from.
-const debugExportOpening = ref(0);
-function openDebugExport() {
-  if (!debugExport.open.value) debugExportOpening.value += 1;
-  debugExport.open.value = true;
-}
-// An exception in the Playroom's own interface is a Playroom error: it is reported and logged, and can be exported where
-// the page offers the debug export.
+// An exception in the Playroom's own interface is a Playroom error: it is reported and logged.
 onErrorCaptured((error) => {
   props.player.reportHostError(error);
 });
@@ -345,8 +285,8 @@ const debugTool: PlayerTool = { name: "Debug", icon: Bug };
 const abTestsTool: PlayerTool = { name: "A/B tests", icon: SquareSplitHorizontal };
 const toolsShell = ref<InstanceType<typeof PlayerToolsShell> | null>(null);
 // Session end and failure (docs/ui/playroom-ui/START-RESUME-AND-END-A-SESSION.md "Session end and failure"). An ordinary end opens the end
-// dialog by itself, and each stop the stop dialog. Like the debug export, each opening of either dialog mounts it anew,
-// so it stays above Settings or the notification panel.
+// dialog by itself, and each stop the stop dialog. Each opening of either dialog mounts it anew: a dialog
+// stacks by when it was mounted, so it stays above Settings or the notification panel.
 const endDialogOpen = ref(false);
 const endDialogOpening = ref(0);
 // Building the end dialog takes a phone about 100 ms, so it waits for the frame that shows the last message (#7822): the
@@ -377,7 +317,7 @@ const interaction = ref<InstanceType<typeof RuntimeInteraction> | null>(null);
 const startPage = ref<InstanceType<typeof SessionActivation> | null>(null);
 // For a script with storage, turning Debug on in the normal room (DEBUGGER.md "Debug room") goes on in the debug room,
 // with a copy of the normal session that runs. Overwriting a debug session with it is confirmed first, the only
-// confirmation; it stacks above Settings, which it opens from, as the debug export dialog does.
+// confirmation; it stacks above Settings, which it opens from.
 const overwritingDebugSession = ref(false);
 const overwriteOpening = ref(0);
 function setDebugMenu(on = false) {
@@ -791,11 +731,6 @@ async function toggleFullscreen() {
     :stage-height="stageHeight"
     :fullscreen="fullscreen"
     :saved-data="savedData"
-    :debug-export="
-      player.debugExportOffered
-        ? { available: debugExport.available.value, open: openDebugExport }
-        : null
-    "
     v-model:contrast="contrast"
     v-model:ab-tests-menu="abTestsMenu"
     :debug-menu="player.debugOffered ? debug.menu.value : undefined"
@@ -815,9 +750,6 @@ async function toggleFullscreen() {
         :player="player"
         :stage-covered="stageCamera !== null"
         :stage-overridden="media !== undefined"
-        :export-offered="player.debugExportOffered"
-        :export-available="debugExport.available.value"
-        @export="openDebugExport"
       >
         <template v-if="player.hasScriptStorage" #storage>
           <DebugStorage :player="player" />
@@ -932,12 +864,6 @@ async function toggleFullscreen() {
             @confirm="overwriteDebugSession"
             @cancel="overwritingDebugSession = false"
           />
-          <DebugExportDialog
-            v-if="debugExportOpening > 0"
-            :key="debugExportOpening"
-            :exporter="debugExport"
-            :photo-url="player.resolveAsset"
-          />
           <SessionEndDialog
             v-if="endDialogOpening > 0"
             :key="endDialogOpening"
@@ -957,12 +883,10 @@ async function toggleFullscreen() {
             :source="sessionFailure ? player.scriptSource(sessionFailure.path) : null"
             :calls="failureCalls"
             :debug-available="debug.time.value !== null && !!sessionFailure"
-            :export-offered="player.debugExportOffered"
             :loss="stopLoss"
             :worker-loss="player.workerLoss.value"
             :session-shown="!onStartPage"
             :exit="roomExit === null ? null : { leave: () => roomExit?.exit() }"
-            @export="openDebugExport"
             @debug="void openFailureInDebug()"
             @recover="player.activate"
             @closed="void stopDialogClosed()"

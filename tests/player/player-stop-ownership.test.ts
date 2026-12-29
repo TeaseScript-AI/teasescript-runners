@@ -688,7 +688,7 @@ for (const kind of [
     for (let index = 0; index < 10; index += 1) await turn();
     assert.deepEqual(afterStop, [], "nothing shows after the stop line");
     // The stop's own posts, and nothing of the activation after them.
-    assert.deepEqual(posted.slice(beforeStop), ["halt", "captureRecording"]);
+    assert.deepEqual(posted.slice(beforeStop), ["halt"]);
     assert.equal(player.hostError.value, "TypeError");
     if (shown !== null) {
       assert.equal(bridge.frozen(shown), true, "the stopped session's store froze");
