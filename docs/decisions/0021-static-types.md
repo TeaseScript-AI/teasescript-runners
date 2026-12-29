@@ -109,11 +109,14 @@ object, or type. The rules for closed shapes and declared `object` still govern 
    different types are an error that points to a declared union such as `(string | number)[]`, and the earliest
    element's type counts for later uses. The values of a dict follow the same rules. A copy is a new value: `let b = a`
    starts with what `a` holds at that moment, each value with the type it has in `a`: a copy of a `number` place is a
-   `number` (rule 1.2), and a copy of a list with elements carries their type, while a copy of an empty list carries
-   none, unless a written type or a method's table gives its element type, as `integer[]` or `findAll`'s `string[]`
-   (V30 §12). The copy then widens only by its own stores, also where its source has a written type: the strictness
-   stays with the source. A copy of a shaped value, a written one included, is typed by rules 3.6 and 3.7. Rule 1.7 says
-   what a `null` from outside data does in a copy.
+   `number` (rule 1.2), and a copy of a list carries its element type, also where it is empty, whatever gave that type:
+   its elements, a written type, a method's table, as `findAll`'s `string[]`, or the list that it is taken out of. After
+   `let rows = [[], [1]]` and `let row = rows[0]`, `row = ["B"]` is an error. Only a list to which nothing gave an
+   element type carries none: after `let a = []` and `let b = a`, `b.add(1)` and `a.add("s")` are both valid. This is
+   the compiler coordinator's reading (#7927, comment 190465) of V30 §12: "a copy of an `integer[]` is a list of
+   integers, also where it is empty". The copy then widens only by its own stores, also where its source has a written
+   type: the strictness stays with the source. A copy of a shaped value, a written one included, is typed by rules 3.6
+   and 3.7. Rule 1.7 says what a `null` from outside data does in a copy.
 
    **One rule for every copy: it may hold what its source can hold at that point, as far as the compiler knows it there**
    (owner, 2026-12-29; #7927, comment 191647). It holds for every `let`, and for a value out of a list, an object, a
@@ -122,6 +125,16 @@ object, or type. The rules for closed shapes and declared `object` still govern 
    - Where the compiler knows the kind, as after a test, the copy has that kind (owner, 2026-11-28).
    - Where it does not, the copy may hold every kind that the creator wrote in the union. No later line decides, and the
      script does not stop at the copy. The compiler still makes up no union (rule 3.4).
+   - "As far as the compiler knows it there" means by the tests and stores that the language names as narrowing
+     (section 5; V30 §13), and by nothing else. The cases in which those texts themselves say that a check is kept
+     belong to it: after a test of `xs[0]` and then `xs[1] = null`, `let c = xs[0]` has the tested kind (rule 5.5).
+     Another proof, now or in a later version, may take a warning away and never changes the kind a copy takes:
+     otherwise a cleverer compiler would refuse a script that was right. What such a test or store showed of a place
+     ends, for a copy, where other code can run
+     ([ADR 0016](0016-resumable-pending-action-runtime-contract.md#where-other-code-runs)), whenever any block or
+     function that may run (rule 1.11) stores into that place, shown or called by then or not. This is the compiler
+     coordinator's reading, not the owner's words (#7927, comments 191808, point 12, and 192018, point 3; #9211,
+     comment 192360, points 2 and 3).
    - A copy of a `number` is a `number`, also when it holds 4.0 (rule 1.2).
    - A `default:` names one kind, as a first value does, and a copy takes that kind.
 
@@ -139,6 +152,23 @@ object, or type. The rules for closed shapes and declared `object` still govern 
    They were told what it costs: the line of the copy does not show what it may hold, and inside `if reward is integer`
    a copy of `reward` is an `integer`, so `prize = "nothing"` is an error there. Not built: #7927; until then the first
    later store decides such a copy, and the script can stop at the copy (V30 §12).
+
+   What follows for a use of such a copy, which the owner was not shown (the compiler coordinator, #9211, comment
+   192360, point 6):
+
+   ```text
+   let reward: integer | string = load("reward", default: 1)
+   showPermanentButton "Kiss" { reward = "a kiss" }
+   if reward is integer {
+       say "Hi"                           // the button's block may run here
+       say reward + 1                     // warning, and checked when the script runs (V30 §13)
+       let prize = reward                 // integer | string
+       say prize + 1                      // compile error: test prize first (rule 3.5)
+   }
+   ```
+
+   No check was written for `prize`, so this is not the compile error for a written check the compiler cannot keep that
+   is rejected below.
 4. An object property behaves like a variable: the object literal declares it once with a start value, or the shape of
    its place declares it, and it keeps a type by rule 1.1 or the type its shape writes (rule 3.6). In an unshaped
    literal, `null` means "not known yet".
@@ -237,7 +267,24 @@ object, or type. The rules for closed shapes and declared `object` still govern 
 
    What follows from point 3, not the owner's words: where rules 1.2, 1.8, 6.5, and 7.4 and the paragraph on `null`
    below give a use of unknown data from outside a warning or a check when the script runs, it is a compile error without
-   `is`.
+   `is`. Which uses need the test is the compiler coordinator's reading, not the owner's words either (#7927, comment
+   192307, point 1; #9211, comment 192360, points 4 and 5):
+   - **A use that asks a kind of the value needs the test.** Cases of it, not a closed list: an operator, an index or
+     key, a count, the collection of a `for`, a method, a condition, an argument of a built-in, the operand of a command
+     that asks a kind, as `wait` asks a duration, and a read or a store of a part where the value must have such parts
+     (comments 191808, point 14, 191980, point 3, and 192360, point 5). Point 2's "anything may be put in" speaks of a
+     value that is known to be a container, as `data` is in the example (191980, point 3).
+   - **No such use, so without a test,** and this list is closed: showing the value, as `say` does, saving it, `toJson`,
+     handing it on (a copy, an argument for a parameter without a type, a `return`), comparing it with `==` or `!=`,
+     `otherwise` (191808, point 14), and converting it with a built-in of V30 §13 that turns a value of one kind into
+     another (191980, point 8). What `==`, `!=`, and `otherwise` answer is not said here.
+   - **A store into a place that has a type is that place's check and no use,** an argument for a parameter with a
+     written type included, and so is what a method such as `add` puts into a list with an element type (192370 on
+     #9211). With `page` unknown, `f(page)` for `function f(n: integer)` compiles, with the warning and the check at the
+     call, as `let n: integer = page` does (192018, point 1).
+
+   These lists do not decide the example of `s.volume` in the paragraph on `null` below. It waits for the owner: whether
+   a store may add a new name to an object from outside, and how far one kind of empty reaches (192360, point 4).
 
    Two readings by the owner's assistant, not the owner's decisions; on 2026-12-29 the owner was told an example of each
    and not asked:
@@ -367,7 +414,13 @@ object, or type. The rules for closed shapes and declared `object` still govern 
     meet: a big mistake may cause many warnings, and the warnings must keep adding value (comment 136056, point 6).
 
     What stays as it is, and a compile error, also in code that cannot run:
-    - written types;
+    - written types: one still says what its place holds. In code that cannot run, a value that does not fit it is a
+      wrong type like any other and gives a warning, as in `let n: integer = "x"`: the owner agreed to the option that
+      makes a fault only in such code a warning, with "Ik denk dat ik gewoon met A-akkoord ga" (I think I will simply
+      agree to A; comment 136056 on #7542, point 1). That this covers a value that does not fit its written type is the
+      reading of the owner's assistant and the compiler coordinator, not the owner's words (#7927, comment 192307,
+      point 5). A written type that the language does not allow, such as `integer[] | object` (rule 3.4), stays a
+      compile error there (the compiler coordinator, #9211, comment 192360, point 1);
     - the start of globals at session start, which sets a `global` declared there too (V30 §12), and other
       declarations, such as a speaker's;
     - storage declarations: a `load` there still declares its key's type (rules 6.2 and 6.3). A save declares nothing,
@@ -586,6 +639,9 @@ object, or type. The rules for closed shapes and declared `object` still govern 
    file when that is another one. Saves never decide the type.
 4. A saved value of known type fits the type of every load of its key, or the save is an error that names the load it
    does not fit. A shape's compile-time fit rule applies (rule 3.6). A key that no load reads is not checked.
+   A `default:` under a key computed at runtime types that read alone and binds no `save`: the owner's words in rule 6.2
+   are about the value that is read, and types for families of keys are among the alternatives rejected below. This is
+   the compiler coordinator's reading, not the owner's words (#7927, comment 191808, point 7).
 5. Each `load` checks the stored value against its type when the script runs: stored data can come from an older
    version of the script, a debugging edit, or an import. A value that does not fit is treated as absent for that
    `load`, with a developer warning, and stays stored (V30 §25). With an object default, `load` works per field, as

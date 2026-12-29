@@ -116,9 +116,10 @@ test("the help is the header, and a subject or built tree that is not there is t
 });
 
 test("a run that does not end is stopped and told, and one that returns a promise is refused", () => {
+  // (`busy` is small, so V8 puts it into `run` before the profile starts)
   const files = {
     "never.mjs":
-      "export default function run() { let sum = 0; for (;;) sum = busy(sum); }\nfunction busy(sum) { for (let at = 0; at < 1e6; at += 1) sum = (sum * 31 + at) % 1000003; return sum; }\n",
+      "export default function run() { let sum = 0; for (;;) sum = busy(sum); }\nfunction busy(sum) { for (let at = 0; at < 100; at += 1) sum = (sum * 31 + at) % 1000003; return sum; }\n",
     "later.mjs": "export default async function run() {}\n",
   };
   inFolder(files, (at) => {

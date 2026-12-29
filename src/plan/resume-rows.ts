@@ -4,9 +4,7 @@ import {
   type ResumePlace,
   startedPlace,
 } from "./instruction-places.js";
-import { hostResult } from "./held-results.js";
-import { hasRole } from "./instruction-roles.js";
-import type { ExpressionPlan, Instruction, InstructionPlan } from "./model.js";
+import type { Instruction, InstructionPlan } from "./model.js";
 import type { PlanWaits } from "./waits.js";
 
 /**
@@ -124,20 +122,18 @@ export function resumePlaces(
   }
   const rootRegion = rootRegionMembership(plan);
   plan.instructions.forEach((instruction, index) => {
-    const own = resumeFacts(instruction);
-    if (waits.waitsAt(index)) add(startedPlace(index), own.reenters ? "reentry" : "await");
-    const calls = hasRole(instruction, "call");
-    if (calls || own.callsFile) {
-      add(beforePlace(index), calls ? "call" : "fileCall");
+    const own = instructionRoles(instruction);
+    if (own.waits !== null) add(startedPlace(index), own.waits);
+    if (own.call !== null) {
+      add(beforePlace(index), own.call);
       add(beforePlace(index + 1), "completedCall");
     }
     if (waits.takerOfHeldResult(index) === null) {
-      const result = hostResult(instruction);
-      if (result?.slot === "set") add(beforePlace(index + 1), "boundary");
-      else if (result !== null && consumerReleases(plan.instructions[index + 1]))
+      if (own.releases) add(beforePlace(index + 1), "boundary");
+      if (own.handoff && consumerReleases(plan.instructions[index + 1]))
         add(beforePlace(index + 2), "boundary");
     }
-    if (own.leaves === "exit" && rootRegion[index] === true) add(beforePlace(index), "exit");
+    if (instruction.kind === "exit" && rootRegion[index] === true) add(beforePlace(index), "exit");
     const start = blockStartAfter(plan.instructions, index, waits);
     if (start === "boundary") add(beforePlace(index + 1), "boundary");
     else if (start === "way")
@@ -165,7 +161,7 @@ export function resumeRows(plan: InstructionPlan, waits: PlanWaits): ResumeRows 
     const taker = waits.takerOfHeldResult(index);
     if (taker !== null)
       for (filled = Math.max(filled, index + 1); filled <= taker; filled += 1) untaken.add(filled);
-    if (!hasRole(instruction, "media") || instruction.destinationTemporary === null) return;
+    if (instruction.kind !== "playMedia" || instruction.destinationTemporary === null) return;
     const store = storeOfPlay(plan.instructions, index);
     if (store === null) return;
     for (let at = index; at < store; at += 1)
@@ -225,7 +221,7 @@ function resumeRow(
   const index = instructionOfPlace(place);
   const region = regionOf(index);
   const instruction = plan.instructions[index];
-  return role === "call" && hasRole(instruction, "call")
+  return role === "call" && instruction?.kind === "callFunction"
     ? { place, role, region, call: callRow(plan, instruction) }
     : { place, role, region };
 }
@@ -241,7 +237,14 @@ export function blockStartAfter(
   index: number,
   waits: PlanWaits,
 ): "boundary" | "destination" | "way" | null {
-  if (startsBlocksOfStoredHandle(instructions, index, waits)) return "boundary";
+  const start = startOfStoredHandle(instructions, index);
+  if (
+    start !== null &&
+    (instructions[start]!.kind === "startTimer"
+      ? waits.mayStartBlockWithoutWaitingAt(start)
+      : storeOfPlay(instructions, start) === index)
+  )
+    return "boundary";
   if (!waits.mayStartBlockWithoutWaitingAt(index)) return null;
   const instruction = instructions[index]!;
   switch (instruction.kind) {
@@ -303,23 +306,10 @@ export function blockStartAfter(
   return "boundary";
 }
 
-/** Whether instruction `index` stores the handle of a timer or a play whose blocks may then start. */
-function startsBlocksOfStoredHandle(
-  instructions: readonly Instruction[],
-  index: number,
-  waits: PlanWaits,
-): boolean {
-  const start = startOfStoredHandle(instructions, index);
-  if (start === null) return false;
-  return hasRole(instructions[start], "timer")
-    ? waits.mayStartBlockWithoutWaitingAt(start)
-    : storeOfPlay(instructions, start) === index;
-}
-
 /** The instruction that binds or assigns the handle of the play with blocks at `index` as it is, else `null`. */
 function storeOfPlay(instructions: readonly Instruction[], index: number): number | null {
   const play = instructions[index];
-  return hasRole(play, "media") && (play.cues.length > 0 || play.finishFunctionId !== null)
+  return play?.kind === "playMedia" && (play.cues.length > 0 || play.finishFunctionId !== null)
     ? storeOfHandle(instructions, index)
     : null;
 }
@@ -327,7 +317,7 @@ function storeOfPlay(instructions: readonly Instruction[], index: number): numbe
 /** The instruction that binds or assigns the handle of the timer or media started at `index` as it is, else `null`. */
 function storeOfHandle(instructions: readonly Instruction[], index: number): number | null {
   let next = index + 1;
-  while (hasRole(instructions[next], "clear")) next += 1;
+  while (instructions[next]?.kind === "clearTemporary") next += 1;
   return startOfStoredHandle(instructions, next) === index ? next : null;
 }
 
@@ -340,8 +330,8 @@ export function startOfStoredHandle(
   index: number,
 ): number | null {
   const store = instructions[index];
-  const value = store === undefined ? null : storedValue(store);
-  if (value === null) return null;
+  if (store?.kind !== "declareBinding" && store?.kind !== "assign") return null;
+  const { value } = store;
   switch (value.kind) {
     case "temporary":
       break;
@@ -376,71 +366,12 @@ export function startOfStoredHandle(
       return null;
   }
   let at = index - 1;
-  while (hasRole(instructions[at], "clear")) at -= 1;
+  while (instructions[at]?.kind === "clearTemporary") at -= 1;
   const start = instructions[at];
-  return (hasRole(start, "timer") || hasRole(start, "media")) &&
+  return (start?.kind === "startTimer" || start?.kind === "playMedia") &&
     start.destinationTemporary === value.temporaryId
     ? at
     : null;
-}
-
-/** The value a binding or an assignment stores, `null` for any other instruction: every kind is named. */
-function storedValue(instruction: Instruction): ExpressionPlan | null {
-  switch (instruction.kind) {
-    case "declareBinding":
-    case "assign":
-      return instruction.value;
-    case "declareGlobal":
-    case "declareSpeaker":
-    case "setDefaultSpeaker":
-    case "copyPlayerProfile":
-    case "enterScope":
-    case "leaveScope":
-    case "prepareReference":
-    case "validateAssignmentTarget":
-    case "validateCallReceiver":
-    case "evaluate":
-    case "jumpIfFalse":
-    case "jump":
-    case "loopStart":
-    case "loopControl":
-    case "storeTemporary":
-    case "prepareSaySpeaker":
-    case "prepareSayContextualSpeaker":
-    case "prepareSayText":
-    case "prepareInteractionSpeaker":
-    case "clearTemporary":
-    case "clearTemporaries":
-    case "callFunction":
-    case "bindSuppliedParameter":
-    case "beginFunctionDefaults":
-    case "prepareParameterDefault":
-    case "bindDefaultParameter":
-    case "enterFunctionBody":
-    case "returnValue":
-    case "returnVoid":
-    case "say":
-    case "wait":
-    case "startTimer":
-    case "showImage":
-    case "showCamera":
-    case "hideCamera":
-    case "showPermanentButton":
-    case "storageWrite":
-    case "playMedia":
-    case "stopAudio":
-    case "interaction":
-    case "capture":
-    case "fileStore":
-    case "lock":
-    case "goto":
-    case "transfer":
-    case "end":
-    case "exit":
-      return null;
-  }
-  instruction satisfies never;
-  return null;
 }
 
 /**
@@ -457,31 +388,36 @@ export function wayPlaces(
   return [beforePlace(index + 1), beforePlace(instruction.target)];
 }
 
-export const reenters = (instruction: Instruction): boolean => resumeFacts(instruction).reenters;
-
-/** What an instruction's kind gives its resume places: every kind is named, so a new kind is decided here. */
-function resumeFacts(instruction: Instruction): {
-  /** Whether the driver runs the instruction again with each host answer, at `2i + 1`. */
-  readonly reenters: boolean;
-  /** Whether it calls a file, at `2i`; a function's call is the role `call`. */
-  readonly callsFile: boolean;
-  /** Whether it leaves its frame as the consumer of a result, which it then does not release; `"exit"` for the end. */
-  readonly leaves: boolean | "exit";
+/** What an instruction's kind gives it of the roles: every kind is named, so a new kind is decided here. */
+function instructionRoles(instruction: Instruction): {
+  /** The role of `2i + 1`, where the instruction may wait. */
+  readonly waits: "await" | "reentry" | null;
+  /** The role of `2i`, where the instruction calls. */
+  readonly call: "call" | "fileCall" | null;
+  /** Whether the instruction releases its own result's handoff at `2(i + 1)`, a boundary unless a later one takes it. */
+  readonly releases: boolean;
+  /** Whether its result is handed to the next instruction, which releases it. */
+  readonly handoff: boolean;
 } {
-  const none = { reenters: false, callsFile: false, leaves: false } as const;
+  const none = { waits: null, call: null, releases: false, handoff: false } as const;
   switch (instruction.kind) {
+    case "say":
+      return instruction.pacing === "instant" ? none : { ...none, waits: "await" };
+    case "wait":
+    case "storageWrite":
+    case "playMedia":
+      return { ...none, waits: "await" };
+    case "interaction":
+      return { ...none, waits: "await", handoff: instruction.destinationTemporary !== null };
+    case "capture":
+      return { ...none, waits: "await", handoff: true };
     case "fileStore":
     case "lock":
-      return { ...none, reenters: true };
+      return { ...none, waits: "reentry", releases: true };
+    case "callFunction":
+      return { ...none, call: "call" };
     case "transfer":
-      return { ...none, callsFile: instruction.mode === "call" };
-    case "returnValue":
-    case "returnVoid":
-    case "goto":
-    case "end":
-      return { ...none, leaves: true };
-    case "exit":
-      return { ...none, leaves: "exit" };
+      return instruction.mode === "call" ? { ...none, call: "fileCall" } : none;
     case "declareGlobal":
     case "declareSpeaker":
     case "setDefaultSpeaker":
@@ -508,21 +444,19 @@ function resumeFacts(instruction: Instruction): {
     case "bindSuppliedParameter":
     case "prepareParameterDefault":
     case "beginFunctionDefaults":
-    case "callFunction":
-    case "say":
-    case "wait":
-    case "storageWrite":
-    case "playMedia":
-    case "interaction":
-    case "capture":
     case "bindDefaultParameter":
     case "enterFunctionBody":
+    case "returnValue":
+    case "returnVoid":
     case "startTimer":
     case "showImage":
     case "showCamera":
     case "hideCamera":
     case "showPermanentButton":
     case "stopAudio":
+    case "goto":
+    case "exit":
+    case "end":
       return none;
   }
   instruction satisfies never;
@@ -538,7 +472,14 @@ function resumeFacts(instruction: Instruction): {
  * leaves the frame.
  */
 function consumerReleases(consumer: Instruction | undefined): boolean {
-  return consumer !== undefined && resumeFacts(consumer).leaves === false;
+  return (
+    consumer !== undefined &&
+    consumer.kind !== "returnValue" &&
+    consumer.kind !== "returnVoid" &&
+    consumer.kind !== "exit" &&
+    consumer.kind !== "end" &&
+    consumer.kind !== "goto"
+  );
 }
 
 function callRow(

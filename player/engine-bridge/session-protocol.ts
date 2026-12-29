@@ -3,16 +3,11 @@ import type { PlanMetadata } from "./player-ops.js";
 import type { OpArgs, OpResult, WorkerOp } from "./op-catalogue.js";
 import type { HistoryMarks } from "../debug/debug-history-marks.js";
 import type { HistoryDelta } from "./ops/history.js";
-import type { DebugExport, DebugOperation, DebugReplay } from "../debug/debug-export-file.js";
 import type {
   ForegroundActionOf,
-  InstructionPlan,
   InterruptibleActionOf,
   PendingActionOf,
-  RuntimeCheckpoint,
-  RuntimeFailureSnapshot,
   RuntimeSessionCallPath,
-  RuntimeSnapshot,
 } from "../../src/index.js";
 import type { DiagnosticIdentity, ExportIncident } from "./recording/export-observation.js";
 import type {
@@ -82,7 +77,7 @@ export interface Publication {
   readonly facts: PublicationFacts;
   /** The active calls while the session's calls are viewed (`viewCalls`), else `null`. */
   readonly callView: PlayerCallView | null;
-  /** The session's marks for a debug export, as the host holds them (`HeldSession.marks`). */
+  /** The session's marks, as the host holds them (`HeldSession.marks`). */
   readonly marks: HistoryMarks;
   /** The diagnostic run the session belongs to, and no stop: a stop's identity comes with its acknowledgement. */
   readonly diagnostic: DiagnosticIdentity;
@@ -105,37 +100,8 @@ export interface Introduction extends Publication {
   readonly historyKey: string;
 }
 
-/**
- * A session's recording: its anchor snapshot, the operations recorded since, the state they reach where it could be
- * exported, and whether every one since the anchor is recorded (`complete`).
- */
-export interface DebugRecording {
-  readonly plan: InstructionPlan;
-  readonly anchorSnapshot: RuntimeSnapshot;
-  readonly operations: readonly DebugOperation[];
-  /** The state the recorded calls reach; `null` when it could not be exported or rebuilt. */
-  readonly endSnapshot: RuntimeSnapshot | null;
-  /** How the session had failed at that state; `null` when it had not. */
-  readonly endFailure: RuntimeFailureSnapshot | null;
-  /** Whether every call since the anchor is recorded; otherwise `reason` says why not. */
-  readonly complete: boolean;
-  readonly reason: string | null;
-}
-
 /** How a recording ends: `live`, frozen where the session `failed`, before a call `thrown` or `skipped`, or `unavailable`. */
 type DebugRecordingEnd = "live" | "failed" | "thrown" | "skipped" | "unavailable";
-
-/** `exportPrepare`'s reply type, which the host refuses by name: the plan's hash, and with replay, its data and omissions. */
-export interface PreparedExport {
-  readonly contentHash: string | null;
-  readonly checkpoint: RuntimeCheckpoint | null;
-  readonly checkpointRole: DebugExport["checkpointRole"];
-  readonly replay: DebugReplay | null;
-  /** Whether checkpointing the replay's anchor threw; an export that keeps this replay data then fails. */
-  readonly anchorRefused: boolean;
-  /** Why parts of the replay data were left out, in the order the export lists them. */
-  readonly omissions: readonly string[];
-}
 
 /**
  * A capture of a session's recording (`captureRecording`): kept under `ticket` when the recorder records that session,
@@ -153,38 +119,6 @@ export type RecordingCaptureReply =
   | { readonly kind: "stale" }
   | { readonly kind: "none" };
 
-/** What a debug export's capture names as its session's observation: matched against the main side's store view. */
-export interface ExportIdentity {
-  readonly run: number | null;
-  readonly session: string | null;
-  readonly revision: number | null;
-  readonly eventsThrough: number | null;
-  /** The Playroom error stop that froze the session, or `null`. */
-  readonly stop: number | null;
-}
-
-/**
- * A debug export's capture (`captureExport`): frozen under `ticket` with the shown session's state, marks and failure,
- * the run's incident and the selected recording; `pending` while a stop of the run commits (retry); `refused` with why.
- */
-export type ExportCaptureReply =
-  | {
-      readonly kind: "captured";
-      readonly ticket: string;
-      readonly identity: ExportIdentity;
-      readonly snapshot: RuntimeSnapshot | null;
-      readonly failure: RuntimeFailureSnapshot | null;
-      readonly marks: HistoryMarks | null;
-      readonly incident: ExportIncident | null;
-      readonly recording: DebugRecording | null;
-    }
-  | { readonly kind: "pending" }
-  /**
-   * The capture is no candidate: the host could not prove the current recording's provenance, or (on the main side,
-   * `PlayerBridge.captureExport`) the store's view of the session is not the publication the host observed.
-   */
-  | { readonly kind: "refused"; readonly reason: "provenance" | "identity" };
-
 /**
  * The host's session-free reads (`PlayerBridge.read`), by name, for their type (`ReadOp`): ops of no session
  * (`WorkerOp`), each of which reads the session its arguments name.
@@ -195,7 +129,6 @@ const READ_OPS = {
   captureCheckpoint: true,
   randomTried: true,
   captureStorage: true,
-  captureRecording: true,
 } as const satisfies { readonly [O in WorkerOp]?: true };
 export type ReadOp = keyof typeof READ_OPS;
 /**

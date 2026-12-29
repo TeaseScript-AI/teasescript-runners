@@ -44,7 +44,7 @@ tests are left out; `pnpm run check:tools-readme` keeps the list complete. Agent
 
 - `probe.mjs`: `pnpm run probe`, compiles and plays a source or project; `--route`, in held modes;
   `--play`, cases; `--syntax`, their syntax; `--time`, times; `--promises`, checks' warnings.
-- `time-compile.mjs`: a compile's cost on two trees.
+- `time-compile.mjs`: a compile's or function's cost on two trees.
 - `profile.mjs`: where a compile or function takes long.
 - `compiler-replay.mjs`: a change's or landing's replay; parser crossings.
 - `corpus/`: `baseline.sh`, the stored corpus baselines.

@@ -95,9 +95,30 @@ export interface ArgumentShape {
 /** The shape of a callee that takes no arguments, such as a timer's `pause()`. */
 export const NO_ARGUMENTS: ArgumentShape = { count: 0, takes: argumentsTaken([]), names: [] };
 
-/** The shape of a callee that takes `parameters` without a name and no names. */
-export function positionalShape(parameters: readonly string[]): ArgumentShape {
-  return { count: parameters.length, takes: argumentsTaken(parameters), names: [] };
+/**
+ * The shape of a callee that takes `parameters` without a name, and `names`; `takes` is spelled only where it is read.
+ * `count` and `takes` are getters of its class, so a spread (`{ ...shape }`) or a JSON write of it lacks both.
+ */
+export function positionalShape(
+  parameters: readonly string[],
+  names: readonly string[] = [],
+): ArgumentShape {
+  return new PositionalShape(parameters, names);
+}
+
+class PositionalShape implements ArgumentShape {
+  readonly #parameters: readonly string[];
+  public readonly names: readonly string[];
+  public constructor(parameters: readonly string[], names: readonly string[]) {
+    this.#parameters = parameters;
+    this.names = names;
+  }
+  public get count(): number {
+    return this.#parameters.length;
+  }
+  public get takes(): string {
+    return argumentsTaken(this.#parameters);
+  }
 }
 
 /**

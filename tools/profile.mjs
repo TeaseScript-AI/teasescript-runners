@@ -21,8 +21,13 @@
 // `--under NAME` tells only what runs below the function NAME, without garbage collection and calls, which V8 does not
 // tell by caller. `--grow` takes the subjects as one piece of work at growing sizes and prints the functions whose calls
 // grow faster than it does; it does not go with `--under`. A first run that has not ended after `--longest` seconds (30)
-// is stopped, and the tables tell what it did until then; a slow one that ends takes five runs in all. Whether a change
-// made it faster or slower: `time-compile.mjs`. On the queue, with a pushed commit and a subject under `~/work`:
+// is stopped, and the tables tell what it did until then; a slow one that ends takes five runs in all.
+//
+// Whether a change made it faster or slower, this tool does not tell, also not run on one tree and then on the other: a
+// worker that slowed down between two such runs turned a saving into a cost (#9201). `time-compile.mjs --base TREE
+// --head TREE SUBJECT` tells it, by both trees in turn; it takes the same package, cases or `.mjs`.
+//
+// On the queue, with a pushed commit and a subject under `~/work`:
 //
 //   sx-job submit --owner O --checkout SHA --data SUBJECT --wait -- node tools/profile.mjs SUBJECT
 //
@@ -40,7 +45,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { getHeapStatistics } from "node:v8";
 import { isMainThread, Worker, workerData } from "node:worker_threads";
-import { median, projectsOf } from "./time-compile.mjs";
+import { functionOf, median, projectsOf } from "./time-compile.mjs";
 
 /** The time (ms) that the clean runs take at least, and the profiled ones about: a short subject runs again and again. */
 const ENOUGH = 1000;
@@ -49,6 +54,7 @@ const OWN = new Set([import.meta.url, "node:internal/process/task_queues"]);
 /** What only hands on: named as no one's caller, as it calls everything. */
 const HANDS_ON = /^(?:runCompileTask|compileChild) /u;
 
+// (the processor's time, not the clock's: a worker of the queue is shared, and what others run there would count)
 const cpu = () => {
   const { user, system } = process.threadCpuUsage();
   return (user + system) / 1000;
@@ -58,18 +64,8 @@ const largest = (map, count) => [...map].sort((a, b) => b[1] - a[1]).slice(0, co
 
 /** `subject` as the work of one run, which returns how its compiles ended, and its size. */
 async function workOf(subject, tree, globals) {
-  const [, file, size = "1"] = /^(.*\.mjs)(?::([1-9]\d*))?$/u.exec(subject) ?? [];
-  if (file !== undefined) {
-    const { default: run } = await import(pathToFileURL(resolve(file)).href);
-    const once = () => {
-      if (run({ tree, size: Number(size) }) instanceof Promise)
-        throw new Error(
-          `${file}: its function returns a promise; the tool measures one that ends when it returns`,
-        );
-      return [];
-    };
-    return { run: once, size: Number(size), unit: "size" };
-  }
+  const own = await functionOf(subject, tree);
+  if (own !== undefined) return { ...own, unit: "size" };
   const { compileProject } = await import(pathToFileURL(join(tree, "dist/src/compiler.js")).href);
   const projects = subject.endsWith(".tease")
     ? [{ files: [{ path: "main.tease", source: readFileSync(subject, "utf8") }] }]
@@ -210,7 +206,10 @@ if (isMainThread) session.connect();
 async function profiled(work) {
   await session.post("Profiler.enable");
   await session.post("Profiler.setSamplingInterval", { interval: 250 });
-  await session.post("Profiler.start");
+  // (the coverage throws away the code that V8 made faster before: that gives its caller the time of a function put into
+  // it, or of one made faster while it ran. In one go with the start: V8 soon makes it anew, right once a profile runs)
+  const steps = ["start", "startPreciseCoverage", "stopPreciseCoverage"];
+  await Promise.all(steps.map((step) => session.post(`Profiler.${step}`)));
   await work();
   const { profile } = await session.post("Profiler.stop");
   await session.post("Profiler.disable");
@@ -388,9 +387,8 @@ async function measured(work, places, how, at) {
   const many = (times) => {
     for (let run = 0; run < times; run += 1) work();
   };
+  // (each in runs of its own, after those timed: each instrument slows the code or allocates, which another would measure)
   const calls = await callsOf(work, places);
-  // (after the count, which throws away the code that V8 made faster: code made before a profile begins gives the time of
-  // a function put into its caller to that caller)
   const profile = await profiled(() => many(again));
   const bytes = await bytesOf(() => many(again), places, under);
   for (const [name, count] of bytes) bytes.set(name, count / again);

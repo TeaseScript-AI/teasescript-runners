@@ -9,7 +9,6 @@ import { loweredLogicalOperator } from "../../operand-labels.js";
 import { mayChangeHeld, mayChangeValue } from "../../plan/effect-facts.js";
 import { expressionPlanChildren, preparedReference } from "../../plan/expression-children.js";
 import { instructionExpressions, storeTarget } from "../../plan/instruction-expressions.js";
-import { hasRole } from "../../plan/instruction-roles.js";
 import type { ExpressionPlan, Instruction, InstructionPlan } from "../../plan/model.js";
 import { booleanCheck, copyCode, entryCode, releaseCode } from "./entries.js";
 import { owned } from "./expression-steps.js";
@@ -218,8 +217,8 @@ function changesBeforeJoin(generation: Generation, at: number, id: number): bool
     own === null ? mayChangeValue(expression) : mayChangeHeld(own, expression);
   for (let index = at + 1; index < plan.instructions.length; index += 1) {
     const instruction = plan.instructions[index]!;
-    if (hasRole(instruction, "assignment") && readsTemporary(instruction.value, id)) return false;
-    if (hasRole(instruction, "call") && own === null) return true;
+    if (instruction.kind === "assign" && readsTemporary(instruction.value, id)) return false;
+    if (instruction.kind === "callFunction" && own === null) return true;
     if (own === null && (waits.waitsAt(index) || waits.mayStartBlockWithoutWaitingAt(index)))
       return true;
     if (instructionExpressions(instruction).some(changes)) return true;
@@ -576,7 +575,7 @@ function storeCode(
   // Every `let` first checks, before it evaluates the value, that the session's globals do not hold its name
   // (`TSR001` at the declaration): a host value supplied under the name is the one binding the plan cannot rule out.
   const declare =
-    "name" in instruction
+    instruction.kind === "declareBinding"
       ? [
           `${entryCode(generation.pool, "declare", { name: instruction.name }, generation.table.place(index))};`,
         ]
@@ -704,7 +703,7 @@ export function temporaryCode(
     const opener = defaultOpener(generation, instruction.temporaryId, index);
     const load = generation.plan.instructions[opener]!;
     const key =
-      hasRole(load, "temporary") &&
+      load.kind === "storeTemporary" &&
       load.value.kind === "storageLoad" &&
       load.value.key.kind === "literal" &&
       typeof load.value.key.value === "string"
@@ -838,8 +837,8 @@ function valueChecks(
 const DEFAULT_OPENERS = new WeakMap<InstructionPlan, Map<number, number>>();
 
 /**
- * The probe before `index`, an instruction with a `defaultTemporary`, that leaves in `temporaryId` the record the
- * default's fallback store, at `index`, replaces or repairs (`StoreTemporaryInstruction.defaultTemporary`).
+ * The `fileStore` or `storeTemporary` probe before `index` that leaves in `temporaryId` the record the default's
+ * fallback store, at `index`, replaces or repairs (`StoreTemporaryInstruction.defaultTemporary`).
  */
 function defaultOpener(generation: Generation, temporaryId: number, index: number): number {
   const { plan } = generation;
@@ -847,11 +846,13 @@ function defaultOpener(generation: Generation, temporaryId: number, index: numbe
   if (openers === undefined) {
     const found = new Map<number, number>();
     plan.instructions.forEach((instruction, at) => {
-      if (!("defaultTemporary" in instruction) || instruction.defaultTemporary === null) return;
-      found.set(
-        "temporaryId" in instruction ? instruction.temporaryId : instruction.destinationTemporary,
-        at,
-      );
+      const temporary =
+        instruction.kind === "fileStore" && instruction.defaultTemporary !== null
+          ? instruction.destinationTemporary
+          : instruction.kind === "storeTemporary" && instruction.defaultTemporary !== undefined
+            ? instruction.temporaryId
+            : undefined;
+      if (temporary !== undefined) found.set(temporary, at);
     });
     openers = found;
     DEFAULT_OPENERS.set(plan, openers);
@@ -865,7 +866,7 @@ function defaultOpener(generation: Generation, temporaryId: number, index: numbe
 /** The place of the call or the load a default opener (`defaultOpener`) runs, where its repair warns. */
 function openerPlace(generation: Generation, opener: number): number {
   const instruction = generation.plan.instructions[opener]!;
-  return hasRole(instruction, "temporary")
+  return instruction.kind === "storeTemporary"
     ? generation.table.place(opener, instruction.value.span)
     : generation.table.place(opener);
 }

@@ -101,7 +101,6 @@ const player = usePlayerSession(
         ...(props.keptSessions && { keptSessions: props.keptSessions }),
         ...(props.recorder && { recorder: props.recorder }),
         debug: false,
-        debugPackage: { id: packageHost.storageScope, version: null },
       }
     : {
         bridge: props.bridge,
