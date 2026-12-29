@@ -1,0 +1,163 @@
+{
+  "variables-500": {
+    "work": 12506,
+    "visits": 4003,
+    "rounds": 2,
+    "kinds": 0,
+    "bodies": 0
+  },
+  "variables-1000": {
+    "work": 25006,
+    "visits": 8003,
+    "rounds": 2,
+    "kinds": 0,
+    "bodies": 0
+  },
+  "variables-2000": {
+    "work": 50006,
+    "visits": 16003,
+    "rounds": 2,
+    "kinds": 0,
+    "bodies": 0
+  },
+  "helpers-500": {
+    "work": 32006,
+    "visits": 11003,
+    "rounds": 4,
+    "kinds": 500,
+    "bodies": 500
+  },
+  "helpers-1000": {
+    "work": 64006,
+    "visits": 22003,
+    "rounds": 4,
+    "kinds": 1000,
+    "bodies": 1000
+  },
+  "helpers-2000": {
+    "work": 128006,
+    "visits": 44003,
+    "rounds": 4,
+    "kinds": 2000,
+    "bodies": 2000
+  },
+  "buttons-500": {
+    "work": 34005,
+    "visits": 10503,
+    "rounds": 3,
+    "kinds": 0,
+    "bodies": 0
+  },
+  "buttons-1000": {
+    "work": 68005,
+    "visits": 21003,
+    "rounds": 3,
+    "kinds": 0,
+    "bodies": 0
+  },
+  "buttons-2000": {
+    "work": 136005,
+    "visits": 42003,
+    "rounds": 3,
+    "kinds": 0,
+    "bodies": 0
+  },
+  "chainedCalls-500": {
+    "work": 13535,
+    "visits": 4514,
+    "rounds": 502,
+    "kinds": 2,
+    "bodies": 1
+  },
+  "chainedCalls-1000": {
+    "work": 27035,
+    "visits": 9014,
+    "rounds": 1002,
+    "kinds": 2,
+    "bodies": 1
+  },
+  "chainedCalls-2000": {
+    "work": 54035,
+    "visits": 18014,
+    "rounds": 2002,
+    "kinds": 2,
+    "bodies": 1
+  },
+  "quiz-500": {
+    "work": 12046,
+    "visits": 5016,
+    "rounds": 4,
+    "kinds": 1,
+    "bodies": 1
+  },
+  "quiz-1000": {
+    "work": 24046,
+    "visits": 10016,
+    "rounds": 4,
+    "kinds": 1,
+    "bodies": 1
+  },
+  "quiz-2000": {
+    "work": 48046,
+    "visits": 20016,
+    "rounds": 4,
+    "kinds": 1,
+    "bodies": 1
+  },
+  "reset-500": {
+    "work": 12523,
+    "visits": 3510,
+    "rounds": 3,
+    "kinds": 1,
+    "bodies": 1
+  },
+  "reset-1000": {
+    "work": 25023,
+    "visits": 7010,
+    "rounds": 3,
+    "kinds": 1,
+    "bodies": 1
+  },
+  "reset-2000": {
+    "work": 50023,
+    "visits": 14010,
+    "rounds": 3,
+    "kinds": 1,
+    "bodies": 1
+  },
+  "rot-210": {
+    "work": 70105,
+    "visits": 17885,
+    "rounds": 632,
+    "kinds": 210,
+    "bodies": 210
+  },
+  "rot-462": {
+    "work": 201187,
+    "visits": 50399,
+    "rounds": 1388,
+    "kinds": 462,
+    "bodies": 462
+  },
+  "rot-1155": {
+    "work": 561568,
+    "visits": 139799,
+    "rounds": 3467,
+    "kinds": 1155,
+    "bodies": 1155
+  },
+  "r7-many-arguments-that-turn-round": {
+    "work": 1201452,
+    "visits": 298036,
+    "rounds": 6932,
+    "kinds": 2310,
+    "bodies": 2310
+  },
+  "ring-long": {
+    "work": 513003,
+    "visits": 144935,
+    "rounds": 1262,
+    "kinds": 1260,
+    "bodies": 1260
+  }
+}

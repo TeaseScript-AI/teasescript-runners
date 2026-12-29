@@ -27,6 +27,7 @@ export const OWN_FAULT_CODES = [
   "TSR051",
   "TSR053",
   "TSR057",
+  "TSR103",
 ] as const satisfies readonly RuntimeErrorCode[];
 
 export type OwnFaultCode = (typeof OWN_FAULT_CODES)[number];
