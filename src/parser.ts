@@ -280,6 +280,10 @@ interface SharedParse {
   readonly blockBraces: Set<Token>;
   /** Errors on a missing `}` that cannot tell which block lacks it (see `repairLostBrace`). */
   readonly unsureBlocks: WeakSet<Diagnostic>;
+  /** Errors on the one block that can lack its `}`, each with the words that say on which line it belongs. */
+  readonly sureBlocks: WeakMap<Diagnostic, string>;
+  /** Whether a repair was asked for at a `}` right behind a head that lacks its `{`: one object for all readings of a file. */
+  closerHeads: { seen: boolean };
   /** The token at which the block starts that each error at the end of the file calls open. */
   readonly openAtEnd: WeakMap<Diagnostic, Token>;
   /**
@@ -421,13 +425,14 @@ function selectReading(
   words: CapitalWords,
   { result, parser, comments }: SourceReading,
 ): ParseResult {
-  const { smallLetters, wrongHeaderOpening } = parser.shared;
+  const { closerHeads, smallLetters, wrongHeaderOpening } = parser.shared;
   const readAgain = (tokens: Token[]) => {
     const again = new Parser(tokens);
     // (a word with a capital that the published reading did not come to, as below an open `Switch`, is no mistake here)
     again.shared.capitalWords = words;
     if (smallLetters !== null) again.shared.smallLetters = { tokens, replaced: [] };
     again.shared.wrongHeaderOpening = wrongHeaderOpening;
+    again.shared.closerHeads = closerHeads;
     return again;
   };
   const shown = withoutClosedBrackets(parser, result.diagnostics);
@@ -701,6 +706,8 @@ export class Parser {
       partGroups: new Map(),
       blockBraces: new Set(),
       unsureBlocks: new WeakSet(),
+      sureBlocks: new WeakMap(),
+      closerHeads: { seen: false },
       openAtEnd: new WeakMap(),
       divisions: null,
       source: null,

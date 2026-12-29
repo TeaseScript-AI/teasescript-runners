@@ -39,6 +39,10 @@ const WORDS_BEFORE_A_BLOCK: ReadonlyMap<string, string> = new Map([
 const CLOSE_YOURS =
   "Write '}' on its own line after the last line of the block you meant to close.";
 
+/** What is told of a `}` behind a head that lacks its `{`: which one is meant, no reading shows. */
+export const CLOSER_AT_HEAD =
+  "Expected '{' to start the block. Check which block this '}' closes. A block can be empty, as in 'if true { }', or contain commands, as in 'if true { exit }'.";
+
 /** The words that start a statement or a clause, where the search for a block's `{` ends: a `{` after one is its own. */
 const STARTING_WORDS: ReadonlySet<string> = new Set([
   ...STATEMENT_WORDS,
@@ -47,10 +51,10 @@ const STARTING_WORDS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * Goes to the `{` of the statement block that must start here. Where something stands before it, that is reported, with
- * `missing` unless it is one of `WORDS_BEFORE_A_BLOCK` or `statementEndMessage` knows the slip, and the block is still
- * read, so that its lines and its `}` report nothing more. Without a `{` that can be the block's, reports that and
- * stays. With `onItsLine`, the `{` of this block may not open the next line, so such a word above one is not the slip.
+ * Goes to the `{` of the block that must start here. What stands before it is reported, with `missing` unless it is one
+ * of `WORDS_BEFORE_A_BLOCK`, a `}` on the line or a slip that `statementEndMessage` knows, and the block is still read.
+ * Without a `{` that can be the block's, reports that and stays. With `onItsLine`, the `{` may not open the next line, so
+ * such a word above one is not the slip.
  */
 export function findBlock(
   parser: Parser,
@@ -72,7 +76,12 @@ export function findBlock(
           startsStatement: false,
         })
       : `The '{' of a block needs no '${word}' before it, as in '${example}'.`;
-  parser.reportPartEnd(parserDiagnosticCode.expectedBlock, known ?? missing);
+  const isAtCloser =
+    parser.check(TokenKind.RightBrace) && parser.previous().kind !== TokenKind.Newline;
+  parser.reportPartEnd(
+    parserDiagnosticCode.expectedBlock,
+    known ?? (isAtCloser ? CLOSER_AT_HEAD : missing),
+  );
   if (brace === undefined) return false;
   parser.current = brace;
   return true;
@@ -174,14 +183,21 @@ export function reportMissingBeforeFollower(parser: Parser, leftBrace: Token): v
   const word = parser.peek().lexeme;
   const line = lineOf(leftBrace);
   const certain = isLastBrace(parser, leftBrace);
+  const says = `The block that starts on line ${line} has no '}' before this '${word}'.`;
   parser.reportToken(
     parserDiagnosticCode.expectedStatement,
     certain
-      ? `The block that starts on line ${line} has no '}' before this '${word}'. Write '}' on a line of its own before '${word}'.`
+      ? `${says} Every '{' needs its own '}', as in 'if true { exit }'.`
       : `Check the block that starts on line ${line} and any block inside it. A '}' is missing before this '${word}'. ${CLOSE_YOURS}`,
     parser.peek(),
   );
-  if (!certain) parser.shared.unsureBlocks.add(parser.diagnostics.at(-1)!);
+  const { shared, diagnostics } = parser;
+  if (certain)
+    shared.sureBlocks.set(
+      diagnostics.at(-1)!,
+      `${says} Write '}' on a line of its own before '${word}'.`,
+    );
+  else shared.unsureBlocks.add(diagnostics.at(-1)!);
 }
 
 /**
@@ -302,10 +318,10 @@ function lossByIndentation(
 const BEHIND_A_BLOCK: ReadonlySet<string> = new Set(["else", "case", "default"]);
 
 /**
- * The script with the `}` put in that is lost if the indentation is right, and what its errors say then: the one that
- * leaves open which block lacks its `}` names that block (#8114, #9032), and so does a file's one error at a word of
- * `BEHIND_A_BLOCK` behind a `}`, which may have closed a block inside in place of its own (#8565). The indentation and
- * the braces do not prove it, so the compiler has to accept the script before anything is told.
+ * The script with the lost `}` put in, and what its errors say where the compiler accepts it, which nothing less proves. A
+ * file's one error on `sureBlocks` names the line above its word (#9088). The indentation names the block where an error
+ * leaves open which one lacks its `}` (#8114, #9032), or a file's one error stands at a word of `BEHIND_A_BLOCK` behind a
+ * `}`, which may have closed a block inside in place of its own (#8565).
  */
 export function repairLostBrace(
   parser: Parser,
@@ -319,7 +335,10 @@ export function repairLostBrace(
   const [error] = unsure.length === 0 ? errors : unsure;
   if (error === undefined || unsure.length > 1) return null;
   const open = unsure.length === 1;
-  if (!open && (errors.length > 1 || !standsBehindBlock(tokens, error))) return null;
+  if (!open && errors.length > 1) return null;
+  const sure = parser.shared.sureBlocks.get(error);
+  if (sure !== undefined) return repairAbove(source, error, sure);
+  if (!open && !standsBehindBlock(tokens, error)) return null;
   // (the tokens do not tell for certain that a line goes on: `counts.in` ends a statement)
   const loss = lossByIndentation(parser, result, comments, open ? mayGoOnHere : () => false);
   if (loss === null) return null;
@@ -345,6 +364,36 @@ export function repairLostBrace(
     // (a word behind a `}` may be the mistake itself, with no `}` lost)
     standsAlone: !open,
   };
+}
+
+/** An edit that puts `code` in place of what stands from offset `start` to `end`, and what an error says that names it. */
+export interface NamedEdit {
+  readonly start: number;
+  readonly end: number;
+  readonly code: string;
+  readonly message: string;
+}
+
+/** The script with `edit` made, which `error` names where the project, with no other error, compiles with that alone. */
+export function repairAlone(
+  source: string,
+  error: Diagnostic,
+  { start, end, code, message }: NamedEdit,
+): ScriptRepair {
+  return {
+    source: source.slice(0, start) + code + source.slice(end),
+    shown: new Map([[error, Object.freeze({ ...error, message })]]),
+    standsAlone: true,
+  };
+}
+
+/** The script with a `}` on a line of its own above the word at `error`, or `null` where that does not start its line. */
+function repairAbove(source: string, error: Diagnostic, message: string): ScriptRepair | null {
+  const { offset } = error.span.start;
+  const start = source.lastIndexOf("\n", offset - 1) + 1;
+  if (source.slice(start, offset).trim() !== "") return null;
+  const code = source[start - 2] === "\r" ? "}\r\n" : "}\n";
+  return repairAlone(source, error, { start, end: start, code, message });
 }
 
 /** Whether `error` stands at a word of `BEHIND_A_BLOCK` behind a `}`. */
