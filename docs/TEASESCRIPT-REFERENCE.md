@@ -1149,7 +1149,9 @@ say "2026-10-14".replace(/(\d+)-(\d+)-(\d+)/, "$3.$2.$1")
   must, a `showButton` after it does.
 - **Fails:** malformed markup stays plain text; a literal invalid colour is a compile error.
 - **Status:** Implemented. Not built: GitHub's Markdown as in a GitHub comment, with HTML as plain text, the bracket
-  forms above, and a picture by address as a link (#9310) · [message markup](specifications/message-markup.md)
+  forms above, a picture by address as a link, and a few differences, such as a countdown and blank lines that stay as
+  written (#9310) · [ADR 0011](decisions/0011-say-string-literals.md#a-messages-markup-is-githubs-markdown) ·
+  [message markup](specifications/message-markup.md)
 
 ```tease
 say "# Rules\n- **Kneel**\n- [color=red]Do not move[/color]"
