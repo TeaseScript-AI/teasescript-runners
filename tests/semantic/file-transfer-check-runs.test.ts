@@ -244,11 +244,11 @@ test("a block runs later, so its end and its call of a file only warn and are ch
       ],
     ],
   );
-  // A timer may be due without a wait: one of no length, or one whose handle may set what remains to zero. A button may
-  // then be pressed while the timer's block waits, and its block runs where that one returns to. Each still warns.
+  // A line may start a timer's block without a wait: one of no length, or a pause of one that is due. A button may then
+  // be pressed while the timer's block waits, and its block runs where that one returns to. Each still warns.
   for (const [main, line] of [
     ['timer async 0 s { end }\ncall "scene.tease"\nexit', 1],
-    ['let t = timer async 1 s { end }\ncall "scene.tease"\nexit', 1],
+    ['let t = timer async 1 s { end }\ncall "scene.tease"\nt.pause()\nexit', 1],
     [
       'let skip = showPermanentButton "Skip" { end }\ntimer async 0 s { let hold = askBoolean "Hold?" }\ncall "scene.tease"\nexit',
       1,
@@ -261,6 +261,12 @@ test("a block runs later, so its end and its call of a file only warn and are ch
       [`TSV071 ${line}`],
       main,
     );
+  // No block comes in between two other lines (ADR 0016), also not where the script keeps the timer's handle.
+  for (const main of [
+    'let t = timer async 1 s { end }\ncall "scene.tease"\nexit',
+    'let skip = showPermanentButton "Skip" { end }\nsay "ready", instant\nshowCamera\ncall "scene.tease"\nexit',
+  ])
+    assert.deepEqual(compileProject(project(main, scene)).diagnostics, [], main);
   assert.deepEqual(
     await said(project('timer async 0 s { end }\ncall "scene.tease"\nexit', scene), {
       warnings: ["TSV071"],
@@ -460,6 +466,12 @@ test("an end with no call to return to is an error where code that runs without 
       2,
     ],
     ['call "scene.tease"\ngoto "scene.tease"', leave, 2],
+    // And past a timer whose block would leave first, as no line before the end lets it in (ADR 0016).
+    [
+      'call "scene.tease"\ngoto "scene.tease"',
+      { "scene.tease": 'timer async 1 s { exit }\nsay "scene", instant\nend' },
+      2,
+    ],
   ] as const) {
     const found = diagnostics(main, others).filter(([, code]) => code === "TSV070");
     assert.deepEqual(
