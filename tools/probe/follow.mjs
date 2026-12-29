@@ -1,17 +1,17 @@
 // `probe.mjs --follow --cases <file.json>`: does what the messages of each case of a `--route` case file
 // (`probe-route.mjs`' header gives its form) say to write, all of them together, and compiles the project again: a
-// creator who follows a hint gets a project that compiles (#9040). It follows these three forms:
-// - a `}` on a line of its own below a line (`BRACE_BELOW`);
-// - one token at the error's own place, `A '{' is missing here.` (`TOKEN_HERE`), whatever example comes after it;
+// creator who follows a hint gets a project that compiles (#9040). It follows these forms:
+// - a `}` on a line of its own below a line (`BRACE_BELOW`), or above the error's (`BRACE_ABOVE`);
+// - one token at the error's own place that is missing or one too many, `A '{' is missing here.` (`TOKEN_HERE`,
+//   `TOKEN_SPARE`), whatever example comes after it;
 // - a whole line to write in place of the error's, `Write '…'.`. Only the compiler's own repair (`ScriptRepair`, which
 //   `parse` gives) tells it from the other messages with these words, which show a part of a line or an example.
 // Every other error is not followed, and each is named: one that shows only an example or a part of a line, one that
-// names no place, one that says what the parser expected (`Expected ')' after …`), not that this alone is missing, and
-// one that puts a `}` on a line of its own before a word (`before 'else'`). So a count of projects that compile once
-// followed is not one of all advice.
+// names no place, and one that says what the parser expected (`Expected ')' after …`), not that this alone is missing.
+// So a count of projects that compile once followed is not one of all advice.
 // Where the compiler shows its repair, the project with what the messages say has to be that repair, letter for letter:
 // so a message with a wrong line or text is named, and so is one whose words this no longer reads. A build from before a
-// form had a repair gives the first form by its words alone.
+// form had a repair gives that form by its words alone.
 // It does not say whether the project that comes out is the one the creator meant, nor whether a hint should be there:
 // a hint in other words, of which the compiler gives no repair, reads as an error that is not followed, and `--judge`
 // holds a message against an answer.
@@ -89,6 +89,12 @@ const BRACE_BELOW =
 /** What a message says first of one token that is missing at the error's own place. */
 const TOKEN_HERE = /^A '([^']+)' is missing here\./u;
 
+/** What it says first of one token there that has to go. */
+const TOKEN_SPARE = /^This '([^']+)' is one too many\./u;
+
+/** What it says at its end of a `}` that belongs on a line above the word at which it stands. */
+const BRACE_ABOVE = /Write '\}' on a line of its own before '[^']+'\.$/u;
+
 const isError = ({ severity }) => severity === "error";
 
 /**
@@ -113,25 +119,33 @@ function follow(each, { compileProject, parse }) {
     for (const error of errors) {
       const { line: at, column } = error.span.start;
       const line = BRACE_BELOW.exec(error.message)?.[1];
-      const token = TOKEN_HERE.exec(error.message)?.[1];
+      const spare = TOKEN_SPARE.exec(error.message)?.[1];
+      const token = spare ?? TOKEN_HERE.exec(error.message)?.[1];
       let does;
       if (line !== undefined) {
         below.add(Number(line));
         does = `'}' below line ${line}`;
-      } else if (shown.includes(error)) {
+      } else if (BRACE_ABOVE.test(error.message)) {
+        below.add(at);
+        does = `'}' above line ${at + 1}`;
+      } else if (shown.includes(error) && error.message.includes(" Write '")) {
         const text = repair.source.split(/\r?\n/u)[at];
         if (error.message.includes(` Write '${text}'.`)) parts[2 * at] = text;
         does = `line ${at + 1}`;
       } else if (token !== undefined) {
-        here.push({ at, column, token });
-        does = `'${token}' at ${at + 1}:${column + 1}`;
+        here.push({ at, column, token, spare });
+        does = `${spare === undefined ? "" : "no "}'${token}' at ${at + 1}:${column + 1}`;
       } else continue;
       hints.push({ path: file.path, does });
       left.delete(error);
     }
     // (the last on a line first, so that the places before it stay)
-    for (const { at, column, token } of here.sort((one, other) => other.column - one.column))
-      parts[2 * at] = parts[2 * at].slice(0, column) + token + parts[2 * at].slice(column);
+    for (const { at, column, token, spare } of here.sort(
+      (one, other) => other.column - one.column,
+    )) {
+      const [put, behind] = spare === undefined ? [token, column] : ["", column + token.length];
+      parts[2 * at] = parts[2 * at].slice(0, column) + put + parts[2 * at].slice(behind);
+    }
     for (const line of [...below].sort((left, right) => right - left)) {
       if (parts[2 * line - 2] === undefined) wrong = "NAMES NO LINE of its file";
       parts.splice(2 * line - 1, 0, parts[2 * line - 1] ?? "\n", "}");

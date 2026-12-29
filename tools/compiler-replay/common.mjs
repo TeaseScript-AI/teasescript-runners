@@ -2,7 +2,17 @@
 // folders, the usage error, the two trees asked for, the mode names, and the `--mem` of a first run.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  closeSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  openSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+  writeSync,
+} from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -35,7 +45,30 @@ export function jsonWriter(file) {
   } catch (error) {
     throw new Usage(`--json ${file}: ${error.message}`);
   }
-  return (value) => writeFileSync(file, `${JSON.stringify(value, null, 1)}\n`);
+  return (value) => {
+    const to = openSync(file, "w");
+    for (const part of jsonParts(value)) writeSync(to, part);
+    writeSync(to, "\n");
+    closeSync(to);
+  };
+}
+
+/** The JSON of `value` in parts, a row of a list each, since one string cannot hold all the rows of a large crossing. */
+function* jsonParts(value) {
+  if (value === null || typeof value !== "object") {
+    yield JSON.stringify(value);
+    return;
+  }
+  const isList = Array.isArray(value);
+  yield isList ? "[" : "{";
+  let before = "\n";
+  for (const [key, each] of Object.entries(value)) {
+    if (each === undefined) continue;
+    yield isList ? before + JSON.stringify(each) : `${before}${JSON.stringify(key)}: `;
+    if (!isList) yield* jsonParts(each);
+    before = ",\n";
+  }
+  yield (before === "\n" ? "" : "\n") + (isList ? "]" : "}");
 }
 
 const ENTRY = path.join(ROOT, "tools", "compiler-replay.mjs");

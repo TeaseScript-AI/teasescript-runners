@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import type { Program } from "../../src/ast.js";
+import type { Diagnostic } from "../../src/diagnostics.js";
 import { compileProject, compileSource, type ProjectSourceFile } from "../../src/index.js";
 import { parse } from "../../src/parser.js";
 
@@ -19,16 +20,13 @@ function withSlips(meant: string, slips: readonly Slip[]): string {
   return source;
 }
 
-function errors(source: string): [place: string, message: string][] {
-  return compileSource(source)
-    .diagnostics.filter(({ severity }) => severity === "error")
-    .map(({ code, span, message }) => [
-      `${code} ${span.start.line + 1}:${span.start.column + 1}`,
-      message,
-    ]);
-}
-
-const places = (source: string) => errors(source).map(([place]) => place);
+const found = (source: string) =>
+  compileSource(source).diagnostics.filter(({ severity }) => severity === "error");
+const placeOf = ({ code, span }: Diagnostic) =>
+  `${code} ${span.start.line + 1}:${span.start.column + 1}`;
+const errors = (source: string) =>
+  found(source).map((each) => [placeOf(each), each.message] as const);
+const places = (source: string) => found(source).map(placeOf);
 
 /** The project with each line that a message shows in place of the line of its error, or `null` where none shows one. */
 function pasted(files: readonly ProjectSourceFile[]): ProjectSourceFile[] | null {
@@ -47,6 +45,16 @@ function shape(program: Program): string {
   return JSON.stringify(program, (key, value: unknown) =>
     /span$/iu.test(key) ? undefined : value,
   );
+}
+
+/** `source` with the edit of a brace that its error names, made where that stands, or `null` where it names none. */
+function braceMended(source: string, { message, span }: Diagnostic): string | null {
+  const { offset } = span.start;
+  if (message.startsWith("A '{' is missing here."))
+    return `${source.slice(0, offset)}{${source.slice(offset)}`;
+  if (message.startsWith("This '{' is one too many."))
+    return source.slice(0, offset) + source.slice(offset + 1);
+  return null;
 }
 
 const TOY = `let toy = {
@@ -149,6 +157,20 @@ const BRACES: readonly (readonly [meant: string, slip: Slip, place: string])[] =
   ],
   // One too many.
   [`if true {\n  say "a"\n} else {\n  say "b"\n}\nexit\n`, ["else {", "else { {"], "TSP001 3:10"],
+  // The '}' behind a head ends an empty block, was typed for the '{', or is one too many before it.
+  [`switch 1 {\n  case 1 { }\n  default { exit }\n}\nexit\n`, ["1 { }", "1 }"], "TSP018 2:9"],
+  [`if true {\n  say "a"\n}\nexit\n`, ["true {", "true }"], "TSP018 1:8"],
+  [
+    `if true\n{\n  for k, v in dict{ "a": 1 }\n  {\n    say k\n  }\n}\nexit\n`,
+    ["1 }", "1 }}"],
+    "TSP018 3:29",
+  ],
+  // Between blocks with the '{' on a line of its own.
+  [
+    `if false\n{\n  if true {\n    say "a"\n  }\n}\nelse\n{\n  say "b"\n}\nexit\n`,
+    ["true {", "true"],
+    "TSP018 3:10",
+  ],
   [`switch 2 {\n  case 1 { say "a" }\n}\nexit\n`, ["2 {", "2 {{"], "TSP001 1:11"],
   // The block that lacks its '}' then is told at the end of the file, behind another statement.
   [
@@ -256,19 +278,68 @@ test("a name that an ask refuses keeps the error that says so", () => {
 test("a lost or a doubled '{' of a block gives one error, at its place", () => {
   for (const [meant, slip, place] of BRACES) {
     const source = withSlips(meant, [slip]);
-    const [[at, message] = ["", ""], ...rest] = errors(source);
-    assert.deepEqual([at, rest], [place, []], source);
-    assert.match(message, /^(?:A '\{' is missing here|This '\{' is one too many)\. .*, as in '/u);
+    const [error, ...rest] = found(source);
+    assert.ok(error !== undefined, source);
+    assert.deepEqual([placeOf(error), rest], [place, []], source);
+    const { message } = error;
+    const more = (brace: string) => slip[1].split(brace).length - slip[0].split(brace).length;
+    const lost = slip[1].includes("}")
+      ? "Expected '{' to start the block"
+      : "A '{' is missing here";
+    const says = more("{") > 0 ? "This '{' is one too many" : lost;
+    assert.ok(message.startsWith(`${says}. `), `${source}: ${message}`);
+    assert.match(message, /, as in '/u);
     const [read, right] = [parse(source), parse(meant)];
     assert.deepEqual(shape(read.program), shape(right.program), source);
     assert.deepEqual(errors(meant), [], meant);
+    // The parser alone gives the example.
+    const general =
+      more("{") > 0 ? "Check the two opening braces" : "Expected '{' to start the block";
+    assert.ok(read.diagnostics[0]!.message.startsWith(`${general}. `), source);
+    // What the compiler proves is the edit that the error names.
+    if (!slip[1].includes("}")) assert.equal(read.repair?.source, braceMended(source, error));
   }
+  for (const source of ["if true\r\n  exit\r\n}\r\n", "if true {{\r\n  exit\r\n}\r\nexit\r\n"])
+    assert.equal(parse(source).repair?.source, braceMended(source, found(source)[0]!), source);
+});
+
+test("an edit for a brace is named only where the project compiles with that edit alone", () => {
+  for (const [source, ...expected] of [
+    // Without the second '{' the block ends at the '}' behind 'speaker bo', and 'x' is unknown below it.
+    ["if true {{\nlet x = 1\nspeaker bo }\nsay x\nexit\n", "TSP001 1:10"],
+    ["if true {\nlet x = 1\nelse {\nsay x\n}\nexit\n", "TSP001 3:1"],
+    // An error that is no parser's.
+    ['repeat 2\n  say "a"\n}\nsay nobody\nexit\n', "TSP018 1:9"],
+    ['repeat 2 {{\n  say "a"\n}\nsay nobody\nexit\n', "TSP001 1:11"],
+    // Two mistakes, of which either edit alone leaves the other.
+    ['repeat 2 {{\n  say "a"\n}\nif true\n}\nexit\n', "TSP001 1:11", "TSP018 4:8"],
+    // The line of the 'else' starts with a comment, which may stand in the block.
+    ['if true {\n  say "a"\n/* b */ else {\n  say "b"\n}\nexit\n', "TSP001 3:9"],
+  ] as const) {
+    assert.deepEqual(places(source), expected, source);
+    for (const { message } of found(source)) {
+      assert.doesNotMatch(message, / is missing here\.| is one too many\.| Write '/u);
+      assert.match(message, /, as in '/u);
+    }
+  }
+  // The other file of a project has to be right too.
+  const project = (room: string) =>
+    compileProject([
+      { path: "main.tease", source: 'if true\n  say "a"\n}\ngoto "room.tease"\n' },
+      { path: "room.tease", source: room },
+    ]).diagnostics[0]!.message;
+  assert.match(project("exit\n"), /^A '\{' is missing here\./u);
+  assert.match(project("say nobody\nexit\n"), /^Expected '\{' to start the block\./u);
+  assert.match(project("say )\nexit\n"), /^Expected '\{' to start the block\./u);
+  assert.match(project("repeat 2\n  exit\n}\n"), /^Expected '\{' to start the block\./u);
 });
 
 test("a lost '{' where a bracket may start the first command is told in words, not at a place", () => {
   for (const [source, place] of [
     ['if true (say "a").remove()\n  say "b"\n}\nexit\n', "TSP018 1:27"],
     ['if true (\n  say "a"\n).remove()\n}\nexit\n', "TSP018 3:11"],
+    // Also where a '{' at the end of the line compiles.
+    ['let names = ["a"]\nif names [0].startsWith("a")\n  say "b"\n}\nexit\n', "TSP018 2:29"],
   ] as const) {
     const [[at, message] = ["", ""], ...rest] = errors(source);
     assert.deepEqual([at, rest], [place, []], source);
@@ -309,6 +380,61 @@ test("a '{' that is lost or doubled beside another mistake", () => {
     ['timer 5 s\n  say "a"\n}', "TSP001 3:1"],
     // On a line of its own.
     ['if true {\n{\n  say "a"\n}', "TSP001 2:1"],
+    // Of two repairs that save as many errors, the one that leaves none.
+    ['if true {{\n  let x = { name: "Bo"\n} else { exit }', "TSP001 1:10", "TSP017 2:23"],
+    // Below a cue without its '{' the '}' under a list is that of the cue, and not the list's closer.
+    [
+      'switch 1 {\n  case 1 {\n    playAudio "a.mp3" {\n      at 1 s { say "b" }\n      at 3 s\n        let v = [1, 2\n      }\n    }\n  }\n  default { say "q" }\n}',
+      "TSP018 5:13",
+      "TSP017 6:22",
+    ],
+    // The '{' of the 'if' is on a line of its own, below a wrong closer, in a function that lacks its '}'.
+    ["function outer\n{\nif (true]\n{\n}\nlet o = {a: 1, b: 2\n}", "TSP017 3:9", "TSP007 9:1"],
+    // Inside a switch, whose 'case' seemed to end at the '}' of the 'if'.
+    [
+      'switch 1\n{\ncase 1\n{\n  if (true]\n  {\n    say "a"\n  }\n  wait 1 s\n}\ndefault\n{\n  exit\n}\n}',
+      "TSP017 5:11",
+    ],
+    // The '{' is told at the end of the head, and the error that it explains stood at the '}' below.
+    ["repeat 2\n{\nwait\nif true\n} else\n{ exit }\n}", "TSP012 3:5", "TSP018 4:8"],
+    // Below a head that lacks a closer, with the '}' of an empty block, which could stand for its '{'.
+    ["if ((true)\n{\nif true }", "TSP017 1:11", "TSP018 3:8"],
+    ["if true {\nif ((true)\n{\nif true }\n}\n}", "TSP017 2:11", "TSP018 4:8"],
+    // Where the '}' behind a head ends the block above it, which another repair needs, and one below a head does not.
+    [
+      "function f\nif true {\nlet o = {,}\nif true\n}\n}\nrepeat 2 }",
+      "TSP018 1:11",
+      "TSP004 3:10",
+      "TSP018 4:8",
+      "TSP018 7:10",
+    ],
+    // It would tell more in the whole file, whose object closes a block too many.
+    [
+      "if true {\nif true {\nrepeat 2 }\nlet o = { a 1, b: 2 }\nwait 1 s\n}\nwait 1 s\n}",
+      "TSP018 3:9",
+      "TSP005 4:13",
+      "TSP001 8:1",
+    ],
+    // It ends an empty block, though to be typed for the '{' would explain more up to the block below.
+    ['if true }\nif true\n  say "a"\n}', "TSP018 1:8", "TSP018 2:8"],
+    // A meaning that saves nothing keeps none of the statements below it from being read.
+    ['if true\nrepeat 2 }\nrepeat 2 }\n{\nsay "a"\n}', "TSP018 2:1", "TSP018 3:9"],
+    // Below a mistake that nothing explains, where the '{' of a block may seem an object that lacks its '}'.
+    [
+      "if true\n{\nif ,,\n{\nif true\nscore = 1\nlet o = { a: 1 b: 2 }\n}\nwait 1 s\n}\n}",
+      "TSP012 3:4",
+      "TSP016 4:1",
+      "TSP017 4:2",
+      "TSP018 5:8",
+      "TSP017 7:16",
+      "TSP001 11:1",
+    ],
+    // Below an object that lacks its '}', which the braces of the blocks are paired with.
+    [
+      "function outer\n{\nlet o = {a: 1, b: 2\nswitch 1\n{\ncase 1\n}\ndefault\n{ exit }\n}\n}",
+      "TSP017 3:20",
+      "TSP018 6:7",
+    ],
     // With a '}' too many as well.
     ['if true {{\n  say "a"\n}}', "TSP001 1:10", "TSP002 3:2"],
     // What repairs the line below while the '{' is there may not be what is wrong with it.
@@ -316,25 +442,17 @@ test("a '{' that is lost or doubled beside another mistake", () => {
     // One that is told as too many is not told as open too.
     ["if true {{\n  score = 1\n  let o = { a: 1\n}", "TSP001 1:10", "TSP007 6:1"],
     // A '}' too many is none lost: in a head, and where it ends a 'case' and what follows is skipped.
-    [
-      'if true {\n  for k, v in dict{ "a": 1 }} {\n    say k\n  }\n}',
-      "TSP018 2:29",
-      "TSP002 2:31",
-      "TSP001 4:3",
-      "TSP001 5:1",
-    ],
+    ['if true {\n  for k, v in dict{ "a": 1 }} {\n    say k\n  }\n}', "TSP018 2:29"],
     [
       'switch 2 {\n  case 1 {\n    if true { say "a" }}\n    speaker player\n    say "b"\n  }\n}',
       "TSP038 4:5",
       "TSP038 5:5",
       "TSP001 7:1",
     ],
-    // Where the braces do not explain all, a closer that is missing is still told as it is without them.
+    // A closer that is missing is told as it is without the brace.
     [
       'if true\n{\n  if true\n    if false\n    { say "b" }\n    let v = [1, 2\n  }\n}',
-      "TSP018 4:5",
-      "TSP016 5:5",
-      "TSP005 5:11",
+      "TSP018 3:10",
       "TSP017 7:3",
     ],
   ] as const)
@@ -355,13 +473,119 @@ test("a '{' that is lost or doubled beside another mistake", () => {
   assert.equal(comma?.[0], "TSP017 6:9");
   assert.match(comma[1], /^A ',' is missing here\./u);
   assert.deepEqual(more, []);
-  // Where two repairs explain a script equally well, none blames the 'else', which is right.
-  const tied = places('if true {{\n  let x = { name: "Bo"\n} else { exit }\nexit\n');
-  assert.notEqual(tied.length, 0);
-  assert.deepEqual(
-    tied.filter((place) => place.includes(" 3:")),
-    [],
+  // Reading each '{' as a block's would tell one more, at the right line 6.
+  const right = places("if true {\nelse\n{\nfor\n{\nscore = 1\nlet {}\n} 2, 3]\n}\n}\nexit\n");
+  assert.notEqual(right.length, 0);
+  assert.ok(!right.some((place) => place.includes(" 6:")), right.join());
+  // In a long function a comma that was proved before the braces stays.
+  const [first] = errors(
+    `function play {\n${'  say "a"\n'.repeat(800)}let v = [1 2]\nif true }\n  say "b"\n}\n}\nplay()\nexit\n`,
   );
+  assert.equal(first?.[0], "TSP017 802:12");
+  assert.match(first[1], /^A ',' is missing here\./u);
+});
+
+test("beside a '}' behind a head no error names an edit for a brace", () => {
+  const head = "Expected '{' to start the block. Check which block this '}' closes";
+  const lost = "Expected '{' to start the block";
+  const doubled = "Check the two opening braces";
+  const inVideo = (cues: string) => `playVideo "a.mp4" {\nat 1 s { say 1 }\n${cues}\n}`;
+  for (const [source, ...told] of [
+    [inVideo("at 5 s }"), `TSP018 3:7 ${head}`],
+    [inVideo("beforeEnd 1 s } { say 2 }"), `TSP018 3:14 ${head}`],
+    [inVideo("finish }\nsay 2\n}"), `TSP018 3:7 ${head}`],
+    ['speaker bo }\n  name: "Bo"\n}', `TSP018 1:11 ${head}`],
+    ['speaker bo } {\n  name: "Bo"\n}', `TSP018 1:11 ${head}`],
+    // Whose block lacks its '}' too.
+    [
+      'speaker bo }\n  name: "Bo"',
+      `TSP018 1:11 ${head}`,
+      "TSP001 2:3 Expected a supported TeaseScript statement.",
+    ],
+    // It ends the block above, and the braces of the others are still explained.
+    [
+      "if true\nif true {\nif true }\nif true {{\nsay 1\n}\n}",
+      `TSP018 1:8 ${lost}`,
+      `TSP018 3:9 ${head}`,
+      `TSP001 4:10 ${doubled}`,
+    ],
+    // One more line explained beside it.
+    [
+      'speaker bo }\n  name = "Bo"\n}',
+      `TSP018 1:11 ${head}`,
+      "TSP005 2:8 In a speaker's block, ':' stands between a name and its value, not '='",
+    ],
+    // The braces of the two heads can be repaired in two ways.
+    ["if true }\nrepeat 3 {{\n  exit\n}", `TSP018 1:8 ${head}`, `TSP001 2:11 ${doubled}`],
+    ["if true }\nrepeat 3\n}\n  exit\n}", `TSP018 1:8 ${head}`, `TSP018 2:9 ${lost}`],
+    // Whose first reading takes the '{' on its own line for an object's.
+    ["if true }\n{\nif true\n}", `TSP018 1:8 ${head}`, `TSP018 3:8 ${lost}`],
+    // The error stands before the wrong closer that ends the head, and not before the '}'.
+    [
+      "for k in [1, 2) }\nrepeat 3 {{\n  say k\n}",
+      "TSP017 1:15 Expected ']' after the list literal.",
+      `TSP018 1:15 ${head}`,
+      `TSP001 2:11 ${doubled}`,
+    ],
+    // No reading repairs the head, whose error is the parser's own.
+    [
+      "switch 1 {\ncase 1 }\nsay 1\n}\nrepeat 3 {{\nexit\n}",
+      `TSP018 2:8 ${head}`,
+      "TSP001 4:1 This '}' closes nothing",
+      `TSP001 5:11 ${doubled}`,
+    ],
+    [
+      'repeat 3\nsay 1\n}\nplayVideo "a.mp4" {\nat 1 s { say 1 }\nat 5 s }',
+      `TSP018 1:9 ${lost}`,
+      `TSP018 6:8 ${head}`,
+    ],
+    [
+      'repeat 3\nsay 1\n}\nplayVideo "a.mp4" {\nat 1 s { say 1 }\nfinish }',
+      `TSP018 1:9 ${lost}`,
+      `TSP018 6:8 ${head}`,
+    ],
+    [
+      "if true\n{\nwhile false\n}\nfor k in [1, 2 }\n}",
+      `TSP018 3:12 ${lost}`,
+      "TSP017 5:16 Expected ']' after the list literal.",
+      `TSP018 5:16 ${head}`,
+      "TSP001 6:1 This '}' closes nothing",
+    ],
+    // One on the next line is not behind the head.
+    [
+      "function f\n}}\nsay 1\n}",
+      "TSP018 2:1 Expected '{' to start the block.",
+      "TSP001 4:1 This '}' closes nothing",
+    ],
+    // Of the '{' behind it, only a second one is a double.
+    [inVideo("finish } { say 2 }"), `TSP018 3:7 ${head}`],
+    ['speaker bo }\n{\n  name: "Bo"\n}', `TSP018 1:11 ${head}`],
+    [inVideo("finish } {{ say 2 }"), `TSP018 3:7 ${head}`, `TSP001 3:11 ${doubled}`],
+    [
+      'repeat 3 {{\n  say 1\n}\nspeaker bo }\n{\n  name: "Bo"\n}',
+      `TSP001 1:11 ${doubled}`,
+      `TSP018 4:11 ${head}`,
+    ],
+    // The one is typed for the '{', the other ends an empty block.
+    [inVideo("at 5 s }\nsay 2\n}\nfinish }"), `TSP018 3:7 ${head}`, `TSP018 6:7 ${head}`],
+    // Among cues `at (5 s)` is no command either.
+    [
+      'repeat 3\nsay 1\n}\nplayVideo "a.mp4" {\nat 1 s { say 1 }\nat (5 s) }',
+      `TSP018 1:9 ${lost}`,
+      `TSP018 6:10 ${head}`,
+    ],
+  ] as const) {
+    const said = errors(`${source}\nexit\n`).map(
+      ([place, message]) => `${place} ${message.split(/\. (?:A|If) | \(|, as in '/u)[0]}`,
+    );
+    assert.deepEqual(said, told, source);
+  }
+  // Behind a command that is named as a cue the '}' is right.
+  const command = 'function at(t) { say "a" }\nplayAudio "a.mp3" { at (1 s) }\nexit\n';
+  assert.deepEqual(errors(command), []);
+  // Below another command such a word lacks its parentheses, and starts no cue either.
+  for (const call of ["finish }", "at 1 s }"])
+    assert.deepEqual(places(`playAudio "a.mp3" {\n  say "b"\n  ${call}\nexit\n`), ["TSP001 3:3"]);
 });
 
 test("reading a '{' on a line of its own as a block's takes no error of a mistake away", () => {
@@ -395,6 +619,18 @@ test("reading a '{' on a line of its own as a block's takes no error of a mistak
   assert.equal(comma?.[0], "TSP017 4:19");
   assert.match(comma[1], /^A ',' is missing here\./u);
   assert.deepEqual(more, []);
+  // For each of several, below a block that lacks its closer in the head.
+  const commas = errors(
+    'if true\n{\nif (true\n{\nlet p = [3 2]\nlet d = dict{ "a": 1 "b": 2 }\n}\n}\n}\nexit\n',
+  ).filter(([, message]) => message.startsWith("A ',' is missing here."));
+  assert.deepEqual(
+    commas.map(([place]) => place),
+    ["TSP017 5:12", "TSP017 6:22"],
+  );
+  // Nor does the '{' of an empty block above it.
+  const [, below] = errors("if true {\n  if true }\n  let x = max(1 2)\n}\nexit\n");
+  assert.equal(below?.[0], "TSP017 3:17");
+  assert.match(below[1], /^A ',' is missing here\./u);
 });
 
 test("a slip that repeats gives one error for each, and a mistake below keeps its own", () => {
