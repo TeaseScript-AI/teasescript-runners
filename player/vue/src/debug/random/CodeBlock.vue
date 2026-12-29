@@ -11,7 +11,8 @@ import { Toggle } from "@/components/ui/toggle";
 import Tooltip from "@/components/ui/tooltip/Tooltip.vue";
 import TooltipContent from "@/components/ui/tooltip/TooltipContent.vue";
 import TooltipTrigger from "@/components/ui/tooltip/TooltipTrigger.vue";
-import type { CodeLine, CodeTokenClass } from "./randomDrawPresentation";
+import ScriptLine from "@/components/ScriptLine.vue";
+import type { CodeLine } from "./randomDrawPresentation";
 
 const props = defineProps<{
   lines: readonly CodeLine[];
@@ -52,21 +53,6 @@ function returnToTool(event: Event) {
   expandButton.value?.$el.focus({ preventScroll: true });
 }
 
-// The theme's few code colours: a command looks like the keyword `say`, a type like a name, a regex like text, and
-// punctuation like an operator.
-const tokenClasses: Record<CodeTokenClass, string> = {
-  keyword: "code-block-keyword",
-  command: "code-block-keyword",
-  type: "code-block-name",
-  name: "code-block-name",
-  string: "code-block-string",
-  interpolation: "code-block-operator",
-  regex: "code-block-string",
-  number: "code-block-number",
-  comment: "code-block-comment",
-  operator: "code-block-operator",
-  punctuation: "code-block-operator",
-};
 // The gutter stays wide enough for the last number even when the excerpt changes.
 const gutter = computed(() => `calc(${String(props.lines.at(-1)?.number ?? 1).length}ch + 20px)`);
 function lineText(line: CodeLine) {
@@ -297,12 +283,7 @@ watch(copyTooltipOpen, (open) => {
       class="code-block-line"
       :data-code-line="line.number"
       :data-code-highlight="line.number === highlight || undefined"
-    ><span class="code-block-gutter" aria-hidden="true">{{ line.number }}</span><span class="code-block-text"><span
-      v-for="(segment, segmentIndex) in line.segments"
-      :key="segmentIndex"
-      :class="[segment.kind && tokenClasses[segment.kind], { 'code-block-mark': segment.mark }]"
-      :data-code-mark="segment.mark || undefined"
-    >{{ segment.text }}</span>{{ line.segments.length ? "" : " " }}</span></span></code></pre>
+    ><span class="code-block-gutter" aria-hidden="true">{{ line.number }}</span><span class="code-block-text"><ScriptLine :line="line" mark="draw" /></span></span></code></pre>
     <div
       v-if="!fill"
       class="code-block-grip"
@@ -449,31 +430,6 @@ watch(copyTooltipOpen, (open) => {
 .code-block-wrap .code-block-text {
   white-space: break-spaces;
   overflow-wrap: anywhere;
-}
-.code-block-name {
-  color: var(--theme-syntax-name);
-}
-/* Keywords stand out by weight as well, as their colour is the text colour. */
-.code-block-keyword {
-  color: var(--theme-syntax-keyword);
-  font-weight: 600;
-}
-.code-block-string {
-  color: var(--theme-syntax-string);
-}
-.code-block-number {
-  color: var(--theme-syntax-number);
-}
-.code-block-comment {
-  color: var(--theme-syntax-comment);
-  font-style: italic;
-}
-.code-block-operator {
-  color: var(--theme-syntax-operator);
-}
-.code-block-mark {
-  text-decoration: underline 2px var(--theme-accent-mark);
-  text-underline-offset: 3px;
 }
 .code-block-tools {
   position: relative;
