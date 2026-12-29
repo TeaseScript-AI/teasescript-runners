@@ -19,8 +19,8 @@ as `ending`, how a workload or a failure probe ends: `halted`, or `failed` with 
   steps of light, inside a function's loops. Their sizes are workload dimensions, not limits. Packages
   DisciplineClinic, Toy and ToyExpanded, and the research's other measured packages, are holdouts: never an `origin`,
   never tuned against.
-- `tapes/`: a tape is the input of a case that needs the host: its calls in order, `{ kind, args }` by the engine call's
-  name (`completeAction`, `updateInteraction`, `observeTime`, `reportMediaLoad`,
+- `tapes/`: a tape is the input of a case that needs the host: its calls in order, `{ kind, args }` as the Playroom's
+  debug export names them (`completeAction`, `updateInteraction`, `observeTime`, `reportMediaLoad`,
   `pressPermanentButton`), with literal action IDs, a `completeAction`'s recorded media store answers
   (`admissionQueries`), and `unit: true` on each call that completes a useful unit. What the calls give is the
   baseline's, never the tape's.

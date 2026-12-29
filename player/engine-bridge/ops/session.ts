@@ -100,8 +100,8 @@ export class HeldSession implements HostSession, ObservedSession {
   /** Whether the main side views the session's calls (`viewCalls`): its publications then carry the call view. */
   viewingCalls = false;
   /**
-   * The session's marks (`HistoryMarks`): given at its construction, by every route that makes one, and changed only by
-   * an applied storage edit (`marksEdited`). Every publication carries them.
+   * The session's marks for a debug export (`HistoryMarks`): given at its construction, by every route that makes one,
+   * and changed only by an applied storage edit (`marksEdited`). Every publication carries them.
    */
   #marks: HistoryMarks;
   /** The key naming this session's event log (`HistoryPosition.log`), which its introduction carries. */

@@ -1,5 +1,5 @@
 // The Playroom browser smoke's storage and session scenarios: script storage, kept sessions, saved data and session
-// transfers, the stop dialog with Debug off and the rewind history, each taking the driver's `cdp` or a fresh profile's port.
+// transfers, the debug export and the rewind history, each taking the driver's `cdp` or a fresh profile's port.
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
@@ -1342,18 +1342,21 @@ export async function generatedStoragePlayScenario(debugPort, origin, profile) {
 }
 
 // A script error in the default build with the Debug menu off: the stop dialog opens by itself, with where the script
-// stopped under Technical details only. On the package address, which plays generated code, the dialog does not offer
-// Open in Debug, and Settings offers the Debug menu, off.
-export async function stopDebugOffScenario(cdp, origin, profile) {
+// stopped under Technical details only. On the package address, which plays generated code, the dialog offers neither
+// Open in Debug nor a debug export, and Settings offers the Debug menu, off, and no debug export.
+export async function debugExportScenario(cdp, origin, profile) {
   const picture = join(profile, "debug-picture.png");
   await writeFile(picture, solidPng(20, 10, [40, 90, 200]));
   const answer = "Ada-private-answer";
   await setViewport(cdp, 1440, 900);
   await failOn(cdp, `${origin}/player/?package=debug-failure`, answer, picture);
   assertEqual(
-    await value(cdp, `!!document.querySelector('[data-session-error-debug]')`),
+    await value(
+      cdp,
+      `!!document.querySelector('[data-session-error-export], [data-session-error-debug]')`,
+    ),
     false,
-    "The package address's stop dialog offers Open in Debug with the Debug menu off",
+    "The package address's stop dialog offers Open in Debug or a debug export with the Debug menu off",
   );
   await pressEscape(cdp);
   await waitFor(cdp, `!document.querySelector('[data-session-error-dialog]')`);
@@ -1362,10 +1365,10 @@ export async function stopDebugOffScenario(cdp, origin, profile) {
   assertEqual(
     await value(
       cdp,
-      `document.querySelector('[data-player-setting="debug-menu"]')?.getAttribute('aria-checked') ?? null`,
+      `[document.querySelector('[data-player-setting="debug-menu"]')?.getAttribute('aria-checked') ?? null, !!document.querySelector('[data-player-setting="debug-export"]')].join(' ')`,
     ),
-    "false",
-    "The package address's Settings offer the Debug menu, off",
+    "false false",
+    "The package address's Settings offer the Debug menu, off, and no debug export",
   );
 }
 

@@ -5314,7 +5314,7 @@ Static analysis should warn, but not necessarily fail compilation, when:
   ([ADR 0021](../decisions/0021-static-types.md) rule 1.11 says which code cannot run, which this warning reports too;
   a fault there, of a type or of a known value, is a warning as well and does not stop compilation, but for what the rule
   keeps a compile error there: written types, declarations, a storage key's type, a default's check, names, syntax, and
-  transfers; by that rule, a value there that does not fit a written type is a warning too, #7927);
+  transfers);
 - an `exit` is declared but unreachable (`TSV066`);
 - a `wait` or timer has a length written in days or weeks, which counts only time while the Playroom is open (`TSV061`,
   [§27](#time));

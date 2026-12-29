@@ -6,21 +6,13 @@
 //     [--script NAME] [--samples N] [--commit main=SHA] --out FILE
 // A pair's samples run in ABBA order in one browser. On the Pixel (PIXEL_SERIAL set, under the phone lock) each build's
 // host is reached through `adb reverse` at http://localhost:<port>, and each sample records the battery. Exit 0 when
-// every sample is ok, 1 when one is not, 2 when the kit cannot run. First it releases every host, reverse and browser it
-// set up, each even when another release fails and names the failure; a reverse stays while Chrome may have a tab on its
-// port (`removeReverse`).
+// every sample is ok, 1 when one is not, 2 when the kit cannot run; every host, reverse and browser it set up is
+// released first, each even when another release fails.
 import { appendFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { parseArgs } from "node:util";
 import { requireCell } from "./cells.mjs";
-import {
-  adb,
-  cannotRun,
-  CannotRun,
-  openEngine,
-  phoneBattery,
-  removeReverse,
-} from "./lib/engines.mjs";
+import { adb, cannotRun, CannotRun, openEngine, phoneBattery } from "./lib/engines.mjs";
 import { startGateHost } from "./lib/host.mjs";
 import { clearOrigin } from "./lib/cdp.mjs";
 import { cdpSession } from "./lib/engines.mjs";
@@ -86,7 +78,8 @@ const run = {
   origins: [],
   reverses,
   hosts,
-  removeReverse: (port) => removeReverse(opened?.serial ?? process.env.PIXEL_SERIAL, port),
+  removeReverse: (port) =>
+    adb(opened?.serial ?? process.env.PIXEL_SERIAL, "reverse", "--remove", `tcp:${port}`),
 };
 const release = releaser(run);
 const cleanup = async () => {

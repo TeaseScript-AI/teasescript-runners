@@ -6,7 +6,7 @@ import {
   CHOICE_TEXT_MESSAGE,
   choicePropertyMessage,
 } from "../../src/choice-rules.js";
-import { normalizeColor } from "../../src/color.js";
+import { normalizeOpaqueColor } from "../../src/color.js";
 import { validateInstructionPlan } from "../../src/plan/validation.js";
 import {
   activatePlayerRuntimeButton,
@@ -37,7 +37,7 @@ test("authored CSS backgrounds cross source, runtime, adapter and checkpoint for
     const foreground = playerRuntimeForeground(session);
     assert.equal(foreground?.kind, "choose");
     if (foreground?.kind !== "choose") throw new Error("Expected choices");
-    assert.equal(foreground.options[0]!.authoredFill, normalizeColor(colour));
+    assert.equal(foreground.options[0]!.authoredFill, normalizeOpaqueColor(colour));
     assert.equal(foreground.options[1]!.authoredFill, undefined);
     const restored = restoredFrom(held, createPlayerRuntimeRestorePoint(session));
     assert.deepEqual(playerRuntimeForeground(restored), foreground);
@@ -53,7 +53,7 @@ test("authored CSS backgrounds cross source, runtime, adapter and checkpoint for
       kind: "show-button",
       label: "Continue",
       accessibleName: "Continue",
-      authoredFill: normalizeColor(colour),
+      authoredFill: normalizeOpaqueColor(colour),
     });
     const buttonRestored = restoredFrom(held, createPlayerRuntimeRestorePoint(session));
     assert.deepEqual(playerRuntimeForeground(buttonRestored), playerRuntimeForeground(session));
@@ -90,15 +90,18 @@ exit
   assert.deepEqual(
     choices.options.map((option) => [option.label, option.authoredFill]),
     [
-      ["First", normalizeColor("red")],
-      ["Second", normalizeColor("gold")],
+      ["First", normalizeOpaqueColor("red")],
+      ["Second", normalizeOpaqueColor("gold")],
     ],
   );
   const submission = submitPlayerRuntimeComposer(session, "Second")!;
   assert.equal(submission.outcome.kind, "completed");
   session = restoredFrom(held, createPlayerRuntimeRestorePoint(submission.session));
   const button = playerRuntimeForeground(session);
-  assert.equal(button?.kind === "show-button" ? button.authoredFill : null, normalizeColor("blue"));
+  assert.equal(
+    button?.kind === "show-button" ? button.authoredFill : null,
+    normalizeOpaqueColor("blue"),
+  );
   session = activatePlayerRuntimeButton(session)!.session;
   assert.equal(session.state.status, "halted");
   assert.deepEqual(
@@ -181,7 +184,7 @@ exit
   const choices = playerRuntimeForeground(session);
   assert.equal(choices?.kind, "choose");
   if (choices?.kind !== "choose") throw new Error("Expected choices");
-  assert.equal(choices.options[0]!.authoredFill, normalizeColor("gold"));
+  assert.equal(choices.options[0]!.authoredFill, normalizeOpaqueColor("gold"));
   session = selectPlayerRuntimeChoice(session, choices.options[0]!.id)!.session;
   assert.equal(session.state.foregroundAction?.kind, "delay");
   session = restoredFrom(held, createPlayerRuntimeRestorePoint(session));
@@ -189,7 +192,7 @@ exit
   const button = playerRuntimeForeground(session);
   assert.equal(button?.kind, "show-button");
   if (button?.kind !== "show-button") throw new Error("Expected button");
-  assert.equal(button.authoredFill, normalizeColor("blue"));
+  assert.equal(button.authoredFill, normalizeOpaqueColor("blue"));
   session = activatePlayerRuntimeButton(session)!.session;
   assert.equal(session.state.status, "halted");
   assert.equal(session.transcriptEntries.at(-1)?.text, "1");

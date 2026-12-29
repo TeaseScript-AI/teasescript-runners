@@ -1,4 +1,4 @@
-import type { DebugAnswerInput } from "../../debug/generated-recording.js";
+import type { DebugAnswerInput } from "../../debug/debug-export-file.js";
 import type { ExternalStorageEditOutcome } from "../../../src/playback.js";
 import {
   activatePlayerRuntimeButton,

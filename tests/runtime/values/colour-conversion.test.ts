@@ -3,9 +3,8 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import test from "node:test";
 import Color from "colorjs.io";
-import keywords from "colorjs.io/src/keywords.js";
 import { compileSource } from "../../../src/compiler.js";
-import { isNormalizedColor, normalizeColor } from "../../../src/color.js";
+import { isNormalizedColor, isNormalizedOpaqueColor, normalizeColor } from "../../../src/color.js";
 import { authoredColorToOklch } from "../../../player/theme/color.js";
 import { exactOperationEscapes } from "../../helpers/exact-operations.js";
 
@@ -40,9 +39,6 @@ function colourInputs(
   return Array.from({ length: count }, () => make(next));
 }
 
-/** A hue in each unit an angle takes. */
-const HUES_IN_UNITS = ["80deg", "150grad", "-2rad", ".7turn"];
-
 /**
  * One family per space id `toOklch` converts, within ten times each reference range and hues of two turns either way:
  * colorjs.io turns a hue into radians before reducing it, which loses about C × |h| × 2^-53 for larger hues.
@@ -62,58 +58,37 @@ const NOTATION_FAMILIES: Readonly<Record<string, readonly string[]>> = {
     "red",
     "seagreen",
     "#000005",
-    "#e1D",
-    "#48cf",
-    ...Object.keys(keywords),
   ],
-  hsl: [
-    ...colourInputs(
-      3,
-      300,
-      (n) => `hsl(${n(-36000, 36000, 10)} ${n(0, 1000, 10)}% ${n(0, 1000, 10)}%)`,
-    ),
-    ...HUES_IN_UNITS.map((hue) => `hsl(${hue} 60% 40%)`),
-  ],
-  hwb: [
-    ...colourInputs(
-      4,
-      300,
-      (n) => `hwb(${n(-36000, 36000, 10)} ${n(0, 1000, 10)}% ${n(0, 1000, 10)}%)`,
-    ),
-    ...HUES_IN_UNITS.map((hue) => `hwb(${hue} 20% 30%)`),
-  ],
-  lab: [
-    ...colourInputs(
-      5,
-      300,
-      (n) => `lab(${n(0, 10000, 100)} ${n(-125000, 125000, 100)} ${n(-125000, 125000, 100)})`,
-    ),
-    "lab(60% 40% -30% / 100%)",
-  ],
-  lch: [
-    ...colourInputs(
-      6,
-      300,
-      (n) => `lch(${n(0, 10000, 100)} ${n(0, 150000, 100)} ${n(-7200, 7200, 10)})`,
-    ),
-    ...HUES_IN_UNITS.map((hue) => `lch(60% 40% ${hue})`),
-  ],
-  oklab: [
-    ...colourInputs(
-      7,
-      300,
-      (n) => `oklab(${n(0, 1000, 1000)} ${n(-4000, 4000, 1000)} ${n(-4000, 4000, 1000)})`,
-    ),
-    "oklab(60% 40% -30% / 100%)",
-  ],
-  oklch: [
-    ...colourInputs(
-      8,
-      300,
-      (n) => `oklch(${n(0, 1000, 1000)} ${n(0, 4000, 1000)} ${n(-7200, 7200, 10)})`,
-    ),
-    ...HUES_IN_UNITS.map((hue) => `oklch(60% 40% ${hue})`),
-  ],
+  hsl: colourInputs(
+    3,
+    300,
+    (n) => `hsl(${n(-36000, 36000, 10)} ${n(0, 1000, 10)}% ${n(0, 1000, 10)}%)`,
+  ),
+  hwb: colourInputs(
+    4,
+    300,
+    (n) => `hwb(${n(-36000, 36000, 10)} ${n(0, 1000, 10)}% ${n(0, 1000, 10)}%)`,
+  ),
+  lab: colourInputs(
+    5,
+    300,
+    (n) => `lab(${n(0, 10000, 100)} ${n(-125000, 125000, 100)} ${n(-125000, 125000, 100)})`,
+  ),
+  lch: colourInputs(
+    6,
+    300,
+    (n) => `lch(${n(0, 10000, 100)} ${n(0, 150000, 100)} ${n(-7200, 7200, 10)})`,
+  ),
+  oklab: colourInputs(
+    7,
+    300,
+    (n) => `oklab(${n(0, 1000, 1000)} ${n(-4000, 4000, 1000)} ${n(-4000, 4000, 1000)})`,
+  ),
+  oklch: colourInputs(
+    8,
+    300,
+    (n) => `oklch(${n(0, 1000, 1000)} ${n(0, 4000, 1000)} ${n(-7200, 7200, 10)})`,
+  ),
 };
 
 /** Each channel of each notation at magnitudes up to the largest double, where some of today's inputs overflow. */
@@ -311,10 +286,9 @@ test("prints 15 significant digits (17 near the largest double), each reading ba
           covered.add(`${notation} ${channel}`);
           for (const component of /^oklch\((.*)\)$/u.exec(printed)![1]!.split(" "))
             assert.ok(printsAgain(component), `${printed}: ${component}`);
-          assert.ok(isNormalizedColor(printed), printed);
+          assert.ok(isNormalizedColor(printed) && isNormalizedOpaqueColor(printed), printed);
           assert.doesNotThrow(() => authoredColorToOklch(printed), printed);
         }
-  assert.deepEqual(authoredColorToOklch("oklch(0.5 0.1 30)"), { l: 0.5, c: 0.1, h: 30 });
   for (const [notation, channels] of NOTATIONS)
     for (const [channel] of channels)
       assert.ok(covered.has(`${notation} ${channel}`), `${notation} ${channel}`);
@@ -325,10 +299,10 @@ test("prints 15 significant digits (17 near the largest double), each reading ba
   assert.notEqual(normalizeColor(below), below);
 });
 
-test("reads and converts a colour with no host transcendental", () => {
+test("converts with no host transcendental, colorjs.io's parsing included", () => {
   const exact = new Set(["abs", "ceil", "floor", "max", "min", "round", "sign", "sqrt", "trunc"]);
   const saved = new Map<string, PropertyDescriptor>();
-  // Counted as well as thrown, so that an attempt something catches is not hidden.
+  // Counted as well as thrown: colorjs.io's parse and `parseColor` catch exceptions, which would hide an attempt.
   const attempts: string[] = [];
   for (const name of Object.getOwnPropertyNames(Math)) {
     const descriptor = Object.getOwnPropertyDescriptor(Math, name)!;

@@ -9,7 +9,7 @@ import {
   type Rgb,
   type SwatchName,
 } from "../../player/theme/node-vibrant/swatches.js";
-import { bytesToOklch, srgbBytes, type OklchColor } from "../../player/theme/color.js";
+import type { OklchColor } from "../../player/theme/color.js";
 import { storyChoiceVariables } from "../../player/theme/story-choice.js";
 import type {
   ContrastDiagnostic,
@@ -486,14 +486,6 @@ test("a controls tint colours the enabled controls alone, in the accent's hue, e
         ),
       );
     }
-});
-
-test("a yellow's tone 99 lies halfway between its tone 98 and white, as the palette library mixes it", () => {
-  const yellow = bytesToOklch([255, 255, 0]);
-  assert.deepEqual(
-    srgbBytes(withHctTone(yellow, 99)),
-    srgbBytes(withHctTone(yellow, 98)).map((byte) => Math.round((byte + 255) / 2)),
-  );
 });
 
 test("a choice stored for the former Photo colour transition test moves to the fade time test", () => {

@@ -96,10 +96,10 @@ export interface PlayerSession extends PlayerSessionView {
   readonly facts: PublicationFacts;
   /** The active calls while the session's calls are viewed (`demandCallView`), else `null`. */
   readonly callView: PlayerCallView | null;
-  /** The session's marks, as the host holds them with this publication. */
+  /** The session's marks for a debug export, as the host holds them with this publication. */
   readonly marks: HistoryMarks;
   /**
-   * The publication's diagnostic identity: the session's run, and the Playroom error stop that froze it
+   * The publication's diagnostic identity for a debug export: the session's run, and the Playroom error stop that froze it
    * (`SessionStore.freeze`), else no stop.
    */
   readonly diagnostic: DiagnosticIdentity;

@@ -1,6 +1,7 @@
+import Color from "colorjs.io";
+
 import { atan2Degrees, cosDegrees, cubeRoot, sinDegrees } from "./deterministic-math.js";
 import { formatNumber } from "./color-text.js";
-import { NAMED_COLORS } from "./named-colors.js";
 import { positivePower } from "./numeric-functions.js";
 
 const NORMALIZED_NUMBER = "(-?\\d+(?:\\.\\d+)?(?:e[+-]?\\d+)?)";
@@ -9,16 +10,12 @@ const NORMALIZED_COLOR = new RegExp(
   "u",
 );
 
+// Color.js also parses non-CSS separators and does not clamp input channels.
+// Keep the supported CSS grammar here; colorjs.io parses, and this module converts.
 const CSS_NUMBER = "[+-]?(?:\\d*\\.\\d+|\\d+)(?:e[+-]?\\d+)?";
 const CSS_PERCENTAGE = `${CSS_NUMBER}%`;
 const CSS_COMPONENT = `${CSS_NUMBER}%?`;
-const DEGREES: ReadonlyMap<string, number> = new Map([
-  ["deg", 1],
-  ["grad", 0.9],
-  ["rad", 180 / Math.PI],
-  ["turn", 360],
-]);
-const CSS_HUE = `${CSS_NUMBER}(?:${[...DEGREES.keys()].join("|")})?`;
+const CSS_HUE = `${CSS_NUMBER}(?:deg|grad|rad|turn)?`;
 
 // CSS Color 4: any channel and the opacity of the modern form, never of the comma form, may be the word `none`.
 function modern(first: string, second: string, third: string): string {
@@ -47,84 +44,39 @@ const LAB_CHANNELS = new RegExp(
 );
 const LCH_CHANNELS = new RegExp(`^\\s*${modern(CSS_COMPONENT, CSS_COMPONENT, CSS_HUE)}\\s*$`, "u");
 
-/** A parsed authored colour as plain data, its channels not yet clamped. */
+function validFunction(name: string, channels: string): boolean {
+  switch (name) {
+    case "rgb":
+    case "rgba":
+      return RGB_CHANNELS.test(channels);
+    case "hsl":
+    case "hsla":
+      return HSL_CHANNELS.test(channels);
+    case "hwb":
+      return HWB_CHANNELS.test(channels);
+    case "lab":
+    case "oklab":
+      return LAB_CHANNELS.test(channels);
+    case "lch":
+    case "oklch":
+      return LCH_CHANNELS.test(channels);
+    default:
+      return false;
+  }
+}
+
+/** A parsed authored colour as plain data: colorjs.io parses it; this module converts it. */
 interface ParsedColor {
-  readonly space: ColorSpace;
+  readonly spaceId: string;
   readonly coords: [number, number, number];
   readonly alpha: number;
-}
-type ColorSpace = "srgb" | "hsl" | "hwb" | "lab" | "lch" | "oklab" | "oklch";
-
-/** What a channel's percentages span: 0% to 100%, or, below 0, -100% to 100%. */
-type Span = readonly [low: number, high: number];
-const WHOLE: Span = [0, 1];
-const HUNDRED: Span = [0, 100];
-/** A hue takes no percentage. */
-const HUE: Span = [0, 360];
-
-interface ColorFunction {
-  readonly space: ColorSpace;
-  readonly grammar: RegExp;
-  readonly spans: readonly [Span, Span, Span];
-}
-const RGB: ColorFunction = { space: "srgb", grammar: RGB_CHANNELS, spans: [WHOLE, WHOLE, WHOLE] };
-const HSL: ColorFunction = { space: "hsl", grammar: HSL_CHANNELS, spans: [HUE, HUNDRED, HUNDRED] };
-const FUNCTIONS: ReadonlyMap<string, ColorFunction> = new Map([
-  ["rgb", RGB],
-  ["rgba", RGB],
-  ["hsl", HSL],
-  ["hsla", HSL],
-  ["hwb", { space: "hwb", grammar: HWB_CHANNELS, spans: [HUE, HUNDRED, HUNDRED] }],
-  ["lab", { space: "lab", grammar: LAB_CHANNELS, spans: [HUNDRED, [-125, 125], [-125, 125]] }],
-  ["lch", { space: "lch", grammar: LCH_CHANNELS, spans: [HUNDRED, [0, 150], HUE] }],
-  ["oklab", { space: "oklab", grammar: LAB_CHANNELS, spans: [WHOLE, [-0.4, 0.4], [-0.4, 0.4]] }],
-  ["oklch", { space: "oklch", grammar: LCH_CHANNELS, spans: [WHOLE, [0, 0.4], HUE] }],
-]);
-const COMPONENTS = /none|([+-]?[\d.]+(?:e[+-]?\d+)?)([%a-z]*)/gu;
-
-/** The colour `name(channels)`, or null outside the CSS grammar. `none` is 0, as conversions take it. */
-function functionColor(name: string, channels: string): ParsedColor | null {
-  const read = FUNCTIONS.get(name);
-  if (read === undefined || !read.grammar.test(channels)) return null;
-  // The arithmetic is colorjs.io 0.7.1's, in its order: a percentage is its number times 0.01.
-  const [first, second, third, alpha = 1] = Array.from(
-    channels.matchAll(COMPONENTS),
-    ([, digits, unit = ""], index) => {
-      if (digits === undefined) return 0;
-      const number = Number(digits);
-      if (unit === "%") {
-        const part = number * 0.01;
-        const [low, high] = read.spans[index] ?? WHOLE;
-        return low < 0 ? low + (high - low) * ((part + 1) / 2) : high * part;
-      }
-      if (unit !== "") return number * DEGREES.get(unit)!;
-      return read.space === "srgb" && index < 3 ? number / 255 : number;
-    },
-  );
-  return {
-    space: read.space,
-    coords: [first!, second!, third!],
-    alpha: Math.max(0, Math.min(1, alpha)),
-  };
-}
-
-/** The colour of a hex text with 3, 4, 6 or 8 digits, or null. */
-function hexColor(text: string): ParsedColor | null {
-  if (!/^#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/u.test(text)) return null;
-  const digits = text.length > 5 ? text.slice(1) : text.slice(1).replace(/./gu, "$&$&");
-  const channel = (index: number) => Number.parseInt(digits.slice(index, index + 2), 16) / 255;
-  return {
-    space: "srgb",
-    coords: [channel(0), channel(2), channel(4)],
-    alpha: digits.length === 8 ? channel(6) : 1,
-  };
 }
 
 function clampInputChannels(color: ParsedColor): void {
   const clamp = (index: 0 | 1 | 2, upper: number) => {
     color.coords[index] = Math.min(upper, Math.max(0, color.coords[index]));
   };
-  switch (color.space) {
+  switch (color.spaceId) {
     case "srgb":
       clamp(0, 1);
       clamp(1, 1);
@@ -138,28 +90,38 @@ function clampInputChannels(color: ParsedColor): void {
     case "lab":
     case "lch":
       clamp(0, 100);
-      if (color.space === "lch") clamp(1, Infinity);
+      if (color.spaceId === "lch") clamp(1, Infinity);
       break;
     case "oklab":
     case "oklch":
       clamp(0, 1);
-      if (color.space === "oklch") clamp(1, Infinity);
+      if (color.spaceId === "oklch") clamp(1, Infinity);
       break;
   }
 }
 
-/** A concrete CSS colour on one line, also one that is not opaque; no host variables, relative colours or executable CSS. */
+/** A concrete CSS colour, also one that is not opaque; no host variables, relative colours or executable CSS. */
 function parseColor(value: unknown): ParsedColor | null {
   if (typeof value !== "string") return null;
   const source = value.trim().toLowerCase();
-  const functional = /^([a-z]+)\(([^()\n\r\u2028\u2029]*)\)$/u.exec(source);
-  const color =
-    functional === null
-      ? hexColor(NAMED_COLORS.get(source) ?? source)
-      : functionColor(functional[1]!, functional[2]!);
-  return color !== null && color.coords.every((coordinate) => Number.isFinite(coordinate))
-    ? color
-    : null;
+  const functional = /^([a-z]+)\(([^()]*)\)$/u.exec(source);
+  if (functional !== null) {
+    if (!validFunction(functional[1]!, functional[2]!)) return null;
+  } else if (!/^(?:#[\da-f]{3,8}|[a-z]+)$/u.test(source)) return null;
+  try {
+    const parsed = new Color(source);
+    // A channel or opacity colorjs.io leaves without a value (`none`) is 0, as its conversions take it.
+    const color: ParsedColor = {
+      spaceId: parsed.space.id,
+      coords: [parsed.coords[0] ?? 0, parsed.coords[1] ?? 0, parsed.coords[2] ?? 0],
+      alpha: parsed.alpha ?? 0,
+    };
+    return [...color.coords, color.alpha].every((coordinate) => Number.isFinite(coordinate))
+      ? color
+      : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Whether `value` is a CSS colour that `normalizeColor` rejects because it is not opaque, as `transparent` is. */
@@ -187,42 +149,26 @@ export function markupColorProblem(written: string, name: string, color: string)
 }
 
 /**
- * A concrete opaque CSS colour as its OKLCH text, else null. The text is the same in every JavaScript engine for numbers
- * of at most 20 significant digits (an engine may read a longer one either way): only operations ECMAScript specifies
- * exactly convert it, by colorjs.io 0.7.1's formulas in its order, and `formatNumber` prints it.
+ * Concrete opaque CSS colours only; no host variables, relative colours or executable CSS. The text is the same in
+ * every JavaScript engine for an authored colour whose numbers have at most 20 significant digits (ECMAScript lets an
+ * engine read a longer number either way): the conversion uses only operations ECMAScript specifies exactly
+ * (`+ - * /`, `Math.sqrt`, the engine-independent functions of `deterministic-math.ts` and `positivePower`), and
+ * `formatNumber` prints it.
+ * The formulas are colorjs.io 0.7.1's, in its order of operations.
  */
 export function normalizeColor(value: unknown): string | null {
-  const coordinates = opaqueOklch(value);
-  if (coordinates === null) return null;
+  const parsed = parseColor(value);
+  if (parsed === null || parsed.alpha !== 1) return null;
+  clampInputChannels(parsed);
+  const coordinates = toOklch(parsed.spaceId, parsed.coords);
+  if (coordinates === null || !coordinates.every((coordinate) => Number.isFinite(coordinate)))
+    return null;
   const [lightness, chroma, hue] = coordinates;
   return `oklch(${formatNumber(lightness)} ${formatNumber(chroma)} ${formatNumber(hue)})`;
 }
 
 type Coordinates = readonly [number, number, number];
 type Matrix = readonly [Coordinates, Coordinates, Coordinates];
-
-/**
- * The colours converted last, by their text, so that a speaker's or a tag's colour that comes back is not worked out
- * again. It is a cache of a pure function, not part of any state.
- */
-const converted = new Map<string, Coordinates>();
-const MAX_CONVERTED = 64;
-
-/** The OKLCH coordinates of the opaque colour `value`, or null for anything else. */
-function opaqueOklch(value: unknown): Coordinates | null {
-  if (typeof value !== "string") return null;
-  const kept = converted.get(value);
-  if (kept !== undefined) return kept;
-  const parsed = parseColor(value);
-  if (parsed === null || parsed.alpha !== 1) return null;
-  clampInputChannels(parsed);
-  const coordinates = toOklch(parsed.space, parsed.coords);
-  if (coordinates === null || !coordinates.every((coordinate) => Number.isFinite(coordinate)))
-    return null;
-  converted.set(value, coordinates);
-  if (converted.size > MAX_CONVERTED) converted.delete(converted.keys().next().value!);
-  return coordinates;
-}
 
 // colorjs.io 0.7.1's matrices (`spaces/srgb-linear.js`, `adapt.js`, `spaces/oklab.js`) and white point (`adapt.js`).
 const LINEAR_SRGB_TO_XYZ: Matrix = [
@@ -274,9 +220,9 @@ function finiteSin(degrees: number): number {
   return sinDegrees(degrees);
 }
 
-/** The OKLCH coordinates of a parsed colour, or null where its conversion overflows. */
-function toOklch(space: ColorSpace, coords: Coordinates): Coordinates | null {
-  switch (space) {
+/** The OKLCH coordinates of a parsed colour, or null for a space this module does not convert. */
+function toOklch(spaceId: string, coords: Coordinates): Coordinates | null {
+  switch (spaceId) {
     case "oklch":
       return coords;
     case "oklab":
@@ -293,6 +239,8 @@ function toOklch(space: ColorSpace, coords: Coordinates): Coordinates | null {
       const lab = lchToLab(coords);
       return lab === null ? null : xyzToOklch(labToXyz(lab));
     }
+    default:
+      return null;
   }
 }
 
@@ -391,9 +339,18 @@ function oklabToOklch([lightness, a, b]: Coordinates): Coordinates {
   return [lightness, Math.sqrt(a * a + b * b), ((degrees % 360) + 360) % 360];
 }
 
-/** A normalized colour is always opaque: its form has no opacity. */
 export function isNormalizedColor(value: unknown): value is string {
   if (typeof value !== "string") return false;
   const match = NORMALIZED_COLOR.exec(value);
   return match !== null && match.slice(1).every((text) => Number.isFinite(Number(text)));
+}
+
+/** Opaque authored surfaces share the CSS parser without accepting theme-dependent transparency. */
+export function normalizeOpaqueColor(value: unknown): string | null {
+  const color = normalizeColor(value);
+  return color !== null && new Color(color).alpha === 1 ? color : null;
+}
+
+export function isNormalizedOpaqueColor(value: unknown): value is string {
+  return isNormalizedColor(value) && new Color(value).alpha === 1;
 }

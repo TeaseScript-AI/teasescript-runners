@@ -17,7 +17,7 @@ import {
   UNSETTLED,
   type Value,
 } from "./values.js";
-import { entriesOf, find } from "./maps.js";
+import { find } from "./maps.js";
 import { type Found, walk } from "./walk.js";
 
 /**
@@ -44,8 +44,6 @@ type Answer =
       readonly unmet: boolean;
     };
 
-const NOT_KNOWN: Answer = { answer: "not known" };
-const NOTHING: Answer = { answer: "nothing" };
 const OUTSIDE_DATA: Answer = {
   answer: "known",
   kinds: ["null"],
@@ -59,51 +57,6 @@ const OUTSIDE_DATA: Answer = {
 export type HoldsNow = Answer & { readonly when: "now" };
 /** What a place may hold at any moment. */
 export type MayHold = Answer & { readonly when: "ever" };
-
-/** What `Moments.now` answers for many expressions with all their parts, as plain data. */
-export interface WholeAnswers {
-  /** The number in `nodes` of the answer for each expression asked, in their order; -1 where that is not known. */
-  readonly at: readonly number[];
-  readonly nodes: readonly WholeAnswer[];
-}
-
-interface WholeAnswer {
-  /** As `now` gives them; none, and not `outside`, where it answers `nothing`. */
-  readonly kinds: readonly ValueKind[];
-  readonly outside: boolean;
-  readonly unmet: boolean;
-  /** The number of its elements' answer; -1 where that is not known, or where the table has no value here at all. */
-  readonly element: number;
-  /**
-   * Each property that the table has of an object, in no order: the step to it, as `now` takes it, and its answer's
-   * number or -1. Of another property nothing is ruled out.
-   */
-  readonly parts: readonly (readonly [step: string, node: number])[];
-}
-
-/**
- * Where a path leads: to a value of the table, `within` data that may be from outside or not; or to an answer without
- * one, which every longer path has too.
- */
-type Reached = { readonly value: Value; readonly within: boolean } | Answer;
-
-const reached = (value: Value | undefined, within: boolean): Reached =>
-  value === undefined || (value.marks & (UNKNOWN | SUMMED)) !== 0 ? NOT_KNOWN : { value, within };
-
-function answerOf(at: Reached): Answer {
-  if ("answer" in at) return at;
-  const { kinds, marks } = at.value;
-  const outside = at.within || (marks & OUTSIDE) !== 0;
-  if (kinds === 0 && !outside) return NOTHING;
-  return {
-    answer: "known",
-    kinds: kindsIn(kinds),
-    outside,
-    unsettled: (marks & UNSETTLED) !== 0,
-    unasked: (marks & UNASKED) !== 0,
-    unmet: (marks & UNMET) !== 0,
-  };
-}
 
 /** What each expression may hold where it stands, and what each place may ever hold (README). */
 export class Moments {
@@ -119,70 +72,43 @@ export class Moments {
     return { when: "ever", ...this.#answer(this.found.took.get(place), path) };
   }
 
-  /**
-   * What `now` answers for each of `values` with every part that the table has, one node for one answer. No node leads
-   * back to itself: each goes one level down a value.
-   */
-  public whole(values: readonly PlaceId[]): WholeAnswers {
-    const steps = [...this.found.names.keys()];
-    const nodes: WholeAnswer[] = [];
-    const alone = new Map<Value, number>();
-    const inOutsideData = new Map<Value, number>();
-    const byContent = new Map<string, number>();
-    // (values that differ in what `now` does not tell, as in a list's length, have equal answers)
-    const nodeOf = (node: WholeAnswer): number => {
-      const content = JSON.stringify(node);
-      let number = byContent.get(content);
-      if (number === undefined) byContent.set(content, (number = nodes.push(node) - 1));
-      return number;
-    };
-    // DEPTH: `DEEPEST`: each call numbers the parts one level down
-    const numberOf = (at: Reached): number => {
-      const answer = answerOf(at);
-      if (answer.answer === "not known") return -1;
-      const { kinds, outside, unmet } =
-        answer.answer === "known" ? answer : { kinds: [], outside: false, unmet: false };
-      if ("answer" in at) return nodeOf({ kinds, outside, unmet, element: -1, parts: [] });
-      const known = at.within ? inOutsideData : alone;
-      let number = known.get(at.value);
-      if (number === undefined) {
-        const named = [...entriesOf(at.value.parts)].map(([name]) => steps[name]!);
-        number = nodeOf({
-          kinds,
-          outside,
-          unmet,
-          element: numberOf(this.#part(at, "element")),
-          parts: named.map((step) => [step, numberOf(this.#part(at, step))]),
-        });
-        known.set(at.value, number);
-      }
-      return number;
-    };
-    const at = values.map((value) => numberOf(reached(this.found.seen.get(value), false)));
-    return { at, nodes };
-  }
-
   #answer(value: Value | undefined, path: readonly string[]): Answer {
-    return answerOf(path.reduce((at, step) => this.#part(at, step), reached(value, false)));
-  }
-
-  #part(at: Reached, step: string): Reached {
-    if ("answer" in at) return at;
-    const { value, within } = at;
-    // (as `Values.part`: only an object's own properties are known)
-    if (step !== "element" && (value.kinds & ~(OBJECT | NULL)) !== 0) return NOT_KNOWN;
-    const open = within || (value.marks & OUTSIDE) !== 0;
-    const name = this.found.names.get(step);
-    const own =
-      step === "element" ? value.element : name === undefined ? null : find(value.parts, name);
-    // (a property known of an object that is itself from outside is as a test or a store left it)
-    if (own !== null) return reached(own, step === "element" ? open : within);
-    if ((value.marks & PARTIAL) !== 0) return NOT_KNOWN;
-    if (open) return OUTSIDE_DATA;
-    // (a step that such a value does not have is no question about it, and `null` has none)
-    const kinds = value.kinds & ~NULL;
-    const empty = step === "element" && kinds !== 0 && (kinds & ~COLLECTIONS) === 0;
-    return empty ? NOTHING : NOT_KNOWN;
+    if (value === undefined) return { answer: "not known" };
+    let at: Value = value;
+    // (whether `at` itself may be data from outside, whatever its own marks say: an element of such a collection)
+    let outside = false;
+    for (const step of path) {
+      if ((at.marks & (UNKNOWN | SUMMED)) !== 0) return { answer: "not known" };
+      // (as `Values.part`: only an object's own properties are known)
+      if (step !== "element" && (at.kinds & ~(OBJECT | NULL)) !== 0) return { answer: "not known" };
+      const open: boolean = outside || (at.marks & OUTSIDE) !== 0;
+      const name = this.found.names.get(step);
+      const own =
+        step === "element" ? at.element : name === undefined ? null : find(at.parts, name);
+      if (own === null) {
+        if ((at.marks & PARTIAL) !== 0) return { answer: "not known" };
+        if (open) return OUTSIDE_DATA;
+        // (a step that such a value does not have is no question about it, and `null` has none)
+        const kinds = at.kinds & ~NULL;
+        const empty = step === "element" && kinds !== 0 && (kinds & ~COLLECTIONS) === 0;
+        return { answer: empty ? "nothing" : "not known" };
+      }
+      // (a property known of an object that is itself from outside is as a test or a store left it)
+      if (step === "element") outside = open;
+      at = own;
+    }
+    const { kinds, marks } = at;
+    if ((marks & (UNKNOWN | SUMMED)) !== 0) return { answer: "not known" };
+    outside ||= (marks & OUTSIDE) !== 0;
+    if (kinds === 0 && !outside) return { answer: "nothing" };
+    return {
+      answer: "known",
+      kinds: kindsIn(kinds),
+      outside,
+      unsettled: (marks & UNSETTLED) !== 0,
+      unasked: (marks & UNASKED) !== 0,
+      unmet: (marks & UNMET) !== 0,
+    };
   }
 }
 

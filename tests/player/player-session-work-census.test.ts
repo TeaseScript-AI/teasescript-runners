@@ -112,7 +112,11 @@ const TIME_TAKERS: readonly string[] = [
   "reset (activation host) <- player/vue/src/session/activation/useSessionActivation.ts useSessionActivation > activate",
   "reset (activation host) <- player/vue/src/session/activation/useSessionActivation.ts useSessionActivation > restartBySelf",
   "reset (activation host) <- player/vue/src/session/usePlayerSession.ts usePlayerSession > device > reset",
+  // A Debug export captures the recording whole up to its last command, with the state of its last observation: a named
+  // difference of #6744, which an observation would add to the recording it exports.
+  "captureExport <- player/vue/src/session/activation/useExportCandidate.ts useExportCandidate > debugExportCandidate > capture",
   // The bridge's basis for a send: the host applies the send at its turn, from its own state.
+  "latest <- player/runtime/player-bridge.ts PlayerBridge > captureExport > onReply",
   "latest <- player/runtime/player-bridge.ts PlayerBridge > request > #send:callback > basis",
   "latest <- player/runtime/player-bridge.ts PlayerBridge > section > section:callback > send > #send:callback",
   "latest <- player/runtime/player-bridge.ts PlayerBridge > section > section:callback > shown",
@@ -146,6 +150,8 @@ const CAPTURES: readonly string[] = [
   "captureCheckpoint <- player/vue/src/session/persistence/useSessionTransfer.ts useSessionTransfer > exportSession",
   // `read` passes its caller's op on to `readRecorded`, whose callers are these rows.
   "? <- player/runtime/player-bridge.ts PlayerBridge > read",
+  // The recording of a session a failure stopped: its time stands there.
+  "captureRecording <- player/vue/src/session/activation/useFailureRecording.ts useFailureRecording > stopped",
   // A keep observes first (`keepCapture`), but after an answer, whose input observation it follows in the queue.
   "captureKeep <- player/vue/src/session/persistence/useKeptSession.ts useKeptSession > keepIn > admit:callback",
 ];
@@ -573,6 +579,11 @@ test("every taker of the published time as now written as a direct or aliased ca
       file: "player/vue/src/session/activation/work/draw.ts",
       path: "DrawPage > rebase",
       name: "rebase (draw page)",
+    },
+    {
+      file: "player/runtime/player-bridge.ts",
+      path: "PlayerBridge > captureExport",
+      name: "captureExport",
     },
     { file: "player/runtime/player-bridge.ts", path: "PlayerBridge > latest", name: "latest" },
   ];

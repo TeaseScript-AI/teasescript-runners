@@ -162,7 +162,7 @@ const MENU_OFF = WIDTHS.map(([width]) => ({
 
 /**
  * With the Debug menu off on a plain package address, only Settings' Debug menu switch is new; its stop dialog is
- * `stopDebugOffScenario`'s.
+ * `debugExportScenario`'s.
  */
 export async function debugMenuOffScenario(cdp, origin) {
   assertEqual(
@@ -226,6 +226,7 @@ async function waitingRoom(cdp) {
     cdp,
     `({
       tabs: [...document.querySelectorAll('[data-debug-tab]')].map((each) => each.dataset.debugTab),
+      exportButton: !!document.querySelector('[data-debug-export-open]'),
       image: [document.querySelector('[data-debug-now-image-path]')?.textContent.trim(), document.querySelector('[data-debug-now-image] [data-status]')?.dataset.status],
       calls: document.querySelector('[data-debug-now-calls-toggle]')?.textContent.trim().replace(/\\s+/g, ' '),
       timers: document.querySelector('[data-debug-now-timers-toggle]')?.textContent.trim().replace(/\\s+/g, ' '),
@@ -248,6 +249,7 @@ async function waitingRoom(cdp) {
 }
 const WAITING_ROOM = {
   tabs: ["now", "variables", "log", "storage"],
+  exportButton: false,
   image: ["images/hall.svg", "displayed"],
   calls: "Call chain (1)",
   timers: "Timers (1)",
