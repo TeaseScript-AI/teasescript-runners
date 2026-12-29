@@ -46,10 +46,14 @@ const STARTING_WORDS: ReadonlySet<string> = new Set([
   ...(["else", "case", "default"] satisfies (keyof typeof RESERVED_WORDS)[]),
 ]);
 
+/** What is told of a `}` where a block has to start: nothing proves what it was meant to close. */
+export const CLOSER_AT_HEAD =
+  "Expected '{' to start the block. Check which block this '}' closes. A block can be empty, as in 'if true { }', or contain commands, as in 'if true { exit }'.";
+
 /**
  * Goes to the `{` of the statement block that must start here. Where something stands before it, that is reported, with
- * `missing` unless it is one of `WORDS_BEFORE_A_BLOCK` or `statementEndMessage` knows the slip, and the block is still
- * read, so that its lines and its `}` report nothing more. Without a `{` that can be the block's, reports that and
+ * `missing` unless it is one of `WORDS_BEFORE_A_BLOCK` or a `}`, or `statementEndMessage` knows the slip, and the block is
+ * still read, so that its lines and its `}` report nothing more. Without a `{` that can be the block's, reports that and
  * stays. With `onItsLine`, the `{` of this block may not open the next line, so such a word above one is not the slip.
  */
 export function findBlock(
@@ -72,7 +76,8 @@ export function findBlock(
           startsStatement: false,
         })
       : `The '{' of a block needs no '${word}' before it, as in '${example}'.`;
-  parser.reportPartEnd(parserDiagnosticCode.expectedBlock, known ?? missing);
+  const words = parser.check(TokenKind.RightBrace) ? CLOSER_AT_HEAD : missing;
+  parser.reportPartEnd(parserDiagnosticCode.expectedBlock, known ?? words);
   if (brace === undefined) return false;
   parser.current = brace;
   return true;
