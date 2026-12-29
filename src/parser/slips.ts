@@ -17,20 +17,6 @@ import {
 } from "./tokens.js";
 import { touchesDot, wordBehindDot } from "./word-behind-dot.js";
 
-/** `code` in place of what the source has from `start` to `end`. */
-export interface Edit {
-  readonly start: number;
-  readonly end: number;
-  readonly code: string;
-}
-
-/** A `}` behind a head that lacks its `{`. */
-interface AtCloser {
-  readonly span: SourceSpan;
-  /** What may be meant there, each as an edit: a `{` before it, a `{` in its place, or nothing. */
-  readonly edits: readonly Edit[];
-}
-
 /** One token that is missing or stands where another belongs, or a part that belongs nowhere. */
 export interface Slip {
   /** The token of the file before which `insert` belongs. */
@@ -42,16 +28,14 @@ export interface Slip {
   readonly own: Diagnostic | null;
   /** Whether `message` says it in words of its own, and not in those of `own`. */
   readonly hasWords: boolean;
-  /** The error that it may explain, in the reading for which it was offered. */
-  readonly explains: Diagnostic;
+  /** The error for which it puts a `,` or a `:` between two parts, or `null` where it does something else. */
+  readonly separates: Diagnostic | null;
   /** Where the bracket opens whose closer the error calls missing, or `null` where it does not. */
   readonly closes: number | null;
   /** Where the name before a `:` starts, or `null` without one. */
   readonly name: number | null;
-  /** The `}` of which it is one of the meanings, or `null`. */
-  readonly atCloser: AtCloser | null;
-  /** What the repair does to the source, where its line may be shown or it is one of `atCloser`. */
-  readonly paste: Edit;
+  /** What the repair does to the source, where its line may be shown: `code` in place of what stands from `start` to `end`. */
+  readonly paste: { readonly start: number; readonly end: number; readonly code: string };
   readonly code: DiagnosticCode;
   readonly span: SourceSpan;
   /** What it says where the creator's own line is not shown repaired. */
@@ -147,10 +131,9 @@ function equalsForColon(parser: Parser, error: Diagnostic, at: number): Slip | n
     leavesOut: [token],
     own: null,
     hasWords: true,
-    explains: error,
+    separates: error,
     closes: null,
     name: tokens[start]!.span.start.offset,
-    atCloser: null,
     insert: createToken({ kind: TokenKind.Colon, lexeme: ":", span: token.span }),
     paste: {
       start: tokens[equal - 1]!.span.end.offset,
@@ -196,10 +179,9 @@ function missingComma(parser: Parser, error: Diagnostic, at: number): Slip | nul
     leavesOut: [],
     own: null,
     hasWords: true,
-    explains: error,
+    separates: error,
     closes: null,
     name: null,
-    atCloser: null,
     insert: createToken({ kind: TokenKind.Comma, lexeme: ",", span: createSourceSpan(end, end) }),
     paste: { start: end.offset, end: end.offset, code: "," },
     code: parserDiagnosticCode.expectedDelimiter,
@@ -323,39 +305,19 @@ export function blockSlips(parser: Parser, error: Diagnostic): readonly Slip[] {
 function missingBrace(parser: Parser, error: Diagnostic, at: number): readonly Slip[] {
   const { tokens } = parser;
   const here = lineEnd(parser, at);
-  if (error.code === parserDiagnosticCode.expectedBlock) return slipsAtHead(parser, error, here);
+  // (a `}` there may stand for the `{`, or be one too many before it)
+  const braceAtHead = (place: number) => {
+    if (tokens[place]!.kind === TokenKind.RightBrace) return [];
+    const brace = braceAt(tokens, error, place);
+    return [mayHoldCommand(parser, place) ? { ...brace, message: BRACE_BEFORE_COMMAND } : brace];
+  };
+  if (error.code === parserDiagnosticCode.expectedBlock) return braceAtHead(here);
   if (here === 0 || !mayBelongAbove(parser, error)) return [];
   const { lexeme } = tokens[at]!;
   if (!CUE_WORDS.has(lexeme)) return [braceAt(tokens, error, here)];
   const end = lexeme === "finish" ? at + 1 : parser.endOfBlockHead(at + 1);
-  const own = end === null ? [] : slipsAtHead(parser, error, lineEnd(parser, end));
+  const own = end === null ? [] : braceAtHead(lineEnd(parser, end));
   return [braceAt(tokens, error, here), ...own];
-}
-
-/**
- * The `{` missing before token `place`, behind a head; and where a `}` stands there, which then ends an empty block, that
- * one typed in place of the `{`, or one too many before it.
- */
-function slipsAtHead(parser: Parser, error: Diagnostic, place: number): readonly Slip[] {
-  const brace = braceAt(parser.tokens, error, place);
-  const closer = parser.tokens[place]!;
-  if (closer.kind !== TokenKind.RightBrace)
-    return [mayHoldCommand(parser, place) ? { ...brace, message: BRACE_BEFORE_COMMAND } : brace];
-  const { span } = closer;
-  const [start, end] = [span.start.offset, span.end.offset];
-  const at = brace.span.start.offset;
-  const before = { start: at, end: at, code: " {" };
-  const instead = { start, end, code: "{" };
-  const without = { start, end, code: "" };
-  const offer = { ...brace, atCloser: { span, edits: [before, instead, without] } };
-  const message = `A '{' belongs here, not a '}'. ${BLOCK_EXAMPLE}`;
-  const typed = { ...offer, leavesOut: [closer], paste: instead, span, message };
-  const spare = `This '}' is one too many. ${BLOCK_EXAMPLE}`;
-  return [
-    { ...offer, paste: before },
-    typed,
-    { ...typed, insert: null, paste: without, message: spare },
-  ];
 }
 
 /** Whether `error` stands behind the name of a speaker or at a word of a cue, so that it may be in a block of what is above. */
@@ -367,17 +329,9 @@ export function mayBelongAbove(parser: Parser, error: Diagnostic): boolean {
   return before?.kind === TokenKind.KeywordSpeaker || CUE_WORDS.has(tokens[at]!.lexeme);
 }
 
-/** Whether what `slip` puts in is a brace, or what it only leaves out. */
-export const changesBraces = ({ insert, leavesOut }: Slip): boolean =>
-  BRACES.has((insert ?? leavesOut[0])?.kind);
-
-/** Whether `slip` is a brace of a block, put in or left out. */
-export const isBrace = (slip: Slip): boolean => slip.closes === null && changesBraces(slip);
-
-const BRACES: ReadonlySet<TokenKind | undefined> = new Set([
-  TokenKind.LeftBrace,
-  TokenKind.RightBrace,
-]);
+/** Whether `slip` is a `{` of a block, put in or left out. */
+export const isBrace = ({ insert, leavesOut }: Slip): boolean =>
+  (insert ?? leavesOut[0])?.kind === TokenKind.LeftBrace;
 
 /** `tokens` with `slips` repaired. */
 export function repaired(tokens: readonly Token[], slips: readonly Slip[]): Token[] {
@@ -409,12 +363,6 @@ function spareBrace(parser: Parser, error: Diagnostic, at: number): Slip | null 
 }
 
 const BLOCK_EXAMPLE = `A block starts with one '{' and ends with one '}', as in 'if score > 3 { say "Yes" }'.`;
-/** What is told of a `}` behind a head that lacks its `{`, where not one edit is proved. */
-export const CLOSER_AT_HEAD =
-  "Expected '{' to start the block. Check which block this '}' closes. A block can be empty, as in 'if true { }', or contain commands, as in 'if true { exit }'.";
-/** What is told of another brace in a file with one of those. */
-export const BRACE_BESIDE_CLOSER =
-  "Check the braces at the start of this block. A block starts with one '{' and ends with one '}', as in 'if true { exit }'.";
 const BRACE_BEFORE_COMMAND = `A '{' is missing on the line that starts this block, before the block's first command, as in 'if score > 3 { (say "Yes").remove() }'.`;
 
 /**
@@ -454,11 +402,10 @@ function ownSlip(error: Diagnostic, at: Token): Slip {
     leavesOut: [],
     own: error,
     hasWords: false,
-    explains: error,
+    separates: null,
     closes: null,
     name: null,
     paste: { start: offset, end: offset, code: "" },
-    atCloser: null,
     // EVIDENCE: invariant: an error of the parser has a code of `DiagnosticCode`.
     code: code as DiagnosticCode,
     span,

@@ -160,6 +160,8 @@ const LOOKED_UP = 20;
 /** In one step, so many times an answer is looked up in a list count, and so many answers may move a value. */
 const LOOK_UPS = 8;
 const MOVERS = 8;
+/** Lets two plays be timed over the same number of steps (`compare-plays.ts`). */
+const MARKS = 500;
 /** No answer larger than this is worked out: from a guess at how a value moves, and from how it was seen to move. */
 const MOST_GUESSED = 1_000_000;
 const MOST_SOLVED = 1_000_000_000;
@@ -251,7 +253,7 @@ export class Search implements Watch {
   replayed = { finds: 0, shown: 0, steps: 0, seconds: 0, covered: 0 };
   lastNews = 0;
   stoppedBy = "";
-  /** How many instructions had run by which step and second. */
+  /** How many instructions had run by which step and second, at each news, each `MARKS` steps and the end. */
   readonly curve: { step: number; seconds: number; covered: number }[] = [];
 
   /** The watch on what a save keeps, or `null` where it is off. */
@@ -907,6 +909,7 @@ export class Search implements Watch {
     const fits = world.do(input);
     this.#solve();
     this.steps += 1;
+    if (this.steps % MARKS === 0) this.#mark();
     if (input.do === "again") this.sessions += 1;
     if (!fits) {
       // A refused return is about the clock where this world stands, not about the place.
@@ -1479,6 +1482,7 @@ export class Search implements Watch {
       const fresh = !this.options.off.has("fresh") && this.#root !== null && this.#draw() < 0.15;
       this.#roll(fresh ? this.#root! : this.#select(), this.#pick([8, 24, 80, 240]));
     }
+    this.#mark();
     this.script.watch.current = null;
     watching.save = null;
   }

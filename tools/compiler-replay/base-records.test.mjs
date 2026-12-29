@@ -114,13 +114,11 @@ test("submit and evidence give each set and packages shard the newest fitting re
         env: { ...process.env, CASES_JSON: cases, HOME: home, PATH: `${home}:${process.env.PATH}` },
       });
       assert.equal(made.status, 0, made.stderr);
-      const lines = given.includes("--dry")
-        ? []
-        : calls()
-            .slice(before)
-            .flatMap((call) => call.lines);
+      const own = given.includes("--dry") ? [] : calls().slice(before);
+      const lines = own.flatMap((call) => call.lines);
+      const batches = own.filter(({ args }) => args[0] === "submit-batch").length;
       before = given.includes("--dry") ? before : calls().length;
-      return { ...made, lines };
+      return { ...made, lines, batches };
     };
     const read = "the base's set: 2 of 16 shards read an earlier run where the job finds it fits";
     const [own, newest] = [
@@ -172,22 +170,29 @@ test("submit and evidence give each set and packages shard the newest fitting re
     assert.deepEqual([chosen(apart.lines), apart.stderr], [[], ""]);
     assert.equal(kept("f").twoTrees, true);
 
-    // (removed between the look and the submit: that shard alone runs both trees, and no shard is queued twice)
-    writeFileSync(join(home, "removed"), jobId("b", 1));
-    const gone = run("submit");
-    assert.deepEqual(chosen(gone.lines), [own]);
-    assert.equal(gone.lines.length, taken.lines.length);
-    assert.deepEqual([...recordsOf(gone.lines).keys()], [...recordsOf(taken.lines).keys()]);
-    assert.ok(
-      gone.lines.every((line) => line.includes("--base-record") === line.includes("'record=")),
-    );
-    assert.match(
-      gone.stderr,
-      new RegExp(
-        `^running both trees in set-1of16: the queue no longer holds job ${jobId("b", 1)}`,
-        "mu",
-      ),
-    );
+    // (removed between the queue's check and the submit, or before the check, which has then queued no line before it:
+    // that shard alone runs both trees, and no shard is queued twice)
+    for (const [when, batches] of [
+      ["removed-late", 2],
+      ["removed", 1],
+    ]) {
+      writeFileSync(join(home, when), jobId("b", 1));
+      const gone = run("submit");
+      assert.equal(gone.batches, batches);
+      assert.deepEqual(chosen(gone.lines), [own]);
+      assert.equal(gone.lines.length, taken.lines.length);
+      assert.deepEqual([...recordsOf(gone.lines).keys()], [...recordsOf(taken.lines).keys()]);
+      assert.ok(
+        gone.lines.every((line) => line.includes("--base-record") === line.includes("'record=")),
+      );
+      assert.match(
+        gone.stderr,
+        new RegExp(
+          `^running both trees in set-1of16: the queue no longer holds job ${jobId("b", 1)}`,
+          "mu",
+        ),
+      );
+    }
   } finally {
     rmSync(home, { recursive: true, force: true });
   }

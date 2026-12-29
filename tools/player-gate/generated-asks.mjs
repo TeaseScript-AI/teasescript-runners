@@ -9,12 +9,13 @@
 //     [--package ask-play|ask-form-play] --tree TREE --player-app DIR --packages DIR --out FILE
 // The build at `--player-app` gives the driver the host object: a gate variant (`variants/vite.config.mjs`). On the
 // Pixel (PIXEL_SERIAL set, under the phone lock) the host is reached through `adb reverse` and the origin's site data is
-// cleared before and after each route. Exit 0 when it passed, 1 when not, 2 when the kit cannot run; every host,
-// reverse and browser it set up is released first.
+// cleared before and after each route. Exit 0 when it passed, 1 when not, 2 when the kit cannot run. First it releases
+// every host, reverse and browser it set up; a reverse stays, and is named, while Chrome may have a tab on its port
+// (`removeReverse`).
 import { appendFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { clearOrigin } from "./lib/cdp.mjs";
-import { adb, CannotRun, cdpSession, openEngine } from "./lib/engines.mjs";
+import { adb, CannotRun, cdpSession, openEngine, removeReverse } from "./lib/engines.mjs";
 import { startGateHost } from "./lib/host.mjs";
 import { countedError, gateProbe, probeConfig } from "./lib/probe.mjs";
 import { activate, pollUntil, press, readGate } from "./lib/player.mjs";
@@ -302,9 +303,9 @@ try {
   await opened?.close().catch((error) => console.error(`player-gate: closing failed: ${error}`));
   if (reversed !== null)
     try {
-      adb(reversed.serial, "reverse", "--remove", `tcp:${reversed.port}`);
+      await removeReverse(reversed.serial, reversed.port);
     } catch (error) {
-      console.error(`player-gate: removing the reverse failed: ${error}`);
+      console.error(`player-gate: removing the reverse of ${reversed.port} failed: ${error}`);
     }
   await host?.close();
 }

@@ -222,12 +222,8 @@ async function playerSettingsChecks(page) {
   await abTests.waitFor({ state: "detached" });
   await page.locator('[data-player-setting="ab-tests-menu"]').click();
   await abTests.waitFor({ state: "attached" });
-  // The preview opts out of Debug: Settings offers neither the Debug menu nor its export.
-  if (
-    (await page
-      .locator('[data-player-setting="debug-menu"], [data-player-setting="debug-export"]')
-      .count()) > 0
-  )
+  // The preview opts out of Debug: Settings offers no Debug menu.
+  if ((await page.locator('[data-player-setting="debug-menu"]').count()) > 0)
     throw new Error("The preview's Settings offer Debug");
   await closeSettings();
   await page.getByRole("button", { name: "Switch to dark theme", exact: true }).click();

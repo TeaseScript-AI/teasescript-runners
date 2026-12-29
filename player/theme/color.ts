@@ -1,14 +1,30 @@
-import Color from "colorjs.io";
-import { normalizeOpaqueColor } from "../../src/color.js";
+import {
+  ColorSpace,
+  contrastAPCA,
+  contrastWCAG21,
+  mix,
+  OKLab,
+  OKLCH,
+  type PlainColorObject,
+  serialize,
+  sRGB,
+  to,
+  toGamut,
+} from "colorjs.io/fn";
+import { normalizeColor } from "../../src/color.js";
 
-/** Our plain, opaque color value; dependency objects stay inside this adapter. */
+// `contrastAPCA` looks its colour space up by name, and the function build registers none.
+ColorSpace.register(sRGB);
+
+/** Our plain, opaque OKLCH colour. */
 export interface OklchColor {
   readonly l: number;
   readonly c: number;
   readonly h: number;
 }
 
-function colorValue(color: OklchColor): Color {
+/** Each call makes its own object, as the library changes the one it maps. */
+function colorValue(color: OklchColor): PlainColorObject {
   if (
     !color ||
     !Number.isFinite(color.l) ||
@@ -20,11 +36,16 @@ function colorValue(color: OklchColor): Color {
   ) {
     throw new RangeError("Expected finite OKLCH with lightness 0..1 and nonnegative chroma");
   }
-  return new Color("oklch", [color.l, color.c, color.h]);
+  return { space: OKLCH, coords: [color.l, color.c, color.h], alpha: 1 };
 }
 
-function plain(color: Color): OklchColor {
-  const [l, c, h] = color.to("oklch").coords;
+/** An opaque sRGB colour of bytes as the library's own object. */
+export function bytesColor([red, green, blue]: SrgbBytes): PlainColorObject {
+  return { space: sRGB, coords: [red / 255, green / 255, blue / 255], alpha: 1 };
+}
+
+function plain(color: PlainColorObject): OklchColor {
+  const [l, c, h] = to(color, OKLCH).coords;
   if (l === null || c === null || !Number.isFinite(l) || !Number.isFinite(c)) {
     throw new RangeError("Color conversion did not produce finite lightness/chroma");
   }
@@ -38,11 +59,11 @@ function plain(color: Color): OklchColor {
 }
 
 export function mapToSrgb(color: OklchColor): OklchColor {
-  return plain(colorValue(color).toGamut({ space: "srgb", method: "css" }));
+  return plain(toGamut(colorValue(color), { space: sRGB, method: "css" }));
 }
 
 export function contrastRatio(first: OklchColor, second: OklchColor): number {
-  return Color.contrast(colorValue(first), colorValue(second), "WCAG21");
+  return contrastWCAG21(colorValue(first), colorValue(second));
 }
 
 export type InkContrastMethod = "WCAG21" | "APCA";
@@ -56,8 +77,8 @@ export function blackOrWhiteInk(
   const black = { l: 0, c: 0, h: 0 };
   const white = { l: 1, c: 0, h: 0 };
   // APCA is directional: background first; the sign indicates text polarity, not quality.
-  const score = (ink: OklchColor) =>
-    Math.abs(Color.contrast(colorValue(fill), colorValue(ink), method));
+  const contrast = method === "APCA" ? contrastAPCA : contrastWCAG21;
+  const score = (ink: OklchColor) => Math.abs(contrast(colorValue(fill), colorValue(ink)));
   return score(black) >= score(white) ? "#000000" : "#ffffff";
 }
 
@@ -67,9 +88,10 @@ export function mixColors(
   amount: number,
 ): OklchColor {
   return plain(
-    colorValue(background)
-      .mix(colorValue(foreground), amount, { space: "oklab" })
-      .toGamut({ space: "srgb", method: "css" }),
+    toGamut(mix(colorValue(background), colorValue(foreground), amount, { space: OKLab }), {
+      space: sRGB,
+      method: "css",
+    }),
   );
 }
 
@@ -78,15 +100,14 @@ export type SrgbBytes = readonly [red: number, green: number, blue: number];
 
 /** `color`'s bytes: mapped into sRGB, each channel rounded. */
 export function srgbBytes(color: OklchColor): SrgbBytes {
-  const [red, green, blue] = colorValue(color)
-    .to("srgb")
-    .toGamut({ method: "css" })
-    .coords.map((channel) => Math.round(Math.min(1, Math.max(0, channel ?? 0)) * 255));
+  const [red, green, blue] = toGamut(to(colorValue(color), sRGB), { method: "css" }).coords.map(
+    (channel) => Math.round(Math.min(1, Math.max(0, channel ?? 0)) * 255),
+  );
   return [red!, green!, blue!];
 }
 
-export function bytesToOklch([red, green, blue]: SrgbBytes): OklchColor {
-  return plain(new Color("srgb", [red / 255, green / 255, blue / 255]));
+export function bytesToOklch(bytes: SrgbBytes): OklchColor {
+  return plain(bytesColor(bytes));
 }
 
 /** CSS that paints exactly `bytes`: each component the byte over 255, in `color(srgb …)`. */
@@ -126,24 +147,26 @@ export function blendBytes(
 
 export function oklchCss(color: OklchColor, alpha = 1): string {
   if (!Number.isFinite(alpha) || alpha < 0 || alpha > 1) throw new RangeError("Invalid alpha");
-  return colorValue(color).set({ alpha }).toString({ precision: 8 });
+  return serialize({ ...colorValue(color), alpha }, { precision: 8 });
 }
 
 /** Native picker acquisition is a realized literal color, never surface tint intent. */
 export function pickerHexToOklch(hex: string): OklchColor {
   if (!/^#[0-9a-f]{6}$/i.test(hex)) throw new RangeError("Expected a six-digit picker color");
-  return plain(new Color(hex));
+  const channel = (at: number) => Number.parseInt(hex.slice(at, at + 2), 16);
+  return bytesToOklch([channel(1), channel(3), channel(5)]);
 }
 
 export function oklchToPickerHex(color: OklchColor): string {
-  return colorValue(color)
-    .to("srgb")
-    .toGamut({ method: "css" })
-    .toString({ format: "hex", collapse: false });
+  return `#${srgbBytes(color)
+    .map((byte) => byte.toString(16).padStart(2, "0"))
+    .join("")}`;
 }
 
 export function authoredColorToOklch(value: string): OklchColor {
-  const normalized = normalizeOpaqueColor(value);
+  const normalized = normalizeColor(value);
   if (normalized === null) throw new RangeError("Expected an opaque authored CSS colour");
-  return plain(new Color(normalized));
+  // `oklch(l c h)`, three finite numbers.
+  const [l, c, h] = normalized.slice("oklch(".length, -1).split(" ").map(Number);
+  return plain({ space: OKLCH, coords: [l!, c!, h!], alpha: 1 });
 }

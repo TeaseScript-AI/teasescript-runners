@@ -46,8 +46,7 @@ import {
   type PlayerSessionView,
 } from "./runtime-view.js";
 import { routeComposerText } from "../../src/interaction-completion.js";
-import type { DebugAnswerInput } from "../debug/debug-export-file.js";
-import type { GeneratedRecording } from "../debug/generated-recording.js";
+import type { DebugAnswerInput, GeneratedRecording } from "../debug/generated-recording.js";
 import type { GeneratedPlayerRunner } from "./generated-runner.js";
 
 import type {
@@ -903,8 +902,8 @@ export function clearPlayerRuntimeFormField(
 }
 
 /**
- * Keeps the form's draft equal to the composer's text, so a checkpoint or debug export holds what was typed. The text
- * belongs to one action's field: while another form or field is presented, such as one a block opened, nothing changes.
+ * Keeps the form's draft equal to the composer's text, so a save holds what was typed. The text belongs to one action's
+ * field: while another form or field is presented, such as one a block opened, nothing changes.
  */
 export function draftPlayerRuntimeForm(
   session: PlayerRuntimeSession,

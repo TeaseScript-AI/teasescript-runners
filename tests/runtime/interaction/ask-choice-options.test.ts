@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import baseTest from "node:test";
 
-import { normalizeOpaqueColor } from "../../../src/color.js";
+import { normalizeColor } from "../../../src/color.js";
 import { MAX_INTERACTION_AGGREGATE_UTF8_BYTES } from "../../../src/interaction-limits.js";
 import { compileSource } from "../../../src/compiler.js";
 import { generateJavaScript } from "../../../src/compiler/javascript/generate.js";
@@ -176,7 +176,7 @@ test("a list option gives one button per element, mixed with options with and wi
   const { plan, pending } = choice;
   assert.deepEqual(buttons(pending.session), [
     { text: "Back", value: "back" },
-    { text: "Spanking", value: "spank", background: normalizeOpaqueColor("seagreen") },
+    { text: "Spanking", value: "spank", background: normalizeColor("seagreen") },
     { text: "Corner", value: "Corner" },
     { text: "Lines", value: "Lines" },
   ]);

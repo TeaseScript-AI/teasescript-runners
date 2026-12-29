@@ -94,9 +94,8 @@ checker and the legacy checker is removed (#5692)
   authored runtime timers render in its timer rail on a session-owned scene clock (#444), and permanent buttons below
   them, inactive while their block runs (#610).
   It also has the tools framework and browser-local Playroom Settings, and Debug as an inspection room over generated
-  code (#3027), whose offered tools [Playroom Debug](docs/DEBUGGER.md#playroom-debug) lists; the debug export's
-  recording and reader are removed, and an old export file is read with the tag `v1-engine-reference-at-switch`
-  (`docs/DEBUGGER.md#debug-export`). It shows the runtime Stage image and plays authored
+  code (#3027), whose offered tools [Playroom Debug](docs/DEBUGGER.md#playroom-debug) lists; the debug export is removed
+  and is rebuilt on generated saves under #3040 (`docs/DEBUGGER.md#debug-export`). It shows the runtime Stage image and plays authored
   audio through `player/media/media-device.ts` after the explicit Start activation (#446). The default build plays,
   with `?package=<id>`, a package of the playground's development package root as one project by its generated build,
   listing its diagnostics when it does not compile (#570) and refusing one the generator does not build, and shows on an address naming no package that it cannot be opened; the development server or

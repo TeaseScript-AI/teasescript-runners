@@ -44,9 +44,7 @@ available in every build to every user. It currently offers:
 - **Contrast:** Standard or High, an accessibility preference that strengthens theme contrast and authored-colour
   treatment and is kept when switching light/dark;
 - **Testing · Debug menu:** shown where the page offers Debug, adds the Debug panel to the tools menu
-  ([`DEBUGGER.md`](../../DEBUGGER.md#playroom-debug) says where it is offered and how each room starts). **Download
-  debug export…** beside it, on a page that offers the debug export, opens the
-  [debug export dialog](START-RESUME-AND-END-A-SESSION.md#session-end-and-failure) once a session has started, also with the Debug menu off;
+  ([`DEBUGGER.md`](../../DEBUGGER.md#playroom-debug) says where it is offered and how each room starts);
 - **Testing · A/B tests** (on by default): adds the **A/B tests** panel to the tools menu, after Debug. It holds only
   the A/B tests the owner approved, each with its options, and an option he has not yet approved where one says so, so
   a variant can be flipped while the panel stays open beside the playing Playroom. A test shown as radio buttons takes

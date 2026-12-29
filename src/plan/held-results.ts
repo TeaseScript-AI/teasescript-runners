@@ -1,4 +1,4 @@
-import { expressionPlanChildren } from "./expression-children.js";
+import { expressionPlanChildren, temporaryRead } from "./expression-children.js";
 import { instructionExpressions } from "./instruction-expressions.js";
 import type { Instruction } from "./model.js";
 
@@ -99,7 +99,7 @@ function choiceEnd(
 function reads(instruction: Instruction, temporary: number): boolean {
   const pending = [...instructionExpressions(instruction)];
   for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
-    if (next.kind === "temporary" && next.temporaryId === temporary) return true;
+    if (temporaryRead(next) === temporary) return true;
     for (const child of expressionPlanChildren(next)) pending.push(child);
   }
   return false;

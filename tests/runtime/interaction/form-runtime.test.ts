@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import baseTest from "node:test";
 
-import { normalizeOpaqueColor } from "../../../src/color.js";
+import { normalizeColor } from "../../../src/color.js";
 import { generateJavaScript } from "../../../src/compiler/javascript/generate.js";
 import type { FormUi } from "../../../src/plan/model.js";
 import { formSummaryOf } from "../../../src/runtime/actions/form/submission.js";
@@ -188,7 +188,7 @@ test("a form opens with each field's kind, label, colours, and start, and its sa
   const snapshot = started(plan);
   const { ui, form } = pendingForm(snapshot);
   assert.equal(ui.hint, "Change values, then continue");
-  assert.deepEqual(ui.submit, { text: "Continue", background: normalizeOpaqueColor("seagreen") });
+  assert.deepEqual(ui.submit, { text: "Continue", background: normalizeColor("seagreen") });
   assert.deepEqual(
     ui.fields.map((field) => [field.id, field.kind, field.text]),
     [
@@ -209,8 +209,8 @@ test("a form opens with each field's kind, label, colours, and start, and its sa
   assert.deepEqual(
     access.options?.map((option) => [option.value, option.background]),
     [
-      [false, normalizeOpaqueColor("firebrick")],
-      [true, normalizeOpaqueColor("seagreen")],
+      [false, normalizeColor("firebrick")],
+      [true, normalizeColor("seagreen")],
     ],
   );
   assert.deepEqual(ui.fields[4], {
@@ -620,7 +620,7 @@ test("a form with a cancel button cancels as a whole, dropping its edits, and re
   const opened = started(plan);
   assert.deepEqual(pendingForm(opened).ui.cancel, {
     text: "Back",
-    background: normalizeOpaqueColor("gray"),
+    background: normalizeColor("gray"),
   });
   // Even text that is not an answer does not hold back the cancellation.
   const drafted = edited(plan, opened, [

@@ -1,4 +1,4 @@
-import type { DebugAnswerInput } from "../../../debug/debug-export-file.js";
+import type { DebugAnswerInput } from "../../../debug/generated-recording.js";
 import type { CarryingOp } from "../../../engine-bridge/observed-ops.js";
 import type { OpArgs, OpResult, SessionOp } from "../../../engine-bridge/op-catalogue.js";
 import type { PlayerSession } from "../../../runtime/runtime-view.js";
