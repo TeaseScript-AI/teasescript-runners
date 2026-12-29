@@ -1,0 +1,9 @@
+rounds = rounds + 1
+if rounds > 1 {
+    say "again", instant
+    wait 1 s
+    exit
+}
+let first = "kept"
+wait 1 s
+goto "room.tease"

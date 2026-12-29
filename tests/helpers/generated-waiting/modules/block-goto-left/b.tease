@@ -1,0 +1,5 @@
+let bt = timer async 10 s
+let bp = timer(duration: 10 s, async: true, persist: true)
+wait 5 s
+say "b after wait", instant
+exit

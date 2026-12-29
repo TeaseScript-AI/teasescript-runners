@@ -1,0 +1,28 @@
+let how = hostThing(1)
+let n = hostThing(2)
+let box = { items: [1, 2] }
+let lists = [[1], [2]]
+let d = dict{ a: 1 }
+function idx(k) {
+  wait 1 s
+  return k
+}
+function pick(k) {
+  return box.items[idx(k)]
+}
+if how == "box" {
+  let a = box.items[idx(5)]
+}
+if how == "function" {
+  let b = pick(5)
+}
+if how == "lists" {
+  let c = lists.first[idx(5)]
+}
+if how == "dict" {
+  let e = d[idx("z")]
+}
+if how == "number" {
+  let f = n[idx(0)]
+}
+exit

@@ -1,0 +1,12 @@
+say "Before the loop", instant
+repeat 2 {
+  say "Round", instant
+}
+if 1 < 2 {
+  say "Checked", instant
+}
+timer async 1 s {
+  say "Tick", instant
+}
+wait 60 s
+exit

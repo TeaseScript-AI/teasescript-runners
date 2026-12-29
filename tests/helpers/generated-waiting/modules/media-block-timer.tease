@@ -1,0 +1,8 @@
+timer async 1 s {
+    say "block entered", instant
+    wait 1 s
+    say "block returned", instant
+}
+playAudio "tone.mp3"
+say "root continued", instant
+exit

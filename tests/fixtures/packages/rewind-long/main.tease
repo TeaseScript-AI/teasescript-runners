@@ -1,0 +1,17 @@
+---
+title: "Rewind long fixture"
+---
+say "Welcome.", instant
+say "Pick a colour.", instant
+let first = askChoice "Red: a warm room", "Blue: the hall"
+say "First: ${first}.", instant
+say "Now pick a side.", instant
+let second = askChoice "Left", "Right"
+say "Second: ${second}.", instant
+for line in 1..=40 {
+    say "Line ${line} after the second answer.", instant
+}
+say "Last, decide whether to stay.", instant
+let third = askChoice "Stay", "End"
+say "Third: ${third}.", instant
+exit

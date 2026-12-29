@@ -1,0 +1,7 @@
+let colors = ["Red", "Blue"]
+let pick = "Blue"
+let flag = false
+let c = askChoice "Green", colors, prefill: pick
+let m = askChoice "a", "b", prefill: pick
+let y = askBoolean("Sure?", prefill: flag)
+exit

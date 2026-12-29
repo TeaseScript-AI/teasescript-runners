@@ -1,0 +1,13 @@
+function two {
+  return 2
+}
+function pick(xs) {
+  let total = 0
+  for x in xs {
+    total = total + x
+    wait 1 s
+  }
+  return xs[total]
+}
+let r = two() + pick([1, 2])
+exit

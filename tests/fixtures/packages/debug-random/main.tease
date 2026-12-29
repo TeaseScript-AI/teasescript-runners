@@ -1,0 +1,50 @@
+---
+title: "Random draws"
+---
+// Debug's random draws on generated code (docs/DEBUGGER.md "Random draws"), for the browser smoke's random draw
+// scenarios: script storage gives it a debug room, and the first choice picks the part to play.
+save 1 as "random.visits"
+let part = askChoice kinds: "Kinds", sites: "Sites", loop: "Loop", timer: "Timer", later: "Later"
+if part == "kinds" {
+    let coin = chance(50)
+    say "chance ${coin}", instant
+    let die = randomInteger(1..=6)
+    say "integer ${die}", instant
+    let colours = ["red", "green", "blue"]
+    let colour = colours.random
+    say "pick ${colour}", instant
+    let weight = randomWeighted(dict{ "light": 3, "none": 0, "heavy": 1 })
+    say "weighted ${weight}", instant
+    let fraction = random()
+    say "number ${fraction}", instant
+    let items = ["a", "b", "c"]
+    items.shuffle()
+    say "order ${items[0]} ${items[1]} ${items[2]}", instant
+    showButton "Done"
+} else if part == "sites" {
+    let turn = 0
+    repeat 7 {
+        turn += 1
+        let pick = randomInteger(1..=3)
+        say "site ${turn}: ${pick}", instant
+        showButton "Again"
+    }
+} else if part == "loop" {
+    repeat randomInteger(1..=2) {
+        say "round", instant
+    }
+    showButton "Done"
+} else if part == "later" {
+    wait 3 s
+    let late = chance(50)
+    say "late ${late}", instant
+    showButton "Done"
+} else {
+    let pulses = 0
+    let pulse = timer(duration: (2..=4) s, async: true, repeat: true) {
+        pulses += 1
+        say "pulse ${pulses}", instant
+    }
+    wait 600 s
+}
+exit

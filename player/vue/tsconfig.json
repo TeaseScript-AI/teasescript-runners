@@ -1,0 +1,24 @@
+{
+  "extends": "@vue/tsconfig/tsconfig.dom.json",
+  "compilerOptions": {
+    // TypeScript 5.9, which `vue-tsc` runs on, has no `es2025` lib; these are its ES2025 parts.
+    "lib": [
+      "ES2024",
+      "ESNext.Collection",
+      "ESNext.Float16",
+      "ESNext.Iterator",
+      "ESNext.Promise",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "exactOptionalPropertyTypes": true,
+    "noFallthroughCasesInSwitch": true,
+    "noImplicitOverride": true,
+    "noUncheckedIndexedAccess": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "paths": { "@/*": ["./src/*"] },
+    "strict": true
+  },
+  "include": ["env.d.ts", "src/**/*.ts", "src/**/*.vue", "../*.ts"]
+}

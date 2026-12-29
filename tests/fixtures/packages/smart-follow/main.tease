@@ -1,0 +1,13 @@
+showPermanentButton "Append one" {
+    say "The first appended message.", instant
+}
+showPermanentButton "Append two" {
+    say "The second appended message.", instant
+}
+let index = 0
+repeat 40 {
+    index += 1
+    say "History line ${index}: some words so that the conversation scrolls.", instant
+}
+let answer = askText "Type anything to stop"
+exit

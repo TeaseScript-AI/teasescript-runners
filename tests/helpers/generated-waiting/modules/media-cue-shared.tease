@@ -1,0 +1,22 @@
+function play {
+    let note = "never"
+    let played = playAudio async "m.mp3" {
+        at 500 ms {
+            say "${note}: cue", instant
+        }
+        finish {
+            say "${note}: finish", instant
+        }
+    }
+    return played
+}
+let m = play()
+timer async 400 ms {
+    wait 800 ms
+    m.stop()
+    m.stop()
+    say "${m.state} ${m.position}", instant
+    wait 100 ms
+}
+wait 2 s
+exit

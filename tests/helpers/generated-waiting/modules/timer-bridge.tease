@@ -1,0 +1,2 @@
+timer mystery (1..=3) s "Hold"
+exit

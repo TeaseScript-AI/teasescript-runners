@@ -1,0 +1,9 @@
+let a = timer async 1 s {
+    wait 2 s
+    goto "room.tease"
+}
+let b = timer async 2 s {
+    say "b never", instant
+}
+wait 10 s
+exit

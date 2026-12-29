@@ -1,0 +1,18 @@
+---
+title: "Debug room"
+---
+let points = 7
+save points as "saved"
+showImage "images/hall.svg"
+playAudio(file: "sounds/ambience.wav", async: true, repeat: true)
+let pulse = timer(duration: 1200 s, async: true) {
+    say "Pulse", instant
+}
+pauseHere()
+exit
+
+function pauseHere {
+    let marker = "inside"
+    say marker, instant
+    wait 600 s
+}

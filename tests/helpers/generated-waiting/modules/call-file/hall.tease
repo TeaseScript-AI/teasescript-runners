@@ -1,0 +1,6 @@
+function leave(code) {
+    end
+}
+wait 1 s
+leave(0)
+end

@@ -1,0 +1,14 @@
+let n = 4
+let start = showPermanentButton "Start", persist: true {
+    timer async 20 s
+    say "started", instant
+}
+let back = showPermanentButton "Back", persist: true {
+    n += 1
+    goto back
+}
+goto "side.tease"
+label back
+say "home ${n}", instant
+wait 1 s
+exit

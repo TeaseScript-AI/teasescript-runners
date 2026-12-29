@@ -1,0 +1,15 @@
+let answer = "kept"
+function inner(n) {
+  wait 1 s
+  exit
+}
+function outer {
+  let m = inner(1)
+  return m
+}
+function two {
+  return 2
+}
+let x = [two(), outer()]
+say "never", instant
+exit

@@ -1,0 +1,9 @@
+global visits = 0
+visits = visits + 1
+let mood = "main"
+wait 1 s
+if visits > 1 {
+    say mood, instant
+    exit
+}
+goto "room.tease"

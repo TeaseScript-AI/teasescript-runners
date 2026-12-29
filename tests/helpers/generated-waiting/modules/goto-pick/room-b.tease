@@ -1,0 +1,3 @@
+say "b", instant
+wait 1 s
+goto "main.tease"

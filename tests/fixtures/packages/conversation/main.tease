@@ -1,0 +1,86 @@
+---
+title: "Conversation"
+---
+// A short conversation for the Playroom's tests (`tests/player/player-conversation.test.ts`, the browser smoke's
+// conversation and storage scenarios, the player gate's `demo`): pacing, a timed question, a choice, buttons, Stage
+// images, two sounds, script storage, and visible, mystery and blocking timers. The smoke plays it by today's engine
+// and by generated code, so it holds only forms the generator builds.
+speaker guide {
+    title: "Guide"
+    firstName: "Ada"
+    color: "#1e6f8a"
+    avatar: "avatars/guide.svg"
+}
+speaker session {
+    displayName: "Session"
+}
+
+speaker guide
+
+// Script storage keeps the visit count in this browser; a visit counts as soon as the session starts.
+let visits = load("conversation.visits", default: 0) + 1
+save visits as "conversation.visits"
+
+showImage "images/garden.svg"
+let ambience = playAudio(file: "sounds/ambience.wav", async: true, repeat: true, volume: 0.4)
+say unskippable "Hello.", 2 s
+say unskippable "Some of my messages wait a moment.", 3 s
+
+if visits > 1 {
+    say "Back again. Visit ${visits}."
+}
+say as session "Some messages make you wait. Press Space or click an empty part of the Playroom to hurry the others along."
+
+say "First, tell me your name."
+let patience = timer async hidden 12 s {
+    say "Too slow. Let's try again.", instant
+    say "When I ask, you answer."
+    showButton "Understood"
+}
+let answer = askText hint: "Your name"
+patience.stop()
+say "${answer}. Nice to meet you."
+
+let path = askChoice left: "Go left", right: { text: "Go right", background: "#1e6f8a" }
+if path == "left" {
+    say "Left it is."
+} else {
+    say "Right it is. Follow me."
+}
+
+ambience.volume = 0.15
+playAudio "sounds/bell.wav"
+say "That was the bell.", instant
+ambience.volume = 0.4
+
+showImage "images/bench.svg"
+say "Now take a seat on the bench."
+showButton "I'm seated"
+
+let rest = timer async 60 s "Rest"
+let mine = timer async mystery 90 s "My timer"
+say "Rest until that clock runs out."
+say "The other clock is mine. You don't need to know how long it runs."
+
+rest.pause()
+say "I paused your clock."
+wait 4 s
+rest.resume()
+rest.remaining -= 20 s
+say "Twenty seconds less."
+
+mine.remaining -= 30 s
+mine.display = "visible"
+say "You may see mine too. I took thirty seconds off it."
+
+ambience.pause()
+timer 3 s "Stay still"
+ambience.resume()
+rest.stop()
+mine.stop()
+
+hideImage
+say "That's all for now."
+ambience.stop()
+showButton "Finish"
+exit

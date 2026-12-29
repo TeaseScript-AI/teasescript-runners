@@ -1,0 +1,10 @@
+function snap {
+  return takePhoto()
+}
+let t = ["round"]
+let p = snap()
+say p, instant
+repeat 2 {
+  takePhoto(tags: t)
+}
+exit

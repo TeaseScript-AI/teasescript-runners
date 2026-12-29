@@ -1,0 +1,10 @@
+function slow {
+  wait 1 s
+  return 5
+}
+let level: number = load "level", default: askNumber("Level?")
+let other = load "other", default: slow()
+save level as "level"
+say level, instant
+say other, instant
+exit

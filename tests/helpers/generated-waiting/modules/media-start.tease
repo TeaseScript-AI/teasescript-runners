@@ -1,0 +1,11 @@
+let music = playAudio(file: "music.mp3", async: true, repeat: 2 times, volume: 0.5, startAt: 1 s, endAt: 4 s)
+say music.state, instant
+say music.duration, instant
+playAudio "bell.mp3"
+let none = playAudio async null
+say none.duration, instant
+let film = playVideo async repeat "film.mp4"
+let next = playVideo async "next.mp4"
+say film, instant
+say next, instant
+exit

@@ -1,0 +1,9 @@
+function p {
+    let ys = ["p", "q"]
+    timer async 1 s {
+        ys = ["only"]
+    }
+    ys[1] = askText("Second?")
+}
+p()
+exit

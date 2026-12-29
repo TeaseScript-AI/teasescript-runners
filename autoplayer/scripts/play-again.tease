@@ -1,0 +1,18 @@
+let playing = true
+let won = 0
+while playing {
+  let card = randomInteger(1..13)
+  let guess = askChoice "Higher", "Lower"
+  if (guess == "Higher" and card > 7) or (guess == "Lower" and card < 7) {
+    won = won + 1
+    say "Right, it was ${card}."
+  } else {
+    say "Wrong, it was ${card}."
+  }
+  if won == 12 {
+    say "Twelve wins. You are a master."
+  }
+  let more = askChoice "Yes", "No"
+  playing = more == "Yes"
+}
+exit

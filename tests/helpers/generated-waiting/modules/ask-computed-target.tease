@@ -1,0 +1,4 @@
+speaker dom {}
+let h = "Your name"
+dom.title = askText("Name?", hint: h)
+exit

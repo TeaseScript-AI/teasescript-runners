@@ -1,0 +1,9 @@
+{
+  "recorded": {
+    "commit": "fb0d9a76e1b11a84540a12f74c3436520f580c70",
+    "sweep": "TEASESCRIPT_SWEEP=full",
+    "how": "each play of a row whose run V30 does not state, on generated code (playGenerated with its records), first recorded where compareGenerated matched today's engine on the same play; recorded again with TEASESCRIPT_SWEEP=full node tools/test-runner/record-frozen.mjs on the test file (tests/helpers/type-core/per-call-route.ts, frozenPlays), a play recorded again reviewed as the change's difference, never accepted wholesale",
+    "what": "per play: how it ended, the 16-hex SHA-256 digest of each operation's projected record with its call stack (canonicalDigest), and each operation's projected events; a play equal to that of a key sorted before it is stored as that key's name"
+  },
+  "plays": {}
+}

@@ -1,0 +1,12 @@
+function walk(source) {
+  for item in source {
+    say item, instant
+    wait 1 s
+  }
+}
+walk([[1], [2, 3], []])
+walk(set["p", "q", "r"])
+walk(dict{ k: 1, j: 2, m: 3 })
+walk(-1..=1)
+wait 1 s
+exit

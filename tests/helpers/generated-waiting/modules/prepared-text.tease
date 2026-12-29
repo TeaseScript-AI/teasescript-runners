@@ -1,0 +1,10 @@
+speaker dom {
+  displayName: "Dom"
+}
+function pace {
+  wait 1 s
+  return 2 s
+}
+let xs = ["a", "b", "c"]
+say as dom prose "Hi ${xs} *now*", pace()
+exit

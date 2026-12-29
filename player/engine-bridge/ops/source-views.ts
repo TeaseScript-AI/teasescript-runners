@@ -1,0 +1,128 @@
+import {
+  loadSourceDebugSidecar,
+  type InstructionPlan,
+  type SourceDebugFile,
+  type SourceDebugSidecar,
+} from "../../../src/playback.js";
+import type { CodeLine, DrawCode } from "../../debug/draw-code.js";
+import type { FileCode } from "../../debug/random-draw-code.js";
+import { exactly, isRecord, isStringArray } from "../argument-checks.js";
+import type { PlayerOpsContext } from "../player-ops.js";
+import type { BridgeOp, BridgeOps } from "../worker-host.js";
+import { loadWorkerPart } from "../worker-part.js";
+
+/*
+ * The Debug ops (the engine's move into its Worker) for Debug's source views: `drawCode` renders a draw's file from the
+ * source debug sidecar served with its plan's debug form, and `codeLines` earlier outcomes as code, both here in the
+ * Worker, so the Playroom's page holds no parser. Debug's trace and its script Debug mode are the trace ops'
+ * (`ops/trace.ts`).
+ */
+
+/**
+ * The source debug sidecar served with a plan's debug form, made once with the form's load: its text until a draw
+ * first asks, then the sidecar the loader accepted for that plan, if any, and the file of the latest draw, as a file's
+ * draws often follow each other.
+ */
+export class DrawCodeSource {
+  readonly #plan: InstructionPlan;
+  #text: string | null;
+  #sidecar: SourceDebugSidecar | null = null;
+  #latest: FileCode | null = null;
+
+  constructor(text: string, plan: InstructionPlan) {
+    this.#text = text;
+    this.#plan = plan;
+  }
+
+  /** The file `path` of the sidecar, if the loader accepts it for the plan. */
+  file(path: string): SourceDebugFile | undefined {
+    if (this.#text !== null) {
+      const load = loadSourceDebugSidecar(this.#text, this.#plan);
+      this.#text = null;
+      this.#sidecar = load.kind === "valid" ? load.sidecar : null;
+    }
+    return this.#sidecar?.files.find((each) => each.path === path);
+  }
+
+  /** `file`'s lines, kept for the next draw of the same file. */
+  code(file: SourceDebugFile, make: (file: SourceDebugFile) => FileCode): FileCode {
+    if (this.#latest?.file !== file) this.#latest = make(file);
+    return this.#latest;
+  }
+}
+
+/** What `drawCode`'s check admits: the plan, the file's path, and the site's place in it. */
+export interface DrawCodeArguments {
+  readonly plan: string;
+  readonly path: string;
+  readonly site: {
+    readonly line: number;
+    readonly column: number;
+    readonly endLine: number;
+    readonly endColumn: number;
+  };
+}
+
+export function sourceViewOps(context: PlayerOpsContext) {
+  return {
+    drawCode: {
+      session: "none",
+      checkArguments: (args): args is DrawCodeArguments =>
+        isRecord(args) &&
+        exactly(args, ["plan", "path", "site"]) &&
+        typeof args.plan === "string" &&
+        typeof args.path === "string" &&
+        isSite(args.site),
+      run: async (args) => {
+        const { plan, path, site } = args;
+        const held = context.plans.get(plan);
+        // Its code comes with the plan's debug form, which the page loads before it offers Random draws.
+        const source = held?.debugForm.drawCode ?? null;
+        const file = source?.file(path);
+        if (source === null || file === undefined) return { result: null };
+        const { drawCode, fileCode } = await loadWorkerPart(
+          "random-draw-code",
+          () => import("../../debug/random-draw-code.js"),
+          "drawCode",
+          "fileCode",
+        );
+        // A teardown during the import leaves nothing to show.
+        if (context.plans.get(plan) !== held) return { result: null };
+        return { result: drawCode(source.code(file, fileCode), site) };
+      },
+    } satisfies BridgeOp<DrawCodeArguments, DrawCode | null, "none">,
+    codeLines: {
+      session: "none",
+      checkArguments: (
+        args,
+      ): args is { readonly texts: readonly string[]; readonly first: number } =>
+        isRecord(args) &&
+        exactly(args, ["texts", "first"]) &&
+        isStringArray(args.texts) &&
+        typeof args.first === "number" &&
+        Number.isSafeInteger(args.first),
+      run: async (args) => {
+        const { texts, first } = args;
+        // Nothing to classify loads no tooling.
+        if (texts.length === 0) return { result: [] };
+        const { outcomeLines } = await loadWorkerPart(
+          "random-draw-code",
+          () => import("../../debug/random-draw-code.js"),
+          "outcomeLines",
+        );
+        return { result: outcomeLines(texts, first) };
+      },
+    } satisfies BridgeOp<
+      { readonly texts: readonly string[]; readonly first: number },
+      readonly CodeLine[],
+      "none"
+    >,
+  } satisfies BridgeOps;
+}
+
+const isPosition = (value: unknown) =>
+  typeof value === "number" && Number.isSafeInteger(value) && value >= 1;
+/** A random site's place in its file, as `PlanMetadata.randomSites` gives it: the fields the code reads. */
+const isSite = (value: unknown): boolean =>
+  isRecord(value) &&
+  ["line", "column", "endLine", "endColumn"].every((key) => isPosition(value[key]));

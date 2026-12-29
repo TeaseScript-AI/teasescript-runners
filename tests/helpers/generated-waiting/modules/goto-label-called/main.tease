@@ -1,0 +1,4 @@
+global visits = 0
+call "room.tease"
+wait 1 s
+exit

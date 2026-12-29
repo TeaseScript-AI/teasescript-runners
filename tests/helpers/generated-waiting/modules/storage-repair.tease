@@ -1,0 +1,9 @@
+function fresh {
+  wait 1 s
+  return {volume: 5, theme: "dark"}
+}
+let quick = load("settings", default: {volume: 1, theme: "light"})
+say quick.theme, instant
+let slow = load("settings", default: fresh())
+say slow.theme, instant
+exit

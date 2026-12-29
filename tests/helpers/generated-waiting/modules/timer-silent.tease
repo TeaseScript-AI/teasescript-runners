@@ -1,0 +1,4 @@
+let t = timer(duration: 1 ms, async: true, repeat: true)
+wait 18000 s
+say t.elapsed, instant
+exit

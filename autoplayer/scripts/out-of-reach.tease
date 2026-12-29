@@ -1,0 +1,16 @@
+let points: integer = load("points", default: 100)
+say "You have ${points} points."
+if points >= 1000000 {
+  say "Welcome to the hidden room."
+  exit
+}
+let answer = askChoice "Red", "Black"
+if answer == "Red" {
+  points = points - 10
+  say "You lose ten."
+} else {
+  points = points - 1
+  say "You lose one."
+}
+save points as "points"
+exit

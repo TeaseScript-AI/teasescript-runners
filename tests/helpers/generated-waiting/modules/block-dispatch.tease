@@ -1,0 +1,17 @@
+let n = 1
+let z = timer async 0 s {
+    n += 1
+    say "zero ${n}", instant
+}
+let t = timer(duration: 1 s, async: true, repeat: true) {
+    n += 10
+    say "tick ${n}", instant
+}
+let u = timer async 1 s {
+    say "same deadline ${n}", instant
+}
+wait 2500 ms
+t.remaining = 0 s
+say "stored ${n}", instant
+t.stop()
+exit

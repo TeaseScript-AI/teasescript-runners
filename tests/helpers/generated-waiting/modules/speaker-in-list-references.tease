@@ -1,0 +1,12 @@
+speaker dom {
+  tags: [1, 2]
+}
+function f(x) {
+  wait 1 s
+  return x
+}
+let v = showCamera
+let a = [dom]
+a[0].tags[0] = f(9)
+say dom.tags[0], instant
+exit

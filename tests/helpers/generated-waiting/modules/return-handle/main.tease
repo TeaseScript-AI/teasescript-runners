@@ -1,0 +1,16 @@
+global calls = 0
+global got = 0
+global xs = [10, 20, 30]
+function idx(n) {
+  calls = calls + 1
+  wait 1 s
+  xs = [10, calls, 30]
+  return n
+}
+function take(n) {
+  return xs[idx(n)] + idx(n)
+}
+got = take(1)
+xs[1] = 99
+wait 1 s
+exit

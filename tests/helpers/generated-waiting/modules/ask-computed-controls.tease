@@ -1,0 +1,9 @@
+let go = "Go"
+let color = "#336699"
+let limit = 2 s
+showButton go, background: color, timeout: limit
+let w = showButton go, timeout: limit
+showPopup(message: go, buttonText: go)
+let q = showPopup(message: go)
+exportText(go, title: go, fileName: "go.txt")
+exit

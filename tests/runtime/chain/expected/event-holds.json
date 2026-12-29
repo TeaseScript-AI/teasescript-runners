@@ -1,0 +1,19 @@
+{
+"recorded": {"how":"node tools/test-runner/record-frozen.mjs dist/tests/runtime/chain/event-holds.test.js, after a build","commit":"03f0a18f92201d514c7fc866a8eec931c045ea54"},
+"entries": {
+"boundaryPlain": [["actionRequested#1"],["actionRequested#2"],["actionCompleted#3"],["say#4"],["exit#5"]],
+"boundaryBlockReady": [["actionRequested#1"],["actionCompleted#2"],["say#3"],["say#4"],["exit#5"]],
+"boundaryInBlock": [["actionRequested#1"],["actionRequested#2","actionCompleted#3"],["actionRequested#4"],["actionCompleted#5"],["say#6"],["say#7"],["exit#8"]],
+"boundaryParked": [["actionRequested#1"],["actionRequested#2"],["actionRequested#3","actionCompleted#4"],["actionRequested#5"],["actionCompleted#6"],["say#7"],["actionCompleted#8"],["say#9"],["exit#10"]],
+"awaitPlain": [["say#1"],["actionRequested#2","actionCompleted#3"],["say#4"],["exit#5"]],
+"awaitInBlock": [["actionRequested#1","actionCompleted#2"],["actionRequested#3","actionCompleted#4"],["say#5"],["say#6"],["exit#7"]],
+"awaitParked": [["actionRequested#1"],["actionRequested#2","actionCompleted#3"],["actionRequested#4","actionCompleted#5"],["say#6"],["actionCompleted#7"],["say#8"],["exit#9"]],
+"awaitHandoff": [["actionRequested#1","actionCompleted#2"],["say#3"],["exit#4"]],
+"entryPlain": [["actionRequested#1"],["actionCompleted#2"],["say#3"],["exit#4"]],
+"entryInBlock": [["actionRequested#1","actionCompleted#2"],["actionRequested#3"],["actionCompleted#4"],["say#5"],["say#6"],["exit#7"]],
+"entryParked": [["actionRequested#1"],["actionRequested#2","actionCompleted#3"],["actionRequested#4"],["actionCompleted#5"],["say#6"],["actionCompleted#7"],["say#8"],["exit#9"]],
+"completedCallPlain": [["actionRequested#1"],["actionCompleted#2"],["say#3"],["exit#4"]],
+"completedCallInBlock": [["actionRequested#1","actionCompleted#2"],["actionRequested#3"],["actionCompleted#4"],["say#5"],["say#6"],["exit#7"]],
+"completedCallParked": [["actionRequested#1"],["actionRequested#2","actionCompleted#3"],["actionRequested#4"],["actionCompleted#5"],["say#6"],["actionCompleted#7"],["say#8"],["exit#9"]]
+}
+}

@@ -1,0 +1,7 @@
+speaker dom {}
+function f {
+  return true
+}
+wait 1 s
+dom.defaultSaySkippable = f()
+exit

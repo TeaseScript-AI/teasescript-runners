@@ -1,0 +1,10 @@
+let how = hostThing(1)
+let crate = hostThing(3)
+let inventory = dict{ fur: 1 }
+if how == "crate" {
+  crate.missing += 1
+}
+if how == "inventory" {
+  inventory["fir"] += 1
+}
+exit

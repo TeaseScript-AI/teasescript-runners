@@ -1,0 +1,7 @@
+---
+tags: punishment: 4
+---
+xs = ["gone.tease"]
+lv[0] = 9
+wait 1 s
+exit

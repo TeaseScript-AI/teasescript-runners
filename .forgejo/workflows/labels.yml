@@ -1,0 +1,27 @@
+# Keeps the forge's labels equal to .github/labels.json (docs/DEVELOPMENT-WORKFLOW.md#issue-sizing); the guard against
+# deleting a label that items carry is in tools/issues/sync-labels.mjs.
+name: labels
+
+on:
+  push:
+    branches: [main]
+    paths: [.github/labels.json, .forgejo/workflows/labels.yml, "tools/issues/**"]
+  workflow_dispatch:
+
+concurrency:
+  group: labels
+
+jobs:
+  sync:
+    runs-on: gather
+    timeout-minutes: 5
+    steps:
+      - name: Check out the label list and the tool
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github
+            tools/issues
+      - name: Make the forge's labels equal to the list
+        run: node tools/issues/sync-labels.mjs

@@ -1,0 +1,10 @@
+let box = { text: "" }
+function leave(go) {
+  wait 1 s
+  if go {
+    goto "room.tease"
+  }
+  return "x"
+}
+box.text = leave(true)
+exit

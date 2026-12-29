@@ -1,0 +1,13 @@
+# `pnpm run format:check` checks only code files, so a direct `prettier --write` run from this folder leaves every
+# other file as it is (Prettier reads this file only from the folder it runs in).
+*
+!*/
+!*.ts
+!*.tsx
+!*.cts
+!*.mts
+!*.js
+!*.jsx
+!*.cjs
+!*.mjs
+!*.vue

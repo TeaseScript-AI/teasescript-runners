@@ -1,0 +1,3 @@
+let t = timer async 5 s "Live"
+wait 1 s
+goto script(hostThing(1))

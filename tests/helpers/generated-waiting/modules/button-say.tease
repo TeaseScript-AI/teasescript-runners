@@ -1,0 +1,15 @@
+let b = showPermanentButton "X" {
+    say "x", instant
+}
+say b, instant
+say {k: b}, instant
+say [b], instant
+b.remove()
+say b, instant
+let t = timer async 5 s
+say t, instant
+t.stop()
+say t, instant
+let items = [hostThing(1), b]
+say "list ${items[1]}", instant
+exit

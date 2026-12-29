@@ -1,0 +1,15 @@
+playAudio "missing.mp3" {
+    at 0 s {
+        say "never: blocking cue", instant
+    }
+    finish {
+        say "never: finish", instant
+    }
+}
+let m = playAudio async "gone.mp3" {
+    at 0 s {
+        say "never: async cue", instant
+    }
+}
+say "${m.state} ${m.duration} ${m.remaining}", instant
+exit

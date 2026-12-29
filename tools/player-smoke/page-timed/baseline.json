@@ -1,0 +1,568 @@
+{
+  "commit": "6ba2c3243458fab99f499a8cec293411018e0d41",
+  "loaded": "sha256:5733ad7096125feb4e05258206aeb96644b14b57bc5624fd170498c58d365238",
+  "browser": "159.0.8154.107",
+  "margin": "each figure's spread between the sittings' medians, at least half a 60 Hz frame (8.3 ms), so that a one-frame slowdown lies above the limit",
+  "figures": {
+    "choice": {
+      "reaction": {
+        "median": 26.7,
+        "spread": 0.9,
+        "margin": 8.3,
+        "keptFrom": "4ff44565384080ee557f54fefb635dcdee5de83f"
+      },
+      "effect": {
+        "median": 54.3,
+        "spread": 0.8,
+        "margin": 8.3
+      }
+    },
+    "photo": {
+      "reaction": {
+        "median": 29.9,
+        "spread": 2.5,
+        "margin": 8.3,
+        "keptFrom": "4ff44565384080ee557f54fefb635dcdee5de83f"
+      },
+      "effect": {
+        "median": 84.2,
+        "spread": 9.9,
+        "margin": 9.9
+      }
+    },
+    "button": {
+      "reaction": {
+        "median": 27.6,
+        "spread": 2.2,
+        "margin": 8.3,
+        "keptFrom": "4ff44565384080ee557f54fefb635dcdee5de83f"
+      },
+      "effect": {
+        "median": 54.2,
+        "spread": 1.1,
+        "margin": 8.3
+      }
+    }
+  },
+  "sittings": [
+    [
+      {
+        "dir": "1/1/1",
+        "browser": "159.0.8154.107",
+        "battery": {
+          "before": {
+            "charging": true,
+            "level": 98,
+            "temperature": 24
+          },
+          "after": {
+            "charging": true,
+            "level": 98,
+            "temperature": 24
+          }
+        },
+        "kinds": {
+          "choice": {
+            "count": 12,
+            "reaction": {
+              "median": 34.7,
+              "min": 26.6,
+              "max": 53.3
+            },
+            "effect": {
+              "median": 56.8,
+              "min": 48.3,
+              "max": 78.1
+            }
+          },
+          "photo": {
+            "count": 12,
+            "reaction": {
+              "median": 28.1,
+              "min": 23.4,
+              "max": 72.5
+            },
+            "effect": {
+              "median": 79.3,
+              "min": 55.4,
+              "max": 124.6
+            }
+          },
+          "button": {
+            "count": 12,
+            "reaction": {
+              "median": 28.2,
+              "min": 25.8,
+              "max": 77.8
+            },
+            "effect": {
+              "median": 52.9,
+              "min": 47,
+              "max": 120.4
+            }
+          }
+        }
+      },
+      {
+        "dir": "1/2/1",
+        "browser": "159.0.8154.107",
+        "battery": {
+          "before": {
+            "charging": true,
+            "level": 98,
+            "temperature": 24
+          },
+          "after": {
+            "charging": true,
+            "level": 98,
+            "temperature": 24.1
+          }
+        },
+        "kinds": {
+          "choice": {
+            "count": 12,
+            "reaction": {
+              "median": 30.2,
+              "min": 26.2,
+              "max": 37.5
+            },
+            "effect": {
+              "median": 53.6,
+              "min": 48.7,
+              "max": 64.3
+            }
+          },
+          "photo": {
+            "count": 12,
+            "reaction": {
+              "median": 38.9,
+              "min": 29.9,
+              "max": 75
+            },
+            "effect": {
+              "median": 123.9,
+              "min": 64.5,
+              "max": 143.5
+            }
+          },
+          "button": {
+            "count": 12,
+            "reaction": {
+              "median": 29.7,
+              "min": 23.4,
+              "max": 72.2
+            },
+            "effect": {
+              "median": 56.3,
+              "min": 48.8,
+              "max": 118.9
+            }
+          }
+        }
+      },
+      {
+        "dir": "1/3/1",
+        "browser": "159.0.8154.107",
+        "battery": {
+          "before": {
+            "charging": true,
+            "level": 98,
+            "temperature": 24.1
+          },
+          "after": {
+            "charging": true,
+            "level": 98,
+            "temperature": 24.1
+          }
+        },
+        "kinds": {
+          "choice": {
+            "count": 12,
+            "reaction": {
+              "median": 30.6,
+              "min": 27.7,
+              "max": 67
+            },
+            "effect": {
+              "median": 54.5,
+              "min": 49.6,
+              "max": 104.2
+            }
+          },
+          "photo": {
+            "count": 12,
+            "reaction": {
+              "median": 31.8,
+              "min": 28.4,
+              "max": 74
+            },
+            "effect": {
+              "median": 84.2,
+              "min": 53.6,
+              "max": 138.6
+            }
+          },
+          "button": {
+            "count": 12,
+            "reaction": {
+              "median": 27.9,
+              "min": 25.1,
+              "max": 34.7
+            },
+            "effect": {
+              "median": 54.2,
+              "min": 48,
+              "max": 121.4
+            }
+          }
+        }
+      }
+    ],
+    [
+      {
+        "dir": "2/1/1",
+        "browser": "159.0.8154.107",
+        "battery": {
+          "before": {
+            "charging": true,
+            "level": 98,
+            "temperature": 23.8
+          },
+          "after": {
+            "charging": true,
+            "level": 98,
+            "temperature": 23.9
+          }
+        },
+        "kinds": {
+          "choice": {
+            "count": 12,
+            "reaction": {
+              "median": 30,
+              "min": 25.1,
+              "max": 47
+            },
+            "effect": {
+              "median": 52.5,
+              "min": 48.8,
+              "max": 70.1
+            }
+          },
+          "photo": {
+            "count": 12,
+            "reaction": {
+              "median": 31.5,
+              "min": 24.6,
+              "max": 35.5
+            },
+            "effect": {
+              "median": 72.3,
+              "min": 56.6,
+              "max": 94.8
+            }
+          },
+          "button": {
+            "count": 12,
+            "reaction": {
+              "median": 43.4,
+              "min": 23.9,
+              "max": 75.8
+            },
+            "effect": {
+              "median": 70.1,
+              "min": 45.8,
+              "max": 183.1
+            }
+          }
+        }
+      },
+      {
+        "dir": "2/2/1",
+        "browser": "159.0.8154.107",
+        "battery": {
+          "before": {
+            "charging": true,
+            "level": 98,
+            "temperature": 23.9
+          },
+          "after": {
+            "charging": true,
+            "level": 98,
+            "temperature": 24
+          }
+        },
+        "kinds": {
+          "choice": {
+            "count": 12,
+            "reaction": {
+              "median": 30.7,
+              "min": 25.6,
+              "max": 74.5
+            },
+            "effect": {
+              "median": 54.3,
+              "min": 48.5,
+              "max": 118.7
+            }
+          },
+          "photo": {
+            "count": 12,
+            "reaction": {
+              "median": 29.5,
+              "min": 27.8,
+              "max": 47.4
+            },
+            "effect": {
+              "median": 78.8,
+              "min": 60.4,
+              "max": 98.8
+            }
+          },
+          "button": {
+            "count": 12,
+            "reaction": {
+              "median": 29.1,
+              "min": 24.7,
+              "max": 73.7
+            },
+            "effect": {
+              "median": 52.2,
+              "min": 45.9,
+              "max": 124.4
+            }
+          }
+        }
+      },
+      {
+        "dir": "2/3/1",
+        "browser": "159.0.8154.107",
+        "battery": {
+          "before": {
+            "charging": true,
+            "level": 98,
+            "temperature": 24
+          },
+          "after": {
+            "charging": true,
+            "level": 98,
+            "temperature": 24
+          }
+        },
+        "kinds": {
+          "choice": {
+            "count": 12,
+            "reaction": {
+              "median": 28.7,
+              "min": 26.7,
+              "max": 71.4
+            },
+            "effect": {
+              "median": 54.5,
+              "min": 49.3,
+              "max": 106.9
+            }
+          },
+          "photo": {
+            "count": 12,
+            "reaction": {
+              "median": 28.6,
+              "min": 23.5,
+              "max": 65.3
+            },
+            "effect": {
+              "median": 75.4,
+              "min": 58.5,
+              "max": 117.6
+            }
+          },
+          "button": {
+            "count": 12,
+            "reaction": {
+              "median": 30.1,
+              "min": 24.3,
+              "max": 70.3
+            },
+            "effect": {
+              "median": 54.8,
+              "min": 46.4,
+              "max": 180.3
+            }
+          }
+        }
+      }
+    ],
+    [
+      {
+        "dir": "3/1/1",
+        "browser": "159.0.8154.107",
+        "battery": {
+          "before": {
+            "charging": true,
+            "level": 98,
+            "temperature": 23.6
+          },
+          "after": {
+            "charging": true,
+            "level": 98,
+            "temperature": 23.7
+          }
+        },
+        "kinds": {
+          "choice": {
+            "count": 12,
+            "reaction": {
+              "median": 34.2,
+              "min": 24,
+              "max": 63.7
+            },
+            "effect": {
+              "median": 60.1,
+              "min": 46.2,
+              "max": 100.1
+            }
+          },
+          "photo": {
+            "count": 12,
+            "reaction": {
+              "median": 32.2,
+              "min": 24,
+              "max": 68.5
+            },
+            "effect": {
+              "median": 91.6,
+              "min": 63.2,
+              "max": 138.9
+            }
+          },
+          "button": {
+            "count": 12,
+            "reaction": {
+              "median": 28.5,
+              "min": 23,
+              "max": 73.3
+            },
+            "effect": {
+              "median": 54.3,
+              "min": 47.5,
+              "max": 122.7
+            }
+          }
+        }
+      },
+      {
+        "dir": "3/2/1",
+        "browser": "159.0.8154.107",
+        "battery": {
+          "before": {
+            "charging": true,
+            "level": 98,
+            "temperature": 23.7
+          },
+          "after": {
+            "charging": true,
+            "level": 98,
+            "temperature": 23.8
+          }
+        },
+        "kinds": {
+          "choice": {
+            "count": 12,
+            "reaction": {
+              "median": 29.1,
+              "min": 24.8,
+              "max": 75.6
+            },
+            "effect": {
+              "median": 53.7,
+              "min": 44.5,
+              "max": 112.1
+            }
+          },
+          "photo": {
+            "count": 12,
+            "reaction": {
+              "median": 33.5,
+              "min": 28.1,
+              "max": 80.1
+            },
+            "effect": {
+              "median": 85.3,
+              "min": 65.5,
+              "max": 131.6
+            }
+          },
+          "button": {
+            "count": 12,
+            "reaction": {
+              "median": 29.5,
+              "min": 25.2,
+              "max": 70.6
+            },
+            "effect": {
+              "median": 53.7,
+              "min": 46.7,
+              "max": 173.3
+            }
+          }
+        }
+      },
+      {
+        "dir": "3/3/1",
+        "browser": "159.0.8154.107",
+        "battery": {
+          "before": {
+            "charging": true,
+            "level": 98,
+            "temperature": 23.8
+          },
+          "after": {
+            "charging": true,
+            "level": 98,
+            "temperature": 23.9
+          }
+        },
+        "kinds": {
+          "choice": {
+            "count": 12,
+            "reaction": {
+              "median": 30.2,
+              "min": 25.7,
+              "max": 77.6
+            },
+            "effect": {
+              "median": 52.1,
+              "min": 46.2,
+              "max": 119.5
+            }
+          },
+          "photo": {
+            "count": 12,
+            "reaction": {
+              "median": 29.9,
+              "min": 28.1,
+              "max": 79.5
+            },
+            "effect": {
+              "median": 80.7,
+              "min": 59.1,
+              "max": 130.4
+            }
+          },
+          "button": {
+            "count": 12,
+            "reaction": {
+              "median": 27,
+              "min": 25.4,
+              "max": 30.8
+            },
+            "effect": {
+              "median": 50.9,
+              "min": 46.7,
+              "max": 121.6
+            }
+          }
+        }
+      }
+    ]
+  ]
+}

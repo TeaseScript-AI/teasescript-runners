@@ -1,0 +1,17 @@
+<svg width="1024" height="1024" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img">
+<title>TeaseScript</title>
+<defs>
+<linearGradient id="ts-mark-chrome" x1="188" y1="-110" x2="74" y2="175" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#2746b9"/><stop offset="22%" stop-color="#3469de"/><stop offset="42%" stop-color="#67bbfa"/><stop offset="49%" stop-color="#8ad9ff"/><stop offset="60%" stop-color="#589dfc"/><stop offset="78%" stop-color="#3055c5"/><stop offset="100%" stop-color="#4f65f3"/></linearGradient>
+<linearGradient id="ts-mark-iceEdge" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="100"><stop offset="0" stop-color="#ddf8ff" stop-opacity="0.52"/><stop offset="0.18" stop-color="#d2f2ff" stop-opacity="0.26"/><stop offset="0.46" stop-color="#c4f6ff" stop-opacity="0.1"/><stop offset="0.72" stop-color="#c2edff" stop-opacity="0.19"/><stop offset="1" stop-color="#ddfbff" stop-opacity="0.12"/></linearGradient>
+</defs>
+<g transform="matrix(0.42157 0 -0.08129 0.54 16.30196 14)">
+<path fill="url(#ts-mark-chrome)" d="M-14 0H88V22.5H48.5V100H25.5V22.5H-14Z"/>
+<path fill="url(#ts-mark-iceEdge)" d="M-14 0H88V0.82H-14Z"/>
+<path fill="#f35373" d="M25.5 98.07H48.5V100H25.5V98.07Z"/>
+<path fill="#ffb098" d="M25.5 99.286H48.5V100H25.5V99.286Z"/>
+<path fill="#f35373" d="M-14 21.535H25.5V22.5H-14V21.535ZM48.5 22.5V21.535H88V22.5H48.5Z" opacity=".25"/>
+</g>
+<g transform="translate(1.37021 2.14083) scale(0.97772 1.11768)">
+<path fill="#fff2e4" d="M83.88217 31.82286C82.23837 32.18631 81.26472 30.20185 83.25977 28.90161C87.41751 26.78235 90.45633 24.10028 89.86423 21.34099C88.35599 14.37079 62.48173 14.78401 59.83395 25.50358C58.76334 29.89906 64.69453 33.85091 71.31461 38.26178C78.35974 42.95584 86.18509 48.16975 87.18201 54.99139C89.11572 68.5 60.57 75.03 43.66 75.03C14.5 75.03 8.8 65.89 13.92 60.98Q15.12 65.95 32.47 65.95H60.94C76.1323 65.95 84.41959 55.74749 73.36986 48.18651C65.08257 42.51578 53.20411 37.97919 53.20411 28.90602C53.20411 17.82132 66.43596 12.8204 77.51351 12.4336C96.47786 11.74238 99.41995 27.37116 83.88217 31.82286Z"/>
+</g>
+</svg>

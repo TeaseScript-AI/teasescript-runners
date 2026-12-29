@@ -1,0 +1,10 @@
+// The browser smoke's held press while the conversation scrolls (`tools/player-smoke/scenarios/pacing.mjs`, #7641):
+// enough history to scroll, then a gate a press skips.
+let index = 0
+repeat 40 {
+    index += 1
+    say "History line ${index}: some words so that the conversation scrolls.", instant
+}
+say skippable "A held press skips me.", 10 min
+say "Skipped.", instant
+exit

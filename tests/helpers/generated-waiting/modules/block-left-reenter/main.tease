@@ -1,0 +1,4 @@
+call "room.tease"
+wait 250 ms
+call "hall.tease"
+exit

@@ -1,0 +1,25 @@
+global rounds = 0
+let box = { text: "" }
+let keep = timer(duration: 10 s, async: true, persist: true)
+let lost = timer async 5 s
+label top
+let seen = rounds
+function again(n) {
+  rounds = rounds + 1
+  if rounds == 1 {
+    wait 1 s
+    goto top
+  }
+  return "y"
+}
+for i in [1, 2] {
+  if rounds == 1 {
+    let x = i
+    rounds = rounds + 1
+    wait 1 s
+    goto top
+  }
+  box.text = again(i)
+}
+wait 20 s
+exit

@@ -1,0 +1,11 @@
+global visits = 0
+function visit(n) {
+    visits = visits + 1
+    call "room.tease"
+    return n + 1
+}
+for i in [1, 2] {
+    let got = visit(i)
+    wait 1 s
+}
+exit

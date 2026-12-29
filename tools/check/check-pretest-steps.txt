@@ -1,0 +1,24 @@
+# The package scripts `pnpm run check:pretest` runs side by side (`tools/check/run-parallel.mjs --list`): one per line, with no
+# separator, so that two added at different places merge, the end included. They start in this order, the longest
+# first (seconds on the queue, #7280), so that a step waiting for room does not lengthen the run: put a new one by its
+# seconds.
+test:verification
+lint
+format:check
+check:imports
+test:lint
+check:player-texts
+test:lint:design
+check:player-readers
+knip
+lint:design
+check:doc-links
+test:families
+check:baseline-inputs
+test:build:typescript
+check:readme-paths
+check:entries-readme
+check:em-dashes
+check:history-lines
+check:tools-readme
+check:workflows

@@ -1,0 +1,25 @@
+function f {
+    let w = ["a", "b"]
+    let x = ["a", "b"]
+    let y = ["a", "b"]
+    let z = ["a", "b"]
+    timer async 1 s {
+        w.removeFirst()
+    }
+    timer async 3 s {
+        x.removeFirst()
+    }
+    timer async 5 s {
+        y = ["Z"]
+    }
+    timer async 7 s {
+        z = ["Z"]
+    }
+    w = w + [askText("W?")]
+    x += [askText("X?")]
+    y = y + [askText("Y?")]
+    z += [askText("Z?")]
+    say "${w.join(",")} ${x.join(",")} ${y.join(",")} ${z.join(",")}", instant
+}
+f()
+exit

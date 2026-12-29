@@ -1,0 +1,174 @@
+# The type checker: building and reviewing a change
+
+Read this for a change to the type checker, beside
+[`IMPLEMENTATION-AND-REVIEW.md`](IMPLEMENTATION-AND-REVIEW.md), which it does not repeat.
+
+## The twelve maxims
+
+The faults that cost us the most while the first type checkers were built, each with what to do instead.
+
+1. **Not known is not fine: warn and check.** If the checker cannot tell whether a value fits, it warns the creator and
+   the run checks the value. Finding nothing wrong does not prove that it is right.
+2. **An error only where V30 gives one.** An error means that the code breaks a rule of the language, such as two types
+   in one variable. What the checker merely cannot follow compiles, with a warning and a check.
+3. **A proof takes away the warning, never the check.** The compiler can be wrong, and then the script must stop there
+   instead of saving a wrong value without a word.
+4. **One question, one answer, one place.** What a value may be is worked out in one place, and everybody asks there.
+   Work it out twice and the two drift apart, until one of them is wrong.
+5. **One rule beats ten exceptions.** When a rule seems to need an exception, look for the rule that covers both cases.
+   The old checker became too hard to change through exceptions that each looked small.
+6. **Judge what a value is, not how it is written.** `2.5`, a variable that holds 2.5 and a function that returns 2.5
+   get the same answer, except where V30 itself looks at the spelling, as with `2` and `2.0`.
+7. **A fact holds until something can change it, no longer and no shorter.** Where `x != null` is true, `x` is not
+   `null` until a store, a call or a wait may change it. Believe it for longer and a wrong value gets in; forget it too
+   soon and right code gets an error.
+8. **What one call brings says nothing about another call.** A function called once with a number and once with a text
+   is checked for each kind of call by itself. Joining them gave errors in right scripts and let wrong values through.
+9. **A proof must earn its place.** Begin with the warning and the check. Add a proof only when it takes away a warning
+   that creators really meet, and take it out when nothing changes without it.
+10. **When a fault returns, change the construction, not the script.** A second fault of the same kind means that the
+    way it is built lets it happen. Find the other places with the same cause, and build it so that the fault cannot
+    happen.
+11. **A forgotten place must not compile.** When you add a kind of value or statement, TypeScript must point out every
+    place that does not handle it yet. So no `default` branch that quietly takes the rest.
+12. **The checker cannot judge itself.** Write down what V30 says the answer is before you run the script, and let
+    somebody who did not build it try to break it. What the old checker answers is only a hint.
+
+## The vision and the goal
+
+The owner's vision (V30, "Compile errors, warnings, and checks when the script runs"; #2512, owner, 2026-11-24): the
+compiler checks what it realistically can, and gives a compile error only where the code is certainly wrong. What it
+realistically cannot prove, or a rare edge case, compiles with V30's warning and is checked when the script runs. Easy
+and frequent cases belong in the checker, not in the runtime. A choice that shapes the language still comes to the
+owner when it arises.
+
+The goal is a finished compiler: every V30 rule implemented. To the owner, V30 completely implemented and every
+converted Tease running are the same goal. A rule a Tease uses gets a slight priority, but a workable plan comes first,
+and a rule built that frees no Tease is finished work all the same: it need not be built again. The question for a
+form is whether it is allowed language that ought to work, not whether a converted Tease uses it. A rule is built now
+where that is cheaper and may wait where building it later is cheaper, never because no Tease uses it; one that proves
+technically infeasible becomes a talk with the owner about the rule (owner, 2026-12-20 and 2026-12-21).
+
+## Simplify first
+
+**Where a change meets complexity in the type checker, it cleans that up; it never makes it more complex** (owner,
+2026-12-28, #7927). The aim is 9.5 out of 10 for maintainability: an agent finds what it needs, and has to understand
+relatively little to make one change. Correctness repairs are then easier to make too, and one may be combined with the
+simplification. Maxims 4, 5 and 10 say what is simpler here; an exception on an exception means that the rule is
+wrong.
+
+- READY gives the lines of `src/type-inference/` and the rows of `exceptions.tsv` before and after. A change that makes
+  either grow says which rule it stands for, or that part is cut (coordinator, 2026-12-28).
+- **A repair solves the family, not the one place where the fault showed** (owner, 2026-12-24, #1430). Whoever finds a
+  fault, builder or reviewer, asks at the first one what caused it and what else shares that cause (coordinator).
+
+## Two phases
+
+Every form of the language goes through two phases, and each new form again; the coordinator names the phase in the
+assignment (owner, 2026-12-06). A form is in phase 1 while a script that uses it validly by V30 is refused, that is,
+while a `refused` row of `tests/helpers/core-refusals.ts` or `player-refusals.ts` beside it holds a test of it; a
+`differs` row waits on a missing or different error or warning instead (#7288).
+
+Where this section lets a proof remove a run-time check, moves a check to compile time, or lets a check cover only what
+was not proved, it speaks of the old checker (#7927). In the new one maxim 3 holds, and a check looks at what is
+stored or read, not at a whole collection at each copy (ADR 0033, decision 7).
+
+- **Phase 1: the form compiles.** What the checker does not prove keeps its run-time check and V30's warning. A
+  review asks for no proof that removes such a check: that is phase-2 work, and the change that makes the form
+  compile files its phase-2 issue with the form's warning count. A builder may still prove a case where that costs
+  about as much as the run-time check, stating how many sites it proves over the converted set. A proof or a lifted
+  refusal that a round shows unsafe is taken out, back to the base's answer for the whole form the deciding place
+  sees, not repaired in that change. A gate that keeps part of a lifted refusal is a new construction (owner,
+  2026-12-08, 2026-12-09), built only where (owner, 2026-12-12, 2026-12-17) that part lets a creator write a form V30
+  accepts that the base refuses; the count over the converted scripts stands beside that, not as its measure. Such a
+  gate is meant to end the family, not to open the next round's: it is shown by scripts that pass the ordinary-use
+  sentence ([Realism and outcome](IMPLEMENTATION-AND-REVIEW.md#realism-and-outcome), point 1) with their answers
+  written first, it is written as the closed list of forms it admits, and it is built once, with one round that reads
+  it whole; where that round shows the gate unsafe too, the whole lift comes out. A proof shown unsafe gets no gate:
+  it comes out whole and its run-time check stays.
+- **Phase 2: the checker takes over.** Checks move to compile time, the most frequent and easiest first, so that a
+  creator can write a script without warnings by giving outside data a written type. Where a language rule from
+  before the type checker makes a check costly for little use to creators, the coordinator may propose a small change
+  of the rule to the owner.
+
+A warning records its kind: one V30 keeps (outside data, a place without a written type), or one that stands only
+because the checker lacks a rule. Phase 2 lowers the second kind, counted by kind over the converted Teases, the
+repository's own scripts and the generated families (over a folder of packages, the base's and the head's side by side:
+"warnings by kind" of `tools/refusal-count.mjs run`). A change that removes a warning shows the proof or the compile
+error that replaces it, and one that moves a warning to the first kind says why. A run-time check covers what was not
+proved, not the whole value again. A construct the checker does not model leaves every value it can affect unproved:
+no ground to refuse the script, and none to keep a proof made without it.
+
+## Before a proof or a run-time check
+
+A change that adds a proof or chooses a run-time check starts from what the checker already answers (maxim 4), so
+that what was found is not lost. Its prototype's page, and the prototype review, answer: which existing answer did you
+try, on what inputs, where does it stop being valid, and what remains to compute? They show two cases that force the
+distinction and the checks each plan emits; where a case cannot yet produce a plan, its exact refusal stands in its
+place. A proof must also be worth the code that every later builder has to understand (maxim 9).
+[Which query answers a question](../../src/type-inference/core/README.md#which-query-answers-a-question) names each
+existing answer and where it ends.
+
+In the new checker of [ADR 0033](../decisions/0033-one-place-knows-what-a-value-may-be.md), decision 6, also:
+
+- "Not worked out yet" is no answer, not even "not known": what is made of such a value waits too.
+- A check that the run has made counts as a test: after it, the value is known to fit.
+- A kind of call is what types the arguments have, whether they may be `null`, which are left out, and who the speaker
+  is. What the script's own variables hold is no part of it (comments 190558 and 190792 on #7927).
+- The few places where V30 itself looks at the spelling, as with `2` and `2.0`, stand together in one table.
+- The separate look at the finished plan, and the places where the checker stops at a fault of its own, do work twice
+  on purpose. They only guard and give no answer of their own, and the look starts from the plan, never from what the
+  checker saw.
+
+## What blocks a type-checker change
+
+Until the switch of [ADR 0033](../decisions/0033-one-place-knows-what-a-value-may-be.md) decision 6 there are two type
+checkers, each with its own measure. V30 stands here with ADR 0021 and the owner's decisions on it.
+
+- **The old one, which every compile asks,** is measured against V30 and its own answers at the change's base, never
+  against another checker. The base is an alarm and not the judge: a difference that V30 asks for blocks nothing. Only
+  what cannot wait is still repaired in it (agreed by the owner, 2026-12-25, comment 184731 on #7927).
+- **The new one** is measured against V30 alone, in every piece and at the switch. That it must agree with the old one
+  was never the owner's requirement and is off the table (owner, 2026-12-28, comment 189760 on #7927). So the points
+  below that name the base, and what the rest of this page says of a base's answers, are not for it. In their place, a
+  missing error that V30 asks for blocks it. A difference from the old one is a place to look, and a finding only with
+  the sentence of V30 that the new answer breaks (coordinator, same comment). A store or use of which the language asks
+  a type, and that has no check in the plan, blocks it too, proved or not (maxim 3; ADR 0033, decision 7). Its tests
+  name the sentence of V30 behind each expected answer, found by reading that section whole and what ADR 0021 rejected,
+  and set a wrong script beside each right one. The same answers in another order of work show only that the order
+  does not matter.
+
+In both phases a change blocks only on:
+
+- a crash, or a compile or run that ends without a diagnostic, at a size [`RESOURCE-LIMITS.md`](../RESOURCE-LIMITS.md)
+  admits;
+- a compile error or a refusal for code V30 does not call wrong, or a run that differs from what V30 says;
+- a value that reaches a use, also from a restored save, the host or stored data, with no check at compile time and
+  none when the script runs (#1526's condition 1, in
+  [`RESOURCE-LIMITS.md`](../RESOURCE-LIMITS.md#coarse-type-core-bounds)); a run-time check that admits more than V30
+  allows at that place is no check;
+- a compile error the checker gave at the base that becomes a warning, unless that error was false;
+- a script that compiled at the base and gets more warnings, or more of the second kind, without the change saying why;
+- a script that planned at the base and is refused at the head, unless V30 gives that script a compile error at that
+  place: then no test pins the base's plan;
+- code that the change leaves harder to change than it needs to be, as point 2 of
+  [Realism and outcome](IMPLEMENTATION-AND-REVIEW.md#realism-and-outcome) says (owner, 2026-12-28).
+
+What the base already answers at that place (its reading, check, warning or error) is never a blocker of this change:
+the change claims the refusals it shows lifted, with the count over the converted scripts beside them even where it is
+zero, and a form still refused goes to an issue with its witness. A fault the base shows for the same expression at a
+place the base plans is the base's: it holds the lift only where a converted script the lift frees meets it (owner,
+2026-12-08, 2026-12-09). Anything else, such as a message's wording, goes as
+[Realism and outcome](IMPLEMENTATION-AND-REVIEW.md#realism-and-outcome) says.
+
+**The exceptions list.** `src/type-inference/core/exceptions.tsv` lists the places found so far where the checker
+decides by how a value is written (its spelling, what stands beside it, how deep it is nested, how many calls a function
+has) where a rule for the whole operation or store would decide by the value. Each row names the issue whose rule
+replaces it, or the reason it stays; `exceptions-entries.tsv` beside it names, by the row's id, the entries of the
+accepted record that state the place, or `none`. The list's count is the measure of the milestone "Type checker 2.5": it
+goes to zero, or each row that stays has its reason (owner, 2026-12-19, #7424). A change that adds such a place adds its
+row, and the row's line of entries, in the same pull request; a new condition at a place that has a row changes that
+row. A change that builds the replacing rule removes both, and one that builds part of it narrows the row's form. READY
+of a change that adds, removes or changes a row gives the count before and after. Whoever finds such a place without a
+row adds the row in the pull request at hand: it is repaired there, with no round of its own, and an older place is no
+fault of the change that found it.

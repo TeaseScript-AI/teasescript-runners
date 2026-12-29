@@ -1,0 +1,5 @@
+playAudio async repeat "beat.mp3" {
+    say "again", instant
+}
+wait 10 s
+exit

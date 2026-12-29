@@ -1,0 +1,9 @@
+showPermanentButton "Same" {
+  say "first", instant
+}
+showPermanentButton "Same" {
+  say "second", instant
+}
+save 1 as "seen"
+say "saved", instant
+exit

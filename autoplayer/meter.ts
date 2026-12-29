@@ -1,0 +1,69 @@
+import type { Meter as Told } from "../src/compiler/javascript/meter.js";
+
+/** The last stretch of a run that never waits, long enough to go round its loop. */
+const TAIL = 100_000;
+
+/**
+ * What ran, as the counted program tells it. One meter serves every session of a script, since each fork adds to one
+ * picture. `trail` lists what ran since `clear`, each once: `i` for instruction `i`, `count + 2 * i` for its condition's
+ * true way and `count + 2 * i + 1` for its false way.
+ */
+export class Meter implements Told {
+  readonly trail: number[] = [];
+  /** Falls by one per instruction and per way; below zero the run is ended with `spent`: it never waits. */
+  fuel = Infinity;
+  readonly spent = new Error("The run used its fuel.");
+  /** Where the loop starts that used the fuel up. */
+  stoppedAt = 0;
+  #epoch = 1;
+  readonly #last: Uint32Array;
+  readonly #count: number;
+  /** The instructions that a run can jump back to, and how often each ran in the last stretch. */
+  readonly #heads: readonly number[];
+  readonly #tail: Uint32Array;
+
+  constructor(count: number, heads: readonly number[]) {
+    this.#count = count;
+    this.#last = new Uint32Array(count * 3);
+    this.#heads = heads;
+    this.#tail = new Uint32Array(count * 3);
+  }
+
+  clear(): void {
+    this.trail.length = 0;
+    this.#epoch += 1;
+  }
+
+  at(instruction: number): void {
+    this.#tell(instruction, instruction);
+  }
+
+  way(instruction: number, holds: boolean): void {
+    this.#tell(this.#count + 2 * instruction + (holds ? 0 : 1), instruction);
+  }
+
+  #tell(id: number, instruction: number): void {
+    if (this.#last[id] !== this.#epoch) {
+      this.#last[id] = this.#epoch;
+      this.trail.push(id);
+    }
+    this.fuel -= 1;
+    if (this.fuel < TAIL) this.#end(id, instruction);
+  }
+
+  #end(id: number, instruction: number): void {
+    if (this.fuel === TAIL - 1) this.#tail.fill(0);
+    this.#tail[id]! += 1;
+    if (this.fuel >= 0) return;
+    // Loops inside it come round more often, so it is the one that came round least.
+    let least = Infinity;
+    this.stoppedAt = instruction;
+    for (const head of this.#heads) {
+      const runs = this.#tail[head]!;
+      if (runs < 2 || runs >= least) continue;
+      least = runs;
+      this.stoppedAt = head;
+    }
+    throw this.spent;
+  }
+}

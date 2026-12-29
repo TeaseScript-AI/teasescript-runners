@@ -1,0 +1,28 @@
+name: Feature
+description: Something new the product should do.
+type: Feature
+labels:
+  - feature
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: In plain words, what the product should do, for whom, and why, with a small example if it helps.
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope
+      description: What is included, and what is not.
+  - type: textarea
+    id: done-when
+    attributes:
+      label: Done when
+      description: How to tell that the work is complete.
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: Dependencies and related work
+      description: What must happen first, and related issues or pull requests.

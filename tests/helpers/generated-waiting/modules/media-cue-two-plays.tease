@@ -1,0 +1,18 @@
+let a = playAudio async "a.mp3" {
+    at 500 ms {
+        say "a cue", instant
+    }
+    finish {
+        say "a finish", instant
+    }
+}
+let b = playAudio async "b.mp3" {
+    at 500 ms {
+        say "b cue", instant
+    }
+}
+timer async 0 s {
+    wait 2 s
+}
+wait 5 s
+exit

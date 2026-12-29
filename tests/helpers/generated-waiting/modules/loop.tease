@@ -1,0 +1,10 @@
+function sq(x) {
+  return x * x
+}
+let total = 0
+repeat 20000 {
+  let s = sq(3)
+  total = total + s
+}
+wait 1 s
+exit

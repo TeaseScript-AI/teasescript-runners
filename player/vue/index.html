@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- resizes-content: Android browsers then shrink the page to the space above the software keyboard, which the
+         Playroom fills; their visual viewport alone overstates that space and hid the composer (#2483). It counts only
+         in the top page, so a page that frames the Playroom sets it too (docs/ui/playroom-ui/ANSWER-AND-USE-DIALOGS.md). -->
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content"
+    />
+    <link rel="icon" href="data:," />
+    <title>TeaseScript Playroom</title>
+    <style>
+      /* A finger that moves down over the photo would load the page again, a phone's pull to refresh, in the middle of a
+         Tease (#7965). The rule stands here and not in style.css, which the hallway's page loads too (dialogs.ts). A
+         room lets go of it while its parent page, which has it too, is magnified: a finger then moves that page (#7997). */
+      :root:not([data-parent-magnified]) {
+        overscroll-behavior-y: contain;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

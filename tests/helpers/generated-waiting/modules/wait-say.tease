@@ -1,0 +1,4 @@
+say "before", instant
+wait 20 s
+say "after", instant
+exit

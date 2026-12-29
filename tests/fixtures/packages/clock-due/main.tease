@@ -1,0 +1,30 @@
+// When the Playroom observes time while sound plays (`tools/player-smoke/scenarios/clock-due.mjs`, #6744): a looping
+// sound with nothing due, then a sound with cues beside it, then a timer beside it, then a range of a sound repeating
+// silently beside it, each while a question waits.
+speaker guide {
+    title: "Guide"
+}
+speaker guide
+say "Ready.", instant
+let first = askChoice "Loop", "Stay"
+playAudio async repeat "sounds/loop.wav"
+let second = askChoice "Cues", "Stay"
+playAudio async "sounds/cues.wav" {
+    at 500 ms {
+        say "Half a second.", instant
+    }
+    at 1 s {
+        say "One second.", instant
+    }
+    finish {
+        say "Finished.", instant
+    }
+}
+let third = askChoice "Timer", "Stay"
+timer async hidden 1 s {
+    say "Timer done.", instant
+}
+let fourth = askChoice "Range", "Stay"
+playAudio(file: "sounds/cues.wav", async: true, startAt: 200 ms, endAt: 700 ms, repeat: true)
+let fifth = askChoice "End", "Again"
+exit

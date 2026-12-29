@@ -1,0 +1,10 @@
+function g {
+  return 1
+}
+function f {
+  wait 1 s
+  let y = g()
+  return y
+}
+let x = f()
+exit

@@ -1,0 +1,9 @@
+let mt = timer async 20 s "Main"
+let jump = timer async 2 s {
+    say "jump", instant
+    goto "c.tease"
+}
+call "b.tease"
+say "back in main", instant
+wait 30 s
+exit

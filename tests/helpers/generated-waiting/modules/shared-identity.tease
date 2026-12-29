@@ -1,0 +1,28 @@
+function f {
+    let shared = 0
+    timer async 1 s {
+        shared += 1
+        say "a ${shared}", instant
+    }
+    timer async 2 s {
+        shared += 10
+        say "b ${shared}", instant
+    }
+    for k in [1, 2] {
+        timer async 3 s {
+            say "k ${k}", instant
+        }
+    }
+    let c = 0
+    while c < 2 {
+        c += 1
+        let m = c
+        timer async 3500 ms {
+            say "m ${m} c ${c}", instant
+        }
+    }
+    wait 4 s
+    say "f ${shared} ${c}", instant
+}
+f()
+exit

@@ -1,0 +1,53 @@
+name: Bug
+description: Something works differently than it should.
+type: Bug
+labels:
+  - bug
+body:
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: One or two sentences in plain words, as you would tell someone.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: What you do, with the smallest TeaseScript example. An intermittent problem is welcome too.
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+      description: What should happen, with the specification or decision that says so if you know it.
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+      description: What happens instead.
+  - type: textarea
+    id: impact
+    attributes:
+      label: Impact
+      description: What it blocks or degrades, how often, and any workaround.
+  - type: textarea
+    id: version
+    attributes:
+      label: Version and environment
+      description: The commit or build, and the browser, host or backend if relevant.
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence and investigation
+      description: Relevant log lines or screenshots, and related issues or pull requests.
+  - type: textarea
+    id: cause
+    attributes:
+      label: Cause
+      description: Why it happens, grounded in reproduction, source or logs; mark a hypothesis as one.
+  - type: textarea
+    id: proposed-fix
+    attributes:
+      label: Proposed fix
+      description: The change that would fix it, if known.

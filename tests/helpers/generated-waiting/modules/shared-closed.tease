@@ -1,0 +1,17 @@
+function one {
+    let x = 1
+    timer async 3 s {
+        say "x ${x}", instant
+    }
+}
+function two {
+    let y = 2
+    timer async 1 s {
+        wait 3 s
+        say "y ${y}", instant
+    }
+}
+one()
+two()
+wait 8 s
+exit

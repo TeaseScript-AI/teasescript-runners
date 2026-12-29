@@ -1,0 +1,16 @@
+function a {
+    let x = 1
+    showPermanentButton "A" {
+        say "x ${x}", instant
+    }
+}
+function b {
+    let y = 2
+    timer async 5 s {
+        say "y ${y}", instant
+    }
+}
+a()
+b()
+wait 1 s
+exit

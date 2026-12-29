@@ -1,0 +1,7 @@
+let b = showPermanentButton "Quit" {
+    say "bye", instant
+    exit
+}
+wait 5 s
+say "not reached", instant
+exit
