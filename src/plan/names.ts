@@ -1,12 +1,7 @@
 import { PlanControlFlow } from "./control-flow.js";
 import { instructionExpressions, storeTarget } from "./instruction-expressions.js";
 import { callTarget, expressionPlanChildren } from "./expression-children.js";
-import {
-  isDeclaration,
-  type ExpressionPlan,
-  type Instruction,
-  type InstructionPlan,
-} from "./model.js";
+import type { ExpressionPlan, Instruction, InstructionPlan } from "./model.js";
 import { PLAYER } from "../speaker-terms.js";
 
 /**
@@ -110,7 +105,8 @@ function walkNames(
   const problems: NameProblem[] = [];
   const projectNames = new Set<string>();
   for (const instruction of plan.instructions)
-    if (isDeclaration(instruction)) projectNames.add(instruction.name);
+    if (instruction.kind === "declareGlobal" || instruction.kind === "declareSpeaker")
+      projectNames.add(instruction.name);
   const fileFunctions = plan.files.map(() => new Set<string>());
   for (const definition of plan.functions)
     if (definition.handler === null)
@@ -359,7 +355,11 @@ function walkNames(
 
 /** The variables the blocks an instruction creates share with the code that creates it. */
 function capturesOf(instruction: Instruction): readonly string[] {
-  return "captures" in instruction ? instruction.captures : [];
+  return instruction.kind === "startTimer" ||
+    instruction.kind === "showPermanentButton" ||
+    instruction.kind === "playMedia"
+    ? instruction.captures
+    : [];
 }
 
 /** The names an instruction reads, in no particular order, each once. */

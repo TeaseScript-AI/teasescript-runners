@@ -589,7 +589,7 @@ state. No player's session runs this form: the host gives `loadBuild` a program 
 - **Admitted forms.** The instructions are the closed set of `instructionCode` (`generate.ts`) and the constructs of
   `constructCode` (`control.ts`); the expressions are those `STEPS` (`expression-steps.ts`) gives a step. Every
   file's root region, every author function's and every timer's, media and button block is generated.
-  `instructionCode` names every kind, so a new one fails the type check there; a construct's outside its construct is
+  An instruction kind that is neither a construct's (`control.ts`) nor an arm of `instructionCode` is
   refused as `instruction:<kind>`, which no compiled plan holds. Every other form
   throws `GenerationRefused`, naming the form; `form: "debug"` with `unadmitted` throws a `TypeError`; any other
   exception is a defect.

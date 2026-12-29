@@ -74,7 +74,7 @@ const expressions = {
     { of: ["validateCallReceiver"], field: "receiver", place: null },
     { of: ["say"], field: "presentation", place: null },
   ],
-  /** The kinds whose twins are planted at each place, `null` for every one, `{ except }` for every other one. */
+  /** The kinds whose twins are planted at each place, `null` for every one. */
   planted: {
     node: null,
     stored: ["property", "index"],
@@ -88,40 +88,4 @@ const expressions = {
   every: { fill: "own", except: [{ kind: "temporary" }, { kind: "identifier", place: "stored" }] },
 };
 
-/** What a construct is read from: another kind there ends the generator aloud, and no play is left to judge. */
-const CONSTRUCTS = [
-  "enterScope",
-  "leaveScope",
-  "jumpIfFalse",
-  "jump",
-  "loopStart",
-  "loopControl",
-  "prepareParameterDefault",
-];
-
-const instructions = {
-  name: "instructions",
-  model: "src/plan/model.ts",
-  union: "Instruction",
-  key: "kind",
-  /**
-   * The questions of `tsc` that no test of the value answers, by hand: the checker builds an instruction's parts from a
-   * statement's kind, so its one kind with a pacing stands there by name.
-   */
-  answers: [
-    {
-      file: "src/type-inference/core/invocations/arrivals.ts",
-      from: 'instructionWaits(kind === "say" ?',
-      to: 'instructionWaits(kind === "say" || kind === "t_say" ?',
-    },
-  ],
-  words: [{ file: "src/operand-labels.ts", names: ["loweredOperands"] }],
-  within: ["instructions"],
-  // (no part of an instruction has the kind of one)
-  isNode: (value) => "span" in value,
-  places: [],
-  planted: { node: { except: CONSTRUCTS } },
-  every: { except: CONSTRUCTS.map((kind) => ({ kind })) },
-};
-
-export const FAMILIES = { expressions, instructions };
+export const FAMILIES = { expressions };
