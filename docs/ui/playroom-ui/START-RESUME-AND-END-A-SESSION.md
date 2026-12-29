@@ -381,9 +381,11 @@ first, with its age, its action, a collapsed **Technical details** where the not
 read, such as a file and its line, and a dismiss control; **Clear all** dismisses every dismissible notice. A dot on the
 bell marks notices published since the panel was last opened and any notice the player must act on. Opening the panel
 marks the notices seen and replaces the toasts. When dismissal, **Clear all**, or a resolved condition removes the
-focused control, focus moves to the nearest remaining control; with none left, the panel closes and focus returns to
-the bell. A notice whose action is the only way to continue, such as **Enable audio** while the script waits for that
-audio, is labelled **Needs action**, offers no dismiss control, and disappears once its condition resolves.
+focused control, focus moves to the nearest remaining control. Once the last notice goes, also as a new session takes
+an error's notice away, the panel closes, so that nothing empty covers the Tease; focus goes to the bell only where the
+panel had it. Opened with none, it says "No notifications." and stays. A notice whose action is the only way to
+continue, such as **Enable audio** while the script waits for that audio, is labelled **Needs action**, offers no
+dismiss control, and disappears once its condition resolves.
 
 The current conditions are blocked audio (warning, with **Enable audio**), browser storage unavailable at session start
 (info: saved data could not be loaded), a failed script-storage write (warning, for the run it happened in; a new Start

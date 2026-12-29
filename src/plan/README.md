@@ -69,11 +69,13 @@ state.
     expression reads a prepared reference or a temporary (`preparedReference`, `temporaryRead`) and what a call calls
     (`callTarget`), the second what a store writes (`storeTarget`): the analyses here and the generator ask these, so a
     new kind is decided there once.
-  - `instruction-roles.ts` (`hasRole`): what several readers ask of an instruction, yes or no, in one table that names
-    every kind; the analyses here and the generator ask it. A question that one place asks is a complete `switch` there,
-    and so is `isDeclaration` (`model.ts`), which the Playroom's main realm loads.
+  - `instruction-roles.ts`: what several readers ask of an instruction, yes or no; the analyses here, the compiler's
+    flow checks, the generator and the runtime ask it. Where a field of the model says it, the question reads the field
+    (`callsFunction`, `playsMedia`); else every kind answers it in one table (`hasRole`), which refuses a kind that
+    leaves one out. A question that one place asks is a complete `switch` there, and so is `isDeclaration`
+    (`model.ts`), which the Playroom's main realm loads.
   - `prepared-parts.ts` (`preparedPart`): which part of a message or question an instruction prepares; asked by
-    `continuation-analysis.ts` and `speaker-temporaries.ts`, the second for the generator
+    `continuation-analysis.ts`, `src/speaker-flow.ts` and `speaker-temporaries.ts`, the last for the generator
     (`src/compiler/javascript/generate.ts`).
   - `held-results.ts` (`hostResult`, `takersOfHeldResults`): the result an instruction gets from the host, with its slot,
     and the instruction that takes one no block interrupts; `resume-rows.ts`, `slot-order.ts` and the generator ask the

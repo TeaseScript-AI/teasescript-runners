@@ -240,46 +240,62 @@ export function numberedPreparedInteraction(prepared: PreparedInteractionUiPaylo
 
 /** The temporaries an instruction sets or clears, so that nothing earlier on the path holds them for later. */
 export function instructionKilledTemporaries(instruction: Instruction): ReadonlySet<number> {
+  return killedTemporaries(instruction).ids;
+}
+
+/** The temporaries an instruction sets, not those it only clears. */
+export function instructionSetTemporaries(instruction: Instruction): ReadonlySet<number> {
+  const { ids, set } = killedTemporaries(instruction);
+  return set ? ids : new Set<number>();
+}
+
+interface KilledTemporaries {
+  readonly ids: ReadonlySet<number>;
+  /** Whether the instruction sets them, or else clears them. */
+  readonly set: boolean;
+}
+
+const sets = (...ids: readonly number[]): KilledTemporaries => ({ ids: new Set(ids), set: true });
+
+function killedTemporaries(instruction: Instruction): KilledTemporaries {
   switch (instruction.kind) {
     case "storeTemporary":
       return instruction.defaultTemporary === undefined
-        ? new Set([instruction.temporaryId])
-        : new Set([instruction.temporaryId, instruction.defaultTemporary]);
+        ? sets(instruction.temporaryId)
+        : sets(instruction.temporaryId, instruction.defaultTemporary);
     case "prepareSayText":
     case "prepareSaySpeaker":
     case "prepareSayContextualSpeaker":
-      return new Set([instruction.destinationTemporary]);
     case "prepareInteractionSpeaker":
-      return new Set([instruction.destinationTemporary]);
+      return sets(instruction.destinationTemporary);
     case "prepareReference":
       return instruction.answer === undefined
-        ? new Set([instruction.destinationTemporary])
-        : new Set([instruction.destinationTemporary, instruction.answer.temporaryId]);
+        ? sets(instruction.destinationTemporary)
+        : sets(instruction.destinationTemporary, instruction.answer.temporaryId);
     case "clearTemporary":
-      return new Set([instruction.temporaryId]);
+      return { ids: new Set([instruction.temporaryId]), set: false };
     case "clearTemporaries":
-      return new Set(instruction.temporaryIds);
+      return { ids: new Set(instruction.temporaryIds), set: false };
     case "callFunction":
-      return new Set([instruction.destinationTemporary]);
     case "capture":
-      return new Set([instruction.destinationTemporary]);
+      return sets(instruction.destinationTemporary);
     case "fileStore":
     case "lock":
       return instruction.defaultTemporary === null
-        ? new Set([instruction.destinationTemporary])
-        : new Set([instruction.destinationTemporary, instruction.defaultTemporary]);
+        ? sets(instruction.destinationTemporary)
+        : sets(instruction.destinationTemporary, instruction.defaultTemporary);
     case "say":
       return instruction.destinationTemporary === undefined
-        ? new Set<number>()
-        : new Set([instruction.destinationTemporary]);
+        ? sets()
+        : sets(instruction.destinationTemporary);
     case "interaction":
     case "startTimer":
     case "playMedia":
     case "showCamera":
     case "showPermanentButton":
       return instruction.destinationTemporary === null
-        ? new Set<number>()
-        : new Set([instruction.destinationTemporary]);
+        ? sets()
+        : sets(instruction.destinationTemporary);
     case "declareGlobal":
     case "declareSpeaker":
     case "setDefaultSpeaker":
@@ -311,10 +327,10 @@ export function instructionKilledTemporaries(instruction: Instruction): Readonly
     case "transfer":
     case "end":
     case "exit":
-      return new Set<number>();
+      return sets();
   }
   instruction satisfies never;
-  return new Set<number>();
+  return sets();
 }
 
 /**
