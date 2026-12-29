@@ -555,30 +555,34 @@ export class GeneratedTrace implements EntryTrace {
     this.temporary(id, undefined, value);
   }
 
-  /** A supplied parameter's binding, which depends only on its argument (`suppliedParameter`). */
+  /** A supplied parameter's binding at `place`, which depends only on its argument (`suppliedParameter`). */
   public suppliedParameter(
     constant: TraceVariable,
-    _place: PlaceId,
+    place: PlaceId,
     value: NativeValue,
     record?: ScopeRecord,
   ): void {
-    const functionName = this.#runningFunction();
-    if (functionName === null)
-      return this.#store.fail(`Parameter ${constant.name} was bound where no function runs.`);
+    const bind = this.#parameterAt(place);
+    if (bind === null)
+      return this.#store.fail(`A parameter named place ${place}, which binds none.`);
     this.#store.suppliedParameter(
       traceCallNumber(this.chain),
       this.#scope(constant, record),
-      functionName,
+      bind.functionName,
       constant.name,
       previewCanonical(value),
     );
   }
 
-  /** The name of the author function that runs, whose parameters the running code binds; `null` outside one. */
-  #runningFunction(): string | null {
-    const frame = this.chain.at(-1);
-    if (frame?.kind !== "function") return null;
-    return this.build.plan.functions[frame.functionId - 1]!.name;
+  #parameterAt(place: PlaceId): { readonly functionName: string } | null {
+    const index = this.build.places[place]?.instruction;
+    const instruction = index === undefined ? undefined : this.build.plan.instructions[index];
+    if (
+      instruction?.kind !== "bindSuppliedParameter" &&
+      instruction?.kind !== "bindDefaultParameter"
+    )
+      return null;
+    return { functionName: this.build.plan.functions[instruction.functionId - 1]!.name };
   }
 
   /** Opens expression frame `depth` (its walk depth, from 1) at `place`: its parent's collector is set aside. */
@@ -621,23 +625,25 @@ export class GeneratedTrace implements EntryTrace {
   /** A write of a variable, `value` its new value, caused by what the instruction read so far. */
   public write(
     constant: TraceVariable,
-    _place: PlaceId,
+    place: PlaceId,
     value: NativeValue,
     record?: ScopeRecord,
   ): void {
     // A defaulted parameter's record names its call.
-    const defaulted = constant.kind === "parameter";
-    const functionName = defaulted ? this.#runningFunction() : null;
-    if (defaulted && functionName === null)
-      return this.#store.fail(`Parameter ${constant.name} was bound where no function runs.`);
+    const parameter = constant.kind === "parameter" ? this.#parameterAt(place) : null;
     this.#store.writeBinding(
       constant.kind ?? "assignment",
       this.#scope(constant, record),
       constant.name,
       previewCanonical(value),
-      functionName === null
+      parameter === null
         ? null
-        : Object.freeze({ kind: "call", functionName, parameter: constant.name, defaulted: true }),
+        : Object.freeze({
+            kind: "call",
+            functionName: parameter.functionName,
+            parameter: constant.name,
+            defaulted: true,
+          }),
     );
   }
 

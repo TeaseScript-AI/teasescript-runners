@@ -102,7 +102,7 @@ export function checkResumed(
     if (resumed.kind === "delay") {
       const request = plan.instructions[instruction];
       // A blocking timer is a delay too, and its request names the timer.
-      const command = request !== undefined && "command" in request ? request.command : "wait";
+      const command = request?.kind === "wait" ? request.command : "wait";
       futureDeadline(at, lengthMs, command, span, false, deadlineMs);
     } else if (resumed.kind === "chatPacingGate")
       pacingDeadlineMs(nowMs, lengthMs, span, deadlineMs);

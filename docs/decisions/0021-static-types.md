@@ -2,10 +2,8 @@
 
 **Status:** Accepted. The object-shape amendment (#3930), its open shape included, is accepted and not yet implemented.
 The V30 specification update lands with its build. Not built: #8964, what `fromJson` gives (rule 2.6); #7927, one rule
-for data from outside and what the `let` line says of it (rule 1.7), one rule for every copy (rule 1.3), a call that
-skips a side of a test (rule 1.11), `== null` on something missing (rule 4.6), a test for a speaker, in a helper, or
-kept in a variable (rule 5.1), and a `default:` under a computed key (rule 6.2); #9308, a value from outside in a
-sentence (rule 1.7); #9359, only the odd part of a save or JSON is lost (rules 2.6 and 6.5).
+for data from outside and what the `let` line says of it (rule 1.7), one rule for every copy (rule 1.3), and a
+`default:` under a computed key (rule 6.2); #9157, a type test that always answers (rule 4.6).
 **Decision source:** Owner decisions in issues #504 and #536 (dicts) (2026-10-04); §6: Owner decision, 2026-10-07; the
 rules for the new type checker (O4): Owner decisions of 2026-10-19 to 2026-10-25; where an integer is required and
 what a read of a `number` place gives (rules 1.2, 1.3, and 5.2): Owner decisions of 2026-10-27 (#1173, #1174, and
@@ -17,23 +15,18 @@ decision of 2026-11-25; without its strictness and narrowed within a union (rule
 written object shapes (rules 1.2–1.4, 1.7–1.8, 2.6, 3.1, 3.4, 3.6–3.7, 4.2, and 6.4–6.5): Owner decisions of
 2026-11-28 and 2026-11-29 (#3930); an open shape (rules 1.7, 2.6, 3.1, 3.6, 3.8, and 6.5): Owner decisions of
 2026-11-29 (#3930, comments 50560 and 51652); the V30 sweep's open points (rules 1.1, 1.5, 1.10, 2.6, and 7.3): Owner
-decisions of 2026-11-29 (#4794); lists of objects and of written shapes read element by element (rules 2.6 and 6.5):
-Owner decision of 2026-12-06, which the accepted text extends to sets and dicts (#1239, comment 79808); code that cannot
-run (rules 1.2, 1.5, 1.6, 1.8, and 1.11): Owner decisions of 2026-12-20 (#7542, comment 136056; #7492, comment 136369);
-a `null` from outside data (rule 1.7): Owner decision of 2026-12-25 (#7927, comment 180579); what `fromJson` gives (rule
-2.6): Owner decision of 2026-12-25 (#8964); each call of a function counts by itself, also for halves (rules 1.2 and
-1.5): Owner decision of 2026-12-28 (#7927, comment 190793); one rule for data from outside, and a type test that always
-answers (rules 1.7, 2.6, and 4.6): Owner decisions of 2026-12-28 (#7927, comments 191025 and 191063); one rule for every
-copy, a `default:` under a computed key, and one kind of empty (rules 1.3, 4.6, and 6.2): Owner decisions of 2026-12-29
-(#7927, comment 191647); the `let` line says what goes into a variable from outside (rule 1.7): Owner decision of
-2026-12-29 (#7927, comment 193764); a value from outside in a sentence (rule 1.7): Owner decision of 2026-12-29 (#9308);
-a call skips the side of a test that it can never take (rules 1.6, 1.11, and 5.1): Owner decision of 2026-12-29 (#9344;
-#7927, comment 195207); a test for a speaker, and the long form of a test in a helper (rule 5.1): Owner decisions of
-2026-12-29 (#9349; #7927, comment 195311); a written union goes along with a copy (rule 1.3), and only the odd part of
-data that comes in is lost or replaced (rules 2.6 and 6.5): Owner decisions of 2026-12-29 (#9358; #7927, comment 195417)
+decisions of 2026-11-29 (#4794); a list, set, or dict of objects or shapes read element by element (rules 2.6 and 6.5):
+Owner decision of 2026-12-06 (#1239, comment 79808); code that cannot run (rules 1.2, 1.5, 1.6, 1.8, and 1.11): Owner
+decisions of 2026-12-20 (#7542, comment 136056; #7492, comment 136369); a `null` from outside data (rule 1.7): Owner
+decision of 2026-12-25 (#7927, comment 180579); what `fromJson` gives (rule 2.6): Owner decision of 2026-12-25
+(#8964); each call of a function counts by itself, also for halves (rules 1.2 and 1.5): Owner decision of 2026-12-28
+(#7927, comment 190793); one rule for data from outside, and a type test that always answers (rules 1.7, 2.6, and 4.6):
+Owner decisions of 2026-12-28 (#7927, comments 191025 and 191063); one rule for every copy, a `default:` under a
+computed key, and one kind of empty (rules 1.3, 4.6, and 6.2): Owner decisions of 2026-12-29 (#7927, comment 191647);
+the `let` line says what goes into a variable from outside (rule 1.7): Owner decision of 2026-12-29 (#7927, comment
+193764)
 
-Since #5692 the compiler checks these rules with the new type checker, as V30's transition note says. What stands here
-as the compiler coordinator's reading with a comment on #7927 binds that build; today's compiler may answer otherwise.
+Since #5692 the compiler checks these rules with the new type checker, as V30's transition note says.
 
 ## Context
 
@@ -123,63 +116,27 @@ object, or type. The rules for closed shapes and declared `object` still govern 
    `let rows = [[], [1]]` and `let row = rows[0]`, `row = ["B"]` is an error. Only a list to which nothing gave an
    element type carries none: after `let a = []` and `let b = a`, `b.add(1)` and `a.add("s")` are both valid. This is
    the compiler coordinator's reading (#7927, comment 190465) of V30 §12: "a copy of an `integer[]` is a list of
-   integers, also where it is empty". Two more readings of the coordinator:
-   - The element type that a copy carries is one that a store can have given the list on some way to the copy: in a
-     straight line a store before it, in a loop also one later in the loop's body, and in the body of a function or a
-     block any store that may run. With `let picks = []` at the top and a function that starts with `let mine = picks`,
-     `mine = [1]` there is no error in a call that comes before the first `picks = ["a"]`: the compiler says nothing
-     where it can show that `picks` is still empty at every call, and where it is not sure it warns and the script
-     checks when it runs (comment 195417, point 3, on the advice of the research for the owner's assistant). In a
-     straight line, a type that only comes after the copy does not reach back, also where a function or a block emptied
-     the list before the copy (comments 190553, 190719, and 191297, point 2.3).
-   - A written union of elements goes along: after `let xs: (integer | string)[] = [1]` and `let ys = xs`, `ys.add("a")`
-     is valid, and so for a set or a dict (comments 154670 and 184784).
+   integers, also where it is empty". The copy then widens only by its own stores, also where its source has a written
+   type: the strictness stays with the source. A copy of a shaped value, a written one included, is typed by rules 3.6
+   and 3.7. Rule 1.7 says what a `null` from outside data does in a copy.
 
-   The copy then widens only by its own stores, also where its source has a written type: the strictness stays with the
-   source. A copy of a shaped value, a written one included, is typed by rules 3.6 and 3.7. Rule 1.7 says what a `null`
-   from outside data does in a copy.
-
-   **One rule for every copy: it may hold what its source can hold at that point** (owner, 2026-12-29; #7927, comment
-   191647). It holds for every `let`, and for a value out of a list, an object, a function, or a loop; V30 §12 names the
-   places. The owner's condition was that it is "breder doorgetrokken" (carried through more widely): "En niet alleen
-   bij deze functiesituatie" (and not only for this case of a function).
-   - **A union that the creator wrote goes along with the copy** (owner, 2026-12-29; #9358): "als je ding eens kopieert
-     met een geschreven union, dan kopieer je het mee" (when you copy a thing with a written union, you copy that
-     along). After `let reward: integer | string = 1` and `let prize = reward`, `prize = "nothing"` is right, although
-     the compiler knows that `reward` holds a whole number there. The rule they had agreed to the night before had "as
-     far as the compiler knows it there" behind it; those words were their assistant's, and do not limit a written
-     union.
-     - The assistant's readings, being reviewed: the union goes along after a test too, as inside `if reward is integer`
-       (told to the owner on 2026-12-29); and what the copy holds stays known, as after any store (rule 5.2), so
-       `prize + 1` right after the copy needs no new test.
-     - Being worked out: how a union goes along through a list, an object, a function's result, or a loop, and whether
-       `T?`, short for `T | null` (rule 3.2), counts as one here.
-   - For a copy of a written union no later line decides what it may hold, and the script does not stop at the copy. The
-     compiler still makes up no union (rule 3.4). The copy is a store like any other and keeps the check of the place it
-     goes into, and no store further down adds a check there (the compiler coordinator's reading, #7927, comment 193577,
-     point 2).
-   - Where the source has no written union, the copy has the kind that the compiler knows there. That means by the tests
-     and stores that the language names as narrowing (section 5; V30 §13), and by nothing else. The cases in which those
-     texts themselves say that a check is kept belong to it: after a test of `xs[0]` and then `xs[1] = null`,
-     `let c = xs[0]` has the tested kind (rule 5.5). Another proof, now or in a later version, may take a warning away
-     and never changes the kind a copy takes: otherwise a cleverer compiler would refuse a script that was right (the
-     compiler coordinator's reading, #7927, comments 191808, point 12, and 192018, point 3; #9211, comment 192360,
-     points 2 and 3).
-   - What a store or a test showed of a variable ends, for a copy, only where other code can have changed that variable
-     since ([ADR 0016](0016-resumable-pending-action-runtime-contract.md#where-other-code-runs) says where other code
-     runs). So a button that is not shown yet does nothing to a copy, nor does one that is shown while the script has
-     not waited since. A button shown before a wait does, and so do a timer of 0 seconds, a called function that stores
-     into the variable, and a store further down in a loop that waits. The wording is the research's for the owner's
-     assistant (#7927, comment 195417, point 2). It rests on "op dat moment" (at that point) in the rule above. The
-     owner was told on 2026-12-29 that a script like this one plays, and did not object:
-
-     ```text
-     let basket = []
-     say "Welcome"
-     let points = basket
-     points.add(1)                      // basket is still empty at the copy
-     showPermanentButton "Take" { basket.add("apple") }
-     ```
+   **One rule for every copy: it may hold what its source can hold at that point, as far as the compiler knows it there**
+   (owner, 2026-12-29; #7927, comment 191647). It holds for every `let`, and for a value out of a list, an object, a
+   function, or a loop; V30 §12 names the places. The owner's condition was that it is "breder doorgetrokken" (carried
+   through more widely): "En niet alleen bij deze functiesituatie" (and not only for this case of a function).
+   - Where the compiler knows the kind, as after a test, the copy has that kind (owner, 2026-11-28).
+   - Where it does not, the copy may hold every kind that the creator wrote in the union. No later line decides, and the
+     script does not stop at the copy. The compiler still makes up no union (rule 3.4).
+   - "As far as the compiler knows it there" means by the tests and stores that the language names as narrowing
+     (section 5; V30 §13), and by nothing else. The cases in which those texts themselves say that a check is kept
+     belong to it: after a test of `xs[0]` and then `xs[1] = null`, `let c = xs[0]` has the tested kind (rule 5.5).
+     Another proof, now or in a later version, may take a warning away and never changes the kind a copy takes:
+     otherwise a cleverer compiler would refuse a script that was right. What such a test or store showed of a place
+     ends, for a copy, where other code can run
+     ([ADR 0016](0016-resumable-pending-action-runtime-contract.md#where-other-code-runs)), whenever any block or
+     function that may run (rule 1.11) stores into that place, shown or called by then or not. This is the compiler
+     coordinator's reading, not the owner's words (#7927, comments 191808, point 12, and 192018, point 3; #9211,
+     comment 192360, points 2 and 3).
    - A copy of a `number` is a `number`, also when it holds 4.0 (rule 1.2).
    - A `default:` names one kind, as a first value does, and a copy takes that kind.
 
@@ -194,9 +151,9 @@ object, or type. The rules for closed shapes and declared `object` still govern 
    }
    ```
 
-   They were told what it costs: the line of the copy does not show what it may hold. Not built: #7927; until then a
-   copy has the kind that the compiler knows, and where it knows none the first later store decides and the script can
-   stop at the copy (V30 §12).
+   They were told what it costs: the line of the copy does not show what it may hold, and inside `if reward is integer`
+   a copy of `reward` is an `integer`, so `prize = "nothing"` is an error there. Not built: #7927; until then the first
+   later store decides such a copy, and the script can stop at the copy (V30 §12).
 
    What follows for a use of such a copy, which the owner was not shown (the compiler coordinator, #9211, comment
    192360, point 6):
@@ -214,23 +171,6 @@ object, or type. The rules for closed shapes and declared `object` still govern 
 
    No check was written for `prize`, so this is not the compile error for a written check the compiler cannot keep that
    is rejected below.
-
-   Cases that the owner's words do not name, as the compiler coordinator reads them (#7927):
-   - After a test that rules out one member of three, the copy holds one of the two that are left (comment 191605,
-     point 1); the third may be stored into it by the assistant's reading above.
-   - Where the compiler knows that only `null` can reach the copy, it is as `let x = null` (rule 1.2): after
-     `let none: integer? = null` and `let c = none`, the first value other than `null` that is stored into `c` decides
-     it (comment 184525). This stands until it is settled whether `T?` goes along.
-   - A union that the language itself makes goes along as a written one does: the value of a loop over an object
-     ([ADR 0029](0029-collection-types.md) decision 8) and a form's answers (V30 §20) (comment 191808, point 11).
-   - An item of a list literal is a copy too. Where `u` may hold every kind of its `integer | string`, `[1, u]` and
-     `[u, 1]` are an `(integer | string)[]`; where the compiler knows that `u` is text, they were read as the error that
-     `[1, "x"]` is, which is being looked at again with the written union above. Two items with written unions of which
-     neither takes the other's values are that error too. `+` and `union` of two lists follow this, as V30 §16 has it
-     (comment 191649).
-   - An inherited union widens as any copy does: with `let v = u`, `v = 2.5` makes `v` a `number | string`. But it is no
-     written type of `v`, so a `default:` or a literal stored there is not read by it (rules 6.2 and 7.3):
-     `v = load(key, default: 0)` gives 0 where a computed `key` holds text (comment 191674).
 4. An object property behaves like a variable: the object literal declares it once with a start value, or the shape of
    its place declares it, and it keeps a type by rule 1.1 or the type its shape writes (rule 3.6). In an unshaped
    literal, `null` means "not known yet".
@@ -255,32 +195,17 @@ object, or type. The rules for closed shapes and declared `object` still govern 
 
    A default is the value used for an omitted argument, and it is checked
    once, at the function: `function shout(name = null) { say name.length }` is an error at the function also while its
-   only call is `shout("Ada")` (owner decision, 2026-11-29). That check stands apart from every call: only a call that
-   leaves the argument out brings the default, and what working it out stores, to the rest of the script. So with
-   `function pick(n = change()) { return n }`, where `change` stores 0.5 into `total`, `pick(1)` leaves `total` an
-   `integer`. A default does not see the tests around the function: `function f(p: integer = n)` with
-   `n: integer | string` gets a warning at the default, and a check when a call leaves `p` out. Both are the compiler
-   coordinator's readings (#7927, comments 190980 and 191114, point 4). Where the compiler cannot show that a call fits,
-   the value is checked when the script runs.
+   only call is `shout("Ada")` (owner decision, 2026-11-29). Where the compiler cannot show that a call fits, the value
+   is checked when the script runs.
    For a parameter without an annotation, the runtime check is made at the operation or store that requires the value,
    only when that operation or store executes. The compiler reports one warning at that body site and lists the
-   relevant call sites. A later store in the body does not type an argument that the compiler cannot know: with
-   `if r is integer { r += 1 }`, a text from outside passes without a warning, as that store never runs for it (the
-   compiler coordinator's reading, #7927, comment 183398). Written parameter types retain their argument checks. A
-   returned value of unknown type makes the result unknown; the known returned values must still agree.
+   relevant call sites. Written parameter types retain their argument checks. A returned value of unknown type makes
+   the result unknown; the known returned values must still agree.
 6. "Earliest" is source order among the stores that may run (rule 1.11): the files in project order, `main.tease`
    first and then the others by path, each from top to bottom, wherever the store is, also in a function body or a
    timer, media, or button block. A declaration's
    start value comes before every other store into its place. Source order, never the order in which the compiler
    meets the stores, decides, so the result is the same for every checking order.
-
-   Two readings of the compiler coordinator (#7927). Where one store takes its values through a parameter, the calls
-   count in source order: with `let prize = null` and `function award(what) { prize = what }`, `award("a kiss")`
-   decides `prize` as a `string?`, and a later `award(10)` is an error, as it is without the function (comment 189938).
-   A test before the store changes that only by the calls that skip the side with the store: those do not count (rule
-   1.11). Places that take their values from each other in a circle stay places of their own, each with its own
-   earliest store of a known type; where the circle has none, a read of it is a value the compiler cannot know, which
-   gets the warning and the check of rule 1.7 and is no data from outside (comment 190464, point 2).
 7. A value whose type the compiler cannot know, such as storage under a key without a type (rule 6.2) or host data,
    decides nothing and is not rejected at compile time. When it is stored in a place of known type, it is checked at
    runtime with a source-located error. At a closed shape this check leaves out a key the shape does not name
@@ -295,8 +220,7 @@ object, or type. The rules for closed shapes and declared `object` still govern 
    at runtime, as before. With `x` a value the compiler cannot know, `n = n / x` after `let n = 2` widens `n` as
    `n = n / 4` does (rule 1.2): a read of `n` that has type `number` is a compile error wherever a whole number is
    required, also before the store. A written `integer` place rejects the division as rule 2.2 says. `n = x` itself
-   stays checked at runtime. Behind a test the type of `x` is known: inside `if x is number`, `n = x` makes `n` a
-   `number` (the compiler coordinator's reading, #7927, comment 189872).
+   stays checked at runtime.
 
    **One rule for data from outside** (owner, 2026-12-28; #7927, comment 191025): JSON, saves, and what the website
    hands over.
@@ -340,12 +264,8 @@ object, or type. The rules for closed shapes and declared `object` still govern 
    - where a save brings a half, a shape or `1.0` in the default says that it is a `number`, and what is not said must
      be tested.
 
-   Point 3 stops 5 of the 160 converted Teases, which a written type on 6 lines mends. Told so, the owner answered "dan
-   kan de importer toch gewoon voor zorgen dat ze wel compileren of is dat een probleem?" (then the importer can simply
-   make sure that they do compile, or is that a problem?; 2026-12-28). Their assistant answered that it is none: the
-   importer can write the type, or else a patch does, before the new type checker is switched on. So the point stays.
-   The rule goes back to the owner if the new type checker fails on the three cases on which something
-   like it failed in the old one on 27 December 2026.
+   It goes back to the owner if point 3 stops converted Teases, or if the new type checker fails on the three cases on
+   which something like it failed in the old one on 27 December 2026.
 
    What follows from point 3, not the owner's words: where rules 1.2, 1.8, 6.5, and 7.4 and the paragraph on `null`
    below give a use of unknown data from outside a warning or a check when the script runs, it is a compile error without
@@ -356,44 +276,17 @@ object, or type. The rules for closed shapes and declared `object` still govern 
      that asks a kind, as `wait` asks a duration, and a read or a store of a part where the value must have such parts
      (comments 191808, point 14, 191980, point 3, and 192360, point 5). Point 2's "anything may be put in" speaks of a
      value that is known to be a container, as `data` is in the example (191980, point 3).
-   - **No such use, so without a test,** and this list is closed: showing the value, as `say` does, also in a sentence or
-     with `join()` (below), saving it, `toJson`, handing it on (a copy, an argument for a parameter without a type, a
-     `return`), comparing it with `==` or `!=`, `otherwise` (191808, point 14), and converting it with a built-in of V30
-     §13 that turns a value of one kind into another (191980, point 8). `== null` and `!= null` answer as `is null` and
-     `is not null` do (rule 4.6). What `==` and `!=` answer beside that, and `otherwise`, is not said here.
+   - **No such use, so without a test,** and this list is closed: showing the value, as `say` does, saving it, `toJson`,
+     handing it on (a copy, an argument for a parameter without a type, a `return`), comparing it with `==` or `!=`,
+     `otherwise` (191808, point 14), and converting it with a built-in of V30 §13 that turns a value of one kind into
+     another (191980, point 8). What `==`, `!=`, and `otherwise` answer is not said here.
    - **A store into a place that has a type is that place's check and no use,** an argument for a parameter with a
      written type included, and so is what a method such as `add` puts into a list with an element type (192370 on
      #9211). With `page` unknown, `f(page)` for `function f(n: integer)` compiles, with the warning and the check at the
      call, as `let n: integer = page` does (192018, point 1).
 
-   **A value from outside or from a save may stand in a sentence, `"${…}"`, without a test** (owner, 2026-12-29;
-   #9308): "Ja, en laten we ook maar een regel toevoegen dan" (yes, and let us add a rule too then). That rule is
-   [ADR 0011](0011-say-string-literals.md#say-x-and-x-show-the-same)'s: a sentence shows what `say` shows. They were
-   shown `"Last opened: ${game.rooms.last}."` after a `load`: no test and no warning are needed, and an object, which
-   stops the Tease there today, shows as `{ n: 1 }`, with a message for the developer. They were told what it costs: a
-   player can read something strange, such as "Hello null." when the website sends no name. The assistant's reading, not
-   the owner's words: `join()` follows the same rule. Not built: #9308.
-
-   These lists do not decide the example of `s.volume` in the paragraph on `null` below, to which the owner agreed.
-   Beside it:
-   - **A store adds no new name to an object from outside.** The owner decided so on 2026-12-25 for what `fromJson` gives
-     (rule 2.6; #8964), with "Als je wilt uitbreiden later, dan neem je een dict" (if you want to extend it later, you
-     take a dict). That it holds for every object from outside is the reading of the owner's assistant and the compiler
-     coordinator (#9267, comments 194725 and 194774).
-   - **`d[key]` and `list[i]` stay strict:** a missing key or position stops the run, `otherwise` does not catch it, and
-     `get` is for what may be missing (the owner's decisions of 4 and 12 October and 28 December 2026). So one kind of
-     empty (rule 4.6) says only what a test answers (the compiler coordinator's ruling on those decisions, #7927, comment
-     194354).
-
-   Points 2 and 4, as the compiler coordinator reads them (#7927), not the owner's words:
-   - **Point 2:** unknown is a fact of the value, not of the variable that holds it (comment 191396, section 1). What is
-     put into unknown contents decides nothing, not even whether a number is whole, wherever the store stands, also
-     above the line where the data comes in (comments 191003, point 4, and 191396, section 4).
-   - **Point 4:** `get` also gives its `default:` for a `null` that stands there; the owner was asked this twice on
-     2026-12-29 and did not answer it (comment 195440). Where the default is a dict or an object, an object or dict
-     that stands there is read as the default shows, each field mended as `load` and
-     `fromJson` mend it (rule 2.6). An object has no `get`, and the message at such a call says so (comment 191808,
-     point 9).
+   These lists do not decide the example of `s.volume` in the paragraph on `null` below. It waits for the owner: whether
+   a store may add a new name to an object from outside, and how far one kind of empty reaches (192360, point 4).
 
    **The `let` line says what goes into a variable. If it says nothing, a value from outside is unknown and you test it
    with `is`** (owner, 2026-12-29; #7927, comment 193764): "Laten we het maar doen op deze manier, ja" (let us just do
@@ -411,49 +304,43 @@ object, or type. The rules for closed shapes and declared `object` still govern 
    `let points = null` and `points = 0`, a "gold" can still get into a save, while calculating with it without a test is
    a compile error.
 
-   What a line says:
-   - **`let p = given otherwise 0`: a whole number.** The owner settled this on 2026-12-02 (#4217) by their general
-     rule: both sides of `otherwise` have the same types, or the variable is a written union that takes both, and what
-     the compiler cannot know is checked when the script runs. That a "gold" then stops the script at that line is how
-     the assistant read it back to them, and they called the rule clear.
-   - `let p = given otherwise null`: nothing. This is the assistant's reading, told to the owner on 2026-12-29.
-   - **`let names = []`: a list, and what is in it stays open.** This is the assistant's reading of the owner's
-     sentence, on the advice of its research and the prototype swarm's lead, told to the owner on 2026-12-29 and not
-     asked. It replaces the reading that `[]` says nothing. By the same reading, which the owner was not told, `dict{}`
-     says a dict and `set[]` a set.
-   - `[1]` says a list of whole numbers, and something from outside, as in `let points = earned`, says nothing (the
-     assistant's reading).
-   - A sum such as `let total = given + 1` needs a test of `given` first (point 3), so its kind is known. A copy follows
-     rule 1.3.
+   Not decided: whether a line such as `let p = given otherwise 0`, a sum, or a copy shows a kind (what rule 1.3 says of
+   copies stands), and a `null` from outside into `let n = 3` (below). The assistant's reading, not the owner's words:
+   `[1]` shows a kind, while `[]` and something from outside, as in `let points = earned`, show none.
 
-   What a `null` from outside does after `let n = 3`, the paragraph on `null` below says.
+   Another reading by the owner's assistant, not the owner's decision; on 2026-12-29 the owner was told an example of it
+   and not asked: **a store may add a new name to an object from outside,** while an object that the script wrote keeps
+   its names. It is read from point 2, "anything may be put in", and rule 4.6: `if s.volume is null { s.volume = 5 }`
+   must work where `volume` is missing. Open with the owner, since for an object from `fromJson` without a written shape
+   it goes against their decision of 2026-12-25 that such a store adds no name (rule 2.6; #8964), given with "Als je
+   wilt uitbreiden later, dan neem je een dict" (if you want to extend it later, you take a dict).
 
-   Not built: #7927, with #4794 and #8964. Until then, where the declaration leaves the type open, the earliest later
-   store of a known type decides it. The build brings this to V30 §12, §13, §16, §18, §25, and §40.
+   Not built: #7927, with #4794 and #8964. Until then the first later store decides the type of such a place. The build
+   brings this to V30 §12, §13, §16, §18, §25, and §40.
 
    A `null` from outside data is no value of another type: a place without a written type takes it. A later use that
    fails on `null` is then checked when the script runs and gets the warning for a value that may be `null`, unless a
    check or `otherwise` stands before it. A written type takes a `null` only where it says so. A creator can so fill a
-   missing value from outside with a default: with `h` from outside, whose field `volume` holds `null`, `let s = h` and
-   then `if s.volume == null { s.volume = 5 }` gives 5, where by V30 §12's text the 5 decides the place and the `null`
-   stops the script at the copy. The owner agreed (2026-12-25, #7927, comment 180579) with "ik vind jouw voorstel van
-   hoe jij zegt hoe het zou moeten werken, daar ben ik het mee eens, het akkoord om dit aan te passen" (I agree with
-   your proposal of how it should work; agreed to change this), to the proposal "een lege waarde van buiten telt niet
-   als een verkeerd soort waarde. Ze mag erin, en de compiler onthoudt dat de plek leeg kan zijn" (an empty value from
-   outside does not count as a value of the wrong kind. It may go in, and the compiler remembers that the place can be
-   empty).
+   missing value from outside with a default: with `h` from outside, `let s = h` and then
+   `if s.volume == null { s.volume = 5 }` gives 5, where by V30 §12's text the 5 decides the place and the `null` stops
+   the script at the copy. The owner agreed (2026-12-25, #7927, comment 180579) with "ik vind jouw voorstel van hoe jij
+   zegt hoe het zou moeten werken, daar ben ik het mee eens, het akkoord om dit aan te passen" (I agree with your
+   proposal of how it should work; agreed to change this), to the proposal "een lege waarde van buiten telt niet als een
+   verkeerd soort waarde. Ze mag erin, en de compiler onthoudt dat de plek leeg kan zijn" (an empty value from outside
+   does not count as a value of the wrong kind. It may go in, and the compiler remembers that the place can be empty).
 
-   This reaches every place without a written type, also one that had a kind before, as in `let n = 3` and then `n = h`:
-   the `null` goes in, and `n` can be empty from then on. That is the reading of the prototype swarm's lead and the
-   compiler coordinator, not the owner's words; two minutes after they agreed, the owner was told that it holds for this
-   example too, and did not object. What the `let` line shows does not change it (#7927, comment 194753). A case that is
-   fundamentally different goes back to the owner. Not part of it: a `null` from a `load`, which already passes under a
-   computed key, while a literal key asks for a written type; and any other value, so a text still stops at a store into
-   `n` after `let n = 3`. After a store of `null` that the script writes itself, a use without a check stays a compile
-   error (rule 1.9).
+   This reaches every place without a written type, also one that had a kind before, as in `let n = 3` and then `n = h`
+   (the reading of the prototype swarm's lead and the compiler coordinator, not the owner's words). The coordinator has
+   since taken this example back: where the place's own `let` line shows a kind, the `null` stops at the store (#7927,
+   comment 191396). The owner was shown neither, also not with the decision on the `let` line, so the example is open. A
+   case that is fundamentally different goes back to the owner. Not part of it: a `null` from a `load`, which already
+   passes under a computed key, while a literal key asks for a written type; and any other value, so a text still stops
+   at a store into `n` after `let n = 3`. After a store of `null` that the script writes itself, a use without a check
+   stays a compile error (rule 1.9).
 
    Not built: #7927. The build brings to V30 §12, after "it is checked when it runs.", the first three sentences of this
-   decision, with "A `null` in it" for "A `null` from outside data", and with `let n = 3` as an example of such a place.
+   decision, with "A `null` in it" for "A `null` from outside data", and with what is then settled for a place like
+   `let n = 3`.
 8. Operations are checked by the same principle: an operator, condition, index, member, or command operand of a known
    type that does not support it is a compile error, because it would fail at runtime. Check all code. A fault, of a
    type or of a known value, proved only in code that cannot run, or only because of it, gives a warning, but for what
@@ -510,8 +397,7 @@ object, or type. The rules for closed shapes and declared `object` still govern 
     writes a side-track of a story over days, with nothing calling it yet, to keep playing the main story and hear of
     the side-track's faults at every compile; a fault in a part that is not called must not stop the script from
     compiling. Only visibly dead code counts as dead, and nothing is cleverly inferred, so that the compiler gets
-    finished: clever inference here would never end, since it can always be smarter. Since 2026-12-29 one thing stands
-    beside it: the side of a test that no call can take, by its kind (below).
+    finished: clever inference here would never end, since it can always be smarter.
 
     Code cannot run when the compiler shows one of these: it follows an `exit`, `end`, `goto`, `return`, `break`, or
     `continue`, and no `goto`, `call`, or registration that may run leads to it (`return`, `break`, and `continue`:
@@ -533,62 +419,8 @@ object, or type. The rules for closed shapes and declared `object` still govern 
     `default:` (owner decision 136369 on #7492, point 2), that is written nowhere else, also not in code that cannot
     run. A call counts as returning, also of a function that always ends the session (V30 §30; owner decision 136369
     on #7492, point 1).
-    All other code may run, but for the side of a test that a call skips (below): code behind a parameter that every
-    call passes as `false`, a name written a second time, a chain of names, an entry of a list or dict, a stored value,
-    an answer, or a host value is checked as code that runs.
-    So a word that a call passes rules no branch out. With `let form = { name: null, age: null }` and
-    `function answer(field, value) { if field == "age" { form.age = value } else { form.name = value } }`,
-    `answer("name", "Ann")` counts at both stores, and `answer("age", 30)` after it is an error. Asked about such a word
-    on 2026-12-28, the owner kept the rule (as #7927, comment 191003, relays).
-
-    **A call skips the side of a test that what it passes can never take, by its kind** (owner, 2026-12-29; #9344):
-
-    ```text
-    let lastReward = null
-    function reward(what, reason = null) {
-        if reason == null { lastReward = what } else { say "${what} points for ${reason}" }
-    }
-    reward("a long bath")
-    reward(10, "good work")          // a text is never null, so this call skips the first side
-    say "Last: ${lastReward}"        // Last: a long bath
-    exit
-    ```
-
-    What stands in the skipped side counts for nothing from that call, so the 10 does not count for `lastReward` and the
-    script is right. A further `reward(10)` is an error, and the message names that call.
-    - Only the kind counts. No word or number is followed: with `if reason == "good work"`, both sides count for a call
-      that passes a text. Whether a fixed `true` or `false` in a call is followed was not in what the owner was asked,
-      and is open (rule 5.1).
-    - In doubt, both sides count. A call that passes a text skips the first side of
-      `if reason == null and chance(50)`, but not of `if reason == null or chance(50)`.
-    - Where the run enters a side that was left out for that call, the compiler was wrong, and the Tease stops
-      ([ADR 0033](0033-one-place-knows-what-a-value-may-be.md) decision 7).
-
-    The owner was shown this script and chose this over counting the 10, "Dan vind ik het prima om a definitief te
-    maken" (then I am fine with making A final), on one condition: **one logic answers which code runs**, once to say
-    that code is dead and once for a case as above, and it is used again everywhere. "Dat het gewoon één systeem is"
-    (that it is simply one system); "ik wil liever niet dat het uit elkaar groeit" (I would rather not have it grow
-    apart). They expect finding dead code to get better by it, which their assistant relays as: a side that no call can
-    take is dead code. If one logic for both does not work out, that goes back to them before anything is built
-    otherwise. The rest of this rule stays as they decided it: what literals and switch names make dead (20 and 21
-    December), and that a word that a call passes rules nothing out (28 December).
-
-    They were told that it ends, since the kinds are known at each call already, and what it costs: a later `reward(10)`
-    gives its error inside the function, so the message must name the call; passing `"5"` to `if day == 5` by mistake
-    can go by without a word, as today (the research's example has one call that passes 5 and another that passes
-    `"5"`); and the compiler can be wrong, hence the stop.
-
-    The research for the owner's assistant reads three things in it that were not put to the owner: `is`, `!=`, and
-    `case` with a value of another kind count as `== null` and `day == 5` do; it holds outside a function too; and the
-    warning of rule 4.5 is for a test that has the same answer in every call. Rule 5.1 says what holds for a test for a
-    speaker, in a helper, or kept in a variable.
-
-    Not built: #7927. Until then the script above plays, and so it does with a `reward(10)` before its last `say`.
-
-    The same test, literals and switch names alone, shows which block surely runs: a `repeat` with a literal count of
-    one or more, a `for` over a literal collection that is not empty, and the block of `if true` leave no route around
-    the block. So `v + 1` is right after `let v = null` and `repeat 2 { v = 1 }`, and an error where the 2 stands in a
-    variable (the compiler coordinator's reading, #7927, comment 191297, point 1).
+    All other code may run: code behind a parameter that every call passes as `false`, a name written a second time, a
+    chain of names, an entry of a list or dict, a stored value, an answer, or a host value is checked as code that runs.
 
     Only calls, stores, and returns that may run decide running types, widening, optionality, and checks, in source
     order among them (rule 1.6); where rules 1.1, 1.2, and 1.5–1.7 count a call, store, or return, they count only
@@ -671,34 +503,6 @@ object, or type. The rules for closed shapes and declared `object` still govern 
    call gives its default (a stored set is read by rule 6.5). The ordinary fallback warning rules apply. Accepted and
    not yet built (owner decision, 2026-11-29): where the expected type is a set, the array becomes that set and
    duplicates are dropped without a message. Not built: #4632.
-
-   **In data that comes in, only the odd part is lost or replaced. With a written type and `default: null` it is all or
-   nothing** (owner, 2026-12-29; #9358). It is one rule for a list, a set, a dict, an object, and whatever else brings
-   data in: "Maar waarom geldt het dan niet echt voor alles?" (but why does it not really hold for everything, then?);
-   "Die hoef je niet allemaal apart te gaan benoemen" (you need not name them all one by one). They were shown these
-   two, one or the other in a script, for `[12, "DNS", 11]`:
-
-   ```text
-   let laps: integer[] = load("laps", default: [])       // [12, 11]
-   let laps: integer[]? = load("laps", default: null)    // null
-   ```
-
-   Where the default has something for that place, that comes instead. They chose this over losing everything, and
-   wanted a creator to be able to ask for all or nothing too. `default: null` does that already: "Houden we het zo
-   zonder nieuw woord" (let us keep it so, without a new word). They were told what it costs: what follows in a list
-   moves up, so day 3 becomes day 2, and a `null` does not show whether something was odd or nothing was saved yet.
-
-   So "the whole default" above holds for a value that is no JSON or of another kind as a whole, and for
-   a written type with `default: null`. Being looked at:
-   - The assistant's reading, told to the owner on 2026-12-29 and being reviewed: it replaces their choice of 2026-12-06
-     (#1239), for lists of objects and of written shapes, that such a list takes its whole default where an element
-     needs a repair and the default has none to repair with, as `[]`. The accepted text of that choice covers
-     sets and dicts too.
-   - Not said: what is lost there, the element or its field; what the default supplies for one plain value in a list, as
-     with `default: [7]`; and whether it also changes the owner's decision A on #5087, below.
-
-   Not built: #9359; until then a list, set, or dict with one odd plain value gives its whole default.
-
    Accepted and not yet built (owner decision, 2026-12-25; #8964): the default shows what the call gives. JSON with
    names in it is an object at every level, also inside a list and with `default: null`, and a dict only where the
    script writes `dict`. Without a written shape no key of the JSON is left out, also one the default does not name,
@@ -785,72 +589,25 @@ object, or type. The rules for closed shapes and declared `object` still govern 
    missing: `s.volume is integer` is `false` when `s` has no `volume`. The owner had assumed so: "Ging ik ervan uit dat
    hij gewoon true of false zou retourneren" (I assumed that it would simply return true or false). The owner's
    assistant applies this to a missing dict key and to an index past the end of a list too, and told the owner so. A
-   negative index is missing too, as for `get` (#9157, comment 191549). A property that the compiler knows is nowhere
-   on an object of the script's own stays a compile error (rule 1.8), an exception that the owner was not shown. V30 §13
-   says which steps answer and what still stops the script.
+   property that the compiler knows is nowhere on an object of the script's own stays a compile error (rule 1.8).
 
    **One kind of empty:** `s.volume is null` is `true` also where `volume` is missing (owner, 2026-12-29; #7927, comment
    191647): "één soort leegte is helemaal prima. We houden het lekker bij één soort leegte" (one kind of empty is quite
    fine; let us keep it at one kind). On a dict, `contains` tells a missing key from a `null`. They were shown that
    JavaScript's two kinds are a known annoyance, and that in languages with one kind few ask for the difference, mostly
-   for programs that send only changes. `data["score"] == null` goes along: it is `true` where there is no `score`,
-   which the owner was told on 2026-12-29 and not asked. That `!= null` answers as `is not null` does is the compiler
-   coordinator's (#7927, comment 194354). Not built:
-   #7927; until then such a comparison stops the script.
+   for programs that send only changes.
+
+   Not built: #9157; until then a test of something missing stops the script.
 
    The assistant reads from the words "gewoon true of false" that `s.a.volume is integer` is `false` also where `a` is a
-   text or a number; on 2026-12-29 the owner was told so for a text, and not asked. `s.a.volume is null` is `true`
-   there, so that `is not null` means that something is there; a store into `s.a.volume` still stops, as a text takes no
-   names (the compiler coordinator's reading, #7927, comment 191808, point 10). Not built: #7927; until then such a
-   test stops the script.
+   text or a number; on 2026-12-29 the owner was told so for a text, and not asked. Not built: #7927; until then such a
+   test stops the script, also once #9157 is built.
 
 ### 5. Narrowing
 
 1. After a test, the compiler knows the narrower type in `if`/`else` branches, in the right operand of `and`/`or`, in a
    `while` body, and after an early `return`, `exit`, `break`, or `continue`. `x != null` and `x == null` narrow like
    `x is not null` and `x is null`.
-
-   Where a test stands at one of the places that V30 §13 lists, a call that can never pass it, by the kind of what it
-   passes, skips the whole branch, not only the tested value (rule 1.11): in `if value is string { part = value }`, a
-   call with a number gives `part` nothing. A `return` in the branch follows V30 §17, by which results may differ where
-   the argument's type chooses between them (the compiler coordinator's reading, #7927, comment 192241, point 1).
-
-   **After `if who == vera`, `who` is Vera** (owner, 2026-12-29; #9349). They were shown
-   `function award(who) { if who == vera { who.points += 5 } }`, called with `mia`, who has no `points`, and with
-   `vera`: "in deze situatie is het heel duidelijk dat alleen Vera die who points kan zijn" (in this situation it is
-   very clear that only Vera can be the `who` of `who.points`). They see the logic of dead code in it, so the call with
-   `mia` skips the branch by rule 1.11.
-
-   **A test in a helper that returns it, or kept in a variable, counts as in the `if` itself.** The owner's assistant
-   put this to them as working in any case, and asked them only about the long form below (2026-12-29; #9349). That the
-   same rules then hold as for a test written in the `if` is the compiler coordinator's reading (#7927, comment 195311).
-   This plays without a message:
-
-   ```text
-   function isTask(what) { return what is string }
-   function note(what) {
-       if isTask(what) { say "Task: ${what.length}" } else { say "Points: ${what}" }
-   }
-   note("crawl")
-   note(5)                             // skips the first side
-   ```
-
-   So it is with `let isTask = what is string` and then `if isTask`. The owner was told that the answer goes along
-   through a variable and through `return`, and nowhere else. How far variables are followed beyond this is not decided,
-   a fixed `true` or `false` that a call passes included: they would like it where it needs no complex machinery, and
-   asked how other languages do it. Until they decide, rule 1.11 stands.
-
-   **The long form is wanted on a condition, and is not settled:** `if what is string { return true }` and then
-   `return false`. The choice was between an error that shows the short form (A) and that it works too (B). They prefer
-   B, as the most logical for a creator, "tenzij dat het problemen geeft met implementeren en dat de machinerie erg
-   complex wordt, dan wil ik het opnieuw overwegen" (unless it gives problems to implement and the machinery becomes
-   very complex; then I want to reconsider). They said B twice and once, before this condition, A; their assistant took
-   that as a slip of the speech-to-text and told them that it reads B. A prototype has to show that it can be done
-   reliably. Where it is too hard, it becomes the error, and they decide that again.
-
-   All this holds for a `switch` as for an `if`, since V30 §32 has it narrow as an `if` chain. That `case vera` is
-   meant too is the reading of the owner's assistant, told to the owner on 2026-12-29. Not built: #7927; until then
-   `award` with its `if` and `note` with the short helper each play with a needless warning.
 2. An assignment narrows the variable to the assigned value's type, but never a `number` to `integer`: directly after
    `let reward: integer | string = 10`, `reward` is known to be an `integer`, and after `let n: number? = null` and
    `n = 1`, `n` is known to be a `number`. Only a type test such as `n is integer` narrows a `number` to `integer`
@@ -859,9 +616,7 @@ object, or type. The rules for closed shapes and declared `object` still govern 
 4. A check on a stable path narrows like a check on a variable: a variable followed by properties, fixed indexes or
    keys, or indexes and keys held in plain variables, as in `rooms[i].door.locked`, where each read selects the same
    stored value (V30 §13). A check holds only where every route into the place establishes it. A saved value keeps
-   its facts: after `let item = items[i + 1]`, a check of `item` holds even when `items` changes later. A test says
-   nothing of another path or of the whole: a test of `page["a"]` does not tell what `page["b"]` holds, nor that `page`
-   is a dict, for which there is `page is dict` (the compiler coordinator's reading, #7927, comment 191980, point 4).
+   its facts: after `let item = items[i + 1]`, a check of `item` holds even when `items` changes later.
 5. Unless the compiler proves that the change leaves the checked value in place, as for `xs[0]` after `xs[1] = null`,
    a check is dropped by a change to the value, to any part of its path or to an index or key variable in it, by a
    change of a list or dict in the path, by a write through any reference to the same speaker, and by code that may run
@@ -870,9 +625,7 @@ object, or type. The rules for closed shapes and declared `object` still govern 
    timer, media, and button blocks wait until it ends and drop no check. Where the compiler cannot tell what code
    changes, it assumes it may. A loop's start joins the facts on entry with those at the end of the body until they no
    longer change, and a write in the body drops a fact only when the written value can break it. A function or handler
-   body does not inherit the checks of the code around it; V30 §13 says what a use there gets. What a constant's
-   declaration shows of its ordinary value is no such check and holds there too, as nothing else gives it a value (V30
-   §12; the compiler coordinator's reading, #7927, comment 190558, point 2).
+   body does not inherit the checks of the code around it; V30 §13 says what a use there gets.
 6. A use that needs a check is a compile error when some route to it has none, or when the compiler proves it invalid.
    A check on every route that the compiler cannot keep, because of a computed index, a possible write by a timer,
    media, or button block or a function in between, gives a compiler warning at that use and a check there when the
@@ -898,10 +651,7 @@ object, or type. The rules for closed shapes and declared `object` still govern 
    `show` is a `boolean`: "Hij leidt toch automatisch af dat show een booleon moet zijn, omdat de default ook een booleon
    is" (it works out by itself that `show` must be a boolean, because the default is one too). A stored value of another
    kind gives the default, unless a written union takes it, as under a fixed key. With `default: null` the value must be
-   tested first. A written type goes before the default here too: `let pace: number = load(key, default: 0)` gives a
-   stored 3.7, and a default that is a variable with a written type gives that type (the compiler coordinator's
-   reading, #7927, comment 191808, on findings 5 and 6). Not built: #7927; until then such a `load` gives a value of
-   unknown type.
+   tested first. Not built: #7927; until then such a `load` gives a value of unknown type.
 3. Loads of a key without a declared type agree on its type: of two load types, one accepts every value of the other, as
    `number` does `integer`, or the later load in source order (rule 1.6) is an error that names the earlier one, and its
    file when that is another one. Saves never decide the type.
@@ -912,9 +662,7 @@ object, or type. The rules for closed shapes and declared `object` still govern 
    the compiler coordinator's reading, not the owner's words (#7927, comment 191808, point 7).
 5. Each `load` checks the stored value against its type when the script runs: stored data can come from an older
    version of the script, a debugging edit, or an import. A value that does not fit is treated as absent for that
-   `load`, with a developer warning, and stays stored (V30 §25). Of a value that fits but for a part, only the odd part
-   is lost or replaced, and with a written type and `default: null` it is all or nothing (owner, 2026-12-29; rule 2.6;
-   not built: #9359). With an object default, `load` works per field, as
+   `load`, with a developer warning, and stays stored (V30 §25). With an object default, `load` works per field, as
    `fromJson` does (rule 2.6): a missing or wrong-typed field takes that field's value from the default, and `TSW016`
    names the field. An undeclared `load` keeps stored properties its default lacks, with reads checked at runtime, so a
    later save keeps them, including when a `fromJson` destination would drop them (rule 2.6; after #8964 only a closed
@@ -1077,9 +825,6 @@ The owner's decisions on the open shape (#3930, comments 50560 and 51652) leave 
   and nothing under a computed one.
 - For data from outside whose contents the creator does not write, the type of the first later store (rule 1.7 until
   2026-12-28): what came in was judged by a type that the creator never said.
-- A store that counts for every call, also for one that can never get there by its kind (rule 1.11 until 2026-12-29):
-  the compiler stays a little simpler, but a right script such as `reward` is refused, and its creator has to write two
-  functions, one more test, or a union.
 - For what may go into a variable from outside, something other than its `let` line (rule 1.7):
   - what the script may already have put in at that line: it hangs on which way the script can take;
   - one kind for the whole script, except where the `let` line takes the outside value: after `let best = null` and
@@ -1097,13 +842,8 @@ The owner's decisions on the open shape (#3930, comments 50560 and 51652) leave 
   admission against later deciders failed four review rounds of the new type checker, so the forward check was dropped.
 - A copy typed from its value alone (owner decision, 2026-11-28, not taken): a copy of a `number` holding a whole
   value would be an `integer`.
-- A copy of a written union that has only the kind the compiler knows there (owner decision, 2026-11-28, until
-  2026-12-29): `prize = "nothing"` was an error, though the creator had written that a text may be in there (rule 1.3).
 - A copy of a written union that the first later store decides, with a warning and a check at the copy (owner decision,
   2026-11-28, until 2026-12-29): what a copy may hold hung on a line further down, which the owner could imagine to be
   confusing.
 - An error at such a copy that asks to write the union there (the assistant's advice before rule 1.3): no other language
   was found that gives an error at that line, and it stops a script with nothing wrong in it.
-- For one odd value in a save or JSON (rule 2.6), the whole default for a list, or for a list but not for a dict: the
-  player loses good data without knowing it, or the two work differently. And a word of its own for all or nothing:
-  `default: null` says it already.

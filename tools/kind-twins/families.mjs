@@ -1,6 +1,5 @@
 // The families of kinds `run.mjs` can plant. A family is data: a new one is an entry here, and its kinds are read from
-// its union in the source. `plant.mjs` reads `model` to `aloud`, `play.mjs` the rest, with `runtime`'s in place of its
-// own fields where it plays the runtime alone.
+// its union in the source. `plant.mjs` reads `model` to `words`, `play.mjs` the rest.
 
 /** The field that tells an expression from an instruction or a part of one, where they share a kind's name. */
 const EXPRESSION_FIELD = {
@@ -107,62 +106,22 @@ const instructions = {
   key: "kind",
   /**
    * The questions of `tsc` that no test of the value answers, by hand: the checker builds an instruction's parts from a
-   * statement's kind, so its one kind with a pacing stands there by name. `of` is the kind it is for; without it, every.
+   * statement's kind, so its one kind with a pacing stands there by name.
    */
   answers: [
     {
-      of: "say",
       file: "src/type-inference/core/invocations/arrivals.ts",
       from: 'instructionWaits(kind === "say" ?',
       to: 'instructionWaits(kind === "say" || kind === "t_say" ?',
     },
-    // (a place that refuses any other kind aloud, as `aloud` lists them, but tests it where it reads it)
-    {
-      of: "exit",
-      file: "src/runtime/entries/await.ts",
-      from: 'build.plan.instructions[index]?.kind === "exit"',
-      to: '["exit", "t_exit"].includes(build.plan.instructions[index]?.kind ?? "")',
-    },
-    {
-      file: "tests/helpers/generated-waiting/waiting-side.ts",
-      from: "this.#plan.instructions[instruction]?.kind !== kind",
-      to: '![kind, `t_${kind}`].includes(this.#plan.instructions[instruction]?.kind ?? "")',
-    },
   ],
   words: [{ file: "src/operand-labels.ts", names: ["loweredOperands"] }],
-  /**
-   * The functions that end a play, or its trace, aloud where an instruction is not of the kind they are for, by file: a
-   * new kind cannot be forgotten there unseen, and a twin is given as its kind, so that the play goes on. A function
-   * whose caller goes on where it finds no such instruction is not one.
-   */
-  aloud: [
-    { file: "src/runtime/chain/build.ts", names: ["loadBuild"] },
-    { file: "src/runtime/chain/driver.ts", names: ["fileCallAt"] },
-    { file: "src/runtime/chain/host-operations.ts", names: ["generatedCallStack"] },
-    {
-      file: "src/runtime/chain/trace-hooks.ts",
-      names: ["handed", "taken", "branch", "called", "returned", "#loopStart"],
-    },
-    { file: "src/runtime/entries/buttons.ts", names: ["buttonEntries"] },
-    { file: "src/runtime/entries/file-store.ts", names: ["fileStoreEntries"] },
-    { file: "src/runtime/entries/locks.ts", names: ["lockEntries"] },
-    { file: "src/runtime/entries/media.ts", names: ["mediaEntries"] },
-    { file: "src/runtime/entries/timers.ts", names: ["timerEntries"] },
-    { file: "src/runtime/entries/transfers.ts", names: ["transferEntries", "transferAt"] },
-    { file: "tests/helpers/generated-waiting/waiting-side.ts", names: ["#destination"] },
-  ],
   within: ["instructions"],
   // (no part of an instruction has the kind of one)
   isNode: (value) => "span" in value,
   places: [],
   planted: { node: { except: CONSTRUCTS } },
   every: { except: CONSTRUCTS.map((kind) => ({ kind })) },
-  // The code is of the plan as compiled, so a construct can be planted too, but the two that open a scope: a frame's
-  // slots (`regionSlots`) are read from them by name, and a session ends aloud there (`StatementStops.scope`).
-  runtime: {
-    planted: { node: { except: ["enterScope", "loopStart"] } },
-    every: { except: [{ kind: "enterScope" }, { kind: "loopStart" }] },
-  },
 };
 
 export const FAMILIES = { expressions, instructions };

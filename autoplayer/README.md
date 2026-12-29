@@ -59,7 +59,6 @@ node autoplayer/compare-plays.ts converted-SET --owner NAME --base COMMIT --hard
 
 - **`--hard` plays the six Teases it reaches least of,** `--only HASH,...` those you name, and neither the whole set.
   Add rounds until the noise is well below what you want to see; for the whole set one round does, over so many Teases.
-  Give that run `--passive`: its hundreds of jobs then wait their turn in the queue.
 - **What each figure counts, and when two runs may be compared,** stands at the head of `compare-plays.ts`, with what
   the plays' clocks leave out.
 - **You judge the finds:** the list gives each find that only the head gave an ID, and `finds.md` has its text and way.

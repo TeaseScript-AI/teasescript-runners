@@ -358,17 +358,13 @@ export function layOut(
   }
 }
 
-/**
- * Queues `play` in so many jobs and waits for them; `play` finds the two checkouts by their names. While it waits, the
- * queue puts its jobs before those of others, unless `passive`.
- */
+/** Queues `play` in so many jobs and waits for them; `play` finds the two checkouts by their names. */
 export function onQueue(
   { owner, campaign }: Readonly<Record<"owner" | "campaign", string>>,
   checkouts: Readonly<Record<string, string>>,
   data: string,
   jobs: number,
   play: string,
-  passive = false,
 ): void {
   // prettier-ignore
   execFileSync("sx-job", [
@@ -377,8 +373,7 @@ export function onQueue(
     "--shards", String(jobs), "--", "bash", "-c", play,
   ], { stdio: ["ignore", "ignore", "inherit"] });
   // It says itself what is still running, or failed.
-  const wait = ["wait", "--owner", owner, "--campaign", campaign, "--max", "50m"];
-  spawnSync("sx-job", passive ? [...wait, "--passive"] : wait, {
+  spawnSync("sx-job", ["wait", "--owner", owner, "--campaign", campaign, "--max", "50m"], {
     stdio: ["ignore", "ignore", "inherit"],
   });
 }

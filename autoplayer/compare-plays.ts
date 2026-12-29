@@ -1,10 +1,8 @@
 // long-comment -- an invariant: what each figure counts, and when two may be compared
 // The owner's four figures of a watch, or of a change that should make the autoplayer faster, through the job queue:
 //   node autoplayer/compare-plays.ts SET --owner NAME (--watch NAME | --base COMMIT) [--head COMMIT]
-//     [--hard | --only HASH,...] [--seconds 30] [--rounds 1] [--size | --read] [--passive] [--right ID,...]
-//     [--wrong ID,...]
+//     [--hard | --only HASH,...] [--seconds 30] [--rounds 1] [--size | --read] [--right ID,...] [--wrong ID,...]
 // The head is a pushed commit, this checkout's if none is named. With --watch, the base is the head without that watch.
-// --passive: the jobs wait their turn in the queue, for a run over a whole set that others should not wait for.
 // A unit is one package with one seed: the base, the head and the base again, side by side on one worker, each for a
 // tenth of a second in turn. One after another, the worker's load made a play differ by 9 % from itself, so by 3 %.
 //
@@ -327,7 +325,6 @@ function command(): void {
       rounds: { type: "string", default: "1" },
       size: { type: "boolean", default: false },
       read: { type: "boolean", default: false },
-      passive: { type: "boolean", default: false },
       right: { type: "string", default: "" },
       wrong: { type: "string", default: "" },
     },
@@ -373,14 +370,7 @@ function command(): void {
   if (!values.read) {
     layOut(run, hashes, { plays: all });
     const play = `node "$SX_CHECKOUT_tool/dist/autoplayer/compare-plays-job.js" ${run}/set/plays "$SX_OUT" "$SX_CHECKOUT_base" "$SX_CHECKOUT_head" ${watch ?? "-"} ${seconds} ${rounds} ${perJob} {i}`;
-    onQueue(
-      { owner, campaign },
-      { base, head, tool },
-      join(run, "set"),
-      jobs,
-      play,
-      values.passive,
-    );
+    onQueue({ owner, campaign }, { base, head, tool }, join(run, "set"), jobs, play);
   }
   const played = unitsFrom(owner, campaign);
   if (played.length === 0) throw new Error(`There are no results of ${campaign}.`);

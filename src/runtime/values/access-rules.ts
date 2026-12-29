@@ -39,29 +39,6 @@ import { describeShownValue } from "./value-types.js";
 // plan.
 
 /**
- * What a read does where nothing is there: a name an object lacks, a field a speaker or the profile lacks, a key a dict
- * lacks, a position a list lacks, an element of an empty list or set. Any other failure is thrown where it is found.
- */
-export type Missing<M extends undefined> = (fault: () => RuntimeFault) => M;
-
-/** A read outside a type test: the Tease stops. */
-export const STOPS: Missing<never> = (fault) => {
-  throw fault();
-};
-
-/** A read on the tested path of `is`, which tells its test instead (ADR 0021 rule 4.6). */
-const TELLS_TEST: Missing<undefined> = () => undefined;
-
-/** A read's constant: `tested` on the tested path of `is`. */
-export interface TestedRead {
-  readonly tested?: true;
-}
-
-export function missingIn({ tested }: TestedRead): Missing<undefined> {
-  return tested === true ? TELLS_TEST : STOPS;
-}
-
-/**
  * Whether a prepared path's property step from `value` keeps the property it reads as a detached root instead of a
  * step: a message's text is state of the message, outside the value that holds the handle, so the reference keeps the
  * text read then, as it would keep a text variable's value.
@@ -104,38 +81,28 @@ export interface ListPositionLabels {
 }
 
 /**
- * The position `value` gives in a list of `length` elements: `TSR024` unless it is a whole number; `missing` with
- * `TSV045` for one below 0, and with `TSR025` beyond the list's end. `labels` is read only for a failure.
+ * The position `value` gives in a list of `length` elements: `TSR024` unless it is a whole number, `TSV045` for one below
+ * 0, and `TSR025` beyond the list's end. `labels` is read only for a failure.
  */
-export function listPositionValue<M extends undefined>(
+export function listPositionValue(
   length: number,
   value: SerializableRuntimeValue,
   use: "read" | "assign" | "remove",
   labels: ListPositionLabels,
   span: SourceSpan,
-  missing: Missing<M>,
-): number | M {
+): number {
   if (typeof value === "number" && listHasPosition(length, value)) return value;
+  const { owner, index: indexLabel } = labels;
   if (typeof value !== "number" || !Number.isInteger(value))
-    throw notWholeIndexValue(labels.index, value, span);
-  return missing(() => missingPosition(length, value, use, labels, span));
-}
-
-function missingPosition(
-  length: number,
-  value: number,
-  use: "read" | "assign" | "remove",
-  { owner, index: indexLabel }: ListPositionLabels,
-  span: SourceSpan,
-): RuntimeFault {
-  if (value < 0) return fault("TSV045", negativeListIndexMessage(value, indexLabel, owner), span);
+    throw notWholeIndexValue(indexLabel, value, span);
+  if (value < 0) throw fault("TSV045", negativeListIndexMessage(value, indexLabel, owner), span);
   const named = owner === null ? "the list" : `'${owner}'`;
   const action = `Cannot ${use === "assign" ? "assign to" : use} ${owner === null || indexLabel === null ? `index ${value}` : `'${owner}[${indexLabel}]'`}`;
   const given =
     owner === null || indexLabel === null || indexLabel === String(value)
       ? ""
       : `'${indexLabel}' is ${value}, and `;
-  return fault(
+  throw fault(
     "TSR025",
     length === 0
       ? `${action}: ${given}${named} is empty. Check ${owner === null ? "its length" : `'${owner}.length'`} first.`
@@ -206,12 +173,15 @@ export function missingObjectProperty(
 }
 
 /**
- * What the property `name` of a list or set reads: its length, or the element a property gives, which an empty one
- * lacks (`emptyCollection`); `TSR017` for another name.
+ * What the property `name` of a list or set of `length` elements, which the source spells `owner.label`, reads: its
+ * length, or the element a property gives; `TSR017` for another name, and the property's failure for an empty
+ * collection.
  */
 export function collectionProperty(
   kind: "list" | "set",
+  length: number,
   name: string,
+  owner: LabelSource,
   span: SourceSpan,
 ): "length" | ElementProperty {
   const property = listProperty(name);
@@ -219,18 +189,11 @@ export function collectionProperty(
   // EVIDENCE: invariant: the properties that give an element are the names of `ElementProperty`.
   const element = property?.gives === "element" ? (name as ElementProperty) : undefined;
   if (element === undefined) throw fault("TSR017", missingListPropertyMessage(kind, name), span);
+  if (length === 0) {
+    const failure = emptyListPropertyFailure(element, kind, owner.label)!;
+    throw fault(failure.code, failure.message, span);
+  }
   return element;
-}
-
-/** The fault of the element `name` of an empty list or set, which the source spells `label`. */
-export function emptyCollection(
-  name: ElementProperty,
-  kind: "list" | "set",
-  label: string | null,
-  span: SourceSpan,
-): RuntimeFault {
-  const failure = emptyListPropertyFailure(name, kind, label);
-  return fault(failure.code, failure.message, span);
 }
 
 /**

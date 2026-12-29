@@ -1,20 +1,17 @@
 // One shard of a play of planted plans (`run.mjs`' header says what is compared), in a checkout `plant.mjs` planted and
 // the queue built:
 //
-//   node tools/kind-twins/play.mjs TREE FAMILY SHARD SHARDS CASES OUT [runtime]
+//   node tools/kind-twins/play.mjs TREE FAMILY SHARD SHARDS CASES OUT
 //
 // The scripts are every string of twelve characters or more in the tree's tests, alone and after a prologue, its
 // `.tease` files, and the cases of the module CASES (`export const cases`, script by title). SHARDS 0 takes the cases
-// alone. Shard SHARD writes `OUT/twins.json`: `{ family, shard, shards, sources, plans, unplayed, uncompiled, rows,
-// details }`, `unplayed` the titles of the cases that gave no plan or no code. With `runtime` it plays as `runtime.mjs`
-// says, over the repository's cases of the value trace and the event holds too; `uncompiled` names those of them that
-// gave none, as a case held for an open issue.
+// alone. Shard SHARD writes `OUT/twins.json`: `{ shard, shards, sources, plans, unplayed, rows, details }`, `unplayed`
+// the titles of the cases that gave no plan or no code.
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { FAMILIES } from "./families.mjs";
-import { plantedTwins, twinsOf } from "./plant.mjs";
-import { runtimeOf, traceCasesOf } from "./runtime.mjs";
+import { twinsOf } from "./plant.mjs";
 
 /** Of a plan's nodes of one kind, how many are planted one at a time, after all of them at once. */
 const SINGLES = 12;
@@ -57,22 +54,6 @@ export function planted(plan, family, pick) {
   };
 }
 
-/** Of a plan, each node's twin among `twins`, one a kind, or `null`: but where the family plants none, and for `except`. */
-export function everyNode(family, twins, except = []) {
-  return (plan) => {
-    const filled = new Map(
-      twins.map(({ of, as, fills }) => [of, { as, adds: fills?.[family.every.fill](plan) }]),
-    );
-    return (node, at) => {
-      const kind = node[family.key];
-      const twin = filled.get(kind);
-      if (twin === undefined || except.some((e) => e.kind === kind && (e.place ?? at) === at))
-        return null;
-      return { as: twin.as, adds: twin.adds?.(node) };
-    };
-  };
-}
-
 /** The plantings of `family` whose kinds are `kinds`: `{ row, place, twin(plan) }`, `twin` giving a node's twin or `null`. */
 export function plantings(family, kinds) {
   const twins = twinsOf(family, kinds);
@@ -94,7 +75,27 @@ export function plantings(family, kinds) {
           : Object.entries(twin.fills).map(([variant, fill]) => one(place, twin, variant, fill)),
       ),
   );
-  list.push({ row: "every", singles: false, twin: everyNode(family, twins, family.every.except) });
+  const { every } = family;
+  const all = new Map(twins.map((twin) => [twin.of, twin]));
+  list.push({
+    row: "every",
+    singles: false,
+    twin: (plan) => {
+      const filled = new Map(
+        [...all].map(([of, { as, fills }]) => [of, { as, adds: fills?.[every.fill](plan) }]),
+      );
+      return (node, at) => {
+        const kind = node[family.key];
+        const twin = filled.get(kind);
+        if (
+          twin === undefined ||
+          every.except.some((e) => e.kind === kind && (e.place ?? at) === at)
+        )
+          return null;
+        return { as: twin.as, adds: twin.adds?.(node) };
+      };
+    },
+  });
   return list;
 }
 
@@ -162,9 +163,10 @@ function sourcesOf(tree, cases, corpus) {
   return [...sources];
 }
 
-/** What of a planted tree a play needs, `at` loading a module of it by its built name. */
-export async function engineOf(at) {
-  const { compileProject, compileSource, adoptMark } = await at("src/compiler.js");
+/** What of `tree`'s build a play needs. */
+async function engineOf(tree) {
+  const at = (file) => import(pathToFileURL(path.join(tree, "dist", file)).href);
+  const { compileSource, adoptMark } = await at("src/compiler.js");
   const { generateJavaScript } = await at("src/compiler/javascript/generate.js");
   const { playGenerated } = await at("tests/helpers/generated-play/generated-play.js");
   const { planWaits } = await at("src/plan/waits.js");
@@ -183,13 +185,9 @@ export async function engineOf(at) {
     }
   };
   return {
-    /** The plan of `script`, or of a trace case's `item`: its files, or its script told of the host's globals. */
-    compile: (script, { files, declared = [] } = {}) => {
+    compile: (script) => {
       try {
-        if (files !== undefined)
-          return compileProject(Object.entries(files).map(([at, source]) => ({ path: at, source })))
-            .plan;
-        return compileSource(script, { globals: [...declared] }).plan;
+        return compileSource(script).plan;
       } catch {
         return null;
       }
@@ -244,83 +242,23 @@ const NEW_ROW = () => ({
   reasons: {},
 });
 
-/** The plays of `plan` and of each planted copy of it with its code, compared (`runtime.mjs`). */
-async function playRuntime({ engine, runtime, family, all, rows, plan, item, note }) {
-  const code = await runtime.codeOf(plan);
-  const right = await runtime.plays(plan, code, item);
-  // How the plays as compiled end: one that throws compares little.
-  const compiled = (rows["(as compiled)"] ??= NEW_ROW());
-  compiled.programs += 1;
-  compiled.played += Object.keys(right).length;
-  for (const [name, given] of Object.entries(right))
-    if (given.startsWith("!")) count(compiled, `${name}: ${given}`);
-  for (const planting of all) {
-    // All of a row at once: the runtime reads each instruction by itself.
-    const { pick, met } = counted(planting.twin(plan), null);
-    const copy = planted(plan, family, pick);
-    if (met() === 0) continue;
-    engine.adoptMark(copy, plan);
-    const row = rows[planting.row];
-    row.programs += 1;
-    row.nodes += met();
-    row.plants += 1;
-    row.played += 1;
-    const given = await runtime.plays(copy, code, item);
-    const apartIn = Object.keys(right).filter((name) => given[name] !== right[name]);
-    if (apartIn.length === 0) continue;
-    row.differs += 1;
-    for (const how of apartIn) {
-      const thrown = given[how].startsWith("!") && !right[how].startsWith("!");
-      count(row, `${how}: ${thrown ? given[how] : "another result"}`);
-      note(planting.row, thrown ? "throws" : "play", { how, apart: apart(right[how], given[how]) });
-    }
-  }
-}
-
-/** Counts `reason` in `row`, its numbers and quoted names left out. */
-function count(row, reason) {
-  const short = reason
-    .slice(0, 110)
-    .replace(/\d+/gu, "N")
-    .replace(/'[^']*'/gu, "'…'");
-  row.reasons[short] = (row.reasons[short] ?? 0) + 1;
-}
-
-async function shard({ tree, family, kinds, shard, shards, cases, runtimeCases, onRuntime }) {
-  const engine = await engineOf(
-    (file) => import(pathToFileURL(path.join(tree, "dist", file)).href),
-  );
-  const runtime = onRuntime ? await runtimeOf(tree, text, PLAYS) : null;
-  const sources = sourcesOf(tree, cases, shards > 0).map(([script, from]) => ({ script, from }));
-  if (onRuntime) {
-    const own = runtimeCases.map((item) => ({ item, from: `${CASE}${item.name}` }));
-    for (const { item, from } of [...own, ...(await traceCasesOf(tree))])
-      sources.push({ script: item.source ?? Object.values(item.files).join("\n"), from, item });
-  }
+async function shard({ tree, family, kinds, shard, shards, cases }) {
+  const engine = await engineOf(tree);
+  const sources = sourcesOf(tree, cases, shards > 0);
   const own = shards > 0 ? sources.filter((_, index) => index % shards === shard) : sources;
   const all = plantings(family, kinds);
   const rows = Object.fromEntries(all.map(({ row }) => [row, NEW_ROW()]));
   const details = [];
   const unplayed = [];
-  const uncompiled = [];
   let plans = 0;
-  for (const { script, from, item } of own) {
-    const plan = engine.compile(script, item);
+  for (const [script, from] of own) {
+    const plan = engine.compile(script);
     const code = plan ? engine.code(plan) : "!";
     if (code.startsWith("!")) {
       if (from.startsWith(CASE)) unplayed.push(from.slice(CASE.length));
-      else if (item !== undefined) uncompiled.push(from);
       continue;
     }
     plans += 1;
-    if (runtime !== null) {
-      const note = (row, what, more) => {
-        if (details.filter((one) => one.row === row && one.what === what).length < DETAILS)
-          details.push({ row, what, from, script: script.slice(0, 1500), ...more });
-      };
-      await playRuntime({ engine, runtime, family, all, rows, plan, item: item ?? {}, note });
-      continue;
-    }
     const before = {
       facts: engine.facts(plan),
       held: engine.held(plan),
@@ -399,36 +337,24 @@ async function shard({ tree, family, kinds, shard, shards, cases, runtimeCases, 
       }
     }
   }
-  const played = onRuntime ? `${family.name} --runtime` : family.name;
-  const counts = { sources: own.length, plans, unplayed, uncompiled };
-  return { family: played, shard, shards, ...counts, rows, details };
+  return { shard, shards, sources: own.length, plans, unplayed, rows, details };
 }
 
 if (import.meta.main) {
-  const [tree, name, at, of, casesFile, out, mode] = process.argv.slice(2);
-  const onRuntime = mode === "runtime";
-  const listed = FAMILIES[name];
-  const family = onRuntime ? { ...listed, ...listed?.runtime } : listed;
-  if (listed === undefined || out === undefined || (mode !== undefined && !onRuntime)) {
+  const [tree, name, at, of, casesFile, out] = process.argv.slice(2);
+  const family = FAMILIES[name];
+  if (family === undefined || out === undefined) {
     process.stderr.write(
-      `usage: node tools/kind-twins/play.mjs TREE ${Object.keys(FAMILIES).join("|")} SHARD SHARDS CASES OUT [runtime]\n`,
+      `usage: node tools/kind-twins/play.mjs TREE ${Object.keys(FAMILIES).join("|")} SHARD SHARDS CASES OUT\n`,
     );
     process.exit(2);
   }
-  // (the planted tree says which twins it has, so that the plays and the plants know the same ones)
-  const kinds = [...new Set(plantedTwins(tree).twins.map(({ of }) => of))];
-  const { cases, runtimeCases = [] } = await import(pathToFileURL(path.resolve(casesFile)).href);
-  const [which, among] = [Number(at), Number(of)];
-  const result = await shard({
-    tree,
-    family,
-    kinds,
-    shard: which,
-    shards: among,
-    cases,
-    runtimeCases,
-    onRuntime,
-  });
+  // The planted model's own support lists the kinds, so that the plays and the plants know the same ones.
+  const support = readFileSync(path.join(tree, "src/kind-twins-support.ts"), "utf8");
+  const twins = Object.values(JSON.parse(/ = (\{.*\});$/mu.exec(support)[1]));
+  const kinds = [...new Set(twins.map(([kind]) => kind))];
+  const { cases } = await import(pathToFileURL(path.resolve(casesFile)).href);
+  const result = await shard({ tree, family, kinds, shard: Number(at), shards: Number(of), cases });
   mkdirSync(out, { recursive: true });
   writeFileSync(path.join(out, "twins.json"), JSON.stringify(result));
   process.stdout.write(

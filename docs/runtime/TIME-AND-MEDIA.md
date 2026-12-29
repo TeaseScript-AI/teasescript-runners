@@ -89,8 +89,8 @@ the timeout of the presented button, timer rounds, and media timeline events (se
 a media event appears there only once reported progress reached it.
 A round that expires naturally ends at its deadline and a repeating timer starts its next round there, drawing a
 repeating range from the session RNG; `remaining` reaching zero ends the round at the current scene time, as does
-pausing a round that is already due. An expired round with an expiry block is queued in `pendingTimerHandlers` in due
-order; consecutive expiries of one timer share an entry with a count. A
+pausing a round that is already due while its expiry waits behind a running block. An expired round with an expiry block
+is queued in `pendingTimerHandlers` in due order; consecutive expiries of one timer share an entry with a count. A
 fixed-length repeating timer computes each round's deadline from an anchor as
 `anchor + (anchoredRounds + 1) * repeatDuration` instead of accumulating it, so every observation schedule yields the
 same deadlines. Silent rounds of a handler-free timer settle as if each expired on time; the current implementation

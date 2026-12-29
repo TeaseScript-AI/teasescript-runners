@@ -44,7 +44,7 @@ inspection leaves a credible amplification, memory, representation, or native-fa
 
 A full-route change's [growth bar](../DEVELOPMENT-WORKFLOW.md#evidence) compares head with base by this method:
 deterministic counters for both at doublings of each dimension the work reads (each count and each size), also crossed
-with each other. The head/base ratio falls, or rises by less than a fraction the issue states where growth is a named
+with each other. The head/base ratio falls, or rises by less than a fraction the page states where growth is a named
 risk, or else the coordinator's ruling names before the comparison runs, at each doubling rather than cumulatively. What
 the fraction must catch is a rise that itself grows from doubling to doubling, the mark of a term that multiplies two
 dimensions; a rise that falls or stays level is recorded with its figures and its cause. That fraction is an acceptance

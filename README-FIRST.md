@@ -52,7 +52,6 @@ integration-status, or current-capability work.
 
 - `CURRENT-DESIGN.md`: current architecture and implementation boundaries.
 - `PHASE-STATUS.md`: current phase, gate, and high-level implemented-capability status.
-- Issue #7581: the list of TeaseScript features that are not built, and of what the owner only considers.
 - `AGENTS.md`: coding, review, and Git rules for every agent.
 - `docs/review-and-audit/`: role-based implementation, review, and explicitly
   assigned audit guidance.

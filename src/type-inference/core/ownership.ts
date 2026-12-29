@@ -492,10 +492,6 @@ export class OwnedInput implements AnalysisInput {
     return this.root.spenderOf(node);
   }
 
-  public onTestedPath(site: SourceSite): boolean {
-    return this.root.onTestedPath(site);
-  }
-
   public place(id: PlaceId): ReturnType<AnalysisInput["place"]> {
     return this.root.place(id);
   }
