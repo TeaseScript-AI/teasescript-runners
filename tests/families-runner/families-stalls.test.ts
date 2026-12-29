@@ -23,6 +23,7 @@ import {
   sha256,
   stalls,
   LEDGER,
+  WAIT,
   writeLibrary,
 } from "../helpers/families-runner/families-runner-stand-ins.js";
 
@@ -30,20 +31,15 @@ import {
 const KEY = sha256("k");
 
 /**
- * A built tree's library whose analyses charge its ledger (allowance 30,000,000, so the runner's limit is 120,000,000
- * units a run) 3,000 units a run: `throws` throws on both trees, `ends` ends the process there, as each `once…` does
- * where `FIXTURE_ENDS` is set; `busy` waits 200 ms on the base; `lagging` waits 3 s on the head's first run; `slow`
- * charges a billion units more on the head at once and waits 150 ms there; `burst` charges 10,000 times 65,536 units on
- * the head, then waits; `changed` publishes its second part otherwise on the head. Its stop sets differ on the head at
- * demand allowance 1 and charge a billion units there at 2. Where `FIXTURE_TRACE` names a file, the head appends a
- * source's name to it in the source's first mode: once each time the source runs.
+ * A built tree's library whose analyses charge 3,000 units a run on a ledger of allowance 30,000,000 (the runner's limit
+ * is 120,000,000 a run), and more, or wait, by their source's name. The head appends a source's name to the file
+ * `FIXTURE_TRACE` names once each time the source runs.
  */
 const charging = (head: boolean): string => `import { appendFileSync } from "node:fs";
 import { WorkLedger } from "../../src/type-inference/core/budget.js";
-export const MODES = [false, true].flatMap((reversed) =>
+${WAIT}export const MODES = [false, true].flatMap((reversed) =>
   [false, true].map((unshared) => ({ reversed, unshared })),
 );
-const wait = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 export function publicationHashes(files, mode) {
   const source = files[0].source;
   const ledger = new WorkLedger();
@@ -53,7 +49,7 @@ export function publicationHashes(files, mode) {
   if (${head} && mode === MODES[0] && process.env.FIXTURE_TRACE)
     appendFileSync(process.env.FIXTURE_TRACE, source + "\\n");
   if (!${head} && source === "busy") wait(200);
-  if (${head} && source === "lagging" && mode === MODES[0]) wait(3000);
+  if (${head} && source === "lagging" && mode === MODES[0]) wait(60000);
   if (${head} && source === "slow") {
     ledger.charge("frames", 1e9);
     wait(150);
@@ -99,8 +95,13 @@ test("the corpus runner records each source's units, allowance and time, a cut r
         .trim()
         .split("\n")
         .map((line) => JSON.parse(line));
-    const run = (tool: string, ...args: string[]) =>
-      spawnSync(process.execPath, [tool, ...args], { encoding: "utf8" });
+    // (each run on the fake clock unless it says otherwise, so that no load reaches a net in a stand-in's place, #2882)
+    const withEnv = (env: Record<string, string>, tool: string, ...args: string[]) =>
+      spawnSync(process.execPath, [tool, ...args], {
+        encoding: "utf8",
+        env: { ...process.env, FAMILIES_CLOCK: "fake", ...env },
+      });
+    const run = (tool: string, ...args: string[]) => withEnv({}, tool, ...args);
     // (each judgment against the smallest plan its replay records are the whole of, as an area is complete only against
     // its replay's plan, #3304)
     const judge = (...args: string[]) =>
@@ -189,11 +190,6 @@ test("the corpus runner records each source's units, allowance and time, a cut r
     assert.equal(once.status, 0, once.stderr);
     const { sources, repeats, agreed, closed } = lines(once.stdout).at(-1);
     assert.deepEqual([sources, repeats, agreed, closed], [3, 1, 3, true]);
-    const withEnv = (env: Record<string, string>, tool: string, ...args: string[]) =>
-      spawnSync(process.execPath, [tool, ...args], {
-        encoding: "utf8",
-        env: { ...process.env, ...env },
-      });
     // one library (#1564's mixed-dist witness): two heads given as their `dist/`, one compiled `src/` and two oracle
     // libraries, compare otherwise and are refused together; one head's `dist/` in both shards closes
     const twin = join(directory, "twin");
@@ -249,18 +245,7 @@ test("the corpus runner records each source's units, allowance and time, a cut r
     // passes the unit limit, 3,000 + 1,832 × 65,536 units, and the record holds it exactly, as the child wrote it over
     // there (#1564's saturation witness, #1647)
     const burst = join(directory, "burst.work.jsonl");
-    run(
-      runner,
-      area("burst", ["burst"]),
-      base,
-      head,
-      "--timeout",
-      "1.5",
-      "--ready",
-      "600",
-      "--work",
-      burst,
-    );
+    run(runner, area("burst", ["burst"]), base, head, "--timeout", "1.5", "--work", burst);
     const [, flooding] = lines(readFileSync(burst, "utf8"));
     const flooded = flooding.runs.at(-1);
     assert.deepEqual(
@@ -269,13 +254,12 @@ test("the corpus runner records each source's units, allowance and time, a cut r
     );
 
     // a replay at a two-second safety net: `slow` stalls in the head's first run over the unit limit, before its wait;
-    // `busy` ends, its base's runs each within the safety net; `lagging` (3 s) reaches it in the head's first run,
-    // uncharged work and no stall (#1842: a margin of seconds either way, which a loaded worker keeps, where a half-second
-    // net and a 600 ms wait left 100-300 ms); each source's record holds each run's units, allowance and milliseconds on each tree, a cut
+    // `busy` ends, its base's runs each within the safety net; `lagging` reaches it in the head's first run, uncharged
+    // work and no stall; each source's record holds each run's units, allowance and milliseconds on each tree, a cut
     // run's those it had when the runner ended it
     const replay = area("replay", ["fast", "slow", "busy", "lagging", "big@512"]);
     const work = join(directory, "replay.work.jsonl");
-    const ran = run(runner, replay, base, head, "--timeout", "2", "--ready", "600", "--work", work);
+    const ran = run(runner, replay, base, head, "--timeout", "2", "--work", work);
     assert.equal(ran.status, 1, ran.stderr);
     const [header, fast, slow, busy, lagging, total] = lines(readFileSync(work, "utf8")).slice(
       0,
@@ -304,7 +288,14 @@ test("the corpus runner records each source's units, allowance and time, a cut r
     const cut = slow.runs.at(-1);
     assert.deepEqual([cut.work, cut.running], [[3000, 1e9 + 3000], 1]);
     assert.deepEqual([busy.counts, busy.runs.at(-1).running], [{ runs: 4 }, undefined]);
-    assert.deepEqual([lagging.counts, lagging.runs.at(-1).running], [{ uncharged: 1 }, 1]);
+    assert.deepEqual(lagging.counts, { uncharged: 1 });
+    // (the fake clock's net keeps no cut run; on the real one, the head twice, so that no run has to end within the net)
+    const net = join(directory, "net.work.jsonl");
+    const alone = area("net", ["lagging"]);
+    const limits = ["--timeout", "2", "--ready", "600"];
+    withEnv({ FAMILIES_CLOCK: "real" }, runner, alone, head, head, ...limits, "--work", net);
+    const [, late] = lines(readFileSync(net, "utf8"));
+    assert.deepEqual([late.counts, late.runs.at(-1).running], [{ uncharged: 1 }, 0]);
 
     // the index: `slow` a candidate (the head alone over the unit limit, on a run the base ended within it), `lagging`
     // named as uncharged work; neither agreement
@@ -357,7 +348,7 @@ test("the corpus runner records each source's units, allowance and time, a cut r
     // the rerun: each source alone, both trees in one process; `slow` stalls again, at the same units, as it does on
     // every machine, so the replay stays open
     const again = join(directory, "again");
-    const rerun = judge("rerun", index, base, head, again, "--timeout", "5", "--ready", "600");
+    const rerun = judge("rerun", index, base, head, again);
     assert.equal(rerun.status, 1, rerun.stderr);
     const merged = judge(work, "--rerun", join(again, "replay.work.jsonl"));
     assert.equal(merged.status, 1, merged.stderr);
@@ -535,24 +526,10 @@ test("the corpus runner records each source's units, allowance and time, a cut r
 
     // a replay of other stop allowances (#1564's false-closure witness): its index keeps them, so its rerun runs
     // them again, keeps the difference at allowance 1 and stalls again at 2; a rerun record of other allowances is not
-    // merged. The stall at 2 is by units (the head's `stopSet` charges 1e9 there), the same on every machine; the wall
-    // clock is only the safety net, wide enough that no loaded worker reaches it (#1842: at 0.5 s and 1 s one did)
+    // merged. The stall at 2 is by units (the head's `stopSet` charges 1e9 there), the same on every machine
     const checks = area("checks", ["checked"], ["publication", "stops"]);
     const checked = join(directory, "checks.work.jsonl");
-    run(
-      runner,
-      checks,
-      base,
-      head,
-      "--allowances",
-      "1,2",
-      "--timeout",
-      "30",
-      "--ready",
-      "600",
-      "--work",
-      checked,
-    );
+    run(runner, checks, base, head, "--allowances", "1,2", "--work", checked);
     const checkIndex = join(directory, "checks-index.json");
     assert.equal(judge(checked, "--index", checkIndex).status, 1);
     assert.match(
@@ -560,10 +537,7 @@ test("the corpus runner records each source's units, allowance and time, a cut r
       /drop --allowances/,
     );
     const rechecked = join(directory, "rechecked");
-    assert.equal(
-      judge("rerun", checkIndex, base, head, rechecked, "--timeout", "30", "--ready", "600").status,
-      1,
-    );
+    assert.equal(judge("rerun", checkIndex, base, head, rechecked).status, 1);
     const reran = judge(checked, "--rerun", join(rechecked, "checks.work.jsonl"));
     assert.equal(reran.status, 1, reran.stderr);
     assert.deepEqual(
@@ -571,20 +545,7 @@ test("the corpus runner records each source's units, allowance and time, a cut r
       [1, 1],
     );
     const defaults = join(directory, "defaults.work.jsonl");
-    run(
-      runner,
-      checks,
-      base,
-      head,
-      "--only",
-      checkIndex,
-      "--timeout",
-      "30",
-      "--ready",
-      "600",
-      "--work",
-      defaults,
-    );
+    run(runner, checks, base, head, "--only", checkIndex, "--work", defaults);
     const refusedMerge = judge(checked, "--rerun", defaults);
     assert.equal(refusedMerge.status, 2);
     assert.match(refusedMerge.stderr, /compares otherwise than its replay \(allowances\)/);

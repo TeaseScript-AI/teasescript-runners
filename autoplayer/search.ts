@@ -5,6 +5,7 @@ import type { RandomOutcome } from "../src/runtime/random/random-kinds.js";
 import type { FormUi } from "../src/plan/model.js";
 import { CLOCK_FUNCTIONS } from "../src/language-facts.js";
 import { isOwnFault } from "../src/runtime/errors.js";
+import { fromCanonical, toCanonical } from "../src/runtime/native/values/codec.js";
 import {
   type Drawn,
   type Earlier,
@@ -17,6 +18,8 @@ import {
   type Witness,
 } from "./earlier.js";
 import { kindOf, lineOf, type Script, type Watch } from "./engine.js";
+import type { KindsFound } from "./kinds-watch.js";
+import { swapped, swapsOf } from "./outside.js";
 import { Place } from "./place.js";
 import { PlayMap } from "./play-map.js";
 import type { Risk } from "./risks.js";
@@ -160,6 +163,8 @@ const LOOKED_UP = 20;
 /** In one step, so many times an answer is looked up in a list count, and so many answers may move a value. */
 const LOOK_UPS = 8;
 const MOVERS = 8;
+/** Lets two plays be timed over the same number of steps (`compare-plays.ts`). */
+const MARKS = 500;
 /** No answer larger than this is worked out: from a guess at how a value moves, and from how it was seen to move. */
 const MOST_GUESSED = 1_000_000;
 const MOST_SOLVED = 1_000_000_000;
@@ -168,6 +173,11 @@ const CALLERS = 4;
 /** How many answers before the end of a session play goes back at most, and how long that session can be. */
 const BACK = 4;
 const LONGEST_BACK = 60;
+/**
+ * The plays in which a value from outside has another kind: how many at most, and what they may take of the time that
+ * play took, with some milliseconds besides for a short one.
+ */
+const CHANGED = { plays: 20, share: 0.05, freeMs: 250 };
 /** The share of the walks toward a comparison that go to one of a risk, where hardly any new code comes, and before. */
 const AT_RISKS = 1 / 3;
 const AT_RISKS_EARLY = 1 / 10;
@@ -251,11 +261,15 @@ export class Search implements Watch {
   replayed = { finds: 0, shown: 0, steps: 0, seconds: 0, covered: 0 };
   lastNews = 0;
   stoppedBy = "";
-  /** How many instructions had run by which step and second. */
+  /** How many instructions had run by which step and second, at each news, each `MARKS` steps and the end. */
   readonly curve: { step: number; seconds: number; covered: number }[] = [];
 
   /** The watch on what a save keeps, or `null` where it is off. */
   readonly saves: SaveWatch | null;
+  /** What the watch on kinds found, once play is over. */
+  kinds: readonly KindsFound[] = [];
+  /** The plays with a changed value from outside, how many more there were to try, and the seconds they took. */
+  changed = { plays: 0, left: 0, seconds: 0 };
 
   readonly #archive: Node[] = [];
   readonly #cells = new Map<string, number>();
@@ -341,6 +355,7 @@ export class Search implements Watch {
     this.#moves = new Uint8Array(script.placeInstruction.length);
     this.#random = options.seed >>> 0 || 1;
     this.saves = options.off.has("save") ? null : new SaveWatch();
+    script.kinds.on = !options.off.has("kinds");
   }
 
   /** The computer time this play took, so that a busy machine does not shorten it. */
@@ -907,6 +922,7 @@ export class Search implements Watch {
     const fits = world.do(input);
     this.#solve();
     this.steps += 1;
+    if (this.steps % MARKS === 0) this.#mark();
     if (input.do === "again") this.sessions += 1;
     if (!fits) {
       // A refused return is about the clock where this world stands, not about the place.
@@ -937,7 +953,15 @@ export class Search implements Watch {
       this.#mark();
     }
     this.#judge(world, step);
+    this.#noteWays(step);
     return { step, news };
+  }
+
+  /** Tells the watch on kinds by which way play came to what it saw for the first time. */
+  #noteWays(step: Step | null): void {
+    const { kinds } = this.script;
+    for (const each of kinds.fresh) each.way = step;
+    kinds.fresh.length = 0;
   }
 
   /** Remembers the texts of `input` as answers to the question at `place`; a vague one of an `earlier` step teaches nothing. */
@@ -1109,6 +1133,7 @@ export class Search implements Watch {
 
   #enter(node: Node): World {
     node.picks += 1;
+    this.script.kinds.play += 1;
     this.#given = new Map();
     this.#movers.clear();
     this.#pieces.clear();
@@ -1415,10 +1440,11 @@ export class Search implements Watch {
     for (const id of meter.trail) this.seen[id] = 1;
     this.#mark();
     this.#judge(root, null);
+    this.#noteWays(null);
     this.#replayEarlier();
     if (root.stop.kind === "broken" || root.stop.kind === "frozen") {
       this.stoppedBy = "the first run";
-      watching.save = null;
+      this.#finish();
       return;
     }
     this.#root = this.#keep(root, null, 1);
@@ -1479,8 +1505,99 @@ export class Search implements Watch {
       const fresh = !this.options.off.has("fresh") && this.#root !== null && this.#draw() < 0.15;
       this.#roll(fresh ? this.#root! : this.#select(), this.#pick([8, 24, 80, 240]));
     }
-    this.script.watch.current = null;
+    // What comes after this is no part of the search, and not timed with it.
+    this.#mark();
+    this.#finish();
+  }
+
+  #finish(): void {
+    const { kinds, watch } = this.script;
+    watch.current = null;
     watching.save = null;
+    if (!kinds.on) return;
+    this.#changePlays();
+    this.kinds = kinds.found();
+    // What a report plays again is no play of the search.
+    kinds.on = false;
+  }
+
+  // ---- Playing with other values from outside.
+
+  /**
+   * Plays ways again on which something from outside comes into a place, with one part of it of another kind: that is
+   * what a save or a page can hold as well, and the compiler cannot check it. Only the watch on kinds learns from it:
+   * nothing that happens in such a play counts as reached or found.
+   */
+  #changePlays(): void {
+    const { kinds } = this.script;
+    const [steps, began] = [this.steps, this.seconds];
+    const allowed = CHANGED.share * began + CHANGED.freeMs / 1000;
+    const isOver = (): boolean => this.seconds - began > allowed;
+    const ways = new Map<string, Set<Step | null>>();
+    for (const { filling, ways: came } of kinds.lines())
+      for (const source of kinds.origins.sourcesOf(filling))
+        for (const way of came) ways.set(source, (ways.get(source) ?? new Set()).add(way));
+    const queues = [...kinds.read].map(([source, { key, value, way: first }]) => {
+      // A `null` fills no place, so of that only the way to where it was read is known.
+      const known = [...(ways.get(source) ?? (first === undefined ? [] : [first]))]
+        .sort((a, b) => (a?.depth ?? 0) - (b?.depth ?? 0))
+        .slice(0, 4);
+      const sample = toCanonical(value);
+      const swaps =
+        known.length === 0
+          ? []
+          : swapsOf(sample, (path, kind) => kinds.origins.takes(source, path, kind));
+      return swaps.map((swap, at) => ({
+        source,
+        key,
+        sample,
+        swap,
+        way: known[at % known.length]!,
+      }));
+    });
+    // Each source gets one before any gets a second.
+    const all = queues
+      .flatMap((queue) => queue.map((each, round) => ({ ...each, round })))
+      .sort((a, b) => a.round - b.round);
+    let plays = 0;
+    for (const { source, key, sample, swap, way } of all) {
+      if (plays === CHANGED.plays || isOver()) break;
+      plays += 1;
+      kinds.play += 1;
+      kinds.change = { at: Number(source.split(" ")[1]), kind: swap.kind };
+      const isLoad = source.startsWith("load");
+      if (!isLoad)
+        kinds.swap = (from, value) =>
+          from === source ? fromCanonical(swapped(toCanonical(value), swap)) : value;
+      this.#playChanged(
+        stepsOf(way),
+        isLoad ? [{ key, value: swapped(sample, swap) }] : [],
+        isOver,
+      );
+      kinds.swap = null;
+      kinds.change = null;
+    }
+    this.steps = steps;
+    this.changed = { plays, left: all.length - plays, seconds: +(this.seconds - began).toFixed(2) };
+  }
+
+  /** Plays `way` as far as it goes, from a start that finds `storage`; where that leads elsewhere, with answers of its own. */
+  #playChanged(way: readonly Step[], storage: World["storage"], isOver: () => boolean): void {
+    const start = way[0]?.input.do === "start" ? way[0] : null;
+    this.#recall = null;
+    this.#replaying = start === null ? [] : start.draws;
+    this.#chosen = [];
+    const world = new World(this.script, undefined, storage);
+    for (const { input, draws } of start === null ? way : way.slice(1)) {
+      if (world.stop.kind === "broken" || world.stop.kind === "frozen" || isOver()) return;
+      this.#replaying = draws;
+      this.#chosen = [];
+      if (world.do(input)) continue;
+      const options = this.options_(world);
+      if (options.length === 0) return;
+      this.#replaying = null;
+      world.do(this.#pick(options));
+    }
   }
 
   // ---- Playing earlier finds again.

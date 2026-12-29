@@ -127,5 +127,6 @@ behaviour	type-core	5759	a test that compares the type checker with itself (`asT
 behaviour	type-core	4514	a store into a property an object may lack, which the run checks only after its right side
 behaviour	tests/runtime/chain/buttons.test.ts	6399	a list of an untyped value and a permanent button that fails with TSR058, where the frozen play builds it
 behaviour	tests/runtime/entries/stores.test.ts	6402	a TSR058 message without "Property " before its place, where the frozen play has it
+behaviour	tests/plan/continuation-analysis.test.ts	7309	a list of many empty lists, which compiles through 10,000 entries and does not end within the test's time limit at 40,000
 crash	tests/player/show-button-timeout.test.ts	2720	a test the type checker makes throw
 crash	tests/player/player-generated-media-blocks.test.ts	7362	a media fake without the seekable ranges that seekableTo reads, beside four passes

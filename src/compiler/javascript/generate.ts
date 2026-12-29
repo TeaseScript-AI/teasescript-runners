@@ -80,7 +80,7 @@ import {
 } from "./resume-dispatch.js";
 import { GenerationRefused, UncompiledPlan } from "./refusal.js";
 import { debugStops, type DebugStops } from "./debug-stops.js";
-import { defaultVisitCode, roundCode, visitCode, wayCode } from "./visits.js";
+import { defaultVisitCode, roundCode, visitCode, wayCode, writeCode } from "./visits.js";
 import { statementMarks } from "./statement-marks.js";
 import { type EventEdges, eventEdges } from "./event-edges.js";
 import {
@@ -951,14 +951,21 @@ function instructionCode(
         index,
       );
       const declare = `if (${bound}) ${parameterDeclare(generation, instruction, index)}`;
-      if (generation.marks === null) return [declare];
-      // The supplied parameter's record, from its argument.
+      if (generation.marks === null && !generation.counted) return [declare];
       const access = parameterAccess(
         generation,
         instruction.functionId,
         instruction.parameterIndex,
         index,
       );
+      if (generation.counted)
+        return [
+          declare,
+          ...writeCode(generation, index, "undefined", access.read).map(
+            (told) => `if (${bound}) ${told}`,
+          ),
+        ];
+      // The supplied parameter's record, from its argument.
       const variable = parameterVariable(
         generation,
         instruction.functionId,
@@ -1610,6 +1617,7 @@ function defaultCode(
       ...value.statements,
       ...check,
       parameterDeclare(generation, instruction, index),
+      ...writeCode(generation, index, "undefined", value.value),
       parameter.store(stored),
       // The defaulted parameter's record.
       ...(generation.marks === null
@@ -2184,8 +2192,9 @@ function loopCode(
   const position = state("position");
   const over = `${position} >= ${source}.length`;
   const facts = { label: subject, variable, valueVariable: valueVariable ?? null };
+  const names = [variable, ...(valueVariable === undefined ? [] : [valueVariable])];
   const loopValues: string[] = traced
-    ? [variable, ...(valueVariable === undefined ? [] : [valueVariable])].map((name) => {
+    ? names.map((name) => {
         const declared = generation.names.declaredAt(index).find((each) => each.name === name)!;
         return tracedLoopValue(
           instructionSite(generation, index, "bind"),
@@ -2198,7 +2207,7 @@ function loopCode(
           position,
         );
       })
-    : [];
+    : names.flatMap((name, nth) => writeCode(generation, index, "undefined", bound(name), nth));
   return {
     entry: [
       ...evaluation,

@@ -60,8 +60,8 @@ The Playroom (`player/`) is outside `src/`: `player/README.md`.
 - **Playback and the sidecar:**
   - `playback.ts`, the playback entry, for loading, running, saving, restoring and inspecting a plan. It loads no
     compiler, parser, lexer or language-tooling module (`tests/player/playback-entry.test.ts`).
-  - `session-formats.ts`, the session-data entry: the checkpoint's, snapshot's and save's formats and revisions, the
-    engine interface level and the revision check, for the Playroom's persistence to recognise another revision.
+  - `session-formats.ts`, the session-data entry: the snapshot's and save's formats and revisions, the engine interface
+    level and the revision check, for the Playroom's persistence to recognise another revision.
   - `source-debug-sidecar.ts` is built on the authoring side: it parses the source and classifies its tokens
     (`parser.ts`, `language-tooling/token-classification.ts`), only `index.ts` exports it, and the playback entry does
     not load it. It gives the source, token classes and spans that `runtime/debug/source-sidecar.ts` binds to a plan.

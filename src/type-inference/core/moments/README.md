@@ -12,6 +12,10 @@ Two questions, two types, so that an answer to one is not taken for the other (`
 | What may this expression hold, here and now? | `Moments.now(value, path)`: `HoldsNow` | Over every way that leads here and every call of the function it is in, not per call. |
 | What may this variable, parameter or result ever hold? | `Moments.mayHold(place, path)`: `MayHold` | Its written type where it has one, whatever is stored today; else all that code that may run ever offers it (ADR 0021 rule 1.11), a store that does not fit included, and also where no way arrives, as after a call that ends the session. What type the place takes (rules 1.1 and 1.6) is a third question, not answered here. |
 
+`Moments.whole(expressions)` gives what `now` answers for each of many expressions, with every element and property that
+the table has, as plain data: equal answers are one node, so a value that stands in many places is told once. It is for a
+reader who holds whole values against the table, as GOD's net does (#9194), and draws no conclusion of its own.
+
 **Both say "may".** A kind in an answer is one that the walk could not rule out; none surely comes. An answer can end a
 warning, never a check (ADR 0033, decision 7). An error needs, besides, the proof of ADR 0021 rule 1.10 that the run can
 really happen.

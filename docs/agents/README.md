@@ -17,7 +17,11 @@ carries its merge base's rules.
 
 A worktree you start in without its own `node_modules`, as a reviewer's detached head, gets `install-worktree DIR`
 first (a link to another checkout's: remove the link, not its target); pnpm refuses a layout shared with another
-checkout, so run no pinned binary by hand instead.
+checkout, so run no pinned binary by hand instead. Builds, tests, plays and benchmarks, a reviewer's own cases
+included, are queue jobs (`sx-job`, a reviewer's with `--for review`), not runs on the agents' host, through
+`agent-heavy` either: a heavy run there slows every agent (owner, 2026-12-21). Light work stays there, such as a type
+check alone through `focused-run` and the checks `check-changed` runs there itself; a measurement on the test phone
+follows [its own instructions](../testing/VERIFY-PLAYROOM-AND-BRIDGE.md).
 
 Every section binds whether or not you read it at the start. Read a section when its case in the last column arises,
 and read any section you are unsure applies.

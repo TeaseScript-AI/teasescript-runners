@@ -1,6 +1,11 @@
 import { loweredOperand } from "../../operand-labels.js";
 import { mayChangeValue } from "../../plan/effect-facts.js";
-import { heldRoot, pathStep, type PathStepPlan } from "../../plan/expression-children.js";
+import {
+  heldRoot,
+  pathStep,
+  type PathStepPlan,
+  preparedReference,
+} from "../../plan/expression-children.js";
 import type {
   ExpressionPlan,
   IndexExpressionPlan,
@@ -103,8 +108,9 @@ export function referencePath(
     root = step.object;
   }
   nodes.reverse();
-  const earlier = root.kind === "preparedReference" ? context.earlier(root.temporaryId) : null;
-  if (root.kind === "preparedReference" && earlier === null) throw refused(":extension");
+  const extended = preparedReference(root);
+  const earlier = extended === null ? null : context.earlier(extended.temporaryId);
+  if (extended !== null && earlier === null) throw refused(":extension");
   const { pool } = context;
   const prepare = { keepsRoot, last: nodes.length === 0 };
   const place = context.place(root.span);
@@ -129,7 +135,7 @@ export function referencePath(
     const last = at === nodes.length - 1;
     // A step on from the earlier handle names it as it stands.
     const object =
-      node.object.kind === "preparedReference"
+      preparedReference(node.object) !== null
         ? ("reference" as const)
         : { label: context.labels.name(node.object) };
     if (node.kind === "property") {
@@ -175,20 +181,20 @@ function pathRoot(
   site: (variant: string) => TraceSite,
 ): PathRoot {
   const { pool } = context;
-  if (earlier !== null && root.kind === "preparedReference") {
+  const extended = preparedReference(root);
+  if (earlier !== null && extended !== null) {
     const traced = context.traced === true;
     const { slot } = earlier;
+    const { temporaryId } = extended;
     const from =
-      traced && !deferred
-        ? tracedReference(site("extension"), root.temporaryId, place, slot)
-        : slot;
+      traced && !deferred ? tracedReference(site("extension"), temporaryId, place, slot) : slot;
     return {
       value: null,
       statements: (handle) => [
         `${handle} = ${entryCode(pool, "prepareFrom", prepare, place, from)};`,
       ],
       ...(traced && deferred
-        ? { before: () => [referenceRead(site("extension"), root.temporaryId, place, slot)] }
+        ? { before: () => [referenceRead(site("extension"), temporaryId, place, slot)] }
         : {}),
     };
   }

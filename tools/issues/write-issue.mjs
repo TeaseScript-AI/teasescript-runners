@@ -24,12 +24,12 @@ const BOX = /^(\s*(?:[-*+]|\d+[.)])\s+\[)([ xX])\]\s+([^\r\n]*)/u;
 const ITEM = /^\s*(?:[-*+]|\d+[.)])\s/u;
 const FENCE = /^\s*(`{3,}|~{3,})(.*)/u;
 
-// The one way an agent comments on, replaces the body of, labels, puts on a milestone, closes or reopens an issue or
-// pull request, attaches files to one (a screen's picture, uploaded to the forge's attachments of that issue or pull
-// request and shown from there), and retitles an issue, never a pull request
+// The one way an agent comments on, replaces the body or a comment of, labels, puts on a milestone, closes or reopens
+// an issue or pull request, attaches files to one (a screen's picture, uploaded to the forge's attachments of that issue
+// or pull request and shown from there), and retitles an issue, never a pull request
 // (docs/DEVELOPMENT-WORKFLOW.md#issue-sizing).
 const USAGE = `usage:
-  node tools/issues/write-issue.mjs '#N' [--title TITLE] [--comment-file FILE|-]
+  node tools/issues/write-issue.mjs '#N' [--title TITLE] [--comment-file FILE|- [--id COMMENT]]
     [--body-file FILE|- | [--tick TEXT]... [--untick TEXT]... [--id COMMENT]]
     [--add-label NAME]... [--remove-label NAME]... [--milestone TITLE] [--attach FILE]...
     [--close [--reason TEXT] | --reopen] [--dry-run]
@@ -43,8 +43,9 @@ const USAGE = `usage:
                 the rest of the body as it is; refused, naming the boxes, where none or more than one does, or it is
                 ticked already; repeatable
 --untick        the same, taking the tick off
---id            the comment whose boxes every --tick and --untick of the call mean, in place of the body's: its id or its
-                address
+--id            a comment on #N, by its id or address: --tick and --untick mean its boxes, not the body's; --comment-file
+                replaces its text, if your account wrote it, and reads it back (the old text stays under "edited" on its
+                page). Not a review: the tools would go on reading its old text
 --add-label     a forge label to put on it, by name, refused where it carries it already or would then carry two
                 area labels; repeatable
 --remove-label  a label to take off it, by name, refused where it does not carry it; repeatable; removals are
@@ -213,10 +214,12 @@ export async function run({ argv, env, fetch, stdout: out, stderr: errors, readT
   if (bodyFile !== undefined && marks.length > 0)
     refusals.push("--body-file replaces the whole body: tick its boxes in the file");
   const commentId = /^(?:\S+#issuecomment-)?([1-9]\d*)$/u.exec(values.id[0] ?? "")?.[1];
-  if (values.id.length > 1)
-    refusals.push("--id: every --tick and --untick of a call means one comment: a call for each");
-  if (values.id.length > 0 && marks.length === 0)
-    refusals.push("--id goes with --tick or --untick");
+  if (values.id.length > 1) refusals.push("--id: a call means one comment: a call for each");
+  const replaces = values.id.length > 0 && commentFile !== undefined;
+  if (values.id.length > 0 && marks.length === 0 && !replaces)
+    refusals.push("--id goes with --comment-file, --tick or --untick");
+  if (replaces && marks.length > 0)
+    refusals.push("--comment-file replaces the whole text of --id: tick its boxes in the file");
   if (values.id.length > 0 && commentId === undefined)
     refusals.push(`--id takes a comment's id or its address; got "${values.id[0]}"`);
   if (values.title !== undefined)
@@ -380,9 +383,19 @@ export async function run({ argv, env, fetch, stdout: out, stderr: errors, readT
       const on = /\/(?:issues|pulls)\/(\d+)#issuecomment-/u.exec(comment?.html_url ?? "")?.[1];
       if (on !== number) {
         stderr.write(
-          `--id ${commentId} is ${on === undefined ? "no comment whose text can be written" : `a comment on #${on}, not on #${number}`}\n`,
+          `--id ${commentId} is ${on === undefined ? "no comment whose text can be written (a review?)" : `a comment on #${on}, not on #${number}`}\n`,
         );
         return 2;
+      }
+      // (the forge lets the repository's owner write over anyone's)
+      if (replaces) {
+        const { data: own } = await forgeRequest(forge, fetch, "GET", "/user", undefined, "");
+        if (comment.user?.login !== own.login) {
+          stderr.write(
+            `--id ${commentId} is ${comment.user?.login}'s comment, not ${own.login}'s\n`,
+          );
+          return 2;
+        }
       }
     }
     const ticked =
@@ -476,10 +489,17 @@ export async function run({ argv, env, fetch, stdout: out, stderr: errors, readT
     }
     if (commentWith(() => "") !== undefined)
       writes.push([
-        "POST",
-        `/issues/${number}/comments`,
+        replaces ? "PATCH" : "POST",
+        replaces ? `/issues/comments/${commentId}` : `/issues/${number}/comments`,
         () => ({ body: commentWith((name) => addresses.get(name)) }),
-        (data) => `comment ${data?.html_url ?? ""}`.trim(),
+        async (data) => {
+          if (!replaces) return `comment ${data?.html_url ?? ""}`.trim();
+          const path = `/issues/comments/${commentId}`;
+          const now = (await forgeRequest(forge, fetch, "GET", path)).data;
+          if (now?.body !== commentWith((name) => addresses.get(name)))
+            throw new ForgeError(`PATCH ${path}: read back, the comment holds another text`);
+          return `comment replaced and read back: ${comment.html_url} (the old text: under "edited" there)`;
+        },
         shownText(commentWith((name) => `<the address of ${name}>`)),
       ]);
     if (state !== undefined)
@@ -507,7 +527,7 @@ export async function run({ argv, env, fetch, stdout: out, stderr: errors, readT
         }
       }
       const { data } = await forgeRequest(forge, fetch, method, path, body);
-      stdout.write(`#${number} ${done(data)}\n`);
+      stdout.write(`#${number} ${await done(data)}\n`);
     }
     return 0;
   } catch (error) {

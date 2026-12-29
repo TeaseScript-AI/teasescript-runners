@@ -176,8 +176,6 @@ const app = developmentPreview
           debugRooms,
           // `room=debug` opens the script's debug room only where Debug is offered (DEBUGGER.md "Debug room").
           room,
-          // Debug identifies the script by its storage scope across releases.
-          debugPackage: { id: host.storageScope, version: null },
           // Outside the preview, the built Playroom grants itself the camera capability on a package address of the
           // development server, for playtests of Teases that take photos (#3038). Only a package has script storage.
           ...(packageId === null

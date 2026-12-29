@@ -1,0 +1,177 @@
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test, { after } from "node:test";
+
+import { type Play, playUnit, type Unit } from "../../autoplayer/compare-plays-job.js";
+import { type Asked, figuresOf } from "../../autoplayer/compare-plays.js";
+import { hashOf } from "../../autoplayer/new-teases.js";
+
+const root = mkdtempSync(join(tmpdir(), "compare-plays-"));
+after(() => rmSync(root, { recursive: true }));
+
+const asked: Asked = {
+  packages: 3,
+  seconds: 20,
+  rounds: 1,
+  base: "the base",
+  head: "the head",
+  watch: null,
+  right: [],
+  wrong: [],
+};
+
+const find = (fault: string): Play["finds"][number] => ({
+  fault,
+  kind: "crash",
+  code: "TSR036",
+  at: "a story/main.tease:7",
+  message: "The story's own words.",
+  way: ["yes"],
+  replayed: true,
+});
+
+/** A play that takes `each` seconds for a hundred steps and stops at the limit of 20; at every hundred steps new code ran. */
+function playOf(each: number, faults: readonly string[] = []): Play {
+  const curve = [];
+  for (let mark = 0; mark * each <= 20; mark += 1)
+    curve.push({ step: mark * 100, seconds: mark * each, covered: mark });
+  const steps = curve.at(-1)!.step;
+  return { steps, curve, reachable: 100, watches: [], finds: faults.map(find), outside: ["a"] };
+}
+
+const lineOf = (text: string, start: string): string =>
+  text.split("\n").find((line) => line.startsWith(start)) ?? `no line ${start}`;
+
+test("gives the four figures over the units that completed, three with their noise", () => {
+  const unit = (hash: string, seed: number, plays: Unit["plays"]): Unit => {
+    return { hash, seed, round: 1, plays };
+  };
+  const base = playOf(1, ["old", "seldom", "once"]);
+  const units = [
+    // The head takes a quarter more time: it stands at 16 where the base stood at 20.
+    ...[1, 2].map((seed) =>
+      unit("slow", seed, {
+        base,
+        head: playOf(1.25, ["new", "seldom"]),
+        again: playOf(1, ["old"]),
+      }),
+    ),
+    // The head takes half the time.
+    unit("fast", 1, { base, head: playOf(0.5, ["old"]), again: base }),
+    unit("fast", 2, { base, head: "failed", again: base }),
+    unit("refused", 1, { base: "unplayed", head: "refused", again: "unplayed" }),
+  ];
+  const text = figuresOf(units, asked);
+  assert.match(
+    text,
+    /\*\*11 of 18 plays completed;\*\* 3 not played, .* 1 failed, 3 still to come/u,
+  );
+  assert.match(text, /from the 3 units, of 6,/u);
+  assert.equal(lineOf(text, "- Failed"), "- Failed: `fast`");
+  assert.equal(lineOf(text, "- Compile"), "- Compile on the base only: `refused`");
+  assert.match(
+    lineOf(text, "**1."),
+    /-12\.5 % in the middle package,.* the most \+25\.0 % \(`slow`\)/u,
+  );
+  assert.match(
+    lineOf(text, "**2."),
+    / 28\.00 % .* the base 20\.00 %: \+8\.00 points, the least -4\.00 \(`slow`\), 1 packages more than a point less/u,
+  );
+  assert.match(
+    lineOf(text, "**3."),
+    / 3 faults, 1 of them not among the 6 of the base's first plays; it missed 4 of those/u,
+  );
+  assert.match(text, /itself: 4 faults, 0 of them not among those, and 2 missed\.$/mu);
+  assert.match(lineOf(text, "- No play"), / gave 1 of the head's, and both gave 3 that/u);
+  assert.match(lineOf(text, "- Not among"), / 2 places in 2 packages take whatever comes/u);
+  const id = hashOf("slow new").slice(0, 8);
+  assert.match(lineOf(text, "**4."), /0 of the 1 finds .* 1 not judged yet/u);
+  assert.match(
+    lineOf(figuresOf(units, { ...asked, wrong: [id, id] }), "**4."),
+    /1 of the 1 finds .* 0 right, 0 not judged yet/u,
+  );
+  assert.throws(() => figuresOf(units, { ...asked, right: ["other"] }), /that only the head gave/u);
+  assert.throws(() => figuresOf(units, { ...asked, right: [id], wrong: [id] }), /both right and/u);
+  assert.equal(lineOf(text, `- ${id}`), `- ${id}: \`slow\` crash TSR036 at line 7, 1 inputs`);
+  assert.doesNotMatch(text, /story/u);
+  assert.match(figuresOf(units, asked, true), /The story's own words/u);
+});
+
+test("reads the reach at the asked time, and not what a play still did past it", () => {
+  const base = playOf(1);
+  const past = { step: base.steps + 100, seconds: 20.03, covered: 50 };
+  const head = { ...base, curve: [...base.curve, past] };
+  const unit = { hash: "tease", seed: 1, round: 1, plays: { base, head, again: base } };
+  assert.match(
+    lineOf(figuresOf([unit], asked), "**2."),
+    / 20\.00 % .* the base 20\.00 %: 0\.00 points/u,
+  );
+});
+
+test("plays a unit with the watch off, on and off, and says what does not compile", async () => {
+  const packages = join(root, "packages");
+  for (const [hash, text] of Object.entries({
+    plays:
+      'let a = { n: 1, inner: { inner: { n: "deep" } } }\nrepeat 2 { a = a.inner }\nlet name = askText("Who?")\nsay "Hello {name}"\nwait 1 s\nexit\n',
+    refused: "let let = 1\n",
+  })) {
+    mkdirSync(join(packages, hash), { recursive: true });
+    writeFileSync(join(packages, hash, "main.tease"), text);
+  }
+  const checkouts = { base: process.cwd(), head: process.cwd() };
+  const options = ["--steps", "600", "--patience", "100000", "--cache", join(root, "cache")];
+  const play = (hash: string, watch: string | null, sides = checkouts): Promise<Unit> =>
+    playUnit(
+      { hash, seed: 1, round: 1 },
+      packages,
+      mkdtempSync(join(root, "out-")),
+      sides,
+      watch,
+      options,
+    );
+  const plays = Object.values((await play("plays", "save")).plays);
+  assert.deepEqual(
+    plays.map((each) => typeof each !== "string" && each.watches.map(({ name }) => name)),
+    [["kinds"], ["save", "kinds"], ["kinds"]],
+  );
+  const kinds = Object.values((await play("plays", "kinds")).plays);
+  assert.deepEqual(
+    kinds.map((each) => typeof each !== "string" && each.finds.map(({ message }) => message)),
+    [[], ["a.n: number main.tease:1, string main.tease:2"], []],
+  );
+  // The three can be timed over the same steps, up to the last.
+  for (const each of plays) {
+    assert.ok(typeof each !== "string");
+    assert.ok(each.curve.some(({ step }) => step === 500));
+    assert.equal(each.curve.at(-1)!.step, each.steps);
+  }
+  const refused = { base: "refused", head: "refused", again: "refused" };
+  assert.deepEqual((await play("refused", "save")).plays, refused);
+  const checkout = (name: string, script: string): string => {
+    mkdirSync(join(root, name, "dist/autoplayer"), { recursive: true });
+    writeFileSync(join(root, name, "dist/autoplayer/play.js"), script);
+    return join(root, name);
+  };
+  const refuses = 'console.log("does not compile: TSV001 main.tease:1: No.");';
+  const head = checkout("refuses", refuses);
+  for (const [base, told] of [
+    [process.cwd(), "unplayed"],
+    [checkout("fails", "process.exit(1);"), "failed"],
+  ] as const) {
+    const { plays: some } = await play("plays", null, { base, head });
+    assert.deepEqual(some, { base: told, head: "refused", again: told });
+  }
+  // Refuses only where the other plays' turns passed without its clock.
+  const waits = checkout(
+    "waits",
+    `const [clock, wall] = [performance.now(), Date.now()];
+    while (performance.now() - clock < 300);
+    if (!process.argv.includes("--steps") && Date.now() - wall > 500) ${refuses}`,
+  );
+  const sides = { base: waits, head: waits };
+  const wait = playUnit({ hash: "plays", seed: 1, round: 1 }, packages, root, sides, null, []);
+  assert.deepEqual((await wait).plays, refused);
+  await assert.rejects(play("plays", "other"), /The head has no watch "other"/u);
+});

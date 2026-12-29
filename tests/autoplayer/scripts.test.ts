@@ -7,7 +7,7 @@ import test, { after, afterEach } from "node:test";
 import { readEarlier } from "../../autoplayer/earlier.js";
 import { loadScript } from "../../autoplayer/engine.js";
 import { playScript } from "../../autoplayer/play.js";
-import { type Report, reportOf } from "../../autoplayer/report.js";
+import { type Report, reportOf, textOf } from "../../autoplayer/report.js";
 import { Search } from "../../autoplayer/search.js";
 import { LIMITS } from "../../autoplayer/world.js";
 import { GeneratedRuntimeSession } from "../../src/runtime/chain/session.js";
@@ -465,8 +465,8 @@ exit
   assert.deepEqual(calls(other), [["main.tease:7", false, 0]]);
 });
 
-/** What a play was, without its finds of a save and what the machine's speed gives. */
-const played = ({ watches: _watches, ...report }: Report) => ({
+/** What a play was, without what a watch found and what the machine's speed gives. */
+const played = ({ watches: _watches, kinds: _kinds, ...report }: Report) => ({
   ...report,
   findings: report.findings.filter(({ kind }) => kind !== "save"),
   earlier: report.earlier.filter(({ kind }) => kind !== "save"),
@@ -478,13 +478,20 @@ const played = ({ watches: _watches, ...report }: Report) => ({
   curve: report.curve.map(({ step, covered }) => [step, covered]),
 });
 
-test("plays the same with the watch on as off, finds nothing in a right save, and names it", async () => {
+test("plays the same with a watch on as off, finds nothing in a right save, and says which looked", async () => {
   for (const name of ["full-house", "resumed-tune", "stored-file"]) {
     const [on, off] = [await play(name, 300), await play(name, 300, "save")];
     assert.deepEqual(played(on), played(off), name);
-    assert.deepEqual([on.watches.map((each) => each.name), off.watches], [["save"], []]);
+    const names = [on, off].map(({ watches }) => watches.map((each) => each.name));
+    assert.deepEqual(names, [["save", "kinds"], ["kinds"]]);
     assert.ok(on.watches[0]!.looks > 0, name);
     assert.ok(!on.findings.some(({ kind }) => kind === "save"), name);
+    if (name !== "full-house") continue;
+    const noKinds = await play(name, 300, "kinds");
+    assert.deepEqual(played(on), played(noKinds));
+    assert.ok(on.watches[1]!.looks > 0 && on.watches[1]!.places!.filled > 0);
+    assert.match(textOf(on), /The watch on kinds does not see: /u);
+    assert.doesNotMatch(textOf(noKinds), /watch on kinds/u);
   }
 });
 

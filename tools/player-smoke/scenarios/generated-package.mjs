@@ -24,12 +24,7 @@ export async function generatedPackageScenario(cdp, origin) {
   await navigate(cdp, `${origin}/player/?package=porch&dev`);
   await physicalClick(cdp, "[data-settings-trigger]");
   await waitFor(cdp, `!!document.querySelector('[data-player-setting="testing"]')`);
-  if (
-    await evaluate(
-      cdp,
-      `return !!document.querySelector('[data-player-setting="debug-menu"], [data-player-setting="debug-export"]')`,
-    )
-  )
+  if (await evaluate(cdp, `return !!document.querySelector('[data-player-setting="debug-menu"]')`))
     throw new Error("The preview's package page offers Debug in Settings");
   for (const address of ["?package=porch", "?package=porch&dev"]) {
     const said = await playToEnd(cdp, `${origin}/player/${address}`);

@@ -211,8 +211,8 @@ export function useSavedValues({
     const others = entries.filter((entry) => entry.key !== key);
     storedEntries.value = value === null ? others : [...others, { key, value }];
   }
-  // Which session Debug changed the saved values of, for its debug export: when and how often, as the shown session's
-  // marks say (the host counts each edit it applied).
+  // When and how often Debug changed the shown session's saved values, as its marks say (the host counts each edit it
+  // applied).
   const debugEdits = computed(() => session.value?.marks.editedWhileDebugging ?? null);
   /** Whether a running or waiting session takes an edit now; one that waits for Continue or the camera does not. */
   const liveSession = () =>

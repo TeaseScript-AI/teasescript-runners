@@ -62,6 +62,7 @@ src/lock-rules.ts
 src/loop-rules.ts
 src/message-markup.ts
 src/message-presentation.ts
+src/named-colors.ts
 src/nearest-name.ts
 src/numeric-functions.ts
 src/object-properties.ts

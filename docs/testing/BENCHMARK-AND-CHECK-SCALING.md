@@ -30,7 +30,7 @@ bytes) rather than treating file size alone as the scale model.
 
 Prefer deterministic structural measurements before wall-clock timing: emitted instructions, temporaries/frames,
 traversal or validation visits, serialized plan/checkpoint bytes, and observed depth are examples. Use timing and peak
-memory/RSS when CPU or memory cost is the actual question; for a whole compile's on two trees,
+memory/RSS when CPU or memory cost is the actual question; for a whole compile's or one stage's on two trees,
 `tools/time-compile.mjs` gives both, and whether the trees differ by more than a loaded machine's noise. Where the time
 goes, and which calls grow faster than the source (`--grow`), `tools/profile.mjs` shows in one run. Exercise the
 relevant public or trusted pipeline when a native failure is the concern so a helper-specific or host-library failure

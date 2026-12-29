@@ -7,8 +7,8 @@ import {
 } from "./trace-hooks.js";
 import { loweredLogicalOperator } from "../../operand-labels.js";
 import { mayChangeHeld, mayChangeValue } from "../../plan/effect-facts.js";
-import { expressionPlanChildren } from "../../plan/expression-children.js";
-import { instructionExpressions } from "../../plan/instruction-expressions.js";
+import { expressionPlanChildren, preparedReference } from "../../plan/expression-children.js";
+import { instructionExpressions, storeTarget } from "../../plan/instruction-expressions.js";
 import type { ExpressionPlan, Instruction, InstructionPlan } from "../../plan/model.js";
 import { booleanCheck, copyCode, entryCode, releaseCode } from "./entries.js";
 import { owned } from "./expression-steps.js";
@@ -25,6 +25,7 @@ import {
   typeCheckCode,
   variableAccess,
 } from "./instruction-parts.js";
+import { writeCode } from "./visits.js";
 
 /** A prepared reference: the parts of its path in their order (`referencePath`), whose last call ends it. */
 export function referenceCode(
@@ -113,17 +114,15 @@ export function targetCode(
   index: number,
   depth: number,
 ): string[] {
-  const { target } = instruction;
-  const id =
-    target.kind !== "identifier" && target.object.kind === "preparedReference"
-      ? target.object.temporaryId
-      : null;
+  const { property, element } = storeTarget(instruction.target);
+  const target = property ?? element;
+  const id = target === null ? null : (preparedReference(target.object)?.temporaryId ?? null);
   const handleOf = id === null ? undefined : generation.handles.get(id);
   if (
-    target.kind === "identifier" ||
+    target === null ||
     id === null ||
     handleOf === undefined ||
-    (handleOf.speaker && target.kind === "index")
+    (handleOf.speaker && element !== null)
   )
     throw new GenerationRefused(
       instruction.kind === "assign"
@@ -142,17 +141,17 @@ export function targetCode(
   const lines: string[] = [];
   // The lowering stores a target's index in a temporary, read as it stands, so no expression slot holds it.
   let key: string | null = null;
-  if (target.kind === "index") {
-    if (target.index.kind !== "temporary")
+  let facts: ReturnType<typeof indexFacts> | null = null;
+  if (element !== null) {
+    if (element.index.kind !== "temporary")
       throw new GenerationRefused(`instruction:${instruction.kind}:index`, index);
-    key = handedSlot(generation, "targetIndex", target.index.temporaryId, index);
+    key = handedSlot(generation, "targetIndex", element.index.temporaryId, index);
+    facts = indexFacts(pathContext(generation, index), element.index);
   }
-  const facts =
-    target.kind === "index" ? indexFacts(pathContext(generation, index), target.index) : null;
   if (instruction.kind === "validateAssignmentTarget") {
     lines.push(
-      target.kind === "property"
-        ? `${entryCode(generation.pool, "validateTarget", { property: target.name, object, requireExisting: false }, place, handle)};`
+      property !== null
+        ? `${entryCode(generation.pool, "validateTarget", { property: property.name, object, requireExisting: false }, place, handle)};`
         : `${entryCode(generation.pool, "validateTarget", { index: facts!, object }, place, handle, key!)};`,
     );
     return ["{", ...lines.map((line) => `  ${line}`), "}"];
@@ -168,8 +167,8 @@ export function targetCode(
     instruction.constantWrite === undefined ? {} : { constantWrite: instruction.constantWrite };
   const store = [
     ...valueChecks(generation, instruction, index, value.value),
-    target.kind === "property"
-      ? `${entryCode(generation.pool, "storeProperty", { property: target.name, object, requireExisting: instruction.requireExisting === true, ...guard }, place, handle, value.value)};`
+    property !== null
+      ? `${entryCode(generation.pool, "storeProperty", { property: property.name, object, requireExisting: instruction.requireExisting === true, ...guard }, place, handle, value.value)};`
       : `${entryCode(generation.pool, "storeIndex", { index: facts!, object, ...guard }, place, handle, key!, value.value)};`,
   ];
   const { join } = value;
@@ -177,11 +176,11 @@ export function targetCode(
   else {
     const typeCheck = instruction.typeCheck ?? null;
     const append =
-      target.kind === "property"
+      property !== null
         ? entryCode(
             generation.pool,
             "appendProperty",
-            { typeCheck, property: target.name, object },
+            { typeCheck, property: property.name, object },
             valuePlace(),
             handle,
             join.left,
@@ -232,7 +231,7 @@ function changesBeforeJoin(generation: Generation, at: number, id: number): bool
 function readsTemporary(expression: ExpressionPlan, id: number): boolean {
   const pending = [expression];
   for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
-    if (next.kind === "preparedReference" && next.temporaryId === id) return true;
+    if (preparedReference(next)?.temporaryId === id) return true;
     for (const child of expressionPlanChildren(next)) pending.push(child);
   }
   return false;
@@ -274,6 +273,7 @@ export function declarationCode(
       index,
       depth,
       localSlot(generation, variable.id, index),
+      { read: "undefined" },
       false,
       undefined,
       field === undefined
@@ -292,6 +292,7 @@ export function declarationCode(
     index,
     depth,
     rootField(instruction.name),
+    { read: "undefined" },
     false,
     undefined,
     traced({ owner: "root" }, `a.bindings.get(${JSON.stringify(instruction.name)})`),
@@ -384,6 +385,7 @@ export function assignmentCode(
       depth,
       (value) =>
         `${entryCode(generation.pool, "assignGlobal", { name: target.name }, place, value)};`,
+      null,
       true,
       joins
         ? (valuePlace, left, right) =>
@@ -414,6 +416,7 @@ export function assignmentCode(
         index,
         depth,
         access.store,
+        { read: access.read },
         false,
         joins
           ? (place, left, right) =>
@@ -435,6 +438,7 @@ export function assignmentCode(
       index,
       depth,
       access.store,
+      { read: access.read },
       false,
       joins
         ? (place, left, right) =>
@@ -470,6 +474,7 @@ export function assignmentCode(
       index,
       depth,
       rootField(target.name),
+      { read: rootRead },
       false,
       field,
       written({ owner: "root" }, rootRead),
@@ -478,6 +483,7 @@ export function assignmentCode(
   // (`unsetStore`), never a global of the name (V30 §29).
   const key = JSON.stringify(target.name);
   const place = generation.table.place(index, target.span);
+  const isSet = `a.bindings.has(${key})`;
   // The root arm's write is its own; the `unsetStore` arm writes nothing (#3027).
   const rootWritten = written({ owner: "root" }, rootRead, "function root");
   return storeCode(
@@ -488,9 +494,10 @@ export function assignmentCode(
     (value) => {
       const unset = entryCode(generation.pool, "unsetStore", { name: target.name }, place, value);
       return rootWritten === undefined
-        ? `if (a.bindings.has(${key})) ${rootField(target.name)(value)} else ${unset};`
-        : `if (a.bindings.has(${key})) { ${rootField(target.name)(value)} ${rootWritten} } else ${unset};`;
+        ? `if (${isSet}) ${rootField(target.name)(value)} else ${unset};`
+        : `if (${isSet}) { ${rootField(target.name)(value)} ${rootWritten} } else ${unset};`;
     },
+    { read: rootRead, when: isSet },
     false,
     field,
   );
@@ -568,6 +575,9 @@ function storeCode(
   index: number,
   depth: number,
   store: (value: string) => string,
+  // The read of what the variable holds, `undefined` where the store begins it, and the condition of a store that may
+  // not be made; `null` for a global, whose entry tells the counted form's host by itself.
+  held: { readonly read: string; readonly when?: string } | null,
   copies = false,
   // The call of the entry a `+`'s operands are offered to (`joinsInPlace`); where it returns `false`, the join is stored.
   append?: (place: number, left: string, right: string) => string,
@@ -594,15 +604,22 @@ function storeCode(
   const stored =
     copies || owned(instruction.value, value.literal) ? value.value : copyCode(value.value);
   const { join } = value;
+  const told =
+    held === null
+      ? []
+      : writeCode(generation, index, held.read, value.value).map((line) =>
+          held.when === undefined ? line : `if (${held.when}) ${line}`,
+        );
   const written =
     join === undefined || append === undefined
-      ? [...check, store(stored), ...(traced === undefined ? [] : [traced])]
+      ? [...check, ...told, store(stored), ...(traced === undefined ? [] : [traced])]
       : [
           `if (!${append(generation.table.place(index, instruction.value.span), join.left, join.right)}) {`,
           ...[
             `${value.value} = ${join.call};`,
             ...join.close,
             ...check,
+            ...told,
             store(stored),
             ...(traced === undefined ? [] : [traced]),
           ].map((line) => `  ${line}`),

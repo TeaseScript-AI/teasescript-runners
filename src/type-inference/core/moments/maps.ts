@@ -50,6 +50,14 @@ export function find<V extends Held>(tree: Tree<V> | null, key: number): V | nul
   return at !== null && at.key === key ? at.value : null;
 }
 
+/** Every key with its value, in no order that a result may show. */
+export function* entriesOf<V extends Held>(tree: Tree<V> | null): Generator<readonly [number, V]> {
+  const pending = tree === null ? [] : [tree];
+  for (let at = pending.pop(); at !== undefined; at = pending.pop())
+    if (at.bit === LEAF) yield [at.key, at.value!];
+    else pending.push(at.high!, at.low!);
+}
+
 /** The maps of one table; `made` gives each new tree its id, and charges for it. */
 export class Trees<V extends Held> {
   /** By their value and their key. */
@@ -77,14 +85,6 @@ export class Trees<V extends Held> {
       this.#parted(side(false), value, bit + 1),
       this.#parted(side(true), value, bit + 1),
     );
-  }
-
-  /** Every key with its value, in no order that a result may show. */
-  public *entries(tree: Tree<V> | null): Generator<readonly [number, V]> {
-    const pending = tree === null ? [] : [tree];
-    for (let at = pending.pop(); at !== undefined; at = pending.pop())
-      if (at.bit === LEAF) yield [at.key, at.value!];
-      else pending.push(at.high!, at.low!);
   }
 
   /** The map with each value changed, `null` to leave its key out; `known` is that change's memory. */

@@ -156,19 +156,12 @@ space stands before it may start the first command instead: `if late (clock).sto
 `if names [0].startsWith("a")` does. The error then stands behind both and says in words that the `{` belongs before the
 first command (#9090).
 
-A `}` behind such a head on its line can end an empty block that lacks its `{`, as in `case 1 }`, be typed for the `{`, or
-be one too many before it (#9054). It can also end the block above it. The file gets the errors of the reading that
-explains the most, in which the head has one error. That error names no edit, since no reading proves which one is meant:
-it gives the rule and an example of an empty block and of one with a command. Beside it the errors of other braces of
-blocks name no edit either, since two braces can often be repaired together in more than one way.
-
-Beside another mistake, two repairs can save as many errors and tell different ones. The one stands that explains more of
-them, so one that leaves no error wins: who does what it says has a script that parses (#9053).
-
-These keep the errors they had: a block that lacks its `}` too, since nobody can tell where it ends; a `timer` or a sound
-with statements below it, which is complete without a block, so that the `}` may be the one too many; an `else` without it
-above an `if`, which reads as an `else if`; and a `{` elsewhere, such as behind a complete statement. A block is what the
-parser reads as one: in `if {{ a: 1 }.a == 1 {`, which was meant as an object, the second `{` is told as one too many.
+These keep the errors they had: a block that lacks its `}` too, since nobody can tell where it ends; a head with a `}`
+behind it on its line, as in `case 1 }` (#9054); a `timer` or a sound with statements below it, which is complete without a
+block, so that the `}` may be the one too many; an `else` without it above an `if`, which reads as an `else if`; a `{`
+elsewhere, such as behind a complete statement; and a block with a second mistake beside it, where two repairs save as
+many errors and tell different ones (#9053). A block is what the parser reads as one: in `if {{ a: 1 }.a == 1 {`, which was
+meant as an object, the second `{` is told as one too many.
 
 Without its `{` a cue can read as a right command of the creator: `at (1 s)` calls a function `at` (V30 §38), and
 `at [0].stop()` uses a variable. Where the first cue of a play block may be one, `src/parser/first-cue.ts` tells it only on
@@ -188,11 +181,13 @@ position; a later cue; a call with no cue below it; several `}` too many; and a 
 the file that starts with the word of a cue and has a cue behind its `}`, also where that first one has every `{`.
 
 A `{` on a line of its own may start an object or a block. After an error the parser may have read a block as an object,
-so the file is read once more with such a `{` as that of a block (#9049). That reading is taken only where it tells fewer
-errors. An error goes only at the places that `src/parser/taken-away.ts` lists, and at a closer only where that closes the
-same bracket in both readings (#9088). What the first reading says of an error that it repairs stays where the second does
-not repair it. Another mistake that stands at such a place can still look like a consequence. A mistake in a head keeps the
-errors it had where reading the block as an object hid an error of the block's first line.
+so the file is read once more with such a `{` as that of a block (#9049). That only takes errors away: it tells none at a
+place where none stood, and a mistake that the first reading repairs keeps its error. Where both make the same repair, the
+explanation can change with the brackets around it. An error goes only at the places that `src/parser/taken-away.ts`
+lists, and at a closer only where that closes the same bracket in both readings. Another mistake that stands at such a
+place can still look like a consequence. These keep the errors they had: a mistake that only this reading would tell at its
+place, as an `if` without its `{` above an `else` whose `{` stands on a line of its own; and one in a head where reading
+the block as an object hid an error of the block's first line.
 
 Only a compile that someone asks for proves these three hints, since the second compile can take many times as long as
 the first, which checks no types while a file does not parse. `languageDiagnostics` and `languageProjectOverview`, which
