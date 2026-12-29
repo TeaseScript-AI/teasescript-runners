@@ -505,6 +505,7 @@ export const ADMITTED_FOR_GENERATED: ReadonlySet<string> = new Set([
   "dropCatchUp",
   "drawCode",
   "codeLines",
+  "sourceLine",
   "planText",
   "captureKeep",
   "captureCheckpoint",

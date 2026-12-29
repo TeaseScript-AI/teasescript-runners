@@ -9,6 +9,7 @@ import DialogDescription from "@/components/ui/dialog/DialogDescription.vue";
 import DialogHeader from "@/components/ui/dialog/DialogHeader.vue";
 import DialogTitle from "@/components/ui/dialog/DialogTitle.vue";
 import { Textarea } from "@/components/ui/textarea";
+import { useTextCopy } from "@/lib/takeText";
 import { playerBuildIdentity } from "../../../build-identity.js";
 import { restartReport, type LossRecord } from "../session/activation/restarts.js";
 
@@ -20,7 +21,7 @@ const open = defineModel<boolean>("open", { required: true });
 
 const report = computed(() => restartReport(props.log, playerBuildIdentity));
 const textArea = ref<InstanceType<typeof Textarea> | null>(null);
-const copyStatus = ref<"" | "copied" | "failed">("");
+const { status: copyStatus, copy: copyReport } = useTextCopy(() => report.value, textArea);
 // Opened from a row's Details, without a trigger of its own: focus goes back to the Details clicked, by pointer or key,
 // when it closes, also where the browser does not focus a clicked button (Safari), else to the focused notice action,
 // else to the bell. Each opening shows its report as not yet copied.
@@ -49,29 +50,6 @@ function returnFocus(event: Event) {
     ? opener
     : document.querySelector<HTMLElement>("[data-notification-bell]");
   target?.focus();
-}
-let mounted = true;
-onBeforeUnmount(() => (mounted = false));
-
-async function copyReport() {
-  copyStatus.value = "";
-  let copied: boolean;
-  try {
-    await navigator.clipboard.writeText(report.value);
-    copied = true;
-  } catch {
-    copied = false;
-  }
-  if (!mounted) return;
-  if (!copied) {
-    const element: unknown = textArea.value?.$el;
-    if (element instanceof HTMLTextAreaElement) {
-      element.focus();
-      element.select();
-      copied = document.execCommand("copy");
-    }
-  }
-  copyStatus.value = copied ? "copied" : "failed";
 }
 </script>
 
