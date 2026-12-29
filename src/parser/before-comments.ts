@@ -1,5 +1,6 @@
 import type { Diagnostic } from "../diagnostics.js";
-import type { ParseResult, Parser } from "../parser.js";
+import type { ParseResult } from "../parser.js";
+import type { Parser } from "./statement-parser.js";
 import { createSourceSpan } from "../source.js";
 import { TokenKind } from "../token.js";
 import { firstAtLeast, lineEnd } from "./slips.js";

@@ -94,6 +94,7 @@ src/parser/signs-no-reading-accepts.ts
 src/parser/slip-reading.ts
 src/parser/slips.ts
 src/parser/statement-end.ts
+src/parser/statement-parser.ts
 src/parser/storage.ts
 src/parser/syntax-nodes.ts
 src/parser/tag-queries.ts

@@ -1,6 +1,6 @@
 import type { Statement } from "../ast.js";
 import type { Diagnostic } from "../diagnostics.js";
-import type { Parser } from "../parser.js";
+import type { Parser } from "./statement-parser.js";
 import { TokenKind, type Token } from "../token.js";
 import { attemptsOf, clausesIn, isMisread, keyOf, partsOf, type Told } from "./accounted.js";
 import { parserDiagnosticCode } from "./diagnostic-codes.js";
