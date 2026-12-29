@@ -224,6 +224,8 @@ quotes. `FIXME`, `XXX` and `HACK` are refused in every comment with `TODO`, by t
 `tools/oxlint/comments/check-comment-declarations.mjs` refuses a backticked name in a comment that names nothing the repository
 declares or reads: it proves only that the name exists somewhere, not that it names what the comment's site means.
 `comment-external-names.json` declares names no file can, each with its kind and source; that list may grow.
+`check-changed --quick` judges the changed files' comments before its queue run (`run.mjs --files`), and in it every
+file's, as a change can remove the name that a comment elsewhere cites.
 
 ## Em dashes
 
