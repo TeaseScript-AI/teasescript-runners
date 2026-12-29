@@ -25,6 +25,7 @@ import {
   typeCheckCode,
   variableAccess,
 } from "./instruction-parts.js";
+import { writeCode } from "./visits.js";
 
 /** A prepared reference: the parts of its path in their order (`referencePath`), whose last call ends it. */
 export function referenceCode(
@@ -272,6 +273,7 @@ export function declarationCode(
       index,
       depth,
       localSlot(generation, variable.id, index),
+      { read: "undefined" },
       false,
       undefined,
       field === undefined
@@ -290,6 +292,7 @@ export function declarationCode(
     index,
     depth,
     rootField(instruction.name),
+    { read: "undefined" },
     false,
     undefined,
     traced({ owner: "root" }, `a.bindings.get(${JSON.stringify(instruction.name)})`),
@@ -382,6 +385,7 @@ export function assignmentCode(
       depth,
       (value) =>
         `${entryCode(generation.pool, "assignGlobal", { name: target.name }, place, value)};`,
+      null,
       true,
       joins
         ? (valuePlace, left, right) =>
@@ -412,6 +416,7 @@ export function assignmentCode(
         index,
         depth,
         access.store,
+        { read: access.read },
         false,
         joins
           ? (place, left, right) =>
@@ -433,6 +438,7 @@ export function assignmentCode(
       index,
       depth,
       access.store,
+      { read: access.read },
       false,
       joins
         ? (place, left, right) =>
@@ -468,6 +474,7 @@ export function assignmentCode(
       index,
       depth,
       rootField(target.name),
+      { read: rootRead },
       false,
       field,
       written({ owner: "root" }, rootRead),
@@ -476,6 +483,7 @@ export function assignmentCode(
   // (`unsetStore`), never a global of the name (V30 §29).
   const key = JSON.stringify(target.name);
   const place = generation.table.place(index, target.span);
+  const isSet = `a.bindings.has(${key})`;
   // The root arm's write is its own; the `unsetStore` arm writes nothing (#3027).
   const rootWritten = written({ owner: "root" }, rootRead, "function root");
   return storeCode(
@@ -486,9 +494,10 @@ export function assignmentCode(
     (value) => {
       const unset = entryCode(generation.pool, "unsetStore", { name: target.name }, place, value);
       return rootWritten === undefined
-        ? `if (a.bindings.has(${key})) ${rootField(target.name)(value)} else ${unset};`
-        : `if (a.bindings.has(${key})) { ${rootField(target.name)(value)} ${rootWritten} } else ${unset};`;
+        ? `if (${isSet}) ${rootField(target.name)(value)} else ${unset};`
+        : `if (${isSet}) { ${rootField(target.name)(value)} ${rootWritten} } else ${unset};`;
     },
+    { read: rootRead, when: isSet },
     false,
     field,
   );
@@ -566,6 +575,9 @@ function storeCode(
   index: number,
   depth: number,
   store: (value: string) => string,
+  // The read of what the variable holds, `undefined` where the store begins it, and the condition of a store that may
+  // not be made; `null` for a global, whose entry tells the counted form's host by itself.
+  held: { readonly read: string; readonly when?: string } | null,
   copies = false,
   // The call of the entry a `+`'s operands are offered to (`joinsInPlace`); where it returns `false`, the join is stored.
   append?: (place: number, left: string, right: string) => string,
@@ -592,15 +604,22 @@ function storeCode(
   const stored =
     copies || owned(instruction.value, value.literal) ? value.value : copyCode(value.value);
   const { join } = value;
+  const told =
+    held === null
+      ? []
+      : writeCode(generation, index, held.read, value.value).map((line) =>
+          held.when === undefined ? line : `if (${held.when}) ${line}`,
+        );
   const written =
     join === undefined || append === undefined
-      ? [...check, store(stored), ...(traced === undefined ? [] : [traced])]
+      ? [...check, ...told, store(stored), ...(traced === undefined ? [] : [traced])]
       : [
           `if (!${append(generation.table.place(index, instruction.value.span), join.left, join.right)}) {`,
           ...[
             `${value.value} = ${join.call};`,
             ...join.close,
             ...check,
+            ...told,
             store(stored),
             ...(traced === undefined ? [] : [traced]),
           ].map((line) => `  ${line}`),

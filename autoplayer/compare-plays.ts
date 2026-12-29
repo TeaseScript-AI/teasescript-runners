@@ -11,7 +11,9 @@
 //    two sides play differently, it compares different work.
 // 2. Reach: the share of the reachable code that ran within the asked seconds of processor time, as each side played.
 //    What a side would lose by being slower is not estimated from figure 1.
-// 3. Found: a fault counts once for a package. The head's plays stand against the base's first ones, one a unit.
+// 3. Found: a fault counts once for a package. The head's plays stand against the base's first ones, one a unit. A
+//    place that held several kinds is one too, but not where it only takes what comes from outside: those are counted
+//    apart. The plays after the search, with other values from outside, are not in figure 1.
 // 4. Wrong: how many of the finds that no play of the base gave a person judged wrong. The tool cannot tell.
 //
 // The clocks of a play are changed here, on both sides alike: its processor time leaves out the kernel's, and
@@ -36,8 +38,19 @@ import type { Play, Side, Unit } from "./compare-plays-job.js";
 // Node runs this file as it stands, and then the module beside it is a `.ts` too.
 const beside = `./new-teases${extname(import.meta.url)}`;
 // EVIDENCE: `beside` is that module, by the ending it has here.
-const { commitOf, filesFrom, hashOf, layOut, onQueue, packagesOf, RUNS, SEEDS, SET_ASIDE, SETS } =
-  (await import(beside)) as typeof import("./new-teases.js");
+const {
+  commitOf,
+  filesFrom,
+  hashOf,
+  layOut,
+  onQueue,
+  packagesOf,
+  RUNS,
+  SEEDS,
+  SET_ASIDE,
+  SETS,
+  watchesOf,
+} = (await import(beside)) as typeof import("./new-teases.js");
 
 /** The yardstick of #9137: the six Teases that the autoplayer reaches least of. */
 const HARD = [
@@ -256,11 +269,15 @@ export function figuresOf(units: readonly Unit[], asked: Asked, full = false): s
     const watches = complete.flatMap(({ plays }) =>
       plays.head.watches.filter(({ name }) => name === watch),
     );
-    const total = (of: (each: Play["watches"][number]) => number): number => sum(watches.map(of));
-    out.push(
-      `- The watch \`${watch}\` looked ${total(({ looks }) => looks)} times, at ${total(({ waits }) => waits.looked)} of the ${total(({ waits }) => waits.met)} waits that play came to.`,
-    );
+    out.push(...watchesOf(watches).map((line) => `- ${line}`));
   }
+  const outside = complete.flatMap(({ hash, plays }) =>
+    plays.head.outside.map((id) => ({ hash, id: `${hash} ${id}` })),
+  );
+  if (outside.length > 0)
+    out.push(
+      `- Not among the faults: ${new Set(outside.map(({ id }) => id)).size} places in ${new Set(outside.map(({ hash }) => hash)).size} packages take whatever comes from outside.`,
+    );
   out.push(
     `**4. How often it was wrong:** ${
       gained.length === 0
