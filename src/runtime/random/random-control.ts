@@ -1,8 +1,9 @@
-import type {
-  ExpressionPlan,
-  Instruction,
-  InstructionPlan,
-  PlanSourceLocation,
+import {
+  type ExpressionPlan,
+  type Instruction,
+  type InstructionPlan,
+  isDeclaration,
+  type PlanSourceLocation,
 } from "../../plan/model.js";
 import { instructionExpressions, storeTarget } from "../../plan/instruction-expressions.js";
 import { captureExternalData } from "../../external-data-capture.js";
@@ -248,10 +249,7 @@ function randomSitesOf(plan: InstructionPlan): PlanRandomSites {
     site.kinds.add(kind);
   };
   plan.instructions.forEach((instruction, index) => {
-    const file =
-      instruction.kind === "declareGlobal" || instruction.kind === "declareSpeaker"
-        ? instruction.file
-        : files[index]!;
+    const file = isDeclaration(instruction) ? instruction.file : files[index]!;
     for (const { kind, span } of instructionDraws(instruction)) add(index, file, span, kind);
   });
   const sites = [...found.entries()]

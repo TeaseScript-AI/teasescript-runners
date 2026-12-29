@@ -1,6 +1,87 @@
 // The scripts `run.mjs` plays beside the repository's own: forms its tests have little of. Reads, stores, joins and calls
 // through a path, where a call, an ask, a wait or a change in place stands between the parts of one path or operand; and
-// blocks that a store, a method or a start makes due.
+// blocks that a store, a method or a start makes due. `runtimeCases` are those that `--runtime` plays too, as the value
+// trace takes a case (`TraceCase`): what the runtime reads of an instruction only in a trace or beside stored data.
+
+/** A stored list whose record fits a load's default in its first field alone, so that the load rescues it (#8371). */
+const UNFIT = {
+  kind: "list",
+  items: [
+    {
+      kind: "object",
+      properties: [
+        { name: "a", value: 7 },
+        { name: "n", value: { kind: "object", properties: [{ name: "x", value: "t" }] } },
+        { name: "z", value: "old" },
+      ],
+    },
+  ],
+};
+const SCORED = "[{ a: 1, n: null, z: 1 }, { a: 2, n: { x: 1 }, z: 1 }]";
+const PLAIN = "[{ a: 1, n: null }, { a: 2, n: { x: 1 } }]";
+
+export const runtimeCases = [
+  {
+    name: "a load's default that runs instructions",
+    source: `let a = load "k", default: askInteger("n")
+say "\${a}", instant
+exit`,
+  },
+  {
+    name: "a rescued load that the variable it goes to refuses",
+    edit: { before: 2, key: "k", value: UNFIT },
+    source: `wait 1 s
+let v = ${SCORED}
+v = load("k", default: ${PLAIN})
+say "\${v[0].a}", instant
+exit`,
+  },
+  {
+    name: "a rescued load that the variable it goes to refuses, after its default ran",
+    edit: { before: 2, key: "k", value: UNFIT },
+    source: `function late(n) {
+  wait 1 s
+  return ${PLAIN}
+}
+wait 1 s
+let v = ${SCORED}
+v = load("k", default: late(1))
+say "\${v[0].a}", instant
+exit`,
+  },
+  {
+    name: "a call that supplies its last parameter alone",
+    source: `function f(a = 1, b = 2, c = 3) {
+  wait 1 s
+  say "\${a} \${b} \${c}", instant
+}
+f(c: 5)
+exit`,
+  },
+  {
+    name: "a parameter that takes its default",
+    source: `function f(a, b = a + 1) {
+  return a * 10 + b
+}
+say f(3), instant
+exit`,
+  },
+  {
+    name: "a blocking timer that resumes past the longest scene time",
+    source: `timer async 100 ms { wait 200 ms }
+timer 9007199254740990 ms
+exit`,
+  },
+  {
+    name: "a sound that is stopped",
+    source: `let m = playAudio async "m.mp3"
+wait 1 ms
+stopAudio
+say "\${m.state}", instant
+exit`,
+  },
+];
+
 export const cases = {
   "local path, call between": `let a = [[1], [2], [3]]
 function f(q) {
