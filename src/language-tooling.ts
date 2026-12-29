@@ -424,12 +424,7 @@ export function languagePositionAt(document: LanguageDocument, offset: number): 
  * `compileSource`, no error tells a repair that takes a second compilation to prove.
  */
 export function languageDiagnostics(document: LanguageDocument): readonly LanguageDiagnostic[] {
-  const reading = readingOf(document.text);
-  if (reading.diagnostics !== null) return reading.diagnostics;
-  const sources = [{ path: MAIN_FILE_PATH, source: document.text }];
-  const { diagnostics } = compileProjectUnasked(sources, {}, keptParse).files[0]!;
-  if (!diagnostics.some(({ code }) => code === "TSC007")) reading.diagnostics = diagnostics;
-  return diagnostics;
+  return compileDocument(document.text).diagnostics;
 }
 
 /**
@@ -1353,15 +1348,18 @@ interface DocumentReading {
   readonly text: string;
   parsed: ParseResult | null;
   lexed: LexResult | null;
-  /** Of the document compiled as a project of its own. */
-  diagnostics: readonly Diagnostic[] | null;
+  compiled: DocumentCompilation | null;
+}
+
+interface DocumentCompilation {
+  readonly diagnostics: readonly Diagnostic[];
+  readonly hasPlan: boolean;
 }
 
 let lastReading: DocumentReading | null = null;
 
 function readingOf(text: string): DocumentReading {
-  if (lastReading?.text !== text)
-    lastReading = { text, parsed: null, lexed: null, diagnostics: null };
+  if (lastReading?.text !== text) lastReading = { text, parsed: null, lexed: null, compiled: null };
   return lastReading;
 }
 
@@ -1384,6 +1382,18 @@ function parseText(text: string): ParseResult | null {
     if (!isNativeStackExhaustion(error)) throw error;
     return null;
   }
+}
+
+/** The document compiled as a project of its own, whose errors tell no repair that takes a second compilation to prove. */
+export function compileDocument(text: string): DocumentCompilation {
+  const reading = readingOf(text);
+  if (reading.compiled !== null) return reading.compiled;
+  const sources = [{ path: MAIN_FILE_PATH, source: text }];
+  const { files, plan } = compileProjectUnasked(sources, {}, keptParse);
+  const { diagnostics } = files[0]!;
+  const compiled = { diagnostics, hasPlan: plan !== null };
+  if (!diagnostics.some(({ code }) => code === "TSC007")) reading.compiled = compiled;
+  return compiled;
 }
 
 /** The parse of a document for its compilation, which itself reports a call stack that it exhausts. */
@@ -1923,6 +1933,6 @@ function tokensWithin(
   return tokens;
 }
 
-function tokenIsSayModifier(token: Token): boolean {
+export function tokenIsSayModifier(token: Token): boolean {
   return token.kind === TokenKind.Identifier && SKIP_WORDS.has(token.lexeme);
 }

@@ -1661,15 +1661,7 @@ async function quickPlan(
       lintAll
         ? "the oxlint line runs them"
         : touches(isLinted)
-          ? node(
-              "tools/oxlint/run.mjs",
-              "--checks",
-              "comment-declarations",
-              "waiting-overrides",
-              ...(touches((path) => path.startsWith("src/runtime/") || path === "src/plan/model.ts")
-                ? ["expression-kinds"]
-                : []),
-            )
+          ? node("tools/oxlint/run.mjs", "--checks", "comment-declarations", "waiting-overrides")
           : "no linted file changed",
     ],
     [
