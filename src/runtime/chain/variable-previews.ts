@@ -1,4 +1,5 @@
 import { instructionOfPlace } from "../../plan/instruction-places.js";
+import { hasRole } from "../../plan/instruction-roles.js";
 import type { InstructionPlan } from "../../plan/model.js";
 import type { Variable } from "../../plan/names.js";
 import type { RegionSlot } from "../../plan/slot-order.js";
@@ -472,7 +473,7 @@ function suppliedParameters(
   if (index === 0 || chain[index]!.kind !== "function") return new Set();
   const call = plan.instructions[instructionOfPlace(chain[index - 1]!.place)];
   return new Set(
-    call?.kind === "callFunction" ? call.arguments.map((argument) => argument.parameterName) : [],
+    hasRole(call, "call") ? call.arguments.map((argument) => argument.parameterName) : [],
   );
 }
 

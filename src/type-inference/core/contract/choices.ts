@@ -3,7 +3,7 @@ import type { ChoiceObjectEvidence, ChoiceOptionEvidence, PlaceId } from "../../
 import { joinSteps } from "../budget.js";
 import { SELECTED_TEXT, SELECTED_VALUE } from "../definitions.js";
 import { withoutEmpty } from "../exact-path.js";
-import { differsIn, makeItem, REASON, weaken, type Item } from "../items.js";
+import { differsIn, isMissing, makeItem, weaken, withoutMissing, type Item } from "../items.js";
 import type { ValueConstraint } from "../program.js";
 import type { Work } from "../solver.js";
 import type { ChoiceGroup, ChoicePart, StoredChoiceKeys } from "./model.js";
@@ -205,18 +205,3 @@ export function* choiceItems(
 /** Whether an answer may hold this item: a choice value a button returns, or an unknown the run checks. */
 const returned = (item: Item): boolean =>
   item.tag === "unknown" || (item.tag !== "empty" && VALUE_KINDS[item.tag].choice);
-
-/** A property read that found no such property. */
-export const isMissing = (item: Item): boolean =>
-  item.tag === "unknown" && (item.reasons & REASON.missing) !== 0;
-
-/** Items without their missing alternative: an unknown only missing goes, one with another reason keeps that reason. */
-export function withoutMissing(items: readonly Item[]): Item[] {
-  return items.flatMap((item) =>
-    !isMissing(item)
-      ? [item]
-      : item.reasons === REASON.missing
-        ? []
-        : [{ ...item, reasons: item.reasons & ~REASON.missing }],
-  );
-}

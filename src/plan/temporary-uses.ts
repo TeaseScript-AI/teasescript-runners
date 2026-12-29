@@ -252,7 +252,9 @@ export function instructionKilledTemporaries(instruction: Instruction): Readonly
     case "prepareInteractionSpeaker":
       return new Set([instruction.destinationTemporary]);
     case "prepareReference":
-      return new Set([instruction.destinationTemporary]);
+      return instruction.answer === undefined
+        ? new Set([instruction.destinationTemporary])
+        : new Set([instruction.destinationTemporary, instruction.answer.temporaryId]);
     case "clearTemporary":
       return new Set([instruction.temporaryId]);
     case "clearTemporaries":

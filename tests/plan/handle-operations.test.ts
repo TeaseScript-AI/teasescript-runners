@@ -216,9 +216,9 @@ const REACHING = [
 
 /** Per file, how many times each `REACHING` name occurs in it, with the top each file's uses lead to. */
 const ENGINE_SITES: Readonly<Record<string, Readonly<Partial<Record<Reaching, number>>>>> = {
-  // the instruction kind's name, in the plan's index of each timer block's start; queueTimerHandler, a path into the
-  // writer queueDueBlock, imported and called by the hook that queues a block of a session of generated code
-  "chain/creators.ts": { startTimer: 1, queueTimerHandler: 2 },
+  // queueTimerHandler, a path into the writer queueDueBlock, imported and called by the hook that queues a block of a
+  // session of generated code
+  "chain/creators.ts": { queueTimerHandler: 2 },
   // a session of generated code: its driver's catch-up of a waiting session and of one `exit` halted, and `observeTime`'s
   // and an accepted load report's, over its own state (an import and the calls), whose dispatch of other due work settles
   // a time limit, due media, and a timer's round through its hooks (`chain/creators.ts`), which queue a block
@@ -238,6 +238,8 @@ const ENGINE_SITES: Readonly<Record<string, Readonly<Partial<Record<Reaching, nu
   "entries/methods.ts": { callMedia: 2 },
   // a session of generated code: the Stage image entry's name in its interface and its library
   "entries/stage-images.ts": { showImage: 2 },
+  // instruction kinds' names: which instructions give a variable a value
+  "entries/storage.ts": { startTimer: 1, showImage: 1 },
   // the handle operations: callTimer, a media handle's stop() (stopMediaHandle), assignTimerProperty
   "expression-rules/handles.ts": {
     expireTimerAction: 3,
@@ -277,12 +279,7 @@ const ENGINE_SITES: Readonly<Record<string, Readonly<Partial<Record<Reaching, nu
   // pressButton, the writer a session of generated code calls
   "operations/press-permanent-button.ts": { pressButton: 1 },
   // queueTimerHandler, a path into the writer queueDueBlock (an import and the call), and a timer's expiry
-  "operations/timer-lifecycle.ts": {
-    queueDueBlock: 2,
-    queueTimerHandler: 1,
-    expireTimerAction: 1,
-    startTimer: 1,
-  },
+  "operations/timer-lifecycle.ts": { queueDueBlock: 2, queueTimerHandler: 1, expireTimerAction: 1 },
   // instruction kinds' names: which instructions a random draw may pause at
   "random/random-control.ts": { startTimer: 1, showImage: 1 },
 };

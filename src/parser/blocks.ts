@@ -39,10 +39,6 @@ const WORDS_BEFORE_A_BLOCK: ReadonlyMap<string, string> = new Map([
 const CLOSE_YOURS =
   "Write '}' on its own line after the last line of the block you meant to close.";
 
-/** What is told of a `}` behind a head that lacks its `{`: which one is meant, no reading shows. */
-export const CLOSER_AT_HEAD =
-  "Expected '{' to start the block. Check which block this '}' closes. A block can be empty, as in 'if true { }', or contain commands, as in 'if true { exit }'.";
-
 /** The words that start a statement or a clause, where the search for a block's `{` ends: a `{` after one is its own. */
 const STARTING_WORDS: ReadonlySet<string> = new Set([
   ...STATEMENT_WORDS,
@@ -76,13 +72,7 @@ export function findBlock(
           startsStatement: false,
         })
       : `The '{' of a block needs no '${word}' before it, as in '${example}'.`;
-  const isAtCloser =
-    parser.check(TokenKind.RightBrace) && parser.previous().kind !== TokenKind.Newline;
-  parser.reportPartEnd(
-    parserDiagnosticCode.expectedBlock,
-    known ?? (isAtCloser ? CLOSER_AT_HEAD : missing),
-  );
-  if (isAtCloser) parser.shared.closerHeads.add(parser.diagnostics.at(-1)!);
+  parser.reportPartEnd(parserDiagnosticCode.expectedBlock, known ?? missing);
   if (brace === undefined) return false;
   parser.current = brace;
   return true;

@@ -253,12 +253,16 @@ test("a planting changes the nodes it names and leaves the plan as it was", () =
   assert.equal(one.instructions[1].value.arguments[0].value.kind, "t_identifier");
 });
 
-const job = (shard, { differs = 0, threw = 0, shards = 2, plans = 3, unplayed = [] } = {}) => {
+const job = (
+  shard,
+  { differs = 0, threw = 0, shards = 2, plans = 3, unplayed = [], family = "expressions" } = {},
+) => {
   const row = { plants: 2, refused: 1, threw, differs, reasons: { "GenerationRefused: x": 1 } };
+  const rows = { "node t_call": row };
   return {
     id: `job${shard}`,
     outcome: "done",
-    result: { shard, shards, plans, unplayed, rows: { "node t_call": row } },
+    result: { family, shard, shards, plans, unplayed, uncompiled: [`held ${shard}`], rows },
   };
 };
 
@@ -269,10 +273,12 @@ test("the report sums the shards and is equal only where all was played and noth
     /^node t_call +plants 4 refused 2 threw 0 differs 0 \{"GenerationRefused: x":2\}$/u,
   );
   assert.deepEqual(JSON.parse(lines[1]), {
+    family: "expressions",
     verdict: "equal",
     plans: 6,
     refused: 2,
     unplayed: [],
+    uncompiled: ["held 0", "held 1"],
     failed: [],
     notEnded: [],
     missing: [],
@@ -286,6 +292,7 @@ test("the report sums the shards and is equal only where all was played and noth
     [job(0, { differs: 1 }), { id: "b", outcome: "failed" }],
     [job(0, { shards: 0, unplayed: ["a case"] })],
     [job(0, { shards: 0, plans: 0 })],
+    [job(0), job(1, { family: "instructions --runtime" })],
   ])
     assert.equal(reportOf(jobs).status, 3);
 });
