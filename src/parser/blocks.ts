@@ -344,6 +344,7 @@ export function repairLostBrace(
     shown: new Map(errors.map((each) => [each, each === error ? named : each])),
     // (a word behind a `}` may be the mistake itself, with no `}` lost)
     standsAlone: !open,
+    rivals: [],
   };
 }
 
