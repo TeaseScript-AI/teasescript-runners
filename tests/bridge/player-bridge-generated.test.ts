@@ -2992,7 +2992,8 @@ test("every op a session of generated code does not admit refuses by name each r
   const refused = Object.keys(playerBridgeOps(playerOpsContext())).filter(
     (name) => !ADMITTED_FOR_GENERATED.has(name),
   );
-  // The ops that refuse every request (`refusedOp`): the rewind ops (`ops/history.ts`), and no other.
+  // The ops that refuse every request (`refusedOp`): rewind ops (`ops/history.ts`) and export ops (`ops/recording.ts`),
+  // and no other.
   const ALWAYS = new Set([
     "captureStorage",
     "historyRenew",
@@ -3004,6 +3005,8 @@ test("every op a session of generated code does not admit refuses by name each r
     "rewindDrop",
     "rewindReturn",
     "rewindAdopt",
+    "captureExport",
+    "exportPrepare",
   ]);
   assert.deepEqual([...refused].sort(), [...ALWAYS].sort());
   /**
@@ -3067,6 +3070,10 @@ async function alwaysThroughDispatch(always: ReadonlySet<string>) {
       const names = [...sessions.map((session) => session.id), "missing"];
       const named = (session: string) => ({ session });
       const cases: Readonly<Record<string, readonly unknown[]>> = {
+        captureExport: [null, ...names].flatMap((session) =>
+          ["none", "current", { ticket: "r1" }].map((recording) => ({ session, recording })),
+        ),
+        exportPrepare: [true, false].map((replay) => ({ ticket: "r1", replay })),
         captureStorage: names.map(named),
         historyRenew: [
           ...[null, ...names].map((session) => ({ intent: 1, owner: 0, session, closes: [] })),

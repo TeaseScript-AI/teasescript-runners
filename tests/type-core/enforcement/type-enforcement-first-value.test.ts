@@ -424,8 +424,8 @@ test("a reference to speaker in a block or say uses that speaker’s properties"
       ].join("\n"),
     ),
     [
-      ["TSV043", "speaker.c"],
-      ["TSV043", "speaker.mood"],
+      ["TSV043", "c"],
+      ["TSV043", "mood"],
     ],
   );
 });

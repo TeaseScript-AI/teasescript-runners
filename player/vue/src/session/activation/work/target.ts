@@ -112,13 +112,15 @@ export function sessionTarget(session: PlayerSession, origin: Origin, runs: Runs
 
 /**
  * The session a Playroom error stops, as the stop's work holds it: bound to the stop's origin (the initial record, or an
- * activation's run). Its halt admits that origin first.
+ * activation's run). Its halt and the failure capture admit that origin first.
  */
 export interface StopTarget {
   /** Stops the session at error `error`, stop `stop`; resolves once its store froze at the host's acknowledgement. */
   halt(error: string, stop: number): Promise<void>;
   /** Whether the session's store already froze. */
   frozen(): boolean;
+  /** Captures the run's failure recording of the stopped session, once per run; none for the initial record. */
+  captureFailure(): void;
 }
 
 // Each stop target's session, which only the scheduler reads back to commit the final publication (`stoppedSession`).
@@ -127,14 +129,18 @@ const stopped = new WeakMap<object, PlayerSession>();
 /** A stop target for `session`, acting for `origin` while `runs` admits it. */
 export function stopTarget(session: PlayerSession, origin: Origin, runs: Runs): StopTarget {
   const host = bridgeOf(session);
+  const retired = () => new RetiredActivation("The activation this stop began in retired.");
   const target: StopTarget = {
     halt(error, stop) {
-      if (!runs.admits(origin))
-        throw new RetiredActivation("The activation this stop began in retired.");
+      if (!runs.admits(origin)) throw retired();
       const args: StopArguments | null = stopArguments(origin, error, stop);
       return host.halt(session, args);
     },
     frozen: () => host.frozen(session),
+    captureFailure() {
+      if (!runs.admits(origin)) throw retired();
+      if (origin.kind === "run") origin.failure.stopped(session);
+    },
   };
   stopped.set(target, session);
   return target;

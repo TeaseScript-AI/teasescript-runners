@@ -1,4 +1,5 @@
-// The marks a session carries when the player edited or rewound while debugging, and their strict reading.
+// The marks a debug export or a kept session carries when the player edited or rewound while debugging, and their
+// strict reading.
 
 export interface DebugEditedWhileDebugging {
   readonly firstEditSceneTimeMs: number;
@@ -10,7 +11,7 @@ export interface DebugRewoundWhileDebugging {
   readonly rewindCount: number;
 }
 
-/** A session's marks, which a kept session holds too, and which travel with each state Debug restores. */
+/** The marks a session carries for a debug export, which travel with each state Debug restores. */
 export interface HistoryMarks {
   readonly editedWhileDebugging: DebugEditedWhileDebugging | null;
   readonly rewoundWhileDebugging: DebugRewoundWhileDebugging | null;
@@ -24,7 +25,7 @@ export const NO_MARKS: HistoryMarks = Object.freeze({
 
 /**
  * `value` as a session's marks, validated as checkpoint data is (a kept session's or a restore's marks reach the host
- * from the page); throws for a malformed value.
+ * from the page); throws `DebugExportError` for a malformed value.
  */
 export function parseHistoryMarks(value: unknown): HistoryMarks {
   const marks = record(value, "$.marks");
@@ -58,6 +59,17 @@ export function marksAfterEdit(marks: HistoryMarks, atMs: number): HistoryMarks 
   });
 }
 
+/** Why data is no valid part of a debug export (`invalid`), or one of another version (`unsupported`). */
+export class DebugExportError extends Error {
+  override readonly name = "DebugExportError";
+  constructor(
+    readonly kind: "invalid" | "unsupported",
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
 export function parseEditedWhileDebugging(value: unknown): DebugEditedWhileDebugging | null {
   if (value === null) return null;
   const edited = record(value, "$.editedWhileDebugging");
@@ -85,7 +97,7 @@ export function parseRewoundWhileDebugging(value: unknown): DebugRewoundWhileDeb
 }
 
 function fail(path: string, message: string): never {
-  throw new TypeError(`${path} ${message}.`);
+  throw new DebugExportError("invalid", `${path} ${message}.`);
 }
 
 function record(value: unknown, path: string): Record<string, unknown> {

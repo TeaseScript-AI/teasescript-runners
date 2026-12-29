@@ -1501,76 +1501,13 @@ export function mainSourceSpan(plan: Pick<InstructionPlan, "files">): PlanSource
   return plan.files[0]!.sourceSpan;
 }
 
-/** Whether the instruction, where there is one, declares something for the whole script before the story runs. */
-export function isDeclaration(
-  instruction: Instruction | undefined,
-): instruction is DeclareGlobalInstruction | DeclareSpeakerInstruction {
-  if (instruction === undefined) return false;
-  switch (instruction.kind) {
-    case "declareGlobal":
-    case "declareSpeaker":
-      instruction satisfies DeclareGlobalInstruction | DeclareSpeakerInstruction;
-      return true;
-    case "setDefaultSpeaker":
-    case "copyPlayerProfile":
-    case "enterScope":
-    case "leaveScope":
-    case "declareBinding":
-    case "prepareReference":
-    case "validateAssignmentTarget":
-    case "assign":
-    case "validateCallReceiver":
-    case "evaluate":
-    case "jumpIfFalse":
-    case "jump":
-    case "loopStart":
-    case "loopControl":
-    case "storeTemporary":
-    case "prepareSaySpeaker":
-    case "prepareSayContextualSpeaker":
-    case "prepareSayText":
-    case "prepareInteractionSpeaker":
-    case "clearTemporary":
-    case "clearTemporaries":
-    case "callFunction":
-    case "bindSuppliedParameter":
-    case "beginFunctionDefaults":
-    case "prepareParameterDefault":
-    case "bindDefaultParameter":
-    case "enterFunctionBody":
-    case "returnValue":
-    case "returnVoid":
-    case "say":
-    case "wait":
-    case "startTimer":
-    case "showImage":
-    case "showCamera":
-    case "hideCamera":
-    case "showPermanentButton":
-    case "storageWrite":
-    case "playMedia":
-    case "stopAudio":
-    case "interaction":
-    case "capture":
-    case "fileStore":
-    case "lock":
-    case "goto":
-    case "transfer":
-    case "end":
-    case "exit":
-      return false;
-  }
-  instruction satisfies never;
-  return false;
-}
-
 /** The globals and speakers that the start of `main.tease` sets up, in order (ADR 0022 §6). */
 export function startupDeclarations(plan: {
   readonly instructions: readonly (Instruction | undefined)[];
 }): readonly (DeclareGlobalInstruction | DeclareSpeakerInstruction)[] {
   const declarations: (DeclareGlobalInstruction | DeclareSpeakerInstruction)[] = [];
   for (const instruction of plan.instructions) {
-    if (!isDeclaration(instruction)) break;
+    if (instruction?.kind !== "declareGlobal" && instruction?.kind !== "declareSpeaker") break;
     declarations.push(instruction);
   }
   return declarations;
@@ -1587,7 +1524,8 @@ export function instructionSourcePath(
   index: number,
 ): string {
   const instruction = plan.instructions[index];
-  if (isDeclaration(instruction)) return plan.files[instruction.file]!.path;
+  if (instruction?.kind === "declareGlobal" || instruction?.kind === "declareSpeaker")
+    return plan.files[instruction.file]!.path;
   return (
     plan.files.find((file) => index >= file.startInstruction && index < file.endInstruction) ??
     plan.files[0]!

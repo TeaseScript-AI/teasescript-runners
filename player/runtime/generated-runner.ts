@@ -15,11 +15,11 @@ import {
   type RuntimeDebugContext,
 } from "../../src/playback.js";
 import { keptIdentityOf } from "../persistence/kept-build-identity.js";
+import type { DebugAnswerInput } from "../debug/debug-export-file.js";
 import {
   type CallHooks,
   CallRecorder,
   type CallResult,
-  type DebugAnswerInput,
   type GeneratedRecording,
   type RecordedKind,
   type RecordedSession,

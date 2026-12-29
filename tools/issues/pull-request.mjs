@@ -165,8 +165,7 @@ landed    wait until it is merged or closed, asleep until the forge tells of it 
           (ready and rerun close and reopen it), or 4 when its reads failed for 5 minutes in a row (an answer ends
           the row). At --minutes, unless its reads failed that long, it exits by its last answer: 1 closed without
           landing, 3 still open (run it again for the next step), or 4 when none came. A forge error that stops it
-          exits 1 with the forge's message. Run it as a background command and wait for it; give the command itself a
-          longer time limit (${LANDED_MINUTES}m: ${(LANDED_MINUTES + 5) * 60_000} ms)
+          exits 1 with the forge's message. Run it as a background command and wait for it
 touching  list each open pull request that changes a PATH (from the repository's root; a folder, with or without its
           closing "/", takes every file under it; a renamed file under either name), as its number, head branch,
           "title" and the files it shares, with line breaks shown as \\n, or one line "none" where none does. The

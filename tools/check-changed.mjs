@@ -65,8 +65,7 @@ const { changedDiagnostics, testsMentioning } = siblings[8];
 // status tells of what ran alone: most changes leave something.
 
 // Of more than `NAMED_AT_MOST` compiled tests that line gives the count and `--quick --tests NAME`, which finds the same
-// files again and runs them alone, or part i of N; the last line gives each NAME. Its own last line says how many ran,
-// for a READY to quote.
+// files again and runs them alone, or part i of N. Its last line says how many ran, for a READY to quote.
 //   node tools/check-changed.mjs --quick --tests NAME [--part i/N] [--base <ref>] [<file>...]
 
 // Both modes end with such a line for each suite that they never run and the change can fail (`suitesLeft`): a pull
@@ -464,7 +463,7 @@ function given(argv) {
  * it a run prints.
  */
 function options(argv) {
-  const chosen = inQueuesMerge(given(argv));
+  const chosen = given(argv);
   if (chosen.ref !== undefined) return chosen;
   const pr = spawnSync("gh", ["pr", "view", "--json", "baseRefName", "-q", ".baseRefName"], {
     encoding: "utf8",
@@ -473,23 +472,6 @@ function options(argv) {
     return { ...chosen, ref: `origin/${pr.stdout.trim()}` };
   const { ref, line } = branchedFrom();
   return { ...chosen, ref, line };
-}
-
-/**
- * `chosen` as `--merged-checkout`, whatever its `--base`, in a checkout that a queue job merged with its base
- * (`--merged-with`), which the queue's two variables prove (a named checkout's end in its name): HEAD is that merge, or
- * the commit itself where it held the base. From another base, what the merged one gained would count as the change.
- */
-function inQueuesMerge(chosen) {
-  if (chosen.mergedCheckout !== null || chosen.commit !== null) return chosen;
-  for (const name of Object.keys(process.env).filter((key) => key.startsWith("SX_MERGED_HEAD"))) {
-    const commit = process.env[name];
-    const base = process.env[name.replace("HEAD", "BASE")];
-    const [head, ...parents] = git("rev-list", "--parents", "-n", "1", "HEAD").split(" ");
-    if (head === commit || parents.join(" ") === `${commit} ${base}`)
-      return { ...chosen, merged: false, mergedCheckout: commit, ref: base };
-  }
-  return chosen;
 }
 
 /**
@@ -699,9 +681,7 @@ function lastLine() {
     const { needed = [], always = [] } = Object.groupBy(notRun, (left) =>
       left.always ? "always" : "needed",
     );
-    // (with the name `--tests` takes: a builder typed one from the words alone, Q-883)
-    const names = (list) =>
-      list.map(({ name, tests }) => (tests ? `${name} (--tests ${tests.key})` : name)).join(", ");
+    const names = (list) => list.map(({ name }) => name).join(", ");
     return (
       `check-changed --quick: ${done ? "" : "not finished: "}${ok} ok, failed: ${failed.join(", ") || "none"}` +
       `${needed.length > 0 ? `; STILL NEEDED for this change, not run: ${names(needed)}` : ""}` +
@@ -1507,11 +1487,6 @@ async function lightPlan({ mergeBase, touched, changed, texts }) {
           ? node(CORE_REFUSAL_ISSUES)
           : `this tree has no ${CORE_REFUSAL_ISSUES}`,
     ],
-    ...(!touches(TEST_LISTS_READS)
-      ? [["test lists", "no module under tests/ or of the test lists changed"]]
-      : existsSync(TEST_LISTS)
-        ? testListChecks()
-        : [["test lists", `this tree has no ${TEST_LISTS}`]]),
     [
       "baseline inputs",
       touches((path) => !isDocument(path)) ? BASELINE_INPUTS_CHECK : "only documentation changed",
@@ -1528,14 +1503,11 @@ async function lightPlan({ mergeBase, touched, changed, texts }) {
 
 /**
  * `--quick`'s plan for a change: its `checks`, each a name with its command or why it is skipped, and what it leaves
- * to the full run (`notRun`), whose jobs start from `onto`. `--text` files join the em-dash check; a check's own tool
- * changing runs it. The comment check reads all of the change, the link, import, knip and type checks the tree. `say`
- * prints the compiled tests' selection's note.
+ * to the full run (`notRun`). `--text` files join the em-dash check; a check's own tool changing runs it. The comment
+ * check reads all of the change, the link, import, knip and type checks the tree. `say` prints the compiled tests'
+ * selection's note.
  */
-async function quickPlan(
-  { mergeBase, onto = mergeBase, touched, changed, texts, named: onlyThese = [] },
-  say,
-) {
+async function quickPlan({ mergeBase, touched, changed, texts, named: onlyThese = [] }, say) {
   const {
     checks: light,
     formatted,
@@ -1560,7 +1532,7 @@ async function quickPlan(
   );
   const notRun = [];
   const leave = (tests) => {
-    if (tests.files.length > 0) notRun.push(leftTests(tests, onto, onlyThese));
+    if (tests.files.length > 0) notRun.push(leftTests(tests, mergeBase, onlyThese));
   };
   leave({
     name: FROZEN,
@@ -1604,11 +1576,11 @@ async function quickPlan(
     key: "selected",
     files: needed,
   });
-  leave({ name: "tool tests not called for", key: "uncalled-tools", files: always, always: true });
+  leave({ name: "tool tests", key: "tools", files: always, always: true });
   const suites = suitesLeft(
     touched,
     compiled.files.length === 0 ? NEVER_RUN : compiled.core ? CORE_REST_NOT_RUN : REST_NOT_RUN,
-    onto,
+    mergeBase,
     onlyThese,
   );
   const inSuites = new Set(suites.flatMap(({ tests }) => tests?.files ?? []));
@@ -1636,7 +1608,10 @@ async function quickPlan(
     detail: `${mentioning.length} files: ${series([...diagnostics.codes, ...(diagnostics.words.length > 0 ? ["words it no longer writes"] : [])])}`,
   });
   if (!lintAll && breaksCitations(mergeBase, touched))
-    notRun.push({ ...COMMENT_FORECASTS, command: queuedChange(COMMENT_FORECASTS.command, onto) });
+    notRun.push({
+      ...COMMENT_FORECASTS,
+      command: queuedChange(COMMENT_FORECASTS.command, mergeBase),
+    });
   notRun.push(...suites);
   if (touches((path) => PLAYER_PATH.test(path))) notRun.push({ name: PLAYER_BROWSER_SMOKE });
   const designSource = /^player\/vue\/src\/.*\.(?:vue|ts)$/u;
@@ -1666,15 +1641,7 @@ async function quickPlan(
       lintAll
         ? "the oxlint line runs them"
         : touches(isLinted)
-          ? node(
-              "tools/oxlint/run.mjs",
-              "--checks",
-              "comment-declarations",
-              "waiting-overrides",
-              ...(touches((path) => path.startsWith("src/runtime/") || path === "src/plan/model.ts")
-                ? ["expression-kinds"]
-                : []),
-            )
+          ? node("tools/oxlint/run.mjs", "--checks", "comment-declarations", "waiting-overrides")
           : "no linted file changed",
     ],
     [
@@ -1719,6 +1686,11 @@ async function quickPlan(
         ? node("node_modules/knip/bin/knip.js")
         : "only documentation changed",
     ],
+    ...(!touches(TEST_LISTS_READS)
+      ? [["test lists", "no module under tests/ or of the test lists changed"]]
+      : existsSync(TEST_LISTS)
+        ? testListChecks()
+        : [["test lists", `this tree has no ${TEST_LISTS}`]]),
     [
       "changed tools' tests",
       toolTests.length > 0
@@ -1875,13 +1847,13 @@ async function lightFailures({ run: { untracked }, plan: { checks } }) {
  * the change.
  */
 async function quick(
-  { mergeBase, onto = mergeBase, named, touched, changed, untracked, fix, texts, commit = null },
+  { mergeBase, named, touched, changed, untracked, fix, texts, commit = null },
   approved = null,
 ) {
   for (const text of texts) if (!existsSync(text)) cannotRun(`--text ${text}: no such file`);
   const plan =
     approved ??
-    (await quickPlan({ mergeBase, onto, named, touched, changed, texts }, (line) =>
+    (await quickPlan({ mergeBase, named, touched, changed, texts }, (line) =>
       process.stdout.write(line),
     ));
   const { checks, formatted } = plan;
@@ -1928,8 +1900,8 @@ async function quick(
         notRun.unshift({
           name: `${pinning.length} pinning suite${pinning.length === 1 ? "" : "s"} listed`,
           command: queuedChange(
-            `node tools/repository-checks/pin-suites.mjs --base ${onto} --run`,
-            onto,
+            `node tools/repository-checks/pin-suites.mjs --base ${mergeBase} --run`,
+            mergeBase,
           ),
         });
       process.stdout.write(`ok ${name} ${seconds.toFixed(1)}s${fixed}${inputs}\n${listed}`);
@@ -2018,7 +1990,6 @@ async function check(cleanups, approved) {
   if (isQuick)
     return quick({
       mergeBase,
-      onto,
       ...quickChange(touched, files, ref, mergeBase),
       fix,
       texts,

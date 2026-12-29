@@ -317,8 +317,7 @@ let insetChanged = false;
 // content of its text (`data-row-anchor`), or of its top where it was not drawn. The first still drawn keeps its text.
 let anchors: { readonly key: string; readonly top: number; readonly text: boolean }[] = [];
 // A scroll key's move under way: `step` px from row `position`'s top plus `within`, as far as the view reaches; `asked`
-// is the offset last asked of the browser, or that the next frame asks (`place`). With no row there, `key` is null and
-// the origin the list's top.
+// is the offset last asked of the browser. With no row there, `key` is null and the origin the list's top.
 let keyMove: {
   position: number;
   key: string | null;
@@ -567,16 +566,9 @@ function place(changes: readonly ResizeObserverEntry[] = []) {
     }
   }
   if (keyMove !== null) {
-    const move = keyMove;
-    const destination = keyDestination(move);
-    const corrected = Math.abs(target - actual) >= 0.5;
-    if (corrected && reducedMotion.value !== "reduce") {
-      // Chromium at a scale of 175 % drops a smooth scroll asked in one task with an instant one (#9241, played).
-      move.asked = destination;
-      requestAnimationFrame(() => {
-        if (keyMove === move) askKeyMove(move);
-      });
-    } else if (corrected || Math.abs(destination - move.asked) > 1) askKeyMove(move);
+    const destination = keyDestination(keyMove);
+    if (Math.abs(target - actual) >= 0.5 || Math.abs(destination - keyMove.asked) > 1)
+      askKeyMove(keyMove);
     // It arrives with the view at its destination and every row there drawn, so measured.
     else if (
       Math.abs(actual - destination) <= 1 &&

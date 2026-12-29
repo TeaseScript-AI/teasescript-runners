@@ -142,16 +142,15 @@ test("strayMerges fails a merge commit unless it merges main into a branch of an
 test("`merge commits` runs in every run, plain, merged and in a merged checkout, judging the head's merge commits and not the queue's own merge, and the other checks still run (#2106)", () => {
   const graph = mergeGraph();
   const { directory, git } = graph;
-  const checkIn = (variables, ...args) =>
+  const check = (...args) =>
     runSync(process.execPath, [tool, ...args], {
       cwd: directory,
       encoding: "utf8",
-      env: { ...environment, ...variables },
+      env: environment,
     });
-  const check = (...args) => checkIn({}, ...args);
-  /** `checkIn(variables, ...args)`'s run, asserted: its status, every check in it, and `merge commits`' lines (none when it passes). */
-  const verdict = (at, args, status, lines = [], variables = {}) => {
-    const result = checkIn(variables, ...args);
+  /** `check(...args)`'s run, asserted: its status, every check in it, and `merge commits`' lines (none when it passes). */
+  const verdict = (at, args, status, lines = []) => {
+    const result = check(...args);
     assert.equal(result.status, status, `${at}: ${result.stdout}${result.stderr}`);
     assert.deepEqual(
       // (in the order the checks end)
@@ -208,18 +207,6 @@ test("`merge commits` runs in every run, plain, merged and in a merged checkout,
     const missingBase = check("--merged-checkout", behind);
     assert.equal(missingBase.status, 2, `${missingBase.stdout}${missingBase.stderr}`);
     assert.match(missingBase.stderr, /usage: .* --merged-checkout <commit> --base <ref>/u);
-    // found by itself where the queue's variables prove that merge, a named checkout's too, over any `--base`; not
-    // where they are another merge's (Q-883)
-    const printed = (variables) => checkIn(variables, "--print-base").stdout.trim();
-    const base = git("rev-parse", "main");
-    assert.equal(printed({ SX_MERGED_HEAD: behind, SX_MERGED_BASE: base }), base);
-    assert.equal(printed({ SX_MERGED_HEAD_a: behind, SX_MERGED_BASE_a: base }), base);
-    assert.equal(printed({ SX_MERGED_HEAD: base, SX_MERGED_BASE: behind }), "origin/main");
-    for (const args of [[], ["--merged"], ["--base", "main~1"], ["--base", behind]])
-      verdict(`the queue's merge, ${args}`, args, 0, [], {
-        SX_MERGED_HEAD: behind,
-        SX_MERGED_BASE: base,
-      });
     // by shape alone, as `--base HEAD^2` reads it, that merge is the base merged into the branch: it fails, naming
     // the queue's case first
     const runner = git("rev-parse", "--short=9", "HEAD");

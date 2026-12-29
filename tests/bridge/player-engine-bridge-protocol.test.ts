@@ -369,11 +369,11 @@ test("a part of the Worker that fails to load, or loads without a function it ne
   }
 });
 
-test("each `import()` written in the engine bridge's folder is the loader a `loadWorkerPart` call is given, but the entry's top-level `import(\"./engine-host.js\").catch(…)` and the address `build-source.ts` makes of a module's text", () => {
+test("each `import()` written in the engine bridge's folder is the loader a `loadWorkerPart` call is given, but the entry's top-level `import(\"./engine-host.js\").catch(…)` and the `data:` template of `loadBuildSource`'s module parameter", () => {
   const folder = fileURLToPath(new URL("../../../player/engine-bridge/", import.meta.url));
   // The only `import()`s outside `loadWorkerPart` (#4984), each once, matched by syntax: the entry's top-level statement
-  // with one `.catch` handler (the handler's body is not read), and the address `build-source.ts` makes of a module's
-  // text, to the letter (a shadowing binding is not resolved).
+  // with one `.catch` handler (the handler's body is not read), and a template in `loadBuildSource` of
+  // `encodeURIComponent` of a name spelled as its third parameter (a shadowing binding is not resolved).
   const exempt: Readonly<Record<string, (call: ts.CallExpression) => boolean>> = {
     "engine.worker.ts": (call) => {
       const [argument] = call.arguments;
@@ -393,9 +393,32 @@ test("each `import()` written in the engine bridge's folder is the loader a `loa
         ts.isSourceFile(caught.parent.parent)
       );
     },
-    "build-source.ts": (call) =>
-      call.arguments[0]?.getText().replaceAll(/\s+/gu, " ") ===
-      '"process" in globalThis ? `data:text/javascript;charset=utf-8,${encodeURIComponent(moduleText)}` : (blob = URL.createObjectURL(new Blob([moduleText], { type: "text/javascript" })))',
+    "build-source.ts": (call) => {
+      // The nearest function around the import is `loadBuildSource`, whose third parameter's spelling the template uses.
+      let owner: ts.Node = call;
+      while (!ts.isFunctionLike(owner) && !ts.isSourceFile(owner)) owner = owner.parent;
+      if (!ts.isFunctionDeclaration(owner) || owner.name?.text !== "loadBuildSource") return false;
+      const [argument] = call.arguments;
+      const text = owner.parameters[2]?.name;
+      if (argument === undefined || !ts.isTemplateExpression(argument)) return false;
+      if (text === undefined || !ts.isIdentifier(text)) return false;
+      const [span, ...more] = argument.templateSpans;
+      const encoded = span?.expression;
+      const [encodedText] =
+        encoded !== undefined && ts.isCallExpression(encoded) ? encoded.arguments : [];
+      return (
+        more.length === 0 &&
+        argument.head.text.startsWith("data:text/javascript") &&
+        encoded !== undefined &&
+        ts.isCallExpression(encoded) &&
+        ts.isIdentifier(encoded.expression) &&
+        encoded.expression.text === "encodeURIComponent" &&
+        encoded.arguments.length === 1 &&
+        encodedText !== undefined &&
+        ts.isIdentifier(encodedText) &&
+        encodedText.text === text.text
+      );
+    },
   };
   const refused: string[] = [];
   const files = readdirSync(folder, { recursive: true, encoding: "utf8" }).filter(

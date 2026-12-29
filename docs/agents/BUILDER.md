@@ -111,10 +111,7 @@ new reader the list lacks, within the forms and exceptions `test-uses.mjs`'s hea
 ## Review rounds you start
 
 - Give each round you start the effort that the coordinators' role-to-model table names for it, which your brief
-  names; the coordinator starts a design round and the final review, not you (owner, 2026-12-15). Each reviewer's
-  brief, a test reviewer's included, carries as a settled entry the owner's decision that builds, tests, plays and
-  benchmarks are queue jobs
-  ([143352 on #7745](http://agents.home.arpa:3000/TeaseScript-AI/teasescript-platform/issues/7745#issuecomment-143352)).
+  names; the coordinator starts a design round and the final review, not you (owner, 2026-12-15).
 - Before the first round, and before a full test wave, sweep the change twice and repair what you find. Where it
   removes or renames a mechanism (a function, an option, a refusal, the word the text uses for it), search `src`,
   `tests` and `docs` for the old words and correct each place that still describes it as it was. Then read each comment
@@ -172,9 +169,7 @@ new reader the list lacks, within the forms and exceptions `test-uses.mjs`'s hea
   READY names the file and its count. Plant them with the mutant runner, not a script of your own:
   `sx-job mutants --patches DIR --owner O --worktree-onto SHA -- COMMAND…` on the queue (`sx-job mutants --help`), as
   `-- node tools/test-output-filter.mjs FILES`, or, where a worktree may run builds and tests, `node
-  tools/run-mutants.mjs --patches DIR -- COMMAND…` there (its header is the contract). That a forgotten kind fails the
-  type check, and that a new one plays right, is shown with `node tools/kind-twins/run.mjs run`, whose families
-  `tools/kind-twins/families.mjs` lists, not with planted kinds of your own.
+  tools/run-mutants.mjs --patches DIR -- COMMAND…` there (its header is the contract).
 - Every change to the head after the round that approved it, a deletion or a rebase included, is reviewed as
   [Review rounds](../review-and-audit/IMPLEMENTATION-AND-REVIEW.md#review-rounds),
   [The final review](../review-and-audit/IMPLEMENTATION-AND-REVIEW.md#the-final-review),

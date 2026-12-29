@@ -182,33 +182,27 @@ const withoutRecord = (args) =>
     .with(-1, args.at(-1).replace(BASE_RECORD, ""));
 
 /**
- * `sx-job submit-batch` of `shards`, each one job's submission: their ids. The queue would take the lines before one it
- * refuses, so its own check goes first, which queues nothing. Where either refuses one because the queue has removed the
- * job whose record that shard was to read, the lines left are submitted again, the shard on both trees, which `say`
- * tells; any other refusal is this one's.
+ * `sx-job submit-batch` of `shards`, each one job's submission: their ids. The queue takes the lines before one it
+ * refuses. Where it refuses one because it has removed the job whose record that shard was to read, the lines left are
+ * submitted again, the shard on both trees, which `say` tells; any other refusal is this one's.
  */
 export function queueBatch(shards, say) {
   return inTemporaryFolder((folder) => {
     const file = path.join(folder, "batch.txt");
     const ids = [];
-    const sxJob = (...flags) =>
-      spawnSync("sx-job", ["submit-batch", ...flags, file], { encoding: "utf8" });
     let left = shards;
     for (;;) {
       writeFileSync(file, left.map((args) => `${args.map(quoted).join(" ")}\n`).join(""));
-      const check = sxJob("--check");
-      const run = check.status === 0 ? sxJob() : check;
-      // (the check lists what it refuses on its standard output)
-      const said = (run === check && run.stdout) || run.stderr;
+      const run = spawnSync("sx-job", ["submit-batch", file], { encoding: "utf8" });
       const queued = idsIn(run.stdout ?? "");
       ids.push(...queued);
       if (run.status === 0) return ids;
       left = left.slice(queued.length);
-      const gone = /\bno job ([0-9a-f]{14})\b/u.exec(said)?.[1];
+      const gone = /\bno job ([0-9a-f]{14})\b/u.exec(run.stderr)?.[1];
       const readers = left.filter((args) => readsJob(args, gone));
       if (readers.length === 0)
         throw new Usage(
-          `sx-job submit-batch failed${ids.length === 0 ? "" : `, ${ids.length} jobs queued before it (${ids.join(" ")})`}: ${said?.trim() || run.error?.message}`,
+          `sx-job submit-batch failed${ids.length === 0 ? "" : `, ${ids.length} jobs queued before it (${ids.join(" ")})`}: ${run.stderr?.trim() || run.error?.message}`,
         );
       say(
         `running both trees in ${readers.map(nameOf).join(", ")}: the queue no longer holds job ${gone}, whose record it was to read\n`,

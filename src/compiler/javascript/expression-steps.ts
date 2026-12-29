@@ -8,12 +8,10 @@ import { CORE_RUNTIME_BUILTINS } from "../../language-facts.js";
 import { mayChangeValue } from "../../plan/effect-facts.js";
 import { instructionOfPlace } from "../../plan/instruction-places.js";
 import {
-  callTarget,
   heldRoot,
   lazyDefaultArgumentIndex,
   lazyDefaultCallOperation,
   pathStep,
-  preparedReference,
 } from "../../plan/expression-children.js";
 import type {
   BinaryExpressionPlan,
@@ -454,7 +452,7 @@ function index(
  */
 function readAsPath(expression: Extract<ExpressionPlan, { readonly kind: "index" }>): boolean {
   const object = expression.object;
-  if (preparedReference(object) !== null) return !settled(expression.index);
+  if (object.kind === "preparedReference") return !settled(expression.index);
   return pathStep(object) !== null && keyChangeAfterStep(expression);
 }
 
@@ -621,7 +619,7 @@ function logical(
     // As the binary step: a left operand read through a prepared reference is copied before a right one that may
     // change it, whether or not the right one runs.
     if (
-      preparedReference(expression.left) !== null &&
+      expression.left.kind === "preparedReference" &&
       walk.inSlot &&
       !owned(expression.left, false) &&
       mayChangeValue(expression.right)
@@ -646,8 +644,9 @@ function logical(
 
 /** The slot of the handle a read's `object` is read through, where it is a prepared reference, else `undefined`. */
 function readHandle(walk: ExpressionWalk, object: ExpressionPlan): string | undefined {
-  const prepared = preparedReference(object);
-  return prepared === null ? undefined : walk.frameSlots.get(`temporary:${prepared.temporaryId}`);
+  return object.kind === "preparedReference"
+    ? walk.frameSlots.get(`temporary:${object.temporaryId}`)
+    : undefined;
 }
 
 /** Whether `expression` is an `and` or an `or`, whose value is true or false. */
@@ -750,10 +749,11 @@ function callStep(
   stage: number,
 ): void {
   const { target } = walk;
-  const { fn, method } = callTarget(expression.callee);
-  const callee = method ?? fn;
-  if (callee === null) throw new GenerationRefused("expression:call:callee", walk.instruction);
+  const { callee } = expression;
+  if (callee.kind !== "identifier" && callee.kind !== "property")
+    throw new GenerationRefused("expression:call:callee", walk.instruction);
   const { name } = callee;
+  const method = callee.kind === "property" ? callee : null;
   const lazy = lazyDefaultArgumentIndex(expression);
   // The stage that starts the arguments: a method's receiver is written before them.
   const start = method === null ? 0 : 1;
@@ -784,7 +784,7 @@ function callStep(
       const path = pathStep(receiver) !== null;
       const changes = values.some((value) => mayChangeValue(value));
       frame.late =
-        (path && changes) || (preparedReference(receiver) !== null && !values.every(settled));
+        (path && changes) || (receiver.kind === "preparedReference" && !values.every(settled));
       const selected =
         (CHANGING_METHODS.has(name) && heldRoot(receiver) === null) ||
         (path && (changes || keyChangeAfterStep(receiver)));
@@ -886,13 +886,16 @@ function callStep(
     const first = expression.arguments.find(
       (argument, index) => argument.kind === "positional" && index !== lazy,
     )?.value;
-    const prepared = preparedReference(method.object);
-    const handle = readHandle(walk, method.object);
+    const prepared = method.object;
+    const handle =
+      prepared.kind === "preparedReference"
+        ? walk.frameSlots.get(`temporary:${prepared.temporaryId}`)
+        : undefined;
     if (frame.late === true) {
       const read = walk.slot(frame.at + frame.held);
       const from =
         frame.handle ??
-        (walk.traced && prepared !== null
+        (walk.traced && prepared.kind === "preparedReference"
           ? tracedReference(
               { of: "expression", kind: "call", variant: "late receiver" },
               prepared.temporaryId,
@@ -900,7 +903,7 @@ function callStep(
               handle!,
             )
           : handle!);
-      const place = walk.P(method.object.span);
+      const place = walk.P(frame.handle === undefined ? prepared.span : method.object.span);
       walk.statements.push(`${read} = ${entryCode(walk.pool, "referenceValue", {}, place, from)};`);
       frame.operand = read;
     }

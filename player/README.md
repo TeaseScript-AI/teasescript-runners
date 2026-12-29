@@ -60,8 +60,9 @@ This is a local inspection route, not the production cross-origin Playroom/host 
   `media/image-file.ts` checks a chosen file before it is stored. These shapes are implementation details rather
   than an accepted author-facing API.
 - `persistence/transfer-encoding.ts` holds the base64url and gzip encoding of the files players move by hand:
-  saved-data transfers (`persistence/storage-transfer.ts`) and session transfers (`persistence/session-transfer.ts`).
-  `debug/debug-history.ts` is the page's view of Debug's rewind history (see
+  saved-data transfers (`persistence/storage-transfer.ts`), session transfers (`persistence/session-transfer.ts`),
+  and debug exports (written by `debug/debug-export-file.ts`; see [`DEBUGGER.md`](../docs/DEBUGGER.md#debug-export)).
+  `debug/debug-export-assembly.ts` builds an export from the player's choices. `debug/debug-history.ts` is the page's view of Debug's rewind history (see
   [`DEBUGGER.md`](../docs/DEBUGGER.md#rewind)), and
   `debug/debug-history-indexeddb.ts` deletes the history databases earlier pages left in the browser;
   `persistence/kept-sessions.ts` keeps sessions for a reload, also the debug room's (see
@@ -205,7 +206,8 @@ refreshes on its `savedDataRevision`, renders each value as the flat, paged outl
 keyed by its reference. `vue/src/debug/StorageEditDialog.vue` edits through the host's `editSavedData`, which stores the edit through
 the provider first, then applies it with the recorded `applyPlayerRuntimeStorageEdit`. It refuses an edit (`busy`)
 while a script write waits for the host; a script write issued meanwhile settles first, and the session then follows
-the value the provider kept (`overtaken` when that is the script's). `debugEdits` holds the Edited-while-debugging mark.
+the value the provider kept (`overtaken` when that is the script's). `debugEdits` holds the Edited-while-debugging mark,
+which `debugExportCandidate` passes to the debug export's `editedWhileDebugging` where the export runs.
 `setDebugTracing` sends `debugTracing`, and when the last tracing request asked for on, Continue sends `restartTrace`;
 the page reports a refusal of either as its error stop (`flushTracing`, Continue's activation).
 A setting made before the host is reachable

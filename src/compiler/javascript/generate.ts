@@ -68,8 +68,6 @@ import {
 import { writeJson } from "./json.js";
 import type { GeneratedPlace, GeneratedProgram } from "./model.js";
 import { planNames, type PlanNames, type Variable } from "../../plan/names.js";
-import { hostResult } from "../../plan/held-results.js";
-import { hasRole } from "../../plan/instruction-roles.js";
 import { ProgramTable } from "./places.js";
 import { programModule } from "./program-module.js";
 import { regionCode } from "./region.js";
@@ -82,14 +80,13 @@ import {
 } from "./resume-dispatch.js";
 import { GenerationRefused, UncompiledPlan } from "./refusal.js";
 import { debugStops, type DebugStops } from "./debug-stops.js";
-import { defaultVisitCode, roundCode, visitCode, wayCode, writeCode } from "./visits.js";
+import { defaultVisitCode, roundCode, visitCode, wayCode } from "./visits.js";
 import { statementMarks } from "./statement-marks.js";
 import { type EventEdges, eventEdges } from "./event-edges.js";
 import {
   blockStartAfter,
   enteredPlaces,
   type PlanRegion,
-  reenters,
   wayPlaces,
 } from "../../plan/resume-rows.js";
 import { planWaits, type PlanWaits } from "../../plan/waits.js";
@@ -355,13 +352,17 @@ function generated(
   counted = false,
 ): { readonly program: GeneratedProgram; readonly constants: readonly unknown[] } {
   const positions = stops === null ? PLACES : POSITIONS;
+  const speakers = new Set(
+    plan.instructions.flatMap((instruction) =>
+      instruction.kind === "declareSpeaker" ? [instruction.name] : [],
+    ),
+  );
   const constants: unknown[] = [...(release?.constants ?? [])];
   // A capture's result is handed off as an ask's, so no read names its destination's slot (`frameSlotNames`).
   const handedOff = new Set(
-    plan.instructions.flatMap((instruction) => {
-      const result = hostResult(instruction);
-      return result?.slot === "unset" ? [result.temporary] : [];
-    }),
+    plan.instructions.flatMap((instruction) =>
+      instruction.kind === "capture" ? [instruction.destinationTemporary] : [],
+    ),
   );
   // Each timer's, button's and media block, with the variables it shares, as the runtime's build lists them: all
   // blocks of one play share one row (V30 §22), made once.
@@ -381,7 +382,6 @@ function generated(
     for (const id of blocks) shares.set(id, row);
   }
   const destinations = destinationPlaces(plan, waits);
-  const programTable = new ProgramTable(plan, validatedPlanSha256(plan), flow, release?.places);
   const shared = {
     shares,
     waits,
@@ -391,13 +391,13 @@ function generated(
     destinationPositions: new Set([...destinations].map((place) => positions.of(place))),
     plan,
     names,
-    table: programTable,
+    table: new ProgramTable(plan, validatedPlanSha256(plan), flow, release?.places),
     labels: new OperandLabels(plan),
     constants,
     constantIndexes: new Map(constants.map((value, at) => [writeJson(value), at])),
     stop,
     contextualTemporaries: speakerTemporaries(plan),
-    handles: referenceHandles(plan, new Set(programTable.speakers.map(({ name }) => name))),
+    handles: referenceHandles(plan, speakers),
     held,
     fixed: callFixedReferences(plan, flow, names),
     lifetimes: slotLifetimes(plan, names, flow),
@@ -834,6 +834,7 @@ function rootCode(
         // bind (`Generation.destinations`), and in a sequence that is no switch's, which the boundary then ends. After a
         // call, a return or a file transfer it starts where the driver installs.
         const place = beforePlace(index + 1);
+        const { kind } = instructions[index]!;
         let due: string[] | null = null;
         if (
           boundary === undefined &&
@@ -843,9 +844,11 @@ function rootCode(
           due =
             switched && !generation.destinations.has(place) ? resumeCase(generation, place) : [];
         }
-        // The visit of a step that runs again at its re-entry stands there, after `case R:` (`reentryCode`).
+        // A file conversion's or a lock's visit is its re-entry's, after `case R:` (`reentryCode`).
         const code = [
-          ...(reenters(instructions[index]!) ? [] : visitCode(generation, RUN_VISIT, index)),
+          ...(kind === "fileStore" || kind === "lock"
+            ? []
+            : visitCode(generation, RUN_VISIT, index)),
           ...instructionCode(generation, instructions[index]!, index, depth),
         ];
         if (boundary !== undefined) return [...code, ...released(generation, index - 1, boundary)];
@@ -948,21 +951,14 @@ function instructionCode(
         index,
       );
       const declare = `if (${bound}) ${parameterDeclare(generation, instruction, index)}`;
-      if (generation.marks === null && !generation.counted) return [declare];
+      if (generation.marks === null) return [declare];
+      // The supplied parameter's record, from its argument.
       const access = parameterAccess(
         generation,
         instruction.functionId,
         instruction.parameterIndex,
         index,
       );
-      if (generation.counted)
-        return [
-          declare,
-          ...writeCode(generation, index, "undefined", access.read).map(
-            (told) => `if (${bound}) ${told}`,
-          ),
-        ];
-      // The supplied parameter's record, from its argument.
       const variable = parameterVariable(
         generation,
         instruction.functionId,
@@ -1163,19 +1159,9 @@ function instructionCode(
       return [
         `return ${entryCode(generation.pool, "gotoLabel", null, generation.table.place(index))};`,
       ];
-    // The constructs, which `constructCode` writes around their instructions.
-    case "enterScope":
-    case "leaveScope":
-    case "jump":
-    case "jumpIfFalse":
-    case "loopStart":
-    case "loopControl":
-    case "prepareParameterDefault":
-      break;
     default:
-      instruction satisfies never;
+      throw new GenerationRefused(`instruction:${instruction.kind}`, index);
   }
-  throw new GenerationRefused(`instruction:${instruction.kind}`, index);
 }
 
 /**
@@ -1398,7 +1384,7 @@ function released(generation: Generation, step: number, boundary: ResumePlace): 
 function handOff(generation: Generation, destination: number, index: number): void {
   const consumer = generation.plan.instructions[index + 1];
   if (
-    !hasRole(consumer, "temporary") ||
+    consumer?.kind !== "storeTemporary" ||
     consumer.value.kind !== "temporary" ||
     consumer.value.temporaryId !== destination ||
     consumer.expectBoolean ||
@@ -1624,7 +1610,6 @@ function defaultCode(
       ...value.statements,
       ...check,
       parameterDeclare(generation, instruction, index),
-      ...writeCode(generation, index, "undefined", value.value),
       parameter.store(stored),
       // The defaulted parameter's record.
       ...(generation.marks === null
@@ -2062,7 +2047,7 @@ function referenceHandles(
   speakers: ReadonlySet<string>,
 ): ReadonlyMap<number, Handle> {
   const prepared = plan.instructions.flatMap((instruction, index) =>
-    hasRole(instruction, "reference") ? [[instruction, index] as const] : [],
+    instruction.kind === "prepareReference" ? [[instruction, index] as const] : [],
   );
   if (prepared.length === 0) return new Map();
   const { preparedReferenceTemporaries: keepsRoot, currentValueTemporaries } =
@@ -2199,9 +2184,8 @@ function loopCode(
   const position = state("position");
   const over = `${position} >= ${source}.length`;
   const facts = { label: subject, variable, valueVariable: valueVariable ?? null };
-  const names = [variable, ...(valueVariable === undefined ? [] : [valueVariable])];
   const loopValues: string[] = traced
-    ? names.map((name) => {
+    ? [variable, ...(valueVariable === undefined ? [] : [valueVariable])].map((name) => {
         const declared = generation.names.declaredAt(index).find((each) => each.name === name)!;
         return tracedLoopValue(
           instructionSite(generation, index, "bind"),
@@ -2214,7 +2198,7 @@ function loopCode(
           position,
         );
       })
-    : names.flatMap((name, nth) => writeCode(generation, index, "undefined", bound(name), nth));
+    : [];
   return {
     entry: [
       ...evaluation,

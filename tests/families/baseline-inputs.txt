@@ -62,7 +62,6 @@ src/lock-rules.ts
 src/loop-rules.ts
 src/message-markup.ts
 src/message-presentation.ts
-src/named-colors.ts
 src/nearest-name.ts
 src/numeric-functions.ts
 src/object-properties.ts
@@ -111,7 +110,6 @@ src/plan/expression-children.ts
 src/plan/freeze.ts
 src/plan/held-results.ts
 src/plan/instruction-expressions.ts
-src/plan/instruction-roles.ts
 src/plan/instruction-stream-analyses.ts
 src/plan/instruction-stream-analyses/execution-regions.ts
 src/plan/instruction-stream-analyses/function-definitions.ts

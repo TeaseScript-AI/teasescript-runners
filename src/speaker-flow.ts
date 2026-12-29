@@ -5,7 +5,7 @@ import {
   conditionalExpressionPlanChildren,
   expressionPlanChildren,
 } from "./plan/expression-children.js";
-import { instructionExpressions, storeTarget } from "./plan/instruction-expressions.js";
+import { instructionExpressions } from "./plan/instruction-expressions.js";
 import type { CompiledFunctionDefinition, ExpressionPlan, InstructionPlan } from "./plan/model.js";
 import type { SourceSpan } from "./source.js";
 import {
@@ -323,7 +323,7 @@ class SpeakerFlow {
       const instruction = instructions[index]!;
       const file = this.#flow.fileOf(index);
       let stores = 0n;
-      if (instruction.kind === "assign" && storeTarget(instruction.target).property !== null) {
+      if (instruction.kind === "assign" && instruction.target.kind === "property") {
         const target = placeKey(file, instruction.target.span);
         const store = this.#input.stores.get(target);
         if (store !== undefined) this.#storeTargets.set(index, target);
@@ -398,48 +398,7 @@ class SpeakerFlow {
     }[] = [{ expression: root, dead: false, speculative: false }];
     while (work.length > 0) {
       const { expression, dead, speculative } = work.pop()!;
-      const conditional = conditionalExpressionPlanChildren(expression);
-      let readsProperty = false;
-      let prepared: number | undefined;
-      let skipped = false;
-      switch (expression.kind) {
-        case "property":
-          readsProperty = true;
-          break;
-        case "temporary":
-          prepared = this.#taken.get(expression.temporaryId);
-          break;
-        case "binary":
-          skipped = conditional.length > 0 && this.#deadWays.skipsRight(file, expression.span);
-          break;
-        case "literal":
-        case "regex":
-        case "duration":
-        case "calendarDuration":
-        case "identifier":
-        case "debugMode":
-        case "playerProfileField":
-        case "preparedReference":
-        case "list":
-        case "set":
-        case "object":
-        case "dict":
-        case "group":
-        case "template":
-        case "index":
-        case "call":
-        case "unary":
-        case "unit":
-        case "angleUnit":
-        case "typeTest":
-        case "range":
-        case "storageLoad":
-        case "tagQuery":
-          break;
-        default:
-          expression satisfies never;
-      }
-      if (readsProperty && !dead) {
+      if (expression.kind === "property" && !dead) {
         const key = placeKey(file, expression.span);
         const info = this.#input.reads.get(key);
         if (info !== undefined) {
@@ -450,8 +409,15 @@ class SpeakerFlow {
         }
       } else if (this.#defaultSpeaker !== 0n && !dead) {
         const read = this.#input.defaults.get(placeKey(file, expression.span));
+        const prepared =
+          expression.kind === "temporary" ? this.#taken.get(expression.temporaryId) : undefined;
         if (read !== undefined) this.#noteMessage(prepared ?? index, read);
       }
+      const conditional = conditionalExpressionPlanChildren(expression);
+      const skipped =
+        conditional.length > 0 &&
+        expression.kind === "binary" &&
+        this.#deadWays.skipsRight(file, expression.span);
       for (const child of expressionPlanChildren(expression))
         work.push({
           expression: child,

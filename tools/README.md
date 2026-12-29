@@ -44,7 +44,7 @@ tests are left out; `pnpm run check:tools-readme` keeps the list complete. Agent
 
 - `probe.mjs`: `pnpm run probe`, compiles and plays a source or project; `--route`, in held modes;
   `--play`, cases; `--syntax`, their syntax; `--time`, times; `--promises`, checks' warnings.
-- `time-compile.mjs`: a compile's or function's cost on two trees.
+- `time-compile.mjs`: a compile's cost on two trees.
 - `profile.mjs`: where a compile or function takes long.
 - `compiler-replay.mjs`: a change's or landing's replay; parser crossings.
 - `corpus/`: `baseline.sh`, the stored corpus baselines.
@@ -52,13 +52,12 @@ tests are left out; `pnpm run check:tools-readme` keeps the list complete. Agent
 - `refusal-count.mjs`: the route's refusals and warnings over packages, by kind.
 - `form-count.mjs`: a syntax form's packages and held entries.
 - `moment-table/`: moment tables, compared or asked.
-- `kind-twins/`: `run.mjs`, whether a new kind can be forgotten.
 - `armed-test.mjs`: values that slip past the type checker.
 - `analysis-sites.mjs`: errors by site; answer fields apart.
 - `screen-census.mjs`: each function-place refusal's holder and reasons.
-- `slice-conditions.mjs`: what the route's syntax-table rows do.
+- `slice-conditions.mjs`: what the route's syntax-table rows walk, refuse and call.
 - `retained-survey.mjs`: the type-core tests' frozen state, counted.
-- `generate-regex-case-pairs.mjs`: `src/regex-case-pairs.ts`.
+- `generate-regex-case-pairs.mjs`: writes `src/regex-case-pairs.ts`.
 - `generated-comparison/`: two trees' generated code (`bytes.mjs`) and plays (`base-head-play.mjs`); its version.
 
 ## Runtime and Playroom
@@ -69,7 +68,7 @@ tests are left out; `pnpm run check:tools-readme` keeps the list complete. Agent
 - `player-smoke/`: whole run `queue-smoke.mjs`, own scenarios `three-engines.mjs`, review `clips/`,
   `phone-run.mjs`, timings, Pixel `page-timed/`: `baseline.mjs`; helpers: `driver.mjs`.
 - `player-pictures/`: the hosted Playroom's states pictured and measured (queue).
-- `player-preview-checks.mjs`: `pnpm run test:player:preview`.
-- `player-firefox-camera.mjs`: `pnpm run test:player:firefox-camera`.
+- `player-preview-checks.mjs`: `pnpm run test:player:preview`, a preview's checks.
+- `player-firefox-camera.mjs`: `pnpm run test:player:firefox-camera`, the camera in Firefox.
 - `player-gate/`: the Worker activation gate kit's measurements.
 - `generated-build/`: a waiting fixture as a development package (`write-package.mjs`).

@@ -85,4 +85,6 @@ export const PARKED_OPS = {
   rewindCommit: "refused",
   rewindDrop: "refused",
   rewindAdopt: "refused",
+  captureExport: "refused",
+  exportPrepare: "refused",
 } as const satisfies { readonly [O in RequestOp]: "posts" | "refused" };
