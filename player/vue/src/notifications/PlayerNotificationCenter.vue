@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, nextTick, ref } from "vue";
 import { Bell, CircleAlert, Info, TriangleAlert, X } from "@lucide/vue";
 import { Button } from "@/components/ui/button";
 import Collapsible from "@/components/ui/collapsible/Collapsible.vue";
@@ -53,24 +53,15 @@ function changeOpen(value: boolean) {
   emit("open");
 }
 
-// Dismissal, Clear all and a resolved condition remove controls; focus moves to a remaining one.
-useFocusRecovery(panel);
-// The panel closes as its last notice goes, whatever took it, and hands its focus to the bell before the control that
-// has it goes too. One the player opens with none says so and stays.
-watch(
-  () => props.notifications.length,
-  (left) => {
-    if (left > 0) return;
+// Dismissal, Clear all and a resolved condition remove controls; focus moves to a remaining one. With none left, the
+// panel closes and focus returns to the bell.
+useFocusRecovery(panel, {
+  noneLeft: async () => {
     changeOpen(false);
-    if (panel.value?.contains(document.activeElement))
-      trigger.value?.querySelector<HTMLElement>("[data-notification-bell]")?.focus();
+    await nextTick();
+    trigger.value?.querySelector<HTMLElement>("[data-notification-bell]")?.focus();
   },
-);
-// The panel gives the bell only a focus it still has at the end of its fade: play may be about to take an idle one.
-function returnFocus(event: Event) {
-  const { target } = event;
-  if (!(target instanceof Node && target.contains(document.activeElement))) event.preventDefault();
-}
+});
 
 function clearAll() {
   for (const entry of dismissible.value) emit("dismiss", entry.notice.key);
@@ -101,7 +92,6 @@ function clearAll() {
             :collision-padding="roomPadding"
             class="player-notification-panel"
             data-player-notification-panel
-            @close-auto-focus="returnFocus"
           >
             <div ref="panel">
               <div class="player-notification-head">

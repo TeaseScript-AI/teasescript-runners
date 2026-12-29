@@ -4,7 +4,7 @@ import { describeValue } from "../../../values/value-kinds.js";
 import { listArgumentMessage } from "../../../list-methods.js";
 import { RuntimeFault } from "../../errors.js";
 import { shuffleOrder, type LibraryDraws } from "../../expression-rules/draws.js";
-import { listPositionValue, STOPS } from "../../values/access-rules.js";
+import { listPositionValue } from "../../values/access-rules.js";
 import { sortOrder } from "../../values/collection-operations.js";
 import {
   checkCollectionLength,
@@ -126,7 +126,6 @@ export function changeList(
           index: null,
         },
         span,
-        STOPS,
       );
       return removeListItem(list, index);
     }

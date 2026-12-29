@@ -3,15 +3,13 @@
 // WATCH is what the base plays without, or `-`. OUT/units/HASH-SEED-ROUND.json is a `Unit`; the autoplayer's own
 // reports lie beside it in OUT/plays.
 import { spawn } from "node:child_process";
-import { readdirSync } from "node:fs";
+import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { commandOf, type Ended, isReport, kindsOf, outcomeOf, PLAY_MS } from "./both-sets.js";
 import { faultOf, type Found } from "./earlier.js";
 import { SEEDS } from "./new-teases.js";
 import type { KindPlace, Report } from "./report.js";
-import { publish } from "./runs.js";
-import { nameOf, type TimedUnit, unitsOf } from "./timed-units.js";
 
 /** How long each play goes on before the next one of its unit does. */
 const TURN_MS = 100;
@@ -54,16 +52,24 @@ function findOf({ id, about, place, written, seen }: KindPlace): Play["finds"][n
 }
 
 export type Side = "base" | "head" | "again";
-/**
- * `refused`: it does not compile. `unplayed`: it does, and the other side does not. `failed`: a play did not end well.
- * `skipped`: not played, since the play before the timed ones failed on a side.
- */
-type Told = Play | "refused" | "unplayed" | "failed" | "skipped";
+/** `refused`: it does not compile. `unplayed`: it does, and the other side does not. `failed`: a play left no report. */
+type Told = Play | "refused" | "unplayed" | "failed";
 
 /** One package with one seed; its three plays are compared with each other and with nothing else. */
-export interface Unit extends TimedUnit {
+export interface Unit {
+  readonly hash: string;
+  readonly seed: number;
+  readonly round: number;
   readonly plays: Readonly<Record<Side, Told>>;
 }
+
+/** Every unit there is, those of one package together. */
+const unitsOf = (hashes: readonly string[], rounds: number): Omit<Unit, "plays">[] =>
+  hashes.flatMap((hash) =>
+    SEEDS.flatMap((seed) =>
+      Array.from({ length: rounds }, (_, index) => ({ hash, seed, round: index + 1 })),
+    ),
+  );
 
 /** Runs Node with each of the `commands`, one at a time for `TURN_MS` in turn, so that all meet the same load. */
 async function inTurn(commands: readonly (readonly string[])[]): Promise<Ended[]> {
@@ -97,36 +103,8 @@ async function inTurn(commands: readonly (readonly string[])[]): Promise<Ended[]
   return Promise.all(running.map(({ ended }) => ended));
 }
 
-function playOf(report: Report): Play {
-  const { steps, curve, watches, instructions, findings } = report;
-  const finds = findings.map((found) => {
-    const { kind, code, at, message, way, replayed } = found;
-    return { kind, code, at, message, way, replayed, fault: faultOf(found) };
-  });
-  const places = kindsOf(report);
-  const isOutside = ({ about }: KindPlace): boolean => about === "outside";
-  return {
-    steps,
-    curve,
-    watches,
-    reachable: instructions.reachable,
-    finds: [...finds, ...places.filter((each) => !isOutside(each)).map(findOf)],
-    outside: places.filter(isOutside).map(({ id }) => id),
-  };
-}
-
-/** What is told of a unit of which nothing is timed, by what the play before gave on each side; else null. */
-function untimed(first: Told, second: Told): Unit["plays"] | null {
-  const failed = first === "failed" || second === "failed";
-  if (!failed && first !== "refused" && second !== "refused") return null;
-  const toldOf = (told: Told): Told =>
-    typeof told === "string" ? told : failed ? "skipped" : "unplayed";
-  const base = toldOf(first);
-  return { base, head: toldOf(second), again: failed ? "skipped" : base };
-}
-
 export async function playUnit(
-  { hash, seed, round }: TimedUnit,
+  { hash, seed, round }: Omit<Unit, "plays">,
   packages: string,
   out: string,
   checkouts: Readonly<Record<"base" | "head", string>>,
@@ -148,8 +126,22 @@ export async function playUnit(
     const ended = await inTurn(plays.map(({ command }) => command));
     return ended.map((each, index) => {
       const outcome = outcomeOf(path, plays[index]!.to, each);
-      if (isReport(outcome)) return playOf(outcome);
-      return outcome === null ? "failed" : "refused";
+      if (!isReport(outcome)) return outcome === null ? "failed" : "refused";
+      const { steps, curve, watches, instructions, findings } = outcome;
+      const finds = findings.map((found) => {
+        const { kind, code, at, message, way, replayed } = found;
+        return { kind, code, at, message, way, replayed, fault: faultOf(found) };
+      });
+      const places = kindsOf(outcome);
+      const isOutside = ({ about }: KindPlace): boolean => about === "outside";
+      return {
+        steps,
+        curve,
+        watches,
+        reachable: instructions.reachable,
+        finds: [...finds, ...places.filter((each) => !isOutside(each)).map(findOf)],
+        outside: places.filter(isOutside).map(({ id }) => id),
+      };
     });
   };
   // The first play of a package compiles it too, which would make that side look slower.
@@ -162,8 +154,12 @@ export async function playUnit(
     if (watch !== null && typeof told !== "string")
       if (told.watches.some(({ name }) => name === watch) !== wanted)
         throw new Error(`The ${side} has ${wanted ? "no" : "a"} watch "${watch}".`);
-  const without = untimed(first!, second!);
-  if (without !== null) return { hash, seed, round, plays: without };
+  if (first === "refused" || second === "refused") {
+    const [base, head] = [first, second].map((told) =>
+      typeof told === "string" ? told : "unplayed",
+    );
+    return { hash, seed, round, plays: { base: base!, head: head!, again: base! } };
+  }
   const [base, head, again] = await played(["base", "head", "again"], "play", [
     "--seed",
     String(seed),
@@ -177,12 +173,11 @@ if (import.meta.main) {
   const checkouts = { base: base!, head: head! };
   const off = watch === "-" ? null : watch!;
   const from = Number(part) * Number(perJob);
-  const units = unitsOf(readdirSync(packages!).sort(), SEEDS, Number(rounds));
-  for (const unit of units.slice(from, from + Number(perJob)))
-    publish(
-      out!,
-      "units",
-      nameOf(unit),
-      await playUnit(unit, packages!, out!, checkouts, off, options),
-    );
+  const units = unitsOf(readdirSync(packages!).sort(), Number(rounds));
+  mkdirSync(join(out!, "units"), { recursive: true });
+  for (const unit of units.slice(from, from + Number(perJob))) {
+    const played = await playUnit(unit, packages!, out!, checkouts, off, options);
+    const name = `${unit.hash}-${unit.seed}-${unit.round}.json`;
+    writeFileSync(join(out!, "units", name), JSON.stringify(played));
+  }
 }

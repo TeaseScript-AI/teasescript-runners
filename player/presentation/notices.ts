@@ -185,19 +185,13 @@ export const playerNotices = {
   }),
   /**
    * The session stopped because of a script error or a fault of the engine's own (`isOwnFault`), or the Playroom itself
-   * failed. The stop dialog opens with it, so it has no toast; its action opens the dialog again, and it cannot be
-   * dismissed while that is the only way out of the session (`onlyWayOut`).
+   * failed. The stop dialog opens with it, so it has no toast; its action opens the dialog again.
    */
-  sessionError: (
-    cause: "script" | "engine" | "player",
-    showDetails: () => void,
-    onlyWayOut = false,
-  ): PlayerNotice => ({
+  sessionError: (cause: "script" | "engine" | "player", showDetails: () => void): PlayerNotice => ({
     key: playerNoticeKeys.sessionError,
     level: "error",
-    message: cause === "script" ? "This Tease stopped." : "The Playroom ran into an error.",
+    message: cause === "player" ? "The Playroom ran into an error." : "This Tease stopped.",
     action: { label: "Details", run: showDetails },
-    dismissible: !onlyWayOut,
     toast: false,
   }),
   /**

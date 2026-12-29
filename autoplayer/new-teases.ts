@@ -1,8 +1,7 @@
 // Plays, through the job queue, what a newly converted set changed (README, "Newly converted Teases"):
 //   node autoplayer/new-teases.ts NEW[@COMMIT] OLD[@COMMIT] --owner NAME [--size | --read] [--all] [--seconds 30]
-// It runs without a build, so its module beside it is imported by the ending it has. What it prints holds no text of a
-// Tease.
-import { execFileSync } from "node:child_process";
+// It runs without a build, so it imports only types from the modules beside it. What it prints holds no text of a Tease.
+import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
   copyFileSync,
@@ -16,27 +15,19 @@ import {
   writeFileSync,
 } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, extname, join } from "node:path";
+import { dirname, join } from "node:path";
 import { parseArgs } from "node:util";
 import type { Older, Played } from "./both-sets.js";
 import type { About } from "./kinds-watch.js";
-import type { Came, Run } from "./runs.js";
-
-// Node runs this file as it stands, and then the module beside it is a `.ts` too.
-const beside = `./runs${extname(import.meta.url)}`;
-// EVIDENCE: `beside` is that module, by the ending it has here.
-const { collect, lastRun, newest, newRun, questionOf, standOf, submit, tellRun, waitFor } =
-  (await import(beside)) as typeof import("./runs.js");
 
 export const SETS = join(homedir(), "work/importer-corpus/sets");
-/** A folder for each choice of packages: `set/`, what the jobs read, and `reports/OWNER/`, what each run brought. */
+/** A run's folder lies here: `set/`, what its jobs read, and a folder with the two lists of each campaign. */
 export const RUNS = join(homedir(), "work/autoplayer-sets");
 /** The Teases no agent plays: each bullet is one folder name in backticks. */
 export const SET_ASIDE = join(homedir(), "work/evidence/teases-set-aside-2026-12-22/README.md");
 
 /** Each package is played with these seeds in the new set, and once in the older one. */
 export const SEEDS = [1, 2] as const;
-
 const PLAYS = SEEDS.length + 1;
 /** So few packages in a job that it stays under the ten minutes of a light one. */
 const PER_JOB = 3;
@@ -213,20 +204,25 @@ export function watchesOf(all: Played["watches"]): string[] {
 }
 
 /**
- * What the packages that were `played` brought, by hash, the news first; `full` adds what holds names and text of the
- * Teases, and the codes of the packages that compile in neither set.
+ * What a run brought, by hash, the news first; `full` adds what holds names and text of the Teases, and the codes of
+ * the packages that compile in neither set.
  */
-export function listOf(played: readonly Played[], full = false): string {
+export function listOf(
+  played: readonly Played[],
+  expected: readonly string[],
+  full = false,
+): string {
   const state = (wanted: Played["state"]): Played[] =>
     played.filter((each) => each.state === wanted);
-  const whole = (some: readonly Played[]): number =>
-    some.filter(({ failed }) => failed.length === 0).length;
-  const [ran, refused] = [state("played"), state("refused")];
+  const [ran, refused, failed] = [state("played"), state("refused"), state("failed")];
+  const missing = expected.filter((hash) => !played.some((each) => each.hash === hash));
   const out = [
-    `Without a failure: ${whole(ran)} played, ${whole(refused)} that do not compile, ${whole(state("unchanged"))} unchanged and not played.`,
+    `${expected.length} packages: ${ran.length} played, ${refused.length} do not compile, ${state("unchanged").length} unchanged and not played, ${failed.length} failed, ${missing.length} still to come.`,
   ];
   // Results kept from before there were watches have none.
   if (ran.length > 0) out.push(...watchesOf(ran.flatMap(({ watches = [] }) => watches)));
+  const names = (hashes: readonly string[]): string =>
+    hashes.map((hash) => `\`${hash}\``).join(", ");
   const lists: [string, readonly Played[], boolean][] = [
     [
       "Compiled in the older set, and no more",
@@ -250,6 +246,9 @@ export function listOf(played: readonly Played[], full = false): string {
       out.push(
         `- ${title}: ${codes ? some.map((each) => `\`${each.hash}\` ${each.refusal!.code} at ${placeIn(each, each.refusal!.at)}`).join("; ") : `${some.length} packages`}`,
       );
+  if (failed.length > 0)
+    out.push(`- The play of the new set did not end: ${names(failed.map(({ hash }) => hash))}`);
+  if (missing.length > 0) out.push(`- Still to come: ${names(missing)}`);
   const finds = ran.flatMap((each) => each.finds.map((find) => ({ each, find })));
   // A fault of the engine or the compiler is none of a Tease's, so it stands apart.
   const isOurs = ({ find }: (typeof finds)[number]): boolean =>
@@ -314,56 +313,34 @@ export function commitOf(name: string): string {
   return sha.trim();
 }
 
-/** The yardstick of #9137: the six Teases that the autoplayer reaches least of. */
-const HARD = [
-  "827e33568641",
-  "ac128be9a2ba",
-  "b5e2319c0367",
-  "7c6c0234c61e",
-  "388113510975",
-  "4a6df5f8edf2",
-];
-
-export const listed = (text: string): string[] => text.split(",").filter((each) => each !== "");
-
-/** Where the runs over these packages lie, by their hashes and the names of their sets: a named set never changes. */
-const folderOf = (sets: readonly string[], hashes: readonly string[]): string => {
-  const names = sets.map((set) => set.replace(/^converted-/u, "")).join("-");
-  return join(RUNS, `${names}-${hashOf(JSON.stringify([sets, hashes]))}`);
-};
-
-/** The packages of `set` that are asked for, all of them if none are named, and the folder of the runs over them. */
-export function chosenFrom(
-  set: string,
-  { hard, only }: { readonly hard: boolean; readonly only?: string | undefined },
-): {
-  readonly packages: ReadonlyMap<string, string>;
-  readonly hashes: readonly string[];
-  readonly folder: string;
-} {
-  const packages = packagesOf(join(SETS, set), readFileSync(SET_ASIDE, "utf8"));
-  const named = hard ? HARD : only === undefined ? [...packages.keys()] : listed(only);
-  const lacking = named.filter((hash) => !packages.has(hash));
-  if (lacking.length > 0) throw new Error(`Not in ${set}, or set aside: ${lacking.join(", ")}.`);
-  const hashes = [...new Set(named)].sort();
-  return { packages, hashes, folder: folderOf([set], hashes) };
-}
-
-/** Which side was searched, and what no find means. */
-export const searchedOf = (now: Side, before: Side, seconds: string): string =>
-  `Searched: ${now.set} (${now.commit}), each package that is played with each of the seeds ${SEEDS.join(" and ")} and a limit of ${seconds} seconds of processor time.
+/** One direction: its run's folder, its campaign on the queue, and the folder and the first lines of its lists. */
+export function directionOf(
+  now: Side,
+  before: Side,
+  packages: Readonly<Record<"hashes" | "differing", readonly string[]>>,
+  { all, seconds }: { readonly all: boolean; readonly seconds: string },
+): Readonly<Record<"run" | "campaign" | "lists" | "head", string>> {
+  const short = [now.set, before.set].map((set) => set.replace(/^converted-/u, "")).join("-");
+  const content = hashOf(JSON.stringify([packages.hashes, packages.differing, short]));
+  const run = join(RUNS, `${short}-${content}`);
+  const campaign = `new-${short}-${now.commit.slice(0, 8)}${now.commit === before.commit ? "" : `-${before.commit.slice(0, 8)}`}${all ? "-all" : ""}${seconds === "30" ? "" : `-${seconds}s`}`;
+  const head = `Searched: ${now.set} (${now.commit}), each package that is played with each of the seeds ${SEEDS.join(" and ")} and a limit of ${seconds} seconds of processor time.
 Replayed: ${before.set} (${before.commit}), "the older set" below. Where it has such a package and compiles it, it gets the ways of those finds and then one search with the same limit; a find that only it has is not listed. For those, name the two the other way round.
 No find means none within these seeds and seconds, not that none is possible.
-`;
 
-/** Lays out what the jobs read, `set/SIDE/HASH`, once for each choice of packages. */
+`;
+  // The two directions of one set share the run's folder, and not the campaign.
+  return { run, campaign, lists: join(run, campaign), head };
+}
+
+/** Lays out what the jobs read in the run's folder, `set/SIDE/HASH`, once for each choice of packages. */
 export function layOut(
-  folder: string,
+  run: string,
   hashes: readonly string[],
   sides: Readonly<Record<string, ReadonlyMap<string, string>>>,
 ): void {
-  if (existsSync(join(folder, "set"))) return;
-  const making = join(folder, `making-${process.pid}`);
+  if (existsSync(join(run, "set"))) return;
+  const making = join(run, `making-${process.pid}`);
   const tagged = new Map<number, boolean>();
   for (const [side, packages] of Object.entries(sides)) {
     mkdirSync(join(making, side), { recursive: true });
@@ -373,26 +350,52 @@ export function layOut(
     }
   }
   try {
-    renameSync(making, join(folder, "set"));
+    renameSync(making, join(run, "set"));
   } catch (error) {
     // The comparison the other way round can run at the same time, and lays out the same.
-    if (!existsSync(join(folder, "set"))) throw error;
+    if (!existsSync(join(run, "set"))) throw error;
     rmSync(making, { recursive: true });
   }
 }
 
-/** Tells and keeps the lists of what came; `about` says what was asked for. */
-function tellWhatCame(run: Run | null, came: Came<Played>, about: string): void {
-  const played = newest(came);
-  const failed = [...played.values()]
-    .filter((each) => each.failed.length > 0)
-    .map((each) => `\`${each.hash}\` (${each.failed.join(", ")})`);
-  const missing = [...came.keys()].filter((hash) => !played.has(hash));
-  const { text, isWhole } = standOf(run, "packages", came.size, failed, missing);
-  const [list, ways] = [false, true].map(
-    (full) => `${text}\n${about}\n${listOf([...played.values()], full)}`,
-  );
-  tellRun(run, list!, { "list.md": list!, "ways.md": ways! }, isWhole);
+/** Queues `play` in so many jobs and waits for them; `play` finds the two checkouts by their names. */
+export function onQueue(
+  { owner, campaign }: Readonly<Record<"owner" | "campaign", string>>,
+  checkouts: Readonly<Record<string, string>>,
+  data: string,
+  jobs: number,
+  play: string,
+): void {
+  // prettier-ignore
+  execFileSync("sx-job", [
+    "submit", "--owner", owner, "--campaign", campaign, "--class", "light", "--timeout", "10m", "--mem", "3G",
+    ...Object.entries(checkouts).flatMap(([name, commit]) => ["--checkout", `${name}=${commit}`]), "--data", data,
+    "--shards", String(jobs), "--", "bash", "-c", play,
+  ], { stdio: ["ignore", "ignore", "inherit"] });
+  // It says itself what is still running, or failed.
+  spawnSync("sx-job", ["wait", "--owner", owner, "--campaign", campaign, "--max", "50m"], {
+    stdio: ["ignore", "ignore", "inherit"],
+  });
+}
+
+/** The files that the jobs of `campaign` left in `folder` of their results, those of a later job last. */
+export function filesFrom(owner: string, campaign: string, folder: string): string[] {
+  const root = join(homedir(), "jobs/results", owner, campaign);
+  if (!existsSync(root)) return [];
+  return readdirSync(root)
+    .sort()
+    .map((job) => join(root, job, "out", folder))
+    .filter((path) => existsSync(path))
+    .flatMap((path) => readdirSync(path).map((file) => join(path, file)));
+}
+
+function resultsOf(owner: string, campaign: string): Played[] {
+  const played = filesFrom(owner, campaign, "played").map((file) => {
+    // EVIDENCE: `both-sets.ts` alone writes these files, each from a `Played`.
+    return JSON.parse(readFileSync(file, "utf8")) as Played;
+  });
+  // Of a package that was queued twice, the later job's.
+  return [...new Map(played.map((each) => [each.hash, each])).values()];
 }
 
 function command(): void {
@@ -406,7 +409,7 @@ function command(): void {
     },
     allowPositionals: true,
   });
-  const { owner, all, seconds } = values;
+  const { owner } = values;
   if (positionals.length !== 2 || owner === undefined)
     throw new Error("Name the new set, the older one and --owner; the head of this file says how.");
   const [now, before] = [sideOf(positionals[0]!), sideOf(positionals[1]!)];
@@ -417,32 +420,34 @@ function command(): void {
   };
   const differing = changed(sides.new, sides.old);
   // Another compiler can make any package compile, so then the jobs look at each and play those that it did it for.
-  const everyOne = all || now.commit !== before.commit;
+  const everyOne = values.all || now.commit !== before.commit;
   const hashes = (everyOne ? [...sides.new.keys()] : differing).sort();
-  const minutes = Math.ceil((hashes.length * PLAYS * Number(seconds)) / 60);
+  const minutes = Math.ceil((hashes.length * PLAYS * Number(values.seconds)) / 60);
   const jobs = Math.ceil(hashes.length / PER_JOB);
   const lost = [...sides.old.keys()].filter((hash) => !sides.new.has(hash));
-  const size = [
+  if (lost.length > 0) console.log(`Only in ${before.set}: ${lost.join(", ")}.`);
+  console.log(
     `${now.set} against ${before.set}: ${differing.length} of ${sides.new.size} packages have other scripts; ${hashes.length} to play: at most ${minutes} minutes of play in ${jobs} jobs.`,
-    ...(lost.length > 0 ? [`Only in ${before.set}: ${lost.join(", ")}.`] : []),
-  ].join("\n");
-  if (values.size || hashes.length === 0) {
-    console.log(size);
-    return;
+  );
+  if (values.size || hashes.length === 0) return;
+  const packages = { hashes, differing };
+  const { run, campaign, lists, head } = directionOf(now, before, packages, values);
+  if (!values.read) {
+    layOut(run, hashes, sides);
+    const play = `node "$SX_CHECKOUT_new/dist/autoplayer/both-sets.js" ${run}/set "$SX_OUT" "$SX_CHECKOUT_new" "$SX_CHECKOUT_old" {i} {n} ${values.seconds}${values.all ? " all" : ""}`;
+    const commits = { new: now.commit, old: before.commit };
+    onQueue({ owner, campaign }, commits, join(run, "set"), jobs, play);
   }
-  const commits = { new: now.commit, old: before.commit, tool: commitOf("HEAD") };
-  const sets = [now.set, before.set];
-  const folder = folderOf(sets, hashes);
-  const asked = { sets, commits, hashes, differing, all, seconds };
-  const question = questionOf(folder, owner, "new-teases", asked);
-  const run = values.read ? lastRun(question) : newRun(question);
-  if (run !== null && !values.read) {
-    layOut(folder, hashes, sides);
-    const play = `node "$SX_CHECKOUT_tool/dist/autoplayer/both-sets.js" ${folder}/set "$SX_OUT" "$SX_CHECKOUT_new" "$SX_CHECKOUT_old" {i} {n} ${seconds}${all ? " all" : ""}`;
-    waitFor(submit(run, commits, join(folder, "set"), jobs, play));
-  }
-  const about = `${size}\n${searchedOf(now, before, seconds)}`;
-  tellWhatCame(run, collect<Played>(run, "played", hashes), about);
+  const played = resultsOf(owner, campaign);
+  if (played.length === 0)
+    throw new Error(`There are no results of ${campaign}; a list of before stays in ${lists}.`);
+  const list = head + listOf(played, hashes);
+  mkdirSync(lists, { recursive: true });
+  writeFileSync(join(lists, "ways.md"), head + listOf(played, hashes, true));
+  writeFileSync(join(lists, "list.md"), list);
+  console.log(
+    `${list}In ${lists}: list.md, and ways.md with the ways. While jobs still run, the same command with --read lists what has come.`,
+  );
 }
 
 if (import.meta.main) command();

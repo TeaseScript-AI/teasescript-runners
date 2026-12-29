@@ -282,30 +282,6 @@ function scrollEvents(view) {
 }
 
 /*
- * Holds the timers of a scroll's rest (150 ms, SCROLLING_MS in Transcript.vue): the scroll rests where a move calls
- * rest(), and never because a busy page stalled between two steps (#9325).
- */
-function holdRests() {
-  const { setTimeout, clearTimeout } = window;
-  const held = new Map();
-  let last = 0;
-  window.setTimeout = function (callback, ms, ...args) {
-    if (ms !== 150) return setTimeout.call(this, callback, ms, ...args);
-    last -= 1;
-    held.set(last, () => callback(...args));
-    return last;
-  };
-  window.clearTimeout = function (id) {
-    if (!held.delete(id)) clearTimeout.call(this, id);
-  };
-  return function rest() {
-    const due = [...held.values()];
-    held.clear();
-    for (const run of due) run();
-  };
-}
-
-/*
  * After the reader's own scroll to the end, the conversation's end-of-scroll report waits 150 ms. When it fires, the
  * report runs and a message arrives, all before Home's scroll event: Home moves in that task before the report
  * (homeAfterScroll), or moved before the report fired, its scroll events held (homeHeldReport).
@@ -1127,7 +1103,6 @@ window.fixture = {
   async awayNearEndGrows() {
     const view = document.querySelector(".transcript-scroll");
     const read = () => ({ row: Math.round(view.querySelector('[data-message-id="row-35"]').getBoundingClientRect().top - view.getBoundingClientRect().top), distance: Math.round(view.scrollHeight - view.clientHeight - view.scrollTop), visibility: document.visibilityState });
-    const rest = holdRests();
     await frames(3);
     for (let step = 0; step < 5; step += 1) {
       view.scrollTop -= 8;
@@ -1135,7 +1110,6 @@ window.fixture = {
       if (step === 1) await append("A message under way.");
       await frames(2);
     }
-    rest();
     await frames(30);
     const away = read();
     const grow = document.createElement("style");
@@ -1143,27 +1117,6 @@ window.fixture = {
     document.head.append(grow);
     await frames(30);
     return { away, grown: read() };
-  },
-  // A follower who scrolls 16 px up, within the latest region, as a message comes in, and rests; the end is back in
-  // the next frame, where the scroll goes on, 16 px up, and rests: with nothing new, it stays there (#8120, #9325).
-  async restsNearEnd() {
-    const view = document.querySelector(".transcript-scroll");
-    const distance = () => Math.round(view.scrollHeight - view.clientHeight - view.scrollTop);
-    const rest = holdRests();
-    await frames(3);
-    view.scrollTop -= 16;
-    await frames(2);
-    await append("A message under way.");
-    await frames(2);
-    const out = [distance()];
-    rest();
-    await frames(1);
-    out.push(distance());
-    view.scrollTop -= 16;
-    await frames(4);
-    rest();
-    await frames(30);
-    return [...out, distance()];
   },
   // A finger resting on the conversation, which never moves it, while an update that fits arrives: released, then
   // cancelled; then one too tall for the view (#6591, the final review). The touch's end settles the follow.

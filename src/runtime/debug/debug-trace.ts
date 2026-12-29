@@ -1,4 +1,3 @@
-import { PlanControlFlow } from "../../plan/control-flow.js";
 import {
   instructionSourcePath,
   type InstructionPlan,
@@ -530,8 +529,7 @@ export class TraceStore {
   #rngAnchorState: number | null = null;
   #firstEventSequence: number | null = null;
   #failure: string | null = null;
-  /** Its `plan` is the one the trace records. */
-  #flow: PlanControlFlow | null = null;
+  #plan: InstructionPlan | null = null;
   /** The file of each instruction whose location a view gave, by index: finding one searches the plan's files. */
   #paths: string[] = [];
   #last: WeakRef<TraceAnchor> | null = null;
@@ -566,9 +564,7 @@ export class TraceStore {
     if (this.#failure !== null) return false;
     try {
       const continues =
-        this.#pendingOrigin === null &&
-        this.#flow?.plan === plan &&
-        this.#last?.deref() === snapshot;
+        this.#pendingOrigin === null && this.#plan === plan && this.#last?.deref() === snapshot;
       if (!continues) {
         // Another plan, an anchor that is not the last result, or an explicit reset: earlier links cannot be trusted.
         const origin = this.#pendingOrigin ?? (fresh === true ? "start" : "attach");
@@ -579,7 +575,7 @@ export class TraceStore {
         }
         this.#origin = origin;
         this.#pendingOrigin = null;
-        this.#flow = new PlanControlFlow(plan);
+        this.#plan = plan;
         this.#rngAnchorState = snapshot.rng.state;
         this.#firstEventSequence = snapshot.nextEventSequence;
       }
@@ -625,7 +621,7 @@ export class TraceStore {
     this.#draws = 0;
     this.#rngAnchorState = null;
     this.#firstEventSequence = null;
-    this.#flow = null;
+    this.#plan = null;
     this.#paths = [];
     this.#decisions = [];
     this.acc = emptyDependencies();
@@ -683,16 +679,15 @@ export class TraceStore {
    */
   branch(value: boolean, target: number, span: PlanSourceLocation): void {
     const index = this.#instruction;
-    const flow = this.#flow;
-    if (this.#failure !== null || index === null || this.#frame === null || flow === null) return;
+    if (this.#failure !== null || index === null || this.#frame === null || this.#plan === null)
+      return;
     try {
       if (value) {
         this.#decide(value, index + 1, target);
         return;
       }
-      const [skip] = flow.successors(target - 1);
-      if (skip?.edge.kind !== "jump" || skip.target === null || skip.target <= target) return;
-      if (encloses(flow.plan.instructions[target - 1]!.span, span))
+      const skip = this.#plan.instructions[target - 1];
+      if (skip?.kind === "jump" && skip.target > target && encloses(skip.span, span))
         this.#decide(value, target, skip.target);
     } catch (error) {
       this.#fail(error);
@@ -1686,7 +1681,7 @@ export class TraceStore {
   view(id: number): RuntimeDebugRecord | null {
     const record = this.#retainedRecord(id);
     if (record === undefined) return null;
-    const plan = this.#flow?.plan ?? null;
+    const plan = this.#plan;
     const span =
       record.span ??
       (record.instruction === null || plan === null

@@ -1,7 +1,6 @@
 # Message markup
 
-**Status:** Accepted. Not built: #9310, GitHub's Markdown in place of the grammar below
-([ADR 0011](../decisions/0011-say-string-literals.md#a-messages-markup-is-githubs-markdown))
+**Status:** Accepted
 **Issue:** #397
 
 This specification defines the constrained presentation markup for authored Standard-chat `say` output. It owns the
@@ -27,12 +26,8 @@ compiler errors; invalid dynamic colour values use the enclosing presentation co
 The first surface contains only the forms defined below. It does not include raw HTML, arbitrary CSS, author classes or
 selectors, images, tables, fenced code blocks, scriptable content, event handlers, iframes, or general BBCode aliases.
 Angle-bracket text has no special meaning and remains literal.
-GitHub's Markdown, with the differences that ADR 0011 names, decides which forms there are when #9310 builds that ADR;
-HTML still shows as plain text, and an image by address shows as a link.
 
 ## Lines and block forms
-
-GitHub's Markdown replaces this when #9310 builds ADR 0011.
 
 The parser treats LF and CRLF as line endings and preserves the original line-ending text. A block marker is recognized
 only at the first character of a line. Leading spaces or tabs make a would-be marker ordinary text. Every input line
@@ -66,8 +61,6 @@ Headings have levels 1 through 3. Their visual sizes are controlled transcript p
 heading sizes.
 
 ## Inline forms
-
-GitHub's Markdown replaces this when #9310 builds ADR 0011; the bracket forms stay.
 
 The following inline constructs are recognized within one logical line:
 
@@ -157,8 +150,6 @@ Examples:
 
 ## Links
 
-GitHub's Markdown replaces how a link is written when #9310 builds ADR 0011.
-
 A link target is an absolute URL whose scheme is `http` or `https`, compared case-insensitively, and whose parsed URL
 has a non-empty host. Before URL parsing, the candidate must contain no whitespace other than spaces, C0 control
 character, DEL, backslash, or escaped character. The shared implementation uses the platform URL parser and retains its
@@ -192,8 +183,6 @@ production host and sandbox navigation policy is outside this grammar.
 
 ## Backslash escaping
 
-GitHub's Markdown replaces this when #9310 builds ADR 0011.
-
 An unescaped backslash protects one following syntax-significant character. The backslash is removed and the protected
 character becomes literal data that cannot participate in a block marker, delimiter, tag, labeled link, or bare URL.
 The syntax-significant set is:
@@ -212,8 +201,6 @@ link labels. A protected character retains that status for the complete parse; r
 second-pass construct.
 
 ## Malformed input and recovery
-
-GitHub's Markdown replaces this when #9310 builds ADR 0011.
 
 Parsing is deterministic and total for every string. It does not reject a message because markup punctuation is
 malformed. The parser scans left to right using these priorities where more than one construct could begin:
@@ -244,8 +231,7 @@ form preserves arbitrary accepted nesting without making JSON serialization recu
 The representation distinguishes line endings, headings, quote blocks, ordered and unordered lists, inline code, the
 three Markdown-like text styles, the five bracket extensions, and validated links. Link spans contain only the validated
 activation target. Style spans contain only the constrained values above. Line text is plain text rather than authored
-HTML. The forms of GitHub's Markdown join these when #9310 builds ADR 0011. Exact TypeScript property names and
-serialized format versions belong to the implementation.
+HTML. Exact TypeScript property names and serialized format versions belong to the implementation.
 
 The following semantic invariants are required:
 
@@ -281,8 +267,7 @@ markup grammar.
 `escapeMarkup(text)` is a public Platform Standard Library function with this contract:
 
 - it accepts one string and returns one string synchronously;
-- it walks the input once and prefixes `\` to every backslash and every character in the syntax-significant set above,
-  which grows with GitHub's Markdown when #9310 builds ADR 0011;
+- it walks the input once and prefixes `\` to every backslash and every character in the syntax-significant set above;
 - it preserves line endings and every input visible character;
 - parsing its return value produces only literal text and line endings, never formatting, a block, or a link;
 - flattening that parsed value equals the original input exactly;

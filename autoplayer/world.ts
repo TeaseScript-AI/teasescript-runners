@@ -111,8 +111,6 @@ export class World {
   startedAt: number;
   sessions = 1;
   storage: readonly RuntimeScriptStorageEntrySnapshot[] = [];
-  /** Whether this session changed what was stored. */
-  #stored = false;
   view: GeneratedSessionView;
   /** What a watch found at the waits since the last input. */
   faults: readonly Fault[] = [];
@@ -145,7 +143,6 @@ export class World {
     this.startedAt = from.startedAt;
     this.sessions = from.sessions;
     this.storage = from.storage;
-    this.#stored = from.#stored;
     this.#point = from.#point;
     this.view = from.view;
   }
@@ -220,9 +217,7 @@ export class World {
     if (input.do === "again") {
       const startedAt = nextTime(this.nowMs + 60_000, input.when);
       if (startedAt > LAST_START) return false;
-      // It copies the whole state, which takes longer than many a session of a few lines.
-      if (this.#stored) this.storage = this.session.inspectState().state.scriptStorage;
-      this.#stored = false;
+      this.storage = this.session.inspectState().state.scriptStorage;
       this.startedAt = startedAt;
       this.sessions += 1;
       [this.session, this.#calls] = this.script.kinds.made(() => this.#fresh());
@@ -367,7 +362,6 @@ export class World {
       const payload = hostAnswer(action);
       if (payload === null) throw new Error(`The autoplayer cannot answer a ${action.kind}.`);
       const { actionId, kind: actionKind } = action;
-      if (actionKind === "storageWrite") this.#stored = true;
       return { kind: "complete", request: { actionId, actionKind, payload } };
     }
     // A wait: the player has a choice only where a button is there to press, or after very many of them.

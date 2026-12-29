@@ -124,8 +124,7 @@ contracts and boundaries.
   and LLM/vision integration.
 
 Current unresolved choices are recorded in [`docs/OPEN-DECISIONS.md`](docs/OPEN-DECISIONS.md). Concrete
-implementation work is tracked in GitHub issues rather than in this status file; #7581 lists the TeaseScript features
-that are not built, and what the owner only considers.
+implementation work is tracked in GitHub issues rather than in this status file.
 
 ## Verification entrypoint
 

@@ -62,7 +62,6 @@ export const PARKED_OPS = {
   releaseRecording: "refused",
   drawCode: "posts",
   codeLines: "posts",
-  sourceLine: "posts",
   loadDebugForm: "refused",
   debugStep: "refused",
   debugStepToEvent: "refused",
