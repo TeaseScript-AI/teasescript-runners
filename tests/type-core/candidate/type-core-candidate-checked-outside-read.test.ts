@@ -222,7 +222,7 @@ const REPLAYED: readonly Judged[] = [
     globals: ["replacement", "flag"],
     errorAt: null,
     inputs: [
-      { label: "cleared", globals: { replacement: "next", flag: true }, end: ["after"] },
+      { label: "cleared", globals: { replacement: "next", flag: true }, end: { failedAt: 6 } },
       { label: "kept", globals: { replacement: "next", flag: false }, end: ["after"] },
       { label: "wrong ingress", globals: { replacement: 8, flag: false }, end: { failedAt: 2 } },
     ],

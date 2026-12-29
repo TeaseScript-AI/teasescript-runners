@@ -196,8 +196,6 @@ function familyCase(axes: FamilyAxes): FamilyCase {
   });
   if (axes.widening === "straight-line") lines.push(`${lhs} = 1.5`);
   if (axes.widening === "under a condition") lines.push("if late {", `${lhs} = 1.5`, "}");
-  const laterStores = axes.widening === "straight-line" || axes.nulls === "a later null store";
-  const laterStore = lines.length + (axes.widening === "straight-line" ? 0 : 1);
   if (axes.nulls === "a later null store") lines.push(`${lhs} = null`);
   lines.push('say "after"', "exit");
   const source = lines.join("\n") + "\n";
@@ -244,12 +242,7 @@ function familyCase(axes: FamilyAxes): FamilyCase {
           ? typeof value === "string"
           : typeof value === "number" && (widened || Number.isInteger(value)));
     if (!fits) return { label, globals, end: { failedAt: at } };
-    if (value === "missing") {
-      // (`is` answers for a missing member, ADR 0021 rule 4.6; any other read and a store of it fail, V30 §15)
-      if (axes.consumer === "unguarded use" || axes.consumer === "use under a null test")
-        return { label, globals, end: { failedAt: readLine } };
-      return { label, globals, end: laterStores ? { failedAt: laterStore } : ["after"] };
-    }
+    if (value === "missing") return { label, globals, end: { failedAt: readLine } };
     const said: string[] = [];
     if (axes.consumer === "unguarded use" || axes.consumer === "use under a null test") {
       if (value === null) {

@@ -18,8 +18,7 @@ export interface ElementReads {
 
 /**
  * The slice's element reads that its known values prove fail, by the predicates both checkers use
- * (`element-read-checks.ts`), and the selections whose fold stopped at its work limit. A read that `is` tests never
- * fails for a missing element (`answered`).
+ * (`element-read-checks.ts`), and the selections whose fold stopped at its work limit.
  */
 export function knownElementReads(
   index: SliceIndex,
@@ -27,20 +26,18 @@ export function knownElementReads(
     readonly known: (expression: Expression) => KnownValue | undefined;
     readonly stopped: (expression: Expression) => boolean;
   },
-  answered: (read: Expression) => boolean,
 ): ElementReads {
   const found: { readonly read: Expression; readonly at: Expression; readonly message: string }[] =
     [];
   const undecided = new Set<PropertyAccessExpression>();
   for (const read of index.properties) {
-    if (answered(read)) continue;
     const message = emptySelectionMessage(read, fold.known);
     if (message !== undefined) found.push({ read, at: read, message });
     else if (listProperty(read.property.name)?.gives === "element" && fold.stopped(read.object))
       undecided.add(read);
   }
   for (const read of index.expressions)
-    if (read.kind === "indexExpression" && !answered(read)) {
+    if (read.kind === "indexExpression") {
       const message = missingLiteralKeyMessage(read.object, read.index);
       if (message !== undefined) found.push({ read, at: read.index, message });
     }

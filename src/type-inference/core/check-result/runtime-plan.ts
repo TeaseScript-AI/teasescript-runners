@@ -16,7 +16,6 @@ import {
   type PartStep,
 } from "../../../plan/model.js";
 import { readPartStep } from "../../../plan/part-steps.js";
-import { takesNull } from "../../../plan/tested-paths.js";
 import { typePlan } from "../../../type-plans.js";
 import type { RuntimeCheckSite, CoreRuntimeChecks } from "../../backend.js";
 import type { PlaceId, TypeTerm } from "../../graph.js";
@@ -701,6 +700,12 @@ export function takes(type: TypePlan, tag: ItemTag): boolean {
   return members.some(
     (member) => member.kind !== "union" && member.kind !== "never" && fits(tag, member.kind, true),
   );
+}
+
+/** Whether `type` lets `null` through. */
+// DEPTH: a type's union nesting, flat in the plans `kindsPlan` makes
+function takesNull(type: TypePlan): boolean {
+  return type.kind === "null" || (type.kind === "union" && type.members.some(takesNull));
 }
 
 /**

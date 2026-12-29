@@ -681,10 +681,10 @@ test("an object that a load gives may hold a reference to any file", async () =>
     'let data: object = load "data", default: {}\nif data.next is script { goto (data.next) }\nexit',
     scene,
   );
-  assert.deepEqual(await said(reader, { scriptStorage, warnings: ["TSV071"], ending: "failed" }), [
-    "scene",
-    "failure TSR066",
-  ]);
+  assert.deepEqual(
+    await said(reader, { scriptStorage, warnings: ["TSV043", "TSV071"], ending: "failed" }),
+    ["scene", "failure TSR066"],
+  );
   // Only where the target reads it (#1146): such a load elsewhere, also of an object in a list or of an object whose
   // type lists other properties, leaves a target that reads none to the files it names.
   for (const load of [

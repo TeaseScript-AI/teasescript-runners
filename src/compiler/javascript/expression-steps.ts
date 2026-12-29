@@ -23,8 +23,6 @@ import type {
   TagQueryExpressionPlan,
   TemplatePartPlan,
 } from "../../plan/model.js";
-import { answerForNothing, mayFindNothing } from "../../plan/tested-paths.js";
-import type { TestedRead } from "../../runtime/values/access-rules.js";
 import {
   booleanCheck,
   copyCode,
@@ -44,9 +42,9 @@ import {
   tracedReference,
   valueReceipt,
 } from "./trace-hooks.js";
-import { keyChangeAfterStep, referencePath, settled, TESTED } from "./reference-paths.js";
+import { keyChangeAfterStep, referencePath, settled } from "./reference-paths.js";
 import { isBlockOperation, loadDefaultBlock, sharesBlock } from "./structure-depth.js";
-import { pathExit, selectReceiver } from "./selected-paths.js";
+import { selectReceiver } from "./selected-paths.js";
 import { GenerationRefused } from "./refusal.js";
 
 type Kind = ExpressionPlan["kind"];
@@ -100,12 +98,10 @@ export const STEPS: { readonly [K in Kind]: Step<K> } = {
     walk.statements.push(`${walk.target} = ${debugModeCode()};`);
     walk.finish(null);
   },
-  playerProfileField: (walk, expression, frame) => {
-    const constant = { ...testedMark(frame), name: expression.name };
+  playerProfileField: (walk, expression) => {
     walk.statements.push(
-      `${walk.target} = ${entryCode(walk.pool, "playerProfileField", constant, walk.P())};`,
+      `${walk.target} = ${entryCode(walk.pool, "playerProfileField", { name: expression.name }, walk.P())};`,
     );
-    walk.leavesWhereNothing(walk.target);
     walk.finish(null);
   },
   list: collection,
@@ -117,13 +113,12 @@ export const STEPS: { readonly [K in Kind]: Step<K> } = {
     throw new Error("No compilation writes a group expression.");
   },
   template,
-  property: (walk, expression, frame, stage) => {
+  property: (walk, expression, _frame, stage) => {
     if (stage === 0) walk.child(expression.object);
     else {
       // A receiver is named by `planLabel` (`receiverLabel`), or by its handle where it was read through one.
       const handle = readHandle(walk, expression.object);
       const constant = {
-        ...testedMark(frame),
         name: expression.name,
         object:
           handle === undefined
@@ -135,7 +130,6 @@ export const STEPS: { readonly [K in Kind]: Step<K> } = {
           ? entryCode(walk.pool, "property", constant, walk.P(), walk.written)
           : entryCode(walk.pool, "property", constant, walk.P(), walk.written, handle);
       walk.statements.push(`${walk.target} = ${call};`);
-      walk.leavesWhereNothing(walk.target);
       walk.finish(null);
     }
   },
@@ -231,8 +225,8 @@ export const STEPS: { readonly [K in Kind]: Step<K> } = {
     );
     walk.finish(null);
   },
-  // A read through its handle: a compound assignment's current value, or the steps before a key that ran a call.
-  preparedReference: (walk, expression, frame) => {
+  // A store's own read through its handle, as a compound assignment's current value.
+  preparedReference: (walk, expression) => {
     const slot = walk.frameSlots.get(`temporary:${expression.temporaryId}`);
     if (slot === undefined)
       throw new Error(
@@ -247,36 +241,27 @@ export const STEPS: { readonly [K in Kind]: Step<K> } = {
         )
       : slot;
     walk.statements.push(
-      `${walk.target} = ${entryCode(walk.pool, "referenceValue", testedMark(frame), walk.P(), read)};`,
+      `${walk.target} = ${entryCode(walk.pool, "referenceValue", {}, walk.P(), read)};`,
     );
-    walk.leavesWhereNothing(walk.target);
     walk.finish(null);
   },
   storageLoad,
   tagQuery,
-  // Where its path leads to nothing, the test leaves its block with the answer written before it.
-  typeTest: (walk, expression, frame, stage) => {
-    const { type, negated } = expression;
-    if (stage === 0) {
-      if (mayFindNothing(expression.value)) {
-        const label = walk.openTest();
-        walk.statements.push(`${walk.target} = ${answerForNothing(type, negated)};`, `${label}: {`);
-        frame.held = 1;
-      }
-      walk.child(expression.value);
-    } else {
-      const call = entryCode(walk.pool, "typeTest", { type, negated }, walk.P(), walk.written);
+  typeTest: (walk, expression, _frame, stage) => {
+    if (stage === 0) walk.child(expression.value);
+    else {
+      const call = entryCode(
+        walk.pool,
+        "typeTest",
+        { type: expression.type, negated: expression.negated },
+        walk.P(),
+        walk.written,
+      );
       walk.statements.push(`${walk.target} = ${call};`);
-      if (frame.tested !== undefined) walk.statements.push("}");
       walk.finish(null);
     }
   },
 };
-
-/** The mark of a read whose expression stands on a tested path. */
-function testedMark(frame: Frame): TestedRead {
-  return frame.tested === undefined ? {} : TESTED;
-}
 
 function template(
   walk: ExpressionWalk,
@@ -416,7 +401,6 @@ function index(
         false,
         (detail) => new GenerationRefused(`expression:index${detail}`, walk.instruction),
         (variant) => ({ of: "expression", kind: "index", variant }),
-        pathExit(walk, frame),
       );
       frame.handle = walk.slot(frame.at);
       frame.held = 1;
@@ -430,7 +414,6 @@ function index(
   // index is written, a dict's key by `planLabel`, its `name`.
   const handle = readHandle(walk, expression.object);
   const constant = () => ({
-    ...testedMark(frame),
     object:
       handle === undefined
         ? walk.operand(expression.object, walk.labels.name(expression.object))
@@ -460,7 +443,6 @@ function index(
         ? `${walk.target} = ${entryCode(walk.pool, "index", constant(), walk.P(), frame.operand!, walk.written)};`
         : `${walk.target} = ${entryCode(walk.pool, "index", constant(), walk.P(), frame.operand!, walk.written, handle)};`,
     );
-    walk.leavesWhereNothing(walk.target);
     walk.finish(null);
   }
 }
@@ -677,8 +659,8 @@ function isLogical(expression: ExpressionPlan): boolean {
 
 /**
  * Whether the value of `expression`, written as `code`, is one nothing else holds, which a store or a collection takes
- * without a copy: a literal written inline, a list, object, set or dict built here (ADR 0014), a tag query's value, a
- * type test's answer, or a load's value, which its entries give as a copy of their own.
+ * without a copy: a literal written inline, a list, object, set or dict built here (ADR 0014), a tag query's value, or
+ * a load's, which its entries give as a copy of their own.
  */
 export function owned(expression: ExpressionPlan, literal: boolean): boolean {
   return (
@@ -688,8 +670,7 @@ export function owned(expression: ExpressionPlan, literal: boolean): boolean {
     expression.kind === "set" ||
     expression.kind === "dict" ||
     expression.kind === "storageLoad" ||
-    expression.kind === "tagQuery" ||
-    expression.kind === "typeTest"
+    expression.kind === "tagQuery"
   );
 }
 

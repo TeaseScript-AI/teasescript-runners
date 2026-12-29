@@ -426,8 +426,8 @@ export function tagQueryPlan(
 export function typeTestPlan(
   expression: Pick<TypeTestExpression, "type" | "negated" | "span">,
   value: ExpressionPlan,
-  type: TypePlan | null = typePlan(typeFromAnnotation(expression.type)),
 ): ExpressionPlan {
+  const type = typePlan(typeFromAnnotation(expression.type));
   return type === null
     ? { kind: "literal", value: !expression.negated, span: planSpan(expression.span) }
     : {
