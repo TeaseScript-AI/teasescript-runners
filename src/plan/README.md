@@ -68,7 +68,14 @@ state.
     expression reads a prepared reference or a temporary (`preparedReference`, `temporaryRead`) and what a call calls
     (`callTarget`), the second what a store writes (`storeTarget`): the analyses here and the generator ask these, so a
     new kind is decided there once.
-  - `speaker-temporaries.ts`: the generator (`src/compiler/javascript/generate.ts`).
+  - `instruction-roles.ts` (`hasRole`): what several readers ask of an instruction, yes or no, in one table that names
+    every kind; the analyses here and the generator ask it. A question that one place asks is a complete `switch` there,
+    and so is `isDeclaration` (`model.ts`), which the Playroom's main realm loads.
+  - `prepared-parts.ts` (`preparedPart`): which part of a message or question an instruction prepares; asked by
+    `continuation-analysis.ts` and `speaker-temporaries.ts`, the second for the generator
+    (`src/compiler/javascript/generate.ts`).
+  - `held-results.ts` (`hostResult`, `takersOfHeldResults`): the result an instruction gets from the host, with its slot,
+    and the instruction that takes one no block interrupts; `slot-order.ts` and the generator ask the first.
   - `instruction-draws.ts` (`instructionDraws`, `drawsByEffect`, `drawsTimerDuration`): which draws an instruction can
     take, at its own sites, and whether its work's effects can draw: the sites the runtime's random control lists
     (`listRandomSites`) and the Debug form's unit rows (`drawUnits`, `src/compiler/javascript/statement-marks.ts`).

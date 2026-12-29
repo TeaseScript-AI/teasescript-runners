@@ -1,4 +1,5 @@
 import type { InstructionPlan } from "./model.js";
+import { preparedPart } from "./prepared-parts.js";
 
 const speakerTemporaryIds = new WeakMap<InstructionPlan, ReadonlySet<number>>();
 
@@ -7,12 +8,12 @@ export function speakerTemporaries(plan: InstructionPlan): ReadonlySet<number> {
   let ids = speakerTemporaryIds.get(plan);
   if (ids === undefined) {
     ids = new Set(
-      plan.instructions.flatMap((instruction) =>
-        instruction.kind === "prepareSayContextualSpeaker" ||
-        instruction.kind === "prepareInteractionSpeaker"
-          ? [instruction.destinationTemporary]
-          : [],
-      ),
+      plan.instructions.flatMap((instruction) => {
+        const prepared = preparedPart(instruction);
+        return prepared?.part === "textSpeaker" || prepared?.part === "questionSpeaker"
+          ? [prepared.temporary]
+          : [];
+      }),
     );
     speakerTemporaryIds.set(plan, ids);
   }

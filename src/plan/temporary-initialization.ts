@@ -1,5 +1,6 @@
 import { PlanControlFlow } from "./control-flow.js";
 import { solveForward } from "./dataflow.js";
+import { hasRole } from "./instruction-roles.js";
 import { producedTemporaryIds } from "./instruction-stream-analyses/instruction-facts.js";
 import type { Instruction, InstructionPlan } from "./model.js";
 import { EMPTY, type StoredSet, StoredTemporaries, temporaryRuns } from "./temporary-runs.js";
@@ -145,12 +146,12 @@ export function unsetTemporaryReads(
 
   const callResults = new Set<number>();
   for (const instruction of instructions)
-    if (instruction.kind === "callFunction") callResults.add(instruction.destinationTemporary);
+    if (hasRole(instruction, "call")) callResults.add(instruction.destinationTemporary);
   found.sort((left, right) => left[0] - right[0] || left[1] - right[1]);
   return found.map(([at, temporaryId]) => {
     const instruction = instructions[at]!;
     const fact =
-      instruction.kind === "loopStart" && instruction.loopKind !== "while"
+      "loopKind" in instruction && instruction.loopKind !== "while"
         ? "loopEntry"
         : callResults.has(temporaryId)
           ? "callResult"
