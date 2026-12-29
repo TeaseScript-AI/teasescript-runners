@@ -1,8 +1,8 @@
 import type { Instruction } from "./model.js";
 
 /**
- * What several readers of a plan ask of an instruction, yes or no. A question that one place asks, or whose answer is
- * code over a kind's own fields, is a complete `switch` there; one that a field answers reads the field.
+ * What readers of a plan ask of an instruction, yes or no. A question whose answer is code over a kind's own fields is
+ * a complete `switch`; one that a field answers reads the field.
  */
 type InstructionRole =
   /** Calls a function of the script, whose result goes to `destinationTemporary`. */
@@ -15,11 +15,23 @@ type InstructionRole =
   | "temporary"
   /** Ends the use of one temporary. */
   | "clear"
+  /** Ends the use of temporaries, one or several, and sets none. */
+  | "unset"
+  /** Goes on at `target` where its `condition` is false. */
+  | "branch"
+  /** Opens the state of a loop (`loopId`), which a frame keeps until the loop is left. */
+  | "loop"
+  /** Goes on in another file, by a `goto` or by a `call`, which comes back (`mode`). */
+  | "transfer"
   /** Starts a timer, or a play of media, whose handle goes to `destinationTemporary` where it is used. */
   | "timer"
   | "media"
+  /** Creates blocks that run later (`PlanControlFlow.handlersOf`). */
+  | "blocks"
   /** Stops a play of audio or a stage's video, whose playback it first commits, which can finish it. */
-  | "stopsMedia";
+  | "stopsMedia"
+  /** Counts as a wait where the compiler checks when a block may start; `instructionWaits` counts fewer. */
+  | "mayWait";
 
 /** Each kind's roles: a new kind is decided here once, and its fields are checked where a role is asked. */
 const ROLES = {
@@ -35,17 +47,17 @@ const ROLES = {
   assign: ["assignment"],
   validateCallReceiver: [],
   evaluate: [],
-  jumpIfFalse: [],
+  jumpIfFalse: ["branch"],
   jump: [],
-  loopStart: [],
+  loopStart: ["loop"],
   loopControl: [],
   storeTemporary: ["temporary"],
   prepareSaySpeaker: [],
   prepareSayContextualSpeaker: [],
   prepareSayText: [],
   prepareInteractionSpeaker: [],
-  clearTemporary: ["clear"],
-  clearTemporaries: [],
+  clearTemporary: ["clear", "unset"],
+  clearTemporaries: ["unset"],
   callFunction: ["call"],
   bindSuppliedParameter: [],
   beginFunctionDefaults: [],
@@ -54,22 +66,22 @@ const ROLES = {
   enterFunctionBody: [],
   returnValue: [],
   returnVoid: [],
-  say: [],
-  wait: [],
-  startTimer: ["timer"],
-  showImage: ["stopsMedia"],
-  showCamera: [],
-  hideCamera: [],
-  showPermanentButton: [],
-  storageWrite: [],
-  playMedia: ["media"],
-  stopAudio: ["stopsMedia"],
-  interaction: [],
-  capture: [],
-  fileStore: [],
-  lock: [],
+  say: ["mayWait"],
+  wait: ["mayWait"],
+  startTimer: ["timer", "blocks"],
+  showImage: ["stopsMedia", "mayWait"],
+  showCamera: ["mayWait"],
+  hideCamera: ["mayWait"],
+  showPermanentButton: ["blocks"],
+  storageWrite: ["mayWait"],
+  playMedia: ["media", "blocks", "mayWait"],
+  stopAudio: ["stopsMedia", "mayWait"],
+  interaction: ["mayWait"],
+  capture: ["mayWait"],
+  fileStore: ["mayWait"],
+  lock: ["mayWait"],
   goto: [],
-  transfer: [],
+  transfer: ["transfer"],
   end: [],
   exit: [],
 } as const satisfies { readonly [K in Instruction["kind"]]: readonly InstructionRole[] };
