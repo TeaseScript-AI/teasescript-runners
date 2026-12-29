@@ -148,35 +148,20 @@ line may be a statement; and a name that a compact ask leaves to a group without
 What is missing at the end of a line or of the file, such as a closer or the time of a `wait`, is told behind the last
 token before a comment there, so that it does something where a creator puts it (#9089).
 
-A block's `{` that is lost, or a second one directly behind it, gets one error at its place where the same reading
-recovers it (#1147), with the rule and an example. A `{` is missing at the end of a head that a block has to follow, such
-as an `if`, a `case` or a `showPermanentButton`; at the end of the line above a property of a speaker or above a cue; and
-behind a cue's position or `finish`. Where that is the file's one error, a compile that someone asks for names the edit
-instead: the `{` that is missing at the mark, or the one there that is too many. So it does for a `}` that is certainly
-missing before an `else`, a clause of a `switch` or a cue that starts its line. It names an edit only where the project
-compiles with exactly that one, as the parser cannot tell which blocks were meant, and another mistake can hide behind
-the first (#9088).
-
-On the line of such a head a `(` or `[`, outside other brackets, that is read as a call or an index though a
+A block's `{` that is lost, or a second one directly behind it, gets one error at its place by the same reading (#1147),
+with an example and no line shown. A `{` is missing at the end of a head that a block has to follow, such as an `if`, a
+`case` or a `showPermanentButton`; at the end of the line above a property of a speaker or above a cue; and behind a
+cue's position or `finish`. On that line a `(` or `[`, outside other brackets, that is read as a call or an index though a
 space stands before it may start the first command instead: `if late (clock).stop()` reads as
 `if names [0].startsWith("a")` does. The error then stands behind both and says in words that the `{` belongs before the
 first command (#9090).
 
-A `}` behind such a head on its line can end an empty block that lacks its `{`, as in `case 1 }`, be typed for the `{`, or
-be one too many before it (#9054). It can also end the block above. The file is read up to four times: with each such `}`
-as whichever of the first three lets the parser read furthest there, with every one as the first, with every one as the
-second, and with every one as the end of the block above. The reading that tells the fewest errors stands, and one that
-tells a single error ends the search. The head's error names no edit, since no reading shows which one is meant: it gives
-the rule and an example of an empty block and of one with a command. It also tells a single `{` behind that `}`, which is
-no second one in the creator's file.
-
-Of two repairs that leave as many errors beside another mistake, of which one puts in or leaves out a brace of a block,
-the one that explains more of them stands (#9053).
-
-These keep the errors they had: a block that lacks its `}` too, since nobody can tell where it ends; a `timer` or a sound
-with statements below it, which is complete without a block, so that the `}` may be the one too many; an `else` without it
-above an `if`, which reads as an `else if`; and a `{` elsewhere, such as behind a complete statement. A block is what the
-parser reads as one: in `if {{ a: 1 }.a == 1 {`, which was meant as an object, the second `{` is told as one too many.
+These keep the errors they had: a block that lacks its `}` too, since nobody can tell where it ends; a head with a `}`
+behind it on its line, as in `case 1 }` (#9054); a `timer` or a sound with statements below it, which is complete without a
+block, so that the `}` may be the one too many; an `else` without it above an `if`, which reads as an `else if`; a `{`
+elsewhere, such as behind a complete statement; and a block with a second mistake beside it, where two repairs save as
+many errors and tell different ones (#9053). A block is what the parser reads as one: in `if {{ a: 1 }.a == 1 {`, which was
+meant as an object, the second `{` is told as one too many.
 
 Without its `{` a cue can read as a right command of the creator: `at (1 s)` calls a function `at` (V30 §38), and
 `at [0].stop()` uses a variable. Where the first cue of a play block may be one, `src/parser/first-cue.ts` tells it only on
@@ -196,16 +181,18 @@ position; a later cue; a call with no cue below it; several `}` too many; and a 
 the file that starts with the word of a cue and has a cue behind its `}`, also where that first one has every `{`.
 
 A `{` on a line of its own may start an object or a block. After an error the parser may have read a block as an object,
-so the file is read once more with such a `{` as that of a block (#9049). That reading stands only where it tells fewer
-errors. An error goes only at the places that `src/parser/taken-away.ts` lists, and at a closer only where that closes the
-same bracket in both readings (#9088). What the first reading says of an error that it repairs stays where the second one
-only tells that error. Another mistake that stands at such a place can still look like a consequence. A mistake in a head
-keeps the errors it had where reading the block as an object hid an error of the block's first line.
+so the file is read once more with such a `{` as that of a block (#9049). That only takes errors away: it tells none at a
+place where none stood, and a mistake that the first reading repairs keeps its error. Where both make the same repair, the
+explanation can change with the brackets around it. An error goes only at the places that `src/parser/taken-away.ts`
+lists, and at a closer only where that closes the same bracket in both readings. Another mistake that stands at such a
+place can still look like a consequence. These keep the errors they had: a mistake that only this reading would tell at its
+place, as an `if` without its `{` above an `else` whose `{` stands on a line of its own; and one in a head where reading
+the block as an object hid an error of the block's first line.
 
-Only a compile that someone asks for proves what these hints say to write, since the second compile can take many times
-as long as the first, which checks no types while a file does not parse. `languageDiagnostics` and
-`languageProjectOverview`, which an editor calls while the creator types, show the general sentences (#9041). A project
-is not compiled again either where the names of another file with an error keep one beside the repaired file.
+Only a compile that someone asks for proves these three hints, since the second compile can take many times as long as
+the first, which checks no types while a file does not parse. `languageDiagnostics` and `languageProjectOverview`, which
+an editor calls while the creator types, show the general sentences (#9041). A project is not compiled again either
+where the names of another file with an error keep one beside the repaired file.
 
 Once the name check reports a variable's protected name (`TSV001`), it skips the unknown-variable error and the error for
 a built-in used as a value (`TSV028`) on reads that can see that refusal, including reads through properties and indexes

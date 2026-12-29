@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test, { after } from "node:test";
@@ -8,11 +8,11 @@ import { playPackage } from "../../autoplayer/both-sets.js";
 import {
   changed,
   copyForPlay,
-  directionOf,
   hashOf,
   KINDS_UNSEEN,
   listOf,
   packagesOf,
+  searchedOf,
 } from "../../autoplayer/new-teases.js";
 import { PackageFolder } from "../../playground/package-folder.js";
 
@@ -110,17 +110,16 @@ test("tells which finds the older set has too, and lists them without a word of 
     playPackage(hash, join(root, "set"), join(root, "out", hash), checkouts, options),
   );
   // How many stores there are follows from the search; none of them may be left out.
-  const list = listOf(played, [...Object.keys(sets), "awaited"]).replace(
+  const list = listOf(played).replace(
     /kinds looked at ([1-9]\d*) of \1 stores/u,
     "kinds looked at all stores",
   );
   assert.equal(
     list,
-    `8 packages: 6 played, 1 do not compile, 0 unchanged and not played, 0 failed, 1 still to come.
+    `Without a failure: 6 played, 1 that do not compile, 0 unchanged and not played.
 Watches: save looked at 16 of the 16 waits play came to; kinds looked at all stores, into 14 places, 12 of them filled by one line only.
 The watch on kinds does not see: ${KINDS_UNSEEN}.
 - Compiled in the older set, and no more: \`refused\` TSV001 at line 2
-- Still to come: \`awaited\`
 
 **New, or not known to be old: 4**
 
@@ -152,39 +151,35 @@ test("lists a fault of the engine or the compiler apart from the finds about a T
     length: null,
     olderLength: null,
   } as const;
-  const list = listOf(
-    [
-      {
-        hash: "tease",
-        state: "played",
-        files: ["main.tease"],
-        refusal: null,
+  const list = listOf([
+    {
+      hash: "tease",
+      state: "played",
+      failed: [],
+      files: ["main.tease"],
+      refusal: null,
+      older: "none",
+      percent: 100,
+      olderPercent: null,
+      unreached: [],
+      finds: [
+        { ...find, kind: "crash", code: "TSR036" },
+        { ...find, kind: "ours", code: "TSR023" },
+        { ...find, kind: "broken", code: "RUNTIME", at: null },
+        { ...find, kind: "save", code: "SAVE" },
+      ],
+      watches: [],
+      kinds: (["compiler", "outside"] as const).map((about) => ({
+        id: about,
+        place: "a name of the script",
+        about,
+        written: null,
+        seen: [{ kind: "number", at: "main.tease:2", visits: 1, plays: 1, way: [], changed: null }],
+        seeds: [1],
         older: "none",
-        percent: 100,
-        olderPercent: null,
-        unreached: [],
-        finds: [
-          { ...find, kind: "crash", code: "TSR036" },
-          { ...find, kind: "ours", code: "TSR023" },
-          { ...find, kind: "broken", code: "RUNTIME", at: null },
-          { ...find, kind: "save", code: "SAVE" },
-        ],
-        watches: [],
-        kinds: (["compiler", "outside"] as const).map((about) => ({
-          id: about,
-          place: "a name of the script",
-          about,
-          written: null,
-          seen: [
-            { kind: "number", at: "main.tease:2", visits: 1, plays: 1, way: [], changed: null },
-          ],
-          seeds: [1],
-          older: "none",
-        })),
-      },
-    ],
-    ["tease"],
-  );
+      })),
+    },
+  ]);
   assert.deepEqual(
     list.split("\n").flatMap((line) => /^\*\*.*: \d+\*\*$|^- `tease` \w+ \w+/u.exec(line) ?? []),
     [
@@ -216,24 +211,70 @@ test("sees whether a package compiles with the options it was given", () => {
     write(`once/old/${hash}/main.tease`, share(""));
     const out = join(root, "once/out", hash);
     const played = playPackage(hash, join(root, "once"), out, checkouts, options);
-    assert.deepEqual([played.state, played.older], [state, "played"]);
+    const { older, failed, finds } = played;
+    assert.deepEqual([played.state, older, failed, finds], [state, "played", [], []]);
     assert.notEqual(played.olderPercent, 100);
   }
 });
 
-test("gives the two directions of one pair their own lists, each with the side it searched", () => {
+test("says which side was searched, and with which seeds and seconds", () => {
   const [head, main] = ["1", "2"].map((digit) => ({
     set: "converted-one",
     commit: digit.repeat(40),
   }));
-  const packages = { hashes: [hashOf("A Walk")], differing: [] };
-  const options = { all: false, seconds: "30" };
-  const there = directionOf(head!, main!, packages, options);
-  const back = directionOf(main!, head!, packages, options);
-  assert.notEqual(there.lists, back.lists);
   assert.match(
-    there.head,
+    searchedOf(head!, main!, "30"),
     /^Searched: .*1{40}.* seeds 1 and 2 .* 30 seconds.*\nReplayed: .*2{40}/u,
   );
-  assert.match(back.head, /^Searched: .*2{40}.*\nReplayed: .*1{40}/u);
+});
+
+test("names each play that failed, and keeps what the others found", () => {
+  /** This autoplayer, whose plays into one of `outs` fail after they wrote their report. */
+  const failing = (...outs: readonly string[]): string => {
+    const name = `failing-${outs.join("-")}`;
+    write(
+      `${name}/dist/autoplayer/play.js`,
+      `const { basename } = require("node:path");
+      const given = process.argv.slice(2);
+      const out = given[given.indexOf("--out") + 1];
+      const real = ${JSON.stringify(join(process.cwd(), "dist/autoplayer/play.js"))};
+      const { status } = require("node:child_process").spawnSync(process.execPath, [real, ...given], { stdio: "inherit" });
+      require("node:fs").writeFileSync(out + ".given", given.join(" "));
+      process.exit(${JSON.stringify(outs)}.includes(basename(out)) ? 1 : status);`,
+    );
+    return join(root, name);
+  };
+  for (const [side, text] of Object.entries({ new: `say "Hello"\n${share("")}`, old: share("") }))
+    write(`failed/${side}/differs/main.tease`, text);
+  for (const side of ["new", "old"]) write(`failed/${side}/same/main.tease`, share(""));
+  const options = ["--steps", "300", "--cache", join(root, "cache")];
+  const play = (hash: string, ...outs: readonly string[]) => {
+    const out = mkdtempSync(join(root, "failed-out-"));
+    const checkouts = { new: failing(...outs), old: failing(...outs) };
+    const { state, failed, finds } = playPackage(
+      hash,
+      join(root, "failed"),
+      out,
+      checkouts,
+      options,
+    );
+    const told = finds.map(({ seeds, older }) => `${seeds.join(" ")} ${older}`);
+    return { out, result: [state, failed, told] };
+  };
+  const [one, two] = ["the new set with seed 1", "the new set with seed 2"];
+  for (const [out, name] of [
+    ["compiles-old", "whether the older set compiles"],
+    ["compiles-new", "whether the new set compiles"],
+  ] as const)
+    assert.deepEqual(play("same", out).result, ["played", [name], ["1 2 same"]]);
+  const { out, result } = play("differs", "new-1");
+  assert.deepEqual(result, ["played", [one], ["2 same"]]);
+  // The older set gets no way of a play that failed.
+  const given = readFileSync(join(out, "old.given"), "utf8");
+  assert.deepEqual(
+    ["new-1", "new-2"].map((name) => given.includes(join(out, name))),
+    [false, true],
+  );
+  assert.deepEqual(play("differs", "new-1", "new-2").result, ["failed", [one, two], []]);
+  assert.deepEqual(play("differs", "old").result, ["played", ["the older set"], ["1 2 failed"]]);
 });

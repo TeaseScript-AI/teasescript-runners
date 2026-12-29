@@ -79,7 +79,7 @@ test("host values cannot carry handles or speaker references, which only the run
     assert.equal(failure?.code, "TSR013");
     assert.match(
       failure?.message ?? "",
-      /^The built-in function 'host' returned a value that contains an? [a-z ]+\. Only the engine creates [a-z ]+s, so a built-in cannot return one\. This is a fault in the Playroom, not in the script\. Report it with a debug export\.$/u,
+      /^The built-in function 'host' returned a value that contains an? [a-z ]+\. Only the engine creates [a-z ]+s, so a built-in cannot return one\. This is a fault in the Playroom, not in the script\.$/u,
     );
     assert.throws(
       () => playValid("exit", { globals: { given: value } }),

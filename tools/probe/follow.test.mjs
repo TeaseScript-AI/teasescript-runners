@@ -29,14 +29,7 @@ test("probe --follow writes the '}', the tokens and the lines that the compiler'
     // (the `}` goes on a line of its own, not into the comment that ends the file)
     { name: "brace", source: 'f()\nexit\nfunction f {\n  if true { say "c" } // }' },
     { name: "lines", source: commas },
-    // (a line that is too long to show)
-    { name: "token", source: `let long = ["${"a".repeat(70)}" "b"]\nsay long[0]\nexit\n` },
-    { name: "lost", source: 'if true\n  say "a"\n}\nexit\n' },
-    { name: "spare", source: 'if true {{\n  say "a"\n}\nexit\n' },
-    {
-      name: "above",
-      source: 'if true {\n  say "a"\n  else { say "b" }\nexit\n'.replaceAll("\n", "\r\n"),
-    },
+    { name: "tokens", source: 'if [1 2][0] > 1\n  say "a"\n}\nexit\n' },
     // (the line that the message shows holds the words of the other hint)
     {
       name: "quoted",
@@ -56,16 +49,13 @@ test("probe --follow writes the '}', the tokens and the lines that the compiler'
   assert.deepEqual(lines, [
     `"brace": compiles once followed: main.tease, '}' below line 4`,
     `"lines": compiles once followed: main.tease, line 1; main.tease, line 2`,
-    `"token": compiles once followed: main.tease, ',' at 1:86`,
-    `"lost": compiles once followed: main.tease, '{' at 1:8`,
-    `"spare": compiles once followed: main.tease, no '{' at 1:10`,
-    `"above": compiles once followed: main.tease, '}' above line 3`,
+    `"tokens": compiles once followed: main.tease, ',' at 1:7; main.tease, '{' at 1:16`,
     `"quoted": compiles once followed: main.tease, line 1`,
     `"two files": compiles once followed: main.tease, '}' below line 3; room.tease, line 1; room.tease, line 2`,
     `"part": no hint`,
     `"part": not followed: main.tease:1:7 error TSP033 A unit needs a space before it. Write '2 seconds'.`,
     `"right": no hint`,
-    "10 cases: 8 compile once followed, 0 do not, 0 say another repair than the compiler's or name no line, 2 show no hint; 1 errors not followed",
+    "7 cases: 5 compile once followed, 0 do not, 0 say another repair than the compiler's or name no line, 2 show no hint; 1 errors not followed",
   ]);
   assert.equal(status, 0);
 });

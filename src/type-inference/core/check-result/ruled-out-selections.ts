@@ -6,7 +6,7 @@ import type { Answers } from "../answers.js";
 import type { FlowNode } from "../flow-graph.js";
 import { ruledOutBranches } from "./no-value-ways.js";
 import { reachedNodes } from "./reached.js";
-import { flowNodeAt, type SliceIndex } from "./slice-index.js";
+import { flowNodeAt, unwrapped, type SliceIndex } from "./slice-index.js";
 import type { AddedWays } from "./ways.js";
 
 const COMPARISONS: ReadonlySet<string> = new Set(["<", "<=", ">", ">=", "==", "!="]);
@@ -30,17 +30,9 @@ export function emptyListWays(
       value.items.length === 0
     );
   };
-  const unwrapped = (expression: Expression): Expression => {
-    let node = expression;
-    while (node.kind === "parenthesizedExpression") {
-      work.charge("indexSteps");
-      node = node.expression;
-    }
-    return node;
-  };
   const isEmptyLength = (expression: Expression): boolean => {
     work.charge("indexSteps");
-    const node = unwrapped(expression);
+    const node = unwrapped(work, expression);
     return (
       node.kind === "propertyAccessExpression" &&
       node.property.name === "length" &&

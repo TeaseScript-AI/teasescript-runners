@@ -131,13 +131,14 @@ export const mayChangePictures = (path) =>
 /**
  * Which line of `body` lets a change whose approved screens change land at `head`: `owner` for "Owner decision: screens
  * approved at <head>", `repair` for the coordinator's "Screens: visibly broken on main, repaired at <head>", each at a
- * line's start (Markdown's `*` and `_` aside), `<head>` its SHA or a prefix of 8 hex digits or more; else undefined.
+ * line's start (Markdown's `*` and `_` aside), `<head>` its SHA or a prefix of 8 hex digits or more, which may stand
+ * in backticks; else undefined.
  */
 export function screensLine(body, head) {
   const lines = (body ?? "").split("\n").map((line) => line.replace(/[*_]/gu, "").trim());
   const forms = [
-    ["owner", /^Owner decision: screens approved at ([0-9a-f]{8,40})\b/iu],
-    ["repair", /^Screens: visibly broken on main, repaired at ([0-9a-f]{8,40})\b/iu],
+    ["owner", /^Owner decision: screens approved at `?([0-9a-f]{8,40})\b/iu],
+    ["repair", /^Screens: visibly broken on main, repaired at `?([0-9a-f]{8,40})\b/iu],
   ];
   for (const [kind, form] of forms)
     if (lines.some((line) => head.startsWith(form.exec(line)?.[1]?.toLowerCase() ?? "-")))

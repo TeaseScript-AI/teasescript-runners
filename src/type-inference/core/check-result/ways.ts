@@ -26,8 +26,9 @@ import { keep, textUnits } from "../budget.js";
 import { typeKinds } from "../contract/terms.js";
 import { literalCollectionRounds, literalRounds } from "../flow-graph.js";
 import { isIdentity } from "../identity-view.js";
+import { withoutMissing, type Item, type ItemTag } from "../items.js";
 import { type FallbackUses } from "./otherwise.js";
-import { flowNodeAt, statementPlace, type SliceIndex } from "./slice-index.js";
+import { flowNodeAt, statementPlace, unwrapped, type SliceIndex } from "./slice-index.js";
 import {
   bucketsOfTag,
   listingOf,
@@ -38,6 +39,7 @@ import {
   type Listing,
   type TypeTest,
 } from "./subject-domain.js";
+import { TestedSteps, wholeValue, type Presence } from "./tested-steps.js";
 
 /** What a caller adds to the ways it asks for (`ruledOutSelections`); the published ways take none. */
 export interface AddedWays {
@@ -62,15 +64,6 @@ export function publishedWays(
   added?: AddedWays,
 ): Omit<WayFacts, "cannotRun"> {
   const work = answers.work;
-  /** `expression` without its parentheses, each charged as it is read through. */
-  const unwrapped = (expression: Expression): Expression => {
-    let node = expression;
-    while (node.kind === "parenthesizedExpression") {
-      work.charge("indexSteps");
-      node = node.expression;
-    }
-    return node;
-  };
   const fold: ButtonFold = {
     scalar: (expression) => scalarOf(known(expression)),
     empty: (expression) => {
@@ -99,7 +92,7 @@ export function publishedWays(
    */
   const listingAt = (expression: Expression): Listing | null => {
     work.charge("indexSteps");
-    const node = unwrapped(expression);
+    const node = unwrapped(work, expression);
     let listing = listings.get(node);
     if (listing === undefined) {
       const speaker = speakerKey(node);
@@ -120,26 +113,20 @@ export function publishedWays(
     return listing;
   };
   /**
-   * The producer of a read's values: for a name, the value of the store the exact path answers the read by, else of its
-   * initializer by the known-value link; for anything else, the expression itself. A store is read only where its site
-   * is the value it stores, an initializer's or a plain assignment's: a compound assignment's site is its right side.
-   * `node` has no parentheses.
+   * The expression whose value a read of a name gets: that of the store the exact path answers the read by, else its
+   * initializer by the known-value link. A store is read only where its site is the value it stores, an initializer's or
+   * a plain assignment's: a compound assignment's site is its right side.
    */
-  const producerAt = (node: Expression): Listing | null => {
-    if (node.kind !== "identifier" || speakerKey(node) !== undefined) return listingAt(node);
+  const producerOf = (node: Identifier): Expression | undefined => {
     const at = answers.graph.expressionAt(index.site(node));
     const store = at === undefined ? null : answers.exactDefinition(at);
-    if (store !== null) {
-      const stored =
-        store.kind === "whole" &&
-        !store.weak &&
-        (store.how === "initializer" || store.how === "assignment")
-          ? index.findExpressionAt(store.site)
-          : undefined;
-      return stored === undefined ? null : listingAt(stored);
-    }
-    const initializer = initializerOf(node);
-    return initializer === undefined ? null : listingAt(initializer);
+    return store === null ? initializerOf(node) : wholeValue(index, store);
+  };
+  /** The producer of a read's values: a name's (`producerOf`), else the expression itself, without its parentheses. */
+  const producerAt = (node: Expression): Listing | null => {
+    if (node.kind !== "identifier" || speakerKey(node) !== undefined) return listingAt(node);
+    const producer = producerOf(node);
+    return producer === undefined ? null : listingAt(producer);
   };
   const bounds = new Map<PlaceId, ReadonlySet<Bucket>>();
   /** V30 §§11–13: every successful store into a written name fits it, even where the stored answer is wider. */
@@ -158,16 +145,38 @@ export function publishedWays(
     }
     return bound;
   };
+  const steps = new TestedSteps(answers, index, known, producerOf);
+  /**
+   * The kinds `items` give a tested read: `null` where its path may lead to nothing, and text where a built-in field may
+   * give its default.
+   */
+  const testedTags = (node: Expression, items: readonly Item[], presence: Presence): ItemTag[] => {
+    const present = withoutMissing(items);
+    const tags = present.map((item) => item.tag).filter((tag) => tag !== "empty");
+    if (steps.readsDefault(node)) tags.push("string");
+    if (present.length < items.length || (presence === "either" && tags.length > 0))
+      tags.push("null");
+    return tags;
+  };
   /**
    * What the value of `expression` can be where it is read: the kinds the core answers there, listed by its producer
    * where the producer gives values of each of them, by its producer alone where the answer may be anything, else the
-   * kinds alone. A whole name keeps only kinds its written type admits. Return `null` where neither source answers.
+   * kinds alone. A whole name keeps only kinds its written type admits. Return `null` where neither source answers. On
+   * the path of `is`, `presence` says whether it leads somewhere: nothing counts as `null` (ADR 0021 rule 4.6).
    */
-  const domainAt = (expression: Expression): SubjectDomain | null => {
-    const node = unwrapped(expression);
+  const domainAt = (
+    expression: Expression,
+    presence: Presence | null = null,
+  ): SubjectDomain | null => {
+    if (presence === "missing") return new SubjectDomain(work, ["null"], null);
+    const node = unwrapped(work, expression);
     const at = answers.graph.expressionAt(index.site(node));
     const answer = at === undefined ? null : answers.at(at);
-    const tags = (answer?.items ?? []).map((item) => item.tag).filter((tag) => tag !== "empty");
+    const items = answer?.items ?? [];
+    const tags =
+      presence === null
+        ? items.map((item) => item.tag).filter((tag) => tag !== "empty")
+        : testedTags(node, items, presence);
     const place = answer?.place;
     const bound =
       node.kind === "identifier" && place?.path.length === 0 ? writtenBound(place.id) : undefined;
@@ -241,10 +250,10 @@ export function publishedWays(
     if (found !== undefined) return found;
     let answer: readonly [boolean, boolean] = [true, true];
     // (the parentheses `conditionShape` reads through, the condition's and a comparison's operands', charged first)
-    const node = unwrapped(condition);
+    const node = unwrapped(work, condition);
     if (node.kind === "binaryExpression" && (node.operator === "==" || node.operator === "!=")) {
-      unwrapped(node.left);
-      unwrapped(node.right);
+      unwrapped(work, node.left);
+      unwrapped(work, node.right);
     }
     const shape = conditionShape(node);
     if (shape.kind === "literal") answer = [shape.node.value, !shape.node.value];
@@ -259,7 +268,9 @@ export function publishedWays(
           ? [leftTrue && rightTrue, leftFalse || (leftTrue && rightFalse)]
           : [leftTrue || (leftFalse && rightTrue), leftFalse && rightFalse];
     } else if (shape.kind === "null" || shape.kind === "type") {
-      const domain = domainAt(shape.tested);
+      const presence =
+        shape.kind === "type" ? yield* compileChild(steps.presence(shape.tested)) : null;
+      const domain = domainAt(shape.tested, presence);
       if (domain !== null) {
         const test =
           shape.kind === "null" ? NULL_TEST : testOf(shape.node.type, index.fileOf(shape.node));
@@ -309,9 +320,9 @@ export function publishedWays(
       const keys: (ScalarKey | undefined)[] = [];
       for (const value of switchCase.values) {
         work.charge("indexSteps");
-        const node = unwrapped(value);
+        const node = unwrapped(work, value);
         if (node.kind === "unaryExpression" && (node.operator === "-" || node.operator === "+"))
-          unwrapped(node.operand);
+          unwrapped(work, node.operand);
         keys.push(caseLiteral(node) ?? speakerKey(node));
       }
       ways.push(keys.some((key) => (key === undefined ? !domain.isEmpty() : domain.holds(key))));

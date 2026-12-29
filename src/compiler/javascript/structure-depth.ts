@@ -13,6 +13,7 @@ import type {
   StorageLoadExpressionPlan,
 } from "../../plan/model.js";
 import { type Construct, planStructure } from "../../plan/structure.js";
+import { mayFindNothing } from "../../plan/tested-paths.js";
 
 /**
  * The deepest nesting the generated module may hold, in levels: a construct (a chain of `if`s is one `if`) or an
@@ -21,6 +22,13 @@ import { type Construct, planStructure } from "../../plan/structure.js";
  * "Nesting deeper than `STRUCTURE_DEPTH`"; `docs/RESOURCE-LIMITS.md`, `compiler.generator-structure-depth`.
  */
 export const STRUCTURE_DEPTH = 64;
+
+/**
+ * The deepest nesting of type tests' own code: a test's block, inside a key of another test, and the `if` past the rest
+ * of a test (`TestedPath`), inside another. Counted apart from `STRUCTURE_DEPTH`, so that what a test needs takes no
+ * level from the author; the two bounds together stay below the parse depths measured.
+ */
+const TEST_DEPTH = 64;
 
 export type IfConstruct = Extract<Construct, { kind: "if" }>;
 
@@ -79,6 +87,8 @@ export interface ConstructLevels {
    * is evaluated inside its loop, an `if`'s and a `repeat`'s or `for`'s expression before it.
    */
   readonly condition: number;
+  /** Whether it is the `if` past the rest of a type test, which counts toward `TEST_DEPTH` alone. */
+  readonly ofTest: boolean;
 }
 
 export function constructLevels(
@@ -88,7 +98,19 @@ export function constructLevels(
 ): ConstructLevels {
   const start = construct.kind === "loop" ? instructions[construct.at] : undefined;
   const inside = start?.kind === "loopStart" && start.loopKind === "while";
-  return { inner: depth + 1, condition: inside ? depth + 1 : depth };
+  const ofTest = construct.kind === "if" && leavesTest(instructions, construct.at);
+  return { inner: ofTest ? depth : depth + 1, condition: inside ? depth + 1 : depth, ofTest };
+}
+
+/** Whether the `jumpIfFalse` at `at` leaves a type test whose path so far found nothing. */
+function leavesTest(instructions: readonly Instruction[], at: number): boolean {
+  const jump = instructions[at];
+  const before = instructions[at - 1];
+  return (
+    jump?.kind === "jumpIfFalse" &&
+    before?.kind === "prepareReference" &&
+    before.answer !== undefined
+  );
 }
 
 /**
@@ -132,12 +154,23 @@ export function checkWithinBound(level: number, instruction: number): void {
 }
 
 type Task =
-  | { readonly kind: "construct"; readonly construct: Construct; readonly depth: number }
-  | { readonly kind: "expressions"; readonly index: number; readonly depth: number };
+  | {
+      readonly kind: "construct";
+      readonly construct: Construct;
+      readonly depth: number;
+      readonly tests: number;
+    }
+  | {
+      readonly kind: "expressions";
+      readonly index: number;
+      readonly depth: number;
+      readonly tests: number;
+    };
 
 /**
  * The first instruction, in plan order of regions (files, author functions, blocks) and then of their code, whose
- * construct or expression block stands deeper than `STRUCTURE_DEPTH`, or `null`. Walked with explicit stacks.
+ * construct or expression block stands deeper than `STRUCTURE_DEPTH`, or a test's code deeper than `TEST_DEPTH`, or
+ * `null`. Walked with explicit stacks.
  */
 export function depthRefusal(plan: InstructionPlan): number | null {
   const regions = [
@@ -158,57 +191,71 @@ function regionRefusal(
   constructs: readonly Construct[],
 ): number | null {
   const tasks: Task[] = [];
-  const sequence = (list: readonly Construct[], depth: number): void => {
+  const sequence = (list: readonly Construct[], depth: number, tests: number): void => {
     for (let index = list.length - 1; index >= 0; index -= 1)
-      tasks.push({ kind: "construct", construct: list[index]!, depth });
+      tasks.push({ kind: "construct", construct: list[index]!, depth, tests });
   };
-  sequence(constructs, REGION_DEPTH);
+  sequence(constructs, REGION_DEPTH, 0);
   while (tasks.length > 0) {
     const task = tasks.pop()!;
     if (task.kind === "expressions") {
       const roots = instructionExpressions(instructions[task.index]!);
-      if (roots.some((root) => task.depth + expressionBlocks(root) > STRUCTURE_DEPTH))
-        return task.index;
+      const tooDeep = roots.some((root) => {
+        const most = expressionBlocks(root);
+        return task.depth + most.blocks > STRUCTURE_DEPTH || task.tests + most.tests > TEST_DEPTH;
+      });
+      if (tooDeep) return task.index;
       continue;
     }
     const { construct, depth } = task;
     if (construct.kind === "run") {
       for (let index = construct.to - 1; index >= construct.from; index -= 1)
-        tasks.push({ kind: "expressions", index, depth });
+        tasks.push({ kind: "expressions", index, depth, tests: task.tests });
       continue;
     }
-    const { inner, condition } = constructLevels(construct, instructions, depth);
-    if (inner > STRUCTURE_DEPTH) return construct.from;
-    if (construct.kind === "default" || construct.kind === "scope") sequence(construct.body, inner);
+    const { inner, condition, ofTest } = constructLevels(construct, instructions, depth);
+    const tests = ofTest ? task.tests + 1 : task.tests;
+    if (inner > STRUCTURE_DEPTH || tests > TEST_DEPTH) return construct.from;
+    if (construct.kind === "default" || construct.kind === "scope")
+      sequence(construct.body, inner, tests);
     else if (construct.kind === "if") {
       const chain = chainOf(construct);
       const last = chain.at(-1)!;
-      if (last.whenFalse !== null) sequence(last.whenFalse, inner);
+      if (last.whenFalse !== null) sequence(last.whenFalse, inner, tests);
       for (let link = chain.length - 1; link >= 0; link -= 1) {
-        sequence(chain[link]!.whenTrue, inner);
-        tasks.push({ kind: "expressions", index: chain[link]!.at, depth: condition });
+        sequence(chain[link]!.whenTrue, inner, tests);
+        tasks.push({ kind: "expressions", index: chain[link]!.at, depth: condition, tests });
       }
     } else {
       // A `while`'s head runs before its condition, a `repeat`'s or `for`'s expression before its body.
-      sequence(construct.body, inner);
-      tasks.push({ kind: "expressions", index: construct.at, depth: condition });
-      sequence(construct.head, inner);
+      sequence(construct.body, inner, tests);
+      tasks.push({ kind: "expressions", index: construct.at, depth: condition, tests });
+      sequence(construct.head, inner, tests);
     }
   }
   return null;
 }
 
-/** The most blocks the emitter opens on one path of `root`'s tree (`ExpressionWalk.openBlock`). */
-function expressionBlocks(root: ExpressionPlan): number {
+/**
+ * The most blocks the emitter opens on one path of `root`'s tree (`ExpressionWalk.openBlock`), and, apart, the most of
+ * type tests (`ExpressionWalk.openTest`).
+ */
+function expressionBlocks(root: ExpressionPlan): {
+  readonly blocks: number;
+  readonly tests: number;
+} {
   let most = 0;
-  // `blocks`: those open around the expression; `shared`: whether it is written in its parent's (`sharesBlock`).
+  let mostTests = 0;
+  // `blocks`, `tests`: those open around the expression; `shared`: whether it is written in its parent's
+  // (`sharesBlock`).
   const pending: {
     readonly expression: ExpressionPlan;
     readonly blocks: number;
+    readonly tests: number;
     readonly shared: boolean;
-  }[] = [{ expression: root, blocks: 0, shared: false }];
+  }[] = [{ expression: root, blocks: 0, tests: 0, shared: false }];
   while (pending.length > 0) {
-    const { expression, blocks, shared } = pending.pop()!;
+    const { expression, blocks, tests, shared } = pending.pop()!;
     switch (expression.kind) {
       case "binary": {
         if (!isBlockOperation(expression)) break;
@@ -218,6 +265,7 @@ function expressionBlocks(root: ExpressionPlan): number {
           pending.push({
             expression: expression[side],
             blocks: inside,
+            tests,
             shared: sharesBlock(expression, side),
           });
         continue;
@@ -225,11 +273,12 @@ function expressionBlocks(root: ExpressionPlan): number {
       case "call": {
         const lazy = lazyDefaultArgumentIndex(expression);
         if (lazy !== -1) most = Math.max(most, blocks + 1);
-        pending.push({ expression: expression.callee, blocks, shared: false });
+        pending.push({ expression: expression.callee, blocks, tests, shared: false });
         for (const [at, argument] of expression.arguments.entries())
           pending.push({
             expression: argument.value,
             blocks: at === lazy ? blocks + 1 : blocks,
+            tests,
             shared: false,
           });
         continue;
@@ -239,9 +288,15 @@ function expressionBlocks(root: ExpressionPlan): number {
         if (loadDefault === null) break;
         most = Math.max(most, blocks + 1);
         pending.push(
-          { expression: expression.key, blocks, shared: false },
-          { expression: loadDefault, blocks: blocks + 1, shared: false },
+          { expression: expression.key, blocks, tests, shared: false },
+          { expression: loadDefault, blocks: blocks + 1, tests, shared: false },
         );
+        continue;
+      }
+      case "typeTest": {
+        const inside = mayFindNothing(expression.value) ? tests + 1 : tests;
+        mostTests = Math.max(mostTests, inside);
+        pending.push({ expression: expression.value, blocks, tests: inside, shared: false });
         continue;
       }
       case "literal":
@@ -264,7 +319,6 @@ function expressionBlocks(root: ExpressionPlan): number {
       case "unary":
       case "unit":
       case "angleUnit":
-      case "typeTest":
       case "range":
       case "tagQuery":
         break;
@@ -272,7 +326,7 @@ function expressionBlocks(root: ExpressionPlan): number {
         expression satisfies never;
     }
     for (const child of expressionPlanChildren(expression))
-      pending.push({ expression: child, blocks, shared: false });
+      pending.push({ expression: child, blocks, tests, shared: false });
   }
-  return most;
+  return { blocks: most, tests: mostTests };
 }

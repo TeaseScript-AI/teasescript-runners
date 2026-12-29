@@ -1,8 +1,10 @@
 import type {
   Block,
   Expression,
+  IndexExpression,
   InteractionExpression,
   MediaParts,
+  PropertyAccessExpression,
   SayParts,
   ShowButtonParts,
   Statement,
@@ -359,6 +361,23 @@ export function unwrap(expression: Expression): Expression {
 export function isPlayerProfile(expression: Expression): boolean {
   const node = unwrap(expression);
   return node.kind === "identifier" && node.name === "playerProfile";
+}
+
+/**
+ * The steps on the tested path of `is` (V30 §13), whose operand `tested` is: its properties and elements, and those of
+ * each key on it that is itself a path. The steps inside a call or another calculation are not on it.
+ */
+export function* testedPathSteps(
+  tested: Expression,
+): Generator<PropertyAccessExpression | IndexExpression> {
+  const pending = [tested];
+  for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
+    const step = unwrap(next);
+    if (step.kind !== "propertyAccessExpression" && step.kind !== "indexExpression") continue;
+    yield step;
+    if (step.kind === "indexExpression") pending.push(step.index);
+    pending.push(step.object);
+  }
 }
 
 /** The text of a string literal without interpolation, or `undefined`. */

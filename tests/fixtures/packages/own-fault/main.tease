@@ -1,0 +1,15 @@
+---
+title: "Own fault fixture"
+---
+speaker Vera {
+    displayName: "Vera"
+}
+playAudio "sounds/chime.wav"
+say "Good evening.", instant
+let ready = askChoice "I'm ready", "Not yet"
+begin(3)
+exit
+
+function begin(count) {
+    say as Vera "Count to ${count}."
+}

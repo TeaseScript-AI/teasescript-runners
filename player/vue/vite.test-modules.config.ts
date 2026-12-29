@@ -54,6 +54,10 @@ export const TEST_MODULES = [
   "player/vue/src/stage/useStagePhoto.ts",
   "player/vue/src/start-and-end/useUnansweredWait.ts",
   "player/vue/src/start-and-end/technical-details.ts",
+  "player/vue/src/start-and-end/fault-report.ts",
+  "player/vue/src/start-and-end/useLeftFault.ts",
+  "player/vue/src/start-and-end/useStopDialog.ts",
+  "player/vue/src/start-and-end/useStoppedLine.ts",
 ];
 
 // One server-side bundle for all test processes, built with the other UI builds, instead of every test file

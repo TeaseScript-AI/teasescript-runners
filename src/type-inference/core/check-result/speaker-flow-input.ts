@@ -19,10 +19,10 @@ export function mayBeSpeaker(answers: Answers, index: SliceIndex, receiver: Expr
 }
 
 /**
- * What the flow check of speaker properties (`speaker-flow.ts`, V30 §37) follows (#5735): each read of a built-in field
- * whose speakers the analysis names, but of one that reads a default where nothing gave it one (`alias`), and each of an
- * own field through a speaker's name; each store with the speakers it names, and each store into a property through any
- * other receiver that may be a speaker; and each `speaker` that is a message's default speaker.
+ * What the flow check of speaker properties (`speaker-flow.ts`, V30 §37) follows (#5735): the reads of a built-in field
+ * without a default whose speakers the analysis names, and of an own field through a speaker's name; the stores that
+ * name or may reach a speaker; and each `speaker` that is a message's default. A tested read has no `access` to warn
+ * at: its test answers where the field is missing (ADR 0021 rule 4.6).
  */
 export function speakerFlowInput(
   answers: Answers,
@@ -68,7 +68,8 @@ export function speakerFlowInput(
           sources,
           unquotedKey: false,
           span: read.property.span,
-          access: field && c.reached !== undefined ? read.span : null,
+          access:
+            field && c.reached !== undefined && !program.onTestedPath(c.site) ? read.span : null,
         });
     }
   }

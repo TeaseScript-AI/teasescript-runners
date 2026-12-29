@@ -62,7 +62,7 @@ const INSTRUCTION_TRACE: { readonly [K in Instruction["kind"]]: Row } = {
   leaveScope: NONE,
   declareBinding: { variants: { store: ["write"] }, excluded: { global: "the entry records it" } },
   prepareReference: {
-    variants: { record: ["writeReference"], ...PATH },
+    variants: { record: ["writeReference"], answer: ["writeTemporary"], ...PATH },
     excluded: { "bare extension": "refused before its path (`prepareReference:bare-extension`)" },
   },
   validateAssignmentTarget: { variants: { target: ["reference"] } },

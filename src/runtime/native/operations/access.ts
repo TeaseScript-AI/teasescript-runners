@@ -5,11 +5,14 @@ import { stringLength, unknownTextMemberMessage } from "../../../text-operations
 import { fault } from "../../errors.js";
 import {
   collectionProperty,
+  emptyCollection,
   leafProperty,
   listPositionValue,
+  type Missing,
   missingKeyValue,
   missingObjectProperty,
   notIndexableValue,
+  STOPS,
 } from "../../values/access-rules.js";
 import { listHasPosition } from "../../values/collection-operations.js";
 import { dictKeyValue } from "../../values/literal-rules.js";
@@ -57,11 +60,12 @@ export function checkIndexable(value: NativeValue, owner: string | null, span: S
  * `value[index]`, `value` checked as indexable after its index was evaluated (`checkIndexable`): the element itself,
  * not a copy.
  */
-export function indexValue(
+export function indexValue<M extends undefined>(
   value: NativeValue,
   index: NativeValue,
   context: IndexContext,
-): NativeValue {
+  missing: Missing<M>,
+): NativeValue | M {
   checkIndexable(value, context.owner, context.span);
   if (value instanceof NativeDict) {
     const key =
@@ -69,7 +73,8 @@ export function indexValue(
         ? index
         : dictKeyValue(toCanonical(index), context.key, context.indexSpan);
     const entry = value.entries.get(key);
-    if (entry === undefined) throw missingKeyValue(key, context.owner, context.key, context.span);
+    if (entry === undefined)
+      return missing(() => missingKeyValue(key, context.owner, context.key, context.span));
     return entry;
   }
   if (!Array.isArray(value))
@@ -80,8 +85,9 @@ export function indexValue(
     "read",
     context,
     context.indexSpan,
+    missing,
   );
-  return value[position]!;
+  return position === undefined ? position : value[position]!;
 }
 
 /** The value at `selector` of a list or dict; `undefined` for any other receiver, or no such element or key. */
@@ -132,6 +138,7 @@ export function checkIndexTarget(
       "assign",
       context,
       context.indexSpan,
+      STOPS,
     ),
   };
 }
@@ -147,7 +154,7 @@ export interface PropertyReads extends SpeakerReads {
  * `keys` and `values`, new lists; a speaker's or a handle's from `reads`. `pick` gives the
  * index of a list's or set's `random` element among `count`, `select` the element at an index.
  */
-export function propertyValue(
+export function propertyValue<M extends undefined>(
   reads: PropertyReads,
   value: NativeValue,
   name: string,
@@ -158,18 +165,22 @@ export function propertyValue(
     candidates: Iterable<NativeView>,
     select: (index: number) => NativeValue,
   ) => number,
-): NativeValue {
+  missing: Missing<M>,
+): NativeValue | M {
   if (value instanceof NativeObject) {
     const property = value.properties.get(name);
     if (property === undefined)
-      throw missingObjectProperty(owner.label, name, [...value.properties.keys()], span);
+      return missing(() =>
+        missingObjectProperty(owner.label, name, [...value.properties.keys()], span),
+      );
     return property;
   }
   if (Array.isArray(value) || value instanceof NativeSet) {
     const length = Array.isArray(value) ? value.length : value.size;
     const kind = Array.isArray(value) ? "list" : "set";
-    const property = collectionProperty(kind, length, name, owner, span);
+    const property = collectionProperty(kind, name, span);
     if (property === "length") return length;
+    if (length === 0) return missing(() => emptyCollection(property, kind, owner.label, span));
     const select = memberAt(value);
     const index =
       property === "first" ? 0 : property === "last" ? length - 1 : pick(length, value, select);
@@ -188,7 +199,7 @@ export function propertyValue(
       : [...value.entries.values()].map(copyNativeValue);
   }
   if (typeof value === "object" && value !== null && value.kind === "speakerReference")
-    return readSpeakerProperty(reads, value, name, span);
+    return readSpeakerProperty(reads, value, name, span, missing);
   if (typeof value === "object" && value !== null && READS_SESSION.has(value.kind)) {
     const property = reads.handleProperty(value, name, span);
     if (property === undefined)

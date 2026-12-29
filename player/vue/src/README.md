@@ -64,7 +64,7 @@ rule in `AGENTS.md`. The copied code may need changes for the Playroom's TypeScr
   the explicit Start control on the start page (`start-and-end/SessionActivation.vue`, with the header's title and author) and
   creates it only on that click. It keeps the session in `player/persistence/kept-sessions.ts`, so a reload shows Continue, which
   restores it, or Start, with the reason where there is one ([refusals](../../../docs/DATA-AND-API.md#refusals-of-an-import-or-a-kept-session); `start-and-end/ProblemCard.vue`, the card
-  `start-and-end/ScriptProblems.vue` shows too); closing the end dialog after `exit` returns to the start page. Each stop, a script error, a Playroom error or a lost connection, opens the stop dialog (`start-and-end/SessionErrorDialog.vue`), which offers a lost connection's recovery. A Tease whose engine
+  `start-and-end/ScriptProblems.vue` shows too); closing the end dialog after `exit` returns to the start page. Each stop, a script error, a Playroom error or a lost connection, opens the stop dialog (`start-and-end/SessionErrorDialog.vue`), which offers a lost connection's recovery; `start-and-end/useStopDialog.ts` decides which stop it tells. A Tease whose engine
   Worker does not answer opens the wait dialog (`start-and-end/SessionWaitDialog.vue`), after the wait
   `start-and-end/useUnansweredWait.ts` measures; its Stop ends that Worker. Both dialogs write times and call paths in
   their Technical details through `start-and-end/technical-details.ts`. For a script with storage on a page that offers

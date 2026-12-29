@@ -107,7 +107,7 @@ function firstCutBlock(parser: Parser, commands: readonly CommandRange[]): CutBl
     if (!CUE_WORDS.has(tokens[word]!.lexeme)) continue;
     ahead.current = closer + 1;
     ahead.skipNewlines();
-    if (isMediaCueStart(ahead, null, work)) return { opener, word };
+    if (isMediaCueStart(ahead, work)) return { opener, word };
   }
   return null;
 }

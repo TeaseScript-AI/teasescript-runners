@@ -1,5 +1,10 @@
-import type { CallExpression, InteractionExpression, Program } from "../../ast.js";
-import { unwrap } from "../../expression-children.js";
+import type {
+  CallExpression,
+  InteractionExpression,
+  Program,
+  TypeTestExpression,
+} from "../../ast.js";
+import { testedPathSteps, unwrap } from "../../expression-children.js";
 import type { SourceSpan } from "../../source.js";
 import { NESTING_LIMIT } from "./budget.js";
 import { namesSelectionField } from "./named-forms.js";
@@ -31,6 +36,8 @@ export interface ProgramSyntax {
   readonly union: boolean;
   /** Whether it holds a type test, `is T` in an expression or after `case`, wherever it stands (r4-577). */
   readonly typeTest: boolean;
+  /** The steps on the tested paths of `is` in an expression (`testedPathSteps`), by their spans. */
+  readonly tested: readonly { readonly start: number; readonly end: number }[];
   /** The asks that name a selection field (`namesSelectionField`), by their spans. */
   readonly named: readonly { readonly start: number; readonly end: number }[];
 }
@@ -51,6 +58,7 @@ export function programSyntax(program: Program): ProgramSyntax {
   let typeTest = false;
   const deep: { readonly start: number; readonly end: number }[] = [];
   const named: { readonly start: number; readonly end: number }[] = [];
+  const tested: { readonly start: number; readonly end: number }[] = [];
   const pending: {
     readonly value: unknown;
     readonly depth: number;
@@ -74,6 +82,10 @@ export function programSyntax(program: Program): ProgramSyntax {
     if (fields["kind"] === "unionType") union = true;
     if (fields["kind"] === "typeTestExpression" || fields["kind"] === "switchTypeTest")
       typeTest = true;
+    if (fields["kind"] === "typeTestExpression")
+      // EVIDENCE: invariant: a parsed node of this kind is a type test.
+      for (const { span } of testedPathSteps((value as TypeTestExpression).value))
+        tested.push({ start: span.start.offset, end: span.end.offset });
     // EVIDENCE: invariant: a parsed node of this kind is an interaction expression with its span.
     const ask =
       fields["kind"] === "interactionExpression" ? (value as InteractionExpression) : null;
@@ -100,7 +112,7 @@ export function programSyntax(program: Program): ProgramSyntax {
       });
     }
   }
-  const measured: ProgramSyntax = { nodes, nesting, deep, grouped, union, typeTest, named };
+  const measured: ProgramSyntax = { nodes, nesting, deep, grouped, union, typeTest, tested, named };
   MEASURED().set(program, measured);
   return measured;
 }

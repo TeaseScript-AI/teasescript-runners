@@ -1,7 +1,6 @@
 import type { PlanSourceLocation } from "../../../plan/model.js";
-import { copySpan } from "../../../plan/source-location.js";
 import type { SourceSpan as RichSourceSpan } from "../../../source.js";
-import { ownFault, RuntimeFault } from "../../errors.js";
+import { ownFault } from "../../errors.js";
 import {
   stalePathStepFault,
   type PathSpeaker,
@@ -10,10 +9,12 @@ import {
 import { copyNativeValue } from "../values/copy.js";
 import { NativeSet } from "../values/native-set.js";
 import { NativeDict, type NativeValue, type NativeView } from "../values/native-value.js";
-import { emptyListPropertyFailure, listProperty } from "../../../list-methods.js";
+import { type ElementProperty, listProperty } from "../../../list-methods.js";
 import {
   detachesPropertyStep,
+  emptyCollection,
   listPositionValue,
+  type Missing,
   missingKeyValue,
 } from "../../values/access-rules.js";
 import { dictKeyValue } from "../../values/literal-rules.js";
@@ -95,9 +96,9 @@ export type PropertyRead = typeof propertyValue;
 
 /** `propertyValue`, telling `observe` of each step before its read. */
 export function observedRead(observe: PropertyStepObserver): PropertyRead {
-  return (state, value, name, owner, span, pick) => {
+  return (state, value, name, owner, span, pick, missing) => {
     observe(value, name);
-    return propertyValue(state, value, name, owner, span, pick);
+    return propertyValue(state, value, name, owner, span, pick, missing);
   };
 }
 
@@ -128,37 +129,41 @@ function rootValue(
 
 /**
  * The value `reference` leads to now, at `span`: from its last speaker, else its variable, else its copy, along the
- * steps after it; where the value before a step cannot take it, `stalePathStepFault`'s error.
+ * steps after it; where the value before a step cannot take it, `stalePathStepFault`'s error, through `missing` for a
+ * position, a key or a property that is gone.
  */
-export function resolvePendingReference(
+export function resolvePendingReference<M extends undefined>(
   state: WalkState,
   reference: PendingReference,
   span: SourceSpan,
+  missing: Missing<M>,
   read: PropertyRead = propertyValue,
-): NativeValue {
-  return walk(state, reference, span, false, read);
+): NativeValue | M {
+  return walk(state, reference, span, false, missing, read);
 }
 
 /**
  * `resolvePendingReference`'s value for a walk that is part of resolving `reference`'s path (V30 §5): each speaker it
  * crosses becomes the path's start, as a new step's does (`reached`), so the last one stays it whatever later happens.
  */
-export function resolveAgain(
+export function resolveAgain<M extends undefined>(
   state: WalkState,
   reference: PendingReference,
   span: SourceSpan,
+  missing: Missing<M>,
   read: PropertyRead = propertyValue,
-): NativeValue {
-  return walk(state, reference, span, true, read);
+): NativeValue | M {
+  return walk(state, reference, span, true, missing, read);
 }
 
-function walk(
+function walk<M extends undefined>(
   state: WalkState,
   reference: PendingReference,
   span: SourceSpan,
   resolving: boolean,
+  missing: Missing<M>,
   read: PropertyRead,
-): NativeValue {
+): NativeValue | M {
   let value: NativeValue;
   let steps = reference.path;
   let depth = 0;
@@ -200,18 +205,21 @@ function walk(
     if (step.kind === "property") {
       if ((holder === "list" || holder === "set") && listProperty(step.name)?.gives === "element")
         throw stalePathStepFault(step, holder, span);
-      value = read(state, value, step.name, NO_LABEL, span, NO_PICK);
+      const next = read(state, value, step.name, NO_LABEL, span, NO_PICK, missing);
+      if (next === undefined) return next;
+      value = next;
       continue;
     }
     if (step.kind === "key") {
       if (!(value instanceof NativeDict)) throw stalePathStepFault(step, holder, span);
       const entry = value.entries.get(step.key);
-      if (entry === undefined) throw stalePathStepFault(step, "dict", span);
+      if (entry === undefined) return missing(() => stalePathStepFault(step, "dict", span));
       value = entry;
       continue;
     }
     if (!Array.isArray(value)) throw stalePathStepFault(step, holder, span);
-    if (step.index < 0 || step.index >= value.length) throw stalePathStepFault(step, "list", span);
+    if (step.index < 0 || step.index >= value.length)
+      return missing(() => stalePathStepFault(step, "list", span));
     value = value[step.index]!;
   }
   if (resolving) hold(reference, value, depth, state.globals);
@@ -236,13 +244,14 @@ export type PreparationRoot =
  * A reference at the start of its path: a value's root is a copy, and an earlier reference, which a call may have
  * changed the values of since its path ended, is walked again from its start (`resolveAgain`). Its steps follow
  * (`prepareStep`, `prepareAgain`,
- * `prepareIndex`), then `finishReference`.
+ * `prepareIndex`), then `finishReference`. Only a step of an earlier reference can be `missing`.
  */
-export function startReference(
+export function startReference<M extends undefined>(
   state: ReferenceState,
   root: PreparationRoot,
+  missing: Missing<M>,
   read: PropertyRead = propertyValue,
-): PendingReference {
+): PendingReference | M {
   if ("captured" in root) {
     const value = copyNativeValue(root.captured);
     return reached({ ...detachedAt(value), preparing: { value } }, state.globals);
@@ -259,7 +268,9 @@ export function startReference(
       speaker: earlier.speaker,
       preparing: null,
     };
-    reference.preparing = { value: resolveAgain(state, reference, root.span, read) };
+    const value = resolveAgain(state, reference, root.span, missing, read);
+    if (value === undefined) return value;
+    reference.preparing = { value };
     return reference;
   }
   return reached(
@@ -300,17 +311,19 @@ function hold(
 
 /**
  * The property step `name` of `reference`, at `span` (`at`, its place), its receiver named `object`: a list's `first`,
- * `last` or `random` becomes an index step, a set's a copy of the member, which detaches the reference.
+ * `last` or `random` becomes an index step, a set's a copy of the member, which detaches the reference. Gives whether
+ * the step was there, `missing` having decided what follows where it was not.
  */
-export function prepareStep(
+export function prepareStep<M extends undefined>(
   state: ReferenceState,
   reference: PendingReference,
   name: string,
   object: string | null,
   span: SourceSpan,
   at: number,
+  missing: Missing<M>,
   read: PropertyRead = propertyValue,
-): void {
+): boolean {
   const preparing = preparation(reference);
   const value = preparing.value;
   const element = listProperty(name)?.gives === "element" ? name : undefined;
@@ -319,8 +332,9 @@ export function prepareStep(
     const length = Array.isArray(value) ? value.length : value.size;
     if (length === 0) {
       // EVIDENCE: invariant: the properties that give an element are the names of `ElementProperty`.
-      const failure = emptyListPropertyFailure(element as "first", kind, object);
-      throw new RuntimeFault(failure.code, failure.message, copySpan(span));
+      const property = element as ElementProperty;
+      missing(() => emptyCollection(property, kind, object, span));
+      return false;
     }
     const select = memberAt(value);
     const index =
@@ -339,49 +353,61 @@ export function prepareStep(
       preparing.value = select(index);
     }
     reached(reference, state.globals);
-    return;
+    return true;
   }
-  const next = read(state, value, name, { label: object }, span, NO_PICK);
+  const next = read(state, value, name, { label: object }, span, NO_PICK, missing);
+  if (next === undefined) return false;
   if (detachesPropertyStep(value)) Object.assign(reference, detachedAt(next));
   else reference.path.push({ kind: "property", name });
   preparing.value = next;
   reached(reference, state.globals);
+  return true;
 }
 
 /**
  * `reference`'s path so far walked again (`resolveAgain`), at `span`, as the value its next step goes on from: after
- * a key that may have changed a value, the step is resolved in the values as they are then (V30 §5).
+ * a key that may have changed a value, the step is resolved in the values as they are then (V30 §5). Gives, as
+ * `prepareStep`, whether the path is still there.
  */
-export function prepareAgain(
+export function prepareAgain<M extends undefined>(
   state: WalkState,
   reference: PendingReference,
   span: SourceSpan,
-): void {
-  preparation(reference).value = resolveAgain(state, reference, span);
+  missing: Missing<M>,
+): boolean {
+  const preparing = preparation(reference);
+  const value = resolveAgain(state, reference, span, missing);
+  if (value === undefined) return false;
+  preparing.value = value;
+  return true;
 }
 
 /**
  * The index step of `reference` at `key`, its receiver checked now, after its key (`checkIndexable`), its failures named
- * by `step`.
+ * by `step`. Gives, as `prepareStep`, whether the element was there.
  */
-export function prepareIndex(
+export function prepareIndex<M extends undefined>(
   state: ReferenceState,
   reference: PendingReference,
   key: NativeValue,
   step: IndexContext,
-): void {
+  missing: Missing<M>,
+): boolean {
   const preparing = preparation(reference);
   const value = preparing.value;
   checkIndexable(value, step.owner, step.span);
   if (value instanceof NativeDict) {
     const text =
       typeof key === "string" ? key : dictKeyValue(toCanonical(key), step.key, step.indexSpan);
-    reference.path.push({ kind: "key", key: text });
     const entry = value.entries.get(text);
-    if (entry === undefined) throw missingKeyValue(text, step.owner, step.key, step.span);
+    if (entry === undefined) {
+      missing(() => missingKeyValue(text, step.owner, step.key, step.span));
+      return false;
+    }
+    reference.path.push({ kind: "key", key: text });
     preparing.value = entry;
     reached(reference, state.globals);
-    return;
+    return true;
   }
   if (!Array.isArray(value))
     throw new Error("checkIndexable passed a value that is no list or dict.");
@@ -391,10 +417,13 @@ export function prepareIndex(
     "read",
     step,
     step.indexSpan,
+    missing,
   );
+  if (index === undefined) return false;
   reference.path.push({ kind: "index", index });
   preparing.value = value[index]!;
   reached(reference, state.globals);
+  return true;
 }
 
 /** The end of `reference`'s path: from here on nothing changes it until it is used. */

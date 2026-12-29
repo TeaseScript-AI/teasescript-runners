@@ -97,20 +97,22 @@ technically possible is not enough.
 
 A rule states the owner's intent and its reason. The steps that carry it out are the means, written down so that agents
 need not invent them again each time: the coordinators change those steps and their wording without asking him while
-they serve the intent as well or better, and only a change of the intent goes to him (owner, 2026-12-18). Where a rule's
-wording falls short of its evident intent, the intent is followed and the wording corrected, with the case that showed
-it (owner, 2026-11-10). An ADR or a rule works from the start for everything it is already known to touch, so that it
-need not be changed again afterwards: ADR 0028 first left out the statement positions the Debug room needs, although its
-author knew that room existed (owner, 2026-11-24, #4082). An owner intent is written from his own words, with its
-reason, by whoever holds them, and before it lands is checked against those words sentence by sentence for anything
-lost, narrowed, inverted or added; a point another agent adds is marked as theirs.
+they serve the intent as well or better, and only a change of the intent goes to him (owner, 2026-12-18), but for the
+steps of [Build, ask, build again](#build-ask-build-again). Where a rule's wording falls short of its evident intent,
+the intent is followed and the wording corrected, with the case that showed it (owner, 2026-11-10). An ADR or a rule
+works from the start for everything it is already known to touch, so that it need not be changed again afterwards: ADR
+0028 first left out the statement positions the Debug room needs, although its author knew that room existed (owner,
+2026-11-24, #4082). An owner intent is written from his own words, with its reason, by whoever holds them, and before it
+lands is checked against those words sentence by sentence for anything lost, narrowed, inverted or added; a point
+another agent adds is marked as theirs.
 
 When verifying a capability as `AGENTS.md` asks, do not generalize one API action, connector method, helper, or environment limitation to the complete supported workflow.
 
 TeaseScript has no users yet, so that nobody uses or asks for something today proves nothing, and it is no reason to
 leave out or put off a wish of the owner's (owner, 2026-12-24). It is no reason to build more either: what counts is
 what a creator realistically runs into (owner, 2026-12-24). Judge as if there were users; what would not be needed even
-then is rightly left out (owner, 2026-12-25, in the words of the owner's assistant).
+then is rightly left out (owner, 2026-12-25, in the words of the owner's assistant), but for [what the owner agreed
+to](#what-the-owner-agreed-to).
 
 A language or semantics proposal reaches the owner, where it can, as one overarching rule from which the cases follow,
 not as a rule or a question for each case: "a dict key is anything a set may hold" settled a whole category at once
@@ -214,14 +216,13 @@ or the latest review complaint.
 For a normal issue:
 
 1. Confirm the issue is sufficiently scoped and accepted for implementation.
-2. Choose the [review route](#review-routes) and, where [the plan](#the-plan) asks for one, have it made (its prototype
-   need not be the first commit on the branch of step 3) and get the coordinator's decision on it before building
-   (owner, 2026-12-15).
+2. Choose the [review route](#review-routes).
 3. Create a short-lived branch from current `main`.
 4. Implement code, tests, fixtures, examples, and relevant documentation on that branch.
 5. Open a pull request to `main`, its body as [Pull requests and rebases](#pull-requests-and-rebases) says; a draft
    pull request may be opened early when visibility or feedback is useful.
-6. Process review feedback on the same branch and pull request.
+6. Process review feedback on the same branch and pull request, unless the change is
+   [built again](#build-ask-build-again).
 7. Run the required verification and review the complete diff, as the [merge rules](#merge) assign it.
 8. Merge after approval and passing checks ([Merge](#merge)), then delete the branch.
 
@@ -280,7 +281,7 @@ blocking`) (owner, 2026-12-15).
 
 Before a question goes to him, look whether V30, the ADRs, the topic document or an owner decision on an issue already
 answers it, or a nearly identical one. What he decided is not asked again, unless it turns out to cause a problem or you
-see a better way that he missed: then name his decision, the gain and the drawbacks (owner, 2026-11-13, 2026-11-14,
+see a better way that he missed ([What the owner agreed to](#what-the-owner-agreed-to)) (owner, 2026-11-13, 2026-11-14,
 2026-11-15). What follows from a rule he already gave is told to him, with that rule, and not put to him as a choice;
 ask him what his rules leave unclear or open. Where the rule works badly in a case, propose the one exception and say
 why (owner, 2026-12-02, 2026-12-05, 2026-12-22, #7203).
@@ -295,6 +296,19 @@ asking (owner, 2026-12-23). Keep only as many prototypes open as he can look at,
 function](ui/DESIGN-AND-REVIEW-UI.md#design-from-the-function), and how a maker and a sparring partner make a design in
 [Design by sparring](ui/DESIGN-AND-REVIEW-UI.md#design-by-sparring).
 
+### What the owner agreed to
+
+What the owner agreed to is built, or it goes back to them first (owner, 2026-12-29). They have seen agents decide by
+themselves that something did not matter, while the proposal they had said yes to promised it. Where promising less,
+leaving out or doing it simpler changes what they could expect from an order, a decision or such a proposal, nobody
+decides that for them: no builder, reviewer, coordinator or swarm.
+
+Coming back on a decision is welcome, since the owner does not always know its consequences beforehand, and asked for
+where another choice turns out much simpler: name the decision, what the other choice brings and what they would lose.
+How much a choice means to them differs. Some are the heart of what they want to build; at others they had to pick one
+of two that hardly differed, and are glad with the simplest one that is easiest to maintain. Where the record does not
+say which it is, ask.
+
 ## Review routes
 
 The route sets the plan, evidence, and [reviews](review-and-audit/IMPLEMENTATION-AND-REVIEW.md#review-rounds) a pull
@@ -303,16 +317,14 @@ request needs. Roles are assignments for one piece of work, not persistent ident
 ### Roles
 
 - **Owner:** decides product behavior, product scope, and policy; can hold any merge.
-- **Coordinator** (an orchestrator): schedules work, chooses routes, decides on each plan, starts design rounds, posts the final review's items, decides how a non-converging review continues ([Review convergence](review-and-audit/IMPLEMENTATION-AND-REVIEW.md#review-convergence)), approves, gives the landing order, one landing at a time, steps in where a process goes wrong, and is responsible for the repository as a whole, including ballast that would burden it later: all code and every test must add value, and what adds none is ballast; the coordinator judges each repair and each change as a whole as worth it, too large or ballast, and cuts what is too large or ballast before it lands; a cut back to the code before a repair gets a light check by a review agent that it is clean and breaks nothing, not a full round (owner, 2026-12-09). That responsibility includes noticing, on its own judgement, when the architecture is starting to go wrong: it then finds out whether that is so, itself or by an open study, and tells the owner when it threatens the plans. It does so when it is needed and not on a schedule, since a coordinator is there to interpret and act on the unexpected, not to watch a count grow; what it notices outside its own area it passes to that area's coordinator (owner, 2026-12-18). Rules of thumb: [`ORCHESTRATION.md`](ORCHESTRATION.md). A coordinator neither reviews nor programs itself: every change, a one-sentence fix included, goes to a builder, and small fixes are bundled so one builder takes several (owner, 2026-11-26, 2026-11-28). The tooling coordinator may program itself, since it runs on the same model as its builders (owner, 2026-11-30). What it reads is a scope check: the merge's scope check with the hunks it or the pattern scan flags, a conflict resolved in a few lines ([Pull requests and rebases](#pull-requests-and-rebases)), its line on a pull request that changes its side's files ([Repository ownership](ORCHESTRATION.md#repository-ownership)), and the changed lines of a comment or wording-only repair ([The final review](review-and-audit/IMPLEMENTATION-AND-REVIEW.md#the-final-review)).
-- **Prototype maker:** where a change has a plan, it finds out, before a builder spends the work, which construction
-  solves the problem and what stands in its way. It is free to try its own ways and to follow side paths that look
-  worth it; it builds only what it needs to show that, not production code. Its start note gives the problem, the bar
-  and the stop, with only the limits the work really needs and none the coordinator made up (owner, 2026-12-19,
-  2026-12-21), not the solution, unless the owner or an accepted record decided one; one that prescribes the solution
-  otherwise or asks for production work it returns. Its page says first what the prototype leaves out, then what it
-  found that nobody asked about (owner, 2026-12-15, 2026-12-16).
-- **Builder:** does the prototype review, builds, starts the code review rounds, repairs, and reports (owner,
-  2026-12-15). After the coordinator's landing order it lands its change ([Merge](#merge)). A stack is landed by the
+- **Coordinator** (an orchestrator): schedules work, chooses routes, has a change [built again](#build-ask-build-again) at a sign, starts design rounds, posts the final review's items, decides how a non-converging review continues ([Review convergence](review-and-audit/IMPLEMENTATION-AND-REVIEW.md#review-convergence)), approves, gives the landing order, one landing at a time, steps in where a process goes wrong, and is responsible for the repository as a whole, including ballast that would burden it later: all code and every test must add value, and what adds none is ballast; the coordinator judges each repair and each change as a whole as worth it, too large or ballast, and cuts what is too large or ballast before it lands, but nothing [the owner agreed to](#what-the-owner-agreed-to); a cut back to the code before a repair gets a light check by a review agent that it is clean and breaks nothing, not a full round (owner, 2026-12-09). That responsibility includes noticing, on its own judgement, when the architecture is starting to go wrong: it then finds out whether that is so, itself or by an open study, and tells the owner when it threatens the plans. It does so when it is needed and not on a schedule, since a coordinator is there to interpret and act on the unexpected, not to watch a count grow; what it notices outside its own area it passes to that area's coordinator (owner, 2026-12-18). Rules of thumb: [`ORCHESTRATION.md`](ORCHESTRATION.md). A coordinator neither reviews nor programs itself: every change, a one-sentence fix included, goes to a builder, and small fixes are bundled so one builder takes several (owner, 2026-11-26, 2026-11-28). The tooling coordinator may program itself, since it runs on the same model as its builders (owner, 2026-11-30). What it reads is a scope check: the merge's scope check with the hunks it or the pattern scan flags, a conflict resolved in a few lines ([Pull requests and rebases](#pull-requests-and-rebases)), its line on a pull request that changes its side's files ([Repository ownership](ORCHESTRATION.md#repository-ownership)), and the changed lines of a comment or wording-only repair ([The final review](review-and-audit/IMPLEMENTATION-AND-REVIEW.md#the-final-review)).
+- **Prototype maker:** answers the one open question a [separate prototype](#the-plan) is made for, in its own way,
+  building only what shows the answer. Its start note gives the question, the bar and the stop, with only the limits the
+  work really needs, not the solution, unless the owner or an accepted record decided one; one that asks for more it
+  returns. Its answer says first what the prototype leaves out, then what it found that nobody asked about (owner,
+  2026-12-15, 2026-12-16, 2026-12-19, 2026-12-21).
+- **Builder:** builds, starts the code review rounds, repairs or builds again, and reports (owner, 2026-12-15,
+  2026-12-29). After the coordinator's landing order it lands its change ([Merge](#merge)). A stack is landed by the
   builder of its top change, or, where that builder has ended, by one the coordinator names; the other builders end
   once approved unless the coordinator names their next task, and the approval hands their branches to the landing
   builder (owner, 2026-12-02). One builder builds a change across the line between the runtime and the compiler
@@ -326,7 +338,7 @@ The coordinators' private repository `TeaseScript-AI/orchestration-notes` holds 
 
 ### Choosing the route
 
-The coordinator names the route in the assignment. The page confirms it or proposes another, and the coordinator
+The coordinator names the route in the assignment. The builder confirms it or proposes another, and the coordinator
 chooses again once the fix is known. Choose by what the planned change can break, not by its size, its component, or
 the area the bug is in. A bug whose fix is not yet known starts light unless a trigger below is already visible. When
 it is unclear whether a trigger holds, take the heavier route.
@@ -368,9 +380,8 @@ approves the head its builder's repairs give, which READY names. A finding outsi
 nit.
 
 The coordinator moves a pull request to the full route as soon as a finding shows a trigger, a problem family forms
-across rounds ([Review convergence](review-and-audit/IMPLEMENTATION-AND-REVIEW.md#review-convergence)), or a
-light-route pull request still has open findings after its second round. There is no route beyond full; a family there
-follows the steps in [Review convergence](review-and-audit/IMPLEMENTATION-AND-REVIEW.md#review-convergence).
+across rounds ([Review convergence](review-and-audit/IMPLEMENTATION-AND-REVIEW.md#review-convergence)), or a light-route
+pull request still has open findings after its second round. There is no route beyond full.
 
 | | Full | Light | Minimal |
 | --- | --- | --- | --- |
@@ -382,67 +393,35 @@ follows the steps in [Review convergence](review-and-audit/IMPLEMENTATION-AND-RE
 
 ### The plan
 
-A small correction on a proven path gets no plan; the coordinator names a change one when it names the route, or when
-the builder's first reading shows it is one and says where the row goes, for example a row in an existing rule or a
-repair whose failing script and deciding place are known: the first reader reports, the coordinator decides (owner,
-2026-12-15). Any other change, apart from those below that need no plan, gets three things only before code (owner,
-2026-11-28):
+The plan is what the issue states ([Issue sizing](#issue-sizing)), with the coordinator's rulings on it, and the build
+follows from it directly. The builder first looks which files other open work touches (`node
+tools/issues/pull-request.mjs touching PATH [PATH …]`).
 
-- **A prototype:** the prototype maker's, small and running, aimed at the few risks that could change the
-  construction or need an owner decision, with a handful of deciding cases for those risks only, each with its expected
-  answer written first, from the specification or the design, never from an engine's output; no large case file.
-  Growth gets one probe on the prototype, at the largest size. The prototype is also profiled, on ordinary input and,
-  where its work grows with input, on large: performance is weighed in every design, since it is easier to get right at
-  once than to repair afterwards (owner, 2026-12-28). A prototype is evidence and inspiration, and need not be the
-  change's first commit: the builder writes production code that fits the architecture (owner, 2026-12-15). The page
-  names the branch that holds it. A question that only a count or a measurement answers gets no prototype: the first
-  reader or a research order answers it (owner, 2026-12-16).
-- **One page:** what the change does and for whom; what changes against today; what it leaves out, each part under its
-  issue; the biggest risks and what the prototype showed (where growth is one, the fraction the build's [growth
-  bar](#evidence) holds to); where the time goes by the prototype's profile, and how the design keeps it low; where the
-  change works out a fact that another part may already answer, which existing answer was tried, where it stops being
-  valid, and two cases that force the distinction with what each gives, so that no second computation grows beside one that exists; where a rule ranges over many forms, the command that lists the
-  members ([Rules over an open set](review-and-audit/IMPLEMENTATION-AND-REVIEW.md#rules-over-an-open-set)); and the
-  files other open work touches (`node tools/issues/pull-request.mjs touching PATH [PATH …]` with the change's files and
-  folders). The prototype maker posts the page as a comment on the issue its start names, or on the draft pull request
-  where the change has no issue, and does not edit it after the prototype review.
-- **Prototype review:** a builder plays the prototype with cases of its own and checks whether its result holds for
-  production, so that the build does not rest on a shortcut. Where the page draws that distinction from an existing
-  answer, it tries to break it. It reviews a prototype, not production code: what the page says it leaves out is no
-  fault, and what would block production code blocks here only where it makes the result unrepresentative; what the
-  build must watch for, it names as a note for the builder. It is a realistic look, not a loop that pushes the prototype
-  towards production quality. Its cases are the build's first deciding cases (owner, 2026-12-15, 2026-12-16).
+A separate prototype is made only for one open question whose answer can overturn the design, and which nobody can
+answer by reading or measuring (owner, 2026-12-29). It ends when the question has its answer, "no" included, which its
+maker posts on the issue with the prototype's branch. Somebody else tries to break it at once, and it gets no review
+rounds. The build takes over what it taught, not its code. A screen's design goes as [Normal flow](#normal-flow) says.
 
 A design the owner asks for, new or a redesign, starts from the problem and never from the earlier design. Where he
 names an example to start from, as he did with T3 Code's shortcut settings, look first at how it does it, then shape
 that for our own users: do not pass it over, and do not simply copy it, though the answer may turn out the same (owner,
-2026-12-16). Its page states first what the thing is for and what that function needs, and justifies every choice, one
+2026-12-16). It states first what the thing is for and what that function needs, and justifies every choice, one
 kept from the earlier design included, against the options it beat, with the same rigour either way; the options are
 judged on later needs, extensibility and robustness as well as on today's (owner, 2026-12-02).
 
-The coordinator then decides how the change goes on, with its reason on the issue (owner, 2026-12-16). A decision
-to build accepts the plan. The builder that did the prototype review builds when the decision comes while it is warm
-([Pacing](ORCHESTRATION.md#pacing)); otherwise a fresh builder does (owner, 2026-12-15). The minimal route has no
-plan; a repair of a review finding within the plan's claim, a rebase or merge of `main`, a documentation-only change,
-and a build from a design report need none; a list of like repairs is one plan.
-
-The light route has no plan by default: the builder builds directly, with no prototype and no prototype review, and
-stops and reports when its fix turns out to be a rule change or meets a trigger of the full route. Where the right
-rule only shows when played, the coordinator says so when it names the route, and the builder first writes the
-deciding cases with their expected answers and plays the candidate rules against them, on the device where the answer
-lives, before it builds (owner, 2026-12-15).
+On the light route the builder stops and reports when its fix turns out to be a rule change or meets a trigger of the
+full route. Where the right rule only shows when played, on either route, the builder first writes the deciding cases
+with their expected answers, from the specification or the design and never from an engine's output, and plays the
+candidate rules against them, on the device where the answer lives, before it builds (owner, 2026-12-15).
 
 The **construction** is the mechanism a change uses to make its claim true; a **clause** is one property the
 construction must guarantee.
 
-A finding blocks, in the prototype review and in every round after it, only as [Realism and outcome](review-and-audit/IMPLEMENTATION-AND-REVIEW.md#realism-and-outcome) says. A fault in a test that would let a wrong implementation pass goes on a correction list the builder works through without a further round; the tests are hardened once, before READY (owner, 2026-11-27, a trial).
+A fault in a test that would let a wrong implementation pass goes on a correction list the builder works through without a further round; the tests are hardened once, before READY (owner, 2026-11-27, a trial).
 
 New scope found during code review becomes a follow-up pull request by default, and what is built and holds for the
 accepted plan lands under that plan's claim. A coordinator who keeps new scope in the open pull request records why
 (owner, 2026-11-20).
-
-The prototype review's report is its builder's comment, and each design report its reviewer's, beside the page, on the
-issue or the draft pull request.
 
 A tool, check, proof or generator the change builds whose verdict an acceptance claim rests on, wherever it lives, an
 evidence folder included, holds to [Rules over an open
@@ -462,22 +441,100 @@ each review whole, where a reviewer given more than it can finish stops at its f
 full route, and its rows, which go the light route once the mechanism makes a missing row an error of the
 repository's own build or checks (in the type checker, a type error) (owner, 2026-11-28).
 
+### Build, ask, build again
+
+The owner wants a foundation that can be built on, with the simplest code that does the job. A second build can be
+simpler, also where the first is correct. Better to hear "again" at the start than to see one repair after another, or a
+fourth type checker later. The pitfall is "one more repair and it is done": it seems the easy way, was taken very often,
+and proved the harder one (owner, 2026-12-29). The steps below are the means, on the full and the light route. Whoever
+sees one that does not serve this says so; it changes with the owner's yes.
+
+- **The first build is made in earnest:** built to land and judged in full. On the full route it is profiled before its
+  first review, on ordinary input and, where its work grows with input, on large, with one probe of the growth at the
+  largest size: performance is easier to get right at once than to repair afterwards (owner, 2026-12-28).
+- **Then comes the question.** At the first review the builder and the reviewer each answer, apart from each other:
+  "With what you know now, if you had not started yet: what would you build differently, and what would that take
+  away?" The builder writes its answer before it starts the round, where the reviewer does not get it, and posts it on
+  the pull request once the review stands there. The reviewer's is part of its review, with its ideas for the faults it
+  found.
+
+  In the same way they answer: "What would a creator or player miss if we left this out, or did it much simpler?" It
+  is there against work on what nobody would ever need, such as 173 lines to move a second error message (#9084).
+  They judge as if there were users: that nobody uses or asks for it today is no answer (owner, 2026-12-29).
+- **It promises less** when the reviewer shows that no construction can keep the promise, or answers "almost nothing"
+  to the second question. The builder and the coordinator do not choose this by themselves, so that it does not become
+  the new easy way, and [what the owner agreed to](#what-the-owner-agreed-to) goes back to the owner first. A cut that
+  makes the promise smaller follows this too, except after the final review's last check. The signs below are judged on
+  what remains.
+- **Built again, or repaired.** The change is built again from nothing when one of these signs shows, whoever finds it
+  and whatever the review's verdict, also when the code is correct:
+  - a second fault with the same cause (a family), also one found during a repair or across the two builds;
+  - the builder or the reviewer names a simpler construction, and what it takes away;
+  - an ordinary next change would need knowledge of many files, or a fact is worked out in a second place.
+
+  A sign is no finding. Without one, the review's findings go as
+  [Realism and outcome](review-and-audit/IMPLEMENTATION-AND-REVIEW.md#realism-and-outcome) says.
+- **The signs decide, not the wish to be done** (owner, 2026-12-29). At a sign the builder stops, before the next repair
+  or READY, and reports to the coordinator. Repair and landing wait for both answers and for every sign to be settled,
+  also after an approval. The coordinator may always choose "again", without a reason. It cannot choose "repair" by
+  itself while a sign shows: only a reviewer who built nothing of the change can say that the sign does not hold, with
+  the reason on the pull request. "One more repair and it is done" is never such a reason, whoever says it.
+- **The second build is the same builder's,** since it has learned from its own mistakes. Its thread is kept for this,
+  however long idle; only where it is gone does a fresh builder take over, with its answers. It starts on a new branch
+  from `main` (a stacked change's from its parent), with a pull request of its own that names the first; the first build
+  is kept only to read, so that it is not polished. The scripts, tests and measurements stay, and run again on the new
+  build. The assignment is the same function with the simplest code, not a wider claim. A new reviewer reads it whole
+  and compares the two builds. The better one goes on, also where that is the first, and the other's pull request is
+  closed.
+- **After a family, the cases come first.** Before the second build starts, the builder lists every case in which that
+  fault can occur, each with its expected answer, and the second build gets them all right. A second build of GOD
+  (#9256) became simpler and still had the family, since the builder's own list was short both times (owner,
+  2026-12-29).
+- **One second build is enough in most cases,** counted for the change, whichever build goes on. A family in that build
+  goes into a [design round](#design-rounds), and the count starts again. On any other sign in it the new reviewer says
+  whether it still holds; what holds is repaired, and a third build comes only from a design round.
+- **At the final review the question is asked once more,** of the builder and of the final reviewer, again apart. The
+  same signs hold, and whether a simpler construction is still worth a build is the final reviewer's to say. The
+  coordinator looks what the first review missed.
+- **One line on each pull request** says which signs showed, whether the change landed, was repaired or was built
+  again, the lines and files of both builds, and afterwards whether a fault with the same cause came back (the owner's
+  assistant, 2026-12-29).
+
+The owner wants to hear from the coordinators, the compiler coordinator first, how this works out: what goes wrong, what
+goes well, and their own ideas. They hear it straight away when a step makes the code worse, when it costs much and
+brings little, or when a small change would make it bring more (owner, 2026-12-29). They ask it by name of two steps,
+the builder's stop at a second fault with one cause and the list of cases before a second build: whether each helps, or
+works the wrong way round and should go.
+
 ### Design rounds
 
-A design round is there so that a family of faults is solved as a whole, not one member at a time: it starts at the
-second member of one cause ([Review convergence](review-and-audit/IMPLEMENTATION-AND-REVIEW.md#review-convergence)),
-when a chosen invariant gains a clause each round, or where the coordinator's decision on a plan calls for one. The
-coordinator starts it; postponing it is the owner's decision (owner, 2026-11-23). The round
-reviewer designs a construction with the whole family as the bar, weighs its performance with a profile as [the
-plan](#the-plan) does, and writes a design report as its comment beside the page; no reviewer designs before the plan (owner, 2026-11-27). The report first answers whether the accepted text
-decides the question at all, quoting the deciding sentence or naming the gap where there is none; then whether one
-structure in the mechanism can close the class, or whether the mechanism is blind to it, as a static check is to runtime
-provenance. A structure the builder already has is a candidate the round tests, never a reason to skip it. The builder
-builds from the report, with no addendum and no prototype review of its own, and the next code round reads the whole
-change, whatever the report keeps (owner, 2026-11-28). READY says where the build departed from the report and why
-(owner, 2026-12-15). The pull request's earlier rounds stay visible.
+A design round is there so that a family of faults is solved as a whole, not one member at a time: it starts when a
+family shows in a change that was [built again](#build-ask-build-again), or when its invariant gains a clause each
+round. The coordinator starts it; postponing it is the owner's decision (owner, 2026-11-23). The round reviewer designs
+a construction with the whole family as the bar, weighs its performance with a profile, and writes a design report as
+its comment on the pull request. The report first answers whether the accepted text decides the question at all, quoting
+the deciding sentence or naming the gap where there is none; then whether one structure in the mechanism can close the
+class, or whether the mechanism is blind to it, as a static check is to runtime provenance. A structure the builder
+already has is a candidate the round tests, never a reason to skip it. The report also says whether the change is built
+again from nothing or its code goes on. The builder builds from the report, with no addendum, and the next code round
+reads the whole change, whatever the report keeps (owner, 2026-11-28); it asks [the question](#build-ask-build-again)
+again. READY says where the build departed from the report and why (owner, 2026-12-15). The pull request's earlier
+rounds stay visible.
 
-A member that the report's construction does not cover, found after a design round, or a first report that finds the mechanism blind and names no guard that proves the rest, starts the second design round, with no ruling in between; it is the last. A member that shows the build departing from the report is judged by [Realism and outcome](review-and-audit/IMPLEMENTATION-AND-REVIEW.md#realism-and-outcome), the report's clauses read as covering what ordinary use reaches; one it makes a blocker or repairs alongside is repaired to the report, and a scoped round reads it; a clause left unbuilt so is named in the pull request's Scope (owner, 2026-12-09). Where the second round also finds the mechanism blind, or the first report already names that guard, shows it catching each member it found and does not itself ask for a second round, the claim narrows to what the mechanism proves, and the issue and the pull request's Scope name the residual class and the guard that does prove the invariant; a report that asks for one is not overruled on its own guard, because a guard shown on the members found is not a closed list.
+A member that the report's construction does not cover, found after a design round, or a first report that finds the
+mechanism blind and names no guard that proves the rest, starts the second design round, with no ruling in between; it
+is the last. The build departs from the report only where a reviewer, before the repair, names the report's step that
+was left out and shows that putting it back covers the family without another condition; anything else the report did
+not cover. A departure is judged by [Realism and
+outcome](review-and-audit/IMPLEMENTATION-AND-REVIEW.md#realism-and-outcome), the report's clauses read as covering what
+ordinary use reaches; one it makes a blocker or repairs alongside is repaired to the report, and a scoped round reads
+it; a clause left unbuilt so is named in the pull request's Scope (owner, 2026-12-09). Where the second round also finds
+the mechanism blind, or the first report already names that guard, shows it catching each member it found and does not
+itself ask for a second round, the claim narrows to what the mechanism proves, and the issue and the pull request's
+Scope name the residual class and the guard that does prove the invariant; a report that asks for one is not overruled
+on its own guard, because a guard shown on the members found is not a closed list. A family that shows after the second
+round is not repaired: the change promises less, and [what the owner agreed to](#what-the-owner-agreed-to) goes back to
+them first.
 
 When two attempts to build or design stall on the same unresolved question (in one change or in several; a family's
 second member, which has its own route, is not this), first ask whether a rule is the cause, before either design round
@@ -566,17 +623,16 @@ merge, with a `SHA256SUMS` manifest that `sha256sum -c SHA256SUMS` verifies from
 ### Builder messages and READY
 
 The builder reports each event once, in its final message alone, or as the `t3-agent-messaging` skill says where its own
-running work would hold that message: the prototype review's report; READY; a question, with the options and a
+running work would hold that message: READY; a question, with the options and a
 recommendation, continuing meanwhile on whatever the answer does not block; a finding or a ruling the builder contests,
-with the reason, before it is repaired or built; a blocker; or a family report ([Review
-convergence](review-and-audit/IMPLEMENTATION-AND-REVIEW.md#review-convergence)). It sends no status line and no one-line
-notice (owner, 2026-11-28). The prototype maker reports its page once, in its final message, as a builder reports its
-events.
+with the reason, before it is repaired or built; a blocker; or a sign that
+asks to [build again](#build-ask-build-again). It sends no status line and no one-line
+notice (owner, 2026-11-28). The prototype maker reports its answer the same way.
 
 A critical question is asked when something deserves asking, by a builder, a reviewer or a coordinator alike, of a plan,
 a brief, a ruling or a finding, in the message its author already sends; the number is whatever is worth asking, and
-none is invented to fill a place. The page, a READY and a review comment each carry one line, `Critical questions:`,
-with those questions or `none`: the line records that its author considered it, and is no duty to find one.
+none is invented to fill a place. A prototype's answer, a READY and a review comment each carry one line, `Critical
+questions:`, with those questions or `none`: the line records that its author considered it, and is no duty to find one.
 
 READY contains:
 
@@ -592,14 +648,15 @@ READY contains:
 - departures from the accepted plan and, after a design round, each place where the build departed from the design
   report, with why (owner, 2026-12-15);
 - each place where the change works out a fact that another part already answers, with the reason that part's answer
-  could not be used, and what the change retires, so that what a change costs the next one is weighed at the approval
+  could not be used, two cases that force the distinction, and what the change retires, so that what a change costs the next one is weighed at the approval
   and not found in a later study;
 - friction met, as in
   [Report what cost a wrong turn](review-and-audit/IMPLEMENTATION-AND-REVIEW.md#report-what-cost-a-wrong-turn);
 - each lint disable, `@ts-expect-error` or `@ts-ignore`, skipped test and allowlist entry the change adds, with its
   reason;
 - the claim the builder holds weakest, and the command behind each count and each "none" in this message;
-- where a final review is due, what it should cover, starting with that claim.
+- where a final review is due, what it should cover, starting with that claim; the builder's answer to
+  [the question](#build-ask-build-again) is posted after that review.
 
 After any repair, the builder puts the new head up with `pull-request.mjs push`, a ready pull request's too, with no
 `WIP:` in between unless that head has a merge commit, for which `push` names the steps, and sends READY again at it.
@@ -722,7 +779,7 @@ The merge checklist:
    dependencies, or one the queue's checks cannot judge (#7784). In a stack, a lower pull request's approval names every
    test that fails on its own head and why the pull request above it repairs it (owner, 2026-11-25).
 4. Every review round on the pull request, including the final review, is a comment on it that names its head SHA;
-   the prototype review's and the design rounds' reports stand beside the page.
+   so is each design round's report.
 5. The evidence manifest verifies, where the route has evidence beyond CI, and READY of a change to
    `src/type-inference/core/**` carries the whole frozen survey, unless `tools/same-code.mjs` shows each of its files
    there changed in spacing and plain comments only, or it touches only `core/messages/` and its list's top carries the

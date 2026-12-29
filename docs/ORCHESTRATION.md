@@ -83,7 +83,7 @@ workflow's requirements for [the plan](DEVELOPMENT-WORKFLOW.md#the-plan),
   its unreported candidates. A fresh session is for an independent check.
 - A design-round record states every code fact as read, probed or unverified, and a conditional acceptance lists its
   conditions in the record itself.
-- Research that prepares no plan stays; it starts only with an early visible deliverable and a stop criterion.
+- Research starts only with an early visible deliverable and a stop criterion.
 
 ## Pacing
 
@@ -96,9 +96,10 @@ workflow's requirements for [the plan](DEVELOPMENT-WORKFLOW.md#the-plan),
   cost grows with the thread. An agent whose message you just read is warm; otherwise judge warmth by the clock: the
   thread's last activity against the cache lifetime.
 - Work that belongs together goes to the same builder while it is warm; when it is cold (idle 55 minutes or more,
-  Codex 25; owner, 2026-12-15), it goes to a fresh builder, with a brief that points at the issue and its page
-  (owner, 2026-11-28). Never give a cold builder new work; a builder stopped mid-task is restarted in its own thread,
-  as the `subagent-delegation` skill says. The lane keeps the issue current as it goes, so a restart needs nothing
+  Codex 25; owner, 2026-12-15), it goes to a fresh builder, with a brief that points at the issue (owner, 2026-11-28).
+  Never give a cold builder new work; a builder stopped mid-task is restarted in its own thread, as the
+  `subagent-delegation` skill says, and a [second build](DEVELOPMENT-WORKFLOW.md#build-ask-build-again) goes to the
+  builder of the first, however cold. The lane keeps the issue current as it goes, so a restart needs nothing
   else. A lane that resumes correctly from it keeps its worktree and queue ownership.
 - A lane that waits ends its turn with a wait no longer than the cache lifetime, and re-arms it inside the run, so it
   keeps itself warm.
@@ -109,12 +110,11 @@ workflow's requirements for [the plan](DEVELOPMENT-WORKFLOW.md#the-plan),
   can start still goes to a free place ([Filling builder places](#filling-builder-places)). The work that depends on
   the event, such as another lane's merge, still wakes when that event occurs.
 - At each periodic check, read the review round comments posted on your open pull requests since the last check; for
-  each that does not approve or close, decide in that turn whether a round is owed
-  ([Findings and outcome](review-and-audit/IMPLEMENTATION-AND-REVIEW.md#findings-and-outcome)) and whether a design
-  round is due ([Design rounds](DEVELOPMENT-WORKFLOW.md#design-rounds)), and post a ruling only where that differs from
+  each, look for a sign, and where it does not approve or close, decide in that turn whether a round is owed
+  ([Findings and outcome](review-and-audit/IMPLEMENTATION-AND-REVIEW.md#findings-and-outcome)) and whether the change
+  is to be [built again](DEVELOPMENT-WORKFLOW.md#build-ask-build-again) or a design round is due
+  ([Design rounds](DEVELOPMENT-WORKFLOW.md#design-rounds)), and post a ruling only where that differs from
   what its builder is doing.
-- When a reviewer finds a sibling in every part of a construction, the next step is your reassessment of the class, not
-  another repair: a narrower claim stated truthfully beats a wider one that review keeps refuting.
 - An observation is not an instruction: weigh it, or ask, before changing work because of it.
 
 ## Filling builder places
@@ -125,7 +125,7 @@ Each builder place does the most valuable work that can start now (owner, 2026-1
   coordinator waits on, and defects found. A coordinator's own milestone is its to-do list and carries no owner weight.
 - **Every owner goal keeps moving:** none stands still while it has work that can start.
 - **Work can start unless it needs code that has not landed.** A file it shares with open work is no reason to wait:
-  its builder plans first and rebases later.
+  its builder builds and rebases later.
 - **Value counts the queue:** work whose evidence must wait behind a full queue brings nothing nearer. A place then
   goes to work that needs little of it (tests, tools, documents), or stays empty (owner, 2026-12-04).
 - **Judgement, both ways:** nothing is started just to keep a builder busy, and a place stays empty only when nothing
