@@ -1246,8 +1246,8 @@ tasks.sort()
 - **Fails:** `join` of values that cannot be shown.
 - **Status:** Implemented; the `get` default does not decide the type of an empty list, a default of another type
   needs a declared union, and an index of unknown type that is no whole number fails when the script runs. Not built: on
-  unknown data from outside, `get` giving the default also for a value of another kind or a `null` (#7927), and `join`
-  showing every value (#9308) · [§16](specifications/accepted-syntaxes-v30.md#16-lists)
+  unknown data from outside, `get` giving the default also for a value of another kind (#7927), and `join` showing
+  every value (#9308) · [§16](specifications/accepted-syntaxes-v30.md#16-lists)
 
 ```tease
 let deck = ["ace", "king", "ace"]
