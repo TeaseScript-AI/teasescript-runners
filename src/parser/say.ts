@@ -13,7 +13,7 @@ import type {
 } from "../ast.js";
 import { createSourceSpan, type SourceSpan } from "../source.js";
 import { TokenKind, type Token } from "../token.js";
-import type { Parser } from "../parser.js";
+import type { Parser } from "./statement-parser.js";
 import { parserDiagnosticCode } from "./diagnostic-codes.js";
 import { EQUALS_FOR_COLON } from "./name-and-value.js";
 import { copySpan, isWord, PRESENTATION_MODES, SKIP_WORDS, spanFrom } from "./tokens.js";

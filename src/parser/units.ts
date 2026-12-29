@@ -27,7 +27,7 @@ import {
   mistakenDurationUnit,
 } from "../language-facts.js";
 import { TokenKind, type Token } from "../token.js";
-import type { Parser } from "../parser.js";
+import type { Parser } from "./statement-parser.js";
 import { expressionChildren } from "../expression-children.js";
 import { staticNumber } from "../static-number.js";
 import { parserDiagnosticCode } from "./diagnostic-codes.js";
