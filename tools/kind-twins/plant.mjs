@@ -4,7 +4,8 @@
 // - a `switch` on the asked value gets the twin's label beside its kind's;
 // - a test of the asked value (`x.kind === "property"`) admits the twin too, in a condition around the error or in a
 //   statement before it;
-// - a record with a key per kind gets the twin's key, with its kind's value, a function given the twin as its kind.
+// - a record with a key per kind gets the twin's key, with its kind's value, a function given the twin as its kind;
+// - a call of a function that takes one kind alone, or a few, which no test leads to, is given the twin as its kind.
 //
 // Then it takes each of those tests and labels back, alone, and leaves out those without which `tsc` still finds
 // nothing: one that only stands before the error is no answer to it, and may be the place that forgets. Every other test
@@ -406,6 +407,22 @@ class Answers {
     return edits;
   }
 
+  /** The edits that pass `given` as the kind it stands for, where only its twins fail `fails`. */
+  asKind(given, fails) {
+    const { file, source, checker } = this;
+    const type = checker.getTypeAtLocation(given);
+    const failing = (type.isUnion() ? type.types : [type]).filter(fails);
+    const isTwin = (member) =>
+      kindsOf(checker, member, this.family)?.every((kind) => this.twinOf.has(kind)) === true;
+    if (failing.length === 0 || !failing.every(isTwin)) return [];
+    this.needsOriginal.add(file);
+    const start = given.getStart(source);
+    return [
+      { file, start, end: start, text: "(kindTwinOriginal(" },
+      { file, start: given.end, end: given.end, text: ") as never)" },
+    ];
+  }
+
   /** The edits that give a record its twins' keys. */
   record(literal, node) {
     const { ts, checker, source, file } = this;
@@ -472,6 +489,12 @@ class Answers {
       case 1360: {
         const at = up((n) => ts.isSatisfiesExpression(n));
         if (at === undefined) return [];
+        const record = this.bare(at.expression);
+        if (ts.isObjectLiteralExpression(record))
+          return this.record(
+            record,
+            up((n) => ts.isVariableDeclaration(n)),
+          );
         const wanted = checker.getTypeFromTypeNode(at.type);
         return within(at.expression, (member) => !checker.isTypeAssignableTo(member, wanted));
       }
@@ -481,7 +504,8 @@ class Answers {
           ? []
           : within(at.expression, (member) => member.getProperty(at.name.text) === undefined);
       }
-      case 2345: {
+      case 2345:
+      case 2379: {
         // (an argument)
         const call = up(
           (n) =>
@@ -490,7 +514,10 @@ class Answers {
         );
         const given = call?.arguments.find((a) => a.getStart(source) <= from && from < a.end);
         const wanted = given && checker.getContextualType(given);
-        return wanted ? within(given, (member) => !checker.isTypeAssignableTo(member, wanted)) : [];
+        if (!wanted) return [];
+        const fails = (member) => !checker.isTypeAssignableTo(member, wanted);
+        const edits = within(given, fails);
+        return edits.length > 0 ? edits : this.asKind(given, fails);
       }
       case 2322: {
         // (a value returned, by its statement, or assigned: the outermost read that starts there)
@@ -631,8 +658,9 @@ class Answers {
   }
 
   /**
-   * In the functions that only word a message (`family.words`), takes each node read into a variable or returned as the
-   * kind it stands for: a label that a new kind lacks changes a message's words alone, which no play should count.
+   * In the functions that only word a message (`family.words`), takes each node read into a variable, given to a
+   * callback or returned as the kind it stands for: a label that a new kind lacks changes a message's words alone, which
+   * no play should count.
    */
   words() {
     const { ts, family, tree } = this;
@@ -646,14 +674,17 @@ class Answers {
     for (const { file, names } of present) {
       const source = tree.source(program, file);
       const left = new Set(names);
-      const wrap = (value) => {
+      const holdsTwins = (value) => {
         const type = checker.getTypeAtLocation(value);
         const kinds = (type.isUnion() ? type.types : []).filter((member) => {
           const key = member.getProperty(family.key);
           const kind = key && checker.getTypeOfSymbol(key);
           return kind?.isStringLiteral() && this.twinOf.has(kind.value);
         });
-        if (kinds.length < 2) return;
+        return kinds.length > 1;
+      };
+      const wrap = (value) => {
+        if (!holdsTwins(value)) return;
         edits.push({
           file,
           start: value.getStart(source),
@@ -663,8 +694,18 @@ class Answers {
         edits.push({ file, start: value.end, end: value.end, text: ")" });
         touched.add(file);
       };
+      const ofParameters = ({ parameters, body }) => {
+        const at = body.getStart(source) + 1;
+        for (const { name } of parameters) {
+          if (!holdsTwins(name)) continue;
+          const text = ` ${name.text} = kindTwinOriginal(${name.text});`;
+          edits.push({ file, start: at, end: at, text });
+          touched.add(file);
+        }
+      };
       const inside = (node) => {
-        if (ts.isVariableDeclaration(node) && node.initializer !== undefined)
+        if (ts.isArrowFunction(node) && ts.isBlock(node.body)) ofParameters(node);
+        else if (ts.isVariableDeclaration(node) && node.initializer !== undefined)
           wrap(node.initializer);
         else if (
           ts.isBinaryExpression(node) &&
@@ -697,6 +738,14 @@ class Answers {
 export function plant(root, family) {
   const tree = new Tree(root);
   const { twins, members } = plantModel(tree, family);
+  for (const { file, from, to } of family.answers ?? []) {
+    const text = tree.read(file);
+    if (text.split(from).length !== 2) throw new Unanswered(`${file} does not hold once: ${from}`);
+    tree.write(
+      file,
+      text.replace(from, () => to),
+    );
+  }
   const answers = new Answers(tree, family, twins);
   const asks = [];
   let errors = tree.errors();
