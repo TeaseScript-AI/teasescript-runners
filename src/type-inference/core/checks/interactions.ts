@@ -6,10 +6,11 @@ import type { Consumers } from "../consumers.js";
 import { error } from "../consumers/reports/diagnostics.js";
 import { domainItems, ownSpan, quietKinds } from "../consumers/names.js";
 import { obligation, warning } from "../consumers/reports/warnings.js";
+import { isMissing, withoutMissing } from "../contract/choices.js";
 import { SELECTED_TEXT, SELECTED_VALUE } from "../definitions.js";
 import { withoutEmpty } from "../exact-path.js";
 import type { FlowNode } from "../flow-graph.js";
-import { isMissing, withoutMissing, type ItemTag } from "../items.js";
+import type { ItemTag } from "../items.js";
 import type { ValueConstraint } from "../program.js";
 import { offendingKinds, type DiagnosticRule } from "../result.js";
 

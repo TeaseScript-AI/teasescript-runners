@@ -915,7 +915,6 @@ export function coreMessage(diagnostic: CheckedDiagnostic, source: MessageSource
       context === "unknown" &&
         rule.rule === "member" &&
         rule.use === "read" &&
-        !rule.tested &&
         rule.member.startsWith(".") &&
         source.alone(diagnostic, diagnostic.site, null)
         ? outsideProperty(rule.receiver, rule.member.slice(1), text)

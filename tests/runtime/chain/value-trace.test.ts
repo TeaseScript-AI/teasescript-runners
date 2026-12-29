@@ -212,27 +212,6 @@ test("a receiver kept for the rest of its statement is explained by the value it
   }
 });
 
-test("a type test that a missing step answers before its key runs is explained by the values that step read", async () => {
-  const source =
-    "function at { return 0 }\nlet rows = [[5]]\nlet i = 3\nlet answer = rows[i][at()] is null\nsay answer\nexit";
-  const item = { name: "a tested step that finds nothing", source };
-  const plan = tracePlan(source);
-  const [debug, release] = [await debugBuild(plan), await releaseBuild(plan)];
-  for (const mode of ["run", "step", "event"] as const) {
-    const { records } = lastObservation(item, mode, debug, release);
-    const answer = records.find(({ target }) => target === "answer");
-    assert.equal(answer?.preview, "true", mode);
-    const read = new Set<string | null>();
-    const pending = [...answer.dependencies];
-    for (let cause = pending.pop(); cause !== undefined; cause = pending.pop()) {
-      const record = records.find(({ id }) => id === cause.id)!;
-      read.add(record.target);
-      pending.push(...record.dependencies);
-    }
-    assert.ok(read.has("rows") && read.has("i"), `${mode}: ${JSON.stringify([...read])}`);
-  }
-});
-
 test("the trace files are written in their layout, both or neither; a case named twice or missing, a trace of no case, and modes given twice or that chose otherwise are refused", (t) => {
   const folder = mkdtempSync(join(tmpdir(), "value-trace-"));
   t.after(() => rmSync(folder, { recursive: true, force: true }));
@@ -541,6 +520,29 @@ function changesOf(debug: Awaited<ReturnType<typeof debugBuild>>, trace: Runtime
   };
 }
 
+test("a method's receiver is read before the properties on its way", async () => {
+  // The next test holds this for more changes, but is held itself (#2819).
+  const source = [
+    "speaker vera {",
+    '    toys: ["rope"]',
+    "}",
+    "function silk: string {",
+    "    wait 1 ms",
+    '    return "silk"',
+    "}",
+    'vera.toys = ["cord"]',
+    "let cast = [vera]",
+    "cast[0].toys.add(silk())",
+    "exit",
+  ].join("\n");
+  const all = changesOf(await debugBuild(tracePlan(source)), new RuntimeDebugContext());
+  assert.deepEqual(all("mutation", "vera.toys", 10).names, [
+    "declaration cast @9",
+    "assignment vera.toys @8",
+    'return "silk"',
+  ]);
+});
+
 test("a change inside a speaker's property through an element names the versions it read, in the order it read them (#4738)", async () => {
   // V30 §5: the path is resolved once, the speaker it reached is held, and the place is used after the arguments or
   // the right side ran; a compound store reads its left value first. Asserted on generated Debug itself, so no
@@ -691,6 +693,13 @@ function outputOf(
   assert.ok(id !== null, `no output record of ${text}`);
   return trace.record(id)!;
 }
+
+test("a say with a bubble presentation records its output without a trace failure", async () => {
+  const session = await debugSession('say bubble(color: "teal") "Hi", instant\nexit');
+  const trace = new RuntimeDebugContext();
+  outputOf(trace, session.run({ debugTrace: trace }).events, "Hi");
+  assert.equal(trace.status().failure, null);
+});
 
 test("stopAudio explains the state of each sound it stops, like stop() on its handle", async () => {
   const session = await debugSession(

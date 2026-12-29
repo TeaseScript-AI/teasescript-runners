@@ -510,10 +510,24 @@ test("a frozen plan with a part a read can see change is not reused: capture ref
       }),
       "nonJsonSafeValue",
     ],
+    // An instruction with a getter, which can answer otherwise at each read.
+    [
+      "a getter",
+      frozen((plan) => {
+        Object.defineProperty(plan.instructions[0]!, "extra", { get: () => 1, enumerable: true });
+      }),
+      "nonJsonSafeValue",
+    ],
   ];
   const ordinary = frozen(() => {});
   assert.equal(isValidatedImmutableInstructionPlan(ordinary), true);
   assert.equal(captureOrReuseInstructionPlan(ordinary).plan, ordinary);
+  // An instruction that was frozen before the plan was, around a place that can still change.
+  const early = frozen((plan) => {
+    Object.freeze(plan.instructions[0]!);
+  });
+  assert.equal(isValidatedImmutableInstructionPlan(early), false);
+  assert.notEqual(captureOrReuseInstructionPlan(early).plan, early);
   for (const [name, plan, failureKind] of cases) {
     assert.equal(isValidatedImmutableInstructionPlan(plan), false, name);
     const { plan: captured, failureKind: kind } = captureOrReuseInstructionPlan(plan);

@@ -35,6 +35,7 @@ const KEYS = `window.__keys = {
     const first = view.querySelector('.transcript-entry[aria-posinset="1"]');
     return {
       top: Math.round(view.scrollTop),
+      height: view.clientHeight,
       // The first message's top below the view's top, or null where it is not drawn.
       first: first && Math.round(first.getBoundingClientRect().top - view.getBoundingClientRect().top),
       distance: Math.round(view.scrollHeight - view.clientHeight - view.scrollTop),
@@ -166,17 +167,19 @@ async function scrollKeys(cdp, origin) {
     "Space and Shift+Space on the conversation do not scroll it",
     { before, space, shiftSpace },
   );
-  // Two presses in a row each scroll their page, the second from where the first goes.
+  // Two presses in a row scroll about two pages, each seven eighths of the view; how far exactly is no requirement
+  // (owner, #3632). Counted from the end: rows drawn above for the first time change `top` by up to half a page.
   await key(cdp, "End");
   const bottom = await settled(cdp);
   await key(cdp, "PageUp");
   await key(cdp, "PageUp");
   const twice = await settled(cdp);
-  expect(
-    twice.distance - bottom.distance >= 2 * (page.distance - typed.distance) - 2,
-    "two Page Ups in a row scroll two pages",
-    { bottom, page, twice },
-  );
+  const pages = (twice.distance - bottom.distance) / (0.875 * bottom.height);
+  expect(pages > 1.5 && pages < 2.5, "two Page Ups in a row scroll about two pages", {
+    pages,
+    bottom,
+    twice,
+  });
 }
 
 async function buttonKeys(cdp, origin) {

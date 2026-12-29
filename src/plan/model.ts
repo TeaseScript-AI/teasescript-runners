@@ -7,7 +7,7 @@ import type { DateFields, DateTimeFields, TimeFields } from "../temporal.js";
 import type { PlainKind, ScalarKind } from "../values/value-kinds.js";
 
 export const INSTRUCTION_PLAN_FORMAT = "teasescript-instruction-plan";
-export const INSTRUCTION_PLAN_VERSION = 114;
+export const INSTRUCTION_PLAN_VERSION = 113;
 
 /** Compact serialized instruction-plan representation of a source range. */
 export interface PlanSourceLocation {
@@ -269,13 +269,6 @@ export interface PrepareReferenceInstruction extends InstructionBase {
   readonly kind: "prepareReference";
   readonly expression: ExpressionPlan;
   readonly destinationTemporary: number;
-  /**
-   * For the steps of a tested path before a key that runs instructions (`tested-paths.ts`): the temporary of the test's
-   * answer, which receives `nothing` where the path leads to nothing, and its opposite where it leads somewhere. In the
-   * first case `destinationTemporary` stays empty, and the next instruction, a `jumpIfFalse` on the answer, skips the
-   * rest of the test.
-   */
-  readonly answer?: { readonly temporaryId: number; readonly nothing: boolean };
 }
 
 export interface ValidateCallReceiverInstruction extends InstructionBase {

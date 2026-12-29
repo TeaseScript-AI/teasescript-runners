@@ -192,6 +192,11 @@ export const SOURCE_READER_TESTS = {
     what: "the Playroom's style sheet, compiled by its Tailwind",
     reads: ["player/vue/src/style.css", "package.json", "pnpm-lock.yaml"],
   },
+  "player/player-dialog-buttons.test.ts": {
+    what: "every .vue file under player/vue/src, the buttons its dialogs hold outside their button row, and the document that names the exceptions",
+    reads: ["player/vue/src/"],
+    documents: ["docs/ui/PLAYROOM-UI.md"],
+  },
   "player/player-random-control.test.ts": {
     what: "each module under player/engine-bridge/ and the session's modules it lists, the random ops each sends",
     reads: [
@@ -362,7 +367,6 @@ export const COMPARING_TESTS = {
     reads: [
       ...ORDER,
       "src/way-facts.ts",
-      "src/type-inference/core/check-result/tested-steps.ts",
       "src/type-inference/core/check-result/ways.ts",
       "src/type-inference/core/flow-graph.ts",
       "src/type-inference/core/flow-graph/",
@@ -403,7 +407,6 @@ export const COMPARING_TESTS = {
     reads: [
       ...ORDER,
       "src/way-facts.ts",
-      "src/type-inference/core/check-result/tested-steps.ts",
       "src/type-inference/core/check-result/ways.ts",
       "src/reachability.ts",
       "src/reachability-warnings.ts",

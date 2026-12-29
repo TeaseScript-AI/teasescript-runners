@@ -6,9 +6,11 @@ import {
   type HoldsNow,
   type MayHold,
   momentsOf,
+  type WholeAnswers,
 } from "../../../src/type-inference/core/moments/moments.js";
 import { CoreProgram } from "../../../src/type-inference/core/program.js";
 import { propertyStep } from "../../../src/type-inference/core/projection-steps.js";
+import type { PlaceId } from "../../../src/type-inference/graph.js";
 import type { SerializableRuntimeValue } from "../../../src/values/value-shapes.js";
 import { coreRequest } from "../../helpers/type-core-analysis.js";
 import { ADMISSION_FAMILIES } from "../../helpers/type-core/families/admission.js";
@@ -185,6 +187,98 @@ exit`;
       misspelt: "not known",
     },
   );
+});
+
+/** An answer with its parts: `[…]` around its elements', `{…}` around its properties'; an element not known is left out. */
+const wholeText = ({ nodes }: WholeAnswers, at: number): string => {
+  if (at === -1) return "not known";
+  const { kinds, outside, unmet, element, parts } = nodes[at]!;
+  const marks = [...(outside ? ["outside"] : []), ...(unmet ? ["unmet"] : [])];
+  const properties = parts.map(([step, part]) => `${step}: ${wholeText({ at: [], nodes }, part)}`);
+  return [
+    [...kinds, ...marks].join("|") || "nothing",
+    element === -1 ? "" : `[${wholeText({ at: [], nodes }, element)}]`,
+    properties.length === 0 ? "" : `{${properties.toSorted().join(", ")}}`,
+  ].join("");
+};
+
+test("an expression's whole answer holds what is asked part by part, ends at any depth, and gives equal parts once", () => {
+  const source = `let saved = load("tags", default: ["x"])
+let made = { size: 1, tags: saved, notes: [] }
+let odd = { __proto__: 1, constructor: "a" }
+let row = [1]
+let either = row
+if hostValue == 1 { either = hostValue }
+let mixed = either
+let again = row
+let given = hostValue
+if row is string { let tested = row }
+let grown = [1]
+repeat 3 { grown = [grown] }
+let last = { inner: grown }
+let itself = []
+repeat 3 { itself.add(itself) }
+let held = { itself: itself }
+let longer = [1, 2]
+let pair = { left: row, right: row }
+exit`;
+  const program = new CoreProgram(coreRequest([{ path: "main.tease", source }])!);
+  program.index();
+  const moments = momentsOf(program, new DefinitionIndex(program));
+  const whole = (name: string): string => {
+    const answers = moments.whole([givenTo(program, name)!]);
+    return wholeText(answers, answers.at[0]!);
+  };
+  assert.deepEqual(
+    Object.fromEntries(
+      ["saved", "made", "odd", "again", "mixed", "given", "tested"].map((name) => [
+        name,
+        whole(name),
+      ]),
+    ),
+    {
+      saved: "not known",
+      made: "object{notes: list[nothing], size: integer, tags: not known}",
+      odd: "object{__proto__: integer, constructor: string}",
+      again: "list[integer]",
+      // (an element of data from outside may be anything too, though the same list elsewhere holds whole numbers alone)
+      mixed: "list|null|outside[integer|outside[null|outside]]",
+      given: "null|outside[null|outside]",
+      tested: "string|unmet",
+    },
+  );
+
+  const values = [...program.occurrenceOf.keys(), ...program.projOf.keys()];
+  const { at, nodes } = moments.whole(values);
+  const unlike: string[] = [];
+  const compare = (value: PlaceId, path: readonly string[], node: number): void => {
+    const now = written(moments.now(value, path));
+    if (node === -1) {
+      // (below an answer without a value of the table `now` gives that answer again, which rules nothing out)
+      if (!["not known", "nothing", "null|outside"].includes(now))
+        unlike.push(`${path.join(".")}: left out, ${now}`);
+      return;
+    }
+    const { kinds, outside, unmet, element, parts } = nodes[node]!;
+    const said = moments.now(value, path);
+    const { answer } = said;
+    const told = answer === "known" ? said : { kinds: [], outside: false, unmet: false };
+    if (
+      answer === "not known" ||
+      `${kinds.join("|")} ${outside} ${unmet}` !==
+        `${told.kinds.join("|")} ${told.outside} ${told.unmet}`
+    )
+      unlike.push(`${path.join(".")}: ${kinds.join("|")}, ${now}`);
+    compare(value, [...path, "element"], element);
+    for (const [step, part] of parts) compare(value, [...path, step], part);
+  };
+  for (const [index, value] of values.entries()) compare(value, [], at[index]!);
+  assert.deepEqual(unlike, []);
+
+  const shared = moments.whole(["row", "longer", "pair"].map((name) => givenTo(program, name)!));
+  assert.equal(shared.at[0], shared.at[1]);
+  // (the object, the lists and their element)
+  assert.equal(shared.nodes.length, 3);
 });
 
 /** Each round of the loop hands a value to one property more, so every reader of the object is asked again. */
