@@ -209,7 +209,7 @@ export function builtinReturn(
     const reason = message === "" ? "" : `: ${/[.!?…]$/u.test(message) ? message : `${message}.`}`;
     throw fault(
       "TSR012",
-      `The built-in function '${name}' failed${reason === "" ? "." : reason} Check the values the script passes to '${name}'. If they are correct, this may be a fault in the Playroom.`,
+      `The built-in function '${name}' failed${reason === "" ? "." : reason} Check the values the script passes to '${name}'. If they are correct, report this with a debug export.`,
       span,
     );
   }

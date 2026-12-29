@@ -155,8 +155,6 @@ import {
   pacingSkipScrollScenario,
 } from "./scenarios/pacing.mjs";
 import { destructiveTextScenario } from "./scenarios/destructive-text.mjs";
-import { ownFaultScenario } from "./scenarios/own-fault.mjs";
-import { withOwnFault } from "./own-fault.mjs";
 import {
   stopDebugOffScenario,
   debugHistoryStorageScenario,
@@ -347,7 +345,6 @@ async function main() {
         ["generatedButton", () => generatedButtonScenario(cdp, origin)],
         ["generatedPackage", () => generatedPackageScenario(cdp, origin)],
         ["stopDebugOff", () => stopDebugOffScenario(cdp, origin, profile)],
-        ["ownFault", () => withOwnFault((faulty) => ownFaultScenario(cdp, faulty))],
         ["debugMenuOff", () => debugMenuOffScenario(cdp, origin)],
         ["debugRoom", () => debugRoomScenario(cdp, origin, profile)],
         ["debugRecording", () => debugRecordingScenario(cdp, origin)],
@@ -469,7 +466,7 @@ async function main() {
         ["photoColour", () => photoColourScenario(cdp, origin, profile)],
         ["photoFormats", () => photoFormatsScenario(cdp, origin)],
         ["soundWithoutNetwork", () => soundWithoutNetworkScenario(cdp, origin)],
-        ["destructiveText", () => destructiveTextScenario(cdp, origin)],
+        ["destructiveText", () => destructiveTextScenario(cdp, origin, profile)],
         ["photoVignette", () => photoVignetteScenario(cdp, origin)],
         ["photoFadeBackground", () => photoFadeBackgroundScenario(cdp, origin)],
         ["abChoicesLeave", () => abChoicesLeaveScenario(cdp, origin)],
@@ -641,7 +638,7 @@ async function main() {
             ? `player-browser-smoke: PASS ${ran.length - leftOutNames.size} of ${ran.length} ${selected.size > 0 ? "selected scenarios" : `scenarios${extraNames}`}`
             : selected.size > 0
               ? `player-browser-smoke: PASS only ${[...selected].join(", ")}`
-              : "player-browser-smoke: PASS technical playground, Playroom package addresses and the development preview played by generated code, the conversation package also over plain HTTP, `house` making no `getUserMedia` call from page initialization through the counter read after its Stage image and welcome appear, script storage, a session kept across a reload, saved data exported and imported, a session exported and continued in another profile, also one of generated code, generated code's saved values found by a second play and after their import, a session of generated code playing audio to its end, a permanent button pressed in a session of the generator's own output, a package played by the generator's own output, also in the development preview, a package address with the Debug menu off, where only that switch is new, and its Debug room: live values, storage edits, a duration's fraction read and saved whole, the end and Open in Debug, its Random draws: the picker at each kind of draw, Next time and the sites' list, what waits while it asks, Step into a draw, a timer's round in catch-up, a reload and a lost Worker while a draw waits, the debug form before the control, the shown session holding it from a Start's opening draw on, Debug and a Continue the host refused at a draw sent again after it, and the wait dialog over the picker, Debug's rewind from the page's own recording: Back to here and its point under the bar's status, the later messages named Later, input held, Back to live and Debug off, also in a framed Playroom, Debug's recording of every session with its retention, stop and clear, and what of it survives each way storage refuses it, readable text on photo colours and the vignette, destructive text on a dialog, a stop by a fault of ours with its report and Exit, the reading position while messages change and enter, smart follow on rows the smoke appends, the camera, the camera view's controls on a phone, photos taken on a package address, the lock dialogs, askPassword's field and the lock calls' password fields, also across blocks, a lock dialog kept across a reload, a file and a text locked and opened by generated code, a public key's unlock request, each question's prefill or typed text in the composer, and answers shown at once and handed over to the runtime's rows" +
+              : "player-browser-smoke: PASS technical playground, Playroom package addresses and the development preview played by generated code, the conversation package also over plain HTTP, `house` making no `getUserMedia` call from page initialization through the counter read after its Stage image and welcome appear, script storage, a session kept across a reload, saved data exported and imported, a session exported and continued in another profile, also one of generated code, generated code's saved values found by a second play and after their import, a session of generated code playing audio to its end, a permanent button pressed in a session of the generator's own output, a package played by the generator's own output, also in the development preview, a package address with the Debug menu off, where only that switch is new, and its Debug room: live values, storage edits, a duration's fraction read and saved whole, the end and Open in Debug, its Random draws: the picker at each kind of draw, Next time and the sites' list, what waits while it asks, Step into a draw, a timer's round in catch-up, a reload and a lost Worker while a draw waits, the debug form before the control, the shown session holding it from a Start's opening draw on, Debug and a Continue the host refused at a draw sent again after it, and the wait dialog over the picker, Debug's rewind from the page's own recording: Back to here and its point under the bar's status, the later messages named Later, input held, Back to live and Debug off, also in a framed Playroom, Debug's recording of every session with its retention, stop and clear, and what of it survives each way storage refuses it, readable text on photo colours and the vignette, destructive text on a dialog and on the stop dialog's mark, the reading position while messages change and enter, smart follow on rows the smoke appends, the camera, the camera view's controls on a phone, photos taken on a package address, the lock dialogs, askPassword's field and the lock calls' password fields, also across blocks, a lock dialog kept across a reload, a file and a text locked and opened by generated code, a public key's unlock request, each question's prefill or typed text in the composer, and answers shown at once and handed over to the runtime's rows" +
                 extraNames) + leftOutText(leftOut),
         );
     } finally {
