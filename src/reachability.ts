@@ -4,7 +4,7 @@ import { createDiagnostic, DiagnosticSeverity, type Diagnostic } from "./diagnos
 import { unwrap } from "./expression-children.js";
 import type { FlowEdge, PlanControlFlow } from "./plan/control-flow.js";
 import { solveBackward, solveForward } from "./plan/dataflow.js";
-import { callsFunction } from "./plan/instruction-roles.js";
+import { callsFunction, hasRole } from "./plan/instruction-roles.js";
 import type {
   ExpressionPlan,
   InstructionPlan,
@@ -12,7 +12,6 @@ import type {
   TransferInstruction,
 } from "./plan/model.js";
 import { planLocationToSourceSpan } from "./plan/source-location.js";
-import { planWaits, positiveConstantDuration } from "./plan/waits.js";
 import { runsOnItsOwn } from "./project-globals.js";
 import { declarationsOnlyMessage, type UnreadablePackageFile } from "./project-paths.js";
 import { runsNothing } from "./runtime/scopes/activation-validation.js";
@@ -320,16 +319,19 @@ export class Reachability {
   /**
    * long-comment -- invariant: where a block may start, and what waits there
    * Which file calls wait where code runs, from the start of the session (see {@link pendingCallDiagnostics}), with
-   * where each timer, media, or button block starts: where `StayingBlocks.start` says, and, as others wait while a block
-   * runs, where one that may leave the code it interrupts (see {@link #blockFrames}) leaves to. While a called file runs,
-   * a call waits. A block starts only while it stays, on the ways from its creation that {@link #staying} follows. Its
-   * `end` ends the file running where it starts, so it has a call to return to when one waits at every such place and no
-   * other block that may leave stays there, nor another copy of it (see {@link #single}); and so it has when it belongs
-   * to a file entry that a call waits below wherever it is created, as the block goes with that entry (`owner`, see
-   * {@link CallsWaiting}): the file that runs, or for code in a block's frame the entry of that block. A block's `goto`
-   * to a label goes on in that entry. The block's code then runs with calls waiting, and else as code that may have
-   * none, by the instruction that created it (`hidden`). `interrupted` tells where a block that may leave the code it
-   * interrupts may start.
+   * where each timer, media, or button block starts. A block starts at a boundary between instructions once it is due:
+   * a button's once pressed, which the player can only while code waits, and a timer whose length is written out and
+   * more than zero and whose handle the script does not keep, once that time has passed, which it only does while code
+   * waits; any other timer, and a media block, may be due at any boundary (`CreatedBlocks.startAnywhere`). While a block
+   * runs, others wait for it, so a block also starts where one that may start anywhere returns to, and where one that may
+   * leave the code it interrupts (see {@link #blockFrames}) leaves to. While a called file runs, a call waits. A block
+   * starts only while it stays, on the ways from its creation that {@link #staying} follows. Its `end` ends the file
+   * running where it starts, so it has a call to return to when one waits at every such place and no other block that may
+   * leave stays there, nor another copy of it (see {@link #single}); and so it has when it belongs to a file entry that a
+   * call waits below wherever it is created, as the block goes with that entry (`owner`, see {@link CallsWaiting}): the
+   * file that runs, or for code in a block's frame the entry of that block. A block's `goto` to a label goes on in that
+   * entry. The block's code then runs with calls waiting, and else as code that may have none, by the instruction that
+   * created it (`hidden`). `interrupted` tells where a block that may leave the code it interrupts may start.
    */
   #blockRuns(ways: ComputedWays): {
     readonly states: readonly (CallsWaiting | null)[];
@@ -356,7 +358,7 @@ export class Reachability {
       }
     });
     const firstGate = code + 2 * stays.nodeCount;
-    const unknown: BlockRuns = { kind: "runs", unsafe: true, leavers: SEVERAL_LEAVERS };
+    const unknown: BlockStarts = { unsafe: true, leavers: SEVERAL_LEAVERS };
     const solved = solveForward<BlockState, string>(
       {
         nodeCount: firstGate + gates.length,
@@ -393,11 +395,19 @@ export class Reachability {
             case "run": {
               if (state.kind !== "calls") return null;
               const none = state.none !== null || state.hidden !== null;
-              const start = staying.start(node);
+              const leavers = staying.leavers(node);
+              const anywhere = staying.anywhere(node);
+              const waits = hasRole(this.plan.instructions[node], "mayWait");
               // While a called file runs, a call waits.
-              return start || this.#calls(node)
-                ? { kind: "runs", unsafe: none && start, leavers: staying.leavers(node) }
-                : null;
+              const call = this.#calls(node);
+              return {
+                kind: "runs",
+                anywhere: { unsafe: none, leavers },
+                due:
+                  waits || anywhere || call
+                    ? { unsafe: none && (waits || anywhere), leavers }
+                    : null,
+              };
             }
             case "back":
               return state;
@@ -412,16 +422,20 @@ export class Reachability {
             case "block": {
               if (state.kind !== "gate" || state.owner === null || state.run === null) return null;
               const { creator, block } = gates[node - firstGate]!;
-              const { unsafe, leavers } = state.run;
+              const blocks = this.#blocksOf(creator);
+              const starts = blocks.startAnywhere ? state.run.anywhere : state.run.due;
+              if (starts === null) return null;
               // A block of a file entry that a call waits below whenever it is created goes with that entry, so it
               // starts only while the call waits.
               const owner = state.owner;
               const called = owner.none === null && owner.hidden === null;
-              const outlives = this.#blocksOf(creator).outlive;
-              const alone = leavers === null || (leavers === block && this.#single(creator, ways));
+              const outlives = blocks.outlive;
+              const alone =
+                starts.leavers === null ||
+                (starts.leavers === block && this.#single(creator, ways));
               const runs: Calls = {
                 none: null,
-                hidden: (!called || outlives) && (unsafe || !alone) ? creator : null,
+                hidden: (!called || outlives) && (starts.unsafe || !alone) ? creator : null,
                 waiting: true,
               };
               // What the block creates, and where its `goto` to a label goes on, belong to the same entry; once the
@@ -452,7 +466,10 @@ export class Reachability {
         ],
         // Once a block returns, the code it interrupted goes on, wherever that was.
         ...stays.unknown.flatMap((index) =>
-          [false, true].map((outlives) => [runs(outlives) + index, unknown] as const),
+          [false, true].map(
+            (outlives) =>
+              [runs(outlives) + index, { kind: "runs", anywhere: unknown, due: unknown }] as const,
+          ),
         ),
       ],
     );
@@ -573,9 +590,10 @@ export class Reachability {
       case "startTimer":
         return {
           once: !instruction.repeat,
-          startByLine: !(
+          startAnywhere: !(
             instruction.destinationTemporary === null &&
-            positiveConstantDuration(instruction.duration, instruction.unit)
+            instruction.duration.kind === "duration" &&
+            instruction.duration.milliseconds > 0
           ),
           outlive: instruction.persist,
           when: (line) => `from the timer on ${line}`,
@@ -584,7 +602,7 @@ export class Reachability {
       case "playMedia":
         return {
           once: instruction.repeat.kind === "once" && instruction.destinationTemporary === null,
-          startByLine: true,
+          startAnywhere: true,
           outlive: true,
           when: (line) => `from the media on ${line}`,
           stop: "stop the media",
@@ -592,7 +610,7 @@ export class Reachability {
       case "showPermanentButton":
         return {
           once: true,
-          startByLine: false,
+          startAnywhere: false,
           outlive: instruction.persist,
           when: (line) => `when the button on ${line} is pressed`,
           stop: "remove the button",
@@ -712,29 +730,31 @@ export class Reachability {
   }
 
   /**
-   * Which blocks stay at each place (see {@link #staying}), as `Stay` lists them, with those created there, as a media
-   * that is waited for may run its blocks then. Once one stays where a block returns, every place has several.
+   * Which blocks stay at each place (see {@link #staying}), as `Stay` lists them: at an instruction that may wait also
+   * those it creates, as a media that is waited for may run its blocks then. Once one stays where a block returns, which
+   * may be anywhere, every place has several.
    */
   #blocksStayingAt(stays: Staying, leaving: ReadonlySet<number>): StayingBlocks {
-    const created = (index: number): Stay => {
-      const blocks = this.#flow.handlersOf(index);
-      if (blocks.length === 0) return NO_STAY;
-      return {
-        leavers: blocks.filter((block) => leaving.has(block)).reduce(joinLeavers, null),
-        startByLine: this.#blocksOf(index).startByLine,
-      };
-    };
     const seeds: (readonly [number, BlocksStaying])[] = [];
     this.plan.instructions.forEach((_, index) => {
       if (this.#reached[index] === 0) return;
-      const blocks = created(index);
-      if (blocks.leavers === null && !blocks.startByLine) return;
-      const outlives = this.#blocksOf(index).outlive;
-      const seed: BlocksStaying = outlives
-        ? { kept: NO_STAY, outliving: blocks }
-        : { kept: blocks, outliving: NO_STAY };
-      for (const next of stays.stays[index]!) seeds.push([next, seed]);
-      if (outlives) for (const next of stays.outlives[index]!) seeds.push([next, seed]);
+      const created = this.#flow.handlersOf(index);
+      if (created.length === 0) return;
+      const { outlive: outlives, startAnywhere: anywhere } = this.#blocksOf(index);
+      for (const block of created) {
+        const leaves = leaving.has(block);
+        if (!leaves && !anywhere) continue;
+        const blocks: Stay = {
+          leavers: leaves ? block : null,
+          anywhere,
+          leavesAnywhere: leaves && anywhere,
+        };
+        const seed: BlocksStaying = outlives
+          ? { kept: NO_STAY, outliving: blocks }
+          : { kept: blocks, outliving: NO_STAY };
+        for (const next of stays.stays[index]!) seeds.push([next, seed]);
+        if (outlives) for (const next of stays.outlives[index]!) seeds.push([next, seed]);
+      }
     });
     const states = solveForward<BlocksStaying, string>(
       {
@@ -760,19 +780,22 @@ export class Reachability {
     );
     const everywhere = stays.unknown.some((index) => states[index] !== null);
     const at = (index: number): Stay => {
-      if (everywhere) return { leavers: SEVERAL_LEAVERS, startByLine: true };
       const state = states[index];
-      const own = created(index);
       return state === null || state === undefined
-        ? own
-        : joinStays(own, joinStays(state.kept, state.outliving));
+        ? NO_STAY
+        : joinStays(state.kept, state.outliving);
     };
-    const waits = planWaits(this.plan);
     return {
-      leavers: (index) => at(index).leavers,
-      start: (index) =>
-        waits.waitsAt(index) ||
-        (waits.mayStartBlockWithoutWaitingAt(index) && at(index).startByLine),
+      leavers: (index) => {
+        if (everywhere) return SEVERAL_LEAVERS;
+        let leavers = at(index).leavers;
+        if (hasRole(this.plan.instructions[index], "mayWait"))
+          for (const block of this.#flow.handlersOf(index))
+            if (leaving.has(block)) leavers = joinLeavers(leavers, block);
+        return leavers;
+      },
+      anywhere: (index) => everywhere || at(index).anywhere,
+      leavesAnywhere: (index) => everywhere || at(index).leavesAnywhere,
     };
   }
 
@@ -1037,8 +1060,9 @@ export class Reachability {
 
   /**
    * Where blocks stay (see {@link #staying}), which of them stay at each place (see {@link #blocksStayingAt}), and where
-   * a block that may leave the code it interrupts may start, `interrupted`: where one stays and blocks may start or a
-   * file is called. Found once for `ways`.
+   * a block that may leave the code it interrupts may start, `interrupted`: where one that may start anywhere stays, and
+   * where code may wait, a block that may start anywhere may return to, or a file is called, while one stays. Found once
+   * for `ways`.
    */
   #blocksStaying(ways: ComputedWays): {
     readonly stays: Staying;
@@ -1056,7 +1080,11 @@ export class Reachability {
       stays,
       staying,
       interrupted: (index) =>
-        (staying.start(index) || this.#calls(index)) && staying.leavers(index) !== null,
+        staying.leavesAnywhere(index) ||
+        ((hasRole(this.plan.instructions[index], "mayWait") ||
+          staying.anywhere(index) ||
+          this.#calls(index)) &&
+          staying.leavers(index) !== null),
     };
   }
 
@@ -1585,10 +1613,10 @@ interface CreatedBlocks {
    */
   readonly once: boolean;
   /**
-   * Whether a line may make them due without a wait (ADR 0016, "Where other code runs"): a seek or `stopAudio` a
-   * media's, a timer's handle or a length of zero its own.
+   * Whether they may be due at any boundary between instructions, rather than only once code waited: a seek of its
+   * handle may make a media's due, and a handle could set what remains of a timer to zero.
    */
-  readonly startByLine: boolean;
+  readonly startAnywhere: boolean;
   /** Whether they may run after the file entry that created them ended. */
   readonly outlive: boolean;
   /** When they run, for the instruction at `line`, as in "from the timer on line 3". */
@@ -1631,14 +1659,22 @@ function sameCalls(left: Calls, right: Calls): boolean {
 }
 
 /**
- * Where the blocks that an instruction creates start once they stay, as far as an `end` needs (see
- * `Reachability.#blockRuns`): whether such a place may have no call waiting, `unsafe`, and which blocks that may leave
- * the code they interrupt stay there (see `StayingBlocks`).
+ * Where a block starts, as far as its `end` needs (see `Reachability.#blockRuns`): whether such a place may have no
+ * call waiting, `unsafe`, and which blocks that may leave the code they interrupt stay there (see `StayingBlocks`).
+ */
+interface BlockStarts {
+  readonly unsafe: boolean;
+  readonly leavers: number | null;
+}
+
+/**
+ * Where the blocks that an instruction creates start, once they stay: one that may start at any boundary, `anywhere`,
+ * and one that starts once due, `due`, `null` where it never does.
  */
 interface BlockRuns {
   readonly kind: "runs";
-  readonly unsafe: boolean;
-  readonly leavers: number | null;
+  readonly anywhere: BlockStarts;
+  readonly due: BlockStarts | null;
 }
 
 /**
@@ -1680,9 +1716,23 @@ function joinBlockStates(left: BlockState, right: BlockState): BlockState {
 function joinRuns(left: BlockRuns, right: BlockRuns): BlockRuns {
   return {
     kind: "runs",
-    unsafe: left.unsafe || right.unsafe,
-    leavers: joinLeavers(left.leavers, right.leavers),
+    anywhere: joinStarts(left.anywhere, right.anywhere)!,
+    due: joinStarts(left.due, right.due),
   };
+}
+
+function joinStarts(left: BlockStarts | null, right: BlockStarts | null): BlockStarts | null {
+  return left === null
+    ? right
+    : right === null
+      ? left
+      : { unsafe: left.unsafe || right.unsafe, leavers: joinLeavers(left.leavers, right.leavers) };
+}
+
+function sameStarts(left: BlockStarts | null, right: BlockStarts | null): boolean {
+  return left === null || right === null
+    ? left === right
+    : left.unsafe === right.unsafe && left.leavers === right.leavers;
 }
 
 function sameBlockStates(left: BlockState, right: BlockState): boolean {
@@ -1691,7 +1741,9 @@ function sameBlockStates(left: BlockState, right: BlockState): boolean {
       return right.kind === "calls" && sameCalls(left, right) && sameCalls(left.owner, right.owner);
     case "runs":
       return (
-        right.kind === "runs" && left.unsafe === right.unsafe && left.leavers === right.leavers
+        right.kind === "runs" &&
+        sameStarts(left.anywhere, right.anywhere) &&
+        sameStarts(left.due, right.due)
       );
     case "gate":
       return (
@@ -1708,26 +1760,33 @@ function sameBlockStates(left: BlockState, right: BlockState): boolean {
 
 /**
  * Blocks that stay at a place, as far as the checks need (see `Reachability.#blocksStayingAt`): those that may leave the
- * code they interrupt, `leavers`, and whether one stays that a line may start without a wait, `startByLine`.
+ * code they interrupt, `leavers`, whether one that may start at any boundary stays, `anywhere`, and one that does both,
+ * `leavesAnywhere`.
  */
 interface Stay {
   readonly leavers: number | null;
-  readonly startByLine: boolean;
+  readonly anywhere: boolean;
+  readonly leavesAnywhere: boolean;
 }
 
-const NO_STAY: Stay = { leavers: null, startByLine: false };
+const NO_STAY: Stay = { leavers: null, anywhere: false, leavesAnywhere: false };
 
 function joinStays(left: Stay, right: Stay): Stay {
   if (left === NO_STAY) return right;
   if (right === NO_STAY) return left;
   return {
     leavers: joinLeavers(left.leavers, right.leavers),
-    startByLine: left.startByLine || right.startByLine,
+    anywhere: left.anywhere || right.anywhere,
+    leavesAnywhere: left.leavesAnywhere || right.leavesAnywhere,
   };
 }
 
 function sameStays(left: Stay, right: Stay): boolean {
-  return left.leavers === right.leavers && left.startByLine === right.startByLine;
+  return (
+    left.leavers === right.leavers &&
+    left.anywhere === right.anywhere &&
+    left.leavesAnywhere === right.leavesAnywhere
+  );
 }
 
 /** The blocks that stay at a place: those that belong to a file entry, `kept`, and those that outlive it. */
@@ -1739,11 +1798,8 @@ interface BlocksStaying {
 /** Which blocks stay at each instruction (see `Reachability.#blocksStayingAt`). */
 interface StayingBlocks {
   leavers(index: number): number | null;
-  /**
-   * Whether blocks may start at `index`, by `planWaits`: where code waits, or where its line may start one that stays;
-   * another may then come due while that one runs, and starts where it returns.
-   */
-  start(index: number): boolean;
+  anywhere(index: number): boolean;
+  leavesAnywhere(index: number): boolean;
 }
 
 /** More than one block, or more than one copy of a block, that may leave the code it interrupts. */
