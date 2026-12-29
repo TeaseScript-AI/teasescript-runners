@@ -461,7 +461,7 @@ function projectDiagnostic(path: string, message: string): ProjectDiagnostic {
  * Tells the errors of the project as their repairs do (`ScriptRepair`), as with the author's own line as it should be: all
  * of them or none. It does so only where the project with exactly those repairs compiles, since nothing less proves them
  * right: a call may take no such name, and a block that ends earlier may leave a `break` behind. So such a project is
- * compiled once more, but not where the names alone already show that an error stays.
+ * compiled once more, but not where the names alone already show that an error stays, or where a rival parses.
  */
 function showProvenLines(files: readonly CompiledProjectFile[], host: HostInput): void {
   const repairs = new Map<string, ScriptRepair>();
@@ -489,6 +489,11 @@ function showProvenLines(files: readonly CompiledProjectFile[], host: HostInput)
   )
     return;
   if (others.size > 0 && namesStayWrong(files, repairs, others, host.options)) return;
+  for (const [path, { rivals }] of repairs)
+    for (const rival of rivals) {
+      const { parsed, result } = parseFile(path, rival);
+      if (parsed === null || !hasErrors(result.parserDiagnostics)) return;
+    }
   const repaired = files.map(({ result: { path }, source }) => ({
     path,
     source: repairs.get(path)?.source ?? source,
