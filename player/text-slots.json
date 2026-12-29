@@ -425,12 +425,6 @@
         "label"
       ]
     },
-    "player/vue/src/components/ScriptLine.vue": {
-      "control": [
-        "line",
-        "mark"
-      ]
-    },
     "player/vue/src/components/ui/alert/Alert.vue": {
       "control": [
         "role",
@@ -1211,8 +1205,16 @@
     },
     "player/vue/src/start-and-end/SessionErrorDialog.vue": {
       "control": [
-        "engine",
-        "opening"
+        "calls",
+        "debug-available",
+        "failure",
+        "loss",
+        "session-shown",
+        "source",
+        "worker-loss"
+      ],
+      "text": [
+        "host-error"
       ]
     },
     "player/vue/src/start-and-end/SessionWaitDialog.vue": {
@@ -1858,13 +1860,6 @@
       "fields": ["from", "path"]
     },
     {
-      "file": "player/vue/src/start-and-end/useStoppedLine.ts",
-      "owner": "useStoppedLine",
-      "expression": "reply",
-      "description": "Text run of the stopped line from the Worker source-view reply",
-      "fields": ["result", "segments", "[]", "text"]
-    },
-    {
       "file": "player/vue/src/start-and-end/useUnansweredWait.ts",
       "owner": "useUnansweredWait.follow",
       "expression": "oldest",
@@ -2012,6 +2007,7 @@
       "issue": 5842,
       "fields": ["receipt", "evidence", "loads", "[]", "class"],
       "destinations": [
+        "player/vue/src/shell/PlayerApp.vue#SessionErrorDialog @host-error",
         "player/vue/src/start-and-end/SessionErrorDialog.vue#code"
       ]
     },
@@ -2023,6 +2019,7 @@
       "issue": 5842,
       "fields": ["class"],
       "destinations": [
+        "player/vue/src/shell/PlayerApp.vue#SessionErrorDialog @host-error",
         "player/vue/src/start-and-end/SessionErrorDialog.vue#code"
       ]
     },
@@ -3630,6 +3627,7 @@
       "issue": 5842,
       "fields": ["name"],
       "destinations": [
+        "player/vue/src/shell/PlayerApp.vue#SessionErrorDialog @host-error",
         "player/vue/src/start-and-end/SessionErrorDialog.vue#code"
       ]
     },
@@ -3641,6 +3639,7 @@
       "issue": 5842,
       "fields": [],
       "destinations": [
+        "player/vue/src/shell/PlayerApp.vue#SessionErrorDialog @host-error",
         "player/vue/src/start-and-end/SessionErrorDialog.vue#code"
       ]
     },
@@ -5908,7 +5907,7 @@
       "[\"session\",\"state\",\"failure\",\"message\"]": ["e7bd82e97d937fa9a17b"],
       "[\"session\",\"state\",\"failure\",\"path\"]": [
         "cbf1494967b11a86ed4b",
-        "f7c908f3e98aa67b0c5b"
+        "fab7a358db440590da24"
       ],
       "[\"session\",\"state\",\"foregroundAction\",\"choices\",\"[]\"]": ["f915c413958b66fa84c2"],
       "[\"session\",\"state\",\"foregroundAction\",\"display\"]": ["efcde16346737038cb7b"],
@@ -6269,7 +6268,7 @@
       "[]": ["de0c1378c339085fc9c1"]
     },
     "1d0cbf6c8e4a92fc44d1": {
-      "[\"result\",\"lines\",\"[]\",\"segments\",\"[]\",\"text\"]": ["2aa98d35f9a490ec35a1"]
+      "[\"result\",\"lines\",\"[]\",\"segments\",\"[]\",\"text\"]": ["5d3aa3533257863841e7"]
     },
     "1e8aa136f9a16c6320f9": {
       "[\"address\"]": ["0e97a0f765e118006246", "17f0565a3f15ca97da17", "729277b9832ef4b7a129"],
@@ -6327,7 +6326,7 @@
       "[]": ["16c87177e68dbf52cc67"]
     },
     "29e707916e680418564f": {
-      "[]": ["0da1ec35087552490232"]
+      "[]": ["903bc06a98d2f77c9f1d", "e24fc9027d73a7e32adf"]
     },
     "2bc6b7c21568063c4238": {
       "[\"message\"]": [
@@ -6368,7 +6367,7 @@
       "[\"state\",\"backgroundActions\",\"[]\",\"timer\",\"label\"]": ["49734505afc67b9ba2ff"],
       "[\"state\",\"failure\",\"code\"]": ["cbf1494967b11a86ed4b", "e4a48c3fb94c5a428c23"],
       "[\"state\",\"failure\",\"message\"]": ["e7bd82e97d937fa9a17b"],
-      "[\"state\",\"failure\",\"path\"]": ["cbf1494967b11a86ed4b", "f7c908f3e98aa67b0c5b"],
+      "[\"state\",\"failure\",\"path\"]": ["cbf1494967b11a86ed4b", "fab7a358db440590da24"],
       "[\"state\",\"foregroundAction\",\"choices\",\"[]\"]": ["f915c413958b66fa84c2"],
       "[\"state\",\"foregroundAction\",\"display\"]": ["efcde16346737038cb7b"],
       "[\"state\",\"foregroundAction\",\"form\",\"values\",\"[]\",\"day\"]": [
@@ -6703,7 +6702,7 @@
       "[]": ["50d1a348d0ee4ba82db4"]
     },
     "3814aa1f4e1707e2fe06": {
-      "[\"result\",\"[]\",\"segments\",\"[]\",\"text\"]": ["2aa98d35f9a490ec35a1"]
+      "[\"result\",\"[]\",\"segments\",\"[]\",\"text\"]": ["5d3aa3533257863841e7"]
     },
     "389cd36d247e82cb7e16": {
       "[\"[]\"]": [
@@ -6819,8 +6818,9 @@
     },
     "497e6dceea2a4975790a": {
       "[\"receipt\",\"evidence\",\"loads\",\"[]\",\"class\"]": [
-        "0da1ec35087552490232",
-        "9d5000983bb608f00fe8"
+        "903bc06a98d2f77c9f1d",
+        "9d5000983bb608f00fe8",
+        "e24fc9027d73a7e32adf"
       ]
     },
     "4a528be1eeafbbe97c93": {
@@ -6877,6 +6877,9 @@
     "5b0b5ccfbbe48c4b3440": {
       "[]": ["51905b48321a66895903"]
     },
+    "5ebf1cd21fde9e5d4110": {
+      "[]": ["b0156a4be500a03107f9"]
+    },
     "5fd225f296093b43b544": {
       "[\"callView\",\"calls\",\"[]\",\"functionName\"]": [
         "828bf1dacff656b31feb",
@@ -6908,7 +6911,7 @@
       "[\"state\",\"backgroundActions\",\"[]\",\"timer\",\"label\"]": ["49734505afc67b9ba2ff"],
       "[\"state\",\"failure\",\"code\"]": ["cbf1494967b11a86ed4b", "e4a48c3fb94c5a428c23"],
       "[\"state\",\"failure\",\"message\"]": ["e7bd82e97d937fa9a17b"],
-      "[\"state\",\"failure\",\"path\"]": ["cbf1494967b11a86ed4b", "f7c908f3e98aa67b0c5b"],
+      "[\"state\",\"failure\",\"path\"]": ["cbf1494967b11a86ed4b", "fab7a358db440590da24"],
       "[\"state\",\"foregroundAction\",\"choices\",\"[]\"]": ["f915c413958b66fa84c2"],
       "[\"state\",\"foregroundAction\",\"display\"]": ["efcde16346737038cb7b"],
       "[\"state\",\"foregroundAction\",\"form\",\"values\",\"[]\",\"day\"]": [
@@ -7325,6 +7328,9 @@
     "73bdd9ae1c51089d701c": {
       "[]": ["50d1a348d0ee4ba82db4"]
     },
+    "73f4fbc75bb91396aedd": {
+      "[]": ["b0156a4be500a03107f9"]
+    },
     "7524edcf24883742bc1c": {
       "[]": ["50d1a348d0ee4ba82db4"]
     },
@@ -7339,6 +7345,9 @@
       "[\"state\",\"interruptions\",\"[]\",\"suspendedAction\",\"ui\",\"fields\",\"[]\",\"text\"]": [
         "d870a55d73f0c6f631f8"
       ]
+    },
+    "779e7a1355f0d510a833": {
+      "[]": ["a15d7a41dc1c52999acb"]
     },
     "7881c9572add9f6cdce9": {
       "[]": ["de0c1378c339085fc9c1"]
@@ -7397,7 +7406,6 @@
         "9a36cd5717c111c30f9b",
         "a4c5cd677f8942dcde01",
         "bd4726c09303c751795d",
-        "be88022bffd58272bfa7",
         "c07d377de092a0e776d2",
         "cdb1d77f0c3941fe323c",
         "d381e5bad6ed2a1908da",
@@ -7434,7 +7442,6 @@
         "9a36cd5717c111c30f9b",
         "a4c5cd677f8942dcde01",
         "bd4726c09303c751795d",
-        "be88022bffd58272bfa7",
         "c07d377de092a0e776d2",
         "cdb1d77f0c3941fe323c",
         "d381e5bad6ed2a1908da",
@@ -7498,7 +7505,6 @@
         "9a36cd5717c111c30f9b",
         "a4c5cd677f8942dcde01",
         "bd4726c09303c751795d",
-        "be88022bffd58272bfa7",
         "c07d377de092a0e776d2",
         "cdb1d77f0c3941fe323c",
         "d381e5bad6ed2a1908da",
@@ -7535,7 +7541,6 @@
         "9a36cd5717c111c30f9b",
         "a4c5cd677f8942dcde01",
         "bd4726c09303c751795d",
-        "be88022bffd58272bfa7",
         "c07d377de092a0e776d2",
         "cdb1d77f0c3941fe323c",
         "d381e5bad6ed2a1908da",
@@ -7605,6 +7610,9 @@
     "ab1c12e6b799cab69705": {
       "[]": ["865f527875792d3f68ae"]
     },
+    "ab4d9dcea96ee96d9ef7": {
+      "[]": ["a15d7a41dc1c52999acb"]
+    },
     "acba73fccb7eb85a5d56": {
       "[]": ["5d59d9dfff84085c6bc6"]
     },
@@ -7665,7 +7673,7 @@
       "[]": ["6f6d2ac8ae7e265a2d3a", "fd0441505ef1fdff1253"]
     },
     "bf83011a8cc451d6e7ce": {
-      "[]": ["2aa98d35f9a490ec35a1"]
+      "[]": ["103160ac51708050b937", "3671413640407ad2abb7", "9caf0fb159dc8135c4b6"]
     },
     "c03f9b1336f4368536f5": {
       "[\"message\"]": ["4da10af0d762fb64f3ff", "64a2e0927b66a0d4e24b", "b96752bcfbc3afc4836a"]
@@ -7731,7 +7739,7 @@
       ]
     },
     "d7cd6cf29c22ad701965": {
-      "[\"class\"]": ["0da1ec35087552490232", "9d5000983bb608f00fe8"]
+      "[\"class\"]": ["903bc06a98d2f77c9f1d", "9d5000983bb608f00fe8", "e24fc9027d73a7e32adf"]
     },
     "da44aea12a67f7146efd": {
       "[\"[]\"]": [
@@ -7770,7 +7778,6 @@
         "9a36cd5717c111c30f9b",
         "a4c5cd677f8942dcde01",
         "bd4726c09303c751795d",
-        "be88022bffd58272bfa7",
         "c07d377de092a0e776d2",
         "cdb1d77f0c3941fe323c",
         "d381e5bad6ed2a1908da",
@@ -7807,7 +7814,6 @@
         "9a36cd5717c111c30f9b",
         "a4c5cd677f8942dcde01",
         "bd4726c09303c751795d",
-        "be88022bffd58272bfa7",
         "c07d377de092a0e776d2",
         "cdb1d77f0c3941fe323c",
         "d381e5bad6ed2a1908da",
@@ -7832,9 +7838,6 @@
       "[\"loaded\",\"published\",\"result\",\"diagnostics\",\"[]\",\"path\"]": [
         "5bb3af81ffc7f746e03d"
       ]
-    },
-    "de0b4b1e88e0ebc9ecf9": {
-      "[\"result\",\"segments\",\"[]\",\"text\"]": ["2aa98d35f9a490ec35a1"]
     },
     "de614f4fcb2d2729cf58": {
       "[\"name\"]": ["9d5000983bb608f00fe8"]
@@ -7861,7 +7864,7 @@
       "[]": ["0db3ca2f9358503e6300", "ab8c2ace8579f6370376", "fab90537ea6691178b20"]
     },
     "e6cd092f340a86aa05c1": {
-      "[\"name\"]": ["0da1ec35087552490232"]
+      "[\"name\"]": ["903bc06a98d2f77c9f1d", "e24fc9027d73a7e32adf"]
     },
     "e790af4cdbd9431414ad": {
       "[\"hint\"]": [

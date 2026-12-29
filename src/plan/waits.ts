@@ -2,13 +2,8 @@ import { DURATION_UNIT_MILLISECONDS, wholeDuration } from "../duration.js";
 import { callTarget, expressionPlanChildren } from "./expression-children.js";
 import { takersOfHeldResults } from "./held-results.js";
 import { instructionExpressions, storeTarget } from "./instruction-expressions.js";
-import type {
-  DurationUnitPlan,
-  ExpressionPlan,
-  Instruction,
-  InstructionPlan,
-  SayInstruction,
-} from "./model.js";
+import { hasRole, kindHasRole } from "./instruction-roles.js";
+import type { DurationUnitPlan, ExpressionPlan, Instruction, InstructionPlan } from "./model.js";
 
 /**
  * Where a plan's session may wait for the host, and where a block may start without a wait; not checkpoint eligibility,
@@ -32,10 +27,12 @@ export interface PlanWaits {
   takerOfHeldResult(index: number): number | null;
 }
 
-/** What of an instruction decides whether it waits by itself: its kind, and a `say`'s pacing. */
+type PacedInstruction = Extract<Instruction, { readonly pacing: unknown }>;
+
+/** What of an instruction decides whether it waits by itself: its kind, and its pacing where it has one. */
 export type WaitingParts =
-  | { readonly kind: Exclude<Instruction["kind"], "say"> }
-  | { readonly kind: "say"; readonly pacing: SayInstruction["pacing"] };
+  | { readonly kind: Exclude<Instruction["kind"], PacedInstruction["kind"]> }
+  | Pick<PacedInstruction, "kind" | "pacing">;
 
 /** Whether the instruction can leave the session waiting by itself; every kind is named, so a new kind is decided here. */
 export function instructionWaits(instruction: WaitingParts): boolean {
@@ -111,9 +108,7 @@ const HANDLE_STORES: ReadonlySet<string> = new Set([
 /** Whether a store into a property of this name may make a block due, which the runtime then starts right after it. */
 export const storeMayStartBlock = (property: string): boolean => HANDLE_STORES.has(property);
 
-/** Whether it is a stop of audio or a shown or hidden image: each commits a media's playback, which can finish it. */
-export const stopsMedia = (kind: Instruction["kind"]): boolean =>
-  kind === "stopAudio" || kind === "showImage";
+export const stopsMedia = (kind: Instruction["kind"]): boolean => kindHasRole(kind, "stopsMedia");
 
 /**
  * long-comment -- the classes of instruction that may make a block due, which only this function counts and the handle-operations test sets against the runtime's queue writers
@@ -138,16 +133,13 @@ function blocksItMayStart(instruction: Instruction): {
   readonly ownBlock: number | null;
   readonly timerOrMediaBlocks: boolean;
 } {
+  if (hasRole(instruction, "stopsMedia")) return { ownBlock: null, timerOrMediaBlocks: true };
   let ownBlock: number | null = null;
   let timerOrMediaBlocks = false;
   switch (instruction.kind) {
     case "startTimer":
       if (!positiveConstantDuration(instruction.duration, instruction.unit))
         ownBlock = instruction.handlerFunctionId;
-      break;
-    case "stopAudio":
-    case "showImage":
-      timerOrMediaBlocks = stopsMedia(instruction.kind);
       break;
     case "playMedia":
       // A play of video replaces the running video before it waits, and that video first commits its playback, which

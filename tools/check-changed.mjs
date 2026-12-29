@@ -1507,6 +1507,11 @@ async function lightPlan({ mergeBase, touched, changed, texts }) {
           ? node(CORE_REFUSAL_ISSUES)
           : `this tree has no ${CORE_REFUSAL_ISSUES}`,
     ],
+    ...(!touches(TEST_LISTS_READS)
+      ? [["test lists", "no module under tests/ or of the test lists changed"]]
+      : existsSync(TEST_LISTS)
+        ? testListChecks()
+        : [["test lists", `this tree has no ${TEST_LISTS}`]]),
     [
       "baseline inputs",
       touches((path) => !isDocument(path)) ? BASELINE_INPUTS_CHECK : "only documentation changed",
@@ -1661,7 +1666,15 @@ async function quickPlan(
       lintAll
         ? "the oxlint line runs them"
         : touches(isLinted)
-          ? node("tools/oxlint/run.mjs", "--checks", "comment-declarations", "waiting-overrides")
+          ? node(
+              "tools/oxlint/run.mjs",
+              "--checks",
+              "comment-declarations",
+              "waiting-overrides",
+              ...(touches((path) => path.startsWith("src/runtime/") || path === "src/plan/model.ts")
+                ? ["expression-kinds"]
+                : []),
+            )
           : "no linted file changed",
     ],
     [
@@ -1706,11 +1719,6 @@ async function quickPlan(
         ? node("node_modules/knip/bin/knip.js")
         : "only documentation changed",
     ],
-    ...(!touches(TEST_LISTS_READS)
-      ? [["test lists", "no module under tests/ or of the test lists changed"]]
-      : existsSync(TEST_LISTS)
-        ? testListChecks()
-        : [["test lists", `this tree has no ${TEST_LISTS}`]]),
     [
       "changed tools' tests",
       toolTests.length > 0

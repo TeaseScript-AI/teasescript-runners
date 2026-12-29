@@ -1,4 +1,6 @@
 import type { Meter as Told } from "../src/compiler/javascript/meter.js";
+import type { NativeValue } from "../src/runtime/native/values/native-value.js";
+import type { KindsWatch } from "./kinds-watch.js";
 
 /** The last stretch of a run that never waits, long enough to go round its loop. */
 const TAIL = 100_000;
@@ -6,7 +8,7 @@ const TAIL = 100_000;
 /**
  * What ran, as the counted program tells it. One meter serves every session of a script, since each fork adds to one
  * picture. `trail` lists what ran since `clear`, each once: `i` for instruction `i`, `count + 2 * i` for its condition's
- * true way and `count + 2 * i + 1` for its false way.
+ * true way and `count + 2 * i + 1` for its false way. What goes into a variable it passes on to the watch on kinds.
  */
 export class Meter implements Told {
   readonly trail: number[] = [];
@@ -21,9 +23,11 @@ export class Meter implements Told {
   /** The instructions that a run can jump back to, and how often each ran in the last stretch. */
   readonly #heads: readonly number[];
   readonly #tail: Uint32Array;
+  readonly #kinds: KindsWatch;
 
-  constructor(count: number, heads: readonly number[]) {
+  constructor(count: number, heads: readonly number[], kinds: KindsWatch) {
     this.#count = count;
+    this.#kinds = kinds;
     this.#last = new Uint32Array(count * 3);
     this.#heads = heads;
     this.#tail = new Uint32Array(count * 3);
@@ -40,6 +44,12 @@ export class Meter implements Told {
 
   way(instruction: number, holds: boolean): void {
     this.#tell(this.#count + 2 * instruction + (holds ? 0 : 1), instruction);
+  }
+
+  write(instruction: number, old: unknown, value: unknown, nth?: number): void {
+    // EVIDENCE: what a variable of a program holds is a native value, or `undefined` before it begins.
+    const [before, now] = [old as NativeValue | undefined, value as NativeValue];
+    if (this.#kinds.on) this.#kinds.write(instruction, before, now, nth);
   }
 
   #tell(id: number, instruction: number): void {

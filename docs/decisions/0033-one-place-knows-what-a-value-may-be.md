@@ -1,14 +1,19 @@
 # ADR 0033: One place knows what a value may be
 
-**Status:** Accepted; the table is built (`src/type-inference/core/moments/`), nothing in a compile asks it, and it goes
-with the old type checker (decision 6)
+**Status:** Accepted; not built. The table of this ADR's first text stands unused on `main`
+(`src/type-inference/core/moments/`) and goes with the old type checker (decision 6)
 **Decision source:** Owner decision of 2026-12-24, relayed by the owner's assistant (comment 176341 on #7927); before it
 the compiler coordinator's of 2026-12-22 there (comment 153377, with 153383); the prototype and its review on #7611 and
-#7927 (comment 153352); decision 7, owner, 2026-12-25 and 2026-12-28 (comments 184990 on #8953 and 190118 on #7927);
-decision 8, owner, 2026-12-28 (comment 190215 on #7927); decisions 6, 9 and 10, owner, 2026-12-28 (comments 189724 on
-#8953 and 188564, 189758, 189760, 189764, 189849 and 190243 on #7927)
+#7927 (comment 153352); decision 7, owner, 2026-12-25 and 2026-12-28 (comments 184990 on #8953 and 190118, 190693 and
+190793 on #7927); decision 8, owner, 2026-12-28 (comment 190215 on #7927); decisions 6, 9 and 10, owner, 2026-12-28
+(comments 189724 on #8953 and 188564, 189758, 189760, 189764, 189849, 190243 and 190693 on #7927); unknown contents in
+decision 3, owner, 2026-12-28 (comment 191025 on #7927); the rule for a copy in decision 2, owner, 2026-12-29 (comment
+191647 on #7927); decisions 1 to 5 and 11 and the sections after them, the compiler coordinator, 2026-12-28 and
+2026-12-29 (comments 189939, 190201, 190215, 190218, 190360, 190464, 190601, 190774, 190792, 190947, 190980, 191003,
+191297 and 193588 on #7927, and 190500 and 190685 on #9123), with the owner's yes of 2026-12-29 (comment 193762 on
+#9123)
 
-Not built: decisions 6 to 10, #7927
+Not built: all decisions, #7927
 
 ## Context
 
@@ -31,29 +36,132 @@ if p is integer[] {
 
 ## Decision
 
-Decisions 1 to 5 and the sections after the decisions describe the table that stands unused on `main`. What of them
-changes for the new type checker of decision 6 is the compiler coordinator's to propose (comment 190167 on #7927, point
-1): it goes to the owner, old beside new, before the build starts, and until they have answered this text stands.
-
-1. **One walk, one table.** The flow graph is walked forward once, with what every variable may hold carried along. The
-   table keeps what each expression may give where it stands, and for each variable, parameter and result its written
-   type, else all that it was ever offered, a store that does not fit included. One language form has one reading in it,
-   and it takes that from the language's own tables.
+1. **One walk, once for each kind of call.** The checker follows the script in the order it can run, and keeps what each
+   expression may give where it stands; a read asks the line that gave the value. It goes through a function's body once
+   for each kind of call, so that a helper called with a number and with a text gives an error at the wrong call, and
+   not a warning for both (V30 §11). One language form has one reading in it, and it takes that from the language's own
+   tables. **What a line reads, stores and calls, and in which order, is listed in one place before the walk begins,**
+   and a part of a line that the list does not name fails the compiler's own type check. In a trial such a part was
+   forgotten, and a text went into an `integer` without a word.
+   - **Two calls are of one kind** when the same arguments are given, of the same kinds (for a speaker, the same
+     speaker). Whether a number is whole is part of its kind, at each level of a list: each call counts by itself, also
+     for halves (ADR 0021 rule 1.5). What the script's variables hold at the call does not count, since a body does not
+     inherit it (decision 2).
+   - **A kind is a list of facts,** so that one can be added without touching the walk. A text, number or boolean that a
+     call passes and the body compares is not one of them: such a comparison switches no branch off (ADR 0021 rule 1.11;
+     comment 191003 on #7927).
+   - **A default is checked once, at its function** (V30 §11), apart from every call. What that check stores reaches
+     nothing outside it, and only a call that leaves the argument out brings the default into the script.
+   - **Which bodies a call may run,** by the text, **and which it runs,** by the value, are two questions, each answered
+     in one place, and nothing else reads the name in a call. Code that is carried along, such as the block of a button,
+     is a value like any other. That is the room for functions as values.
+   - **The number of kinds has no limit of its own.** The work limit bounds the walk (ADR 0021 rule 1.10).
 2. **Two questions, two types.** "May hold here and now" and "may ever hold" are asked and answered apart, so that no
    reader can take one for the other. **Neither says that a kind surely comes**: a kind in the answer is one that the
    walk could not rule out. So an answer can end a warning, never a check (decision 7); an error needs, besides, the
    proof of ADR 0021 rule 1.10 that the run can really happen.
-3. **"Not known" is an answer.** Where the walk does not follow a form, or reaches a limit, it says so. No reader may
-   read it as "anything" or as "nothing": it asks elsewhere or keeps its warning. A test that the walk does not follow
-   leaves the answer as wide as before, without a word.
+
+   "Here and now" is answered for each kind of call. Where a function's body or a timer, media or button block starts, a
+   variable from outside it may hold all that it may ever hold, and with a written type all that the type allows, since
+   a body does not inherit the checks of the code around it (V30 §13). A constant keeps its one value. A copy may hold
+   what its source can hold at that point, as far as the compiler knows it there (owner, 2026-12-29; comment 191647 on
+   #7927). So a body's copy of a script's variable with a written union has that union as its type, unless the body
+   itself has tested that variable or stored into it, and then what the compiler knows there. No later store decides it,
+   and none makes the Tease stop at the copy. The copy is a store like any other and has its check (decision 7).
+3. **"Not known" is an answer, and what is not settled yet waits.**
+   - **Not known:** where the walk does not follow a form, it says so. No reader may read it as "anything" or as
+     "nothing": it decides no type, and its uses keep the warning and the check. A test that the walk does not follow
+     leaves the answer as wide as before, without a word.
+   - **Unknown contents** are a kind of their own beside it (owner, 2026-12-28; comment 191025 on #7927): what comes
+     from outside, as JSON, a save or a value of the website, where the script does not write what it expects. Anything
+     may be stored into them, wherever that store stands. It decides nothing about the rest, and what came in is not
+     held to it. A use needs a test with `is` before it, and is a compile error without one (V30 §13; #4794); the test
+     always gives true or false. Which uses ask a kind of the value, and so need the test, ADR 0021 rule 1.7 says.
+   - A function with one `return` that is not known, or that gives unknown contents, has such a result (V30 §17).
+   - **Not settled yet:** a read, a sum or a call waits until what it needs is settled, and so does all that is made of
+     it, also where a kind already shows, unless its kind is the same whatever that turns out to be. Only what does not
+     wait settles a kind. That a place may hold `null`, may be empty or holds a whole number settles none, so it may be
+     said early. Nothing stands in for it meanwhile.
+   - **A place without a written type** is settled by its first known store in source order, among those that may run
+     (ADR 0021 rules 1.1, 1.6 and 1.11). The order in which the checker comes to the stores changes nothing. Where
+     something waits, three sentences belong to this rule:
+     - **a. In a circle, source order of the stores decides, not the order of the `let` lines.** The place whose known
+       store stands first in the source settles first; the others then look again. Here `b = "x"` stands first, so `b`
+       holds text. Then `a = b` puts text into `a`, and it stands above `a = 1`, so the error is at `a = 1`, also with
+       the two `let` lines turned round.
+
+       ```tease
+       let a = null
+       let b = null
+       while askBoolean("More?") {
+         let t = a
+         a = b
+         b = t
+         if askBoolean("Word?") { b = "x" }
+         if askBoolean("One?") { a = 1 }
+       }
+       ```
+
+     - **b. A wait holds up only the part that it can still change.** A list whose items wait is a list. Here
+       `xs = keep([xs])` makes the items of `xs` lists, whatever those hold, so the error is at `xs = [1]`.
+
+       ```tease
+       function keep(x) { return x }
+       let xs = []
+       function pack { xs = keep([xs]) }
+       pack()
+       xs = [1]
+       ```
+
+     - **c. A store whose target is not known yet holds up the settling of every place it may reach,** as a value that
+       waits does. Here only the last line shows that `award` stores into `jo`. That store stands first in the source,
+       so `jo.prize` holds a number, and the error is at `jo.prize = "blue"`.
+
+       ```tease
+       global speaker jo { prize: null }
+       function award(team) { team[0].prize = 1 }
+       let twin = jo
+       let cards = [{prize: 7}]
+       award(cards)
+       jo.prize = "blue"
+       award([twin])
+       ```
+
+   - **In a circle,** such as `score = tidy(score)`, each place is still settled by its own first known store, in the
+     order that a gives, and no places are taken together. Without a known store the circle is not known to who reads
+     it, and at the end its stores are held against the kind that the finished script gives. Only a place that was known
+     during the walk and is not known at its end is refused.
+   - **A value that goes a level deeper on each turn** is known as far as ADR 0021 rule 1.1 says, whichever way it goes
+     round.
 4. **The walk decides nothing about what runs.** ADR 0021 rule 1.11 alone does. Code that cannot run by it gives nothing
-   to the code that runs, but for the trace that the folder's README names. Code that may run counts for its places,
-   also where no way arrives, as after a call that ends the session; what an expression there holds is not known. In the
-   arm of a test that no value passes, the value tested is marked, and so is what is made of it, but for a text that
-   shows it and an `and` or `or`; both end with the arm. Anything else that the arm stores goes on after it, as from any
-   code that may run.
-5. **The table belongs to one compile** and is made on the first question. No second whole analysis stands behind it.
-   This does not close the room that decision 8 keeps open.
+   to the code that runs. Code that may run counts for its places, also where no way arrives, as after a call that ends
+   the session; what an expression there holds is not known. In the arm of a test that no value passes, the value tested
+   is marked, and so is what is made of it, but for a text that shows it and an `and` or `or`; both end with the arm.
+   Anything else that the arm stores goes on after it, as from any code that may run.
+
+   Where other code can come in between two lines is
+   [ADR 0016](0016-resumable-pending-action-runtime-contract.md#where-other-code-runs)'s: where the script waits, where
+   a line itself starts it, or where a `noInterrupts` block ends. Everywhere else, what a test or a store showed holds
+   from one line to the next, until the script itself may change it.
+5. **Each question has one part that answers it, and the answers belong to one compile.**
+   - What a type is made of, which bodies a call may run and which it runs, which type a place takes, what may have
+     changed since a test, and whether a value fits: each is worked out in one part, and the others ask it. No second
+     judge stays beside it for a speaker's fields, which are places like any other, or for what cannot run.
+   - **Whether a value is shared or copied is a fact of its kind of value,** asked there and never as "is it a
+     speaker?". Speakers and handles are shared (V30 §12); a thing made from a class will be too, and everything else
+     stays a copy ([ADR 0036](0036-what-is-made-from-a-class-is-a-reference.md)). Two names may stand for one shared
+     thing, so a store through one counts for each name that may be it. One line can make several, so a store into one
+     says nothing certain about the others. Through its parameter a call changes only what is shared, also where that
+     stands inside a copied list or object.
+   - One object holds all that the checker works out. Nothing is written into the syntax tree or kept globally, and no
+     second whole analysis stands behind it.
+   - The same script gives the same answers, whatever the order of the work. An answer names what it was worked out from
+     and the step it is about, and what is known of a place names the step that brought each part. A step has its number
+     inside its own function or file, and its line is looked up when a message is made. So checking again only what
+     changed can start at the changed steps (decision 8).
+   - Every message on types and on order comes without the plan, but for the few refusals that only writing the plan can
+     find, so the editor can ask the checker alone. No part counts on every line being readable, or on another part
+     having found no error.
 6. **One new type checker, built from zero, replaces the old one at once** (owner, 2026-12-28). It replaces the first
    decision 6, by which the old checker's readers moved to the table one family at a time (ruling 165743 on #7927).
    - **Who builds it:** the compiler coordinator's own builders, by the rules for production code, and only the
@@ -89,7 +197,7 @@ changes for the new type checker of decision 6 is the compiler coordinator's to 
    - **These checks are always on,** unless the owner is asked whether that may change. In the autoplayer some of them
      may have to be optional, where they make the plays so slow that parts of a script are no longer reached.
 
-   Open with the owner: how the autoplayer tells of such a stop.
+   Open with the owner: the words in which a player is told of such a stop (#8962), and how the autoplayer tells it.
 8. **The editor checks the whole script when the creator pauses typing** (owner, 2026-12-28), and that check is made fast
    enough. The design leaves room for checking again only what changed, so that this can be added later without building
    the type checker again.
@@ -111,67 +219,56 @@ changes for the new type checker of decision 6 is the compiler coordinator's to 
     where the depth is already bounded; no keys built as text, and no freezing per token, on the paths that run most;
     and one pass per structure, without a second walk or working an answer out again at each read. No speed figure is a
     bar, and a piece that departs from one of the three says why (compiler coordinator, comments 189764 and 189939).
+11. **One judge for every store and use, whose answer carries its check.** The judge says that a value fits, that it is
+    wrong, or that it is checked, and it cannot say "checked" without the check, for each kind of call that needs one.
+    Where the two are kept apart, the check can be missing without a word, and a wrong value goes in.
+    - **Error or warning** is decided after the judge, in one place.
+    - **What goes on from a store** is the value as the place takes it, also where it was proved to fit.
+    - **A proved value has its check too** (decision 7). So has every demand of a line: not only its type, but also that
+      a name exists, such as the property that a store goes to (V30 §15). Where kinds of call need different checks, the
+      plan holds a body for each, and the call names its body; kinds share a body only where the checks, the possible
+      stops and the target of every call in it agree. So a running function, a block and a save hold nothing about the
+      kind of call.
+    - **What is not proved keeps the warning and the check.** A script that the language does not call wrong is refused
+      only at a limit that ADR 0021 rule 1.10 names, where the plan has no check for what is not proved, and at the
+      place in a circle that decision 3 names. V30 §13 allows only the first: each of the others is written down as a
+      fault of the compiler, and is never the aim. Each such refusal is a fault that is mended, not a limit that stays.
+      No known one is left when the new checker is switched on; one that cannot be mended before then goes to the owner
+      by name first.
+    - **A separate look at the finished plan** reads the plan by itself and never starts from what the walk saw. It
+      finds each demand of a store or use that has no check, each call that the walk did not see, and each call that
+      the walk saw and the plan does not have. It works out no types, so that it does not repeat a fault of the judge.
+    - **What none of this finds** is a wrong type of the place itself, since every check asks for the type that the
+      checker gave the place. The tests and the autoplayer's plays have to find that.
 
 ## What it answers, and what it does not
 
-It answers what a value may be here and now, over all ways and all calls, and what a place may ever hold. A number is as
-wide as its place ever is, also before the store that widens it (V30 §12).
+It answers what a value may be here and now, for each kind of call, which type a place takes, and what the place may
+ever hold. A number is as wide as its place ever is, also before the store that widens it (V30 §12). With that it
+answers:
+
+- **which line brought a kind,** with its file, also for a half, so that a message can name it;
+- **whether a property is there,** surely or only maybe (ADR 0021 rule 1.4);
+- **what may have changed between two places** (decision 4).
 
 It does not answer:
 
-- **which store or call** brought a kind, so it can word no message that names one;
-- **what one call brings.** Today every call enters the one body, so a function's parameter holds what all its calls
-  give (#2768; "Next", below). But each call and each entry into a file keeps its own variables: what one of them did to
-  its own never narrows what another holds;
-- **what type a place takes** (ADR 0021 rules 1.1 and 1.6): for a place without a written type a store always fits what
-  the place may ever hold, as its own value is part of that;
-- **whether a property is there at all**: an object that has it on one way only gives the property's kinds;
-- **what a value must become later**: which uses still wait for a list's element type is asked backward, from the use;
-- **what may run between two places** as a question of its own (#7439). It reads the table of stops
-  (`flow-graph/stops.ts`), and the older askers should come to read that too;
+- **what a single call brings.** Calls of one kind share their answers. But each call and each entry into a file keeps
+  its own variables: what one of them did to its own never narrows what another holds;
+- **how two variables hang together.** That `not hasKey` excludes `hasKey` is not followed, so V30 §13's script with the
+  backpack keeps its warning and its check;
 - **what holds the first time a loop comes by a place.** The walk joins all rounds;
 - **what code that cannot run would do.** It is checked by itself, against what the running code holds (#7492);
-- **the values themselves.** It knows kinds, not that `i` is 2, but for a list's literal positions;
-- **a property's own history through a call**: a call that writes one property of an object gives back the whole
-  object, as wide as all its calls left it.
+- **the values themselves.** It knows kinds, not that `i` is 2, but where a rule of the language asks for a known value.
 
-## What goes when a family of readers moves
+## Cost
 
-**Replaced by decision 6** (owner, 2026-12-28): no family moves by itself. It stands here until the new design's text
-takes its place.
-
-| Family | Goes |
-| --- | --- |
-| The two askers of a read's type (#7214, #4784) | `source-type.ts`, `inferred-read.ts` and the facts kept for copies |
-| Reads of written unions | `written-union-reads.ts` |
-| Outside data that ends at a checked store | the promises, `checked-read.ts` and the gates of an add |
-| Literal cells | `written-literal-lets.ts` |
-
-These are the first four known; the readers after them are named in #7927 as they come. The order, and what must be
-mended on the older side before each, stand there too. After the last, the watch that sets the table against real runs
-stays, and the older answers and this table of families go.
-
-## Cost while the older answers stand beside it
-
-**Replaced by decision 6** (owner, 2026-12-28): no compile pays for both. The figures are those of the unused table's
-walk.
-
-Today nothing: no compile makes the table. When the first family moves, a compile pays for the walk beside the older
-answers until the last has moved. Measured on 209 real packages, the walk alone beside today's whole compile:
-
-| | The 149 with a plan | The 60 without a plan |
-| --- | --- | --- |
-| Share of the compile's time | 7.4%, median package 6.1% | 10.9%, median package 7.4% |
-| Longest walk | 1.1 s | 2.5 s |
-| Values not known | 1.5% | 4.1% |
-
-The times come from busy machines and differ from run to run. In a few of the packages without a plan the walk takes up
-to four times as long as the compile, which ends early there. The walk's own work is 9 steps per node of the flow graph,
-19 at worst; for the largest package it is 0.9 million steps, beside the 16.1 million that its compile counts today. Of
-149 packages with a plan, 125 supplied 41,165 comparisons with real runs. None contradicted the table.
-
-Twice the script gives about twice the work, which a test holds on every form that the checker's own work is held to. It
-grows faster for the few shapes that the walk's README names.
+The work grows with the script and with the kinds of call that its functions get, and a short script can make many
+kinds. In the trials two plain shapes, each with one kind of call, cost the square of their size: a quiz that keeps its
+score through a helper, and a function that resets many variables and is called often. To keep the work down, nothing
+is carried from step to step: what a line gave is kept once, with who asked for it, and when something is settled only
+what hangs on it is worked out again. Lines that can hang on themselves, as in a loop, begin again together. The work
+limit counts every line that is worked out, and what is made and looked at beside the lines (ADR 0021 rule 1.10).
 
 ## Alternatives
 
@@ -180,10 +277,16 @@ grows faster for the few shapes that the walk's README names.
 - **A question per place, answered backward on demand.** It repeats work where places share ways, and a loop or a block
   needs an answer for the whole ring at once. The older answers work so, and their caches are what made them hard to
   keep right.
-- **One analysis per call.** It would answer #2768 too, at a cost that grows with the calls of calls.
-
-## Next
-
-The first reader needs "may hold here and now" for each kind of call, so that a helper called with two kinds gets an
-error at the wrong call and not a warning for both. The table can grow it, by a key that also names the kind of call; a
-prototype of the swarm did so for 15% more of the walk's work (ruling 165743 on #7927).
+- **An analysis for every single call.** Its cost grows with the calls of calls, and two calls of one kind get the same
+  answer.
+- **One walk over all calls together, and the calls told apart afterwards.** The prototype did so, and the second
+  calculation became its largest burden.
+- **Something that stands in for what is not settled yet,** so that the walk can go on. In the trials facts were lost at
+  such a stand-in, and wrong values went in without a word.
+- **A circle as one place.** Places that take different types then share one, and right scripts got an error.
+- **A walk that begins anew each time something is settled.** In a trial a chain of 2,000 calls then took 12 million
+  steps, and 24 thousand when what was known stayed.
+- **A limit on the number of kinds, past which calls share a walk.** One call then gets the warning of another, and the
+  checker has two ways to walk a body.
+- **The kind of call in the running function and the save, or one check that covers all kinds.** The first changes what
+  a save holds, and the second checks less than was proved. A second body does neither.

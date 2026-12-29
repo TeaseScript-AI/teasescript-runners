@@ -71,7 +71,6 @@ export const REPLAY_CENSUS = {
   releaseRecording: "unmodelled",
   drawCode: "read",
   codeLines: "read",
-  sourceLine: "read",
   // Debug's form, trace and random control.
   loadDebugForm: "control",
   debugStep: "command",
