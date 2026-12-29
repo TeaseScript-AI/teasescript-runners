@@ -1,14 +1,9 @@
 import { exactly, isRecord } from "../argument-checks.js";
 import type { PlayerOpsContext } from "../player-ops.js";
-import { refusedOp } from "../refused-op.js";
 import { heldSession } from "./persistence.js";
 import type { GeneratedRecording } from "../../debug/generated-recording.js";
 import { replayGeneratedRecording } from "../../debug/generated-replay.js";
-import type {
-  ExportCaptureReply,
-  PreparedExport,
-  RecordingCaptureReply,
-} from "../session-protocol.js";
+import type { RecordingCaptureReply } from "../session-protocol.js";
 import type { BridgeOp, BridgeOps } from "../worker-host.js";
 import {
   advanceExportObservation,
@@ -20,28 +15,18 @@ import {
 } from "../recording/export-observation.js";
 
 /*
- * The run's lifecycle (`retireRun`, `commitIncident`); the recording of a session of generated code (#3040): the
+ * The run's lifecycle (`retireRun`, `commitIncident`), and the recording of a session of generated code (#3040): the
  * connection's (`PlayerOpsContext.recorded`), captured under a ticket for a session it follows (`captureRecording`),
- * read and released; and the export's ops, which the host refuses by name (`refusedOp`).
+ * read and released.
  */
-
-/** What `captureExport`'s check admits: the session, or none, and the recording it selects. */
-export interface ExportCaptureArguments {
-  readonly session: string | null;
-  readonly recording: "current" | "none" | { readonly ticket: string };
-}
 
 const isRun = (value: unknown): value is number => Number.isSafeInteger(value);
 
 const isTicketArgs = (args: unknown): args is { readonly ticket: string } =>
   isRecord(args) && exactly(args, ["ticket"]) && typeof args.ticket === "string";
 
-export function recordingOps(context: PlayerOpsContext) {
-  return { ...recordingRunOps(context), ...exportCaptureOps() } satisfies BridgeOps;
-}
-
 /** The run and its recordings: the run retired, an incident committed, a recording captured, read and released. */
-function recordingRunOps(context: PlayerOpsContext) {
+export function recordingOps(context: PlayerOpsContext) {
   const owner = context.exportObservation;
   let tickets = 0;
   return {
@@ -154,34 +139,4 @@ function withEnd(
         complete: false,
         reason: `The state before the error cannot be rebuilt: ${verdict.reason}`,
       };
-}
-
-/** A debug export's capture and preparation, refused. */
-function exportCaptureOps() {
-  return {
-    captureExport: refusedOp<ExportCaptureArguments, ExportCaptureReply, "none">("captureExport", {
-      session: "none",
-      checkArguments: (args): args is ExportCaptureArguments =>
-        isRecord(args) &&
-        exactly(args, ["session", "recording"]) &&
-        (args.session === null || typeof args.session === "string") &&
-        (args.recording === "current" ||
-          args.recording === "none" ||
-          (isRecord(args.recording) &&
-            exactly(args.recording, ["ticket"]) &&
-            typeof args.recording.ticket === "string")),
-    }),
-    exportPrepare: refusedOp<
-      { readonly ticket: string; readonly replay: boolean },
-      PreparedExport,
-      "none"
-    >("exportPrepare", {
-      session: "none",
-      checkArguments: (args): args is { readonly ticket: string; readonly replay: boolean } =>
-        isRecord(args) &&
-        exactly(args, ["ticket", "replay"]) &&
-        typeof args.ticket === "string" &&
-        typeof args.replay === "boolean",
-    }),
-  } satisfies BridgeOps;
 }

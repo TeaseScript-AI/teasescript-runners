@@ -32,22 +32,9 @@ const ORDERS = {
 };
 
 /**
- * A built tree's modules as the plans comparison loads them: a ledger whose allowance is 1,000 or a test's, and a compile
- * that charges it by its source: `over` 5,000 units (past 4 times the allowance), `slow` 300 after waiting 700 ms in
- * every run (its eight runs together past a 3 s safety net, each within it), `hang` 1 after waiting 6 s, `heavier` and
- * `lighter` 400 and 250 on the head (work apart, the plan not), any other 300;
- * the held family's stop search, one analysis at a test allowance of 10, 300 for `stopped` (30 times that allowance,
- * within 4 times its natural one) and 5,000 for `searched` (past 4 times its natural one), each at its one settled stop
- * 300; `settling` waits 1.8 s in the head's first compile and as the base's next search starts (each within a 3 s
- * net, together past it), `lost` 6 s as its search starts. (#1850: margins of over a second either way, which a loaded
- * worker keeps, where a 0.5 s net left 200 ms.) Each tree's four modes are named as `HELD_MODES`' are, in an order of its
- * own (`ORDERS`), and a compile's plan holds the name of the mode it ran in, so modes paired by position differ. For
- * every record form (R20): `exits` ends its worker; `over at demand <n>` charges 5,000 at that demand, and `overstop`
- * at its stop's allowance; an `apart…` source's plan on the head names its demand and allowance, so every pair differs;
- * the stop search throws for `throws`; the analysis charges 5,000 for `overanalysis` and nothing for
- * `apart-zero-questions`; the one stop of `apart-stop <n>` and `overstop <n>` is at the allowance `<n>`, of any
- * other at 10; and `lists`, `empty-base`, `empty-head` and `duplicates` have a stop list of each tree's own: at edge
- * allowances out of order, empty on one tree, and one allowance twice (#2340).
+ * A built tree's modules as the plans comparison loads them, each source charging and waiting by its name. Every wait is
+ * on `FAKE_CLOCK`: the eight of `slow` and the two of `settling` together pass a 3 s safety net, each within it. Modes
+ * paired by position differ (`ORDERS`): a plan holds the name of the mode it was compiled in.
  */
 const MODULES: Record<string, string> = {
   "src/type-inference/core/budget.js": `let test = null;
@@ -75,9 +62,10 @@ export function withTestDemandAllowance(demand, run) {
   }
 }
 `,
-  "src/compiler.js": `import { ledger } from "./type-inference/core/budget.js";
+  "src/compiler.js": `import { parentPort } from "node:worker_threads";
+import { ledger } from "./type-inference/core/budget.js";
 import { analyseCore } from "./type-inference/core/answers.js";
-const wait = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+const wait = (ms) => parentPort.postMessage({ waited: ms });
 let settling = import.meta.url.includes("/head/");
 let thrown = false;
 export function compileProjectWithBackend(files) {
@@ -119,8 +107,9 @@ export function analyseCore(request) {
 }
 `,
   "tests/helpers/type-core-analysis.js": `export const coreRequest = (files) => ({ source: files[0].source });\n`,
-  "tests/helpers/type-core-held-host.js": `import { WorkLedger } from "../../src/type-inference/core/budget.js";
-const wait = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+  "tests/helpers/type-core-held-host.js": `import { parentPort } from "node:worker_threads";
+import { WorkLedger } from "../../src/type-inference/core/budget.js";
+const wait = (ms) => parentPort.postMessage({ waited: ms });
 const names = import.meta.url.includes("/head/") ? ${JSON.stringify(ORDERS.head)} : ${JSON.stringify(ORDERS.base)};
 export const HELD_MODES = names.map((name) => ({
   name,
@@ -168,6 +157,39 @@ export function heldStops(c, mode) {
 `,
 };
 
+/**
+ * A `node --import` module for the runner's process: its timers count no real time, only the waits its worker posts
+ * (`{ waited: ms }`), each in its place among the worker's runs. So a source reaches the safety net by its own waits,
+ * never by the machine's load (#2882).
+ */
+const FAKE_CLOCK = `import { createRequire, syncBuiltinESMExports } from "node:module";
+const threads = createRequire(import.meta.url)("node:worker_threads");
+const timers = new Set();
+let now = 0;
+globalThis.setTimeout = (run, ms) => {
+  const timer = { run, at: now + ms };
+  timers.add(timer);
+  return timer;
+};
+globalThis.clearTimeout = (timer) => timers.delete(timer);
+threads.Worker = class extends threads.Worker {
+  emit(event, message, ...rest) {
+    if (event !== "message" || message?.waited === undefined) return super.emit(event, message, ...rest);
+    now += message.waited;
+    for (const timer of [...timers]) if (timer.at <= now && timers.delete(timer)) timer.run();
+    return true;
+  }
+};
+syncBuiltinESMExports();
+`;
+
+/** The arguments of `node` that run the plans comparison on `FAKE_CLOCK`, written to `folder`. */
+const onFakeClock = (folder: string): string[] => {
+  const clock = join(folder, "fake-clock.mjs");
+  writeFileSync(clock, FAKE_CLOCK);
+  return ["--import", clock, tool];
+};
+
 test("the plans comparison stalls a run past its unit limit, not a slow one, and counts its safety net apart (#1647)", (t) => {
   const folder = mkdtempSync(join(tmpdir(), "families-plans-"));
   t.after(() => rmSync(folder, { recursive: true, force: true }));
@@ -180,15 +202,12 @@ test("the plans comparison stalls a run past its unit limit, not a slow one, and
     const ran = spawnSync(
       process.execPath,
       [
-        tool,
+        ...onFakeClock(folder),
         join(folder, "base"),
         join(folder, "head"),
         set,
         "--timeout",
         "3",
-        // (a worker's start waits apart from the net, so that a slow start under load is no refusal: #2876)
-        "--ready",
-        "600",
         "--out",
         out,
         ...more,
@@ -634,8 +653,23 @@ test("the plans comparison hands no source to a worker before it has loaded and 
   const late = plans(join(folder, "late.jsonl"), "--timeout", "1");
   assert.equal(late.status, 2, late.stdout);
   assert.match(late.stderr, /not ready within the safety net, 1 s/);
-  for (const each of ["base", "head"]) writeFileSync(held(each), `${original}\n${pause(2000)}\n`);
-  const waited = plans(join(folder, "waited.jsonl"), "--timeout", "1", "--ready", "600");
+  for (const each of ["base", "head"]) writeFileSync(held(each), `${original}\nwait(2000);\n`);
+  const waited = spawnSync(
+    process.execPath,
+    [
+      ...onFakeClock(folder),
+      join(folder, "base"),
+      join(folder, "head"),
+      "area",
+      "--out",
+      join(folder, "waited.jsonl"),
+      "--timeout",
+      "1",
+      "--ready",
+      "600",
+    ],
+    { encoding: "utf8" },
+  );
   assert.equal(waited.status, 0, waited.stderr);
   assert.equal(framedRecord(join(folder, "waited.jsonl"), "set").rows.length, 2);
   assert.equal(plans(join(folder, "refused.jsonl"), "--ready", "soon").status, 2);
@@ -796,8 +830,7 @@ test("the runner's records of these sources, a held family and its stops, demand
     ...["fine", "apart", "over", "hang", "exits"].map((name) => [name, name]),
     ...demands.map((demand) => [`over at demand ${demand}`, `over at demand ${demand}`]),
   ]);
-  // (the held family of every held form, a stop pair and a stall at each allowance a tree's `heldStops` may give; the
-  // waits shortened to 2.5 s against a 1 s safety net)
+  // (the held family of every held form, a stop pair and a stall at each allowance a tree's `heldStops` may give)
   const edges = ["0", "-1", "0.5", "NaN", "Infinity"];
   const family = [
     "stopped",
@@ -814,33 +847,24 @@ test("the runner's records of these sources, a held family and its stops, demand
     ...edges.flatMap((edge) => [`apart-stop ${edge}`, `overstop ${edge}`]),
   ];
   for (const tree of ["base", "head"]) {
-    for (const [file, from, to] of [
-      [
-        "tests/helpers/type-core-held-host.js",
-        '["stopped", "searched", "settling", "lost"]',
-        JSON.stringify([...family, "apart-zero-questions"]),
-      ],
-      ["tests/helpers/type-core-held-host.js", "wait(6000)", "wait(2500)"],
-      ["src/compiler.js", "wait(6000)", "wait(2500)"],
-    ] as const) {
-      const at = join(folder, tree, "dist", file);
-      writeFileSync(at, readFileSync(at, "utf8").replace(from, to));
-    }
+    const at = join(folder, tree, "dist", "tests/helpers/type-core-held-host.js");
+    const families = JSON.stringify([...family, "apart-zero-questions"]);
+    writeFileSync(
+      at,
+      readFileSync(at, "utf8").replace('["stopped", "searched", "settling", "lost"]', families),
+    );
   }
   const run = (set: string, ...more: string[]) => {
     const out = join(folder, `${set}.jsonl`);
     const ran = spawnSync(
       process.execPath,
       [
-        tool,
+        ...onFakeClock(folder),
         join(folder, "base"),
         join(folder, "head"),
         set,
         "--timeout",
         "1",
-        // (a worker's start waits apart from the net, so that a slow start under load is no refusal: #2876)
-        "--ready",
-        "600",
         "--out",
         out,
         ...more,

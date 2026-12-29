@@ -225,13 +225,14 @@ export function compileProjectWithBackend(
 /**
  * `compileProject` for a check that nobody asked for, as an editor's while the creator types: its errors never tell
  * their repairs (`showProvenLines`), since the proof of one may cost a whole second compilation. `src/index.ts` does not
- * export it.
+ * export it. `parseSource` gives the parse of each file's text, for a caller that keeps one.
  */
 export function compileProjectUnasked(
   sources: readonly ProjectSourceFile[],
   options: CompileOptions = {},
+  parseSource = parse,
 ): ProjectCompilationResult {
-  return compileProjectFiles(sources, options, undefined, false).result;
+  return compileProjectFiles(sources, options, undefined, false, parseSource).result;
 }
 
 /**
@@ -244,6 +245,7 @@ function compileProjectFiles(
   options: CompileOptions,
   backend?: TypeAnalysisBackend,
   showsLines = true,
+  parseSource = parse,
 ): {
   readonly result: ProjectCompilationResult;
   readonly packageDiagnostics: readonly ProjectDiagnostic[];
@@ -274,6 +276,7 @@ function compileProjectFiles(
         : { imageCatalog: [...catalog.images, ...catalog.leftOut] }),
     },
     backend,
+    parseSource,
   };
   return compileReadFiles(files, host, showsLines);
 }
@@ -290,6 +293,7 @@ interface HostInput {
   readonly givesValues: boolean;
   readonly options: ProjectCheckOptions;
   readonly backend: TypeAnalysisBackend | undefined;
+  readonly parseSource: typeof parse;
 }
 
 /**
@@ -302,7 +306,7 @@ function compileReadFiles(
   showsLines: boolean,
 ): ReturnType<typeof compileProjectFiles> {
   const { listDiagnostics, catalog, unreadable } = host;
-  const files = sources.map(({ path, source }) => parseFile(path, source));
+  const files = sources.map(({ path, source }) => parseFile(path, source, host.parseSource));
   let plan: InstructionPlan | null = null;
   const checked = checkProject(
     files,
@@ -461,7 +465,7 @@ function projectDiagnostic(path: string, message: string): ProjectDiagnostic {
  * Tells the errors of the project as their repairs do (`ScriptRepair`), as with the author's own line as it should be: all
  * of them or none. It does so only where the project with exactly those repairs compiles, since nothing less proves them
  * right: a call may take no such name, and a block that ends earlier may leave a `break` behind. So such a project is
- * compiled once more, but not where the names alone already show that an error stays, or where a rival parses.
+ * compiled once more, but not where the names alone already show that an error stays.
  */
 function showProvenLines(files: readonly CompiledProjectFile[], host: HostInput): void {
   const repairs = new Map<string, ScriptRepair>();
@@ -489,11 +493,6 @@ function showProvenLines(files: readonly CompiledProjectFile[], host: HostInput)
   )
     return;
   if (others.size > 0 && namesStayWrong(files, repairs, others, host.options)) return;
-  for (const [path, { rivals }] of repairs)
-    for (const rival of rivals) {
-      const { parsed, result } = parseFile(path, rival);
-      if (parsed === null || !hasErrors(result.parserDiagnostics)) return;
-    }
   const repaired = files.map(({ result: { path }, source }) => ({
     path,
     source: repairs.get(path)?.source ?? source,
@@ -538,10 +537,10 @@ function namesStayWrong(
   }
 }
 
-function parseFile(path: string, source: string): CompiledProjectFile {
+function parseFile(path: string, source: string, parseSource = parse): CompiledProjectFile {
   let parsed: ReturnType<typeof parse>;
   try {
-    parsed = parse(source);
+    parsed = parseSource(source);
   } catch (error) {
     if (!isNativeStackExhaustion(error)) throw error;
     return { result: stackExhaustionResult(path, source, null, null), source, parsed: null };

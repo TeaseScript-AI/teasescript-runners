@@ -196,8 +196,7 @@ message ("TSR036: Division by zero: '1 / zero' has no result because 'zero' is 0
 the failing line with the failing expression marked, when the host supplied the script's source, and, for an error
 inside a function, called file, or timer, media, or button block, the call path, such as "in punish(), called from
 main.tease:6"; after a Playroom exception, the error's name. For a script error while Debug runs, **Open in Debug**
-closes it and opens the Debug panel's Now tab, which names the error and its statement. On a page that offers the debug
-export, **Download debug export** closes it and opens the debug export dialog. **Close**, which takes focus when the dialog opens, and Escape close it, not a click beside
+closes it and opens the Debug panel's Now tab, which names the error and its statement. **Close**, which takes focus when the dialog opens, and Escape close it, not a click beside
 it; focus then goes to the start page's control where the start page shows, else to the notification bell. An error
 notice with **Details**, which opens the dialog again, stays until a new session starts. In a hosted room its **Close** is
 **Exit**, as Escape is, after a lost engine connection too: back to the hallway, which offers what was last kept. Media warnings are notices,
@@ -277,17 +276,7 @@ wait then shows the dialog again); saved values, and photos a saved value uses, 
 offers Start, whose click opens a fresh connection, as a recovery does. The development preview, which cannot open a
 fresh connection, has no such dialog.
 
-On a page that offers the debug export, the error dialog, Playroom Settings, and the Debug panel open one **Download debug
-export** dialog for a developer ([`DEBUGGER.md`](../../DEBUGGER.md#debug-export)). The technical report is always
-included; each personal category is a
-labelled switch with its help text, off whenever the dialog opens, and engine replay data can be turned on only after
-saved values, answers, and session text, which its state copies. With photos on, the photos the session used are listed
-with a thumbnail, size, and the recorded call or saved value that used them, if any, each with its own checkbox. The
-dialog warns that the file is not encrypted and that removing credentials and paths from text is best effort, so the
-player checks the preview; it states the file's size and whether the error can be replayed exactly, and previews what
-the file contains; every change prepares the file again, and **Download debug export** saves exactly that file from the
-player's press. An export larger than an issue attachment allows is not offered. The dialog fits narrow screens and
-scrolls, and its rows and buttons are at least 44px tall.
+No screen offers a debug export; it is rebuilt under #3040 ([`DEBUGGER.md`](../../DEBUGGER.md#debug-export)).
 
 ## One tab per Tease
 

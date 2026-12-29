@@ -9,7 +9,7 @@ document decides each question.
 A runtime failure (`RuntimeErrorInfo`) has a `code`, a `message`, and the `span` of the failing source. Owner decision,
 2026-10-09: like a compiler diagnostic, a message follows the [message rules](../DIAGNOSTICS.md#messages) and shows a long
 value only as a bounded preview. It uses only names and values the engine has already evaluated. The engine source owns
-the exact text, and a failure that a checkpoint or debug export already recorded keeps its message. A code marked
+the exact text, and a failure that a checkpoint already recorded keeps its message. A code marked
 _defect_ means that the plan, the engine's state, or the host is wrong rather than the script: continue from an earlier
 checkpoint or restart, and report the failure. No failure a script causes has such a code: `isOwnFault`
 (`src/runtime/errors.ts`) holds the list, by which the Playroom's stop dialog and notice and the autoplayer tell a fault

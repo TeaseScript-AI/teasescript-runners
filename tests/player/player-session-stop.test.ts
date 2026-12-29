@@ -234,57 +234,6 @@ test("a Playroom error stops the session where it stands, and late writes do not
   assert.ok(host.session.value && view.pendingPlayerRuntimeStorageWrite(host.session.value.state));
 });
 
-// A failure capture the host refuses (`useFailureRecording.ts`, `captureRecording`), as it refuses one of a session it
-// no longer holds: the page settles the refusal, so the stop shows the stopped session and the original error, and the
-// refusal adds no report.
-test("a Playroom error stop whose failure capture the host refuses shows the stopped session and its error, and reports only that error", async (context) => {
-  stubBrowser(context);
-  const reported: unknown[] = [];
-  const write = console.error.bind(console);
-  context.mock.method(console, "error", (...args: unknown[]) => {
-    if (args[0] === "[playroom] host error") reported.push(args[1]);
-    else write(...args);
-  });
-  const failed = new TypeError("A component failed.");
-  const host = mount(context, () =>
-    usePlayerSession({ bridge: inProcessBackend(), capabilities: { camera: false } }),
-  );
-  const bridge = await host.bridge;
-  const request = bridge.client.request.bind(bridge.client);
-  const captures: string[] = [];
-  const refusal = new Error("The host holds no such session.");
-  refusal.name = "SessionGoneError";
-  context.mock.method(bridge.client, "request", (...args: Parameters<typeof request>) => {
-    if (args[0] !== "captureRecording") return request(...args);
-    captures.push(args[0]);
-    return Promise.reject(refusal);
-  });
-  host.prepare(
-    await sourceStart(host.bridge, 'say "first", instant\nlet name = askText "Name?"\nexit'),
-  );
-  await host.activate();
-  host.reportHostError(failed);
-  await settle();
-  assert.deepEqual(
-    {
-      error: host.hostError.value,
-      stopped: host.stopped.value,
-      said: said(host),
-      status: host.session.value?.state.status,
-      reported,
-      captures,
-    },
-    {
-      error: "TypeError",
-      stopped: true,
-      said: ["first", "Name?"],
-      status: "waiting",
-      reported: [failed],
-      captures: ["captureRecording"],
-    },
-  );
-});
-
 test("the shown session's calls are asked for once while demands stand, ended at the last release and at the Playroom's disposal", async (context) => {
   stubBrowser(context);
   const scope = effectScope();

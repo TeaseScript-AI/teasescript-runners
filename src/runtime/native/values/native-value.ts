@@ -107,11 +107,13 @@ export function isNativeComposite(value: NativeValue): value is NativeComposite;
 export function isNativeComposite(value: NativeView): value is NativeCompositeView;
 export function isNativeComposite(value: NativeView): boolean {
   return (
-    isListView(value) ||
-    // By `kind`, which a read-only view has as its class does, and no leaf record has.
-    (typeof value === "object" &&
-      value !== null &&
-      (value.kind === "object" || value.kind === "dict" || value.kind === "set"))
+    typeof value === "object" &&
+    value !== null &&
+    (isListView(value) ||
+      // By `kind`, which a read-only view has as its class does, and no leaf record has.
+      value.kind === "object" ||
+      value.kind === "dict" ||
+      value.kind === "set")
   );
 }
 

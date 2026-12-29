@@ -36,7 +36,6 @@ export const FIXTURES = {
 
 /** States the Playroom has that no journey reaches, each with why: listed as not shown. */
 export const UNREACHABLE = {
-  "debug-export": "the shipped Playroom does not offer the debug export (`debugExportOffered`)",
   "error-loss-continue":
     "the Playroom restarts a session's first loss by itself, so the loss form with Continue and no restart before it is not reached",
 };

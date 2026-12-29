@@ -26,7 +26,7 @@ Without host builtins, as the Playroom runs it, execution reads no clock or host
 arguments of each operation, except a media store's answer whether it holds a captured-media or stored-file reference.
 Each draw samples the snapshot's serialized generator; [controlled randomness](DEBUGGING.md#controlled-randomness)
 from an operation's arguments can replace the result without changing how the generator advances. Running the same operations with the same arguments
-and store answers from a restored snapshot therefore reaches the same state and events; a debug export's replay relies
+and store answers from a restored snapshot therefore reaches the same state and events; the replay of a recording relies
 on this ([`DEBUGGER.md`](../DEBUGGER.md#debug-export)). The Playroom records the operations of the sessions named there
 beside the session, outside runtime state, and recording never changes them.
 
@@ -205,5 +205,5 @@ The revisions:
 | `CANONICAL`, `save` | `tests/runtime/save/save-envelope.test.ts` | the save version; the file's refusals name the version before it |
 | `outputs.txt` | `tests/fixtures/generator-version/` | the generator's record of each plan's outputs, renewed by a queue job when the plan revision or `RUNTIME_ABI` moves: `node tools/generated-comparison/version.mjs write`, run on the agents' host, prints its command |
 
-The stored forms around the session (kept sessions, a session transfer, the bridge, a debug export) have revisions of
+The stored forms around the session (kept sessions, a session transfer, the bridge) have revisions of
 their own, which `rg -n '^\s*(export )?const [A-Z_]*(VERSION|ABI|REVISION|FORMAT)[A-Z_]*\s*=' src player playground` lists.

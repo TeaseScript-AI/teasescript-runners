@@ -1,4 +1,4 @@
-import { isNormalizedOpaqueColor } from "../../../color.js";
+import { isNormalizedColor } from "../../../color.js";
 import { isInteractionChoiceValue } from "../../../choice-values.js";
 import { isBlankTextAnswer } from "../../../interaction-answers.js";
 import {
@@ -265,7 +265,7 @@ function validFormUi(
       typeof field.text !== "string" ||
       (field.text !== field.id && !count(field.text)) ||
       !isFormFieldKind(field.kind) ||
-      ("background" in field && !isNormalizedOpaqueColor(field.background))
+      ("background" in field && !isNormalizedColor(field.background))
     )
       return false;
     ids.add(field.id);
@@ -333,7 +333,7 @@ function validButton(value: unknown, count: (text: unknown) => text is string): 
     isPlainRecord(value) &&
     hasExactKeys(value, ["text", ...("background" in value ? ["background"] : [])]) &&
     count(value.text) &&
-    (!("background" in value) || isNormalizedOpaqueColor(value.background))
+    (!("background" in value) || isNormalizedColor(value.background))
   );
 }
 
@@ -353,7 +353,7 @@ function validOptions(
           "value",
           ...("background" in option ? ["background"] : []),
         ]) &&
-        (!("background" in option) || isNormalizedOpaqueColor(option.background)) &&
+        (!("background" in option) || isNormalizedColor(option.background)) &&
         count(option.text) &&
         isInteractionChoiceValue(option.value) &&
         (typeof option.value !== "string" || option.value === option.text || count(option.value)),

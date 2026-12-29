@@ -1388,11 +1388,17 @@ function parseText(text: string): ParseResult | null {
 export function compileDocument(text: string): DocumentCompilation {
   const reading = readingOf(text);
   if (reading.compiled !== null) return reading.compiled;
-  const { files, plan } = compileProjectUnasked([{ path: MAIN_FILE_PATH, source: text }]);
+  const sources = [{ path: MAIN_FILE_PATH, source: text }];
+  const { files, plan } = compileProjectUnasked(sources, {}, keptParse);
   const { diagnostics } = files[0]!;
   const compiled = { diagnostics, hasPlan: plan !== null };
   if (!diagnostics.some(({ code }) => code === "TSC007")) reading.compiled = compiled;
   return compiled;
+}
+
+/** The parse of a document for its compilation, which itself reports a call stack that it exhausts. */
+function keptParse(text: string): ParseResult {
+  return (readingOf(text).parsed ??= parse(text));
 }
 
 /**

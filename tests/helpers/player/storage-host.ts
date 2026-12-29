@@ -62,12 +62,6 @@ interface StorageHost {
   >;
   readSavedData(): Promise<readonly RuntimeScriptStorageEntrySnapshot[]>;
   readonly debugEdits: Readonly<Ref<{ firstEditSceneTimeMs: number; editCount: number } | null>>;
-  debugExportCandidate(
-    details: () => Record<string, never>,
-    wanted: AbortSignal,
-  ): Promise<{
-    readonly editedWhileDebugging: { firstEditSceneTimeMs: number; editCount: number } | null;
-  }>;
 }
 let usePlayerSession: (options: {
   readonly bridge: Promise<PlayerBridge>;

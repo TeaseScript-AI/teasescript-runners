@@ -20,9 +20,6 @@ import type {
   ReadOp,
   ReadCall,
   ReadOps,
-  ExportCaptureReply,
-  ExportIdentity,
-  PreparedExport,
 } from "../engine-bridge/session-protocol.js";
 import type { RunBegin, StopArguments } from "../engine-bridge/recording/export-observation.js";
 import type { PlayerSession } from "./runtime-view.js";
@@ -136,17 +133,6 @@ export interface AnsweringSection extends Omit<SessionSection, "send"> {
   send<O extends SessionOp>(
     ...call: O extends unknown ? [op: O, args: OpArgs<O>, options?: SessionRequestOptions] : never
   ): Promise<OpResult<O>>;
-}
-
-/** Whether `view`, the store's view of a session, is the publication `identity` names, with its stop identity. */
-function matches(view: PlayerSession | null, identity: ExportIdentity): boolean {
-  return (
-    view !== null &&
-    view.revision === identity.revision &&
-    view.events.length === identity.eventsThrough &&
-    view.diagnostic.run === identity.run &&
-    view.diagnostic.stop === identity.stop
-  );
 }
 
 /** A Debug view with the lineage of the session it was read from, which issued its group keys. */
@@ -403,50 +389,6 @@ export class PlayerBridge {
   /** Commits a Playroom error of a run that has no session to stop (`commitIncident`). */
   async commitIncident(stop: StopArguments): Promise<void> {
     await this.#client.request("commitIncident", stop);
-  }
-
-  /**
-   * Asks for a debug export of `session`, or of none, with the recording `recording` selects (`captureExport`), after the
-   * session's earlier requests; the host refuses every request by name, which this rejects with. A `captured` reply is
-   * matched in the reply's hook against the store's view of the session (revision, event boundary, diagnostic identity):
-   * one that does not match is refused (`identity`) and released, and `deliver` decides the candidate with that view.
-   */
-  async captureExport<T>(
-    session: PlayerSession | null,
-    recording: "current" | "none" | { readonly ticket: string },
-    deliver: (reply: ExportCaptureReply, shown: PlayerSession | null) => T,
-  ): Promise<T> {
-    if (session !== null) this.#own(session);
-    const delivered: { outcome?: { readonly value: T } } = {};
-    await this.#client.request(
-      "captureExport",
-      { session: session?.id ?? null, recording },
-      {
-        ...(session === null ? {} : { after: session.id }),
-        onReply: (result) => {
-          const reply = result.result;
-          const view = session === null ? null : this.latest(session);
-          if (session !== null && reply.kind === "captured" && !matches(view, reply.identity)) {
-            void this.releaseRecording(reply.ticket).catch(() => {});
-            delivered.outcome = { value: deliver({ kind: "refused", reason: "identity" }, view) };
-          } else delivered.outcome = { value: deliver(reply, view) };
-        },
-      },
-    );
-    if (delivered.outcome === undefined)
-      throw new Error("The export capture's reply was not delivered.");
-    return delivered.outcome.value;
-  }
-
-  /** Asks what export `ticket`'s file needs of the engine (`exportPrepare`); the host refuses every request by name. */
-  async exportPrepare(ticket: string, replay: boolean): Promise<PreparedExport> {
-    const reply = await this.#client.request("exportPrepare", { ticket, replay });
-    return reply.result;
-  }
-
-  /** Asks the host to let go of the recording it holds under `ticket` (`releaseRecording`). */
-  async releaseRecording(ticket: string): Promise<void> {
-    await this.#client.request("releaseRecording", { ticket });
   }
 
   /**

@@ -12,9 +12,9 @@ import { compilePlayerProject } from "../../player/runtime/compile-project.js";
 import { preparedPlan } from "../helpers/prepared-plan.js";
 
 /*
- * Rewind in the host: a session's marks for a debug export are the host's (`HeldSession.marks`), given at its
- * construction on every route that makes one and carried by every publication. An applied storage edit changes them in
- * its own host step; a kept session's Continue brings its kept marks; malformed marks are refused on each route.
+ * Rewind in the host: a session's marks are the host's (`HeldSession.marks`), given at its construction on every route
+ * that makes one and carried by every publication. An applied storage edit changes them in its own host step; a kept
+ * session's Continue brings its kept marks; malformed marks are refused on each route.
  */
 
 const START = { wallClockMs: 0, scriptStorage: [], persistentScriptStorage: true };

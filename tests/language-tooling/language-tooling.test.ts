@@ -986,10 +986,9 @@ test("editor functions read one text once, and answer for the text they are give
       reads(() => assert.ok(labels(text, image.length).includes("guide")), text),
       1,
     );
-  // (one read is the compilation's own)
   assert.equal(
     reads(() => answers(second), second),
-    2,
+    1,
   );
   assert.equal(
     reads(() => answers(second), second),

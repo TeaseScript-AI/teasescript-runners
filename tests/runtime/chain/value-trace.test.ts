@@ -520,6 +520,29 @@ function changesOf(debug: Awaited<ReturnType<typeof debugBuild>>, trace: Runtime
   };
 }
 
+test("a method's receiver is read before the properties on its way", async () => {
+  // The next test holds this for more changes, but is held itself (#2819).
+  const source = [
+    "speaker vera {",
+    '    toys: ["rope"]',
+    "}",
+    "function silk: string {",
+    "    wait 1 ms",
+    '    return "silk"',
+    "}",
+    'vera.toys = ["cord"]',
+    "let cast = [vera]",
+    "cast[0].toys.add(silk())",
+    "exit",
+  ].join("\n");
+  const all = changesOf(await debugBuild(tracePlan(source)), new RuntimeDebugContext());
+  assert.deepEqual(all("mutation", "vera.toys", 10).names, [
+    "declaration cast @9",
+    "assignment vera.toys @8",
+    'return "silk"',
+  ]);
+});
+
 test("a change inside a speaker's property through an element names the versions it read, in the order it read them (#4738)", async () => {
   // V30 §5: the path is resolved once, the speaker it reached is held, and the place is used after the arguments or
   // the right side ran; a compound store reads its left value first. Asserted on generated Debug itself, so no
@@ -670,6 +693,13 @@ function outputOf(
   assert.ok(id !== null, `no output record of ${text}`);
   return trace.record(id)!;
 }
+
+test("a say with a bubble presentation records its output without a trace failure", async () => {
+  const session = await debugSession('say bubble(color: "teal") "Hi", instant\nexit');
+  const trace = new RuntimeDebugContext();
+  outputOf(trace, session.run({ debugTrace: trace }).events, "Hi");
+  assert.equal(trace.status().failure, null);
+});
 
 test("stopAudio explains the state of each sound it stops, like stop() on its handle", async () => {
   const session = await debugSession(
