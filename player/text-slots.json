@@ -144,6 +144,9 @@
       "ConfirmDialog": [
         "debug-session-overwrite"
       ],
+      "DebugExportDialog": [
+        null
+      ],
       "DebugPanel": [
         null
       ],
@@ -742,6 +745,8 @@
     "player/vue/src/debug/DebugPanel.vue": {
       "control": [
         "explained",
+        "export-available",
+        "export-offered",
         "log",
         "player",
         "random",
@@ -805,6 +810,12 @@
       "control": [
         "player",
         "value"
+      ]
+    },
+    "player/vue/src/debug/history/DebugExportDialog.vue": {
+      "control": [
+        "exporter",
+        "photo-url"
       ]
     },
     "player/vue/src/debug/history/RewindInspection.vue": {
@@ -1059,6 +1070,7 @@
     },
     "player/vue/src/shell/PlayerToolsShell.vue": {
       "control": [
+        "debug-export",
         "debug-menu",
         "fullscreen",
         "saved-data",
@@ -1207,6 +1219,7 @@
       "control": [
         "calls",
         "debug-available",
+        "export-offered",
         "failure",
         "loss",
         "session-shown",
@@ -1717,6 +1730,13 @@
       "fields": []
     },
     {
+      "file": "player/vue/src/session/activation/useExportCandidate.ts",
+      "owner": "useExportCandidate.debugExportCandidate.record",
+      "expression": "options.readPhoto(reference)",
+      "description": "Media type of a stored photo record",
+      "fields": ["mimeType"]
+    },
+    {
       "file": "player/vue/src/session/activation/useSessionActivation.ts",
       "owner": "useSessionActivation.scriptSource",
       "expression": "scriptSources.get(path)",
@@ -1997,6 +2017,49 @@
       "issue": 5842,
       "destinations": [
         "player/engine-bridge/player-ops.ts#playerBridgeOps.loadPackage"
+      ]
+    },
+    {
+      "file": "player/debug/debug-export-assembly.ts",
+      "owner": "assembleDebugExport.prepared",
+      "expression": "candidate.prepare(choices.replay)",
+      "description": "Replay preparation result supplied to the Debug export",
+      "issue": 5842,
+      "projections": [
+        {
+          "fields": ["omissions", "[]"],
+          "destinations": [
+            "player/vue/src/debug/history/DebugExportDialog.vue#li"
+          ]
+        },
+        {
+          "fields": ["replay", "reason"],
+          "destinations": [
+            "player/vue/src/debug/history/DebugExportDialog.vue#li"
+          ]
+        }
+      ]
+    },
+    {
+      "file": "player/debug/debug-export-assembly.ts",
+      "owner": "removePaths.result",
+      "expression": "result",
+      "description": "Mutable scrubbed export text carried between replacement iterations",
+      "issue": 5842,
+      "fields": [],
+      "destinations": [
+        "player/vue/src/debug/history/DebugExportDialog.vue#li"
+      ]
+    },
+    {
+      "file": "player/debug/debug-export-assembly.ts",
+      "owner": "scrub.result",
+      "expression": "result",
+      "description": "Mutable scrubbed export text carried between replacement iterations",
+      "issue": 5842,
+      "fields": [],
+      "destinations": [
+        "player/vue/src/debug/history/DebugExportDialog.vue#li"
       ]
     },
     {
@@ -2890,6 +2953,75 @@
       "fields": ["transcriptEntries", "[]", "text"],
       "destinations": [
         "player/vue/src/debug/DebugVariables.vue#code"
+      ]
+    },
+    {
+      "file": "player/vue/src/debug/history/useDebugExport.ts",
+      "owner": "useDebugExport",
+      "expression": "frozen",
+      "description": "Retained captured state used in the Debug export dialog",
+      "issue": 5842,
+      "projections": [
+        {
+          "fields": ["hostError"],
+          "destinations": [
+            "player/vue/src/debug/history/DebugExportDialog.vue#li"
+          ]
+        },
+        {
+          "fields": ["photos", "[]", "reference"],
+          "destinations": [
+            "player/vue/src/debug/history/DebugExportDialog.vue#li"
+          ]
+        },
+        {
+          "fields": ["player", "[]"],
+          "destinations": [
+            "player/vue/src/debug/history/DebugExportDialog.vue#li"
+          ]
+        },
+        {
+          "fields": ["recording", "endFailure", "code"],
+          "destinations": [
+            "player/vue/src/debug/history/DebugExportDialog.vue#li"
+          ]
+        },
+        {
+          "fields": ["recording", "endFailure", "path"],
+          "destinations": [
+            "player/vue/src/debug/history/DebugExportDialog.vue#li"
+          ]
+        },
+        {
+          "fields": ["recording", "endSnapshot", "scriptStorage", "length"],
+          "destinations": [
+            "player/vue/src/debug/history/DebugExportDialog.vue#li"
+          ]
+        },
+        {
+          "fields": ["session", "events", "length"],
+          "destinations": [
+            "player/vue/src/debug/history/DebugExportDialog.vue#li"
+          ]
+        },
+        {
+          "fields": ["session", "failure", "code"],
+          "destinations": [
+            "player/vue/src/debug/history/DebugExportDialog.vue#li"
+          ]
+        },
+        {
+          "fields": ["session", "failure", "path"],
+          "destinations": [
+            "player/vue/src/debug/history/DebugExportDialog.vue#li"
+          ]
+        },
+        {
+          "fields": ["session", "snapshot", "scriptStorage", "length"],
+          "destinations": [
+            "player/vue/src/debug/history/DebugExportDialog.vue#li"
+          ]
+        }
       ]
     },
     {
@@ -5574,6 +5706,17 @@
       ]
     },
     {
+      "file": "src/runtime/snapshot/checkpoint-json.ts",
+      "owner": "serializeJsonIterative.write",
+      "expression": "piece",
+      "description": "Serialized checkpoint work item assembled by the JSON writer",
+      "issue": 5842,
+      "fields": [],
+      "destinations": [
+        "player/vue/src/debug/history/DebugExportDialog.vue#pre"
+      ]
+    },
+    {
       "file": "src/runtime/snapshot/save-envelope.ts",
       "owner": "saveEnvelopeRefusal",
       "expression": "error",
@@ -5819,6 +5962,13 @@
     }
   ],
   "excluded": [
+    {
+      "file": "player/debug/debug-export-assembly.ts",
+      "owner": "assembleDebugExport.sections",
+      "expression": "{}",
+      "description": "Raw Debug export data sections rendered by the serialization preview",
+      "fields": []
+    },
     {
       "file": "player/vue/src/debug/random/PathBreadcrumb.vue",
       "owner": "measure.fits",

@@ -13,6 +13,9 @@ const WRONG_VALUES = {
   nullableString: [1, true, {}, [], new Uint8Array([1])],
   integer: ["1", null, true, 1.5, {}, []],
   nullableInteger: ["1", true, 1.5, {}, []],
+  boolean: ["true", null, 1, {}, []],
+  // A recording selector: `current`, `none`, or a ticket.
+  selector: ["other", null, 1, {}, { ticket: 1 }, { ticket: "r1", kind: "recording" }],
 } as const satisfies Record<string, readonly unknown[]>;
 export type ValueClass = keyof typeof WRONG_VALUES;
 /** The values of each class a valid argument may hold; the first is the one a generated argument holds. */
@@ -22,6 +25,8 @@ export const VALID_VALUES: Readonly<Record<ValueClass, readonly [unknown, ...unk
   nullableString: ["t1", null],
   integer: [1],
   nullableInteger: [1, null],
+  boolean: [true, false],
+  selector: ["current", "none", { ticket: "r1" }],
 };
 
 /** One form of an op's arguments: its required fields, and any optional ones, with their value classes. */

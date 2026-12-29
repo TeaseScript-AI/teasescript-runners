@@ -4,7 +4,7 @@ import type {
   InstructionPlan,
   PlanSourceLocation,
 } from "../../plan/model.js";
-import { instructionExpressions, storeTarget } from "../../plan/instruction-expressions.js";
+import { instructionExpressions } from "../../plan/instruction-expressions.js";
 import { captureExternalData } from "../../external-data-capture.js";
 import {
   drawsByEffect,
@@ -321,13 +321,11 @@ function analyseChangesBeforeDraw(instruction: Instruction): boolean {
     case "declareSpeaker":
       return false;
     // A write such as `timer.remaining = …` changes the timer, then may end its round, which draws the next one.
-    case "assign": {
-      const { property } = storeTarget(instruction.target);
+    case "assign":
       return (
-        (property !== null && writeDraws(property.name)) ||
+        (instruction.target.kind === "property" && writeDraws(instruction.target.name)) ||
         operandsChangeBeforeDraw(instruction, false)
       );
-    }
     // A ranged duration is drawn after every operand.
     case "wait":
     case "startTimer":

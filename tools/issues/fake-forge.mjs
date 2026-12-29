@@ -70,7 +70,6 @@ export function fakeForge({
     if (headers.Authorization !== `token ${TOKEN}`)
       return reply(401, { message: "token is required" });
     const { pathname, searchParams } = new URL(url);
-    if (pathname === "/api/v1/user") return reply(200, { login: "agent" });
     const path = pathname.replace(/^\/api\/v1\/repos\/owner\/repo/u, "");
     // (an upload sent as JSON would not reach Forgejo as a form)
     if (body instanceof FormData && headers["Content-Type"] !== undefined)

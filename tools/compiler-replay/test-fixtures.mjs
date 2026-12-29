@@ -27,10 +27,8 @@ import { INPUTS_LIST } from "../../tests/families/baseline-key.mjs";
 import { PLAN, planText } from "../../tests/families/coverage.mjs";
 import { FRAME, KINDS, tally } from "../../tests/families/frames.mjs";
 import { ORACLE_MODULES } from "../../tests/families/run-child.mjs";
-import { refusalOf } from "./queue-refusals.mjs";
 
 export const ROOT = fileURLToPath(new URL("../..", import.meta.url));
-const REFUSALS = fileURLToPath(new URL("queue-refusals.mjs", import.meta.url));
 let head;
 
 /**
@@ -115,27 +113,14 @@ process.env.REPLAY_MAIN = "HEAD";
 process.env.HOME = "/nonexistent";
 export const tool = fileURLToPath(new URL("../compiler-replay.mjs", import.meta.url));
 
-/**
- * The jobs of a dry run's output, each its `["submit", ...arguments]`, from the file it names, which it removes; it throws
- * as `dryJob` does.
- */
+/** The jobs of a dry run's output, each its `["submit", ...arguments]`, from the file it names, which it removes. */
 export function dryJobs(stdout) {
   const file = /^each job's arguments, one a line: (.+)$/mu.exec(stdout)?.[1];
   if (file === undefined) throw new Error(`no file of a dry run's jobs in: ${stdout}`);
   const jobs = readFileSync(file, "utf8").trim().split("\n");
   rmSync(dirname(file), { recursive: true });
-  return jobs.map(dryJob);
+  return jobs.map((line) => JSON.parse(line));
 }
-
-/** The job of a line of a dry run, or of `rerun-shard --dry` without that word; it throws where `refusalOf` refuses it. */
-export function dryJob(line) {
-  const job = JSON.parse(line);
-  if (job.at(-1) === "--dry") job.pop();
-  const refusal = refusalOf(job.slice(1));
-  if (refusal !== null) throw new Error(`sx-job submit: ${refusal}`);
-  return job;
-}
-
 /** A cases file for `CASES_JSON`, which only a queued job would read. */
 export const CASES_FILE = "/w/cases.json";
 
@@ -151,9 +136,10 @@ export function writeLibrary(tree, text) {
 }
 
 /**
- * A stand-in `sx-job` in `bin` that logs each call's arguments, but no `--check`, with a batch's lines or a `submit`'s
- * `--in` texts, and prints an id a job: `id`, or with `distinct` one with the call's index and the line's. It refuses
- * `refusalOf`'s jobs and those that name the job in the file `removed` in `bin`, or, after the check, `removed-late`.
+ * A stand-in `sx-job` in `bin` that logs each call's arguments, a batch's lines and each `--in` file's text (read before
+ * it answers, as `sx-job` snapshots them: a missing one fails the call), and prints an id a job: `id`, or with
+ * `distinct` a batch's line's own (`id`'s first eight digits, the call's index and the line's). A batch's line that names
+ * the job in the file `removed` in `bin`, if any, is refused as the queue refuses it, the lines before it taken.
  */
 export function standInQueue(bin, id = "11111111111111", { distinct = false } = {}) {
   const log = join(bin, "calls.jsonl");
@@ -161,31 +147,14 @@ export function standInQueue(bin, id = "11111111111111", { distinct = false } = 
     join(bin, "sx-job"),
     `#!/bin/sh
 node -e 'const fs = require("fs"); const [log, ...args] = process.argv.slice(1);
-const { jobsIn, refusalOf } = require("${REFUSALS}");
-const isCheck = args[1] === "--check";
-if (isCheck) args.splice(1, 1);
 const call = fs.existsSync(log) ? fs.readFileSync(log, "utf8").split("\\n").length - 1 : 0;
 const given = args[0] === "submit-batch" ? fs.readFileSync(args[1], "utf8").trim().split("\\n") : [];
-const removed = ["removed", ...(isCheck ? [] : ["removed-late"])].map((name) => "${bin}/" + name)
-  .filter((file) => fs.existsSync(file)).map((file) => fs.readFileSync(file, "utf8"));
-const refusals = jobsIn(given).map((job) => {
-  const gone = removed.find((id) => job.some((word) => word.endsWith("=" + id)));
-  return gone === undefined ? refusalOf(job) : "no job " + gone + " (--after and --in-result name a job\\u0027s id)";
-});
-if (isCheck) {
-  refusals.forEach((refusal, at) => refusal !== null && console.log("sx-job submit-batch: line " + (at + 1) + ": sx-job submit: " + refusal));
-  process.exit(refusals.some((refusal) => refusal !== null) ? 1 : 0);
-}
-const at = refusals.findIndex((refusal) => refusal !== null);
+const removed = fs.existsSync("${bin}/removed") ? fs.readFileSync("${bin}/removed", "utf8") : null;
+const at = removed === null ? -1 : given.findIndex((line) => line.includes("=" + removed));
 const lines = at === -1 ? given : given.slice(0, at);
 if (at !== -1) {
-  console.error("sx-job submit-batch: line " + (at + 1) + " (the lines before it were submitted): sx-job submit: " + refusals[at]);
+  console.error("sx-job submit-batch: line " + (at + 1) + " (the lines before it were submitted): sx-job submit: no job " + removed + " (--after and --in-result name a job\\u0027s id)");
   process.exitCode = 1;
-}
-const refusal = args[0] === "submit" ? refusalOf(args.slice(1)) : null;
-if (refusal !== null) {
-  console.error("sx-job submit: " + refusal);
-  process.exit(1);
 }
 const inputs = Object.fromEntries(args.flatMap((arg, at) => args[at - 1] === "--in"
   ? [[arg.slice(0, arg.indexOf("=")), fs.readFileSync(arg.slice(arg.indexOf("=") + 1), "utf8")]] : []));
@@ -592,10 +561,10 @@ export const mode = (index, head = same) => ({
 });
 
 /**
- * A stand-in `sx-job` in `bin` that runs a submitted batch's jobs at once, each in an empty folder as the queue does, on
- * the trees `base` and `head` of `home`, or the one named as the commit of a job on one tree alone, and keeps its result
- * under `home`; `wait` ends at once, `status` gives a job of the level `REPLAY_LEVEL`, and `priority` refuses where
- * `HELD` is set. It refuses the jobs `refusalOf` does. Its calls, `status` and `--check` aside, one a line, in `calls`.
+ * A stand-in `sx-job` in `bin` that runs a submitted job's command at once, as the queue does, on the trees `base` and
+ * `head` of `home`, or the one named as the commit of a job on one tree alone, and keeps its result under `home`; `wait`
+ * ends at once, `status` gives a job of the level `REPLAY_LEVEL`, and `priority` refuses where `HELD` is set. Its calls,
+ * `status` aside, one a line, in `calls`.
  */
 export function queueThatRuns(bin, home) {
   writeFileSync(
@@ -603,21 +572,14 @@ export function queueThatRuns(bin, home) {
     `#!${process.execPath}
 const { spawnSync } = require("child_process");
 const fs = require("fs");
-const { jobsIn, refusalOf } = require("${REFUSALS}");
+const words = (line) => spawnSync("bash", ["-c", "printf '%s\\\\0' " + line], { encoding: "utf8" }).stdout.split("\\0").slice(0, -1);
 const [step, ...rest] = process.argv.slice(2);
 if (step === "status") {
   console.log(JSON.stringify([{ level: process.env.REPLAY_LEVEL ?? "campaign" }]));
   process.exit();
 }
-const isCheck = rest[0] === "--check";
-const batch = step === "submit-batch" ? jobsIn(fs.readFileSync(rest.at(-1), "utf8").trim().split("\\n")) : [];
+const batch = step === "submit-batch" ? fs.readFileSync(rest[0], "utf8").trim().split("\\n").map(words) : [];
 for (const args of step === "submit-batch" ? batch : [[step, ...rest]]) {
-  const refusal = step === "submit-batch" ? refusalOf(args) : step === "submit" ? refusalOf(rest) : null;
-  if (refusal !== null) {
-    console.error("sx-job submit: " + refusal);
-    process.exit(1);
-  }
-  if (isCheck) continue;
   fs.appendFileSync("${bin}/calls", JSON.stringify(args) + "\\n");
   if (step === "priority" && process.env.HELD) {
     console.error("sx-job priority: the level landing is held by another");
@@ -629,13 +591,12 @@ for (const args of step === "submit-batch" ? batch : [[step, ...rest]]) {
   const at = "${home}/jobs/results/" + of("--owner")[0] + "/" + of("--campaign")[0] + "/" + id;
   fs.mkdirSync(at + "/in", { recursive: true });
   fs.mkdirSync(at + "/out");
-  fs.mkdirSync(at + "/work");
   for (const file of of("--in")) fs.copyFileSync(file, at + "/in/" + file.split("/").at(-1));
   const env = { ...process.env, SX_IN: at + "/in", SX_OUT: at + "/out" };
   for (const [tree, commit] of of("--commit").map((pair) => pair.split("=")))
     env["SX_TREE_" + tree] = "${home}/" + (tree === "cut" ? commit : tree);
   for (const [tree] of of("--checkout").map((pair) => pair.split("="))) env["SX_CHECKOUT_" + tree] = "${home}/" + tree;
-  const { status } = spawnSync("bash", ["-c", args.at(-1)], { cwd: at + "/work", env, stdio: "ignore" });
+  const { status } = spawnSync("bash", ["-c", args.at(-1)], { env, stdio: "ignore" });
   const record = { ...${JSON.stringify(ran("apart"))}, name: of("--name")[0], id, exit: status };
   record.commits = Object.fromEntries(of("--commit").map((pair) => pair.split("=")));
   const sha256 = (file) => require("crypto").createHash("sha256").update(fs.readFileSync(file)).digest("hex");

@@ -56,7 +56,7 @@ const DECLARED = {
       "continueWith",
       "adoptRandom",
     ),
-    StopTarget: operations("halt", "frozen"),
+    StopTarget: operations("halt", "frozen", "captureFailure"),
     DrawSection: { drawId: "data", ...operations("send", "owned", "publish") },
     ContinueWork: operations(
       "randomIssued",

@@ -69,8 +69,9 @@ export const manifestNames = (directory = benchmarkDirectory) =>
   );
 
 /**
- * The media store's answers a `completeAction` gets, in order: a question that is not the next recorded one, or one left
- * unasked, is an error, since the call would then not be the recorded one.
+ * The media store's answers a `completeAction` gets, in order, as the Playroom's debug export records them: a question
+ * that is not the next recorded one, or one left unasked, is an error, since the call would then not be the recorded
+ * one.
  */
 export function recordedMedia(queries = []) {
   const left = [...queries];

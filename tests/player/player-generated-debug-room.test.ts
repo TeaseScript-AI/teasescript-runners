@@ -418,8 +418,8 @@ test("Debug on over a session of generated code without saved data: Skip event t
 });
 
 // With Debug off the same stop is `player-stop-ownership.test.ts`'s while a session begins, and
-// `player-session-stop.test.ts`'s on a settled session.
-test("a Playroom exception on a session of generated code with Debug on stops it as it does with Debug off: with that session's halt", async (context) => {
+// `player-session-stop.test.ts`'s on a settled session, its refused failure capture included.
+test("a Playroom exception on a session of generated code with Debug on stops it as it does with Debug off: the halt, then the failure recording's capture, both of that session", async (context) => {
   browser(context);
   const { player, posted } = await page(context, null, "normal", true);
   await player.activate();
@@ -428,15 +428,22 @@ test("a Playroom exception on a session of generated code with Debug on stops it
   const stopped = player.session.value!.id;
   const from = posted.length;
   player.reportHostError(new TypeError("the Playroom's own"));
-  await until(() => player.hostError.value !== null, "the stop shows", "host");
-  assert.deepEqual(
-    posted.slice(from).filter(({ op }) => op === "halt"),
-    [{ op: "halt", session: stopped }],
+  await until(
+    () => posted.slice(from).some(({ op }) => op === "captureRecording"),
+    "the failure recording's capture",
+    "host",
   );
   assert.deepEqual(
-    refused(posted.slice(from)),
+    posted.slice(from).filter(({ op }) => op === "halt" || op === "captureRecording"),
+    [
+      { op: "halt", session: stopped },
+      { op: "captureRecording", session: stopped },
+    ],
+  );
+  // Apart from the capture above, the stop posts nothing the host does not admit.
+  assert.deepEqual(
+    refused(posted.slice(from)).filter((op) => op !== "captureRecording"),
     [],
-    "the stop posts nothing the host does not admit",
   );
   assert.equal(player.hostError.value, "TypeError");
 });

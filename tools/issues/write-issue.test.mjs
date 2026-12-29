@@ -652,19 +652,13 @@ test("a box of the body's checklist is ticked or unticked by its text, the rest 
   }
   for (const [argv, why] of [
     [["--tick", "Ship", "--id", "42"], "--id 42 is a comment on #8, not on #7\n"],
-    [
-      ["--tick", "Ship", "--id", "43"],
-      "--id 43 is no comment whose text can be written (a review?)\n",
-    ],
+    [["--tick", "Ship", "--id", "43"], "--id 43 is no comment whose text can be written\n"],
     [["--tick", "Ship", "--id", "last"], '--id takes a comment\'s id or its address; got "last"\n'],
     [
       ["--tick", "Ship", "--id", "41", "--tick", "Land", "--id", "42"],
-      "--id: a call means one comment: a call for each\n",
+      "--id: every --tick and --untick of a call means one comment: a call for each\n",
     ],
-    [
-      ["--title", "Another title", "--id", "41"],
-      "--id goes with --comment-file, --tick or --untick\n",
-    ],
+    [["--title", "Another title", "--id", "41"], "--id goes with --tick or --untick\n"],
   ]) {
     const refused = await write(["#7", ...argv], { forge: commented() });
     assert.deepEqual([refused.status, refused.stderr, sent(refused)], [2, why, []]);
@@ -685,66 +679,4 @@ test("a box of the body's checklist is ticked or unticked by its text, the rest 
     });
     assert.deepEqual([one.stderr, one.forge.state.writes[0]?.body], ["", { body: after }]);
   }
-});
-
-test("--id with --comment-file replaces the text of a comment that the own account wrote on that item, and reads it back (Q-887)", async () => {
-  const forge = (more = {}) =>
-    fakeForge({
-      issues: ISSUES,
-      comments: [
-        { id: 41, on: 7, body: "Old\n", user: { login: "agent" } },
-        { id: 42, on: 7, body: "Theirs\n", user: { login: "someone" } },
-        { id: 44, on: 8, body: "Elsewhere\n", user: { login: "agent" } },
-      ],
-      reviews: [{ id: 5, on: 7, html_url: "http://forge.test/owner/repo/pulls/7#issuecomment-43" }],
-      ...more,
-    });
-  const texts = { "c.md": TRICKY };
-  const replaced = await write(["#7", "--id", "41", "--comment-file", "c.md"], {
-    texts,
-    forge: forge(),
-  });
-  assert.deepEqual(
-    [replaced.status, replaced.stderr, replaced.stdout],
-    [
-      0,
-      "",
-      "#7 comment replaced and read back: http://forge.test/owner/repo/pulls/7#issuecomment-41" +
-        ' (the old text: under "edited" there)\n',
-    ],
-  );
-  assert.deepEqual(replaced.forge.state.writes, [
-    { method: "PATCH", path: "/issues/comments/41", body: { body: TRICKY } },
-  ]);
-
-  for (const [argv, why] of [
-    [["--id", "42"], "--id 42 is someone's comment, not agent's\n"],
-    [["--id", "43"], "--id 43 is no comment whose text can be written (a review?)\n"],
-    [["--id", "44"], "--id 44 is a comment on #8, not on #7\n"],
-    [
-      ["--id", "41", "--tick", "Ship"],
-      "--comment-file replaces the whole text of --id: tick its boxes in the file\n",
-    ],
-  ]) {
-    const refused = await write(["#7", "--comment-file", "c.md", ...argv], {
-      texts,
-      forge: forge(),
-    });
-    assert.deepEqual(
-      [refused.status, refused.stderr, refused.forge.state.writes],
-      [2, why, []],
-      argv.join(" "),
-    );
-  }
-
-  // (a forge that answers the write with the new text but keeps the old)
-  const deaf = forge();
-  const { fetch } = deaf;
-  deaf.fetch = (url, options) =>
-    options?.method === "PATCH" ? new Response(options.body, { status: 200 }) : fetch(url, options);
-  const kept = await write(["#7", "--id", "41", "--comment-file", "c.md"], { texts, forge: deaf });
-  assert.deepEqual(
-    [kept.status, kept.stdout, kept.stderr],
-    [1, "", "PATCH /issues/comments/41: read back, the comment holds another text\n"],
-  );
 });

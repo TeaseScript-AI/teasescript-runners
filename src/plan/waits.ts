@@ -1,7 +1,7 @@
 import { DURATION_UNIT_MILLISECONDS, wholeDuration } from "../duration.js";
-import { callTarget, expressionPlanChildren } from "./expression-children.js";
+import { expressionPlanChildren } from "./expression-children.js";
 import { takersOfHeldResults } from "./held-results.js";
-import { instructionExpressions, storeTarget } from "./instruction-expressions.js";
+import { instructionExpressions } from "./instruction-expressions.js";
 import type {
   DurationUnitPlan,
   ExpressionPlan,
@@ -154,11 +154,10 @@ function blocksItMayStart(instruction: Instruction): {
       // can finish it; a play of a `null` file does that too and never waits.
       timerOrMediaBlocks = instruction.media === "video";
       break;
-    case "assign": {
-      const { property } = storeTarget(instruction.target);
-      timerOrMediaBlocks = property !== null && HANDLE_STORES.has(property.name);
+    case "assign":
+      timerOrMediaBlocks =
+        instruction.target.kind === "property" && HANDLE_STORES.has(instruction.target.name);
       break;
-    }
     case "declareGlobal":
     case "declareSpeaker":
     case "setDefaultSpeaker":
@@ -212,11 +211,10 @@ function blocksItMayStart(instruction: Instruction): {
   while (pending.length > 0 && !timerOrMediaBlocks) {
     const expression = pending.pop()!;
     switch (expression.kind) {
-      case "call": {
-        const { method } = callTarget(expression.callee);
-        if (method !== null && HANDLE_METHODS.has(method.name)) timerOrMediaBlocks = true;
+      case "call":
+        if (expression.callee.kind === "property" && HANDLE_METHODS.has(expression.callee.name))
+          timerOrMediaBlocks = true;
         break;
-      }
       case "literal":
       case "regex":
       case "duration":

@@ -1,11 +1,4 @@
-import type {
-  AssignmentTargetPlan,
-  ExpressionPlan,
-  IdentifierExpressionPlan,
-  IndexExpressionPlan,
-  Instruction,
-  PropertyExpressionPlan,
-} from "./model.js";
+import type { AssignmentTargetPlan, ExpressionPlan, Instruction } from "./model.js";
 
 /**
  * The expression plans whose values the instruction reads when it runs, in no particular order: the runtime decides
@@ -124,23 +117,5 @@ function targetReads(target: AssignmentTargetPlan): readonly ExpressionPlan[] {
       return [target.object];
     case "index":
       return [target.object, target.index];
-  }
-}
-
-/** What a store writes, one of the three: a variable by its name, or a property or an element of its object. */
-interface StoreTarget {
-  readonly variable: IdentifierExpressionPlan | null;
-  readonly property: PropertyExpressionPlan | null;
-  readonly element: IndexExpressionPlan | null;
-}
-
-export function storeTarget(target: AssignmentTargetPlan): StoreTarget {
-  switch (target.kind) {
-    case "identifier":
-      return { variable: target, property: null, element: null };
-    case "property":
-      return { variable: null, property: target, element: null };
-    case "index":
-      return { variable: null, property: null, element: target };
   }
 }
