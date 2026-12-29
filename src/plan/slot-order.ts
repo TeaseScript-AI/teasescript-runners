@@ -1,4 +1,5 @@
 import { continuationAnalysis, type ContinuationAnalysis } from "./continuation-analysis.js";
+import { hostResult } from "./held-results.js";
 import type { Instruction, InstructionPlan } from "./model.js";
 import type { PlanNames, Variable, VariableScope } from "./names.js";
 import type { PlanRegion } from "./resume-rows.js";
@@ -141,9 +142,8 @@ export function regionSlots(
   // An interaction's destination is never one: plan validation keeps every other producer from it.
   const temporaries = new Set<number>();
   for (let index = start; index < end; index += 1) {
-    const instruction = plan.instructions[index]!;
-    if (instruction.kind === "interaction" && instruction.destinationTemporary !== null)
-      temporaries.add(instruction.destinationTemporary);
+    const result = hostResult(plan.instructions[index]!);
+    if (result?.slot === "none") temporaries.add(result.temporary);
   }
   const temporary = (id: number): void => {
     if (temporaries.has(id)) return;

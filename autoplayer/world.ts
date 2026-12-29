@@ -25,6 +25,7 @@ import {
 } from "../src/runtime/snapshot/state.js";
 import { PlayHost } from "../tests/helpers/generated-play/fixtures.js";
 import type { Script } from "./engine.js";
+import type { SessionCalls } from "./call-chains.js";
 import type { Fault, SaveWatch } from "./save-watch.js";
 
 interface Completion {
@@ -104,10 +105,14 @@ const CONTROL = {
 export class World {
   readonly script: Script;
   session: GeneratedRuntimeSession;
+  /** The calls that stand in the session, for the watch on kinds. */
+  #calls: SessionCalls;
   stop: Stop = { kind: "ended" };
   startedAt: number;
   sessions = 1;
   storage: readonly RuntimeScriptStorageEntrySnapshot[] = [];
+  /** Whether this session changed what was stored. */
+  #stored = false;
   view: GeneratedSessionView;
   /** What a watch found at the waits since the last input. */
   faults: readonly Fault[] = [];
@@ -120,20 +125,27 @@ export class World {
   #looking = false;
   #looked = false;
 
-  constructor(script: Script, from?: World) {
+  /** Stands at the script's start, with `storage` kept from before, or is a copy of `from`. */
+  constructor(
+    script: Script,
+    from?: World,
+    storage: readonly RuntimeScriptStorageEntrySnapshot[] = [],
+  ) {
     this.script = script;
     if (from === undefined) {
+      this.storage = storage;
       this.startedAt = EPOCH;
-      this.session = this.#fresh();
+      [this.session, this.#calls] = script.kinds.made(() => this.#fresh());
       this.view = this.session.view();
       this.settle();
       return;
     }
-    this.session = from.session.fork();
+    [this.session, this.#calls] = script.kinds.made(() => from.session.fork(), from.#calls);
     this.stop = from.stop;
     this.startedAt = from.startedAt;
     this.sessions = from.sessions;
     this.storage = from.storage;
+    this.#stored = from.#stored;
     this.#point = from.#point;
     this.view = from.view;
   }
@@ -208,10 +220,12 @@ export class World {
     if (input.do === "again") {
       const startedAt = nextTime(this.nowMs + 60_000, input.when);
       if (startedAt > LAST_START) return false;
-      this.storage = this.session.inspectState().state.scriptStorage;
+      // It copies the whole state, which takes longer than many a session of a few lines.
+      if (this.#stored) this.storage = this.session.inspectState().state.scriptStorage;
+      this.#stored = false;
       this.startedAt = startedAt;
       this.sessions += 1;
-      this.session = this.#fresh();
+      [this.session, this.#calls] = this.script.kinds.made(() => this.#fresh());
       return true;
     }
     if (input.do === "press") {
@@ -353,6 +367,7 @@ export class World {
       const payload = hostAnswer(action);
       if (payload === null) throw new Error(`The autoplayer cannot answer a ${action.kind}.`);
       const { actionId, kind: actionKind } = action;
+      if (actionKind === "storageWrite") this.#stored = true;
       return { kind: "complete", request: { actionId, actionKind, payload } };
     }
     // A wait: the player has a choice only where a button is there to press, or after very many of them.

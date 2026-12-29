@@ -1,17 +1,25 @@
-// The Playroom browser smoke's destructive text (#4674), on a lock dialog's refusal, settled: each glyph pixel where a copy of the text laid out by `LAYOUT` alone places it paints as that
+// The Playroom browser smoke's destructive text (#4674), on a lock dialog's refusal and the stop dialog's marked
+// expression, settled: each glyph pixel where a copy of the text laid out by `LAYOUT` alone places it paints as that
 // copy in the written text colour on the written backing, and the two colours read at the text target by WCAG 2.1.
 
 // A property outside `LAYOUT` that lays the text out otherwise fails the scenario; add it there if the change is meant.
 // Not claimed: the other places destructive text shows, a colour transition, a display other than 8-bit sRGB, and
 // glyphs a stylesheet rule hides on the copy as on the text (by tag or descendant, or `::first-letter`).
+import { join } from "node:path";
+import { writeFile } from "node:fs/promises";
 import {
   evaluate,
   navigate,
+  openPicker,
   physicalClick,
   screenshot,
+  setInputFiles,
   setViewport,
+  solidPng,
   typeInto,
+  useImage,
   value,
+  visible,
   waitFor,
 } from "../driver.mjs";
 
@@ -38,13 +46,44 @@ const PLACES = [
     },
     package: "public-keys",
   },
+  {
+    name: "the stop dialog's marked expression",
+    text: "[data-session-error-failing]",
+    backing: "accent-tint",
+    async reach(cdp, picture) {
+      await waitFor(
+        cdp,
+        "document.querySelector('[data-composer-input]')?.placeholder === 'Your name'",
+      );
+      await typeInto(cdp, "[data-composer-input]", "Ada");
+      await physicalClick(cdp, ".composer-send");
+      await waitFor(cdp, visible("[data-composer-attach]"), 8_000, "the image request");
+      await openPicker(cdp);
+      await setInputFiles(cdp, "[data-composer-file]", [picture]);
+      await useImage(cdp);
+      await waitFor(
+        cdp,
+        "!!document.querySelector('[data-session-error-technical-toggle]')",
+        8_000,
+        "the stop",
+      );
+      await physicalClick(cdp, "[data-session-error-technical-toggle]");
+      await waitFor(
+        cdp,
+        "!!document.querySelector('[data-session-error-failing]')",
+        4_000,
+        "the marked line",
+      );
+    },
+    package: "debug-failure",
+  },
 ];
 
-const [LOCK] = PLACES;
+const [LOCK, STOP] = PLACES;
 const RUNS = [
   { place: LOCK, theme: { mode: "dark", contrast: "high" } },
-  { place: LOCK, theme: { mode: "light", contrast: "standard" } },
-  { place: LOCK, theme: { mode: "light", contrast: "high" } },
+  { place: STOP, theme: { mode: "light", contrast: "standard" } },
+  { place: STOP, theme: { mode: "light", contrast: "high" } },
 ];
 
 // WCAG 2.1's contrast of two sRGB byte triples (https://www.w3.org/TR/WCAG21/#dfn-relative-luminance).
@@ -221,12 +260,14 @@ async function captureCopy(cdp, selector, clip, ink, ground) {
 }
 
 /**
- * Destructive text on a dialog, in the whole pixels of its box. Glyph pixels are those
+ * Destructive text on a dialog and on the stop dialog's mark, in the whole pixels of its box. Glyph pixels are those
  * the copy paints black on white, cores wholly black. On the page each paints as the copy in the written ink on the
  * written backing, which paints each core in that ink; without glyphs, the written backing; the two read.
  */
-export async function destructiveTextScenario(cdp, origin) {
+export async function destructiveTextScenario(cdp, origin, profile) {
   await setViewport(cdp, 1280, 600);
+  const picture = join(profile, "destructive-text.png");
+  await writeFile(picture, solidPng(48, 32, [90, 120, 150]));
   for (const { place, theme } of RUNS) {
     const what = `${place.name}, ${theme.mode} ${theme.contrast}`;
     await navigate(cdp, `${origin}/player/?package=${place.package}`);
@@ -242,7 +283,7 @@ export async function destructiveTextScenario(cdp, origin) {
       await physicalClick(cdp, `[aria-label="Switch to ${theme.mode} theme"]`);
     await waitFor(cdp, `document.documentElement.dataset.playerTheme === '${theme.mode}'`);
     await physicalClick(cdp, "[data-session-activation] button");
-    await place.reach(cdp);
+    await place.reach(cdp, picture);
     await evaluate(
       cdp,
       `document.querySelector('${place.text}').scrollIntoView({ block: 'center' })`,

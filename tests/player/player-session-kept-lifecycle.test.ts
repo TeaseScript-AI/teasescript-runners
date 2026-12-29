@@ -32,7 +32,7 @@ import type {
 import { FakeMediaRepository } from "../helpers/player/media/fake-media-repository.js";
 import { importStorage } from "../helpers/player/import-storage.js";
 import { loadPlayerModule } from "../helpers/player-modules.js";
-import { answerWith, runtimeInput, type Intent } from "../helpers/player/player-input.js";
+import { answerWith, type Intent } from "../helpers/player/player-input.js";
 import { loadHostFacade } from "../helpers/player/host-sessions.js";
 import { readForImport, type SessionRead } from "../helpers/player/transfer-read.js";
 import { inProcessBackend, withinHostTime } from "../helpers/player/worker-topology.js";
@@ -197,9 +197,6 @@ const PHOTO = compilePlayerProject(
 ).plan!;
 const ENDS = compilePlayerProject(
   'let score: number = load("score", default: 0)\nsay "Done ${score}", instant\nexit',
-).plan!;
-const FAILS = compilePlayerProject(
-  'let empty: list = []\nlet first = askText("First")\nsay "${empty[1]}"\nexit',
 ).plan!;
 const OTHER_START = compilePlayerProject('let other = askText("Other")\nexit').plan!;
 
@@ -549,29 +546,6 @@ test("the start page's own read offers Start, and a read answered after unmount 
   await closing.preparing;
   await settle();
   assert.equal(closing.host.activation.value, null);
-});
-
-test("a failed session the player leaves is kept as ended, so a reload plays anew", async (context) => {
-  stubBrowser(context);
-  const at = await browser();
-  const { host } = page(context, at);
-  await host.loadScriptStorage();
-  await prepare(host, await token(host, FAILS));
-  await host.activate();
-  await until(
-    async () => (await at.innerKept.session(SHOWN)) !== null,
-    "the session was not kept at its question",
-  );
-  const { intents } = await runtimeInput();
-  await answerWith(host, intents.composer("Red", "enter"));
-  assert.equal(host.session.value?.state.status, "failed");
-  await host.toStartPage();
-  assert.equal(host.session.value, null);
-  assert.equal(host.activation.value, "start");
-  const reloaded = page(context, at).host;
-  await reloaded.loadScriptStorage();
-  await prepare(reloaded, await token(reloaded, FAILS));
-  assert.equal(reloaded.activation.value, "start");
 });
 
 test("a saved-data import whose discard of the kept session cannot be staged leaves the script's data, and a reload continues it", async (context) => {

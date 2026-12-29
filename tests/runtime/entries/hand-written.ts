@@ -396,4 +396,4 @@ export function corePlan(
 
 /** The message of a fault that is the Playroom's own (`ownFault`), where `what` failed. */
 export const internalFault = (what: string): string =>
-  `${what} This is a fault in the Playroom, not in the script.`;
+  `${what} This is a fault in the Playroom, not in the script. Report it with a debug export.`;

@@ -5,6 +5,7 @@ import type { RandomOutcome } from "../src/runtime/random/random-kinds.js";
 import type { FormUi } from "../src/plan/model.js";
 import { CLOCK_FUNCTIONS } from "../src/language-facts.js";
 import { isOwnFault } from "../src/runtime/errors.js";
+import { fromCanonical, toCanonical } from "../src/runtime/native/values/codec.js";
 import {
   type Drawn,
   type Earlier,
@@ -17,6 +18,8 @@ import {
   type Witness,
 } from "./earlier.js";
 import { kindOf, lineOf, type Script, type Watch } from "./engine.js";
+import type { KindsFound } from "./kinds-watch.js";
+import { swapped, swapsOf } from "./outside.js";
 import { Place } from "./place.js";
 import { PlayMap } from "./play-map.js";
 import type { Risk } from "./risks.js";
@@ -170,6 +173,11 @@ const CALLERS = 4;
 /** How many answers before the end of a session play goes back at most, and how long that session can be. */
 const BACK = 4;
 const LONGEST_BACK = 60;
+/**
+ * The plays in which a value from outside has another kind: how many at most, and what they may take of the time that
+ * play took, with some milliseconds besides for a short one.
+ */
+const CHANGED = { plays: 20, share: 0.05, freeMs: 250 };
 /** The share of the walks toward a comparison that go to one of a risk, where hardly any new code comes, and before. */
 const AT_RISKS = 1 / 3;
 const AT_RISKS_EARLY = 1 / 10;
@@ -180,6 +188,8 @@ const BREAKS_ANYWAY = 1 / 10;
 /** Longer texts are neither followed nor typed, and no more than so many texts worked out from answers are kept. */
 const LONG_TEXT = 200;
 const MOST_PIECES = 1_000;
+/** How long play goes on between two looks at the processor's clock, which take longer than many a step. */
+const LOOK_MS = 20;
 const START: Input = { do: "start", key: "start" };
 const TYPED: Readonly<Record<string, readonly string[]>> = {
   text: ["test", "x", "7919", ""],
@@ -258,12 +268,17 @@ export class Search implements Watch {
 
   /** The watch on what a save keeps, or `null` where it is off. */
   readonly saves: SaveWatch | null;
+  /** What the watch on kinds found, once play is over. */
+  kinds: readonly KindsFound[] = [];
+  /** The plays with a changed value from outside, how many more there were to try, and the seconds they took. */
+  changed = { plays: 0, left: 0, seconds: 0 };
 
   readonly #archive: Node[] = [];
   readonly #cells = new Map<string, number>();
   readonly #stands = new Map<string, number>();
-  readonly #tries = new Map<string, number>();
-  readonly #refused = new Set<string>();
+  /** By place, and there by the input's key; likewise what was refused. */
+  readonly #tries = new Map<number, Map<string, number>>();
+  readonly #refused = new Map<number, Set<string>>();
   /** What to answer at an ask's place, learnt from comparisons. */
   readonly #answers = new Map<number, Set<string>>();
   /** Likewise, what may break an instruction. */
@@ -328,6 +343,9 @@ export class Search implements Watch {
   #driven = 0;
   #random: number;
   #started = 0;
+  /** When the clock was looked at last, and whether the asked time was over then. */
+  #lookedAt = 0;
+  #over = false;
 
   constructor(script: Script, options: Options) {
     this.script = script;
@@ -343,12 +361,24 @@ export class Search implements Watch {
     this.#moves = new Uint8Array(script.placeInstruction.length);
     this.#random = options.seed >>> 0 || 1;
     this.saves = options.off.has("save") ? null : new SaveWatch();
+    script.kinds.on = !options.off.has("kinds");
   }
 
   /** The computer time this play took, so that a busy machine does not shorten it. */
   get seconds(): number {
     const { user, system } = process.cpuUsage();
     return (user + system) / 1e6 - this.#started;
+  }
+
+  /** Whether the asked time is over, by a look at the clock every `LOOK_MS`. */
+  #isOver(): boolean {
+    const now = Date.now();
+    // Also where someone set the wall clock back.
+    if (Math.abs(now - this.#lookedAt) >= LOOK_MS) {
+      this.#lookedAt = now;
+      this.#over = this.seconds > this.options.seconds;
+    }
+    return this.#over;
   }
 
   #draw(): number {
@@ -367,10 +397,9 @@ export class Search implements Watch {
 
   compare(place: number, operator: string, left: unknown, right: unknown, result: boolean): void {
     if (this.#typed !== null) {
-      const wanted = [this.#wanted(left, right), this.#wanted(right, left)].find(
-        (each) => each?.from.text === this.#typed,
-      );
-      if (wanted) {
+      const wanted =
+        this.#wanted(left, right, this.#typed) ?? this.#wanted(right, left, this.#typed);
+      if (wanted !== null) {
         if (!this.#testing || this.#hint === null) [this.#hint = null] = wanted.answers;
         if (result) this.#held = true;
         // Both results are known here, though not yet together with the condition's other tests.
@@ -562,23 +591,26 @@ export class Search implements Watch {
 
   /**
    * The answers with which `value`, where an answer gave it, would be `other`, and for a number also one less and one
-   * more; else `null`.
+   * more; else `null`, also where `text` is given and the player typed something else.
    */
-  #wanted(value: unknown, other: unknown): { from: Typed; answers: string[] } | null {
+  #wanted(
+    value: unknown,
+    other: unknown,
+    text: string | null = null,
+  ): { from: Typed; answers: string[] } | null {
     if (!isTyped(value) || !isTyped(other)) return null;
-    const near = typeof other === "number" ? [other, other - 1, other + 1] : [other];
-    const from = this.#sourceOf(value);
-    if (from !== undefined)
-      return { from, answers: near.flatMap((each) => from.answers([String(each)])) };
-    const measured = typeof value === "number" ? this.#lengths.get(value) : undefined;
-    if (measured === undefined) return null;
-    const lengths = near.filter((each) => Number.isInteger(each) && Number(each) >= 0);
-    return {
-      from: measured.from,
-      answers: lengths
-        .filter((each) => Number(each) < LONG_TEXT)
-        .flatMap((each) => measured.from.answers([ofLength(measured.text, Number(each))])),
-    };
+    const source = this.#sourceOf(value);
+    const measured =
+      source === undefined && typeof value === "number" ? this.#lengths.get(value) : undefined;
+    const from = source ?? measured?.from;
+    // Most values that a script compares come from no answer.
+    if (from === undefined || (text !== null && from.text !== text)) return null;
+    const answers: string[] = [];
+    for (const each of typeof other === "number" ? [other, other - 1, other + 1] : [other])
+      if (measured === undefined) answers.push(...from.answers([String(each)]));
+      else if (Number.isInteger(each) && Number(each) >= 0 && Number(each) < LONG_TEXT)
+        answers.push(...from.answers([ofLength(measured.text, Number(each))]));
+    return { from, answers };
   }
 
   /** `value` met `other` in a comparison: where the player gave `value`, or the clock did, `other` is worth trying. */
@@ -780,6 +812,13 @@ export class Search implements Watch {
     return options;
   }
 
+  /** The options that were not refused here before. */
+  #openOptions(world: World): Input[] {
+    const options = this.options_(world);
+    const refused = this.#refused.get(this.#placeOf(world));
+    return refused === undefined ? options : options.filter(({ key }) => !refused.has(key));
+  }
+
   /** The answers that the text of the question names. */
   #wordsAt(place: number): readonly string[] {
     let words = this.#words.get(place);
@@ -861,13 +900,14 @@ export class Search implements Watch {
         return { do: "think", key: `think for ${Math.round(ms / 1000)} s`, ms };
       }
     }
-    const options = this.options_(world).filter(({ key }) => !this.#refused.has(`${place} ${key}`));
+    const options = this.#openOptions(world);
     if (options.length === 0) return null;
     if (options.length === 1 || this.#draw() < 0.35) return this.#pick(options);
+    const tried = this.#tries.get(place);
     let least = Infinity;
     let best: Input[] = [];
     for (const option of options) {
-      const tries = this.#tries.get(`${place} ${option.key}`) ?? 0;
+      const tries = tried?.get(option.key) ?? 0;
       if (tries < least) {
         least = tries;
         best = [option];
@@ -903,7 +943,7 @@ export class Search implements Watch {
     this.#give(input, place);
     if (input.do === "answer" && typeof input.payload.submittedText === "string")
       this.#typed = input.payload.submittedText;
-    const key = `${place} ${input.key}`;
+    const { key } = input;
     if (input.do === "again" && sceneMs > this.longest.ms) this.longest = { ms: sceneMs, path };
     if (input.do === "again" && sceneMs > LONG_MS && this.#recall === null) this.long += 1;
     const fits = world.do(input);
@@ -913,10 +953,13 @@ export class Search implements Watch {
     if (input.do === "again") this.sessions += 1;
     if (!fits) {
       // A refused return is about the clock where this world stands, not about the place.
-      if (world.stop.kind !== "broken" && input.do !== "again") this.#refused.add(key);
+      if (world.stop.kind !== "broken" && input.do !== "again")
+        this.#refused.set(place, (this.#refused.get(place) ?? new Set()).add(key));
       return null;
     }
-    this.#tries.set(key, (this.#tries.get(key) ?? 0) + 1);
+    let tried = this.#tries.get(place);
+    if (tried === undefined) this.#tries.set(place, (tried = new Map()));
+    tried.set(key, (tried.get(key) ?? 0) + 1);
     let news = 0;
     const count = this.script.plan.instructions.length;
     for (const id of meter.trail) {
@@ -927,12 +970,7 @@ export class Search implements Watch {
       if (id >= count) this.#ways[(id - count) >> 1] = 1 + ((id - count) & 1);
     }
     if (world.stop.kind !== "broken")
-      this.#map.note(
-        place,
-        input.key,
-        this.#placeOf(world),
-        [...meter.trail].filter((id) => id < count),
-      );
+      this.#map.note(place, key, this.#placeOf(world), meter.trail, count);
     const depth = (path?.depth ?? 0) + 1;
     const step: Step = { from: path, input, draws: this.#chosen, depth, at: place };
     if (news > 0) {
@@ -940,7 +978,15 @@ export class Search implements Watch {
       this.#mark();
     }
     this.#judge(world, step);
+    this.#noteWays(step);
     return { step, news };
+  }
+
+  /** Tells the watch on kinds by which way play came to what it saw for the first time. */
+  #noteWays(step: Step | null): void {
+    const { kinds } = this.script;
+    for (const each of kinds.fresh) each.way = step;
+    kinds.fresh.length = 0;
   }
 
   /** Remembers the texts of `input` as answers to the question at `place`; a vague one of an `earlier` step teaches nothing. */
@@ -1112,6 +1158,7 @@ export class Search implements Watch {
 
   #enter(node: Node): World {
     node.picks += 1;
+    this.script.kinds.play += 1;
     this.#given = new Map();
     this.#movers.clear();
     this.#pieces.clear();
@@ -1168,7 +1215,7 @@ export class Search implements Watch {
       if (done.news > 0) length = Math.max(length, count + 40);
       void kept;
       if (world.stop.kind === "broken" || world.stop.kind === "frozen") return;
-      if (count % 16 === 0 && this.seconds > this.options.seconds) return;
+      if (this.#isOver()) return;
     }
   }
 
@@ -1267,25 +1314,31 @@ export class Search implements Watch {
     let visited = 0;
     let world = this.#enter(node);
     let path = node.path;
-    const used = new Map<string, number>();
+    const used = new Map<number, Map<string, number>>();
     const length = this.#pick([20, 60, 200, 600]);
     const stray = this.#pick(patient ? [0, 0, 0.02] : [0, 0.05, 0.2, 0.5]);
     let left = length;
     let over = false;
     let before: { world: World; path: Step | null; tried: Set<string> } | null = null;
     let hint: string | null = null;
-    while (left > 0 && this.seconds < this.options.seconds) {
+    while (left > 0 && !this.#isOver()) {
       left -= 1;
       const place = this.#placeOf(world);
+      let usedHere = used.get(place);
+      if (usedHere === undefined) used.set(place, (usedHere = new Map()));
       let input: Input | null = null;
       let near = Infinity;
       if (!over && this.#draw() >= stray) {
         let least = Infinity;
-        const options = this.options_(world)
-          .filter(({ key }) => !this.#refused.has(`${place} ${key}`))
-          .map((option) => ({ option, known: this.#map.distance(place, option.key, goal) }));
-        const nearest = Math.min(...options.map(({ known }) => known));
-        for (const { option, known } of options) {
+        const options = this.#openOptions(world);
+        const distances = this.#map.distances(
+          place,
+          options.map(({ key }) => key),
+          goal,
+        );
+        const nearest = Math.min(...distances);
+        for (const [at, option] of options.entries()) {
+          const known = distances[at]!;
           if (before?.tried.has(option.key) === true) continue;
           // What was never tried here may lead there as well as the others do.
           const distance = peeks && known === Infinity ? nearest + 0.5 : known;
@@ -1293,9 +1346,7 @@ export class Search implements Watch {
             hint !== null && option.do === "answer" && option.payload.submittedText === hint;
           const far = told
             ? -1
-            : distance +
-              Math.log2(1 + (used.get(`${place} ${option.key}`) ?? 0)) +
-              this.#draw() / 2;
+            : distance + Math.log2(1 + (usedHere.get(option.key) ?? 0)) + this.#draw() / 2;
           if (far < least) {
             least = far;
             input = option;
@@ -1308,8 +1359,7 @@ export class Search implements Watch {
       else before ??= { world: world.fork(), path, tried: new Set() };
       input ??= this.#choose(world);
       if (input === null) return;
-      const way = `${place} ${input.key}`;
-      used.set(way, (used.get(way) ?? 0) + 1);
+      usedHere.set(input.key, (usedHere.get(input.key) ?? 0) + 1);
       const best = nearness();
       const done = this.#step(world, input, path, null);
       if (done === null) {
@@ -1373,12 +1423,7 @@ export class Search implements Watch {
       let best = from;
       let spent = 0;
       let idle = 0;
-      while (
-        this.done[target.place] === 0 &&
-        idle < 2 &&
-        mayGoOn() &&
-        this.seconds < this.options.seconds
-      ) {
+      while (this.done[target.place] === 0 && idle < 2 && mayGoOn() && !this.#isOver()) {
         for (const input of route.steps) {
           const done = this.#step(world, input, path, null);
           spent += 1;
@@ -1418,15 +1463,16 @@ export class Search implements Watch {
     for (const id of meter.trail) this.seen[id] = 1;
     this.#mark();
     this.#judge(root, null);
+    this.#noteWays(null);
     this.#replayEarlier();
     if (root.stop.kind === "broken" || root.stop.kind === "frozen") {
       this.stoppedBy = "the first run";
-      watching.save = null;
+      this.#finish();
       return;
     }
     this.#root = this.#keep(root, null, 1);
     for (let round = 0; ; round += 1) {
-      if (this.seconds > this.options.seconds) {
+      if (this.#isOver()) {
         this.stoppedBy = "time";
         break;
       }
@@ -1482,9 +1528,99 @@ export class Search implements Watch {
       const fresh = !this.options.off.has("fresh") && this.#root !== null && this.#draw() < 0.15;
       this.#roll(fresh ? this.#root! : this.#select(), this.#pick([8, 24, 80, 240]));
     }
+    // What comes after this is no part of the search, and not timed with it.
     this.#mark();
-    this.script.watch.current = null;
+    this.#finish();
+  }
+
+  #finish(): void {
+    const { kinds, watch } = this.script;
+    watch.current = null;
     watching.save = null;
+    if (!kinds.on) return;
+    this.#changePlays();
+    this.kinds = kinds.found();
+    // What a report plays again is no play of the search.
+    kinds.on = false;
+  }
+
+  // ---- Playing with other values from outside.
+
+  /**
+   * Plays ways again on which something from outside comes into a place, with one part of it of another kind: that is
+   * what a save or a page can hold as well, and the compiler cannot check it. Only the watch on kinds learns from it:
+   * nothing that happens in such a play counts as reached or found.
+   */
+  #changePlays(): void {
+    const { kinds } = this.script;
+    const [steps, began] = [this.steps, this.seconds];
+    const allowed = CHANGED.share * began + CHANGED.freeMs / 1000;
+    const isOver = (): boolean => this.seconds - began > allowed;
+    const ways = new Map<string, Set<Step | null>>();
+    for (const { filling, ways: came } of kinds.lines())
+      for (const source of kinds.origins.sourcesOf(filling))
+        for (const way of came) ways.set(source, (ways.get(source) ?? new Set()).add(way));
+    const queues = [...kinds.read].map(([source, { key, value, way: first }]) => {
+      // A `null` fills no place, so of that only the way to where it was read is known.
+      const known = [...(ways.get(source) ?? (first === undefined ? [] : [first]))]
+        .sort((a, b) => (a?.depth ?? 0) - (b?.depth ?? 0))
+        .slice(0, 4);
+      const sample = toCanonical(value);
+      const swaps =
+        known.length === 0
+          ? []
+          : swapsOf(sample, (path, kind) => kinds.origins.takes(source, path, kind));
+      return swaps.map((swap, at) => ({
+        source,
+        key,
+        sample,
+        swap,
+        way: known[at % known.length]!,
+      }));
+    });
+    // Each source gets one before any gets a second.
+    const all = queues
+      .flatMap((queue) => queue.map((each, round) => ({ ...each, round })))
+      .sort((a, b) => a.round - b.round);
+    let plays = 0;
+    for (const { source, key, sample, swap, way } of all) {
+      if (plays === CHANGED.plays || isOver()) break;
+      plays += 1;
+      kinds.play += 1;
+      kinds.change = { at: Number(source.split(" ")[1]), kind: swap.kind };
+      const isLoad = source.startsWith("load");
+      if (!isLoad)
+        kinds.swap = (from, value) =>
+          from === source ? fromCanonical(swapped(toCanonical(value), swap)) : value;
+      this.#playChanged(
+        stepsOf(way),
+        isLoad ? [{ key, value: swapped(sample, swap) }] : [],
+        isOver,
+      );
+      kinds.swap = null;
+      kinds.change = null;
+    }
+    this.steps = steps;
+    this.changed = { plays, left: all.length - plays, seconds: +(this.seconds - began).toFixed(2) };
+  }
+
+  /** Plays `way` as far as it goes, from a start that finds `storage`; where that leads elsewhere, with answers of its own. */
+  #playChanged(way: readonly Step[], storage: World["storage"], isOver: () => boolean): void {
+    const start = way[0]?.input.do === "start" ? way[0] : null;
+    this.#recall = null;
+    this.#replaying = start === null ? [] : start.draws;
+    this.#chosen = [];
+    const world = new World(this.script, undefined, storage);
+    for (const { input, draws } of start === null ? way : way.slice(1)) {
+      if (world.stop.kind === "broken" || world.stop.kind === "frozen" || isOver()) return;
+      this.#replaying = draws;
+      this.#chosen = [];
+      if (world.do(input)) continue;
+      const options = this.options_(world);
+      if (options.length === 0) return;
+      this.#replaying = null;
+      world.do(this.#pick(options));
+    }
   }
 
   // ---- Playing earlier finds again.
