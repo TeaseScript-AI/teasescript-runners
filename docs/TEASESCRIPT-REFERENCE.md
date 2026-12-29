@@ -142,9 +142,9 @@ let missing = null
 **Syntax:** `let name = value` · `let name: T = value` · `name = value` · `+=` · `-=`
 
 - **Gives:** a variable (see [Copies](#copies)). Without a declared type, the first non-null value decides the type
-  (`null`, `[]`, `set[]` leave it open); an `integer` variable that any assignment gives a fraction is a `number`, also
-  before that assignment, and so are its copies, sums and arguments; where an integer is required, a `number` fails,
-  even a whole one.
+  (`null` leaves it open; `[]`, `set[]` and `dict{}` leave open what is in them); an `integer` variable that any
+  assignment gives a fraction is a `number`, also before that assignment, and so are its copies, sums and arguments;
+  where an integer is required, a `number` fails, even a whole one.
 - **Fails:** a missing start value; redeclaring a visible name; assigning an undeclared name or another type.
 - **Status:** Implemented; storing `null` later makes an inferred variable optional. Not built: for a value from
   outside, only the `let` line decides; after `let points = null` it stays unknown, `points = 0` or not (#7927) ·
@@ -1246,8 +1246,8 @@ tasks.sort()
 - **Fails:** `join` of values that cannot be shown.
 - **Status:** Implemented; the `get` default does not decide the type of an empty list, a default of another type
   needs a declared union, and an index of unknown type that is no whole number fails when the script runs. Not built: on
-  unknown data from outside, `get` giving the default also for a value of another kind (#7927), and `join` showing
-  every value (#9308) · [§16](specifications/accepted-syntaxes-v30.md#16-lists)
+  unknown data from outside, `get` giving the default also for a value of another kind or a `null` (#7927), and `join`
+  showing every value (#9308) · [§16](specifications/accepted-syntaxes-v30.md#16-lists)
 
 ```tease
 let deck = ["ace", "king", "ace"]
