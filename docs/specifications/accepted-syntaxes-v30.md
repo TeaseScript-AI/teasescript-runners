@@ -1174,7 +1174,8 @@ Rules:
   by itself, also for halves, so `shake()` and `shake(2)` are right, and only the call `shake(0.5)` is a compile error
   at the `repeat` (owner decision, 2026-12-28).
   [ADR 0021](../decisions/0021-static-types.md) rule 1.11 replaces "any call" here with any call that may run when
-  #7492 builds it.
+  #7492 builds it. By the same rule a call skips the side of a test that what it passes can never take, by its kind,
+  when #7927 builds that (owner decision, 2026-12-29).
   Where the compiler cannot show that a call fits, the call compiles and the value is checked when the script runs:
 
   ```text
@@ -1272,6 +1273,7 @@ picks.add("three")    // compile error
 - A variable that starts as `null` takes the type of its first non-null value and may still hold `null`, and storing
   `null` later makes a variable optional too: after `let count = 1`, `count = null` makes `count` an `integer?`.
   [ADR 0021](../decisions/0021-static-types.md) rule 1.11 counts only a store that may run here when #7492 builds it.
+  It counts none from a call that skips the store when #7927 builds that.
   A known
   `default: null` also makes a place optional when the value's other types are unknown:
   `[fromJson(t, default: null), 1]` is a list of `integer?`, so using an element where an integer is required needs a
@@ -1282,7 +1284,7 @@ picks.add("three")    // compile error
   non-whole number, wherever that assignment is. A parameter's assignments also include the arguments of all its calls
   and its default ([§11](#11-function-definitions)).
   [ADR 0021](../decisions/0021-static-types.md) rule 1.11 counts only the assignments and calls that may run here when
-  #7492 builds it.
+  #7492 builds it. It counts no assignment from a call that skips it when #7927 builds that.
   Its rule 1.5 counts a parameter's arguments and default for each call by itself when #7927 builds it.
   The elements and properties inside such a variable widen by the
   same rule. A declared type, such as `integer`, `integer[]`, or `integer set`, stays strict. A read of a `number` place
@@ -1337,7 +1339,7 @@ picks.add("three")    // compile error
   then the others by path, each from top to bottom, wherever the store is, also in a function body or in a timer,
   media, or button block.
   [ADR 0021](../decisions/0021-static-types.md) rule 1.11 counts only the stores that may run here when #7492 builds
-  it.
+  it. It counts none from a call that skips the store when #7927 builds that.
   `null`, a value whose type the compiler cannot know, and the elements of an empty list, set,
   or dict settle nothing. A written type settles the type from the start and is strict.
   [ADR 0021](../decisions/0021-static-types.md) rule 1.7 replaces this for data from outside when #7927 builds
@@ -1849,7 +1851,8 @@ them when the script runs.
 A fault that exists only in code that cannot run, or only because of it, is a warning, so that an unfinished side-track
 does not stop the script from compiling (owner decision, 2026-12-20). [ADR 0021](../decisions/0021-static-types.md) rule
 1.11 says which code that is and which errors stay, such as a misspelled name. Built for a fault of a type or of a
-known value that exists only in it; not built: a fault only because of it (#7492).
+known value that exists only in it; not built: a fault only because of it (#7492), and, for every such side, a fault in
+the side of a test that no call can take (#7927).
 
 A value that a run makes unfit for a later use, through branches, calls, or buttons, is a compile error only where that
 run can really happen, never for a path that exists only in the compiler's analysis, and only where the compiler can
@@ -5349,7 +5352,8 @@ Static analysis should warn, but not necessarily fail compilation, when:
   ([ADR 0021](../decisions/0021-static-types.md) rule 1.11 says which code cannot run, which this warning reports too;
   a fault there, of a type or of a known value, is a warning as well and does not stop compilation, but for what the rule
   keeps a compile error there: written types, declarations, a storage key's type, a default's check, names, syntax, and
-  transfers; by that rule, a value there that does not fit a written type is a warning too, #7927);
+  transfers; by that rule, a value there that does not fit a written type is a warning too, and the side of a test that
+  no call can take is such code, both #7927);
 - an `exit` is declared but unreachable (`TSV066`);
 - a `wait` or timer has a length written in days or weeks, which counts only time while the Playroom is open (`TSV061`,
   [§27](#time));

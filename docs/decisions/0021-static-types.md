@@ -2,8 +2,9 @@
 
 **Status:** Accepted. The object-shape amendment (#3930), its open shape included, is accepted and not yet implemented.
 The V30 specification update lands with its build. Not built: #8964, what `fromJson` gives (rule 2.6); #7927, one rule
-for data from outside and what the `let` line says of it (rule 1.7), one rule for every copy (rule 1.3), and a
-`default:` under a computed key (rule 6.2); #9308, a value from outside in a sentence (rule 1.7).
+for data from outside and what the `let` line says of it (rule 1.7), one rule for every copy (rule 1.3), a call that
+skips a side of a test (rule 1.11), and a `default:` under a computed key (rule 6.2); #9308, a value from outside in a
+sentence (rule 1.7).
 **Decision source:** Owner decisions in issues #504 and #536 (dicts) (2026-10-04); §6: Owner decision, 2026-10-07; the
 rules for the new type checker (O4): Owner decisions of 2026-10-19 to 2026-10-25; where an integer is required and
 what a read of a `number` place gives (rules 1.2, 1.3, and 5.2): Owner decisions of 2026-10-27 (#1173, #1174, and
@@ -24,7 +25,8 @@ decision of 2026-12-25 (#7927, comment 180579); what `fromJson` gives (rule 2.6)
 Owner decisions of 2026-12-28 (#7927, comments 191025 and 191063); one rule for every copy, a `default:` under a
 computed key, and one kind of empty (rules 1.3, 4.6, and 6.2): Owner decisions of 2026-12-29 (#7927, comment 191647);
 the `let` line says what goes into a variable from outside (rule 1.7): Owner decision of 2026-12-29 (#7927, comment
-193764); a value from outside in a sentence (rule 1.7): Owner decision of 2026-12-29 (#9308)
+193764); a value from outside in a sentence (rule 1.7): Owner decision of 2026-12-29 (#9308); a call skips the side of
+a test that it can never take (rules 1.6, 1.11, and 5.1): Owner decision of 2026-12-29 (#9344; #7927, comment 195207)
 
 Since #5692 the compiler checks these rules with the new type checker, as V30's transition note says. What stands here
 as the compiler coordinator's reading with a comment on #7927 binds that build; today's compiler may answer otherwise.
@@ -244,11 +246,11 @@ object, or type. The rules for closed shapes and declared `object` still govern 
 
    Two readings of the compiler coordinator (#7927). Where one store takes its values through a parameter, the calls
    count in source order: with `let prize = null` and `function award(what) { prize = what }`, `award("a kiss")`
-   decides `prize` as a `string?`, and a later `award(10)` is an error, as it is without the function and also where a
-   test stands before the store (comment 189938). Places that take their values from each other in a circle stay places
-   of their own, each with its own earliest store of a known type; where the circle has none, a read of it is a value
-   the compiler cannot know, which gets the warning and the check of rule 1.7 and is no data from outside (comment
-   190464, point 2).
+   decides `prize` as a `string?`, and a later `award(10)` is an error, as it is without the function (comment 189938).
+   A test before the store changes that only by the calls that skip the side with the store: those do not count (rule
+   1.11). Places that take their values from each other in a circle stay places of their own, each with its own
+   earliest store of a known type; where the circle has none, a read of it is a value the compiler cannot know, which
+   gets the warning and the check of rule 1.7 and is no data from outside (comment 190464, point 2).
 7. A value whose type the compiler cannot know, such as storage under a key without a type (rule 6.2) or host data,
    decides nothing and is not rejected at compile time. When it is stored in a place of known type, it is checked at
    runtime with a source-located error. At a closed shape this check leaves out a key the shape does not name
@@ -374,13 +376,25 @@ object, or type. The rules for closed shapes and declared `object` still govern 
    `let points = null` and `points = 0`, a "gold" can still get into a save, while calculating with it without a test is
    a compile error.
 
-   Not decided: whether a line such as `let p = given otherwise 0`, a sum, or a copy shows a kind (what rule 1.3 says of
-   copies stands). What a `null` from outside does after `let n = 3`, the paragraph on `null` below says. The
-   assistant's reading, not the owner's words: `[1]` shows a kind, while `[]` and something from outside, as in
-   `let points = earned`, show none.
+   What a line says:
+   - **`let p = given otherwise 0`: a whole number.** The owner settled this on 2026-12-02 (#4217) by their general
+     rule: both sides of `otherwise` have the same types, or the variable is a written union that takes both, and what
+     the compiler cannot know is checked when the script runs. That a "gold" then stops the script at that line is how
+     the assistant read it back to them, and they called the rule clear.
+   - `let p = given otherwise null`: nothing. This is the assistant's reading, told to the owner on 2026-12-29.
+   - **`let names = []`: a list, and what is in it stays open.** This is the assistant's reading of the owner's
+     sentence, on the advice of its research and the prototype swarm's lead, told to the owner on 2026-12-29 and not
+     asked. It replaces the reading that `[]` says nothing. By the same reading, which the owner was not told, `dict{}`
+     says a dict and `set[]` a set.
+   - `[1]` says a list of whole numbers, and something from outside, as in `let points = earned`, says nothing (the
+     assistant's reading).
+   - A sum such as `let total = given + 1` needs a test of `given` first (point 3), so its kind is known. A copy follows
+     rule 1.3.
 
-   Not built: #7927, with #4794 and #8964. Until then the first later store decides the type of such a place. The build
-   brings this to V30 §12, §13, §16, §18, §25, and §40.
+   What a `null` from outside does after `let n = 3`, the paragraph on `null` below says.
+
+   Not built: #7927, with #4794 and #8964. Until then, where the declaration leaves the type open, the earliest later
+   store of a known type decides it. The build brings this to V30 §12, §13, §16, §18, §25, and §40.
 
    A `null` from outside data is no value of another type: a place without a written type takes it. A later use that
    fails on `null` is then checked when the script runs and gets the warning for a value that may be `null`, unless a
@@ -461,7 +475,8 @@ object, or type. The rules for closed shapes and declared `object` still govern 
     writes a side-track of a story over days, with nothing calling it yet, to keep playing the main story and hear of
     the side-track's faults at every compile; a fault in a part that is not called must not stop the script from
     compiling. Only visibly dead code counts as dead, and nothing is cleverly inferred, so that the compiler gets
-    finished: clever inference here would never end, since it can always be smarter.
+    finished: clever inference here would never end, since it can always be smarter. Since 2026-12-29 one thing stands
+    beside it: the side of a test that no call can take, by its kind (below).
 
     Code cannot run when the compiler shows one of these: it follows an `exit`, `end`, `goto`, `return`, `break`, or
     `continue`, and no `goto`, `call`, or registration that may run leads to it (`return`, `break`, and `continue`:
@@ -483,12 +498,56 @@ object, or type. The rules for closed shapes and declared `object` still govern 
     `default:` (owner decision 136369 on #7492, point 2), that is written nowhere else, also not in code that cannot
     run. A call counts as returning, also of a function that always ends the session (V30 §30; owner decision 136369
     on #7492, point 1).
-    All other code may run: code behind a parameter that every call passes as `false`, a name written a second time, a
-    chain of names, an entry of a list or dict, a stored value, an answer, or a host value is checked as code that runs.
+    All other code may run, but for the side of a test that a call skips (below): code behind a parameter that every
+    call passes as `false`, a name written a second time, a chain of names, an entry of a list or dict, a stored value,
+    an answer, or a host value is checked as code that runs.
     So a word that a call passes rules no branch out. With `let form = { name: null, age: null }` and
     `function answer(field, value) { if field == "age" { form.age = value } else { form.name = value } }`,
     `answer("name", "Ann")` counts at both stores, and `answer("age", 30)` after it is an error. Asked about such a word
     on 2026-12-28, the owner kept the rule (as #7927, comment 191003, relays).
+
+    **A call skips the side of a test that what it passes can never take, by its kind** (owner, 2026-12-29; #9344):
+
+    ```text
+    let lastReward = null
+    function reward(what, reason = null) {
+        if reason == null { lastReward = what } else { say "${what} points for ${reason}" }
+    }
+    reward("a long bath")
+    reward(10, "good work")          // a text is never null, so this call skips the first side
+    say "Last: ${lastReward}"        // Last: a long bath
+    exit
+    ```
+
+    What stands in the skipped side counts for nothing from that call, so the 10 does not count for `lastReward` and the
+    script is right. A further `reward(10)` is an error, and the message names that call.
+    - Only the kind counts. No word, number, or flag is followed: with `if reason == "good work"`, both sides count for
+      a call that passes a text.
+    - In doubt, both sides count. A call that passes a text skips the first side of
+      `if reason == null and chance(50)`, but not of `if reason == null or chance(50)`.
+    - Where the run enters a side that was left out for that call, the compiler was wrong, and the Tease stops
+      ([ADR 0033](0033-one-place-knows-what-a-value-may-be.md) decision 7).
+
+    The owner was shown this script and chose this over counting the 10, "Dan vind ik het prima om a definitief te
+    maken" (then I am fine with making A final), on one condition: **one logic answers which code runs**, once to say
+    that code is dead and once for a case as above, and it is used again everywhere. "Dat het gewoon één systeem is"
+    (that it is simply one system); "ik wil liever niet dat het uit elkaar groeit" (I would rather not have it grow
+    apart). They expect finding dead code to get better by it, which their assistant relays as: a side that no call can
+    take is dead code. If one logic for both does not work out, that goes back to them before anything is built
+    otherwise. The rest of this rule stays as they decided it: what literals and switch names make dead (20 and 21
+    December), and that a word that a call passes rules nothing out (28 December).
+
+    They were told that it ends, since the kinds are known at each call already, and what it costs: a later `reward(10)`
+    gives its error inside the function, so the message must name the call; passing `"5"` to `if day == 5` by mistake
+    can go by without a word, as today (the research's example has one call that passes 5 and another that passes
+    `"5"`); and the compiler can be wrong, hence the stop.
+
+    The research for the owner's assistant reads three things in it that were not put to the owner: `is`, `!=`, and
+    `case` with a value of another kind count as `== null` and `day == 5` do; it holds outside a function too; and the
+    warning of rule 4.5 is for a test that has the same answer in every call. Not decided: the same test in a helper or
+    kept in a variable (rule 5.1), and whether `who` counts as Vera after `if who == vera`.
+
+    Not built: #7927. Until then the script above plays, and so it does with a `reward(10)` before its last `say`.
 
     The same test, literals and switch names alone, shows which block surely runs: a `repeat` with a literal count of
     one or more, a `for` over a literal collection that is not empty, and the block of `if true` leave no route around
@@ -684,14 +743,14 @@ object, or type. The rules for closed shapes and declared `object` still govern 
    `while` body, and after an early `return`, `exit`, `break`, or `continue`. `x != null` and `x == null` narrow like
    `x is not null` and `x is null`.
 
-   Where a test stands at one of the places that V30 §13 lists, the tested value reaches the branch only in a call that
-   passes the test: in `if value is string { part = value }`, a call with a number gives `part` nothing (the compiler
-   coordinator's reading, #7927, comments 190198 and 191980, point 2). A `return` in the branch follows V30 §17, by which
-   results may differ where the argument's type chooses between them (the same reading, comment 192241, point 1).
+   Where a test stands at one of the places that V30 §13 lists, a call that can never pass it, by the kind of what it
+   passes, skips the whole branch, not only the tested value (rule 1.11): in `if value is string { part = value }`, a
+   call with a number gives `part` nothing. A `return` in the branch follows V30 §17, by which results may differ where
+   the argument's type chooses between them (the compiler coordinator's reading, #7927, comment 192241, point 1).
 
    Open with the owner: whether a store of another kind behind a helper's answer counts in every call, as with
    `function isWord(v) { return v is string }` and `if isWord(v) { bag = bag + [v] }` in a call that passes 3 (#7927,
-   comment 194753, point 2).
+   comment 194753, point 2), and the same with the test kept in a variable.
 2. An assignment narrows the variable to the assigned value's type, but never a `number` to `integer`: directly after
    `let reward: integer | string = 10`, `reward` is known to be an `integer`, and after `let n: number? = null` and
    `n = 1`, `n` is known to be a `number`. Only a type test such as `n is integer` narrows a `number` to `integer`
@@ -916,6 +975,9 @@ The owner's decisions on the open shape (#3930, comments 50560 and 51652) leave 
   and nothing under a computed one.
 - For data from outside whose contents the creator does not write, the type of the first later store (rule 1.7 until
   2026-12-28): what came in was judged by a type that the creator never said.
+- A store that counts for every call, also for one that can never get there by its kind (rule 1.11 until 2026-12-29):
+  the compiler stays a little simpler, but a right script such as `reward` is refused, and its creator has to write two
+  functions, one more test, or a union.
 - For what may go into a variable from outside, something other than its `let` line (rule 1.7):
   - what the script may already have put in at that line: it hangs on which way the script can take;
   - one kind for the whole script, except where the `let` line takes the outside value: after `let best = null` and
