@@ -64,7 +64,7 @@ export function checkSayStaging<S extends EntryState<S>>(
         rt.say(
           { ...say, pacing: "value", resume },
           0,
-          () => rt.property({ name: "random", object: FACTS }, 0, list),
+          () => rt.property({ name: "random", object: FACTS }, 0, list)!,
           () => "three",
         ),
       (error) => error instanceof RuntimeFault && error.code === "TSR050",
@@ -151,7 +151,7 @@ function succeed<S extends EntryState<S>>(
   const state = planned(make(), say.selective);
   const rt = runtimeLibrary(state);
   const start: Record<string, unknown> = JSON.parse(JSON.stringify(state.snapshot));
-  rt.say(say, 0, () => rt.property({ name: "random", object: FACTS }, 0, list));
+  rt.say(say, 0, () => rt.property({ name: "random", object: FACTS }, 0, list)!);
   const end: Record<string, unknown> = JSON.parse(JSON.stringify(state.snapshot));
   const changed = Object.keys(end).filter(
     (key) => JSON.stringify(end[key]) !== JSON.stringify(start[key]),
@@ -247,7 +247,7 @@ export function checkSpeakerStaging<S extends EntryState<S>>(make: () => Session
     state.events.map((event) => event.kind),
     ["developerWarning", "say"],
   );
-  assert.deepEqual(toCanonical(names()), { kind: "list", items: ["a", "b"] });
+  assert.deepEqual(toCanonical(names()!), { kind: "list", items: ["a", "b"] });
   assert.deepEqual(state.snapshot.warnedSpeakerIds, [state.speakers[0]!.id]);
   assert.equal(state.snapshot.contextualSpeaker, null);
 }

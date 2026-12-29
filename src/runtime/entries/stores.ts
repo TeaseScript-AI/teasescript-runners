@@ -37,7 +37,14 @@ import {
   NativeObject,
   type NativeValue,
 } from "../native/values/native-value.js";
-import { missingObjectProperty, noAssignablePropertiesValue } from "../values/access-rules.js";
+import {
+  type Missing,
+  missingIn,
+  missingObjectProperty,
+  noAssignablePropertiesValue,
+  STOPS,
+  type TestedRead,
+} from "../values/access-rules.js";
 import { collectionTooLong, MAX_COLLECTION_LENGTH } from "../values/collection-size.js";
 import type { EntryState } from "../operations/catch-up-state.js";
 import type { PlaceId, SessionState } from "./library.js";
@@ -103,19 +110,20 @@ export interface StoreEntries {
    * A reference that extends `earlier` as it leads now, walked at `P` as `referenceValue` reads it but keeping the last
    * speaker the walk crosses as its start (`resolveAgain`), its root, path and speaker copied and its copy shared; its
    * failures where `earlier` leads nowhere are `referenceValue`'s. An `earlier` whose path has not ended is a defect.
+   * With `K.tested`, `undefined` and no reference where a step of `earlier` is gone.
    */
   prepareFrom(
-    constant: PrepareConstant,
+    constant: PrepareConstant & TestedRead,
     place: PlaceId,
     earlier: PendingReference,
-  ): PendingReference;
+  ): PendingReference | undefined;
   /**
-   * The property step `K.name` of `target`'s path (`prepareStep`): on the value the path has reached, a list's `first`,
-   * `last` or `random` (drawn here) an index step; a set's a copy of the member and a message handle's text, both
-   * detached; else the property, a speaker's or a handle's as the `property` entry reads it. An empty list's or set's
-   * element and the property rules fail at `P`.
+   * The property step `K.name` of `target`'s path (`prepareStep`): a list's `first`, `last` or `random` (drawn here) an
+   * index step; a set's member and a message handle's text a detached copy; else as the `property` entry, with its
+   * failures at `P`. Whether the step was there: `false` only with `K.tested`, where that entry gives `undefined`, and
+   * `target` is then good for its `release` alone.
    */
-  prepareProperty(constant: PropertyStep, place: PlaceId, target: PendingReference): void;
+  prepareProperty(constant: PropertyStep, place: PlaceId, target: PendingReference): boolean;
   /**
    * A place kept in the emitted order, before an index step's key is evaluated, that checks nothing of the receiver:
    * it is checked when its key has been evaluated (V30 §5), by `prepareIndex`.
@@ -124,24 +132,21 @@ export interface StoreEntries {
   /**
    * `target`'s path so far walked again at `P` as `prepareFrom` walks `earlier` (`prepareAgain`): after a key that may
    * have changed a value, the next step goes on from what the path leads to then; its failures are `referenceValue`'s.
+   * Whether the path is still there, as `prepareProperty`.
    */
-  prepareAgain(
-    constant: Readonly<Record<string, never>>,
-    place: PlaceId,
-    target: PendingReference,
-  ): void;
+  prepareAgain(constant: TestedRead, place: PlaceId, target: PendingReference): boolean;
   /**
-   * The index step at `key` of `target`'s path (`prepareIndex`), going on from the list's element or the dict's value
-   * itself: a receiver that is neither `TSR004` for a set and `TSR008` for another, at `P`; a list's position, no whole
-   * number or out of range failing at `K.index.place`, or a dict's key, one that is no dict key failing there and a
-   * missing one at `P`. Each call builds its labels' object, as `storeIndex` and an index target's `validateTarget` do.
+   * The index step at `key` of `target`'s path (`prepareIndex`), to the list's element or the dict's value itself: a
+   * receiver that is neither fails at `P` (`TSR004` for a set, else `TSR008`), a position or a key that is none at
+   * `K.index.place`, a missing key at `P`. Each call builds its labels' object, as `storeIndex` does. Whether the
+   * element was there, as `prepareProperty`.
    */
   prepareIndex(
     constant: IndexStep,
     place: PlaceId,
     target: PendingReference,
     key: NativeValue,
-  ): void;
+  ): boolean;
   /**
    * Ends `target`'s registration, where the plan clears its temporary; one the session does not hold is a defect. At a
    * return or `GOTO` the driver releases the departing frame's handles, slotted or not, and those of the frames the
@@ -158,13 +163,13 @@ export interface StoreEntries {
    * The value itself `target` leads to now, as a use of a prepared reference reads it
    * (`resolvePendingReference`): from the last speaker its path reached, else its root, else its copy. At `P` it fails
    * as `stalePathStepFault` says, with `TSR053`, or as a replayed property step's read (`propertyValue`). A `target`
-   * whose path has not ended is a defect, as at every use below.
+   * whose path has not ended is a defect, as at every use below. With `K.tested`, `undefined` where a step is gone.
    */
   referenceValue(
-    constant: Readonly<Record<string, never>>,
+    constant: TestedRead,
     place: PlaceId,
     target: PendingReference,
-  ): NativeValue;
+  ): NativeValue | undefined;
   /**
    * A store's target, checked before the value is evaluated: what `target` leads to now, walked at `K.object` as
    * `prepareAgain` walks it, then a property target's object, speaker or handle with assignable properties (`TSR003` at
@@ -262,7 +267,7 @@ export interface PrepareConstant {
 export type StepReceiver = Pick<OperandFacts, "label"> | "reference";
 
 /** A property step: its property and receiver. `P` is the place of its property expression. */
-export interface PropertyStep {
+export interface PropertyStep extends TestedRead {
   readonly name: string;
   readonly object: StepReceiver;
   readonly last: boolean;
@@ -274,7 +279,7 @@ export interface PropertyStep {
  * change a value, each at the access's `P`, the whole `d[k]`; the first step of a `prepareFrom` whose key runs before
  * it has neither `prepareReceiver` nor `prepareAgain`.
  */
-export interface IndexStep {
+export interface IndexStep extends TestedRead {
   readonly object: StepReceiver;
   readonly index: OperandFacts;
   readonly last: boolean;
@@ -347,28 +352,34 @@ export function storeEntries<S extends EntryState<S>>(
     trace.takeReference(target);
     return value;
   };
-  const resolve = (target: PendingReference, object: PlaceId) => {
+  const resolve = <M extends undefined>(
+    target: PendingReference,
+    object: PlaceId,
+    missing: Missing<M>,
+  ): NativeValue | M => {
     if (target.preparing !== null)
       throw new Error("Generated code used a prepared reference before its path ended.");
     const trace = state.trace;
     return trace === null
-      ? resolvePendingReference(references, target, state.span(object))
+      ? resolvePendingReference(references, target, state.span(object), missing)
       : walked(trace, target, (read) =>
-          resolvePendingReference(references, target, state.span(object), read),
+          resolvePendingReference(references, target, state.span(object), missing, read),
         );
   };
   /**
    * A reference started from `root`, registered, and ended at `place` when its path has no steps; an earlier
-   * reference's walk again reads its property steps by `read`.
+   * reference's walk again reads its property steps by `read`, and may find one `missing`.
    */
-  const start = (
+  const start = <M extends undefined>(
     { last }: PrepareConstant,
     place: PlaceId,
     root: () => PreparationRoot,
+    missing: Missing<M>,
     read?: PropertyRead,
-  ): PendingReference =>
+  ): PendingReference | M =>
     atPlace(state, place, () => {
-      const reference = startReference(references, root(), read);
+      const reference = startReference(references, root(), missing, read);
+      if (reference === undefined) return reference;
       state.references.push(reference);
       if (last) {
         state.trace?.referenceReached(reference, reference.preparing!.value);
@@ -376,14 +387,15 @@ export function storeEntries<S extends EntryState<S>>(
       }
       return reference;
     });
-  /** `work`, a step of `target`'s path at `place`, which ends the path when `last` says it is its last. */
-  const step = (last: boolean, place: PlaceId, target: PendingReference, work: () => void) =>
+  /** `work`, a step of `target`'s path at `place`, which ends the path when it was there and `last` says so. */
+  const step = (last: boolean, place: PlaceId, target: PendingReference, work: () => boolean) =>
     atPlace(state, place, () => {
-      work();
+      if (!work()) return false;
       if (last) {
         state.trace?.referenceReached(target, target.preparing!.value);
         finishReference(target);
       }
+      return true;
     });
   const receiver = (object: StepReceiver, target: PendingReference) =>
     object === "reference" ? referenceLabel(target) : object.label;
@@ -401,29 +413,35 @@ export function storeEntries<S extends EntryState<S>>(
   };
   return {
     prepareField: (constant, place, record) => {
-      const reference = start(constant, place, () => {
-        const value = record.bindings.get(constant.name);
-        if (value !== undefined)
-          return { owner: record, key: constant.name, name: constant.name, value };
-        throw noValueYet(constant.name, state.span(place));
-      });
+      const reference = start(
+        constant,
+        place,
+        () => {
+          const value = record.bindings.get(constant.name);
+          if (value !== undefined)
+            return { owner: record, key: constant.name, name: constant.name, value };
+          throw noValueYet(constant.name, state.span(place));
+        },
+        STOPS,
+      );
       // The read of the variable it starts from, the field's (#3027 step 7); before its `let` ran, `TSR070` (V30 §29).
       state.trace?.referenceRoot(reference);
       return reference;
     },
     prepareSlot: (constant, place, value) =>
-      start(constant, place, () => ({
-        owner: new SlotRoot(value),
-        key: constant.slot,
-        name: constant.name,
-        value,
-      })),
+      start(
+        constant,
+        place,
+        () => ({ owner: new SlotRoot(value), key: constant.slot, name: constant.name, value }),
+        STOPS,
+      ),
     prepareGlobal: (constant, place) => {
-      const reference = start(constant, place, () => globalRoot(constant.name, place));
+      const reference = start(constant, place, () => globalRoot(constant.name, place), STOPS);
       state.trace?.referenceRoot(reference);
       return reference;
     },
-    prepareValue: (constant, place, value) => start(constant, place, () => ({ captured: value })),
+    prepareValue: (constant, place, value) =>
+      start(constant, place, () => ({ captured: value }), STOPS),
     prepareFrom: (constant, place, earlier) => {
       // Handed over, the earlier reference's own read, then its walk's (#4738); a deferred one's read was taken
       // before its key, and its walk again after the key records no read (#4836).
@@ -439,34 +457,44 @@ export function storeEntries<S extends EntryState<S>>(
           trace?.takeReference(earlier);
           return { reference: earlier, span: state.span(place) };
         },
+        missingIn(constant),
         read,
       );
     },
-    prepareProperty: ({ name, object, last }, place, target) =>
-      step(last, place, target, () =>
+    prepareProperty: (constant, place, target) =>
+      step(constant.last, place, target, () =>
         prepareStep(
           references,
           target,
-          name,
-          receiver(object, target),
+          constant.name,
+          receiver(constant.object, target),
           state.span(place),
           place,
+          missingIn(constant),
           state.trace === null ? undefined : tracedRead(state.trace),
         ),
       ),
     prepareReceiver: (_constant, place) => atPlace(state, place, () => {}),
-    prepareAgain: (_constant, place, target) =>
+    prepareAgain: (constant, place, target) =>
       // A walk again after the statement's own key records no read (#4836).
-      atPlace(state, place, () => prepareAgain(references, target, state.span(place))),
-    prepareIndex: ({ object, index, last }, place, target, key) =>
-      step(last, place, target, () =>
-        prepareIndex(references, target, key, {
-          owner: receiver(object, target),
-          index: index.label,
-          key: index.name,
-          indexSpan: state.span(index.place),
-          span: state.span(place),
-        }),
+      atPlace(state, place, () =>
+        prepareAgain(references, target, state.span(place), missingIn(constant)),
+      ),
+    prepareIndex: (constant, place, target, key) =>
+      step(constant.last, place, target, () =>
+        prepareIndex(
+          references,
+          target,
+          key,
+          {
+            owner: receiver(constant.object, target),
+            index: constant.index.label,
+            key: constant.index.name,
+            indexSpan: state.span(constant.index.place),
+            span: state.span(place),
+          },
+          missingIn(constant),
+        ),
       ),
     scope: () => createScopeRecord(),
     release: (target) => {
@@ -478,8 +506,8 @@ export function storeEntries<S extends EntryState<S>>(
         pending[index - 1] = pending[index]!;
       pending.pop();
     },
-    referenceValue: (_constant, place, target) =>
-      atPlace(state, place, () => resolve(target, place)),
+    referenceValue: (constant, place, target) =>
+      atPlace(state, place, () => resolve(target, place, missingIn(constant))),
     validateTarget: (constant, place, target, key) =>
       atPlace(state, place, () => {
         if (target.preparing !== null)
@@ -487,9 +515,9 @@ export function storeEntries<S extends EntryState<S>>(
         const trace = state.trace;
         const object =
           trace === null
-            ? resolveAgain(references, target, state.span(constant.object))
+            ? resolveAgain(references, target, state.span(constant.object), STOPS)
             : walked(trace, target, (read) =>
-                resolveAgain(references, target, state.span(constant.object), read),
+                resolveAgain(references, target, state.span(constant.object), STOPS, read),
               );
         if ("property" in constant) {
           if (!(object instanceof NativeObject) && !isSpeakerReference(object)) {
@@ -508,7 +536,7 @@ export function storeEntries<S extends EntryState<S>>(
     storeProperty: (constant, place, target, value) =>
       atPlace(state, place, () => {
         const { property, requireExisting, constantWrite } = constant;
-        const object = resolve(target, constant.object);
+        const object = resolve(target, constant.object, STOPS);
         // both before anything changes, prepared references included
         if (constantWrite !== undefined)
           refuseConstantWrite(constantWrite, object, target, state.span(place));
@@ -585,7 +613,7 @@ export function storeEntries<S extends EntryState<S>>(
       }),
     storeIndex: (constant, place, target, key, value) =>
       atPlace(state, place, () => {
-        const object = resolve(target, constant.object);
+        const object = resolve(target, constant.object, STOPS);
         if (constant.constantWrite !== undefined)
           refuseConstantWrite(constant.constantWrite, object, target, state.span(place));
         const checked = checkIndexTarget(
@@ -630,7 +658,7 @@ export function storeEntries<S extends EntryState<S>>(
           state.trace?.dropReference(target);
           return false;
         }
-        const object = resolve(target, constant.object);
+        const object = resolve(target, constant.object, STOPS);
         // A speaker's own list.
         if (isSpeakerReference(object)) {
           const speaker = referencedSpeaker(references, object, state.span(place));
@@ -656,7 +684,7 @@ export function storeEntries<S extends EntryState<S>>(
           state.trace?.dropReference(target);
           return false;
         }
-        const held = elementAt(resolve(target, constant.object), selector);
+        const held = elementAt(resolve(target, constant.object, STOPS), selector);
         return append(state, constant, place, held, left, right);
       }),
   };

@@ -237,12 +237,10 @@ say score otherwise 0
 
 **Syntax:** `value is T` · `value is not T`
 
-- **Gives:** a `boolean`. After `if x is T` (also `!= null`, `while`, a `switch` type case or an early `return`),
-  `x` counts as that type: narrowing.
+- **Gives:** a `boolean`, also where the tested property, key or index is missing, which counts as `null`. After
+  `if x is T` (also `!= null`, `while`, a `switch` type case or an early `return`), `x` counts as that type: narrowing.
 - **Fails:** a value instead of a type (`is "happy"`; use `==`); a test that is always true or false warns.
-- **Status:** Implemented; paths such as `box.door` narrow too. Not built: an answer, such as `false` for
-  `is integer` and `true` for `is null`, where the property, key or index is missing; such a test now stops the script
-  (#9157) ·
+- **Status:** Implemented; paths such as `box.door` narrow too ·
   [narrowing](specifications/accepted-syntaxes-v30.md#type-tests-and-narrowing)
 
 ```tease

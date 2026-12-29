@@ -88,9 +88,14 @@ const KINDS: readonly (readonly [
   "host globals"?,
 ])[] = [
   [
+    // (a type test whose path may lead to nothing takes no level: its block and the jump past its call)
     "if",
     32,
-    (n) => ({ "main.tease": `${X}${wrap("if x > 0 {\n", "}\n")(n)}exit` }),
+    (n) => ({
+      "main.tease":
+        `${X}let rows = [[1]]\nfunction at { return 0 }\n` +
+        `${wrap("if x > 0 {\n", "}\n", "let whole = rows[0][at()] is integer\n")(n)}exit`,
+    }),
     occurrence("x > 0", 33),
   ],
   [

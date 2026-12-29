@@ -444,7 +444,7 @@ test("a property's own fault keeps its place, its start value is the speaker's, 
   // A draw in a start value is today's TSR067, at the drawing entry's place.
   const pick = { name: "random", object: { place: 6, label: null, name: null, literal: false } };
   assert.throws(
-    () => rt.declareSpeaker(constant, 3, [() => rt.property(pick, 6, ["a", "b"])]),
+    () => rt.declareSpeaker(constant, 3, [() => rt.property(pick, 6, ["a", "b"])!]),
     (error) => error instanceof RuntimeFault && error.code === "TSR067" && error.place === 6,
   );
   assert.equal(state.startValue, null);
@@ -532,7 +532,7 @@ function declaredDom(selective = true) {
   );
   const dom = rt.global({ name: "dom" }, 0);
   const object = { place: 0, label: "dom", name: "dom", literal: false };
-  const read = (name: string) => rt.property({ name, object }, 0, dom);
+  const read = (name: string) => rt.property({ name, object }, 0, dom)!;
   /** The speaker's properties, canonical. */
   const held = () =>
     Object.fromEntries(
@@ -566,7 +566,7 @@ test("a speaker's property is its own value: a store, a join and a changing meth
   rt.storeIndex({ index, object: 0 }, 0, h, 1, "c");
   rt.release(h);
   // A changing method of the value read through `s`, of its nested list, and of the dict.
-  rt.method(change("add", 1), 0, rt.property({ name: "names", object }, 0, s), ["d"]);
+  rt.method(change("add", 1), 0, rt.property({ name: "names", object }, 0, s)!, ["d"]);
   assert.ok(Array.isArray(names));
   rt.method(change("add", 1), 0, names[0]!, ["e"]);
   rt.method(change("remove", 1), 0, read("moods"), ["calm"]);
@@ -663,14 +663,14 @@ test("a failed say puts back the speaker's list and dict, so pending paths throu
     () =>
       rt.say(say, 0, () => {
         rt.method(change("removeFirst", 0), 0, read("names"), []);
-        rt.method(change("remove", 1), 0, rt.referenceValue({}, 0, receiver), ["calm"]);
+        rt.method(change("remove", 1), 0, rt.referenceValue({}, 0, receiver)!, ["calm"]);
         return rt.notBoolean({ rule: "condition", label: null }, 0, 1);
       }),
     (error) => error instanceof RuntimeFault && error.code === "TSR026",
   );
   assert.deepEqual(held(), before);
   assert.equal(rt.referenceValue({}, 0, kept), "b");
-  assert.deepEqual(toCanonical(rt.referenceValue({}, 0, receiver)), {
+  assert.deepEqual(toCanonical(rt.referenceValue({}, 0, receiver)!), {
     kind: "dict",
     entries: [{ key: "calm", value: 1 }],
   });

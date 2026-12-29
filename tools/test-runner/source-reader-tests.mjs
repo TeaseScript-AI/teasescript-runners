@@ -362,6 +362,7 @@ export const COMPARING_TESTS = {
     reads: [
       ...ORDER,
       "src/way-facts.ts",
+      "src/type-inference/core/check-result/tested-steps.ts",
       "src/type-inference/core/check-result/ways.ts",
       "src/type-inference/core/flow-graph.ts",
       "src/type-inference/core/flow-graph/",
@@ -402,6 +403,7 @@ export const COMPARING_TESTS = {
     reads: [
       ...ORDER,
       "src/way-facts.ts",
+      "src/type-inference/core/check-result/tested-steps.ts",
       "src/type-inference/core/check-result/ways.ts",
       "src/reachability.ts",
       "src/reachability-warnings.ts",
