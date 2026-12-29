@@ -98,7 +98,7 @@ The first implementation should provide:
   field opens, and that `hint:` is help shown in the field only
   ([questions and hints](decisions/0018-first-standard-library-poc-contract.md#ask-questions-and-hints));
 - documentation of exact text/number normalization, simple return types, and mandatory interactions with no player cancellation result (timer expiry blocks may still discard an interrupted interaction; see [`runtime/TIME-AND-MEDIA.md`](runtime/TIME-AND-MEDIA.md#timers-and-scene-time));
-- formatting that preserves the accepted compact order and keeps compact `askChoice` options in one statement;
+- formatting that preserves the accepted compact order, keeps compact `askChoice` options in one statement, and works whenever the parser reports no errors, regardless of errors from later checks;
 - source-span preservation from compact syntax through fully lowered plan instructions;
 - debugger/simulator inspection of pending interaction kind, requesting speaker, normalized completion, pacing deadline, action location, and skip policy;
 - diagnostics for concrete versioned technical limits selected by the implementation;
