@@ -1099,13 +1099,13 @@ export function useKeptSession({
           : result;
   }
   /**
-   * Returns to the start page once the session ended by `exit`, which the host does when the player closes the end
-   * dialog; the ended session is kept first, so a reload starts anew.
+   * Returns to the start page from a session that ended by `exit` or failed, as the player leaves the end dialog or a
+   * fault of ours. It asks to keep the ended session first (`settleKeepAttempt`), so that a reload starts anew.
    */
   async function toStartPage(): Promise<void> {
-    if (session.value?.state.status !== "halted") return;
+    if (!hasEnded(session.value)) return;
     await settleKeepAttempt();
-    if (isDisposed() || session.value?.state.status !== "halted") return;
+    if (isDisposed() || !hasEnded(session.value)) return;
     endSession();
     await prepareKept();
   }
@@ -1176,11 +1176,10 @@ export function useKeptSession({
             ? `lock ${foreground.actionId} ${foreground.resumes}`
             : (presented?.actionId.toString() ?? null);
         const importDraft = presented?.importDraft ?? null;
-        const ended = current.state.status === "halted" || current.state.status === "failed";
         if (
           (presentation === null ||
             (presentation === keptPresentation && importDraft === keptImportDraft)) &&
-          !ended
+          !hasEnded(current)
         )
           return;
         keptPresentation = presentation;
@@ -1249,6 +1248,12 @@ interface ImportBase extends ImportCommit {
 interface ImportUnknown {
   readonly stage: string | null | false;
   readonly commit?: ImportCommit;
+}
+
+/** Whether the session ended, by `exit` or a failure: it runs no more. */
+function hasEnded(session: PlayerSession | null): boolean {
+  const status = session?.state.status;
+  return status === "halted" || status === "failed";
 }
 
 /**

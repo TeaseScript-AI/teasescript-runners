@@ -233,6 +233,14 @@ export const ENTRIES: Readonly<Record<string, readonly [Policy, readonly string[
     ["BridgeClient.request", "BridgeClient.signal"],
   ],
   "player/vue/src/stage/stagePhotos.ts usePlanPhotoPreload": ["read", ["BridgeClient.request"]],
+  "player/vue/src/start-and-end/useStoppedLine.ts useStoppedLine": [
+    "read",
+    ["BridgeClient.request"],
+  ],
+  "player/vue/src/start-and-end/useStoppedLine.ts useStoppedLine > watch:callback.2": [
+    "read",
+    ["BridgeClient.request"],
+  ],
   "player/vue/src/stage/stagePhotos.ts usePlanPhotoPreload > watch:callback": [
     "read",
     ["BridgeClient.request"],
@@ -965,6 +973,7 @@ export const ADOPTION_ESCAPES: readonly string[] = [
   "player/engine-bridge/ops/session.ts sessionRunOps > start > run {run}",
   "player/engine-bridge/ops/source-views.ts sourceViewOps > codeLines > run {run}",
   "player/engine-bridge/ops/source-views.ts sourceViewOps > drawCode > run {run}",
+  "player/engine-bridge/ops/source-views.ts sourceViewOps > sourceLine > run {run}",
   "player/engine-bridge/ops/statement-steps.ts statementStepOps > loadDebugForm > run {run}",
   "player/engine-bridge/ops/trace.ts traceOps > debugTracing > run {run}",
   "player/engine-bridge/ops/trace.ts traceOps > debugView > run {run}",

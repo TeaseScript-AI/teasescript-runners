@@ -4,7 +4,7 @@ import {
   playerNotices,
   type PlayerNotices,
 } from "../../../../presentation/notices.js";
-import type { playerBuildIdentity } from "../../../../build-identity.js";
+import { buildLine, type playerBuildIdentity } from "../../../../build-identity.js";
 import type { WorkerLoss } from "./workerLoss.js";
 
 /*
@@ -56,14 +56,9 @@ export function restartReport(
   log: readonly LossRecord[],
   build: typeof playerBuildIdentity,
 ): string {
-  const version = [
-    build.appVersion,
-    build.commit === null ? null : `${build.commit.slice(0, 12)}${build.dirty === true ? "+" : ""}`,
-    build.mode === null ? null : `(${build.mode})`,
-  ].filter((part) => part !== null);
   return [
     `Playroom restarts: ${log.filter(restartedRecord).length}`,
-    `Build: ${version.length === 0 ? "unknown" : version.join(" ")}`,
+    buildLine(build),
     // Each loss is a paragraph of its own: a blank line before it.
     ...log.flatMap((record) => [
       "",

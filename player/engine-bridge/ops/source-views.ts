@@ -12,10 +12,9 @@ import type { BridgeOp, BridgeOps } from "../worker-host.js";
 import { loadWorkerPart } from "../worker-part.js";
 
 /*
- * The Debug ops (the engine's move into its Worker) for Debug's source views: `drawCode` renders a draw's file from the
- * source debug sidecar served with its plan's debug form, and `codeLines` earlier outcomes as code, both here in the
- * Worker, so the Playroom's page holds no parser. Debug's trace and its script Debug mode are the trace ops'
- * (`ops/trace.ts`).
+ * The ops that render a script's code, here in the Worker, so that the Playroom's page holds no parser. `drawCode`
+ * renders a draw's file for Debug from the source debug sidecar served with its plan's debug form, `codeLines` earlier
+ * outcomes as code, and `sourceLine` the line a session stopped at, for the stop dialog, from the source the page has.
  */
 
 /**
@@ -115,6 +114,26 @@ export function sourceViewOps(context: PlayerOpsContext) {
     } satisfies BridgeOp<
       { readonly texts: readonly string[]; readonly first: number },
       readonly CodeLine[],
+      "none"
+    >,
+    sourceLine: {
+      session: "none",
+      checkArguments: (args): args is { readonly source: string; readonly line: number } =>
+        isRecord(args) &&
+        exactly(args, ["source", "line"]) &&
+        typeof args.source === "string" &&
+        isPosition(args.line),
+      run: async ({ source, line }) => {
+        const { sourceLine } = await loadWorkerPart(
+          "random-draw-code",
+          () => import("../../debug/random-draw-code.js"),
+          "sourceLine",
+        );
+        return { result: sourceLine(source, line) };
+      },
+    } satisfies BridgeOp<
+      { readonly source: string; readonly line: number },
+      CodeLine | null,
       "none"
     >,
   } satisfies BridgeOps;
