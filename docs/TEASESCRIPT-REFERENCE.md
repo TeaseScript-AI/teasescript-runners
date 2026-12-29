@@ -145,8 +145,7 @@ let missing = null
   before that assignment, and so are its copies, sums and arguments; where an integer is required, a `number` fails,
   even a whole one.
 - **Fails:** a missing start value; redeclaring a visible name; assigning an undeclared name or another type.
-- **Status:** Implemented; storing `null` later makes an inferred variable optional. Not built: for a value from
-  outside, only the `let` line decides; after `let points = null` it stays unknown, `points = 0` or not (#7927) ·
+- **Status:** Implemented; storing `null` later makes an inferred variable optional ·
   [§12](specifications/accepted-syntaxes-v30.md#12-variable-declarations)
 
 ```tease
