@@ -671,7 +671,10 @@ function checkProject(
         createDiagnostic(
           DiagnosticSeverity.Error,
           "TSC012",
-          refusalMessage(error.limit, error.place),
+          refusalMessage(error.limit, error.place) +
+            (error.kinds === undefined || error.limit !== "work"
+              ? ""
+              : ` Function '${file.source.slice(error.span.start.offset, error.span.end.offset)}' had ${error.kinds} kinds of call.`),
           error.span,
         ),
       );

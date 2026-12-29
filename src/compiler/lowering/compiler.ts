@@ -5,6 +5,7 @@ import type {
   Expression,
   MediaParts,
   FunctionDeclaration,
+  FunctionParameter,
   GlobalStatement,
   ListLiteral,
   ObjectLiteral,
@@ -41,6 +42,9 @@ import { lazyDefaultArgument } from "../../lazy-defaults.js";
 import { listDraw } from "../../list-methods.js";
 import {
   NO_CORE_CHECKS,
+  type BodyChecks,
+  type CheckerPlan,
+  type LoweringChecks,
   type CoreRuntimeChecks,
   type RuntimeCheckSite,
 } from "../../type-inference/backend.js";
@@ -149,11 +153,46 @@ export interface ProjectFunctions {
 
 /** A timer expiry block, media cue block, or permanent button block, compiled after the file's functions. */
 interface RegisteredHandler {
+  readonly checks: RegionChecks | undefined;
   readonly block: Block;
   readonly owner: "timer" | "media" | "button";
   readonly selfHandle: string | null;
   /** Whether it is in a global function, directly or through other blocks. */
   readonly global: boolean;
+}
+
+interface RegionChecks {
+  readonly stops: ReadonlyMap<Statement, TypeCheckPlan>;
+  readonly entries: ReadonlyMap<FunctionParameter, TypeCheckPlan>;
+  readonly stores: ReadonlyMap<RuntimeCheckSite, TypeCheckPlan>;
+  readonly core: CoreRuntimeChecks;
+  readonly targets: BodyChecks["targets"];
+}
+
+function regionChecks(body: BodyChecks): RegionChecks {
+  const stops = new Map<Statement, TypeCheckPlan>();
+  const entries = new Map<FunctionParameter, TypeCheckPlan>();
+  const stores = new Map<RuntimeCheckSite, TypeCheckPlan>();
+  const cellChecks = new Map<Expression, TypeCheckPlan>();
+  for (const entry of body.checks) {
+    switch (entry.on) {
+      case "stop":
+        stops.set(entry.site, entry.check);
+        break;
+      case "entry":
+        entries.set(entry.site, entry.check);
+        break;
+      case "store":
+        stores.set(entry.site, entry.check);
+        break;
+      case "operand":
+        cellChecks.set(unwrap(entry.site), entry.check);
+        break;
+      default:
+        entry satisfies never;
+    }
+  }
+  return { stores, stops, entries, core: { ...NO_CORE_CHECKS, cellChecks }, targets: body.targets };
 }
 
 /** The public members serve `compile-program.ts` and the modules beside this file, and are internal to the compiler. */
@@ -219,6 +258,20 @@ export class InstructionCompiler {
 
   /** Functions of earlier files come first, so this file's IDs continue after theirs. */
   readonly #functionIdBase: number;
+  readonly #checker: CheckerPlan | undefined;
+  #region: RegionChecks | undefined;
+  public get typeChecks() {
+    return this.#region?.stores ?? this.fileChecks;
+  }
+  public get coreChecks(): CoreRuntimeChecks {
+    return this.#region?.core ?? this.fileCore;
+  }
+  public get targets() {
+    return this.#region?.targets;
+  }
+  get #functionCount() {
+    return this.#checker?.functions.length ?? this.declarations.length;
+  }
 
   /**
    * Compiles one file. The files of a project share `instructions`, `functions`, and `counters`, and each compiles
@@ -226,7 +279,7 @@ export class InstructionCompiler {
    */
   public constructor(
     private readonly declarations: readonly FunctionDeclaration[],
-    public readonly typeChecks: ReadonlyMap<RuntimeCheckSite, TypeCheckPlan> = new Map(),
+    private readonly fileChecks: ReadonlyMap<RuntimeCheckSite, TypeCheckPlan> = new Map(),
     public readonly instructions: Instruction[] = [],
     public readonly functions: CompiledFunctionDefinition[] = [],
     public readonly counters: LoweringCounters = { nextLoopId: 1, nextTemporaryId: 1 },
@@ -238,9 +291,10 @@ export class InstructionCompiler {
     /** The result shape of each `askForm`, from the type check. */
     public readonly formShapes: ReadonlyMap<InteractionExpression, PreparedFormShape> = new Map(),
     private readonly trace: LoweringTrace | null = null,
-    /** The runtime checks only the coarse core owes, which legacy results do not have. */
-    public readonly coreChecks: CoreRuntimeChecks = NO_CORE_CHECKS,
+    private readonly fileCore: LoweringChecks = NO_CORE_CHECKS,
   ) {
+    this.#checker = fileCore.checker;
+    if (this.#checker) this.#region = regionChecks(this.#checker.root);
     this.#functionIdBase = functions.length;
     const functionByName = new Map<
       string,
@@ -305,16 +359,25 @@ export class InstructionCompiler {
   }
 
   public compileFunctions(): void {
-    for (const declaration of this.declarations) {
-      this.#global = declaration.global;
-      this.#compileFunction(declaration);
-      this.#global = false;
-    }
+    if (this.#checker) {
+      const first = new Map<FunctionDeclaration, number>();
+      for (const [index, body] of this.#checker.functions.entries()) {
+        this.#region = regionChecks(body);
+        const id = this.#functionIdBase + index + 1;
+        this.#compileFunction(body.declaration, id, first.get(body.declaration));
+        if (!first.has(body.declaration)) first.set(body.declaration, id);
+      }
+    } else
+      for (const declaration of this.declarations) {
+        this.#global = declaration.global;
+        this.#compileFunction(declaration);
+        this.#global = false;
+      }
     // Handlers found while compiling a handler are appended and compiled in ID order.
     for (let index = 0; index < this.#handlers.length; index += 1) {
       this.#compileHandler(
         this.#handlers[index]!,
-        this.#functionIdBase + this.declarations.length + index + 1,
+        this.#functionIdBase + this.#functionCount + index + 1,
       );
     }
   }
@@ -338,6 +401,15 @@ export class InstructionCompiler {
 
   public *compileStatement(statement: Statement): CompileTask<void> {
     const start = this.instructions.length;
+    const stop = this.#region?.stops.get(statement);
+    if (stop) {
+      const span = planSpan(statement.span);
+      this.instructions.push({
+        kind: "evaluate",
+        span,
+        expression: { kind: "literal", value: null, span, cellCheck: stop },
+      });
+    }
     if (statement.kind === "assignmentStatement") this.#chooseCheck(statement);
     yield* compileChild(this.#compileStatementKind(statement));
     this.trace?.statements.set(statement, { start, end: this.instructions.length });
@@ -547,9 +619,11 @@ export class InstructionCompiler {
             span: planSpan(statement.target.span),
           });
         }
-        const appended = this.#appendedJoin(statement);
+        const appended = this.#checker ? null : this.#appendedJoin(statement);
         const operator = appended === null ? statement.operator : "+=";
         const operand = appended?.right ?? statement.value;
+        const currentCheck = this.#region?.core.cellChecks?.get(statement.target);
+        const read = currentCheck ? { ...target.plan, cellCheck: currentCheck } : target.plan;
         // A compound assignment reads the current value before any instruction-emitting operand runs. `+=` reads it
         // through a reference, which holds a list until something may change it, so that a list nothing changed is
         // joined in place instead of copied (`currentValueTemporaries` of the runtime).
@@ -558,13 +632,10 @@ export class InstructionCompiler {
             ? null
             : operator === "+="
               ? this.prepareReferenceExpression(
-                  { plan: target.plan, temporaryIds: [] },
+                  { plan: read, temporaryIds: [] },
                   statement.target.span,
                 )
-              : this.materializeExpression(
-                  { plan: target.plan, temporaryIds: [] },
-                  statement.target.span,
-                );
+              : this.materializeExpression({ plan: read, temporaryIds: [] }, statement.target.span);
         const value = this.lowerExpression(operand);
         const assigned: ExpressionPlan =
           operator === "="
@@ -572,7 +643,7 @@ export class InstructionCompiler {
             : {
                 kind: "binary",
                 operator: operator === "+=" ? "+" : "-",
-                left: current?.plan ?? target.plan,
+                left: current?.plan ?? read,
                 right: value.plan,
                 span: planSpan(appended?.span ?? statement.span),
               };
@@ -717,12 +788,13 @@ export class InstructionCompiler {
     owner: "timer" | "media" | "button",
     selfHandle: string | null,
   ): number {
-    const id = this.#functionIdBase + this.declarations.length + this.#handlers.length + 1;
-    this.#handlers.push({ block, owner, selfHandle, global: this.#global });
+    const id = this.#functionIdBase + this.#functionCount + this.#handlers.length + 1;
+    this.#handlers.push({ block, owner, selfHandle, global: this.#global, checks: this.#region });
     return id;
   }
 
   #compileHandler(registered: RegisteredHandler, id: number): void {
+    this.#region = registered.checks;
     this.#global = registered.global;
     const handler = registered.block;
     const entryInstruction = this.instructions.length;
@@ -762,12 +834,16 @@ export class InstructionCompiler {
     });
   }
 
-  #compileFunction(declaration: FunctionDeclaration): void {
+  #compileFunction(
+    declaration: FunctionDeclaration,
+    bodyId?: number,
+    specializationOf?: number,
+  ): void {
     const own = this.functionByName.get(declaration.name.name);
     if (own?.id === null || own?.declaration !== declaration) {
       throw new TypeError("Semantically invalid function reached compilation.");
     }
-    const registered = { id: own.id, declaration };
+    const registered = { id: bodyId ?? own.id, declaration };
     const entryInstruction = this.instructions.length;
     declaration.parameters.forEach((parameter, parameterIndex) => {
       this.instructions.push({
@@ -812,12 +888,22 @@ export class InstructionCompiler {
       span: planSpan(declaration.body.span),
     });
     const bodyEntryInstruction = this.instructions.length;
+    if (this.#region)
+      for (const [parameter, check] of this.#region.entries) {
+        const span = planSpan(parameter.span);
+        this.instructions.push({
+          kind: "evaluate",
+          span,
+          expression: { kind: "identifier", name: parameter.name.name, span, cellCheck: check },
+        });
+      }
     this.compileStatements(declaration.body.statements);
     const implicitReturnInstruction = this.instructions.length;
     this.instructions.push({ kind: "returnVoid", span: planSpan(declaration.body.span) });
     const endInstruction = this.instructions.length;
     this.functions.push({
       id: registered.id,
+      ...(specializationOf === undefined ? {} : { specializationOf }),
       handler: null,
       global: declaration.global,
       selfHandle: null,

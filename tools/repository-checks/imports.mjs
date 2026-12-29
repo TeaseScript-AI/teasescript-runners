@@ -169,6 +169,7 @@ const packagesPattern = (packages) =>
 const FREE_PLAYER = "^player/(?!vue/)";
 
 const CORE = "src/type-inference/core/";
+const CHECKER = "src/type-inference/checker/";
 /** B8's readers: the type checker's check publication. */
 export const CORE_READERS = `^${CORE}(?:check-result/|messages/|(?:messages|slice-answers|written-union-reads|stop-diagnostics)\\.ts$)`;
 /** What B8's readers may import of `src/type-inference/core/`, a module or a folder (`/`), each with its group (header). */
@@ -263,6 +264,16 @@ const BOUNDARIES = {
             .join("|")})$`,
         },
       },
+    ],
+  },
+  B9: {
+    rule: "the two type checkers are independent, plan verification is independent of the judge and places are independent of the walk",
+    source: "ADR 0033, #7927 (190454 section 5 and 190947)",
+    forbidden: [
+      { from: { path: `^${CORE}` }, to: { path: `^${CHECKER}` } },
+      { from: { path: `^${CHECKER}` }, to: { path: `^${CORE}` } },
+      { from: { path: `^${CHECKER}plan-check\\.ts$` }, to: { path: `^${CHECKER}judge\\.ts$` } },
+      { from: { path: `^${CHECKER}places\\.ts$` }, to: { path: `^${CHECKER}walk\\.ts$` } },
     ],
   },
 };
