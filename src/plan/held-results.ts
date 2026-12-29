@@ -150,7 +150,7 @@ function choiceEnd(
   temporary: number,
 ): number | null {
   const head = instructions[index]!;
-  if (head.kind !== "jumpIfFalse") return null;
+  if (!hasRole(head, "branch")) return null;
   const storedBefore = (target: number): boolean =>
     target > index && keeps(instructions[target - 1], temporary);
   if (storedBefore(head.target)) return head.target;

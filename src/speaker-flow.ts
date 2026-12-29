@@ -6,7 +6,16 @@ import {
   expressionPlanChildren,
 } from "./plan/expression-children.js";
 import { instructionExpressions, storeTarget } from "./plan/instruction-expressions.js";
-import type { CompiledFunctionDefinition, ExpressionPlan, InstructionPlan } from "./plan/model.js";
+import { hasRole } from "./plan/instruction-roles.js";
+import type {
+  AssignInstruction,
+  CompiledFunctionDefinition,
+  DeclareSpeakerInstruction,
+  ExpressionPlan,
+  Instruction,
+  InstructionPlan,
+} from "./plan/model.js";
+import { preparedPart } from "./plan/prepared-parts.js";
 import type { SourceSpan } from "./source.js";
 import {
   genderGivesNoTermMessage,
@@ -199,6 +208,7 @@ class SpeakerFlow {
   #allStores = 0n;
   /** The properties that speaker declarations give, which hold from the start of the session. */
   #declared = 0n;
+  readonly #declarations: DeclareSpeakerInstruction[] = [];
   /** The bit of the default speaker, which only `exit` takes away (V30 §37); none where no message reads it. */
   readonly #defaultSpeaker: bigint;
   /** The instruction that takes the default speaker into each temporary: a message has the one set when it begins. */
@@ -322,54 +332,8 @@ class SpeakerFlow {
     for (let index = 0; index < instructions.length; index += 1) {
       const instruction = instructions[index]!;
       const file = this.#flow.fileOf(index);
-      let stores = 0n;
-      if (instruction.kind === "assign" && storeTarget(instruction.target).property !== null) {
-        const target = placeKey(file, instruction.target.span);
-        const store = this.#input.stores.get(target);
-        if (store !== undefined) this.#storeTargets.set(index, target);
-        const one = store?.speakers.length === 1 ? store.speakers[0]! : null;
-        // (one that may reach several speakers may give each speaker the property, but is no speaker's own assignment
-        // for the message to name)
-        if (store !== undefined && one === null)
-          for (const speaker of this.#speakers) {
-            stores |= this.#bit(speaker, store.name);
-            if (store.name === "gender") stores |= this.#anyGender(speaker);
-          }
-        else if (store !== undefined && one !== null) {
-          this.#noteStore(one, store.name, index);
-          stores = this.#storeGives(one, store.name, instruction.value, index);
-        }
-      } else if (instruction.kind === "declareSpeaker") {
-        for (const property of instruction.properties)
-          stores |= this.#storeGives(instruction.name, property.name, property.value, index);
-        this.#declared |= stores;
-      } else if (instruction.kind === "copyPlayerProfile") {
-        this.#copies.push(index);
-        // (a field the profile lacks fails when the script runs, as a read of the profile itself does; a term it does
-        // not set itself follows the gender, which a later store may change: V30 §37)
-        for (const field of PERSON_FIELDS) {
-          const bit = this.#noteStore(PLAYER, field, index);
-          stores |= bit;
-          if (field === "gender" || !fieldSources(field).includes("gender"))
-            this.#certain(index, bit);
-          else this.#cleared |= bit;
-        }
-        const terms = this.#termDefaults(PLAYER);
-        stores |= terms | this.#bit(PLAYER, PROFILE_COPIED);
-        this.#certain(index, terms);
-      } else if (instruction.kind === "setDefaultSpeaker") {
-        stores = this.#defaultSpeaker;
-        this.#certain(index, stores);
-      } else if (
-        (instruction.kind === "prepareSaySpeaker" ||
-          instruction.kind === "prepareInteractionSpeaker") &&
-        instruction.speaker === null
-      )
-        this.#taken.set(instruction.destinationTemporary, index);
-      else if (instruction.kind === "prepareSayContextualSpeaker") {
-        const taken = this.#taken.get(instruction.speakerTemporary);
-        if (taken !== undefined) this.#taken.set(instruction.destinationTemporary, taken);
-      }
+      this.#noteTaken(instruction, index);
+      const stores = this.#storesAt(instruction, index, file);
       if (stores !== 0n) {
         this.#storeBits.set(index, stores);
         this.#allStores |= stores;
@@ -377,6 +341,135 @@ class SpeakerFlow {
       for (const expression of instructionExpressions(instruction))
         this.#collectReads(expression, file, index);
     }
+  }
+
+  /** Notes in `#taken` the speaker that the instruction prepares, where it is the default one. */
+  #noteTaken(instruction: Instruction, index: number): void {
+    const prepared = preparedPart(instruction);
+    if (prepared === null) return;
+    switch (prepared.part) {
+      case "sayText":
+        return;
+      case "saySpeaker":
+      case "questionSpeaker":
+        if (prepared.name === null) this.#taken.set(prepared.temporary, index);
+        return;
+      case "textSpeaker": {
+        const taken = this.#taken.get(prepared.shownBy);
+        if (taken !== undefined) this.#taken.set(prepared.temporary, taken);
+        return;
+      }
+    }
+    prepared satisfies never;
+  }
+
+  /** What the instruction gives speakers, as bits, which it also notes where the reports read them. */
+  #storesAt(instruction: Instruction, index: number, file: number): bigint {
+    switch (instruction.kind) {
+      case "assign":
+        return this.#assigned(instruction, index, file);
+      case "declareSpeaker":
+        return this.#declare(instruction, index);
+      case "copyPlayerProfile":
+        return this.#copyProfile(index);
+      case "setDefaultSpeaker":
+        this.#certain(index, this.#defaultSpeaker);
+        return this.#defaultSpeaker;
+      case "declareGlobal":
+      case "enterScope":
+      case "leaveScope":
+      case "declareBinding":
+      case "prepareReference":
+      case "validateAssignmentTarget":
+      case "validateCallReceiver":
+      case "evaluate":
+      case "jumpIfFalse":
+      case "jump":
+      case "loopStart":
+      case "loopControl":
+      case "storeTemporary":
+      case "prepareSaySpeaker":
+      case "prepareSayContextualSpeaker":
+      case "prepareSayText":
+      case "prepareInteractionSpeaker":
+      case "clearTemporary":
+      case "clearTemporaries":
+      case "callFunction":
+      case "bindSuppliedParameter":
+      case "beginFunctionDefaults":
+      case "prepareParameterDefault":
+      case "bindDefaultParameter":
+      case "enterFunctionBody":
+      case "returnValue":
+      case "returnVoid":
+      case "say":
+      case "wait":
+      case "startTimer":
+      case "showImage":
+      case "showCamera":
+      case "hideCamera":
+      case "showPermanentButton":
+      case "storageWrite":
+      case "playMedia":
+      case "stopAudio":
+      case "interaction":
+      case "capture":
+      case "fileStore":
+      case "lock":
+      case "goto":
+      case "transfer":
+      case "end":
+      case "exit":
+        return 0n;
+    }
+    instruction satisfies never;
+    return 0n;
+  }
+
+  #assigned(instruction: AssignInstruction, index: number, file: number): bigint {
+    if (storeTarget(instruction.target).property === null) return 0n;
+    const target = placeKey(file, instruction.target.span);
+    const store = this.#input.stores.get(target);
+    if (store === undefined) return 0n;
+    this.#storeTargets.set(index, target);
+    if (store.speakers.length === 1) {
+      const one = store.speakers[0]!;
+      this.#noteStore(one, store.name, index);
+      return this.#storeGives(one, store.name, instruction.value, index);
+    }
+    // (one that may reach several speakers may give each speaker the property, but is no speaker's own assignment
+    // for the message to name)
+    let stores = 0n;
+    for (const speaker of this.#speakers) {
+      stores |= this.#bit(speaker, store.name);
+      if (store.name === "gender") stores |= this.#anyGender(speaker);
+    }
+    return stores;
+  }
+
+  #declare(instruction: DeclareSpeakerInstruction, index: number): bigint {
+    this.#declarations.push(instruction);
+    let stores = 0n;
+    for (const property of instruction.properties)
+      stores |= this.#storeGives(instruction.name, property.name, property.value, index);
+    this.#declared |= stores;
+    return stores;
+  }
+
+  #copyProfile(index: number): bigint {
+    this.#copies.push(index);
+    let stores = 0n;
+    // (a field the profile lacks fails when the script runs, as a read of the profile itself does; a term it does
+    // not set itself follows the gender, which a later store may change: V30 §37)
+    for (const field of PERSON_FIELDS) {
+      const bit = this.#noteStore(PLAYER, field, index);
+      stores |= bit;
+      if (field === "gender" || !fieldSources(field).includes("gender")) this.#certain(index, bit);
+      else this.#cleared |= bit;
+    }
+    const terms = this.#termDefaults(PLAYER);
+    this.#certain(index, terms);
+    return stores | terms | this.#bit(PLAYER, PROFILE_COPIED);
   }
 
   #noteStore(speaker: string, name: string, index: number): bigint {
@@ -472,7 +565,7 @@ class SpeakerFlow {
     const { instructions } = this.#plan;
     for (let index = 0; index < instructions.length; index += 1) {
       const instruction = instructions[index]!;
-      if (instruction.kind !== "callFunction") continue;
+      if (!hasRole(instruction, "call")) continue;
       const fn = this.#flow.functionById(instruction.functionId);
       if (fn === undefined) continue;
       let mask = 0n;
@@ -649,7 +742,7 @@ class SpeakerFlow {
 
   #summaryOfCall(callIndex: number): Summary | null {
     const instruction = this.#plan.instructions[callIndex];
-    if (instruction?.kind !== "callFunction") return null;
+    if (!hasRole(instruction, "call")) return null;
     const fn = this.#flow.functionById(instruction.functionId);
     if (fn === undefined) return null;
     const clone = this.#calleeClone(callIndex, fn);
@@ -681,14 +774,11 @@ class SpeakerFlow {
       case "supplied":
       case "omitted": {
         if (clone === null) return true;
-        const instruction = this.#plan.instructions[index]!;
-        const parameter =
-          instruction.kind === "prepareParameterDefault" ? instruction.parameterIndex : 0;
-        const supplied = (clone.mask & (1n << BigInt(parameter))) !== 0n;
+        const supplied = (clone.mask & (1n << BigInt(edge.parameterIndex))) !== 0n;
         return supplied === (edge.kind === "supplied");
       }
       case "resume": {
-        if (this.#plan.instructions[index]!.kind !== "callFunction") return true;
+        if (!hasRole(this.#plan.instructions[index], "call")) return true;
         const summary = this.#summaryOfCall(index);
         return summary !== null && summary.returns;
       }
@@ -724,13 +814,13 @@ class SpeakerFlow {
     const stands = mode === "sure" && this.#mayCopy(node, edge) ? state & ~this.#cleared : state;
     const out = this.#effect(mode, index, stands);
     if (edge.kind !== "resume") return out;
-    const instruction = this.#plan.instructions[index]!;
-    if (instruction.kind === "callFunction") {
+    const instruction = this.#plan.instructions[index];
+    if (hasRole(instruction, "call")) {
       if (mode === "must") return out;
       const { may, sure } = this.#summaryOfCall(index)!;
       return out | (mode === "sure" ? sure : may);
     }
-    if (instruction.kind !== "transfer" || mode !== "may") return out;
+    if (!hasRole(instruction, "transfer") || mode !== "may") return out;
     if ("value" in instruction.destination) return out | this.#allStores;
     const { destination } = instruction;
     let stores = out;
@@ -855,8 +945,8 @@ class SpeakerFlow {
    * when the prologue reaches it. For any other instruction, nothing.
    */
   #calledAny(index: number): bigint {
-    const instruction = this.#plan.instructions[index]!;
-    if (instruction.kind !== "callFunction") return 0n;
+    const instruction = this.#plan.instructions[index];
+    if (!hasRole(instruction, "call")) return 0n;
     const fn = this.#flow.functionById(instruction.functionId);
     if (fn === undefined) return 0n;
     const clone = this.#calleeClone(index, fn);
@@ -877,8 +967,8 @@ class SpeakerFlow {
       const used: Routine[] = [];
       for (let node = routine.start; node < routine.end; node += 1) {
         const { index } = this.#decode(node);
-        const instruction = this.#plan.instructions[index]!;
-        if (instruction.kind === "callFunction") {
+        const instruction = this.#plan.instructions[index];
+        if (hasRole(instruction, "call")) {
           const fn = this.#flow.functionById(instruction.functionId);
           if (fn === undefined) continue;
           const clone = this.#calleeClone(index, fn);
@@ -1169,9 +1259,8 @@ class SpeakerFlow {
       if (names === undefined) given.set(speaker, new Set([name]));
       else names.add(name);
     };
-    for (const instruction of this.#plan.instructions)
-      if (instruction.kind === "declareSpeaker")
-        for (const property of instruction.properties) gives(instruction.name, property.name);
+    for (const { name, properties } of this.#declarations)
+      for (const property of properties) gives(name, property.name);
     for (const store of this.#input.stores.values())
       if (store.speakers.length === 1) gives(store.speakers[0]!, store.name);
     this.#given = given;
