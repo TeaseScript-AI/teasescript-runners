@@ -145,10 +145,10 @@ function argumentsProblem(tag: ItemTag, name: string, call: CallArguments): stri
 }
 
 /**
- * A member access's receiver kinds at the whole access's span; `extra` are its further offending items (an object
+ * A member access's receiver kinds at the whole access's span; `absences` are its further offending items (an object
  * without the property, an object's own selection), the property's own answer there: with one, an unknown receiver owes
- * no second warning, and its own absence is its own access's (#1469). `lacksField`: the receiver's speakers without the
- * field, where the analysis names them all.
+ * no second warning, and its own absence is its own access's (#1469); a step on a tested path owes none, which its test
+ * answers. `lacksField`: the receiver's speakers without the field, where the analysis names them all.
  */
 export function memberChecks(
   walk: Consumers,
@@ -160,13 +160,15 @@ export function memberChecks(
   use: "read" | "call" | "store",
   receiver: () => string,
   member: string,
-  extra: readonly Offending[] = [],
+  absences: readonly Offending[] = [],
   receiverPlace?: PlaceId,
   elements?: readonly ItemTag[],
   argumentsOf: (tag: ItemTag) => string | undefined = () => undefined,
   handlesAlone = false,
   lacksField: readonly string[] | null = null,
 ): void {
+  const tested = use === "read" && walk.pass.program.onTestedPath(site);
+  const extra = tested ? [] : absences;
   // (the rule names the receiver's text, a label's where it is one: made where the error or a warning first names it)
   let named:
     { readonly rule: DiagnosticRule; readonly detail: ContextDetail["receiver"] } | undefined;
@@ -184,6 +186,7 @@ export function memberChecks(
         receiver: text,
         member,
         use,
+        ...(tested ? { tested } : {}),
         ...(elements === undefined ? {} : { elements }),
         ...(lacksField === null || lacksField.length === 0 ? {} : { lacking: lacksField }),
         ...(shape !== undefined
@@ -245,9 +248,13 @@ export function memberChecks(
   const offending: Offending[] = [
     ...nulls.slice(0, 1).map((item): Offending => [item, `is not null before the ${use}`]),
     ...offendingKinds(lacking).map(({ item }): Offending => [item, has]),
-    ...offendingKinds(others.filter((item) => unmodelled(item.tag) && !ownMember(item.tag))).map(
-      ({ item }): Offending => [{ ...item, context: "unmodelled" }, has],
-    ),
+    // (all that a speaker may do at a tested read is lack the property)
+    ...offendingKinds(
+      others.filter(
+        (item) =>
+          unmodelled(item.tag) && !ownMember(item.tag) && !(tested && item.tag === "speaker"),
+      ),
+    ).map(({ item }): Offending => [{ ...item, context: "unmodelled" }, has]),
   ];
   const unknown = others.filter((item) => isOpaque(item) || isExternal(item));
   const unknownEntry = (extra.length === 0 ? unknown.slice(0, 1) : []).map((item): Offending => {

@@ -458,7 +458,9 @@ statement counts. A construct
 is emitted as at most two nested blocks, the shape the parse-depth probe nests per level
 (`{ let e0; e0 = rt.x(); if (e0) { … } }`), but a `while` with a place in its head, whose head's constructs stand
 three deep (the `while`, `if (p <= 2·at)` and its `switch`). A chain's two are its label's block and a
-link's `if`; a held way's `switch` stands where an unheld way's scope block would. Nothing else nests with the source.
+link's `if`; a held way's `switch` stands where an unheld way's scope block would. A type test's block and the `if` past
+the rest of one are no level: they are counted apart, at most `TEST_DEPTH` (64) inside each other, so that a test takes
+no level from its author. Nothing else nests with the source.
 It is a limit of generated code while the stage emits no outlined function (`docs/RESOURCE-LIMITS.md`,
 `compiler.generator-structure-depth`): without outlining, deeper code cannot be generated
 at all. For the probe's two-block shape it is about a third of the smallest depth measured, leaving room for a deeper
@@ -662,6 +664,12 @@ state. No player's session runs this form: the host gives `loadBuild` a program 
   when the left does not decide, and `and` and `or` check each operand is true or false; a `let` checks its name before
   its value; a store's value is type checked and its parts checked where the plan checks them, then written, as a copy
   unless nothing else holds it; an instant `say` evaluates its text in the callback `rt.say` stages.
+- **A type test** whose path may lead to nothing (`mayFindNothing`, `src/plan/tested-paths.ts`) writes its answer for
+  nothing first, then its path in a labelled block, `B<n>: { … }`, which a step that finds nothing leaves
+  (`if (e === undefined) break B<n>;`), releasing the reference the path holds; the test of the value found ends the
+  block. Where a key runs instructions, the lowering prepares the steps before it with the test's `answer`, which they
+  write, and jumps past the key and the rest of the test where they found nothing
+  (`src/compiler/lowering/tested-paths.ts`).
 - **Failure.** A fault is the runtime's, as its contract states (`src/runtime/entries/README.md`, "A fault"). The region
   records the fault through `rt.fault(e, fr, V())` and rethrows it.
 - **Code shape.** Constructs, expressions and plan data are walked with explicit stacks, not recursion, so the

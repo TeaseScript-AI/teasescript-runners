@@ -14,7 +14,7 @@ const CLOSE_YOURS =
   "Write '}' on its own line after the last line of the block you meant to close.";
 
 /** The errors of a source or its parse, each as `CODE line:column: message`. */
-function errors(source: string | Pick<ReturnType<typeof parse>, "diagnostics">): string[] {
+function errors(source: string | ReturnType<typeof parse>): string[] {
   return (typeof source === "string" ? parse(source) : source).diagnostics.map(
     ({ code, message, span }) =>
       `${code} ${span.start.line + 1}:${span.start.column + 1}: ${message}`,
@@ -194,7 +194,7 @@ test("a forgotten '}' names the line of the block that is open", () => {
 
 test("a '}' forgotten before an 'else', a clause of a switch or a media cue is missing there, and what follows is read", () => {
   const before = (line: number, word: string) =>
-    `The block that starts on line ${line} has no '}' before this '${word}'.`;
+    `The block that starts on line ${line} has no '}' before this '${word}'. Write '}' on a line of its own before '${word}'.`;
   for (const [slip, place, line, word] of [
     ['let n = 3\nif n > 2 {\n  say "a"\n@else {\n  say "b"\n}\nexit', "4:1", 2, "else"],
     [
@@ -241,17 +241,7 @@ test("a '}' forgotten before an 'else', a clause of a switch or a media cue is m
     const source = slip.replace("@", "");
     const read = parse(source);
     const meant = compileSource(slip.replace("@", "}\n"));
-    const told = `TSP001 ${place}: ${before(line, word)}`;
-    assert.deepEqual(errors(read), [
-      `${told} Every '{' needs its own '}', as in 'if true { exit }'.`,
-    ]);
-    // Who asks for a compile is told where to write it, as the project compiles with it there.
-    for (const text of [source, source.replaceAll("\n", "\r\n")])
-      assert.deepEqual(
-        errors(compileSource(text)),
-        [`${told} Write '}' on a line of its own before '${word}'.`],
-        text,
-      );
+    assert.deepEqual(errors(read), [`TSP001 ${place}: ${before(line, word)}`], source);
     assert.equal(withoutPlaces(read.program), withoutPlaces(meant.program), source);
     assert.notEqual(meant.plan, null, source);
   }

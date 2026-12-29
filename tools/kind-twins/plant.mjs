@@ -42,6 +42,8 @@ export function adoptMark(copy: InstructionPlan, of: InstructionPlan): void {
 };
 
 export class Unanswered extends Error {}
+/** A kind the family does not have. */
+export class Unknown extends Error {}
 
 /** The twins of `family` for the kinds `kinds`: one of each, and the family's own further ones. */
 export function twinsOf(family, kinds) {
@@ -49,6 +51,22 @@ export function twinsOf(family, kinds) {
     ...kinds.map((kind) => ({ as: `t_${kind}`, of: kind })),
     ...(family.further ?? []).filter(({ of }) => kinds.includes(of)),
   ];
+}
+
+/** The family of a planted tree and its twins there, or `null` for a tree not planted to the end. */
+export function plantedTwins(root) {
+  const file = path.join(root, SUPPORT);
+  // (a plant writes the mark last)
+  if (
+    !existsSync(file) ||
+    !readFileSync(path.join(root, MARK.file), "utf8").includes("export function adoptMark(")
+  )
+    return null;
+  const text = readFileSync(file, "utf8");
+  const family = FAMILIES[/^\/\/ family (.*)$/mu.exec(text)[1]];
+  const planted = JSON.parse(/ = (\{.*\});$/mu.exec(text)[1]);
+  const kinds = [...new Set(Object.values(planted).map(([kind]) => kind))];
+  return { family, twins: twinsOf(family, kinds).filter(({ as }) => as in planted) };
 }
 
 /** A tree's files, edited in memory and on disk alike. */
@@ -174,8 +192,11 @@ function kindsOf(checker, type, family) {
   return all.every((one) => one?.isStringLiteral()) ? all.map(({ value }) => value) : undefined;
 }
 
-/** Adds the twins to the model: each member of the union, named or written out, becomes one of its own and its twins. */
-function plantModel(tree, family) {
+/**
+ * Adds the twins to the model, those of `kind` alone where it is given: each member of the union, named or written out,
+ * becomes one of its own and its twins.
+ */
+function plantModel(tree, family, kind) {
   const { ts } = tree;
   const program = tree.program([family.model]);
   const source = tree.source(program, family.model);
@@ -216,7 +237,12 @@ type KindTwin<Node, Kind> = Node extends unknown
     });
     if (!named) added += `export type ${name}Own = ${written};\n`;
   }
-  const twins = twinsOf(family, [...new Set([...members.values()].flat())]);
+  const all = twinsOf(family, [...new Set([...members.values()].flat())]);
+  const twins = all.filter(({ as, of }) => kind === undefined || kind === of || kind === as);
+  if (twins.length === 0) {
+    const own = all.map(({ as, of }) => (as === `t_${of}` ? of : as));
+    throw new Unknown(`${family.union} has no kind ${kind}: ${own.join(" ")}`);
+  }
   for (const [name, kinds] of members) {
     const own = twins.filter(({ of }) => kinds.includes(of));
     own.forEach(({ as, adds = {} }) => {
@@ -231,7 +257,8 @@ type KindTwin<Node, Kind> = Node extends unknown
   tree.write(family.model, tree.read(family.model) + added);
   tree.write(
     SUPPORT,
-    `const OF: Readonly<Record<string, readonly [string, readonly string[]]>> = ${JSON.stringify(
+    `// family ${family.name}
+const OF: Readonly<Record<string, readonly [string, readonly string[]]>> = ${JSON.stringify(
       Object.fromEntries(twins.map(({ as, of, adds }) => [as, [of, Object.keys(adds ?? {})]])),
     )};
 const originals = new WeakMap<object, unknown>();
@@ -251,6 +278,8 @@ export function original<T>(node: T): T {
 }
 `,
   );
+  // (at once, so that `git reset --hard` also takes back a plant that was stopped)
+  git(tree.root, "add", "--intent-to-add", SUPPORT);
   return { twins, members: [...members.keys()] };
 }
 
@@ -658,13 +687,13 @@ class Answers {
   }
 
   /**
-   * In the functions that only word a message (`family.words`), takes each node read into a variable, given to a
-   * callback or returned as the kind it stands for: a label that a new kind lacks changes a message's words alone, which
-   * no play should count.
+   * In the functions that only word a message (`family.words`) or that refuse any other kind aloud (`family.aloud`),
+   * takes each node read into a variable, given to a callback or returned as the kind it stands for: a label that a new
+   * kind lacks changes a message's words alone, which no play should count.
    */
-  words() {
+  wordsAndRefusals() {
     const { ts, family, tree } = this;
-    const present = (family.words ?? []).filter(({ file }) =>
+    const present = [...(family.words ?? []), ...(family.aloud ?? [])].filter(({ file }) =>
       existsSync(path.join(tree.root, file)),
     );
     const program = tree.program(present.map(({ file }) => file));
@@ -681,7 +710,8 @@ class Answers {
           const kind = key && checker.getTypeOfSymbol(key);
           return kind?.isStringLiteral() && this.twinOf.has(kind.value);
         });
-        return kinds.length > 1;
+        // (more than one twin, or every one planted: with one kind planted alone, also a value a test has told)
+        return kinds.length > 1 || kinds.length === this.twins.length;
       };
       const wrap = (value) => {
         if (!holdsTwins(value)) return;
@@ -734,11 +764,12 @@ class Answers {
   }
 }
 
-/** Plants `family` in the checkout `root`: the places `tsc` asked at, sorted, each once. */
-export function plant(root, family) {
+/** Plants `family`, or its twins of `kind` alone, in the checkout `root`: the places `tsc` asked at, sorted, each once. */
+export function plant(root, family, kind) {
   const tree = new Tree(root);
-  const { twins, members } = plantModel(tree, family);
-  for (const { file, from, to } of family.answers ?? []) {
+  const { twins, members } = plantModel(tree, family, kind);
+  for (const { of, file, from, to } of family.answers ?? []) {
+    if (of !== undefined && !twins.some((twin) => twin.of === of)) continue;
     const text = tree.read(file);
     if (text.split(from).length !== 2) throw new Unanswered(`${file} does not hold once: ${from}`);
     tree.write(
@@ -756,7 +787,7 @@ export function plant(root, family) {
   }
   answers.takeBack();
   asks.push(...declaredAsks(tree, family, members, answers));
-  answers.words();
+  answers.wordsAndRefusals();
   tree.write(MARK.file, tree.read(MARK.file) + MARK.text);
   const last = tree.errors();
   if (last.length > 0)
@@ -801,6 +832,19 @@ function declaredAsks(tree, family, members, answers) {
   return asks;
 }
 
+const git = (tree, ...args) =>
+  spawnSync("git", args, { cwd: tree, encoding: "utf8", maxBuffer: 1 << 28 });
+
+/** Why `tree` cannot be planted, or `null`: only a checkout with no change of its own can. */
+export function refusalOf(tree) {
+  const { status, stdout } = git(tree, "status", "--porcelain", "--untracked-files=no");
+  if (status !== 0) return `${tree} is no git checkout.`;
+  if (stdout !== "") return `${tree} has changes of its own.`;
+  return existsSync(path.join(tree, "node_modules/.bin/tsc"))
+    ? null
+    : `${tree} has no node_modules.`;
+}
+
 function main([root, name, out]) {
   const family = FAMILIES[name];
   if (root === undefined || family === undefined || out === undefined) {
@@ -810,23 +854,21 @@ function main([root, name, out]) {
     return 2;
   }
   const tree = path.resolve(root);
-  const git = (...args) =>
-    spawnSync("git", args, { cwd: tree, encoding: "utf8", maxBuffer: 1 << 28 });
-  if (git("status", "--porcelain", "--untracked-files=no").stdout !== "") {
-    process.stderr.write(`${tree} has changes of its own.\n`);
+  const refusal = refusalOf(tree);
+  if (refusal !== null) {
+    process.stderr.write(`${refusal}\n`);
     return 2;
   }
   mkdirSync(out, { recursive: true });
   try {
     const asks = plant(tree, family);
-    git("add", "--intent-to-add", SUPPORT);
-    writeFileSync(path.join(out, "planted.patch"), git("diff", "--binary", "HEAD").stdout);
+    writeFileSync(path.join(out, "planted.patch"), git(tree, "diff", "--binary", "HEAD").stdout);
     writeFileSync(path.join(out, "asks.json"), `${JSON.stringify(asks, null, 1)}\n`);
     process.stdout.write(`${name}: tsc asks at ${asks.length} places\n`);
     return 0;
   } catch (error) {
     if (!(error instanceof Unanswered)) throw error;
-    writeFileSync(path.join(out, "unanswered.patch"), git("diff", "--binary", "HEAD").stdout);
+    writeFileSync(path.join(out, "unanswered.patch"), git(tree, "diff", "--binary", "HEAD").stdout);
     process.stderr.write(`${error.message}\n`);
     return 1;
   }

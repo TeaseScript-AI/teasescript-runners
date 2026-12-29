@@ -3,12 +3,11 @@ import { VALUE_KINDS, type ValueKind } from "../../../values/value-kinds.js";
 import type { FormFieldEvidence, FormFieldSyntax, PlaceId, SyntaxEvidence } from "../../graph.js";
 import { joinSteps } from "../budget.js";
 import type { Contract } from "../contract.js";
-import { makeItem, REASON, type Item, type ItemTag } from "../items.js";
+import { isMissing, makeItem, REASON, type Item, type ItemTag } from "../items.js";
 import { formFieldKind } from "../method-categories.js";
 import { propertyStep } from "../program.js";
 import { Retained, retainedModule } from "../retained/retained.js";
 import type { Work } from "../solver.js";
-import { isMissing } from "./choices.js";
 import { unknownItem } from "./kinds.js";
 
 // An `askForm` field's decision (V30 §20; #5778's design round, 77802 on #5696): one decision, from the type of what

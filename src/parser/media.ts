@@ -21,14 +21,7 @@ import { findBlock, type AtFollower } from "./blocks.js";
 import { parserDiagnosticCode } from "./diagnostic-codes.js";
 import { EQUALS_FOR_COLON } from "./name-and-value.js";
 import { adviseBoundedSay } from "./say.js";
-import {
-  copySpan,
-  CUE_WORDS,
-  isExpressionStart,
-  isWord,
-  OPENING_TOKENS,
-  spanFrom,
-} from "./tokens.js";
+import { copySpan, CUE_WORDS, isExpressionStart, isWord, spanFrom } from "./tokens.js";
 import { requireExactDuration } from "./units.js";
 import { parseTaggedQuery } from "./tag-queries.js";
 
@@ -385,7 +378,7 @@ function* parseMediaHandlerBlock(parser: Parser): ParseTask<MediaHandlers | fals
   while (!parser.check(TokenKind.RightBrace) && !parser.check(TokenKind.EndOfFile)) {
     const startIndex = parser.current;
     const diagnosticCount = parser.diagnostics.length;
-    const cueStart = isMediaCueStart(parser, cueMode);
+    const cueStart = isMediaCueStart(parser);
     if (cueStart !== cueMode) {
       parser.reportToken(
         parserDiagnosticCode.invalidMediaForm,
@@ -414,25 +407,17 @@ function* parseMediaHandlerBlock(parser: Parser): ParseTask<MediaHandlers | fals
 }
 
 /**
- * `at` or `beforeEnd` with a position and `{`, or `finish {`, starts a cue. A `}` there starts one `amongCues`, never among
- * commands (`false`), and where neither is known (`null`) unless the line can be a call, as `at (1) }`. A `{` right behind
- * the word starts an object. A call or index touching the word, and other lines, stay ordinary statements. The scan is
- * linear in the line; scans that share a `work` read at most that many tokens together, and then answer `false`.
+ * `at` or `beforeEnd` with a position and `{`, or `finish {`, starts a cue; a `{` right behind the word starts an object.
+ * A call or index touching the word, and a logical line without a top-level `{` or with a top-level assignment, such as
+ * `at (1)` or `beforeEnd [1] = 2`, stay ordinary statements. The scan is linear in the line; scans that share a `work`
+ * look for the `{` behind a position over at most that many tokens together, and then answer `false`.
  */
-export function isMediaCueStart(
-  parser: Parser,
-  amongCues: boolean | null = null,
-  work = { left: Infinity },
-): boolean {
+export function isMediaCueStart(parser: Parser, work = { left: Infinity }): boolean {
   const token = parser.peek();
   if (token.kind !== TokenKind.Identifier) return false;
   const next = parser.peek(1);
   if (!CUE_WORDS.has(token.lexeme)) return false;
-  if (token.lexeme === "finish")
-    return (
-      next.kind === TokenKind.LeftBrace ||
-      (next.kind === TokenKind.RightBrace && amongCues !== false)
-    );
+  if (token.lexeme === "finish") return next.kind === TokenKind.LeftBrace;
   if (!isExpressionStart(next)) return false;
   if (
     next.span.start.offset === token.span.end.offset &&
@@ -450,9 +435,9 @@ export function isMediaCueStart(
     previous = index;
     if (depth === 0) {
       if (kind === TokenKind.LeftBrace && index > parser.current + 1) return true;
-      if (kind === TokenKind.RightBrace) return amongCues ?? !OPENING_TOKENS.has(next.kind);
       if (
         kind === TokenKind.Newline ||
+        kind === TokenKind.RightBrace ||
         kind === TokenKind.Equal ||
         kind === TokenKind.PlusEqual ||
         kind === TokenKind.MinusEqual

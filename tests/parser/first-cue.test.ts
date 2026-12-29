@@ -76,7 +76,7 @@ test("a first cue without its '{' gives one error, at its word", () => {
       "TSP018 7:3",
     ]);
   // Where another repair tells it already, its error stays.
-  assert.deepEqual(errors(`${block("at 1 s", "finish { exit }")}exit\n`), [
+  assert.deepEqual(errors(block("at 1 s", "finish { exit }")), [
     [
       "TSP018 2:9",
       `A '{' is missing here. A block starts with one '{' and ends with one '}', as in 'if score > 3 { say "Yes" }'.`,

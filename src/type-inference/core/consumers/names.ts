@@ -10,7 +10,15 @@ import { keptKey, keptKeyBelow, keyPath, keyPlace, type Key } from "../definitio
 import { withoutEmpty } from "../exact-path.js";
 import { onStack, WAITING } from "../explicit-stack.js";
 import type { FlowNode } from "../flow-graph.js";
-import { inItsOrder, makeItem, REASON, type Item, type ItemTag } from "../items.js";
+import {
+  inItsOrder,
+  isMissing,
+  makeItem,
+  REASON,
+  withoutMissing,
+  type Item,
+  type ItemTag,
+} from "../items.js";
 import { siteKey } from "../program.js";
 import { baseStep, dictListOf, writtenName } from "../projection-steps.js";
 import { elementStep } from "../result.js";
@@ -527,9 +535,21 @@ export function unlistedObject(
   );
 }
 
-/** A value's items at a node, without `empty`. */
-export function kindsOf(walk: Consumers, value: PlaceId, node: FlowNode | null): Item[] {
-  return withoutEmpty(walk.valueItems(value, node, []));
+/**
+ * An operand's items at a node and a path below it, without `empty`; nor what a step on a tested path may not find: its
+ * test answers there, and what the step gives is used nowhere else (ADR 0021 rule 4.6).
+ */
+export function kindsOf(
+  walk: Consumers,
+  value: PlaceId,
+  node: FlowNode | null,
+  rest: readonly string[] = [],
+): Item[] {
+  const kinds = withoutEmpty(walk.valueItems(value, node, rest));
+  if (!kinds.some(isMissing)) return kinds;
+  const { program } = walk.pass;
+  const { site } = program.place(value);
+  return site !== null && program.onTestedPath(site) ? withoutMissing(kinds) : kinds;
 }
 
 /**
