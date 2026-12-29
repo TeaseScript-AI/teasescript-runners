@@ -456,20 +456,12 @@ export async function debugRoomScenario(cdp, origin, profile) {
       );
       const all = await posts(cdp);
       const handover = all.slice(stopped);
-      const calls = (list) => [
-        ...new Set(list.filter(({ op }) => op === "viewCalls").map(({ session }) => session)),
-      ];
+      const sessions = (list) => new Set(list.flatMap(({ session }) => session ?? []));
+      const before = sessions(all.slice(0, stopped));
       assertEqual(
-        calls(all.slice(0, stopped)).length > 0 && calls(handover).length > 0,
+        sessions(handover).size > 0 && [...sessions(handover)].every((each) => before.has(each)),
         true,
-        "Both call views were asked",
-      );
-      assertEqual(
-        JSON.stringify(
-          calls(handover).filter((session) => !calls(all.slice(0, stopped)).includes(session)),
-        ),
-        "[]",
-        "Open in Debug shows the failed session",
+        "Open in Debug asks, and of the failed session alone",
       );
       assertEqual(
         JSON.stringify(
