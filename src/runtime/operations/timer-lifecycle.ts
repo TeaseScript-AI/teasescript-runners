@@ -1,5 +1,4 @@
 import type { DeveloperWarningCode } from "../../diagnostic-codes.js";
-import { hasRole } from "../../plan/instruction-roles.js";
 import { queueDueBlock } from "./due-blocks.js";
 import {
   type InstructionPlan,
@@ -417,7 +416,7 @@ function drawWholeUnits(
   let site: SourceSpan | PlanSourceLocation | null = null;
   if (control !== null) {
     const start = control.plan.instructions[owningInstruction]!;
-    site = hasRole(start, "timer") ? start.duration.span : start.span;
+    site = start.kind === "startTimer" ? start.duration.span : start.span;
     control.checkOrigin(owningInstruction, site, "timerRepeat");
   }
   const drawId = snapshot.rng.state;

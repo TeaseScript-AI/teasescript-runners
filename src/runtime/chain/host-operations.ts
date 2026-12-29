@@ -2,7 +2,6 @@ import type { MessagePresentation } from "../../message-presentation.js";
 import { mainSourceSpan, type InstructionPlan, type PlanSourceLocation } from "../../plan/model.js";
 import {
   byFrame,
-  callPlaceBefore,
   type DebugPlace,
   instructionOfPlace,
   type ResumePlace,
@@ -158,10 +157,7 @@ export interface EventStopView {
 export function generatedEventStop(
   state: GeneratedState,
   chain: readonly ChainFrame[],
-  build: Pick<
-    GeneratedBuild<unknown>,
-    "plan" | "events" | "rows" | "unstoredHandles" | "untakenUnits"
-  >,
+  build: Pick<GeneratedBuild<unknown>, "plan" | "events" | "unstoredHandles" | "untakenUnits">,
   execution: Pick<CatchUpExecution<GeneratedState>, "nextBlock">,
 ): EventStopView | null {
   const place = chain.at(-1)?.place;
@@ -173,10 +169,9 @@ export function generatedEventStop(
   const { role, resume } = build.events!.rows[row]!;
   const instruction = instructionOfPlace(resume);
   const { plan } = build;
-  const calledFile =
-    role === "completedCall" &&
-    build.rows.places.get(callPlaceBefore(resume))?.some((call) => call.role === "fileCall");
-  const shown = plan.instructions[calledFile === true ? instruction - 1 : instruction]!;
+  const call = role === "completedCall" ? plan.instructions[instruction - 1] : undefined;
+  const shown =
+    call?.kind === "transfer" && call.mode === "call" ? call : plan.instructions[instruction]!;
   const queued = execution.nextBlock(state);
   return copyPlainData(
     {

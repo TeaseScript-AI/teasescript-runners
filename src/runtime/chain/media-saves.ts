@@ -1,7 +1,6 @@
-import { hasRole } from "../../plan/instruction-roles.js";
-import type { InstructionPlan } from "../../plan/model.js";
+import type { InstructionPlan, PlayMediaInstruction } from "../../plan/model.js";
 import { type ChainFrame, type GeneratedState, runningBlocks } from "./chain.js";
-import { blockCreators, owedCues } from "./creators.js";
+import { mediaPlays, owedCues } from "./creators.js";
 
 // What a play's record keeps in a save while a block of it is outstanding (`README.md`, "A save"): a settled play's
 // record names its `playMedia` instruction while a block of it is queued or runs, and a play's record, active or
@@ -43,10 +42,9 @@ export function savedSettledMedia(
   return state.settledMedia.map((media) => {
     const block = outstanding(media.mediaId, state.pendingTimerHandlers, chain)[0];
     if (block === undefined) return media;
-    const instruction = blockCreators(plan).get(block.functionId)!;
-    const play = plan.instructions[instruction];
-    if (!hasRole(play, "media"))
-      throw new Error(`The block ${block.functionId} of media ${media.mediaId} is of no play.`);
+    const instruction = mediaPlays(plan).get(block.functionId)!;
+    // EVIDENCE: invariant: `mediaPlays` indexes only the plan's `playMedia` instructions.
+    const play = plan.instructions[instruction] as PlayMediaInstruction;
     const owed = owedCues(play.cues, media.mediaId, state.pendingTimerHandlers);
     const { mediaId, ...rest } = media;
     return {

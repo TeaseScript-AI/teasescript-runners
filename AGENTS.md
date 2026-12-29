@@ -136,10 +136,11 @@ route.
 
 Keep `main` stable. Do not make substantive changes directly on
 `main`, push to another agent's branch without an explicit handoff, or silently
-combine unrelated work. Never force-push or rewrite `main`. Make small logical
-commits with concise English imperative messages. Prefer squash merge after
-approval and passing checks, as defined in `docs/DEVELOPMENT-WORKFLOW.md#merge`,
-then delete the branch.
+combine unrelated work. Never force-push or rewrite `main`. Process review
+feedback on the same branch and pull request. Make small logical commits with
+concise English imperative messages. Prefer squash merge after approval and
+passing checks, as defined in `docs/DEVELOPMENT-WORKFLOW.md#merge`, then delete
+the branch.
 
 The owner or coordinator selects scheduling. Backlog, wish, and planning entries do not schedule themselves.
 Follow `docs/DEVELOPMENT-WORKFLOW.md` for universal issue, branch, pull-request,

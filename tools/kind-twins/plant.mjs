@@ -658,13 +658,13 @@ class Answers {
   }
 
   /**
-   * In the functions that only word a message (`family.words`) or that refuse any other kind aloud (`family.aloud`),
-   * takes each node read into a variable, given to a callback or returned as the kind it stands for: a label that a new
-   * kind lacks changes a message's words alone, which no play should count.
+   * In the functions that only word a message (`family.words`), takes each node read into a variable, given to a
+   * callback or returned as the kind it stands for: a label that a new kind lacks changes a message's words alone, which
+   * no play should count.
    */
-  wordsAndRefusals() {
+  words() {
     const { ts, family, tree } = this;
-    const present = [...(family.words ?? []), ...(family.aloud ?? [])].filter(({ file }) =>
+    const present = (family.words ?? []).filter(({ file }) =>
       existsSync(path.join(tree.root, file)),
     );
     const program = tree.program(present.map(({ file }) => file));
@@ -756,7 +756,7 @@ export function plant(root, family) {
   }
   answers.takeBack();
   asks.push(...declaredAsks(tree, family, members, answers));
-  answers.wordsAndRefusals();
+  answers.words();
   tree.write(MARK.file, tree.read(MARK.file) + MARK.text);
   const last = tree.errors();
   if (last.length > 0)

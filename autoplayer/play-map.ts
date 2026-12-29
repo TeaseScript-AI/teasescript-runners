@@ -10,8 +10,7 @@ interface Way {
 const ROADS = 8;
 
 export class PlayMap {
-  /** By the place they start at and their key. */
-  readonly #ways = new Map<number, Map<string, Way>>();
+  readonly #ways = new Map<string, Way>();
   /** The ways that end at a place. */
   readonly #into = new Map<number, Set<Way>>();
   /** A few ways that ran each instruction. */
@@ -19,14 +18,13 @@ export class PlayMap {
   readonly #known = new Map<number, { readonly size: number; readonly far: Map<number, number> }>();
   #size = 0;
 
-  /** Notes that `key` at place `from` led to place `to` and ran the instructions in `trail`, which are those below `count`. */
-  note(from: number, key: string, to: number, trail: readonly number[], count: number): void {
-    let ways = this.#ways.get(from);
-    if (ways === undefined) this.#ways.set(from, (ways = new Map()));
-    let way = ways.get(key);
+  /** Notes that `key` at place `from` led to place `to` and ran `trail`. */
+  note(from: number, key: string, to: number, trail: Iterable<number>): void {
+    const name = `${from} ${key}`;
+    let way = this.#ways.get(name);
     if (way === undefined) {
       way = { from, key, to: new Set() };
-      ways.set(key, way);
+      this.#ways.set(name, way);
     }
     if (!way.to.has(to)) {
       way.to.add(to);
@@ -36,7 +34,6 @@ export class PlayMap {
       else into.add(way);
     }
     for (const id of trail) {
-      if (id >= count) continue;
       const ran = this.#ran.get(id);
       if (ran === undefined) this.#ran.set(id, [way]);
       else if (ran.length < ROADS && !ran.includes(way)) ran.push(way);
@@ -69,19 +66,14 @@ export class PlayMap {
     return far;
   }
 
-  /** How many inputs `goal` is away when each of `keys` is done at `from`, or `Infinity` where no way is known. */
-  distances(from: number, keys: readonly string[], goal: number): number[] {
-    const ways = this.#ways.get(from);
-    if (ways === undefined) return keys.map(() => Infinity);
-    const ran = this.#ran.get(goal) ?? [];
-    return keys.map((key) => {
-      const way = ways.get(key);
-      if (way === undefined) return Infinity;
-      if (ran.includes(way)) return 1;
-      const far = this.#distances(goal);
-      let least = Infinity;
-      for (const to of way.to) least = Math.min(least, 1 + (far.get(to) ?? Infinity));
-      return least;
-    });
+  /** How many inputs `goal` is away when `key` is done at `from`, or `Infinity` where no way is known. */
+  distance(from: number, key: string, goal: number): number {
+    const way = this.#ways.get(`${from} ${key}`);
+    if (way === undefined) return Infinity;
+    if (this.#ran.get(goal)?.includes(way) === true) return 1;
+    const far = this.#distances(goal);
+    let least = Infinity;
+    for (const to of way.to) least = Math.min(least, 1 + (far.get(to) ?? Infinity));
+    return least;
   }
 }
