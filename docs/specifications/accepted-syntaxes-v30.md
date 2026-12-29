@@ -2875,7 +2875,8 @@ result, never the list: after `let ys = []`, `let v = ys.get(0, default: 0)` mak
 element type of `ys` open. The default is evaluated only when it is used, when the list has no such position (owner
 decision, 2026-10-16).
 On unknown contents of data from outside, `get` also gives the default where a value of another kind stands, when #7927
-builds [ADR 0021](../decisions/0021-static-types.md) rule 1.7 (owner decision, 2026-12-28).
+builds [ADR 0021](../decisions/0021-static-types.md) rule 1.7 (owner decision, 2026-12-28), which says what it gives for
+a `null`, an object or a dict there.
 The compiler checks the index as for `items[index]`, except that a negative index gives the
 default: an index of type `number` ([§12](#12-variable-declarations)), such as `0.5`, or one that may be `null`, is an
 error.
@@ -3153,7 +3154,7 @@ conversions ([§13](#type-conversion)), `toRegex` ([§8](#regexes)), `fromJson` 
 ([§13](#encryption)), and `load` ([§25](#25-persistent-storage-and-keys)).
 [ADR 0021](../decisions/0021-static-types.md) rule 1.7 changes two things here for data from outside when #7927
 builds it (owner decision, 2026-12-28): a use of an unknown value without `is` is a compile error, and `get` on unknown
-contents gives its default also where a value of another kind stands.
+contents gives its default also where a value of another kind stands, or a `null` (the compiler coordinator's reading).
 Rule 6.2 there has the `default:` of a `load` under a computed key say what comes, when #7927 builds it
 ([§25](#25-persistent-storage-and-keys)).
 
