@@ -15,15 +15,11 @@ type InstructionRole =
   | "temporary"
   /** Ends the use of one temporary. */
   | "clear"
-  /** Goes on at `target` where its `condition` is false. */
-  | "branch"
   /** Starts a timer, or a play of media, whose handle goes to `destinationTemporary` where it is used. */
   | "timer"
   | "media"
   /** Stops a play of audio or a stage's video, whose playback it first commits, which can finish it. */
-  | "stopsMedia"
-  /** Counts as a wait where the compiler checks when a block may start; `instructionWaits` counts fewer. */
-  | "mayWait";
+  | "stopsMedia";
 
 /** Each kind's roles: a new kind is decided here once, and its fields are checked where a role is asked. */
 const ROLES = {
@@ -39,7 +35,7 @@ const ROLES = {
   assign: ["assignment"],
   validateCallReceiver: [],
   evaluate: [],
-  jumpIfFalse: ["branch"],
+  jumpIfFalse: [],
   jump: [],
   loopStart: [],
   loopControl: [],
@@ -58,20 +54,20 @@ const ROLES = {
   enterFunctionBody: [],
   returnValue: [],
   returnVoid: [],
-  say: ["mayWait"],
-  wait: ["mayWait"],
+  say: [],
+  wait: [],
   startTimer: ["timer"],
-  showImage: ["stopsMedia", "mayWait"],
-  showCamera: ["mayWait"],
-  hideCamera: ["mayWait"],
+  showImage: ["stopsMedia"],
+  showCamera: [],
+  hideCamera: [],
   showPermanentButton: [],
-  storageWrite: ["mayWait"],
-  playMedia: ["media", "mayWait"],
-  stopAudio: ["stopsMedia", "mayWait"],
-  interaction: ["mayWait"],
-  capture: ["mayWait"],
-  fileStore: ["mayWait"],
-  lock: ["mayWait"],
+  storageWrite: [],
+  playMedia: ["media"],
+  stopAudio: ["stopsMedia"],
+  interaction: [],
+  capture: [],
+  fileStore: [],
+  lock: [],
   goto: [],
   transfer: [],
   end: [],
