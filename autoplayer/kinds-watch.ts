@@ -43,6 +43,8 @@ interface Brought extends Met {
   /** In how many plays, each from the start or from a copy of a session. */
   plays: number;
   lastPlay: number;
+  /** The store that brought it last, by `KindsWatch.looks`. */
+  lastLook: number;
   /** The change it first came by, or `null`. */
   readonly change: Change | null;
 }
@@ -58,8 +60,12 @@ interface Line {
   /** What the written type of the place takes, or `null` where nobody wrote one. */
   readonly written: Written | null;
   readonly brought: Map<string, Brought>;
-  /** The kinds among what the store brings that is looked at now. */
-  readonly now: string[];
+  /**
+   * The kind of a value without parts that store `simpleAt` brought: another such value in the same store tells nothing
+   * new, as `typeof` alone shows. A list of thousands of texts comes by at every store.
+   */
+  simple: string;
+  simpleAt: number;
   element: Line | null;
   readonly parts: Map<string, Line>;
 }
@@ -154,7 +160,6 @@ export class KindsWatch {
   readonly #unknown: Unknown;
   readonly #lines = new Map<Filling, Map<number, Line>>();
   readonly #places = new Map<string, Place>();
-  readonly #touched: Line[] = [];
   readonly #chains = new CallChains();
   /** The calls of the session that runs, or that is being made. */
   calls: SessionCalls;
@@ -197,18 +202,15 @@ export class KindsWatch {
     }
     this.looks += 1;
     const line = this.#lineOf(filling, chain);
+    // Then nothing is said of what stands inside it either.
+    if (line.free) return;
     if (filling.within.length === 0) {
       this.#see(line, value);
       this.#compare(line, old, value);
     } else {
-      for (const each of elementsOf(value)) this.#see(line, each);
+      for (const each of elementsOf(value)) if (!this.#isSeen(line, each)) this.#see(line, each);
       this.#compare(line, firstOf(elementsOf(old)), firstOf(elementsOf(value)));
     }
-    for (const each of this.#touched) {
-      for (const kind of each.now) this.#count(each, kind);
-      each.now.length = 0;
-    }
-    this.#touched.length = 0;
   }
 
   /** The script read `value` from outside; one that says something is kept before `null`. */
@@ -255,7 +257,8 @@ export class KindsWatch {
               whole: isWhole(type),
             },
       brought: new Map(),
-      now: [],
+      simple: "",
+      simpleAt: -1,
       element: null,
       parts: new Map(),
     };
@@ -263,22 +266,38 @@ export class KindsWatch {
     return line;
   }
 
+  /** Whether `value` shows nothing that this store did not bring by `line` already. */
+  #isSeen(line: Line | null, value: NativeValue): boolean {
+    return line !== null && line.simpleAt === this.looks && line.simple === typeof value;
+  }
+
   #see(line: Line, value: NativeValue): void {
-    const { written, now } = line;
     if (line.free) return;
+    const { written } = line;
     // A place without a written type takes `null` beside its kind.
     if (value === null && written === null) return;
-    const kind = written?.whole === true && isHalf(value) ? HALF : tag(value);
-    if (now.length === 0) this.#touched.push(line);
-    if (!now.includes(kind)) now.push(kind);
-    if (typeof value === "object" && value !== null) this.#seeInside(line, value);
+    const whole = written?.whole === true;
+    const kind = whole && isHalf(value) ? HALF : tag(value);
+    this.#count(line, kind);
+    if (typeof value === "object") {
+      if (value !== null) this.#seeInside(line, value);
+    } else if (!whole) {
+      line.simple = kind;
+      line.simpleAt = this.looks;
+    }
   }
 
   #seeInside(line: Line, value: Exclude<NativeValue, string | number | boolean | null>): void {
-    if (Array.isArray(value) || value instanceof NativeSet) {
-      for (const each of value) this.#see(this.#elementOf(line), each);
+    // One loop over whatever has elements would be slower: each kind of collection goes round in its own way.
+    if (Array.isArray(value)) {
+      for (const each of value)
+        if (!this.#isSeen(line.element, each)) this.#see(this.#elementOf(line), each);
+    } else if (value instanceof NativeSet) {
+      for (const each of value)
+        if (!this.#isSeen(line.element, each)) this.#see(this.#elementOf(line), each);
     } else if (value instanceof NativeDict) {
-      for (const each of value.entries.values()) this.#see(this.#elementOf(line), each);
+      for (const each of value.entries.values())
+        if (!this.#isSeen(line.element, each)) this.#see(this.#elementOf(line), each);
     } else if (value.kind === "object") {
       for (const [name, each] of value.properties) {
         let part = line.parts.get(name);
@@ -303,6 +322,7 @@ export class KindsWatch {
   #compare(line: Line, old: NativeValue | undefined, value: NativeValue | undefined): void {
     if (line.free || line.written !== null) return;
     if (old === undefined || old === null || value === undefined || value === null) return;
+    if (typeof old !== "object" && typeof old === typeof value) return;
     const kind = tag(old);
     if (kind !== tag(value)) line.place.stood.add(kind);
     else {
@@ -312,14 +332,17 @@ export class KindsWatch {
     }
   }
 
+  /** Counts `kind` once for each store that brings it. */
   #count(line: Line, kind: string): void {
     let brought = line.brought.get(kind);
     if (brought === undefined) {
       const { change } = this;
-      brought = { visits: 0, plays: 0, lastPlay: -1, way: undefined, change };
+      brought = { visits: 0, plays: 0, lastPlay: -1, lastLook: -1, way: undefined, change };
       line.brought.set(kind, brought);
       if (change === null) this.fresh.push(brought);
     }
+    if (brought.lastLook === this.looks) return;
+    brought.lastLook = this.looks;
     brought.visits += 1;
     if (brought.lastPlay === this.play) return;
     brought.lastPlay = this.play;
@@ -366,10 +389,13 @@ export class KindsWatch {
     const place = this.origins.nameOf(slot, path);
     const seenOf = (lines: readonly Line[]): KindSeen[] =>
       lines.flatMap(({ filling, brought }) =>
-        [...brought].map(([kind, { lastPlay: _, ...each }]) => ({
+        [...brought].map(([kind, { visits, plays, way, change }]) => ({
           instruction: filling.instruction,
           kind: WORDS.get(kind) ?? kind,
-          ...each,
+          visits,
+          plays,
+          way,
+          change,
         })),
       );
     const written = filled[0]!.written;

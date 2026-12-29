@@ -12,14 +12,14 @@ import type { Report } from "../../autoplayer/report.js";
 const root = mkdtempSync(join(tmpdir(), "kinds-"));
 after(() => rmSync(root, { recursive: true }));
 
-// Each 4242 of a script played here is a text once its program runs, as if the compiler had let a text through there. A
-// text of the program can quote the line, so a 4242 in one stays.
+// Each 4242 of a script played here is a text once its program runs, as if the compiler had let a text through there,
+// and each 4243 is 1.5. A text of the program can quote the line, so one in a text stays.
 const hooks = registerHooks({
   load(url, context, next) {
     const loaded = next(url, context);
     if (!url.startsWith(pathToFileURL(root).href)) return loaded;
-    const source = String(loaded.source).replaceAll(/"(?:[^"\\]|\\.)*"|\b4242\b/gu, (found) =>
-      found === "4242" ? '"let through"' : found,
+    const source = String(loaded.source).replaceAll(/"(?:[^"\\]|\\.)*"|\b424[23]\b/gu, (found) =>
+      found === "4242" ? '"let through"' : found === "4243" ? "1.5" : found,
     );
     return { ...loaded, source };
   },
@@ -93,10 +93,28 @@ test("names a place that the compiler let another kind into, with the lines that
     ],
     // Against a written type, also where no other line ever brings what belongs there.
     ["let n: integer = 4242\nsay n\nexit", "compiler n: string 1"],
+    [
+      "let rows: integer[] = [1, 4243]\nsay rows.length\nexit",
+      "compiler rows[]: number that is not whole 1",
+    ],
   ] as const;
   const found = [];
   for (const [source] of cases) found.push([source, ...told(await played(source))]);
   assert.deepEqual(found, cases);
+});
+
+test("counts each store once for a kind, however many values of the list have it", async () => {
+  const source =
+    "let rows = [1, 4242, 2, 4242]\nrepeat 2 {\n  rows = [1, 2]\n}\nsay rows.length\nexit";
+  const [found] = (await played(source, 0)).kinds;
+  assert.deepEqual(
+    found!.seen.map(({ kind, visits }) => [kind, visits]),
+    [
+      ["number", 2],
+      ["string", 1],
+      ["number", 1],
+    ],
+  );
 });
 
 test("says nothing of a place that holds what the language lets it hold", async () => {

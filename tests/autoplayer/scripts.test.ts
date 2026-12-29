@@ -9,7 +9,7 @@ import { loadScript } from "../../autoplayer/engine.js";
 import { playScript } from "../../autoplayer/play.js";
 import { type Report, reportOf, textOf } from "../../autoplayer/report.js";
 import { Search } from "../../autoplayer/search.js";
-import { LIMITS } from "../../autoplayer/world.js";
+import { LIMITS, World } from "../../autoplayer/world.js";
 import { GeneratedRuntimeSession } from "../../src/runtime/chain/session.js";
 import { writeSave } from "../../src/runtime/snapshot/save-envelope.js";
 
@@ -36,6 +36,36 @@ const play = (name: string, steps: number, off = "") =>
 test("comes back on the days a script asks for, and later for what it stored", async () => {
   for (const name of ["new-year", "play-again"])
     assert.equal((await play(name, 5_000)).percent, 100, name);
+});
+
+test("finds in the next session what a session stored before it was copied", async () => {
+  const path = join(cache, "met.tease");
+  const source = `let met = load("met", default: false)
+if met { exit }
+save true as "met"
+let answer = askChoice "Stay", "Leave"
+exit
+`;
+  writeFileSync(path, source);
+  const copy = new World(await loadScript(path, cache)).fork();
+  assert.equal(copy.stop.kind, "ask");
+  copy.do({ do: "again", key: "again", when: { afterMs: 0 } });
+  assert.equal(copy.stop.kind, "ended");
+});
+
+test("stops when its time is over, also where the wall clock is set back", async (t) => {
+  let now = Date.now();
+  let cpu = 0;
+  t.mock.method(Date, "now", () => (now -= 1_000));
+  t.mock.method(process, "cpuUsage", () => ({ user: (cpu += 10_000), system: 0 }));
+  const options = { seconds: 0.1, steps: 200, seed: 1, patience: Infinity, off: new Set("") };
+  const { stoppedBy, steps } = await playScript(
+    "autoplayer/scripts/new-year.tease",
+    cache,
+    options,
+  );
+  assert.equal(stoppedBy, "time");
+  assert.ok(steps > 0 && steps < options.steps, `${steps} steps`);
 });
 
 test("finds the password, and the count below zero that never ends", async () => {
