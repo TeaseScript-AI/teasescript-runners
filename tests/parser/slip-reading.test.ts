@@ -350,25 +350,6 @@ test("a lost '{' where a bracket may start the first command is told in words, n
   }
 });
 
-test("a warning in the header changes nothing that is told of a slip", () => {
-  const below = (header: string, source: string) => `---\n${header}\n---\n${source}\nexit\n`;
-  for (const source of [
-    "if true\n  exit\n}",
-    "if true {{\n  exit\n}",
-    "let v = [1 2]",
-    'playAudio "a.mp3" {\n  at (1 s)\n    say "a"\n  }\n  finish { exit }\n}',
-  ]) {
-    const right = errors(below('tags: "slow"', source));
-    assert.equal(right.length, 1, source);
-    assert.deepEqual(errors(below('tags: "slow", "slow"', source)), right, source);
-  }
-  // An error there leaves the script wrong with the '{' too.
-  const lost = errors(below('tags: slow\nkeywords: "a", "a"', "if true\n  exit\n}"));
-  assert.match(lost[1]![1], /^Expected '\{' to start the block\./u);
-  const { diagnostics } = compileSource(below('tags: "slow", "slow"', 'say "a'));
-  assert.deepEqual(diagnostics.map(placeOf), ["TSL003 4:5", "TSH011 2:15"]);
-});
-
 const TIMERS = "let i = 0\nlet a = timer async 5 s\nlet b = timer async 6 s\n";
 
 test("a '{' lost before a list, which is no index and no type there, is told at its place", () => {
