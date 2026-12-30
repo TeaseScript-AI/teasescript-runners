@@ -234,6 +234,11 @@ export class Risks {
       .sort((a, b) => a.span.eo - a.span.so - (b.span.eo - b.span.so))[0];
   }
 
+  /** Whether a value can break `instruction` in the way `what` says. */
+  canBe(instruction: number, what: string): boolean {
+    return this.#of.get(instruction)?.some((risk) => risk.what === what) === true;
+  }
+
   /** The place that test `n` of `risk` has among the script's comparisons. */
   placeOf({ id }: Risk, n: number): number {
     return this.#first + TESTS * id + n;

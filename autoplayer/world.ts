@@ -2,6 +2,20 @@
 // player or the world can do: an answer, a press, time passing, a random draw, playing again. It never sets a variable.
 import { createHash } from "node:crypto";
 import {
+  type Act,
+  actOf,
+  answersIn,
+  chosenOf,
+  type Done,
+  type Due,
+  type Edit,
+  editOf,
+  type Made,
+  type Outcome,
+  printOf,
+  type Site,
+} from "./acts.js";
+import {
   cloneMedia,
   recordUndisturbedProgress,
   undisturbedEndMs,
@@ -17,16 +31,17 @@ import {
 } from "../src/runtime/chain/session.js";
 import type { RuntimeScriptStorageEntrySnapshot } from "../src/runtime/host-data/script-storage.js";
 import type { RandomDrawView } from "../src/runtime/random/random-control.js";
-import type { RandomOutcome } from "../src/runtime/random/random-kinds.js";
+import { checkedOutcome, type RandomOutcome } from "../src/runtime/random/random-kinds.js";
 import { runtimeTimedWork } from "../src/runtime/operations/timed-work.js";
 import {
   MAX_RUNTIME_SESSION_TIME_MS,
   type RuntimeFailureSnapshot,
 } from "../src/runtime/snapshot/state.js";
 import { PlayHost } from "../tests/helpers/generated-play/fixtures.js";
-import type { Script } from "./engine.js";
+import { instructionOfPlace } from "../src/plan/instruction-places.js";
+import { placeIn, type Script, siteOf } from "./engine.js";
 import type { SessionCalls } from "./call-chains.js";
-import type { Fault, SaveWatch } from "./save-watch.js";
+import type { Lost, SaveWatch } from "./save-watch.js";
 
 interface Completion {
   readonly actionId: number;
@@ -44,23 +59,56 @@ export type Action = NonNullable<GeneratedState["foregroundAction"]>;
 /** Where the session stops and asks what comes next: from `playOn`, or from a view after each single operation. */
 type PlayPoint = Omit<GeneratedPlayPoint, "forcedRandomChoices">;
 
-/** Something the player or the world does. `key` names it among the options of its place. */
-export type Input =
+/**
+ * Something the player or the world does. `key` names it among the options of its place, for the search to count by;
+ * what was done, the world writes down (`Done`). `before`: edits of the open form that come first.
+ */
+export type Input = { readonly key: string; readonly before?: readonly Payload[] } &
   /** The first run, before the player does anything. */
-  | { readonly do: "start"; readonly key: string }
-  | { readonly do: "answer"; readonly key: string; readonly payload: Payload }
-  | { readonly do: "form"; readonly key: string; readonly edits: readonly Payload[] }
-  | { readonly do: "press"; readonly key: string; readonly text: string }
-  | { readonly do: "wait"; readonly key: string }
-  /** The player takes this long before doing anything. */
-  | { readonly do: "think"; readonly key: string; readonly ms: number }
-  | { readonly do: "again"; readonly key: string; readonly when: When };
+  (
+    | { readonly do: "start" }
+    /** `typed`: the text of a password, of which the payload has only the hash. */
+    | { readonly do: "answer"; readonly payload: Payload; readonly typed?: string }
+    | { readonly do: "form"; readonly edits: readonly Payload[] }
+    /** The `nth` permanent button with that text, the first where that is left out. */
+    | { readonly do: "press"; readonly text: string; readonly nth?: number }
+    | { readonly do: "wait" }
+    /** The player takes this long before doing anything. */
+    | { readonly do: "think"; readonly ms: number }
+    | { readonly do: "again"; readonly when: When }
+  );
 
 /** When the player plays again: some time later, a minute past a moment, or the next one with these date and time fields. */
 export type When =
   | { readonly afterMs: number }
   | { readonly atMs: number }
   | { readonly fields: Readonly<Record<string, number>> };
+
+/** What a draw gave, by which function and which kind of draw, from which items, if any, and where in the script. */
+export type Fell = Outcome & {
+  readonly site: string;
+  readonly chain: number | null;
+  /** The instruction that ran. */
+  readonly at: number;
+  readonly draw: string;
+  readonly call: string;
+  readonly items?: readonly unknown[];
+};
+
+/** One step that a world played, after those before it. The first is its start. */
+export interface Played extends Done {
+  readonly from: Played | null;
+  /** What the search asked for, but of a form only the edits that it took. `inputOf` gives what does the step again. */
+  readonly input: Input;
+  /** The edits that the open form had kept before those of `input`. */
+  readonly before?: readonly Payload[];
+  /** What chance gave, in order. */
+  readonly draws: readonly Fell[];
+  /** The place where play stood before it, or -1, and the calls that led there (`CallChains`). */
+  readonly place: number;
+  readonly chain: number | null;
+  readonly depth: number;
+}
 
 export type Stop =
   | { readonly kind: "ask"; readonly action: Action }
@@ -85,17 +133,33 @@ const MEDIA_MS = 10_000;
 const HOST = new PlayHost();
 const ADMISSION = { capturedMedia: HOST.admission };
 
-/** Answers the session's draws: set by whoever plays, asked for each draw in turn. */
+/** Answers the session's draws: set by whoever plays, asked for each draw in turn. One it cannot give is left to chance. */
 export const chance: { decide: (draw: RandomDrawView) => RandomOutcome | null } = {
   decide: () => null,
 };
+/** The draws of the step that is played now, and the script it plays. */
+let fell: Fell[] = [];
+let playing: Script | null = null;
 /** The watch that looks at each session where it waits, or `null`: set by whoever plays. */
 export const watching: { save: SaveWatch | null } = { save: null };
 const CONTROL = {
   randomControl: {
     decide: (draw: RandomDrawView) => {
-      const outcome = chance.decide(draw);
-      return outcome === null
+      const wanted = chance.decide(draw);
+      const outcome = wanted === null ? "" : checkedOutcome(draw.support, wanted);
+      const { kind: call, natural, site, support } = draw;
+      const given = typeof outcome === "string" ? natural : outcome;
+      const items =
+        "items" in support
+          ? { items: support.items }
+          : "candidates" in support
+            ? { items: support.candidates }
+            : {};
+      const gave = given.kind === "failure" ? ({ kind: "failure" } as const) : given;
+      const { kinds, meter } = playing!;
+      const where = { site, chain: kinds.calls.running, at: meter.running };
+      fell.push({ ...gave, ...where, draw: support.kind, call, ...items });
+      return typeof outcome === "string"
         ? ({ kind: "natural" } as const)
         : ({ kind: "choose", outcome } as const);
     },
@@ -115,7 +179,11 @@ export class World {
   #stored = false;
   view: GeneratedSessionView;
   /** What a watch found at the waits since the last input. */
-  faults: readonly Fault[] = [];
+  faults: readonly Lost[] = [];
+  /** How play came here, written down as it was played. */
+  way: Played;
+  /** The edits of the open form since the last step, which a form that was refused keeps. */
+  #edits: readonly { readonly update: Payload; readonly edit: Edit }[] = [];
   /** The last stop, or `null` before the first. */
   #point: PlayPoint | null = null;
   #automatic = 0;
@@ -124,6 +192,8 @@ export class World {
   /** Whether play stopped only for the watch, and whether that has looked at the wait play stands at. */
   #looking = false;
   #looked = false;
+  /** How many steps play has done, the one that is played now included. */
+  #steps = 0;
 
   /** Stands at the script's start, with `storage` kept from before, or is a copy of `from`. */
   constructor(
@@ -135,9 +205,15 @@ export class World {
     if (from === undefined) {
       this.storage = storage;
       this.startedAt = EPOCH;
+      fell = [];
+      playing = script;
       [this.session, this.#calls] = script.kinds.made(() => this.#fresh());
       this.view = this.session.view();
       this.settle();
+      const start: Input = { do: "start", key: "start" };
+      const act: Act = { act: "start" };
+      this.way = { from: null, input: start, act, draws: fell, place: -1, chain: 0, depth: 0 };
+      script.kinds.came(this.way);
       return;
     }
     [this.session, this.#calls] = script.kinds.made(() => from.session.fork(), from.#calls);
@@ -145,6 +221,9 @@ export class World {
     this.startedAt = from.startedAt;
     this.sessions = from.sessions;
     this.storage = from.storage;
+    this.way = from.way;
+    this.#steps = from.#steps;
+    this.#edits = from.#edits;
     this.#stored = from.#stored;
     this.#point = from.#point;
     this.view = from.view;
@@ -167,21 +246,19 @@ export class World {
     return this.view.currentSessionTimeMs;
   }
 
-  /**
-   * All that the script knows where it stands, as text: two equal ones go on the same way when the player does the same
-   * and the script reads no clock. `null` while a timer or a sound runs beside it.
-   */
-  get known(): string | null {
-    const { state, globals, chain, scopes } = this.session.inspectState();
-    const { backgroundActions, scriptStorage, speakers, defaultSpeaker, contextualSpeaker } = state;
-    if (backgroundActions.some(({ kind }) => kind === "timer" || kind === "media")) return null;
-    const speaking = [speakers, defaultSpeaker, contextualSpeaker];
-    return JSON.stringify([globals, chain, scopes, scriptStorage, speaking]);
-  }
-
   /** The place the session stands at, or -1 before its first run. */
   get place(): number {
     return this.view.place ?? -1;
+  }
+
+  /** Where the session stands, and the calls that led there. */
+  get site(): Site {
+    return this.#siteAt(this.place);
+  }
+
+  #siteAt(place: number): Site {
+    const instruction = instructionOfPlace(Math.max(0, place));
+    return siteOf(this.script, placeIn(this.script, instruction), this.#calls.at(place));
   }
 
   #fresh(): GeneratedRuntimeSession {
@@ -202,65 +279,216 @@ export class World {
     );
   }
 
-  /** Does `input`; `false` where it does not fit here or the session refuses it, which changes nothing that matters. */
+  /**
+   * Does `input` and writes it down in `way`; `false` where it does not fit here or the session refuses it. A refused
+   * form keeps its edits, as on the page, and they are written down with the next step, whatever that is.
+   */
   do(input: Input): boolean {
     this.faults = [];
+    const { place, way, stop } = this;
+    const chain = this.#calls.at(place);
+    fell = [];
+    playing = this.script;
+    this.#steps = way.depth + 1;
+    let own = 0;
+    let answers: Done["answers"];
+    let act: Act | null;
     try {
-      if (!this.#do(input)) return false;
+      this.#edit(input.before ?? []);
+      own = this.#edits.length;
+      if (input.do === "form") this.#edit(input.edits);
+      answers = this.#answers(input);
+      act = this.#do(input);
+      if (act === null) return false;
+      // An answer that the session threw at is how play ends.
+      if (this.stop === stop) this.settle();
     } catch (error) {
       this.#threw(error);
-      return true;
+      act = { act: "threw" };
     }
-    this.settle();
+    const done = { from: way, input, act, draws: fell, place, chain, depth: way.depth + 1 };
+    this.way = input.do === "form" || this.#edits.length > 0 ? this.#formed(done, own) : done;
+    if (answers !== undefined) this.way = { ...this.way, answers };
+    this.script.kinds.came(this.way);
     return true;
   }
 
-  #do(input: Input): boolean {
-    if (input.do === "start") return false;
-    if (input.do === "again") {
-      const startedAt = nextTime(this.nowMs + 60_000, input.when);
-      if (startedAt > LAST_START) return false;
-      // It copies the whole state, which takes longer than many a session of a few lines.
-      if (this.#stored) this.storage = this.session.inspectState().state.scriptStorage;
-      this.#stored = false;
-      this.startedAt = startedAt;
-      this.sessions += 1;
-      [this.session, this.#calls] = this.script.kinds.made(() => this.#fresh());
-      return true;
-    }
-    if (input.do === "press") {
-      const button = this.buttons.find(({ text, busy }) => text === input.text && !busy);
-      return (
-        button !== undefined &&
-        this.session.pressPermanentButton(button.buttonId).outcome.kind === "pressed"
-      );
-    }
+  /** `done` with the edits of the form, of which the first `own` were there before those of its input. */
+  #formed(done: Played, own: number): Played {
+    const { input } = done;
+    const updates = this.#edits.map(({ update }) => update);
+    const edits = this.#edits.map(({ edit }) => edit);
+    this.#edits = [];
+    return {
+      ...done,
+      input: input.do === "form" ? { ...input, edits: updates.slice(own) } : input,
+      ...(own === 0 ? {} : { before: updates.slice(0, own) }),
+      ...(edits.length === 0 ? {} : { edits }),
+    };
+  }
+
+  /** Makes `updates` in the form that is open, if one is, and keeps those it took. */
+  #edit(updates: readonly Payload[]): void {
+    if (updates.length === 0) return;
+    const action = this.stop.kind === "ask" ? this.stop.action : null;
+    if (action?.kind !== "interaction" || action.ui.kind !== "form") return;
+    const { ui } = action;
+    const base = { actionId: action.actionId, actionKind: action.kind, interactionKind: "form" };
+    const took = updates.filter((update) => {
+      const { kind } = this.session.updateInteraction({ ...base, update }).outcome;
+      return kind === "updated" || kind === "unchanged";
+    });
+    this.#edits = [...this.#edits, ...took.map((update) => ({ update, edit: editOf(ui, update) }))];
+  }
+
+  /** What the open form holds, where `input` sends it or can let its time run out. */
+  #answers(input: Input): Done["answers"] {
     const { stop } = this;
-    if (stop.kind !== "ask" && stop.kind !== "pause") return false;
+    if (stop.kind !== "ask" || stop.action.kind !== "interaction") return undefined;
+    const { ui } = stop.action;
+    if (ui.kind !== "form") return undefined;
+    const passes = input.do === "wait" || input.do === "think";
+    if (input.do !== "form" && !(passes && ui.timeout?.onTimeout === "submit")) return undefined;
+    // The stop shows the form as it was before the edits.
+    const { foregroundAction: now } = this.session.view();
+    return now?.kind === "interaction" && now.form ? answersIn(ui, now.form) : undefined;
+  }
+
+  /** Does `input` and gives what was done, or `null` where it does not fit or is refused. */
+  #do(input: Input): Act | null {
+    if (input.do === "start") return null;
+    const { stop } = this;
+    if (input.do === "again") return this.#again(input.when);
+    if (input.do === "press") return this.#press(input.text, input.nth);
+    if (stop.kind !== "ask" && stop.kind !== "pause") return null;
     const { action } = stop;
     if (input.do === "wait") {
       const point = this.#point!;
-      this.#until =
-        stop.kind === "pause" && action !== null ? endOf(action, point) : nextMoment(point);
-      return this.#until !== null;
+      const ends = stop.kind === "pause" && action !== null;
+      const until = ends ? endOf(action, point) : nextMoment(point);
+      if (until === null) return null;
+      this.#until = until;
+      const due = this.#due(until);
+      return { act: "wait", on: ends ? "end" : "event", ms: until - this.sceneMs, due };
     }
     if (input.do === "think") {
       this.#until = this.sceneMs + input.ms;
-      return true;
+      return { act: "think", ms: input.ms, due: this.#due(this.#until) };
     }
-    if (action?.kind !== "interaction" && action?.kind !== "capture") return false;
+    if (action?.kind !== "interaction" && action?.kind !== "capture") return null;
     const base = { actionId: action.actionId, actionKind: action.kind };
     if (input.do === "form") {
-      if (action.kind !== "interaction" || action.ui.kind !== "form") return false;
-      for (const update of input.edits)
-        this.session.updateInteraction({ ...base, interactionKind: "form", update });
-      return this.#complete({ ...base, interactionKind: "form", payload: { kind: "submit" } });
+      if (action.kind !== "interaction" || action.ui.kind !== "form") return null;
+      const { submit } = action.ui;
+      const request = { ...base, interactionKind: "form", payload: { kind: "submit" } };
+      return this.#took(
+        () => this.#complete(request),
+        () => ({ act: "submit", button: submit.text }),
+      );
     }
-    return this.#complete({
-      ...base,
-      ...(action.kind === "capture" ? {} : { interactionKind: action.interactionKind }),
-      payload: input.payload,
+    const { payload, typed } = input;
+    const asked = action.kind === "capture" ? {} : { interactionKind: action.interactionKind };
+    return this.#took(
+      () => this.#complete({ ...base, ...asked, payload }),
+      () => {
+        if (action.kind === "interaction") return actOf(action.ui, payload, typed);
+        return payload.kind === "captured"
+          ? { act: "photo" }
+          : { act: "no photo", why: String(payload.reason) };
+      },
+    );
+  }
+
+  /** Begins the next session at `when`. */
+  #again(when: When): Act | null {
+    const { nowMs, stop } = this;
+    const startedAt = nextTime(nowMs + 60_000, when);
+    if (startedAt > LAST_START) return null;
+    // It copies the whole state, which takes longer than many a session of a few lines.
+    if (this.#stored) this.storage = this.session.inspectState().state.scriptStorage;
+    this.#stored = false;
+    this.startedAt = startedAt;
+    this.sessions += 1;
+    [this.session, this.#calls] = this.script.kinds.made(() => this.#fresh());
+    return {
+      act: "again",
+      leaves: stop.kind === "ask" || stop.kind === "pause",
+      ...("afterMs" in when ? { afterMs: startedAt - nowMs } : { atMs: startedAt }),
+    };
+  }
+
+  /** Presses the `nth` permanent button that says `caption`. */
+  #press(caption: string, nth = 1): Act | null {
+    const { buttons } = this;
+    const alike = buttons.filter(({ text }) => text === caption);
+    const button = alike[nth - 1];
+    if (button === undefined || button.busy) return null;
+    const { buttonId } = button;
+    const shown = this.view.backgroundActions
+      .filter(isBeside)
+      .find((each) => each.kind === "permanentButton" && each.button.buttonId === buttonId)!;
+    const chosen = chosenOf(buttons, buttons.indexOf(button));
+    const act = { act: "press", on: "permanent", button: chosen, by: this.#madeBy(shown) } as const;
+    return this.#took(
+      () => this.session.pressPermanentButton(buttonId).outcome.kind === "pressed",
+      () => act,
+    );
+  }
+
+  /** What `run` did, `act`, where the session took it, or threw at it; else `null`. */
+  #took(run: () => boolean, act: () => Act): Act | null {
+    try {
+      if (!run()) return null;
+    } catch (error) {
+      this.#threw(error);
+    }
+    return act();
+  }
+
+  /** What made `action`, which tells it from another one that reads the same. */
+  #madeBy(action: Beside): Made {
+    const { flow, plan, wording } = this.script;
+    const { owningInstruction } = action;
+    const chain = this.#calls.startedBy(
+      action.kind === "timer"
+        ? action.timer
+        : action.kind === "media"
+          ? action.media
+          : action.button,
+    );
+    const site = siteOf(this.script, placeIn(this.script, owningInstruction), chain);
+    if (site.twin === undefined) return site;
+    const { path } = plan.files[flow.fileOf(owningInstruction)]!;
+    const blocks = flow.handlersOf(owningInstruction).map((id) => {
+      const { so, eo } = flow.functionById(id)!.declarationSpan;
+      return wording.part(path, so, eo);
     });
+    return { ...site, blocks: printOf(blocks.join()) };
+  }
+
+  /**
+   * What comes due by itself up to `untilMs`, the first one first. All that follows from it, the script does. What can come
+   * more than once, or on its way, is open here.
+   */
+  #due(untilMs: number): Due[] {
+    const { currentSessionTimeMs: now, timedWork, sounds } = this.#point!;
+    const beside = this.view.backgroundActions.filter(isBeside);
+    const due = timedWork.map(({ kind, actionId, deadlineMs }): Due => {
+      const action = beside.find((each) => each.actionId === actionId);
+      const isRepeated = action?.kind === "timer" && action.timer.repeat && deadlineMs < untilMs;
+      const isOpen = action?.kind === "media" || isRepeated;
+      const by = action === undefined ? this.site : this.#madeBy(action);
+      return { what: kind, ms: deadlineMs - now, by: isOpen ? null : by };
+    });
+    for (const action of beside) {
+      if (action.kind !== "media") continue;
+      const { cues, mediaId } = action.media;
+      const { endsAtMs = null } = sounds.find((each) => each.mediaId === mediaId) ?? {};
+      if (cues.length > 0) due.push({ what: "sound", ms: 0, by: null });
+      else if (endsAtMs !== null)
+        due.push({ what: "sound", ms: endsAtMs - now, by: this.#madeBy(action) });
+    }
+    return due.filter(({ ms }) => now + ms <= untilMs).sort((a, b) => a.ms - b.ms);
   }
 
   #complete(request: Completion): boolean {
@@ -299,7 +527,10 @@ export class World {
   }
 
   #look(): void {
-    this.faults = [...this.faults, ...watching.save!.look(this.script.build, this.session)];
+    const { place } = this.session.view();
+    const [site, step] = [this.#siteAt(place ?? -1), this.#steps];
+    const lost = watching.save!.look(this.script.build, this.session, { ...site, step });
+    this.faults = [...this.faults, ...lost];
     this.#looked = true;
   }
 
@@ -431,6 +662,13 @@ function playedTo({ backgroundActions }: GeneratedSessionView, nowMs: number): o
   });
 }
 
+/** What runs beside the script, or can be pressed. */
+type Beside = Extract<
+  GeneratedSessionView["backgroundActions"][number],
+  { readonly kind: "timer" | "media" | "permanentButton" }
+>;
+const isBeside = (action: GeneratedSessionView["backgroundActions"][number]): action is Beside =>
+  action.kind === "timer" || action.kind === "media" || action.kind === "permanentButton";
 type HostAction = Extract<Action, { readonly kind: "storageWrite" | "fileStore" | "lock" }>;
 
 function hostAnswer(action: HostAction): object | null {
@@ -444,6 +682,15 @@ function hostAnswer(action: HostAction): object | null {
 }
 
 export const photo = (): string => HOST.freshReference("photo");
+
+/** The input that does `step` again in the same script. */
+export function inputOf({ input: { before: _before, ...input }, before, act }: Played): Input {
+  const again = { ...input, ...(before === undefined ? {} : { before }) };
+  // The minute that `nextTime` adds is in the moment.
+  return again.do === "again" && act.act === "again" && "atMs" in act
+    ? { ...again, when: { atMs: act.atMs - 60_000 } }
+    : again;
+}
 export const hashOf = (text: string): string =>
   createHash("sha256").update(text, "utf8").digest("hex");
 

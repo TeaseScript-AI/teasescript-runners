@@ -282,9 +282,9 @@ test("never calls a find gone while an answer or a draw it does not know can sti
     moved(/(let bonus .*)\n/u, "bonus"),
     moved(/if go == "Leave" \{\n  (let code .*)\n.*\n\}\n/u, "code"),
   ]) {
-    // A guess may be right, and then the find shows.
+    // A guess may be right, and then a crash shows, which can be told from the find where the line reads differently now.
     const later = await playChanged(changed, 0, first);
-    assert.equal(shown(later).length, 1, changed);
+    assert.notEqual(shown(later).length, 0, changed);
     assert.ok(!shown(later).flat().includes("gone"), changed);
   }
 });
@@ -306,7 +306,7 @@ exit
   assert.deepEqual(shown(await playChanged(pin(3, "1 s"), 0, first)), [["crash", "gone"]]);
 });
 
-test("calls a mended find gone though the script goes on with questions and draws, and says why", async () => {
+test("calls a mended find gone though the script goes on, but not for a round that comes again", async () => {
   const menu = `while true {
   let go = askChoice "Open", "Leave"
   if go == "Leave" {
@@ -316,10 +316,14 @@ test("calls a mended find gone though the script goes on with questions and draw
   timer (0 - size) * 1 s
 }
 `;
-  const again = /^the last answer was given again/u;
-  for (const [script, whys] of [
-    [door, [/^the way was played to its end, and by the plan/u, /^its line is no longer/u]],
-    [menu, [again, again]],
+  const again = /^its last answer is asked for again and again/u;
+  const [passed, deleted] = [
+    /^the way was played to its end, and by the plan/u,
+    /^its line is no/u,
+  ];
+  for (const [script, answers] of [
+    [door, ["gone", passed]],
+    [menu, ["unsure", again]],
   ] as const) {
     const first = await playChanged(script, 2_000);
     assert.equal(first.findings.length, 1);
@@ -328,10 +332,22 @@ test("calls a mended find gone though the script goes on with questions and draw
         .replace(/timer .*/u, line)
         .replace("let bonus", "let extra = randomInteger(1..=9)\nlet bonus");
       const later = await playChanged(mended, 0, first);
-      assert.deepEqual(shown(later), [["crash", "gone"]], mended);
-      assert.match(later.earlier[0]!.why, whys[index]!);
+      const [state, why] = index === 0 ? answers : (["gone", deleted] as const);
+      assert.deepEqual(shown(later), [["crash", state]], mended);
+      assert.match(later.earlier[0]!.why, why);
     }
   }
+  // The words of a wait can read the clock too: here a later round of the same answer leads to it.
+  const rate = (limit: number): string => `let limit = ${limit}
+while true {
+  let go = askChoice "Open", "Leave"
+  if go == "Leave" { exit }
+  timer 1 s "Rate: \${10 / (limit - getTime().second)}"
+}
+`;
+  const first = await playChanged(rate(0), 1);
+  assert.deepEqual(shown(await playChanged(rate(12), 0, first)), [["crash", "main.tease:5", true]]);
+  assert.deepEqual(shown(await playChanged(rate(75), 0, first)), [["crash", "unsure"]]);
   const guarded = door.replace(/  (timer .*)/u, "  if die < 6 {\n    $1\n  }");
   const gone = await playChanged(guarded, 0, await playChanged(door, 2_000));
   assert.deepEqual(shown(gone), [["crash", "gone"]]);
@@ -487,9 +503,11 @@ exit
     later.earlier.map(({ calledAt }) => calledAt),
     ["main.tease:5"],
   );
-  // A call reworded and nothing else is the same call.
+  // Of a call that was reworded nothing says that it is the same one.
   const reworded = await playChanged(party("So ${share(guests - 31)}", "Bye"), 0, both);
-  assert.deepEqual(calls(reworded), [["main.tease:5", true, 0]]);
+  assert.deepEqual(calls(reworded), [["main.tease:5", false, 0]]);
+  const past = reworded.earlier.find(({ calledAt }) => calledAt === "main.tease:5");
+  assert.equal(past!.state, "unsure");
   // One that takes its place is not.
   const other = await playChanged(party("Bye", "${share(helpers)}"), 1_000, both);
   assert.deepEqual(calls(other), [["main.tease:7", false, 0]]);
