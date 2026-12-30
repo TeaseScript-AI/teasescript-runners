@@ -129,7 +129,8 @@ test("a key the dict does not have fails, gives false, gives the default, or is 
     default: "0",
     adds: 'dict{ "collar": 1, "gag": 2, "cuffs": 9 }',
   };
-  const key = 'let key = "cuffs"\n';
+  // (drawn, so that the compiler does not know the key)
+  const key = 'let key = ["cuffs"].random\n';
   for (const name of NAMES) {
     const behaviour = contract(name).missing;
     if (behaviour === undefined) continue;
@@ -281,7 +282,7 @@ test("chance checks a known default for a missing dict entry", () => {
 
 test("changing a dict leaves its entry for chance to check at runtime", () => {
   for (const name of NAMES.filter((name) => contract(name).changes !== undefined)) {
-    const source = `let d = dict{ a: 101 }\nd.${name}(${ARGUMENTS[name].has.replace('"collar"', '"b"')})\n${CHANCE}`;
+    const source = `let d = dict{ a: 101, b: 1 }\nd.${name}(${ARGUMENTS[name].has.replace('"collar"', '"b"')})\n${CHANCE}`;
     assert.deepEqual(errors(source), [], name);
   }
   // A store changes it too, and so the run decides.
