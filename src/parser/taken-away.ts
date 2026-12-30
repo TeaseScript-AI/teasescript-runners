@@ -12,10 +12,9 @@ import { OPENERS, OPENING_TOKENS } from "./tokens.js";
  * its first answer. It is a closed list of places, since which of two repairs the creator meant, no reading shows.
  */
 
-/** What the file is told with `slips` repaired. */
+/** What a reading of the whole file with `slips` repaired tells. */
 export interface Answer {
   readonly parser: Parser;
-  /** Those of the part of the file that was read. */
   readonly statements: readonly Statement[];
   readonly diagnostics: readonly Diagnostic[];
   readonly slips: readonly Slip[];
