@@ -14,7 +14,7 @@ import type { FileNameKind, VariableDeclaration } from "./project-names.js";
 import { isConstant, type Binding, type SemanticScope } from "./scope.js";
 
 type NamedKind =
-  "variable" | "function" | "speaker" | "label" | "file" | "command" | "profile" | "value";
+  "variable" | "function" | "enum" | "speaker" | "label" | "file" | "command" | "profile" | "value";
 
 /**
  * What a name that is not known may have been meant as (#8114): the kind of thing and its spelling. It has no place for
@@ -198,11 +198,16 @@ const FIXED_VALUES: ReadonlySet<Expression["kind"]> = new Set<Expression["kind"]
   "rangeExpression",
 ]);
 
+/** Whether an expression reads nothing, calls nothing and asks nothing itself, whatever its parts do. */
+export function isFixedKind({ kind }: Expression): boolean {
+  return FIXED_VALUES.has(kind);
+}
+
 /** Whether an expression has the same value wherever it stands: it reads nothing, calls nothing and asks nothing. */
 function isFixedValue(expression: Expression): boolean {
   const work = [expression];
   for (let current = work.pop(); current !== undefined; current = work.pop()) {
-    if (!FIXED_VALUES.has(current.kind)) return false;
+    if (!isFixedKind(current)) return false;
     for (const child of expressionChildren(current)) work.push(child);
   }
   return true;
@@ -275,7 +280,7 @@ export function nameInUseMessage(
   place: SourceSpan,
   statement: LetStatement | null,
 ): string {
-  const declared = first.site ?? first.declaration;
+  const declared = first.site ?? first.declaration ?? first.enum;
   // A host's global and the handle that a media block has of its own media have no line.
   if (declared === undefined) return `Declaration '${name}' duplicates a visible name.`;
   const { span } =
@@ -321,7 +326,7 @@ export function otherTargetMessage(
   scope: SemanticScope,
 ): string | null {
   const kind = (scope.lookup(name) ?? validator.laterVariable(name))?.kind;
-  if (kind === undefined || kind === "speaker") return null;
+  if (kind === undefined || kind === "speaker" || kind === "enum") return null;
   const keyword = transfer === "gotoStatement" ? "goto" : "call";
   const labels = keyword === "goto" && validator.globalFunction === null;
   const problem =

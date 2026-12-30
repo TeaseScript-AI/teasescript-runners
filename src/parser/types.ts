@@ -73,7 +73,10 @@ function* parsePostfixTypeTask(
   } else {
     let name = typeName(first);
     if (name === undefined) {
-      const word = first.kind === TokenKind.Identifier ? notAType(first.lexeme) : null;
+      const word =
+        first.kind !== TokenKind.Identifier
+          ? null
+          : (enumAsType(parser, first.lexeme) ?? notAType(first.lexeme));
       parser.reportToken(
         parserDiagnosticCode.invalidType,
         word?.message ?? `Expected a type ${SOME_TYPES}.`,
@@ -179,12 +182,28 @@ function renamedType(word: string): TypeName | undefined {
   return RENAMED_TYPES.get(word) ?? RENAMED_TYPES.get(word.charAt(0).toLowerCase() + word.slice(1));
 }
 
-/** Why `word` is no type, the type it was meant as, where one is known, and whether `word` is a known name of that type. */
-export function notAType(word: string): {
+/** Why a word is no type, the type it was meant as, where one is known, and whether it is a known name of that type. */
+interface NotAType {
   readonly message: string;
   readonly meant?: TypeName;
   readonly renamed?: true;
-} {
+}
+
+/** What a type says to `word` where the file has an `enum` of that name, also below, or `null`. */
+export function enumAsType(parser: Parser, word: string): NotAType | null {
+  parser.shared.enumNames ??= new Set(
+    parser.tokens.flatMap(({ kind, lexeme }, index) =>
+      kind === TokenKind.Identifier && lexeme === "enum" ? [parser.tokens[index + 1]!.lexeme] : [],
+    ),
+  );
+  return parser.shared.enumNames.has(word)
+    ? {
+        message: `'${word}' is an enum. An enum as a type is planned for TeaseScript and does not work yet. For now, use another type, such as string.`,
+      }
+    : null;
+}
+
+export function notAType(word: string): NotAType {
   const renamed = renamedType(word);
   if (renamed !== undefined) {
     const advice = RENAMED_ADVICE.get(renamed) ?? `Use '${renamed}'.`;

@@ -62,7 +62,8 @@ export function validateStartValue(
       case "identifier": {
         if (expression.name === "speaker" && contextualSpeaker !== null) continue;
         const binding = scope.resolve(expression.name);
-        if (binding === undefined || binding.kind === "global" || binding.kind === "function")
+        // (the name of a function or an enum has its own error)
+        if (binding === undefined || ["global", "function", "enum"].includes(binding.kind))
           continue;
         const used = binding.project;
         if (used === undefined) {
