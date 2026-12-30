@@ -45,7 +45,7 @@ const EXPRESSION_KIND_FIELDS: Readonly<Record<ExpressionPlan["kind"], readonly s
   dict: ["entries"],
   group: ["expression"],
   template: ["parts"],
-  property: ["object", "name", "called"],
+  property: ["object", "name"],
   index: ["object", "index"],
   call: [
     "callee",
@@ -328,14 +328,6 @@ function validateExpressionNode(
       return;
     case "property":
       pending.push({ kind: "string", value: value.name, path: `${path}.name` });
-      if ("called" in value && value.called !== true)
-        errors.push(
-          planError(
-            "TSC002",
-            "Only a property written as a call gives called, as true.",
-            `${path}.called`,
-          ),
-        );
       pending.push({ value: value.object, path: `${path}.object`, assignmentTarget: false });
 
       return;

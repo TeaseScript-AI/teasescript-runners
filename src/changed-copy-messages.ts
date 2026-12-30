@@ -1,7 +1,7 @@
 import type { Expression } from "./ast.js";
 import { dictProperty } from "./dict-operations.js";
 import { unwrap } from "./expression-children.js";
-import { expressionLabel, memberText } from "./operation-check-support.js";
+import { expressionLabel } from "./operation-check-support.js";
 import type { StaticType } from "./static-types.js";
 
 // TSV067's sentences (V30 §16, copies): a change of a value no variable holds is lost with it.
@@ -24,7 +24,7 @@ export function changedCopyMessage(changed: Expression, copy: Expression): strin
   for (let node = changed; node !== copy;) {
     if (node.kind === "parenthesizedExpression") node = node.expression;
     else if (node.kind === "propertyAccessExpression") {
-      steps.push(`.${memberText(node)}`);
+      steps.push(`.${node.property.name}`);
       node = node.object;
     } else if (node.kind === "indexExpression") {
       const index = unwrap(node.index);
@@ -48,11 +48,10 @@ export function computedCopyMessage(
   const name = read.property.name;
   const receiver =
     expressionLabel(read.object) ?? (owner === "dict" || owner === "set" ? owner : "value");
-  const member = memberText(read);
-  const property = `'${receiver}.${member}'`;
+  const property = `'${receiver}.${name}'`;
   const lost = `This changes a copy that no variable holds: ${property}`;
   if (owner === "set")
-    return `${lost} gives a copy of the member, so the change is lost. To change the set, replace the member: 'let member = ${receiver}.${member}', '${receiver}.remove(member)', then change 'member' and '${receiver}.add(member)'.`;
+    return `${lost} gives a copy of the member, so the change is lost. To change the set, replace the member: 'let member = ${receiver}.${name}', '${receiver}.remove(member)', then change 'member' and '${receiver}.add(member)'.`;
   const contract = owner === "dict" ? dictProperty(name) : undefined;
   if (contract !== undefined && contract.gives !== "length")
     return `${lost} gives a new list each time, so the change is lost. ${contract.instead(receiver)}`;

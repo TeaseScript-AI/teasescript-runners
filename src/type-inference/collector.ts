@@ -1040,8 +1040,7 @@ class Collector {
       case "propertyAccessExpression": {
         const name = expression.property.name;
         const speaker = this.#speakerName(expression.object, scope);
-        // (a speaker has no member written as a call: the receiver's kinds say so, as of a method)
-        if (speaker != null && expression.called !== true) {
+        if (speaker != null) {
           this.#speakerReceivers.add(unwrap(expression.object));
           yield* compileChild(this.#expression(expression.object, scope));
           const place = this.#value(expression, "target");
@@ -1075,11 +1074,7 @@ class Collector {
           );
         const owner = yield* compileChild(this.#expression(expression.object, scope));
         const place = this.#value(expression, "target");
-        const step =
-          expression.called === true
-            ? ({ property: name, called: true } as const)
-            : { property: name };
-        this.#projection(owner, step, place, expression, "read");
+        this.#projection(owner, { property: name }, place, expression, "read");
         return place;
       }
       case "indexExpression": {

@@ -169,8 +169,6 @@ export class FieldBinder {
       written.add(c.property);
     // (in a block, whether a field reached through a value is there yet is the runtime's to say)
     if (c.kind !== "project" || typeof c.step === "string" || c.declaring === true) return;
-    // (`random()` is no field: the receiver's kinds judge it, as a method)
-    if (c.step.called === true) return;
     const { property } = c.step;
     const below = this.#below.has(c.into);
     const stored = this.#stores.has(c.into);

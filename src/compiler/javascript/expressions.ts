@@ -587,7 +587,7 @@ export class OperandLabels {
         : null;
     for (let index = above.length - 1; index >= 0; index -= 1) {
       const node = above[index]!;
-      path = path === null ? null : `${path}.${node.name}${node.called === true ? "()" : ""}`;
+      path = path === null ? null : `${path}.${node.name}`;
       this.#paths.set(node, path);
     }
     return path;

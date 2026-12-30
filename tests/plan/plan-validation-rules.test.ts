@@ -63,22 +63,6 @@ test("only a handler has a level, and only the higher one is written", () => {
   }
 });
 
-test("only a property written as a call says so, as true", () => {
-  const compiled = plan("let xs = [1]\nsay xs.random()\nexit");
-  const say = at(compiled, "say");
-  const built = edited(compiled, say, (instruction) => {
-    assert.ok(instruction.kind === "say" && instruction.value.kind === "property");
-    return { ...instruction, value: { ...instruction.value, called: false } };
-  });
-  assert.deepEqual(errors(built), [
-    [
-      "TSC002",
-      `$.instructions[${say}].value.called`,
-      "Only a property written as a call gives called, as true.",
-    ],
-  ]);
-});
-
 test("an object and a speaker give each property name once", () => {
   const object = plan("let o = { a: 1, b: 2 }\nexit");
   const twice = edited(object, 0, (instruction) => {

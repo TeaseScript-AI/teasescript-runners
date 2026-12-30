@@ -35,8 +35,6 @@ export interface ResolvedStep {
   readonly stored: string;
   /** Whether it is a selection that draws anew at each read (`.random`), where `first` and `last` hold a position. */
   readonly draws: boolean;
-  /** Whether it is written as a call (`random()`), which only a list or a set answers, never an object's own field. */
-  readonly called: boolean;
 }
 
 /**
@@ -86,13 +84,7 @@ export function propertyName(step: string): string {
 /** A collector's step as the base dispatch takes it: an object's own `first` is the selection F11 reads it as. */
 export function baseStep(step: ProjectionStep): ResolvedStep {
   if (typeof step !== "object")
-    return {
-      op: step,
-      key: ELEMENTS.has(step) ? "element" : step,
-      stored: step,
-      draws: false,
-      called: false,
-    };
+    return { op: step, key: ELEMENTS.has(step) ? "element" : step, stored: step, draws: false };
   const stored = propertyStep(step.property);
   const op: StepOp = measuresLength(stored)
     ? "length"
@@ -104,7 +96,6 @@ export function baseStep(step: ProjectionStep): ResolvedStep {
     key: op === "selection" ? "element" : stored,
     stored,
     draws: op === "selection" && stored === "random",
-    called: step.called === true,
   };
 }
 

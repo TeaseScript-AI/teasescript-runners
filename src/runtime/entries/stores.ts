@@ -40,7 +40,6 @@ import {
 } from "../native/values/native-value.js";
 import {
   type Missing,
-  missingIn,
   missingObjectProperty,
   noAssignablePropertiesValue,
   STOPS,
@@ -55,7 +54,7 @@ import { isMediaHandleValue, storeMedia } from "./media.js";
 import { isMessageHandleValue, storeMessage } from "./messages.js";
 import { isTimerHandleValue, storeTimer } from "./timers.js";
 import { RoundRecorder } from "../operations/timer-lifecycle.js";
-import { append, atPlace, draw, validateSelected } from "./support.js";
+import { append, atPlace, draw, missingIn } from "./support.js";
 import { writeCameraProperty } from "../expression-rules/handles.js";
 import { referencedSpeaker, setSpeakerProperty } from "../native/operations/speakers.js";
 import { type OperandFacts, propertyReads } from "./values.js";
@@ -270,7 +269,6 @@ export type StepReceiver = Pick<OperandFacts, "label"> | "reference";
 /** A property step: its property and receiver. `P` is the place of its property expression. */
 export interface PropertyStep extends TestedRead {
   readonly name: string;
-  readonly called?: true;
   readonly object: StepReceiver;
   readonly last: boolean;
 }
@@ -330,10 +328,8 @@ export function storeEntries<S extends EntryState<S>>(
     get snapshot() {
       return state.snapshot;
     },
-    pick: (count, at, candidates, select, called) =>
-      draw(state, count, called ? "randomCall" : "random", at, candidates, (index) =>
-        previewCanonical(select(index)),
-      ),
+    pick: (count, at, candidates, select) =>
+      draw(state, count, "random", at, candidates, (index) => previewCanonical(select(index))),
     handleProperty: propertyReads(state).handleProperty,
   };
   /** A traced walk's property step: its read of a speaker's or a handle's property recorded first (#4738). */
@@ -455,32 +451,34 @@ export function storeEntries<S extends EntryState<S>>(
           trace?.takeReference(earlier);
           return { reference: earlier, span: state.span(place) };
         },
-        missingIn(constant),
+        missingIn(state, constant, place, earlier),
         read,
       );
     },
     prepareProperty: (constant, place, target) =>
-      step(constant.last, place, target, () => {
-        const called = constant.called === true;
-        if (called && target.preparing !== null)
-          validateSelected(target.preparing.value, constant.name, state.span(place));
-        return prepareStep(
+      step(constant.last, place, target, () =>
+        prepareStep(
           references,
           target,
           constant.name,
           receiver(constant.object, target),
           state.span(place),
           place,
-          missingIn(constant),
-          called,
+          missingIn(state, constant, place),
           state.trace === null ? undefined : tracedRead(state.trace),
-        );
-      }),
+        ),
+      ),
     prepareReceiver: (_constant, place) => atPlace(state, place, () => {}),
     prepareAgain: (constant, place, target) =>
       // A walk again after the statement's own key records no read (#4836).
       atPlace(state, place, () =>
-        prepareAgain(references, target, state.span(place), missingIn(constant)),
+        // (its place is the step's that comes next, after the key)
+        prepareAgain(
+          references,
+          target,
+          state.span(place),
+          missingIn(state, constant, place, target, 1),
+        ),
       ),
     prepareIndex: (constant, place, target, key) =>
       step(constant.last, place, target, () =>
@@ -495,7 +493,7 @@ export function storeEntries<S extends EntryState<S>>(
             indexSpan: state.span(constant.index.place),
             span: state.span(place),
           },
-          missingIn(constant),
+          missingIn(state, constant, place),
         ),
       ),
     scope: () => createScopeRecord(),
@@ -509,7 +507,9 @@ export function storeEntries<S extends EntryState<S>>(
       pending.pop();
     },
     referenceValue: (constant, place, target) =>
-      atPlace(state, place, () => resolve(target, place, missingIn(constant))),
+      atPlace(state, place, () =>
+        resolve(target, place, missingIn(state, constant, place, target)),
+      ),
     validateTarget: (constant, place, target, key) =>
       atPlace(state, place, () => {
         if (target.preparing !== null)

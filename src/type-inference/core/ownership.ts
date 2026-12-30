@@ -12,7 +12,7 @@ import { Retained } from "./retained/retained.js";
 
 /** A step its receiver owns: the object's property of the step's name (V30 §15, ADR 0021 §1.4). */
 function ownedStep(step: ResolvedStep): ResolvedStep {
-  return { op: "property", key: step.stored, stored: step.stored, draws: false, called: false };
+  return { op: "property", key: step.stored, stored: step.stored, draws: false };
 }
 
 /** A projection with its step resolved as its receiver owns it (`ownedStep`). */

@@ -288,7 +288,6 @@ function assembleExpression(
         kind: "property",
         object: child(expression.object),
         name: expression.property.name,
-        ...(expression.called === true ? { called: true } : {}),
         span: planSpan(expression.span),
       };
     case "indexExpression":

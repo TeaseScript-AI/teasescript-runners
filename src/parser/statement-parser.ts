@@ -1251,7 +1251,6 @@ export class Parser {
     }
     if (
       expression.kind !== "callExpression" &&
-      !(expression.kind === "propertyAccessExpression" && expression.called === true) &&
       !(expression.kind === "tagQueryExpression" && expression.select === "list") &&
       // A statement may discard the answer of `askBooleans(...)`, as that of a call.
       !(expression.kind === "interactionExpression" && expression.interactionKind === "booleans")
@@ -2277,7 +2276,7 @@ export function isStatementStart(kind: TokenKind): boolean {
 function isAssignmentTarget(expression: Expression): expression is AssignmentTarget {
   return (
     expression.kind === "identifier" ||
-    (expression.kind === "propertyAccessExpression" && expression.called !== true) ||
+    expression.kind === "propertyAccessExpression" ||
     expression.kind === "indexExpression"
   );
 }

@@ -41,8 +41,20 @@ import { describeShownValue } from "./value-types.js";
 /**
  * What a read does where nothing is there: a name an object lacks, a field a speaker or the profile lacks, a key a dict
  * lacks, a position a list lacks, an element of an empty list or set. Any other failure is thrown where it is found.
+ * Where a name was asked for, it is given, with what holds the names there, one of which may look like it; and by a
+ * walk of a stored path, how many `steps` follow the one that is gone.
  */
-export type Missing<M extends undefined> = (fault: () => RuntimeFault) => M;
+export type Missing<M extends undefined> = (
+  fault: () => RuntimeFault,
+  name?: string,
+  there?: NamesThere,
+  steps?: number,
+) => M;
+
+/** What holds the names that are there, a dict's entries say; only a play in Debug lists them. */
+export interface NamesThere {
+  keys(): Iterable<string>;
+}
 
 /** A read outside a type test: the Tease stops. */
 export const STOPS: Missing<never> = (fault) => {
@@ -50,15 +62,11 @@ export const STOPS: Missing<never> = (fault) => {
 };
 
 /** A read on the tested path of `is`, which tells its test instead (ADR 0021 rule 4.6). */
-const TELLS_TEST: Missing<undefined> = () => undefined;
+export const TELLS_TEST: Missing<undefined> = () => undefined;
 
 /** A read's constant: `tested` on the tested path of `is`. */
 export interface TestedRead {
   readonly tested?: true;
-}
-
-export function missingIn({ tested }: TestedRead): Missing<undefined> {
-  return tested === true ? TELLS_TEST : STOPS;
 }
 
 /**
@@ -228,9 +236,8 @@ export function emptyCollection(
   kind: "list" | "set",
   label: string | null,
   span: SourceSpan,
-  called: boolean,
 ): RuntimeFault {
-  const failure = emptyListPropertyFailure(name, kind, label, called);
+  const failure = emptyListPropertyFailure(name, kind, label);
   return fault(failure.code, failure.message, span);
 }
 

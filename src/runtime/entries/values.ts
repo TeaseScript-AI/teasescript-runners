@@ -17,7 +17,7 @@ import {
   unitAmountValue,
   type RangeContext,
 } from "../values/literal-rules.js";
-import { missingIn, type TestedRead } from "../values/access-rules.js";
+import type { TestedRead } from "../values/access-rules.js";
 import { binaryValues, inRange, numbersResult, unaryValue } from "../values/operator-rules.js";
 import type { SerializableRuntimeRange } from "../../values/value-shapes.js";
 import { templateText } from "../values/text-length.js";
@@ -35,7 +35,7 @@ import { isMessageHandleValue, readMessage } from "./messages.js";
 import { cameraProperty } from "../expression-rules/handles.js";
 import { isTimerHandleValue, readTimer } from "./timers.js";
 import { isButtonHandleValue, readButton } from "./buttons.js";
-import { atPlace, draw, type DrawState, faultsAt, validateSelected } from "./support.js";
+import { atPlace, draw, type DrawState, faultsAt, missingIn } from "./support.js";
 import type { PropertyReads } from "../native/operations/access.js";
 import type { PlanSourceLocation } from "../../plan/model.js";
 import { sourceSpanToPlanLocation } from "../../plan/source-location.js";
@@ -134,11 +134,7 @@ export interface ValueEntries {
    * With `K.tested`, `undefined` where nothing is there (`Missing`).
    */
   property(
-    constant: TestedRead & {
-      readonly name: string;
-      readonly called?: true;
-      readonly object: StepReceiver;
-    },
+    constant: TestedRead & { readonly name: string; readonly object: StepReceiver },
     place: PlaceId,
     value: NativeValue,
     handle?: PendingReference,
@@ -305,12 +301,11 @@ export function valueEntries<S extends EntryState<S>>(state: SessionState<S>): V
       }),
     property: (constant, place, value, handle) =>
       atPlace(state, place, () => {
-        const { name, object, called } = constant;
+        const { name, object } = constant;
         // Checked before the value's kind is known, so a mismatched handle is a defect for every receiver.
         const receiver = receiverLabel(object, handle);
         // A speaker's or a handle's property is state, read before the property is.
         state.trace?.propertyRead(value, name, state.speakers);
-        if (called === true) validateSelected(value, name, state.span(place));
         const result = propertyValue(
           reads,
           value,
@@ -320,17 +315,11 @@ export function valueEntries<S extends EntryState<S>>(state: SessionState<S>): V
           // Only `.random` draws, so only it builds the draw at its place.
           name === "random"
             ? (count, candidates, select) =>
-                draw(
-                  state,
-                  count,
-                  called === true ? "randomCall" : "random",
-                  place,
-                  candidates,
-                  (index) => previewCanonical(select(index)),
+                draw(state, count, "random", place, candidates, (index) =>
+                  previewCanonical(select(index)),
                 )
             : NO_DRAW,
-          missingIn(constant),
-          called === true,
+          missingIn(state, constant, place),
         );
         return result;
       }),
@@ -411,7 +400,7 @@ function binaryAtPlace(
 
 /** `index` of any receiver and key, at a `place` already checked, its faults there. */
 function indexAtPlace(
-  state: Pick<SessionState, "instructionSpan" | "span">,
+  state: Pick<SessionState, "instructionSpan" | "span" | "missing">,
   constant: IndexConstant,
   place: PlaceId,
   value: NativeValue,
@@ -430,7 +419,7 @@ function indexAtPlace(
         indexSpan: state.span(index.place),
         span: state.span(place),
       },
-      missingIn(constant),
+      missingIn(state, constant, place),
     ),
   );
 }

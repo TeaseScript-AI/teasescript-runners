@@ -1,16 +1,12 @@
 import { sampleDraw } from "../debug/debug-trace.js";
+import type { PendingReference } from "../native/operations/prepared-references.js";
 import type { PlanSourceLocation } from "../../plan/model.js";
 import { copySpan } from "../../plan/source-location.js";
 import { startValueMessage, type StartValueOwner } from "../../start-value-rules.js";
 import { RuntimeFault } from "../errors.js";
-import {
-  validateCallReceiver,
-  validateCollectionReceiver,
-} from "../expression-rules/assignment.js";
 import { putBackContents, type KeptContents } from "../native/operations/kept-contents.js";
 import { copyNativeValue } from "../native/values/copy.js";
-import { NativeSet } from "../native/values/native-set.js";
-import { NativeDict, type NativeValue, type NativeView } from "../native/values/native-value.js";
+import type { NativeValue, NativeView } from "../native/values/native-value.js";
 import { toCanonical } from "../native/values/codec.js";
 import { VIEW_TYPES } from "../native/values/type-checks.js";
 import { sampleIndex } from "../random/random-draws.js";
@@ -21,6 +17,7 @@ import {
   exceedsHostCollectionSize,
 } from "../values/collection-size.js";
 import { textTooLong } from "../values/text-length.js";
+import { type Missing, STOPS, TELLS_TEST, type TestedRead } from "../values/access-rules.js";
 import type { RuntimeSnapshot } from "../snapshot/state.js";
 import type { PlaceId, SessionState } from "./library.js";
 import type { AppendFacts } from "./stores.js";
@@ -53,7 +50,7 @@ export interface DrawState {
 export function draw(
   state: DrawState,
   count: number,
-  use: "random" | "randomCall" | "shownList",
+  use: "random" | "shownList",
   place: PlaceId,
   candidates: Iterable<NativeView>,
   shown: (index: number) => SerializableRuntimeValue,
@@ -67,7 +64,7 @@ export function draw(
   const control = state.randomControl;
   const trace = state.trace?.draws() ?? null;
   const kind: "collectionRandom" | "interpolation" =
-    use === "shownList" ? "interpolation" : "collectionRandom";
+    use === "random" ? "collectionRandom" : "interpolation";
   if (control === null) {
     const rng = state.snapshot.rng;
     const before = rng.state;
@@ -103,27 +100,6 @@ export function draw(
     trace,
     shown,
   );
-}
-
-/**
- * `validateCallReceiver` on a native value: a collection's check reads only its kind; any other receiver is a scalar or
- * a leaf, whose canonical copy is constant-size, or an object, which has no method and is copied only for its failure.
- */
-export function validateNativeReceiver(
-  value: NativeValue,
-  method: string,
-  span: PlanSourceLocation,
-): void {
-  if (value instanceof NativeDict) validateCollectionReceiver("dict", method, span);
-  else if (Array.isArray(value)) validateCollectionReceiver("list", method, span);
-  else if (value instanceof NativeSet) validateCollectionReceiver("set", method, span);
-  else validateCallReceiver(toCanonical(value), method, span);
-}
-
-/** `TSR016` where `value`, whose property `name` is written as a call (`random()`), is no list or set. */
-export function validateSelected(value: NativeValue, name: string, span: PlanSourceLocation): void {
-  if (!Array.isArray(value) && !(value instanceof NativeSet))
-    validateNativeReceiver(value, name, span);
 }
 
 /** What the shared draws of `expression-rules/draws.ts` read of a session drawing at `place`: its generator and control. */
@@ -243,6 +219,41 @@ export function keepingContents<T>(state: Pick<SessionState, "kept">, work: () =
   } finally {
     state.kept = null;
   }
+}
+
+/**
+ * What a read at `place` does where nothing is there: it fails, but on a tested path it tells its test, and a play in
+ * Debug keeps the name it asked for (`SessionState.missing`). `walked` is the reference that a walk at `place` goes
+ * along, `pending` how many steps of `place`'s path come after the walk.
+ */
+export function missingIn(
+  state: Pick<SessionState, "missing">,
+  { tested }: TestedRead,
+  place: PlaceId,
+  walked?: PendingReference,
+  pending = 0,
+): Missing<undefined> {
+  if (tested !== true) return STOPS;
+  const { missing } = state;
+  return missing === null ? TELLS_TEST : tellsDebugToo(missing, place, walked, pending);
+}
+
+/** Apart from `missingIn`, so that a play without Debug makes nothing for this function's sake. */
+function tellsDebugToo(
+  missing: NonNullable<SessionState["missing"]>,
+  place: PlaceId,
+  walked: PendingReference | undefined,
+  pending: number,
+): Missing<undefined> {
+  return (_fault, name, there, steps) => {
+    if (name === undefined) return undefined;
+    if (walked === undefined || steps === undefined) missing(place, name, there);
+    else {
+      const depth = walked.detached ? null : walked.path.length - steps;
+      missing(place, name, there, { after: steps + pending, depth });
+    }
+    return undefined;
+  };
 }
 
 /** Whether two plan spans are the same: a place's and the plan's span of what it names. */

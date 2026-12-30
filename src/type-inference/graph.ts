@@ -174,12 +174,7 @@ export interface PointRef {
  * list's element are held in place.
  */
 export type ProjectionStep =
-  | "element"
-  | "entry"
-  | "index"
-  | "iteration"
-  /** `called`: written as a call, `toys.random()`, so never an object's own property. */
-  | { readonly property: string; readonly called?: true };
+  "element" | "entry" | "index" | "iteration" | { readonly property: string };
 
 export type ContractFamily =
   /** A method of the receiver's kind. */

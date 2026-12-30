@@ -125,7 +125,6 @@ export const STEPS: { readonly [K in Kind]: Step<K> } = {
       const constant = {
         ...testedMark(frame),
         name: expression.name,
-        ...(expression.called === true ? { called: true as const } : {}),
         object:
           handle === undefined
             ? walk.operand(expression.object, walk.labels.name(expression.object))

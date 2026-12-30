@@ -77,7 +77,6 @@ export interface ReferenceState extends PropertyReads {
     at: number,
     candidates: Iterable<NativeView>,
     select: (index: number) => NativeValue,
-    called: boolean,
   ): number;
 }
 
@@ -97,9 +96,9 @@ export type PropertyRead = typeof propertyValue;
 
 /** `propertyValue`, telling `observe` of each step before its read. */
 export function observedRead(observe: PropertyStepObserver): PropertyRead {
-  return (state, value, name, owner, span, pick, missing) => {
+  return (state, value, name, owner, span, pick, missing, steps) => {
     observe(value, name);
-    return propertyValue(state, value, name, owner, span, pick, missing);
+    return propertyValue(state, value, name, owner, span, pick, missing, steps);
   };
 }
 
@@ -196,6 +195,7 @@ function walk<M extends undefined>(
   for (const step of steps) {
     if (resolving) hold(reference, value, depth, state.globals);
     depth += 1;
+    const after = reference.path.length - depth;
     const holder = Array.isArray(value)
       ? "list"
       : value instanceof NativeSet
@@ -206,7 +206,7 @@ function walk<M extends undefined>(
     if (step.kind === "property") {
       if ((holder === "list" || holder === "set") && listProperty(step.name)?.gives === "element")
         throw stalePathStepFault(step, holder, span);
-      const next = read(state, value, step.name, NO_LABEL, span, NO_PICK, missing);
+      const next = read(state, value, step.name, NO_LABEL, span, NO_PICK, missing, after);
       if (next === undefined) return next;
       value = next;
       continue;
@@ -214,7 +214,13 @@ function walk<M extends undefined>(
     if (step.kind === "key") {
       if (!(value instanceof NativeDict)) throw stalePathStepFault(step, holder, span);
       const entry = value.entries.get(step.key);
-      if (entry === undefined) return missing(() => stalePathStepFault(step, "dict", span));
+      if (entry === undefined)
+        return missing(
+          () => stalePathStepFault(step, "dict", span),
+          step.key,
+          value.entries,
+          after,
+        );
       value = entry;
       continue;
     }
@@ -323,7 +329,6 @@ export function prepareStep<M extends undefined>(
   span: SourceSpan,
   at: number,
   missing: Missing<M>,
-  called: boolean,
   read: PropertyRead = propertyValue,
 ): boolean {
   const preparing = preparation(reference);
@@ -335,7 +340,7 @@ export function prepareStep<M extends undefined>(
     if (length === 0) {
       // EVIDENCE: invariant: the properties that give an element are the names of `ElementProperty`.
       const property = element as ElementProperty;
-      missing(() => emptyCollection(property, kind, object, span, called));
+      missing(() => emptyCollection(property, kind, object, span));
       return false;
     }
     const select = memberAt(value);
@@ -344,7 +349,7 @@ export function prepareStep<M extends undefined>(
         ? 0
         : element === "last"
           ? length - 1
-          : state.pick(length, at, value, select, called);
+          : state.pick(length, at, value, select);
     if (value instanceof NativeSet) {
       // A set member is read as a copy: changing it must not change the set or its uniqueness.
       const member = copyNativeValue(select(index));
@@ -403,7 +408,7 @@ export function prepareIndex<M extends undefined>(
       typeof key === "string" ? key : dictKeyValue(toCanonical(key), step.key, step.indexSpan);
     const entry = value.entries.get(text);
     if (entry === undefined) {
-      missing(() => missingKeyValue(text, step.owner, step.key, step.span));
+      missing(() => missingKeyValue(text, step.owner, step.key, step.span), text, value.entries);
       return false;
     }
     reference.path.push({ kind: "key", key: text });
