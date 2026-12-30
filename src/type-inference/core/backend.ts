@@ -759,7 +759,6 @@ function sameOutsideClaims(
     speakerFlow: equal(a.speakerFlow, b.speakerFlow),
     storageTypes: equal(a.storageTypes, b.storageTypes),
     known: a.known === b.known,
-    heldNames: equal(a.heldNames, b.heldNames),
     coreChecks: core(a.coreChecks, b.coreChecks),
   };
   return Object.values(fields).every(Boolean) && equal(first.facts(), second.facts());

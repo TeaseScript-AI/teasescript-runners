@@ -99,7 +99,6 @@ import { sessionDefaults, storageKeyDiagnostics, storageKeysOutside } from "./st
 import { queryFromProblems } from "./query-from.js";
 import { emptyPicks } from "./tag-picks.js";
 import { formShapes } from "./form-shapes.js";
-import { heldNames } from "./held-names.js";
 import { knownElementReads, type ElementReads } from "./element-reads.js";
 import { knownLengthProblems, type TodayValues } from "./lengths.js";
 import { operandErrors } from "./operand-errors.js";
@@ -492,7 +491,6 @@ export function coreCheckResult(
     speakerFlow: speakerFlow().input,
     storageTypes: storage.types,
     known,
-    heldNames: heldNames(answers, index, own.known.bind(own)),
   };
 }
 
@@ -608,7 +606,6 @@ function errorsAlone(
     speakerFlow: { reads: new Map(), stores: new Map(), defaults: new Map() },
     storageTypes: [],
     known: NO_KNOWN,
-    heldNames: new Map(),
   };
 }
 

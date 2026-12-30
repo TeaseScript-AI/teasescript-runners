@@ -468,12 +468,6 @@ export const DIAGNOSTIC_CODES = {
     "Value the compiler cannot check here yet, checked when the script runs",
     DOCS.values,
   ),
-  TSV081: entry(
-    ["type checker"],
-    ["warning", "info"],
-    "Name that no line of the script fills in",
-    DOCS.values,
-  ),
 
   TST001: entry(["parser"], "error", "Invalid tag query", DOCS.tags),
   TST002: entry(["type checker"], "error", "Tag query that matches nothing", DOCS.tags),
