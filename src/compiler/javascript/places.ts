@@ -1,5 +1,4 @@
 import {
-  type DebugRows,
   GENERATED_TABLE_FORMAT,
   GENERATED_TABLE_VERSION,
   type GeneratedTable,
@@ -7,7 +6,6 @@ import {
 import type { InstructionPlan, PlanSourceLocation } from "../../plan/model.js";
 import type { PlanAnalyses } from "../../plan/plan-analyses.js";
 import type { TableFacts } from "../../plan/program-facts.js";
-import { spanLines, tableSpan } from "../../plan/table-spans.js";
 import { tableFacts } from "../../plan/write-program-facts.js";
 // The interface level of the entries the module calls, read without loading them.
 import { RUNTIME_ABI } from "../../runtime/entries/abi.js";
@@ -79,15 +77,10 @@ export class ProgramTable {
    */
   public table(
     analyses: PlanAnalyses,
-    { unadmitted, debug }: Pick<GeneratedTable, "unadmitted"> & { readonly debug?: DebugRows } = {},
+    { unadmitted, debug }: Pick<GeneratedTable, "unadmitted" | "debug"> = {},
   ): GeneratedTable {
     const facts = this.#facts ?? tableFacts(analyses, this.place);
-    const { instructions, files } = this.#plan;
-    const spans: PlanSourceLocation[][] = files.map(() => []);
-    const add = (instruction: number, span: PlanSourceLocation) =>
-      spans[analyses.flow.fileOf(instruction)]!.push(span);
-    instructions.forEach(({ span }, at) => add(at, span));
-    for (const { instruction, span } of this.#places) add(instruction, span);
+    const { instructions } = this.#plan;
     return {
       format: GENERATED_TABLE_FORMAT,
       version: GENERATED_TABLE_VERSION,
@@ -97,21 +90,10 @@ export class ProgramTable {
       facts,
       places: this.#places.map(({ instruction, span }) => {
         const own = instructions[instruction]!.span;
-        return span.so === own.so && span.eo === own.eo
-          ? instruction
-          : { instruction, span: tableSpan(span) };
+        return span.so === own.so && span.eo === own.eo ? instruction : { instruction, span };
       }),
-      // (Debug's marks start and end where instructions do, so they name no further line)
-      spanLines: spans.map((each) => spanLines(each)),
       ...(unadmitted === undefined ? {} : { unadmitted }),
-      ...(debug === undefined
-        ? {}
-        : {
-            debug: {
-              ...debug,
-              marks: debug.marks.map((mark) => ({ ...mark, span: tableSpan(mark.span) })),
-            },
-          }),
+      ...(debug === undefined ? {} : { debug }),
     };
   }
 }

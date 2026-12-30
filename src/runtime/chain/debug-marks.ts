@@ -4,7 +4,7 @@ import {
   insidePosition,
   markPosition,
 } from "../../plan/instruction-places.js";
-import type { DebugRows } from "../../plan/generated-table.js";
+import type { DebugTable } from "../../plan/generated-table.js";
 import type { ProgramFacts } from "../../plan/program-facts.js";
 import type { StatementUnit } from "../../plan/statement-units.js";
 import type { Slots } from "../../plan/table-slots.js";
@@ -35,7 +35,7 @@ export function receiverKey(place: number, temporary: number): string {
 export function debugMarks(
   facts: ProgramFacts,
   temporaries: Slots["temporaries"],
-  debug: DebugRows,
+  debug: DebugTable,
 ): DebugMarks {
   const placeOf = placesByRow(facts);
   const marks: DebugMarkRow[] = [];
@@ -71,7 +71,7 @@ export function debugMarks(
 function methodReceivers(
   { places, regions }: ProgramFacts,
   temporaries: Slots["temporaries"],
-  rows: DebugRows["receivers"],
+  rows: DebugTable["receivers"],
 ): ReadonlySet<string> {
   const receivers = new Set<string>();
   let last = 0;
@@ -115,10 +115,10 @@ function placesByRow({ files }: ProgramFacts) {
 
 /** The stops of one of the table's marks: one, or a loop's two, at its entry and at each round. */
 function stopsOf(
-  mark: DebugRows["marks"][number],
+  mark: DebugTable["marks"][number],
 ): readonly (Pick<DebugMarkRow, "phase" | "instruction"> & {
   readonly inside: boolean;
-  readonly unit: DebugRows["marks"][number]["unit"];
+  readonly unit: DebugTable["marks"][number]["unit"];
 })[] {
   const { unit } = mark;
   if (mark.kind === "rounds")
