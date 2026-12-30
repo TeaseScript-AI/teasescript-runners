@@ -233,24 +233,11 @@ export function instructionRegionOf(
 
 /** The slots of the region `frame` runs. */
 export function regionFacts(
-  { facts }: Pick<GeneratedBuild<unknown>, "facts">,
+  { facts: { files, functions } }: Pick<GeneratedBuild<unknown>, "facts">,
   frame: ChainFrame,
 ): RegionSlotFacts {
-  return slotsOfRegion(facts, regionOf(frame));
-}
-
-/** The slots of `region`, which a changed save may give as none of the plan's. */
-export function slotsOfRegion(
-  { files, functions }: Pick<ProgramFacts, "files" | "functions">,
-  region: PlanRegion,
-): RegionSlotFacts {
-  const row = region.kind === "root" ? files[region.file] : functions[region.functionId - 1];
-  if (row !== undefined) return row.slots;
-  throw new Error(
-    region.kind === "root"
-      ? `The plan has no file ${region.file}.`
-      : `The plan has no function ${region.functionId}.`,
-  );
+  const region = regionOf(frame);
+  return (region.kind === "root" ? files[region.file]! : functions[region.functionId - 1]!).slots;
 }
 
 /** `loadBuild` of the generated table that `text` is as JSON: what it parses, nobody else holds. */

@@ -63,6 +63,13 @@ function programFacts({
   const declared = declarations(table, numbered, creators);
   const slots = readSlots(declared.variables, declared.loops, numbered);
   const files = fileRows(table, numbered, slots, startup.length);
+  const first = new Set(files.flatMap((file) => [file.startInstruction, file.entryInstruction]));
+  [...first].forEach((instruction, at) => {
+    if (rows[at] !== instruction)
+      throw new TypeError(
+        `A generated table's places[${at}] must be ${instruction}, where a file starts or is entered.`,
+      );
+  });
   const functions = functionRows(table, numbered, creators, declared, slots);
   const { regions } = numbered;
   const places = rows.map((row, at): ProgramPlace => {

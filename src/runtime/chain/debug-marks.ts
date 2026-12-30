@@ -52,7 +52,7 @@ export function debugMarks(
   });
   debug.units.forEach(({ instruction, unit }, at) => {
     units.push({ instruction, place: placeOf(`.units[${at}]`, instruction, false) });
-    starts.push(unit === null ? null : { instruction, ...unit });
+    starts.push({ instruction, ...unit });
   });
   return {
     marks,
@@ -118,7 +118,7 @@ function stopsOf(
   mark: DebugTable["marks"][number],
 ): readonly (Pick<DebugMarkRow, "phase" | "instruction"> & {
   readonly inside: boolean;
-  readonly unit: DebugTable["units"][number]["unit"];
+  readonly unit: DebugTable["marks"][number]["unit"];
 })[] {
   const { unit } = mark;
   if (mark.kind === "rounds")
