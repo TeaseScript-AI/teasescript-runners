@@ -24,6 +24,7 @@ import { generateJavaScript } from "../../../src/compiler/javascript/generate.js
 import type { SkippedRun } from "../../helpers/core-refusals.js";
 import { compileValidPlan } from "../../helpers/compile-valid-plan.js";
 import { loadPlay, playTrace } from "../../helpers/expected-play/trace.js";
+import { tableSpan } from "../../../src/plan/table-spans.js";
 import { planAnalyses } from "../../../src/plan/plan-analyses.js";
 import { eventsOf, first, moduleText, program, say } from "./hand-written.js";
 
@@ -370,7 +371,7 @@ test("the load refuses a name the library lacks, reached or not, before the prog
   );
 });
 
-test("the load takes only a table of its own form and plan, captured as plain data before it reads a field or imports the module, each span exactly six positions", async () => {
+test("the load takes only a table of its own form and plan, captured as plain data before it reads a field or imports the module", async () => {
   const { plan, table } = program("exit");
   const module = moduleText(`return rt.exit(null, ${table.place(first(plan, "exit").index)});`, []);
   const own = table.table(planAnalyses(plan));
@@ -392,12 +393,12 @@ test("the load takes only a table of its own form and plan, captured as plain da
   await refused(other.table.table(planAnalyses(other.plan)), /belongs to another plan/u);
   await refused({ places: own.places }, /format is missing/u);
   await refused({ ...own, format: "wrong" }, /format must be/u);
-  await refused({ ...own, version: 999 }, /version must be 2/u);
+  await refused({ ...own, version: 999 }, /is of version 999; this runtime reads version 3/u);
   const holed = [...own.places];
   delete holed[0];
   await refused({ ...own, places: holed }, /must be plain data: \w+ at table\.places/u);
   await refused(Object.assign(new Date(0), own), /must be plain data: \w+ at table/u);
-  const { span } = plan.instructions[0]!;
+  const span = tableSpan(plan.instructions[0]!.span);
   const inherited = Object.assign(Object.create({ kind: "place" }), { instruction: 0, span });
   await refused(
     { ...own, places: own.places.map((place, index) => (index === 0 ? inherited : place)) },
@@ -413,8 +414,8 @@ test("the load takes only a table of its own form and plan, captured as plain da
   });
   await refused(accessor, /must be plain data: \w+ at table/u);
   assert.equal(reads, 0, "the capture reads no accessor");
-  const seventh = [{ instruction: 0, span: { ...span, seventh: 7 } }, ...own.places];
-  await refused({ ...own, places: seventh }, /places\[0\]\.span\.seventh has no meaning here/u);
+  const third = [{ instruction: 0, span, third: 7 }, ...own.places];
+  await refused({ ...own, places: third }, /places\[0\]\.third has no meaning here/u);
   const { mark, loaded } = load(own);
   await loaded;
   assert.equal(Object.hasOwn(globalThis, mark), true);
