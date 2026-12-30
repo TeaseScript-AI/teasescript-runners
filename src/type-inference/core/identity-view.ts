@@ -121,6 +121,7 @@ const RESULT_ON_SOURCE: Translations<Omit<TypeCheckResult, "known">> = {
   unreachable: nodeSet,
   speakerFlow: kept,
   storageTypes: kept,
+  heldNames: kept,
   coreChecks: (value, on) =>
     value === undefined ? value : translated(value, CORE_CHECKS_ON_SOURCE, on),
 };

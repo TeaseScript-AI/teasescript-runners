@@ -1,4 +1,4 @@
-import type { InteractionExpression, Statement, TagQueryExpression } from "../ast.js";
+import type { Expression, InteractionExpression, Statement, TagQueryExpression } from "../ast.js";
 import { type InstructionPlan, type LoweringTrace } from "./compile-program.js";
 import type { PreparedFormShape, StorageTypePlan, TypeCheckPlan, TypePlan } from "../plan/model.js";
 import { instructionExpressions } from "../plan/instruction-expressions.js";
@@ -31,6 +31,8 @@ export interface CheckedProject {
   readonly ways: WayFacts;
   readonly names: readonly FileSemanticResult[];
   readonly known: TypeCheckResult["known"];
+  /** What each test of a name that no line fills in always answers (`MissingNames.answers`). */
+  readonly missing: ReadonlyMap<Expression, boolean>;
 }
 
 /**

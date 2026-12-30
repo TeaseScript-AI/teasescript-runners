@@ -3,6 +3,7 @@
 
 import type { Block, CallExpression, Expression, Program, Statement } from "./ast.js";
 import { isAskImageCall, isTakePhotoCall } from "./capture-call.js";
+import { compileChild, runCompileTask, type CompileTask } from "./compile-continuation.js";
 import { createDiagnostic, DiagnosticSeverity, type Diagnostic } from "./diagnostics.js";
 import {
   expressionParts,
@@ -233,6 +234,8 @@ export class UnreachableCode {
     /** Whether something starts the file; else a warning on the file already says that its top level never runs. */
     private readonly started: boolean,
     private readonly diagnostics: Diagnostic[],
+    /** What each test that a TSV081 warning says never finds its name always answers. */
+    private readonly missing: ReadonlyMap<Expression, boolean>,
   ) {}
 
   public report(program: Program): void {
@@ -308,6 +311,12 @@ export class UnreachableCode {
   #afterReason(previous: Statement): Reason | null {
     // TSV058 already reports the loop that never ends.
     if (this.closed.has(previous)) return null;
+    if (
+      previous.kind === "ifStatement" &&
+      previous.elseBlock === null &&
+      this.#missingDecides(previous.condition) === true
+    )
+      return null;
     const line = previous.span.start.line + 1;
     const keyword = KEYWORDS[previous.kind];
     const leaving = LEAVES[previous.kind];
@@ -333,7 +342,10 @@ export class UnreachableCode {
     };
   }
 
-  /** Why the statements of a way through `owner` never run, or `null` when a TSV046 warning already says so. */
+  /**
+   * Why the statements of a way through `owner` never run, or `null` when a TSV046 warning, or a TSV081 warning at the
+   * test that decides the condition, already says so.
+   */
   #branchReason(owner: Owner): Reason | null {
     switch (owner.kind) {
       case "region":
@@ -341,6 +353,7 @@ export class UnreachableCode {
       case "then":
       case "else": {
         const condition = owner.statement.condition;
+        if (this.#missingDecides(condition) === (owner.kind === "else")) return null;
         return {
           because: `the condition on line ${condition.span.start.line + 1} is ${owner.kind === "then" ? "never true" : "always true"}`,
           fix: "Remove it, or change the condition.",
@@ -373,6 +386,8 @@ export class UnreachableCode {
         )
           return null;
         const line = loop.span.start.line + 1;
+        if (loop.kind === "whileStatement" && this.#missingDecides(loop.condition) === false)
+          return null;
         if (loop.kind === "whileStatement")
           return {
             because: `the condition on line ${line} is never true`,
@@ -389,6 +404,11 @@ export class UnreachableCode {
         };
       }
     }
+  }
+
+  /** What the tests of missing names alone make of a condition, or `null` where another part has a say in it. */
+  #missingDecides(condition: Expression): boolean | null {
+    return this.missing.size === 0 ? null : runCompileTask(decided(condition, this.missing));
   }
 
   /** Whether a TSV046 warning stands inside `span`: expressions nest, so the first one that starts in it lies in it. */
@@ -409,6 +429,27 @@ export class UnreachableCode {
     }
     return low;
   }
+}
+
+/** What `answers` alone make of `condition`, with every other test unknown (`null`). */
+function* decided(
+  condition: Expression,
+  answers: ReadonlyMap<Expression, boolean>,
+): CompileTask<boolean | null> {
+  const node = unwrap(condition);
+  const answer = answers.get(node);
+  if (answer !== undefined) return answer;
+  if (node.kind === "unaryExpression" && node.operator === "not") {
+    const operand = yield* compileChild(decided(node.operand, answers));
+    return operand === null ? null : !operand;
+  }
+  if (node.kind !== "binaryExpression" || (node.operator !== "and" && node.operator !== "or"))
+    return null;
+  const left = yield* compileChild(decided(node.left, answers));
+  const right = yield* compileChild(decided(node.right, answers));
+  const either = node.operator === "or";
+  if (left === either || right === either) return either;
+  return left === null || right === null ? null : !either;
 }
 
 /** The keyword that starts a statement, for a message that names it. */
