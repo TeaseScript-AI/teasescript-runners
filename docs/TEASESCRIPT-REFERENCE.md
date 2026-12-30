@@ -794,11 +794,13 @@ let waited = showButton "Continue", timeout: 30 s
 
 ### Permanent buttons
 
-**Syntax:** `showPermanentButton "Text" { }` · `…, persist: true { }` · `let button = showPermanentButton …` ·
-`button.remove()`
+**Syntax:** `showPermanentButton "Text" { }` · `…, persist: true, priorityInterrupt: true { }` ·
+`let button = showPermanentButton …` · `button.remove()`
 
+- **Takes:** `persist:` and `priorityInterrupt:` must be the literal `true` or `false`.
 - **Gives:** a button that stays; a click interrupts at the next safe point, runs the block, then resumes. Without
   `persist: true`, a `goto` (also to a local label) or `end` removes it; a `call` keeps it. `exit` removes all.
+  With `priorityInterrupt: true` the block also interrupts the block of a timer, button, sound or video that lacks it.
 - **Fails:** no block; `removePermanentButton` (now `button.remove()`).
 - **Status:** Partly built: `disabled:` is not built (#1111) ·
   [§28](specifications/accepted-syntaxes-v30.md#28-permanent-buttons),
@@ -858,14 +860,16 @@ wait (1..3) s
 ### Timers: `timer`
 
 **Syntax:** `timer D` · `timer async hidden D "label" { }` (`visible`, `mystery`, `hidden`) ·
-`timer(duration: D, async: true, display: t, label: t, repeat: true, persist: true) { }` · handle `.pause()`
-`.resume()` `.stop()` `.remaining` `.elapsed` `.display` `.label` `.state` `.repeatDuration`
+`timer(duration: D, async: true, display: t, label: t, repeat: true, persist: true, priorityInterrupt: true) { }` ·
+handle `.pause()` `.resume()` `.stop()` `.remaining` `.elapsed` `.display` `.label` `.state` `.repeatDuration`
 
-- **Takes:** `async:`, `repeat:` and `persist:` must be the literal `true` or `false`.
+- **Takes:** `async:`, `repeat:`, `persist:` and `priorityInterrupt:` must be the literal `true` or `false`.
 - **Gives:** a blocking countdown, or with `async` a handle while the script goes on; the block runs at expiry, each
   round with `repeat`. Without `persist`, a `goto` (also to a local label) or `end` cancels it; a `call` keeps it.
   On the handle, `remaining`, `display` and `repeatDuration` can be set.
-- **Fails:** an expiry block, `repeat: true` or `persist: true` without `async: true`.
+  Blocks wait for each other, but one with `priorityInterrupt: true` interrupts one without it.
+- **Fails:** an expiry block, `repeat: true`, `persist: true` or `priorityInterrupt: true` without `async: true`;
+  `priorityInterrupt: true` without a block.
 - **Status:** Implemented · [§27](specifications/accepted-syntaxes-v30.md#named-form),
   [handles](specifications/accepted-syntaxes-v30.md#handles)
 
@@ -1389,13 +1393,14 @@ hideImage
 ### `playAudio`, `playVideo`
 
 **Syntax:** `playAudio "file"` · `playAudio async repeat "file"` · `playAudio(file: f, async: true, repeat: 3 times,
-startAt: D, endAt: D, volume: v) { }`, the same for `playVideo`
+startAt: D, endAt: D, volume: v, priorityInterrupt: true) { }`, the same for `playVideo`
 
-- **Takes:** `async:` must be the literal `true` or `false`; `repeat:` is `true` or `false`, a count (`3 times`) or a
-  duration.
+- **Takes:** `async:` and `priorityInterrupt:` must be the literal `true` or `false`; `repeat:` is `true` or `false`, a
+  count (`3 times`) or a duration.
 - **Gives:** waits for the end; with `async`, gives a [media handle](#media-handles-stopaudio) once the file has
   loaded, while playback continues. A file that fails to load or to play warns and the script goes on.
-- **Fails:** invalid ranges or volume (0–1); endless repeat without `async`.
+  With `priorityInterrupt: true` all its blocks also interrupt a block that lacks it.
+- **Fails:** invalid ranges or volume (0–1); endless repeat without `async`; `priorityInterrupt: true` without a block.
 - **Status:** Partly built: video does not play in the Playroom yet (#7580) ·
   [audio and video](specifications/accepted-syntaxes-v30.md#audio-and-video)
 
