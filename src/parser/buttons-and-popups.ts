@@ -16,7 +16,7 @@ import type {
 import { startsCallForm } from "../language-facts.js";
 import type { SourceSpan } from "../source.js";
 import { TokenKind, type Token } from "../token.js";
-import type { ParseMark, Parser } from "./statement-parser.js";
+import type { ParseMark, Parser } from "../parser.js";
 import { findBlock } from "./blocks.js";
 import { parserDiagnosticCode } from "./diagnostic-codes.js";
 import { EQUALS_FOR_COLON, type EqualsRule } from "./name-and-value.js";

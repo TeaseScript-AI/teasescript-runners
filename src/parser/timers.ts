@@ -13,7 +13,7 @@ import type {
 import { startsCallForm } from "../language-facts.js";
 import { emptyRangeProblem, rangeStartProblem } from "../range-checks.js";
 import { TokenKind, type Token } from "../token.js";
-import type { Parser } from "./statement-parser.js";
+import type { Parser } from "../parser.js";
 import { parserDiagnosticCode } from "./diagnostic-codes.js";
 import { WAIT_OPTION } from "./name-and-value.js";
 import { copySpan, spanFrom } from "./tokens.js";

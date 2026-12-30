@@ -8,7 +8,7 @@ import {
 import { nearestEngineName } from "../nearest-name.js";
 import { VALUE_KIND_NAMES, VALUE_KINDS } from "../values/value-kinds.js";
 import { TokenKind, type Token } from "../token.js";
-import type { Parser } from "./statement-parser.js";
+import type { Parser } from "../parser.js";
 import { parserDiagnosticCode } from "./diagnostic-codes.js";
 import { isWord, spanFrom } from "./tokens.js";
 import { emptyAfterIs, isEmptyWord } from "./value-after-is.js";
@@ -88,14 +88,10 @@ function* parsePostfixTypeTask(
   for (;;) {
     if (matchTypeOperator(parser, TokenKind.LeftBracket, context)) {
       if (!parser.match(TokenKind.RightBracket)) {
-        const opener = parser.current - 1;
-        const { tokens, shared } = parser;
-        if (tokens[opener - 1]!.span.end.offset < tokens[opener]!.span.start.offset)
-          shared.bracketsApart.add(opener);
         parser.reportInsertion(
           parserDiagnosticCode.expectedDelimiter,
           "Expected ']' in the list type.",
-          opener,
+          parser.current - 1,
         );
         return null;
       }

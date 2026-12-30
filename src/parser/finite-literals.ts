@@ -1,7 +1,7 @@
 import type { DurationLiteral, NumberLiteral, Program } from "../ast.js";
 import { createDiagnostic, DiagnosticSeverity, type Diagnostic } from "../diagnostics.js";
 import { CALENDAR_UNIT_FACTS, DURATION_UNIT_MILLISECONDS } from "../duration.js";
-import type { Parser } from "./statement-parser.js";
+import type { Parser } from "../parser.js";
 import { syntaxNodes } from "./syntax-nodes.js";
 
 type AmountLiteral = NumberLiteral | DurationLiteral;

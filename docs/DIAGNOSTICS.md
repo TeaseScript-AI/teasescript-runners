@@ -160,8 +160,7 @@ the first (#9088).
 On the line of such a head a `(` or `[`, outside other brackets, that is read as a call or an index though a
 space stands before it may start the first command instead: `if late (clock).stop()` reads as
 `if names [0].startsWith("a")` does. The error then stands behind both and says in words that the `{` belongs before the
-first command (#9090). A `[` in which an index or a list type cannot go on, as in `if late [first, second][0].stop()`,
-starts a list, so the error stands before it, also behind a `timer` or a sound (#9130).
+first command (#9090).
 
 A `}` behind such a head on its line can end an empty block that lacks its `{`, as in `case 1 }`, be typed for the `{`, or
 be one too many before it (#9054). It can also end the block above. The file is read up to four times: with each such `}`

@@ -350,35 +350,8 @@ test("a lost '{' where a bracket may start the first command is told in words, n
   }
 });
 
-test("a '{' lost before a list, which can be no index there, is told at its place", () => {
-  const timers = "let late = true\nlet a = timer async 5 s\nlet b = timer async 6 s\n";
-  for (const [source, place] of [
-    ["if late [a, b][0].stop()\n  wait 1 s\n}", "4:8"],
-    // Over two lines, behind a value of its own, and in the position of a cue.
-    ["switch late {\ncase true [a,\n  b][0].stop()\n}\n}", "5:10"],
-    ['playAudio "a.mp3" {\nat 1 s [a, b][0].stop()\n}\nfinish { wait 1 s }\n}', "5:7"],
-    // Nor a list type.
-    ["if late is boolean [a][0].stop()\n}", "4:19"],
-    // What stands without a block too cannot go on with a list.
-    ["timer async 5 s [a, b][0].stop()\n}", "4:16"],
-  ] as const) {
-    const [[at, message] = ["", ""], ...rest] = errors(`${timers}${source}\nexit\n`);
-    assert.deepEqual([at, rest], [`TSP018 ${place}`, []], source);
-    assert.match(message, /^A '\{' is missing here\./u);
-  }
-  // One right behind the value or the type belongs to it.
-  for (const [head, place, message] of [
-    ["if late[1, 2].stop()", "1:10", "Expected ']' after the index expression."],
-    ["if late is boolean[1].stop()", "1:20", "Expected ']' in the list type."],
-  ] as const)
-    assert.deepEqual(errors(`${head}\n  wait 1 s\n}\nexit\n`)[0], [`TSP017 ${place}`, message]);
-});
-
 test("a '{' that is lost or doubled beside another mistake", () => {
   for (const [source, ...expected] of [
-    // In a bracket behind a head, which starts no first command.
-    ['if late [ > 1\n  say "a"\n}', "TSP012 1:11", "TSP018 1:14"],
-    ['if late (1\n  say "a"\n}\n}', "TSP017 1:11", "TSP018 1:11", "TSP001 4:1"],
     // Each block that lacks its own, and a mistake in one.
     [
       'if true\n  repeat 2\n    say "a"\n    wait\n  }\n}',

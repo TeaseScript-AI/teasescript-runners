@@ -1,5 +1,5 @@
 import type { Diagnostic } from "../diagnostics.js";
-import type { Parser } from "./statement-parser.js";
+import type { Parser } from "../parser.js";
 import { TokenKind, type Token } from "../token.js";
 import { OPENERS, OPENING_TOKENS } from "./tokens.js";
 

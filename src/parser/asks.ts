@@ -12,7 +12,7 @@ import type {
 } from "../ast.js";
 import type { SourceSpan } from "../source.js";
 import { TokenKind, type Token } from "../token.js";
-import type { Parser } from "./statement-parser.js";
+import type { Parser } from "../parser.js";
 import { staticText } from "../expression-children.js";
 import { KEYWORD_TOKENS, isIdentifierPart, isIdentifierStart } from "../language-facts.js";
 import {

@@ -3,7 +3,7 @@ import type { CallExpression, Expression, TagQueryExpression, TagQueryStep } fro
 import { isTagListOption, tagPredicateSteps } from "../tag-query.js";
 import type { SourceSpan } from "../source.js";
 import { TokenKind, type Token } from "../token.js";
-import type { Parser } from "./statement-parser.js";
+import type { Parser } from "../parser.js";
 import { parserDiagnosticCode } from "./diagnostic-codes.js";
 import { copySpan, isWord, spanFrom } from "./tokens.js";
 

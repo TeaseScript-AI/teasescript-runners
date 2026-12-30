@@ -1,6 +1,6 @@
 import type { MediaHandlers, Statement } from "../ast.js";
 import { createDiagnostic, DiagnosticSeverity, type Diagnostic } from "../diagnostics.js";
-import type { CommandRange, Parser } from "./statement-parser.js";
+import type { CommandRange, Parser } from "../parser.js";
 import { createSourceSpan, type SourceSpan } from "../source.js";
 import { createToken, TokenKind, type Token } from "../token.js";
 import { parserDiagnosticCode } from "./diagnostic-codes.js";
