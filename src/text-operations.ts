@@ -3,16 +3,11 @@
  * per method, shared by the compiler, the runtime, and the editor. Lengths and positions count Unicode code points.
  */
 
-import { argumentCountMessage, argumentsTaken, namedArgumentsListed } from "./argument-rules.js";
+import { argumentCountMessage, argumentsTaken } from "./argument-rules.js";
 import { codePointWidth } from "./code-points.js";
 import { isDictMethod } from "./dict-operations.js";
 import { isAnyHandleMethod } from "./handle-members.js";
-import {
-  isListMethod,
-  LIST_METHODS,
-  type ListMethod,
-  type ListMethodName,
-} from "./list-methods.js";
+import { isListMethod, LIST_METHODS } from "./list-methods.js";
 import { compileRegex, replacementParts } from "./regex.js";
 import type { SerializableRegex } from "./values/value-shapes.js";
 
@@ -357,17 +352,6 @@ export function isTextOnlyMethod(name: string): name is TextMethodName {
   );
 }
 
-/**
- * Whether only lists and sets have a method `name`: no text, dict, handle, or range (`ListMethod.shared`) has one, and
- * no date and time value has a method of a list method's name (`TEMPORAL_METHODS`).
- */
-export function isListOnlyMethod(name: string): name is ListMethodName {
-  if (!isListMethod(name) || isTextMethod(name) || isDictMethod(name) || isAnyHandleMethod(name))
-    return false;
-  const method: ListMethod = LIST_METHODS[name];
-  return method.shared !== true;
-}
-
 /** Whether the method takes a regex, and then uses the regex work limit (see `TextMethod`). */
 export function isRegexMethod(name: TextMethodName): name is RegexMethodName {
   return takesRegex(TEXT_METHODS[name].parameters[0]);
@@ -426,25 +410,19 @@ export type ArgumentKind = "string" | "integer" | "number" | "boolean" | "durati
 export interface MethodParameters {
   readonly name: string;
   readonly parameters: readonly Pick<TextParameter, "name" | "optional">[] | null;
-  /** The named arguments a call may leave out, as a list's method has them (`ListOption`). */
-  readonly options?: readonly { readonly name: string }[];
 }
 
 /** A call of a method with a number of arguments it does not take, at compile time (TSV020) and at runtime (TSR028). */
 export function methodArgumentCountMessage(member: MethodParameters, received: number): string {
-  const { parameters, options = [] } = member;
-  const positional = argumentsTaken(
-    (parameters ?? []).map((parameter) => parameter.name),
-    (parameters ?? []).filter((parameter) => parameter.optional !== true).length,
+  const parameters = member.parameters ?? [];
+  return argumentCountMessage(
+    member.name,
+    argumentsTaken(
+      parameters.map((parameter) => parameter.name),
+      parameters.filter((parameter) => parameter.optional !== true).length,
+    ),
+    received,
   );
-  return options.length === 0
-    ? argumentCountMessage(member.name, positional, received)
-    : argumentCountMessage(
-        member.name,
-        `${positional} without a name`,
-        received,
-        namedArgumentsListed(options.map(({ name }) => name)),
-      );
 }
 
 /** Whether a method takes `received` positional arguments: its required ones at least, all of them at most. */

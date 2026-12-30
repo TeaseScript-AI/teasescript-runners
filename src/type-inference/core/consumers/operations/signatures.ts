@@ -1,5 +1,4 @@
 import { dictMethod } from "../../../../dict-operations.js";
-import { staticText } from "../../../../expression-children.js";
 import { LIST_METHODS, listMethod, type ListParameterKind } from "../../../../list-methods.js";
 import { isTextMethod, TEXT_METHODS, type TextParameterKind } from "../../../../text-operations.js";
 import {
@@ -18,19 +17,10 @@ import type { FlowNode } from "../../flow-graph.js";
 import { type Item, type ItemTag } from "../../items.js";
 import { propertyStep, type ValueConstraint } from "../../program.js";
 import { propertyNames } from "../../property-names.js";
-import { offendingKinds, type DiagnosticRule, type SortedField } from "../../result.js";
+import { offendingKinds, type DiagnosticRule } from "../../result.js";
 import { error } from "../reports/diagnostics.js";
 import { hasMethod } from "../kinds.js";
-import {
-  domainItems,
-  keyLabel,
-  kindsOf,
-  ownSpan,
-  quietKinds,
-  receiverKinds,
-  shownLabel,
-} from "../names.js";
-import { lacksProperty } from "./absences.js";
+import { domainItems, keyLabel, ownSpan, quietKinds, receiverKinds, shownLabel } from "../names.js";
 import { consume } from "./operands.js";
 import { obligation, warning } from "../reports/warnings.js";
 
@@ -67,7 +57,6 @@ const KINDS: Readonly<Record<Takes, readonly ValueKind[]>> = {
   regex: ["regex"],
   textOrRegex: ["string", "regex"],
   integer: ["integer"],
-  boolean: ["boolean"],
   list: ["list"],
   collection: ["list", "set"],
 };
@@ -150,31 +139,6 @@ export function methodArguments(
   });
 }
 
-/** The true or false options of a list's method (`ListOption`); a `property` is the elements' (`methodElements`). */
-export function methodOptions(
-  walk: Consumers,
-  c: Extract<ValueConstraint, { kind: "operation" }>,
-  node: FlowNode,
-): void {
-  const { name } = c.contract;
-  for (const argument of c.named) {
-    const option = listMethod(name)?.options?.find((each) => each.name === argument.name);
-    if (option?.kind !== "boolean") continue;
-    consume(walk, argument.value, node, c.site, {
-      need: new Set(KINDS.boolean),
-      against: KINDS.boolean,
-      what: `the ${option.name} of ${name}`,
-      rule: {
-        rule: "argument",
-        callee: name,
-        parameter: option.name,
-        domain: KINDS.boolean,
-        takes: "boolean",
-      },
-    });
-  }
-}
-
 const NOT_NULL: ReadonlySet<ItemTag> = new Set(VALUE_KIND_NAMES.filter((kind) => kind !== "null"));
 
 /**
@@ -220,19 +184,9 @@ function families(tags: readonly ItemTag[]): ItemTag[] {
   return [...found];
 }
 
-/** What a method reads of each element: at which path, which kinds it takes there, and its rule's `field`. */
-interface ElementRead {
-  readonly path: readonly string[];
-  readonly fits: (tag: ItemTag) => boolean;
-  /** Whether what it reads must be of one ordered type (`families`). */
-  readonly oneType: boolean;
-  readonly field?: SortedField;
-}
-
 /**
  * The elements a list's `join` or `sort` reads, at the call: `join` shows each (TSV042), `sort` orders them, all of one
- * ordered type, or with `by:` the property it names of each, which must then be an object with that property (V30 §15,
- * §16).
+ * ordered type.
  */
 export function methodElements(
   walk: Consumers,
@@ -250,124 +204,28 @@ export function methodElements(
     !domainItems(walk, receiver, node, []).some((item) => item.tag === "list")
   )
     return;
-  const by = sortedBy(walk, c);
-  if (by === null) {
-    const fits = name === "join" ? shows : orders;
-    elementKinds(walk, c, receiver, node, { path: ["element"], fits, oneType: name === "sort" });
-    return;
-  }
-  const field = (lacks: SortedField["lacks"], properties: readonly string[] = []): SortedField => ({
-    name: by.property,
-    lacks,
-    properties,
-  });
-  const objects = { path: ["element"], fits: isObject, oneType: false, field: field("object") };
-  if (!elementKinds(walk, c, receiver, node, objects)) return;
-  const owners = kindsOf(walk, receiver, node, ["element"]);
-  // (an empty list, which has no object to read)
-  if (owners.length === 0) return;
-  const path = ["element", propertyStep(by.property)];
-  const lacks = lacksProperty(
-    walk,
-    { value: receiver, rest: ["element"] },
-    { value: receiver, rest: path },
-    owners,
-    node,
-  );
-  if (lacks === null) {
-    elementKinds(walk, c, receiver, node, {
-      path,
-      fits: orders,
-      oneType: true,
-      field: field(null),
-    });
-    return;
-  }
-  const start = { value: receiver, path: ["element"] };
-  const properties = [...propertyNames(walk.pass, (work) => walk.solve(work), start)];
-  const rule: DiagnosticRule = {
-    rule: "elements",
-    callee: "sort",
-    receiver: walk.pass.program.textAt(ownSpan(walk, receiver, c.site)),
-    families: [],
-    field: field("property", properties),
-  };
-  if (lacks === "every") {
-    error(walk, "member-read", ownSpan(walk, by.value, c.site), rule, []);
-    return;
-  }
-  warning(
-    walk,
-    "member-read",
-    c.site,
-    lacks,
-    obligation(
-      "operand",
-      c.site,
-      shownLabel(walk, labelBelow(keyLabel(walk, receiver), "element"))(),
-      ["non-null"],
-      `check that each element has .${by.property} at .sort() when it runs`,
-    ),
-    rule,
-    [],
-  );
-}
-
-function isObject(tag: ItemTag): boolean {
-  return tag === "object";
-}
-
-/** The property a `sort` names with `by:`, and that argument; `null` without one. */
-function sortedBy(
-  walk: Consumers,
-  c: Extract<ValueConstraint, { kind: "operation" }>,
-): { readonly property: string; readonly value: PlaceId } | null {
-  const value = c.named.find((argument) => argument.name === "by")?.value;
-  if (value === undefined) return null;
-  const call = walk.pass.program.syntaxAt(c.site);
-  const written =
-    call?.kind === "callExpression"
-      ? call.arguments.find(
-          (argument) => argument.kind === "namedArgument" && argument.name.name === "by",
-        )
-      : undefined;
-  const property = written === undefined ? undefined : staticText(written.value);
-  // (the screen refuses any other, `sliceMethod`)
-  if (property === undefined)
-    throw new Error("A sort's 'by:' reached the analysis without a name.");
-  return { property, value };
-}
-
-/** What a method reads of a list's elements against the kinds it takes there; whether all are known to fit. */
-function elementKinds(
-  walk: Consumers,
-  c: Extract<ValueConstraint, { kind: "operation" }>,
-  receiver: PlaceId,
-  node: FlowNode,
-  { path, fits, oneType, field }: ElementRead,
-): boolean {
-  const { name } = c.contract;
-  const quiet = quietKinds(walk, receiver, path);
-  if (quiet !== null && quiet.every(fits) && (!oneType || families(quiet).length <= 1)) {
+  const fits = name === "join" ? shows : orders;
+  const quiet = quietKinds(walk, receiver, ["element"]);
+  if (quiet !== null && quiet.every(fits) && (name === "join" || families(quiet).length <= 1)) {
     walk.skip(receiver);
-    return true;
+    return;
   }
   walk.pass.program.work.charge("checks");
-  const items = domainItems(walk, receiver, node, path);
+  const items = domainItems(walk, receiver, node, ["element"]);
   const unfit = items.filter((item) =>
     item.tag === "unknown" ? isOpaque(item) || isExternal(item) : !fits(item.tag),
   );
   // (`sort`: elements of two ordered types, which no run compares)
-  const mixed = oneType && unfit.length === 0 ? families(items.map((item) => item.tag)) : [];
-  if (unfit.length === 0 && mixed.length <= 1) return true;
+  const mixed =
+    name === "sort" && unfit.length === 0 ? families(items.map((item) => item.tag)) : [];
+  if (unfit.length === 0 && mixed.length <= 1) return;
   const text = walk.pass.program.textAt(ownSpan(walk, receiver, c.site));
   const rule: DiagnosticRule = {
     rule: "elements",
-    callee: name === "join" ? "join" : "sort",
+    callee: name,
     receiver: text,
     // (in the elements' one order, #1398, which the earliest family below is read from too)
     families: mixed.length > 1 ? mixed : [],
-    ...(field === undefined ? {} : { field }),
   };
   if (
     (mixed.length > 1 || unfit.length === items.length) &&
@@ -380,9 +238,9 @@ function elementKinds(
       rule,
       items.map((item) => item.tag),
     );
-    return false;
+    return;
   }
-  const label = shownLabel(walk, path.reduce(labelBelow, keyLabel(walk, receiver)));
+  const label = shownLabel(walk, labelBelow(keyLabel(walk, receiver), "element"));
   const against = VALUE_KIND_NAMES.filter(fits).map(requiredKind);
   // (two ordered types: the elements of a type other than the earliest element's, each the type a sort cannot compare
   // with it)
@@ -407,7 +265,6 @@ function elementKinds(
       rule,
       items.filter((found) => fits(found.tag)),
     );
-  return false;
 }
 
 /** Whether `toJson` writes a value of this kind itself (`VALUE_KINDS`' `json`); a collection's or an object's content is

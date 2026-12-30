@@ -507,27 +507,27 @@ const UNLISTED: readonly string[] = Object.freeze(["#"]);
 const UNLISTING = REASON.external | REASON.opaque | REASON.budget;
 
 /**
- * ADR 0021 1.4, 1.8 (#1436): an object at `rest` below `value` whose properties the analysis cannot list (host data, a
- * load or a parse, a written or tested `object`), as the item that explains a presence check; `null` where each is a
- * literal's. Without a `read`, the contract's answer; else the read's at its node, where an opaque, external or
- * reference kind among its `kinds` owes the member check itself (`memberChecks`), and nothing is asked.
+ * ADR 0021 1.4, 1.8 (#1436): an object `value` may hold whose properties the analysis cannot list (host data, a load or
+ * a parse, a written or tested `object`), as the item that explains a member's presence check; `null` where each it may
+ * hold is a literal's. What the value holds at a property no literal lists says it: each literal's `missing`, an object
+ * the analysis cannot list more, as at every property. Without a `read`, the contract's answer (the quiet path's); else
+ * the read's at its node, where an opaque or external receiver kind or a reference among its `kinds` owes the access's
+ * member check itself (`memberChecks`), for whatever object it may be, and nothing is asked.
  */
 export function unlistedObject(
   walk: Consumers,
   value: PlaceId,
   read: { readonly node: FlowNode; readonly kinds: readonly Item[] } | null,
-  rest: readonly string[] = [],
 ): Item | null {
   if (
     read !== null &&
     read.kinds.some((item) => isOpaque(item) || isExternal(item) || REFERENCE.has(item.tag))
   )
     return null;
-  const at = rest.length === 0 ? UNLISTED : joinSteps(rest, UNLISTED);
   const items =
     read === null
-      ? walk.run(walk.pass.contract.contractOfValueAt(value, at))
-      : walk.valueItems(value, read.node, at);
+      ? walk.run(walk.pass.contract.contractOfValueAt(value, UNLISTED))
+      : walk.valueItems(value, read.node, UNLISTED);
   return (
     withoutEmpty(items).find(
       (item) => item.tag !== "unknown" || (item.reasons & UNLISTING) !== 0,
