@@ -4296,12 +4296,17 @@ let music = playAudio(
     repeat: true,
     startAt: 2 min,
     endAt: 8 min,
-    volume: 0.5
-)
+    volume: 0.5,
+    priorityInterrupt: true
+) {
+    say "Again."
+}
 ```
 
-`file` is required and evaluates to a reference string or `null`; `async` is the literal `true` or `false`. `startAt`,
-`endAt`, `at`, and `beforeEnd` accept non-negative exact durations. `startAt` and `endAt` default
+`file` is required and evaluates to a reference string or `null`; `async` and `priorityInterrupt` are the literals `true`
+or `false`. `priorityInterrupt: true` gives every block of the sound or video the
+[higher level](#expiry-blocks); a single cue takes no level of its own. `startAt`, `endAt`, `at`, and `beforeEnd` accept
+non-negative exact durations. `startAt` and `endAt` default
 to the start and end of the file and define the active playback range; a supplied `endAt` must be later than
 `startAt`, and the effective end is limited to the source duration. `volume` is a number from `0` through `1` and
 defaults to `1`.
@@ -4423,10 +4428,11 @@ playAudio async repeat "music/beat.mp3" {
   strict too (owner decision, 2026-12-29, on sound; that it holds for other media is the recorder's reading). A queued
   `finish` block that has not started is also cancelled by `stop()` after the media finished. A block may declare
   `finish` at most once.
-- Blocks are allowed for blocking and async media. They run one at a time through the timer interrupt queue with the
-  same interruption and resumption rules as [timer expiry blocks](#expiry-blocks); cues due at the same point run in
-  source order. Media keeps playing while a block runs unless the block controls it. `stop()` cancels queued blocks of
-  that media that have not started, also after the media finished (owner decision, 2026-10-20). A replacement,
+- Blocks are allowed for blocking and async media. They go through the timer interrupt queue with the same levels and
+  the same interruption and resumption rules as [timer expiry blocks](#expiry-blocks); cues of one sound or video due at
+  the same point run in source order. Media keeps playing while a block runs unless the block controls it. `stop()`
+  cancels queued blocks of that media that have not started, also after the media finished (owner decision,
+  2026-10-20). A replacement,
   `stopAudio` or a failure leaves the queued blocks of a media that had already finished, also when the progress that
   finished it is only taken into account as that event is handled: its cues and `finish` that were due before it run, in
   due order (owner decision, 2026-11-22).
@@ -4976,17 +4982,19 @@ let beat = timer(duration: (1..=3) s, async: true, display: "mystery", label: "B
 }
 ```
 
-The named form carries the same fields plus `repeat` and `persist`. `async`, `repeat`, and `persist` are the
-literals `true` or `false`; `duration`, `display`, and `label` are expressions evaluated in source order. `duration`
+The named form carries the same fields plus `repeat`, `persist`, and `priorityInterrupt` ([levels](#expiry-blocks)),
+which the short form has no place for. `async`, `repeat`, `persist`, and `priorityInterrupt` are the literals `true` or
+`false`; `duration`, `display`, and `label` are expressions evaluated in source order. `duration`
 is a duration, or a range with its unit after it, such as `duration: (5..=10) s` or `duration: r s`, which is drawn for
 each round as in the short form. `display` defaults to `visible`, and an expression must evaluate to `"visible"`,
 `"mystery"`, or `"hidden"` for blocking and asynchronous timers alike.
 
 ### Blocking and asynchronous timers
 
-A blocking timer returns no handle; using one as a value, or giving it an expiry block, `repeat: true`, or
-`persist: true`, is a compile error. An asynchronous timer lets the script continue and evaluates to an opaque handle, which may be
-ignored. Standalone `startTimer`, `stopTimer`, and `mysteryTimer` spellings are not TeaseScript syntax.
+A blocking timer returns no handle; using one as a value, or giving it an expiry block, `repeat: true`,
+`persist: true`, or `priorityInterrupt: true`, is a compile error. An asynchronous timer lets the script continue and
+evaluates to an opaque handle, which may be ignored. Standalone `startTimer`, `stopTimer`, and `mysteryTimer` spellings
+are not TeaseScript syntax.
 
 ### Handles
 
@@ -5087,11 +5095,34 @@ had left: a `wait`, a blocking timer and its visible countdown, a message's read
 timers and media keep running, and a wait for media to end ends with the media, also while a block runs (owner
 decision, 2026-10-11).
 
-Blocks run one at a time in due order. A block may itself wait; later expiries queue behind it.
+Blocks run one at a time in due order, except that a block of the higher of two levels interrupts a running block of the
+basic level (owner decisions, 2026-12-23 and 2026-12-30; #8508). A block may itself wait; later expiries of its level
+queue behind it. `priorityInterrupt: true` at a timer, a permanent button ([§28](#28-permanent-buttons)), or a sound or
+video ([§22](#audio-and-video)) gives its blocks the higher level:
 
-Accepted, not built (owner decision, 2026-12-23; #8508): a timer, media, or permanent-button block has one of two
-levels. A block of the higher level interrupts a running block of the basic level; blocks of the same level wait for
-each other. How a script writes the level is not chosen yet.
+```text
+timer(duration: 5 min, async: true, display: "hidden", priorityInterrupt: true) {
+    say "Break's over. Get back here."
+}
+showPermanentButton "Take a break" {
+    say "Go on then."
+    showButton "I'm back"       // "Break's over" gets through while this waits
+}
+```
+
+- It is the literal `true` or `false`, and `false` when left out: an ordinary interrupt, which still interrupts the story
+  but no other block. `true` where no block follows is a compile error.
+- A block of the higher level interrupts a basic one only where it could interrupt the main path, and when it completes
+  normally, the basic block continues where it left off with the time it had left. Blocks of one level wait for each
+  other.
+- In a higher block that interrupted a basic one, `goto` and `end` leave what they leave in any block
+  ([§29](#29-script-files-and-paths), [§30](#30-script-endings)). The basic block goes on afterwards only where it had
+  called the file that is left, or that continues at the label, once that call returns; otherwise it is discarded too.
+- When a running block returns and blocks of both levels wait, the higher level goes first. Not decided (#8781): which
+  goes first when blocks of both levels fall due at the same moment.
+- A repeating timer of the higher level whose block takes at least as long as its period is always due again, so no basic
+  block runs meanwhile, that of a Stop button included; developer warning `TSW018` says so. Give such a button
+  `priorityInterrupt: true`.
 
 ### `noInterrupts` blocks
 
@@ -5119,9 +5150,9 @@ say "Go on.", instant        // "Time is up." at 10 s, then "Go on." at 12 s
   inside the block. Nothing is dropped, paused, or merged, and every round of a repeating timer runs its block once.
 - Once execution leaves the outermost `noInterrupts` block, the queued blocks run one at a time, before the next
   ordinary statement. Each block starts then, so in the example the timer block's `wait 2 s` ends at 12 s. Inside a
-  timer, media, or button block, the queued blocks still wait until that block finishes, since blocks run one at a
-  time, apart from the [levels](#expiry-blocks) that are not built yet (#8508). The protection starts when execution
-  enters the block; a block due before then interrupts as usual.
+  timer, media, or button block, the queued blocks still wait until that block finishes, except that one of the higher
+  [level](#expiry-blocks) interrupts a basic block. The protection starts when execution enters the block; a block due
+  before then interrupts as usual.
 - A permanent button (`showPermanentButton`) can still be clicked, and its click is kept: the button's block joins the
   queue at the click and runs after the `noInterrupts` block. As after any click, the button is then inactive until its
   block finishes ([§28](#28-permanent-buttons)), so pressing it again adds nothing.
@@ -5235,6 +5266,13 @@ let buttonId = showPermanentButton "Fail", persist: true {
 }
 ```
 
+`priorityInterrupt:` stands there in the same way and gives the button's block the higher [level](#expiry-blocks), so
+that it gets through while a block of the basic level waits:
+
+```text
+showPermanentButton "Stop", persist: true, priorityInterrupt: true { exit }
+```
+
 Remove a button with the `remove()` method of its handle; removing a button that is already gone does nothing (owner
 decision on #836, 2026-10-11):
 
@@ -5253,9 +5291,9 @@ Click and handler behavior:
 
 - A click runs the handler once, like a timer expiry block ([§27](#expiry-blocks)): it interrupts only where such a
   block may, while the main path waits on an interaction, `wait`, media, or a message's reading time, never between two
-  other lines, and waits while another block runs or until a [`noInterrupts` block](#nointerrupts-blocks) ends. Once
-  blocks have [levels](#expiry-blocks) (not built: #8508), a handler of the higher level does not wait for a running
-  block of the basic level. The interrupted action returns when the handler finishes.
+  other lines, and waits while another block runs or until a [`noInterrupts` block](#nointerrupts-blocks) ends. A
+  handler of the higher [level](#expiry-blocks) does not wait for a running block of the basic level. The interrupted
+  action returns when the handler finishes.
 - From the click until its handler finishes, the button stays in place but is inactive and cannot be clicked. It
   becomes active again unless it was removed.
 - The handler shares the variables of the code that showed the button

@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import baseTest from "node:test";
 
 import { compileProject, compileSource, type ProjectSourceFile } from "../../src/compiler.js";
-import { parse } from "../../src/parser.js";
 import type { PermanentButtonPressOutcome } from "../../src/playback.js";
 import {
   observePlayerRuntimeTime,
@@ -417,7 +416,7 @@ test("permanent buttons need a block, shown text, and their own identifier", () 
   assert.deepEqual(errorCodes(`${button}stop.stop()\nexit`), ["TSV043"]);
 });
 
-test("persist is a literal option of the command, and the block line it replaces names the fix", () => {
+test("the options are literals of the command, and one in the block names its value and where it goes", () => {
   /** Each error as `code line:column message`; the trailing errors show that parsing recovered after the option. */
   const errors = (source: string): string[] =>
     compileSource(source)
@@ -431,9 +430,19 @@ test("persist is a literal option of the command, and the block line it replaces
     `TSP013 ${line}:8 Expected a variable identifier after 'let'.`,
     `TSP013 ${line + 2}:4 Expected a variable identifier after 'let'.`,
   ];
-  assert.deepEqual(errors(`showPermanentButton "Pause \${1 + 2}" {\n    persist: true\n${after}`), [
-    "TSP035 1:4 Write 'persist:' on the command instead of in the block: 'showPermanentButton \"Pause ${1 + 2}\", persist: true {'.",
-    ...recovered(2),
+  const misplaced = (written: string) =>
+    `An option of a button stands on its command. Write ', ${written}' before the '{', not in the block.`;
+  const block = "    priorityInterrupt: false\n    persist: true, persist: false\n";
+  assert.deepEqual(errors(`showPermanentButton "Stop" {\n${block}${after}`), [
+    `TSP035 1:4 ${misplaced("priorityInterrupt: false")}`,
+    `TSP035 2:4 ${misplaced("persist: true")}`,
+    "TSP035 2:19 This button already has 'persist:'. Keep one of the two, on the command before the '{'.",
+    ...recovered(3),
+  ]);
+  // Text that would take the option as its own, such as a compact choice.
+  const choice = 'showPermanentButton "Pick " + askChoice "A", "B" { persist: true }\nexit';
+  assert.deepEqual(errors(choice), [
+    `TSP035 0:51 ${misplaced("persist: true")} Put the text of the button in parentheses first.`,
   ]);
   const cases: [option: string, error: string][] = [
     [
@@ -446,7 +455,11 @@ test("persist is a literal option of the command, and the block line it replaces
     ],
     [
       "color: true",
-      "TSP035 0:28 Unknown showPermanentButton option 'color'. The only option is 'persist'.",
+      "TSP035 0:28 Unknown showPermanentButton option 'color'. Use persist or priorityInterrupt.",
+    ],
+    [
+      "priorityInterrupt: yes",
+      "TSP035 0:47 showPermanentButton option 'priorityInterrupt' must be the literal true or false.",
     ],
     ["persist:", "TSP012 0:37 Expected true or false after 'persist:'."],
   ];
@@ -461,21 +474,6 @@ test("persist is a literal option of the command, and the block line it replaces
     "TSP012 1:0 Expected true or false after 'persist:'.",
     ...recovered(2),
   ]);
-
-  // Text that would take the option as its own, such as a compact choice, is grouped in the replacement, which keeps
-  // the two choice options and makes the button persist.
-  const [replacement] = compileSource(
-    'showPermanentButton askChoice "A", "B" {\n    persist: true\n    say "clicked"\n}\nexit',
-  ).diagnostics.map(
-    (diagnostic) => /'(showPermanentButton .*) \{'\.$/u.exec(diagnostic.message)?.[1],
-  );
-  assert.equal(replacement, 'showPermanentButton (askChoice "A", "B"), persist: true');
-  const [statement] = parse(`${replacement} {\n    say "clicked"\n}\nexit`).program.statements;
-  assert.ok(statement?.kind === "showPermanentButtonStatement");
-  assert.equal(statement.persist, true);
-  assert.ok(statement.text.kind === "parenthesizedExpression");
-  assert.ok(statement.text.expression.kind === "interactionExpression");
-  assert.equal(statement.text.expression.options.length, 2);
 });
 
 test("a first parameter's default shows its button only when its argument is left out", async () => {
