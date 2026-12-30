@@ -272,7 +272,9 @@ export function* prefixWork(contract: Contract, prefix: CanonicalKey): IdentityW
       : e.unk !== undefined
         ? `u${e.unk}`
         : e.empty === true
-          ? "e"
+          ? e.keptType === true
+            ? "k"
+            : "e"
           : e.elem !== undefined
             ? `a${contract.structureOf(e.elem)}@${keptText(contract.work, e.at ?? [])}`
             : `${contract.structureOf(e.value!)}@${keptText(contract.work, e.at ?? [])}`;
@@ -306,6 +308,7 @@ export function* prefixWork(contract: Contract, prefix: CanonicalKey): IdentityW
           ...(e.key !== undefined ? { key: e.key } : {}),
           ...(e.unk !== undefined ? { unk: e.unk } : {}),
           ...(e.empty === true ? { empty: true as const } : {}),
+          ...(e.keptType === true ? { keptType: true as const } : {}),
           ...(e.elem !== undefined ? { elem: e.elem } : {}),
           ...(e.value !== undefined ? { value: e.value } : {}),
           ...(e.at !== undefined ? { at: e.at } : {}),
@@ -452,7 +455,10 @@ export function* prefixWork(contract: Contract, prefix: CanonicalKey): IdentityW
       }
       if (d.kind !== "whole") {
         f.other = true;
-        yield* adding(contract, f, { empty: true });
+        yield* adding(contract, f, {
+          empty: true,
+          ...(d.kind === "weaken" ? { keptType: true as const } : {}),
+        });
         continue;
       }
       if (d.how === "argument" || d.how === "parameter default") {

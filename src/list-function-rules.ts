@@ -292,9 +292,19 @@ export function predictStartMessage(start: ValueKind, given: string): string {
   return `predict(...) needs ${VALUE_KINDS[familyOf(start)].description} as its x, like the line's start, not ${given}.`;
 }
 
-/** A list function `name` whose `by:` or other option names `key`, a property that an object of the list lacks. */
+/** A list function or method `name` whose `by:` or other option names `key`, a property an object of the list lacks. */
 export function missingPropertyMessage(name: string, key: string): string {
   return `${name}(...): an object in the list has no property '${key}'.`;
+}
+
+/** An `option` of `name`, such as `by:`, that is given a value described as `given` and not the name of a property. */
+export function propertyNameMessage(name: string, option: string, given: string): string {
+  return `${name}(...) needs the name of a property as its ${option}:, not ${given}.`;
+}
+
+/** An `option` of `name` that names a property, on a list with an element described as `given`, which is no object. */
+export function objectsNeededMessage(name: string, option: string, given: string): string {
+  return `${name}(...) needs a list of objects for ${option}:, not a list that holds ${given}.`;
 }
 
 /** Why `name` cannot read values of several of `kinds` together, from the compiler and the runtime (`TSV043`). */

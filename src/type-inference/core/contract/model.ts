@@ -63,6 +63,8 @@ export interface PrefixEntry {
   readonly key?: Key;
   readonly unk?: number;
   readonly empty?: true;
+  /** An emptiness that a removal may leave, the element type kept (`Item.keptType`): an entry apart from a clear's. */
+  readonly keptType?: true;
   readonly elem?: PlaceId;
   readonly value?: PlaceId;
   readonly at?: readonly string[];
@@ -405,6 +407,7 @@ export interface EntryDraft {
   readonly key?: Key;
   readonly unk?: number;
   readonly empty?: true;
+  readonly keptType?: true;
   readonly elem?: PlaceId;
   readonly value?: PlaceId;
   readonly at?: readonly string[];
