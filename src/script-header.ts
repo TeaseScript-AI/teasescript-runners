@@ -1,7 +1,6 @@
 import type { OwnedDiagnosticCode } from "./diagnostic-codes.js";
 import { createDiagnostic, DiagnosticSeverity, type Diagnostic } from "./diagnostics.js";
 import type { LexResult } from "./lexer.js";
-import { compareReleases, isRelease } from "./release.js";
 import { createSourceSpan, type SourceSpan } from "./source.js";
 import {
   addTag,
@@ -17,19 +16,11 @@ export interface ScriptHeader {
   readonly title: string | null;
   readonly author: string | null;
   readonly description: string | null;
-  /** The Tease's release, which belongs in `main.tease` alone (the name pass's `TSH018`). */
-  readonly version: HeaderVersion | null;
   /** The tags for selection, each name once, in written order. */
   readonly tags: readonly Tag[];
   /** Search words for the website catalog; they never affect selection. */
   readonly keywords: readonly string[];
   /** From the opening to the closing `---`. */
-  readonly span: SourceSpan;
-}
-
-/** A `version:` line's value: a release above 0 (`isRelease`), as it is written. */
-export interface HeaderVersion {
-  readonly text: string;
   readonly span: SourceSpan;
 }
 
@@ -64,12 +55,11 @@ const headerDiagnosticCode = {
   repeatedKeyword: "TSH014",
   expectedLineEnd: "TSH015",
   expectedValue: "TSH016",
-  invalidVersion: "TSH017",
 } as const satisfies Record<string, OwnedDiagnosticCode<"parser">>;
 
 const TEXT_FIELDS = ["title", "author", "description"] as const;
 type TextField = (typeof TEXT_FIELDS)[number];
-const FIELDS: readonly string[] = [...TEXT_FIELDS, "version", "tags", "keywords"];
+const FIELDS: readonly string[] = [...TEXT_FIELDS, "tags", "keywords"];
 
 /** What the parser says at `HeaderReadResult.wrongOpening`. */
 export const HEADER_LINE_MESSAGE =
@@ -109,9 +99,8 @@ export function readMisplacedHeader(
 
 class HeaderReader {
   readonly #diagnostics: Diagnostic[] = [];
-  /** The source ranges of unquoted tag names, such as `1easy`, and versions, which the lexer may have read as numbers. */
-  readonly #unquoted: { readonly start: number; readonly end: number }[] = [];
-  #version: HeaderVersion | null = null;
+  /** The source ranges of valid unquoted tag names, such as `1easy`, that the lexer may have read as a number. */
+  readonly #unquotedNames: { readonly start: number; readonly end: number }[] = [];
   #index = 0;
 
   public constructor(private readonly tokens: readonly Token[]) {}
@@ -122,10 +111,9 @@ class HeaderReader {
     const header = this.#isDelimiterLine(this.#index) ? this.#readHeader() : null;
     const programTokens =
       header === null ? this.tokens : Object.freeze(this.tokens.slice(this.#index));
-    // A digit-first name such as `1easy` or `2e-test` starts like a malformed exponent; as a tag name it is valid, and
-    // in a version it is this reader's error.
+    // A digit-first name such as `1easy` or `2e-test` starts like a malformed exponent; as a tag name it is valid.
     const lexer = lexerDiagnostics.filter(
-      ({ span }) => !withinRange(this.#unquoted, span.start.offset, span.end.offset),
+      ({ span }) => !withinRange(this.#unquotedNames, span.start.offset, span.end.offset),
     );
     return Object.freeze({
       header,
@@ -166,7 +154,6 @@ class HeaderReader {
       title: text("title"),
       author: text("author"),
       description: text("description"),
-      version: this.#version,
       tags: Object.freeze([...tags.values()].map((tag) => Object.freeze({ ...tag }))),
       keywords: Object.freeze([...keywords]),
       span: createSourceSpan(opening.start, end),
@@ -217,8 +204,6 @@ class HeaderReader {
       complete = this.#readList(() => this.#readTag(tags));
     } else if (name === "keywords") {
       complete = this.#readList(() => this.#readKeyword(keywords));
-    } else if (name === "version") {
-      complete = this.#readVersion();
     } else {
       const text = this.#readText(
         `The header field '${name}' takes text in quotes, such as ${name}: "…".`,
@@ -240,31 +225,17 @@ class HeaderReader {
     }
   }
 
-  /** The rest of the line, which is one release: `2.0.0`, which the lexer splits into numbers. */
-  #readVersion(): boolean {
-    if (!this.#atValue()) return this.#missingValue();
-    const quoted = this.#peek().kind === TokenKind.StringStart;
-    const value = quoted ? this.#readText("") : this.#restOfLine();
-    if (value === null) return false;
-    const { text, span } = value;
-    if (!isRelease(text) || compareReleases(text, "0") === 0 || quoted)
-      return this.#fail(headerDiagnosticCode.invalidVersion, versionFault(text), span);
-    this.#version = Object.freeze({ text, span });
-    return true;
-  }
-
-  #restOfLine(): { readonly text: string; readonly span: SourceSpan } {
-    const start = this.#index;
-    while (!this.#atLineEnd()) this.#index += 1;
-    const written = asWritten(this.tokens.slice(start, this.#index));
-    this.#unquoted.push({ start: written.span.start.offset, end: written.span.end.offset });
-    return written;
-  }
-
   /** Reads comma-separated entries; a line break may follow a comma (V30 §1). */
   #readList(readEntry: () => boolean): boolean {
     for (;;) {
-      if (!this.#atValue()) return this.#missingValue();
+      if (!this.#atValue()) {
+        this.#report(
+          headerDiagnosticCode.expectedValue,
+          "Expected a value after the ':' or ','.",
+          this.#peek().span,
+        );
+        return false;
+      }
       if (!readEntry()) return false;
       if (this.#peek().kind !== TokenKind.Comma) return true;
       this.#index += 1;
@@ -314,7 +285,12 @@ class HeaderReader {
       );
     }
     const nameTokens = this.tokens.slice(nameStart, this.#index);
-    const { text: written, span: nameSpan, adjacent } = asWritten(nameTokens);
+    const nameSpan = spanOf(nameTokens[0]!, nameTokens.at(-1)!);
+    const adjacent = nameTokens.every(
+      (token, index) =>
+        index === 0 || nameTokens[index - 1]!.span.end.offset === token.span.start.offset,
+    );
+    const written = nameTokens.map((token) => token.lexeme).join(adjacent ? "" : " ");
     const name = adjacent ? normalizeTagName(written) : null;
     if (this.#peek().kind !== TokenKind.Colon) {
       return this.#fail(
@@ -332,7 +308,7 @@ class HeaderReader {
         nameSpan,
       );
     }
-    this.#unquoted.push({ start: nameSpan.start.offset, end: nameSpan.end.offset });
+    this.#unquotedNames.push({ start: nameSpan.start.offset, end: nameSpan.end.offset });
     this.#index += 1;
     this.#skipNewlines();
     const value = this.#readNumber();
@@ -489,14 +465,6 @@ class HeaderReader {
     return kind === TokenKind.Newline || kind === TokenKind.EndOfFile;
   }
 
-  #missingValue(): false {
-    return this.#fail(
-      headerDiagnosticCode.expectedValue,
-      "Expected a value after the ':' or ','.",
-      this.#peek().span,
-    );
-  }
-
   /** Skips the rest of a line, but never a closing `---` line that an incomplete value stopped at. */
   #skipLine(): void {
     if (this.#isDelimiterLine(this.#index)) return;
@@ -523,15 +491,6 @@ class HeaderReader {
   #warn(code: OwnedDiagnosticCode<"parser", "warning">, message: string, span: SourceSpan): void {
     this.#diagnostics.push(createDiagnostic(DiagnosticSeverity.Warning, code, message, span));
   }
-}
-
-/** What is wrong with a version of this `text` that the header refuses: a right one stands in quotes. */
-function versionFault(text: string): string {
-  if (!isRelease(text))
-    return `'${text}' is not a version. Write whole numbers with a dot between them, such as version: 2.0.0.`;
-  if (compareReleases(text, "0") === 0)
-    return "A version is above 0, such as version: 0.1 or version: 1.0.";
-  return `Write the version without quotes: version: ${text}`;
 }
 
 /** Whether `start`–`end` lies within one of the ranges, which are in source order and do not overlap. */
@@ -568,22 +527,6 @@ function hyphenLine(tokens: readonly Token[], index: number): number {
   }
   const after = tokens[end]?.kind;
   return after === TokenKind.Newline || after === TokenKind.EndOfFile ? end - index : 0;
-}
-
-/** The source text of one or more tokens of a line, with a space where they do not stand together. */
-function asWritten(tokens: readonly Token[]): {
-  readonly text: string;
-  readonly span: SourceSpan;
-  readonly adjacent: boolean;
-} {
-  const adjacent = tokens.every(
-    (token, index) => index === 0 || tokens[index - 1]!.span.end.offset === token.span.start.offset,
-  );
-  return {
-    text: tokens.map((token) => token.lexeme).join(adjacent ? "" : " "),
-    span: spanOf(tokens[0]!, tokens.at(-1)!),
-    adjacent,
-  };
 }
 
 function isNameEnd(kind: Token["kind"]): boolean {

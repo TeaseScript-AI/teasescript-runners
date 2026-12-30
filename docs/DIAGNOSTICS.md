@@ -478,8 +478,7 @@ quotes a straight one before a comma or a closing bracket ends the text, and bet
 
 ## File header (TSH)
 
-The parser reads a file's header ([V30 file header](specifications/accepted-syntaxes-v30.md#file-header)). The name pass,
-which knows the file's path, reports a version in another file than `main.tease`.
+The parser reads a file's header ([V30 file header](specifications/accepted-syntaxes-v30.md#file-header)).
 
 | Code | Title | Severity | Owner |
 | --- | --- | --- | --- |
@@ -499,8 +498,6 @@ which knows the file's path, reports a version in another file than `main.tease`
 | `TSH014` | Repeated keyword | warning | parser |
 | `TSH015` | Expected the end of the line | error | parser |
 | `TSH016` | Expected a value | error | parser |
-| `TSH017` | Invalid version | error | parser |
-| `TSH018` | Version outside `main.tease` | error | name pass |
 
 ## Names, types, and values (TSV)
 

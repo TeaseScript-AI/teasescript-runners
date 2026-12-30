@@ -371,7 +371,7 @@ test("the load refuses a name the library lacks, reached or not, before the prog
   );
 });
 
-test("the load takes only a table of its own form, captured as plain data before it reads a field or imports the module", async () => {
+test("the load takes only a table of its own form and plan, captured as plain data before it reads a field or imports the module", async () => {
   const { plan, table } = program("exit");
   const module = moduleText(`return rt.exit(null, ${table.place(first(plan, "exit").index)});`, []);
   const own = table.table(planAnalyses(plan));
@@ -389,9 +389,11 @@ test("the load takes only a table of its own form, captured as plain data before
     await assert.rejects(loaded, message);
     assert.equal(Object.hasOwn(globalThis, mark), false, String(message));
   };
+  const other = program("let x = 1\nexit");
+  await refused(other.table.table(planAnalyses(other.plan)), /belongs to another plan/u);
   await refused({ places: own.places }, /format is missing/u);
   await refused({ ...own, format: "wrong" }, /format must be/u);
-  await refused({ ...own, version: 999 }, /is of version 999; this runtime reads version \d+/u);
+  await refused({ ...own, version: 999 }, /is of version 999; this runtime reads version 4/u);
   const holed = [...own.places];
   delete holed[0];
   await refused({ ...own, places: holed }, /must be plain data: \w+ at table\.places/u);

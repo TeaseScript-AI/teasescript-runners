@@ -34,11 +34,6 @@ exit
    required; kinks rated by the author and matched against the player's own ratings; body or gender requirements.
 5. `main.tease`'s header also takes `check: "strict"`, for the whole Tease (owner, 2026-12-30; [ADR
    0021](0021-static-types.md) rule 1.10). Not built: #7927.
-6. `main.tease`'s header also takes `version: 2.0.0`, the Tease's own version, which the creator types (owner,
-   2026-12-30; comment 200618 on #9524). It is no TeaseScript literal: [V30
-   §41](../specifications/accepted-syntaxes-v30.md#file-header) gives its form and how two versions compare. The website
-   makes sure that the published version is the script's, and not lower than the one published before (the same
-   decision). Not built: the website's part.
 
 ### 2. Tags
 

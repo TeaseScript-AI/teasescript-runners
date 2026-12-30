@@ -2,10 +2,10 @@ import type { PackageBuild } from "../../player/engine-bridge/player-ops.js";
 import type { PlayerBridge } from "../../player/runtime/player-bridge.js";
 import { compileProject, type ProjectSourceFile } from "../../src/compiler.js";
 import { generateJavaScript } from "../../src/compiler/javascript/generate.js";
+import { serializeValidatedRuntimeJson } from "../../src/canonical-json.js";
 import { createSourceDebugSidecar } from "../../src/source-debug-sidecar.js";
 import { inProcessBridge } from "./bridge/in-process.js";
 import { childCases, markerOf, snapshotForRetention } from "./retention-child.js";
-import { playNeeds } from "../../player/runtime/plan-metadata.js";
 
 /*
  * The retention child of Debug's draw code (`player-bridge-draw-code.test.ts`; see `retention-witness.ts`). Each case
@@ -33,7 +33,7 @@ function servedOnce(marker: string) {
   const plan = compileProject(files).plan!;
   const of = (form: "release" | "debug"): PackageBuild => {
     const { table, module } = generateJavaScript(plan, form === "debug" ? { form } : {});
-    return { needs: playNeeds(plan), table: JSON.stringify(table), module };
+    return { plan: serializeValidatedRuntimeJson(plan), table: JSON.stringify(table), module };
   };
   const release = of("release");
   let debug: PackageBuild | null = {

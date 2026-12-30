@@ -56,11 +56,7 @@ import {
 import { CORE_RUNTIME_BUILTINS, PROTECTED_NAME_CODE } from "./language-facts.js";
 import { PlanControlFlow } from "./plan/control-flow.js";
 import { Reachability, unusedUnreadableMessage, type ComputedTarget } from "./reachability.js";
-import {
-  validateProjectSemantics,
-  type ProjectProgram,
-  type SemanticValidationOptions,
-} from "./semantic.js";
+import { validateProjectSemantics, type SemanticValidationOptions } from "./semantic.js";
 import { stopsTypeCheck } from "./semantic/diagnostics.js";
 import { speakerFlowDiagnostics } from "./speaker-flow.js";
 import {
@@ -530,8 +526,10 @@ function namesStayWrong(
     return (repair === undefined ? file : parseFile(file.result.path, repair.source)).result;
   });
   try {
-    return validateProjectSemantics(read.map(namedFile), options, (index) =>
-      others.has(read[index]!.path),
+    return validateProjectSemantics(
+      read.map((file) => ({ path: file.path, program: file.program, tags: scriptTags(file) })),
+      options,
+      (index) => others.has(read[index]!.path),
     ).some(({ diagnostics }) => hasErrors(diagnostics));
   } catch (error) {
     if (!isNativeStackExhaustion(error)) throw error;
@@ -587,7 +585,11 @@ function checkProject(
   };
   try {
     const names = validateProjectSemantics(
-      files.map((file) => namedFile(file.result)),
+      files.map((file) => ({
+        path: file.result.path,
+        program: file.result.program,
+        tags: scriptTags(file.result),
+      })),
       options,
       (index) =>
         files[index]!.parsed !== null && !hasErrors(files[index]!.result.parserDiagnostics),
@@ -1081,16 +1083,6 @@ function problemKey({ code, span }: Diagnostic): string {
 
 function hasErrors(diagnostics: readonly Diagnostic[]): boolean {
   return diagnostics.some((diagnostic) => diagnostic.severity === DiagnosticSeverity.Error);
-}
-
-/** What the name pass reads of a file. */
-function namedFile(file: ProjectFileCompilation): ProjectProgram {
-  return {
-    path: file.path,
-    program: file.program,
-    tags: scriptTags(file),
-    version: file.header?.version ?? null,
-  };
 }
 
 /**

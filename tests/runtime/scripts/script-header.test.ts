@@ -41,7 +41,6 @@ test("a header holds the file's metadata and never executes", () => {
     title: "Strict punishment",
     author: "Mistress X",
     description: "Corner time with lines, for after a failed task.",
-    version: null,
     tags: [
       { name: "chastity", value: null },
       { name: "punishment", value: 4 },
@@ -69,7 +68,6 @@ test("every header field is optional, and only blank lines and comments may prec
     title: null,
     author: null,
     description: null,
-    version: null,
     tags: [],
     keywords: [],
     span: header("---\n---\nexit")!.span,

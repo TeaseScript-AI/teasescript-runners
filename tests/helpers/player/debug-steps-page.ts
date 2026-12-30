@@ -22,10 +22,12 @@ import type { PlayerRuntimeSessionOptions } from "../../../player/runtime/runtim
 import type { PlayerSession } from "../../../player/runtime/runtime-view.js";
 import type { RewindSeeks } from "../../../player/vue/src/session/rewindSeeks.js";
 import { compileProject } from "../../../src/compiler.js";
+import { generateJavaScript } from "../../../src/compiler/javascript/generate.js";
 import type { SerializableRuntimeValue } from "../../../src/index.js";
+import { serializeValidatedRuntimeJson } from "../../../src/runtime/snapshot/checkpoint-json.js";
 import { loadPlayerModule } from "../player-modules.js";
 import type { PlanStart } from "../prepared-plan.js";
-import { buildId, buildOfPlan } from "./generated-builds.js";
+import { buildId } from "./generated-builds.js";
 import { importStorage } from "./import-storage.js";
 import { inProcessBackend, inProcessLoss, loadTopology } from "./worker-topology.js";
 
@@ -191,7 +193,10 @@ export async function loadDebugStepsPage(): Promise<void> {
 
 export function formsOf(source: string) {
   const plan = compileProject([{ path: "main.tease", source }]).plan!;
-  const of = (debug: boolean) => buildOfPlan(plan, debug ? "debug" : "release");
+  const of = (debug: boolean): PackageBuild => {
+    const { table, module } = generateJavaScript(plan, debug ? { form: "debug" } : {});
+    return { plan: serializeValidatedRuntimeJson(plan), table: JSON.stringify(table), module };
+  };
   return { release: of(false), debug: of(true) };
 }
 export type Forms = ReturnType<typeof formsOf>;

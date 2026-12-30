@@ -57,7 +57,7 @@ async function play(name: string, answers: Answers<"fileStore">) {
   });
   const saved = async () => {
     const fixture = await generatedFixture(plan);
-    const build = loadBuild(fixture.table, fixture.program);
+    const build = loadBuild(fixture.plan, fixture.table, fixture.program);
     const operations = played.operations.map(({ operation }) => operation);
     return { build, saves: savesOf(build, FRESH, operations) };
   };
@@ -137,7 +137,7 @@ expected("a save holds a file store waiting and settled at its re-entry", async 
 
 test("a completion is checked against its request: an unvouched file changes nothing, a replay reports it already settled, an older action's is stale", async () => {
   const fixture = await waitingFixture("file-roundtrip");
-  const build = loadBuild(fixture.table, fixture.program);
+  const build = loadBuild(fixture.plan, fixture.table, fixture.program);
   const session = createFreshGeneratedSession(build, FRESH);
   session.run();
   const before = session.exportSave();
@@ -195,7 +195,7 @@ test("a file store's constant names its own re-entry and its operands match its 
       /is given a files: its plan does not write/,
     ],
   ] as const) {
-    const build = loadBuild(fixture.table, wrapped(change)(fixture.program));
+    const build = loadBuild(fixture.plan, fixture.table, wrapped(change)(fixture.program));
     const session = createFreshGeneratedSession(build, FRESH);
     assert.throws(() => session.run(), message);
     assert.throws(() => session.view(), /ended when one of its operations threw/);

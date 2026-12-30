@@ -88,7 +88,7 @@ test("the table names the plan and the runtime level it is for, and has a place 
 test("a place is registered once per instruction and span, before those only the facts name", () => {
   const plan = compiled();
   const table = new ProgramTable(plan, "0".repeat(64));
-  const before = table.places.count;
+  const before = table.places.length;
   const say = plan.instructions.findIndex((instruction) => instruction.kind === "say");
   const first = table.place(say);
   assert.equal(first, before);
@@ -104,7 +104,7 @@ test("a place is registered once per instruction and span, before those only the
   assert.ok(places.length > before + 2);
   // Written again, it registers nothing more.
   assert.deepEqual(table.table(planAnalyses(plan)).facts, facts);
-  assert.equal(table.places.count, places.length);
+  assert.equal(table.places.length, places.length);
 });
 
 /** A path tested in the first statement of a file, and the accesses of its preparation in their order, by hand. */
@@ -160,11 +160,6 @@ const LINES: readonly (readonly [string, Files, readonly (readonly number[])[]])
     "an operand on a line of its own, whose place only Debug has",
     { "main.tease": 'function f(x: string) { say x, instant }\nlet s = "hello"\nf(\n  s\n)\nexit' },
     [[41, 16, 7, 0, 2, 4]],
-  ],
-  [
-    "an operand on a line of its own, whose place the code names",
-    { "main.tease": "let xs = [1]\nsay (\n  xs[5]\n), instant\nexit" },
-    [[13, 6, 8, 11, 4]],
   ],
 ];
 

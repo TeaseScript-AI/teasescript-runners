@@ -50,7 +50,7 @@ async function session(
       functions[Number(id)] = wrap(region, `function ${id}`);
     return { files: parts.files.map((region, index) => wrap(region, `file ${index}`)), functions };
   };
-  return createFreshGeneratedSession(loadBuild(fixture.table, program), fresh);
+  return createFreshGeneratedSession(loadBuild(fixture.plan, fixture.table, program), fresh);
 }
 
 /** Runs `running` to its end, observing each wait's deadline. */
@@ -158,7 +158,7 @@ test("rt.EXIT is a region's result only once exit halted the session; a fault wi
       files: fixture.program(rt).files,
       functions: { 1: greet(rt) },
     });
-    return createFreshGeneratedSession(loadBuild(fixture.table, program), FRESH);
+    return createFreshGeneratedSession(loadBuild(fixture.plan, fixture.table, program), FRESH);
   };
   // main re-entered after an EXIT accepted while running would call greet again and again.
   let entries = 0;
@@ -177,7 +177,7 @@ test("rt.EXIT is a region's result only once exit halted the session; a fault wi
 
 test("rt.fault writes a placed fault's frame once, a promoted index left as it is; anything else it leaves", async () => {
   const fixture = await waitingFixture("wait");
-  const build = loadBuild(fixture.table, fixture.program);
+  const build = loadBuild(fixture.plan, fixture.table, fixture.program);
   const { state, globals, speakers } = freshGeneratedState(build, FRESH);
   const chain: ChainFrame[] = [];
   const rt = awaitEntries(
@@ -227,7 +227,7 @@ test("a fault while a prepared reference is held, at the root and in a function 
 
 test("rt.fault keeps a handle whose path ended and unsets one still being prepared, given or promoted", async () => {
   const fixture = await waitingFixture("reference-store");
-  const build = loadBuild(fixture.table, fixture.program);
+  const build = loadBuild(fixture.plan, fixture.table, fixture.program);
   const { state, globals, speakers } = freshGeneratedState(build, FRESH);
   const chain: ChainFrame[] = [];
   const rt = awaitEntries(
@@ -272,7 +272,7 @@ test("a fault in a callee keeps the handles its callers hold, as today's keeps t
   const fixture = await generatedFixture(
     compileValidPlan(failing, FIXTURE_COMPILE_OPTIONS, ["TSV043"]),
   );
-  const build = loadBuild(fixture.table, fixture.program);
+  const build = loadBuild(fixture.plan, fixture.table, fixture.program);
   const running = createFreshGeneratedSession(build, FRESH, { hostThing: () => 10 });
   toEnd(running);
   assert.equal(running.view().status, "failed");
@@ -319,7 +319,7 @@ test("a yield or call failing the registry's count is an internal error before t
     // A place at each function's entry, for a function whose code names none of its own.
     const entries = fixture.plan.functions.map(({ entryInstruction }) => entryInstruction);
     const table = { ...fixture.table, places: [...fixture.table.places, ...entries] };
-    seen.build = loadBuild(table, program);
+    seen.build = loadBuild(fixture.plan, table, program);
     const running = createFreshGeneratedSession(seen.build, FRESH);
     return { running, entered, rt: () => seen.rt! };
   };
@@ -422,7 +422,10 @@ test("a transfer or a function's return with the registry holding fewer handles 
         functions,
       };
     };
-    const running = createFreshGeneratedSession(loadBuild(fixture.table, program), FRESH);
+    const running = createFreshGeneratedSession(
+      loadBuild(fixture.plan, fixture.table, program),
+      FRESH,
+    );
     assert.throws(
       () => toEnd(running),
       /left the driver at place \d+ with the registry holding fewer handles than the frames below hold/,
@@ -485,7 +488,10 @@ test("a reference's slot holding a released handle, one whose path has not ended
         functions: {},
       };
     };
-    const running = createFreshGeneratedSession(loadBuild(fixture.table, program), FRESH);
+    const running = createFreshGeneratedSession(
+      loadBuild(fixture.plan, fixture.table, program),
+      FRESH,
+    );
     assert.throws(
       () => running.run(),
       /slot \d holding no handle of the registry's after the first as many as the frames below hold whose path has ended, or one an earlier reference slot holds/,
@@ -513,6 +519,6 @@ test("rt.pending counts the references held, read live: 0, 1 after a prepare, 0 
       functions: parts.functions,
     };
   };
-  createFreshGeneratedSession(loadBuild(fixture.table, program), FRESH).run();
+  createFreshGeneratedSession(loadBuild(fixture.plan, fixture.table, program), FRESH).run();
   assert.deepEqual(counts, [0, 1, 0]);
 });

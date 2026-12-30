@@ -4,6 +4,7 @@ import baseTest from "node:test";
 import {
   ADMITTED_FOR_GENERATED,
   type DebugFormUnavailable,
+  type PackageBuild,
   playerBridgeOps,
 } from "../../player/engine-bridge/player-ops.js";
 import { NO_MARKS } from "../../player/debug/debug-history-marks.js";
@@ -12,7 +13,9 @@ import type { MediaLoadReport } from "../../src/runtime/operations/media-reports
 import { sessionTransferText } from "../../player/persistence/session-transfer.js";
 import type { PlayerSession } from "../../player/runtime/runtime-view.js";
 import { compileProject } from "../../src/compiler.js";
+import { generateJavaScript } from "../../src/compiler/javascript/generate.js";
 import { createFreshGeneratedSession } from "../../src/runtime/chain/session.js";
+import { serializeValidatedRuntimeJson } from "../../src/runtime/snapshot/checkpoint-json.js";
 import { DEFAULT_TEMPORAL_CONTEXT } from "../../src/temporal.js";
 import { inProcessBridge } from "../helpers/bridge/in-process.js";
 import { admittedForGenerated } from "../helpers/player/worker-topology.js";
@@ -26,7 +29,6 @@ import {
 } from "../runtime/chain/event-holds.cases.js";
 import { cell, NAMED } from "../runtime/chain/transfer-cleanup-holds.cases.js";
 import { skipping } from "../helpers/core-refusals.js";
-import { buildOfPlan } from "../helpers/player/generated-builds.js";
 
 const test = skipping(baseTest, import.meta.url);
 
@@ -46,7 +48,11 @@ function forms(files: Files) {
   const plan = compileProject(
     Object.entries(files).map(([path, source]) => ({ path, source })),
   ).plan!;
-  return { plan, release: buildOfPlan(plan), debug: buildOfPlan(plan, "debug") };
+  const of = (debug: boolean): PackageBuild => {
+    const { table, module } = generateJavaScript(plan, debug ? { form: "debug" } : {});
+    return { plan: serializeValidatedRuntimeJson(plan), table: JSON.stringify(table), module };
+  };
+  return { plan, release: of(false), debug: of(true) };
 }
 
 /** A host of `files`' package, its plan prepared; its replies `delayMs` late. */

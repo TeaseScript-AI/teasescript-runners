@@ -18,9 +18,8 @@ import {
 import { PublishedScripts } from "../../playground/published-script.js";
 import { createPlaygroundServer } from "../../playground/server.js";
 import { generateJavaScript } from "../../src/compiler/javascript/generate.js";
-import { loadSourceDebugSidecar } from "../../src/playback.js";
-import { validatedPlanSha256 } from "../../src/plan/plan-hash.js";
-import { playNeeds } from "../../player/runtime/plan-metadata.js";
+import { loadInstructionPlan, loadSourceDebugSidecar } from "../../src/playback.js";
+import { serializeValidatedRuntimeJson } from "../../src/runtime/snapshot/checkpoint-json.js";
 
 // The playground server's published scripts (#2708, a temporary proof of concept): a package compiled once by the
 // server, which the hosted Playroom loads instead of compiling, and the page's check of what the server sent.
@@ -57,10 +56,12 @@ test("the server publishes a package compiled from one read of its files, and co
   assert.equal(house.version, PUBLISHED_SCRIPT_VERSION);
   assert.deepEqual(house.catalog, catalog);
   assert.deepEqual(house.identity, { title: "The house", author: null });
-  assert.deepEqual(house.result, {
-    kind: "prepared",
-    planSha256: validatedPlanSha256(compiled(catalog).plan!),
-  });
+  assert.equal(house.result.kind, "prepared");
+  assert.equal(house.result.plan, serializeValidatedRuntimeJson(compiled(catalog).plan!));
+  const loaded = loadInstructionPlan(house.result.plan);
+  assert.equal(loaded.kind, "valid");
+  if (loaded.kind === "valid")
+    assert.equal(loadSourceDebugSidecar(house.result.sidecar, loaded.plan).kind, "valid");
   assert.notEqual(publishedScript(house), null, "the page's check admits it");
   // A client that does not accept gzip gets the same JSON uncompressed.
   const plain = await get(server, "/dev-package/house/published.json", {
@@ -77,7 +78,7 @@ test("the server publishes a package compiled from one read of its files, and co
   });
   assert.equal(broken.result.diagnostics[0].code, "TSV002");
 
-  // After a file changes, the next request gets the hash of the plan of the files as they are now.
+  // After a file changes, the next request gets the plan of the files as they are now.
   const changed = (await readFile(join(root, "house/main.tease"), "utf8")).replace(
     '"Leave"',
     '"Go"',
@@ -85,8 +86,8 @@ test("the server publishes a package compiled from one read of its files, and co
   await writeFile(join(root, "house/main.tease"), changed);
   const after = await published("house");
   assert.equal(after.catalog.sources[1].source, changed);
-  assert.equal(after.result.planSha256, validatedPlanSha256(compiled(after.catalog).plan!));
-  assert.notEqual(after.result.planSha256, house.result.planSha256);
+  assert.equal(after.result.plan, serializeValidatedRuntimeJson(compiled(after.catalog).plan!));
+  assert.notEqual(after.result.plan, house.result.plan);
 
   assert.equal((await get(server, "/dev-package/absent/published.json")).status, 404);
   assert.equal((await get(server, "/dev-package/.hidden/published.json")).status, 404);
@@ -119,7 +120,7 @@ test("the server gives a package's generated build made from its own files, a wr
     });
     const program = generateJavaScript(plan!);
     return {
-      needs: playNeeds(plan!),
+      plan: serializeValidatedRuntimeJson(plan!),
       table: JSON.stringify(program.table),
       module: program.module,
     };
@@ -132,7 +133,7 @@ test("the server gives a package's generated build made from its own files, a wr
   assert.notEqual(second.module, first.module);
   assert.deepEqual(second, await generated());
   // A bundle written into the package is served as written.
-  const written = { needs: first.needs, table: "t", module: "m" };
+  const written = { plan: "p", table: "t", module: "m" };
   await writeFile(join(root, "porch", "generated-build.json"), JSON.stringify(written));
   assert.deepEqual(await build("porch"), written);
   // broken does not compile: the answer names the first error's code.
@@ -187,6 +188,7 @@ test("the server gives a package's debug form at its own route, from its own fil
   };
   const route = (form: "release" | "debug") =>
     `/dev-package/porch/${form === "debug" ? "generated-debug-build.json" : "generated-build.json"}`;
+  const marked = (made: { readonly table: string }) => JSON.parse(made.table).debug !== undefined;
   // Each order on a fresh server, both requests made at once: each form's cache keeps its own entry.
   for (const order of [
     ["debug", "release"],
@@ -201,15 +203,12 @@ test("the server gives a package's debug form at its own route, from its own fil
       [order[0], bundle(first!)],
       [order[1], bundle(second!)],
     ]);
-    const [debug, release] = [JSON.parse(made.debug.table), JSON.parse(made.release.table)];
-    assert.notEqual(debug.debug, undefined, order.join(", "));
-    assert.equal(release.debug, undefined, order.join(", "));
-    assert.deepEqual(made.debug.needs, made.release.needs);
-    assert.equal(debug.planSha256, release.planSha256);
-    assert.equal(
-      loadSourceDebugSidecar(made.debug.sidecar, `sha256:${debug.planSha256}`, ["main.tease"]).kind,
-      "valid",
-    );
+    assert.equal(marked(made.debug), true, order.join(", "));
+    assert.equal(marked(made.release), false, order.join(", "));
+    assert.equal(made.debug.plan, made.release.plan);
+    const plan = loadInstructionPlan(made.debug.plan);
+    assert.ok(plan.kind === "valid");
+    assert.equal(loadSourceDebugSidecar(made.debug.sidecar, plan.plan).kind, "valid");
     assert.equal("sidecar" in made.release, false, "normal play gets no sidecar");
     for (const form of order) assert.deepEqual(bundle(await get(server, route(form))), made[form]);
   }
@@ -217,7 +216,7 @@ test("the server gives a package's debug form at its own route, from its own fil
   closeAfter(context, server);
   await writeFile(
     join(root, "porch", "generated-build.json"),
-    JSON.stringify({ needs: {}, table: "t", module: "m" }),
+    JSON.stringify({ plan: "p", table: "t", module: "m" }),
   );
   const written = await get(server, route("debug"));
   assert.equal(written.status, 404);
@@ -304,16 +303,8 @@ test("the page admits a published script only with the expected shape, and shown
     identity: valid.identity,
     result: valid.result,
   });
-  const prepared = { ...valid, result: { kind: "prepared", planSha256: "0".repeat(64) } };
-  assert.deepEqual(publishedScript(prepared), {
-    catalog: valid.catalog,
-    identity: valid.identity,
-    result: prepared.result,
-  });
-  // One of another version, as an older release's (#6334), is not taken for a malformed one.
-  assert.deepEqual(publishedScript({ format: PUBLISHED_SCRIPT_FORMAT, version: 1 }), {
-    incompatible: `This release was published in format 1; this Playroom reads format ${PUBLISHED_SCRIPT_VERSION}.`,
-  });
+  const prepared = { ...valid, result: { kind: "prepared", plan: "{}", sidecar: "{}" } };
+  assert.deepEqual(publishedScript(prepared)?.result, prepared.result);
   const long = "x".repeat(10_001);
   const diagnostic = valid.result.diagnostics[0]!;
   const withDiagnostic = (changes: Partial<Record<keyof typeof diagnostic, unknown>>) => ({
@@ -323,7 +314,7 @@ test("the page admits a published script only with the expected shape, and shown
   for (const [name, value] of [
     ["no object", "{}"],
     ["another format", { ...valid, format: "teasescript-plan" }],
-    ["no version", { ...valid, version: undefined }],
+    ["another version", { ...valid, version: 2 }],
     ["no catalog", { ...valid, catalog: null }],
     ["a malformed catalog", { ...valid, catalog: { ...valid.catalog, sources: [{ path: 1 }] } }],
     ["a title that is no text", { ...valid, identity: { title: 1, author: null } }],
@@ -331,7 +322,11 @@ test("the page admits a published script only with the expected shape, and shown
     ["an author too long", { ...valid, identity: { title: null, author: long } }],
     ["no result", { ...valid, result: null }],
     ["another result", { ...valid, result: { kind: "invalid" } }],
-    ["no plan's hash", { ...valid, result: { kind: "prepared" } }],
+    [
+      "a plan that is no text",
+      { ...prepared, result: { kind: "prepared", plan: {}, sidecar: "" } },
+    ],
+    ["no sidecar", { ...prepared, result: { kind: "prepared", plan: "{}" } }],
     [
       "diagnostics that are no list",
       { ...valid, result: { kind: "notCompiled", diagnostics: {} } },
@@ -348,12 +343,6 @@ test("the page admits a published script only with the expected shape, and shown
 });
 
 test("a generated build is requested only from its package's own endpoint on the realm's origin, with the cache mode no-store, and no redirect is followed", async (context) => {
-  const build = {
-    needs: { stageImages: [], locks: false, encrypts: false, camera: false },
-    table: "t",
-    module: "m",
-  };
-  let answer = JSON.stringify(build);
   const requests: {
     readonly url: string;
     readonly redirect: string | null;
@@ -374,7 +363,7 @@ test("a generated build is requested only from its package's own endpoint on the
         redirect: init?.redirect ?? null,
         cache: init?.cache ?? null,
       });
-      return new Response(answer);
+      return new Response(JSON.stringify({ plan: "p", table: "t", module: "m" }));
     },
   };
   for (const [name, value] of Object.entries(stand)) {
@@ -391,7 +380,7 @@ test("a generated build is requested only from its package's own endpoint on the
       message: `The id '${id}' names no package of the server.`,
     });
   assert.deepEqual(requests, []);
-  assert.deepEqual(await loadGeneratedBuild("wait-say"), build);
+  assert.deepEqual(await loadGeneratedBuild("wait-say"), { plan: "p", table: "t", module: "m" });
   assert.deepEqual(requests, [
     {
       url: "http://host.test/dev-package/wait-say/generated-build.json",
@@ -399,9 +388,4 @@ test("a generated build is requested only from its package's own endpoint on the
       cache: "no-store",
     },
   ]);
-  // A build from before the needs, or with malformed ones, is left to its table's reader, which knows an older one.
-  for (const needs of [undefined, { ...build.needs, stageImages: [1] }]) {
-    answer = JSON.stringify({ ...build, needs });
-    assert.deepEqual(await loadGeneratedBuild("wait-say"), { ...build, needs: null });
-  }
 });
