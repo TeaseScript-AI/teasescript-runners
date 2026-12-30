@@ -7,6 +7,7 @@ import type {
   PropertyAccessExpression,
   SayParts,
   ShowButtonParts,
+  ShowPermanentButtonParts,
   Statement,
   TagQueryExpression,
   TimerParts,
@@ -137,7 +138,7 @@ export function expressionChildren(expression: Expression): readonly Expression[
     case "timerExpression":
       return timerOperands(expression);
     case "showPermanentButtonExpression":
-      return [expression.text];
+      return permanentButtonOperands(expression);
   }
 }
 
@@ -297,7 +298,7 @@ export function statementExpressions(statement: Statement): readonly Expression[
     case "timerStatement":
       return timerOperands(statement);
     case "showPermanentButtonStatement":
-      return [statement.text];
+      return permanentButtonOperands(statement);
     case "playMediaStatement":
       return mediaOperands(statement);
     case "showImageStatement":
@@ -349,6 +350,11 @@ export function expressionParts(expression: Expression): readonly Expression[] {
 
 function showButtonOperands(parts: ShowButtonParts): readonly Expression[] {
   return [parts.label, ...showButtonOptions(parts).map((option) => option.value)];
+}
+
+/** A permanent button's operands in source evaluation order. */
+export function permanentButtonOperands(parts: ShowPermanentButtonParts): readonly Expression[] {
+  return parts.background === null ? [parts.text] : [parts.text, parts.background];
 }
 
 /** The expression inside any parentheses around it. */

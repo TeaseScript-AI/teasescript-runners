@@ -532,9 +532,13 @@ export const OPERAND_TEMPLATES: Readonly<
     title: ["let t = importText(title: hostValue)"],
     prefill: ["let t = importText(prefill: hostValue)"],
   },
-  showPermanentButtonStatement: { text: ['showPermanentButton hostValue {\n  say "b"\n}'] },
+  showPermanentButtonStatement: {
+    text: ['showPermanentButton hostValue {\n  say "b"\n}'],
+    background: ['showPermanentButton "Go", background: hostValue {\n  say "b"\n}'],
+  },
   showPermanentButtonExpression: {
     text: ['let b = showPermanentButton hostValue {\n  say "b"\n}'],
+    background: ['let b = showPermanentButton "Go", background: hostValue {\n  say "b"\n}'],
   },
   waitStatement: {
     duration: ["wait hostValue"],

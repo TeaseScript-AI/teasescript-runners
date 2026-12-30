@@ -253,7 +253,15 @@ export const DIAGNOSTIC_CODES = {
   TSV025: entry(["name pass"], "error", "Default that uses a later parameter", DOCS.values),
   TSV026: entry(["name pass"], "error", "Assignment to a function", DOCS.values),
   TSV028: entry(["name pass"], "error", "Function or built-in used as a value", DOCS.values),
-  TSV029: entry(["type checker"], "error", "Invalid choice", DOCS.values),
+  TSV029: {
+    ...entry(["name pass", "type checker"], "error", "Invalid choice or button", DOCS.values),
+    shared: {
+      parts: [
+        "a button that the source shows to be wrong: its object's properties and its colour",
+        "what a button of `askChoice` returns, by its type, and a choice without buttons",
+      ],
+    },
+  },
   TSV032: entry(["name pass"], "error", "Blocking command in a parameter default", DOCS.values),
   TSV033: entry(["name pass"], "error", "Invalid timer or handler return", DOCS.values),
   TSV034: {

@@ -528,7 +528,7 @@ The parser reads a file's header ([V30 file header](specifications/accepted-synt
 | `TSV025` | Default that uses a later parameter | error | name pass |
 | `TSV026` | Assignment to a function | error | name pass |
 | `TSV028` | Function or built-in used as a value | error | name pass |
-| `TSV029` | Invalid choice | error | type checker |
+| `TSV029` | Invalid choice or button | error | name pass, type checker |
 | `TSV032` | Blocking command in a parameter default | error | name pass |
 | `TSV033` | Invalid timer or handler return | error | name pass |
 | `TSV034` | Invalid timer handle member | error | type checker, runtime |
@@ -634,6 +634,9 @@ list index that is not a whole number. Two problems need a code each.
 - `TSV022`
   - name pass: calls of the script's functions and of the commands it knows by name (`unknownNamedArgumentMessage`)
   - type checker: the same rule with the same text for method calls, `script(...)`, and the other built-ins
+- `TSV029`
+  - name pass: a button that the source shows to be wrong: its object's properties and its colour
+  - type checker: what a button of `askChoice` returns, by its type, and a choice without buttons
 - `TSV034`, `TSV037`
   - type checker: a member that a timer handle or media handle does not have, a property it cannot assign, and a value outside a property's domain (`handle-members.ts`)
   - runtime: the same rules with the same texts for a property it cannot assign and a value outside a property's domain, where the handle is not known when the script is compiled

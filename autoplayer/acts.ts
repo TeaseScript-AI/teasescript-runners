@@ -283,7 +283,7 @@ export function actOf(ui: InteractionUiPayload | FormUi, payload: Payload, typed
     case "form":
       return { act: "cancel", button: ui.cancel?.text ?? "" };
     case "button":
-      return { act: "press", on: "button", button: only(ui.buttonLabel) };
+      return { act: "press", on: "button", button: only(ui.text) };
     case "popup":
       return { act: "press", on: "popup", button: only(ui.buttonText) };
   }

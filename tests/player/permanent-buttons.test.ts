@@ -446,9 +446,14 @@ test("persist is a literal option of the command, and the block line it replaces
     ],
     [
       "color: true",
-      "TSP035 0:28 Unknown showPermanentButton option 'color'. The only option is 'persist'.",
+      "TSP035 0:28 Unknown showPermanentButton option 'color'. Its options are 'background:' and 'persist:'.",
+    ],
+    [
+      "timeout: 5 s",
+      "TSP035 0:28 Unknown showPermanentButton option 'timeout'. A permanent button stays until remove() on its handle takes it away.",
     ],
     ["persist:", "TSP012 0:37 Expected true or false after 'persist:'."],
+    ["background:", "TSP012 0:40 Expected a button background colour."],
   ];
   for (const [option, error] of cases) {
     assert.deepEqual(errors(`showPermanentButton "Stop", ${option} {\n${after}`), [

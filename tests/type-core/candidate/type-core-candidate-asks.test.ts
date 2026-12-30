@@ -1093,10 +1093,11 @@ test("a button that never fits is an error at it; one that may not fit warns, pl
   error('let c = askChoice {text: "A", value: /x/}, "C"\nexit\n', "/x/");
   error('let names = ["a"]\nlet c = askChoice [names]\nexit\n', "[«names»]");
   error('let b = {text: "A", value: /x/}\nlet c = askChoice b, "C"\nexit\n', "askChoice «b»");
-  // (an error inside a button is none of the button: this one has no `text` too, and the choice stops)
-  const inside =
-    'let c = askChoice {value: false and (1 + true)}, {text: "C", value: true}\nexit\n';
-  assert.ok("refused" in routed(inside).answer, inside);
+  // (a button without its `text` is told as such, whatever its value holds)
+  error(
+    'let c = askChoice {value: false and (1 + true)}, {text: "C", value: true}\nexit\n',
+    "{value: false and (1 + true)}",
+  );
 
   // `hostValue` 1 brings the misfit, 2 does not
   const swapped = (start: string, wrong: string, option = "b") =>

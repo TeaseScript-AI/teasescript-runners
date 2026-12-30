@@ -1891,8 +1891,8 @@ function startTimerCode(
 }
 
 /**
- * `showPermanentButton`: its text, then `rt.showPermanentButton` with one record per name of its `captures`, its handle
- * into the destination's slot when the button is a value.
+ * `showPermanentButton`: its text, then its `background`, `undefined` without one, then `rt.showPermanentButton` with one
+ * record per name of its `captures`, its handle into the destination's slot when the button is a value.
  */
 function buttonCode(
   generation: Generation,
@@ -1901,16 +1901,22 @@ function buttonCode(
   depth: number,
 ): string[] {
   const text = fileExpression(generation, instruction.text, index, depth);
+  const background =
+    instruction.background === null
+      ? null
+      : fileExpression(generation, instruction.background, index, depth, text.slots);
   const call = entryCode(
     generation.pool,
     "showPermanentButton",
     { persist: instruction.persist, block: instruction.handlerFunctionId },
     generation.table.place(index),
     text.value,
+    background?.value ?? "undefined",
     capturesCode(generation, instruction, index),
   );
   const lines = [
     ...text.statements,
+    ...(background?.statements ?? []),
     `${handleInto(generation, instruction.destinationTemporary, index)}${call};`,
     ...resultWrite(generation, instruction.destinationTemporary, index),
   ];

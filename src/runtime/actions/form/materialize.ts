@@ -6,8 +6,7 @@ import {
   type ArgumentKindRule,
 } from "../../../argument-kind-rules.js";
 import { booleansLengthProblem, EMPTY_FORM_MESSAGE } from "../../../ask-options.js";
-import { buttonBackgroundMessage } from "../../../choice-rules.js";
-import { normalizeColor } from "../../../color.js";
+import { isButtonProperty } from "../../../button-features.js";
 import {
   type Conversion,
   CONVERSIONS,
@@ -41,6 +40,7 @@ import type {
 import type { SourceSpan as RichSourceSpan } from "../../../source.js";
 import { formatIsoTimestamp, type TemporalContext } from "../../../temporal.js";
 import { expandChoiceOptions } from "../choice-options.js";
+import { buttonFace } from "../buttons.js";
 import { ownFault, RuntimeFault } from "../../errors.js";
 import { getSerializableProperty, serializableEquals } from "../../values/serializable-values.js";
 import type {
@@ -100,6 +100,17 @@ function typedField(kind: FormFieldKind): string {
   return `${kind === "integer" ? "an" : "a"} ${kind} field`;
 }
 
+/** Fails unless `value`, or the `part` of the argument it is, is of a kind `rule` takes (V30 §20, #5749). */
+function checkArgumentKind(
+  rule: ArgumentKindRule,
+  value: SerializableRuntimeValue,
+  span: SourceSpan,
+  part: ArgumentPart = "this",
+): void {
+  if (!argumentKindFits(rule, valueKindOf(value), part))
+    throw fault(argumentKindMessage(rule, [valueKindOf(value)], part), span);
+}
+
 /** `value` as the text `rule` takes (V30 §20), shown as a field shows it; a value of another kind fails (#5749). */
 function argumentText(
   rule: ArgumentKindRule,
@@ -108,8 +119,7 @@ function argumentText(
   span: SourceSpan,
   part: ArgumentPart = "this",
 ): string {
-  if (!argumentKindFits(rule, valueKindOf(value), part))
-    throw fault(argumentKindMessage(rule, [valueKindOf(value)], part), span);
+  checkArgumentKind(rule, value, span, part);
   return fieldText(value, span, context);
 }
 
@@ -445,16 +455,16 @@ function materializeField(
   else throw problem(`a field cannot start as ${describeValue(start)}.`);
 
   const textValue = read("text");
-  const text = textValue === undefined ? id : fieldText(textValue, span, context);
-  const backgroundValue = read("background");
-  let background: string | undefined;
-  if (backgroundValue !== undefined) {
-    const normalized = normalizeColor(backgroundValue);
-    if (normalized === null)
-      throw problem(buttonBackgroundMessage(describeShownValue(backgroundValue), "background:"));
-    background = normalized;
-  }
-  const base = { id, text, ...(background === undefined ? {} : { background }) };
+  const base = {
+    id,
+    ...buttonFace(
+      textValue === undefined ? id : textValue,
+      read("background"),
+      span,
+      context,
+      `${fieldName(id)}: background:`,
+    ),
+  };
   const descriptionValue = read("description");
   let description: string | null = null;
   if (descriptionValue !== undefined) {
@@ -676,12 +686,9 @@ function formButton(
   context: TemporalContext,
   span: SourceSpan,
 ): FormUi["submit"] {
-  if (!argumentKindFits(rule, valueKindOf(value)))
-    throw fault(argumentKindMessage(rule, [valueKindOf(value)]), span);
-  if (!isObject(value)) return { text: fieldText(value, span, context) };
-  const unknown = value.properties.find(
-    (property) => property.name !== "text" && property.name !== "background",
-  );
+  checkArgumentKind(rule, value, span);
+  if (!isObject(value)) return buttonFace(value, undefined, span, context);
+  const unknown = value.properties.find((property) => !isButtonProperty("askForm", property.name));
   if (unknown !== undefined)
     throw fault(
       `${subject}: takes ${rule.takes}, which has no property '${messageText(unknown.name)}'.`,
@@ -689,14 +696,12 @@ function formButton(
     );
   const text = getSerializableProperty(value, "text");
   if (text === undefined) throw fault(`${subject}: needs text.`, span);
-  const label = argumentText(rule, text, context, span, "text");
-  const background = getSerializableProperty(value, "background");
-  if (background === undefined) return { text: label };
-  const normalized = normalizeColor(background);
-  if (normalized === null)
-    throw fault(
-      buttonBackgroundMessage(describeShownValue(background), `${subject}: background`),
-      span,
-    );
-  return { text: label, background: normalized };
+  checkArgumentKind(rule, text, span, "text");
+  return buttonFace(
+    text,
+    getSerializableProperty(value, "background"),
+    span,
+    context,
+    `${subject}: background`,
+  );
 }

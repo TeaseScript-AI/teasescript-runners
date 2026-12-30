@@ -144,7 +144,7 @@ function validateStaticInteractionUi(
   }
   const uiKeys =
     kind === "button"
-      ? ["kind", "buttonLabel", "accessibleName", ...("background" in ui ? ["background"] : [])]
+      ? ["kind", "text", "accessibleName", ...("background" in ui ? ["background"] : [])]
       : kind === "text" || kind === "number" || kind === "temporal" || kind === "password"
         ? [
             "kind",
@@ -188,7 +188,7 @@ function validateStaticInteractionUi(
     countString(ui.buttonText, `${path}.buttonText`);
   }
   if (kind === "button") {
-    countString(ui.buttonLabel, `${path}.buttonLabel`);
+    countString(ui.text, `${path}.text`);
     if ("background" in ui && !isNormalizedColor(ui.background))
       errors.push(planError("TSC002", "Invalid opaque button background.", `${path}.background`));
   }
@@ -299,7 +299,7 @@ function validatePreparedInteractionUi(
     kind === "button"
       ? [
           "kind",
-          "buttonLabelTemporary",
+          "textTemporary",
           "accessibleName",
           ...("backgroundTemporary" in ui ? ["backgroundTemporary"] : []),
           ...("timeoutTemporary" in ui ? ["timeoutTemporary"] : []),
@@ -375,7 +375,7 @@ function validatePreparedInteractionUi(
     }
   };
   if (kind === "button") {
-    addTemporary(ui.buttonLabelTemporary, `${path}.buttonLabelTemporary`);
+    addTemporary(ui.textTemporary, `${path}.textTemporary`);
     if ("backgroundTemporary" in ui)
       addTemporary(ui.backgroundTemporary, `${path}.backgroundTemporary`);
     if ("timeoutTemporary" in ui) addTemporary(ui.timeoutTemporary, `${path}.timeoutTemporary`);

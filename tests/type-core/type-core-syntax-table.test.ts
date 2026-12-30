@@ -826,7 +826,7 @@ const FORMS: { readonly [K in SyntaxKind]: Forms } = {
   hideCameraStatement: { open: ["^hideCamera"] },
   showPopupStatement: { open: ["^showPopup(@, @)"] },
   exportTextStatement: { open: ["^exportText(@, title: @, fileName: @)"] },
-  showPermanentButtonStatement: { open: ["^showPermanentButton @ #"] },
+  showPermanentButtonStatement: { open: ["^showPermanentButton @, background: @ #"] },
   playMediaStatement: {
     open: [
       "^playAudio(file: @, repeat: @, startAt: @, endAt: @, volume: @)",
@@ -936,7 +936,7 @@ const FORMS: { readonly [K in SyntaxKind]: Forms } = {
     ],
   },
   showCameraExpression: { open: ["let v~ = ^showCamera stage"] },
-  showPermanentButtonExpression: { open: ["let v~ = ^showPermanentButton @ #"] },
+  showPermanentButtonExpression: { open: ["let v~ = ^showPermanentButton @, background: @ #"] },
   loadExpression: { open: ["let v~ = ^load @, default: @", "let v~ = ^load @"] },
   tagQueryExpression: {
     open: [

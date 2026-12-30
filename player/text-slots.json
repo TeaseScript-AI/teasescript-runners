@@ -2412,13 +2412,6 @@
           ]
         },
         {
-          "fields": ["session", "state", "foregroundAction", "ui", "buttonLabel"],
-          "destinations": [
-            "player/vue/src/components/PlayerActionButton.vue#span",
-            "player/vue/src/interaction/ForegroundControls.vue#PlayerActionButton @label"
-          ]
-        },
-        {
           "fields": ["session", "state", "foregroundAction", "ui", "buttonText"],
           "destinations": [
             "player/vue/src/components/PlayerActionButton.vue#span",
@@ -2503,6 +2496,8 @@
         {
           "fields": ["session", "state", "foregroundAction", "ui", "text"],
           "destinations": [
+            "player/vue/src/components/PlayerActionButton.vue#span",
+            "player/vue/src/interaction/ForegroundControls.vue#PlayerActionButton @label",
             "player/vue/src/interaction/RuntimeInteraction.vue#ExportTextDialog @text"
           ]
         },
@@ -2646,13 +2641,6 @@
           ]
         },
         {
-          "fields": ["session", "state", "interruptions", "[]", "suspendedAction", "ui", "buttonLabel"],
-          "destinations": [
-            "player/vue/src/components/PlayerActionButton.vue#span",
-            "player/vue/src/interaction/ForegroundControls.vue#PlayerActionButton @label"
-          ]
-        },
-        {
           "fields": ["session", "state", "interruptions", "[]", "suspendedAction", "ui", "buttonText"],
           "destinations": [
             "player/vue/src/components/PlayerActionButton.vue#span",
@@ -2737,6 +2725,8 @@
         {
           "fields": ["session", "state", "interruptions", "[]", "suspendedAction", "ui", "text"],
           "destinations": [
+            "player/vue/src/components/PlayerActionButton.vue#span",
+            "player/vue/src/interaction/ForegroundControls.vue#PlayerActionButton @label",
             "player/vue/src/interaction/RuntimeInteraction.vue#ExportTextDialog @text"
           ]
         },
@@ -3912,13 +3902,6 @@
           ]
         },
         {
-          "fields": ["state", "foregroundAction", "ui", "buttonLabel"],
-          "destinations": [
-            "player/vue/src/components/PlayerActionButton.vue#span",
-            "player/vue/src/interaction/ForegroundControls.vue#PlayerActionButton @label"
-          ]
-        },
-        {
           "fields": ["state", "foregroundAction", "ui", "buttonText"],
           "destinations": [
             "player/vue/src/components/PlayerActionButton.vue#span",
@@ -4003,6 +3986,8 @@
         {
           "fields": ["state", "foregroundAction", "ui", "text"],
           "destinations": [
+            "player/vue/src/components/PlayerActionButton.vue#span",
+            "player/vue/src/interaction/ForegroundControls.vue#PlayerActionButton @label",
             "player/vue/src/interaction/RuntimeInteraction.vue#ExportTextDialog @text"
           ]
         },
@@ -4146,13 +4131,6 @@
           ]
         },
         {
-          "fields": ["state", "interruptions", "[]", "suspendedAction", "ui", "buttonLabel"],
-          "destinations": [
-            "player/vue/src/components/PlayerActionButton.vue#span",
-            "player/vue/src/interaction/ForegroundControls.vue#PlayerActionButton @label"
-          ]
-        },
-        {
           "fields": ["state", "interruptions", "[]", "suspendedAction", "ui", "buttonText"],
           "destinations": [
             "player/vue/src/components/PlayerActionButton.vue#span",
@@ -4237,6 +4215,8 @@
         {
           "fields": ["state", "interruptions", "[]", "suspendedAction", "ui", "text"],
           "destinations": [
+            "player/vue/src/components/PlayerActionButton.vue#span",
+            "player/vue/src/interaction/ForegroundControls.vue#PlayerActionButton @label",
             "player/vue/src/interaction/RuntimeInteraction.vue#ExportTextDialog @text"
           ]
         },
@@ -4488,13 +4468,6 @@
           ]
         },
         {
-          "fields": ["state", "foregroundAction", "ui", "buttonLabel"],
-          "destinations": [
-            "player/vue/src/components/PlayerActionButton.vue#span",
-            "player/vue/src/interaction/ForegroundControls.vue#PlayerActionButton @label"
-          ]
-        },
-        {
           "fields": ["state", "foregroundAction", "ui", "buttonText"],
           "destinations": [
             "player/vue/src/components/PlayerActionButton.vue#span",
@@ -4579,6 +4552,8 @@
         {
           "fields": ["state", "foregroundAction", "ui", "text"],
           "destinations": [
+            "player/vue/src/components/PlayerActionButton.vue#span",
+            "player/vue/src/interaction/ForegroundControls.vue#PlayerActionButton @label",
             "player/vue/src/interaction/RuntimeInteraction.vue#ExportTextDialog @text"
           ]
         },
@@ -4722,13 +4697,6 @@
           ]
         },
         {
-          "fields": ["state", "interruptions", "[]", "suspendedAction", "ui", "buttonLabel"],
-          "destinations": [
-            "player/vue/src/components/PlayerActionButton.vue#span",
-            "player/vue/src/interaction/ForegroundControls.vue#PlayerActionButton @label"
-          ]
-        },
-        {
           "fields": ["state", "interruptions", "[]", "suspendedAction", "ui", "buttonText"],
           "destinations": [
             "player/vue/src/components/PlayerActionButton.vue#span",
@@ -4813,6 +4781,8 @@
         {
           "fields": ["state", "interruptions", "[]", "suspendedAction", "ui", "text"],
           "destinations": [
+            "player/vue/src/components/PlayerActionButton.vue#span",
+            "player/vue/src/interaction/ForegroundControls.vue#PlayerActionButton @label",
             "player/vue/src/interaction/RuntimeInteraction.vue#ExportTextDialog @text"
           ]
         },
@@ -5958,10 +5928,6 @@
         "cabb7ed8f706822928e4",
         "fe65690e18ed19f3d0cd"
       ],
-      "[\"session\",\"state\",\"foregroundAction\",\"ui\",\"buttonLabel\"]": [
-        "2f173e4433df97b123ca",
-        "77d758c877b7bc52131c"
-      ],
       "[\"session\",\"state\",\"foregroundAction\",\"ui\",\"buttonText\"]": [
         "076c6922e86a99621487",
         "0c64316e119fe8d7721c",
@@ -6018,7 +5984,11 @@
         "2dcb4f8a6cf0e47dfca1",
         "2f173e4433df97b123ca"
       ],
-      "[\"session\",\"state\",\"foregroundAction\",\"ui\",\"text\"]": ["6b50e97f145cc236ca02"],
+      "[\"session\",\"state\",\"foregroundAction\",\"ui\",\"text\"]": [
+        "2f173e4433df97b123ca",
+        "6b50e97f145cc236ca02",
+        "77d758c877b7bc52131c"
+      ],
       "[\"session\",\"state\",\"foregroundAction\",\"ui\",\"title\"]": [
         "5193acd09f27772b302b",
         "5f8808d1362f9384f7c9",
@@ -6077,10 +6047,6 @@
         "b9f81d08cdac2ee82d44",
         "cabb7ed8f706822928e4",
         "fe65690e18ed19f3d0cd"
-      ],
-      "[\"session\",\"state\",\"interruptions\",\"[]\",\"suspendedAction\",\"ui\",\"buttonLabel\"]": [
-        "2f173e4433df97b123ca",
-        "77d758c877b7bc52131c"
       ],
       "[\"session\",\"state\",\"interruptions\",\"[]\",\"suspendedAction\",\"ui\",\"buttonText\"]": [
         "076c6922e86a99621487",
@@ -6141,7 +6107,9 @@
         "2f173e4433df97b123ca"
       ],
       "[\"session\",\"state\",\"interruptions\",\"[]\",\"suspendedAction\",\"ui\",\"text\"]": [
-        "6b50e97f145cc236ca02"
+        "2f173e4433df97b123ca",
+        "6b50e97f145cc236ca02",
+        "77d758c877b7bc52131c"
       ],
       "[\"session\",\"state\",\"interruptions\",\"[]\",\"suspendedAction\",\"ui\",\"title\"]": [
         "5193acd09f27772b302b",
@@ -6417,10 +6385,6 @@
         "cabb7ed8f706822928e4",
         "fe65690e18ed19f3d0cd"
       ],
-      "[\"state\",\"foregroundAction\",\"ui\",\"buttonLabel\"]": [
-        "2f173e4433df97b123ca",
-        "77d758c877b7bc52131c"
-      ],
       "[\"state\",\"foregroundAction\",\"ui\",\"buttonText\"]": [
         "076c6922e86a99621487",
         "0c64316e119fe8d7721c",
@@ -6477,7 +6441,11 @@
         "2dcb4f8a6cf0e47dfca1",
         "2f173e4433df97b123ca"
       ],
-      "[\"state\",\"foregroundAction\",\"ui\",\"text\"]": ["6b50e97f145cc236ca02"],
+      "[\"state\",\"foregroundAction\",\"ui\",\"text\"]": [
+        "2f173e4433df97b123ca",
+        "6b50e97f145cc236ca02",
+        "77d758c877b7bc52131c"
+      ],
       "[\"state\",\"foregroundAction\",\"ui\",\"title\"]": [
         "5193acd09f27772b302b",
         "5f8808d1362f9384f7c9",
@@ -6536,10 +6504,6 @@
         "b9f81d08cdac2ee82d44",
         "cabb7ed8f706822928e4",
         "fe65690e18ed19f3d0cd"
-      ],
-      "[\"state\",\"interruptions\",\"[]\",\"suspendedAction\",\"ui\",\"buttonLabel\"]": [
-        "2f173e4433df97b123ca",
-        "77d758c877b7bc52131c"
       ],
       "[\"state\",\"interruptions\",\"[]\",\"suspendedAction\",\"ui\",\"buttonText\"]": [
         "076c6922e86a99621487",
@@ -6600,7 +6564,9 @@
         "2f173e4433df97b123ca"
       ],
       "[\"state\",\"interruptions\",\"[]\",\"suspendedAction\",\"ui\",\"text\"]": [
-        "6b50e97f145cc236ca02"
+        "2f173e4433df97b123ca",
+        "6b50e97f145cc236ca02",
+        "77d758c877b7bc52131c"
       ],
       "[\"state\",\"interruptions\",\"[]\",\"suspendedAction\",\"ui\",\"title\"]": [
         "5193acd09f27772b302b",
@@ -6957,10 +6923,6 @@
         "cabb7ed8f706822928e4",
         "fe65690e18ed19f3d0cd"
       ],
-      "[\"state\",\"foregroundAction\",\"ui\",\"buttonLabel\"]": [
-        "2f173e4433df97b123ca",
-        "77d758c877b7bc52131c"
-      ],
       "[\"state\",\"foregroundAction\",\"ui\",\"buttonText\"]": [
         "076c6922e86a99621487",
         "0c64316e119fe8d7721c",
@@ -7017,7 +6979,11 @@
         "2dcb4f8a6cf0e47dfca1",
         "2f173e4433df97b123ca"
       ],
-      "[\"state\",\"foregroundAction\",\"ui\",\"text\"]": ["6b50e97f145cc236ca02"],
+      "[\"state\",\"foregroundAction\",\"ui\",\"text\"]": [
+        "2f173e4433df97b123ca",
+        "6b50e97f145cc236ca02",
+        "77d758c877b7bc52131c"
+      ],
       "[\"state\",\"foregroundAction\",\"ui\",\"title\"]": [
         "5193acd09f27772b302b",
         "5f8808d1362f9384f7c9",
@@ -7076,10 +7042,6 @@
         "b9f81d08cdac2ee82d44",
         "cabb7ed8f706822928e4",
         "fe65690e18ed19f3d0cd"
-      ],
-      "[\"state\",\"interruptions\",\"[]\",\"suspendedAction\",\"ui\",\"buttonLabel\"]": [
-        "2f173e4433df97b123ca",
-        "77d758c877b7bc52131c"
       ],
       "[\"state\",\"interruptions\",\"[]\",\"suspendedAction\",\"ui\",\"buttonText\"]": [
         "076c6922e86a99621487",
@@ -7140,7 +7102,9 @@
         "2f173e4433df97b123ca"
       ],
       "[\"state\",\"interruptions\",\"[]\",\"suspendedAction\",\"ui\",\"text\"]": [
-        "6b50e97f145cc236ca02"
+        "2f173e4433df97b123ca",
+        "6b50e97f145cc236ca02",
+        "77d758c877b7bc52131c"
       ],
       "[\"state\",\"interruptions\",\"[]\",\"suspendedAction\",\"ui\",\"title\"]": [
         "5193acd09f27772b302b",

@@ -1704,6 +1704,8 @@ function operandAdmitted(
   if (writtenNull(rule, operand)) return true;
   // (a form button's label: only one `labelProved` proves text, whatever the default rule would admit, #5749)
   if (rule.label !== undefined) return labelProved(answers, index, operand, rule.takes, rule.label);
+  if (rule.buttonObject === true && buttonObjectProved(answers, index, operand, rule.takes))
+    return true;
   // (a conversion's value by the kinds that reach it, V30 §13: beside a `default:` proved of its row's kinds, one whose
   // kinds are closed; else one a run is proved to bring that may convert, which the run checks, while one that never
   // converts is the operand's error (`operandErrors`); every other value keeps the base's rules, #4960)
@@ -1765,6 +1767,22 @@ function labelProved(
   answers.messageWork(1);
   const inside = answers.valueContract(node, ["text"]);
   return inside.length > 0 && inside.every((item) => text.includes(item.tag));
+}
+
+/** Whether an operand that may hold a button object is proved a text or an object whose `text:` is one (`labelProved`). */
+function buttonObjectProved(
+  answers: Answers,
+  index: SliceIndex,
+  operand: Expression,
+  text: readonly ItemTag[],
+): boolean {
+  answers.messageWork(1);
+  return (
+    answers
+      .valueContract(nodeOf(answers, index, operand), [])
+      .some(({ tag }) => tag === "object") &&
+    labelProved(answers, index, operand, [...text, "object"], text)
+  );
 }
 
 /**
