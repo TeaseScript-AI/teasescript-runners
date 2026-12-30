@@ -1,4 +1,8 @@
-import { ArtifactReference, artifactDigest } from "../engine-bridge/artifact-reference.js";
+import {
+  artifactDigest,
+  type ArtifactReference,
+  artifactReference,
+} from "../engine-bridge/artifact-reference.js";
 import { boundControl, installedRandom } from "../engine-bridge/connection-state.js";
 import { HeldSession, introduction } from "../engine-bridge/ops/session.js";
 import { DrawCodeSource } from "../engine-bridge/ops/source-views.js";
@@ -418,8 +422,8 @@ async function verified(
   form: "release" | "debug",
   reference: string,
 ): Promise<PackageBuild> {
-  const source = await artifacts(id, ...(form === "debug" ? (["debug"] as const) : []));
-  if ("kind" in source || artifactDigest(form, source) !== reference)
+  const source = await artifacts(id, form);
+  if ("kind" in source || artifactDigest(form, source.named) !== reference)
     throw new Unavailable(
       "artifacts",
       null,
@@ -451,7 +455,7 @@ async function installPlan(
       packageId = release.origin.id;
       const source = await verified(artifacts, packageId, "release", release.reference);
       build = await loadBuildSource(source);
-      artifact = new ArtifactReference(release.origin, "release", source);
+      artifact = artifactReference(release.origin, "release", source);
     } else {
       const { developmentScenarioBuild } = await loadWorkerPart(
         "development-scenario-build",
@@ -483,7 +487,7 @@ async function installPlan(
       if (debug.identity !== build.identity)
         return fail("artifacts", null, "The recorded debug form is of other code.");
       drawCode = source.sidecar === undefined ? null : new DrawCodeSource(source.sidecar, debug);
-      const reference = new ArtifactReference({ kind: "package", id: packageId }, "debug", source);
+      const reference = artifactReference({ kind: "package", id: packageId }, "debug", source);
       loaded = debug;
       cell = { kind: "available", artifact: reference };
       current = Promise.resolve({ kind: "available", build: debug, drawCode, artifact: reference });

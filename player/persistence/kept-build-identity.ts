@@ -13,9 +13,6 @@ export interface KeptBuildIdentity {
   readonly runtimeAbi: number;
 }
 
-/** An identity's fields as its JSON holds them, none of them checked yet. */
-type IdentityFields = { readonly [key: string]: unknown } | null;
-
 const PLAN_HASH = /^sha256:[0-9a-f]{64}$/;
 
 /**
@@ -48,15 +45,20 @@ const LONGEST = keptBuildIdentityText({
  */
 export function keptBuildIdentity(text: string): KeptBuildIdentity | null {
   if (text.length > LONGEST) return null;
-  let data: IdentityFields;
+  let data: unknown;
   try {
     data = JSON.parse(text);
   } catch {
     return null;
   }
-  if (typeof data !== "object" || data === null || Array.isArray(data)) return null;
-  const fields = data;
-  const own = (key: string) => (Object.hasOwn(fields, key) ? fields[key] : undefined);
+  const identity = buildIdentityOf(data);
+  return identity !== null && keptBuildIdentityText(identity) === text ? identity : null;
+}
+
+/** The identity whose fields `data`, outside data, has as its own and well formed; else `null`. */
+export function buildIdentityOf(data: unknown): KeptBuildIdentity | null {
+  if (!isFields(data)) return null;
+  const own = (key: string) => (Object.hasOwn(data, key) ? data[key] : undefined);
   const [plan, planVersion, generator, runtimeAbi] = [
     own("plan"),
     own("planVersion"),
@@ -66,14 +68,11 @@ export function keptBuildIdentity(text: string): KeptBuildIdentity | null {
   if (typeof plan !== "string" || !PLAN_HASH.test(plan)) return null;
   if (!positiveSafeInteger(generator) || !positiveSafeInteger(runtimeAbi)) return null;
   if (planVersion !== undefined && !positiveSafeInteger(planVersion)) return null;
-  const identity: KeptBuildIdentity = {
-    plan,
-    planVersion: planVersion === undefined ? null : planVersion,
-    generator,
-    runtimeAbi,
-  };
-  return keptBuildIdentityText(identity) === text ? identity : null;
+  return { plan, planVersion: planVersion ?? null, generator, runtimeAbi };
 }
+
+const isFields = (data: unknown): data is Readonly<Record<string, unknown>> =>
+  typeof data === "object" && data !== null && !Array.isArray(data);
 
 /**
  * Whether `kept`, a kept session's plan text, is `held`, a held plan's text: the same text, or a build identity written
