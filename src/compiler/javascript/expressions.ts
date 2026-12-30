@@ -8,7 +8,9 @@ import { type Step, STEPS } from "./expression-steps.js";
 import type { PlaceId } from "./model.js";
 import type { PathContext, ReferencePath } from "./reference-paths.js";
 import { checkWithinBound } from "./structure-depth.js";
+import { operandUse, rootUse } from "./stopping-uses.js";
 import { frameClose, frameOpen } from "./trace-hooks.js";
+import type { StoppingUse } from "../../runtime/values/access-rules.js";
 
 /**
  * How many of a function's expression slots may be JavaScript locals (`e0` …); the slots above them are the elements of
@@ -51,7 +53,7 @@ export interface ExpressionContext {
   readonly join?: boolean;
   /** Whether the root is a default's probe, a `load` or call whose entry gives `[value, owed]` (`DefaultPair`). */
   readonly probe?: boolean;
-  /** The test whose tested path the root stands on, for a prepared path's key (`referenceCode`). */
+  /** The tested path the root stands on, for a prepared path's key (`referenceCode`). */
   readonly tested?: TestExit;
   /** A label for one block of the function, new at each call. */
   label(): string;
@@ -89,10 +91,7 @@ interface BinaryJoin {
   readonly close: readonly string[];
 }
 
-/**
- * How the code of a tested path leaves its test where nothing is there (`src/plan/tested-paths.ts`): the block to
- * leave, and what the code around the expression ends first.
- */
+/** How the code of a tested path (`src/plan/tested-paths.ts`) leaves it: its block, and what is ended first. */
 export interface TestExit {
   readonly label: string;
   readonly ending: readonly string[];
@@ -128,8 +127,10 @@ export interface Frame {
    */
   path?: ReferencePath;
   handle?: string;
-  /** The test whose tested path this expression stands on, or that it is. */
+  /** The tested path this expression stands on, or that it is. */
   tested?: TestExit;
+  /** How this expression is used where it is a path no test answers for (`operandUse`). */
+  use?: StoppingUse;
   /** Whether `handle` holds a reference now, which leaving the test releases. */
   holdsReference?: boolean;
   /** For a call: whether its receiver is read after its arguments (`callStep`). */
@@ -215,6 +216,8 @@ export class ExpressionWalk {
     this.labels = new OperandLabels(context.plan);
     this.#frame = frameOf(root, context.from ?? 0);
     if (context.tested !== undefined && mayFindNothing(root)) this.#frame.tested = context.tested;
+    const use = rootUse(context.plan.instructions[context.instruction], root);
+    if (use !== undefined) this.#frame.use = use;
     this.#stack = [this.#frame];
   }
 
@@ -325,25 +328,27 @@ export class ExpressionWalk {
     const frame = frameOf(next, this.#frame.at + this.#frame.held);
     if (block !== undefined) frame.block = block;
     if (this.#frame.tested !== undefined && mayFindNothing(next)) frame.tested = this.#frame.tested;
+    const use = operandUse(this.#frame.expression, this.#frame.use);
+    if (use !== undefined) frame.use = use;
     this.#stack.push(frame);
   }
 
-  /** Opens the block of the current expression, a type test, and gives its label; the caller closes it. */
+  /** Opens the block of the current expression, a tested path, and gives its label; the caller closes it. */
   public openTest(): string {
     const label = this.#context.label();
     this.#frame.tested = { label, ending: [] };
     return label;
   }
 
-  /** After a read into `slot` whose constant is `TESTED` on a tested path: the way out of the test where nothing is. */
+  /** After a read into `slot` whose constant is `TESTED` on a tested path: the way out of the path where nothing is. */
   public leavesWhereNothing(slot: string): void {
     const leave = this.leaveTest(`${slot} === undefined`);
     if (leave !== null) this.statements.push(leave);
   }
 
   /**
-   * The statement that, where `nothing` holds, leaves the test the current expression stands on, the references its
-   * path holds released; `null` off a tested path.
+   * The statement that, where `nothing` holds, leaves the tested path the current expression stands on, the references
+   * it holds released; `null` off a tested path.
    */
   public leaveTest(nothing: string): string | null {
     const { tested } = this.#frame;
