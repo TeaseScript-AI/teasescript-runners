@@ -177,6 +177,24 @@ export function delimiterClosers(tokens: readonly Token[]): Map<number, number> 
   return closers;
 }
 
+/** Whether a line of `---` alone, which opens or closes a header, starts at `index`. */
+export function isDelimiterLine(tokens: readonly Token[], index: number): boolean {
+  return hyphenLine(tokens, index) === 3;
+}
+
+/** How many hyphens the line that starts at `index` has, together and as its only tokens; otherwise 0. */
+export function hyphenLine(tokens: readonly Token[], index: number): number {
+  if (index > 0 && tokens[index - 1]!.kind !== TokenKind.Newline) return 0;
+  let end = index;
+  while (tokens[end]?.kind === TokenKind.Minus) {
+    if (end > index && tokens[end - 1]!.span.end.offset !== tokens[end]!.span.start.offset)
+      return 0;
+    end += 1;
+  }
+  const after = tokens[end]?.kind;
+  return after === TokenKind.Newline || after === TokenKind.EndOfFile ? end - index : 0;
+}
+
 export function tokenValue(token: Token): string {
   return "value" in token ? token.value : "";
 }

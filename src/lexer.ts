@@ -47,7 +47,7 @@ import {
   wordStartsAt,
   writtenEnd,
 } from "./lexer-open-text.js";
-import { mayLeadValue, PRESENTATION_MODES } from "./parser/tokens.js";
+import { isDelimiterLine, mayLeadValue, PRESENTATION_MODES } from "./parser/tokens.js";
 
 export interface LexResult {
   readonly tokens: readonly Token[];
@@ -129,6 +129,10 @@ class Lexer {
   #strayQuoteLine = -1;
   /** For `:]` and `\E` in a regex literal, where the last search began and what it found: an offset, or -1 before `end`. */
   readonly #markerSearches = new Map<string, { from: number; found: number; end: number }>();
+  /** Whether the file's header is open here; `null` before the first line that has a token. */
+  #inHeader: boolean | null = null;
+  /** The index of the first token of the line here, while the header may be open. */
+  #headerLine = 0;
 
   public constructor(
     private readonly source: string,
@@ -141,7 +145,8 @@ class Lexer {
 
   public scan(): LexResult {
     while (!this.#isAtEnd()) {
-      runParse(this.#scanNormalToken());
+      if (this.#inHeader === true && this.#atVersion()) this.#scanVersion();
+      else runParse(this.#scanNormalToken());
     }
 
     const position = this.#position();
@@ -550,6 +555,45 @@ class Lexer {
     this.#consumeNewline();
     this.#reportNewlineInString(start);
     this.#emitToken(TokenKind.Newline, startOffset, start, this.#position());
+    if (this.#inHeader !== false) this.#followHeader();
+  }
+
+  /** Opens or closes the header at a `---` line that ends here; only the file's first line with a token opens it. */
+  #followHeader(): void {
+    const line = this.#headerLine;
+    this.#headerLine = this.#tokens.length;
+    if (this.#headerLine === line + 1) return;
+    this.#inHeader = isDelimiterLine(this.#tokens, line) !== (this.#inHeader ?? false);
+  }
+
+  /** Whether the value of a header's `version:` starts here, and not the next field or the `---` on a later line. */
+  #atVersion(): boolean {
+    if (/^(?:\s|\/[/*])/u.test(this.#peek() + this.#peek(1))) return false;
+    const behind = this.#tokens.findLastIndex(({ kind }) => kind !== TokenKind.Newline);
+    return (
+      this.#tokens[behind]!.kind === TokenKind.Colon &&
+      this.#tokens[behind - 1]!.lexeme === "version" &&
+      this.#tokens[behind - 2]!.kind === TokenKind.Newline &&
+      (behind === this.#tokens.length - 1 ||
+        !HEADER_LINE.test(this.source.slice(this.#offset, this.#lineEnd())))
+    );
+  }
+
+  /** Takes the version as it is written, whatever its signs; only the name pass judges it. */
+  #scanVersion(): void {
+    const startOffset = this.#offset;
+    const start = this.#position();
+    const lineEnd = this.#lineEnd();
+    const end = writtenOnLine(this.source, startOffset, lineEnd);
+    while (this.#offset < end) this.#advanceCodeUnit();
+    this.#emitToken(TokenKind.HeaderVersion, startOffset, start, this.#position());
+    if (!this.source.startsWith('"""', startOffset)) return;
+    // A block text goes on below its line, unless the quotes there belong to another field.
+    const close = this.source.indexOf('"""', startOffset + 3);
+    if (close < lineEnd || HEADER_LINE.test(this.source.slice(lineEnd, close))) return;
+    while (this.#offset < close + 3)
+      if (this.#isNewline()) this.#consumeNewline();
+      else this.#advanceCodeUnit();
   }
 
   /** Text that begins with `quote`; all but `"` are signs of other languages and word processors. */
@@ -1217,6 +1261,25 @@ function unclosedText(parts: readonly Token[]): string {
 
 /** The next line that is neither blank nor a `//` comment, where it begins with a text or a value's name, as `no:`. */
 const LIST_ITEM = /(?:\s|\/\/[^\n]*(?![^\n]))*(?:"|[^\s:"/]+\s*:)/uy;
+
+/** A line of a header that begins a field, as `title:`, or closes the header. */
+const HEADER_LINE = /^[ \t]*(?:[A-Za-z_]\w*[ \t]*:|---[ \t]*(?:$|\/))/mu;
+
+/** The end of what is written from `offset` up to `lineEnd`, without the spaces and comments behind it. */
+function writtenOnLine(source: string, offset: number, lineEnd: number): number {
+  let end = offset;
+  for (let at = offset; at < lineEnd && !source.startsWith("//", at);) {
+    if (source.startsWith("/*", at)) {
+      const close = source.indexOf("*/", at + 2);
+      if (close < 0 || close >= lineEnd) break;
+      at = close + 2;
+    } else {
+      at += 1;
+      if (/\S/u.test(source[at - 1]!)) end = at;
+    }
+  }
+  return end;
+}
 
 const singleCharacterKinds: Readonly<Record<string, TokenKind>> = {
   "{": TokenKind.LeftBrace,
