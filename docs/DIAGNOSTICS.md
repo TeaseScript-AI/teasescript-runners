@@ -563,7 +563,7 @@ The parser reads a file's header ([V30 file header](specifications/accepted-synt
 | `TSV066` | `exit` that never runs | warning | plan analysis |
 | `TSV067` | Change of a copy that no variable holds | error | type checker |
 | `TSV068` | Invalid timer display | error | type checker |
-| `TSV069` | Blocking media handle, or `finish` twice | error | name pass |
+| `TSV069` | Blocking media handle, `finish` twice, or `priorityInterrupt` without a block | error | name pass |
 | `TSV070` | `end` with no call to return to | error | plan analysis |
 | `TSV071` | `end` that may have no call to return to | warning | plan analysis |
 | `TSV072` | `call` of the running file | error | plan analysis |

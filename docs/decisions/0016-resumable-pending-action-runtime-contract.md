@@ -501,9 +501,10 @@ Every implemented pending-action kind requires shared state-machine coverage plu
 
 ### Deterministic background ordering
 
-Due timed work is ordered by deadline, then action ID. Handlers run one at a time without nesting.
-Accepted, not built (owner decision, 2026-12-23; #8508): a handler of the higher of two levels interrupts a running one
-of the basic level ([V30 §27](../specifications/accepted-syntaxes-v30.md#expiry-blocks)).
+Due timed work is ordered by deadline, then action ID. Handlers run one at a time, except that one of the higher of two
+levels interrupts a running one of the basic level. There are two levels and no more, and a script gives the higher one
+with `priorityInterrupt: true` (owner decisions, 2026-12-23 and 2026-12-30, #8508;
+[V30 §27](../specifications/accepted-syntaxes-v30.md#expiry-blocks)).
 Timer interruption and the suspension of the interrupted action are maintained in
 [`runtime/TIME-AND-MEDIA.md`](../runtime/TIME-AND-MEDIA.md#timers-and-scene-time).
 

@@ -9,7 +9,7 @@ import { skipping } from "../../helpers/core-refusals.js";
 const test = skipping(baseTest, import.meta.url);
 
 /*
- * Developer warning TSW018 (owner decision, 2026-10-12): blocks never interrupt each other, so a repeating timer whose
+ * Developer warning TSW018 (owner decision, 2026-10-12): blocks of one level wait for each other, so a repeating timer whose
  * block takes at least as long as its period starts its next round before the block returns, and the script after the
  * timer cannot continue while that repeats. Debug reports it once per timer, when such a block returns normally.
  */
@@ -61,6 +61,20 @@ test("a block that takes longer than its period, or exactly as long, reports TSW
     );
     assert.equal(played.said().includes("Done"), false, body);
   }
+});
+
+test("of a timer with priorityInterrupt, TSW018 also says that basic buttons do nothing and what to give Stop", async () => {
+  const source = ticking('say "Tick.", 3 s').replace(
+    "repeat: true",
+    "repeat: true, priorityInterrupt: true",
+  );
+  const message = overrun(1, "2 seconds")
+    .replace(
+      "cannot continue.",
+      "cannot continue, and a button without 'priorityInterrupt: true' does nothing.",
+    )
+    .concat(" Give a button such as Stop 'priorityInterrupt: true' as well.");
+  assert.deepEqual(warnings((await play(source)).events), [{ code: "TSW018", line: 1, message }]);
 });
 
 test("a block exactly as long as a period in fractional milliseconds reports it too, in one wait or several", async () => {

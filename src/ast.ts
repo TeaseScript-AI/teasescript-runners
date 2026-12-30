@@ -138,7 +138,7 @@ export type TimerDisplay = "visible" | "mystery" | "hidden";
 
 /**
  * Shared data of the short form `timer [async] [display] <duration> [unit] ["label"] [{ ... }]` and the named form
- * `timer(duration:, async:, display:, label:, repeat:, persist:) [{ ... }]`.
+ * `timer(duration:, async:, display:, label:, repeat:, persist:, priorityInterrupt:) [{ ... }]`.
  */
 export interface TimerParts {
   readonly form: "short" | "named";
@@ -152,6 +152,8 @@ export interface TimerParts {
   readonly label: Expression | null;
   readonly repeat: boolean;
   readonly persist: boolean;
+  /** Whether its block is of the higher level (`CompiledFunctionDefinition.higherLevel`). */
+  readonly priorityInterrupt: boolean;
   readonly handler: Block | null;
   readonly commandSpan: SourceSpan;
   readonly span: SourceSpan;
@@ -244,12 +246,14 @@ export interface ImportTextExpression {
 }
 
 /**
- * Shared data of `showPermanentButton <text>[, persist: true] { ... }`. The block is the click action; `persist: true`
- * keeps the button when the file entry that showed it is left.
+ * Shared data of `showPermanentButton <text>[, persist: true][, priorityInterrupt: true] { ... }`. The block is the
+ * click action; `persist: true` keeps the button when the file entry that showed it is left.
  */
 export interface ShowPermanentButtonParts {
   readonly text: Expression;
   readonly persist: boolean;
+  /** Whether its block is of the higher level (`CompiledFunctionDefinition.higherLevel`). */
+  readonly priorityInterrupt: boolean;
   readonly handler: Block;
   readonly commandSpan: SourceSpan;
   readonly span: SourceSpan;
@@ -296,7 +300,7 @@ export type MediaHandlers =
 
 /**
  * Shared data of the short form `playAudio|playVideo [async] [repeat] <file> [{ ... }]` and the named form
- * `playAudio|playVideo(file:, async:, repeat:, startAt:, endAt:, volume:) [{ ... }]`.
+ * `playAudio|playVideo(file:, async:, repeat:, startAt:, endAt:, volume:, priorityInterrupt:) [{ ... }]`.
  */
 export interface MediaParts {
   readonly media: MediaKind;
@@ -307,6 +311,8 @@ export interface MediaParts {
   readonly startAt: Expression | null;
   readonly endAt: Expression | null;
   readonly volume: Expression | null;
+  /** Whether its blocks are of the higher level (`CompiledFunctionDefinition.higherLevel`). */
+  readonly priorityInterrupt: boolean;
   readonly handlers: MediaHandlers | null;
   readonly commandSpan: SourceSpan;
   readonly span: SourceSpan;
