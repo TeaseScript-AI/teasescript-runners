@@ -12,7 +12,6 @@ import { type Report, reportOf } from "../../autoplayer/report.js";
 import { Search } from "../../autoplayer/search.js";
 import { GeneratedRuntimeSession } from "../../src/runtime/chain/session.js";
 import { writeSave } from "../../src/runtime/snapshot/save-envelope.js";
-import { told } from "../../autoplayer/ways.js";
 import { LIMITS, World } from "../../autoplayer/world.js";
 import { wrongWays } from "../helpers/autoplayer/ways.js";
 
@@ -1191,32 +1190,4 @@ test("takes the text of an option, typed where a number was asked before, for th
     [report.findings.map(({ way, replayed }) => [way, replayed]), wrong],
     [[[['choose "7"'], true]], []],
   );
-});
-
-test("calls a session of days gone only where all its time, the pauses too, is a day at most", async () => {
-  const TIMER = 'timer async 1 h { say "Almost there." }';
-  const ferry = (seconds: number, ...end: string[]) => [
-    'showButton "Depart", timeout: 30 s',
-    `wait ${seconds} s`,
-    ...end,
-    "exit",
-  ];
-  for (const end of [[], ['showButton "Arrive"']]) {
-    const { script, report } = await played(ferry(86_385, ...end), 500);
-    const world = new World(script);
-    world.do({ do: "think", key: "think", ms: 120_000 });
-    const found = { ...report.findings[0]!, ...world.site, steps: told(script, world.way) };
-    const cases: [string, readonly string[]][] = [
-      ["long", ferry(86_385, ...end)],
-      ["gone", ferry(86_000, ...end)],
-      // The script waits as long as before, but the timer beside the question hides it.
-      ["unsure", [TIMER, ...ferry(86_385, ...end)]],
-    ];
-    for (const [expected, lines] of cases) {
-      const now = await played(lines, 0, { from: { ...report, findings: [found] } });
-      const { findings, earlier } = now.report;
-      const all = [...findings.map(({ kind }) => kind), ...earlier.map(({ state }) => state)];
-      assert.deepEqual([all, now.wrong], [[expected], []], lines.join("\n"));
-    }
-  }
 });

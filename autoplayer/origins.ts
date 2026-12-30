@@ -5,8 +5,8 @@ import { expressionPlanChildren } from "../src/plan/expression-children.js";
 import { instructionExpressions } from "../src/plan/instruction-expressions.js";
 import type { ExpressionPlan, Instruction, InstructionPlan, TypePlan } from "../src/plan/model.js";
 import { type PlanNames, planNames } from "../src/plan/names.js";
+import type { BuildPlace } from "../src/runtime/chain/build.js";
 import type { ValueKind } from "../src/values/value-kinds.js";
-import type { ProgramPlace } from "../src/plan/program-facts.js";
 
 /** A step into a value: a property by its name, `null` for any element of a list, a set or a dict. */
 export type Path = readonly (string | null)[];
@@ -135,7 +135,7 @@ export class Origins {
   readonly #plan: InstructionPlan;
   readonly #flow: PlanControlFlow;
 
-  constructor(plan: InstructionPlan, flow: PlanControlFlow, places: readonly ProgramPlace[]) {
+  constructor(plan: InstructionPlan, flow: PlanControlFlow, places: readonly BuildPlace[]) {
     this.#plan = plan;
     this.#flow = flow;
     this.names = planNames(plan, flow);
@@ -214,7 +214,7 @@ export class Origins {
     else known.push(filling);
   }
 
-  #collectFillings(places: readonly ProgramPlace[]): void {
+  #collectFillings(places: readonly BuildPlace[]): void {
     const { instructions } = this.#plan;
     const isSeveral = this.#calledFromSeveral();
     const parameters = new Map<string, string>();

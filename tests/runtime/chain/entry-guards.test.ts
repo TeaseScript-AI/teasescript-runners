@@ -6,6 +6,7 @@ import { inspect } from "node:util";
 import { generateJavaScript } from "../../../src/compiler/javascript/generate.js";
 import type { InstructionPlan } from "../../../src/plan/model.js";
 import {
+  type BuildTable,
   frameRegion,
   type GeneratedBuild,
   loadBuild,
@@ -32,15 +33,9 @@ import {
   projectEvents,
   projectRecord,
 } from "../../helpers/generated-play/record.js";
-import {
-  loadPlanned,
-  type PlannedBuild,
-  waitingFixture,
-  waitingSide,
-} from "../../helpers/generated-waiting/waiting-side.js";
+import { waitingFixture, waitingSide } from "../../helpers/generated-waiting/waiting-side.js";
 import { compareStructures, renderPath } from "../../helpers/runtime-state-comparison.js";
 import { FIXTURE_PLAYS } from "./fixture-plays.js";
-import type { GeneratedTable } from "../../../src/plan/generated-table.js";
 
 // The three conditions of `src/runtime/entries/README.md`: every entry of the library must be classified, and each
 // guarded one must refuse the wrong inputs `wrongInputs` makes of its first call in a region in each listed play (of
@@ -309,7 +304,7 @@ const SOURCE_WARNINGS: Readonly<Record<string, readonly string[]>> = {
 
 function sourceModule(name: string): {
   readonly plan: InstructionPlan;
-  readonly table: GeneratedTable;
+  readonly table: BuildTable;
   readonly program: string;
 } {
   const plan = compileValidPlan(SOURCES[name]!, {}, SOURCE_WARNINGS[name]);
@@ -322,7 +317,7 @@ async function fixtureOf(
   name: string,
 ): Promise<{
   readonly plan: InstructionPlan;
-  readonly table: GeneratedTable;
+  readonly table: BuildTable;
   readonly program: ProgramFunction<GeneratedLibrary>;
 }> {
   const source = SOURCES[name];
@@ -353,13 +348,13 @@ function placesLike(
   like: number | null,
   where: (region: number) => boolean,
 ): number[] {
-  const { places, facts } = build;
+  const { places, plan } = build;
   /** A place's instruction kind; a transfer's with its mode and whether its destination is computed. */
   const kind = (place: number) => {
-    const site = facts.sites[places[place]!.instruction]!;
-    return site.kind === "transfer"
-      ? `transfer ${site.mode} ${site.destination.kind === "computed" ? "computed" : "named"}`
-      : site.kind;
+    const instruction = plan.instructions[places[place]!.instruction]!;
+    return instruction.kind === "transfer"
+      ? `transfer ${instruction.mode} ${"value" in instruction.destination ? "computed" : "named"}`
+      : instruction.kind;
   };
   const own = (place: number) =>
     inspect(places[place]!.span) === inspect(build.instructionSpans[place]);
@@ -386,7 +381,7 @@ function foreignResumes(
   return [...build.rows.places]
     .filter(
       ([place, rows]) =>
-        build.facts.regions[Math.floor(place / 2)] !== region &&
+        build.instructionRegions[Math.floor(place / 2)] !== region &&
         (role === null || rows.some((row) => row.role === role)),
     )
     .map(([place]) => place);
@@ -521,8 +516,8 @@ function wrongInputs(
       );
       if (guard.row !== null) {
         const role = guard.row;
-        const rowless = [...build.facts.regions.keys()]
-          .filter((instruction) => build.facts.regions[instruction] === region)
+        const rowless = [...build.instructionRegions.keys()]
+          .filter((instruction) => build.instructionRegions[instruction] === region)
           .flatMap((instruction) => [2 * instruction, 2 * instruction + 1])
           .find(
             (place) =>
@@ -538,8 +533,8 @@ function wrongInputs(
       const foreign = foreignResumes(build, region, null)[0];
       if (foreign !== undefined)
         add("a resume place of another region", at(1, foreign), REFUSED.region);
-      const rowless = [...build.facts.regions.keys()]
-        .filter((instruction) => build.facts.regions[instruction] === region)
+      const rowless = [...build.instructionRegions.keys()]
+        .filter((instruction) => build.instructionRegions[instruction] === region)
         .map((instruction) => 2 * instruction + 1)
         .find((place) => !build.rows.places.has(testPlace(place)));
       if (rowless !== undefined)
@@ -632,7 +627,7 @@ async function play(
 ): Promise<Played> {
   const fixture = await fixtureOf(name);
   let running: ChainFrame | undefined;
-  let build: PlannedBuild | undefined;
+  let build: GeneratedBuild<GeneratedLibrary> | undefined;
   let entries: ReadonlyMap<string, AnyEntry> = new Map();
   const called = new Map<string, { readonly args: readonly unknown[]; readonly region: number }>();
   const made: Wrong[] = [];
@@ -733,7 +728,7 @@ async function play(
       ...(parts.blocks === undefined ? {} : { blocks: each(parts.blocks) }),
     };
   };
-  build = loadPlanned(fixture.plan, fixture.table, program, { unadmitted: "stop" });
+  build = loadBuild(fixture.plan, fixture.table, program, { unadmitted: "stop" });
   const session = createFreshGeneratedSession(build, fresh);
   const side = waitingSide(session, build);
   const host = new PlayHost();

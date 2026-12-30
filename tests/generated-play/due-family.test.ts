@@ -151,8 +151,7 @@ function generated(
   fresh: Parameters<typeof createFreshGeneratedSession>[1],
   options?: Parameters<typeof createFreshGeneratedSession>[3],
 ): Session {
-  const plan = compileValidPlan(source);
-  const build = { ...emittedBuild(plan), plan };
+  const build = emittedBuild(compileValidPlan(source));
   const session = createFreshGeneratedSession(build, fresh, undefined, options);
   return Object.assign(waitingSide(session, build), { exportSave: () => session.exportSave() });
 }

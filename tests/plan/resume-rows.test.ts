@@ -4,7 +4,7 @@ import baseNodeTest from "node:test";
 
 import { compileProject } from "../../src/compiler.js";
 import type { Instruction, InstructionPlan } from "../../src/plan/model.js";
-import { enteredPlaces, planLayout, resumePlaces, resumeRows } from "../../src/plan/resume-rows.js";
+import { enteredPlaces, resumePlaces, resumeRows } from "../../src/plan/resume-rows.js";
 import { planWaits } from "../../src/plan/waits.js";
 import { generatedBuild, playStops, type Stop, type StopFrame } from "./generated-stops.js";
 import { skipping } from "../helpers/core-refusals.js";
@@ -133,7 +133,7 @@ test("no false refusal: at every stop of every play on generated code, its save 
     const { plan, build } = await generatedBuild(files);
     const waits = planWaits(plan);
     const rows = resumeRows(plan, waits);
-    const entered = enteredPlaces(planLayout(plan, waits));
+    const entered = enteredPlaces(plan, waits);
     // The ask in a loop's condition, whose first choice asks again, is played for its first rounds.
     const looping = Object.values(files)[0]!.startsWith("while askBoolean");
     const result = playStops(
@@ -294,7 +294,10 @@ test("an instruction kind the rows do not classify is refused, not given no requ
   );
   // EVIDENCE: test input: a plan with a kind outside the plan model, as a newer compiler could emit one.
   const changed = external as InstructionPlan;
-  assert.throws(() => resumePlaces(changed, waits), /No roles for instruction kind unknownKind/);
+  assert.throws(
+    () => resumePlaces(changed, waits),
+    /No resume roles for instruction kind unknownKind/,
+  );
 });
 
 type Build = Awaited<ReturnType<typeof generatedBuild>>["build"];
@@ -381,7 +384,7 @@ test("a frame is entered at its region's start, entries, labels, awaits and comp
     "side.tease": 'say "Here.", instant\nend',
   });
   const waits = planWaits(plan);
-  const entered = enteredPlaces(planLayout(plan, waits));
+  const entered = enteredPlaces(plan, waits);
   const [main, side] = plan.files;
   const definition = plan.functions[0]!;
   const at = (kind: Instruction["kind"], from = 0): number =>
@@ -418,7 +421,7 @@ test("a second label is entered at a place of its own", () => {
       'global g = 1\nlabel top\nsay "Go.", instant\nlabel next\nsay "Next.", instant\nexit',
   });
   const waits = planWaits(plan);
-  const entered = enteredPlaces(planLayout(plan, waits));
+  const entered = enteredPlaces(plan, waits);
   const [main] = plan.files;
   // The startup's `global` puts the start before the entry, which the first label shares; the second has a place of its
   // own.

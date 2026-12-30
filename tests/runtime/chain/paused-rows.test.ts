@@ -21,7 +21,7 @@ import type { GeneratedLibrary } from "../../../src/runtime/entries/library.js";
 import type { EventHolds } from "../../../src/runtime/debug/event-holds.js";
 import type { StatementStops } from "../../../src/runtime/debug/statement-stops.js";
 import type { RandomDecision, RandomDrawView } from "../../../src/runtime/random/random-control.js";
-import { positionAt, unitOf } from "../../../src/runtime/random/statement-units.js";
+import { statementUnits, positionAt } from "../../../src/runtime/random/statement-units.js";
 import { built, holdsWhilePending, NATURAL, receipts, SEED } from "./paused-draws.js";
 import { frozenEntries } from "../../helpers/frozen-files.js";
 import {
@@ -38,7 +38,6 @@ import {
 } from "./paused-rows.cases.js";
 import type { DrawAt } from "./paused-statements.cases.js";
 import { skipping } from "../../helpers/core-refusals.js";
-import { debugRowsOf } from "../../helpers/plan-facts.js";
 
 const test = skipping(baseTest, import.meta.url);
 
@@ -238,7 +237,7 @@ async function playCase(rowCase: RowCase, meanwhile: boolean): Promise<void> {
   checkGeneratedSave(build, saved);
   assert.equal(savedAtDebugStop(saved), true);
   assert.throws(() => checkGeneratedSave(release, saved), /is read by a debug build/);
-  const unit = unitOf(build.debug!, positionAt(build.debug!, row.place)!);
+  const unit = statementUnits(build.plan, build.debug!)[positionAt(build.debug!, row.place)!];
   assert.equal(unit?.copy, rowCase.undo === "copy", "what the undo keeps");
 
   // Restored under a control that may pause but pauses no later draw, as the live session's pauses no other.
@@ -403,7 +402,7 @@ test("a save's pending draw at a unit row stands at that row", async () => {
   const { build, saved } = await pausedAt(source, "randomInteger(4..=6)\n  return");
   const units = build.debug!.units;
   const rowOf = (line: number) =>
-    units.find((row) => build.facts.sites[row.instruction]!.span.sl + 1 === line)!;
+    units.find((row) => build.plan.instructions[row.instruction]!.span.sl + 1 === line)!;
   // EVIDENCE: `exportSave` writes the session's state, its chain and its pending draw.
   const text = JSON.parse(saved) as SavedRows;
   assert.equal(text.state.chain.at(-1)!.place, rowOf(4).place);
@@ -445,14 +444,14 @@ test("the driver and the stops refuse a region's breaks of its handshake with a 
     [],
   );
   const { module, table } = generateJavaScript(plan!, { form: "debug" });
-  assert.equal(table.debug!.units.length, 2);
+  assert.equal(table.debug!.units?.length, 2);
   const imported: unknown = await import(
     `data:text/javascript;base64,${Buffer.from(module).toString("base64")}`
   );
   assert.ok(typeof imported === "object" && imported !== null && "default" in imported);
   // EVIDENCE: the debug form writes `program(rt, d)` as the default export.
   const program = imported.default as ProgramFunction<GeneratedLibrary>;
-  const zMark = debugRowsOf(table).marks.findIndex(
+  const zMark = table.debug!.marks.findIndex(
     (mark) => plan!.instructions[mark.instruction]!.span.sl + 1 === 6,
   );
   assert.ok(zMark >= 0);

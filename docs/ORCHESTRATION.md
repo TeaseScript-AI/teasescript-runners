@@ -84,10 +84,6 @@ workflow's requirements for [the plan](DEVELOPMENT-WORKFLOW.md#the-plan),
 - A design-round record states every code fact as read, probed or unverified, and a conditional acceptance lists its
   conditions in the record itself.
 - Research starts only with an early visible deliverable and a stop criterion.
-- The brief of a full-route build names the point at which it goes to review: which cases come out, one run of each
-  check, and the profile. Without such a point one first build went on hardening itself for eleven hours. A find that
-  arrives while it is being built is kept for its reviewer; only one that changes an expected answer reaches the
-  builder, as a ruling (the compiler coordinator, 2026-12-30, comment 196631 on #7927).
 
 ## Pacing
 
@@ -180,11 +176,10 @@ job; the landing's builder keeps the output with the landing's evidence and repo
 its counters and its list of files with the last output kept, and ask the question
 [Code structure](review-and-audit/IMPLEMENTATION-AND-REVIEW.md#code-structure)
 asks of each file over 2,000 lines the landing added lines to or brought over, which the report's
-`structureQuestionChanges` lists; keep the answer as one line in your overview. In the new type checker it is asked at
-every landing, whatever the size ([Simplify first](review-and-audit/TYPE-CHECKER.md#simplify-first)). Where the answer
-is a split that makes the architecture easier to follow, plan it as its own pull request, scheduled between packages.
-Before a package, the friction issues in the files it will touch are posted on its issue, and HEAD 0 decides each
-([Briefs](#briefs)); the check after the merge then finds only what the package added.
+`structureQuestionChanges` lists; keep the answer as one line in your overview. Where the answer is a split that makes
+the architecture easier to follow, plan it as its own pull request, scheduled between packages. Before a package, the
+friction issues in the files it will touch are posted on its issue, and HEAD 0 decides each ([Briefs](#briefs)); the
+check after the merge then finds only what the package added.
 
 Triage each [friction](review-and-audit/IMPLEMENTATION-AND-REVIEW.md#report-what-cost-a-wrong-turn) line the moment it
 arrives, since a coordinator whose context is compacted forgets it. A line not worth fixing (the fix adds no value or
@@ -231,12 +226,9 @@ premise, correct it in the open.
 - Appearance and other product choices, and policy, are the owner's ([Roles](DEVELOPMENT-WORKFLOW.md#roles)): he wants
   close control of what creators and players experience, the language and the Playroom. How it works under the hood is
   the coordinator's, also where a change makes the compiler or the runtime do what the accepted language rules already
-  say (owner, 2026-11-17, 2026-12-22, #7611), and also where an accepted ADR has a sentence on it: one that says how
-  something is built, and not what a creator or player meets, does not become his decision by standing in a text he
-  agreed to (owner, 2026-12-29, in the words of his assistant, comment 196391 on #7927). So is a choice that keeps
-  today's behavior; a builder labelling either an owner decision is corrected, not forwarded. What he asked of the
-  construction, such as fast by design and simple enough to keep changing, stays his, and so do architecture, security
-  and compatibility decisions (`AGENTS.md`).
+  say (owner, 2026-11-17, 2026-12-22, #7611), and so is a choice that keeps today's behavior; a builder labelling either
+  an owner decision is corrected, not forwarded. Architecture, security and compatibility decisions stay his
+  (`AGENTS.md`).
 - Development tooling and mechanical checks, and the procedures coordinators run with them (checklists, triage), are
   the coordinators' to decide (owner, 2026-11-07; `AGENTS.md`). Before one lands, get feedback from the
   other coordinator, if there is one, and from the builders who will use it, and weigh it critically. The owner wants

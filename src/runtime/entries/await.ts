@@ -1,6 +1,6 @@
 import { beforePlace, heldAt, instructionOfPlace, placeIn } from "../../plan/instruction-places.js";
 import type { PlanDestination } from "../../plan/model.js";
-import { type GeneratedBuild, inRegion, regionFacts, instructionRegionOf } from "../chain/build.js";
+import { type GeneratedBuild, inRegion, regionOf, instructionRegionOf } from "../chain/build.js";
 import { tablePlace } from "../chain/places.js";
 import type { ChainFrame, GeneratedState, SlotValue } from "../chain/chain.js";
 import { RuntimeFault } from "../errors.js";
@@ -124,7 +124,10 @@ export interface AwaitEntries {
  */
 export function awaitEntries(
   state: SessionState<GeneratedState>,
-  build: Pick<GeneratedBuild<unknown>, "awaits" | "places" | "facts" | "rows" | "placeRegions">,
+  build: Pick<
+    GeneratedBuild<unknown>,
+    "awaits" | "places" | "plan" | "regionSlots" | "rows" | "instructionRegions" | "placeRegions"
+  >,
   calls: ChainCalls,
 ): AwaitEntries {
   const { awaits, places } = build;
@@ -163,7 +166,7 @@ export function awaitEntries(
       let saved = placeIn(build.rows.places, place);
       if (saved === undefined && place % 2 === 0) {
         const index = instructionOfPlace(place);
-        if (build.facts.sites[index]?.kind === "exit") saved = beforePlace(index);
+        if (build.plan.instructions[index]?.kind === "exit") saved = beforePlace(index);
       }
       if (saved === undefined)
         throw new Error(`Generated code saved its frame at ${place}, which no resume row holds.`);
@@ -199,11 +202,12 @@ export function awaitEntries(
       inRegion(calls.region, build.placeRegions[error.place], error.place, "place");
       writeSlots(frame, values);
       const slots = frame.slots;
-      for (const index of regionFacts(build, frame).references.keys()) {
+      build.regionSlots(regionOf(frame)).forEach((slot, index) => {
+        if (slot.kind !== "temporary" || slot.holds.kind !== "preparedReference") return;
         // EVIDENCE: invariant: the region's slot list makes this slot a prepared reference's.
         const reference = slots[index] as PendingReference | undefined;
         if (reference?.preparing !== null) slots[index] = undefined;
-      }
+      });
       frame.place = beforePlace(place.instruction);
       recorded.add(error);
     },

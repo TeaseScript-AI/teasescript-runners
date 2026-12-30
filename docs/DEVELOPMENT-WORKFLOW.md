@@ -454,24 +454,18 @@ sees one that does not serve this says so; it changes with the owner's yes.
   largest size: performance is easier to get right at once than to repair afterwards (owner, 2026-12-28).
 - **Then comes the question.** At the first review the builder and the reviewer each answer, apart from each other:
   "With what you know now, if you had not started yet: what would you build differently, and what would that take
-  away? And what would you keep as it is, and what shows that it is good?" The builder writes its answer before it
-  starts the round, where the reviewer does not get it, and posts it on the pull request once the review stands there.
-  The reviewer's is part of its review, with its ideas for the faults it found.
-
-  They say what they would keep because that shows what was already good, and a second build that loses what the first
-  did well is a regression too. Where one would keep what the other would change, the coordinator decides before the
-  second build starts (owner, 2026-12-30). Each kept point names what shows that it is good, a test, a measurement or a
-  case, so that it can be checked on the second build, where the tests that run again catch a wrong answer but not a
-  good construction that is gone (the compiler coordinator, 2026-12-30).
+  away?" The builder writes its answer before it starts the round, where the reviewer does not get it, and posts it on
+  the pull request once the review stands there. The reviewer's is part of its review, with its ideas for the faults it
+  found.
 
   In the same way they answer: "What would a creator or player miss if we left this out, or did it much simpler?" It
   is there against work on what nobody would ever need, such as 173 lines to move a second error message (#9084).
   They judge as if there were users: that nobody uses or asks for it today is no answer (owner, 2026-12-29).
 - **It promises less** when the reviewer shows that no construction can keep the promise, or answers "almost nothing"
-  to what a creator or player would miss. The builder and the coordinator do not choose this by themselves, so that it
-  does not become the new easy way, and [what the owner agreed to](#what-the-owner-agreed-to) goes back to the owner
-  first. A cut that makes the promise smaller follows this too, except after the final review's last check. The signs
-  below are judged on what remains.
+  to the second question. The builder and the coordinator do not choose this by themselves, so that it does not become
+  the new easy way, and [what the owner agreed to](#what-the-owner-agreed-to) goes back to the owner first. A cut that
+  makes the promise smaller follows this too, except after the final review's last check. The signs below are judged on
+  what remains.
 - **Built again, or repaired.** The change is built again from nothing when one of these signs shows, whoever finds it
   and whatever the review's verdict, also when the code is correct:
   - a second fault with the same cause (a family), also one found during a repair or across the two builds;
@@ -490,8 +484,8 @@ sees one that does not serve this says so; it changes with the owner's yes.
   from `main` (a stacked change's from its parent), with a pull request of its own that names the first; the first build
   is kept only to read, so that it is not polished. The scripts, tests and measurements stay, and run again on the new
   build. The assignment is the same function with the simplest code, not a wider claim. A new reviewer reads it whole
-  and compares the two builds, looking first at the kept points. The better one goes on, also where that is the first,
-  and the other's pull request is closed.
+  and compares the two builds. The better one goes on, also where that is the first, and the other's pull request is
+  closed.
 - **After a family, the cases come first.** Before the second build starts, the builder lists every case in which that
   fault can occur, each with its expected answer, and the second build gets them all right. A second build of GOD
   (#9256) became simpler and still had the family, since the builder's own list was short both times (owner,
@@ -653,8 +647,6 @@ READY contains:
 - every review round so far, as a link to its comment, with its verdict and the production and test lines its repairs added, and the change's production and test lines in all beside what its count credits (owner, 2026-12-09);
 - departures from the accepted plan and, after a design round, each place where the build departed from the design
   report, with why (owner, 2026-12-15);
-- for a second build, each [kept point](#build-ask-build-again) and whether it still stands (owner, 2026-12-30), with
-  what shows it or, where it is gone, why (the compiler coordinator, 2026-12-30);
 - each place where the change works out a fact that another part already answers, with the reason that part's answer
   could not be used, two cases that force the distinction, and what the change retires, so that what a change costs the next one is weighed at the approval
   and not found in a later study;

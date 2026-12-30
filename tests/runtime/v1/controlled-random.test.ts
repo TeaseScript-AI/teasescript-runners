@@ -3,8 +3,8 @@ import baseTest from "node:test";
 
 import { compileProject } from "../../../src/compiler.js";
 import { generateJavaScript } from "../../../src/compiler/javascript/generate.js";
-import { listRandomSites } from "../../../src/plan/random-sites.js";
 import {
+  listRandomSites,
   type PausableRandomControlOptions,
   RandomDecisionError,
   type RandomDecision,

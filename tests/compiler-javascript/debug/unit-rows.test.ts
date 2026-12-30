@@ -10,7 +10,6 @@ import { playTrace } from "../../helpers/expected-play/trace.js";
 import { TIMED } from "./statement-stops.cases.js";
 import { steppedBuild } from "./stepped.js";
 import { skipping } from "../../helpers/core-refusals.js";
-import { debugRowsOf } from "../../helpers/plan-facts.js";
 
 const test = skipping(baseTest, import.meta.url);
 
@@ -77,7 +76,7 @@ const CASES: Readonly<Record<string, readonly [string, readonly string[]]>> = {
  */
 async function drawsFollowTheirPositions(plan: InstructionPlan): Promise<number> {
   const stepped = await steppedBuild(plan, "never", true);
-  const { marks, units } = debugRowsOf(generateJavaScript(plan, { form: "debug" }).table);
+  const { marks, units } = generateJavaScript(plan, { form: "debug" }).table.debug!;
   const owners = new Map<string, number[]>();
   plan.instructions.forEach((instruction, index) => {
     const file = plan.files.findIndex(
@@ -147,7 +146,7 @@ for (const [name, [source, rows]] of Object.entries(CASES))
   test(`${name}: its unit rows, and a play as the release form's, standing at each row or not`, async () => {
     const plan = compiled(source);
     const { table } = generateJavaScript(plan, { form: "debug" });
-    const { units } = debugRowsOf(table);
+    const units = table.debug!.units;
     const names = plan.instructions.map((_, index) => nameOf(plan, source, index));
     assert.deepEqual(
       units.map(({ instruction }) => names[instruction]),

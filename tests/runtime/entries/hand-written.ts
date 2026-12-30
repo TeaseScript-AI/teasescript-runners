@@ -21,7 +21,6 @@ import {
 import { emittedEntries } from "../../helpers/generated-play/emitted-calls.js";
 import type { PlainData } from "../../helpers/generated-play/record.js";
 import { waitingFixture } from "../../helpers/generated-waiting/waiting-side.js";
-import { planAnalyses } from "../../../src/plan/plan-analyses.js";
 
 // Generated code written by hand in the stage's module shape (`program(rt)`), played on the production session of
 // generated code and checked against the rows its test states (`expected/`), recorded once from the interpreter.
@@ -219,7 +218,7 @@ function moduleInput(
   return {
     plan,
     source: sourceOf(plan),
-    program: { module, table: table.table(planAnalyses(plan)) },
+    program: { module, table: table.table() },
     fresh,
     ...(host === undefined ? {} : { host }),
   };
