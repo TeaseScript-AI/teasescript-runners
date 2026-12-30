@@ -320,7 +320,11 @@ function methodValue<S extends EntryState<S>>(
       typeof given === "string"
         ? given
         : dictKeyValue(given, index!.name, state.span(index!.place));
-    if (name === "contains") return receiver.entries.has(key);
+    if (name === "contains") {
+      const there = receiver.entries.has(key);
+      if (!there) state.missing?.(place, key, receiver.entries);
+      return there;
+    }
     if (name === "remove") {
       if (!receiver.entries.has(key))
         throw missingKeyValue(key, receiverLabel(), index!.name, span);
@@ -329,7 +333,9 @@ function methodValue<S extends EntryState<S>>(
     }
     // A stored null is a value: only a missing key gives the default.
     const value = receiver.entries.get(key);
-    return value === undefined ? new Owed(null) : value;
+    if (value !== undefined) return value;
+    state.missing?.(place, key, receiver.entries);
+    return new Owed(null);
   }
   if (receiver instanceof NativeObject)
     throw fault("TSR016", missingMemberMessage(toCanonical(receiver), name, "method"), span);

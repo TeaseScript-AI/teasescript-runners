@@ -212,7 +212,10 @@ const nextLabels: Record<Exclude<DebugRandomNext, "ask">, string> = {
               class="size-full"
               :viewport-attrs="{ role: 'region', 'aria-labelledby': 'debug-log' }"
             >
-              <ol class="grid gap-0.5 p-2 font-mono text-muted-foreground" data-debug-log>
+              <ol
+                class="grid gap-2 p-2 font-mono wrap-anywhere whitespace-pre-wrap text-muted-foreground"
+                data-debug-log
+              >
                 <li v-for="line in log.lines.value" :key="line.id">{{ line.text }}</li>
                 <li v-if="!log.lines.value.length">No entries yet.</li>
               </ol>

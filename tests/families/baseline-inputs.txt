@@ -7,7 +7,6 @@ src/argument-rules.ts
 src/ask-options.ts
 src/ast.ts
 src/authored-presentation.ts
-src/block-runs.ts
 src/builtin-call-checks.ts
 src/capture-call.ts
 src/changed-copy-messages.ts
@@ -142,6 +141,7 @@ src/plan/structure.ts
 src/plan/table-data.ts
 src/plan/table-regions.ts
 src/plan/table-slots.ts
+src/plan/table-spans.ts
 src/plan/temporary-initialization.ts
 src/plan/temporary-runs.ts
 src/plan/temporary-uses.ts

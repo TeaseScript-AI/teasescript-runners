@@ -57,12 +57,13 @@
 //     waits for those; run it as a background command)
 //     e.g. CASES_JSON=/path/to/corpus-cases.json node tools/compiler-replay.mjs apart i4321-replay --owner o4-i4321
 //   node tools/compiler-replay.mjs messages (<base> <head> | [<base>] --patch <file> --onto <commit>) --owner <owner>
-//     [--json <file>] [--jobs <id,id,…>] [--dry]
+//     [--for review|ready|lead] [--json <file>] [--jobs <id,id,…>] [--dry]
 //     (the published errors and warnings, whole and by kind, that differ over every script of the corpus and of the
-//     checkout; with --patch the head is that commit with the patch on it, not pushed; run it as a background command)
+//     checkout; with --patch the head is that commit with the patch on it, not pushed; --for, here and for crossing
+//     alone, goes to each job it submits: who waits for it, as `sx-job submit` takes it; run it as a background command)
 //     e.g. node tools/compiler-replay.mjs messages origin/main HEAD --owner o4-i4321
 //   node tools/compiler-replay.mjs crossing <file.mjs> (<base> <head> | [<base>] --patch <file> --onto <commit>)
-//     --owner <owner> [--json <file>] [--jobs <id,id,…>] [--dry]
+//     --owner <owner> [--for review|ready|lead] [--json <file>] [--jobs <id,id,…>] [--dry]
 //     (right scripts crossed with mistakes: whether the head's parser tells of each exactly the errors of its mistakes,
 //     beside the base's; the crossings of earlier changes: tools/compiler-replay/crossings/; run it as a background
 //     command)
@@ -187,6 +188,11 @@ const FLAGS = [
   "--no-checks",
   "--by-change",
 ];
+/** The steps that take `--for`, and whom it names; the queue's `landing` is for the landing steps, at their own level. */
+const [FOR_STEPS, FOR_WHOM] = [
+  ["messages", "crossing"],
+  ["review", "ready", "lead"],
+];
 
 function parse(step, argv) {
   const positional = [];
@@ -206,6 +212,10 @@ function parse(step, argv) {
       else throw usage(step, `--replace takes <failed job>=<rerun job>, not ${value}`);
     } else positional.push(argument);
   }
+  if (options.for !== undefined && !FOR_STEPS.includes(step))
+    throw usage(step, `only ${FOR_STEPS.join(" and ")} take --for`);
+  if (options.for !== undefined && !FOR_WHOM.includes(options.for))
+    throw usage(step, `--for takes ${FOR_WHOM.join(", ")}, not ${options.for}`);
   return { positional, options };
 }
 

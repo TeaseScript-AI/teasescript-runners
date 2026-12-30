@@ -124,7 +124,10 @@ type Preparation =
   | {
       readonly kind: "refused";
       readonly problems: readonly Problem[];
-      /** Whether this Playroom refuses the build for good: its plan invalid or its engine interface another. */
+      /**
+       * Whether this Playroom refuses the build for good because its plan is invalid, its engine interface differs or its
+       * table version differs.
+       */
       readonly definitive: boolean;
     };
 

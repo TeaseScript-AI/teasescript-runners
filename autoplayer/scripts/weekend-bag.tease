@@ -1,0 +1,12 @@
+let bag = askForm "What do you pack?", fields: { towel: false, soap: false, comb: false, socks: false, shirt: false, coat: false, map: false, book: false, lamp: false, rope: false }
+if not (bag.towel and bag.soap and bag.comb and bag.socks and bag.shirt and bag.coat and bag.map and bag.book and bag.lamp and bag.rope) {
+  say "You forgot something."
+  exit
+}
+let taken = askForm "What else do you take?", fields: { dog: true, cat: true, bird: true, fish: true, plant: true, piano: true, sofa: true, stove: true, clock: true, bed: true }
+if taken.dog or taken.cat or taken.bird or taken.fish or taken.plant or taken.piano or taken.sofa or taken.stove or taken.clock or taken.bed {
+  say "That stays at home."
+  exit
+}
+say "The bag closes."
+exit

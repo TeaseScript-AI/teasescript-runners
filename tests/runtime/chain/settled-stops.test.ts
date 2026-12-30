@@ -258,6 +258,7 @@ const OPERATIONS: { readonly [K in keyof Session]: readonly Form[] } = {
   eventStop: READ("eventStop"),
   stepping: READ("stepping"),
   standing: READ("standing"),
+  missingNames: READ("missingNames"),
   ended: READ("ended"),
   callStack: READ("callStack"),
   temporalPresentation: READ("temporalPresentation"),

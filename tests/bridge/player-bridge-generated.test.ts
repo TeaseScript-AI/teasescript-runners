@@ -67,6 +67,7 @@ import { ADMITTED_KINDS, PARKED_KINDS } from "../../src/runtime/chain/waiting-ki
 import { serializeValidatedRuntimeJson } from "../../src/runtime/snapshot/checkpoint-json.js";
 import { generateJavaScript } from "../../src/compiler/javascript/generate.js";
 import type { MediaLoadReport } from "../../src/playback.js";
+import { RUNTIME_ABI } from "../../src/runtime/entries/abi.js";
 import { DEFAULT_TEMPORAL_CONTEXT } from "../../src/temporal.js";
 import { createSourcePosition, createSourceSpan } from "../../src/source.js";
 import { createInProcessBackend, hatch, inProcessBridge } from "../helpers/bridge/in-process.js";
@@ -174,7 +175,9 @@ const SPAN = createSourceSpan(createSourcePosition(0, 1, 1), createSourcePositio
  * Record fields and indexed array elements are compared, but for the fields `EXCLUSIONS` and `OMITTED` name.
  */
 
-/** The keys every publication carries: a key `Publication` declares and this table lacks fails type checking. */
+/** The required keys of `T`, which every value of it carries. */
+type Carried<T> = { readonly [K in keyof T as {} extends Pick<T, K> ? never : K]: true };
+/** The keys every publication carries: a required key of `Publication` that this table lacks fails type checking. */
 const PUBLICATION_KEYS = {
   revision: true,
   state: true,
@@ -187,25 +190,25 @@ const PUBLICATION_KEYS = {
   diagnostic: true,
   incident: true,
   history: true,
-} as const satisfies Record<keyof Publication, true>;
+} as const satisfies Carried<Publication>;
 const INTRODUCTION_KEYS = {
   ...PUBLICATION_KEYS,
   planToken: true,
   metadata: true,
   liveEventSequence: true,
   historyKey: true,
-} as const satisfies Record<keyof Introduction, true>;
+} as const satisfies Carried<Introduction>;
 const CALL_VIEW_KEYS = { revision: true, facts: true, callView: true } as const satisfies Record<
   keyof CallViewReply,
   true
 >;
 
 /** `value`, which must carry each key of `keys` as its own; a key it carries beyond them stays in the comparison. */
-function carrying<T>(value: unknown, keys: Readonly<Record<keyof T, true>>, label: string): T {
+function carrying<T>(value: unknown, keys: Carried<T>, label: string): T {
   assert.ok(isRecord(value), `${label}: a record`);
   for (const key of Object.keys(keys))
     assert.ok(Object.hasOwn(value, key), `${label}: carries ${key}`);
-  // EVIDENCE: test: each key `T` declares is the value's own, checked above; the values are compared by `replaying`.
+  // EVIDENCE: test: each required key of `T` is the value's own, checked above; the values are compared by `replaying`.
   return value as T;
 }
 
@@ -288,6 +291,11 @@ const EXCLUSIONS = [
   { role: "held", field: "historyKey", reason: CHECKED },
   { role: "held", field: "connection", reason: CHECKED },
   { role: "held", field: "lineage", reason: CHECKED },
+  {
+    role: "held",
+    field: "missingNames",
+    reason: "the names Debug found missing, which today's engine does not tell",
+  },
 ] as const;
 
 /** A release build's publication facts, which have no statement steps, without that field the record lacks. */
@@ -2701,13 +2709,20 @@ test("a malformed table is refused before its module is imported, and a module w
     ...Object.fromEntries(
       modules.map((module, index) => [`module${index}`, { ...bundle, module }]),
     ),
-    older: { ...bundle, table: JSON.stringify({ runtimeAbi: 1 }) },
+    olderInterface: { ...bundle, table: JSON.stringify({ runtimeAbi: 1 }) },
+    olderTable: { ...bundle, table: JSON.stringify({ ...fixture.table, version: 2 }) },
   });
-  // A table of another engine interface, in whatever format, is refused for good.
-  const older = await bridge.client.request("prepare", {
-    source: { kind: "package", id: "older" },
-  });
-  assert.equal(older.result.kind, "incompatible");
+  // A table of another engine interface, in whatever format, or of another version is refused for good.
+  for (const [id, message] of [
+    [
+      "olderInterface",
+      `The generated table needs engine interface 1; this runtime has ${RUNTIME_ABI}.`,
+    ],
+    ["olderTable", "The generated table is of version 2; this runtime reads version 3."],
+  ] as const) {
+    const older = await bridge.client.request("prepare", { source: { kind: "package", id } });
+    assert.deepEqual(older.result, { kind: "incompatible", message });
+  }
   for (const [index, [, message]] of tables.entries())
     await assert.rejects(
       bridge.client.request("prepare", { source: { kind: "package", id: `table${index}` } }),

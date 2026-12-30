@@ -126,6 +126,18 @@ and changes nothing else; setting the value it has changes nothing. A value that
 reproduces it, and replaying the recorded input from an earlier anchor reaches the same state. In the
 [value trace](#debug-trace) a read has no recorded origin.
 
+While it is on, in the release form of the generated code as in the debug form, the session also keeps the names that a
+test or a read with a default asked for and that were not there ([ADR 0021](../decisions/0021-static-types.md) rule 4.6):
+`missingNames()` (`src/runtime/debug/missing-names.ts`) gives each with its file, line and look-alike, one for each read
+in the source. Each step of a tested path reports its first missing name once per play. There is one exception. In the
+first statement that runs on entering a file, a parenthesized path can start from a copy, such as a set member. If the
+path changes while a key is being evaluated, Debug can point to the start of the path. A direct read of the same step
+can report it again. Every such miss reaches it through one hook,
+`SessionState.missing`: a tested path that ends at a missing step (`missingIn`), a dict's `contains` and `get`, and a
+`load`. A path that is walked again after a key gives only its own place; `src/runtime/debug/step-places.ts` finds the
+missing step's from the table. A fork takes the list over; a save does not hold it, and it is no event, so the
+session's events, random state and save are the same without it.
+
 ## Deterministic RNG invariant
 
 The `xorshift32-v1` seed and serialized state must be non-zero unsigned 32-bit integers:
