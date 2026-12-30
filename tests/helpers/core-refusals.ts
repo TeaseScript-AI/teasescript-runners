@@ -145,8 +145,6 @@ const LISTED: readonly Held[] = [
   { file: "tests/runtime/collections/list-sort-set-operations.test.ts", test: "a host list given an element of another kind fails to sort when the script runs", issue: 3706 },
   { file: "tests/runtime/collections/list-sort-set-operations.test.ts", test: "the compiler marks 'by' in a misused collection method", issue: 2720 },
   { file: "tests/runtime/collections/list-sort-set-operations.test.ts", test: "the compiler marks 'items.reverse(1)' in a misused collection method", issue: 2720 },
-  { file: "tests/runtime/collections/list-sort-set-operations.test.ts", test: "the compiler marks 'items.sort(1)' in a misused collection method", issue: 2720 },
-  { file: "tests/runtime/collections/list-sort-set-operations.test.ts", test: "the compiler marks 'items.union()' in a misused collection method", issue: 2720 },
   { file: "tests/runtime/collections/range-to-list.test.ts", test: "a range from the host given to sum fails when the script runs, naming toList", issue: 6431, kind: "differs" },
   { file: "tests/runtime/collections/range-to-list.test.ts", test: "a range given to addAll is a compile error that names toList", issue: 3706 },
   { file: "tests/runtime/collections/range-to-list.test.ts", test: "a range given to sum is a compile error that names toList", issue: 6431, kind: "differs" },
