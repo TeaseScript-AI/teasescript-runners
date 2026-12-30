@@ -232,7 +232,7 @@ function isLastBrace(parser: Parser, leftBrace: Token): boolean {
   return next === undefined || next.span.start.offset >= parser.peek().span.start.offset;
 }
 
-export function bracesOf({ shared, tokens }: Parser): Braces {
+function bracesOf({ shared, tokens }: Parser): Braces {
   if (shared.braces === null) {
     const open: Token[] = [];
     const next = new Map<Token, Token>();

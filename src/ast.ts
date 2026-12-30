@@ -5,22 +5,6 @@ import type { ScalarKind, WrittenKind } from "./values/value-kinds.js";
 export interface Program {
   readonly kind: "program";
   readonly statements: readonly Statement[];
-  /** The enums of the file, absent where it has none. They run nothing and hold in the whole file, so no `Statement`. */
-  readonly enums?: readonly EnumDeclaration[];
-  readonly span: SourceSpan;
-}
-
-export interface EnumDeclaration {
-  readonly kind: "enumDeclaration";
-  readonly name: Identifier;
-  readonly entries: readonly EnumEntry[];
-  readonly span: SourceSpan;
-}
-
-export interface EnumEntry {
-  readonly kind: "enumEntry";
-  readonly name: Identifier;
-  readonly data: ObjectLiteral | null;
   readonly span: SourceSpan;
 }
 
@@ -851,8 +835,6 @@ export interface StringInterpolation {
 export interface ListLiteral {
   readonly kind: "listLiteral";
   readonly elements: readonly Expression[];
-  /** The enum whose entries' data these are: a list that no script writes (see `withEnumData`). */
-  readonly ofEnum?: string;
   readonly span: SourceSpan;
 }
 
