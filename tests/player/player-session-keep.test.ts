@@ -16,7 +16,7 @@ import type { InstructionPlan } from "../../src/index.js";
 import { INSTRUCTION_PLAN_VERSION } from "../../src/plan/model.js";
 import { serializeValidatedRuntimeJson } from "../../src/runtime/snapshot/checkpoint.js";
 import { GENERATOR_VERSION } from "../../src/compiler/javascript/model.js";
-import { validatedPlanSha256 } from "../../src/runtime/debug/source-sidecar.js";
+import { validatedPlanSha256 } from "../../src/plan/plan-hash.js";
 import { RUNTIME_ABI } from "../../src/runtime/entries/abi.js";
 import { onHost } from "../helpers/player/host-sessions.js";
 import { keptState } from "../helpers/player/state-values.js";

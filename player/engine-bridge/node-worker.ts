@@ -1,4 +1,5 @@
 import { workerData } from "node:worker_threads";
+import { playNeedsOf } from "../runtime/play-needs.js";
 import { isBuildIdentity } from "./protocol.js";
 import { parentHostPort } from "./node-port.js";
 import {
@@ -44,8 +45,8 @@ function isPackageBuild(value: unknown): value is PackageBuild {
   return (
     typeof value === "object" &&
     value !== null &&
-    "plan" in value &&
-    typeof value.plan === "string" &&
+    "needs" in value &&
+    playNeedsOf(value.needs) !== null &&
     "table" in value &&
     typeof value.table === "string" &&
     "module" in value &&

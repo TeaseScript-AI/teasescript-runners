@@ -21,7 +21,7 @@ const FRESH = { seed: 7 };
 /** The fixture `name`'s build and a fresh session of it. */
 async function fixture(name: string) {
   const loaded = await waitingFixture(name);
-  const build = loadBuild(loaded.plan, loaded.table, loaded.program);
+  const build = loadBuild(loaded.table, loaded.program);
   return { loaded, build, fresh: () => createFreshGeneratedSession(build, FRESH) };
 }
 

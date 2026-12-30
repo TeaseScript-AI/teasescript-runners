@@ -33,7 +33,7 @@
 // tests that lead to it, so a second test of the same value that `tsc` does not ask about stays unanswered, and shows
 // in a play.
 //
-// The runtime reads the plan beside its code, so with equal code nothing above can differ by it. `--runtime` plays the
+// The runtime reads the plan's facts in the table beside its code, which nothing above plants. `--runtime` plays the
 // runtime alone (`runtime.mjs`): each planted copy with the code of its plan as compiled, in the release form and the
 // debug form traced and stepped, all of a row's nodes at once, over the repository's cases of the value trace and the
 // event holds too. A place whose test ends the play or its trace aloud cannot forget a kind unseen: a family names those

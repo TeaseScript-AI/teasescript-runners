@@ -27,7 +27,7 @@ export class Refused extends Error {
 }
 
 /**
- * The build the parent reads keeps against, from the host's plan and table alone (`build-authority.ts`): its kept
+ * The build the parent reads keeps against, from the host's table alone (`build-authority.ts`): its kept
  * identity text, and its readers of a save's text, each of which opens it at once (`OpenedSave`) or gives the refusal
  * of a save the Playroom's own reader refuses: `wrongBuild` for one of other code, else `malformed`.
  */

@@ -27,7 +27,7 @@ import {
   type GeneratedEvent,
   type GeneratedRuntimeSession,
 } from "../../../src/runtime/chain/session.js";
-import { validatedPlanSha256 } from "../../../src/runtime/debug/source-sidecar.js";
+import { validatedPlanSha256 } from "../../../src/plan/plan-hash.js";
 import { awaitEntries } from "../../../src/runtime/entries/await.js";
 import { type GeneratedLibrary, RUNTIME_ABI } from "../../../src/runtime/entries/library.js";
 import type { NativeValue } from "../../../src/runtime/native/values/native-value.js";
@@ -66,10 +66,7 @@ async function session(
   ) => program,
 ): Promise<GeneratedRuntimeSession> {
   const fixture = await waitingFixture(name);
-  return createFreshGeneratedSession(
-    loadBuild(fixture.plan, fixture.table, wrap(fixture.program)),
-    FRESH,
-  );
+  return createFreshGeneratedSession(loadBuild(fixture.table, wrap(fixture.program)), FRESH);
 }
 
 /** A program whose root region counts its entries in `count`, and throws when `fail` says so for an entry. */
@@ -252,7 +249,7 @@ function emptyTable(plan: InstructionPlan): GeneratedTable {
   return { ...table, generator: 3 };
 }
 
-test("the build load refuses a table without its generator, interface level or facts, of another interface level or of another plan, before the module runs", () => {
+test("the build load refuses a table without its generator, interface level, facts or plan's revision, or of another interface level, before the module runs", () => {
   const plan = compileValidPlan("wait 1 s\nexit");
   let ran = false;
   const program = () => {
@@ -266,12 +263,13 @@ test("the build load refuses a table without its generator, interface level or f
     { ...valid, generator: 0 },
     { ...valid, facts: undefined },
     { ...valid, runtimeAbi: 1.5 },
-    { ...valid, planSha256: validatedPlanSha256(compileValidPlan("exit")) },
+    { ...valid, planVersion: "26" },
+    { ...valid, planVersion: undefined },
   ])
-    assert.throws(() => loadBuild(plan, table, program), TypeError);
+    assert.throws(() => loadBuild(table, program), TypeError);
   // An earlier interface's table, whose format is none this runtime knows.
   assert.throws(
-    () => loadBuild(plan, { runtimeAbi: RUNTIME_ABI - 1, facts: null }, program),
+    () => loadBuild({ runtimeAbi: RUNTIME_ABI - 1, facts: null }, program),
     (error) =>
       error instanceof GeneratedBuildRefused &&
       error.reason === "engine interface" &&
@@ -279,7 +277,9 @@ test("the build load refuses a table without its generator, interface level or f
         `The generated table needs engine interface ${RUNTIME_ABI - 1}; this runtime has ${RUNTIME_ABI}.`,
   );
   assert.equal(ran, false);
-  assert.deepEqual(loadBuild(plan, valid, program).code, {
+  const { code, planVersion } = loadBuild(valid, program);
+  assert.equal(planVersion, plan.version);
+  assert.deepEqual(code, {
     plan: `sha256:${validatedPlanSha256(plan)}`,
     generator: 3,
     runtimeAbi: RUNTIME_ABI,
@@ -346,7 +346,7 @@ test("a goto whose destination reads through a prepared reference held across a 
     const fixture = await waitingFixture(name);
     const seen: { rt?: GeneratedLibrary } = {};
     const running = createFreshGeneratedSession(
-      loadBuild(fixture.plan, fixture.table, (rt) => {
+      loadBuild(fixture.table, (rt) => {
         seen.rt = rt;
         return fixture.program(rt);
       }),
@@ -491,7 +491,7 @@ test("no region runs while the program is made: a place named then is refused as
       return call.program(rt);
     };
     assert.throws(
-      () => createFreshGeneratedSession(loadBuild(call.plan, call.table, early), FRESH).run(),
+      () => createFreshGeneratedSession(loadBuild(call.table, early), FRESH).run(),
       /named place 2, which is not of the running frame's region/,
       entry,
     );
@@ -500,7 +500,7 @@ test("no region runs while the program is made: a place named then is refused as
 
 test("save writes only the slots it is given: a skipped one, as a promoted slot, and the slot array stay", async () => {
   const fixture = await waitingFixture("wait");
-  const build = loadBuild(fixture.plan, fixture.table, fixture.program);
+  const build = loadBuild(fixture.table, fixture.program);
   const { state, globals, speakers } = freshGeneratedState(build, FRESH);
   const chain: ChainFrame[] = [];
   const rt = awaitEntries(
@@ -562,7 +562,7 @@ test("an observation back in time keeps the latest time observed, as its row sta
 
 test("the generated session's state keeps the stage and commit contract a say is owed", async () => {
   const fixture = await waitingFixture("paced-say");
-  const build = loadBuild(fixture.plan, fixture.table, fixture.program);
+  const build = loadBuild(fixture.table, fixture.program);
   // The first say's reading time waits at its own await place, `2 * 0 + 1`.
   checkSayStaging(() => {
     const { state, globals, speakers } = freshGeneratedState(build, FRESH);
@@ -574,7 +574,7 @@ test("the generated session's state keeps a say's stage and commit contract with
   // A timer's block waits, the main wait it interrupted parked: a say then owes the parked action's completion event its
   // number too.
   const fixture = await waitingFixture("timer-block-bridge");
-  const build = loadBuild(fixture.plan, fixture.table, fixture.program);
+  const build = loadBuild(fixture.table, fixture.program);
   const running = createFreshGeneratedSession(build, FRESH);
   running.run();
   running.observeTime(1_000);
@@ -588,7 +588,7 @@ test("the generated session's state keeps a say's stage and commit contract with
   const { functionId } = block;
   assert.notEqual(running.view().foregroundAction?.actionId, parked.actionId);
   const paced = await waitingFixture("paced-say");
-  const pacedBuild = loadBuild(paced.plan, paced.table, paced.program);
+  const pacedBuild = loadBuild(paced.table, paced.program);
   // The first say's reading time waits at its own await place, `2 * 0 + 1`.
   checkSayStaging(
     () => {
@@ -643,7 +643,7 @@ test("the generated session's state keeps a say's stage and commit contract with
 
 test("the generated session's state keeps the speakers' stage and commit contract", async () => {
   const fixture = await waitingFixture("paced-say");
-  const build = loadBuild(fixture.plan, fixture.table, fixture.program);
+  const build = loadBuild(fixture.table, fixture.program);
   checkSpeakerStaging(() => {
     const { state, globals, speakers } = freshGeneratedState(build, FRESH);
     return generatedSessionState(build, state, globals, speakers, ...withHooks(build, speakers));

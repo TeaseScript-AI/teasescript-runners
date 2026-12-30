@@ -11,8 +11,8 @@ import { DeliveryRefusedError } from "../../player/engine-bridge/delivery.js";
 import {
   createInProcessBackend,
   hatch,
-  heldPlan,
   introducedBuild,
+  heldBuild,
 } from "../helpers/bridge/in-process.js";
 import {
   closeConnection,
@@ -34,8 +34,6 @@ import { HeldSession } from "../../player/engine-bridge/ops/session.js";
 import type { SessionTrace } from "../../player/engine-bridge/trace-ownership.js";
 import { sessionTransferText } from "../../player/persistence/session-transfer.js";
 import { compileProject } from "../../src/compiler.js";
-import { generateJavaScript } from "../../src/compiler/javascript/generate.js";
-import { serializeValidatedRuntimeJson } from "../../src/runtime/snapshot/checkpoint-json.js";
 import { DEFAULT_TEMPORAL_CONTEXT } from "../../src/temporal.js";
 import { coverageGaps, product, type Coordinates } from "../helpers/family-coverage.js";
 import { untypedClient } from "../helpers/bridge/untyped.js";
@@ -46,6 +44,7 @@ import {
   generatedBuildOf,
   generatedSessionOf,
   preparedBuild,
+  buildOfPlan,
 } from "../helpers/player/generated-builds.js";
 
 /*
@@ -495,9 +494,7 @@ test("the host allocation cases are every obligation declared for each class, an
 for (const injection of ["throwBeforeOutcome", "failedPost"] as const)
   test(`a Start under the trace whose delivery fails (${injection}) leaves the epoch with its owner`, async () => {
     const plan = compileProject([{ path: "main.tease", source: SCRIPT }]).plan!;
-    const { table, module } = generateJavaScript(plan, { form: "debug" });
-    const debug = { plan: SCRIPT_BUILD.plan, table: JSON.stringify(table), module };
-    assert.equal(debug.plan, serializeValidatedRuntimeJson(plan));
+    const debug = buildOfPlan(plan, "debug");
     const connection = assembled(async (_id, form) => (form === "debug" ? debug : SCRIPT_BUILD));
     const send = async (op: string, args: unknown) =>
       (await settled(connection, connection.request(op, args))).status;
@@ -528,8 +525,7 @@ for (const injection of ["throwBeforeOutcome", "failedPost"] as const)
 
 test("a Start under the trace whose debug form loads after the connection closed installs no epoch", async () => {
   const plan = compileProject([{ path: "main.tease", source: SCRIPT }]).plan!;
-  const { table, module } = generateJavaScript(plan, { form: "debug" });
-  const debug = { plan: SCRIPT_BUILD.plan, table: JSON.stringify(table), module };
+  const debug = buildOfPlan(plan, "debug");
   const loading = Promise.withResolvers<void>();
   const loaded = Promise.withResolvers<void>();
   const connection = assembled(async (_id, form) => {
@@ -590,9 +586,9 @@ test("terminating the in-process backend's client closes its connection: plans a
   const bridge = createInProcessBackend(BUILD, { packageBuild: buildLoader(SCRIPT_BUILD) });
   const plan = await preparedBuild(bridge, SCRIPT_BUILD);
   const session = introducedBuild(bridge, plan);
-  assert.equal(heldPlan(bridge, plan), heldPlan(bridge, plan));
+  assert.equal(heldBuild(bridge, plan), heldBuild(bridge, plan));
   bridge.client.terminate();
-  assert.throws(() => heldPlan(bridge, plan), /No plan 'p1' is held/);
+  assert.throws(() => heldBuild(bridge, plan), /No build 'p1' is held/);
   assert.throws(() => hatch(session, (held) => held), /The host holds no such session/);
   // A facade call after the close is refused before it allocates.
   assert.throws(() => introducedBuild(bridge, plan), DeliveryRefusedError);
@@ -612,8 +608,8 @@ test("a facade call whose handoff fails undoes what it allocated, and keeps what
   // A session of the second plan, which the facade allocates before its handoff.
   assert.throws(() => introducedBuild(bridge, second), /handoff fails/);
   bridge.open = open;
-  assert.ok(heldPlan(bridge, before), "the plan held before stays");
-  assert.ok(heldPlan(bridge, second), "the second plan held before stays");
+  assert.ok(heldBuild(bridge, before), "the build held before stays");
+  assert.ok(heldBuild(bridge, second), "the second build held before stays");
   // The session it added, `s1`, is gone: the host refuses to release a session it does not hold.
   await assert.rejects(
     bridge.client.request("release", null, { session: "s1" }),

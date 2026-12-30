@@ -779,10 +779,7 @@ test("a play whose blocks do not fit its code is a defect at its entry: a swappe
     const fixture = await waitingFixture(name);
     const program: typeof fixture.program = (rt) =>
       fixture.program({ ...rt, playMedia: (...args) => rt.playMedia(...change(args, rt)) });
-    const session = createFreshGeneratedSession(
-      loadBuild(fixture.plan, fixture.table, program),
-      FRESH,
-    );
+    const session = createFreshGeneratedSession(loadBuild(fixture.table, program), FRESH);
     assert.throws(() => session.run(), message, label);
   }
   // A row of the next instruction with the file operand's span, which the play's `K.file` then names.
@@ -797,7 +794,7 @@ test("a play whose blocks do not fit its code is a defect at its entry: a swappe
       ...rt,
       playMedia: (constant, ...rest) => rt.playMedia({ ...constant, file: places.length }, ...rest),
     });
-  const session = createFreshGeneratedSession(loadBuild(fixture.plan, table, program), FRESH);
+  const session = createFreshGeneratedSession(loadBuild(table, program), FRESH);
   assert.throws(
     () => session.run(),
     /The place 0 is no playMedia of the media, operands and blocks its constant gives/u,

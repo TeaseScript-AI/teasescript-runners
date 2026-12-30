@@ -16,7 +16,7 @@ export type InstructionPlanLoad =
 /**
  * Loads a plan from JSON text that the engine parses itself, so that no one else holds the parsed data: it is completely
  * validated as `validateInstructionPlan(JSON.parse(text))` would be, with the same result and diagnostics, but without
- * capture's copy. A valid plan is frozen and reused by runtime entry points as compiler output is.
+ * capture's copy. A valid plan is frozen, and not validated again.
  */
 export function loadInstructionPlan(text: unknown): InstructionPlanLoad {
   if (typeof text !== "string") {

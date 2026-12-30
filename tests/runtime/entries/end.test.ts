@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { ProgramTable } from "../../../src/compiler/javascript/places.js";
 import type { Instruction, InstructionPlan } from "../../../src/plan/model.js";
 import { validateInstructionPlan } from "../../../src/plan/validation.js";
-import { validatedPlanSha256 } from "../../../src/runtime/debug/source-sidecar.js";
+import { validatedPlanSha256 } from "../../../src/plan/plan-hash.js";
 import type { SerializableRuntimeValue } from "../../../src/values/value-shapes.js";
 import { compileValidPlan } from "../../helpers/compile-valid-plan.js";
 import { expectedTest, type ExpectedTrace } from "../../helpers/expected-play/expected-play.js";

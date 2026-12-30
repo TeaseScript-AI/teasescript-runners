@@ -1,6 +1,6 @@
-// The playback entry: loading, validating and inspecting a compiled plan, its snapshots, checkpoints and source view;
-// `generated-route.ts` loads its generated build and runs it. It loads no compiler, parser, lexer or language-tooling
-// module (`tests/player/playback-entry.test.ts`); `index.ts`, the authoring entry, adds those.
+// The playback entry: what a play reads of its script, its snapshots, checkpoints and source view; `generated-route.ts`
+// loads a generated build and runs it. It loads no plan, and no compiler, parser, lexer or language-tooling module
+// (`tests/player/playback-entry.test.ts`); `index.ts`, the authoring entry, adds those.
 export {
   escapeMarkup,
   isMessageMarkup,
@@ -61,16 +61,9 @@ export {
   type TemporaryExpressionPlan,
 } from "./plan/model.js";
 export {
-  validateInstructionPlan,
-  type PlanValidationError,
-  type PlanValidationResult,
-} from "./plan/validation.js";
-export { loadInstructionPlan, type InstructionPlanLoad } from "./plan/load.js";
-export {
   SOURCE_DEBUG_SIDECAR_FORMAT,
   SOURCE_DEBUG_SIDECAR_VERSION,
   loadSourceDebugSidecar,
-  validatedPlanSha256,
   type SourceDebugFile,
   type SourceDebugSidecar,
   type SourceDebugSidecarLoad,
@@ -83,6 +76,8 @@ export type {
   StatementStopView,
 } from "./runtime/chain/host-operations.js";
 export { instructionOfPlace } from "./plan/instruction-places.js";
+export type { ProgramFacts } from "./plan/program-facts.js";
+export { sourcePathOf } from "./runtime/scopes/activation-validation.js";
 export { savedAtDebugStop } from "./runtime/chain/save.js";
 export type { LanguageTokenClass } from "./token-classes.js";
 export type { RuntimeErrorInfo } from "./runtime/errors.js";
@@ -117,6 +112,7 @@ export {
 } from "./runtime/random/random-alternatives.js";
 export {
   checkedOutcome,
+  listRandomSites,
   replayRandomChoices,
   type RandomChoiceReceipt,
   type RandomControlFilter,
@@ -135,7 +131,7 @@ export {
   type RuntimeRandomControlSnapshot,
 } from "./runtime/random/random-control.js";
 export { RANDOM_DRAW_KINDS } from "./language-facts.js";
-export { listRandomSites, type RandomSite } from "./plan/random-sites.js";
+export type { RandomSite } from "./plan/random-sites.js";
 export { RuntimeSessionError } from "./runtime/errors.js";
 export type {
   RuntimeSessionCall,

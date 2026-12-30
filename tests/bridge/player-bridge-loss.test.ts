@@ -890,7 +890,6 @@ test("the hosted script's preparation lost with the Worker ends quietly, a Worke
   });
   const rejected = (error: Error) => () => Promise.reject(error);
   const started = "The engine Worker failed: its script could not be loaded or run";
-  const unparsed = "Instruction plan JSON is invalid: Unexpected end of JSON input";
   const loading =
     "Something went wrong while loading this Tease. Please reload the page to try again.";
   // A generated module's own throw, as the Worker's host sends any op's error: its class is the error's name.
@@ -917,11 +916,6 @@ test("the hosted script's preparation lost with the Worker ends quietly, a Worke
         summary: "This Tease did not cause this. You can reload the page to try again.",
         problems: [{ message: started }],
       },
-    },
-    {
-      name: "an unreadable plan",
-      prepare: async () => ({ result: { kind: "unreadable", message: unparsed } }),
-      shows: unopened(loading, [unparsed]),
     },
     {
       name: "a module's error named as a refusal",

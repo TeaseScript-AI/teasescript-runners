@@ -1,9 +1,5 @@
 import { createCapturedArray } from "../../external-data-capture.js";
-import { captureOrReuseInstructionPlan } from "../../plan/capture.js";
-import type { InstructionPlan } from "../../plan/model.js";
 import { LANGUAGE_TOKEN_CLASSES, type LanguageTokenClass } from "../../token-classes.js";
-import { serializeValidatedRuntimeJson } from "../snapshot/checkpoint.js";
-import { textSha256 } from "../values/sha256.js";
 
 /** Source-debug sidecar wire layout and plan binding: docs/DEBUGGER.md#source-debug-sidecar. */
 export const SOURCE_DEBUG_SIDECAR_FORMAT = "teasescript-source-debug";
@@ -45,32 +41,15 @@ export type SourceDebugSidecarLoad =
   | { readonly kind: "invalid"; readonly message: string }
   | { readonly kind: "stale"; readonly message: string };
 
-const planDigests = new WeakMap<InstructionPlan, string>();
-
 /**
- * The SHA-256 of the JSON of a validated plan, once per plan: only a source view needs it. Like the sidecar's checks
- * below, it reads no `Array.prototype` or `Object.prototype` method, iterator, index setter or `toJSON`, so a replaced
- * one cannot change the digest kept for the plan.
+ * Loads sidecar JSON text: completely checked, and only if it was made for exactly `plan`, as a build's code names it,
+ * with the files `paths`. Its checks read no `Array.prototype` or `Object.prototype` method, iterator or index setter.
  */
-export function validatedPlanSha256(plan: InstructionPlan): string {
-  let digest = planDigests.get(plan);
-  if (digest === undefined) {
-    digest = textSha256(serializeValidatedRuntimeJson(plan));
-    planDigests.set(plan, digest);
-  }
-  return digest;
-}
-
-/** Loads sidecar JSON text for `plan`: completely checked, and only if it was made for exactly this plan. */
 export function loadSourceDebugSidecar(
   text: unknown,
-  plan: InstructionPlan,
+  plan: string,
+  paths: readonly string[],
 ): SourceDebugSidecarLoad {
-  const captured = captureOrReuseInstructionPlan(plan);
-  if (!captured.validation.valid || captured.plan === null) {
-    throw new TypeError(captured.validation.errors[0]?.message ?? "Malformed instruction plan.");
-  }
-  const validPlan = captured.plan;
   if (typeof text !== "string") return invalid("Source debug sidecar text must be a string.");
   let parsed: unknown;
   try {
@@ -98,15 +77,15 @@ export function loadSourceDebugSidecar(
     if (typeof file === "string") return invalid(`Source debug sidecar file ${index}: ${file}`);
     files[index] = file;
   }
-  if (files.length !== validPlan.files.length) {
+  if (files.length !== paths.length) {
     return stale("The source debug sidecar lists other files than the plan.");
   }
   for (let index = 0; index < files.length; index += 1) {
-    if (files[index]!.path !== validPlan.files[index]!.path) {
+    if (files[index]!.path !== paths[index]) {
       return stale("The source debug sidecar lists other files than the plan.");
     }
   }
-  if (parsed.planSha256 !== validatedPlanSha256(validPlan)) {
+  if (`sha256:${parsed.planSha256}` !== plan) {
     return stale("The source debug sidecar was made for another plan.");
   }
   return Object.freeze({ kind: "valid", sidecar: Object.freeze({ files: frozenArray(files) }) });
