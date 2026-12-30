@@ -328,6 +328,8 @@ export class SemanticValidator {
   readonly #sayStatementValues = new WeakSet<Expression>();
   /** The questions of asks, whose call of an unknown `prose` or `bubble` is a mode written with its question. */
   readonly #askQuestions = new WeakSet<Expression>();
+  /** The options of `askChoice`, whose call of an unknown `prose` or `bubble` is a mode before its parentheses. */
+  readonly #choiceOptions = new WeakSet<Expression>();
   /** The names called in parentheses, as in `(x)()`, which no declaration makes right. */
   readonly #groupedCallees = new WeakSet<Expression>();
 
@@ -1550,11 +1552,13 @@ export class SemanticValidator {
                 ? ` To say a message ${name}, write its text without parentheses, as in 'say ${name} "Hi"'. Only a say used as a value, such as 'let line = say ${name} ("Hi", instant)', takes its text in parentheses.`
                 : this.#askQuestions.has(expression) && (name === "bubble" || name === "prose")
                   ? ` To show the question as ${name}, write the question after '${name}' without parentheses around it, as in '${name} "Name?"', or give '${name}' its own parentheses first, as in '${name}() ("Name?")'.`
-                  : this.#inSessionDeclaration
-                    ? ""
-                    : functionQuestion(name, scope, this.#builtins) +
-                      labelHelp(this, name) +
-                      fileHelp;
+                  : this.#choiceOptions.has(expression) && (name === "bubble" || name === "prose")
+                    ? ` To show the question as ${name}, give '${name}' its own parentheses first, as in 'askChoice ${name}() ("Soft", "Hard", message: "How?")'.`
+                    : this.#inSessionDeclaration
+                      ? ""
+                      : functionQuestion(name, scope, this.#builtins) +
+                        labelHelp(this, name) +
+                        fileHelp;
             this.report(
               semanticCode.unknownFunction,
               (name === "openUrl" && fileHelp === ""
@@ -1710,16 +1714,9 @@ export class SemanticValidator {
     scope: SemanticScope,
     contextualSpeaker: string | null,
   ): CompileTask<void> {
-    // The parser rejects a choice without options (TSP030). The type checker checks the options: what each button
-    // shows and returns, and how many buttons a choice has.
-    for (const option of expression.options)
-      yield* compileChild(
-        this.#validateExpressionTask(option.expression, scope, contextualSpeaker),
-      );
-    if (expression.prefill !== null)
-      yield* compileChild(
-        this.#validateExpressionTask(expression.prefill, scope, contextualSpeaker),
-      );
+    // The type checker checks the options: what each button shows and returns, and how many buttons a choice has.
+    for (const operand of askParts(expression))
+      yield* compileChild(this.#validateExpressionTask(operand, scope, contextualSpeaker));
   }
 
   *#validateCollectionExpressionTask(

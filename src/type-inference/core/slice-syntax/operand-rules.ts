@@ -728,6 +728,7 @@ export const OPERAND_POSITIONS = {
     "askForm.datetimeValue": formStart(["datetime"]),
     "askForm.optionValue": formStart(["boolean"]),
     // (an `askChoice`'s buttons, V30 §19)
+    "askChoice.question": shown(SHOWN_TEXT),
     "askChoice.option": choice([...CHOICE_VALUES, "object", "list", "set"], "returns"),
     "askChoice.element": choice([...CHOICE_VALUES, "object"], "returns"),
     "askChoice.label": choice([...SHOWS, "object", "list", "set"], "labelled"),
@@ -996,6 +997,7 @@ export function runCheckedPosition(kind: string, position: string): boolean {
         "askForm.optionValue": false,
         // (a choice's shown part: its row takes what `expandChoiceOptions` shows on a button, and it refuses every
         // other value)
+        "askChoice.question": SHOWN,
         "askChoice.option": false,
         "askChoice.element": false,
         "askChoice.label": true,
@@ -1324,7 +1326,14 @@ const askAt = <A extends string, P extends string>(
 function askOperandsByPosition(ask: InteractionExpression) {
   const options = presentationOperands(ask.presentation);
   if (ask.interactionKind === "form") return [...options, ...formOperands(ask)];
-  if (ask.interactionKind === "choice") return [...options, ...ask.options.flatMap(choiceOperands)];
+  if (ask.interactionKind === "choice")
+    return [
+      ...options,
+      ...[
+        ...askAt("askChoice", "question", ask.question),
+        ...ask.options.flatMap(choiceOperands),
+      ].sort((a, b) => a[1].span.start.offset - b[1].span.start.offset),
+    ];
   return [...options, ...otherAskOperands(ask, ASK_NAMES[ask.interactionKind])];
 }
 
@@ -1340,16 +1349,20 @@ function formOperands(ask: InteractionExpression) {
       return [
         ...(name === "fields"
           ? fieldsOperands(argument.value)
-          : isFormOption(name)
-            ? askAt("askForm", name, argument.value)
-            : []),
+          : name === "message"
+            ? askAt("askForm", "question", argument.value)
+            : isFormOption(name)
+              ? askAt("askForm", name, argument.value)
+              : []),
       ];
     }),
   ].sort((a, b) => a[1].span.start.offset - b[1].span.start.offset);
 }
 
-const isFormOption = (name: string): name is Exclude<(typeof FORM_OPTIONS)[number], "fields"> =>
-  name !== "fields" && FORM_OPTIONS.some((option) => option === name);
+const isFormOption = (
+  name: string,
+): name is Exclude<(typeof FORM_OPTIONS)[number], "fields" | "message"> =>
+  name !== "fields" && name !== "message" && FORM_OPTIONS.some((option) => option === name);
 
 function fieldsOperands(value: Expression) {
   return writtenFields(value).flatMap((field) => formFieldOperands(field.value));
