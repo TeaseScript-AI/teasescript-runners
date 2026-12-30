@@ -1,11 +1,14 @@
 import type { DeveloperWarningCode } from "../../diagnostic-codes.js";
 import { hasRole } from "../../plan/instruction-roles.js";
 import { queueDueBlock } from "./due-blocks.js";
-import type { PlanSourceLocation } from "../../plan/model.js";
-import type { ProgramFacts } from "../../plan/program-facts.js";
+import {
+  type InstructionPlan,
+  type PlanSourceLocation,
+  instructionSourcePath,
+  mainSourceSpan,
+} from "../../plan/model.js";
 import { formatDuration } from "../../duration.js";
 import type { SourceSpan } from "../../source.js";
-import { sourcePathOf } from "../scopes/activation-validation.js";
 import { type RuntimeTimerSettlementSnapshot, type TimerActionOf } from "../actions/model.js";
 import { holdsCatchUp } from "../actions/interrupts.js";
 import type { ActionCompletedEvent, DeveloperWarningEvent } from "../events.js";
@@ -293,7 +296,7 @@ export function noteBlockAbove(
  * path the blocks interrupt cannot continue. `parked` is what the blocks below it interrupted, its own frame gone.
  */
 export function reportBlockOverrun<S extends TimerState>(
-  facts: ProgramFacts,
+  plan: InstructionPlan,
   snapshot: S,
   interruption: TimerInterruptionOf<unknown>,
   events: { push(event: DeveloperWarningEvent): void },
@@ -306,8 +309,8 @@ export function reportBlockOverrun<S extends TimerState>(
   const action = activeTimerAction(snapshot, interruption.timerId);
   if (action === undefined || action.timer.overrunReported) return;
   action.timer.overrunReported = true;
-  const span = timerSpan(facts, action.owningInstruction);
-  const location = `${sourcePathOf(facts, action.owningInstruction)}:${span.start.line + 1}`;
+  const span = timerSpan(plan, action.owningInstruction);
+  const location = `${instructionSourcePath(plan, action.owningInstruction)}:${span.start.line + 1}`;
   assertEventSequenceCapacity(snapshot, 1);
   events.push(
     Object.freeze({
@@ -413,8 +416,8 @@ function drawWholeUnits(
   const length = range.end - range.start + (range.inclusive ? 1 : 0);
   let site: SourceSpan | PlanSourceLocation | null = null;
   if (control !== null) {
-    const start = control.facts.sites[owningInstruction]!;
-    site = hasRole(start, "timer") ? control.facts.places[start.duration]!.span : start.span;
+    const start = control.plan.instructions[owningInstruction]!;
+    site = hasRole(start, "timer") ? start.duration.span : start.span;
     control.checkOrigin(owningInstruction, site, "timerRepeat");
   }
   const drawId = snapshot.rng.state;
@@ -465,7 +468,8 @@ function drawWholeUnits(
   });
 }
 
-export function timerSpan(facts: ProgramFacts, owningInstruction: number): SourceSpan {
-  const location: PlanSourceLocation = facts.sites[owningInstruction]?.span ?? facts.mainSpan;
+export function timerSpan(plan: InstructionPlan, owningInstruction: number): SourceSpan {
+  const location: PlanSourceLocation =
+    plan.instructions[owningInstruction]?.span ?? mainSourceSpan(plan);
   return copySpan(location);
 }

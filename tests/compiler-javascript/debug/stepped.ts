@@ -2,15 +2,17 @@ import { generateJavaScript } from "../../../src/compiler/javascript/generate.js
 import type { DebugPlace } from "../../../src/plan/instruction-places.js";
 import { captureExternalData } from "../../../src/external-data-capture.js";
 import type { InstructionPlan } from "../../../src/plan/model.js";
-import type { ProgramParts, Region } from "../../../src/runtime/chain/build.js";
+import {
+  type GeneratedBuild,
+  loadBuild,
+  type ProgramParts,
+  type Region,
+} from "../../../src/runtime/chain/build.js";
 import type { EventHolds } from "../../../src/runtime/debug/event-holds.js";
 import type { ChainFrame, SlotValue } from "../../../src/runtime/chain/chain.js";
 import type { StatementStop, StatementStops } from "../../../src/runtime/debug/statement-stops.js";
 import type { GeneratedLibrary } from "../../../src/runtime/entries/library.js";
 import { emittedEntries, missingFrom } from "../../helpers/generated-play/emitted-calls.js";
-import { loadPlanned, type PlannedBuild } from "../../helpers/generated-waiting/waiting-side.js";
-import { debugRowsOf } from "../../helpers/plan-facts.js";
-import type { GeneratedTable } from "../../../src/plan/generated-table.js";
 
 /**
  * Which marks a play stops at: `absent`, a debug play without the capability; `never`, one whose `ask` is always
@@ -20,7 +22,7 @@ export type StopPolicy = "absent" | "never" | "every" | ReadonlySet<number>;
 
 /** A build of one form of a plan, and what its play records. */
 export interface SteppedBuild {
-  readonly build: PlannedBuild;
+  readonly build: GeneratedBuild<GeneratedLibrary>;
   /** The marks the play stopped at, in order. */
   readonly stops: number[];
   /** The unit rows the play stood at (`units` `"every"`), in order, each by its index in `debug.units`. */
@@ -44,8 +46,8 @@ const STOPPED = Object.freeze({}) as StatementStop;
 const STOP_LIMIT = 1_000_000;
 
 /**
- * The build of `plan`'s release form (`policy` `null`) or debug form, whose program it imports first and
- * then hands to `loadBuild`. The debug form's capability asks by `policy` and stops as
+ * The build of `plan`'s release form (`policy` `null`) or debug form, through `loadPlay`'s text path's checks, then
+ * `loadBuild` as its fixture path calls it. The debug form's capability asks by `policy` and stops as
  * `StatementStops.stop` says; at a unit row it answers `units === "every"` and stands there as a stop does (#3027).
  * Each region is wrapped so that a stop enters it again at once, in the same driver turn.
  */
@@ -80,8 +82,8 @@ export async function steppedBuild(
   const stops: number[] = [];
   const unitStops: number[] = [];
   const calls: unknown[] = [];
-  const { marks, units: unitRows } =
-    table.debug === undefined ? { marks: [], units: [] } : debugRowsOf(table);
+  const marks = table.debug?.marks ?? [];
+  const unitRows = table.debug?.units ?? [];
   /** Writes `values` into the frame's slots as `rt.save` does, and stands it at `place`, a mark's or a unit row's. */
   const stand = (frame: ChainFrame, place: DebugPlace, values: readonly SlotValue[]): void => {
     for (let index = 0; index < values.length; index += 1)
@@ -119,6 +121,7 @@ export async function steppedBuild(
       throw new Error("A stepped play takes no event hold.");
     },
   };
+  // A region of the debug form also returns `d.stop`'s value, which `Region` does not list.
   const wrapped =
     (region: Region): Region =>
     (frame) => {
@@ -134,21 +137,28 @@ export async function steppedBuild(
   const regions = (byId: Readonly<Record<number, Region>>): Record<number, Region> =>
     Object.fromEntries(Object.entries(byId).map(([id, region]) => [id, wrapped(region)]));
   // EVIDENCE: validation: the captured table, an object checked by `loadBuild`, which reads each field it uses.
-  const build = loadPlanned(plan, captured.value as GeneratedTable, (rt: GeneratedLibrary) => {
-    const missing = missingFrom(names, new Map(Object.entries(rt)));
-    if (missing.length > 0)
-      throw new TypeError(
-        `The module reads what the runtime library does not have: ${missing.join(", ")}.`,
+  const build = loadBuild(
+    plan,
+    captured.value as Parameters<typeof loadBuild>[1],
+    (rt: GeneratedLibrary) => {
+      const missing = missingFrom(names, new Map(Object.entries(rt)));
+      if (missing.length > 0)
+        throw new TypeError(
+          `The module reads what the runtime library does not have: ${missing.join(", ")}.`,
+        );
+      const library = record ? recorded(rt, names, calls) : rt;
+      if (policy === null && !record) return program(library);
+      const parts = program(
+        library,
+        policy === null || policy === "absent" ? undefined : capability,
       );
-    const library = record ? recorded(rt, names, calls) : rt;
-    if (policy === null && !record) return program(library);
-    const parts = program(library, policy === null || policy === "absent" ? undefined : capability);
-    return {
-      files: parts.files.map(wrapped),
-      functions: regions(parts.functions),
-      ...(parts.blocks === undefined ? {} : { blocks: regions(parts.blocks) }),
-    };
-  });
+      return {
+        files: parts.files.map(wrapped),
+        functions: regions(parts.functions),
+        ...(parts.blocks === undefined ? {} : { blocks: regions(parts.blocks) }),
+      };
+    },
+  );
   return { build, stops, unitStops, calls };
 }
 

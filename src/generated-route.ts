@@ -3,9 +3,9 @@
 // Keep its value imports on the build-loading path (`player/engine-bridge/build-source.ts`), so that a generated
 // session's implementation (`src/runtime/chain/session.ts`) loads on prepare, not at the Worker's start.
 export {
+  loadBuild,
+  type BuildTable,
   type GeneratedBuild,
-  GeneratedBuildRefused,
-  loadBuildText,
   type ProgramFunction,
 } from "./runtime/chain/build.js";
 export {

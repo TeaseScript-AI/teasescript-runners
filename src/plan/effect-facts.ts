@@ -4,10 +4,10 @@ import { kindsWithMethod, kindsWithProperty } from "../handle-members.js";
 import {
   CORE_RUNTIME_BUILTINS,
   PLATFORM_STANDARD_LIBRARY_PRELUDE,
-  type RandomFunctionName,
+  type SemanticRandomDrawKind,
 } from "../language-facts.js";
 import { isListFunction } from "../list-function-rules.js";
-import { type ListDrawKind, listDraw, listMethod } from "../list-methods.js";
+import { listDraw, listMethod } from "../list-methods.js";
 import { isNumericFunction } from "../numeric-functions.js";
 import { callTarget, expressionPlanChildren } from "./expression-children.js";
 import type { ExpressionPlan } from "./model.js";
@@ -183,9 +183,7 @@ export function writeDraws(name: string): boolean {
  * method's or property's (see `listDraw`), or a random tag query's; otherwise `null`. A template's placeholders and a
  * timer's rounds draw as well.
  */
-export function drawKind(
-  node: ExpressionPlan,
-): RandomFunctionName | ListDrawKind | "tagQuery" | null {
+export function drawKind(node: ExpressionPlan): SemanticRandomDrawKind | null {
   switch (node.kind) {
     case "call": {
       const { fn, method } = callTarget(node.callee);

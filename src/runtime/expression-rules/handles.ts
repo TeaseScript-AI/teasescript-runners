@@ -170,7 +170,7 @@ export function callTimer<S extends TimerState>(
       }
       const warning = method === "pause" ? pauseTimer(timer, now) : resumeTimer(timer, now);
       if (warning !== null) session.warn(warning, span);
-      // A round that is already due ends now, like `remaining = 0`.
+      // A round that is already due while its expiry work waits behind a block ends now, like `remaining = 0`.
       if (action !== undefined && timer.state === "paused" && timer.remainingMs === 0) {
         expireTimerAction(state, action, now, span, session.events, session.hooks, pause);
       }

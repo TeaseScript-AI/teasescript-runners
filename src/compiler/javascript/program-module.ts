@@ -1,6 +1,6 @@
 import { COUNTED_PROGRAM_HEAD, DEBUG_PROGRAM_HEAD, PROGRAM_HEAD } from "./entries.js";
 import { writeJson } from "./json.js";
-import type { GeneratedTable } from "../../plan/generated-table.js";
+import type { GeneratedTable } from "./model.js";
 
 /** Each region's function as a function expression, by the table's ID for an author function or a block. */
 export interface ProgramRegions {

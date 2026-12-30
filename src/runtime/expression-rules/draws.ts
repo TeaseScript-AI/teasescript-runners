@@ -7,8 +7,12 @@ import {
 import { sampleDraw, type DrawRecorder } from "../debug/debug-trace.js";
 import { argumentShapeProblem, positionalShape } from "../../argument-rules.js";
 import { startValueMessage } from "../../start-value-rules.js";
-import type { PlanTag, TagQueryExpressionPlan, TagQueryStepPlan } from "../../plan/model.js";
-import type { ProgramFacts } from "../../plan/program-facts.js";
+import type {
+  InstructionPlan,
+  PlanTag,
+  TagQueryExpressionPlan,
+  TagQueryStepPlan,
+} from "../../plan/model.js";
 import { compareTagValue, evaluateTagSteps, passesTagList } from "../../tag-query.js";
 import { normalizeTagName } from "../../tags.js";
 import { globMatches, isPathGlob } from "../../project-paths.js";
@@ -75,7 +79,7 @@ export type TagQueryShape = Pick<
  */
 export function matchTagQuery(
   context: DrawContext,
-  catalogs: Pick<ProgramFacts, "images" | "files">,
+  catalogs: Pick<InstructionPlan, "images" | "files">,
   photos: readonly RuntimeCapturedImageSnapshot[],
   query: TagQueryShape,
   operands: readonly SerializableRuntimeValue[],

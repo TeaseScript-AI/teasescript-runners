@@ -11,9 +11,9 @@ import { PlanControlFlow } from "../src/plan/control-flow.js";
 import { loadInstructionPlan } from "../src/plan/load.js";
 import type { InstructionPlan } from "../src/plan/model.js";
 import {
+  type BuildTable,
   type GeneratedBuild,
   loadBuild,
-  type ProgramFunction,
   type ProgramParts,
 } from "../src/runtime/chain/build.js";
 import type { GeneratedLibrary } from "../src/runtime/entries/library.js";
@@ -27,7 +27,6 @@ import { Meter } from "./meter.js";
 import { Wording } from "./earlier.js";
 import { Knowledge } from "./knowledge.js";
 import { type Risk, Risks } from "./risks.js";
-import type { GeneratedTable } from "../src/plan/generated-table.js";
 
 const BUILT = new URL("../src/", import.meta.url).pathname;
 
@@ -79,7 +78,7 @@ interface Warning {
 /** What the cache keeps of a compilation, beside the module's text. */
 interface Kept {
   readonly plan: string;
-  readonly table: GeneratedTable;
+  readonly table: BuildTable;
   readonly warnings: readonly Warning[];
 }
 
@@ -141,17 +140,11 @@ export async function loadScript(path: string, cache: string): Promise<Script> {
     };
     writeFileSync(stored, JSON.stringify(kept));
   }
-  // EVIDENCE: the file under this key was written above, from a `Kept`; `loadBuild` checks the table.
+  // EVIDENCE: the file under this key was written above, from a `Kept`; `loadBuild` checks the table once more.
   const { plan: text, table, warnings } = JSON.parse(readFileSync(stored, "utf8")) as Kept;
   const loaded = loadInstructionPlan(text);
   if (loaded.kind !== "valid") throw new Error("The cached plan does not load.");
   const { plan } = loaded;
-  let program: ProgramFunction<GeneratedLibrary> | null = null;
-  const build = loadBuild<GeneratedLibrary>(plan, table, (rt) => {
-    if (program === null) throw new Error("The generated module was not imported.");
-    return program(rt);
-  });
-  const { places } = build;
   // EVIDENCE: `COUNTED_PROGRAM_HEAD` writes `program(rt, m)` as the module's default export.
   const module = (await import(pathToFileURL(code).href)) as {
     default(rt: GeneratedLibrary, m: Meter): ProgramParts;
@@ -159,13 +152,13 @@ export async function loadScript(path: string, cache: string): Promise<Script> {
   const watch: Script["watch"] = { current: null };
   const flow = new PlanControlFlow(plan);
   const knowledge = new Knowledge(plan, flow);
-  const risks = new Risks(plan, places, knowledge, flow);
-  const kinds = new KindsWatch(plan, flow, places);
+  const risks = new Risks(plan, table.places, knowledge, flow);
+  const kinds = new KindsWatch(plan, flow, table.places);
   const meter = new Meter(plan.instructions.length, loopHeads(flow), kinds);
-  program = (rt) => {
+  const build = loadBuild<GeneratedLibrary>(plan, table, (rt) => {
     const library = tellingCalls(kinds, watched(rt, watch, risks));
-    return module.default(kinds.on ? tellingKinds(kinds, plan, places, library) : library, meter);
-  };
+    return module.default(kinds.on ? tellingKinds(kinds, plan, table, library) : library, meter);
+  });
   return {
     name: basename(path).replace(/\.tease$/u, ""),
     plan,

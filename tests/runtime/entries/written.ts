@@ -15,7 +15,6 @@ import {
   runOnce,
 } from "../../helpers/expected-play/expected-play.js";
 import { emittedEntries } from "../../helpers/generated-play/emitted-calls.js";
-import { planAnalyses } from "../../../src/plan/plan-analyses.js";
 import { ending, first, named, rootRegion } from "./hand-written.js";
 
 // Hand-written generated code for a compiled program, as the store and method entries' tests write it: its table, a
@@ -219,7 +218,7 @@ export class Written {
     return play({
       plan: this.plan,
       source: this.source,
-      program: { module: this.module(body), table: this.table.table(planAnalyses(this.plan)) },
+      program: { module: this.module(body), table: this.table.table() },
       fresh: this.fresh(hostValue, seed, others),
     });
   }
@@ -263,7 +262,7 @@ export class Written {
       {
         plan: this.plan,
         source: this.source,
-        program: { module: this.module(body), table: this.table.table(planAnalyses(this.plan)) },
+        program: { module: this.module(body), table: this.table.table() },
         fresh: this.fresh(hostValue, seed, others),
       },
       twin,
@@ -276,7 +275,7 @@ export class Written {
     return runOnce({
       plan: this.plan,
       source: this.source,
-      program: { module: this.module(body), table: this.table.table(planAnalyses(this.plan)) },
+      program: { module: this.module(body), table: this.table.table() },
       fresh: this.fresh(hostValue, seed),
     });
   }

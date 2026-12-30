@@ -16,7 +16,6 @@ import { generatedFixture, waitingPlan } from "../../helpers/generated-waiting/w
 import { closing, type Expected, exit, type Files, fault, says, waited } from "../played.js";
 import { wrongRow } from "./played-rows.js";
 import { skipping } from "../../helpers/core-refusals.js";
-import { factsOf } from "../../helpers/plan-facts.js";
 
 const test = skipping(baseTest, import.meta.url);
 
@@ -177,10 +176,9 @@ test("the save at a wait inside a function holds the frame its row gives, over t
   const plan = waitingPlan("goto-label");
   const rows = resumeRows(plan, planWaits(plan)).places;
   assert.deepEqual(
-    rows.get(testPlace(38))?.map(({ role }) => role),
-    ["call"],
+    rows.get(testPlace(38))?.map(({ role, call }) => ({ role, supplied: call?.supplied })),
+    [{ role: "call", supplied: [0] }],
   );
-  assert.deepEqual(factsOf(plan).calls.get(testPlace(38))?.supplied, [0]);
   assert.deepEqual(
     rows.get(testPlace(69))?.map(({ role }) => role),
     ["await"],

@@ -2678,15 +2678,21 @@ test("a malformed table is refused before its module is imported, and a module w
     error instanceof BridgeRequestError &&
     error.name === "TypeError" &&
     message.test(error.message);
+  const [first, ...rest] = fixture.table.places;
+  assert.ok(first !== undefined);
   const tables: readonly [string, RegExp][] = [
     ["{", /is JSON/u],
+    [JSON.stringify({ ...fixture.table, places: [] }), /a place in each file/u],
     [
-      JSON.stringify({ ...fixture.table, places: [fixture.plan.instructions.length] }),
-      /places\[0\] names no instruction/u,
-    ],
-    [
-      JSON.stringify({ ...fixture.table, facts: { ...fixture.table.facts, files: [] } }),
-      /facts\.files must have an item/u,
+      // Offsets that say the span is empty, columns that say it is not.
+      JSON.stringify({
+        ...fixture.table,
+        places: [
+          { ...first, span: { ...first.span, so: 0, eo: 0, ec: first.span.sc + 20 } },
+          ...rest,
+        ],
+      }),
+      /starts before it ends/u,
     ],
   ];
   const modules = ["export default 42;", "export const program = () => null;"];
@@ -2701,13 +2707,7 @@ test("a malformed table is refused before its module is imported, and a module w
     ...Object.fromEntries(
       modules.map((module, index) => [`module${index}`, { ...bundle, module }]),
     ),
-    older: { ...bundle, table: JSON.stringify({ runtimeAbi: 1 }) },
   });
-  // A table of another engine interface, in whatever format, is refused for good.
-  const older = await bridge.client.request("prepare", {
-    source: { kind: "package", id: "older" },
-  });
-  assert.equal(older.result.kind, "incompatible");
   for (const [index, [, message]] of tables.entries())
     await assert.rejects(
       bridge.client.request("prepare", { source: { kind: "package", id: `table${index}` } }),

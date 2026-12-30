@@ -9,7 +9,6 @@ import { loadPlay, playTrace } from "../helpers/expected-play/trace.js";
 import { closing, fault, says, wrongTrace } from "./played.js";
 import { EXIT, recordProgram } from "./recording-runtime.js";
 import { skipping } from "../helpers/core-refusals.js";
-import { placesOf } from "../helpers/plan-facts.js";
 
 const test = skipping(baseTest, import.meta.url);
 
@@ -46,7 +45,7 @@ test("an instant say of a literal, then exit, calls say with its text and exit a
   const exit = index(plan, "exit");
   const instruction = plan.instructions[say]!;
   assert.ok(instruction.kind === "say");
-  const places = placesOf(program.table);
+  const places = program.table.places;
   assert.deepEqual(
     calls.map(({ entry, constant, place, values }) => ({ entry, constant, place, values })),
     [

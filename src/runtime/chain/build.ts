@@ -1,19 +1,19 @@
+import { type CallSlot, callSlots } from "../../plan/call-slots.js";
+import { blockCreators } from "./creators.js";
+import { PlanControlFlow } from "../../plan/control-flow.js";
 import {
   beforePlace,
   instructionOfPlace,
   type ResumePlace,
 } from "../../plan/instruction-places.js";
 import type { InstructionPlan, PlanSourceLocation, TypeCheckPlan } from "../../plan/model.js";
-import type { Variable } from "../../plan/names.js";
-import type { GeneratedTable } from "../../plan/generated-table.js";
-import type { ProgramCall, ProgramFacts, ProgramPlace } from "../../plan/program-facts.js";
-import { readGeneratedTable } from "../../plan/read-program-facts.js";
-import { type PlanRegion, regionNumber, type ResumeRows } from "../../plan/resume-rows.js";
+import { planNames, type Variable } from "../../plan/names.js";
+import { type PlanRegion, type ResumeRows, resumeRows } from "../../plan/resume-rows.js";
+import { type RegionSlot, regionSlots } from "../../plan/slot-order.js";
 import { copySpan } from "../../plan/source-location.js";
-import type { RegionSlotFacts, VariableSlot } from "../../plan/table-slots.js";
-import { positiveSafeInteger } from "../../session-formats.js";
+import { sayStagesSelectively } from "../../plan/say-staging.js";
+import { planWaits } from "../../plan/waits.js";
 import type { SourceSpan } from "../../source.js";
-import { isRecord } from "../../values/records.js";
 import { validatedPlanSha256 } from "../debug/source-sidecar.js";
 import type { Call, Void } from "../entries/await.js";
 import type { Yield } from "../entries/yield.js";
@@ -24,12 +24,35 @@ import type { NativeValue } from "../native/values/native-value.js";
 import type { EventHold, EventHolds } from "../debug/event-holds.js";
 import type { StatementStop, StatementStops } from "../debug/statement-stops.js";
 import type { SaveCodeIdentity } from "../snapshot/save-envelope.js";
-import type { ChainFrame } from "./chain.js";
+import { positiveSafeInteger } from "../snapshot/state.js";
+import type { ChainFrame, LoopSourceSlot, RecordSlot, RegionSlotFacts } from "./chain.js";
 import { type DebugEvents, debugEvents } from "./debug-events.js";
 import { type DebugMarks, debugMarks } from "./debug-marks.js";
+// A loaded build: a generated module's program, the places its table names, and what the runtime derives from the
+// plan once, when the build is loaded. A session reads the plan to start fresh, and the transfer entries read the
+// transfer at their place (`../entries/transfers.ts`).
 
-// A loaded build: a generated module's program, the places and facts its table holds, and what the runtime derives from
-// those once, when the build is loaded. A play reads no plan.
+/** A place of the generated table: an instruction of the plan, the file it stands in, and one span in it. */
+export interface BuildPlace {
+  readonly instruction: number;
+  readonly file: number;
+  readonly span: PlanSourceLocation;
+}
+
+/**
+ * What the build load reads of a generated table: its places, the plan it was generated from, and the generator's
+ * version and the engine interface level the code was generated for (`RUNTIME_ABI`), which a save of the build names;
+ * `unadmitted`, which is no part of the code a save names; and the debug form's `debug` (`debug-marks.ts`). The load
+ * reads every field as outside data and checks them before the runtime calls the module's program.
+ */
+export interface BuildTable {
+  readonly places: readonly BuildPlace[];
+  readonly planSha256: unknown;
+  readonly generator?: unknown;
+  readonly runtimeAbi?: unknown;
+  readonly unadmitted?: unknown;
+  readonly debug?: unknown;
+}
 
 /**
  * A region's function: it runs `frame` from its place and returns to the driver one of the closed list the chain's
@@ -62,16 +85,16 @@ export type ProgramFunction<Library> = (
 
 /**
  * Why the build load refuses a module: a table that says its module stops at the forms the generator does not admit
- * yet, which only a test loads; or one that names another engine interface than this runtime's, whatever its form.
+ * yet, which only a test loads.
  */
-export type BuildRefusal = "unadmitted form" | "engine interface";
+export type BuildRefusal = "unadmitted form";
 
 /** What the build load refuses, by name. */
 export class GeneratedBuildRefused extends Error {
   public readonly reason: BuildRefusal;
 
-  public constructor(reason: BuildRefusal, message: string) {
-    super(message);
+  public constructor(reason: BuildRefusal) {
+    super(`The build is not admitted by this runtime: ${reason}.`);
     this.name = "GeneratedBuildRefused";
     this.reason = reason;
   }
@@ -95,7 +118,8 @@ export interface FunctionRegion {
 export interface BlockRegion {
   readonly entry: ResumePlace;
   readonly slots: RegionSlotFacts;
-  readonly self: VariableSlot | null;
+  readonly self:
+    { readonly slot: number } | { readonly record: number; readonly name: string } | null;
 }
 
 /**
@@ -119,7 +143,7 @@ export interface BuildOptions {
 }
 
 export interface GeneratedBuild<Library> {
-  readonly facts: ProgramFacts;
+  readonly plan: InstructionPlan;
   /** The code a save of this build names: the plan's hash, and the table's generator and interface level. */
   readonly code: SaveCodeIdentity;
   readonly program: ProgramFunction<Library>;
@@ -128,14 +152,15 @@ export interface GeneratedBuild<Library> {
   readonly debug: DebugMarks | null;
   /** The debug table's event rows (`debug-events.ts`), `null` exactly where `debug` is. */
   readonly events: DebugEvents | null;
-  readonly places: readonly ProgramPlace[];
-  /** For each place, the span of its instruction. */
+  readonly places: readonly BuildPlace[];
+  /** For each place, the span of its instruction and its file's source path. */
   readonly instructionSpans: readonly PlanSourceLocation[];
   /** For each place, whether its instruction, a say, stages selectively (`sayStagesSelectively`); else `undefined`. */
   readonly saySelective: readonly (boolean | undefined)[];
-  /** For each place, its instruction's region number (`frameRegion`). */
+  /** Each instruction's region as a number (`frameRegion`). */
+  readonly instructionRegions: Int32Array;
+  /** For each place, its instruction's region number. */
   readonly placeRegions: Int32Array;
-  /** For each place, its file's source path. */
   readonly paths: readonly string[];
   /** The plan's await places, `2i + 1`, with their instruction and its span. */
   readonly awaits: ReadonlyMap<ResumePlace, AwaitPlace>;
@@ -154,8 +179,8 @@ export interface GeneratedBuild<Library> {
   readonly blocks: ReadonlyMap<number, BlockRegion>;
   /** The blocks of the higher level, by their handler's plan function ID (`CompiledFunctionDefinition.higherLevel`). */
   readonly higherBlocks: ReadonlySet<number>;
-  /** The author calls by their call place `2i`. */
-  readonly calls: ReadonlyMap<ResumePlace, ProgramCall>;
+  /** The author calls by their call place `2i` (`callSlots`). */
+  readonly calls: ReadonlyMap<ResumePlace, CallSlot>;
   /** The plan's resume rows. */
   readonly rows: ResumeRows;
   /** The slot of the play's handle by each place of `rows.unstored`. */
@@ -168,6 +193,8 @@ export interface GeneratedBuild<Library> {
    * one play shares the same.
    */
   readonly captured: ReadonlyMap<number, readonly Variable[]>;
+  /** A region's slot list (`regionSlots`), each region's computed once. */
+  readonly regionSlots: (region: PlanRegion) => readonly RegionSlot[];
 }
 
 /** A place's written type as the store's check takes it, with its declaration's span. */
@@ -177,24 +204,25 @@ export interface WrittenType extends TypeCheckPlan {
 
 /**
  * A file's root region: its entry place, `2i` of its entry instruction, where a `goto` of the file starts it and where
- * its activation is entered; and its slots.
+ * its activation is entered; its slots; and its top-level variables by name, the fields its activation record may bind.
  * No file but `main.tease` has a startup (`validateStartupPrefix`), so every other file starts at its entry.
  */
 export interface RootRegion {
   readonly entry: ResumePlace;
   readonly slots: RegionSlotFacts;
+  readonly topLevel: ReadonlyMap<string, Variable>;
 }
 
 /** The plan's region `frame` runs: its file's root region, or its function's or block's handler's. */
-function regionOf(frame: ChainFrame): PlanRegion {
+export function regionOf(frame: ChainFrame): PlanRegion {
   return frame.kind === "root"
     ? { kind: "root", file: frame.activation.file }
     : { kind: "function", functionId: frame.functionId };
 }
 
-/** The number of the region `frame` runs (`regionNumber`). */
+/** The number of the region `frame` runs, as `instructionRegions` numbers it. */
 export function frameRegion(frame: ChainFrame): number {
-  return regionNumber(regionOf(frame));
+  return frame.kind === "root" ? -1 - frame.activation.file : frame.functionId;
 }
 
 /**
@@ -223,155 +251,257 @@ export function inRegion(
  * it: `undefined` past the plan's instructions, and for a negative number or one that is no safe integer.
  */
 export function instructionRegionOf(
-  { facts }: Pick<GeneratedBuild<unknown>, "facts">,
+  build: Pick<GeneratedBuild<unknown>, "instructionRegions">,
   resumePlace: number,
 ): number | undefined {
   return Number.isSafeInteger(resumePlace) && resumePlace >= 0
-    ? facts.regions[instructionOfPlace(resumePlace)]
+    ? build.instructionRegions[instructionOfPlace(resumePlace)]
     : undefined;
 }
 
-/** The slots of the region `frame` runs. */
+/** Each instruction's region number: its function's or block's ID, `−1 − f` in file `f`'s root region. */
+function instructionRegions(plan: InstructionPlan): Int32Array {
+  const regions = new Int32Array(plan.instructions.length);
+  plan.files.forEach((file, index) =>
+    regions.fill(-1 - index, file.startInstruction, file.rootEndInstruction),
+  );
+  for (const definition of plan.functions)
+    regions.fill(definition.id, definition.entryInstruction, definition.endInstruction);
+  return regions;
+}
+
+/** The slot facts of the region `frame` runs: its file's root region's, or its function's or block's. */
 export function regionFacts(
-  { facts }: Pick<GeneratedBuild<unknown>, "facts">,
+  build: Pick<GeneratedBuild<unknown>, "roots" | "functions" | "blocks">,
   frame: ChainFrame,
 ): RegionSlotFacts {
-  return slotsOfRegion(facts, regionOf(frame));
-}
-
-/** The slots of `region`, which a changed save may give as none of the plan's. */
-export function slotsOfRegion(
-  { files, functions }: Pick<ProgramFacts, "files" | "functions">,
-  region: PlanRegion,
-): RegionSlotFacts {
-  const row = region.kind === "root" ? files[region.file] : functions[region.functionId - 1];
-  if (row !== undefined) return row.slots;
-  throw new Error(
-    region.kind === "root"
-      ? `The plan has no file ${region.file}.`
-      : `The plan has no function ${region.functionId}.`,
-  );
-}
-
-/** `loadBuild` of the generated table that `text` is as JSON: what it parses, nobody else holds. */
-export function loadBuildText<Library>(
-  plan: InstructionPlan,
-  text: string,
-  program: ProgramFunction<Library>,
-  options: BuildOptions = {},
-): GeneratedBuild<Library> {
-  let table: unknown;
-  try {
-    table = JSON.parse(text);
-  } catch {
-    throw new TypeError("A generated table is JSON.");
+  switch (frame.kind) {
+    case "root":
+      return build.roots[frame.activation.file]!.slots;
+    case "function":
+      return build.functions.get(frame.functionId)!.slots;
+    case "block":
+      return build.blocks.get(frame.functionId)!.slots;
   }
-  return loadBuild(plan, table, program, options);
 }
 
 /**
- * A build of `program` and `given`, its table's JSON, which it takes over; `plan` only says whether the table is of it.
- * The table's form is checked here, before `program` is called, and nowhere else: by `readGeneratedTable`, and the rows
- * of `debug` against its result, by `debugMarks` and `debugEvents`. What that leaves out: `src/plan/README.md`.
+ * Loads a build for `plan`, a validated plan: `table` is the generated table, `program` the module's. A table of
+ * another plan, without a generator version and an interface level, each a positive whole number, or of another level
+ * than this runtime's (`RUNTIME_ABI`), is refused before the runtime calls the module's program. Refuses, as
+ * `GeneratedBuildRefused`, a table with `unadmitted` unless `options.unadmitted` asks for it.
  */
 export function loadBuild<Library>(
   plan: InstructionPlan,
-  given: unknown,
+  table: BuildTable,
   program: ProgramFunction<Library>,
   options: BuildOptions = {},
 ): GeneratedBuild<Library> {
-  refuseOtherInterface(given);
-  const { table, facts, temporaries } = readGeneratedTable(given);
-  const code = codeOf(plan, table);
-  const unadmitted = table.unadmitted !== undefined;
-  if (unadmitted && options.unadmitted !== "stop")
-    throw new GeneratedBuildRefused(
-      "unadmitted form",
-      "The build is not admitted by this runtime: unadmitted form.",
+  const { places, generator, runtimeAbi } = table;
+  if (!positiveSafeInteger(generator) || !positiveSafeInteger(runtimeAbi))
+    throw new TypeError(
+      "A generated table must give its generator and runtimeAbi, each a positive whole number.",
     );
-  const debug = table.debug === undefined ? null : debugMarks(facts, temporaries, table.debug);
-  const { rows, places, functions } = facts;
+  if (runtimeAbi !== RUNTIME_ABI)
+    throw new TypeError(
+      `The generated table needs engine interface ${runtimeAbi}; this runtime has ${RUNTIME_ABI}.`,
+    );
+  const planHash = validatedPlanSha256(plan);
+  if (table.planSha256 !== planHash)
+    throw new TypeError("The generated table belongs to another plan.");
+  const unadmitted = Object.hasOwn(table, "unadmitted");
+  if (unadmitted && (table.unadmitted !== "stop" || options.unadmitted !== "stop"))
+    throw new GeneratedBuildRefused("unadmitted form");
+  const flow = new PlanControlFlow(plan);
+  for (const place of places) {
+    const instruction = plan.instructions[place.instruction];
+    if (instruction === undefined || plan.files[place.file] === undefined)
+      throw new TypeError(
+        "A generated table's place must name an instruction and a file of the plan.",
+      );
+    if (flow.fileOf(place.instruction) !== place.file)
+      throw new TypeError("A generated table's place must name the file its instruction is in.");
+  }
+  const debug = debugMarks(plan, table.debug);
+  const rows = resumeRows(plan, planWaits(plan));
+  const awaits = new Map<ResumePlace, AwaitPlace>();
+  const reentries = new Map<ResumePlace, AwaitPlace>();
+  for (const [place, list] of rows.places)
+    for (const [role, places] of [
+      ["await", awaits],
+      ["reentry", reentries],
+    ] as const)
+      if (list.some((row) => row.role === role)) {
+        const instruction = instructionOfPlace(place);
+        places.set(place, { instruction, span: copySpan(plan.instructions[instruction]!.span) });
+      }
+  const names = planNames(plan, flow);
+  const captured = new Map<number, readonly Variable[]>();
+  // One list per creating instruction: every block of one play shares it.
+  const lists = new Map<number, readonly Variable[]>();
+  for (const [block, at] of blockCreators(plan, flow)) {
+    const known = lists.get(at);
+    if (known !== undefined) {
+      captured.set(block, known);
+      continue;
+    }
+    const instruction = plan.instructions[at]!;
+    const shared = names.sharedBy(block);
+    const list = ("captures" in instruction ? instruction.captures : []).map((name) => {
+      const variable = shared.get(name);
+      if (variable === undefined)
+        throw new Error(`planNames lists no variable '${name}' a block shares.`);
+      return variable;
+    });
+    lists.set(at, list);
+    captured.set(block, list);
+  }
+  const regions = new Map<string, readonly RegionSlot[]>();
+  const slotsOf = (region: PlanRegion): readonly RegionSlot[] => {
+    const key = region.kind === "root" ? `root ${region.file}` : `function ${region.functionId}`;
+    let slots = regions.get(key);
+    if (slots === undefined) regions.set(key, (slots = regionSlots(plan, names, region)));
+    return slots;
+  };
+  // Each `for` loop by loop ID: whether it binds a key and a value, and where its body is.
+  const loops = new Map<number, Omit<LoopSourceSlot, "position">>();
+  plan.instructions.forEach((instruction, index) => {
+    if (instruction.kind === "loopStart" && instruction.loopKind === "for")
+      loops.set(instruction.loopId, {
+        pairs: instruction.valueVariable !== undefined,
+        loopStart: index,
+        target: instruction.target,
+      });
+  });
+  const roots = plan.files.map((file, index): RootRegion => {
+    const entry = beforePlace(file.entryInstruction);
+    if (rows.places.get(entry)?.some((row) => row.role === "entry") !== true)
+      throw new Error(`The root entry of ${file.path} is no resume place.`);
+    return {
+      entry,
+      slots: slotFacts(slotsOf({ kind: "root", file: index }), loops),
+      topLevel: new Map(
+        names.variables
+          .filter(
+            (variable) => variable.kind === "root" && variable.scope.at === file.startInstruction,
+          )
+          .map((variable) => [variable.name, variable]),
+      ),
+    };
+  });
+  const { calls, parameters } = callSlots(plan, rows, slotsOf);
+  const functions = new Map<number, FunctionRegion>();
+  for (const [functionId, parameterSlots] of parameters) {
+    const definition = plan.functions[functionId - 1]!;
+    functions.set(functionId, {
+      entry: beforePlace(definition.entryInstruction),
+      slots: slotFacts(slotsOf({ kind: "function", functionId }), loops),
+      parameters: parameterSlots,
+    });
+  }
+  const numbered = instructionRegions(plan);
+  const blocks = new Map<number, BlockRegion>();
+  for (const definition of plan.functions)
+    if (definition.handler !== null) {
+      const slots = slotsOf({ kind: "function", functionId: definition.id });
+      blocks.set(definition.id, {
+        entry: beforePlace(definition.entryInstruction),
+        slots: slotFacts(slots, loops),
+        self: selfLocation(names.selfHandle(definition.id), slots),
+      });
+    }
+  const unstoredHandles = new Map<ResumePlace, number>();
+  if (rows.unstored.size > 0) {
+    // Every region's slots are listed by now.
+    const slotOf = new Map<number, number>();
+    for (const slots of regions.values())
+      slots.forEach((slot, at) => slot.kind === "temporary" && slotOf.set(slot.id, at));
+    for (const [place, temporary] of rows.unstored)
+      unstoredHandles.set(place, slotOf.get(temporary)!);
+  }
   return {
-    facts,
-    code,
+    plan,
+    code: { plan: `sha256:${planHash}`, generator, runtimeAbi },
     // The load reads nothing of the module but the program function it is given.
     program,
     unadmitted,
     debug,
-    events: table.debug === undefined ? null : debugEvents(facts, rows, table.debug.events),
+    // EVIDENCE: validation: `debugMarks` admitted `table.debug` as a record of `marks`, `events` and its capability.
+    events:
+      debug === null
+        ? null
+        : debugEvents(plan, rows, (table.debug as { readonly events: unknown }).events, debug),
     places,
-    instructionSpans: places.map((place) => facts.sites[place.instruction]!.span),
+    instructionSpans: places.map((place) => plan.instructions[place.instruction]!.span),
     saySelective: places.map((place) => {
-      const site = facts.sites[place.instruction]!;
-      return site.kind === "say" ? site.selective : undefined;
+      const instruction = plan.instructions[place.instruction]!;
+      return instruction.kind === "say" ? sayStagesSelectively(instruction) : undefined;
     }),
-    paths: places.map((place) => facts.files[place.file]!.path),
-    placeRegions: Int32Array.from(places, (place) => facts.regions[place.instruction]!),
-    ...waitingPlaces(facts),
-    main: { start: beforePlace(facts.files[0]!.startInstruction) },
-    roots: facts.files.map(({ entryInstruction, slots }) => ({
-      entry: beforePlace(entryInstruction),
-      slots,
-    })),
-    ...calledRegions(facts),
-    higherBlocks: new Set(functions.flatMap(({ id, higherLevel }) => (higherLevel ? id : []))),
-    calls: facts.calls,
+    paths: places.map((place) => plan.files[place.file]!.path),
+    instructionRegions: numbered,
+    placeRegions: Int32Array.from(places, (place) => numbered[place.instruction]!),
+    awaits,
+    reentries,
+    main: { start: beforePlace(plan.files[0]!.startInstruction) },
+    roots,
+    functions,
+    blocks,
+    higherBlocks: new Set(
+      plan.functions.flatMap(({ id, higherLevel }) => (higherLevel === true ? id : [])),
+    ),
+    calls,
     rows,
-    unstoredHandles: facts.unstoredHandles,
+    unstoredHandles,
     untakenUnits: new Set(
       (debug?.units ?? []).flatMap(({ instruction, place }) =>
         rows.untaken.has(instruction) ? place : [],
       ),
     ),
-    captured: new Map(
-      functions.flatMap(({ id, handler, captured }) => (handler === null ? [] : [[id, captured]])),
-    ),
+    captured,
+    regionSlots: slotsOf,
   };
 }
 
-/** Refuses a table that names another engine interface, as one of an older release does, in whatever format it has. */
-function refuseOtherInterface(table: unknown): void {
-  const named = isRecord(table) ? table.runtimeAbi : undefined;
-  if (positiveSafeInteger(named) && named !== RUNTIME_ABI)
-    throw new GeneratedBuildRefused(
-      "engine interface",
-      `The generated table needs engine interface ${named}; this runtime has ${RUNTIME_ABI}.`,
-    );
+/**
+ * A region's slot facts from its `regionSlots`: its size, each `for` loop's source with its position slot, and each
+ * prepared reference's slot with its `keepsRoot`, and each record slot.
+ */
+function slotFacts(
+  slots: readonly RegionSlot[],
+  loops: ReadonlyMap<number, Omit<LoopSourceSlot, "position">>,
+): RegionSlotFacts {
+  const positions = new Map<number, number>();
+  slots.forEach((slot, index) => {
+    if (slot.kind === "loop" && slot.part === "position") positions.set(slot.loopId, index);
+  });
+  const sources = new Map<number, LoopSourceSlot>();
+  slots.forEach((slot, index) => {
+    if (slot.kind !== "loop" || slot.part !== "source") return;
+    const position = positions.get(slot.loopId);
+    const loop = loops.get(slot.loopId);
+    if (position === undefined || loop === undefined)
+      throw new Error(`regionSlots lists no position or loopStart for loop ${slot.loopId}.`);
+    sources.set(index, { position, ...loop });
+  });
+  const references = new Map<number, boolean>();
+  const records = new Map<number, RecordSlot>();
+  slots.forEach((slot, index) => {
+    if (slot.kind === "temporary" && slot.holds.kind === "preparedReference")
+      references.set(index, slot.holds.keepsRoot);
+    else if (slot.kind === "record") records.set(index, slot);
+  });
+  return { size: slots.length, sources, references, records };
 }
 
-/** The code a save of `table`'s build names; refuses a table that is not of `plan`. */
-function codeOf(plan: InstructionPlan, table: GeneratedTable): SaveCodeIdentity {
-  const { generator, runtimeAbi } = table;
-  const planHash = validatedPlanSha256(plan);
-  if (table.planSha256 !== planHash)
-    throw new TypeError("The generated table belongs to another plan.");
-  return { plan: `sha256:${planHash}`, generator, runtimeAbi };
-}
-
-/** The places a frame waits at for a host's answer, by how it goes on there. */
-function waitingPlaces({
-  rows,
-  sites,
-}: ProgramFacts): Pick<GeneratedBuild<unknown>, "awaits" | "reentries"> {
-  const awaits = new Map<ResumePlace, AwaitPlace>();
-  const reentries = new Map<ResumePlace, AwaitPlace>();
-  for (const [place, list] of rows.places)
-    for (const { role } of list) {
-      if (role !== "await" && role !== "reentry") continue;
-      const instruction = instructionOfPlace(place);
-      const waiting = { instruction, span: copySpan(sites[instruction]!.span) };
-      (role === "await" ? awaits : reentries).set(place, waiting);
-    }
-  return { awaits, reentries };
-}
-
-function calledRegions(facts: ProgramFacts): Pick<GeneratedBuild<unknown>, "functions" | "blocks"> {
-  const functions = new Map<number, FunctionRegion>();
-  const blocks = new Map<number, BlockRegion>();
-  for (const { id, handler, entryInstruction, parameterSlots, self, slots } of facts.functions) {
-    const region = { entry: beforePlace(entryInstruction), slots };
-    if (handler === null) functions.set(id, { ...region, parameters: parameterSlots });
-    else blocks.set(id, { ...region, self });
-  }
-  return { functions, blocks };
+/** Where `self`, a media block's own handle, lives among its region's `slots` (`BlockRegion.self`). */
+function selfLocation(self: Variable | null, slots: readonly RegionSlot[]): BlockRegion["self"] {
+  if (self === null) return null;
+  const slot = slots.findIndex((each) => each.kind === "variable" && each.variable.id === self.id);
+  if (slot >= 0) return { slot };
+  const record = slots.findIndex(
+    (each) => each.kind === "record" && each.fields.some((field) => field.id === self.id),
+  );
+  if (record < 0)
+    throw new Error(`regionSlots lists no slot or record for the handle '${self.name}'.`);
+  return { record, name: self.name };
 }
