@@ -12,6 +12,7 @@ import { ledgerFor } from "../../../src/type-inference/core/budget.js";
 import type { TypeCheckPlan } from "../../../src/plan/model.js";
 import {
   NO_CORE_CHECKS,
+  NO_NAMES,
   type RuntimeCheckSite,
   type TypeCheckResult,
 } from "../../../src/type-inference/backend.js";
@@ -59,6 +60,7 @@ function result(
     speakerFlow: { reads: new Map(), stores: new Map(), defaults: new Map() },
     storageTypes: [],
     known: () => undefined,
+    names: NO_NAMES,
     coreChecks: NO_CORE_CHECKS,
   };
 }

@@ -233,6 +233,8 @@ export class UnreachableCode {
     /** Whether something starts the file; else a warning on the file already says that its top level never runs. */
     private readonly started: boolean,
     private readonly diagnostics: Diagnostic[],
+    /** Whether a statement that never runs would run but for a missing name, which a `TSV081` at the test tells of. */
+    private readonly toldElsewhere: (statement: Statement) => boolean,
   ) {}
 
   public report(program: Program): void {
@@ -279,6 +281,7 @@ export class UnreachableCode {
                 }
               : this.#branchReason(owner);
         if (reason === null) continue;
+        if (statement.kind !== "exitStatement" && this.toldElsewhere(statement)) continue;
         this.diagnostics.push(
           statement.kind === "exitStatement"
             ? createDiagnostic(

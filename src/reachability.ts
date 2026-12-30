@@ -1553,30 +1553,24 @@ export class Reachability {
   }
 
   /**
-   * The warnings of each file, in source order: the loops with no way out (TSV058), and each run of statements that
-   * never run, on its first statement (TSV065, or TSV066 for an `exit`). `constantTests` holds where each file's TSV046
-   * warnings stand, which may already report why a branch never runs, and `started` whether something starts the
-   * file, which otherwise has a warning that its top level never runs (see {@link unstartedFileWarnings}).
+   * Each file's warnings, in source order: loops with no way out (TSV058), and the first of each run of statements that
+   * never run (TSV065, TSV066). Another warning may say why already: `constantTests` holds where the TSV046 stand,
+   * `started` whether something starts the file ({@link unstartedFileWarnings}), and code that may run in `untold`, the
+   * project where no test of a missing name has a known answer, gets no TSV065.
    */
   public warnings(
     constantTests: readonly (readonly SourceSpan[])[],
     started: (file: number) => boolean,
+    untold: Reachability | null = null,
   ): Diagnostic[][] {
     const { diagnostics, closed } = closedLoops(
       this.programs,
       (statement) => this.#runs(statement),
       this.ways,
     );
-    // (a statement rule 1.11's list says cannot run never runs for this warning, also where the plan's ways reach it)
-    const runs =
-      (file: number) =>
-      (statement: Statement): boolean | null => {
-        const own = this.#runs(statement);
-        return own === true && this.ways.cannotRun(file, statement.span) ? false : own;
-      };
     this.programs.forEach((program, file) =>
       new UnreachableCode(
-        runs(file),
+        (statement) => this.#everRuns(file, statement),
         (statements) => this.#regionRuns(statements),
         closed,
         [...(constantTests[file] ?? [])].sort(
@@ -1584,11 +1578,29 @@ export class Reachability {
         ),
         started(file),
         diagnostics[file]!,
+        (statement) => untold !== null && untold.#everRuns(file, statement) !== false,
       ).report(program),
     );
     for (const list of diagnostics)
       list.sort((left, right) => left.span.start.offset - right.span.start.offset);
     return diagnostics;
+  }
+
+  /** Where each file's statements that never run stand. */
+  public deadCode(): SourceSpan[][] {
+    const found = this.programs.map((): SourceSpan[] => []);
+    for (const [statement, range] of this.trace.statements) {
+      if (range.start === range.end) continue;
+      const file = this.#flow.fileOf(range.start);
+      if (this.#everRuns(file, statement) === false) found[file]!.push(statement.span);
+    }
+    return found;
+  }
+
+  /** `#runs`, and never where rule 1.11's list says that the statement cannot run, also where the plan's ways reach it. */
+  #everRuns(file: number, statement: Statement): boolean | null {
+    const own = this.#runs(statement);
+    return own === true && this.ways.cannotRun(file, statement.span) ? false : own;
   }
 
   /**

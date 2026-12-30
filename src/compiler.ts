@@ -67,6 +67,7 @@ import {
   type TypeAnalysisBackend,
 } from "./type-inference/backend.js";
 import { analyzeTypes } from "./type-inference/index.js";
+import { missingNames, missingUses } from "./type-inference/missing-names.js";
 import { CandidateOutsideSlice } from "./type-inference/core/backend.js";
 import { parkedOf } from "./type-inference/core/check-result/parked-faults.js";
 import { createSourcePosition, createSourceSpan } from "./source.js";
@@ -630,6 +631,10 @@ function checkProject(
       },
       backend,
     ).checked;
+    const missing = missingNames(
+      files.map(({ result }) => result),
+      types,
+    );
     // (every file's before any is added: a presentation check asks the analysis's known values, which may still refuse
     // it, and a refused analysis reports nothing of its own, #2801)
     const typed = types.diagnostics.map((diagnostics, index) => {
@@ -641,13 +646,14 @@ function checkProject(
       const reaches = ({ span }: PropertyAccessExpression) =>
         (stores.get(placeKey(index, span))?.speakers.length ?? 0) > 0;
       return [
-        ...diagnostics,
+        ...diagnostics.map((diagnostic) => missing.spelled.get(diagnostic) ?? diagnostic),
         ...knownPresentationDiagnostics(program, types.known, reaches, {
           cannotRun: (span) => types.ways.cannotRun.has(placeKey(index, span)),
           parked: parkedOf,
         }).filter((diagnostic) => !reported.has(problemKey(diagnostic))),
         ...dayWaitWarnings(program, files[index]!.source),
         ...shortCircuitWarnings(program, files[index]!.source),
+        ...missing.diagnostics[index]!,
       ];
     });
     typed.forEach((diagnostics, index) => addSemanticDiagnostics(files[index]!, diagnostics));
@@ -662,6 +668,8 @@ function checkProject(
           ways: types.ways,
           names,
           known: types.known,
+          missing,
+          missingWays: types.names.ways,
         };
   } catch (error) {
     if (error instanceof TypeAnalysisRefused) {
@@ -763,13 +771,10 @@ function checkFlow(
 ): { readonly plan: InstructionPlan | null; readonly unused: ReadonlySet<UnreadablePackageFile> } {
   try {
     const planFlow = new PlanControlFlow(plan);
+    const programs = files.map((file) => file.result.program);
     const ways = new DeadWays(planFlow, trace.origins, checked.ways);
-    const reachability = new Reachability(
-      files.map((file) => file.result.program),
-      planFlow,
-      trace,
-      ways,
-    );
+    const reachability = new Reachability(programs, planFlow, trace, ways);
+    const { missingWays } = checked;
     const statementFlow = reachability.statementFlow();
     const endings = reachability.endingDiagnostics();
     // Where computed targets may lead, found once for the checks that need it.
@@ -830,6 +835,13 @@ function checkFlow(
         ),
       ),
       (file) => unstarted.files[file]!.length === 0,
+      missingWays &&
+        new Reachability(
+          programs,
+          planFlow,
+          trace,
+          new DeadWays(planFlow, trace.origins, missingWays.untold),
+        ),
     );
     // In source order, a warning before an error at the same place, as the loop that never ends comes before the
     // missing exit that it causes.
@@ -847,11 +859,29 @@ function checkFlow(
       ),
     );
     if (errors.some((diagnostics) => diagnostics.length > 0)) return { plan: null, unused };
-    const flow = speakerFlowDiagnostics(
+    const speakers = speakerFlowDiagnostics(
       planFlow,
       ways,
       () => reachability.parkedStarts(),
       checked.speakerFlow,
+    );
+    const told =
+      missingWays === null ? ways : new DeadWays(planFlow, trace.origins, missingWays.told);
+    const uses = missingUses(
+      checked.missing,
+      files.length,
+      () =>
+        (told === ways
+          ? reachability
+          : new Reachability(programs, planFlow, trace, told)
+        ).deadCode(),
+      (file, span) => told.skipsRight(file, span),
+      parkedOf,
+    );
+    const flow = speakers.map((diagnostics, index) =>
+      [...diagnostics, ...uses[index]!].sort(
+        (left, right) => left.span.start.offset - right.span.start.offset,
+      ),
     );
     if (!flow.some((diagnostics) => diagnostics.length > 0)) return { plan, unused };
     const missing = flow.map((diagnostics) =>

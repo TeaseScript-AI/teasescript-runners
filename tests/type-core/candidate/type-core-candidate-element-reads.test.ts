@@ -271,7 +271,8 @@ function rows(): Row[] {
     "in place": (d) => ({ before: [], read: d, known: true }),
     parenthesized: (d) => ({ before: [], read: `(${d})`, known: true }),
     identity: (d) => ({ before: [IDENTITY], read: `id(${d})`, known: true, identity: true }),
-    kept: (d) => ({ before: [`let d = ${d}`], read: "d", known: false }),
+    // (a store of a key that the compiler does not know, so that a line may add "c", #9434)
+    kept: (d) => ({ before: [`let d = ${d}`, 'd[["a"].random] = 4'], read: "d", known: false }),
   };
   for (const [form, made] of Object.entries(DICTS))
     for (const [dict, keys] of [["dict{a: 4, b: 5}", ["a", "b"]]] as const)

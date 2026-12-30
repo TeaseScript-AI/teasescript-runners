@@ -27,7 +27,13 @@ import { isCalendar, unitValue } from "../../../duration.js";
 import { type StaticType, members, UNKNOWN_TYPE, union, openType } from "../../../static-types.js";
 import { typeFromAnnotation } from "../../../static-types/annotations.js";
 import { typeKey } from "../../../storage-types.js";
-import type { FactSite, SolvedTypeFacts, TypeCheckResult } from "../../backend.js";
+import {
+  type FactSite,
+  type FilledNames,
+  NO_NAMES,
+  type SolvedTypeFacts,
+  type TypeCheckResult,
+} from "../../backend.js";
 import type { SourceSite, PlaceId } from "../../graph.js";
 import { type Answers, coreResult, outsidePart } from "../answers.js";
 import { BudgetExhausted } from "../budget.js";
@@ -93,12 +99,13 @@ import { constantWrites } from "./constant-writes.js";
 import { duplicateDictKeys } from "./dict-keys.js";
 import { startValueRefusal, startValueUses } from "./start-values.js";
 import { Contracts } from "./store-contracts.js";
-import { cannotRunWays, publishedWays } from "./ways.js";
+import { type AddedWays, cannotRunWays, publishedWays } from "./ways.js";
 import { unreachableNoValue } from "./no-value-ways.js";
 import { sessionDefaults, storageKeyDiagnostics, storageKeysOutside } from "./storage.js";
 import { queryFromProblems } from "./query-from.js";
 import { emptyPicks } from "./tag-picks.js";
 import { formShapes } from "./form-shapes.js";
+import { HeldNamesIndex, toldWays, untoldWays } from "./held-names.js";
 import { knownElementReads, type ElementReads } from "./element-reads.js";
 import { knownLengthProblems, type TodayValues } from "./lengths.js";
 import { operandErrors } from "./operand-errors.js";
@@ -332,6 +339,27 @@ export function coreCheckResult(
     cannotRun: cannotRunWays(answers, index),
   };
   const unreachableExit = unreachableNoValue(answers, index, ways);
+  const held = new HeldNamesIndex(answers, index, (expression) => own.known(expression));
+  const missing = held.missingTests();
+  // (each on known values of its own, so that these messages spend no known-value work of another check)
+  const waysWith = (added: AddedWays, withheld: (call: CallExpression) => boolean) => {
+    const values = knownValuesOf(answers, index, expected, withheld);
+    const valueOf = (expression: Expression) => values.known(expression);
+    return {
+      ...publishedWays(answers, index, initializerOf(answers, index), valueOf, fallbacks, added),
+      cannotRun: ways.cannotRun,
+    };
+  };
+  const names: FilledNames = {
+    held: held.bySite(),
+    ways:
+      missing.size === 0
+        ? null
+        : {
+            told: waysWith(toldWays(missing), () => false),
+            untold: waysWith(untoldWays(missing), (call) => missing.has(call)),
+          },
+  };
   // (a selection's empty-check is the read's own check when it runs, which the route publishes no warning for; a
   // waived warning goes with its path's check, #4024)
   const left = new Set<CheckedDiagnostic>(waived);
@@ -491,6 +519,7 @@ export function coreCheckResult(
     speakerFlow: speakerFlow().input,
     storageTypes: storage.types,
     known,
+    names,
   };
 }
 
@@ -606,6 +635,7 @@ function errorsAlone(
     speakerFlow: { reads: new Map(), stores: new Map(), defaults: new Map() },
     storageTypes: [],
     known: NO_KNOWN,
+    names: NO_NAMES,
   };
 }
 
@@ -768,6 +798,7 @@ function knownValuesOf(
   answers: Answers,
   index: SliceIndex,
   expected: (call: CallExpression) => TypePlan | undefined,
+  withheld?: (call: CallExpression) => boolean,
 ): KnownValues {
   const reads = readKindsOf(answers);
   return new KnownValues(
@@ -780,6 +811,7 @@ function knownValuesOf(
       const kinds = reads.of(index, identifier);
       return kinds === null || kinds.includes("unknown") || admitsKnown(kinds, value);
     },
+    withheld,
   );
 }
 

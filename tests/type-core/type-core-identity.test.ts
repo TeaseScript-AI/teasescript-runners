@@ -490,6 +490,10 @@ const UNWRAPPING: Readonly<Record<string, readonly [number, string]>> = {
     22,
     "values: a kept check's stored value and its literal parts, a stored argument's or default's whole value (`#judge`), an argument's value as written and the read inside its parentheses (`#at`), a store's stored value against a refused diagnostic's site (`#untypedOverAllCalls`, `#transferOverAllCalls`, `unowed`, and the count's `#untypedBecause`, `#transferBecause`), a returned value and its `otherwise`'s operands against a site (`returnOwesNothing`), a returned value and the one that decided the result (`#returnsDisagree`), a decider's form (`#transferBecause`), a load's key as written (`#ownInputs`)",
   ],
+  "core/check-result/held-names.ts": [
+    8,
+    "values: a test's callee and its receiver as a name (`missingTests`, `#lacks`), a store as a call, that call's callee and its receiver as a name, a store target's receiver as a name (`#added`), a variable's whole value and its `default:` (`#written`)",
+  ],
   "core/check-result/insertions.ts": [
     6,
     "places: an add's receiver as a name or a part of one (`insertionRefusals`); values: a list's start literal (`startOf`), an argument's parentheses its walk descends (`argumentWalk`); the count's reasons: a receiver's start and an add's receiver (`receiverClass`, `otherClass`)",
@@ -704,6 +708,10 @@ const UNWRAPPING: Readonly<Record<string, readonly [number, string]>> = {
   "form-dicts.ts": [
     5,
     "values, on the source and the view alike: a `let`'s start, a toggle's descriptor and its `value:`, `fields:` and a `length` read's use, each through parentheses (`toggleDictAsks`); a toggle's store target is read without them",
+  ],
+  "missing-names.ts": [
+    3,
+    "values, on the source: a named read's receiver, a method's callee, and a storage key as written",
   ],
   "narrowing-shapes.ts": [3, "values: a test's subject (`conditionShape`); its operand's literal"],
   "syntax-evidence.ts": [

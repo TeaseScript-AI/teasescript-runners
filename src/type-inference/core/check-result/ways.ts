@@ -2,6 +2,7 @@ import type {
   BinaryExpression,
   Expression,
   Identifier,
+  IndexExpression,
   Statement,
   SwitchStatement,
   TypeAnnotation,
@@ -41,12 +42,14 @@ import {
 } from "./subject-domain.js";
 import { TestedSteps, wholeValue, type Presence } from "./tested-steps.js";
 
-/** What a caller adds to the ways it asks for (`ruledOutSelections`); the published ways take none. */
+/** What a caller adds to the ways it asks for (`ruledOutSelections`, `held-names.ts`); the published ways take none. */
 export interface AddedWays {
   /** A condition `conditionShape` reads as no test: whether it can be true and can be false, or `undefined`. */
   readonly condition: (node: Expression) => readonly [boolean, boolean] | undefined;
   /** Whether a `for`'s source certainly holds nothing. */
   readonly empty: (iterable: Expression) => boolean;
+  /** What a tested read by index finds, or `undefined` where the caller adds nothing. */
+  readonly found?: (step: IndexExpression) => Presence | undefined;
 }
 
 /**
@@ -145,7 +148,7 @@ export function publishedWays(
     }
     return bound;
   };
-  const steps = new TestedSteps(answers, index, known, producerOf);
+  const steps = new TestedSteps(answers, index, known, producerOf, added?.found);
   /**
    * The kinds `items` give a tested read: `null` where its path may lead to nothing, and text where a built-in field may
    * give its default.
