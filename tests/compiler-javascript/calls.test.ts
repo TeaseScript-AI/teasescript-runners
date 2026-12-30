@@ -22,6 +22,7 @@ import {
   wrongLines,
 } from "./played.js";
 import { skipping } from "../helpers/core-refusals.js";
+import { placesOf } from "../helpers/plan-facts.js";
 
 const test = skipping(baseTest, import.meta.url);
 
@@ -480,7 +481,7 @@ test("a call's arguments go through rt.copy exactly where a later one may change
 test("a call fails at its place and a default is checked at its own", () => {
   const checked = plan("say toInteger(h, default: g), instant\nexit");
   const program = generateJavaScript(checked);
-  const places = program.table.places;
+  const places = placesOf(program.table);
   const lines = program.module.split("\n").map((line) => line.trim());
   const say = checked.instructions.findIndex((each) => each.kind === "say");
   const instruction = checked.instructions[say];

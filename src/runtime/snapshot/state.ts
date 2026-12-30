@@ -35,11 +35,7 @@ import type {
 import type { RuntimeScriptStorageEntrySnapshot } from "../host-data/script-storage.js";
 import { RUNTIME_SNAPSHOT_FORMAT, RUNTIME_SNAPSHOT_VERSION } from "./snapshot-format.js";
 
-export {
-  positiveSafeInteger,
-  RUNTIME_SNAPSHOT_FORMAT,
-  RUNTIME_SNAPSHOT_VERSION,
-} from "./snapshot-format.js";
+export { RUNTIME_SNAPSHOT_FORMAT, RUNTIME_SNAPSHOT_VERSION } from "./snapshot-format.js";
 
 export const DEFAULT_MAX_CALL_DEPTH = 1024;
 export const MAX_SUPPORTED_CALL_DEPTH = 32768;

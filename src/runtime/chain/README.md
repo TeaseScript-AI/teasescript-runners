@@ -45,12 +45,12 @@ after the startup, which runs once and has no resume place.
 - `host-operations.ts`: what a host reads of a session (`view`, `callStack`, `temporalPresentation`,
   `answerPresentation`, the Stage, media and button projections) and `recordContinueCapture`, over the
   state fields (`ContinueCaptureState`, `StageState`, `PermanentButtonState`).
-- `build.ts`: a loaded build: the module's program, the table's places and code identity, and what is derived from the
-  plan at load (the resume rows, each file's root region, the regions' slots, the author functions' entries and
-  parameter slots, each call's callee and destination slot); `debug-marks.ts`, a debug build's table of marks.
+- `build.ts`: a loaded build: the module's program, the table's places, facts and code identity, and what a session
+  looks up by place or region (each file's root region, the author functions' entries and parameter slots, each call's
+  callee and destination slot); `debug-marks.ts`, a debug build's table of marks.
 - `stepping.ts`: a debug build's session's statement stops and event holds, `d` in `program(rt, d)` (**Statement
   stops**, **Event holds**).
-- `debug-events.ts`: the debug table's event rows, each checked against the plan's resume rows at the load.
+- `debug-events.ts`: the debug table's event rows, each checked against the resume rows at the load.
 - `save.ts`: a session's save at its stops and once it ended, its writer and its reader; `save-chain.ts`, the reader's
   decoding of the chain: the frames, then their records and slots.
 - `places.ts`: a `PlaceId`'s lookup in the generated table (`tablePlace`).
@@ -63,7 +63,7 @@ await's, or a re-entry's for a file conversion or a lock. A `PlaceId` names a sp
 is never saved. `src/plan/instruction-places.ts` holds the conversions between an instruction and its resume places
 (`beforePlace`, `startedPlace`, `instructionOfPlace`) and the types a frame's place has, `ResumePlace` and `DebugPlace`:
 an entry makes a place from generated code's number at its membership check (`placeIn`), the save's reader from the
-checksum (`savedFramePlace`), a Debug table's check its rows' negative places (`checkedDebugPlace`), and a frame reads a
+checksum (`savedFramePlace`), a Debug table's load its rows' negative places (`debugAddress`), and a frame reads a
 table, resume-keyed or Debug's, by its place through `byFrame`. Where else a place is a plain number:
 `src/plan/README.md`, "Places".
 
@@ -330,16 +330,22 @@ sets the field and notifies no reference. A join into a shared variable offers `
 change of its own list lies between the left's read and the join; otherwise it keeps a copy of the left from its read
 and joins and stores the ordinary way.
 
-**The build load** refuses, as `GeneratedBuildRefused`, a module whose table has the field `unadmitted` (`unadmitted
-form`), unless the field is `"stop"` and the caller asks for it by the option `unadmitted: "stop"`, as only a test
-does (`loadPlay`, for a table that says so). The load reads the field with the table, before the runtime calls the module's program; it reads
+**The build load** (`loadBuild`, and `loadBuildText` for a host, which parses the table's JSON itself) refuses, as
+`GeneratedBuildRefused`, a table of another engine interface, in whatever format it is, and a table that says
+`unadmitted: "stop"` (`unadmitted form`), unless the caller asks for it by the option of that name, as only a test does
+(`loadPlay`, for a table that says so); any other value of the field is a malformed table. The load reads the field with
+the table, before the runtime calls the module's program; it reads
 nothing of the module's text and no property of its program. The field is not part of a session's identity (the plan,
 the generator, the runtime's ABI), so no save carries it. Only a build so loaded gives its sessions `rt.unadmitted`
 (`../entries/unadmitted.ts`); a run that reaches it returns its events with `unadmitted: { form, instruction }` and ends
 the session, every later call naming the form. A stopping module handed over with a table without the field fails at
 the call: the library has no `unadmitted` there.
-A table's `debug`, the debug form's, is checked as outside data against the plan (`debug-marks.ts`), each refusal a
-`TypeError` by name; a table without it is a release build's, whose sessions have no statement stops.
+A play reads its table and no plan: the load takes the plan only to check that the table is of it. The table's form is
+checked before the program is called, by the list in `../../plan/README.md`; a `TypeError` names the first malformed
+place. What the load cannot certify stands there too, and is the generator's to give right or its publisher's. The build
+keeps the parsed table: a caller of `loadBuild` hands over an object nobody else holds.
+A table with `debug` is the debug form's (`debug-marks.ts`); one without it is a release build's, whose sessions have no
+statement stops.
 
 **Statement stops** (ADR 0027 decision 3; #3027). A debug build's session gives its program its `StatementStops`
 (`../debug/statement-stops.ts`, `stepping.ts`). `ask` answers by the session's intent, which `step` sets to stop at
@@ -366,8 +372,7 @@ is its place, where holdable; at a wait; or at an await its last settlement sett
 Before that, in the turn that installs a transfer's destination (the `GOTO` branch, after the registry's repair), it
 holds the top frame at the row of the transfer's role (a file `goto`'s `entry`, a label `goto`'s `label`, an `end`'s
 `completedCall`) at its place, with `trigger` or without, only where the transfer's own cleanup committed an event, as
-its request says (`cleanupCommitted`); no row there is no hold. A row with `trigger`, under a table with
-`transferCleanup: true`, is that hold's only; a region's `event` at one is a defect. A block's tail
+its request says (`cleanupCommitted`); no row there is no hold. A row with `trigger` is that hold's only; a region's `event` at one is a defect. A block's tail
 event with no row or mark after it is published with its return's and that catch-up's events (`docs/DEBUGGER.md`).
 `step`, `stepToEvent` and `runOn` release a hold: its frame goes on at the row's `resume`, where the driver's next turn
 starts what is due before the region runs; `run` runs nothing at one, and `observeTime` there records the observation and
@@ -376,18 +381,16 @@ next and its span (at a `completedCall` row after a file call, the call's), and 
 `fork` keeps the hold; `forkInto` refuses it. A save there holds the row's place on its top frame; only a debug build
 reads it ("A save").
 
-**Unit rows** (#3027). A table's `debug` may end in `units` after `transferCleanup: true`: one `{ instruction, place }`
-per instruction that can draw and that no mark stands before, `place` the mark's address at `4i + 1`. The load checks
-each row by its place (`debug-marks.ts`): an instruction outside `main.tease`'s startup that no other row names, a
-negative place that no mark, no other row and no event row has; it does not decide which instructions should have one.
+**Unit rows** (#3027). A debug table's `units` have one row per instruction that can draw and that no mark stands before,
+at the address of a mark there. The load refuses one in `main.tease`'s startup or where a mark or another row stands
+(`debug-marks.ts`); it does not decide which instructions should have one.
 A row is no stop: `d.unit(U)` answers `true` only where the row's instruction starts an author's unit (below, "Each
 operation"), whatever Step is armed for, and `d.keep` then stands the frame there as `stop` does at a passing mark. A
 save stands at a unit place only paused at a draw of that row's instruction; `forkInto` refuses a session there.
 
-**The value trace** (#3027 step 7; `docs/runtime/DEBUGGING.md`, "Debug trace"). A table's `debug` may end in
-`trace: true` after `units`; only such a build's session takes `debugTrace` in `run`, `step`, `stepToEvent`, `runOn`,
-`resumeRandomDraw`, `observeTime` and `reportMediaLoad`, and a release build's, or one without it, refuses it by name
-before anything runs; the operation reads it once and runs on what it read. The operation opens the trace's epoch at
+**The value trace** (#3027 step 7; `docs/runtime/DEBUGGING.md`, "Debug trace"). Only a debug
+build's session takes `debugTrace` in `run`, `step`, `stepToEvent`, `runOn`, `resumeRandomDraw`, `observeTime` and
+`reportMediaLoad`, and a release build's refuses it by name before anything runs; the operation reads it once and runs on what it read. The operation opens the trace's epoch at
 the state the last operation left (an untraced one between two traced ones begins a new epoch) and gives its program
 `d.trace` and its entries `state.trace`, one
 `GeneratedTrace` (`trace-hooks.ts`) over the operation's `TraceStore`, each method behind one guard: generated code
@@ -509,7 +512,7 @@ with the command it interrupted, the drive's by what Step is armed for (`Session
 `resumeRandomDraw` catches up again, checks that the unit reached the draw as recorded, and then, for a drive's command
 with no draw pending again, drives as that command, Step to event with whether it had committed an event
 (`SessionStops.resume`). In the Debug form an author's draw is a unit too, the instruction a statement stop or a
-unit row stands right before (`statementUnits`): while the control may pause one of that instruction's draws, `ask`
+unit row stands right before (`unitOf`): while the control may pause one of that instruction's draws, `ask`
 or `unit` answers `true` there (`SessionStops.passing`), and the driver enters the region again at once with the unit
 begun (`DriverUnits`). The unit keeps the counters, the top frame's place and slots and the registry's length, and,
 where the instruction may change state before its draw, a copy of the state as a fork takes it; a pause puts them back,

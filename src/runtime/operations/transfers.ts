@@ -1,4 +1,5 @@
-import type { InstructionPlan, PlanDestination, PlanSourceLocation } from "../../plan/model.js";
+import type { PlanDestination, PlanSourceLocation } from "../../plan/model.js";
+import type { ProgramFacts } from "../../plan/program-facts.js";
 import { runsNothing } from "../scopes/activation-validation.js";
 import { RuntimeFault } from "../errors.js";
 import { messageText } from "../values/text-length.js";
@@ -53,7 +54,7 @@ export function noFileCaller(span: PlanSourceLocation): RuntimeFault {
  * accepted and returns at its closing `end`.
  */
 export function resolveDestination(
-  catalog: Pick<InstructionPlan, "files">,
+  catalog: Pick<ProgramFacts, "files">,
   value: SerializableRuntimeValue,
   keyword: "goto" | "call",
   span: PlanSourceLocation,

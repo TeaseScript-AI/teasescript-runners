@@ -789,13 +789,7 @@ test("a play whose blocks do not fit its code is a defect at its entry: a swappe
   const play = fixture.plan.instructions[0];
   if (play?.kind !== "playMedia") throw new Error("media-cue-pass begins with its play.");
   const { places } = fixture.table;
-  const file = places.find(
-    (row) =>
-      row.instruction === 0 &&
-      row.span.so === play.file.span.so &&
-      row.span.eo === play.file.span.eo,
-  )!;
-  const table = { ...fixture.table, places: [...places, { ...file, instruction: 1 }] };
+  const table = { ...fixture.table, places: [...places, { instruction: 1, span: play.file.span }] };
   const program: typeof fixture.program = (rt) =>
     fixture.program({
       ...rt,

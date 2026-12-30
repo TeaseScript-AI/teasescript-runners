@@ -110,8 +110,8 @@ import {
   firstPosition,
   positionAt,
   rowPosition,
-  statementUnits,
   unitAdmits,
+  unitOf,
 } from "../random/statement-units.js";
 import type { OtherDueWork } from "../operations/timed-work.js";
 import type { CompletionSink } from "../operations/catch-up-state.js";
@@ -357,16 +357,16 @@ export function restoreGeneratedSession(
   );
 }
 
-/** A fresh state of `build`'s plan, and its globals' and speakers' native owners. */
+/** A fresh state of `build`, and its globals' and speakers' native owners. */
 export function freshGeneratedState(
-  build: Pick<GeneratedBuild<GeneratedLibrary>, "plan">,
+  build: Pick<GeneratedBuild<GeneratedLibrary>, "facts">,
   fresh: FreshRuntimeOptions,
 ): {
   readonly state: GeneratedState;
   readonly globals: Map<string, NativeValue>;
   readonly speakers: NativeSpeaker[];
 } {
-  const state = createFreshGeneratedState(build.plan, fresh);
+  const state = createFreshGeneratedState(build.facts, fresh);
   // The globals' native owner is the map; the state's own list stays empty, so a declaration cannot leave it stale.
   const globals = new Map(state.globals.map(({ name, value }) => [name, fromCanonical(value)]));
   return { state: { ...state, globals: [] }, globals, speakers: [] };
@@ -381,7 +381,7 @@ export function freshGeneratedState(
 export function generatedSessionState(
   build: Pick<
     GeneratedBuild<GeneratedLibrary>,
-    "plan" | "places" | "instructionSpans" | "saySelective" | "placeRegions" | "awaits"
+    "facts" | "places" | "instructionSpans" | "saySelective" | "placeRegions" | "awaits"
   >,
   snapshot: GeneratedState,
   globals: Map<string, NativeValue>,
@@ -424,7 +424,7 @@ export function generatedSessionState(
       tablePlace(build.places, place);
       return build.saySelective[place];
     },
-    catalogs: build.plan,
+    catalogs: build.facts,
     stage(selective) {
       const state = this.snapshot;
       return selective
@@ -613,7 +613,7 @@ export class GeneratedRuntimeSession {
       current,
       due.action,
       due.deadlineMs,
-      timerSpan(this.#build.plan, due.action.owningInstruction),
+      timerSpan(this.#build.facts, due.action.owningInstruction),
       events,
       this.#state.timers,
       // The operation's trace records the round's visit and its draw (#3027 step 7).
@@ -812,13 +812,12 @@ export class GeneratedRuntimeSession {
   }
 
   /**
-   * The unit position `position` (`statementUnits`: a mark's, or a unit row's after them) starts under the running
-   * control, or `null`.
+   * The unit position `position` (a mark's, or a unit row's after them) starts under the running control, or `null`.
    */
   #unitAt(position: number) {
     const control = this.#state.randomControl;
     if (control === null || !control.tracking) return null;
-    const unit = statementUnits(this.#build.plan, this.#build.debug!)[position] ?? null;
+    const unit = unitOf(this.#build.debug!, position);
     return unit !== null && control.mayPauseIn(unit.instruction, unit.rounds) ? unit : null;
   }
 
@@ -847,7 +846,7 @@ export class GeneratedRuntimeSession {
       slots: frame.slots.slice(),
       references: this.#state.references.length,
       copy,
-      unstarted: unstarted && position === firstPosition(this.#build.plan, this.#build.debug!),
+      unstarted: unstarted && position === firstPosition(this.#build.facts, this.#build.debug!),
     };
   }
 
@@ -1132,7 +1131,7 @@ export class GeneratedRuntimeSession {
           generatedStatementStop(
             this.#state.snapshot,
             this.#chain,
-            this.#build.plan,
+            this.#build.facts,
             this.#build.debug,
           ) !== null
         ) {
@@ -1160,7 +1159,7 @@ export class GeneratedRuntimeSession {
   #reportMedia(mediaId: unknown, report: unknown): GeneratedMediaReport {
     const state = this.#state.snapshot;
     const outcome = mediaLoadReport(
-      this.#build.plan,
+      this.#build.facts,
       state,
       mediaId,
       report,
@@ -1189,7 +1188,7 @@ export class GeneratedRuntimeSession {
         const execution = this.#execution;
         const paused = randomDrawPending(state);
         if (paused !== null) return { events: [], outcome: paused };
-        return pressButton(this.#build.plan, state, buttonId, {
+        return pressButton(this.#build.facts, state, buttonId, {
           running: runningButtons(this.#chain),
           mayStart: () => execution.nextBlock(state) !== null,
           held: () => timerHandlerHoldsCatchUp<PlaceOwner>(state),
@@ -1212,7 +1211,7 @@ export class GeneratedRuntimeSession {
       generatedStatementStop(
         this.#state.snapshot,
         this.#chain,
-        this.#build.plan,
+        this.#build.facts,
         this.#build.debug,
       ),
     );
@@ -1266,7 +1265,7 @@ export class GeneratedRuntimeSession {
   // The host's reads and Continue's capture, over the state's fields and the chain (`host-operations.ts`).
 
   public callStack(): readonly RuntimeSessionCallPath[] {
-    return this.#read(() => generatedCallStack(this.#build.plan, this.#chain));
+    return this.#read(() => generatedCallStack(this.#build.facts, this.#chain));
   }
 
   public temporalPresentation(): PresentationSettings {
@@ -1274,7 +1273,7 @@ export class GeneratedRuntimeSession {
   }
 
   public answerPresentation(): MessagePresentation {
-    return this.#read(() => generatedAnswerPresentation(this.#state.speakers, this.#build.plan));
+    return this.#read(() => generatedAnswerPresentation(this.#state.speakers, this.#build.facts));
   }
 
   public stageProjection(): StageProjection {
@@ -1476,14 +1475,16 @@ export class GeneratedRuntimeSession {
     const replayed = replay();
     const store = context === undefined ? undefined : traceStoreOf(context);
     const recording =
-      store !== undefined && store.open(this.#build.plan, this.#anchor, this.#fresh) ? store : null;
+      store !== undefined && store.open(this.#build.facts, this.#anchor, this.#fresh)
+        ? store
+        : null;
     this.#recording = recording;
     // Installed for every policy, an empty filter's too, so that each draw's origin is checked; it marks a chosen
     // outcome on its draw's record, and a unit stages its records.
     const control =
       active === null && replayed === null
         ? null
-        : new RandomControl(this.#build.plan, active, replayed);
+        : new RandomControl(this.#build.facts, active, replayed);
     if (control !== null)
       control.forcedBefore = this.#state.snapshot.randomControl?.forcedChoices ?? 0;
     this.#state.randomControl = control;
@@ -1593,17 +1594,13 @@ export class GeneratedRuntimeSession {
   }
 
   /**
-   * The trace `options` gives, read once; one only a debug build whose table says `trace: true` takes (#3027 step 7)
-   * refused by name, before an operation's own checks and before anything runs.
+   * The trace `options` gives, read once; one a release build is given (#3027 step 7) is refused by name, before an
+   * operation's own checks and before anything runs.
    */
   #traceOf(options: GeneratedRandomOptions | undefined): RuntimeDebugContext | undefined {
     const context = options?.debugTrace;
     if (context !== undefined && this.#build.debug === null)
       throw new TypeError("A session of a release build takes no debugTrace.");
-    if (context !== undefined && this.#build.debug?.trace !== true)
-      throw new TypeError(
-        "A session of a debug build whose table has no trace: true takes no debugTrace.",
-      );
     return context;
   }
 
@@ -1645,7 +1642,7 @@ export function playOn(
 }
 
 /**
- * The random policy `options` gives for `build`'s plan, checked before anything runs: `undefined` when it gives no
+ * The random policy `options` gives for `build`'s play, checked before anything runs: `undefined` when it gives no
  * `randomControl`, `null` for `null`.
  */
 function randomPolicyOf(
@@ -1659,7 +1656,7 @@ function randomPolicyOf(
   const { randomControl } = options;
   if (randomControl === undefined) return undefined;
   if (randomControl === null) return null;
-  return compileRandomPolicy(build.plan, randomControl);
+  return compileRandomPolicy(build.facts, randomControl);
 }
 
 /** The arguments of an operation that takes none. */

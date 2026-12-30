@@ -161,6 +161,18 @@ export type SemanticRandomDrawKind =
   | "timerRepeat"
   | "duration";
 
+/** Every `SemanticRandomDrawKind`: the random functions' draws, and the draws of other operations. */
+export const RANDOM_DRAW_KINDS: readonly SemanticRandomDrawKind[] = Object.freeze([
+  ...RANDOM_FUNCTIONS,
+  "collectionRandom",
+  "interpolation",
+  "shuffle",
+  "tagQuery",
+  "glob",
+  "timerRepeat",
+  "duration",
+]);
+
 /** The functions of numbers and angles (V30 §13), whose contracts are in `numeric-functions.ts`. */
 export const NUMERIC_FUNCTIONS = Object.freeze([
   "round",

@@ -117,8 +117,6 @@ export {
 } from "./runtime/random/random-alternatives.js";
 export {
   checkedOutcome,
-  listRandomSites,
-  RANDOM_DRAW_KINDS,
   replayRandomChoices,
   type RandomChoiceReceipt,
   type RandomControlFilter,
@@ -132,11 +130,12 @@ export {
   type RandomDrawView,
   type RandomNatural,
   type RandomOutcome,
-  type RandomSite,
   type RandomSupport,
   type RuntimePendingRandomDrawSnapshot,
   type RuntimeRandomControlSnapshot,
 } from "./runtime/random/random-control.js";
+export { RANDOM_DRAW_KINDS } from "./language-facts.js";
+export { listRandomSites, type RandomSite } from "./plan/random-sites.js";
 export { RuntimeSessionError } from "./runtime/errors.js";
 export type {
   RuntimeSessionCall,

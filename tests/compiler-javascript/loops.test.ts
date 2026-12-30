@@ -8,12 +8,7 @@ import { STRUCTURE_DEPTH } from "../../src/compiler/javascript/structure-depth.j
 import type { InstructionPlan } from "../../src/plan/model.js";
 import { planNames } from "../../src/plan/names.js";
 import { regionSlots } from "../../src/plan/slot-order.js";
-import {
-  type GeneratedBuild,
-  loadBuild,
-  type ProgramFunction,
-  regionFacts,
-} from "../../src/runtime/chain/build.js";
+import { loadBuild, type ProgramFunction, regionFacts } from "../../src/runtime/chain/build.js";
 import {
   createFreshGeneratedSession,
   type GeneratedRuntimeSession,
@@ -25,6 +20,7 @@ import { toCanonical } from "../../src/runtime/native/values/codec.js";
 import type { NativeValue } from "../../src/runtime/native/values/native-value.js";
 import type { SerializableRuntimeValue } from "../../src/values/value-shapes.js";
 import { loadPlay, type PlayStep, playTrace } from "../helpers/expected-play/trace.js";
+import { loadPlanned, type PlannedBuild } from "../helpers/generated-waiting/waiting-side.js";
 import { checkNamesAgainstPlan } from "../helpers/plan-names-check.js";
 import { moduleBindings } from "./bindings.js";
 import { compiled } from "./literals.js";
@@ -605,10 +601,10 @@ async function stageProgram(
 async function watchedBuild(
   plan: InstructionPlan,
   items: readonly NativeValue[],
-): Promise<{ build: GeneratedBuild<GeneratedLibrary>; mismatches: string[] }> {
+): Promise<{ build: PlannedBuild; mismatches: string[] }> {
   const { table, program } = await stageProgram(plan);
   const mismatches: string[] = [];
-  const build: GeneratedBuild<GeneratedLibrary> = loadBuild(plan, table, (rt) => {
+  const build: PlannedBuild = loadPlanned(plan, table, (rt) => {
     const save = rt.save;
     return program(
       Object.assign(rt, {

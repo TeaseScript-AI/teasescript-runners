@@ -169,9 +169,7 @@ export async function engineOf(at) {
   const { playGenerated } = await at("tests/helpers/generated-play/generated-play.js");
   const { planWaits } = await at("src/plan/waits.js");
   const { resumePlaces } = await at("src/plan/resume-rows.js");
-  const { instructionDraws, drawsByEffect, drawsTimerDuration } = await at(
-    "src/plan/instruction-draws.js",
-  );
+  const { instructionDraws, instructionDrawFacts } = await at("src/plan/instruction-draws.js");
   const { continuationAnalysis } = await at("src/plan/continuation-analysis.js");
   const { heldRootWrites, callFixedReferences } = await at("src/plan/held-roots.js");
   const thrown = (error) => `!${error.name}: ${error.message}`;
@@ -201,11 +199,7 @@ export async function engineOf(at) {
           waits: planWaits(plan),
           places: [...resumePlaces(plan, planWaits(plan))],
           continuation: continuationAnalysis(plan),
-          draws: plan.instructions.map((one) => [
-            instructionDraws(one),
-            drawsByEffect(one),
-            drawsTimerDuration(one),
-          ]),
+          draws: plan.instructions.map((one) => [instructionDraws(one), instructionDrawFacts(one)]),
         }),
       ),
     held: (plan) =>
