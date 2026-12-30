@@ -42,7 +42,7 @@ import { BUILT_IN_SPEAKER_PROPERTIES } from "../../../speaker-terms.js";
 import { propertyName } from "../program.js";
 import { ungroupedCall } from "../program-syntax.js";
 import type { ItemTag } from "../items.js";
-import type { DiagnosticRule, SiteExpectation, SortedField, WrittenTypeError } from "../result.js";
+import type { DiagnosticRule, SiteExpectation, WrittenTypeError } from "../result.js";
 import type { MessageSource } from "./site.js";
 import {
   argumentFixOf,
@@ -51,7 +51,6 @@ import {
   collectionText,
   described,
   either,
-  elementsSubject,
   expressionKind,
   fixedLiteral,
   isLiteral,
@@ -60,6 +59,7 @@ import {
   listCopyFix,
   memberNoun,
   missingMember,
+  mixedTypes,
   named,
   operandRule,
   operandText,
@@ -71,6 +71,7 @@ import {
   selectionLast,
   setsOwnProperty,
   SHOWN_RULE,
+  SORT_ONE_TYPE,
   stablePath,
   typeText,
   WHEN_REACHED,
@@ -1131,16 +1132,6 @@ function widenedNote(
   return ` '${text}' is a number because line ${source.line(rule.widened)}${file} can store a non-whole number in it.`;
 }
 
-/** No object in the list `receiver` has the property that a `sort` names: the properties they have, and the nearest. */
-function missingFieldMessage(receiver: string, { name, properties }: SortedField): string {
-  const others = properties.filter((property) => property !== name);
-  const listed =
-    others.length === 0
-      ? ""
-      : ` ${others.length === 1 ? "Their only property is" : "Their properties are"} ${nameList(others)}.`;
-  return `No object in '${receiver}' has a property '${name}'.${listed}${misspelledPropertyHint(name, others)}`;
-}
-
 export function errorSentence(
   rule: DiagnosticRule,
   text: string,
@@ -1287,8 +1278,9 @@ export function errorSentence(
     case "argument":
       return `${operandRule(rule, text)}, but '${text}' is ${rule.takes === "integer" ? wholeDescribed(kinds) : described(kinds)}.${widenedNote(rule, text, source)}${argumentFixOf(rule, kinds, text)}`;
     case "elements":
-      if (rule.field?.lacks === "property") return missingFieldMessage(rule.receiver, rule.field);
-      return `${operandRule(rule, text)}, but ${elementsSubject(rule)} holds ${plural(kinds)}.${rule.callee === "join" ? ` ${JOIN_FIX}` : ""}`;
+      return rule.families.length > 1
+        ? `${SORT_ONE_TYPE}, but '${rule.receiver}' holds ${mixedTypes(rule.families)}.`
+        : `${operandRule(rule, text)}, but '${rule.receiver}' holds ${plural(kinds)}.${rule.callee === "join" ? ` ${JOIN_FIX}` : ""}`;
     case "json": {
       // (the runtime's own sentence: one message for the compile-time and the runtime check, V30 §13)
       const kind = known(kinds)[0];

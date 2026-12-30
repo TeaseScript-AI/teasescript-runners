@@ -618,9 +618,9 @@ const ROWS: readonly Row[] = [
     error("TSV067"),
   ),
   row("T8 text, after a save (#4142)", 'save 7 as "count" | "abc".add(2)', error("TSV043")),
-  // (the call's own error comes first; TSV067 shows once it is repaired)
-  row("T11 two arguments (#4142)", "[1].add(1, 2)", error("TSV020")),
-  row("T12 a named argument (#4142)", "[1].add(value: 1)", error("TSV022")),
+  // (today's checker gives TSV020 and TSV022 beside TSV067: the route leaves both forms to it)
+  row("T11 two arguments (#4142)", "[1].add(1, 2)", refused("this call expression")),
+  row("T12 a named argument (#4142)", "[1].add(value: 1)", refused("this call expression")),
   // (decision 49707 point 3: the receiver read's own error is not the add's)
   row("T13 text's element, its read an error (#4142)", '"ab"[0].add(2)', refused(TEMPORARY)),
   // (#3706's lifted adds and the limits of a check the plan carries, #5691 design round 2: the check runs on the value
