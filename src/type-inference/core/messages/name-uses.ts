@@ -1,11 +1,13 @@
 import type {
   AssignmentStatement,
   BinaryExpression,
+  Block,
   Expression,
   ForStatement,
   FunctionParameter,
   GlobalStatement,
   Identifier,
+  IfStatement,
   LetStatement,
   LoadExpression,
   Program,
@@ -15,7 +17,7 @@ import type {
   StringInterpolation,
   TypeTestExpression,
 } from "../../../ast.js";
-import { unwrap } from "../../../expression-children.js";
+import { expressionParts, statementExpressions, unwrap } from "../../../expression-children.js";
 import { someNode } from "../../../project-globals.js";
 import { textOf } from "./stores.js";
 
@@ -27,8 +29,8 @@ import { textOf } from "./stores.js";
 export interface NameUses {
   /**
    * The names with a mention that may refuse a written union (TSC014), or with a load in a value, whose key would then
-   * be declared with the union. Every mention is one, but a store with `=`, a shown value, a side of `==` or `!=` and a
-   * type test.
+   * be declared with the union. Every mention that stands as a value is one, but a store with `=`, a shown value, a side
+   * of `==` or `!=` and a type test. A word such as an object's key or an option's name mentions none.
    */
   readonly refusing: ReadonlySet<string>;
   /** The keys, written as text, of the loads with another default than null: each may declare its key's type. */
@@ -48,12 +50,14 @@ export interface NameUses {
 type Visited =
   | AssignmentStatement
   | BinaryExpression
+  | Block
   | ForStatement
   | FunctionParameter
   | GlobalStatement
-  | Identifier
+  | IfStatement
   | LetStatement
   | LoadExpression
+  | Program
   | SaveStatement
   | SayExpression
   | SayStatement
@@ -86,10 +90,25 @@ export function nameUses(program: Program): NameUses {
     given(target.name, value);
     stores.push({ name: target.name, start: value.span.start.offset, end: value.span.end.offset });
   };
+  // (only what stands as a value; the walk below brings the blocks within one)
+  const mentioned = (values: readonly Expression[]): void => {
+    const pending = [...values];
+    for (let value = pending.pop(); value !== undefined; value = pending.pop())
+      if (value.kind === "identifier") mentions.push(value);
+      else for (const part of expressionParts(value)) pending.push(part);
+  };
   someNode(program, (each) => {
     // EVIDENCE: invariant: a parser-owned node of one of these kinds is its interface; another kind meets no case.
     const node = each as Visited;
     switch (node.kind) {
+      case "program":
+      case "block":
+        for (const statement of node.statements) mentioned(statementExpressions(statement));
+        break;
+      case "ifStatement":
+        // (an `else if` stands in no block)
+        if (node.elseBlock?.kind === "ifStatement") mentioned([node.elseBlock.condition]);
+        break;
       case "letStatement":
         count(declared, node.name.name);
         stored(node.name, node.initializer);
@@ -97,11 +116,15 @@ export function nameUses(program: Program): NameUses {
       case "globalStatement":
         count(declared, node.name.name);
         given(node.name.name, node.initial);
-        if (node.assignment !== null) given(node.name.name, node.assignment.value);
+        // (its start value mentions no variable, only other globals, and no union is advised for those)
+        if (node.assignment !== null) {
+          given(node.name.name, node.assignment.value);
+          mentioned([node.assignment.value]);
+        }
         break;
       case "functionParameter":
         count(declared, node.name.name);
-        taken.add(node.name);
+        if (node.defaultValue !== null) mentioned([node.defaultValue]);
         break;
       case "forStatement":
         count(declared, node.variable.name);
@@ -117,6 +140,7 @@ export function nameUses(program: Program): NameUses {
       }
       case "assignmentStatement":
         if (node.operator === "=") stored(node.target, node.value);
+        else if (node.target.kind === "identifier") mentions.push(node.target);
         break;
       case "sayStatement":
       case "sayExpression":
@@ -136,11 +160,7 @@ export function nameUses(program: Program): NameUses {
         const key = textOf(unwrap(node.key));
         if (key !== null) count(loaded, key);
         if (key !== null && !defaultsToNull(node)) keys.add(key);
-        break;
       }
-      case "identifier":
-        mentions.push(node);
-        break;
     }
     return false;
   });
