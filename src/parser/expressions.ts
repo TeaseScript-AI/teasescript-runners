@@ -50,7 +50,7 @@ import {
   parseStringLiteral,
 } from "./literals.js";
 import { parseDurationUnit, parseUnitSuffix } from "./units.js";
-import type { ParseMark, Parser } from "./statement-parser.js";
+import type { ParseMark, Parser } from "../parser.js";
 
 /** TSP041, which `Parser.offerFix` follows with both readings where it proves them. */
 const UNCLEAR_OTHERWISE =

@@ -8,7 +8,7 @@ import {
 import { nearestEngineName } from "../nearest-name.js";
 import { VALUE_KIND_NAMES, VALUE_KINDS } from "../values/value-kinds.js";
 import { TokenKind, type Token } from "../token.js";
-import type { Parser } from "./statement-parser.js";
+import type { Parser } from "../parser.js";
 import { parserDiagnosticCode } from "./diagnostic-codes.js";
 import { isWord, spanFrom } from "./tokens.js";
 import { emptyAfterIs, isEmptyWord } from "./value-after-is.js";

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { compileSource, parse } from "../../src/index.js";
-import { Parser } from "../../src/parser/statement-parser.js";
+import { Parser } from "../../src/parser.js";
 
 // A statement word whose first letter a phone made a capital (#8114, step 2d).
 

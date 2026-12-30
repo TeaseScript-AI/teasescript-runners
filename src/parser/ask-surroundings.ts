@@ -1,6 +1,6 @@
 import { RESERVED_WORDS } from "../language-facts.js";
 import { TokenKind, type Token } from "../token.js";
-import type { Parser } from "./statement-parser.js";
+import type { Parser } from "../parser.js";
 
 /** The tokens after which a statement without a block has one value, with nothing after it that is written `name:`. */
 const LONE_VALUE_STARTS: ReadonlySet<TokenKind> = new Set([

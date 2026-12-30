@@ -1,4 +1,4 @@
-import type { Parser } from "./statement-parser.js";
+import type { Parser } from "../parser.js";
 import { TokenKind, type Token } from "../token.js";
 import { isWord } from "./tokens.js";
 

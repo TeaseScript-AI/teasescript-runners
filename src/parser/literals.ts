@@ -17,7 +17,7 @@ import type {
 } from "../ast.js";
 import type { SourceSpan } from "../source.js";
 import { TokenKind, type Token } from "../token.js";
-import type { Parser } from "./statement-parser.js";
+import type { Parser } from "../parser.js";
 import { parserDiagnosticCode } from "./diagnostic-codes.js";
 import { EQUALS_FOR_COLON, QUOTED_OBJECT_NAME, type EqualsRule } from "./name-and-value.js";
 import { amountLiteral } from "./finite-literals.js";

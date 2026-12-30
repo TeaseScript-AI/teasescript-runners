@@ -11,7 +11,7 @@ import type {
   TypeAnnotation,
 } from "../ast.js";
 import { TokenKind, type Token } from "../token.js";
-import type { Parser } from "./statement-parser.js";
+import type { Parser } from "../parser.js";
 import { parserDiagnosticCode } from "./diagnostic-codes.js";
 import { parseGlobalSpeaker } from "./say.js";
 import {

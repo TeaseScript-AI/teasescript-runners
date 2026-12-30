@@ -2,7 +2,7 @@ import { parseChild, type ParseTask } from "../parse-continuation.js";
 import type { Expression, DeleteStatement, LoadExpression, SaveStatement } from "../ast.js";
 import { startsCallForm } from "../language-facts.js";
 import { TokenKind } from "../token.js";
-import type { Parser } from "./statement-parser.js";
+import type { Parser } from "../parser.js";
 import { parserDiagnosticCode } from "./diagnostic-codes.js";
 import { copySpan, spanFrom } from "./tokens.js";
 

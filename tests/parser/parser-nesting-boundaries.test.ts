@@ -2,8 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import type { Expression } from "../../src/ast.js";
-import { parse, type ParseResult } from "../../src/parser.js";
-import { Parser, type StatementRange } from "../../src/parser/statement-parser.js";
+import { parse, Parser, type ParseResult, type StatementRange } from "../../src/parser.js";
 import { DiagnosticLog } from "../../src/parser/diagnostic-log.js";
 import { lex } from "../../src/lexer.js";
 import { readScriptHeader } from "../../src/script-header.js";

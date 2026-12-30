@@ -1,7 +1,7 @@
 import type { DiagnosticCode } from "../diagnostic-codes.js";
 import type { Diagnostic } from "../diagnostics.js";
 import { KEYWORD_TOKENS, STATEMENT_WORDS } from "../language-facts.js";
-import type { Parser } from "./statement-parser.js";
+import type { Parser } from "../parser.js";
 import { createSourceSpan, type SourceSpan } from "../source.js";
 import { createToken, TokenKind, type Token } from "../token.js";
 import { CLOSER_AT_HEAD, type NamedEdit } from "./blocks.js";
