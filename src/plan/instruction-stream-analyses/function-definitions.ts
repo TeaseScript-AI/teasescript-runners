@@ -45,6 +45,7 @@ const FUNCTION_FIELDS = [
   "global",
   "selfHandle",
   "name",
+  "body",
   "declarationSpan",
   "parameters",
   "entryInstruction",
@@ -171,8 +172,17 @@ export function validateFunctionDefinitions(
       ids.add(definition.id);
     }
     skipCompletedFiles();
+    const isFurther = Object.hasOwn(definition, "body");
+    if (isFurther && !isNextBody(definition, value[definitionIndex - 1]))
+      errors.push(
+        planError(
+          "TSC002",
+          "A further body of a function must follow the one before it, and a handler has none.",
+          path,
+        ),
+      );
     if (typeof definition.name === "string" && definition.handler === null) {
-      if (names.has(definition.name)) {
+      if (!isFurther && names.has(definition.name)) {
         errors.push(
           planError("TSC002", "Function names must be unique within a file.", `${path}.name`),
         );
@@ -770,6 +780,26 @@ function validateFunctionParameters(
     }
     validateOptionalPlaceType(parameter, parameterPath, errors);
   });
+}
+
+/** Whether a definition with a `body` number is the next body of the function whose definition stands before it. */
+function isNextBody(definition: Record<string, unknown>, before: unknown): boolean {
+  if (!isRecord(before) || before.handler !== null || definition.handler !== null) return false;
+  const number = before.body ?? 1;
+  // (a host may write the keys of an object in another order)
+  const written = (data: unknown): string =>
+    JSON.stringify(data, (_, each: unknown) =>
+      isRecord(each)
+        ? Object.fromEntries(Object.entries(each).sort(([a], [b]) => (a < b ? -1 : 1)))
+        : each,
+    );
+  return (
+    typeof number === "number" &&
+    definition.body === number + 1 &&
+    ["name", "global", "declarationSpan", "bodySpan", "parameters"].every(
+      (field) => written(definition[field]) === written(before[field]),
+    )
+  );
 }
 
 function requirePositiveInteger(value: unknown, path: string, errors: PlanValidationError[]): void {

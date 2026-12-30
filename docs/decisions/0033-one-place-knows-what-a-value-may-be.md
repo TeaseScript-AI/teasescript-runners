@@ -38,12 +38,12 @@ if p is integer[] {
 ## Decision
 
 1. **One walk, once for each kind of call.** The checker follows the script in the order it can run, and keeps what each
-   expression may give where it stands; a read asks the line that gave the value. It goes through a function's body once
-   for each kind of call, so that a helper called with a number and with a text gives an error at the wrong call, and
-   not a warning for both (V30 §11). One language form has one reading in it, and it takes that from the language's own
-   tables. **What a line reads, stores and calls, and in which order, is listed in one place before the walk begins,**
-   and a part of a line that the list does not name fails the compiler's own type check. In a trial such a part was
-   forgotten, and a text went into an `integer` without a word.
+   expression may give where it stands. What each variable may hold goes along from line to line. It goes through a
+   function's body once for each kind of call, so that a helper called with a number and with a text gives an error at
+   the wrong call, and not a warning for both (V30 §11). One language form has one reading in it, and it takes that from
+   the language's own tables. **What a line reads, stores and calls, and in which order, is listed in one place before
+   the walk begins,** and a part of a line that the list does not name fails the compiler's own type check. In a trial
+   such a part was forgotten, and a text went into an `integer` without a word.
    - **Two calls are of one kind** when the same arguments are given, of the same kinds (for a speaker, the same
      speaker). Whether a number is whole is part of its kind, at each level of a list: each call counts by itself, also
      for halves (ADR 0021 rule 1.5). What the script's variables hold at the call does not count, since a body does not
@@ -52,8 +52,9 @@ if p is integer[] {
      call passes and the body compares is not one of them: which text or number it is switches no branch off, only its
      kind can (ADR 0021 rule 1.11; comment 191003 on #7927). A fixed `true` or `false` follows the same rule until the
      owner has decided on it (ADR 0021 rule 5.1).
-   - **A default is checked once, at its function** (V30 §11), apart from every call. What that check stores reaches
-     nothing outside it, and only a call that leaves the argument out brings the default into the script.
+   - **A default belongs to the calls that leave the argument out.** Only they bring it into the script. Where every call
+     gives the argument, it is code that cannot run (owner, 2026-12-29; ADR 0021 rule 1.11). A default that does not fit
+     the type written beside it is an error whoever calls the function (V30 §11).
    - **Which bodies a call may run,** by the text, **and which it runs,** by the value, are two questions, each answered
      in one place, and nothing else reads the name in a call. Code that is carried along, such as the block of a button,
      is a value like any other. That is the room for functions as values.
@@ -261,8 +262,9 @@ It does not answer:
 
 - **what a single call brings.** Calls of one kind share their answers. But each call and each entry into a file keeps
   its own variables: what one of them did to its own never narrows what another holds;
-- **how two variables hang together.** That `not hasKey` excludes `hasKey` is not followed, so V30 §13's script with the
-  backpack keeps its warning and its check;
+- **how two variables hang together,** but for one condition that is asked twice: what its two sides left in a variable
+  is known again where it is asked once more, as long as nothing that it reads has changed. That `not hasKey` excludes
+  `hasKey` is not followed;
 - **what holds the first time a loop comes by a place.** The walk joins all rounds;
 - **what code that cannot run would do.** It is checked by itself, against what the running code holds (#7492);
 - **the values themselves.** It knows kinds, not that `i` is 2, but where a rule of the language asks for a known value.
@@ -271,10 +273,10 @@ It does not answer:
 
 The work grows with the script and with the kinds of call that its functions get, and a short script can make many
 kinds. In the trials two plain shapes, each with one kind of call, cost the square of their size: a quiz that keeps its
-score through a helper, and a function that resets many variables and is called often. To keep the work down, nothing
-is carried from step to step: what a line gave is kept once, with who asked for it, and when something is settled only
-what hangs on it is worked out again. Lines that can hang on themselves, as in a loop, begin again together. The work
-limit counts every line that is worked out, and what is made and looked at beside the lines (ADR 0021 rule 1.10).
+score through a helper, and a function that resets many variables and is called often. To keep the work down, what a line
+put into a variable is kept with the lines that asked for it, and when something changes only those are gone through
+again. The work limit counts every step that is gone through, and what a call or a place where ways meet hands on (ADR
+0021 rule 1.10).
 
 ## Alternatives
 

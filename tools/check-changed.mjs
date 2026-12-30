@@ -205,6 +205,8 @@ const PLAYER_PATH = /^(?:player|tests\/fixtures\/packages)\//u;
 
 /** The core, a change to which prints the suites that pin its work. */
 const CORE = "src/type-inference/core/";
+/** The new type checker, which takes the core's place once it is whole (ADR 0033). */
+const CHECKER = "src/type-inference/checker/";
 /** The accepted record's pages, which merge by union. */
 const ACCEPTED_RECORD = "docs/specifications/type-inference-accepted-record/";
 /**
@@ -910,6 +912,7 @@ const TYPE_CORE_READS = {
   "obligation-inventory": (path) => path.startsWith(CORE),
   recursion: (path) =>
     path.startsWith(CORE) ||
+    path.startsWith(CHECKER) ||
     path.startsWith("src/compiler/javascript/") ||
     path === "docs/RESOURCE-LIMITS.md",
   "retained-state": (path) =>
@@ -1282,7 +1285,22 @@ function suitesLeft(touched, rest, onto, named = []) {
               name: "the type core's suite",
               key: "type-core",
               files: suite.filter((file) =>
-                /^dist\/tests\/type-core(?:-production)?\//u.test(file),
+                /^dist\/tests\/type-core(?:-production)?\/(?!checker\/)/u.test(file),
+              ),
+            },
+            onto,
+            named,
+          ),
+        ]
+      : []),
+    ...(touched.some((path) => path.startsWith(CHECKER))
+      ? [
+          leftTests(
+            {
+              name: "the new type checker's suite",
+              key: "checker",
+              files: suite.filter((file) =>
+                file.startsWith("dist/tests/type-core-production/checker/"),
               ),
             },
             onto,

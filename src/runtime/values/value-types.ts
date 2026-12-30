@@ -198,8 +198,14 @@ function checkValueType<V>(
   checked: Checked,
 ): void {
   const mismatch = valueTypeMismatch(parts, value, check, checked);
-  if (mismatch !== null) throw new RuntimeFault("TSR058", mismatch, copySpan(span));
+  if (mismatch === null) return;
+  if (check.proved === true)
+    throw new RuntimeFault("TSR103", provedFault(mismatch), copySpan(span));
+  throw new RuntimeFault("TSR058", mismatch, copySpan(span));
 }
+/** The message of a check behind a proof: what came, and that no script brings it by a mistake of its own. */
+const provedFault = (mismatch: string): string =>
+  `${mismatch} The compiler had proved that this cannot happen, so this is a fault in TeaseScript and not in the script.`;
 
 /**
  * `assertPartChecks`' message for the first part that does not fit, or `null` (`PartCheckPlan`, #1224): each part's path

@@ -15,6 +15,7 @@ import { unwrap } from "../expression-children.js";
 import { type SpeakerFlowInput } from "../speaker-flow.js";
 import type {
   CoreRuntimeChecks,
+  PlannedBodies,
   RuntimeCheckSite,
   TypeCheckResult,
 } from "../type-inference/backend.js";
@@ -25,6 +26,7 @@ import { matchesTags } from "../tag-query.js";
 export interface CheckedProject {
   readonly typeChecks: ReadonlyMap<RuntimeCheckSite, TypeCheckPlan>;
   readonly coreChecks: CoreRuntimeChecks | null;
+  readonly bodies: PlannedBodies | null;
   readonly formShapes: ReadonlyMap<InteractionExpression, PreparedFormShape>;
   readonly storageTypes: readonly StorageTypePlan[];
   readonly speakerFlow: SpeakerFlowInput;

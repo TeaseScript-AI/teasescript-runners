@@ -1,10 +1,12 @@
 import type {
   AssignmentStatement,
   BinaryExpression,
+  Block,
   CallArgument,
   CallExpression,
   Expression,
   FileTarget,
+  FunctionDeclaration,
   FunctionParameter,
   GlobalStatement,
   Identifier,
@@ -20,6 +22,7 @@ import type { CatalogImage } from "../image-catalog.js";
 import type { Sharing } from "../operation-checks.js";
 import type {
   AddCheckPlan,
+  InstructionPlan,
   PartCheckPlan,
   PlanTag,
   PreparedFormShape,
@@ -39,7 +42,8 @@ import type { WayFacts } from "../way-facts.js";
  * outcome.
  */
 export interface TypeAnalysisBackend {
-  readonly name: "core";
+  /** `checker` is the new type checker (ADR 0033), which no compile asks unless its caller hands it over. */
+  readonly name: "core" | "checker";
   analyze(request: TypeAnalysisRequest): TypeAnalysisOutcome;
 }
 
@@ -57,6 +61,8 @@ export class TypeAnalysisRefused extends Error {
     readonly file: number,
     readonly span: SourceSpan,
     readonly place: "function" | "file",
+    /** In how many kinds of call the costliest function was checked, where the analysis checks one for each. */
+    readonly kinds: number | null = null,
   ) {
     super(`The type analysis passed its ${limit} limit.`);
     this.name = "TypeAnalysisRefused";
@@ -84,6 +90,8 @@ export interface TypeAnalysisRequest {
 export interface TypeAnalysisOutcome {
   /** What the compiler consumes: diagnostics, runtime checks, form shapes, way facts, speaker input, storage plans. */
   readonly checked: TypeCheckResult;
+  /** The bodies of the plan with the checks of each, which then stand in place of all other checks. */
+  readonly bodies?: PlannedBodies;
   /** The settled analysis facts, in a form that two analyses of the same sources can be compared by. */
   facts(): SolvedTypeFacts;
 }
@@ -186,6 +194,39 @@ export interface CoreRuntimeChecks {
   /** The stores `old = fresh` into a parameter without a written type whose check `old`'s value chooses (#2768). */
   readonly chosenChecks?: ReadonlyMap<AssignmentStatement, ChosenCheck>;
 }
+
+/**
+ * The bodies that the plan holds. A function has one, or one for each group of its calls that asks other checks, other
+ * stops or other bodies of the functions it calls (ADR 0033, decision 11). A file has one.
+ */
+export interface PlannedBodies {
+  readonly files: readonly PlannedBody[];
+  readonly functions: ReadonlyMap<FunctionDeclaration, readonly PlannedBody[]>;
+  /** Holds the finished plan against what the script was checked to ask, and throws where they differ. */
+  readonly holdAgainst: (plan: InstructionPlan) => void;
+}
+
+/** One body as the lowering writes it: a file's lines, a function, or a block that a line shows. */
+export interface PlannedBody {
+  readonly checks: readonly PlannedCheck[];
+  /** The body that each call in it runs, and that each line which shows a block shows. */
+  readonly runs: ReadonlyMap<CallExpression | Block, PlannedBody>;
+}
+
+/** One check of the plan. The lowering reads the whole list in one place, so a kind that it does not read has no row. */
+export interface PlannedCheck {
+  readonly place: CheckedPlace;
+  readonly check: TypeCheckPlan;
+}
+
+/** What takes the value that a check looks at, by the node of the source that the plan is written from. */
+export type CheckedPlace =
+  | { readonly kind: "store"; readonly node: LetStatement | GlobalStatement | AssignmentStatement }
+  | { readonly kind: "argument"; readonly node: CallArgument }
+  | { readonly kind: "default"; readonly node: FunctionParameter }
+  | { readonly kind: "return"; readonly node: Extract<Statement, { kind: "returnStatement" }> }
+  /** An element of a list literal, or what a test compares with `null`, without its parentheses. */
+  | { readonly kind: "cell" | "tested"; readonly node: Expression };
 
 /**
  * The check of a store `old = fresh` that the parameter's value before it chooses (V30 §11; accepted record r4-540): the
