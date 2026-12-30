@@ -8,6 +8,7 @@ import type {
 } from "../../ast.js";
 import type { SourceSpan } from "../../source.js";
 import type {
+  InteractionKind,
   InteractionResultDomain,
   InteractionUiPayload,
   PreparedInteractionUiPayload,
@@ -28,22 +29,20 @@ export function* lowerShowButtonTask(
   parts: ShowButtonParts,
   valueWanted: boolean,
 ): CompileTask<LoweredExpression | null> {
+  const expectedResult = valueWanted ? "duration" : "none";
   const accessibleName = { kind: "localizedDefault", key: "continue" } as const;
   const staticLabel = staticVisibleText(parts.label);
   if (staticLabel !== undefined && parts.background === null && parts.timeout === null) {
-    const speaker = parts.speaker?.name ?? null;
-    const ui = { kind: "button", buttonLabel: staticLabel, accessibleName } as const;
-    if (valueWanted) return emitResultInteraction(compiler, speaker, ui, parts.span);
-    compiler.instructions.push({
-      kind: "interaction",
+    const instruction = {
       interactionKind: "button",
       target: "standardChat",
-      speaker,
-      expectedResult: "none",
-      ui,
+      speaker: parts.speaker?.name ?? null,
+      expectedResult,
+      ui: { kind: "button", buttonLabel: staticLabel, accessibleName },
       span: planSpan(parts.span),
-      destinationTemporary: null,
-    });
+    } as const;
+    if (valueWanted) return emitResultInteraction(compiler, instruction, parts.span);
+    compiler.instructions.push({ kind: "interaction", ...instruction, destinationTemporary: null });
     return null;
   }
 
@@ -66,13 +65,13 @@ export function* lowerShowButtonTask(
     ).temporaryId;
   }
   const { background, timeout } = optionTemporaries;
-  const preparedUi = {
+  const preparedUi: PreparedInteractionUiPayload = {
     kind: "button",
     buttonLabelTemporary: label.temporaryId,
     ...(background === undefined ? {} : { backgroundTemporary: background }),
     ...(timeout === undefined ? {} : { timeoutTemporary: timeout }),
     accessibleName,
-  } as const;
+  };
   const preparedTemporaryIds = [
     speakerTemporary,
     label.temporaryId,
@@ -80,7 +79,14 @@ export function* lowerShowButtonTask(
   ];
   let lowered: LoweredExpression | null = null;
   if (valueWanted) {
-    lowered = emitPreparedResultInteraction(compiler, speakerTemporary, preparedUi, parts.span);
+    lowered = emitPreparedResultInteraction(
+      compiler,
+      "button",
+      "duration",
+      speakerTemporary,
+      preparedUi,
+      parts.span,
+    );
   } else {
     compiler.instructions.push({
       kind: "interaction",
@@ -108,6 +114,7 @@ export function* lowerShowPopupTask(
   parts: ShowPopupParts,
   valueWanted: boolean,
 ): CompileTask<LoweredExpression | null> {
+  const expectedResult = valueWanted ? "duration" : "none";
   const accessibleName = { kind: "localizedDefault", key: "continue" } as const;
   const message = parts.arguments.find(
     (argument) => argument.kind === "positionalArgument" || argument.name.name === "message",
@@ -118,37 +125,37 @@ export function* lowerShowPopupTask(
   const staticButtonText =
     buttonText === undefined ? DEFAULT_POPUP_BUTTON_TEXT : staticVisibleText(buttonText.value);
   if (staticMessage !== undefined && staticButtonText !== undefined) {
-    const ui = {
-      kind: "popup",
-      message: staticMessage,
-      buttonText: staticButtonText,
-      accessibleName,
-    } as const;
-    if (valueWanted) return emitResultInteraction(compiler, null, ui, parts.span);
-    compiler.instructions.push({
-      kind: "interaction",
+    const instruction = {
       interactionKind: "popup",
       target: "standardChat",
       speaker: null,
-      expectedResult: "none",
-      ui,
+      expectedResult,
+      ui: { kind: "popup", message: staticMessage, buttonText: staticButtonText, accessibleName },
       span: planSpan(parts.span),
-      destinationTemporary: null,
-    });
+    } as const;
+    if (valueWanted) return emitResultInteraction(compiler, instruction, parts.span);
+    compiler.instructions.push({ kind: "interaction", ...instruction, destinationTemporary: null });
     return null;
   }
   const speakerTemporary = prepareInteractionSpeaker(compiler, null, parts.span);
   const temporaries = yield* compileChild(materializeArgumentsTask(compiler, parts.arguments));
   const buttonTextTemporary = buttonText === undefined ? undefined : temporaries.get(buttonText);
-  const preparedUi = {
+  const preparedUi: PreparedInteractionUiPayload = {
     kind: "popup",
     messageTemporary: temporaries.get(message)!,
     ...(buttonTextTemporary === undefined ? {} : { buttonTextTemporary }),
     accessibleName,
-  } as const;
+  };
   let lowered: LoweredExpression | null = null;
   if (valueWanted) {
-    lowered = emitPreparedResultInteraction(compiler, speakerTemporary, preparedUi, parts.span);
+    lowered = emitPreparedResultInteraction(
+      compiler,
+      "popup",
+      "duration",
+      speakerTemporary,
+      preparedUi,
+      parts.span,
+    );
   } else {
     compiler.instructions.push({
       kind: "interaction",
@@ -230,6 +237,8 @@ export function* lowerImportTextTask(
   const prefillTemporary = temporaries.get("prefill");
   const lowered = emitPreparedResultInteraction(
     compiler,
+    "import",
+    "string",
     speakerTemporary,
     {
       kind: "import",
@@ -243,66 +252,42 @@ export function* lowerImportTextTask(
   return lowered;
 }
 
-/** A UI that gives the script a value; `exportText`'s gives none. */
-export type ResultUi<Ui extends { readonly kind: string }> = Exclude<
-  Ui,
-  { readonly kind: "export" }
->;
-
-/** What an interaction gives the script, which its UI alone decides. */
-function resultOf(
-  kind: ResultUi<InteractionUiPayload>["kind"],
-): Exclude<InteractionResultDomain, "none"> {
-  switch (kind) {
-    case "button":
-    case "popup":
-      return "duration";
-    case "text":
-    case "password":
-    case "image":
-    case "import":
-      return "string";
-    default:
-      return kind;
-  }
-}
-
-/** Opens `ui`, known at compile time, for `speaker` (`null`: the default one), and gives its result. */
 export function emitResultInteraction(
   compiler: InstructionCompiler,
-  speaker: string | null,
-  ui: ResultUi<InteractionUiPayload>,
+  instruction: Omit<
+    Extract<
+      import("../../plan/model.js").InteractionInstruction,
+      { readonly ui: InteractionUiPayload }
+    >,
+    "kind" | "destinationTemporary"
+  >,
   span: SourceSpan,
 ): LoweredExpression {
   const transientTemporary = compiler.allocateTemporary();
   compiler.instructions.push({
     kind: "interaction",
-    interactionKind: ui.kind,
-    target: "standardChat",
-    speaker,
-    expectedResult: resultOf(ui.kind),
-    ui,
-    span: planSpan(span),
+    ...instruction,
     destinationTemporary: transientTemporary,
   });
   return consumeInteractionResult(compiler, transientTemporary, span);
 }
 
-/** Opens `preparedUi` for the speaker in `speakerTemporary`, and gives its result. */
 export function emitPreparedResultInteraction(
   compiler: InstructionCompiler,
+  interactionKind: InteractionKind,
+  expectedResult: Exclude<InteractionResultDomain, "none">,
   speakerTemporary: number,
-  preparedUi: ResultUi<PreparedInteractionUiPayload>,
+  preparedUi: PreparedInteractionUiPayload,
   span: SourceSpan,
 ): LoweredExpression {
   const transientTemporary = compiler.allocateTemporary();
   compiler.instructions.push({
     kind: "interaction",
-    interactionKind: preparedUi.kind,
+    interactionKind,
     target: "standardChat",
     speakerTemporary,
     destinationTemporary: transientTemporary,
-    expectedResult: resultOf(preparedUi.kind),
+    expectedResult,
     preparedUi,
     span: planSpan(span),
   });
