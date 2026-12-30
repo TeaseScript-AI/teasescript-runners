@@ -88,14 +88,10 @@ function* parsePostfixTypeTask(
   for (;;) {
     if (matchTypeOperator(parser, TokenKind.LeftBracket, context)) {
       if (!parser.match(TokenKind.RightBracket)) {
-        const opener = parser.current - 1;
-        const { tokens, shared } = parser;
-        if (tokens[opener - 1]!.span.end.offset < tokens[opener]!.span.start.offset)
-          shared.bracketsApart.add(opener);
         parser.reportInsertion(
           parserDiagnosticCode.expectedDelimiter,
           "Expected ']' in the list type.",
-          opener,
+          parser.current - 1,
         );
         return null;
       }

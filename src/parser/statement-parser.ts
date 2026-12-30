@@ -63,7 +63,6 @@ import {
   withSmallLetter,
 } from "./tokens.js";
 import { type MissingPacing, parseSayParts, parseSpeakerStatement } from "./say.js";
-import { listBehindHead } from "./slips.js";
 import {
   parseExportTextStatement,
   parseShowButtonStatement,
@@ -190,10 +189,7 @@ export interface SharedParse {
   readonly missingPacings: WeakMap<Diagnostic, MissingPacing>;
   /** The `,` behind the text of a `say` that each of those errors stands at. */
   readonly pacingCommas: Set<number>;
-  /**
-   * Each `(` and `[` that was read as a call or an index though it stands apart from the value before it, and each such
-   * `[` behind a type with something in it.
-   */
+  /** Each `(` and `[` that was read as a call or an index though it stands apart from the value before it. */
   readonly bracketsApart: Set<number>;
   /** The braces of the file, or `null` until a missing `}` asks for them. */
   braces: Braces | null;
@@ -1905,12 +1901,11 @@ export class Parser {
     return value === null || ahead.diagnostics.length > 0 ? null : ahead.current;
   }
 
-  /** Where the value before a block that starts at token `at` ends, also before a list; `null` where none is read. */
+  /** Where the value before a block that starts at token `at` ends; `null` where none is read. */
   public endOfBlockHead(at: number): number | null {
     const ahead = this.speculation(at);
     const value = ahead.parseBlockHead();
-    if (value === null) return null;
-    return ahead.diagnostics.length > 0 ? listBehindHead(this, ahead.current) : ahead.current;
+    return value === null || ahead.diagnostics.length > 0 ? null : ahead.current;
   }
 
   /** The index of the delimiter that closes the one at `opener`, if one does. */
