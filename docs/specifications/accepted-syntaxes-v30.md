@@ -5389,28 +5389,35 @@ exit
 
 Behavior:
 
-- `exit` is the only normal way to finish the session, and it is always required, in `main.tease` too. It works
-  anywhere, including in a called file or a function, and never returns. A project with no reachable `exit` does not
-  compile.
+- `exit` is the only normal way to finish the session, in `main.tease` too. It works anywhere, including in a called
+  file or a function, and never returns.
+- A story without its end compiles with a warning, so that a creator who is still writing can play what stands and
+  hears at every compile what is missing (owner decision, 2026-12-30, #9418; [ADR
+  0022](../decisions/0022-multi-file-scripts.md) §4.5). On strict, which is not built, it is an error. It is a warning
+  when:
+  - a play can run past the end of a file without `end`, `exit`, or a transfer: `TSV052` on the file's last statement
+    where every play that runs that statement does, and `TSV079` where only some may or the compiler cannot tell: after
+    a `while` or a call of a function that ends the session, or while the statement waits and a timer, media, or button
+    block of the story may leave or go on. The message names `end` where a `call` waits for the file, `exit` where none
+    does, and both where either may be or a block's `goto` may start the file, with `exit` as the one that always works;
+  - no way reaches an `exit`, and no such message already names one that is missing (`TSV053`, on the last statement of
+    `main.tease`).
+- A play that runs past the end of a file stops there with a message (`TSR072`), below the file's last code or label,
+  where the ending belongs. It does not go back to the file that called it: only `end` does that.
 - `end` ends the current file, also from inside a function or block, and returns to the file that `call`ed it.
 - Reaching an `end` with no pending `call` is a runtime error. It is a compile error where the compiler can prove that
   the `end` fails whenever some code runs, also when another way reaches the `end` through a `call`, as with the `goto`
   in `if pick { call "scene.tease" } else { goto "scene.tease" }` when `scene.tease` consists of `say "scene"` and `end`.
   The message points to `call`, `goto`, or `exit`. Where the compiler cannot prove it, it is a warning (`TSV071`,
   [§13](#compile-errors-warnings-and-checks-when-the-script-runs)).
-- A story without an end becomes a warning, and an error on strict, when #9418 builds
-  [ADR 0022](../decisions/0022-multi-file-scripts.md) §4.5 (owner decision, 2026-12-30): no `exit` that can be reached,
-  or a file's end without `end`, `exit`, or a transfer, both a compile error here. On normal the play goes up to the
-  file's end and stops there with a message, and an endless loop goes on.
-- A reachable end of a file without `end`, `exit`, or a transfer is a compile error in every file. A file of
-  declarations only (functions, global functions, speakers, and globals without `default:`) runs nothing on its own
-  and needs no ending; a `goto` into such a file is a compile error.
+- A file of declarations only (functions, global functions, speakers, globals without `default:`, and labels) runs
+  nothing on its own and needs no ending: a `call` of it comes back, and a `goto` into it is a compile error.
   ([ADR 0032](../decisions/0032-speakers-as-objects.md) decision 2 has each speaker declared with `let` or `global`
   (#7203); this rule is for `global speaker`, and a `let speaker` lives as any `let`.)
   A call
-  counts as returning, also of a function that always ends the session, so `exit` or `end` still follows it, until #7927
-  builds [ADR 0021](../decisions/0021-static-types.md) rule 1.10, which asks for no ending there (owner decision,
-  2026-12-29). Branches that all end or transfer need nothing after them:
+  counts as returning, also of a function that always ends the session, so without an `exit` or `end` after it the
+  warning stays, until #7927 builds [ADR 0021](../decisions/0021-static-types.md) rule 1.10, which asks for no ending
+  there (owner decision, 2026-12-29). Branches that all end or transfer need nothing after them:
 
 ```text
 if passed {

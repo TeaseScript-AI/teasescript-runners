@@ -166,8 +166,8 @@ test("a call counts as returning, and a label as reached by a goto that can run,
     project({ "main.tease": 'function f {\n  exit\n}\nf()\nsay "after"' }),
   );
   assert.deepEqual(
-    [unended.plan, unended.diagnostics.filter((d) => d.severity === "error").map((d) => d.code)],
-    [null, ["TSV052"]],
+    unended.diagnostics.map((d) => d.code),
+    ["TSV052"],
   );
   // (a label after exit that a goto enters runs; a goto after exit cannot run, and nor can the label it alone enters)
   assert.deepEqual(

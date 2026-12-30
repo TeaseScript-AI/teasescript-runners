@@ -48,11 +48,11 @@ test("a while true or label loop with no way out is a warning, which does not pr
     [warning?.severity, warning?.code, warning?.message],
     ["warning", "TSV058", NO_WAY_OUT],
   );
-  // The exit after the loop never runs, which is the separate ending error.
-  assert.deepEqual(reportOf(whileTrue).diagnostics, ["1 warning TSV058", "2 error TSV053"]);
+  // The exit after the loop never runs, which is the separate warning of the ending.
+  assert.deepEqual(reportOf(whileTrue).diagnostics, ["1 warning TSV058", "2 warning TSV053"]);
   assert.deepEqual(report('label again\nsay "Again", instant\nwait 1 s\ngoto again').diagnostics, [
     "4 warning TSV058",
-    "4 error TSV053",
+    "4 warning TSV053",
   ]);
   // On a path that otherwise ends, the warning on `while true` or the `goto` back is all there is.
   const parenthesized = "while (true) {\n    wait 1 s\n}";

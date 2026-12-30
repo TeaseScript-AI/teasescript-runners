@@ -75,8 +75,8 @@
 // and the shards' files joined: `cat <results>/*/out/part.jsonl > all.jsonl`.
 // --syntax reads each case of a --route case file (--cases) through the parser and the name pass, loaded from the
 // source with no build, so it runs on the LXC before a queue job, and names each case's syntax errors, TSV001, a name
-// protected or already in use, as a parameter named like a global, and TSV052, a case that can run past its end, of
-// which a run plays nothing (`probe/syntax.mjs`' header); it names no other error.
+// protected or already in use, as a parameter named like a global, and TSV052 or TSV079, a case that can run past its
+// end, where a run stops (`probe/syntax.mjs`' header); it names no other error.
 // --follow does what the messages of each case of a --route case file (--cases) say to write, a `}` below a line, one
 // token at the error's place or a whole line, says whether the project then compiles, with the source and no build, or
 // --tree's build, and names each error it did not follow (`probe/follow.mjs`' header).
@@ -140,8 +140,8 @@
 // usage, or a file unreadable or of another form.
 // With --compare-route --judge: 0 when no case and mode is newly missed or newly wrong and each is judged at both, 1
 // otherwise or when an expected case has no record, 2 usage, or a file unreadable or of another form.
-// With --syntax: 0 when no case has a syntax error, TSV001 or TSV052, 1 when one has, 2 usage, or a case file
-// unreadable or of another form.
+// With --syntax: 0 when no case has a syntax error, TSV001, TSV052 or TSV079, 1 when one has, 2 usage, or a case
+// file unreadable or of another form.
 // With --follow: 0 when each project that shows a hint compiles once it is followed, also when none shows one, 1 when
 // one does not or its message says another repair than the compiler's or names no line, 2 usage, or a case file
 // unreadable or of another form.
