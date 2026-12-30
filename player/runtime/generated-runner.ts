@@ -352,6 +352,10 @@ class GeneratedPlayerRunner {
     return this.#session.variables();
   }
 
+  missingNames(from: number) {
+    return this.#session.missingNames(from);
+  }
+
   #traced<R>(command: (debugTrace: RuntimeDebugContext | undefined) => R): R {
     return this.debug && this.#trace !== null ? this.#trace.run(command) : command(undefined);
   }
