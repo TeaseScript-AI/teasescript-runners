@@ -77,17 +77,6 @@ emits it, which its row in `trace-declarations.ts` must declare, or generation t
 place, constant or slot only a hook uses is computed behind the debug test, so the release form stays byte for byte,
 and numbered after the release form's (`ReleaseNumbering`), so a save of either form names the same places.
 
-**The order of the places** in the table is a promise to `src/runtime/debug/step-places.ts`, which finds from it the
-source of a step in a path that is walked again (#9438). The table begins with one place for each instruction a file
-starts or is entered at. After those, the expression places of an instruction stand together, as its first group. In
-it, the variable a path starts from has a place with none inside it, each property or subscript has one more, and the
-span of an access encloses the span of its receiver. What the debug form adds later may be a place for the parentheses
-around an expression, but nothing that crosses the spans before it. The tests of a step taken away
-(`tests/runtime/debug/missing-names.test.ts`) fail where the lookup no longer finds it.
-
-A `prepareReference` that runs first on entering a file has its place among the first ones, so the table does not say
-whether that place is the path's last access or only the parentheses around the path (#9476).
-
 At a mark, a region has an enter path, `if (d !== undefined && d.ask(M)) return d.stop(fr, M, V());`, and the mark's
 continue case, which goes on without asking: right after the enter path (`ControlHooks.mark`), but for a round, below.
 Its cases and dispatch take positions, not places (`POSITIONS`, `resume-dispatch.ts`): place `2i` is position `4i`,

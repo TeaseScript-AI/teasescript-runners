@@ -14,7 +14,6 @@ import {
   intoPlayerRuntimeDebugForm,
   observePlayerRuntimeTime,
   playerRuntimeKeptStateJson,
-  playerRuntimeMissingNames,
   setPlayerRuntimeRandomControl,
   skipPlayerRuntimePacing,
   stepPlayerRuntimeCatchUp,
@@ -85,8 +84,6 @@ let nextHistoryKey = 1;
 export class HeldSession implements HostSession, ObservedSession {
   #current: PlayerRuntimeSession;
   #delivered = 0;
-  /** How many of the names it found missing the host has handed out. */
-  #missingDelivered = 0;
   readonly #connection: PlayerOpsContext;
   /** The late observation being caught up on a copy of the runner, or `null`; see `endCatchUp`. */
   #catchUp: PlayerRuntimeCatchUp | null = null;
@@ -354,8 +351,6 @@ export class HeldSession implements HostSession, ObservedSession {
       eventsThrough: through,
     });
     const { state, facts, callView, marks, incident } = this.presentation();
-    const missingNames = playerRuntimeMissingNames(next, this.#missingDelivered);
-    this.#missingDelivered += missingNames.length;
     return Object.freeze({
       revision: next.revision,
       state,
@@ -369,7 +364,6 @@ export class HeldSession implements HostSession, ObservedSession {
       incident,
       // The engine's host keeps no rewind history: no publication changes one.
       history: [],
-      ...(missingNames.length === 0 ? {} : { missingNames }),
     });
   }
 

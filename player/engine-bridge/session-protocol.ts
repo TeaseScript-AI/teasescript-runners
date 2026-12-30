@@ -1,7 +1,6 @@
 import type { PublicationFacts } from "./instruction-facts.js";
 import type { PlanMetadata } from "./player-ops.js";
 import type { OpArgs, OpResult, WorkerOp } from "./op-catalogue.js";
-import type { MissingName } from "../../src/playback.js";
 import type { HistoryMarks } from "../debug/debug-history-marks.js";
 import type { HistoryDelta } from "./ops/history.js";
 import type {
@@ -86,8 +85,6 @@ export interface Publication {
   readonly incident: ExportIncident | null;
   /** The changes of Debug's rewind history this publication made, oldest first; empty for most. */
   readonly history: readonly HistoryDelta[];
-  /** The names a play in Debug found missing since the publication before; left out where there are none. */
-  readonly missingNames?: readonly MissingName[];
 }
 
 /** The first publication of a session the host now holds, from cursor 0, with what stays fixed for its lifetime. */

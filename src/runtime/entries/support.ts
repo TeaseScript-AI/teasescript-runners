@@ -1,5 +1,4 @@
 import { sampleDraw } from "../debug/debug-trace.js";
-import type { PendingReference } from "../native/operations/prepared-references.js";
 import type { PlanSourceLocation } from "../../plan/model.js";
 import { copySpan } from "../../plan/source-location.js";
 import { startValueMessage, type StartValueOwner } from "../../start-value-rules.js";
@@ -17,7 +16,6 @@ import {
   exceedsHostCollectionSize,
 } from "../values/collection-size.js";
 import { textTooLong } from "../values/text-length.js";
-import { type Missing, STOPS, TELLS_TEST, type TestedRead } from "../values/access-rules.js";
 import type { RuntimeSnapshot } from "../snapshot/state.js";
 import type { PlaceId, SessionState } from "./library.js";
 import type { AppendFacts } from "./stores.js";
@@ -219,41 +217,6 @@ export function keepingContents<T>(state: Pick<SessionState, "kept">, work: () =
   } finally {
     state.kept = null;
   }
-}
-
-/**
- * What a read at `place` does where nothing is there: it fails, but on a tested path it tells its test, and a play in
- * Debug keeps the name it asked for (`SessionState.missing`). `walked` is the reference that a walk at `place` goes
- * along, `pending` how many steps of `place`'s path come after the walk.
- */
-export function missingIn(
-  state: Pick<SessionState, "missing">,
-  { tested }: TestedRead,
-  place: PlaceId,
-  walked?: PendingReference,
-  pending = 0,
-): Missing<undefined> {
-  if (tested !== true) return STOPS;
-  const { missing } = state;
-  return missing === null ? TELLS_TEST : tellsDebugToo(missing, place, walked, pending);
-}
-
-/** Apart from `missingIn`, so that a play without Debug makes nothing for this function's sake. */
-function tellsDebugToo(
-  missing: NonNullable<SessionState["missing"]>,
-  place: PlaceId,
-  walked: PendingReference | undefined,
-  pending: number,
-): Missing<undefined> {
-  return (_fault, name, there, steps) => {
-    if (name === undefined) return undefined;
-    if (walked === undefined || steps === undefined) missing(place, name, there);
-    else {
-      const depth = walked.detached ? null : walked.path.length - steps;
-      missing(place, name, there, { after: steps + pending, depth });
-    }
-    return undefined;
-  };
 }
 
 /** Whether two plan spans are the same: a place's and the plan's span of what it names. */
