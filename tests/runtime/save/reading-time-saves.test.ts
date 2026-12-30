@@ -2,13 +2,11 @@ import assert from "node:assert/strict";
 import baseTest from "node:test";
 
 import { generateJavaScript } from "../../../src/compiler/javascript/generate.js";
-import type { GeneratedBuild } from "../../../src/runtime/chain/build.js";
 import {
   createFreshGeneratedSession,
   type GeneratedRuntimeSession,
   restoreGeneratedSession,
 } from "../../../src/runtime/chain/session.js";
-import type { GeneratedLibrary } from "../../../src/runtime/entries/library.js";
 import { compileValidPlan } from "../../helpers/compile-valid-plan.js";
 import { loadPlay, type PlayOperation, playTrace } from "../../helpers/expected-play/trace.js";
 import { eventsOf } from "../entries/hand-written.js";
@@ -20,7 +18,7 @@ const test = skipping(baseTest, import.meta.url);
 
 /** The default smart pacing, so that each say has a reading time. */
 const FRESH = { seed: 77 };
-type Build = GeneratedBuild<GeneratedLibrary>;
+type Build = Awaited<ReturnType<typeof loadPlay>>;
 type Step = (session: GeneratedRuntimeSession) => void;
 
 /** A save's plain data, as a test edits it. */

@@ -8,10 +8,11 @@ import type { Instruction, InstructionPlan } from "../../../src/plan/model.js";
 import { resumePlaces } from "../../../src/plan/resume-rows.js";
 import { planWaits } from "../../../src/plan/waits.js";
 import { skipping } from "../../helpers/core-refusals.js";
+import { debugRowsOf } from "../../helpers/plan-facts.js";
 
 const test = skipping(baseTest, import.meta.url);
 
-// The debug form's driver-only rows (#4387, `TransferCleanupRow`): after the first stage's rows, a four-key row for
+// The debug form's driver-only rows (#4387): after the first stage's rows, one with `trigger` for
 // each destination of a file `goto`, a label `goto` and a file `end` whose role and resume have no row yet, in the
 // order of the interface draft #4387's comment 43798 accepted. Each case names its destinations by source facts before
 // the generator runs; the plan's own tables turn them into resume places.
@@ -68,9 +69,9 @@ function resumeOf(plan: InstructionPlan, destination: Destination): number {
 }
 
 /**
- * Checks `plan`'s debug table: its four-key rows are exactly `added`, after every first-stage row, each `reused`
+ * Checks `plan`'s debug table: its rows with `trigger` are exactly `added`, after every first-stage row, each `reused`
  * destination is a first-stage row, and every row is held at `-1 - 4N - k`, unique by role and resume, a resume place
- * of its role, with no hold a region writes at a four-key row.
+ * of its role, with no hold a region writes at a row with `trigger`.
  */
 function checkRows(
   name: string,
@@ -79,7 +80,7 @@ function checkRows(
   reused: readonly Destination[] = [],
 ): void {
   const debug = generateJavaScript(plan, { form: "debug" });
-  const { events } = debug.table.debug!;
+  const { events } = debugRowsOf(debug.table);
   const first = events.findIndex((row) => "trigger" in row);
   const driver = first < 0 ? [] : events.slice(first);
   assert.ok(
@@ -310,7 +311,7 @@ test("each pair of roles that can share a resume gives two rows there", () => {
       'let t = timer async 9 s { say "t", instant }\nt.pause()\nt.resume()\nlabel after\nsay "x", instant\nif false { goto after }\nexit',
   });
   const at = resumeOf(plan, label("main.tease", "after"));
-  const { events } = generateJavaScript(plan, { form: "debug" }).table.debug!;
+  const { events } = debugRowsOf(generateJavaScript(plan, { form: "debug" }).table);
   const boundary = events.findIndex((row) => row.role === "boundary" && row.resume === at);
   assert.ok(boundary >= 0 && !("trigger" in events[boundary]!));
   assert.ok(
@@ -350,13 +351,11 @@ test("rows are offered by instruction, then a computed goto's runnable entries, 
   assert.deepEqual(places.slice(0, releasePlaces.length), releasePlaces);
 });
 
-test("every Debug table carries the capability after its rows, then its unit rows and the trace's, and the release table has no debug", () => {
+test("every Debug table has its rows, and the release table has no debug", () => {
   const plan = compiled({ "main.tease": 'say "x", instant\nexit' });
   const { debug } = generateJavaScript(plan, { form: "debug" }).table;
-  assert.deepEqual(Object.keys(debug!), ["marks", "events", "transferCleanup", "units", "trace"]);
+  assert.deepEqual(Object.keys(debug!), ["marks", "units", "events", "receivers"]);
   assert.deepEqual(debug!.events, []);
-  assert.equal(debug!.transferCleanup, true);
   assert.deepEqual(debug!.units, []);
-  assert.equal(debug!.trace, true);
   assert.equal(generateJavaScript(plan).table.debug, undefined);
 });

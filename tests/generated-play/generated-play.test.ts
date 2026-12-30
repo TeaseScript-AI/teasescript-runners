@@ -6,6 +6,7 @@ import { compileValidPlan } from "../helpers/compile-valid-plan.js";
 import { playGenerated } from "../helpers/generated-play/generated-play.js";
 import { program, say } from "../runtime/entries/hand-written.js";
 import { skipping } from "../helpers/core-refusals.js";
+import { planAnalyses } from "../../src/plan/plan-analyses.js";
 
 const test = skipping(baseTest, import.meta.url);
 
@@ -59,7 +60,10 @@ test("a play whose generated code reaches rt.unadmitted throws, naming the form"
   await assert.rejects(
     playGenerated({
       plan,
-      generate: () => ({ module, table: { ...table.table(), unadmitted: "stop" } }),
+      generate: () => ({
+        module,
+        table: { ...table.table(planAnalyses(plan)), unadmitted: "stop" },
+      }),
     }),
     /reached rt\.unadmitted for instruction:say:paced/u,
   );

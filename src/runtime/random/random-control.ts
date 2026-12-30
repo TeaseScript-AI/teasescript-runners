@@ -1,23 +1,13 @@
-import {
-  type ExpressionPlan,
-  type Instruction,
-  type InstructionPlan,
-  isDeclaration,
-  type PlanSourceLocation,
-} from "../../plan/model.js";
-import { instructionExpressions, storeTarget } from "../../plan/instruction-expressions.js";
+import type { PlanSourceLocation } from "../../plan/model.js";
+import type { ProgramFacts } from "../../plan/program-facts.js";
+import { type RandomSite, randomSites, siteId } from "../../plan/random-sites.js";
+import { RANDOM_DRAW_KINDS } from "../../language-facts.js";
 import { captureExternalData } from "../../external-data-capture.js";
-import {
-  drawsByEffect,
-  drawsTimerDuration,
-  instructionDraws,
-} from "../../plan/instruction-draws.js";
 import { type NumericFailure } from "../../numeric-functions.js";
 import {
   canonicalOutcome,
   checkedOutcome,
   isRecord,
-  RANDOM_DRAW_KINDS,
   readOnce,
   type RandomDrawKind,
   type RandomOutcome,
@@ -26,20 +16,14 @@ import {
 
 export {
   checkedOutcome,
-  RANDOM_DRAW_KINDS,
   type RandomDrawKind,
   type RandomOutcome,
   type RandomSupport,
 } from "./random-kinds.js";
 import type { SourceSpan } from "../../source.js";
 import { type DrawRecorder, sampleDraw, type TraceStore } from "../debug/debug-trace.js";
-import {
-  changesAnything,
-  evaluatedChildren,
-  expressionEffects,
-  writeDraws,
-} from "../../plan/effect-facts.js";
 import { nextXorShift32, type XorShift32State } from "./random.js";
+import { sourcePathOf } from "../scopes/activation-validation.js";
 import { sampleIndex } from "./random-draws.js";
 import { cloneCapturedSerializableValue } from "../values/serializable-values.js";
 import type { SerializableRuntimeValue } from "../../values/value-shapes.js";
@@ -109,22 +93,6 @@ export interface RandomDecisionRefusal {
   readonly message: string;
 }
 
-/** A place in the plan where a random draw can happen. */
-export interface RandomSite {
-  /** `path:line:column`, counted from 1. */
-  readonly id: string;
-  readonly path: string;
-  readonly line: number;
-  readonly column: number;
-  /**
-   * Where the draw's source ends, exclusive, counted from 1; a site with several kinds ends where its first one does.
-   */
-  readonly endLine: number;
-  readonly endColumn: number;
-  /** The kinds of draw that can happen there, in `RANDOM_DRAW_KINDS` order. */
-  readonly kinds: readonly RandomDrawKind[];
-}
-
 export type RandomDrawRequest = {
   readonly drawId: number;
   readonly outcome: "natural" | RandomOutcome;
@@ -190,275 +158,48 @@ export class RandomSuspension extends RandomControlSignal {
 interface PlanRandomSites {
   readonly sites: readonly RandomSite[];
   readonly ids: ReadonlySet<string>;
-  readonly files: Int32Array;
   /** Each instruction's draws, as `site kind` keys: what a draw under immediate control must have been registered as. */
   readonly registered: ReadonlyMap<number, ReadonlySet<string>>;
 }
 
-const planSites = new WeakMap<InstructionPlan, PlanRandomSites>();
+const planSites = new WeakMap<ProgramFacts, PlanRandomSites>();
 
-/** Where a random draw can happen in `plan`, a compiled or loaded plan it trusts, in file and source order. */
-export function listRandomSites(plan: InstructionPlan): readonly RandomSite[] {
-  return randomSitesOf(plan).sites;
-}
-
-function randomSitesOf(plan: InstructionPlan): PlanRandomSites {
-  let known = planSites.get(plan);
+function randomSitesOf(facts: ProgramFacts): PlanRandomSites {
+  let known = planSites.get(facts);
   if (known !== undefined) return known;
-  const files = new Int32Array(plan.instructions.length);
-  plan.files.forEach((file, index) =>
-    files.fill(index, file.startInstruction, file.endInstruction),
+  const draws = facts.draws.map((draw) => ({
+    ...draw,
+    path: sourcePathOf(facts, draw.instruction),
+  }));
+  const sites = randomSites(
+    facts.files.map(({ path }) => path),
+    draws,
   );
-  const found = new Map<
-    string,
-    {
-      file: number;
-      path: string;
-      line: number;
-      column: number;
-      endLine: number;
-      endColumn: number;
-      kinds: Set<string>;
-    }
-  >();
   const registered = new Map<number, Set<string>>();
-  const add = (
-    instruction: number,
-    file: number,
-    span: PlanSourceLocation,
-    kind: RandomDrawKind,
-  ): void => {
-    const path = plan.files[file]!.path;
-    const id = siteId(path, span.sl, span.sc);
+  for (const { instruction, path, kind, span } of draws) {
     let own = registered.get(instruction);
     if (own === undefined) registered.set(instruction, (own = new Set()));
-    own.add(`${id} ${kind}`);
-    let site = found.get(id);
-    if (site === undefined) {
-      site = {
-        file,
-        path,
-        line: span.sl + 1,
-        column: span.sc + 1,
-        endLine: span.el + 1,
-        endColumn: span.ec + 1,
-        kinds: new Set(),
-      };
-      found.set(id, site);
-    }
-    site.kinds.add(kind);
-  };
-  plan.instructions.forEach((instruction, index) => {
-    const file = isDeclaration(instruction) ? instruction.file : files[index]!;
-    for (const { kind, span } of instructionDraws(instruction)) add(index, file, span, kind);
-  });
-  const sites = [...found.entries()]
-    .sort(
-      ([, left], [, right]) =>
-        left.file - right.file || left.line - right.line || left.column - right.column,
-    )
-    .map(([id, site]) =>
-      Object.freeze({
-        id,
-        path: site.path,
-        line: site.line,
-        column: site.column,
-        endLine: site.endLine,
-        endColumn: site.endColumn,
-        kinds: Object.freeze(RANDOM_DRAW_KINDS.filter((kind) => site.kinds.has(kind))),
-      }),
-    );
-  known = { sites: Object.freeze(sites), ids: new Set(found.keys()), files, registered };
-  planSites.set(plan, known);
+    own.add(`${siteId(path, span.sl, span.sc)} ${kind}`);
+  }
+  known = { sites, ids: new Set(sites.map(({ id }) => id)), registered };
+  planSites.set(facts, known);
   return known;
-}
-
-function siteId(path: string, line: number, column: number): string {
-  return `${path}:${line + 1}:${column + 1}`;
 }
 
 /** The site of a draw at `span`, made while instruction `instruction` runs or owns the timer that draws. */
 function randomSiteAt(
-  plan: InstructionPlan,
+  facts: ProgramFacts,
   instruction: number,
   span: SourceSpan | PlanSourceLocation,
 ): string {
-  const file = randomSitesOf(plan).files[instruction]!;
+  const path = sourcePathOf(facts, instruction);
   return "sl" in span
-    ? siteId(plan.files[file]!.path, span.sl, span.sc)
-    : siteId(plan.files[file]!.path, span.start.line, span.start.column);
+    ? siteId(path, span.sl, span.sc)
+    : siteId(path, span.start.line, span.start.column);
 }
-
-const changesBeforeDraw = new WeakMap<Instruction, boolean>();
 
 /** Whether a policy selects a timer's next round at some site of a plan, by policy and plan (`mayPauseIn`). */
-const roundsSelected = new WeakMap<RandomPolicy, WeakMap<InstructionPlan, boolean>>();
-
-/**
- * Whether an instruction may change runtime state before a later draw of the same instruction. Such an instruction
- * keeps a copy of the state while control is on, because undoing it takes more than the counters a unit restores. An
- * instruction that evaluates several expressions counts a change in one before a draw in any other, whatever their
- * order; within one expression the evaluation order decides.
- */
-function mayChangeBeforeDraw(instruction: Instruction): boolean {
-  let known = changesBeforeDraw.get(instruction);
-  if (known !== undefined) return known;
-  known = analyseChangesBeforeDraw(instruction);
-  changesBeforeDraw.set(instruction, known);
-  return known;
-}
-
-/**
- * What an instruction does itself, besides evaluating its operands (`instructionExpressions`), that a pause must undo.
- * Every kind has its case, so a new kind must decide how its own work comes before or after a draw.
- */
-function analyseChangesBeforeDraw(instruction: Instruction): boolean {
-  switch (instruction.kind) {
-    // A staged say or speaker changes only its stage, which a pause drops.
-    case "say":
-    case "declareSpeaker":
-      return false;
-    // A write such as `timer.remaining = …` changes the timer, then may end its round, which draws the next one.
-    case "assign": {
-      const { property } = storeTarget(instruction.target);
-      return (
-        (property !== null && writeDraws(property.name)) ||
-        operandsChangeBeforeDraw(instruction, false)
-      );
-    }
-    // A ranged duration is drawn after every operand.
-    case "wait":
-    case "startTimer":
-      return operandsChangeBeforeDraw(instruction, drawsTimerDuration(instruction));
-    // A glob destination is drawn before the transfer changes anything.
-    case "transfer":
-    // A return from a block draws after its own work, which the state decides.
-    case "returnVoid":
-    case "returnValue":
-    // The others draw nothing after their own work, which follows their operands.
-    case "declareGlobal":
-    case "declareBinding":
-    case "storeTemporary":
-    case "bindDefaultParameter":
-    case "prepareSayText":
-    case "prepareReference":
-    case "evaluate":
-    case "validateAssignmentTarget":
-    case "validateCallReceiver":
-    case "jumpIfFalse":
-    case "loopStart":
-    case "callFunction":
-    case "showPermanentButton":
-    case "showImage":
-    case "capture":
-    case "fileStore":
-    case "lock":
-    case "storageWrite":
-    case "playMedia":
-    case "interaction":
-    case "setDefaultSpeaker":
-    case "copyPlayerProfile":
-    case "enterScope":
-    case "leaveScope":
-    case "jump":
-    case "loopControl":
-    case "prepareSaySpeaker":
-    case "prepareSayContextualSpeaker":
-    case "prepareInteractionSpeaker":
-    case "clearTemporary":
-    case "clearTemporaries":
-    case "bindSuppliedParameter":
-    case "beginFunctionDefaults":
-    case "prepareParameterDefault":
-    case "enterFunctionBody":
-    case "showCamera":
-    case "hideCamera":
-    case "stopAudio":
-    case "goto":
-    case "end":
-    case "exit":
-      return operandsChangeBeforeDraw(instruction, false);
-    default:
-      return unknownInstruction(instruction);
-  }
-}
-
-/**
- * A kind without its case keeps a state copy, which undoes anything. Its parameter has type `never`, so a kind added
- * without its case fails to compile.
- */
-function unknownInstruction(_instruction: never): boolean {
-  return true;
-}
-
-/**
- * Whether an operand of the instruction may change state before a draw of another operand, or before a draw of the
- * instruction's own after all its operands (`drawsLast`); within one operand the evaluation order decides, and across
- * operands any order counts.
- */
-function operandsChangeBeforeDraw(instruction: Instruction, drawsLast: boolean): boolean {
-  const facts = instructionExpressions(instruction).map(analyseExpression);
-  return facts.some(
-    (fact, index) =>
-      fact.changeBeforeDraw ||
-      (fact.changes &&
-        (drawsLast || facts.some((other, position) => position !== index && other.draws))),
-  );
-}
-
-/**
- * Post-order facts about an expression, from `expressionEffects` of each node: whether it changes state, draws, and
- * changes state before a later draw.
- */
-function analyseExpression(root: ExpressionPlan): {
-  readonly changes: boolean;
-  readonly draws: boolean;
-  readonly changeBeforeDraw: boolean;
-} {
-  let changes = false;
-  let draws = false;
-  let changeBeforeDraw = false;
-  const draw = (): void => {
-    draws = true;
-    if (changes) changeBeforeDraw = true;
-  };
-  // Post-order, children in evaluation order: a node's own draw or change follows its children's.
-  const work: { node: ExpressionPlan; entered: boolean }[] = [{ node: root, entered: false }];
-  while (work.length > 0) {
-    const item = work.pop()!;
-    const node = item.node;
-    if (!item.entered) {
-      work.push({ node, entered: true });
-      const children = evaluatedChildren(node);
-      for (let index = children.length - 1; index >= 0; index -= 1)
-        work.push({ node: children[index]!, entered: false });
-      continue;
-    }
-    const effects = expressionEffects(node);
-    if (effects.draws && !effects.drawsAfterChange) draw();
-    if (changesAnything(effects)) changes = true;
-    if (effects.draws && effects.drawsAfterChange) draw();
-  }
-  return { changes, draws, changeBeforeDraw };
-}
-
-/**
- * What instruction `index` of `plan` may do for an author's unit (`statement-units.ts`): draw, draw by what its effects
- * say whatever the draw's site (`drawsByEffect`), which a timer's round drawn there is among, and change state before a
- * draw of its own (`mayChangeBeforeDraw`).
- */
-export function instructionDrawFacts(
-  plan: InstructionPlan,
-  index: number,
-): { readonly draws: boolean; readonly rounds: boolean; readonly changesBeforeDraw: boolean } {
-  const instruction = plan.instructions[index]!;
-  const rounds = drawsByEffect(instruction);
-  return {
-    draws: rounds || randomSitesOf(plan).registered.has(index),
-    rounds,
-    changesBeforeDraw: mayChangeBeforeDraw(instruction),
-  };
-}
+const roundsSelected = new WeakMap<RandomPolicy, WeakMap<ProgramFacts, boolean>>();
 
 export function naturalOf(sample: number | boolean | NumericFailure): RandomNatural {
   if (typeof sample === "number") return { kind: "number", value: sample };
@@ -524,7 +265,7 @@ export interface RandomPolicy {
  * `true`, which lets a draw of an undoable unit pause, with or without `decide`.
  */
 export function compileRandomPolicy(
-  plan: InstructionPlan,
+  facts: ProgramFacts,
   options: PausableRandomControlOptions,
 ): RandomPolicy {
   if (typeof options !== "object" || options === null)
@@ -545,7 +286,7 @@ export function compileRandomPolicy(
     if (siteList !== undefined) {
       if (!Array.isArray(siteList))
         throw new TypeError("randomControl.filter.sites must be a list of site IDs.");
-      const known = randomSitesOf(plan).ids;
+      const known = randomSitesOf(facts).ids;
       sites = new Set();
       for (const site of siteList) {
         if (typeof site !== "string" || !known.has(site))
@@ -632,7 +373,7 @@ export class RandomControl {
   #replay: Replay | null;
 
   public constructor(
-    readonly plan: InstructionPlan,
+    readonly facts: ProgramFacts,
     readonly policy: RandomPolicy | null,
     replay: UnitReplay | null = null,
   ) {
@@ -658,18 +399,18 @@ export class RandomControl {
     const policy = this.policy;
     if (!this.tracking || policy === null) return false;
     const { sites, kinds } = policy;
-    const known = randomSitesOf(this.plan);
+    const known = randomSitesOf(this.facts);
     // A round's site is its timer's, which a site of the plan with a later round names: decided once per policy and
     // plan, as a session keeps its policy across operations and a fork onto another build keeps it with another plan.
     let byPlan = roundsSelected.get(policy);
     if (byPlan === undefined) roundsSelected.set(policy, (byPlan = new WeakMap()));
-    let selects = byPlan.get(this.plan);
+    let selects = byPlan.get(this.facts);
     if (selects === undefined) {
       selects =
         (kinds === null || kinds.has("timerRepeat")) &&
         (sites === null ||
           known.sites.some((site) => sites.has(site.id) && site.kinds.includes("timerRepeat")));
-      byPlan.set(this.plan, selects);
+      byPlan.set(this.facts, selects);
     }
     if (rounds && selects) return true;
     for (const key of known.registered.get(instruction) ?? []) {
@@ -794,7 +535,7 @@ export class RandomControl {
     if (replay !== null && !replay.reached) {
       if (drawId === replay.pending.drawId) {
         replay.reached = true;
-        const site = randomSiteAt(this.plan, instruction, span);
+        const site = randomSiteAt(this.facts, instruction, span);
         if (site !== replay.pending.site || kind !== replay.pending.kind)
           throw new RandomReplayDivergence();
         if (!sameNatural(natural, replay.pending.natural)) throw new RandomReplayDivergence();
@@ -816,7 +557,7 @@ export class RandomControl {
     const policy = this.policy;
     if (policy === null || !policy.matchesAny) return natural;
     if (policy.kinds !== null && !policy.kinds.has(kind)) return natural;
-    const site = randomSiteAt(this.plan, instruction, span);
+    const site = randomSiteAt(this.facts, instruction, span);
     if (policy.sites !== null && !policy.sites.has(site)) return natural;
     const view: RandomDrawView = Object.freeze({ drawId, site, kind, support: support(), natural });
     // A draw pauses only where `mayPause` let it and a unit can undo it, one that admits it.
@@ -910,8 +651,8 @@ export class RandomControl {
     kind: RandomDrawKind,
   ): void {
     if (this.policy === null) return;
-    const origin = randomSiteAt(this.plan, instruction, span);
-    if (!randomSitesOf(this.plan).registered.get(instruction)?.has(`${origin} ${kind}`))
+    const origin = randomSiteAt(this.facts, instruction, span);
+    if (!randomSitesOf(this.facts).registered.get(instruction)?.has(`${origin} ${kind}`))
       throw new Error(
         `A ${kind} draw at ${origin} is no draw that instruction ${instruction} of the plan registers.`,
       );

@@ -6,8 +6,9 @@ import { loadBuildData } from "./build-data.js";
 
 /*
  * A development package's generated build as the engine's host loads it (`PlayerOpsContext.packageBuild`): its table
- * and its module's text, beside the plan they were generated from. Both are outside data. The table is read and checked by the build load before the
- * module's text is imported, and the build's identity is the table's, never derived from the module's text.
+ * and its module's text, beside the plan they were generated from. Both are outside data. The table is read and checked
+ * by the build load before the module's text is imported, and the build's identity is the table's, never derived from
+ * the module's text.
  */
 
 /**

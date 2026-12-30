@@ -28,11 +28,12 @@ test("the engine's host refuses a table of the other form before it imports the 
   );
 });
 
-test("the engine's host refuses a debug table without event rows, an older one, before it imports the module", async () => {
+test("the engine's host refuses a debug table without event rows before it imports the module", async () => {
   const { table } = generateJavaScript(plan, { form: "debug" });
-  const older = { ...table, debug: { marks: table.debug!.marks } };
+  const { events: _, ...debug } = table.debug!;
+  const older = { ...table, debug };
   await assert.rejects(loadBuildSource(plan, JSON.stringify(older), NOT_IMPORTED, "debug"), {
     name: "TypeError",
-    message: /debug must be \{ marks, events \}/,
+    message: /debug\.events is missing/,
   });
 });

@@ -7,7 +7,7 @@ import { type InstructionPlan, startupDeclarations } from "../../../src/plan/mod
 import { resumeRows } from "../../../src/plan/resume-rows.js";
 import { planWaits } from "../../../src/plan/waits.js";
 import {
-  type BuildTable,
+  GeneratedBuildRefused,
   loadBuild,
   type ProgramFunction,
 } from "../../../src/runtime/chain/build.js";
@@ -41,6 +41,8 @@ import {
   checkSpeakerStaging,
 } from "../../helpers/generated-play/session-state-contract.js";
 import { directState } from "../../helpers/expected-play/direct-state.js";
+import { ProgramTable } from "../../../src/compiler/javascript/places.js";
+import { planAnalyses } from "../../../src/plan/plan-analyses.js";
 import { expectedTest, fieldOf, playFixture } from "../../helpers/expected-play/expected-play.js";
 import {
   FIXTURE_COMPILE_OPTIONS,
@@ -48,6 +50,7 @@ import {
   waitingPlan,
   withHooks,
 } from "../../helpers/generated-waiting/waiting-side.js";
+import type { GeneratedTable } from "../../../src/plan/generated-table.js";
 
 // A session of generated code run to a stop and on: the fixtures in `tests/helpers/generated-waiting/`,
 // played as their rows state and driven through the session's operations.
@@ -218,7 +221,7 @@ test("a fork continues on its own: its frame's slots and state are copies", asyn
 test("the chain's roots keep what a slot, a loop's items from its position on and a top-level variable reach", () => {
   const handle = (messageId: number): NativeValue =>
     Object.freeze({ kind: "messageHandle", messageId });
-  const frame = rootFrame(0, testPlace(0), { size: 3 });
+  const frame = rootFrame(0, testPlace(0), { list: Array(3) });
   frame.slots[0] = [handle(1)];
   frame.slots[1] = { items: [handle(2), handle(3)], start: 0, length: 2, base: 0 };
   frame.slots[2] = 1;
@@ -231,7 +234,7 @@ test("the chain's roots keep what a slot, a loop's items from its position on an
   dropUnreachableRecordsFrom(
     records,
     chainRoots([frame], () => ({
-      size: 3,
+      list: Array(3),
       sources: new Map([[1, { position: 2, pairs: false, loopStart: 0, target: 0 }]]),
       references: new Map(),
       records: new Map(),
@@ -243,43 +246,40 @@ test("the chain's roots keep what a slot, a loop's items from its position on an
   );
 });
 
-/** A generated table of `plan` naming no place of its own, with this runtime's interface level. */
-function emptyTable(plan: InstructionPlan): BuildTable {
-  return {
-    places: [],
-    planSha256: validatedPlanSha256(plan),
-    generator: 3,
-    runtimeAbi: RUNTIME_ABI,
-  };
+/** A generated table of `plan`, whose code names no place of its own, by generator 3. */
+function emptyTable(plan: InstructionPlan): GeneratedTable {
+  const table = new ProgramTable(plan, validatedPlanSha256(plan)).table(planAnalyses(plan));
+  return { ...table, generator: 3 };
 }
 
-test("the build load refuses a table without its generator or interface level, of another interface level or of another plan, before the module runs", () => {
+test("the build load refuses a table without its generator, interface level or facts, of another interface level or of another plan, before the module runs", () => {
   const plan = compileValidPlan("wait 1 s\nexit");
   let ran = false;
   const program = () => {
     ran = true;
     return { files: [], functions: {} };
   };
-  const { runtimeAbi: _runtimeAbi, ...withoutLevel } = emptyTable(plan);
+  const valid = emptyTable(plan);
+  const { runtimeAbi: _runtimeAbi, ...withoutLevel } = valid;
   for (const table of [
     withoutLevel,
-    { ...emptyTable(plan), generator: 0 },
-    { ...emptyTable(plan), runtimeAbi: 1.5 },
-    // Level 4 required the departing frame to hold no live references at a transfer.
-    { ...emptyTable(plan), runtimeAbi: 4 },
-    { ...emptyTable(plan), planSha256: validatedPlanSha256(compileValidPlan("exit")) },
+    { ...valid, generator: 0 },
+    { ...valid, facts: undefined },
+    { ...valid, runtimeAbi: 1.5 },
+    { ...valid, planSha256: validatedPlanSha256(compileValidPlan("exit")) },
   ])
     assert.throws(() => loadBuild(plan, table, program), TypeError);
-  // An earlier interface's table, such as interface 9's, whose code passed a play eight operands.
+  // An earlier interface's table, whose format is none this runtime knows.
   assert.throws(
-    () => loadBuild(plan, { ...emptyTable(plan), runtimeAbi: RUNTIME_ABI - 1 }, program),
-    new RegExp(
-      `The generated table needs engine interface ${RUNTIME_ABI - 1}; this runtime has ${RUNTIME_ABI}\\.`,
-      "u",
-    ),
+    () => loadBuild(plan, { runtimeAbi: RUNTIME_ABI - 1, facts: null }, program),
+    (error) =>
+      error instanceof GeneratedBuildRefused &&
+      error.reason === "engine interface" &&
+      error.message ===
+        `The generated table needs engine interface ${RUNTIME_ABI - 1}; this runtime has ${RUNTIME_ABI}.`,
   );
   assert.equal(ran, false);
-  assert.deepEqual(loadBuild(plan, emptyTable(plan), program).code, {
+  assert.deepEqual(loadBuild(plan, valid, program).code, {
     plan: `sha256:${validatedPlanSha256(plan)}`,
     generator: 3,
     runtimeAbi: RUNTIME_ABI,
@@ -508,7 +508,7 @@ test("save writes only the slots it is given: a skipped one, as a promoted slot,
     build,
     { chain, request: null, region: -1 },
   );
-  const frame = rootFrame(0, testPlace(0), { size: 3 });
+  const frame = rootFrame(0, testPlace(0), { list: Array(3) });
   chain[0] = frame;
   frame.slots[1] = [5];
   const slots = frame.slots;
@@ -524,7 +524,7 @@ test("save writes only the slots it is given: a skipped one, as a promoted slot,
 });
 
 test("a fork's frame copies a composite value of its activation: changing the copy leaves the original", () => {
-  const facts = { size: 0, sources: new Map(), references: new Map(), records: new Map() };
+  const facts = { list: [], sources: new Map(), references: new Map(), records: new Map() };
   const frame = rootFrame(0, testPlace(0), facts);
   frame.activation.bindings.set("xs", [[7]]);
   const fork = copyFrame(frame, facts, new Map(), new Map());
@@ -536,7 +536,7 @@ test("a fork's frame copies a composite value of its activation: changing the co
 
 test("the roots of a loop over pairs start at twice its position: the next round's key and value", () => {
   const facts = {
-    size: 2,
+    list: Array(2),
     sources: new Map([[0, { position: 1, pairs: true, loopStart: 0, target: 0 }]]),
     references: new Map(),
     records: new Map(),
@@ -679,5 +679,5 @@ test("no resume row stands inside the startup in the single-file fixtures or thr
     }
   }
   for (const source of declaring)
-    assert.ok(startupDeclarations(compileValidPlan(source)).length > 0, source);
+    assert.ok(startupDeclarations(compileValidPlan(source).instructions).length > 0, source);
 });

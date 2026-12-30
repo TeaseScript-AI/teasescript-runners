@@ -21,6 +21,7 @@ import {
   wrongLines,
 } from "./played.js";
 import { skipping } from "../helpers/core-refusals.js";
+import { placesOf } from "../helpers/plan-facts.js";
 
 const test = skipping(baseTest, import.meta.url);
 
@@ -390,7 +391,7 @@ test("the fallback check of an otherwise or a call's default, or a conversion's 
 test("a global's declaration fails at the declaration's place and checks at its start value's, and an assignment stores at its target's", () => {
   const declaring = plan("global n: integer = h + 1\nn = h\nexit");
   const program = generateJavaScript(declaring);
-  const places = program.table.places;
+  const places = placesOf(program.table);
   const lines = program.module.split("\n").map((line) => line.trim());
   const at = (pattern: RegExp): number => {
     const line = lines.find((each) => pattern.test(each));
@@ -405,11 +406,6 @@ test("a global's declaration fails at the declaration's place and checks at its 
   assert.deepEqual([places[begun]!.instruction, places[declared]!.instruction], [index, index]);
   assert.equal(writeJson(places[begun]!.span), writeJson(declaration.span));
   assert.equal(writeJson(places[declared]!.span), writeJson(declaration.value.span));
-  // The table's row for the global names the declaration's place.
-  assert.deepEqual(
-    program.table.globals.map(({ name, place }) => [name, place]),
-    [["n", begun]],
-  );
   // The start value's code stands between the two; the stored value is not copied first (the entries copy).
   const line = (pattern: RegExp): number => lines.findIndex((each) => pattern.test(each));
   const sum = line(/rt\.binary\(/u);
