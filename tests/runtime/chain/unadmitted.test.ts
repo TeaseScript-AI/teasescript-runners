@@ -100,8 +100,8 @@ async function stopping() {
 }
 
 test("a run that reaches rt.unadmitted through a region's catch ends with the outcome unadmitted, not a failure", async () => {
-  const { table, stopped, stop, frames } = await stopping();
-  const build = loadBuild(table, stopped, { unadmitted: "stop" });
+  const { plan, table, stopped, stop, frames } = await stopping();
+  const build = loadBuild(plan, table, stopped, { unadmitted: "stop" });
   const session = createFreshGeneratedSession(build, FRESH);
   const result = session.run();
   assert.deepEqual(result.unadmitted, stop);
@@ -148,24 +148,24 @@ test("a run that reaches rt.unadmitted through a region's catch ends with the ou
 });
 
 test('the build load refuses a table that says unadmitted unless it is "stop" and the loader asks for it', async () => {
-  const { table, stopped } = await stopping();
+  const { plan, table, stopped } = await stopping();
   const refused = (error: unknown) =>
     error instanceof GeneratedBuildRefused &&
     error.reason === "unadmitted form" &&
     error.message === "The build is not admitted by this runtime: unadmitted form.";
-  assert.throws(() => loadBuild(table, stopped), refused);
+  assert.throws(() => loadBuild(plan, table, stopped), refused);
   for (const value of ["go", null, true, undefined])
     assert.throws(
-      () => loadBuild({ ...table, unadmitted: value }, stopped, { unadmitted: "stop" }),
+      () => loadBuild(plan, { ...table, unadmitted: value }, stopped, { unadmitted: "stop" }),
       { name: "TypeError", message: "A generated table's unadmitted must be stop." },
       String(value),
     );
-  assert.equal(loadBuild(table, stopped, { unadmitted: "stop" }).unadmitted, true);
+  assert.equal(loadBuild(plan, table, stopped, { unadmitted: "stop" }).unadmitted, true);
   // A stopping module handed over with a table without the field loads, asked for or not, and fails at the call: the
   // library has no `unadmitted` there. Nothing reads the module's text.
   const { unadmitted: _, ...plain } = table;
   for (const options of [{}, { unadmitted: "stop" } as const]) {
-    const build = loadBuild(plain, stopped, options);
+    const build = loadBuild(plan, plain, stopped, options);
     assert.equal(build.unadmitted, false);
     assert.throws(
       () => createFreshGeneratedSession(build, FRESH).run(),

@@ -3,7 +3,7 @@ import type { SemanticRandomDrawKind } from "../../language-facts.js";
 import type { SerializableRuntimeValue } from "../../values/value-shapes.js";
 
 // The kinds of random draw, what a draw can produce, and the check of a host's chosen outcome: what a draw picker needs,
-// without the engine's random control (`random-control.ts`), whose policies hold the script's facts.
+// without the engine's random control (`random-control.ts`), whose policies hold the plan.
 
 /* Controlled draw sampling, pause and replay: docs/runtime/DEBUGGING.md#controlled-randomness. */
 

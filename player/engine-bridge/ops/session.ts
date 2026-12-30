@@ -952,8 +952,8 @@ export function introduction(
   context: PlayerOpsContext,
   own: boolean,
 ): Introduction {
-  const build = context.plans.get(held.planToken)?.build;
-  return held.introduce(own && build !== undefined ? planMetadata(build) : null);
+  const plan = context.plans.get(held.planToken)?.plan;
+  return held.introduce(own && plan !== undefined ? planMetadata(plan) : null);
 }
 
 /** `held`'s recording as the connection reads it: its runner's now, through each replacement and adoption. */

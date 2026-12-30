@@ -92,15 +92,16 @@ export function tracePlan(source: string, declared: readonly string[] = []): Ins
   return compiled.plan;
 }
 
-/** A build from a module text and its table. */
+/** A build of `plan` from a module text and its table. */
 async function moduleBuild(
+  plan: InstructionPlan,
   table: GeneratedTable,
   module: string,
 ): Promise<GeneratedBuild<GeneratedLibrary>> {
   const url = `data:text/javascript;base64,${Buffer.from(module).toString("base64")}`;
   // EVIDENCE: invariant: a generated module's default export is its program (`program-module.ts`).
   const loaded = (await import(url)) as { readonly default: ProgramFunction<GeneratedLibrary> };
-  return loadBuild(table, loaded.default);
+  return loadBuild(plan, table, loaded.default);
 }
 
 /** The debug build of `plan` from the generator, its module changed in memory by `change` (a planted handoff). */
@@ -109,13 +110,13 @@ export function debugBuild(
   change: (module: string) => string = (module) => module,
 ): Promise<GeneratedBuild<GeneratedLibrary>> {
   const { table, module } = generateJavaScript(plan, { form: "debug" });
-  return moduleBuild(table, change(module));
+  return moduleBuild(plan, table, change(module));
 }
 
 /** The release build of `plan` from today's generator. */
 export function releaseBuild(plan: InstructionPlan): Promise<GeneratedBuild<GeneratedLibrary>> {
   const { table, module } = generateJavaScript(plan);
-  return moduleBuild(table, module);
+  return moduleBuild(plan, table, module);
 }
 
 /** Where a play first differs. */

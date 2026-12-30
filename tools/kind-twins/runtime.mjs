@@ -37,10 +37,10 @@ export async function traceCasesOf(tree) {
 export async function runtimeOf(tree, text, releases) {
   const at = importing(tree);
   const { generateJavaScript } = await at("src/compiler/javascript/generate.js");
-  const { validatedPlanSha256 } = await at("src/plan/plan-hash.js");
+  const { validatedPlanSha256 } = await at("src/runtime/debug/source-sidecar.js");
   const { loadBuild } = await at("src/runtime/chain/build.js");
   const { GeneratedRuntimeSession } = await at("src/runtime/chain/session.js");
-  const { listRandomSites } = await at("src/runtime/random/random-control.js");
+  const { listRandomSites } = await at("src/plan/random-sites.js");
   const { planAnalyses } = await at("src/plan/plan-analyses.js");
   const { readGeneratedTable } = await at("src/plan/read-program-facts.js");
   const { statementUnits } = await at("src/plan/statement-units.js");
@@ -120,7 +120,7 @@ export async function runtimeOf(tree, text, releases) {
           given[name] = failed(error);
         }
       };
-      await give("sites", () => listRandomSites(readGeneratedTable(own(code.release).table).facts));
+      await give("sites", () => listRandomSites(plan));
       for (const [name, how] of Object.entries(releases)) {
         const events = [];
         await give(name, async () => {
@@ -136,7 +136,7 @@ export async function runtimeOf(tree, text, releases) {
         });
         if (given[name].startsWith("!")) given[name] += ` after ${text(events)}`;
       }
-      const load = ({ program, table }) => loadBuild(table, program);
+      const load = ({ program, table }) => loadBuild(plan, table, program);
       for (const mode of item.modes ?? TRACED) {
         stops = [];
         await give(`traced ${mode}`, () => [

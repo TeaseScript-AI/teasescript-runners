@@ -10,7 +10,7 @@ import {
   type GeneratedRuntimeSession,
   restoreGeneratedSession,
 } from "../../../src/runtime/chain/session.js";
-import { validatedPlanSha256 } from "../../../src/plan/plan-hash.js";
+import { validatedPlanSha256 } from "../../../src/runtime/debug/source-sidecar.js";
 import type { RuntimeCapabilities } from "../../../src/runtime/host-data/capabilities.js";
 import type { SayConstant } from "../../../src/runtime/entries/say.js";
 import { RuntimeFault } from "../../../src/runtime/errors.js";
@@ -34,7 +34,10 @@ const FRESH = { seed: 7 };
 
 /** A fresh session of `fixture`, run to its first stop. */
 function started(fixture: WaitingFixture): GeneratedRuntimeSession {
-  const running = createFreshGeneratedSession(loadBuild(fixture.table, fixture.program), FRESH);
+  const running = createFreshGeneratedSession(
+    loadBuild(fixture.plan, fixture.table, fixture.program),
+    FRESH,
+  );
   running.run();
   return running;
 }
@@ -61,7 +64,10 @@ function restored(
   running: GeneratedRuntimeSession,
 ): GeneratedRuntimeSession {
   const text = running.exportSave();
-  const again = restoreGeneratedSession(loadBuild(fixture.table, fixture.program), text);
+  const again = restoreGeneratedSession(
+    loadBuild(fixture.plan, fixture.table, fixture.program),
+    text,
+  );
   assert.equal(again.exportSave(), text);
   return again;
 }
@@ -259,6 +265,9 @@ test("a build takes each place's say staging once: whole for a say whose text ca
   const table = new ProgramTable(plan, validatedPlanSha256(plan));
   const places = [0, 1, 2].map((index) => table.place(index));
   assert.deepEqual(places, [0, 1, 2]);
-  const build = loadBuild(table.table(planAnalyses(plan)), () => ({ files: [], functions: {} }));
+  const build = loadBuild(plan, table.table(planAnalyses(plan)), () => ({
+    files: [],
+    functions: {},
+  }));
   assert.deepEqual(build.saySelective, [false, true, undefined]);
 });

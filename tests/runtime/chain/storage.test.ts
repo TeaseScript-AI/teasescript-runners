@@ -197,7 +197,7 @@ const editEvent = (sequence: number, key: string, operation: "set" | "delete") =
 
 test("an edit from outside, at every stop of a session that saves and restores there, gives its stated outcome, event and storage", async () => {
   const fixture = await waitingFixture("storage");
-  const build = loadBuild(fixture.table, fixture.program);
+  const build = loadBuild(fixture.plan, fixture.table, fixture.program);
   let session = createFreshGeneratedSession(build, PERSISTENT);
   const refused = { kind: "invalidEdit", message: "A storage edit must be { key, value }." };
   // The fresh start, then malformed edits before the first run: each refused, changing nothing.
@@ -449,7 +449,7 @@ test("an edit from outside, at every stop of a session that saves and restores t
 /** A session of `name`'s build with `fresh`, run to its first stop. */
 async function stoppedAt(name: string, fresh: FreshRuntimeOptions) {
   const fixture = await waitingFixture(name);
-  const build = loadBuild(fixture.table, fixture.program);
+  const build = loadBuild(fixture.plan, fixture.table, fixture.program);
   const running = createFreshGeneratedSession(build, fresh);
   running.run();
   return { build, running };
@@ -495,7 +495,7 @@ test("a write's constant names its own await, and a delete gives no value: anyth
       /A delete takes no value/,
     ],
   ] as const) {
-    const build = loadBuild(fixture.table, (rt: GeneratedLibrary) =>
+    const build = loadBuild(fixture.plan, fixture.table, (rt: GeneratedLibrary) =>
       fixture.program({
         ...rt,
         storageWrite: (constant, place, value, key) =>

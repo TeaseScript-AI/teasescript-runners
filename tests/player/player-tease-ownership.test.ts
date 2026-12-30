@@ -53,7 +53,7 @@ function answer(runner: GeneratedPlayerRunner, option: number): readonly unknown
 async function runs() {
   const build = generatedBuildOf(SCRIPT);
   const held = await heldBuildOf(build);
-  const authority = buildAuthority(build.table, async () => null);
+  const authority = buildAuthority(build.plan, build.table, async () => null);
   const run = (option: number): readonly Point[] => {
     const runner = held.fresh({});
     const events = runner.run().events.map((event) => JSON.stringify(event));
