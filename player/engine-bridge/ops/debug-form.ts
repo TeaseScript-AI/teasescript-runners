@@ -1,14 +1,14 @@
 import type { HeldBuild } from "../../runtime/generated-runner.js";
-import { keptBuildIdentityText, sameBuildPlan } from "../../persistence/kept-build-identity.js";
+import { isOtherInterface, OtherPlan } from "../build-data.js";
 import { loadWorkerPart } from "../worker-part.js";
-import { artifactReference } from "../artifact-reference.js";
+import { ArtifactReference } from "../artifact-reference.js";
 import type { DebugForm, DebugFormUnavailable, PlayerOpsContext } from "../player-ops.js";
 import { DrawCodeSource } from "./source-views.js";
 
 /**
- * The debug form of the plan held under `token`, loaded the first time it is asked for: the one that the package's
- * debug manifest names, of the held build's plan and code (generator and engine interface), else unavailable with why.
- * A load that rejects is not kept: the next ask loads again.
+ * The debug form of the plan held under `token`, loaded the first time it is asked for: the server's debug bundle of
+ * the plan's own package, a build of the held one's plan and code (generator and engine interface), else unavailable
+ * with why. A load that rejects is not kept: the next ask loads again.
  * Each ask's outcome goes to the connection's load notes (`DebugLoads`), and the form's cell follows its load.
  */
 export function debugFormOf(context: PlayerOpsContext, token: string): Promise<DebugForm> {
@@ -22,21 +22,30 @@ export function debugFormOf(context: PlayerOpsContext, token: string): Promise<D
     const packageId = held.packageId;
     const source = await context.packageBuild(packageId, "debug");
     if ("kind" in source) return { kind: "unavailable", reason: source.reason };
-    const code = keptBuildIdentityText(source.named.code);
-    if (!sameBuildPlan(code, held.build.identity))
-      return { kind: "unavailable", reason: "The package changed since this page loaded it." };
-    if (code !== held.build.identity)
-      return { kind: "unavailable", reason: "The server's debug form is of other code." };
+    const other = {
+      kind: "unavailable",
+      reason: "The server's debug form is of other code.",
+    } as const;
     // As `prepare` does: the Worker imports the build loader only when it loads a build.
     const { loadBuildSource } = await loadWorkerPart(
       "build-source",
       () => import("../build-source.js"),
       "loadBuildSource",
     );
-    const build = await loadBuildSource(source, "debug");
+    let build: HeldBuild;
+    try {
+      build = await loadBuildSource(source, "debug", held.build.plan);
+    } catch (error) {
+      if (error instanceof OtherPlan)
+        return { kind: "unavailable", reason: "The package changed since this page loaded it." };
+      // The held build's engine interface is this runtime's. The rejection of a malformed table is not kept.
+      if (isOtherInterface(error)) return other;
+      throw error;
+    }
+    if (build.identity !== held.build.identity) return other;
     const drawCode =
       source.sidecar === undefined ? null : new DrawCodeSource(source.sidecar, build);
-    const artifact = artifactReference({ kind: "package", id: packageId }, "debug", source);
+    const artifact = new ArtifactReference({ kind: "package", id: packageId }, "debug", source);
     return { kind: "available", build, drawCode, artifact };
   })());
   loading.then(

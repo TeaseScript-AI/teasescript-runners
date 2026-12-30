@@ -1336,7 +1336,7 @@ async function withHostedServer(run, launch) {
   const [served] = server.listeners("request");
   const holds = heldRoutes(
     served,
-    (path, end) => path.startsWith("/dev-package/") && path.endsWith(end),
+    (path, end) => path.startsWith("/dev-package/") && path.endsWith(`/${end}`),
   );
   const playroom = (request, response) => {
     if (!holds.takes(request, response)) served(request, response);
@@ -1747,16 +1747,24 @@ export async function themeModeKeptScenario(cdp, origin) {
 }
 
 /**
- * Reads the host does not answer (#6547). On the parent's load, once the limit ends it, an unanswered manifest or table
- * shows that the Tease cannot be opened, with why. At the hallway's Start, a
+ * Reads the host does not answer (#6547). On the parent's load, once the limit ends it, an unanswered hallway shows the
+ * hallway untitled with Start, an unanswered build that the Tease cannot be opened, with why. At the hallway's Start, a
  * build the host closes, as the limit ends it in the frame's Worker, shows that the Tease couldn't open here, with Try
  * again, before the parent's own wait for the room ends.
  */
 export async function hostedUnansweredReadsScenario(cdp) {
   const clock = await addInitScript(cdp, ANSWER_WAITS);
   try {
-    const shown = `document.querySelector('.hallway')?.textContent.includes("This Tease can't be opened") === true && document.querySelector('.hallway')?.textContent.includes('no answer within 10 seconds') === true`;
-    for (const end of ["/manifest.json", ".table.json"])
+    for (const [end, shown] of [
+      [
+        "hallway.json",
+        `!!document.querySelector('${HALLWAY("start")}') && document.querySelector('#hallway-title')?.hidden === true && document.querySelector('.hallway-author')?.hidden === true`,
+      ],
+      [
+        "generated-build.json",
+        `document.querySelector('.hallway')?.textContent.includes("This Tease can't be opened") === true && document.querySelector('.hallway')?.textContent.includes('no answer within 10 seconds') === true`,
+      ],
+    ])
       await withHostedServer(async (parent, holds) => {
         holds.hold(end);
         await cdp.call("Page.navigate", { url: `${parent}/?package=kept-session` });
@@ -1780,7 +1788,7 @@ export async function hostedUnansweredReadsScenario(cdp) {
   await withHostedServer(async (parent, holds) => {
     await navigate(cdp, `${parent}/?package=kept-session`);
     await waitFor(cdp, `!!document.querySelector('${HALLWAY("start")}')`, 15_000, "No Start");
-    holds.close(".table.json");
+    holds.close("generated-build.json");
     await physicalClick(cdp, HALLWAY("start"));
     await waitFor(
       cdp,

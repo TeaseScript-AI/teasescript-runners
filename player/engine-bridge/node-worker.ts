@@ -1,6 +1,5 @@
 import { workerData } from "node:worker_threads";
-import { keptBuildIdentityText } from "../persistence/kept-build-identity.js";
-import { publishedBuildOf } from "../publication/manifest.js";
+import { playNeedsOf } from "../runtime/play-needs.js";
 import { isBuildIdentity } from "./protocol.js";
 import { parentHostPort } from "./node-port.js";
 import {
@@ -18,7 +17,7 @@ const unknownBuild = { commit: null, dirty: null, mode: null, appVersion: null }
 const packageBuilds: unknown = workerData?.packageBuilds;
 // The ops' context and the host share the connection's deliveries (`delivery.ts`).
 const context = playerOpsContext({
-  packageBuild: async (id, form, named) => {
+  packageBuild: async (id, form) => {
     const entry: unknown =
       typeof packageBuilds === "object" &&
       packageBuilds !== null &&
@@ -30,12 +29,6 @@ const context = playerOpsContext({
     if (form === "debug" && isUnavailable(build)) return build;
     if (!isPackageBuild(build))
       throw new Error(`The server has no generated build of package '${id}'.`);
-    // The files a manifest names are gone once the server has another build.
-    if (
-      named !== undefined &&
-      keptBuildIdentityText(named.code) !== keptBuildIdentityText(build.named.code)
-    )
-      throw new Error(`The server's generated build of package '${id}' is another one.`);
     return build;
   },
 });
@@ -52,8 +45,8 @@ function isPackageBuild(value: unknown): value is PackageBuild {
   return (
     typeof value === "object" &&
     value !== null &&
-    "named" in value &&
-    publishedBuildOf(value.named) !== null &&
+    "needs" in value &&
+    playNeedsOf(value.needs) !== null &&
     "table" in value &&
     typeof value.table === "string" &&
     "module" in value &&

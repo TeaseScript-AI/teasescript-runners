@@ -27,8 +27,8 @@ function registry(): Map<string, PackageBuild> {
  */
 export function serveBuild(build: PackageBuild): string {
   const id = buildId(build);
-  const { named, table, module } = build;
-  const own = structuredClone({ named, table, module });
+  const { needs, table, module } = build;
+  const own = structuredClone({ needs, table, module });
   const served = registry().get(id);
   if (served === undefined) registry().set(id, Object.freeze(own));
   else if (!isDeepStrictEqual(served, own))

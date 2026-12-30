@@ -14,12 +14,9 @@ import type { ReleaseName } from "../../../../playground/package-catalog.js";
  */
 export type StartChoice = (owns: () => boolean) => Promise<PreparedRelease | null>;
 
-/** Asks a script's host for the source text of its file at `path`; `null` where it has none or gave no answer. */
-export type ScriptSource = (path: string) => Promise<string | null>;
-
 export interface PreparedRelease {
   readonly start: PlayerSessionStart;
-  readonly source: ScriptSource;
+  readonly sources: ReadonlyMap<string, string>;
   /** Adopts the host's release, title and recovery source together. */
   readonly remember: () => void;
 }

@@ -71,7 +71,11 @@ const photo = "captured-media:11111111-1111-4111-8111-111111111111:1";
 const SOURCE = `let picture = "${photo}"\nsay "Hello", instant\nlet name = askText "Your name?"\nsay "Hi \${name}", instant\nexit`;
 /** `SOURCE`'s generated build, which the Workers here are given, and its `prepare`. */
 const SOURCE_BUILD = generatedBuildOf(SOURCE);
-const SOURCE_PACKAGE: PrepareSource = { kind: "package", id: buildId(SOURCE_BUILD) };
+const SOURCE_PACKAGE: PrepareSource = {
+  kind: "package",
+  id: buildId(SOURCE_BUILD),
+  plan: buildId(SOURCE_BUILD),
+};
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13]);
 const MEDIA: SessionTransferMedium[] = [
   {
