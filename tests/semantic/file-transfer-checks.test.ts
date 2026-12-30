@@ -226,11 +226,13 @@ test("an end warns or fails only where the ways into its file decide it, for eve
               expected.push(`scene.tease ${named ? "TSV070" : "TSV071"}`);
           // A loaded reference may name any file: the declarations of lib.tease, far.tease, which ends, or main.tease,
           // which may then start again, as the checks see it, with a second copy of a block that outlives its file
-          // entry: one of main.tease, or a media block.
+          // entry: one of main.tease, or a media block. That copy may run behind the first where that one waits, as it
+          // does with two ends, to show "bye" (V30 §27).
           const copies = kind === "load" && entry !== "goto";
-          if (where === "scene" && (entry !== "call" || (copies && blockKind === "media")))
+          const behind = copies && count === 2;
+          if (where === "scene" && (entry !== "call" || (behind && blockKind === "media")))
             for (let index = 0; index < count; index += 1) expected.push("scene.tease TSV071");
-          if (where === "caller" && copies)
+          if (where === "caller" && behind)
             for (let index = 0; index < count; index += 1) expected.push("main.tease TSV071");
           if (kind === "load" && entry !== "call")
             expected.push("main.tease TSV074", "far.tease TSV071");
