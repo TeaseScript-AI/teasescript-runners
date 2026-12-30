@@ -25,6 +25,7 @@ import { CORE_BACKEND } from "../../src/type-inference/core/backend.js";
 import type { TypeAnalysisBackend } from "../../src/type-inference/backend.js";
 import { skipping } from "../helpers/core-refusals.js";
 import { downTheStack } from "../helpers/down-the-stack.js";
+import { planAnalyses } from "../../src/plan/plan-analyses.js";
 
 const test = skipping(baseTest, import.meta.url);
 
@@ -152,7 +153,7 @@ test("a plan nested deeper than native JSON reaches generates, and its table and
   // The plan's digest is of its JSON text, the bytes `writeJson` gives too.
   const digest = validatedPlanSha256(plan);
   assert.equal(digest, createHash("sha256").update(writeJson(plan)).digest("hex"));
-  const table = new ProgramTable(plan, digest).table();
+  const table = new ProgramTable(plan, digest).table(planAnalyses(plan));
   assert.equal(table.planSha256, digest);
   // The plan itself as a constant, which native JSON cannot write and the module's code reads from its pool.
   assert.throws(() => JSON.stringify([plan]), RangeError);
@@ -169,7 +170,7 @@ test("the same plan gives the same table, names and module, also after its JSON 
     const output = (from: InstructionPlan) => {
       const table = new ProgramTable(from, validatedPlanSha256(from));
       table.place(from.instructions.length - 1);
-      const tableNow = table.table();
+      const tableNow = table.table(planAnalyses(from));
       return [
         writeJson(tableNow),
         writeJson(planNames(from).variables),
@@ -195,9 +196,11 @@ test("the module's frame returns the program's files, functions and blocks from 
     ].join("\n"),
     "rooms/two.tease": "end",
   });
-  const table = new ProgramTable(plan, validatedPlanSha256(plan)).table();
-  const functionIds = table.functions.map(({ id }) => id);
-  const blockIds = table.blocks.map(({ id }) => id);
+  const table = new ProgramTable(plan, validatedPlanSha256(plan)).table(planAnalyses(plan));
+  const idsOf = (blocks: boolean) =>
+    plan.functions.flatMap(({ id, handler }) => ((handler !== null) === blocks ? [id] : []));
+  const functionIds = idsOf(false);
+  const blockIds = idsOf(true);
   assert.equal(functionIds.length, 1);
   assert.equal(blockIds.length, 1);
   const module = programModule(table, [], {

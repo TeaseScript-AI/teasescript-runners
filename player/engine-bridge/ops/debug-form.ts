@@ -1,7 +1,6 @@
 import { loadInstructionPlan, validatedPlanSha256 } from "../../../src/playback.js";
-import { RUNTIME_ABI } from "../../../src/session-formats.js";
 import type { HeldBuild } from "../../runtime/generated-runner.js";
-import { namedRuntimeAbi } from "../build-data.js";
+import { isOtherInterface } from "../build-data.js";
 import { loadWorkerPart } from "../worker-part.js";
 import { ArtifactReference } from "../artifact-reference.js";
 import type { DebugForm, DebugFormUnavailable, PlayerOpsContext } from "../player-ops.js";
@@ -34,17 +33,20 @@ export function debugFormOf(context: PlayerOpsContext, token: string): Promise<D
       kind: "unavailable",
       reason: "The server's debug form is of other code.",
     } as const;
-    // The build load refuses a table of another engine interface; the held build's is this runtime's. A malformed one
-    // is left to the load, whose rejection is not kept.
-    const abi = namedRuntimeAbi(source.table);
-    if (abi !== null && abi !== RUNTIME_ABI) return other;
     // As `prepare` does: the Worker imports the build loader only when it loads a build.
     const { loadBuildSource } = await loadWorkerPart(
       "build-source",
       () => import("../build-source.js"),
       "loadBuildSource",
     );
-    const build = await loadBuildSource(held.plan, source.table, source.module, "debug");
+    let build: HeldBuild;
+    try {
+      build = await loadBuildSource(held.plan, source.table, source.module, "debug");
+    } catch (error) {
+      // The held build's engine interface is this runtime's. The rejection of a malformed table is not kept.
+      if (isOtherInterface(error)) return other;
+      throw error;
+    }
     if (build.identity !== held.build.identity) return other;
     const drawCode =
       source.sidecar === undefined ? null : new DrawCodeSource(source.sidecar, held.plan);

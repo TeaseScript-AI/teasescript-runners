@@ -10,8 +10,8 @@ import {
 import type { InstructionPlan } from "../../../src/plan/model.js";
 import {
   type AwaitPlace,
-  type BuildTable,
   type GeneratedBuild,
+  loadBuild,
   type ProgramFunction,
 } from "../../../src/runtime/chain/build.js";
 import type { PlaceOwner } from "../../../src/runtime/chain/chain.js";
@@ -50,6 +50,7 @@ import type { ComparedSession } from "../generated-play/generated-side.js";
 import type { PlayedSession } from "../generated-play/play.js";
 import { PLACED_KINDS, placedKind } from "../generated-play/placed-kinds.js";
 import type { SideRecord } from "../generated-play/record.js";
+import type { GeneratedTable } from "../../../src/plan/generated-table.js";
 
 // A session of generated code (`src/runtime/chain/`) as a play drives it, its records in today's shape, over the
 // fixtures in `modules/`: each a `.tease`, or the folder of a project's `.tease` files, played from the generator's
@@ -76,10 +77,18 @@ const FIXTURE_IMAGES: Readonly<Record<string, readonly ProjectImageFile[]>> = Ob
   ]),
 );
 
+/** A build with its plan, which gives a record in today's shape its destination; a play reads the table's facts alone. */
+export type PlannedBuild = GeneratedBuild<GeneratedLibrary> & { readonly plan: InstructionPlan };
+
+/** The build `loadBuild` gives, with its plan. */
+export function loadPlanned(...of: Parameters<typeof loadBuild<GeneratedLibrary>>): PlannedBuild {
+  return Object.assign(loadBuild(...of), { plan: of[0] });
+}
+
 /** A fixture: its plan, the table and the program of one build of it. */
 export interface WaitingFixture {
   readonly plan: InstructionPlan;
-  readonly table: BuildTable;
+  readonly table: GeneratedTable;
   readonly program: ProgramFunction<GeneratedLibrary>;
 }
 
@@ -221,7 +230,7 @@ function compileValidProject(folder: string, warnings: readonly string[]): Instr
  */
 export function waitingSide(
   first: GeneratedRuntimeSession,
-  build: GeneratedBuild<GeneratedLibrary>,
+  build: PlannedBuild,
   options: {
     readonly restoreAtStops?: boolean;
     /** With `restoreAtStops`, continue on a fork of the restored session, which must write the same text too. */
@@ -603,7 +612,7 @@ export const WAITING_FIXTURES: readonly (readonly [string, number, FreshRuntimeO
  * arguments `generatedSessionState` takes after the speakers; a due timer round is not settled.
  */
 export function withHooks(
-  build: Pick<GeneratedBuild<GeneratedLibrary>, "awaits" | "plan" | "higherBlocks">,
+  build: Pick<GeneratedBuild<GeneratedLibrary>, "awaits" | "facts" | "higherBlocks">,
   speakers: readonly NativeSpeaker[],
 ): readonly [GeneratedExecution, ReturnType<typeof creatorHooks>, { readonly region: number }] {
   const execution = generatedExecution(

@@ -163,7 +163,7 @@ test("restores loops at the root and in a called function around interrupted cal
     regionSlots(plan, names, frame.region).some(
       (slot, index) => pick(slot) && !isUnset(frame.slots[index]),
     );
-  const preparedSay = new Set(["preparedSpeaker", "preparedContextualSpeaker", "preparedText"]);
+  const preparedSay = new Set(["preparedSpeaker", "preparedText"]);
   const covered = new Set<string>();
   playStops(plan, build, ({ frames }) => {
     if (frames.length < 3) return;

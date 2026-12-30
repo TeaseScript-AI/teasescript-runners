@@ -1,13 +1,10 @@
-import { PlanControlFlow } from "../../plan/control-flow.js";
-import {
-  instructionSourcePath,
-  type InstructionPlan,
-  type PlanSourceLocation,
-} from "../../plan/model.js";
+import type { PlanSourceLocation } from "../../plan/model.js";
+import type { ProgramFacts } from "../../plan/program-facts.js";
 import { HANDLE_KINDS, HANDLE_MEMBERS, handleProperty } from "../../handle-members.js";
 import { sourceSpanToPlanLocation } from "../../plan/source-location.js";
 import type { SemanticRandomDrawKind } from "../../language-facts.js";
 import type { SourceSpan } from "../../source.js";
+import { sourcePathOf } from "../scopes/activation-validation.js";
 import { GLOBAL_SCOPE_ID } from "../scopes/prepared-references.js";
 import type {
   SerializableRuntimeRange,
@@ -530,10 +527,7 @@ export class TraceStore {
   #rngAnchorState: number | null = null;
   #firstEventSequence: number | null = null;
   #failure: string | null = null;
-  /** Its `plan` is the one the trace records. */
-  #flow: PlanControlFlow | null = null;
-  /** The file of each instruction whose location a view gave, by index: finding one searches the plan's files. */
-  #paths: string[] = [];
+  #facts: ProgramFacts | null = null;
   #last: WeakRef<TraceAnchor> | null = null;
 
   /** Where records are attributed now: an instruction, and the call frame that runs it when the engine runs it. */
@@ -562,15 +556,13 @@ export class TraceStore {
     this.#failure = null;
   }
 
-  open(plan: InstructionPlan, snapshot: TraceAnchor, fresh?: boolean): boolean {
+  open(facts: ProgramFacts, snapshot: TraceAnchor, fresh?: boolean): boolean {
     if (this.#failure !== null) return false;
     try {
       const continues =
-        this.#pendingOrigin === null &&
-        this.#flow?.plan === plan &&
-        this.#last?.deref() === snapshot;
+        this.#pendingOrigin === null && this.#facts === facts && this.#last?.deref() === snapshot;
       if (!continues) {
-        // Another plan, an anchor that is not the last result, or an explicit reset: earlier links cannot be trusted.
+        // Another build, an anchor that is not the last result, or an explicit reset: earlier links cannot be trusted.
         const origin = this.#pendingOrigin ?? (fresh === true ? "start" : "attach");
         // A reset already began the epoch.
         if (this.#pendingOrigin === null) {
@@ -579,7 +571,7 @@ export class TraceStore {
         }
         this.#origin = origin;
         this.#pendingOrigin = null;
-        this.#flow = new PlanControlFlow(plan);
+        this.#facts = facts;
         this.#rngAnchorState = snapshot.rng.state;
         this.#firstEventSequence = snapshot.nextEventSequence;
       }
@@ -625,8 +617,7 @@ export class TraceStore {
     this.#draws = 0;
     this.#rngAnchorState = null;
     this.#firstEventSequence = null;
-    this.#flow = null;
-    this.#paths = [];
+    this.#facts = null;
     this.#decisions = [];
     this.acc = emptyDependencies();
   }
@@ -677,23 +668,15 @@ export class TraceStore {
 
   /**
    * A `jumpIfFalse` at the current instruction decided `value`, with the condition's causes collected. Taken, it runs
-   * up to its `target`; not taken, it runs from `target` up to where the jump just before it skips to, when that jump
-   * ends the taken side of the same construct: an if with an else, a switch case, or an `or`. A nested construct's jump
-   * does not enclose the condition's `span`, so it never counts.
+   * up to its `target`; not taken, it runs from `target` up to `skip`, where the construct has a side for it: an if with
+   * an else, a switch case, or an `or`.
    */
-  branch(value: boolean, target: number, span: PlanSourceLocation): void {
+  branch(value: boolean, target: number, skip: number | null): void {
     const index = this.#instruction;
-    const flow = this.#flow;
-    if (this.#failure !== null || index === null || this.#frame === null || flow === null) return;
+    if (this.#failure !== null || index === null || this.#frame === null) return;
     try {
-      if (value) {
-        this.#decide(value, index + 1, target);
-        return;
-      }
-      const [skip] = flow.successors(target - 1);
-      if (skip?.edge.kind !== "jump" || skip.target === null || skip.target <= target) return;
-      if (encloses(flow.plan.instructions[target - 1]!.span, span))
-        this.#decide(value, target, skip.target);
+      if (value) this.#decide(value, index + 1, target);
+      else if (skip !== null) this.#decide(value, target, skip);
     } catch (error) {
       this.#fail(error);
     }
@@ -1686,25 +1669,22 @@ export class TraceStore {
   view(id: number): RuntimeDebugRecord | null {
     const record = this.#retainedRecord(id);
     if (record === undefined) return null;
-    const plan = this.#flow?.plan ?? null;
+    const facts = this.#facts;
     const span =
       record.span ??
-      (record.instruction === null || plan === null
+      (record.instruction === null || facts === null
         ? null
-        : (plan.instructions[record.instruction]?.span ?? null));
+        : (facts.sites[record.instruction]?.span ?? null));
     return Object.freeze({
       id: record.id,
       epoch: this.#epoch,
       kind: record.kind,
       target: record.target,
       location:
-        span === null || plan === null || record.instruction === null
+        span === null || facts === null || record.instruction === null
           ? null
           : Object.freeze({
-              path: (this.#paths[record.instruction] ??= instructionSourcePath(
-                plan,
-                record.instruction,
-              )),
+              path: sourcePathOf(facts, record.instruction),
               line: span.sl + 1,
               column: span.sc + 1,
               endLine: span.el + 1,
@@ -1907,10 +1887,6 @@ function clip(text: string): string {
   return text.length > RUNTIME_DEBUG_TRACE_LIMITS.maxPreviewCharacters
     ? text.slice(0, RUNTIME_DEBUG_TRACE_LIMITS.maxPreviewCharacters)
     : text;
-}
-
-function encloses(outer: PlanSourceLocation, inner: PlanSourceLocation): boolean {
-  return outer.so <= inner.so && inner.eo <= outer.eo;
 }
 
 function copyDependencies(deps: DebugDependencies): DebugDependencies {

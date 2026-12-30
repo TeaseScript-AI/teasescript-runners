@@ -1,6 +1,6 @@
 import { ProgramTable } from "../../../src/compiler/javascript/places.js";
 import type { InstructionPlan } from "../../../src/plan/model.js";
-import { type BuildTable, loadBuild } from "../../../src/runtime/chain/build.js";
+import { loadBuild } from "../../../src/runtime/chain/build.js";
 import type { GeneratedState } from "../../../src/runtime/chain/chain.js";
 import {
   freshGeneratedState,
@@ -16,6 +16,8 @@ import type { FreshRuntimeOptions } from "../../../src/runtime/snapshot/state.js
 import { copyPlainData } from "../../../src/runtime/values/plain-data.js";
 import type { SerializableRuntimeValue } from "../../../src/values/value-shapes.js";
 import { withHooks } from "../generated-waiting/waiting-side.js";
+import { planAnalyses } from "../../../src/plan/plan-analyses.js";
+import type { GeneratedTable } from "../../../src/plan/generated-table.js";
 
 /**
  * The library over the production session's state of `plan`, for direct calls: fresh, or a copy of `adopt` (a
@@ -26,7 +28,7 @@ import { withHooks } from "../generated-waiting/waiting-side.js";
 export function directState(
   plan: InstructionPlan,
   options: {
-    readonly built?: BuildTable;
+    readonly built?: GeneratedTable;
     readonly fresh?: FreshRuntimeOptions;
     readonly adopt?: GeneratedStateView;
     readonly globals?: Readonly<Record<string, SerializableRuntimeValue>>;
@@ -35,7 +37,7 @@ export function directState(
 ) {
   const table = new ProgramTable(plan, validatedPlanSha256(plan));
   plan.instructions.forEach((_, index) => table.place(index));
-  const build = loadBuild(plan, options.built ?? table.table(), () => ({
+  const build = loadBuild(plan, options.built ?? table.table(planAnalyses(plan)), () => ({
     files: [],
     functions: {},
   }));

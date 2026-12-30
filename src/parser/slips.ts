@@ -55,19 +55,12 @@ export interface Slip {
 export const CLOSER_MEANINGS = ["any", "end", "start", "above"] as const;
 export type CloserMeaning = (typeof CLOSER_MEANINGS)[number];
 
-/** How one reading takes what may mean more than one thing. */
-export interface Meanings {
-  readonly closer: CloserMeaning;
-  /** Whether a `[` that stands apart may start the first command of a block that lacks its `{` (see `listsBefore`). */
-  readonly lists: boolean;
-}
-
 /**
  * The slips that may explain `error` in what `parser` read: a closed list. Each is only an offer, which reading on with
  * it proves or not (see `readPastSlips`). A `}` behind a head has one meaning in each reading.
  */
-export function slipsAt(parser: Parser, error: Diagnostic, meanings: Meanings): readonly Slip[] {
-  return [...slipsInBrackets(parser, error), ...blockSlips(parser, error, meanings)];
+export function slipsAt(parser: Parser, error: Diagnostic, closer: CloserMeaning): readonly Slip[] {
+  return [...slipsInBrackets(parser, error), ...blockSlips(parser, error, closer)];
 }
 
 /** Those of them that stand in a bracket, or between the names of a `for`. */
@@ -314,54 +307,12 @@ const BRACKET_EXAMPLES: Readonly<Record<string, string>> = {
 export function blockSlips(
   parser: Parser,
   error: Diagnostic,
-  { closer, lists }: Meanings,
+  closer: CloserMeaning,
 ): readonly Slip[] {
   const at = tokenOf(parser, error);
   if (at === null) return [];
   const spare = spareBrace(parser, error, at);
-  const list = lists ? (listsBefore(parser)[whereReadingStops(parser, at)] ?? null) : null;
-  return [
-    ...(list === null ? [] : [braceAt(parser.tokens, error, list)]),
-    ...missingBrace(parser, error, at, closer),
-    ...(spare === null ? [] : [spare]),
-  ];
-}
-
-/** The token `at` of an error, or where it is the word of a cue, the one at which the position behind it ends or stops. */
-function whereReadingStops(parser: Parser, at: number): number {
-  if (!CUE_WORDS.has(parser.tokens[at]!.lexeme)) return at;
-  const ahead = parser.speculation(at + 1);
-  ahead.parseBlockHead();
-  return ahead.current;
-}
-
-/**
- * For each token, the last `[` up to it that `mayStartList`, or `null`: on its line, or on the one where the list around it
- * starts, and not in brackets that close before it.
- */
-export function listsBefore({ tokens, shared }: Parser): readonly (number | null)[] {
-  if (shared.listsBefore !== null) return shared.listsBefore;
-  const lists: (number | null)[] = [];
-  for (const [index, { kind }] of tokens.entries()) {
-    const opener = shared.openers[index] ?? 0;
-    const at = OPENERS[kind] === undefined ? index : opener;
-    const isEnd = kind === TokenKind.Newline && tokens[opener]!.kind !== TokenKind.LeftBracket;
-    lists.push(mayStartList(tokens, at) ? at : isEnd ? null : (lists[at - 1] ?? null));
-  }
-  shared.listsBefore = lists;
-  return lists;
-}
-
-/**
- * Whether the token `at` is a `[` that stands apart behind what may end a value or a type, so that it may start a list, and
- * with that the first command of a block. Whether a block may start there, the reading with its `{` shows.
- */
-function mayStartList(tokens: readonly Token[], at: number): boolean {
-  const before = tokens[at - 1];
-  const token = tokens[at];
-  if (token?.kind !== TokenKind.LeftBracket || before === undefined) return false;
-  if (before.span.end.offset === token.span.start.offset) return false;
-  return endsPart(before) || before.kind === TokenKind.Question;
+  return [...missingBrace(parser, error, at, closer), ...(spare === null ? [] : [spare])];
 }
 
 /**

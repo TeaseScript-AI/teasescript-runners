@@ -1,5 +1,5 @@
 import type { RandomDrawPendingOutcome } from "../random/random-control.js";
-import { type InstructionPlan, mainSourceSpan } from "../../plan/model.js";
+import type { ProgramFacts } from "../../plan/program-facts.js";
 import { positiveSafeInteger } from "../../plan/validation-support.js";
 import type { PermanentButtonPressedEvent } from "../events.js";
 import {
@@ -57,7 +57,7 @@ export interface ButtonPress<S extends PressState> {
  * admitted clicks, the click is admitted at the observed time; else behind it is `executionPending`, otherwise queued.
  */
 export function pressButton<S extends PressState>(
-  plan: InstructionPlan,
+  facts: ProgramFacts,
   current: S,
   buttonId: unknown,
   press: ButtonPress<S>,
@@ -114,7 +114,7 @@ export function pressButton<S extends PressState>(
     sequence,
     buttonId,
     text: action.button.text,
-    span: copySpan(plan.instructions[action.owningInstruction]?.span ?? mainSourceSpan(plan)),
+    span: copySpan(facts.sites[action.owningInstruction]?.span ?? facts.mainSpan),
   });
   return { events: [event], outcome: { kind: "pressed", buttonId } };
 }

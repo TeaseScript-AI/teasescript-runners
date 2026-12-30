@@ -350,51 +350,8 @@ test("a lost '{' where a bracket may start the first command is told in words, n
   }
 });
 
-const TIMERS = "let i = 0\nlet a = timer async 5 s\nlet b = timer async 6 s\n";
-
-test("a '{' lost before a list, which is no index and no type there, is told at its place", () => {
-  for (const [source, place] of [
-    ["if i == 0 [a, b][i].stop()\n  wait 1 s\n}", "4:10"],
-    ["while i == 1 [\n  a, b][i].stop()\n}", "4:13"],
-    ["repeat i [(say [1, 2] [0]), (say 3)][i].remove()\n}", "4:9"],
-    // Behind a type, also a list without parts and a list of objects.
-    ["if i is number [].get(i, default: a).stop()\n}", "4:15"],
-    ["if i is number? [{ of: a }, { of: b }][i].of.stop()\n}", "4:16"],
-    // Behind what may stand without a block.
-    ['timer async 3 s "Turn" [a, b][i].stop()\n}', "4:23"],
-    // With its '}' on the line, one error is there without a repair too.
-    ["timer async 3 s [a, b][i].stop() }", "4:16"],
-    ['playAudio(file: "a.mp3") [a, b][i].stop()\n}', "4:25"],
-    // Behind the position of a cue.
-    ['playAudio "a.mp3" {\nat 0 s { say "a" }\nat 1 s [a, b][i].stop()\n}\n}', "6:7"],
-  ] as const) {
-    const [[at, message] = ["", ""], ...rest] = errors(`${TIMERS}${source}\nexit\n`);
-    assert.deepEqual([at, rest], [`TSP018 ${place}`, []], source);
-    assert.match(message, /^A '\{' is missing here\./u);
-  }
-});
-
-test("a '[' apart that starts no block keeps the errors it had", () => {
-  const names = 'let names = ["Ana", "Jane"]\n';
-  for (const [source, ...expected] of [
-    // Read as a list, that of the 'if' would take the '}' of its block, and the 'else' stand alone.
-    [
-      'if names [0, 1].contains("y") {\n  say "a"\n}\nelse\n  say "b"\n}',
-      "TSP017 2:12",
-      "TSP018 2:12",
-      "TSP018 5:5",
-    ],
-    ['say names [0, 1]\nif true\n  say "a"\n}', "TSP017 2:13", "TSP002 2:16", "TSP018 3:8"],
-    // One right behind the value or the type belongs to it.
-    ["repeat 2[names, names][0].shuffle()\n}", "TSP017 2:15", "TSP018 2:15", "TSP001 3:1"],
-  ] as const)
-    assert.deepEqual(places(`${names}${source}\nexit\n`), expected, source);
-});
-
 test("a '{' that is lost or doubled beside another mistake", () => {
   for (const [source, ...expected] of [
-    // In a bracket behind a head, which starts no first command.
-    ['if true [ > 1\n  say "a"\n}', "TSP012 1:11", "TSP018 1:14"],
     // Each block that lacks its own, and a mistake in one.
     [
       'if true\n  repeat 2\n    say "a"\n    wait\n  }\n}',

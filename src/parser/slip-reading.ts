@@ -24,14 +24,13 @@ import {
   isBrace,
   isOpenComma,
   isToldBefore,
-  listsBefore,
   mayBelongAbove,
   repaired,
   separatorSlips,
   slipsAt,
   slipsBehindDots,
   slipsInBrackets,
-  type Meanings,
+  type CloserMeaning,
   type Slip,
 } from "./slips.js";
 import { OPENERS } from "./tokens.js";
@@ -79,7 +78,8 @@ interface Written {
   readonly statementOf: ReadonlyMap<Diagnostic, number>;
   readonly told: Told;
   readonly readAgain: (tokens: Token[]) => Parser;
-  readonly meanings: Meanings;
+  /** What a `}` behind a head without its `{` is taken for. */
+  readonly closer: CloserMeaning;
   /** How many tokens the readings with slips repaired may still read. */
   work: number;
   /** The readings that hold so far, from which others go on. */
@@ -104,8 +104,7 @@ interface Reading {
 /**
  * The readings of single statements may read this many tokens together beside as many as the file has, up to `MOST_WORK`,
  * and as many again for each `allowance`, so that a large file costs at most four more readings of the whole, and a fixed
- * time. `readTwice` can double that, and `readPastSlips` do it once per meaning of a `}` behind a head, and again where a `[`
- * may start a block's first command.
+ * time. `readTwice` can double that, and `readPastSlips` do it once per meaning of a `}` behind a head.
  */
 const EXTRA_WORK = 8_000;
 const MOST_WORK = 32_000;
@@ -139,21 +138,11 @@ export function readPastSlips(
   // stands, or of two that tell as many the one that explains more.
   let best: Reread | null = null;
   for (const closer of CLOSER_MEANINGS) {
-    const answer = readTwice({ ...written, meanings: { closer, lists: false } }, source, shown);
+    const answer = readTwice({ ...written, closer }, source, shown);
     const fewer = (best?.diagnostics ?? shown).length - (answer?.diagnostics ?? shown).length;
     if (fewer > 0 || (fewer === 0 && (answer?.slips.length ?? 0) > (best?.slips.length ?? 0)))
       best = answer;
     if (!closerHeads.seen || best?.diagnostics.length === 1) break;
-  }
-  // A `[` apart may be an index or start a block's first command. The file is read once more as if it did the second, which
-  // counts where that tells fewer errors, or as many and nothing was repaired so far (#9130).
-  const hasList = listsBefore(parser).some((at) => at !== null);
-  for (const closer of hasList ? CLOSER_MEANINGS : []) {
-    const most = best === null ? shown.length : best.diagnostics.length - 1;
-    if (most === 0) break;
-    const answer = readTwice({ ...written, meanings: { closer, lists: true } }, source, shown);
-    if (answer !== null && answer.diagnostics.length <= most) best = answer;
-    if (!closerHeads.seen) break;
   }
   if (best === null) return null;
   const { followUps } = parser.shared;
@@ -287,7 +276,7 @@ function asWritten(
     statementOf,
     told: told(parser, program.statements, byOffset(shown.filter((each) => keys.has(keyOf(each))))),
     readAgain,
-    meanings: { closer: "any", lists: false },
+    closer: "any",
     work: allowance,
     found: [],
     allowance,
@@ -482,7 +471,7 @@ function furthest(
     ),
   ]);
   for (const error of causes)
-    for (const slip of offered(parser, error, written.meanings)) {
+    for (const slip of offered(parser, error, written.closer)) {
       if (written.work <= 0) return best;
       const past = Math.max(offsetOf(error), slip.paste.end);
       const tried = readOn(written, from, [...slips, slip], past);

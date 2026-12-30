@@ -12,9 +12,11 @@ import { RuntimeSessionError } from "../../../src/runtime/errors.js";
 import { projectEvents, projectRecord } from "../../helpers/generated-play/record.js";
 import {
   generatedFixture,
+  loadPlanned,
   waitingPlan,
   waitingSide,
 } from "../../helpers/generated-waiting/waiting-side.js";
+import { planAnalyses } from "../../../src/plan/plan-analyses.js";
 import { compareStructures, renderPath } from "../../helpers/runtime-state-comparison.js";
 import { frozenEntries, recordAgain } from "../../helpers/frozen-files.js";
 import { program, say } from "../entries/hand-written.js";
@@ -90,7 +92,7 @@ async function stopping() {
   const stopped = module.default as ProgramFunction<GeneratedLibrary>;
   return {
     plan,
-    table: { ...table.table(), unadmitted: "stop" },
+    table: { ...table.table(planAnalyses(plan)), unadmitted: "stop" },
     stopped,
     stop,
     frames: module.frames,
@@ -155,7 +157,7 @@ test('the build load refuses a table that says unadmitted unless it is "stop" an
   for (const value of ["go", null, true, undefined])
     assert.throws(
       () => loadBuild(plan, { ...table, unadmitted: value }, stopped, { unadmitted: "stop" }),
-      refused,
+      { name: "TypeError", message: "A generated table's unadmitted must be stop." },
       String(value),
     );
   assert.equal(loadBuild(plan, table, stopped, { unadmitted: "stop" }).unadmitted, true);
@@ -179,7 +181,7 @@ test("a stopping module holding a prepared reference at its form plays to it, th
     const fixture = await generatedFixture(waitingPlan(name), { unadmitted: "stop" });
     let rt: GeneratedLibrary | undefined;
     let held: number | undefined;
-    const build = loadBuild(
+    const build = loadPlanned(
       fixture.plan,
       fixture.table,
       (library: GeneratedLibrary) => {

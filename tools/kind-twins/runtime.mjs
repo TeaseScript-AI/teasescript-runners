@@ -1,8 +1,9 @@
-// What a play with `run.mjs --runtime` compares: the runtime's own reading of a plan. The code is the plan's as
-// compiled, and the plan beside it a planted copy, so whatever differs is what `src/runtime/` forgot, or a shared answer
-// it asks. A plan is played in the release form as `run.mjs` plays it, and in the debug form as the value trace's
-// recorder plays a case (`recordTrace`): each check's digest of the trace and the variables' previews, the records at
-// each stop, the last observation, and every event stop's view. The plan's random sites are compared beside them.
+// What a play with `run.mjs --runtime` compares: the runtime's own reading of a plan's facts. The code is the plan's as
+// compiled, and the facts beside it those of a planted copy, so whatever differs is what `src/runtime/` forgot, or what
+// writes or reads the facts in `src/plan/`, or a shared answer they ask. A plan is played in the release form as
+// `run.mjs` plays it, and in the debug form as the value trace's recorder plays a case (`recordTrace`): each check's
+// digest of the trace and the variables' previews, the records at each stop, the last observation, and every event
+// stop's view. The plan's random sites are compared beside them.
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -39,7 +40,12 @@ export async function runtimeOf(tree, text, releases) {
   const { validatedPlanSha256 } = await at("src/runtime/debug/source-sidecar.js");
   const { loadBuild } = await at("src/runtime/chain/build.js");
   const { GeneratedRuntimeSession } = await at("src/runtime/chain/session.js");
-  const { listRandomSites } = await at("src/runtime/random/random-control.js");
+  const { listRandomSites } = await at("src/plan/random-sites.js");
+  const { planAnalyses } = await at("src/plan/plan-analyses.js");
+  const { readGeneratedTable } = await at("src/plan/read-program-facts.js");
+  const { statementUnits } = await at("src/plan/statement-units.js");
+  const { methodReceivers } = await at("src/plan/write-program-facts.js");
+  const { ProgramTable } = await at("src/compiler/javascript/places.js");
   const { playGenerated } = await at("tests/helpers/generated-play/generated-play.js");
   const { recordTrace } = await at("tests/helpers/value-trace/trace-parity.js");
   let stops = [];
@@ -56,6 +62,44 @@ export async function runtimeOf(tree, text, releases) {
     );
     return { program: loaded.default, table };
   };
+  /** `debug`, of the plan as compiled, with what `plan`'s own instructions say at its positions. */
+  const withUnits = (plan, flow, debug, place) => {
+    const { marks, units } = debug;
+    const positions = marks.flatMap(({ kind, instruction, entry, round }) =>
+      kind === "rounds"
+        ? [
+            { instruction: entry, phase: "entry" },
+            { instruction: round, phase: "round" },
+          ]
+        : [{ instruction, phase: kind }],
+    );
+    const found = statementUnits(flow, [...positions, ...units]).map((unit) =>
+      unit === null ? null : { rounds: unit.rounds, copy: unit.copy },
+    );
+    let at = 0;
+    const next = (row) => {
+      const unit = found[at];
+      at += row.kind === "rounds" ? 2 : 1;
+      return { ...row, unit };
+    };
+    return {
+      ...debug,
+      marks: marks.map(next),
+      units: units.map(next),
+      receivers: methodReceivers(plan, place),
+    };
+  };
+  /** `table`, of the plan as compiled, with the facts of `plan`. */
+  const withFacts = (plan, table) => {
+    const { places } = readGeneratedTable(table).facts;
+    const own = new ProgramTable(plan, validatedPlanSha256(plan), { places });
+    const analyses = planAnalyses(plan);
+    const { debug } = table;
+    return own.table(
+      analyses,
+      debug === undefined ? {} : { debug: withUnits(plan, analyses.flow, debug, own.place) },
+    );
+  };
   const failed = (error) => `!${error.name}: ${error.message}`;
   return {
     /** The two forms of `plan`'s code. */
@@ -65,10 +109,7 @@ export async function runtimeOf(tree, text, releases) {
     }),
     /** What each play of `plan` with `code` gives, as text by its name; `item` is what a trace case says beside its source. */
     plays: async (plan, code, item) => {
-      const own = ({ program, table }) => ({
-        program,
-        table: { ...table, planSha256: validatedPlanSha256(plan) },
-      });
+      const own = ({ program, table }) => ({ program, table: withFacts(plan, table) });
       const given = {};
       const give = async (name, work) => {
         try {

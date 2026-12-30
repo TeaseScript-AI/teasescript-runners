@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import type { ResumePlace } from "../../../src/plan/instruction-places.js";
+import { planAnalyses } from "../../../src/plan/plan-analyses.js";
 import { testPlace } from "../../helpers/resume-place.js";
 import { wholeDuration } from "../../../src/duration.js";
 import { ProgramTable } from "../../../src/compiler/javascript/places.js";
@@ -111,7 +112,10 @@ function input(
   return {
     plan,
     source,
-    program: { module: moduleText(body, constants, resume, exit), table: table.table() },
+    program: {
+      module: moduleText(body, constants, resume, exit),
+      table: table.table(planAnalyses(plan)),
+    },
     fresh: {
       seed: 7,
       globals: options.hostValue === undefined ? {} : { hostValue: options.hostValue },

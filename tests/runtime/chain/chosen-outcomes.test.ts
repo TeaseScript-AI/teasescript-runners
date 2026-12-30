@@ -14,11 +14,11 @@ import {
   type GeneratedRuntimeSession,
   restoreGeneratedSession,
 } from "../../../src/runtime/chain/session.js";
+import { RANDOM_DRAW_KINDS } from "../../../src/language-facts.js";
 import type { GeneratedLibrary } from "../../../src/runtime/entries/library.js";
 import { RuntimeSessionError } from "../../../src/runtime/errors.js";
 import {
   checkedOutcome,
-  RANDOM_DRAW_KINDS,
   RandomDecisionError,
   RandomInvalidDecision,
   RandomInvalidOutcome,

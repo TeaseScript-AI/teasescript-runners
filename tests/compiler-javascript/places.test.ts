@@ -6,6 +6,7 @@ import { ProgramTable } from "../../src/compiler/javascript/places.js";
 import type { InstructionPlan } from "../../src/plan/model.js";
 import { RUNTIME_ABI } from "../../src/runtime/entries/library.js";
 import { skipping } from "../helpers/core-refusals.js";
+import { planAnalyses } from "../../src/plan/plan-analyses.js";
 
 const test = skipping(baseTest, import.meta.url);
 
@@ -60,101 +61,38 @@ function compiled(): InstructionPlan {
   return result.plan!;
 }
 
-test("the table names each file, function, block, speaker and global at its place in the plan", () => {
+test("the table names the plan and the runtime level it is for, and has a place in each file", () => {
   const plan = compiled();
-  const table = new ProgramTable(plan, "0".repeat(64)).table();
-  const at = (place: number) => table.places[place]!.instruction;
+  const table = new ProgramTable(plan, "0".repeat(64)).table(planAnalyses(plan));
   assert.equal(table.format, "teasescript-generated-table");
   // The level of the entries it calls, which `loadBuild` requires to be the runtime's own.
   assert.equal(table.runtimeAbi, RUNTIME_ABI);
   assert.equal(table.planSha256, "0".repeat(64));
-  assert.deepEqual(table.storageTypes, plan.storageTypes);
-  assert.deepEqual(
-    table.storageTypes.map((entry) => entry.key),
-    ["stored"],
-  );
-
-  assert.deepEqual(
-    table.files.map((file) => [
+  for (const file of plan.files)
+    assert.ok(
+      table.places.includes(file.startInstruction) && table.places.includes(file.entryInstruction),
       file.path,
-      at(file.start),
-      at(file.entry),
-      file.labels.map((label) => [label.name, at(label.place)]),
-    ]),
-    plan.files.map((file) => [
-      file.path,
-      file.startInstruction,
-      file.entryInstruction,
-      file.labels.map((label) => [label.name, label.instruction]),
-    ]),
-  );
-  assert.deepEqual(
-    table.files.map((file) => file.labels.map((label) => label.name)),
-    [["top"], ["start"]],
-  );
-
-  assert.deepEqual(
-    table.functions.map((entry) => [entry.name, entry.file, entry.global]),
-    [
-      ["wait2", 0, false],
-      ["quick", 0, false],
-      ["shout", 1, true],
-    ],
-  );
-  for (const entry of table.functions)
-    assert.equal(at(entry.entry), plan.functions[entry.id - 1]!.entryInstruction);
-
-  assert.deepEqual(
-    table.blocks.map((block) => [
-      block.handler,
-      block.file,
-      block.createdBy.map((place) => plan.instructions[at(place)]!.kind),
-    ]),
-    [
-      ["timer", 0, ["startTimer"]],
-      ["button", 0, ["showPermanentButton"]],
-      ["media", 0, ["playMedia"]],
-      ["media", 0, ["playMedia"]],
-    ],
-  );
-  for (const block of table.blocks)
-    assert.equal(at(block.entry), plan.functions[block.id - 1]!.entryInstruction);
-
-  assert.deepEqual(
-    table.speakers.map((entry) => [
-      entry.name,
-      entry.file,
-      plan.instructions[at(entry.place)]!.kind,
-    ]),
-    [["guide", 0, "declareSpeaker"]],
-  );
-  assert.deepEqual(
-    table.globals.map((entry) => [
-      entry.name,
-      entry.file,
-      plan.instructions[at(entry.place)]!.kind,
-    ]),
-    [
-      ["level", 0, "declareGlobal"],
-      ["speed", 1, "declareGlobal"],
-    ],
-  );
+    );
+  // A place that is an operand's own names it; one of a whole instruction names that alone.
   for (const place of table.places)
-    assert.equal(place.span, plan.instructions[place.instruction]!.span);
+    if (typeof place !== "number")
+      assert.notDeepEqual(place.span, plan.instructions[place.instruction]!.span);
 });
 
-test("a place is registered once per instruction and span, after the table's own places", () => {
+test("a place is registered once per instruction and span, before those only the facts name", () => {
   const plan = compiled();
   const table = new ProgramTable(plan, "0".repeat(64));
-  const before = table.table().places.length;
+  const before = table.places.length;
   const say = plan.instructions.findIndex((instruction) => instruction.kind === "say");
   const first = table.place(say);
   assert.equal(first, before);
   assert.equal(table.place(say), first);
   const span = { ...plan.instructions[say]!.span, so: plan.instructions[say]!.span.so + 1 };
   assert.equal(table.place(say, span), before + 1);
-  assert.deepEqual(table.table().places.slice(before), [
-    { instruction: say, file: 0, span: plan.instructions[say]!.span },
-    { instruction: say, file: 0, span },
-  ]);
+  const { places, facts } = table.table(planAnalyses(plan));
+  assert.deepEqual(places.slice(before, before + 2), [say, { instruction: say, span }]);
+  assert.ok(places.length > before + 2);
+  // Written again, it registers nothing more.
+  assert.deepEqual(table.table(planAnalyses(plan)).facts, facts);
+  assert.equal(table.places.length, places.length);
 });

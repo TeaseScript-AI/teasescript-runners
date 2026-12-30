@@ -1,5 +1,5 @@
 import { hasExactKeys } from "../../values/records.js";
-import { RANDOM_FUNCTIONS, type SemanticRandomDrawKind } from "../../language-facts.js";
+import type { SemanticRandomDrawKind } from "../../language-facts.js";
 import type { SerializableRuntimeValue } from "../../values/value-shapes.js";
 
 // The kinds of random draw, what a draw can produce, and the check of a host's chosen outcome: what a draw picker needs,
@@ -8,18 +8,6 @@ import type { SerializableRuntimeValue } from "../../values/value-shapes.js";
 /* Controlled draw sampling, pause and replay: docs/runtime/DEBUGGING.md#controlled-randomness. */
 
 export type RandomDrawKind = SemanticRandomDrawKind;
-
-/** The random functions' draws, which are named after them, and the draws of other operations. */
-export const RANDOM_DRAW_KINDS: readonly RandomDrawKind[] = Object.freeze([
-  ...RANDOM_FUNCTIONS,
-  "collectionRandom",
-  "interpolation",
-  "shuffle",
-  "tagQuery",
-  "glob",
-  "timerRepeat",
-  "duration",
-]);
 
 /** What a draw can produce. A host chooses within it; the engine refuses anything else. */
 export type RandomSupport =
