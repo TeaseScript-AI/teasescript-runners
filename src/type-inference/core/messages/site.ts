@@ -12,19 +12,25 @@ import type {
   TypeAnnotation,
 } from "../../../ast.js";
 import { selectsElement } from "../method-categories.js";
+import {
+  changesAnything,
+  type EffectFacts,
+  functionEffects,
+  methodEffects,
+} from "../../../plan/effect-facts.js";
 import type { SourceSpan } from "../../../source.js";
 import { type StartValueOwner, startValueOwner } from "../../../start-value-rules.js";
 import type { SourceSite } from "../../graph.js";
 import { expressionParts, statementExpressions } from "../../../expression-children.js";
 import { dictMethod } from "../../../dict-operations.js";
-import { listMethod } from "../../../list-methods.js";
-import { acts, ungroupedCall } from "../program-syntax.js";
+import { listDraw, listMethod } from "../../../list-methods.js";
+import { ungroupedCall } from "../program-syntax.js";
 import type { ItemTag } from "../items.js";
 import type { CheckedDiagnostic, StoreRoot, StoreStep } from "../result.js";
 import { Retained, retainedModule } from "../retained/retained.js";
 import type { AskPlace, CompactAsk } from "./asks.js";
 
-// How a message names the source, and the syntax around a site it reads: checks that hold, parts, landings.
+// How a message names the source, and the syntax around a site it reads: checks that hold, parts, acts, landings.
 
 /**
  * What a message reads of the source and of the analysis. Its one implementation is `messageSource` (`messages.ts`),
@@ -371,6 +377,53 @@ function partsOf(
     ];
   return expressionParts(node).map((part) => ({ node: part, lazy }));
 }
+/**
+ * Whether evaluating `node` itself may change or draw anything (with `changes`, a draw aside), as `effect-facts.ts`
+ * decides it for the runtime: a call by its function or method, a read of a list's `random`, a text with values in it,
+ * a tag query; an ask, a say or another command; anything else, a read, is pure.
+ */
+function acts(node: Expression, changes = false): boolean {
+  const effects = (facts: EffectFacts): boolean =>
+    changesAnything(facts) || (facts.draws && !changes);
+  switch (node.kind) {
+    case "callExpression": {
+      // (a grouped method's call as its ungrouped twin: V30 §5)
+      const { callee } = ungroupedCall(node);
+      return callee.kind === "identifier"
+        ? effects(functionEffects(callee.name))
+        : callee.kind === "propertyAccessExpression"
+          ? effects(methodEffects(callee.property.name))
+          : true;
+    }
+    case "propertyAccessExpression":
+      return !changes && listDraw(node.property.name, "property") !== undefined;
+    case "stringLiteral":
+      return !changes && node.parts.some((part) => part.kind === "stringInterpolation");
+    case "identifier":
+    case "numberLiteral":
+    case "booleanLiteral":
+    case "nullLiteral":
+    case "durationLiteral":
+    case "regexLiteral":
+    case "parenthesizedExpression":
+    case "listLiteral":
+    case "setLiteral":
+    case "objectLiteral":
+    case "dictLiteral":
+    case "indexExpression":
+    case "unaryExpression":
+    case "unitExpression":
+    case "angleExpression":
+    case "binaryExpression":
+    case "rangeExpression":
+    case "typeTestExpression":
+    case "loadExpression":
+      return false;
+    default:
+      return true;
+  }
+}
+
 /**
  * A step from a landing's variable down to the value: a store's step, or an index, which takes a list's element or a
  * dict's value alike (#1763: `a[0] = …`, whichever the variable holds).

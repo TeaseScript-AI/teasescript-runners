@@ -147,12 +147,7 @@ test("a call that no receiver with the method takes is a compile error on a valu
     // A dict's `clear` takes no arguments either.
     ["v.clear(1)", "TSV020", "clear() takes no arguments, received 1.", "v.clear(1)"],
     ["v.toList(1)", "TSV020", "toList() takes no arguments, received 1.", "v.toList(1)"],
-    [
-      "v.sort(1)",
-      "TSV020",
-      "sort() takes no arguments without a name, received 1. Its named arguments are 'by:' and 'descending:'.",
-      "v.sort(1)",
-    ],
+    ["v.sort(1)", "TSV020", "sort() takes no arguments, received 1.", "v.sort(1)"],
     ["say v.union()", "TSV020", "union() takes 1 argument (other), received 0.", "v.union()"],
     // A list's `get` takes an index, and a dict's a key, each with a `default:`.
     [
