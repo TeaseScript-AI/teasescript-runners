@@ -340,9 +340,9 @@ the generator, the runtime's ABI), so no save carries it. Only a build so loaded
 (`../entries/unadmitted.ts`); a run that reaches it returns its events with `unadmitted: { form, instruction }` and ends
 the session, every later call naming the form. A stopping module handed over with a table without the field fails at
 the call: the library has no `unadmitted` there.
-A play reads its table and no plan: the load takes the plan only to check that the table is of it. The table's form is
-checked before the program is called, by the list in `../../plan/README.md`; a `TypeError` names the first malformed
-place. What the load cannot certify stands there too, and is the generator's to give right or its publisher's. The build
+A play reads its table and no plan. The table's form is checked before the program is called, by the list in
+`../../plan/README.md`; a `TypeError` names the first malformed place. What the load cannot certify stands there too,
+that table and module are of one generation included, and is the generator's to give right or its publisher's. The build
 keeps the parsed table: a caller of `loadBuild` hands over an object nobody else holds.
 A table with `debug` is the debug form's (`debug-marks.ts`); one without it is a release build's, whose sessions have no
 statement stops.

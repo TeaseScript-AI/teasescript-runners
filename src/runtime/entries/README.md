@@ -126,8 +126,8 @@ is [Handle methods and writes by state](../expression-rules/README.md#handle-met
   conditions are assertions that end a session as a
   defect of the generated code, not a security boundary: the boundary for a Tease's code is the Playroom's sandbox,
   with no inner one (`docs/SECURITY.md`, "Playroom isolation and external data"), and `loadBuild` (`../chain/build.ts`)
-  checks that a module's table is of this plan and this engine interface, not who made the module; where a module of
-  the published site comes from is open (#3266). Not asserted: an argument's type, which the interface gives (a value
+  checks the form of a module's table and that it is of this engine interface, not who made the module; where a module
+  of the published site comes from is open (#3266). Not asserted: an argument's type, which the interface gives (a value
   that indexes as a number is taken as that number), and a place nested in `K` that only names a fault's span (a
   duration's, an operand's), which is only checked to be in the table where its span is read; `unadmitted`, which only
   a build of the stage's

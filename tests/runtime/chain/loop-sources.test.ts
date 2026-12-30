@@ -44,7 +44,7 @@ test("a fork of a running loop copies only the items from its position on, based
   ];
   for (const [name, sourceSlot, items, tail, ahead] of rows) {
     const fixture = await waitingFixture(name);
-    const build = loadBuild(fixture.plan, fixture.table, fixture.program);
+    const build = loadBuild(fixture.table, fixture.program);
     const running = createFreshGeneratedSession(build, FRESH);
     running.run();
     const callee = readGeneratedSave(build, running.exportSave()).chain[1]!;
@@ -77,7 +77,7 @@ test("restoring a loop builds only the items from its position on, however many 
     ["pairs", 3, ["last-key", "last-value"]],
   ] as const) {
     const fixture = await waitingFixture(name);
-    const build = loadBuild(fixture.plan, fixture.table, fixture.program);
+    const build = loadBuild(fixture.table, fixture.program);
     const running = createFreshGeneratedSession(build, FRESH);
     running.run();
     const save = running.exportSave();

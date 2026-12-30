@@ -17,12 +17,12 @@ import { loadBuildSource } from "../../player/engine-bridge/build-source.js";
 import type { PlayerEvent } from "../../player/runtime/runtime-adapter.js";
 import type { GeneratedPlayerRunner } from "../../player/runtime/generated-runner.js";
 import { compileProject } from "../../src/compiler.js";
-import { generateJavaScript } from "../../src/compiler/javascript/generate.js";
 import type { RandomChoiceReceipt, RandomDecision, RandomOutcome } from "../../src/playback.js";
 import { GeneratedRuntimeSession } from "../../src/runtime/chain/session.js";
 import { DEFAULT_TEMPORAL_CONTEXT } from "../../src/temporal.js";
 import { withValidationTestStatistics } from "../../src/validation-testing.js";
 import { skipping } from "../helpers/core-refusals.js";
+import { buildOfPlan } from "../helpers/player/generated-builds.js";
 
 const test = skipping(baseTest, import.meta.url);
 
@@ -46,8 +46,8 @@ async function buildsOf(
   const { plan, diagnostics } = compileProject([{ path: "main.tease", source }]);
   assert.ok(plan !== null, diagnostics[0]?.message);
   const load = (form: "release" | "debug") => {
-    const { table, module } = generateJavaScript(plan, form === "debug" ? { form } : {});
-    return loadBuildSource(plan, JSON.stringify(table), change(module), form);
+    const source = buildOfPlan(plan, form);
+    return loadBuildSource({ ...source, module: change(source.module) }, form);
   };
   return { release: await load("release"), debug: await load("debug") };
 }
@@ -130,7 +130,7 @@ const RECORDED: readonly RecordedKind[] = [
 /** The runner's other members, each with why it is no invocation. */
 const UNRECORDED: Readonly<Record<string, string>> = {
   constructor: "makes the runner",
-  plan: "reads the build",
+  programFacts: "reads the build",
   debug: "reads the build",
   traced: "reads the build",
   deliverTrace: "sets where the trace goes; no state",

@@ -1,8 +1,10 @@
+import { type PlayNeeds, playNeedsOf } from "../player/runtime/play-needs.js";
 import type { PlayerScriptDiagnostic } from "../player/runtime/runtime-adapter.js";
 import type { ScriptIdentity } from "../player/runtime/script-identity.js";
 import type { ProjectSourceFile } from "../src/compiler.js";
 import type { ProjectImageFile } from "../src/image-catalog.js";
 import type { UnreadablePackageFile } from "../src/project-paths.js";
+import { isSha256Hex } from "../src/text-hash.js";
 
 /**
  * What the playground server lists of a development package: its images, its audio and video files, its `.tease`
@@ -143,20 +145,28 @@ export async function fetchDevelopmentPackage(id: string | null): Promise<Packag
 /**
  * A development package compiled once by the server, at `published.json` (#2708, a temporary proof of concept that a
  * real publication replaces): what the hosted Playroom loads instead of the catalog, so that it compiles nothing. Its
- * catalog and result come from one read of the package's files. A plan is the text `prepare` loads, with the source
- * debug sidecar made with it.
+ * catalog and result come from one read of the package's files. `planSha256` names the plan the server compiled of
+ * them, which the build must be of.
  */
 export interface PublishedScript {
   readonly catalog: PackageCatalog;
   /** The title and author of `main.tease`'s header. */
   readonly identity: ScriptIdentity;
   readonly result:
-    | { readonly kind: "prepared"; readonly plan: string; readonly sidecar: string }
+    | { readonly kind: "prepared"; readonly planSha256: string }
     | { readonly kind: "notCompiled"; readonly diagnostics: readonly PlayerScriptDiagnostic[] };
 }
 
 export const PUBLISHED_SCRIPT_FORMAT = "teasescript-published-script-poc";
-export const PUBLISHED_SCRIPT_VERSION = 1;
+export const PUBLISHED_SCRIPT_VERSION = 2;
+
+/**
+ * Why a published script is not one this Playroom reads: its format has another version, as an older release's after an
+ * update (#6334).
+ */
+export interface OtherPublication {
+  readonly incompatible: string;
+}
 /**
  * The UTF-16 code units a field of a published script that the Playroom shows may have (a title, an author, and a
  * diagnostic's path, code and message): a bound for this proof of concept, far above what the compiler and a header
@@ -165,15 +175,15 @@ export const PUBLISHED_SCRIPT_VERSION = 1;
 const SHOWN_TEXT_LIMIT = 10_000;
 
 /**
- * The published script of package `id`, or `null` when the server sent a malformed one. A missing package rejects
- * with `MissingPackage`, a failed or unanswered request with why. An import reads the publication from the server even
- * when cached; Continue can use cached files unless the server answers that the release is gone (#6334), and a check
- * left unanswered counts as failed.
+ * The published script of package `id`, one of another version, or `null` when the server sent a malformed one. A
+ * missing package rejects with `MissingPackage`, a failed or unanswered request with why. An import reads the
+ * publication from the server even when cached; Continue can use cached files unless the server answers that the
+ * release is gone (#6334), and a check left unanswered counts as failed.
  */
 export async function loadPublishedScript(
   id: string,
   opening: "start" | "continue" | "import" = "start",
-): Promise<PublishedScript | null> {
+): Promise<PublishedScript | OtherPublication | null> {
   const url = developmentPackageUrl(id, "published.json");
   const cache = scriptCache(id);
   const check =
@@ -238,20 +248,24 @@ export async function loadHallwayFacts(id: string): Promise<HallwayFacts | null>
   return { identity: { title, author }, errors: found };
 }
 
-/** The published script the server sent, or `null` when it does not have the expected shape. */
-export function publishedScript(value: unknown): PublishedScript | null {
+/** The published script the server sent, one of another version, or `null` when it does not have the expected shape. */
+export function publishedScript(value: unknown): PublishedScript | OtherPublication | null {
   if (!isRecord(value)) return null;
   const { format, version, catalog, identity, result } = value;
-  if (format !== PUBLISHED_SCRIPT_FORMAT || version !== PUBLISHED_SCRIPT_VERSION) return null;
+  if (format !== PUBLISHED_SCRIPT_FORMAT || !isPosition(version)) return null;
+  if (version !== PUBLISHED_SCRIPT_VERSION)
+    return {
+      incompatible: `This release was published in format ${version}; this Playroom reads format ${PUBLISHED_SCRIPT_VERSION}.`,
+    };
   const parsedCatalog = packageCatalog(catalog);
   if (parsedCatalog === null || !isRecord(identity) || !isRecord(result)) return null;
   const { title, author } = identity;
   if (!isShownTextOrNull(title) || !isShownTextOrNull(author)) return null;
   const common = { catalog: parsedCatalog, identity: { title, author } };
   if (result.kind === "prepared") {
-    const { plan, sidecar } = result;
-    if (typeof plan !== "string" || typeof sidecar !== "string") return null;
-    return { ...common, result: { kind: "prepared", plan, sidecar } };
+    const { planSha256 } = result;
+    if (!isSha256Hex(planSha256)) return null;
+    return { ...common, result: { kind: "prepared", planSha256 } };
   }
   if (result.kind !== "notCompiled" || !Array.isArray(result.diagnostics)) return null;
   const diagnostics: PlayerScriptDiagnostic[] = [];
@@ -305,12 +319,13 @@ function cutReason(text: string): string {
 }
 
 /**
- * A generated build bundle of a development package (`playground/generated-build.ts`): the plan text, the
- * generated table as JSON and the module's text, which the engine's host loads itself (`loadGeneratedBuild`) for a
- * Playroom package address. A construction-time form of the development server, never a publication form.
+ * A generated build bundle of a development package (`playground/generated-build.ts`): what the Playroom needs before a
+ * play, the generated table as JSON and the module's text, which the engine's host loads itself (`loadGeneratedBuild`)
+ * for a Playroom package address. A construction-time form of the development server, never a publication form.
  */
 export interface GeneratedBuildBundle {
-  readonly plan: string;
+  /** `null` where the answer has none in today's form, as an older build's. */
+  readonly needs: PlayNeeds | null;
   readonly table: string;
   readonly module: string;
   /** A debug form's source debug sidecar, made with its plan (DEBUGGER.md "Source debug sidecar"). */
@@ -356,15 +371,11 @@ export async function loadGeneratedBuild(
   }
   if (!response.ok) throw new Error(`The package request failed with HTTP ${response.status}.`);
   const value: unknown = await response.json().catch(() => null);
-  if (
-    !isRecord(value) ||
-    typeof value.plan !== "string" ||
-    typeof value.table !== "string" ||
-    typeof value.module !== "string"
-  )
+  if (!isRecord(value) || typeof value.table !== "string" || typeof value.module !== "string")
     throw new Error("The server's generated build is malformed.");
   return {
-    plan: value.plan,
+    // (an older build's table says that it is one, so its reader is the first to refuse it)
+    needs: playNeedsOf(value.needs),
     table: value.table,
     module: value.module,
     ...(form === "debug" && typeof value.sidecar === "string" ? { sidecar: value.sidecar } : {}),

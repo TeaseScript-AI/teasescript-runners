@@ -123,8 +123,8 @@ cleanup committed an event. The places with
 no row are listed in [`docs/DEBUGGER.md`](../../../docs/DEBUGGER.md#execution-modes).
 
 The debug table's `units` (#3027) have one row per instruction that can draw and that no mark but a round's stands before (`drawUnits`), outside `main.tease`'s startup.
-It can draw when one of its own sites draws (`instructionDraws`, `src/plan/instruction-draws.ts`, which
-`listRandomSites` reads too; a repeating timer's later rounds aside) or when its work's effects say so
+It can draw when one of its own sites draws (`instructionDraws`, `src/plan/instruction-draws.ts`, from which the table's
+`draws` come too; a repeating timer's later rounds aside) or when its work's effects say so
 (`drawsByEffect`: a write `writeDraws` names, a timer's `pause()`, a call whose effects are not known). The row stands
 where a mark before the instruction would, at that mark's address; its
 enter path is `if (d !== undefined && d.unit(U)) return d.keep(fr, U, V());` (`unitEntryCode`), then its continue
@@ -531,8 +531,7 @@ declaration the generator writes; it writes no `var`, and labels (`L<id>`, `B<n>
   A `say` has one for its text and one more for a pacing value, each an argument of `rt.say` and no binding of its
   region's function, so their number does not widen any frame; each call of one has its own.
 
-Imports: `src/plan/` and named exceptions, each for one fact the stage must not copy: `validatedPlanSha256`
-(`src/runtime/debug/source-sidecar.ts`), the plan's digest as Debug's source sidecar binds to it;
+Imports: `src/plan/` and named exceptions, each for one fact the stage must not copy:
 `src/operand-labels.ts`, the labels by which runtime messages name an operand, which `expressions.ts` and
 `expression-steps.ts` put in each entry's constant; the built-in functions' name lists (`src/conversions.ts`,
 `src/list-function-rules.ts`, `src/numeric-functions.ts`, `src/random-functions.ts`, `src/temporal-builtins.ts`, and

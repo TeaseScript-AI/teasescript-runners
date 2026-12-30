@@ -10,8 +10,8 @@
 // `generatorsOf`), each compiled on each side with the host globals its generator gives it (`compileProject(files, {
 // globals })`), as the families' differential and the replay compile one. The shard holds the programs whose index in
 // the list sorted by name (a package's folder name; a family program's area and `placeOf`) is SHARD modulo SHARDS.
-// Where there is a plan, the plan's JSON (`serializeValidatedRuntimeJson`, as a package build writes it), its resume
-// places (`resumePlaces(plan, planWaits(plan))`, places and roles in order) and each form's output
+// Where there is a plan, the plan's JSON (`serializeValidatedRuntimeJson`), its resume places
+// (`resumePlaces(plan, planWaits(plan))`, places and roles in order) and each form's output
 // (`generateJavaScript`: the release form, and the debug form with `{ form: "debug" }`) are compared. A form's output
 // is its module and its table, the table as its JSON text, with the generator's version
 // as `N` in the module's first line (`// TeaseScript program[, debug form]. Generator N.`) and in the table's

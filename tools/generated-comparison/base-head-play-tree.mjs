@@ -3,6 +3,7 @@
 import { createHash } from "node:crypto";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { buildOf } from "./load-build.mjs";
 
 /** The stops one play serves at most; past them it ends `stop limit`. */
 const STOP_LIMIT = 200;
@@ -72,7 +73,7 @@ async function build(
     const code = await import(
       `data:text/javascript;charset=utf-8,${encodeURIComponent(program.module)}`
     );
-    const built = loadBuild(plan, JSON.parse(JSON.stringify(program.table)), code.default);
+    const built = buildOf(loadBuild, plan, program, code.default);
     createFreshGeneratedSession(built, freshOf(c));
     return { diagnostics: listed, built, refusal: null };
   } catch (error) {

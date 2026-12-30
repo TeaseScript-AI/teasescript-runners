@@ -17,6 +17,8 @@ export {
   type ProjectSourceFile,
 } from "./compiler.js";
 export type { ProjectImageFile } from "./image-catalog.js";
+export { loadInstructionPlan } from "./plan/load.js";
+export { validateInstructionPlan } from "./plan/validation.js";
 export {
   validateSemantics,
   type SemanticValidationOptions,

@@ -1,5 +1,5 @@
 import { readGeneratedSave, readSaveOnce } from "../../../src/generated-route.js";
-import { CheckpointError, loadInstructionPlan } from "../../../src/playback.js";
+import { CheckpointError } from "../../../src/playback.js";
 import {
   loadBuildData,
   type PlayerBuild,
@@ -10,29 +10,26 @@ import { DebugUnavailable } from "../session-transfer-read.js";
 import type { BuildAuthority, SaveAdmission } from "./candidate.js";
 
 /**
- * The parent's build authority from the host's plan and release table, and on demand its debug table (`null`: none),
- * read with no program, so the package's module never loads here. A save at a debug stop is read by the debug form
+ * The parent's build authority from the host's release table, and on demand its debug table (`null`: none), read with no
+ * program, so the package's module never loads here. A save at a debug stop is read by the debug form
  * (`readSaveOnce`'s `atDebugStop`) of the same build. A save is parsed once (`readSaveOnce`): an Import's review admits
  * the keep's read (`OpenedSave.admit`).
  */
 export function buildAuthority(
-  planText: string,
   tableText: string,
   debugTable: () => Promise<string | null>,
 ): BuildAuthority & SaveAdmission {
-  const loaded = loadInstructionPlan(planText);
-  if (loaded.kind !== "valid")
-    throw new TypeError("The host's plan is not a valid instruction plan.");
-  const release = loadBuildData(loaded.plan, tableText, "release", UNCALLED_PROGRAM);
+  const release = loadBuildData(tableText, "release", UNCALLED_PROGRAM);
   const identity = keptIdentityOf(release);
   let debug: Promise<PlayerBuild | DebugUnavailable> | null = null;
   // Without that form, a save at a debug stop is refused as `malformed` with a `DebugUnavailable` (`restoreRefusal`);
-  // a rejected load is asked again, as `debugFormOf` does, and an admission on it rejects (`admitSave`).
+  // a rejected load is asked again, as `debugFormOf` does, and so is a form of other files, which that keeps as
+  // unavailable. An admission on either rejects (`admitSave`).
   const debugForm = () => {
     const loading = (debug ??= debugTable().then((table) => {
       if (table === null)
         return new DebugUnavailable("The host has no debug form of this package.");
-      const form = loadBuildData(loaded.plan, table, "debug", UNCALLED_PROGRAM);
+      const form = loadBuildData(table, "debug", UNCALLED_PROGRAM, release.code.plan);
       return keptIdentityOf(form) === identity
         ? form
         : new DebugUnavailable("The host's debug form is of other code.");

@@ -785,7 +785,7 @@ test("the library's entries are all classified, and each guarded entry refuses t
   const keys: string[] = [];
   const first = await waitingFixture("call");
   createFreshGeneratedSession(
-    loadBuild(first.plan, first.table, (rt) => {
+    loadBuild(first.table, (rt) => {
       keys.push(...entriesOf(rt).keys());
       return first.program(rt);
     }),

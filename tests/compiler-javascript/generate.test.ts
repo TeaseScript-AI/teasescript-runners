@@ -20,7 +20,7 @@ import {
 import { UncompiledPlan } from "../../src/compiler/javascript/refusal.js";
 import { loadInstructionPlan } from "../../src/plan/load.js";
 import type { InstructionPlan, TypeCheckPlan } from "../../src/plan/model.js";
-import { validatedPlanSha256 } from "../../src/runtime/debug/source-sidecar.js";
+import { validatedPlanSha256 } from "../../src/plan/plan-hash.js";
 import { CORE_BACKEND } from "../../src/type-inference/core/backend.js";
 import type { TypeAnalysisBackend } from "../../src/type-inference/backend.js";
 import { skipping } from "../helpers/core-refusals.js";

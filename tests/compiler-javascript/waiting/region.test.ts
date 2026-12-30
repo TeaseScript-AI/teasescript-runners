@@ -65,7 +65,7 @@ test("a fault in a block leaves the frame at the faulting instruction with its n
   );
   assert.ok(typeof imported === "object" && imported !== null && "default" in imported);
   // EVIDENCE: the module's one export is `program(rt)` (`PROGRAM_HEAD`), which gives the program's parts.
-  const build = loadBuild(plan, table, imported.default as ProgramFunction<GeneratedLibrary>);
+  const build = loadBuild(table, imported.default as ProgramFunction<GeneratedLibrary>);
   const session = createFreshGeneratedSession(build, { seed: 7 });
   session.run();
   assert.equal(session.view().status, "failed");
