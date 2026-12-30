@@ -132,6 +132,8 @@ runtime state.
     or an expansion of the others answers it, across rows too, let the reader derive it. Stop before the reader would
     have to lower the source again, or to pair rows by a rule nothing states.
   - `write-program-facts.ts` writes them from the analyses here.
+  - `table-spans.ts` is the form of a source span in the table, two numbers, with its writer and its reader, which gives
+    each span its lines and columns before anything else reads it, so a play and Debug see a plan's own.
   - `read-program-facts.ts` reads them for a play (`ProgramFacts`): it checks the form of all but the Debug form's rows,
     which the build load holds against its result (`loadBuild`, `src/runtime/chain/build.ts`), refuses a malformed table
     by the place, and adds what follows: the instructions' numbers with the region of each (`table-regions.ts`), each
@@ -139,11 +141,14 @@ runtime state.
     start declares, each function's and block's ID, creator and parameters, the author calls, the draws of the entries
     and the resume rows. The load checks the form by a list: each value by its description; the order, the lack of
     repeats and the first row of each list whose description (`ordered`, `ascending`, `distinct`, `filled`) or reader
-    asks for one; and that each number leads to one row of what a play looks it up in. That a number leads to an
-    instruction does not show that it is the one meant: a `goto` to an instruction that is no label loads. What it does
-    not look at yet, such as the order of the table's first places and of Debug's marks and units, stands in #9401. The
-    reader cannot certify the choice of a valid row, diagnostic text, producer, control flow, effects, agreement of
-    separate uses or fidelity to the module: for those the table's publisher answers, as for the module's code (#6047).
+    asks for one, such as where each listed file starts and is entered first among the places; and that each number
+    leads to one row of what a play looks it up in. That a number leads to an instruction does not show that it is the
+    one meant: a `goto` to an instruction that is no label loads. The load checks some orders, such as files by path and
+    draws by instruction, but not the full order in which their writers give slots or Debug's marks. That is for the
+    generator, which has the module's numbers (#9441), and a table damaged on its way for a check of its hash (#6047);
+    neither is built yet. The reader cannot certify the choice of a valid row, diagnostic text, producer, control flow,
+    effects, agreement of separate uses or fidelity to the module: for those the table's publisher answers, as for the
+    module's code (#6047).
 
 **Imports:** only shared modules, top-level ones such as `src/conversions.ts`, `src/project-paths.ts` and `src/tags.ts`,
 and `src/values/value-kinds.ts` and `src/values/records.ts` (the record predicates `validation-support.ts` re-exports);

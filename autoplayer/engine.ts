@@ -20,7 +20,7 @@ import type { GeneratedLibrary } from "../src/runtime/entries/library.js";
 import { NativeSet } from "../src/runtime/native/values/native-set.js";
 import { NativeDict, type NativeValue } from "../src/runtime/native/values/native-value.js";
 import { serializeValidatedRuntimeJson } from "../src/runtime/snapshot/checkpoint-json.js";
-import type { Site } from "./acts.js";
+import { type Call, printOf, type Site } from "./acts.js";
 import { tellingCalls, tellingKinds } from "./kind-stores.js";
 import { KindsWatch } from "./kinds-watch.js";
 import { Meter } from "./meter.js";
@@ -66,6 +66,8 @@ export interface Script {
   readonly kinds: KindsWatch;
   readonly warnings: readonly Warning[];
   readonly wording: Wording;
+  /** The call that an instruction makes, as a site names it. */
+  readonly callAt: (instruction: number) => Call;
   readonly loadMs: number;
 }
 
@@ -166,6 +168,7 @@ export async function loadScript(path: string, cache: string): Promise<Script> {
     const library = tellingCalls(kinds, watched(rt, watch, risks));
     return module.default(kinds.on ? tellingKinds(kinds, plan, places, library) : library, meter);
   };
+  const wording = new Wording(sources);
   return {
     name: basename(path).replace(/\.tease$/u, ""),
     plan,
@@ -179,7 +182,8 @@ export async function loadScript(path: string, cache: string): Promise<Script> {
     risks,
     kinds,
     warnings,
-    wording: new Wording(sources),
+    wording,
+    callAt: callsIn(plan, flow, wording),
     loadMs: performance.now() - started,
   };
 }
@@ -320,18 +324,36 @@ export const placeIn = (script: Script, instruction: number): string =>
 
 /**
  * The site at `place`, `path:line:column`, in code that `chain` led to, whose calls are places of the generated table. In a
- * file that can be called they are not known: which line called it, no chain says.
+ * file that can be called they are not known: which line called it, no chain says. `isWhole`: with a print of each call.
  */
-export function siteOf(script: Script, place: string, chain: number | null): Site {
+export function siteOf(script: Script, place: string, chain: number | null, isWhole = false): Site {
   const { calledFiles, kinds, wording } = script;
   const site = wording.site(place);
-  const calls =
-    chain === null
-      ? null
-      : kinds.chains.callsOf(chain).map((call) => placeIn(script, script.placeInstruction[call]!));
-  const [path] = (calls?.[0] ?? place).split(/:(?=\d+:\d+$)/u);
-  if (calls === null || calledFiles.has(path!)) return { ...site, by: null };
-  return calls.length === 0 ? site : { ...site, by: calls.map((call) => wording.site(call)) };
+  if (chain === null) return { ...site, by: null };
+  const calls = kinds.chains.callsOf(chain).map((call) => script.placeInstruction[call]!);
+  const outermost = calls.length === 0 ? place : placeIn(script, calls[0]!);
+  if (calledFiles.has(outermost.replace(/:\d+:\d+$/u, ""))) return { ...site, by: null };
+  if (calls.length === 0) return site;
+  const by = calls.map((call) => {
+    const { print, ...where } = script.callAt(call);
+    return isWhole ? { ...where, print: print! } : where;
+  });
+  return { ...site, by };
+}
+
+/** What tells of the call at an instruction, each worked out once: a play asks for the same ones over and over. */
+function callsIn(plan: InstructionPlan, flow: PlanControlFlow, wording: Wording): Script["callAt"] {
+  const known = new Map<number, Call>();
+  return (at) => {
+    const { so, eo, sl, sc } = plan.instructions[at]!.span;
+    const { path } = plan.files[flow.fileOf(at)]!;
+    const call = known.get(at) ?? {
+      ...wording.site(`${path}:${sl + 1}:${sc + 1}`),
+      print: printOf(wording.part(path, so, eo)),
+    };
+    known.set(at, call);
+    return call;
+  };
 }
 
 /** The paths of the files that a `call` of a file leads to, or a `goto` in one of those. */

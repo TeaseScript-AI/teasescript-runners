@@ -39,6 +39,7 @@ import {
   type ValueOf,
   whole,
 } from "./table-data.js";
+import { type Spanned, TABLE_SPAN, type TableSpan } from "./table-spans.js";
 import {
   validateOptionalPartChecks,
   validateOptionalTypeCheck,
@@ -82,13 +83,6 @@ const PART_CHECKS = planPart<readonly PartCheckPlan[]>("partChecks", (owner, err
   validateOptionalPartChecks(owner, "", errors),
 );
 
-const forward = ({ so, eo }: { readonly so: number; readonly eo: number }) => so <= eo;
-const ENDS = "must not end before it starts";
-export const SPAN: Part<PlanSourceLocation> = such(
-  record({ so: whole, sl: whole, sc: whole, eo: whole, el: whole, ec: whole }),
-  forward,
-  ENDS,
-);
 /** An operand of an instruction, by the place of the table that has its span. */
 export const PLACE = numberOf("place");
 
@@ -229,12 +223,15 @@ export type ProgramSite = { readonly span: PlanSourceLocation } & (
     }[Exclude<keyof SiteFields, BareKind>]
 );
 
-// EVIDENCE: definition: `ProgramSite` is each kind of `SITES` with its fields and the span every instruction has.
+/** A site as a table has it. */
+export type SiteRow = Spanned<ProgramSite, TableSpan>;
+
+// EVIDENCE: definition: `SiteRow` is each kind of `SITES` with its fields and the span every instruction has.
 const SITE = kinds(
   Object.fromEntries(
-    Object.entries<Fields>(SITES).map(([kind, fields]) => [kind, { span: SPAN, ...fields }]),
+    Object.entries<Fields>(SITES).map(([kind, fields]) => [kind, { span: TABLE_SPAN, ...fields }]),
   ),
-) as Part<ProgramSite>;
+) as Part<SiteRow>;
 
 /** What a play reads of an instruction of `Kind`. */
 export type SiteOf<Kind extends ProgramSite["kind"]> = ProgramSite & { readonly kind: Kind };
@@ -392,8 +389,12 @@ export function sourceFile(
   facts: ContainingFacts & Pick<ProgramFacts, "sites">,
   at: number,
 ): number {
-  const site = facts.sites[at]!;
-  return "declaredIn" in site ? site.declaredIn : containingFile(facts, at);
+  return siteFile(facts.sites[at]!, containingFile(facts, at));
+}
+
+/** The file whose source `site` stands in, which a region of `file` runs (`sourceFile`). */
+export function siteFile(site: ProgramSite | SiteRow, file: number): number {
+  return "declaredIn" in site ? site.declaredIn : file;
 }
 
 /** A place of a generated table: an instruction, the file whose source it stands in, and one span in it. */

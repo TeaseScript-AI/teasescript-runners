@@ -25,7 +25,6 @@ import {
 } from "../../../static-evaluation.js";
 import { isCalendar, unitValue } from "../../../duration.js";
 import { type StaticType, members, UNKNOWN_TYPE, union, openType } from "../../../static-types.js";
-import { staticText } from "../../../expression-children.js";
 import { typeFromAnnotation } from "../../../static-types/annotations.js";
 import { typeKey } from "../../../storage-types.js";
 import type { FactSite, SolvedTypeFacts, TypeCheckResult } from "../../backend.js";
@@ -100,8 +99,6 @@ import { sessionDefaults, storageKeyDiagnostics, storageKeysOutside } from "./st
 import { queryFromProblems } from "./query-from.js";
 import { emptyPicks } from "./tag-picks.js";
 import { formShapes } from "./form-shapes.js";
-import { missingNames } from "../../missing-names.js";
-import { HeldNamesIndex } from "./held-names.js";
 import { knownElementReads, type ElementReads } from "./element-reads.js";
 import { knownLengthProblems, type TodayValues } from "./lengths.js";
 import { operandErrors } from "./operand-errors.js";
@@ -480,34 +477,8 @@ export function coreCheckResult(
     }
   // by site, so a file's order does not follow the core's consumer order (a receiver's and a member's warnings start alike)
   for (const list of diagnostics) list.sort(bySite);
-  // (on known values of their own, here and in the ways below, so that these messages spend none of the work that
-  // another check has for its known values; and a written text needs no work, so its name is always read)
-  const values = knownValuesOf(answers, index, expected);
-  const valueOf = (expression: Expression) => staticText(expression) ?? values.known(expression);
-  const missing = missingNames(
-    answers.identity.source.files,
-    new HeldNamesIndex(answers, index, valueOf).bySite(),
-    {
-      known: (expression) => valueOf(answers.identity.viewOf(expression)),
-      stopped: (expression) => values.stopped(answers.identity.viewOf(expression)),
-    },
-    diagnostics,
-  );
-  const tests = new Set<Expression>(missing.tests.map((test) => answers.identity.viewOf(test)));
-  const untoldWays = (): TypeCheckResult["untoldWays"] => {
-    const untold = knownValuesOf(answers, index, expected, (call) => tests.has(call));
-    const untoldOf = (expression: Expression) => untold.known(expression);
-    return {
-      ...publishedWays(answers, index, initializerOf(answers, index), untoldOf, fallbacks, {
-        condition: () => undefined,
-        empty: () => false,
-        found: (step) => (tests.has(step) ? "either" : undefined),
-      }),
-      cannotRun: ways.cannotRun,
-    };
-  };
   return {
-    diagnostics: missing.diagnostics,
+    diagnostics,
     runtimeChecks: checks,
     coreChecks: {
       ...core,
@@ -520,7 +491,6 @@ export function coreCheckResult(
     speakerFlow: speakerFlow().input,
     storageTypes: storage.types,
     known,
-    untoldWays: tests.size === 0 ? null : untoldWays(),
   };
 }
 
@@ -636,7 +606,6 @@ function errorsAlone(
     speakerFlow: { reads: new Map(), stores: new Map(), defaults: new Map() },
     storageTypes: [],
     known: NO_KNOWN,
-    untoldWays: null,
   };
 }
 
@@ -799,7 +768,6 @@ function knownValuesOf(
   answers: Answers,
   index: SliceIndex,
   expected: (call: CallExpression) => TypePlan | undefined,
-  withheld?: (call: CallExpression) => boolean,
 ): KnownValues {
   const reads = readKindsOf(answers);
   return new KnownValues(
@@ -812,7 +780,6 @@ function knownValuesOf(
       const kinds = reads.of(index, identifier);
       return kinds === null || kinds.includes("unknown") || admitsKnown(kinds, value);
     },
-    withheld,
   );
 }
 
