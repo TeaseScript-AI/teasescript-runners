@@ -139,11 +139,14 @@ runtime state.
     start declares, each function's and block's ID, creator and parameters, the author calls, the draws of the entries
     and the resume rows. The load checks the form by a list: each value by its description; the order, the lack of
     repeats and the first row of each list whose description (`ordered`, `ascending`, `distinct`, `filled`) or reader
-    asks for one; and that each number leads to one row of what a play looks it up in. That a number leads to an
-    instruction does not show that it is the one meant: a `goto` to an instruction that is no label loads. What it does
-    not look at yet, such as the order of the table's first places and of Debug's marks and units, stands in #9401. The
-    reader cannot certify the choice of a valid row, diagnostic text, producer, control flow, effects, agreement of
-    separate uses or fidelity to the module: for those the table's publisher answers, as for the module's code (#6047).
+    asks for one, such as where each listed file starts and is entered first among the places; and that each number
+    leads to one row of what a play looks it up in. That a number leads to an instruction does not show that it is the
+    one meant: a `goto` to an instruction that is no label loads. The load checks some orders, such as files by path and
+    draws by instruction, but not the full order in which their writers give slots or Debug's marks. That is for the
+    generator, which has the module's numbers (#9441), and a table damaged on its way for a check of its hash (#6047);
+    neither is built yet. The reader cannot certify the choice of a valid row, diagnostic text, producer, control flow,
+    effects, agreement of separate uses or fidelity to the module: for those the table's publisher answers, as for the
+    module's code (#6047).
 
 **Imports:** only shared modules, top-level ones such as `src/conversions.ts`, `src/project-paths.ts` and `src/tags.ts`,
 and `src/values/value-kinds.ts` and `src/values/records.ts` (the record predicates `validation-support.ts` re-exports);
