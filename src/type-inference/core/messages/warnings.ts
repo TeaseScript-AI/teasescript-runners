@@ -11,6 +11,8 @@ import { listMethod } from "../../../list-methods.js";
 import { JOIN_FIX } from "../../../shown-text-rules.js";
 import {
   alternatives,
+  misspelledPropertyHint,
+  nameList,
   speakerStartValue,
   UNQUOTED_STORAGE_KEY_FIX,
 } from "../../../object-properties.js";
@@ -25,6 +27,7 @@ import type {
   DiagnosticRule,
   NullWarned,
   SiteExpectation,
+  SortedField,
   StoreStep,
 } from "../result.js";
 import { changingMethod, type Landing, type LandingStep, type MessageSource } from "./site.js";
@@ -40,6 +43,7 @@ import {
   WHEN_REACHED,
   known,
   memberNoun,
+  elementsSubject,
   missingMember,
   mixedTypes,
   operandRule,
@@ -191,6 +195,14 @@ export function warnedNullMessage(text: string, warned: NullWarned): string {
   return `'${text}' may be null here. ${needs} If the Tease tries to ${uses}, it stops with an error.`;
 }
 
+/** What a warning adds for a property a `sort` names that no known object has: those there are, and the nearest. */
+function knownProperties(field: SortedField | undefined): string {
+  if (field === undefined || field.properties.length === 0) return "";
+  const { name, properties } = field;
+  const listed = ` Known properties include ${nameList(properties)}.`;
+  return properties.includes(name) ? "" : `${listed}${misspelledPropertyHint(name, properties)}`;
+}
+
 export function warningSentence(
   rule: DiagnosticRule,
   text: string,
@@ -262,9 +274,11 @@ export function warningSentence(
         ? `${operandRule(rule, text)}, but '${text}' may hold an element that is not text (string) here. If it does, ${STOPS}`
         : `${operandRule(rule, text)}, but '${text}' ${may}`;
     case "elements":
+      if (rule.field?.lacks === "property")
+        return `An object in '${rule.receiver}' may have no property '${rule.field.name}' here. If it has none, ${STOPS}${knownProperties(rule.field)}`;
       return rule.families.length > 1
-        ? `${SORT_ONE_TYPE}, but '${rule.receiver}' may hold ${mixedTypes(rule.families)} here. If it does, ${STOPS}`
-        : `${operandRule(rule, text)}, but '${rule.receiver}' may hold ${known(kinds).length > 0 ? plural(kinds) : "values of another type"} here. If it does, ${STOPS}`;
+        ? `${SORT_ONE_TYPE}, but ${elementsSubject(rule)} may hold ${mixedTypes(rule.families)} here. If it does, ${STOPS}`
+        : `${operandRule(rule, text)}, but ${elementsSubject(rule)} may hold ${known(kinds).length > 0 ? plural(kinds) : "values of another type"} here. If it does, ${STOPS}${knownProperties(rule.field)}`;
     case "absent":
     case "mixed":
     case "mixed-choice":

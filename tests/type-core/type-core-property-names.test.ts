@@ -563,6 +563,22 @@ test("a listing's effective sources leave each binding's names in their order, a
     "merged=root",
     "exit",
   ].join("\n");
+  // (names that only a message asks for: through a dict's values, and a set operation's list)
+  const suggested = [
+    "let d0 = {boards: dict{a: [{f: 1}]}}",
+    ...Array.from({ length: 4 }, (_, i) =>
+      [
+        `let l${i} = d${i}`,
+        `let r${i} = d${i}`,
+        `l${i}.boards["b"] = [{g${i}: 1}]`,
+        `let d${i + 1} = l${i}`,
+        `d${i + 1} = r${i}`,
+        `let v${i} = d${i + 1}.boards.values.first.difference([])`,
+        `v${i}.sort(by: "x")`,
+      ].join("\n"),
+    ),
+    "exit",
+  ].join("\n");
   const programs: { name: string; files: Parameters<typeof coreRequest>[0]; shows?: RegExp }[] = [
     ...[...LAYER_FAMILIES, ...SEARCH_FAMILIES].map((family) => ({
       name: family.name,
@@ -572,6 +588,11 @@ test("a listing's effective sources leave each binding's names in their order, a
     // (the earliest literal's first property, not the later literal's)
     { name: "shown", files: [{ path: "main.tease", source: shown }], shows: /as in '\$\{d4\.f\}'/ },
     { name: "tops", files: [{ path: "main.tease", source: tops }] },
+    {
+      name: "suggested",
+      files: [{ path: "main.tease", source: suggested }],
+      shows: /Known properties include 'f', 'g0', 'g1', 'g2', and 'g3'/,
+    },
   ];
   const totals = { replayed: 0, skipped: 0, pumpable: 0, jumps: 0 };
   for (const { name, files, shows } of programs) {

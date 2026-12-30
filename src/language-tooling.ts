@@ -35,6 +35,7 @@ import {
 } from "./temporal-builtins.js";
 import {
   isTextMethod,
+  isListOnlyMethod,
   isTextOnlyMethod,
   TEXT_METHODS,
   textMethodSyntax,
@@ -50,6 +51,7 @@ import {
 import {
   isListMethod,
   LIST_METHODS,
+  listMethodNames,
   listMethodSyntax,
   type ListMethod,
   type ListMethodName,
@@ -753,17 +755,6 @@ type ContractName =
   | AnyHandleMethodName;
 
 /**
- * Whether only lists and sets have a method `name`: no text, dict, handle (see `TEXT_METHODS`, `DICT_METHODS`, and
- * `HANDLE_MEMBERS`), or range (see `ListMethod.shared`) has one.
- */
-function isListOnlyMethod(name: string): name is ListMethodName {
-  if (!isListMethod(name) || isTextMethod(name) || isDictMethod(name) || isAnyHandleMethod(name))
-    return false;
-  const method: ListMethod = LIST_METHODS[name];
-  return method.shared !== true;
-}
-
-/**
  * Whether only handles have a method `name`, all with the same help (`sharedHandleMethodSummary`), such as `pause`: no
  * text, list, set, dict, or date and time value has one. `remove` is not one: lists, sets, and dicts have one too, and a
  * message's and a permanent button's differ.
@@ -1279,7 +1270,7 @@ function callParameters(
   } else if (call.method && isListMethod(call.name)) {
     const method: ListMethod = LIST_METHODS[call.name];
     form = method.parameters.map((parameter) => parameter.name);
-    parameters = Object.freeze([...form, ...(method.named ?? [])]);
+    parameters = Object.freeze([...form, ...listMethodNames(method)]);
   } else {
     // A clock read, a method of date and time values, and a handle method take no arguments.
     form = [];
