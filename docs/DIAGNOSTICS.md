@@ -535,8 +535,8 @@ The parser reads a file's header ([V30 file header](specifications/accepted-synt
 | `TSV049` | `case` that can never match | error | type checker |
 | `TSV050` | Known values without a finite result | error | type checker |
 | `TSV051` | Invalid label | error | name pass |
-| `TSV052` | File end without `exit` or `end` | error | plan analysis |
-| `TSV053` | Script that never reaches `exit` | error | plan analysis |
+| `TSV052` | File end without `exit` or `end` | warning | plan analysis |
+| `TSV053` | Script that never reaches `exit` | warning | plan analysis |
 | `TSV054` | Variable that a `goto` may leave without a value | error | name pass |
 | `TSV055` | Invalid start value | error | name pass, type checker |
 | `TSV056` | Global function that uses names of its file | error | name pass |
@@ -561,6 +561,7 @@ The parser reads a file's header ([V30 file header](specifications/accepted-synt
 | `TSV076` | Script too large to check completely before it plays, now `TSC012` | warning or info | type checker |
 | `TSV077` | Right side of `and` or `or` that the player sees or answers | warning | compiler |
 | `TSV078` | Value the compiler cannot check here yet, checked when the script runs | warning | type checker |
+| `TSV079` | File that may end without `exit` or `end` | warning | plan analysis |
 
 ## Tags (TST)
 

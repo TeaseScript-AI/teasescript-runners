@@ -771,7 +771,6 @@ function checkFlow(
       ways,
     );
     const statementFlow = reachability.statementFlow();
-    const endings = reachability.endingDiagnostics();
     // Where computed targets may lead, found once for the checks that need it.
     let referenced: readonly number[] | null | undefined;
     const references = () =>
@@ -780,6 +779,7 @@ function checkFlow(
         : referenced;
     let found: ReadonlyMap<number, ComputedTarget> | undefined;
     const targets = () => (found ??= computedTargets(plan, trace, checked, references));
+    const { files: endings, lacksExit } = reachability.endingWarnings(targets);
     const returns = reachability.pendingCallDiagnostics(targets);
     const calls = reachability.runningFileDiagnostics(
       fileCalls(plan, trace, checked, targets),
@@ -795,19 +795,20 @@ function checkFlow(
       // The initialization check at labels decides itself which functions and blocks run, by the calls and creations
       // in statements that can run (ADR 0022 §3.4).
       ...checked.names[index]!.checkInitialization(statementFlow),
-      ...endings[index]!,
       ...transfers[index]!.filter((diagnostic) => diagnostic.severity === DiagnosticSeverity.Error),
     ]);
+    // An error may be why no way reaches an `exit`, and a missing `exit` that is told already says it.
     if (
       !errors.some((diagnostics) => diagnostics.length > 0) &&
+      !lacksExit &&
       !reachability.reachesExit(targets)
     ) {
       const main = files[0]!.result.program;
-      errors[0]!.push(
+      endings[0]!.push(
         createDiagnostic(
-          DiagnosticSeverity.Error,
+          DiagnosticSeverity.Warning,
           "TSV053",
-          "The script never reaches exit, so the session has no end. Add exit where the session should finish.",
+          "The Tease never reaches an 'exit', so its story has no end. Write 'exit' where the story should finish.",
           main.statements.at(-1)?.span ?? main.span,
         ),
       );
@@ -831,8 +832,8 @@ function checkFlow(
       ),
       (file) => unstarted.files[file]!.length === 0,
     );
-    // In source order, a warning before an error at the same place, as the loop that never ends comes before the
-    // missing exit that it causes.
+    // In source order, and at the same place the loop that never ends before the missing exit that it causes, and a
+    // warning before an error.
     files.forEach((file, index) =>
       addSemanticDiagnostics(
         file,
@@ -842,6 +843,7 @@ function checkFlow(
           ...transfers[index]!.filter(
             (diagnostic) => diagnostic.severity === DiagnosticSeverity.Warning,
           ),
+          ...endings[index]!,
           ...errors[index]!,
         ].sort((left, right) => left.span.start.offset - right.span.start.offset),
       ),

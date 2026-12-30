@@ -71,12 +71,12 @@ test("probe --syntax names each case with a syntax error, a declared name that i
     `"host": main.tease:1:8 error TSV001 'mood' is already a global that the host gives every script. Choose another name.`,
     `"order": main.tease:1:1 error TSV001 Configured name 'say' conflicts with a protected TeaseScript name.`,
     `"order": lib.tease:1:14 ${parentheses}`,
-    `"past": main.tease:1:1 error TSV052 The script can run past the end of this file. Add exit where the session should finish, or end to return to the file that called this one.`,
-    `"unknown": another compile error, which can hide TSV052 (TSV002)`,
-    "7 of 10 cases with a syntax error, TSV001 or TSV052; 1 with another compile error, which can hide TSV052",
+    `"past": main.tease:1:1 warning TSV079 The Tease can go on past line 3 to the end of 'main.tease', which has no 'exit' there. If it does, the Tease stops there. Write 'exit' below that line to finish the story.`,
+    `"unknown": another compile error, which can hide TSV052 or TSV079 (TSV002)`,
+    "7 of 10 cases with a syntax error, TSV001, TSV052 or TSV079; 1 with another compile error, which can hide TSV052 or TSV079",
     "",
   ]);
   const passed = checked([clean]);
   assert.equal(passed.status, 0, passed.stderr);
-  assert.equal(passed.stdout, "0 of 1 cases with a syntax error, TSV001 or TSV052\n");
+  assert.equal(passed.stdout, "0 of 1 cases with a syntax error, TSV001, TSV052 or TSV079\n");
 });
