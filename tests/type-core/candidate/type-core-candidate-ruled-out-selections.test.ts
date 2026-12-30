@@ -60,12 +60,12 @@ const ROWS: Readonly<Record<string, readonly [readonly string[], readonly string
     ['for x in ["a"] {', "  say R", "}"],
   ],
   "the right of and": [
-    ["if xs.length > 0 and R.length > 0 {", '  say "a"', "}"],
-    ["if xs.length == 0 and R.length > 0 {", '  say "a"', "}"],
+    ['if xs.length > 0 and R == "a" {', '  say "a"', "}"],
+    ['if xs.length == 0 and R == "a" {', '  say "a"', "}"],
   ],
   "the right of or": [
-    ["if xs.length == 0 or R.length > 0 {", '  say "a"', "}"],
-    ["if xs.length > 0 or R.length > 0 {", '  say "a"', "}"],
+    ['if xs.length == 0 or R == "a" {', '  say "a"', "}"],
+    ['if xs.length > 0 or R == "a" {', '  say "a"', "}"],
   ],
   "a fallback": [
     ["let zs = xs otherwise [R]", "say zs.length"],

@@ -261,21 +261,15 @@ export function dictKeyMessage(given: string, number: boolean, label: string | n
 /**
  * Why a dict has no key `shown`, quoted as a message quotes text from the script, from the compiler and the runtime
  * (`TSR061`), with the check that avoids it, such as `Check toys.contains(name) first.`: `owner` and `keyLabel` spell
- * the dict and the key as the source does, or are `null`, and the key is then named by its text. Where the script only
- * reads the entry (`read`), it names `get` too.
+ * the dict and the key as the source does, or are `null`, and the key is then named by its text.
  */
 export function missingKeyMessage(
   shown: string,
   owner: string | null,
   keyLabel: string | null,
-  read = false,
 ): string {
-  const key = keyLabel ?? shown;
-  const [check, on] = owner === null ? ["it with ", ""] : [`${owner}.`, `${owner}.`];
-  const instead = read
-    ? `, or give it a value for when it is missing, with ${on}get(${key}, default: …)`
-    : "";
-  return `Dictionary has no key ${shown}. Check ${check}contains(${key}) first${instead}.`;
+  const check = `contains(${keyLabel ?? shown})`;
+  return `Dictionary has no key ${shown}. Check ${owner === null ? `it with ${check}` : `${owner}.${check}`} first.`;
 }
 
 /** `a, b, or c`. */

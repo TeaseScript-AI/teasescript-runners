@@ -157,7 +157,7 @@ test("a missing key, a key that is not text, and ${dict} fail with the fix", () 
   assert.deepEqual(failure(`${toys}let old = toys.remove(name)\nexit`), ["TSR061", missing]);
   assert.deepEqual(failure('let counts = dict{ a: 1 }\ncounts["b"] += 1\nexit'), [
     "TSR061",
-    'Dictionary has no key "b". Check counts.contains("b") first, or give it a value for when it is missing, with counts.get("b", default: …).',
+    'Dictionary has no key "b". Check counts.contains("b") first.',
   ]);
   assert.deepEqual(failure(`${toys}say toys[dynamic(5)]\nexit`, host("TSV043")), [
     "TSR062",
@@ -188,14 +188,10 @@ test("a key the compiler sees is not text, and ${dict}, are compile errors with 
 test("a dict literal's read and remove of a key it does not have are compile errors with the runtime's text", () => {
   // With the runtime's text, which a key spelled as a call gets at runtime (dict-operations.test.ts, "a key the dict
   // does not have fails, …").
-  const literal = 'Dictionary has no key "b". Check it with contains("b") first';
+  const literal = 'Dictionary has no key "b". Check it with contains("b") first.';
   assert.deepEqual(diagnostics('say dict{ a: 1 }["b"]\nsay dict{ a: 1 }.remove("b")\nexit'), [
-    [
-      "TSV043",
-      `${literal}, or give it a value for when it is missing, with get("b", default: …).`,
-      '"b"',
-    ],
-    ["TSV043", `${literal}.`, '"b"'],
+    ["TSV043", literal, '"b"'],
+    ["TSV043", literal, '"b"'],
   ]);
 });
 

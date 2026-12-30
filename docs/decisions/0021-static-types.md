@@ -4,12 +4,12 @@
 The V30 specification update lands with its build. Not built: #8964, what `fromJson` gives (rule 2.6); #7927, one rule
 for data from outside and what the `let` line says of it (rule 1.7), one rule for every copy (rule 1.3), a call that
 skips a side of a test, what a followed variable leaves out, and following into calls and between two variables (rule
-1.11), a test for a speaker, in a helper, or kept in a variable (rule 5.1), a `default:` under a computed key (rule 6.2),
-a warning for a possible `null` or a written union without a test (rules
+1.11), `== null` on something missing (rule 4.6), a test for a speaker, in a helper, or kept in a variable (rule 5.1), a
+`default:` under a computed key (rule 6.2), a warning for a possible `null` or a written union without a test (rules
 1.9, 3.5, and 5.6), the value of a `number` where a whole number is needed (rules 1.2 and 2.2), and what became of the
 small exceptions of 2026-11-29 (rules 1.5, 1.10, and 1.11), a value that perhaps does not fit though its type does
-(rule 1.10), and `default: null` without a written type (rule 6.2); #9434 and #9438, a misspelled name (rule 4.6);
-#9308, a value from outside in a sentence (rule 1.7); #9359, only the odd part of a save or JSON is lost,
+(rule 1.10), comparing something missing, and a misspelled name (rule 4.6), and `default: null` without a written type
+(rule 6.2); #9308, a value from outside in a sentence (rule 1.7); #9359, only the odd part of a save or JSON is lost,
 and a list that fits no side of a union (rules 2.6 and 6.5); #9418, a story without an end (rule 1.10); and the strict
 setting with its categories and levels (rule 1.10).
 **Decision source:** Owner decisions in issues #504 and #536 (dicts) (2026-10-04); §6: Owner decision, 2026-10-07; the
@@ -1226,7 +1226,7 @@ object, or type. The rules for closed shapes and declared `object` still govern 
 
    Not worked out: what the compiler says of a dict of the script's own where it knows that the compared key is missing.
 
-   Not built: the three places; #9434 builds the compiler's two, and #9438 the message in Debug.
+   Not built: #7927; until then `==`, `!=`, and `switch` stop the script at something missing.
 
    The assistant reads from the words "gewoon true of false" that `s.a.volume is integer` is `false` also where `a` is a
    text or a number; on 2026-12-29 the owner was told so for a text, and not asked. `s.a.volume is null` is `true`

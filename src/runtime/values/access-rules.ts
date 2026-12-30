@@ -44,15 +44,15 @@ import { describeShownValue } from "./value-types.js";
  */
 export type Missing<M extends undefined> = (fault: () => RuntimeFault) => M;
 
-/** A read outside a tested path: the Tease stops. */
+/** A read outside a type test: the Tease stops. */
 export const STOPS: Missing<never> = (fault) => {
   throw fault();
 };
 
-/** A read on a tested path (V30 §13), which ends the path instead (ADR 0021 rule 4.6). */
+/** A read on the tested path of `is`, which tells its test instead (ADR 0021 rule 4.6). */
 const TELLS_TEST: Missing<undefined> = () => undefined;
 
-/** A read's constant: `tested` on a tested path. */
+/** A read's constant: `tested` on the tested path of `is`. */
 export interface TestedRead {
   readonly tested?: true;
 }
@@ -181,17 +181,16 @@ export function noAssignablePropertiesValue(
   );
 }
 
-/** `TSR061` for `key`, which a dict the source spells `dictLabel` lacks, the key written `keyLabel` (`missingKeyMessage`). */
+/** `TSR061` for `key`, which a dict the source spells `dictLabel` lacks, the key written `keyLabel`. */
 export function missingKeyValue(
   key: string,
   dictLabel: string | null,
   keyLabel: string | null,
   span: SourceSpan,
-  read = false,
 ): RuntimeFault {
   return fault(
     "TSR061",
-    missingKeyMessage(quotedText(messageText(key)), dictLabel, keyLabel, read),
+    missingKeyMessage(quotedText(messageText(key)), dictLabel, keyLabel),
     span,
   );
 }

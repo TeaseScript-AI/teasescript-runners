@@ -42,7 +42,7 @@ Governed by:
 - `observations.ts`: whether every use of a written union through untyped parameters and returned selections
   only observes it (r4-512).
 - `otherwise.ts`: whether an `otherwise`'s fallback can run (TSV062).
-- `tested-steps.ts`: whether a tested path finds something each time, nothing each time, or either
+- `tested-steps.ts`: whether the tested path of `is` finds something each time, nothing each time, or either
   (`TestedSteps`), by which the ways (`ways.ts`) count `null` among what it answers (V30 §13, ADR 0021 rule 4.6).
 - `ruled-out-selections.ts`: the `.first`, `.last` and `.random` of a list or a set the fold knows empty that a check
   keeps from running, by the ways (`ways.ts`) and the length of a list known empty, where TSV043 is not given (V30 §§13, 16,

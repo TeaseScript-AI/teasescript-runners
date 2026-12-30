@@ -230,7 +230,6 @@ function blocksItMayStart(instruction: Instruction): {
       case "unit":
       case "angleUnit":
       case "typeTest":
-      case "testedPath":
       case "binary":
       case "range":
       case "storageLoad":
