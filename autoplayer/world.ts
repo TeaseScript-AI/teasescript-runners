@@ -129,11 +129,8 @@ export type Stop =
 export const EPOCH = Date.UTC(2026, 9, 2, 12);
 /** No one plays after this: a crash that only a clock past it gives is none a player meets. */
 const LAST_START = Date.UTC(2060, 0, 1);
-/**
- * `playOn`: whether the runtime plays on through waits in one operation, or the autoplayer does each by itself. `isOver`:
- * whether a replay is to give up, asked at its start and end, before each input, and at each stop and wait of the script.
- */
-export const LIMITS = { fuel: 2_000_000, automatic: 400, playOn: true, isOver: () => false };
+/** `playOn`: whether the runtime plays on through waits in one operation, or the autoplayer does each by itself. */
+export const LIMITS = { fuel: 2_000_000, automatic: 400, playOn: true };
 const MEDIA_MS = 10_000;
 const HOST = new PlayHost();
 const ADMISSION = { capturedMedia: HOST.admission };
@@ -646,10 +643,6 @@ export class World {
     }
     if (point.status === "halted") {
       this.stop = { kind: "ended" };
-      return null;
-    }
-    if (LIMITS.isOver()) {
-      this.stop = { kind: "pause", action: point.foregroundAction };
       return null;
     }
     if (this.#until !== null) {
