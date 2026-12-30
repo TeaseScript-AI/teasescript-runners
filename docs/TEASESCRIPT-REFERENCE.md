@@ -1344,8 +1344,6 @@ say names.union(["Di"]).toList()
 - **Gives:** a table in insertion order. `remove` returns the value; loops visit a snapshot. Equal computed keys
   known only at runtime keep the later value.
 - **Fails:** two identical literal keys; non-text keys; reading or removing a missing key.
-- **Warns:** where no line adds the key to the variable's dict: `TSV043` at reading or removing it, `TSV081` at `is`,
-  `contains` and `get`.
 - **Status:** Implemented; as for lists, the `get` default does not decide the value type. Not built: a text written as
   a key always quoted, a bare name read as an expression (#4762); `get` on unknown data from outside, as for lists,
   and a warning instead of an error for two identical literal keys (#7927) ·
@@ -1502,8 +1500,6 @@ delete "progress"
   (one changed, chosen or returned by a function), a property missing from a stored element stays missing; one of the
   wrong type is still repaired (#6033).
 - **Fails:** no default; `default: null` on a literal key without a declared type.
-- **Warns:** `TSV081` for a name that no line saves, beside one that looks like it, that a line saves with a value that
-  is surely not `null`, and that no line loads. Where that one is loaded too, it is a hint in the editor.
 - **Status:** Implemented. Not built: with a computed key too, the default says what comes, and a stored value of the
   wrong type takes it (#7927); `default: null` without a written type gives what was saved, to be tested with `is`
   (#7927); of a list, set or dict that is wrong only in part, only that part is lost or replaced, while a written type

@@ -917,7 +917,7 @@ interface AnsweredCall {
  * A typed parse's or load's default, which its value is where it gives one: `null` for a typed one without a default,
  * `undefined` for any other expression.
  */
-export function typedDefault(node: Expression): Expression | null | undefined {
+function typedDefault(node: Expression): Expression | null | undefined {
   if (node.kind === "loadExpression") return node.defaultValue;
   return node.kind === "callExpression" &&
     node.callee.kind === "identifier" &&
