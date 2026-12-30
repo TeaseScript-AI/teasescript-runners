@@ -696,5 +696,4 @@ state. No player's session runs this form: the host gives `loadBuild` a program 
   variables timer, media and button blocks share with their creator), V30 §12 (globals, whose names no variable shares)
   and ADR 0022 §3 and §5 (what a file's functions and global functions see, a top-level variable read before its `let`).
 - Loading: the owner decided on 2026-11-14 that a Tease has no closed realm of its own; the Playroom's iframe is the
-  sandbox and generated code is an ordinary module of the Playroom. How the module is loaded:
-  [ADR 0028](../../../docs/decisions/0028-generated-javascript-execution.md), point 1.
+  sandbox and generated code is an ordinary module of the Playroom. How the module is loaded is not decided.
