@@ -2710,7 +2710,7 @@ test("a malformed table is refused before its module is imported, and a module w
       modules.map((module, index) => [`module${index}`, { ...bundle, module }]),
     ),
     olderInterface: { ...bundle, table: JSON.stringify({ runtimeAbi: 1 }) },
-    olderTable: { ...bundle, table: JSON.stringify({ ...fixture.table, version: 2 }) },
+    olderTable: { ...bundle, table: JSON.stringify({ ...fixture.table, version: 3 }) },
   });
   // A table of another engine interface, in whatever format, or of another version is refused for good.
   for (const [id, message] of [
@@ -2718,7 +2718,7 @@ test("a malformed table is refused before its module is imported, and a module w
       "olderInterface",
       `The generated table needs engine interface 1; this runtime has ${RUNTIME_ABI}.`,
     ],
-    ["olderTable", "The generated table is of version 2; this runtime reads version 3."],
+    ["olderTable", "The generated table is of version 3; this runtime reads version 4."],
   ] as const) {
     const older = await bridge.client.request("prepare", { source: { kind: "package", id } });
     assert.deepEqual(older.result, { kind: "incompatible", message });
