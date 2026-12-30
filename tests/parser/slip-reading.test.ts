@@ -340,6 +340,10 @@ test("a lost '{' where a bracket may start the first command is told in words, n
     ['if true (\n  say "a"\n).remove()\n}\nexit\n', "TSP018 3:11"],
     // Also where a '{' at the end of the line compiles.
     ['let names = ["a"]\nif names [0].startsWith("a")\n  say "b"\n}\nexit\n', "TSP018 2:29"],
+    [
+      'let names = ["a"]\nif true { exit } else if names [0] == "a" and { a: 1 }.a == 1\n  exit\n}\nexit\n',
+      "TSP018 2:62",
+    ],
   ] as const) {
     const [[at, message] = ["", ""], ...rest] = errors(source);
     assert.deepEqual([at, rest], [place, []], source);
@@ -348,6 +352,38 @@ test("a lost '{' where a bracket may start the first command is told in words, n
       /^A '\{' is missing on the line .*, before the block's first command, as in '/u,
     );
   }
+});
+
+test("a bracket before the head of a block leaves no doubt about its lost '{'", () => {
+  for (const [source, place] of [
+    // In front of a block that has ended, and of one that is open.
+    ['let names = ["a"]\nif names [0] == "a" { exit } else\n  exit\n}\nexit\n', "TSP018 2:34"],
+    ['let names = ["a"]\nswitch names [0] { case "a"\n  exit\n}\n}\nexit\n', "TSP018 2:28"],
+  ] as const) {
+    const [[at, message] = ["", ""], ...rest] = errors(source);
+    assert.deepEqual([at, rest], [place, []], source);
+    assert.match(message, /^A '\{' is missing here\./u);
+  }
+});
+
+test("a warning in the header changes nothing that is told of a slip", () => {
+  const below = (header: string, source: string) => `---\n${header}\n---\n${source}\nexit\n`;
+  for (const source of [
+    "if true\n  exit\n}",
+    "if true {{\n  exit\n}",
+    "let v = [1 2]",
+    'playAudio "a.mp3" {\n  at (1 s)\n    say "a"\n  }\n  finish { exit }\n}',
+  ]) {
+    const right = errors(below('tags: "slow"', source));
+    assert.equal(right.length, 1, source);
+    assert.deepEqual(errors(below('tags: "slow", "slow"', source)), right, source);
+  }
+  // An error there leaves the script wrong with the '{' too. Each stands where it stood.
+  const told = compileSource(
+    below('tags: slow\nkeywords: "a", "a"', "if true\n  exit\n}"),
+  ).diagnostics;
+  assert.deepEqual(told.map(placeOf), ["TSH008 2:7", "TSH014 3:16", "TSP018 5:8"]);
+  assert.match(told[2]!.message, /^Expected '\{' to start the block\./u);
 });
 
 const TIMERS = "let i = 0\nlet a = timer async 5 s\nlet b = timer async 6 s\n";

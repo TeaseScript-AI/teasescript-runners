@@ -474,12 +474,13 @@ const BLOCK_EXAMPLE = `A block starts with one '{' and ends with one '}', as in 
 const BRACE_BEFORE_COMMAND = `A '{' is missing on the line that starts this block, before the block's first command, as in 'if score > 3 { (say "Yes").remove() }'.`;
 
 /**
- * Whether a bracket on the line before token `end`, read as a call or an index of the head there, may start the first
+ * Whether a bracket of the head that ends before token `end`, read there as a call or an index, may start the first
  * command of its block instead, as in `if late (clock).stop()`. `if names [0].startsWith("a")` reads no differently.
  */
 function mayHoldCommand({ tokens, shared }: Parser, end: number): boolean {
   for (let at = end - 1; at > 0 && tokens[at]!.kind !== TokenKind.Newline; at -= 1) {
     if (OPENERS[tokens[at]!.kind] !== undefined) at = shared.openers[at] ?? 0;
+    if (shared.blockBraces.has(tokens[at]!)) return false;
     if (shared.bracketsApart.has(at)) return true;
   }
   return false;
