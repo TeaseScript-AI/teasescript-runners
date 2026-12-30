@@ -41,6 +41,8 @@ exit
    is reserved for the number.
 2. A tag may carry a number: `punishment: 4`. A valued tag also counts as present. A tag without a number makes
    numeric comparisons false.
+3. A tag gets a lasting ID behind its name, so that it can be renamed and nothing breaks, and several spellings can be
+   one tag (owner, 2026-12-30; [ADR 0040](0040-lasting-ids-under-names.md), which says what is open). Not built.
 
 ### 3. Selection
 

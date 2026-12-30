@@ -47,6 +47,8 @@ only what the grammar accepts, or does it invite near-synonyms and word orders t
   the engine can save and resume?
 - **Typing is no argument (owner, 2026-11-29, 2026-12-01):** that a form is longer to type does not count against it,
   since the editor will have a good autocomplete that takes that work away. How well it reads does count.
+- **Parentheses (owner, 2026-12-30):** a name after a dot has `()` when it does something or makes something new, and
+  none when it is what a thing has ([ADR 0042](decisions/0042-parentheses.md)).
 
 ## Three scenes
 

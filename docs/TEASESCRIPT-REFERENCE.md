@@ -40,7 +40,7 @@ block, as a timer of 0 seconds does; never between two other lines.
 - [Variables and types](#variables-and-types): `let`, `const`, scope, types, shapes, `null`, `otherwise`, `is`,
   conversions
 - [Control flow](#control-flow): `if`, loops, `switch`, labels
-- [Functions and globals](#functions-and-globals), classes
+- [Functions and globals](#functions-and-globals), classes, enums
 - [Files, endings and tags](#files-endings-and-tags): `goto` and `call` a file, `end`, `exit`, header, tags
 - [Messages and speakers](#messages-and-speakers): `say`, reading time, speakers, the player, gender terms
 - [Asking the player](#asking-the-player): asks, `askChoice`, `askForm`, buttons
@@ -419,10 +419,12 @@ function record(count: integer) { global attempts = count, default: 0 }
 
 - **Gives:** a thing with its own data and functions, shared under every name instead of copied. Inside, a field goes by
   its bare name, and `self` is the whole thing. `is` takes over all of another class; `also` runs that class's function
-  first and then this one, `replace` only this one.
+  first and then this one, `replace` only this one. A field with a `load` or `loadAndAutosave` goes on in the next
+  session, for each thing by itself; the others begin again. `rope.raise` without `()` is a value that remembers its
+  thing.
 - **Fails:** a value left out that has no start value; a field with a name that is in use there; a function of the other
   class given anew without `also` or `replace`.
-- **Status:** Not built: #7581 · [ADR 0036](decisions/0036-what-is-made-from-a-class-is-a-reference.md),
+- **Status:** Not built: #9459 · [ADR 0036](decisions/0036-what-is-made-from-a-class-is-a-reference.md),
   [ADR 0038](decisions/0038-how-a-class-is-written-and-extended.md)
 
 ```tease
@@ -433,6 +435,28 @@ class Toy(name: string) {
 let rope = Toy("the rope")
 rope.raise(1)
 say "${rope.name} is at level ${rope.level}."
+```
+
+### Enums: `enum` (not built)
+
+**Syntax:** `enum Name { a { field: v } b { field: v } }` · `Name.a` · `Name.toObject()` `.toDict()` `.toList()`
+`.toSet()` · `mine[entry]`
+
+- **Gives:** a fixed list of entries, with data at each where wanted. A variable holds which entry it is, or `null` for
+  none yet; its data can be read. `toObject()` and `toDict()` give data of your own that you can change, `toList()` and
+  `toSet()` the entries. `"${entry}"` is the entry's name.
+- **Fails:** changing the data of an entry itself.
+- **Status:** Not built: #7581 · [ADR 0041](decisions/0041-enums.md)
+
+```tease
+enum Exercise {
+    squats { text: "Squats", level: 1 }
+    plank { text: "Plank", level: 1 }
+}
+let mine = Exercise.toObject()
+let exercise = askChoice Exercise.toList()
+mine[exercise].level += 1
+say "${exercise.text}: level ${mine[exercise].level}"
 ```
 
 ## Files, endings and tags
@@ -725,7 +749,9 @@ let picked = askBooleans "Which?", texts: ["Crop", "Cane"], prefill: [true, fals
   answers by itself.
 - **Fails:** no buttons (today); nested lists; `choose` (now `askChoice`).
 - **Status:** Partly built: `askChoice(…)` with parentheses, `message:`, the yes/no buttons and `disabled:` are not
-  built (#1111) · [§19](specifications/accepted-syntaxes-v30.md#19-choices),
+  built (#1111), nor is a thing of a class as a `value` ([ADR
+  0038](decisions/0038-how-a-class-is-written-and-extended.md)) ·
+  [§19](specifications/accepted-syntaxes-v30.md#19-choices),
   [questions](specifications/accepted-syntaxes-v30.md#askchoice-questions-askchoices-and-greyed-out-buttons)
 
 ```tease
@@ -866,7 +892,8 @@ wait (1..3) s
   round with `repeat`. Without `persist`, a `goto` (also to a local label) or `end` cancels it; a `call` keeps it.
   On the handle, `remaining`, `display` and `repeatDuration` can be set.
 - **Fails:** an expiry block, `repeat: true` or `persist: true` without `async: true`.
-- **Status:** Implemented · [§27](specifications/accepted-syntaxes-v30.md#named-form),
+- **Status:** Implemented. Not built: `priorityInterrupt: true`, also at a permanent button, audio and video, with which
+  the block interrupts one without it (#8508) · [§27](specifications/accepted-syntaxes-v30.md#named-form),
   [handles](specifications/accepted-syntaxes-v30.md#handles)
 
 ```tease
@@ -1265,7 +1292,8 @@ say original.items // [1, 2]
 - **Fails:** mixed types without a union; an index past the end; `first` of an empty list; a list, a set, a saved
   value or a typed default whose type nests more than 255 levels, when the checker follows its type (`TSC012`:
   [`compiler.core-value-depth`](RESOURCE-LIMITS.md#coarse-type-core-bounds)).
-- **Status:** Implemented · [§16](specifications/accepted-syntaxes-v30.md#16-lists)
+- **Status:** Implemented. Not built: `.random()` with parentheses, in place of `.random` (#9486) ·
+  [§16](specifications/accepted-syntaxes-v30.md#16-lists)
 
 ```tease
 let items = ["key", "map", "rope"]
@@ -1327,7 +1355,8 @@ say deck.take(2).join(" / ")
 - **Gives:** a set without duplicates (by `==`) in insertion order; `==` between sets ignores order. `union`,
   `intersection` and `difference` accept a list or set and return the kind they are called on, each element once.
 - **Fails:** indexing; list-only methods such as `sort`, `get`, `join` and `+`.
-- **Status:** Implemented · [ADR 0013](decisions/0013-set-collection.md)
+- **Status:** Implemented. Not built: `.random()` with parentheses, in place of `.random` (#9486) ·
+  [ADR 0013](decisions/0013-set-collection.md)
 
 ```tease
 let names = set["Ada", "Bo", "Ada"]

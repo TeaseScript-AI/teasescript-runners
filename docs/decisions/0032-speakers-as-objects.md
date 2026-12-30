@@ -1,7 +1,8 @@
 # ADR 0032: Speakers are objects kept by reference, who sends a message, and what a save keeps
 
-**Status:** Accepted; built: `global speaker` (decision 2) and a declared speaker's custom fields in its block only
-(decision 6); the rest not yet
+**Status:** Accepted, but for the name as identity in decisions 2 and 8, which
+[ADR 0040](0040-lasting-ids-under-names.md) replaces; built: `global speaker` (decision 2) and a declared speaker's
+custom fields in its block only (decision 6); the rest not yet
 **Decision source:** the owner's decisions of 17, 21 and 22 December 2026, which his assistant wrote from his words in
 comments on #7203, cited by number at each clause: **142290**, **142350**, **143790**, **143802**, **143835**,
 **143862** and **143954**, and later on 22 December **149937**, **150002**, **150007**, **150031**, **150169**,
@@ -84,7 +85,9 @@ Not built: #7203, but for `global speaker`, which stands beside the bare declara
   declaration `speaker vera { … }` goes: "geen alias. Absoluut geen alias" ("no alias. Absolutely no alias"), his words
   of 18 December. The importer is fixed and rerun (142290).
 - There is no `id:`: the declared name is the identity (142290). *(Record)* That is so for a global speaker. Each time a
-  `let speaker` is reached it makes a person of its own (150031).
+  `let speaker` is reached it makes a person of its own (150031). The owner replaced the name as identity on
+  2026-12-30: a lasting ID lies under it, and the name is an alias ([ADR 0040](0040-lasting-ids-under-names.md); not
+  built: #9512, #9513). A creator still writes no id.
 - A role, as in `let opponent = vera`, refers to the same Vera, not a copy (142290).
 - A `let speaker` lives as any `let`, so two scenes may each have a local speaker of the same name (150002).
 
@@ -283,7 +286,9 @@ Not built: #7203
   (142350)
 - **The variable's name is the name in the storage,** for `let` as for `global`:
   `let score = loadAndAutosave(default: 0)` is stored as `"score"`. The file counts nowhere in it, since a script copied
-  into another Tease has to work (150169).
+  into another Tease has to work (150169). The owner replaced this on 2026-12-30: what is stored is found by a lasting
+  ID, and the name is an alias, so a renamed variable keeps its value ([ADR 0040](0040-lasting-ids-under-names.md); not
+  built: #9512, #9513).
 - A creator may give another name, in the same form as `load`: `loadAndAutosave("quizScore", default: 0)` (150169).
 - A name that is saved automatically has one place that writes it. A second place is a compile error that says so and
   advises another name (150169). *(Assistant)* A plain `save` under that name is such a second place; a plain `load` is

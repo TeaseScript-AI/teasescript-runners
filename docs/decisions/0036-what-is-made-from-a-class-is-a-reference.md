@@ -60,6 +60,7 @@ These are the assistant's and the compiler coordinator's, not the owner's words.
 
 ## Not decided
 
-- What a save keeps of a thing made from a class. For a speaker it keeps who it is and not what its fields hold
-  (ADR 0032, decision 7). It was put to the owner on 2026-12-30 and is not answered.
+- What a `save` of the thing itself keeps. For a speaker it keeps who it is and not what its fields hold (ADR 0032,
+  decision 7). That a field with a `load` goes on in the next session is decided
+  ([ADR 0038](0038-how-a-class-is-written-and-extended.md), decision 5).
 - A list, dict or object as a reference, under a name of its own: only a possibility, if creators ask for it.
