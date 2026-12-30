@@ -17,7 +17,6 @@ what it finds (the variables each block shares, the files each glob may pick) go
   - `transfers.ts`: transfer targets and script references.
   - `start-values.ts`: start values.
   - `unknown-names.ts`: what a name that is not known may have been meant as, for the messages.
-  - `written-buttons.ts`: what the source shows to be wrong with a button's object or colour (TSV029).
   - `nearest-file.ts`: the project's file nearest to a path that no file has.
   - `initialization.ts`: the initialization check (TSV054).
   - `diagnostics.ts`: the pass's diagnostic codes, and which errors stop the type check (`stopsTypeCheck`).

@@ -325,11 +325,6 @@ Playroom theme. The Playroom derives readable text and the approved button mater
 adds no authored text-colour or disabled syntax (`disabled:` comes with the amendment above). The normalized background
 is captured with the active interaction and survives checkpoint save/restore without re-evaluating author expressions.
 
-**Amendment (#1111; Owner decision, 2026-12-30):** every button a script shows has the same features. So
-`showPermanentButton` takes `background:` too, and `showButton` and `showPermanentButton` take a button object
-`{ text, background? }` in place of their text
-([V30 §28](../specifications/accepted-syntaxes-v30.md#28-permanent-buttons)).
-
 ### `showButton`
 
 ```tease

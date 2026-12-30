@@ -244,12 +244,11 @@ export interface ImportTextExpression {
 }
 
 /**
- * Shared data of `showPermanentButton <text>[, background: colour][, persist: true] { ... }`. The block is the click
- * action; `persist: true` keeps the button when the file entry that showed it is left.
+ * Shared data of `showPermanentButton <text>[, persist: true] { ... }`. The block is the click action; `persist: true`
+ * keeps the button when the file entry that showed it is left.
  */
 export interface ShowPermanentButtonParts {
   readonly text: Expression;
-  readonly background: Expression | null;
   readonly persist: boolean;
   readonly handler: Block;
   readonly commandSpan: SourceSpan;

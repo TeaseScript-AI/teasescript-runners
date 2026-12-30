@@ -177,10 +177,9 @@ its foreground action.
 Author-facing behavior is defined in specification
 [§28](../specifications/accepted-syntaxes-v30.md#28-permanent-buttons). A shown button is a background action of kind
 `permanentButton` ([ADR 0016](../decisions/0016-resumable-pending-action-runtime-contract.md)): `showPermanentButton`
-evaluates its text, then its `background:`, makes the button as every command does (`commandButton`), allocates an
-action ID and a button ID (`nextPermanentButtonId`), emits `actionRequested`, and continues; as a value it gives the
-handle `{ kind: "permanentButtonHandle", buttonId }`. The action holds the button record: `buttonId`, `text`,
-`background` where the script gives one, `persist`, its block's parameterless handler region
+evaluates its text as a button label, allocates an action ID and a button ID (`nextPermanentButtonId`), emits
+`actionRequested`, and continues; as a value it gives the handle `{ kind: "permanentButtonHandle", buttonId }`. The
+action holds the button record: `buttonId`, `text`, `persist`, its block's parameterless handler region
 (`handler: "button"`), and the root of the activation that showed it (`rootScopeId`), in which the block runs. Shown
 buttons keep creation order. `button.remove()`, and a transfer that leaves the activation of a non-persistent
 button as it stops a non-persistent timer, settle the action with an `actionCompleted` `removed` settlement that is not
@@ -198,8 +197,8 @@ A `pressed` click publishes `permanentButtonPressed`; unless it is admitted (bel
 Its block then starts like a timer expiry
 block, under the interrupt, suspension, return, `goto`, and `exit` rules of
 [Timers and scene time](#timers-and-scene-time); its interrupt frame records `buttonId`. The block of a button removed
-meanwhile finishes. `permanentButtonProjection` gives the shown buttons in creation order with `buttonId`, `text`,
-`background`, and `busy`.
+meanwhile finishes. `permanentButtonProjection` gives the shown buttons in creation order with `buttonId`, `text`, and
+`busy`.
 
 A storage write holds catch-up behind a queued block (`timerHandlerHoldsCatchUp`), so a click after a later observation
 would come before work the scene has not reached (#3708). Such a click, and any click while clicks wait so, is

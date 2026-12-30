@@ -809,9 +809,8 @@ let picture = askImage("Show me your setup", allowSkip: true) otherwise "images/
 
 - **Gives:** waits until the player clicks, types the label or presses Space; as a value, the time waited. A timeout
   ends the wait without a message. When the same statement immediately repeats the same label, a last-moment press can
-  count on the next beat. A number may change if the label contains a letter and nothing was said between beats. The
-  text may be a button object `{ text: t, background: c }`.
-- **Fails:** a timeout without a unit or not above 0; a `background:` that is no opaque colour.
+  count on the next beat. A number may change if the label contains a letter and nothing was said between beats.
+- **Fails:** a timeout without a unit or not above 0.
 - **Status:** Partly built: an option before `text:` in the parentheses is not built (#7574) ·
   [§21](specifications/accepted-syntaxes-v30.md#21-blocking-button)
 
@@ -821,13 +820,12 @@ let waited = showButton "Continue", timeout: 30 s
 
 ### Permanent buttons
 
-**Syntax:** `showPermanentButton "Text" { }` · `…, background: c, persist: true { }` ·
-`let button = showPermanentButton …` · `button.remove()`
+**Syntax:** `showPermanentButton "Text" { }` · `…, persist: true { }` · `let button = showPermanentButton …` ·
+`button.remove()`
 
 - **Gives:** a button that stays; a click interrupts at the next safe point, runs the block, then resumes. Without
   `persist: true`, a `goto` (also to a local label) or `end` removes it; a `call` keeps it. `exit` removes all.
-  The text may be a button object `{ text: t, background: c }`.
-- **Fails:** no block; a `background:` that is no opaque colour; `removePermanentButton` (now `button.remove()`).
+- **Fails:** no block; `removePermanentButton` (now `button.remove()`).
 - **Status:** Partly built: `disabled:` is not built (#1111) ·
   [§28](specifications/accepted-syntaxes-v30.md#28-permanent-buttons),
   [questions](specifications/accepted-syntaxes-v30.md#askchoice-questions-askchoices-and-greyed-out-buttons)

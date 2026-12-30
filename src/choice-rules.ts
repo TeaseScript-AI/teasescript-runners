@@ -1,4 +1,3 @@
-import { isButtonProperty } from "./button-features.js";
 import { normalizeColor } from "./color.js";
 import { MAX_INTERACTION_OPTION_ENTRIES } from "./interaction-limits.js";
 
@@ -20,12 +19,6 @@ export function buttonBackgroundMessage(
   background = "A button background",
 ): string {
   return `${background} must be an opaque CSS colour, such as "#336699"${shown === null ? "" : `, but this is ${shown}`}.`;
-}
-
-export const BUTTON_TEXT_MESSAGE = "A button object needs a 'text' property to label its button.";
-
-export function buttonPropertyMessage(name: string): string {
-  return `A button object can only have 'text' and 'background', but this one has '${name}'. Remove it.`;
 }
 
 /** What a button returns (V30 §19): the value of a choice object, or its text without one, or an option itself. */
@@ -51,7 +44,7 @@ export const CHOICE_VALUES_MESSAGE =
   "This choice option has two values, one before ':' and one in its value property. Keep one.";
 
 export function isChoiceObjectProperty(name: string): boolean {
-  return name === "value" || isButtonProperty("askChoice", name);
+  return name === "value" || name === "text" || name === "background";
 }
 
 export function choicePropertyMessage(name: string): string {

@@ -242,7 +242,7 @@ exit`,
     meant: `showButton "Go", timeout: 5 s
 say "Good"
 exit`,
-    comesOut: [["button", "text: Go"], "Good"],
+    comesOut: [["button", "buttonLabel: Go"], "Good"],
   },
   {
     name: "'=' for a question's option",

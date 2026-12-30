@@ -23,8 +23,6 @@ export interface PlayerTimerPresentation {
 export interface PlayerPermanentButtonPresentation {
   readonly buttonId: number;
   readonly label: string;
-  /** The authored background, an opaque colour. */
-  readonly authoredFill?: string;
   readonly busy: boolean;
 }
 

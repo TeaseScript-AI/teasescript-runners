@@ -520,13 +520,9 @@ export const VALUE_CLASS_SITES: readonly WorkFamily[] = [
     // landing in a written type was read at every field, before #1208 lifted that exclusion)
     program: (k) => {
       const defaults = (i: number): string =>
-        [
-          `{a${i}: 1}`,
-          `{f0: {a${i}: 1}}`,
-          '(askChoice [{text: "a", value: {a: 1}}, {text: "b", value: {b: 2}}])',
-          `{a${i}: 1}`,
-          "0",
-        ][i % 5]!;
+        [`{a${i}: 1}`, `{f0: {a${i}: 1}}`, "(askChoice [{a: 1}, {b: 2}])", `{a${i}: 1}`, "0"][
+          i % 5
+        ]!;
       return main(
         lines(
           'let key = "k"',

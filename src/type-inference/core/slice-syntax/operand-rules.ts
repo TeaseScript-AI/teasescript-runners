@@ -46,7 +46,6 @@ import {
 import { listMethod } from "../../../list-methods.js";
 import { isTemporalMethod } from "../../../temporal-builtins.js";
 import { isTextMethod, TEXT_METHODS } from "../../../text-operations.js";
-import type { ButtonOption } from "../../../button-features.js";
 import { showButtonOptions, staticText, unwrap } from "../../../expression-children.js";
 import { staticVisibleText } from "../../../static-evaluation.js";
 import { staticNumber } from "../../../static-number.js";
@@ -87,10 +86,6 @@ const SHOWN_TEXT: OperandCheck = {
   function: "fieldText",
 };
 const UI_CHECK: OperandCheck = { file: INTERACTION, function: "materializeInteractionUi" };
-const BUTTON_CHECK: OperandCheck = {
-  file: "src/runtime/actions/buttons.ts",
-  function: "buttonFace",
-};
 const FORM = "src/runtime/actions/form/materialize.ts";
 
 /** An operand's rule (#2488's operand table, step 1½; its expression positions, #2709's 3-0). */
@@ -143,11 +138,6 @@ export interface OperandRule {
    * (`slice-answers.ts`'s `labelProved`); `check` refuses any other label that is no text (#5749).
    */
   readonly label?: readonly ItemTag[];
-  /**
-   * A button's text (V30 §21, §28): beside `takes`, a button object whose `text:` is proved of those kinds
-   * (`labelProved`); `check` refuses any other.
-   */
-  readonly buttonObject?: true;
   /**
    * A conversion's `default:` whose run takes only its result: a `null` written in place, parentheses and identity calls
    * aside (r4-452), admitted beside `takes` (`writtenNull`); the plan's `fallbackCheck` lets it past that run's check
@@ -487,27 +477,21 @@ const TRANSFER_TARGET: OperandRule = {
   check: { file: "src/runtime/operations/transfers.ts", function: "resolveDestination" },
 };
 
-/** The text of a button that a command shows, or a button object. */
-const BUTTON_TEXT: OperandRule = { ...shown(SHOWN_TEXT), buttonObject: true };
-
-/** A button's colour, beside its text or in its object. */
-const buttonBackground = (check: OperandCheck): OperandRule => ({
-  takes: ["string", "null"],
-  form: knownText(isButtonBackground),
-  today: ["TSV029"],
-  check,
-});
-
 /** A `showButton`'s operands, the statement's and the expression's. */
 const SHOW_BUTTON = {
-  label: BUTTON_TEXT,
-  background: buttonBackground(BUTTON_CHECK),
+  label: shown(SHOWN_TEXT),
+  background: {
+    takes: ["string", "null"],
+    form: knownText(isButtonBackground),
+    today: ["TSV029"],
+    check: UI_CHECK,
+  },
   timeout: {
     takes: ["duration"],
     today: ["TSV043"],
     check: { file: INTERACTION, function: "buttonTimeoutMs" },
   },
-} satisfies Readonly<Record<"label" | ButtonOption<"showButton">, OperandRule>>;
+} satisfies Readonly<Record<string, OperandRule>>;
 
 /** A `say`'s operands, the statement's and the value's. */
 const SAY_OPERANDS = {
@@ -524,12 +508,9 @@ const POPUP = { message: shown(SHOWN_TEXT), buttonText: shown(SHOWN_TEXT) } sati
   Record<string, OperandRule>
 >;
 
-/** A permanent button's operands, the statement's and the value's (V30 §28); its `persist:` is a literal. */
-const PERMANENT_BUTTON = {
-  text: BUTTON_TEXT,
-  background: buttonBackground(BUTTON_CHECK),
-} satisfies Readonly<
-  Record<"text" | Exclude<ButtonOption<"showPermanentButton">, "persist">, OperandRule>
+/** A permanent button's text, the statement's and the value's (V30 §28). */
+const PERMANENT_BUTTON = { text: shown(SHOWN_TEXT) } satisfies Readonly<
+  Record<string, OperandRule>
 >;
 
 /** A timer's operands, the statement's and the value's (V30 §27). */
@@ -756,7 +737,12 @@ export const OPERAND_POSITIONS = {
     "askChoice.text": choice(SHOWS, null),
     "askChoice.returnedText": choice(CHOICE_VALUES, null),
     "askChoice.value": choice(CHOICE_VALUES, null),
-    "askChoice.background": buttonBackground(CHOICE_CHECK),
+    "askChoice.background": {
+      takes: ["string", "null"],
+      form: knownText(isButtonBackground),
+      today: ["TSV029"],
+      check: CHOICE_CHECK,
+    },
   },
   callExpression: CALL_OPERANDS,
   // (ADR 0021 rule 2.4: a value `${…}` shows; an unknown only of external origin, beside the runtime's refusal of a
@@ -954,7 +940,7 @@ export function runCheckedPosition(kind: string, position: string): boolean {
       return decided(kind, position, { message: SHOWN, buttonText: SHOWN });
     case "showPermanentButtonStatement":
     case "showPermanentButtonExpression":
-      return decided(kind, position, { text: SHOWN, background: true });
+      return decided(kind, position, { text: SHOWN });
     case "interactionExpression":
       return decided(kind, position, {
         ...PRESENTATION_LIFTED,
@@ -1128,17 +1114,12 @@ export function positionsOf(
     case "showButtonStatement":
     case "showButtonExpression":
       return read(node.kind, [
-        ...buttonParts(node.label).map(({ part, value }) =>
-          pair(part === "text" ? "label" : part, value),
-        ),
+        ["label", node.label],
         ...showButtonOptions(node).map((option) => pair(option.name, option.value)),
       ]);
     case "showPermanentButtonStatement":
     case "showPermanentButtonExpression":
-      return read(node.kind, [
-        ...buttonParts(node.text).map(({ part, value }) => pair(part, value)),
-        ...(node.background === null ? [] : [pair("background", node.background)]),
-      ]);
+      return read(node.kind, [["text", node.text]]);
     case "sayStatement":
     case "sayExpression":
       return read(node.kind, [
@@ -1312,21 +1293,6 @@ function callOperands(call: CallExpression) {
     const position = `${name}.${argument.kind === "namedArgument" ? argument.name.name : (parameters?.[index++] ?? parameter)}`;
     return Object.hasOwn(CALL_OPERANDS, position) ? [[position, argument.value] as const] : [];
   });
-}
-
-/**
- * A command's button by its parts: the operand itself as the text, or, for an object written in place, whose shape the
- * name pass has checked (`writtenButtonProblem`), its own text and colour.
- */
-function buttonParts(
-  button: Expression,
-): readonly { readonly part: "text" | "background"; readonly value: Expression }[] {
-  const written = unwrapped(button);
-  if (written.kind !== "objectLiteral") return [{ part: "text", value: button }];
-  return written.properties.map(({ name, value }) => ({
-    part: name.name === "background" ? "background" : "text",
-    value,
-  }));
 }
 
 /**

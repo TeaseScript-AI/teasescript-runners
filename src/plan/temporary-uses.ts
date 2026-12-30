@@ -106,7 +106,6 @@ export function requiredInstructionTemporaries(
       break;
     case "showPermanentButton":
       collect(instruction.text);
-      if (instruction.background !== null) collect(instruction.background);
       break;
     case "showImage":
       if (instruction.image !== null) collect(instruction.image);
@@ -167,7 +166,7 @@ type NumberFieldOf<K extends PreparedKind> = {
  * descriptor's fields: generated code passes the operands in this order, and the runtime reads them by it.
  */
 const OPERAND_FIELDS = {
-  button: ["textTemporary", "backgroundTemporary", "timeoutTemporary"],
+  button: ["buttonLabelTemporary", "backgroundTemporary", "timeoutTemporary"],
   text: ["hintTemporary", "prefillTemporary"],
   number: ["hintTemporary", "prefillTemporary"],
   temporal: ["hintTemporary", "prefillTemporary"],

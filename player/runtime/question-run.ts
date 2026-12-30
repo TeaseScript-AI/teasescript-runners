@@ -33,7 +33,7 @@ type Run = Pick<QuestionRun, "id"> & Question;
 
 const questionOf = ({ actionId, ui, requestEventSequence }: PlayerInteraction): Question => ({
   actionId,
-  label: ui.kind === "button" ? ui.text : null,
+  label: ui.kind === "button" ? ui.buttonLabel : null,
   askedAt: requestEventSequence,
 });
 
