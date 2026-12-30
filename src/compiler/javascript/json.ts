@@ -1,62 +1,54 @@
 /**
- * The JSON text of JSON data, as `JSON.stringify(value)` writes it, without recursion: a valid plan nests deeper than
- * the native writer's stack reaches (`docs/RESOURCE-LIMITS.md`), and the generator writes plan data. JSON data is
- * `null`, booleans, finite numbers, strings, arrays of JSON data and objects of JSON data whose prototype is
- * `Object.prototype` or `null`; an object property whose value is `undefined` is left out. Anything else throws a
- * `TypeError`.
+ * The JSON text of JSON data, as `JSON.stringify` writes it, without recursion: a valid plan nests deeper than the
+ * native writer's stack reaches (`docs/RESOURCE-LIMITS.md`). An object's prototype is `Object.prototype` or `null`, and
+ * its property that is `undefined` is left out; any other value that is no JSON data throws a `TypeError`.
  */
 export function writeJson(value: unknown): string {
-  const out: string[] = [];
-  // A `Text` on the stack is written as it is; anything else, strings included, is a value still to write.
-  const stack: unknown[] = [value];
-  while (stack.length > 0) {
-    const current = stack.pop();
-    if (current instanceof Text) {
-      out.push(current.text);
-      continue;
-    }
-    if (current === null || typeof current === "boolean" || typeof current === "string") {
-      out.push(JSON.stringify(current));
-      continue;
-    }
-    if (typeof current === "number") {
+  let text = "";
+  /** The arrays and objects begun and not ended, the innermost last. */
+  const open: Open[] = [];
+  let current = value;
+  for (;;) {
+    if (current === null || typeof current === "boolean") text += String(current);
+    else if (typeof current === "string") text += JSON.stringify(current);
+    else if (typeof current === "number") {
       if (!Number.isFinite(current)) throw new TypeError(`${current} is no JSON number.`);
-      out.push(JSON.stringify(current));
-      continue;
+      text += String(current);
+    } else if (Array.isArray(current)) {
+      text += "[";
+      open.push({ of: current, keys: null, next: 0, before: "" });
+    } else {
+      const prototype: unknown =
+        typeof current === "object" ? Object.getPrototypeOf(current) : undefined;
+      if (prototype !== Object.prototype && prototype !== null)
+        throw new TypeError("Only JSON data can be written as JSON.");
+      // EVIDENCE: an object whose prototype was just checked; only its own string keys are read.
+      const of = current as Readonly<Record<string, unknown>>;
+      text += "{";
+      const keys = Object.keys(of).filter((key) => of[key] !== undefined);
+      open.push({ of, keys, next: 0, before: "" });
     }
-    if (Array.isArray(current)) {
-      stack.push(CLOSE_ARRAY);
-      for (let index = current.length - 1; index >= 0; index -= 1) {
-        stack.push(current[index]);
-        if (index > 0) stack.push(COMMA);
-      }
-      out.push("[");
-      continue;
+    let inner = open.at(-1);
+    while (inner !== undefined && inner.next === (inner.keys ?? inner.of).length) {
+      text += inner.keys === null ? "]" : "}";
+      open.pop();
+      inner = open.at(-1);
     }
-    if (
-      typeof current !== "object" ||
-      current === null ||
-      (Object.getPrototypeOf(current) !== Object.prototype &&
-        Object.getPrototypeOf(current) !== null)
-    )
-      throw new TypeError("Only JSON data can be written as JSON.");
-    const entries = Object.entries(current).filter(([, entry]) => entry !== undefined);
-    stack.push(CLOSE_OBJECT);
-    for (let index = entries.length - 1; index >= 0; index -= 1) {
-      const [key, entry] = entries[index]!;
-      stack.push(entry, new Text(`${JSON.stringify(key)}:`));
-      if (index > 0) stack.push(COMMA);
+    if (inner === undefined) return text;
+    text += inner.before;
+    inner.before = ",";
+    if (inner.keys === null) current = inner.of[inner.next];
+    else {
+      const key = inner.keys[inner.next]!;
+      text += `${JSON.stringify(key)}:`;
+      current = inner.of[key];
     }
-    out.push("{");
+    inner.next += 1;
   }
-  return out.join("");
 }
 
-/** Text to write as it is, which a string on the stack cannot be: a string there is a value. */
-class Text {
-  public constructor(readonly text: string) {}
-}
-
-const COMMA = new Text(",");
-const CLOSE_ARRAY = new Text("]");
-const CLOSE_OBJECT = new Text("}");
+/** An array, or an object with its written keys, whose member `next` is the next to write, after the text `before`. */
+type Open = { next: number; before: "" | "," } & (
+  | { readonly of: readonly unknown[]; readonly keys: null }
+  | { readonly of: Readonly<Record<string, unknown>>; readonly keys: readonly string[] }
+);
