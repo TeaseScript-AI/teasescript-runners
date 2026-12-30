@@ -26,7 +26,7 @@ included, is refused as `UncompiledPlan`. Plan validation treats a plan as outsi
 - `selected-paths.ts`: a prepared path written in an expression's stages (`selectReceiver`).
 - `entries.ts`: the entries generated code can call (`ENTRIES`), and the one writer of their calls.
 - `model.ts`: the program and its table.
-- `places.ts`: the table: places, files, functions, blocks, speakers, globals.
+- `places.ts`: the table: its places, and the facts of the plan a play reads (`src/plan/program-facts.ts`).
 - `json.ts`: plan data written as JSON without recursion.
 - `structure-depth.ts`: the nesting bound, `STRUCTURE_DEPTH`, and the depth of each construct and expression block,
   which the emitter writes by and the compile measures by (`depthRefusal`); it imports nothing of the emitter.
@@ -59,16 +59,19 @@ session with the outcome `unadmitted`.
 
 `generateJavaScript(plan, { form: "debug" })` is the debug form (#4082). It is `program(rt, d)`, `d` the session's
 statement stops or `undefined` (`StatementStops`, `src/runtime/debug/statement-stops.ts`), and its table is the
-release table with `debug.marks` added, one row per mark, and the places only its code names after the release form's.
+release table with `debug` added, whose `marks` have a row per mark (a `repeat`'s or `for`'s two share one, but `ask`
+counts each), and the places only its code names after the release form's.
 The marks come from the statements the plan's compilation
-recorded beside its mark (`compiledStatements`, `src/compiler.ts`; ADR 0028 point 1), indices only: each row's phase
-(`statement`, `test`, `entry` or `round`), the instruction it is anchored to, its span, read from the plan's own
-instruction spans (`statementMarks`), and `place`, the address a stop there saves. That two compilations with one plan text record the same statements, and so give one
+recorded beside its mark (`compiledStatements`, `src/compiler.ts`; ADR 0028 point 1), indices only: whether each row
+is a statement's, a test's or a loop's (its `entry` and its `round`), the instructions it is anchored to, its span, read from the plan's own
+instruction spans (`statementMarks`), and what the unit it starts may draw (`statementUnits`). The address a stop there
+saves follows from the instruction and from whether the mark stands before it or inside its loop (`markPosition`,
+`insidePosition`, `src/plan/instruction-places.ts`). That two compilations with one plan text record the same statements, and so give one
 debug form, is checked over the compiled corpus, not proved (#4082).
 
 The debug form also writes the value trace's hooks (#3027 step 7; the wire is `src/runtime/chain/README.md`, "The value
 trace"): each region reads `const t = d === undefined ? null : (d.trace ?? null);` once, every hook stands behind
-`t !== null`, and the table's `debug` ends in `trace: true`. A hook is built only in `trace-hooks.ts`, for the site that
+`t !== null`. A hook is built only in `trace-hooks.ts`, for the site that
 emits it, which its row in `trace-declarations.ts` must declare, or generation throws;
 `tests/compiler-javascript/trace-declarations.test.ts` requires every declared hook built over a source family. A
 place, constant or slot only a hook uses is computed behind the debug test, so the release form stays byte for byte,
@@ -92,10 +95,10 @@ enter path stands at each `continue` of the loop, after the slots it ends are un
 round's top, `switch (p) { case -1: case C: p = -1; <round> }`, so a resume there skips the entry and admits one round,
 binding the round's variable only there.
 
-The debug table also has `debug.events`, always present, one row per place where "Step to event" can hold
-(`eventEdges`, `DebugEventRow` and `EventHolds` in `src/runtime/debug/event-holds.ts`, #4382): `role`, `resume`, the
-ordinary place the session goes on at, and `place`, `-1 - 4n - k` for row `k` of `n` instructions, below every mark's
-address. A `boundary` row stands at every boundary of an instruction `blockStartAfter` gives `"boundary"` (a
+The debug table also has `debug.events`, one row per place where "Step to event" can hold
+(`eventEdges`, `DebugEventRow` and `EventHolds` in `src/runtime/debug/event-holds.ts`, #4382): `role` and
+`resume`, the ordinary place the session goes on at; the address of row `k` stands below every mark's
+(`eventAddress`). A `boundary` row stands at every boundary of an instruction `blockStartAfter` gives `"boundary"` (a
 default's last bind among them; an `if`'s and a `while`'s ways have none), an `await` row at a `wait` or `say` of a
 positive constant and a timed prepared button, an `entry` or `completedCall` row at the destination of a call, a
 computed file transfer or a return whose own expression can commit an event (a `load`, a `fromJson`, a `pause`,
@@ -105,17 +108,16 @@ before its consumer's `rt.take(A)` and the next mark; the driver holds at a dest
 hold can stand, not which arrival holds: any arrival there after an earlier event of the command holds. After these
 rows, every destination of a file `goto` (its literal or picked targets' entries, each runnable file's for a computed
 one), of a label `goto` (its label) and of a file `end` (each file call's continuation) whose role and resume have no
-row yet gets a four-key row `{ role, resume, place, trigger: "transferCleanup" }` (`TransferCleanupRow`, #4387), the
+row yet gets a row with `trigger: "transferCleanup"` (#4387), the
 roles `entry`, `label` and `completedCall`, which only the driver holds at, and only when the arriving transfer's own
-cleanup committed an event; every debug table says `transferCleanup: true` beside `marks` and `events`. The places with
+cleanup committed an event. The places with
 no row are listed in [`docs/DEBUGGER.md`](../../../docs/DEBUGGER.md#execution-modes).
 
-After `transferCleanup` the debug table has `debug.units`, always present (#3027): one row `{ instruction, place }` per
-instruction that can draw and that no mark but a round's stands before (`drawUnits`), outside `main.tease`'s startup.
+The debug table's `units` (#3027) have one row per instruction that can draw and that no mark but a round's stands before (`drawUnits`), outside `main.tease`'s startup.
 It can draw when one of its own sites draws (`instructionDraws`, `src/plan/instruction-draws.ts`, which
 `listRandomSites` reads too; a repeating timer's later rounds aside) or when its work's effects say so
 (`drawsByEffect`: a write `writeDraws` names, a timer's `pause()`, a call whose effects are not known). The row stands
-where a mark would, at `4i + 1`, its `place` the negative address of that position, a mark's, `-1 - (4i + 1)`; its
+where a mark before the instruction would, at that mark's address; its
 enter path is `if (d !== undefined && d.unit(U)) return d.keep(fr, U, V());` (`unitEntryCode`), then its continue
 case, as a mark's; a `while`'s `loopStart` after lowered head work has its case at the end of the head's switch.
 
@@ -631,11 +633,13 @@ state. No player's session runs this form: the host gives `loadBuild` a program 
   `2L`, and a destination's (`ControlHooks.destination`) at `2k` where it reaches instruction `k`. That a writer has not wrapped those lines in a block of its own is the writer's
   obligation, which the walk does not check. An unindented declaration in an instruction's, a condition's or a loop's
   entry or round code, which a switch's cases or a flattened scope block would share, is a defect too.
-- **The table** (`model.ts`, `places.ts`): JSON-safe and bound to the plan by `validatedPlanSha256`. It names the
+- **The table** (`places.ts`; its description and check, `src/plan/generated-table.ts`): JSON-safe and bound to the plan by `validatedPlanSha256`. It names the
   generator version and the interface level of the entries the module calls (`runtimeAbi`, the library's `RUNTIME_ABI`),
-  which `loadBuild` requires to be the runtime's own. A place is one instruction and one span, registered once; files,
-  functions and blocks are in plan order. Its reader in the tests (`checkedTable`,
-  `tests/helpers/generated-play/checked-table.ts`) validates the data it consumes before the module loads.
+  which `loadBuild` requires to be the runtime's own. A place is one instruction and one span, registered once, the
+  start and the entry of each file first; its row is the instruction alone where the span is that one's own. A fact names
+  an operand by its place, so those the code does not name are registered after the code's. `facts` is everything else a play reads of the plan
+  (`src/plan/program-facts.ts`), written once from the plan's analyses, so the build load runs none of them;
+  `debug.receivers` are the reads a method is called on.
 - **Entry calls.** Every call of an entry with a constant is `rt.<entry>(K, P, values…)` (not `rt.copy(value)`,
   `rt.release(h)`, `rt.debugMode()`, nor the frame's `rt.load`, `rt.save`, `rt.fault` and `rt.await(R)`): `K` the entry's constant, pooled
   and read as `K[n]`, or written `null` where it is `null`; `P` the place it fails at; the values native ones in source

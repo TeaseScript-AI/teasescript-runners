@@ -7,6 +7,7 @@ import { compiled } from "./literals.js";
 import { loadPlay, playTrace } from "../helpers/expected-play/trace.js";
 import { fault, type Files, wrongLines } from "./played.js";
 import { skipping } from "../helpers/core-refusals.js";
+import { placesOf } from "../helpers/plan-facts.js";
 
 const test = skipping(baseTest, import.meta.url);
 
@@ -52,7 +53,7 @@ test("a startup declaration of another file than main.tease has its own file's p
   );
   assert.ok(declaration !== -1);
   const { table } = generateJavaScript(built, STOP);
-  const files = table.places
+  const files = placesOf(table)
     .filter((place) => place.instruction === declaration)
     .map((place) => place.file);
   assert.ok(files.length > 0);

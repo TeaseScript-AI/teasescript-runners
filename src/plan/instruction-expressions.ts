@@ -4,7 +4,9 @@ import type {
   IdentifierExpressionPlan,
   IndexExpressionPlan,
   Instruction,
+  PartCheckPlan,
   PropertyExpressionPlan,
+  TypeCheckPlan,
 } from "./model.js";
 
 /**
@@ -143,4 +145,87 @@ export function storeTarget(target: AssignmentTargetPlan): StoreTarget {
     case "index":
       return { variable: null, property: null, element: target };
   }
+}
+
+/** What an instruction gives a variable, and its checks. */
+export interface ValueStore {
+  readonly value: ExpressionPlan;
+  readonly typeCheck?: TypeCheckPlan;
+  readonly partChecks?: readonly PartCheckPlan[];
+}
+
+/** `instruction` where it gives a variable its `value`, else `null`: every kind is named. */
+export function valueStore(instruction: Instruction | undefined): ValueStore | null {
+  switch (instruction?.kind) {
+    case "declareGlobal":
+    case "declareBinding":
+    case "assign":
+      return instruction;
+    case undefined:
+    case "declareSpeaker":
+    case "setDefaultSpeaker":
+    case "copyPlayerProfile":
+    case "enterScope":
+    case "leaveScope":
+    case "prepareReference":
+    case "validateAssignmentTarget":
+    case "validateCallReceiver":
+    case "evaluate":
+    case "jumpIfFalse":
+    case "jump":
+    case "loopStart":
+    case "loopControl":
+    case "storeTemporary":
+    case "prepareSaySpeaker":
+    case "prepareSayContextualSpeaker":
+    case "prepareSayText":
+    case "prepareInteractionSpeaker":
+    case "clearTemporary":
+    case "clearTemporaries":
+    case "callFunction":
+    case "bindSuppliedParameter":
+    case "beginFunctionDefaults":
+    case "prepareParameterDefault":
+    case "bindDefaultParameter":
+    case "enterFunctionBody":
+    case "returnValue":
+    case "returnVoid":
+    case "say":
+    case "wait":
+    case "startTimer":
+    case "showImage":
+    case "showCamera":
+    case "hideCamera":
+    case "showPermanentButton":
+    case "storageWrite":
+    case "playMedia":
+    case "stopAudio":
+    case "interaction":
+    case "capture":
+    case "fileStore":
+    case "lock":
+    case "goto":
+    case "transfer":
+    case "end":
+    case "exit":
+      return null;
+  }
+  instruction satisfies never;
+  return null;
+}
+
+/** Where a `goto` or `call` of another file leads. */
+export type TransferDestination =
+  | { readonly kind: "file"; readonly file: number }
+  /** One of these, drawn. */
+  | { readonly kind: "pick"; readonly files: readonly number[] }
+  | { readonly kind: "computed" };
+
+export function transferDestination({
+  destination,
+}: Extract<Instruction, { readonly kind: "transfer" }>): TransferDestination {
+  if ("value" in destination) return { kind: "computed" };
+  return "pick" in destination
+    ? { kind: "pick", files: destination.pick.map(({ file }) => file) }
+    : { kind: "file", file: destination.file };
 }

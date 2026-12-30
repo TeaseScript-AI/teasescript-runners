@@ -89,6 +89,8 @@ test("tells which finds the older set has too, and lists them without a word of 
       `${between}let tables = askInteger("How many tables?")\nsay "\${20 / tables}"\nexit\n`,
     );
   const twin = 'say "${20 / tables}"\n';
+  const arms = (left: boolean, first: string): string =>
+    `let left = ${left}\nlet tables = 0\nif left {\n  ${first}} else {\n  ${twin}}\nexit\n`;
   const sets: Record<string, Partial<Record<"new" | "old", string>>> = {
     both: { new: `say "Hello"\n${share("")}`, old: share("") },
     mended: { new: share(guard), old: share("") },
@@ -100,6 +102,8 @@ test("tells which finds the older set has too, and lists them without a word of 
       old: `let tables = askInteger("How many chairs?")\n${two("").split("\n").slice(2).join("\n").replace("let tables", "tables")}`,
     },
     refused: { new: share("let guests = 3\n"), old: share(guard) },
+    // No answer tells the two lines apart, and the other one crashes.
+    lookalike: { new: arms(true, twin), old: arms(false, 'say "Okay"\n') },
     lacking: { new: share("") },
   };
   for (const [hash, sides] of Object.entries(sets))
@@ -116,27 +120,55 @@ test("tells which finds the older set has too, and lists them without a word of 
   );
   assert.equal(
     list,
-    `Without a failure: 6 played, 1 that do not compile, 0 unchanged and not played.
-Watches: save looked at 16 of the 16 waits play came to; kinds looked at all stores, into 14 places, 12 of them filled by one line only.
+    `Without a failure: 7 played, 1 that do not compile, 0 unchanged and not played.
+Watches: save looked at 16 of the 16 waits play came to; kinds looked at all stores, into 18 places, 16 of them filled by one line only.
 The watch on kinds does not see: ${KINDS_UNSEEN}.
 - Compiled in the older set, and no more: \`refused\` TSV001 at line 2
 
-**New, or not known to be old: 4**
+**New, or not known to be old: 6**
 
-- \`broken\` crash TSR036 at line 2; seed 1 and 2, 1 inputs; not in the older set
-- \`later\` crash TSR036 at line 2; seed 1 and 2, 1 inputs; the older set has one like it, on another line or by another way: look
+- \`broken\` crash TSR036 at line 2; seed 1 and 2, 1 inputs; its way does not lead to it in the older set
+- \`later\` crash TSR036 at line 2; seed 1 and 2, 1 inputs; its way does not lead to it in the older set
 - \`twin\` crash TSR036 at line 2; seed 1 and 2, 1 inputs; the older set has one like it, on another line or by another way: look
+- \`twin\` crash TSR036 at line 4; seed 1 and 2, 2 inputs; the older set has one like it, on another line or by another way: look
+- \`lookalike\` crash TSR036 at line 4; seed 1 and 2, 0 inputs; the older set has one like it, on another line or by another way: look
 - \`lacking\` crash TSR036 at line 2; seed 1 and 2, 1 inputs; the older set lacks the package
 
-**In the older set too: 3**
+**In the older set too: 2**
 
 - \`both\` crash TSR036 at line 3; seed 1 and 2, 1 inputs; in the older set too
 - \`later\` crash TSR036 at line 4; seed 1 and 2, 2 inputs; in the older set too
-- \`twin\` crash TSR036 at line 4; seed 1 and 2, 2 inputs; in the older set too
 
-**Percent of the reachable code reached,** and in the older set: \`both\` 100 (100), \`mended\` 100 (100), \`broken\` 100 (100), \`later\` 100 (100), \`twin\` 100 (100), \`lacking\` 100 (none)
+**Percent of the reachable code reached,** and in the older set: \`both\` 100 (100), \`mended\` 100 (100), \`broken\` 100 (100), \`later\` 100 (100), \`twin\` 100 (100), \`lookalike\` 62.5 (71.4), \`lacking\` 100 (none)
 `,
   );
+});
+
+test("says of the older set what it did with the way that is told, and with no other", () => {
+  // The two seeds go on and then choose A and B.
+  const ask = 'showButton "Go"\nshowButton "Go"\nlet answer = askChoice "A", "B"\n';
+  const crash = 'let guests = 0\nsay "${12 / guests}"\nexit\n';
+  const gate = (is: boolean): string => `let gate = ${is}\nif gate { showButton "Go" }\n${crash}`;
+  const without = (answer: string): string => `${ask}if answer == "${answer}" { exit }\n${crash}`;
+  const sets = {
+    "without its question": [gate(true), gate(false)],
+    "not after A": [ask + crash, without("A")],
+    "not after B": [ask + crash, without("B")],
+  };
+  const checkouts = { new: process.cwd(), old: process.cwd() };
+  const options = ["--steps", "1", "--cache", join(root, "cache")];
+  const older = Object.entries(sets).map(([hash, texts]) => {
+    for (const [at, side] of ["new", "old"].entries())
+      write(`told/${side}/${hash}/main.tease`, texts[at]!);
+    const [folder, out] = [join(root, "told"), join(root, "told-out", hash)];
+    const { finds } = playPackage(hash, folder, out, checkouts, options);
+    return [hash, ...finds.map(({ way, older }) => [way.at(-1), older])];
+  });
+  assert.deepEqual(older, [
+    ["without its question", ['press "Go"', "like"]],
+    ["not after A", ['choose "A"', "like"]],
+    ["not after B", ['choose "A"', "same"]],
+  ]);
 });
 
 test("lists a fault of the engine or the compiler apart from the finds about a Tease", () => {

@@ -11,6 +11,7 @@ import type { GeneratedLibrary } from "../../../src/runtime/entries/library.js";
 import { compileValidPlan } from "../../helpers/compile-valid-plan.js";
 import { loadPlay } from "../../helpers/expected-play/trace.js";
 import { emittedEntries, missingEntries } from "../../helpers/generated-play/emitted-calls.js";
+import { planAnalyses } from "../../../src/plan/plan-analyses.js";
 
 // The names generated code reads from `rt` against the library's entries. The expected plays' loader (`loadPlay` in
 // `tests/helpers/expected-play/trace.ts`) checks every module it loads this way, its unreached code too; these programs
@@ -20,7 +21,7 @@ import { emittedEntries, missingEntries } from "../../helpers/generated-play/emi
 function library(): Map<string, unknown> {
   const plan = compileValidPlan("exit");
   let entries = new Map<string, unknown>();
-  const table = new ProgramTable(plan, validatedPlanSha256(plan)).table();
+  const table = new ProgramTable(plan, validatedPlanSha256(plan)).table(planAnalyses(plan));
   const build = loadBuild<GeneratedLibrary>(plan, table, (rt) => {
     entries = new Map(Object.entries(rt));
     return { files: [], functions: {} };

@@ -2,12 +2,12 @@
 // which functions it calls, by the entries of the library it is given. What goes into a variable the program tells the
 // meter itself (`Meter.write`), as the generated code does that without the library.
 import type { InstructionPlan } from "../src/plan/model.js";
-import type { BuildTable } from "../src/runtime/chain/build.js";
 import type { DefaultPair } from "../src/runtime/entries/calls.js";
 import type { GeneratedLibrary } from "../src/runtime/entries/library.js";
 import { NativeDict, type NativeValue } from "../src/runtime/native/values/native-value.js";
 import { elementsOf, type KindsWatch } from "./kinds-watch.js";
 import { type Filling, NOWHERE, type Path, sourceAt } from "./origins.js";
+import type { ProgramPlace } from "../src/plan/program-facts.js";
 
 type Target = Parameters<GeneratedLibrary["storeProperty"]>[2];
 
@@ -37,21 +37,52 @@ function standing(read: () => NativeValue | undefined): NativeValue | undefined 
   }
 }
 
+/** `library`, of a session that is being made, with its calls told to `kinds`: the entries go into it. */
+export function tellingCalls(kinds: KindsWatch, library: GeneratedLibrary): GeneratedLibrary {
+  const { calls } = kinds;
+  const { load, save, call, startTimer, showPermanentButton, playMedia } = library;
+  return Object.assign(library, {
+    load: (frame) => {
+      kinds.calls = calls;
+      calls.load(frame);
+      return load(frame);
+    },
+    save: (frame, place, values) => {
+      kinds.calls = calls;
+      calls.save(frame, place);
+      save(frame, place, values);
+    },
+    call: (place, args) => {
+      calls.call(place);
+      return call(place, args);
+    },
+    startTimer: (...given) => {
+      const handle = startTimer(...given);
+      calls.starts(handle);
+      return handle;
+    },
+    showPermanentButton: (...given) => {
+      const handle = showPermanentButton(...given);
+      calls.starts(handle);
+      return handle;
+    },
+    playMedia: (...given) => {
+      const handle = playMedia(...given);
+      calls.starts(handle);
+      return handle;
+    },
+  } satisfies Partial<GeneratedLibrary>);
+}
+
 /** `library`, of a session that is being made, with its stores told to `kinds`: as in `watched`, the entries go into it. */
 export function tellingKinds(
   kinds: KindsWatch,
   { instructions }: InstructionPlan,
-  { places }: BuildTable,
+  places: readonly ProgramPlace[],
   library: GeneratedLibrary,
 ): GeneratedLibrary {
-  const { calls, origins } = kinds;
+  const { origins } = kinds;
   const {
-    load,
-    save,
-    call,
-    startTimer,
-    showPermanentButton,
-    playMedia,
     declareGlobal,
     declareSpeaker,
     assignGlobal,
@@ -109,35 +140,6 @@ export function tellingKinds(
     return paired ? [now, false] : now;
   };
   return Object.assign(library, {
-    load: (frame) => {
-      kinds.calls = calls;
-      calls.load(frame);
-      return load(frame);
-    },
-    save: (frame, place, values) => {
-      kinds.calls = calls;
-      calls.save(frame, place);
-      save(frame, place, values);
-    },
-    call: (place, args) => {
-      calls.call(place);
-      return call(place, args);
-    },
-    startTimer: (...given) => {
-      const handle = startTimer(...given);
-      calls.starts(handle);
-      return handle;
-    },
-    showPermanentButton: (...given) => {
-      const handle = showPermanentButton(...given);
-      calls.starts(handle);
-      return handle;
-    },
-    playMedia: (...given) => {
-      const handle = playMedia(...given);
-      calls.starts(handle);
-      return handle;
-    },
     declareGlobal: (constant, place, value) => {
       declareGlobal(constant, place, value);
       kinds.store(line(place), undefined, value);

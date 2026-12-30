@@ -1,6 +1,6 @@
 import { instructionOfPlace } from "../../plan/instruction-places.js";
 import { callsFunction } from "../../plan/instruction-roles.js";
-import type { InstructionPlan } from "../../plan/model.js";
+import type { ProgramFacts } from "../../plan/program-facts.js";
 import type { Variable } from "../../plan/names.js";
 import type { RegionSlot } from "../../plan/slot-order.js";
 import { runtimeDebugPreview } from "../debug/debug-preview.js";
@@ -21,7 +21,7 @@ import type {
   SerializableRuntimeProperty,
   SerializableRuntimeValue,
 } from "../../values/value-shapes.js";
-import { type GeneratedBuild, regionOf } from "./build.js";
+import { type GeneratedBuild, regionFacts } from "./build.js";
 import type { ChainFrame } from "./chain.js";
 import type { Creator, Creators } from "./creators.js";
 import { generatedCallStack } from "./host-operations.js";
@@ -201,7 +201,7 @@ export function traceCallNumber(chain: readonly ChainFrame[]): number {
  * records, a block's shared records, and the creators' activations and records. Reads no value.
  */
 export function liveTraceOwners(
-  build: Pick<GeneratedBuild<unknown>, "regionSlots">,
+  build: Pick<GeneratedBuild<unknown>, "facts">,
   chain: readonly ChainFrame[],
   creators: Creators,
   globalScope: number,
@@ -216,7 +216,7 @@ export function liveTraceOwners(
     const id = identities.get(frame)?.id;
     if (id !== undefined && id !== null && frame.kind !== "root") calls.add(id);
     numbered(frame.activation);
-    const kinds = build.regionSlots(regionOf(frame));
+    const kinds = regionFacts(build, frame).list;
     kinds.forEach((kind, index) => {
       const value = frame.slots[index];
       if (value === undefined) return;
@@ -276,7 +276,7 @@ function heldRecordNumber(
  * (`heldRecordNumber`); else a number of its own.
  */
 export function recordScopeNumber(
-  build: Pick<GeneratedBuild<unknown>, "regionSlots">,
+  build: Pick<GeneratedBuild<unknown>, "facts">,
   chain: readonly ChainFrame[],
   record: ScopeRecord,
 ): number {
@@ -285,7 +285,7 @@ export function recordScopeNumber(
   for (let index = chain.length - 1; index >= 0; index -= 1) {
     const frame = chain[index]!;
     const slot = frame.slots.indexOf(record);
-    const kind = slot === -1 ? undefined : build.regionSlots(regionOf(frame))[slot];
+    const kind = slot === -1 ? undefined : regionFacts(build, frame).list[slot];
     if (kind?.kind === "record") return heldRecordNumber(frame, kind.scope, record);
   }
   return numberOf(record);
@@ -297,11 +297,11 @@ export function recordScopeNumber(
  * slot holds no variable.
  */
 export function slotScopeNumber(
-  build: Pick<GeneratedBuild<unknown>, "regionSlots">,
+  build: Pick<GeneratedBuild<unknown>, "facts">,
   frame: ChainFrame,
   slot: number,
 ): number | null {
-  const kind = build.regionSlots(regionOf(frame))[slot];
+  const kind = regionFacts(build, frame).list[slot];
   return kind?.kind === "variable" ? scopeNumber(frame, openerOf(kind.variable.scope)) : null;
 }
 
@@ -328,14 +328,14 @@ const PREVIEW_MEMBERS = RUNTIME_DEBUG_TRACE_LIMITS.maxPreviewCharacters + 1;
  * messages. Detached and frozen.
  */
 export function generatedVariables(
-  build: Pick<GeneratedBuild<unknown>, "plan" | "regionSlots">,
+  build: Pick<GeneratedBuild<unknown>, "facts">,
   globals: ReadonlyMap<string, NativeValue>,
   liveMessages: readonly RuntimeLiveMessageSnapshot[],
   chain: readonly ChainFrame[],
   creators: Creators,
 ): GeneratedVariables {
-  const plan = build.plan;
-  const paths = generatedCallStack(plan, chain);
+  const facts = build.facts;
+  const paths = generatedCallStack(facts, chain);
   const frames: RuntimeSessionScopePreview[] = [];
   const calls: RuntimeSessionCall[] = [];
   const open = new Set<object>();
@@ -358,7 +358,7 @@ export function generatedVariables(
       }
       scope.bound.push({ variable, value });
     };
-    const slots = build.regionSlots(regionOf(frame));
+    const slots = regionFacts(build, frame).list;
     for (const [slotIndex, slot] of slots.entries()) {
       const value = frame.slots[slotIndex];
       if (value === undefined) continue;
@@ -369,7 +369,7 @@ export function generatedVariables(
       }
       walkSlot(slot, value, bind, open);
     }
-    const supplied = suppliedParameters(plan, chain, index);
+    const supplied = suppliedParameters(facts, chain, index);
     for (const [opener, { bound }] of [...scopes].sort(([, a], [, b]) =>
       openerOrder(a.opener, b.opener),
     )) {
@@ -466,15 +466,15 @@ function openerOrder(a: Variable["scope"], b: Variable["scope"]): number {
  * no `callFunction` pushed.
  */
 function suppliedParameters(
-  plan: InstructionPlan,
+  facts: ProgramFacts,
   chain: readonly ChainFrame[],
   index: number,
 ): ReadonlySet<string> {
   if (index === 0 || chain[index]!.kind !== "function") return new Set();
-  const call = plan.instructions[instructionOfPlace(chain[index - 1]!.place)];
-  return new Set(
-    callsFunction(call) ? call.arguments.map((argument) => argument.parameterName) : [],
-  );
+  const call = facts.sites[instructionOfPlace(chain[index - 1]!.place)];
+  if (!callsFunction(call)) return new Set();
+  const { parameters } = facts.functions[call.functionId - 1]!;
+  return new Set(call.arguments.map((parameter) => parameters[parameter]!));
 }
 
 /** Supplied parameters first, then defaulted ones, then the other variables. */

@@ -1,4 +1,7 @@
+import type { PlanControlFlow } from "../../plan/control-flow.js";
+import type { DebugTable } from "../../plan/generated-table.js";
 import type { InstructionPlan } from "../../plan/model.js";
+import { statementUnits } from "../../plan/statement-units.js";
 import { POSITIONS } from "./resume-dispatch.js";
 import { drawUnits, type StatementMark } from "./statement-marks.js";
 import type { RegionRange } from "./structure-depth.js";
@@ -66,5 +69,38 @@ export function debugStops(plan: InstructionPlan, marks: readonly StatementMark[
         found.push(stops[at]!.position);
       return found;
     },
+  };
+}
+
+/** The table's rows of `stops`, of `flow`'s plan, each with what the unit it starts may draw (`statementUnits`). */
+export function debugPositions(
+  flow: PlanControlFlow,
+  { marks, positionOf, units: drawing }: DebugStops,
+): Pick<DebugTable, "marks" | "units"> {
+  const rows = drawing.map((instruction) => ({ instruction }));
+  const units = statementUnits(flow, [...marks, ...rows]).map((unit) =>
+    unit === null ? null : { rounds: unit.rounds, copy: unit.copy },
+  );
+  return {
+    marks: marks.flatMap((mark, at): DebugTable["marks"] => {
+      const { phase, instruction, span } = mark;
+      const unit = units[at]!;
+      switch (phase) {
+        case "statement":
+          return [{ kind: phase, instruction, span, unit }];
+        case "test": {
+          const inside = positionOf(mark) !== POSITIONS.mark(instruction);
+          return [{ kind: phase, instruction, inside, span, unit }];
+        }
+        case "entry":
+          return [
+            { kind: "rounds", entry: instruction, round: marks[at + 1]!.instruction, span, unit },
+          ];
+        // (it follows its loop's entry, whose row has it)
+        case "round":
+          return [];
+      }
+    }),
+    units: rows.map(({ instruction }, at) => ({ instruction, unit: units[marks.length + at]! })),
   };
 }

@@ -11,9 +11,9 @@ import type {
   PlanSourceLocation,
 } from "../src/plan/model.js";
 import { RANDOM_CONTRACTS } from "../src/random-functions.js";
-import type { BuildPlace } from "../src/runtime/chain/build.js";
 import { isTextMethod, TEXT_METHODS, type TextMethod } from "../src/text-operations.js";
 import type { Knowledge } from "./knowledge.js";
+import type { ProgramPlace } from "../src/plan/program-facts.js";
 
 export type Operator = "==" | "<" | "<=" | ">" | ">=";
 
@@ -143,7 +143,7 @@ export class Risks {
 
   constructor(
     plan: InstructionPlan,
-    places: readonly BuildPlace[],
+    places: readonly ProgramPlace[],
     knowledge: Knowledge,
     flow: PlanControlFlow,
   ) {
@@ -232,6 +232,11 @@ export class Risks {
     return (this.#of.get(instruction) ?? [])
       .filter(({ span }) => span.so <= start && end <= span.eo)
       .sort((a, b) => a.span.eo - a.span.so - (b.span.eo - b.span.so))[0];
+  }
+
+  /** Whether a value can break `instruction` in the way `what` says. */
+  canBe(instruction: number, what: string): boolean {
+    return this.#of.get(instruction)?.some((risk) => risk.what === what) === true;
   }
 
   /** The place that test `n` of `risk` has among the script's comparisons. */

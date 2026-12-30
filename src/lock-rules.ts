@@ -13,6 +13,11 @@ const OPTION_TAKES = {
 
 export type LockOption = keyof typeof OPTION_TAKES;
 
+/** Whether the lock call opens a lock: it has its required `default:` and may write `key:`; else it makes one. */
+export function decrypts(call: string): call is "decryptText" | "decryptFile" {
+  return call === "decryptText" || call === "decryptFile";
+}
+
 /**
  * `option` of `call` given a value, described as `given`, that it does not take, or a `publicKey:` list that holds one
  * (`inList`).

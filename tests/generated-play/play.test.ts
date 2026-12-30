@@ -39,7 +39,8 @@ async function played(source: string, input: Omit<GeneratedPlayInput, "plan" | "
 
 /** A generated session of `source`, in today's view (`waitingSide`), not yet run. */
 function generated(source: string) {
-  const build = emittedBuild(compileValidPlan(source));
+  const plan = compileValidPlan(source);
+  const build = { ...emittedBuild(plan), plan };
   return waitingSide(createFreshGeneratedSession(build, FRESH), build);
 }
 

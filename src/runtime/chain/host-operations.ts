@@ -1,5 +1,6 @@
 import type { MessagePresentation } from "../../message-presentation.js";
-import { mainSourceSpan, type InstructionPlan, type PlanSourceLocation } from "../../plan/model.js";
+import type { PlanSourceLocation } from "../../plan/model.js";
+import type { ProgramFacts } from "../../plan/program-facts.js";
 import {
   byFrame,
   callPlaceBefore,
@@ -23,7 +24,7 @@ import { type CatchUpExecution, runnable } from "../operations/observe-time.js";
 import type { RandomDrawView } from "../random/random-control.js";
 import type { DebugEventRow } from "../debug/event-holds.js";
 import type { DebugMarkRow } from "../debug/statement-stops.js";
-import { fileOfInstruction } from "../scopes/activation-validation.js";
+import { sourcePathOf } from "../scopes/activation-validation.js";
 import type { RuntimeSessionCallPath } from "../debug/session-views.js";
 import {
   currentTemporalContext,
@@ -119,7 +120,7 @@ export interface StatementStopView {
 export function generatedStatementStop(
   state: GeneratedState,
   chain: readonly ChainFrame[],
-  plan: InstructionPlan,
+  facts: ProgramFacts,
   debug: DebugMarks | null,
 ): StatementStopView | null {
   const place = chain.at(-1)?.place;
@@ -130,13 +131,7 @@ export function generatedStatementStop(
   if (mark === undefined) return null;
   const { phase, span, instruction } = debug!.marks[mark]!;
   return copyPlainData(
-    {
-      mark,
-      phase,
-      instruction,
-      span: { ...span },
-      path: plan.files[fileOfInstruction(plan, instruction)]!.path,
-    },
+    { mark, phase, instruction, span: { ...span }, path: sourcePathOf(facts, instruction) },
     "publish",
   );
 }
@@ -160,7 +155,7 @@ export function generatedEventStop(
   chain: readonly ChainFrame[],
   build: Pick<
     GeneratedBuild<unknown>,
-    "plan" | "events" | "rows" | "unstoredHandles" | "untakenUnits"
+    "facts" | "events" | "rows" | "unstoredHandles" | "untakenUnits"
   >,
   execution: Pick<CatchUpExecution<GeneratedState>, "nextBlock">,
 ): EventStopView | null {
@@ -172,11 +167,11 @@ export function generatedEventStop(
   if (row === undefined) return null;
   const { role, resume } = build.events!.rows[row]!;
   const instruction = instructionOfPlace(resume);
-  const { plan } = build;
+  const { facts } = build;
   const calledFile =
     role === "completedCall" &&
     build.rows.places.get(callPlaceBefore(resume))?.some((call) => call.role === "fileCall");
-  const shown = plan.instructions[calledFile === true ? instruction - 1 : instruction]!;
+  const shown = facts.sites[calledFile === true ? instruction - 1 : instruction]!;
   const queued = execution.nextBlock(state);
   return copyPlainData(
     {
@@ -184,7 +179,7 @@ export function generatedEventStop(
       role,
       instruction,
       span: { ...shown.span },
-      path: plan.files[fileOfInstruction(plan, instruction)]!.path,
+      path: sourcePathOf(facts, instruction),
       blockDue: queued !== null && blockStartsAt(build, queued, chain.at(-1)!, resume),
     },
     "publish",
@@ -197,7 +192,7 @@ export function generatedEventStop(
  * `scopeBaseDepth`, which a chain does not hold. A failed session's are the calls it failed in.
  */
 export function generatedCallStack(
-  plan: InstructionPlan,
+  facts: ProgramFacts,
   chain: readonly ChainFrame[],
 ): readonly RuntimeSessionCallPath[] {
   const calls: RuntimeSessionCallPath[] = [];
@@ -205,12 +200,13 @@ export function generatedCallStack(
     const frame = chain[index]!;
     switch (frame.kind) {
       case "function": {
-        const call = plan.instructions[instructionOfPlace(chain[index - 1]!.place)];
-        const definition = plan.functions[frame.functionId - 1];
+        const at = instructionOfPlace(chain[index - 1]!.place);
+        const call = facts.sites[at];
+        const definition = facts.functions[frame.functionId - 1];
         if (
           call?.kind !== "callFunction" ||
           call.functionId !== frame.functionId ||
-          definition?.id !== frame.functionId
+          definition === undefined
         )
           throw new Error(`The caller of frame ${index} stands at no call of its function.`);
         calls.push({
@@ -218,7 +214,7 @@ export function generatedCallStack(
           functionId: frame.functionId,
           functionName: definition.name,
           callSiteSpan: copySpan(call.span),
-          returnInstruction: call.returnInstruction,
+          returnInstruction: at + 1,
           interruption: null,
         });
         break;
@@ -226,7 +222,7 @@ export function generatedCallStack(
       case "root": {
         // A called file's root frame, or the one a goto in it put in its place, stays a file frame.
         const at = instructionOfPlace(chain[index - 1]!.place);
-        const call = plan.instructions[at];
+        const call = facts.sites[at];
         if (call?.kind !== "transfer" || call.mode !== "call")
           throw new Error(`The caller of frame ${index} stands at no file call.`);
         calls.push({
@@ -240,20 +236,20 @@ export function generatedCallStack(
         break;
       }
       case "block": {
-        const definition = plan.functions[frame.functionId - 1];
+        const definition = facts.functions[frame.functionId - 1];
         const source =
           "buttonId" in frame.interruption
             ? "button"
             : "mediaId" in frame.interruption
               ? "media"
               : "timer";
-        if (definition?.id !== frame.functionId || definition.handler !== source)
+        if (definition?.handler !== source)
           throw new Error(`Frame ${index} runs no ${source}'s block of the plan.`);
         calls.push({
           kind: "function",
           functionId: frame.functionId,
           functionName: definition.name,
-          callSiteSpan: copySpan(definition.declarationSpan),
+          callSiteSpan: copySpan(facts.sites[definition.entryInstruction]!.span),
           returnInstruction: blockReturn(chain[index - 1]!.place, frame.interruption),
           interruption: source,
         });
@@ -284,10 +280,10 @@ export function generatedTemporalPresentation(state: GeneratedState): Presentati
 /** How the player's answer shows if it completes now, at the plan's main span; a query, so it never warns. */
 export function generatedAnswerPresentation(
   speakers: readonly NativeSpeaker[],
-  plan: InstructionPlan,
+  facts: ProgramFacts,
 ): MessagePresentation {
   return copyPlainData(
-    answerPresentation(playerView(speakers), copySpan(mainSourceSpan(plan)), null),
+    answerPresentation(playerView(speakers), copySpan(facts.mainSpan), null),
     "publish",
   );
 }

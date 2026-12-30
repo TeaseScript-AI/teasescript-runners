@@ -11,21 +11,23 @@ import { PlanControlFlow } from "../src/plan/control-flow.js";
 import { loadInstructionPlan } from "../src/plan/load.js";
 import type { InstructionPlan } from "../src/plan/model.js";
 import {
-  type BuildTable,
   type GeneratedBuild,
   loadBuild,
+  type ProgramFunction,
   type ProgramParts,
 } from "../src/runtime/chain/build.js";
 import type { GeneratedLibrary } from "../src/runtime/entries/library.js";
 import { NativeSet } from "../src/runtime/native/values/native-set.js";
 import { NativeDict, type NativeValue } from "../src/runtime/native/values/native-value.js";
 import { serializeValidatedRuntimeJson } from "../src/runtime/snapshot/checkpoint-json.js";
-import { tellingKinds } from "./kind-stores.js";
+import type { Site } from "./acts.js";
+import { tellingCalls, tellingKinds } from "./kind-stores.js";
 import { KindsWatch } from "./kinds-watch.js";
 import { Meter } from "./meter.js";
 import { Wording } from "./earlier.js";
 import { Knowledge } from "./knowledge.js";
 import { type Risk, Risks } from "./risks.js";
+import type { GeneratedTable } from "../src/plan/generated-table.js";
 
 const BUILT = new URL("../src/", import.meta.url).pathname;
 
@@ -53,8 +55,8 @@ export interface Script {
   readonly build: GeneratedBuild<GeneratedLibrary>;
   readonly meter: Meter;
   readonly flow: PlanControlFlow;
-  /** Whether the script calls a file, so that code of a file can have been called too. */
-  readonly callsFiles: boolean;
+  /** The files whose code a `call` of a file can have led to. */
+  readonly calledFiles: ReadonlySet<string>;
   readonly watch: { current: Watch | null };
   /** The instruction of each place of the generated table. */
   readonly placeInstruction: readonly number[];
@@ -77,7 +79,7 @@ interface Warning {
 /** What the cache keeps of a compilation, beside the module's text. */
 interface Kept {
   readonly plan: string;
-  readonly table: BuildTable;
+  readonly table: GeneratedTable;
   readonly warnings: readonly Warning[];
 }
 
@@ -139,11 +141,17 @@ export async function loadScript(path: string, cache: string): Promise<Script> {
     };
     writeFileSync(stored, JSON.stringify(kept));
   }
-  // EVIDENCE: the file under this key was written above, from a `Kept`; `loadBuild` checks the table once more.
+  // EVIDENCE: the file under this key was written above, from a `Kept`; `loadBuild` checks the table.
   const { plan: text, table, warnings } = JSON.parse(readFileSync(stored, "utf8")) as Kept;
   const loaded = loadInstructionPlan(text);
   if (loaded.kind !== "valid") throw new Error("The cached plan does not load.");
   const { plan } = loaded;
+  let program: ProgramFunction<GeneratedLibrary> | null = null;
+  const build = loadBuild<GeneratedLibrary>(plan, table, (rt) => {
+    if (program === null) throw new Error("The generated module was not imported.");
+    return program(rt);
+  });
+  const { places } = build;
   // EVIDENCE: `COUNTED_PROGRAM_HEAD` writes `program(rt, m)` as the module's default export.
   const module = (await import(pathToFileURL(code).href)) as {
     default(rt: GeneratedLibrary, m: Meter): ProgramParts;
@@ -151,20 +159,20 @@ export async function loadScript(path: string, cache: string): Promise<Script> {
   const watch: Script["watch"] = { current: null };
   const flow = new PlanControlFlow(plan);
   const knowledge = new Knowledge(plan, flow);
-  const risks = new Risks(plan, table.places, knowledge, flow);
-  const kinds = new KindsWatch(plan, flow, table.places);
+  const risks = new Risks(plan, places, knowledge, flow);
+  const kinds = new KindsWatch(plan, flow, places);
   const meter = new Meter(plan.instructions.length, loopHeads(flow), kinds);
-  const build = loadBuild<GeneratedLibrary>(plan, table, (rt) => {
-    const library = watched(rt, watch, risks);
-    return module.default(kinds.on ? tellingKinds(kinds, plan, table, library) : library, meter);
-  });
+  program = (rt) => {
+    const library = tellingCalls(kinds, watched(rt, watch, risks));
+    return module.default(kinds.on ? tellingKinds(kinds, plan, places, library) : library, meter);
+  };
   return {
     name: basename(path).replace(/\.tease$/u, ""),
     plan,
     build,
     meter,
     flow,
-    callsFiles: plan.instructions.some((each) => each.kind === "transfer" && each.mode === "call"),
+    calledFiles: calledFilesOf(flow),
     watch,
     placeInstruction: risks.placeInstruction,
     knowledge,
@@ -304,4 +312,42 @@ export function kindOf(value: unknown): string {
 export function lineOf(script: Script, instruction: number): string {
   const { files, instructions } = script.plan;
   return `${files[script.flow.fileOf(instruction)]!.path}:${instructions[instruction]!.span.sl + 1}`;
+}
+
+/** `path:line:column` of an instruction, as a draw names its own place. */
+export const placeIn = (script: Script, instruction: number): string =>
+  `${lineOf(script, instruction)}:${script.plan.instructions[instruction]!.span.sc + 1}`;
+
+/**
+ * The site at `place`, `path:line:column`, in code that `chain` led to, whose calls are places of the generated table. In a
+ * file that can be called they are not known: which line called it, no chain says.
+ */
+export function siteOf(script: Script, place: string, chain: number | null): Site {
+  const { calledFiles, kinds, wording } = script;
+  const site = wording.site(place);
+  const calls =
+    chain === null
+      ? null
+      : kinds.chains.callsOf(chain).map((call) => placeIn(script, script.placeInstruction[call]!));
+  const [path] = (calls?.[0] ?? place).split(/:(?=\d+:\d+$)/u);
+  if (calls === null || calledFiles.has(path!)) return { ...site, by: null };
+  return calls.length === 0 ? site : { ...site, by: calls.map((call) => wording.site(call)) };
+}
+
+/** The paths of the files that a `call` of a file leads to, or a `goto` in one of those. */
+function calledFilesOf(flow: PlanControlFlow): ReadonlySet<string> {
+  const { files, instructions } = flow.plan;
+  const called = new Set<number>();
+  for (let before = -1; before < called.size;) {
+    before = called.size;
+    for (const [id, each] of instructions.entries()) {
+      if (each.kind !== "transfer" || (each.mode === "goto" && !called.has(flow.fileOf(id))))
+        continue;
+      for (const { edge, target } of flow.successors(id))
+        if (edge.kind === "transfer") called.add(flow.fileOf(target!));
+        // A computed place can be any file.
+        else if (edge.kind === "computed") for (const at of files.keys()) called.add(at);
+    }
+  }
+  return new Set([...called].map((at) => files[at]!.path));
 }
