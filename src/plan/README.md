@@ -142,11 +142,11 @@ analyses that read a plan alone. The compiler writes the plan, and the JavaScrip
     asks for one, such as the instructions the places begin with (`openingInstructions`); and that each number
     leads to one row of what a play looks it up in. That a number leads to an instruction does not show that it is the
     one meant: a `goto` to an instruction that is no label loads. The load checks some orders, such as files by path and
-    draws by instruction, but not the full order in which their writers give slots or Debug's marks. That is for the
-    generator, which has the module's numbers (#9441), and a table damaged on its way for a check of its hash (#6047);
-    neither is built yet. The reader cannot certify the choice of a valid row, diagnostic text, producer, control flow,
-    effects, agreement of separate uses or fidelity to the module: for those the table's publisher answers, as for the
-    module's code (#6047).
+    draws by instruction, but not the full order in which their writers give slots or Debug's marks. That the generator
+    holds before it gives a table out, reading it back (`holdTable`, `src/compiler/javascript/held-table.ts`); a table
+    damaged on its way is for a check of its hash (#6047), not built yet. The reader cannot certify the choice of a valid
+    row, diagnostic text, producer, control flow, effects, agreement of separate uses or fidelity to the module: for
+    those the table's publisher answers, as for the module's code (#6047).
 
 **Imports:** only shared modules, top-level ones such as `src/conversions.ts`, `src/project-paths.ts` and `src/tags.ts`,
 and `src/values/value-kinds.ts` and `src/values/records.ts` (the record predicates `validation-support.ts` re-exports);

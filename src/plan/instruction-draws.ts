@@ -34,9 +34,12 @@ const ENTRY_DRAWS: Readonly<Record<EntryDrawKind, true>> = {
   timerRepeat: true,
   glob: true,
 };
-export const OPERAND_DRAW_KINDS: readonly OperandDrawKind[] = RANDOM_DRAW_KINDS.filter(
-  (kind): kind is OperandDrawKind => !Object.hasOwn(ENTRY_DRAWS, kind),
-);
+/** Whether an instruction takes a draw of `kind` in an operand (`operandDraws`), not at its entry. */
+export function isOperandDraw(kind: SemanticRandomDrawKind): kind is OperandDrawKind {
+  return !Object.hasOwn(ENTRY_DRAWS, kind);
+}
+export const OPERAND_DRAW_KINDS: readonly OperandDrawKind[] =
+  RANDOM_DRAW_KINDS.filter(isOperandDraw);
 
 /**
  * The draws `instruction` can take: those of its operands (`operandDraws`), then what its runtime entry draws after them
@@ -50,7 +53,7 @@ export function instructionDraws(instruction: Instruction): readonly Instruction
  * The draws of `instruction`'s operands: each node of its expressions that draws itself (`drawKind`) and each
  * placeholder of a text, at its own span.
  */
-export function operandDraws(
+function operandDraws(
   instruction: Instruction,
 ): readonly (InstructionDraw & { readonly kind: OperandDrawKind })[] {
   const draws: (InstructionDraw & { readonly kind: OperandDrawKind })[] = [];
