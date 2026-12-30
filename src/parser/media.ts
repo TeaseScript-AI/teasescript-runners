@@ -17,7 +17,7 @@ import { startsCallForm, type ReservedIdentifier } from "../language-facts.js";
 import type { SourceSpan } from "../source.js";
 import { TokenKind, type Token } from "../token.js";
 import type { Parser } from "./statement-parser.js";
-import { blockAhead, findBlock, type AtFollower } from "./blocks.js";
+import { findBlock, type AtFollower } from "./blocks.js";
 import { parserDiagnosticCode } from "./diagnostic-codes.js";
 import { EQUALS_FOR_COLON } from "./name-and-value.js";
 import { adviseBoundedSay } from "./say.js";
@@ -33,15 +33,7 @@ import { requireExactDuration } from "./units.js";
 import { parseTaggedQuery } from "./tag-queries.js";
 
 /** The named arguments of the named form of `playAudio` and `playVideo`, which needs `file:` (V30 §22). */
-export const MEDIA_ARGUMENTS = [
-  "file",
-  "async",
-  "repeat",
-  "startAt",
-  "endAt",
-  "volume",
-  "priorityInterrupt",
-] as const;
+export const MEDIA_ARGUMENTS = ["file", "async", "repeat", "startAt", "endAt", "volume"] as const;
 
 const EXAMPLE_FILE = { audio: "sounds/bell.mp3", video: "videos/intro.mp4" } as const;
 
@@ -212,7 +204,6 @@ export function* parseMediaParts(parser: Parser): ParseTask<MediaParts | null> {
     startAt: null,
     endAt: null,
     volume: null,
-    priorityInterrupt: false,
     handlers,
     commandSpan: copySpan(command.span),
     span: spanFrom(command.span, handlers === null ? file.span : mediaHandlersSpan(handlers)),
@@ -254,7 +245,7 @@ function* parseNamedMedia(
   parser.shared.partGroups.set(opener, "media");
   const values: Partial<Record<(typeof MEDIA_ARGUMENTS)[number], Expression>> = {};
   let repeat: MediaRepeat | null = null;
-  const flags = { async: false, priorityInterrupt: false };
+  let async = false;
   let valid = true;
   parser.skipNewlines();
   while (!parser.check(TokenKind.RightParenthesis) && !parser.check(TokenKind.EndOfFile)) {
@@ -299,16 +290,16 @@ function* parseNamedMedia(
         if (argument === "startAt" || argument === "endAt")
           requireExactDuration(parser, value, "A media position");
       }
-      if (argument === "async" || argument === "priorityInterrupt") {
+      if (name.name === "async") {
         if (value.kind !== "booleanLiteral") {
           parser.reportSpan(
             parserDiagnosticCode.invalidMediaForm,
-            `${command.lexeme} argument '${argument}' must be the literal true or false.`,
+            `${command.lexeme} argument 'async' must be the literal true or false.`,
             value.span,
           );
           valid = false;
         } else {
-          flags[argument] = value.value;
+          async = value.value;
         }
       }
       if (name.name === "repeat") {
@@ -362,13 +353,12 @@ function* parseNamedMedia(
   return {
     media,
     form: "named",
-    async: flags.async,
+    async,
     file,
     repeat,
     startAt: values.startAt ?? null,
     endAt: values.endAt ?? null,
     volume: values.volume ?? null,
-    priorityInterrupt: flags.priorityInterrupt,
     handlers,
     commandSpan: copySpan(command.span),
     span: spanFrom(command.span, handlers === null ? right.span : mediaHandlersSpan(handlers)),
@@ -441,8 +431,7 @@ export function isMediaCueStart(
   if (token.lexeme === "finish")
     return (
       next.kind === TokenKind.LeftBrace ||
-      (next.kind === TokenKind.RightBrace && amongCues !== false) ||
-      levelAt(parser, 1) !== null
+      (next.kind === TokenKind.RightBrace && amongCues !== false)
     );
   if (!isExpressionStart(next)) return false;
   if (
@@ -495,27 +484,6 @@ function atNextCue(parser: Parser): ReturnType<AtFollower> {
   return parser.peek(1).kind === TokenKind.LeftParenthesis ? "certain" : "word";
 }
 
-/** Where `priorityInterrupt:` stands from `offset` on, also behind a `,`. */
-function levelAt(parser: Parser, offset: number): number | null {
-  const name = parser.peek(offset).kind === TokenKind.Comma ? offset + 1 : offset;
-  const setting: (typeof MEDIA_ARGUMENTS)[number] = "priorityInterrupt";
-  return parser.peek(name).lexeme === setting && parser.peek(name + 1).kind === TokenKind.Colon
-    ? name
-    : null;
-}
-
-/** Reports the `priorityInterrupt:` of a single cue, at `level`, and goes on to the cue's `{` where there is one. */
-function rejectCueLevel(parser: Parser, level: number): boolean {
-  parser.reportToken(
-    parserDiagnosticCode.invalidMediaForm,
-    `'priorityInterrupt' holds for every moment of a sound or video, not for one. Write it in the parentheses of the command, as in 'playAudio(file: "${EXAMPLE_FILE.audio}", async: true, priorityInterrupt: true) { ... }'.`,
-    parser.peek(level),
-  );
-  const brace = blockAhead(parser);
-  if (brace !== undefined) parser.current = brace;
-  return brace !== undefined;
-}
-
 function* parseMediaCue(parser: Parser): ParseTask<MediaCue | null> {
   const keyword = parser.advance();
   // EVIDENCE: invariant: a cue starts only at one of these words (`isMediaCueStart`).
@@ -540,12 +508,7 @@ function* parseMediaCue(parser: Parser): ParseTask<MediaCue | null> {
       return null;
     }
   }
-  const level = levelAt(parser, 0);
-  const atBlock =
-    level === null
-      ? findBlock(parser, `Expected '{' to start the ${keyword.lexeme} cue block.`, true)
-      : rejectCueLevel(parser, level);
-  if (!atBlock) {
+  if (!findBlock(parser, `Expected '{' to start the ${keyword.lexeme} cue block.`, true)) {
     parser.synchronizeStatement(true);
     return null;
   }

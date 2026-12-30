@@ -446,11 +446,7 @@ test("persist is a literal option of the command, and the block line it replaces
     ],
     [
       "color: true",
-      "TSP035 0:28 Unknown showPermanentButton option 'color'. Use persist or priorityInterrupt.",
-    ],
-    [
-      "priorityInterrupt: yes",
-      "TSP035 0:47 showPermanentButton option 'priorityInterrupt' must be the literal true or false.",
+      "TSP035 0:28 Unknown showPermanentButton option 'color'. The only option is 'persist'.",
     ],
     ["persist:", "TSP012 0:37 Expected true or false after 'persist:'."],
   ];

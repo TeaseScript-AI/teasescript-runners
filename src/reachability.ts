@@ -323,10 +323,8 @@ export class Reachability {
    * a button's once pressed, which the player can only while code waits, and a timer whose length is written out and
    * more than zero and whose handle the script does not keep, once that time has passed, which it only does while code
    * waits; any other timer, and a media block, may be due at any boundary (`CreatedBlocks.startAnywhere`). While a block
-   * runs, others of its level wait for it, so a block also starts where one that may start anywhere returns to, and
-   * where one that may leave the code it interrupts (see {@link #blockFrames}) leaves to. One of the higher level may
-   * start over a basic one, in the file where that started, so with the calls that wait there, or in one that it
-   * called, where a call waits. While a called file runs, a call waits. A block
+   * runs, others wait for it, so a block also starts where one that may start anywhere returns to, and where one that may
+   * leave the code it interrupts (see {@link #blockFrames}) leaves to. While a called file runs, a call waits. A block
    * starts only while it stays, on the ways from its creation that {@link #staying} follows. Its `end` ends the file
    * running where it starts, so it has a call to return to when one waits at every such place and no other block that may
    * leave stays there, nor another copy of it (see {@link #single}); and so it has when it belongs to a file entry that a

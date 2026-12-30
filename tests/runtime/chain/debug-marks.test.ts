@@ -110,13 +110,14 @@ test("a debug table with malformed marks or unit rows is refused by the place", 
       ],
       [
         "an empty span",
-        ({ marks: [mark] }) => (mark!.span[1] = 0),
+        ({ marks: [mark] }) =>
+          Object.assign(mark!.span, { eo: mark!.span.so, el: mark!.span.sl, ec: mark!.span.sc }),
         "debug.marks[0].span must end after it starts",
       ],
       [
-        "a span past its file",
-        ({ marks: [mark] }) => (mark!.span[1] = 9_999),
-        "debug.marks[0].span must not end past its file's spanLines",
+        "a span that ends at the column it starts at",
+        ({ marks: [mark] }) => (mark!.span.ec = mark!.span.sc),
+        "debug.marks[0].span must run forward",
       ],
       [
         "a round of no loop",

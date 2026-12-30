@@ -5,7 +5,7 @@ import {
 } from "../../plan/instruction-places.js";
 import type { InstructionPlan, PlanSourceLocation, TypeCheckPlan } from "../../plan/model.js";
 import type { Variable } from "../../plan/names.js";
-import { GENERATED_TABLE_VERSION, type GeneratedTable } from "../../plan/generated-table.js";
+import type { GeneratedTable } from "../../plan/generated-table.js";
 import type { ProgramCall, ProgramFacts, ProgramPlace } from "../../plan/program-facts.js";
 import { readGeneratedTable } from "../../plan/read-program-facts.js";
 import { type PlanRegion, regionNumber, type ResumeRows } from "../../plan/resume-rows.js";
@@ -62,8 +62,7 @@ export type ProgramFunction<Library> = (
 
 /**
  * Why the build load refuses a module: a table that says its module stops at the forms the generator does not admit
- * yet, which only a test loads; or one of another release, which names another engine interface than this runtime's or
- * another version of the table, whatever its form.
+ * yet, which only a test loads; or one that names another engine interface than this runtime's, whatever its form.
  */
 export type BuildRefusal = "unadmitted form" | "engine interface";
 
@@ -269,7 +268,7 @@ export function loadBuild<Library>(
   options: BuildOptions = {},
 ): GeneratedBuild<Library> {
   refuseOtherInterface(given);
-  const { table, facts, debug: debugRows, temporaries } = readGeneratedTable(given);
+  const { table, facts, temporaries } = readGeneratedTable(given);
   const code = codeOf(plan, table);
   const unadmitted = table.unadmitted !== undefined;
   if (unadmitted && options.unadmitted !== "stop")
@@ -277,7 +276,7 @@ export function loadBuild<Library>(
       "unadmitted form",
       "The build is not admitted by this runtime: unadmitted form.",
     );
-  const debug = debugRows === null ? null : debugMarks(facts, temporaries, debugRows);
+  const debug = table.debug === undefined ? null : debugMarks(facts, temporaries, table.debug);
   const { rows, places, functions } = facts;
   return {
     facts,
@@ -286,7 +285,7 @@ export function loadBuild<Library>(
     program,
     unadmitted,
     debug,
-    events: debugRows === null ? null : debugEvents(facts, rows, debugRows.events),
+    events: table.debug === undefined ? null : debugEvents(facts, rows, table.debug.events),
     places,
     instructionSpans: places.map((place) => facts.sites[place.instruction]!.span),
     saySelective: places.map((place) => {
@@ -317,19 +316,13 @@ export function loadBuild<Library>(
   };
 }
 
-/** Refuses a table of another release, which names another engine interface or table version, whatever else it holds. */
+/** Refuses a table that names another engine interface, as one of an older release does, in whatever format it has. */
 function refuseOtherInterface(table: unknown): void {
-  if (!isRecord(table)) return;
-  const { runtimeAbi, version } = table;
-  if (positiveSafeInteger(runtimeAbi) && runtimeAbi !== RUNTIME_ABI)
+  const named = isRecord(table) ? table.runtimeAbi : undefined;
+  if (positiveSafeInteger(named) && named !== RUNTIME_ABI)
     throw new GeneratedBuildRefused(
       "engine interface",
-      `The generated table needs engine interface ${runtimeAbi}; this runtime has ${RUNTIME_ABI}.`,
-    );
-  if (positiveSafeInteger(version) && version !== GENERATED_TABLE_VERSION)
-    throw new GeneratedBuildRefused(
-      "engine interface",
-      `The generated table is of version ${version}; this runtime reads version ${GENERATED_TABLE_VERSION}.`,
+      `The generated table needs engine interface ${named}; this runtime has ${RUNTIME_ABI}.`,
     );
 }
 
