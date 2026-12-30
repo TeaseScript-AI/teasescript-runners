@@ -46,7 +46,6 @@ import { differingIn, uncomparedIn, unitFiles } from "./class-sources.mjs";
 import {
   ROOT,
   Usage,
-  forWhom,
   inTemporaryFolder,
   jsonWriter,
   printDry,
@@ -212,20 +211,12 @@ function submissions(campaign, owner, commits, sources, file, perJob, atOnce) {
 /** The file of `sources` that the jobs read: a line for each. */
 const linesFile = (sources) => sources.map((source) => `${JSON.stringify(source)}\n`).join("");
 
-/** Queues `sources` in `campaign` (`submissions`), for `who`: the jobs' ids, or null where `dry` only prints them. */
-export function queued(
-  campaign,
-  owner,
-  commits,
-  sources,
-  { dry, for: who, perJob = PER_JOB, atOnce = 1 },
-) {
+/** Queues `sources` in `campaign` (`submissions`): the jobs' ids, or null where `dry` only prints them. */
+export function queued(campaign, owner, commits, sources, { dry, perJob = PER_JOB, atOnce = 1 }) {
   return inTemporaryFolder((folder) => {
     const file = path.join(folder, "sources.jsonl");
     writeFileSync(file, linesFile(sources));
-    const jobs = submissions(campaign, owner, commits, sources, file, perJob, atOnce).map(
-      (args) => [...forWhom(who), ...args],
-    );
+    const jobs = submissions(campaign, owner, commits, sources, file, perJob, atOnce);
     if (dry) {
       printDry(jobs);
       return null;

@@ -241,7 +241,7 @@ for (const [source, code, message, text] of [
   [
     "let items = [1]\nitems.sort(1)\nexit",
     "TSV020",
-    "sort() takes no arguments without a name, received 1. Its named arguments are 'by:' and 'descending:'.",
+    "sort() takes no arguments, received 1.",
     "items.sort(1)",
   ],
   [
@@ -353,10 +353,4 @@ test("a host list given an element of another kind fails to sort when the script
     ),
     ["TSR060", "sort() needs elements of one kind, but this list has numbers and texts."],
   );
-});
-
-test("toJson writes a list that difference(...) empties, though its objects hold what JSON cannot", () => {
-  const source =
-    "let rows = [{ pattern: /x/ }]\nlet none = rows.difference(rows)\nsay toJson(none)\nexit";
-  assert.deepEqual(playValid(source).said, ["[]"]);
 });

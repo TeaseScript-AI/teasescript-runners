@@ -21,7 +21,7 @@ import { isRecord } from "../values/records.js";
 // reads (`program-facts.ts`), and what the debug form's play reads beside them.
 
 export const GENERATED_TABLE_FORMAT = "teasescript-generated-table";
-export const GENERATED_TABLE_VERSION = 4;
+export const GENERATED_TABLE_VERSION = 3;
 
 const LEVEL = such(whole, (level) => level > 0, "must be a whole number from 1");
 
@@ -67,8 +67,8 @@ const TABLE = record(
     planSha256: such(text, (hash) => /^[0-9a-f]{64}$/u.test(hash), "must be a SHA-256"),
     facts: TABLE_FACTS,
     /**
-     * By their ID: an instruction, for its own span, or one operand of it. The file follows from the instruction. The
-     * `first` of `openingInstructions` come first.
+     * By their ID: an instruction, for its own span, or one operand of it. The file follows from the instruction. Where
+     * each file starts and is entered comes first, in the order of the files.
      */
     places: list<number | { readonly instruction: number; readonly span: TableSpan }>(placeRow()),
     /** By file: what gives the spans in its source their lines and columns. */
@@ -88,23 +88,6 @@ const TABLE = record(
 function placeRow(): Part<number | { readonly instruction: number; readonly span: TableSpan }> {
   const operand = record({ instruction: INSTRUCTION, span: TABLE_SPAN });
   return { fault: (value, named) => (isRecord(value) ? operand : INSTRUCTION).fault(value, named) };
-}
-
-/**
- * The instructions where a file starts or is entered, in the order of the files: `first`, whose places a table begins
- * with, and `prepared`, each a path's preparation. A place of its own would be the path's last access or only the
- * parentheses around the path, so its places stand where its code names them, as a later preparation's do.
- */
-export function openingInstructions(
-  files: readonly { readonly startInstruction: number; readonly entryInstruction: number }[],
-  steps: readonly { readonly kind: string }[],
-): { readonly first: ReadonlySet<number>; readonly prepared: Set<number> } {
-  const first = new Set<number>();
-  const prepared = new Set<number>();
-  for (const { startInstruction, entryInstruction } of files)
-    for (const instruction of [startInstruction, entryInstruction])
-      (steps[instruction]!.kind === "prepareReference" ? prepared : first).add(instruction);
-  return { first, prepared };
 }
 
 /** The table a generated module comes with: JSON, whose form a build load checks (`loadBuild`). */

@@ -12,6 +12,7 @@ import {
   type CallShape,
   type Conversion,
   type ValueConversion,
+  filesOptionMessage,
   valueConversionTakesKind,
 } from "./conversions.js";
 import type { ConversionName } from "./language-facts.js";
@@ -49,7 +50,6 @@ import { VALUE_KINDS, type ValueKind } from "./values/value-kinds.js";
 import {
   argumentCountMessage,
   argumentsTaken,
-  booleanOptionMessage,
   callShapeNames,
   callShapeProblem,
   missingDefaultMessage,
@@ -316,7 +316,7 @@ function shapedCall(
     )
       problems.push({
         kind: "invalidOperand",
-        message: booleanOptionMessage(name, "files", describeKind(forUse(type))),
+        message: filesOptionMessage(name, describeKind(forUse(type))),
         span: files.span,
       });
   }

@@ -176,15 +176,10 @@ test("crossing plays right scripts with mistakes on two trees and says of each w
     assert.deepEqual([shuffled.status, shuffled.stdout], [2, ""]);
     assert.match(shuffled.stderr, /part 0\/2, 1\/2 wrote another list of scripts than this/u);
     const halves = pairs("[true, false]");
-    const whole = run(halves, "--for", "review");
+    const whole = run(halves);
     assert.match(
       whole.stdout,
       /\n10002 of 10002 scripts of .*\nall: 10002 scripts \| right 5001,/u,
-    );
-    const parts = calls().filter(([step]) => step !== "wait");
-    assert.deepEqual(
-      parts.slice(-2).map((job) => job.slice(0, 4)),
-      [0, 1].map((i) => ["--for", "review", "--name", `crossing-${i}of2`]),
     );
 
     // One of two parts twice, with as many scripts as both; a part that left no counts; a part of another judge.

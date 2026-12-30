@@ -12,7 +12,6 @@ import {
 import { receiverChangingMethodNames } from "../../list-methods.js";
 import type { AddCheckPlan, TypeCheckPlan } from "../../plan/model.js";
 import type { TemporalContext } from "../../temporal.js";
-import { isTextMethod } from "../../text-operations.js";
 import { fault } from "../errors.js";
 import {
   validateCallReceiver,
@@ -132,9 +131,8 @@ export interface MethodEntries {
    * 1. A message's, timer's, media or button handle's method by `callMessage`, `callTimerMethod`, `callMedia` or
    *    `callButtonMethod`; the camera view's by `handleMethodName` (`TSR016`, `TSR028`; one the library calls is a
    *    defect).
-   *    Text: a named argument of a method it has `TSR015`, then `callStringMethod` (`TSR016` for another name); a date
-   *    or time `temporalMethod`; a range's `toList` (`TSR028`), these three on canonical copies of it and the
-   *    arguments; any other scalar, or an object, `TSR016`.
+   *    Text: a named argument `TSR015`, then `callStringMethod`; a date or time `temporalMethod`; a range's `toList`
+   *    (`TSR028`), these three on canonical copies of it and the arguments; any other scalar, or an object, `TSR016`.
    * 2. A dict: `TSR016`, the argument count `TSR028`; `clear` (`clearDict`); the key as text (`dictKeyValue`,
    *    `TSR062`); then on the native dict `contains`, `remove` (`removeDictEntry`; a missing key `TSR061`, naming the
    *    receiver) or `get`, whose missing key owes the default.
@@ -281,7 +279,7 @@ function methodValue<S extends EntryState<S>>(
     }
     if (typeof value === "string") {
       const namedArgument = Object.keys(named)[0];
-      if (namedArgument !== undefined && isTextMethod(name))
+      if (namedArgument !== undefined)
         throw fault("TSR015", unknownNamedArgumentMessage(name, namedArgument, []), span);
       return fromCanonical(callStringMethod(value, name, positional, span));
     }
@@ -369,7 +367,7 @@ function methodValue<S extends EntryState<S>>(
     keepContents(state.kept, receiver);
     // EVIDENCE: invariant: a composite that is no dict or object is a native list or set.
     return list
-      ? changeList(facts, receiver, name, given, named)
+      ? changeList(facts, receiver, name, given)
       : changeSet(facts, receiver as NativeSet, name, given);
   }
   let context: TemporalContext | undefined;

@@ -1,7 +1,7 @@
-// `crossing <file.mjs> (<base> <head> | [<base>] --patch <file> --onto <commit>) --owner <owner> [--for review|ready|lead]
-// [--json <file>] [--jobs <id,id,…>] [--dry]` (#9086): right scripts crossed with mistakes, and whether the parser of the
-// head tells of each script exactly the errors of its mistakes, beside the base's. The trees, `--patch`, `--for`, `--jobs`
-// and `--dry` are as for `messages` (`messages.mjs`). Run it as a background command.
+// `crossing <file.mjs> (<base> <head> | [<base>] --patch <file> --onto <commit>) --owner <owner> [--json <file>]
+// [--jobs <id,id,…>] [--dry]` (#9086): right scripts crossed with mistakes, and whether the parser of the head tells of each
+// script exactly the errors of its mistakes, beside the base's. The trees, `--patch`, `--jobs` and `--dry` are as for
+// `messages` (`messages.mjs`). Run it as a background command.
 //
 // The crossing is a module without imports of its own, as those in `crossings/`, whose scripts and `told` depend on nothing
 // but the module, so that it gives the same list each time (no `Math.random()` without a seed of its own):
@@ -58,7 +58,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { treesOf } from "../count-run.mjs";
 import { endedOf, ranOn } from "./apart.mjs";
 import { queueBatch } from "./base-records.mjs";
-import { Usage, forWhom, jsonWriter, printDry, quoted, treesAsked, usage } from "./common.mjs";
+import { Usage, jsonWriter, printDry, quoted, treesAsked, usage } from "./common.mjs";
 import { WRONG, listed } from "./crossing-play.mjs";
 import { lines } from "./results.mjs";
 
@@ -168,10 +168,7 @@ export async function crossing({ positional: [given, ...asked], options }) {
   const campaign = `crossing-${isReviewed(file) ? "" : "own-"}${path.basename(file, ".mjs")}-${trees.campaign}`;
   let ids = options.jobs?.split(",");
   if (ids === undefined) {
-    const jobs = submissions(campaign, owner, trees.commits, file, size).map((args) => [
-      ...forWhom(options.for),
-      ...args,
-    ]);
+    const jobs = submissions(campaign, owner, trees.commits, file, size);
     if (options.dry) {
       printDry(jobs);
       return 0;

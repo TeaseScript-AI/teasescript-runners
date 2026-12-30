@@ -3,7 +3,6 @@ import {
   GENERATED_TABLE_FORMAT,
   GENERATED_TABLE_VERSION,
   type GeneratedTable,
-  openingInstructions,
 } from "../../plan/generated-table.js";
 import type { InstructionPlan, PlanSourceLocation } from "../../plan/model.js";
 import type { PlanAnalyses } from "../../plan/plan-analyses.js";
@@ -21,8 +20,8 @@ export interface GeneratedPlace {
 }
 
 /**
- * The table of one generated program. The places of `openingInstructions`' `first` are registered first, since a file's
- * code may name none; places the code names follow as it registers them, and then those only the facts name. Equal
+ * The table of one generated program. The places where a session starts and enters each file are registered first, so
+ * that every file has one; places the code names follow as it registers them, and then those only the facts name. Equal
  * plans and equal registrations give equal tables.
  */
 export class ProgramTable {
@@ -46,8 +45,10 @@ export class ProgramTable {
     this.#planSha256 = planSha256;
     this.#facts = first?.facts ?? null;
     for (const { instruction, span } of first?.places ?? []) this.place(instruction, span);
-    for (const instruction of openingInstructions(plan.files, plan.instructions).first)
-      this.place(instruction);
+    for (const file of plan.files) {
+      this.place(file.startInstruction);
+      this.place(file.entryInstruction);
+    }
   }
 
   /** The places registered so far, by their ID. */

@@ -68,17 +68,11 @@ import {
 type SourceSpan = RichSourceSpan | PlanSourceLocation;
 
 /**
- * The stable order of sortable values as their old indexes, the lowest first or, `descending`, the highest: numbers
- * (integers and numbers together), text by Unicode code point, durations, angles by size, or date and time values. Every
- * value must be of one of these kinds, and all of the same kind; dates, times, datetimes, and absolute dates and times
- * are four kinds (V30 §35). `by`: the property of the list's objects that the values are; without it, the elements.
+ * The ascending, stable order of sortable list items as their old indexes: numbers (integers and numbers together),
+ * text by Unicode code point, durations, angles by size, or date and time values. Every item must be of one of these
+ * kinds, and all of the same kind; dates, times, datetimes, and absolute dates and times are four kinds (V30 §35).
  */
-export function sortOrder(
-  items: readonly SerializableRuntimeValue[],
-  span: SourceSpan,
-  by?: string,
-  descending = false,
-): number[] {
+export function sortOrder(items: readonly SerializableRuntimeValue[], span: SourceSpan): number[] {
   let kind: OrderedFamily | undefined;
   for (const item of items) {
     const itemKind = orderedFamily(valueKindOf(item));
@@ -87,7 +81,7 @@ export function sortOrder(
     if (kind !== undefined && itemKind !== kind)
       throw fault(
         "TSR060",
-        `sort() needs ${by === undefined ? "elements" : `values of '${by}'`} of one kind, but this list has ${VALUE_KINDS[kind].plural} and ${VALUE_KINDS[itemKind].plural}.`,
+        `sort() needs elements of one kind, but this list has ${VALUE_KINDS[kind].plural} and ${VALUE_KINDS[itemKind].plural}.`,
         span,
       );
     kind = itemKind;
@@ -118,11 +112,10 @@ export function sortOrder(
     if (isTemporal(left) && isTemporal(right)) return compareTemporal(left, right);
     return sortKey(left) - sortKey(right);
   };
-  const direction = descending ? -1 : 1;
-  // Ties keep their order in both directions, without relying on the engine's sort.
+  // Ties keep their order, so the sort is stable without relying on the engine's sort.
   return items
     .map((_, index) => index)
-    .sort((left, right) => direction * compare(items[left]!, items[right]!) || left - right);
+    .sort((left, right) => compare(items[left]!, items[right]!) || left - right);
 }
 
 function sortKey(value: SerializableRuntimeValue): number {
