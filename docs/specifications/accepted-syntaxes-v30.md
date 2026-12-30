@@ -1718,11 +1718,11 @@ if reward is integer {
   `volume`, `s.volume is integer` and `s.volume is not null` are `false`, and `s.volume is integer?` and
   `s.volume is null` are `true`. The rest of the path does not run: in `rows[9][next()] is integer`, `next()` is not
   called when `rows` has no index 9. `==` and `!=`, with any value, and the value of a `switch` count what is missing as
-  `null` too when #7927 builds it (owner decision, 2026-12-30; rule 4.6 there, which also says how a misspelled name is
+  `null` too when #9435 builds it (owner decision, 2026-12-30; rule 4.6 there, which also says how a misspelled name is
   caught); until then such a comparison stops the script. Any other use, such as `game["score"] > 5`, still stops it.
   - The steps of a key that is itself a path answer too, as in `toys[names[9]] is integer`. A calculation stops the
     script as anywhere, as in `toys["x${names[9]}"] is integer`, and so do a call's arguments. A `switch` with type cases
-    ([§32](#32-switch-statements)) stops too, until #7927 builds rule 4.6; then a missing value counts as `null` there as
+    ([§32](#32-switch-statements)) stops too, until #9435 builds rule 4.6; then a missing value counts as `null` there as
     well, and the `switch` goes on to `default` unless a case takes `null`.
   - A step on a value of another type still stops the script, such as a property of a number or of `null`
     ([ADR 0021](../decisions/0021-static-types.md) rule 4.6 says what replaces this when #7927 builds it), and so does an
@@ -4764,6 +4764,14 @@ returns a copy without evaluating the default. Otherwise it evaluates the defaul
 `load` never writes: the default is not stored. Only `save` creates or changes
 a stored value, apart from the Playroom's Debug storage editor, a debugging tool whose edits the next `load` reads like
 any stored value (see `runtime/VALUES-AND-STORAGE.md`, Script storage).
+
+The compiler tells of a `load` of a name that no line of the project saves and that looks like one that a line does save
+([§40](#40-dictionaries) says when two names look alike; owner decision, 2026-12-30, #7927). It is warning `TSV081` where
+no line loads that saved name, so that the two halves miss each other, as `load("levle", default: 1)` beside
+`save 5 as "level"`. Otherwise it is a hint in the editor, which asks whether the name is from an older version of the
+script: reading an old name on purpose is right. In the same way a hint tells of a property that the object
+`default:` of a `load` lacks and that looks like one it has.
+
 [ADR 0032](../decisions/0032-speakers-as-objects.md) decision 8 adds `loadAndAutosave`, which saves every change, when
 #7203 builds it.
 
@@ -5438,6 +5446,8 @@ Static analysis should warn, but not necessarily fail compilation, when:
   [§27](#time));
 - the right side of `and` or `or` holds something the player sees or answers, which runs only when the left side
   decides so (`TSV077`, [§5](#5-logical-and-comparison-operators));
+- a line asks for a name that no line of the script fills in (`TSV081`, [§25](#25-persistent-storage-and-keys) and
+  [§40](#40-dictionaries)); code that never runs only because of it gets no `TSV065` beside it;
 - a loop has no way out once it starts (`TSV058`, on its `while` or `goto`): `while true`, with or without parentheses,
   or an unconditional top-level `goto` back to an earlier label of its file, whose loop is the statements between them.
   A `break`, `return`, `end`, `exit`, any other `goto`, a file `call`, or a call of an author or host function, or of a
@@ -7270,7 +7280,7 @@ for name, toy in toys { ... }           // the keys with a copy of each value
   check, such as `Dictionary has no key "collar". Check toys.contains(name) first.` A missing key that the compiler can
   prove is missing is a compile error ([§13](#compile-errors-warnings-and-checks-when-the-script-runs)), as in
   `dict{ a: 1 }["b"]`. Where a key may be missing, check `contains(key)` first or read with `get`. A type test answers
-  for a missing key instead, and so do `==`, `!=` and `switch` when #7927 builds it ([§13](#type-tests-and-narrowing)).
+  for a missing key instead, and so do `==`, `!=` and `switch` when #9435 builds it ([§13](#type-tests-and-narrowing)).
   `get(key, default: value)` gives `value` for a missing key. As for a list ([§16](#reading-an-element-with-a-default)),
   its `default:` is required and has the value type or is `null`: on an `integer dict`, `default: 0` gives an `integer`
   and `default: null` an `integer?`, and on a `string[] dict`, `default: []` gives a `string[]`; `default: "none"` is a
@@ -7279,6 +7289,16 @@ for name, toy in toys { ... }           // the keys with a copy of each value
   `let counts = dict{}`, `counts[name] = counts.get(name, default: 0) + 1` makes `counts` an `integer dict` through the
   store of the integer. The default is evaluated only when it is used, for a missing key. On unknown contents of data
   from outside, `get` changes as [§16](#reading-an-element-with-a-default) says (#7927).
+- **A key that no line adds** (owner decision, 2026-12-30, #7927): the compiler knows every key that the dict of a
+  variable can hold where the variable starts with a dict literal, each line that gives it a whole new dict writes a
+  literal, and it knows each key those lines and the assignments write. Another key is surely missing. `is`, `contains`,
+  and `get` with it give warning `TSV081`. Reading or removing it gives warning `TSV043`, which says that the Tease stops
+  there if it gets there; the compile error comes when #7927 builds it, for a line that can run
+  ([ADR 0021](../decisions/0021-static-types.md) rule 1.11). `==`, `!=`, and `switch` count as reading until #9435 lets
+  them go on. The message names the key that looks like it, if there is one. Two names look alike when they are near by
+  the rule for a name that is not known, and differ only in capitals or signs, or in one word; `day1` and `day2`, or
+  `roomA` and `roomB`, do not. Where a key may also come from outside or is computed, only such a look-alike is told, as
+  a hint in the editor. Not built: #7927, a dict that is a parameter, part of another value, or a copy.
 - **Iteration:** `for key in toys` goes through the keys, and `for key, value in toys` through the keys with a copy of
   each value, as they were when the loop started ([§23](#23-loops)), so changing the dict inside the loop is safe.
 - **Equality:** two dicts are equal (`==`) when they have the same keys with equal values, in any order. A dict and an

@@ -8,8 +8,9 @@ skips a side of a test, what a followed variable leaves out, and following into 
 `default:` under a computed key (rule 6.2), a warning for a possible `null` or a written union without a test (rules
 1.9, 3.5, and 5.6), the value of a `number` where a whole number is needed (rules 1.2 and 2.2), and what became of the
 small exceptions of 2026-11-29 (rules 1.5, 1.10, and 1.11), a value that perhaps does not fit though its type does
-(rule 1.10), comparing something missing, and a misspelled name (rule 4.6), and `default: null` without a written type
-(rule 6.2); #9308, a value from outside in a sentence (rule 1.7); #9359, only the odd part of a save or JSON is lost,
+(rule 1.10), comparing something missing, a misspelled name in a dict that travels, and the message about one in Debug
+(rule 4.6), and `default: null` without a written type (rule 6.2);
+#9308, a value from outside in a sentence (rule 1.7); #9359, only the odd part of a save or JSON is lost,
 and a list that fits no side of a union (rules 2.6 and 6.5); #9418, a story without an end (rule 1.10); and the strict
 setting with its categories and levels (rule 1.10).
 **Decision source:** Owner decisions in issues #504 and #536 (dicts) (2026-10-04); §6: Owner decision, 2026-10-07; the
@@ -1224,9 +1225,16 @@ object, or type. The rules for closed shapes and declared `object` still govern 
    - **While playing in Debug:** a message that there is no `moood` and that there is a `mood`. The story goes on, and a
      player sees nothing of it. The autoplayer can report a name that existed in no play.
 
-   Not worked out: what the compiler says of a dict of the script's own where it knows that the compared key is missing.
+   The compiler coordinator worked the first two out (#9434, comment 197406). For a dict of the script's own the compiler
+   knows each line that adds a key. One that no line adds is a warning, whether or not a name looks like it (V30 §40). A
+   name in the save may be of an older version, so the compiler is never wholly sure: a warning where the two halves miss
+   each other, the one name loaded and never saved, the other saved and never loaded, and otherwise a hint that asks (V30
+   §25).
 
-   Not built: #7927; until then `==`, `!=`, and `switch` stop the script at something missing.
+   Not built: #9435, and until then `==`, `!=`, and `switch` stop the script at something missing; #7927, the compile
+   error at a use of such a key through a variable, where the line can run (#9455, comment 198279), and a message about a
+   name in a dict that is a parameter, part of another value, or a copy; and the message in Debug and the autoplayer's
+   report.
 
    The assistant reads from the words "gewoon true of false" that `s.a.volume is integer` is `false` also where `a` is a
    text or a number; on 2026-12-29 the owner was told so for a text, and not asked. `s.a.volume is null` is `true`

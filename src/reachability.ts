@@ -1484,11 +1484,12 @@ export class Reachability {
    * The code of a file that no `goto` or `call` which can run from `main.tease` starts never runs (TSV065, #595), on
    * its first statement that runs where it stands; a file of declarations only gets none. A file the host could not
    * load is not in the plan: `referencesRun` tells whether a computed target other than a tagged pick or a `script(...)`
-   * of a path written out can run, which may start it.
+   * of a path written out can run, which may start it. A file that starts in `untold` gets none (see {@link warnings}).
    */
   public unstartedFileWarnings(
     targets: () => ReadonlyMap<number, ComputedTarget>,
     unreadable: boolean,
+    untold: Reachability | null = null,
   ): { readonly files: Diagnostic[][]; readonly referencesRun: boolean } {
     const diagnostics = this.plan.files.map((): Diagnostic[] => []);
     if (this.plan.files.length < 2 && !unreadable)
@@ -1497,8 +1498,10 @@ export class Reachability {
     const computed = targets();
     const ways = this.#waysOf(computed);
     const states = this.#session(ways);
+    const untoldStates = untold && untold.#session(untold.#waysOf(computed));
     this.plan.files.forEach((file, index) => {
       if (states[file.entryInstruction] !== null || runsNothing(this.plan, index)) return;
+      if (untoldStates !== null && untoldStates[file.entryInstruction] !== null) return;
       // A start value stands in its file but runs at the start of the session, with those of `main.tease`.
       const first = this.programs[index]!.statements.find((statement) => {
         const range = this.trace.statements.get(statement);
@@ -1553,30 +1556,24 @@ export class Reachability {
   }
 
   /**
-   * The warnings of each file, in source order: the loops with no way out (TSV058), and each run of statements that
-   * never run, on its first statement (TSV065, or TSV066 for an `exit`). `constantTests` holds where each file's TSV046
-   * warnings stand, which may already report why a branch never runs, and `started` whether something starts the
-   * file, which otherwise has a warning that its top level never runs (see {@link unstartedFileWarnings}).
+   * Each file's warnings, in source order: loops with no way out (TSV058), and the first of each run of statements that
+   * never run (TSV065, TSV066). Another warning may say why already: `constantTests` holds where the TSV046 stand,
+   * `started` whether the file lacks its own ({@link unstartedFileWarnings}), and code that may run in `untold`, the
+   * project where no test that a TSV081 tells of has a known answer, gets no TSV065.
    */
   public warnings(
     constantTests: readonly (readonly SourceSpan[])[],
     started: (file: number) => boolean,
+    untold: Reachability | null = null,
   ): Diagnostic[][] {
     const { diagnostics, closed } = closedLoops(
       this.programs,
       (statement) => this.#runs(statement),
       this.ways,
     );
-    // (a statement rule 1.11's list says cannot run never runs for this warning, also where the plan's ways reach it)
-    const runs =
-      (file: number) =>
-      (statement: Statement): boolean | null => {
-        const own = this.#runs(statement);
-        return own === true && this.ways.cannotRun(file, statement.span) ? false : own;
-      };
     this.programs.forEach((program, file) =>
       new UnreachableCode(
-        runs(file),
+        (statement) => this.#everRuns(file, statement),
         (statements) => this.#regionRuns(statements),
         closed,
         [...(constantTests[file] ?? [])].sort(
@@ -1584,11 +1581,18 @@ export class Reachability {
         ),
         started(file),
         diagnostics[file]!,
+        (statement) => untold !== null && untold.#everRuns(file, statement) !== false,
       ).report(program),
     );
     for (const list of diagnostics)
       list.sort((left, right) => left.span.start.offset - right.span.start.offset);
     return diagnostics;
+  }
+
+  /** `#runs`, and never where rule 1.11's list says that the statement cannot run, also where the plan's ways reach it. */
+  #everRuns(file: number, statement: Statement): boolean | null {
+    const own = this.#runs(statement);
+    return own === true && this.ways.cannotRun(file, statement.span) ? false : own;
   }
 
   /**

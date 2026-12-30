@@ -31,6 +31,7 @@ export interface CheckedProject {
   readonly ways: WayFacts;
   readonly names: readonly FileSemanticResult[];
   readonly known: TypeCheckResult["known"];
+  readonly untoldWays: TypeCheckResult["untoldWays"];
 }
 
 /**
