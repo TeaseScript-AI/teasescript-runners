@@ -163,11 +163,8 @@ test("labels stand in a file's outer scope, with unique names", () => {
 });
 
 test("every file says how it ends, and the project reaches an exit", () => {
-  const runsOff =
-    "TSV052 The script can run past the end of this file. Add exit where the session should finish, or end to return to the file that called this one.";
-  const format = ([code, , message]: [string, number, string]) => `${code} ${message}`;
-  assert.deepEqual(diagnostics('say "hi"').map(format), [runsOff]);
-  // A file of declarations only runs nothing, so it needs no ending; the project still needs an exit.
+  assert.deepEqual(codes('say "hi"'), [["TSV052", 1]]);
+  // A file of declarations only runs nothing, so it needs no ending; the story still has no exit.
   assert.deepEqual(
     compileProject([
       { path: "main.tease", source: 'say "hi"\nexit' },
@@ -175,7 +172,7 @@ test("every file says how it ends, and the project reaches an exit", () => {
     ]).diagnostics,
     [],
   );
-  assert.deepEqual(diagnostics('let n = 1\nif n > 0 { exit }\nsay "maybe"').map(format), [runsOff]);
+  assert.deepEqual(codes('let n = 1\nif n > 0 { exit }\nsay "maybe"'), [["TSV052", 3]]);
   // Branches that all end need nothing after them, and a label can be reached after a transfer.
   assert.deepEqual(
     diagnostics("let n = 1\nif n > 0 { exit } else { goto again }\nlabel again\nexit"),
@@ -198,7 +195,7 @@ test("every file says how it ends, and the project reaches an exit", () => {
     [
       "TSV053",
       2,
-      "The script never reaches exit, so the session has no end. Add exit where the session should finish.",
+      "The Tease never reaches an 'exit', so its story has no end. Write 'exit' where the story should finish.",
     ],
   ]);
   // An end in main.tease has no call to return to, which says why no exit runs.
@@ -390,13 +387,7 @@ test("a goto in a loop over a known list is a way past the let only where the lo
 });
 
 test("a call counts as returning, so the file still says how it ends", () => {
-  assert.deepEqual(diagnostics("function finish { exit }\nfinish()"), [
-    [
-      "TSV052",
-      2,
-      "This path reaches the end of the file after finish(). Even if finish ends the session, add exit (or end) here so the ending is explicit.",
-    ],
-  ]);
+  assert.deepEqual(codes("function finish { exit }\nfinish()"), [["TSV052", 2]]);
   assert.deepEqual(codes("function finish { exit }\nfinish()\nexit"), []);
   // A goto after a branch that always returns does not run, by the same flow as the ending check.
   assert.deepEqual(

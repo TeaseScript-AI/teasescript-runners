@@ -104,7 +104,7 @@ test("a literal keeps its characters and its number", async () => {
 });
 
 test("an explicit end that a computed goto reaches fails there (V30 §30, TSR066)", async () => {
-  // main.tease's own `end` the compiler refuses (TSV052, TSV070); a side file's it only warns of (TSV071).
+  // main.tease's own `end` the compiler refuses (TSV070); a side file's it only warns of (TSV071).
   const files = { "main.tease": "if g == 0 {\n  goto script(h)\n}\nexit", "side.tease": "end" };
   const plan = compiled(files, { globals: ["h", "g"] });
   const end = plan.files.find((file) => file.path === "side.tease")!.startInstruction;

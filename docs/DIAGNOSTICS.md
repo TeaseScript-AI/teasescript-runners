@@ -547,8 +547,8 @@ The parser reads a file's header ([V30 file header](specifications/accepted-synt
 | `TSV049` | `case` that can never match | error | type checker |
 | `TSV050` | Known values without a finite result | error | type checker |
 | `TSV051` | Invalid label | error | name pass |
-| `TSV052` | File end without `exit` or `end` | error | plan analysis |
-| `TSV053` | Script that never reaches `exit` | error | plan analysis |
+| `TSV052` | File end without `exit` or `end` | warning | plan analysis |
+| `TSV053` | Script that never reaches `exit` | warning | plan analysis |
 | `TSV054` | Variable that a `goto` may leave without a value | error | name pass |
 | `TSV055` | Invalid start value | error | name pass, type checker |
 | `TSV056` | Global function that uses names of its file | error | name pass |
