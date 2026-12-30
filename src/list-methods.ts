@@ -22,6 +22,15 @@ export interface ListParameter {
 }
 
 /**
+ * A named argument that a method may be given: the name of a `property` of the list's objects, written in the call as
+ * text without interpolation, or a `boolean`.
+ */
+interface ListOption {
+  readonly name: string;
+  readonly kind: "property" | "boolean";
+}
+
+/**
  * What a method gives: `null`, a `boolean`, an `integer`, an `integer?` (an index, or null where no element equals the
  * value), text, an `element` (one that leaves the list, or that `get` reads, as a copy for the place that keeps it), a
  * new `list` or `set` of copies of the elements, or a new collection of the receiver's kind (`same`).
@@ -54,6 +63,8 @@ interface ListMethodContract {
   readonly parameters: readonly ListParameter[];
   /** The named parameters: `get`'s `default:`, which it needs. */
   readonly named?: readonly string[];
+  /** The named arguments a call may leave out. */
+  readonly options?: readonly ListOption[];
   /**
    * What it does to its receiver in place: it `adds` elements, `removes` some or `clears` it, or only `reorders` its
    * elements, which only a list has. A change reaches every place that holds the receiver. The type core reads it too
@@ -164,10 +175,14 @@ export const LIST_METHODS = byName({
     receivers: LIST,
     notOnSet: setKeepsOrder("sort"),
     parameters: [],
+    options: [
+      { name: "by", kind: "property" },
+      { name: "descending", kind: "boolean" },
+    ],
     result: "null",
     changes: "reorders",
     summary:
-      'Orders the list in place, ascending and stable, and gives null. The elements are all numbers, all text, which is ordered by Unicode code point so "B" comes before "a", all durations, all calendar durations of one family, all angles, or all date and time values of one kind.',
+      'Orders the list in place, the lowest first, and gives null; equal elements keep their order. With by:, it orders a list of objects by that property, as in toys.sort(by: "level"). With descending: true, the highest comes first. The values are all numbers, all text, which is ordered by Unicode code point so "B" comes before "a", all durations, all calendar durations of one family, all angles, or all date and time values of one kind.',
   },
   shuffle: {
     name: "shuffle",
@@ -377,6 +392,11 @@ function setHasNo(name: string): string {
   return `A set has no ${name}(). Copy it into a list with toList() first.`;
 }
 
+/** The names of the arguments that a call of `method` may name. */
+export function listMethodNames(method: ListMethod): readonly string[] {
+  return [...(method.named ?? []), ...(method.options ?? []).map((option) => option.name)];
+}
+
 /** What `sort()` orders, as the runtime's check and the analysis state it. */
 export const SORT_RULE = "sort() sorts numbers, text, durations, angles, or date and time values";
 
@@ -421,8 +441,8 @@ export function listArgumentMessage(
 export const RANGE_LIST_FIX = " Make a list of its numbers with toList() first.";
 
 /**
- * The call as the editor's help writes it, such as `list.take(count)`, `list.join([separator])`, or
- * `list.add(value)  or  set.add(value)`.
+ * The call as the editor's help writes it, such as `list.take(count)`, `list.join([separator])`,
+ * `list.sort([by: text] [, descending: boolean])`, or `list.add(value)  or  set.add(value)`.
  */
 export function listMethodSyntax(name: ListMethodName): string {
   const method: ListMethod = LIST_METHODS[name];
@@ -430,8 +450,13 @@ export function listMethodSyntax(name: ListMethodName): string {
     ...method.parameters.filter((parameter) => !parameter.optional).map(({ name }) => name),
     ...(method.named ?? []).map((parameter) => `${parameter}: value`),
   ];
-  const optional = method.parameters.filter((parameter) => parameter.optional);
-  const call = `${name}(${required.join(", ")}${optional.map((parameter, index) => (required.length === 0 && index === 0 ? `[${parameter.name}]` : ` [, ${parameter.name}]`)).join("")})`;
+  const optional = [
+    ...method.parameters.filter((parameter) => parameter.optional).map(({ name }) => name),
+    ...(method.options ?? []).map(
+      ({ name, kind }) => `${name}: ${kind === "property" ? "text" : "boolean"}`,
+    ),
+  ];
+  const call = `${name}(${required.join(", ")}${optional.map((parameter, index) => (required.length === 0 && index === 0 ? `[${parameter}]` : ` [, ${parameter}]`)).join("")})`;
   return method.receivers.map((kind) => `${kind}.${call}`).join("  or  ");
 }
 

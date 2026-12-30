@@ -42,13 +42,14 @@ import {
 } from "../../../temporal-builtins.js";
 import { isTextMethod } from "../../../text-operations.js";
 import type { TypeCheckResult } from "../../backend.js";
+import { listCall, type ShapeError } from "../slice-syntax/list-call.js";
 import { ungroupedCall } from "../program-syntax.js";
 import type { CoreAnalysisRequest } from "../program.js";
 
 // Before the screen, report only built-in errors the shared rules prove from syntax (#5697).
-// Leave authored functions, shared method names and min/max with arguments to the screen.
-// An undeclared label defers the whole call (#6566, #6562), even beside another error,
-// unless the callee takes no arguments at all.
+// Leave authored functions, method names of several kinds and min/max with arguments to the screen.
+// An undeclared label of a function defers the whole call (#6566, #6562), even beside another error, unless the callee
+// takes no arguments at all; a method that only lists and sets have reports it (`listCall`).
 
 /** The rule that judges a language built-in's shape from its call alone. */
 interface Shape {
@@ -107,18 +108,14 @@ function temporalOnlyMethod(name: string): name is TemporalMethodName {
   );
 }
 
-interface ShapeError {
-  readonly code: "TSV020" | "TSV022" | "TSV043";
-  readonly message: string;
-  readonly span: SourceSpan;
-}
-
 /**
  * A call's shape errors, in its rule's order; none for a call this file leaves to the screen. `min` and `max` with any
  * argument, and `script` with any name, are left; every other rule reports a name it does not take
  * (`unknownNamedArgument`) even beside a count's problem, and that report decides the cut.
  */
 function shapeErrors(call: CallExpression, authored: ReadonlySet<string>): readonly ShapeError[] {
+  const listOnly = listCall(call);
+  if (listOnly !== null) return listOnly.problem === null ? [] : [listOnly.problem];
   const positional = call.arguments.flatMap((argument) =>
     argument.kind === "positionalArgument" ? [argument.value] : [],
   );
