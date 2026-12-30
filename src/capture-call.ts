@@ -1,5 +1,6 @@
 import type { Expression, InteractionExpression, Program } from "./ast.js";
 import { conversionWaitsForFiles, isConversion } from "./conversions.js";
+import { syntaxNodes } from "./parser/syntax-nodes.js";
 
 /**
  * Whether an expression is the accepted `takePhoto()` call. It looks like an ordinary call, but it waits for the
@@ -80,21 +81,11 @@ export function directPasswordField(expression: Expression): InteractionExpressi
 
 /** Whether any of the programs holds a `takePhoto` call with arguments, which joins the image catalog (ADR 0023). */
 export function capturesTaggedPhotos(programs: readonly Program[]): boolean {
-  const work: unknown[] = [...programs];
-  while (work.length > 0) {
-    const value = work.pop();
-    if (value === null || typeof value !== "object") continue;
-    if (Array.isArray(value)) {
-      for (const item of value) work.push(item);
-      continue;
-    }
-    // Spans and positions, the only AST objects without a kind, hold no calls.
-    if (!("kind" in value)) continue;
-    // EVIDENCE: invariant: an object of the parser's tree with a `kind` is a statement, an expression or their part.
-    const node = value as Expression;
+  for (const record of syntaxNodes(programs)) {
+    // EVIDENCE: invariant: the parser gives the kind `callExpression` only to calls, and nothing else is read here.
+    const node = record as Expression;
     if (node.kind === "callExpression" && isTakePhotoCall(node) && node.arguments.length > 0)
       return true;
-    for (const nested of Object.values(value)) work.push(nested);
   }
   return false;
 }

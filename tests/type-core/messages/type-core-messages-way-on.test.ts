@@ -151,8 +151,15 @@ test("a number where text is held is told the text and the union, where the unio
   // (a union that the route refuses, or may refuse for loads elsewhere, is not named: rulings 153290 and 155117)
   advises('global reward = "a"\nreward = 10', text);
   advises('let reward = "a"\nreward = 1.5', "To show '1.5' as text, write '\"${1.5}\"'.");
-  // (nor one that the rest of the script refuses: a copy, or a load whose key it would declare)
-  advises('let reward = "a"\nreward = 10\nlet copy = reward', text);
+  // (nor one that the rest of the script refuses: a copy, any other read, or a load whose key it would declare)
+  for (const read of [
+    "let copy = reward",
+    'reward += "b"',
+    'global kept = reward, default: "b"',
+    'let ok = askBoolean(message: "${[reward].length}")',
+  ])
+    advises(`let reward = "a"\nreward = 10\n${read}`, text);
+  advises(parameter("t, u = t", "10"), text);
   const same = "function same(value) { return value }\n";
   advises(`${same}let reward = same(load("reward", default: "a"))\nreward = 10`, text);
   // (each mention that takes a union)
@@ -163,4 +170,13 @@ test("a number where text is held is told the text and the union, where the unio
     `${text} To allow both, declare 'reward' as '${union}'.`,
   );
   assert.deepEqual(errors(`${union}\nreward = 10\n${mentions}`), []);
+  // (a word that is spelled the same and reads nothing: a key, a property, an option of an ask, a label)
+  const words =
+    'let thing = { hint: 1 }\nlet go = askForm("Go?", fields: { hint: false }, hint: "${thing.hint}")\nlabel hint';
+  const either = 'let hint: string | integer = "a"';
+  advises(
+    `let hint = "a"\nhint = 10\n${words}`,
+    `${text} To allow both, declare 'hint' as '${either}'.`,
+  );
+  assert.deepEqual(errors(`${either}\nhint = 10\n${words}`), []);
 });
