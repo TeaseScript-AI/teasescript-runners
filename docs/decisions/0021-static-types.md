@@ -1106,7 +1106,7 @@ object, or type. The rules for closed shapes and declared `object` still govern 
    drawing at the word, and that the capital is a habit that keeps `Task` and `task` apart.
 
    They were told too that `type` is looked at again if the brainstorm about enums, which is still to come, ends in
-   lists of plain words that need a name. What is decided about enums since stands in [ADR 0041](0041-enums.md).
+   lists of plain words that need a name. Nothing about enums is decided.
 
    Open: where a name is seen, in its own file or in others; whether two names for the same properties are one type;
    whether a shape may contain itself; and whether `shape` can still be the name of something else. A name for a shape
