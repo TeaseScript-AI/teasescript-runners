@@ -7,6 +7,7 @@ src/argument-rules.ts
 src/ask-options.ts
 src/ast.ts
 src/authored-presentation.ts
+src/block-runs.ts
 src/builtin-call-checks.ts
 src/capture-call.ts
 src/changed-copy-messages.ts
