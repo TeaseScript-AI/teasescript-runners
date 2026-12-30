@@ -162,7 +162,7 @@ const TOGGLE: readonly Offered[] = [
   { text: "on", value: true },
 ];
 /** What a field can be set to; none for one that is typed. */
-const statesOf = (field: FormField): readonly Offered[] | null =>
+export const statesOf = (field: FormField): readonly Offered[] | null =>
   field.kind === "boolean" || field.kind === "cycle" ? (field.options ?? TOGGLE) : null;
 
 const fieldOf = ({ shape, fields }: FormUi, at: number): Field => {

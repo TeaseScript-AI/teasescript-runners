@@ -1,8 +1,7 @@
-import type { PlanRegion } from "../../plan/resume-rows.js";
+import type { RegionSlotFacts } from "../../plan/table-slots.js";
 import type { NativeValue } from "../native/values/native-value.js";
 import type { SaveRecordLookup } from "../snapshot/save-records.js";
 import { readSaveValue } from "../snapshot/save-values.js";
-import { slotsOfRegion } from "./build.js";
 import type { ChainFrame, SlotValue } from "./chain.js";
 import { readCaptures } from "./creators.js";
 import {
@@ -89,12 +88,9 @@ export function readChain(
   // EVIDENCE: the checksum: the writer's frames (`writeFrame`).
   return (state.chain as readonly ReadFrame[]).map((written): ChainFrame => {
     const place = savedFramePlace(written.place);
-    const region: PlanRegion =
-      written.kind === "root"
-        ? { kind: "root", file: fileOf(build, place) }
-        : { kind: "function", functionId: written.functionId };
     const activation = records.activation(written.activation);
-    const slots = readSlots(build, region, written, records, activation, globals);
+    const facts = writtenSlots(build, written, place);
+    const slots = readSlots(facts, written.slots, records, activation, globals);
     if (written.kind === "root") return readFrame({ kind: "root", place, slots, activation });
     if (written.kind === "function")
       return readFrame({
@@ -139,23 +135,32 @@ function boundaryOf(build: SavedBuild, place: ChainFrame["place"]): ResumePlace 
   return build.events!.rows[byFrame(build.events!.byPlace).get(place)!]!.resume;
 }
 
+/** The slots of the region `written` runs, looked up as the save has it: the text of a number names no function. */
+function writtenSlots(
+  build: SavedBuild,
+  written: ReadFrame,
+  place: ChainFrame["place"],
+): RegionSlotFacts {
+  if (written.kind === "root") {
+    const file = fileOf(build, place);
+    const root = build.roots[file];
+    if (root === undefined) throw new Error(`The plan has no file ${file}.`);
+    return root.slots;
+  }
+  const { kind, functionId } = written;
+  const found = (kind === "block" ? build.blocks : build.functions).get(functionId);
+  if (found === undefined) throw new Error(`The plan has no function ${functionId}.`);
+  return found.slots;
+}
+
 /** A frame's slots: a handle after the rest, since a slot root is its slot's value. */
 function readSlots(
-  build: SavedBuild,
-  region: PlanRegion,
-  written: ReadFrame,
+  facts: RegionSlotFacts,
+  saved: ReadFrame["slots"],
   records: SaveRecordLookup,
   activation: ChainFrame["activation"],
   globals: Map<string, NativeValue>,
 ): SlotValue[] {
-  const facts = slotsOfRegion(build.facts, region);
-  if (region.kind === "function") {
-    const { handler } = build.facts.functions[region.functionId - 1]!;
-    const block = written.kind === "block";
-    if (block !== (handler !== null))
-      throw new Error(`The plan has no ${block ? "block" : "function"} ${region.functionId}.`);
-  }
-  const saved = written.slots;
   const slots = saved.map((data, index): SlotValue => {
     if (unset(data) || facts.references.has(index)) return undefined;
     if (facts.records.has(index)) {
