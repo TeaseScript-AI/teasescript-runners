@@ -157,6 +157,8 @@ export const DIAGNOSTIC_CODES = {
   TSH014: entry(["parser"], "warning", "Repeated keyword", DOCS.header),
   TSH015: entry(["parser"], "error", "Expected the end of the line", DOCS.header),
   TSH016: entry(["parser"], "error", "Expected a value", DOCS.header),
+  TSH017: entry(["parser"], "error", "Invalid version", DOCS.header),
+  TSH018: entry(["name pass"], "error", "Version outside `main.tease`", DOCS.header),
 
   TSV001: {
     ...entry(

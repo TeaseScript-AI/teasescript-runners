@@ -108,6 +108,7 @@ import {
   speakerQuestion,
   variableQuestion,
 } from "./semantic/unknown-names.js";
+import type { HeaderVersion } from "./script-header.js";
 import { createSourcePosition, createSourceSpan, type SourceSpan } from "./source.js";
 import { PLAYER, SPEAKER_NAME_LISTS } from "./speaker-terms.js";
 import { validateSwitchCases } from "./switch-cases.js";
@@ -197,6 +198,8 @@ export interface ProjectProgram {
    * `undefined` when the tags are not known.
    */
   readonly tags?: readonly Tag[] | null;
+  /** The version in the file's header, which only `main.tease` may give; `null` or left out for none. */
+  readonly version?: HeaderVersion | null;
 }
 
 /**
@@ -215,6 +218,14 @@ export function validateProjectSemantics(
   const validators = files.map((file, index) => {
     if (!validate(index)) return null;
     onFile(index);
+    if (file.version != null && file.path !== MAIN_FILE_PATH)
+      project.report(
+        index,
+        semanticCode.misplacedVersion,
+        `A Tease has one version, in the header of ${MAIN_FILE_PATH}. Move this line there, or leave it out if ${MAIN_FILE_PATH} has one.`,
+        file.version.span,
+        true,
+      );
     const validator = new SemanticValidator(options, project, index);
     validator.validate(file.program);
     return validator;

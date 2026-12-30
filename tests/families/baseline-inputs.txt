@@ -168,6 +168,7 @@ src/reachability.ts
 src/regex-case-pairs.ts
 src/regex-engine.ts
 src/regex.ts
+src/release.ts
 src/runtime/errors.ts
 src/runtime/native/values/codec.ts
 src/runtime/native/values/equality.ts
