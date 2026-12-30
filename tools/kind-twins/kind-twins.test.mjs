@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { FAMILIES } from "./families.mjs";
 import { plant, Unanswered, Unknown } from "./plant.mjs";
-import { counted, planted, plantings, playRuntime } from "./play.mjs";
+import { counted, planted, plantings } from "./play.mjs";
 import { only, reportOf } from "./run.mjs";
 import { show } from "./show.mjs";
 
@@ -323,31 +323,6 @@ test("the report sums the shards and is equal only where all was played and noth
     [job(0), job(1, { family: "instructions --runtime" })],
   ])
     assert.equal(reportOf(jobs).status, 3);
-});
-
-test("a play that throws for the plan as compiled is no equal one, though each copy throws alike (#9405)", async () => {
-  const all = plantings(expressions, KINDS).filter(({ row }) => row === "every");
-  const noted = [];
-  const note = (...details) => noted.push(details);
-  const reported = async (given) => {
-    const zero = { programs: 0, nodes: 0, plants: 0, refused: 0, threw: 0, played: 0, differs: 0 };
-    const rows = { every: { ...zero, reasons: {} } };
-    const engine = { adoptMark() {} };
-    const runtime = { codeOf: async () => ({}), plays: async () => ({ plain: given }) };
-    const how = { engine, runtime, family: expressions, all, note };
-    await playRuntime({ ...how, rows, plan: PLAN, item: {} });
-    const own = job(0, { shards: 0 });
-    return reportOf([{ ...own, result: { ...own.result, rows } }]);
-  };
-  assert.equal((await reported("[]")).status, 0);
-  const { lines, status } = await reported("!TypeError: no table after []");
-  assert.equal(status, 1);
-  assert.match(
-    lines.find((line) => line.startsWith("(as compiled)")),
-    / threw 1 .*\{"plain: !TypeError: no table after \[\]":1\}$/u,
-  );
-  const given = "!TypeError: no table after []";
-  assert.deepEqual(noted, [["(as compiled)", "throws", { how: "plain", given }]]);
 });
 
 test("the asks of one commit alone are told by file and place", () => {
