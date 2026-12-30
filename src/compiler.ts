@@ -671,7 +671,15 @@ function checkProject(
         createDiagnostic(
           DiagnosticSeverity.Error,
           "TSC012",
-          refusalMessage(error.limit, error.place),
+          error.kinds === undefined || error.limit !== "work"
+            ? refusalMessage(error.limit, error.place)
+            : "This script is too costly to analyse. Most work was in '" +
+                file.source.slice(error.span.start.offset, error.span.end.offset) +
+                "' with " +
+                error.kinds +
+                " kind" +
+                (error.kinds === 1 ? "" : "s") +
+                " of call. Simplify it, or raise the analysis limit.",
           error.span,
         ),
       );

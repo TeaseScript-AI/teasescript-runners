@@ -15,7 +15,7 @@ import {
 } from "../../conversions.js";
 import { formatAngle } from "../../angle.js";
 import { formatDuration } from "../../duration.js";
-import { RuntimeFault } from "../errors.js";
+import { ownFault, RuntimeFault } from "../errors.js";
 import { messageText } from "./text-length.js";
 import { quotedText } from "./value-text.js";
 import type {
@@ -120,10 +120,7 @@ function* entryPairs(
 
 const CANONICAL = typeChecks(canonicalParts);
 
-/**
- * Checks that a value the compiler could not know fits the type of the place that receives it (ADR 0021 rule 1.7);
- * a value that does not fit fails with `TSR058`, which names the place and the part that does not fit.
- */
+/** The check at a use or store, including the checks behind proofs (ADR 0033 decision 7). */
 export function assertValueType(
   value: SerializableRuntimeValue,
   check: TypeCheckPlan,
@@ -152,11 +149,11 @@ export interface StoreChecks {
   readonly partChecks?: readonly PartCheckPlan[];
 }
 
-/** What the checks of the store that receives `value` would fail with (`TSR058`), or `null` where it takes the value. */
+/** Only a script's own check may select a load's default. A failed proof must stop at the store (ADR 0033). */
 export function storeMismatch(value: SerializableRuntimeValue, checks: StoreChecks): string | null {
   const { typeCheck, partChecks } = checks;
   const whole =
-    typeCheck === undefined
+    typeCheck === undefined || typeCheck.proved
       ? null
       : valueTypeMismatch(canonicalParts, value, typeCheck, "expression");
   return (
@@ -197,6 +194,15 @@ function checkValueType<V>(
   span: Span,
   checked: Checked,
 ): void {
+  if (check.proved) {
+    if (findTypeMismatch(parts, value, check.type) !== null)
+      throw ownFault(
+        "TSR103",
+        `${capitalize(check.place)} failed a check the compiler said would pass.`,
+        span,
+      );
+    return;
+  }
   const mismatch = valueTypeMismatch(parts, value, check, checked);
   if (mismatch !== null) throw new RuntimeFault("TSR058", mismatch, copySpan(span));
 }

@@ -28,7 +28,7 @@ import type { ExpressionPlan } from "../model.js";
 
 export const PROPERTY_FIELDS = ["name", "value", "span"];
 
-/** Each expression kind's fields besides `kind`, `span` and a literal cell's optional `cellCheck`. */
+/** Each expression kind's fields besides `kind`, `span` and its result's optional `cellCheck`. */
 const EXPRESSION_KIND_FIELDS: Readonly<Record<ExpressionPlan["kind"], readonly string[]>> = {
   literal: ["value"],
   regex: ["source", "flags"],

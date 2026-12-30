@@ -6,6 +6,7 @@ import {
   planError,
   rejectUnknownFields,
   requireString,
+  samePlanValue,
   validateSpan,
   validInstructionBoundary,
 } from "../validation-support.js";
@@ -40,6 +41,7 @@ export function collectFunctionIds(value: unknown): ReadonlySet<number> {
 
 const FUNCTION_FIELDS = [
   "id",
+  "specializationOf",
   "handler",
   "higherLevel",
   "global",
@@ -108,15 +110,14 @@ export function validateFunctionDefinitions(
   }
   const ids = new Set<number>();
   const validatedRanges: ValidatedFunctionRange[] = [];
-  // Function ranges fill each file's block after its root region, file by file; non-handler function names are unique
-  // within a file.
+  // Only another body of the same declaration may repeat a function name in a file.
   let file = 0;
-  let names = new Set<string>();
+  const declarations = new Map<string, Record<string, unknown>>();
   let expectedEntry = files?.[0]?.rootEndInstruction ?? null;
   const skipCompletedFiles = (): void => {
     while (files !== null && file < files.length && expectedEntry === files[file]!.endInstruction) {
       file += 1;
-      names = new Set();
+      declarations.clear();
       expectedEntry = files[file]?.rootEndInstruction ?? null;
     }
   };
@@ -171,13 +172,32 @@ export function validateFunctionDefinitions(
       ids.add(definition.id);
     }
     skipCompletedFiles();
-    if (typeof definition.name === "string" && definition.handler === null) {
-      if (names.has(definition.name)) {
+    if ("specializationOf" in definition) {
+      const first =
+        typeof definition.name === "string" ? declarations.get(definition.name) : undefined;
+      if (
+        definition.handler !== null ||
+        first === undefined ||
+        first.id !== definition.specializationOf ||
+        first.global !== definition.global ||
+        !samePlanValue(first.declarationSpan, definition.declarationSpan) ||
+        !samePlanValue(first.bodySpan, definition.bodySpan) ||
+        !samePlanValue(first.parameters, definition.parameters)
+      )
+        errors.push(
+          planError(
+            "TSC002",
+            "An additional function body must name its declaration's first body.",
+            `${path}.specializationOf`,
+          ),
+        );
+    } else if (typeof definition.name === "string" && definition.handler === null) {
+      if (declarations.has(definition.name)) {
         errors.push(
           planError("TSC002", "Function names must be unique within a file.", `${path}.name`),
         );
       }
-      names.add(definition.name);
+      declarations.set(definition.name, definition);
     }
     validateFunctionParameters(definition.parameters, `${path}.parameters`, errors);
     const points = [

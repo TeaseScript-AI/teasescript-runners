@@ -7,7 +7,7 @@ import type { DateFields, DateTimeFields, TimeFields } from "../temporal.js";
 import type { PlainKind, ScalarKind } from "../values/value-kinds.js";
 
 export const INSTRUCTION_PLAN_FORMAT = "teasescript-instruction-plan";
-export const INSTRUCTION_PLAN_VERSION = 114;
+export const INSTRUCTION_PLAN_VERSION = 115;
 
 /** Compact serialized instruction-plan representation of a source range. */
 export interface PlanSourceLocation {
@@ -105,6 +105,8 @@ export interface CompiledFunctionParameter {
 
 export interface CompiledFunctionDefinition {
   readonly id: number;
+  /** On each additional body of a declaration, the ID of its first body in this file (ADR 0033 decision 11). */
+  readonly specializationOf?: number;
   /**
    * A parameterless timer expiry block, media cue block, or permanent button block; it is entered only by the runtime
    * as an interrupt, never by `callFunction`. `null` for a user function.
@@ -1241,11 +1243,12 @@ export type TagQueryStepPlan =
   | { readonly kind: "and" | "or" | "not" };
 
 /**
- * A check that a value the compiler cannot know fits the type of the place that receives it (ADR 0021 rule 1.7). It
- * runs after the value is evaluated and before it is stored, and fails with `TSR058`.
+ * A check of an evaluated value before its use or store. A failed proof is a compiler fault (`TSR103`, ADR 0033
+ * decision 7). Other failures are script errors (`TSR058`, ADR 0021 rule 1.7).
  */
 export interface TypeCheckPlan {
   readonly type: TypePlan;
+  readonly proved?: true;
   /** The receiving place as the message names it, such as `'count'` or `an element of 'items'`. */
   readonly place: string;
 }

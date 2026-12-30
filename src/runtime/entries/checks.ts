@@ -25,12 +25,9 @@ export interface CheckEntries {
    * the session's globals hold the name, else nothing.
    */
   declareParameter(constant: { readonly name: string }, place: PlaceId): void;
-  /** `value` when it has the checked type (`assertValueType`), else `TSR058` at the checked value's place. */
+  /** The value itself, checked at its place (`TypeCheckPlan`). */
   typeCheck(check: TypeCheckPlan, place: PlaceId, value: NativeValue): NativeValue;
-  /**
-   * A selected fallback or default: `value` when it is `null` or has the checked type (`assertFallbackType`, which
-   * skips `null`), else `TSR058`.
-   */
+  /** A selected fallback or default is checked as by `typeCheck`, except that `null` always passes. */
   fallbackCheck(check: TypeCheckPlan, place: PlaceId, value: NativeValue): NativeValue;
   /**
    * `value` when each part its store's plan names has its type (`assertPartChecks`, in the plan's order; a value without

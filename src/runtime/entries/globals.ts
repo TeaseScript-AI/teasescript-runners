@@ -26,9 +26,8 @@ export interface GlobalEntries {
    */
   beginGlobal(constant: { readonly name: string }, place: PlaceId): void;
   /**
-   * The end of global `name`'s declaration, after its start value ran, `value` that value at `place`:
-   * `SessionState.startValue` back to `null`; `value` checked by `check` when there is one (`assertValueType`, `TSR058`,
-   * on its view); then a copy of it is the global's value.
+   * At the end of global `name`'s declaration, `SessionState.startValue` returns to `null`. The global takes a copy of
+   * `value` after its check (`TypeCheckPlan`), if any, at `place`.
    */
   declareGlobal(
     constant: { readonly name: string; readonly check: TypeCheckPlan | null },
