@@ -16,7 +16,8 @@ import type { GeneratedTable } from "../../src/plan/generated-table.js";
 import type { ProgramFacts, SiteRow, TableFacts } from "../../src/plan/program-facts.js";
 import { planAnalyses } from "../../src/plan/plan-analyses.js";
 import { readGeneratedTable } from "../../src/plan/read-program-facts.js";
-import { generateJavaScript } from "../../src/compiler/javascript/generate.js";
+import { ProgramTable } from "../../src/compiler/javascript/places.js";
+import { validatedPlanSha256 } from "../../src/runtime/debug/source-sidecar.js";
 import { resumeRows } from "../../src/plan/resume-rows.js";
 import { type RegionSlot, regionSlots } from "../../src/plan/slot-order.js";
 import type { VariableSlot } from "../../src/plan/table-slots.js";
@@ -45,7 +46,9 @@ function fixture(name: string): Fixture {
   if (known === undefined) {
     const plan = fixturePlan(name);
     assert.ok(plan !== null, name);
-    const text = JSON.stringify(generateJavaScript(plan).table);
+    const text = JSON.stringify(
+      new ProgramTable(plan, validatedPlanSha256(plan)).table(planAnalyses(plan)),
+    );
     fixtures.set(name, (known = { plan, text, facts: readGeneratedTable(JSON.parse(text)).facts }));
   }
   return known;
@@ -241,8 +244,8 @@ const MALFORMED: readonly (readonly [
   [
     "another version",
     "repeat",
-    (_, table) => Object.assign(table, { version: 3 }),
-    "version must be 4",
+    (_, table) => Object.assign(table, { version: 2 }),
+    "version must be 3",
   ],
   ["no hash", "repeat", (_, table) => (table.planSha256 = "x"), "planSha256 must be a SHA-256"],
   [
@@ -281,17 +284,6 @@ const MALFORMED: readonly (readonly [
     "goto-pick",
     (_, { places }) => places.unshift(...places.splice(1, 1)),
     "places[0] must be 0, where a file starts or is entered",
-  ],
-  [
-    "no place where a file is entered at a path",
-    "reference-across-ask",
-    (_, table) => {
-      const entry = 1;
-      table.places = table.places.filter(
-        (row) => (typeof row === "number" ? row : row.instruction) !== entry,
-      );
-    },
-    "places must have one of 1, where a file starts or is entered",
   ],
   // One list, or one value of several parts.
   ["no file", "repeat", (facts) => (facts.files = []), ".files must have an item"],
@@ -408,7 +400,7 @@ const MALFORMED: readonly (readonly [
   [
     "a root without its end",
     "repeat",
-    (facts) => (facts.files[0]!.sites.at(-1)!.kind = "evaluate"),
+    (facts) => facts.files[0]!.sites.pop(),
     ".files[0].sites must close with an instruction of kind end",
   ],
   [

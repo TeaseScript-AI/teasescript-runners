@@ -1,11 +1,6 @@
 import { entryDraws } from "./instruction-draws.js";
 import { callsFunction, hasRole, playsMedia } from "./instruction-roles.js";
-import {
-  type DebugRows,
-  type GeneratedTable,
-  generatedTableFault,
-  openingInstructions,
-} from "./generated-table.js";
+import { type DebugRows, type GeneratedTable, generatedTableFault } from "./generated-table.js";
 import { beforePlace, type ResumePlace } from "./instruction-places.js";
 import { isDeclaration, startupDeclarations } from "./model.js";
 import type { Variable } from "./names.js";
@@ -105,7 +100,7 @@ function programFacts(
   const declared = declarations(table, numbered, creators);
   const slots = readSlots(declared.variables, declared.loops, numbered);
   const files = fileRows(table, numbered, slots, startup.length);
-  const { first, prepared } = openingInstructions(files, sites);
+  const first = new Set(files.flatMap((file) => [file.startInstruction, file.entryInstruction]));
   [...first].forEach((instruction, at) => {
     if (rows[at] !== instruction)
       throw new TypeError(
@@ -116,7 +111,6 @@ function programFacts(
   const { regions } = numbered;
   const places = rows.map((row, at): ProgramPlace => {
     const instruction = typeof row === "number" ? row : row.instruction;
-    prepared.delete(instruction);
     const file = sourceFile({ sites, regions, functions }, instruction);
     const own = sites[instruction]!.span;
     if (typeof row === "number") return { instruction, file, span: own };
@@ -128,10 +122,6 @@ function programFacts(
       );
     return { instruction, file, span };
   });
-  for (const instruction of prepared)
-    throw new TypeError(
-      `A generated table's places must have one of ${instruction}, where a file starts or is entered.`,
-    );
   const resumes = resumeRows(table, numbered, files, functions);
   const facts: ProgramFacts = {
     places,

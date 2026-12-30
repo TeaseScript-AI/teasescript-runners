@@ -384,10 +384,12 @@ function missingHook(
   kept: Map<string, MissingName>,
 ): SessionState["missing"] {
   if (!debugMode) return null;
-  return (place, name, there, after) => {
+  return (place, name, there, step) => {
     const whole = tablePlace(build.places, place);
-    const at = after === undefined ? whole : stepPlace(build.facts, whole, after);
-    keepMissingName(kept, sourcePathOf(build.facts, at.instruction), at.span, name, there);
+    const { place: at, after } =
+      step === undefined ? { place: whole, after: null } : stepPlace(build.facts, whole, step);
+    const path = sourcePathOf(build.facts, at.instruction);
+    keepMissingName(kept, path, at.span, name, there, after);
   };
 }
 

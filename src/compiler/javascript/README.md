@@ -78,13 +78,15 @@ place, constant or slot only a hook uses is computed behind the debug test, so t
 and numbered after the release form's (`ReleaseNumbering`), so a save of either form names the same places.
 
 **The order of the places** in the table is a promise to `src/runtime/debug/step-places.ts`, which finds from it the
-source of a step in a path that is walked again (#9438). The table begins with one place for each instruction where a
-file starts or is entered, but for a `prepareReference` (`openingInstructions`). After those, the expression places of
-an instruction stand together, as its first group. In it, the variable a path starts from has a place with none inside
-it, each property or subscript has one more, and the span of an access encloses the span of its receiver. What the
-debug form adds later may be a place for the parentheses around an expression, but nothing that crosses the spans
-before it. The tests of a step taken away (`tests/runtime/debug/missing-names.test.ts`) fail where the lookup no longer
-finds it.
+source of a step in a path that is walked again (#9438). The table begins with one place for each instruction a file
+starts or is entered at. After those, the expression places of an instruction stand together, as its first group. In
+it, the variable a path starts from has a place with none inside it, each property or subscript has one more, and the
+span of an access encloses the span of its receiver. What the debug form adds later may be a place for the parentheses
+around an expression, but nothing that crosses the spans before it. The tests of a step taken away
+(`tests/runtime/debug/missing-names.test.ts`) fail where the lookup no longer finds it.
+
+A `prepareReference` that runs first on entering a file has its place among the first ones, so the table does not say
+whether that place is the path's last access or only the parentheses around the path (#9476).
 
 At a mark, a region has an enter path, `if (d !== undefined && d.ask(M)) return d.stop(fr, M, V());`, and the mark's
 continue case, which goes on without asking: right after the enter path (`ControlHooks.mark`), but for a round, below.
@@ -646,8 +648,7 @@ state. No player's session runs this form: the host gives `loadBuild` a program 
 - **The table** (`places.ts`; its description and check, `src/plan/generated-table.ts`): JSON-safe and bound to the plan by `validatedPlanSha256`. It names the
   generator version and the interface level of the entries the module calls (`runtimeAbi`, the library's `RUNTIME_ABI`),
   which `loadBuild` requires to be the runtime's own. A place is one instruction and one span, registered once, the
-  start and the entry of each file first, but for a path's preparation (`openingInstructions`); its row is the instruction
-  alone where the span is that one's own. A span is its
+  start and the entry of each file first; its row is the instruction alone where the span is that one's own. A span is its
   start and length alone, and `spanLines` gives the lines and columns (`src/plan/table-spans.ts`). A fact names
   an operand by its place, so those the code does not name are registered after the code's. `facts` is everything else a play reads of the plan
   (`src/plan/program-facts.ts`), written once from the plan's analyses, so the build load runs none of them;
