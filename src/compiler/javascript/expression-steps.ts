@@ -351,9 +351,7 @@ function collection(
         : entryCode(walk.pool, "set", null, walk.P(), items);
   if (stage === 0) {
     const literals = elements.flatMap((element) =>
-      element.kind === "literal" && element.cellCheck === undefined
-        ? [literalCode(element.value)]
-        : [],
+      element.kind === "literal" ? [literalCode(element.value)] : [],
     );
     if (literals.length === elements.length) {
       walk.statements.push(`${target} = ${call(`[${literals.join(", ")}]`)};`);

@@ -16,7 +16,7 @@ import { unwrap } from "../../expression-children.js";
 export function* compileIf(
   compiler: InstructionCompiler,
   statement: Extract<Statement, { kind: "ifStatement" }>,
-): CompileTask<number> {
+): CompileTask<void> {
   const lowered = compiler.lowerExpression(statement.condition);
   const conditional = compiler.instructions.length;
   const conditionalInstruction: JumpIfFalseInstruction = {
@@ -28,14 +28,12 @@ export function* compileIf(
   compiler.instructions.push(conditionalInstruction);
   compiler.originate(conditional, { kind: "if", statement });
   compiler.emitTemporaryCleanup(lowered.temporaryIds, statement.condition.span);
-  compiler.emitStop(statement, compiler.edgeStop(statement, "then"));
   yield* compileChild(compileBlock(compiler, statement.thenBlock));
-  const otherwise = compiler.edgeStop(statement, "else");
-  if (statement.elseBlock === null && otherwise === undefined) {
+  if (statement.elseBlock === null) {
     const falseCleanup = compiler.instructions.length;
     compiler.instructions[conditional] = { ...conditionalInstruction, target: falseCleanup };
     compiler.emitTemporaryCleanup(lowered.temporaryIds, statement.condition.span);
-    return conditional;
+    return;
   }
 
   const jump = compiler.instructions.length;
@@ -48,14 +46,12 @@ export function* compileIf(
   const falseCleanup = compiler.instructions.length;
   compiler.instructions[conditional] = { ...conditionalInstruction, target: falseCleanup };
   compiler.emitTemporaryCleanup(lowered.temporaryIds, statement.condition.span);
-  compiler.emitStop(statement, otherwise);
-  if (statement.elseBlock?.kind === "ifStatement") {
+  if (statement.elseBlock.kind === "ifStatement") {
     yield* compileChild(compiler.compileStatement(statement.elseBlock));
-  } else if (statement.elseBlock !== null) {
+  } else {
     yield* compileChild(compileBlock(compiler, statement.elseBlock));
   }
   compiler.instructions[jump] = { ...jumpInstruction, target: compiler.instructions.length };
-  return conditional;
 }
 
 /**
@@ -155,40 +151,38 @@ function* compileBlock(compiler: InstructionCompiler, block: Block): CompileTask
 export function* compileLoop(
   compiler: InstructionCompiler,
   statement: LoopStatement,
-  statementStart: number,
-): CompileTask<number> {
-  const { body, span } = statement;
-  const expression =
-    statement.kind === "forStatement"
-      ? statement.iterable
-      : statement.kind === "repeatStatement"
-        ? statement.count
-        : statement.condition;
+  loopKind: "repeat" | "for" | "while",
+  expression: Expression,
+  body: Block,
+  variable: string | null,
+  span: SourceSpan,
+  valueVariable?: string,
+): CompileTask<void> {
   const loopId = compiler.counters.nextLoopId;
   compiler.counters.nextLoopId += 1;
+  const continueTarget = compiler.instructions.length;
   const lowered = compiler.lowerExpression(expression);
   const start = compiler.instructions.length;
+  const loopContinueTarget = loopKind === "while" ? continueTarget : start;
   const instruction: LoopStartInstruction =
-    statement.kind === "forStatement"
+    loopKind === "for"
       ? {
           kind: "loopStart",
-          loopKind: "for",
+          loopKind,
           loopId,
-          variable: statement.variable.name,
-          ...(statement.valueVariable === null
-            ? {}
-            : { valueVariable: statement.valueVariable.name }),
+          variable: variable!,
+          ...(valueVariable === undefined ? {} : { valueVariable }),
           expression: lowered.plan,
-          continueTarget: start,
+          continueTarget: loopContinueTarget,
           target: -1,
           span: planSpan(span),
         }
       : {
           kind: "loopStart",
-          loopKind: statement.kind === "whileStatement" ? "while" : "repeat",
+          loopKind,
           loopId,
           expression: lowered.plan,
-          continueTarget: statement.kind === "whileStatement" ? statementStart : start,
+          continueTarget: loopContinueTarget,
           target: -1,
           span: planSpan(span),
         };
@@ -218,7 +212,6 @@ export function* compileLoop(
       target: exit,
     };
   }
-  return start;
 }
 
 /**

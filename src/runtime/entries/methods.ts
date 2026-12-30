@@ -100,7 +100,7 @@ export interface MethodConstant extends Pick<
   readonly receiver: StepReceiver;
   /**
    * `add`'s and `addAll`'s element check (`CallExpressionPlan.typeCheck`, absent where the plan has none), whose
-   * failure falls at `index.place`, its message's label from the check itself.
+   * `TSR058` falls at `index.place`, its message's label from the check itself.
    */
   readonly typeCheck?: TypeCheckPlan | AddCheckPlan;
 }

@@ -36,9 +36,7 @@ export function validateOptionalTypeCheck(
     errors.push(planError("TSC002", "A type check must be an object.", checkPath));
     return;
   }
-  rejectUnknownFields(check, ["type", "place", "proved"], checkPath, errors);
-  if ("proved" in check && check.proved !== true)
-    errors.push(planError("TSC002", "A proof mark must be true.", `${checkPath}.proved`));
+  rejectUnknownFields(check, ["type", "place"], checkPath, errors);
   requireString(check.place, `${checkPath}.place`, errors);
   validateTypePlan(check.type, `${checkPath}.type`, errors);
 }

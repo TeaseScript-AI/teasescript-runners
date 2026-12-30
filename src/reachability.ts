@@ -179,24 +179,12 @@ export class Reachability {
       .map(({ edge, target }) => ({ node: target, edge: edge.kind }));
   }
 
-  /** One source statement may have instructions in several bodies. Return null if it has none. */
-  #anyRange(
-    statement: Statement,
-    test: (range: { readonly start: number; readonly end: number }) => boolean,
-  ): boolean | null {
-    let result: false | null = null;
-    for (const range of this.trace.statements.get(statement)?.all ?? []) {
-      if (range.start === range.end) continue;
-      if (test(range)) return true;
-      result = false;
-    }
-    return result;
-  }
-
   /** Whether some instruction of the statement can run, or `null` for a statement with none, such as a declaration. */
   #runs(statement: Statement, local = false): boolean | null {
+    const range = this.trace.statements.get(statement);
+    if (range === undefined || range.start === range.end) return null;
     const before = local ? this.#localBefore : this.#reachedBefore;
-    return this.#anyRange(statement, ({ start, end }) => before[end]! > before[start]!);
+    return before[range.end]! > before[range.start]!;
   }
 
   /**
@@ -212,7 +200,8 @@ export class Reachability {
     for (const program of this.programs)
       for (const statement of program.statements) {
         if (statement.kind === "functionDeclaration") continue;
-        if (this.#anyRange(statement, (range) => this.#continues(range)) !== false)
+        const range = this.trace.statements.get(statement);
+        if (range === undefined || range.start === range.end || this.#continues(range))
           continuing.add(statement);
       }
     return { unreachable, continuing };
@@ -1060,10 +1049,12 @@ export class Reachability {
   /** The first instruction of each statement that ADR 0021 rule 1.11 says cannot run. */
   public parkedStarts(): Set<number> {
     const parked = new Set<number>();
-    for (const [statement, ranges] of this.trace.statements)
-      for (const { start, end } of ranges.all)
-        if (start < end && this.ways.cannotRun(this.#flow.fileOf(start), statement.span))
-          parked.add(start);
+    for (const [statement, range] of this.trace.statements)
+      if (
+        range.start < range.end &&
+        this.ways.cannotRun(this.#flow.fileOf(range.start), statement.span)
+      )
+        parked.add(range.start);
     return parked;
   }
 
@@ -1509,12 +1500,15 @@ export class Reachability {
     this.plan.files.forEach((file, index) => {
       if (states[file.entryInstruction] !== null || runsNothing(this.plan, index)) return;
       // A start value stands in its file but runs at the start of the session, with those of `main.tease`.
-      const first = this.programs[index]!.statements.find((statement) =>
-        this.#anyRange(
-          statement,
-          ({ start, end }) => start >= file.entryInstruction && end <= file.rootEndInstruction,
-        ),
-      );
+      const first = this.programs[index]!.statements.find((statement) => {
+        const range = this.trace.statements.get(statement);
+        return (
+          range !== undefined &&
+          range.start < range.end &&
+          range.start >= file.entryInstruction &&
+          range.end <= file.rootEndInstruction
+        );
+      });
       if (first === undefined) return;
       diagnostics[index]!.push(
         createDiagnostic(
@@ -1548,15 +1542,11 @@ export class Reachability {
         calls.add(index);
     });
     const session = this.#session(this.#waysOf(targets()), calls);
-    for (const statement of this.trace.statements.keys())
+    for (const [statement, { start }] of this.trace.statements)
       if (
         statement.kind === "exitStatement" &&
-        this.#anyRange(
-          statement,
-          ({ start }) =>
-            session[start] === true &&
-            !this.ways.cannotRun(this.#flow.fileOf(start), statement.span),
-        )
+        session[start] === true &&
+        !this.ways.cannotRun(this.#flow.fileOf(start), statement.span)
       )
         return true;
     return false;
@@ -1607,11 +1597,10 @@ export class Reachability {
    */
   #regionRuns(statements: readonly Statement[]): boolean | null {
     for (const statement of statements) {
-      const runs = this.#anyRange(statement, ({ start }) => {
-        const definition = this.#flow.functionOf(start);
-        return definition === null || this.#reached[definition.entryInstruction] === 1;
-      });
-      if (runs !== null) return runs;
+      const range = this.trace.statements.get(statement);
+      if (range === undefined || range.start === range.end) continue;
+      const definition = this.#flow.functionOf(range.start);
+      return definition === null || this.#reached[definition.entryInstruction] === 1;
     }
     return null;
   }
