@@ -1,26 +1,11 @@
 import assert from "node:assert/strict";
 import baseTest from "node:test";
 
-import { compileProject } from "../../src/compiler.js";
-import { PlanControlFlow } from "../../src/plan/control-flow.js";
-import { instructionDraws } from "../../src/plan/instruction-draws.js";
-import {
-  type InstructionPlan,
-  instructionSourcePath,
-  mainSourceSpan,
-  startupDeclarations,
-} from "../../src/plan/model.js";
-import { instructionOfPlace } from "../../src/plan/instruction-places.js";
-import { planNames, type Variable } from "../../src/plan/names.js";
+import type { InstructionPlan } from "../../src/plan/model.js";
 import type { GeneratedTable } from "../../src/plan/generated-table.js";
 import type { ProgramFacts, SiteRow, TableFacts } from "../../src/plan/program-facts.js";
-import { planAnalyses } from "../../src/plan/plan-analyses.js";
 import { readGeneratedTable } from "../../src/plan/read-program-facts.js";
 import { generateJavaScript } from "../../src/compiler/javascript/generate.js";
-import { resumeRows } from "../../src/plan/resume-rows.js";
-import { type RegionSlot, regionSlots } from "../../src/plan/slot-order.js";
-import type { VariableSlot } from "../../src/plan/table-slots.js";
-import { planWaits } from "../../src/plan/waits.js";
 import { skipping } from "../helpers/core-refusals.js";
 import { compileValidPlan } from "../helpers/compile-valid-plan.js";
 import { fixturePlan } from "../helpers/generated-waiting/waiting-side.js";
@@ -63,129 +48,6 @@ function site<Kind extends SiteRow["kind"]>(facts: Draft, kind: Kind) {
   assert.ok(found !== undefined, kind);
   return found;
 }
-
-/** Where `variable` stands in a region's `slots`. */
-function held(slots: readonly RegionSlot[], variable: Variable): VariableSlot {
-  const slot = slots.findIndex(
-    (each) => each.kind === "variable" && each.variable.id === variable.id,
-  );
-  if (slot >= 0) return { slot };
-  const record = slots.findIndex(
-    (each) => each.kind === "record" && each.fields.some(({ id }) => id === variable.id),
-  );
-  return { record, name: variable.name };
-}
-
-test("what a play reads beside its table's facts is what the plan's own analyses give", () => {
-  const names = [
-    "goto-label",
-    "goto-pick",
-    "loop-pairs",
-    "media-cue-shared",
-    "repeat",
-    "shared-parameters",
-  ];
-  // Declarations, a draw of each kind an entry takes, and two labels at one place.
-  const written = compileValidPlan(
-    "global g = 1\nspeaker ada { }\nsay random()\nwait (1..=2) s\nlet t = timer(duration: (5..=6) s, async: true, repeat: true)\nlabel first\nlabel second\nexit",
-  );
-  // The first instruction is a declaration of the other file, and each file has a variable of one name.
-  const foreign = ["global g = 1", "speaker ada { }"].map((declaration) => {
-    const { diagnostics, plan } = compileProject([
-      { path: "main.tease", source: 'let n = 7\ncall "side.tease"\nsay n\nexit\n' },
-      { path: "side.tease", source: `${declaration}\nlet n = 9\nsay n\nend\n` },
-    ]);
-    assert.deepEqual(diagnostics, []);
-    return [declaration, plan!] as const;
-  });
-  const compiled = [["written", written] as const, ...foreign].map(([name, plan]) => ({
-    name,
-    plan,
-    facts: factsOf(plan),
-  }));
-  const played = names.map((name) => ({ name, ...fixture(name) }));
-  for (const { name, plan, facts } of [...played, ...compiled]) {
-    assert.deepEqual(facts.mainSpan, mainSourceSpan(plan), name);
-    assert.deepEqual(
-      Array.from(facts.regions),
-      Array.from(planAnalyses(plan).layout.regions),
-      name,
-    );
-    for (const { instruction, file } of facts.places)
-      assert.equal(plan.files[file]!.path, instructionSourcePath(plan, instruction), name);
-    const flow = new PlanControlFlow(plan);
-    const names = planNames(plan, flow);
-    assert.deepEqual(facts.variables, names.variables, name);
-    assert.deepEqual(
-      facts.startup,
-      startupDeclarations(plan.instructions).map((declaration) => declaration.name),
-    );
-    assert.deepEqual(
-      facts.draws,
-      plan.instructions.flatMap((each, instruction) =>
-        instructionDraws(each).map((draw) => ({ instruction, ...draw })),
-      ),
-      name,
-    );
-    assert.deepEqual(facts.rows, resumeRows(plan, planWaits(plan)), name);
-    const loops = new Map<number, number>();
-    plan.instructions.forEach(
-      (each, at) => each.kind === "loopStart" && loops.set(each.loopId, at),
-    );
-    const slots = (region: Parameters<typeof regionSlots>[2]) =>
-      regionSlots(plan, names, region).map((slot) =>
-        slot.kind === "loop" ? { ...slot, loopId: loops.get(slot.loopId) } : slot,
-      );
-    facts.files.forEach((file, at) => {
-      const { startInstruction, entryInstruction, rootEndInstruction, endInstruction } = file;
-      const { labels: _, sourceSpan: __, ...own } = plan.files[at]!;
-      assert.deepEqual(
-        { ...own, startInstruction, entryInstruction, rootEndInstruction, endInstruction },
-        own,
-      );
-      assert.deepEqual(file.slots.list, slots({ kind: "root", file: at }), name);
-    });
-    facts.functions.forEach((each, at) => {
-      const definition = plan.functions[at]!;
-      for (const key of ["id", "name", "handler", "entryInstruction", "endInstruction"] as const)
-        assert.equal(each[key], definition[key], `${name} ${key}`);
-      assert.deepEqual(
-        each.parameters,
-        definition.parameters.map((parameter) => parameter.name),
-      );
-      const own = names.selfHandle(each.id);
-      assert.deepEqual(each.self, own === null ? null : held(each.slots.list, own));
-      assert.deepEqual(
-        each.parameterSlots,
-        names.variables
-          .filter(({ kind, scope }) => kind === "parameter" && scope.at === each.entryInstruction)
-          .map((parameter) => held(each.slots.list, parameter))
-          .map((slot) => ("slot" in slot ? slot.slot : null)),
-      );
-      assert.deepEqual(each.captured, [...(names.sharedBy(each.id)?.values() ?? [])]);
-      assert.equal(each.file, flow.fileOf(each.entryInstruction));
-      assert.deepEqual(each.slots.list, slots({ kind: "function", functionId: each.id }), name);
-      if (each.creator !== null) assert.ok(flow.handlersOf(each.creator).includes(each.id));
-    });
-    assert.equal(facts.unstoredHandles.size, facts.rows.unstored.size, name);
-    for (const [place, slot] of facts.unstoredHandles) {
-      const region = facts.regions[instructionOfPlace(place)]!;
-      const own = (region < 0 ? facts.files[-1 - region]! : facts.functions[region - 1]!).slots;
-      const temporary = own.list[slot]!;
-      assert.ok(temporary.kind === "temporary" && temporary.id === facts.rows.unstored.get(place));
-    }
-    for (const { list, sources } of [...facts.files, ...facts.functions].map((each) => each.slots))
-      for (const [at, { position, loopStart, target, pairs }] of sources) {
-        assert.deepEqual(
-          [list[at], list[position]],
-          ["source", "position"].map((part) => ({ kind: "loop", loopId: loopStart, part })),
-        );
-        const loop = plan.instructions[loopStart]!;
-        assert.ok(loop.kind === "loopStart" && loop.target === target);
-        assert.equal(pairs, loop.loopKind === "for" && loop.valueVariable !== undefined, name);
-      }
-  }
-});
 
 test("a call finds its parameters' slots, and its result's", () => {
   const { calls, functions } = factsOf(

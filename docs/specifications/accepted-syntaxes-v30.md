@@ -1156,7 +1156,8 @@ A function may contain all normal actions, including `say`, `wait`, media, input
 [ADR 0037](../decisions/0037-functions-handed-on-and-kept.md), accepted and not yet built (#7581; owner decisions,
 2026-12-30), lets a call hand over pieces of story in braces, `playRound(18, 20) { won { … } lost { … } }`, and, as long
 as a trial shows that the type checker carries it reliably, makes a function with a name an ordinary value, which a list
-or a `save` can hold.
+or a `save` can hold. By its decision 6 `left.raise`, the function of one thing of a class, is such a value too, and
+remembers its thing (#9459); what a `save` keeps of it is not decided.
 
 Rules:
 
@@ -2557,10 +2558,12 @@ Custom structured type declarations are not required in the initial language. [A
 0021](../decisions/0021-static-types.md) rules 3.6 to 3.8, accepted and not yet built (#3930), add a type for an
 object's properties, which a script may write and name ([§13](#13-explicit-types)). By its rule 3.7, `null` stored into
 `item?: string` takes the property away, while `item: string?` and `item?: string?` hold the `null` (owner decision,
-2026-12-30). Classes, with their data and functions in one, are accepted and not yet built (#7581):
-[ADR 0036](../decisions/0036-what-is-made-from-a-class-is-a-reference.md) and
-[ADR 0038](../decisions/0038-how-a-class-is-written-and-extended.md). Advanced developers may extend the engine through
-TypeScript libraries.
+2026-12-30). Classes, with their data and functions in one, are accepted and not yet built (#9459): [ADR
+0036](../decisions/0036-what-is-made-from-a-class-is-a-reference.md) and [ADR
+0038](../decisions/0038-how-a-class-is-written-and-extended.md), by which a field with a `load` or `loadAndAutosave`
+goes on in the next session, for each thing by itself, and the others begin again. Enums, fixed lists of names with data
+at each where wanted, are accepted and not yet built (#7581): [ADR 0041](../decisions/0041-enums.md). Advanced
+developers may extend the engine through TypeScript libraries.
 
 ## 16. Lists
 
@@ -2644,6 +2647,11 @@ items.random
 let chosenName = playerProfile.petNames.random
 let stranger = speakers.random
 ```
+
+[ADR 0042](../decisions/0042-parentheses.md), accepted and not yet built (#9486), writes this draw as `items.random()`
+in place of `items.random`, for a list and, by the assistant's reading, a set. By its general rule a name after a dot
+has `()` when it does something or makes something new, and none when it is what a thing has (owner decisions,
+2026-12-30).
 
 A list holds at most 1,000,000 elements, a set 1,000,000 members, and a dict 1,000,000 keys; an operation that would
 make one longer is runtime error `TSR088` (owner decision, 2026-10-17). Accepted and not yet implemented (owner
@@ -3359,6 +3367,8 @@ Rules:
   ```
 
 - The elements of a list option are values or choice objects, not lists or sets.
+- [ADR 0038](../decisions/0038-how-a-class-is-written-and-extended.md) decision 6, accepted and not yet built, lets a
+  button give back a thing of a class, as in `{ text: "Dice", value: dice }` (owner decision, 2026-12-30).
 - A choice object has `text`, and optionally `value` and `background`. It has no `value` property when a value is
   written before its option's `:`, also as an element of a list or set option.
 - An empty list or set contributes no buttons. An `askChoice` without any button is an error: a compile error when the
@@ -4895,6 +4905,12 @@ Rules:
   media. A photo from `takePhoto()` or an image from `askImage(...)` is kept by the Playroom while saved storage
   references it (§33).
 - Storage keys are plain strings.
+- What is stored is found by a lasting ID, with its name as an alias, so that a rename loses nothing, when #9512 and
+  #9513 build [ADR 0040](../decisions/0040-lasting-ids-under-names.md) (owner decision, 2026-12-30): a key written as
+  text, a file, a function, a class and the fields it keeps, a speaker, and a variable that saves itself. For a key
+  worked out in play it is not decided.
+- In a class, not built (#9459), a key such as `"total"` belongs to each thing of the class by itself
+  ([ADR 0038](../decisions/0038-how-a-class-is-written-and-extended.md) decision 5; owner decision, 2026-12-30).
 - A key that the compiler can see is not a string, also inside parentheses, is a compile error (`TSV038`). Other keys
   are checked at runtime and raise `TSR054` if non-string. For `load`, the diagnostic explains:
   `Storage key must be a string. To compare the loaded value, write 'let value: string? = load("k", default: null)', then 'value == null'.`
@@ -5109,7 +5125,17 @@ Blocks run one at a time in due order. A block may itself wait; later expiries q
 
 Accepted, not built (owner decision, 2026-12-23; #8508): a timer, media, or permanent-button block has one of two
 levels. A block of the higher level interrupts a running block of the basic level; blocks of the same level wait for
-each other. How a script writes the level is not chosen yet.
+each other. There are two levels and no more (owner decision, 2026-12-30): two already allow quite complex things.
+`priorityInterrupt: true` at a timer, a permanent button, or audio and video gives the higher one:
+
+```text
+timer(duration: 5 min, async: true, display: "hidden", priorityInterrupt: true) { say "Break's over." }
+showPermanentButton "Stop", persist: true, priorityInterrupt: true { exit }
+```
+
+It is the literal `true` or `false`, and `false` when left out: an ordinary interrupt, which interrupts the story but no
+other block. At audio and video it holds for every moment in it. Not decided: which goes first when blocks of both
+levels are due at the same moment (#8781).
 
 ### `noInterrupts` blocks
 
@@ -5383,6 +5409,8 @@ Rules:
   or a `goto` to a file of declarations only, is a runtime error, and a `goto` that may lead to such a file is a
   warning (`TSV074`). A reference read back from storage is such a reference: it keeps the path it was saved with, also
   when a later version of the package has no file at that path, and its file is checked only when a transfer uses it.
+  [ADR 0040](../decisions/0040-lasting-ids-under-names.md) has a renamed file found by a lasting ID when #9512 builds it
+  (owner decision, 2026-12-30).
 - Reading or assigning a variable of the file whose `let` has not run in this entry into the file, as in a function
   called before the `let`, is a runtime error. It is a compile error where the compiler can prove that the `let` has
   not run when the use runs.
@@ -5407,36 +5435,28 @@ exit
 
 Behavior:
 
-- `exit` is the only normal way to finish the session, in `main.tease` too. It works anywhere, including in a called
-  file or a function, and never returns.
-- A story without its end compiles with a warning, so that a creator who is still writing can play what stands and
-  hears at every compile what is missing (owner decision, 2026-12-30, #9418; [ADR
-  0022](../decisions/0022-multi-file-scripts.md) §4.5). On strict, which is not built, it is an error. It is a warning
-  when:
-  - the code of a file can run on past its end without `end`, `exit`, or a transfer (`TSV052`, on its last statement).
-    The message says what each ending does, so that the creator chooses (owner decision, 2026-12-30, #9418): "If the
-    story gets here, it stops, because nothing follows. Write 'exit' to finish the session, or 'end' to go back to the
-    file that called this one." Where no `call` in the Tease names or may name the file, it leaves `end` out. It does
-    not say whether a play always comes there or only may, and can stand where none does, as after two `if`s that
-    together cover every answer or beside a timer whose `exit` always comes first;
-  - no way reaches an `exit` (`TSV053`, on the last statement of `main.tease`). Not where the story reaches a file's end
-    that `TSV052` tells of without entering a `call`: that is the ending it lacks.
-- A play that runs past the end of a file stops there with a message (`TSR072`), below the file's last code or label,
-  where the ending belongs. It does not go back to the file that called it: only `end` does that.
+- `exit` is the only normal way to finish the session, and it is always required, in `main.tease` too. It works
+  anywhere, including in a called file or a function, and never returns. A project with no reachable `exit` does not
+  compile.
 - `end` ends the current file, also from inside a function or block, and returns to the file that `call`ed it.
 - Reaching an `end` with no pending `call` is a runtime error. It is a compile error where the compiler can prove that
   the `end` fails whenever some code runs, also when another way reaches the `end` through a `call`, as with the `goto`
   in `if pick { call "scene.tease" } else { goto "scene.tease" }` when `scene.tease` consists of `say "scene"` and `end`.
   The message points to `call`, `goto`, or `exit`. Where the compiler cannot prove it, it is a warning (`TSV071`,
   [§13](#compile-errors-warnings-and-checks-when-the-script-runs)).
-- A file of declarations only (functions, global functions, speakers, globals without `default:`, and labels) runs
-  nothing on its own and needs no ending: a `call` of it comes back, and a `goto` into it is a compile error.
+- A story without an end becomes a warning, and an error on strict, when #9418 builds
+  [ADR 0022](../decisions/0022-multi-file-scripts.md) §4.5 (owner decision, 2026-12-30): no `exit` that can be reached,
+  or a file's end without `end`, `exit`, or a transfer, both a compile error here. On normal the play goes up to the
+  file's end and stops there with a message, and an endless loop goes on.
+- A reachable end of a file without `end`, `exit`, or a transfer is a compile error in every file. A file of
+  declarations only (functions, global functions, speakers, and globals without `default:`) runs nothing on its own
+  and needs no ending; a `goto` into such a file is a compile error.
   ([ADR 0032](../decisions/0032-speakers-as-objects.md) decision 2 has each speaker declared with `let` or `global`
   (#7203); this rule is for `global speaker`, and a `let speaker` lives as any `let`.)
   A call
-  counts as returning, also of a function that always ends the session, so without an `exit` or `end` after it the
-  warning stays, until #7927 builds [ADR 0021](../decisions/0021-static-types.md) rule 1.10, which asks for no ending
-  there (owner decision, 2026-12-29). Branches that all end or transfer need nothing after them:
+  counts as returning, also of a function that always ends the session, so `exit` or `end` still follows it, until #7927
+  builds [ADR 0021](../decisions/0021-static-types.md) rule 1.10, which asks for no ending there (owner decision,
+  2026-12-29). Branches that all end or transfer need nothing after them:
 
 ```text
 if passed {
@@ -7363,6 +7383,8 @@ exit
 
 ### Tags
 
+- [ADR 0040](../decisions/0040-lasting-ids-under-names.md), accepted and not yet built, puts a lasting ID behind a tag's
+  name, so that a tag can be renamed and several spellings can be one tag (owner decision, 2026-12-30).
 - A tag name has lowercase ASCII letters `a`–`z`, digits, and hyphens, such as `corner-time`. Surrounding spaces are
   removed and uppercase letters lowered, so `"Punishment"` is `punishment`.
 - A tag may carry a number: `punishment: 4`. The number is finite, may be negative or a decimal, and uses the forms of

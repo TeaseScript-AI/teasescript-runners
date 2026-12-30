@@ -259,8 +259,8 @@ export function loadBuildText<Library>(
 
 /**
  * A build of `program` and `given`, its table's JSON, which it takes over; `plan` only says whether the table is of it.
- * The table's form is checked here, before `program` is called, and nowhere else: by `readGeneratedTable`, and the rows
- * of `debug` against its result, by `debugMarks` and `debugEvents`. What that leaves out: `src/plan/README.md`.
+ * A play checks the table's form here alone, before `program` is called: by `readGeneratedTable`, and the rows of
+ * `debug` against its result, by `debugMarks` and `debugEvents`. What that leaves out: `src/plan/README.md`.
  */
 export function loadBuild<Library>(
   plan: InstructionPlan,

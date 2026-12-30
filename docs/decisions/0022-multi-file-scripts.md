@@ -4,7 +4,7 @@
 **Decision source:** Owner decisions in issue #570 (2026-10-04); files entered only at their top, `call` of another
 file, and no `fallback` (owner, 2026-10-22 and 2026-10-23); a `let` that a `goto` can skip, and no ending after a call
 that always ends the session (§3.4 and §4.3; owner, 2026-12-29; #9369; not built: #7927); a story without an end (§4.5;
-owner, 2026-12-30; #9418; its error on strict not built: #7927)
+owner, 2026-12-30; not built: #9418)
 
 ## Context
 
@@ -44,7 +44,8 @@ goto script("rooms/${room}.tease")            // dynamic: an explicit conversion
 4. `script(path)` returns a script reference, of type `script`. Plain text is not a jump target. References can be
    stored in lists, dicts, and globals. A bare variable as a target is grouped: `goto (next)`. A missing file is a
    compile error when known, otherwise a runtime error. A reference names its file by path, so it keeps its meaning when
-   saved; a transfer checks it when it runs.
+   saved; a transfer checks it when it runs. When #9512 builds [ADR 0040](0040-lasting-ids-under-names.md), a saved one
+   finds its file by a lasting ID, also after a rename (owner, 2026-12-30).
 5. `run` is removed. There is no automatic rotation or category selection; composition logic is visible in the script.
 
 ### 3. Labels, file-local names, global functions, and speakers
@@ -98,13 +99,13 @@ goto script("rooms/${room}.tease")            // dynamic: an explicit conversion
 ### 4. Endings
 
 1. `exit` is the only normal way to finish the session, and it is always required, in `main.tease` too: the author marks
-   the end of a script deliberately. A project with no reachable `exit` compiles with a warning (point 5).
+   the end of a script deliberately. A project with no reachable `exit` does not compile.
 2. `end` ends the current file and returns to the file that `call`ed it. There is no `fallback`: `call` covers every
    returning use, as a hub that calls its scenes, or `main.tease` that calls the whole story and then exits.
-3. A reachable end of a file without `end`, `exit`, or a transfer is a warning in every file, with a friendly message
-   (point 5). Branches that all end or transfer need nothing extra, and loops and recursion are fine. A file of
-   declarations only (functions, global functions, speakers, globals without `default:`, and labels) runs nothing on its
-   own, so it needs no ending; a `goto` into such a file is a compile error.
+3. A reachable end of a file without `end`, `exit`, or a transfer is a compile error in every file, with a friendly
+   message. Branches that all end or transfer need nothing extra, and loops and recursion are fine. A file of
+   declarations only (functions, global functions, speakers, and globals without `default:`) runs nothing on its own,
+   so it needs no ending; a `goto` into such a file is a compile error.
    [ADR 0032](0032-speakers-as-objects.md) decision 2 has each speaker declared with `let` or `global` (#7203); this
    rule is for `global speaker`, and a `let speaker` lives as any `let`.
    The compiler follows the statements, with constant conditions, loops that certainly run once or never,
@@ -116,9 +117,9 @@ goto script("rooms/${room}.tease")            // dynamic: an explicit conversion
    (V30 §13, §30).
 5. **A story without an end is a warning on the normal setting and an error on strict** (owner, 2026-12-30; #7927,
    comment 196797): "Ja, is goed normaal waarschuwing. En een strikte error, dat is helemaal oké" (yes, normal a warning
-   is good; and a strict error, that is quite all right). It replaced two compile errors (#9418): no reachable `exit`
-   (point 1), and a file's end without `end`, `exit`, or a transfer (point 3). The error on strict is not built. A
-   `goto` into a file of declarations only was not spoken of, and stays an error (the recorder's reading).
+   is good; and a strict error, that is quite all right). It replaces two compile errors when #9418 builds it: no
+   reachable `exit` (point 1), and a file's end without `end`, `exit`, or a transfer (point 3). A `goto` into a file of
+   declarations only was not spoken of, and stays an error (the recorder's reading).
 
    | What is missing | On normal, the play |
    | --- | --- |
@@ -131,11 +132,15 @@ goto script("rooms/${room}.tease")            // dynamic: an explicit conversion
      That an `exit` can be reached stays crucial to them "voor een script om te werken" (for a script to work).
    - **A missing `end` does not go back by itself,** as they were told: the creator may have meant `exit`, and the story
      would then play in another way than they think.
-   - **One warning, which leaves the choice to the creator** (owner, 2026-12-30; #9418, comment 198632). It says that the
-     story stops there and what `exit` and `end` each do, not which one to write, and makes no difference between a story
-     that always stops there and one that may: "Als het soms misgaat, dat is het net zo erg als dat het altijd misgaat"
-     (if it goes wrong sometimes, that is as bad as when it always does). So it can stand at an end that no play
-     reaches, which costs one ending that never runs.
+   - **One text for a file that lacks its ending, which leaves the choice to the creator** (the first two rows; owner,
+     2026-12-30; comment 198632 on #9418): "If the story gets here, it stops, because nothing follows. Write `exit` to
+     finish the session, or `end` to go back to the file that called this one." Its text says neither "always" nor
+     "may": "Als het soms misgaat, dat is het net zo erg als dat het altijd misgaat" (if it goes wrong sometimes, that
+     is as bad as when it always does). The creator then makes the choice, "in plaats van domweg het advies overnemen"
+     (instead of simply taking over the advice). They were told that only `exit` can stand there where nothing in the
+     Tease calls a file, and that the message while playing names the ending that was missing. The owner remarked that
+     one may also want to go on to a next page; that the text could name `goto` for that is their assistant's
+     suggestion, not chosen. What the warning says where no `exit` can be reached was not discussed.
    - **For the talk on publishing,** two thoughts of theirs, neither chosen: a warning that the autoplayer proves right
      must be mended first, or whoever publishes is warned that there is still a bug in it. Their assistant's advice, to
      which they gave no answer of its own: a Tease without an `exit` that can be reached cannot be published.

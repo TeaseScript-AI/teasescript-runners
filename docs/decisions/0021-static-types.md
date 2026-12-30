@@ -632,7 +632,7 @@ object, or type. The rules for closed shapes and declared `object` still govern 
     Not built: #7927.
 
     **A story without an end is a warning on normal and an error on strict** (owner, 2026-12-30). [ADR
-    0022](0022-multi-file-scripts.md) §4.5 has it. The warning is built (#9418), the error on strict is not.
+    0022](0022-multi-file-scripts.md) §4.5 has it. Not built: #9418.
 
     **Strict stands in the header of `main.tease`, for the whole Tease,** and the Writer's Den shows it as a switch and
     writes the line (owner, 2026-12-30; #7927, comment 196797):
@@ -1106,7 +1106,7 @@ object, or type. The rules for closed shapes and declared `object` still govern 
    drawing at the word, and that the capital is a habit that keeps `Task` and `task` apart.
 
    They were told too that `type` is looked at again if the brainstorm about enums, which is still to come, ends in
-   lists of plain words that need a name. Nothing about enums is decided.
+   lists of plain words that need a name. What is decided about enums since stands in [ADR 0041](0041-enums.md).
 
    Open: where a name is seen, in its own file or in others; whether two names for the same properties are one type;
    whether a shape may contain itself; and whether `shape` can still be the name of something else. A name for a shape

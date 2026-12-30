@@ -474,7 +474,7 @@ export async function apart({ positional: [prefix], options }) {
     throw new Usage(`apart: ${prefix}-plan's record names no base and head`);
   if (options["by-change"])
     return changesStep(prefix, owner, commits, sources, { options, again, json, print });
-  ids ??= queued(`apart-${prefix}`, owner, commits, chosen, { dry: options.dry });
+  ids ??= queued(`apart-${prefix}`, owner, commits, chosen, options);
   if (ids === null) return 0;
   if (options.jobs === undefined) raiseReading(prefix, owner, ids);
   const made = rowsOf(`apart-${prefix}`, owner, ids, chosen, {

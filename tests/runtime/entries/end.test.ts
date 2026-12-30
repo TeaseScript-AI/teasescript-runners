@@ -6,12 +6,13 @@ import { validatedPlanSha256 } from "../../../src/runtime/debug/source-sidecar.j
 import type { SerializableRuntimeValue } from "../../../src/values/value-shapes.js";
 import { compileValidPlan } from "../../helpers/compile-valid-plan.js";
 import { expectedTest, type ExpectedTrace } from "../../helpers/expected-play/expected-play.js";
+import { fallThroughLastExit } from "../../helpers/generated-play/exit-fall-through.js";
 import { moduleDiffers, moduleText, named, playModule } from "./hand-written.js";
 
 // `end` reached with no file call waiting, generated code written by hand in the stage's module shape, played and
-// checked against its expected row, which holds the fault's code, message and span: `TSR066` at a written `end`, and
-// `TSR072` at the one that closes `main.tease`. The compiler refuses a written `end` in these scripts (`TSV070`), so an
-// inner `exit` of a compiled plan becomes one (`exitAsEnd`).
+// checked against its expected row, which fails with `TSR066` at the `end`: the row holds the fault's code, message and span. A
+// plan from source reaches no such `end` (`TSV052`, `TSV070`), so each plan is a compiled one changed: its last `exit`
+// falls through to `main.tease`'s closing `end` (`fallThroughLastExit`), or an inner `exit` becomes an `end`.
 
 const HOST = { globals: ["hostValue"] };
 
@@ -72,17 +73,19 @@ function closingEnd(plan: InstructionPlan): number {
   return plan.files[0]!.rootEndInstruction - 1;
 }
 
-test("a script that runs nothing stops at main's closing end (TSR072)", async () => {
-  const plan = named(compileValidPlan("", {}, ["TSV053"]), "(no statement)");
+test("a script that runs past its last statement fails at main's closing end as today's (TSR066)", async () => {
+  const plan = named(fallThroughLastExit(compileValidPlan("exit")), "exit (falls through)");
   assert.equal(
     await ending(plan, (table) => `return rt.end(null, ${table.place(closingEnd(plan))});`),
     "failed",
   );
 });
 
-test("a script that runs past its last statement stops there after its message", async () => {
-  const source = 'say "Kneel", instant';
-  const plan = named(compileValidPlan(source, {}, ["TSV052"]), source);
+test("an end after a say fails after the say's message, as today's", async () => {
+  const plan = named(
+    fallThroughLastExit(compileValidPlan('say "Kneel", instant\nexit')),
+    'say "Kneel", instant\nexit (falls through)',
+  );
   const index = nth(plan, "say", 0);
   const say = plan.instructions[index]!;
   assert.ok(say.kind === "say");
@@ -126,9 +129,12 @@ function condition(table: ProgramTable, plan: InstructionPlan, index: number): s
 const CONDITION = [{ name: "hostValue" }, { rule: "condition", label: "hostValue" }];
 
 test("an end in a branch fails at its own span, and the closing end after the branch at its own", async () => {
-  const source = "if hostValue {\n  exit\n}";
-  const compiled = compileValidPlan(source, HOST, ["TSV043", "TSV052"]);
-  const plan = named(exitAsEnd(compiled, nth(compiled, "exit", 0)), `${source} (its exit an end)`);
+  const source = "if hostValue {\n  exit\n}\nexit";
+  const compiled = compileValidPlan(source, HOST, ["TSV043"]);
+  const plan = named(
+    fallThroughLastExit(exitAsEnd(compiled, nth(compiled, "exit", 0))),
+    `${source} (its first exit an end, falls through)`,
+  );
   const body = (table: ProgramTable) =>
     [
       condition(table, plan, nth(plan, "jumpIfFalse", 0)),
@@ -152,9 +158,12 @@ test("an end in a branch fails at its own span, and the closing end after the br
 });
 
 test("an end in a loop fails in its first round, and the closing end after the loop at its own span", async () => {
-  const source = "while hostValue {\n  exit\n}";
-  const compiled = compileValidPlan(source, HOST, ["TSV043", "TSV052"]);
-  const plan = named(exitAsEnd(compiled, nth(compiled, "exit", 0)), `${source} (its exit an end)`);
+  const source = "while hostValue {\n  exit\n}\nexit";
+  const compiled = compileValidPlan(source, HOST, ["TSV043"]);
+  const plan = named(
+    fallThroughLastExit(exitAsEnd(compiled, nth(compiled, "exit", 0))),
+    `${source} (its first exit an end, falls through)`,
+  );
   const body = (table: ProgramTable) =>
     [
       "while (true) {",
@@ -166,4 +175,9 @@ test("an end in a loop fails in its first round, and the closing end after the l
     ].join(" ");
   for (const hostValue of [true, false])
     assert.equal(await ending(plan, body, CONDITION, hostValue), "failed", String(hostValue));
+});
+
+test("the fall-through refuses a plan whose main.tease does not end with an exit", () => {
+  const once = fallThroughLastExit(compileValidPlan("exit"));
+  assert.throws(() => fallThroughLastExit(once), /does not end with an 'exit'/u);
 });

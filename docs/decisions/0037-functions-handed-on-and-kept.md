@@ -2,13 +2,14 @@
 
 **Status:** Accepted; built is only `sort` with a field (decision 5), and decision 3 holds on a condition
 **Decision source:** the owner's decisions of 30 December 2026, given to their assistant and written down in comments
-**196779** on #7581, and **196969** and **197195** on #7927. They chose between forms that their assistant put to them
-with examples. Dutch in quotation marks is their own wording (speech to text); the English after it is this record's
-rendering. *(Told)* marks what their assistant told them with a choice, *(Assistant)* its reading of their words, and
-*(Record)* what this record adds.
+**196779** on #7581, **196969** and **197195** on #7927, and **198876** on #9459 (decision 6). They chose between forms
+that their assistant put to them with examples. Dutch in quotation marks is their own wording (speech to text); the
+English after it is this record's rendering. *(Told)* marks what their assistant told them with a choice, *(Assistant)*
+its reading of their words, and *(Record)* what this record adds.
 
 Built: `sort(by: "level", descending: true)` ([V30 §16](../specifications/accepted-syntaxes-v30.md#16-lists)). Not built:
-all else here, which #7581 lists; named pieces are #9456, and the `key` piece and `join` with a piece #9458.
+all else here, which #7581 lists; named pieces are #9456, the `key` piece and `join` with a
+piece #9458, a function as a value #9457, and decision 6 #9459.
 
 ## Context
 
@@ -77,7 +78,7 @@ next file too.
 function reward { say "Good. You may sit." }
 function punishment { say "To the corner." }
 
-let fate = [reward, punishment].random
+let fate = [reward, punishment].random()
 fate()
 save fate as "tomorrow"
 ```
@@ -92,8 +93,9 @@ nobody had played this yet, that the prototype swarm was testing it, and that it
 turns out not to carry it reliably. So this decision holds as long as that trial shows that the type checker does.
 
 **A save holds a reference to the function, never its code.** They reasoned so themselves: an updated script then runs
-its updated function from an old save too. *(Told)* Today that would be the function's name and its file, as it is for a
-file. What the reference becomes is open ("Not decided"), so this fixes no format.
+its updated function from an old save too. *(Told)* Today that would be the function's name and its file, as it is for
+a file. It becomes a lasting ID, with the name as an alias ([ADR 0040](0040-lasting-ids-under-names.md)), so that a
+renamed function is found again.
 
 **A function that uses a variable of its own file cannot go into a `save`** until that variable is a global: "dan moet je
 gewoon de boel in een global stoppen. […] Dus die zijn er altijd" ("then you simply have to put the lot in a global; so
@@ -106,8 +108,6 @@ time, unless it is loaded.
   everywhere. That does not bring back handing over a scene by name (decision 1).
 - *(Told)* `[reward(), punishment()]` runs both at once, the best-known mistake with this. It gets a warning; today it
   gets none.
-- *(Told)* When the function has another name in a later version, the `load` gives its `default:`. The owner then asked
-  for something smarter ("Not decided").
 
 ### 4. `join` takes a piece that says what each item looks like
 
@@ -144,20 +144,26 @@ And if you want something complex, you can").
 *(Told)* Without `descending: true` the lowest comes first. `by:` is the word that `max(toys, by: "level")` has already
 (V30 §13). A misspelled field, as `"levle"`, is a message of the compiler that names the fields there are.
 
+### 6. `left.raise`, the function of one toy without parentheses, is a value that remembers its toy
+
+```text
+let actions = [left.raise, right.raise]
+let action = actions.random()
+action(1)
+```
+
+`left` and `right` are made from a class with a function `raise(steps)` ([ADR
+0038](0038-how-a-class-is-written-and-extended.md)). `action(1)` raises the one that was drawn. "Dat lijkt me dat A de
+juiste keuze is" ("It seems to me that A is the right choice"), they said after following the script line by line. That
+`action(1)` does not show which toy it is, is fine with them: "Maar dat weet je ook niet, want hij is random gekozen"
+("But you do not know that either, since it was picked at random").
+
+*(Told)* The other option was an error, with a function of your own around each toy's. That is less to build, and could
+have become this one later without breaking a script.
+
 ## Not decided
 
-- **What a save, and a script that picks from a folder, refer to, so that a renamed function, file or folder is still
-  found.** The owner's direction, not yet a decision: everything gets an ID that always stays the same, and the name
-  that the creator sees is an alias for it ("dat de naam die de creator ziet een alias is"), for files, folders and
-  functions alike. It could make the whole more robust ("wat robuuster"). A line in the file with its first name they
-  found "niet echt een elegante oplossing" ("not really an elegant solution"). A folder needs one too: a script that
-  picks a file from it, as `call "rooms/*.tease"` does, has to go on working when the folder is renamed. Their next
-  thought: the ID stands in the name of the file and of the folder, so that the two stay together, also when files come
-  from outside, and the creator does not see it in the Tease. They pointed to what they had worked out earlier for work
-  outside the editor: it goes through the `tease` program, without Git. How a function, which has no file name, carries
-  its ID is open.
-- **`toy.raise` without parentheses,** a function of a thing of a class
-  ([ADR 0038](0038-how-a-class-is-written-and-extended.md)).
+- **What a save keeps of `left.raise`** (decision 6).
 - *(Record)* What `end`, a `goto` and `return` do in a piece; `descending:` beside a `key` piece; how a type names a
   function; and what a call does with a kept function that takes other arguments. The research pages beside the plan
   hold proposals for some of these, none put to the owner.
