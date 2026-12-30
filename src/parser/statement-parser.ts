@@ -1159,11 +1159,6 @@ export class Parser {
   *#parseBlockStatements(atFollower: AtFollower | undefined): ParseTask<Block | null> {
     const leftBrace = this.advance();
     this.skipNewlines();
-    return yield* parseChild(this.finishBraceBlock(leftBrace, atFollower));
-  }
-
-  /** The statements of a block up to its closing brace, after its `{` and the newlines that follow it. */
-  public *finishBraceBlock(leftBrace: Token, atFollower?: AtFollower): ParseTask<Block | null> {
     const statements: Statement[] = [];
     while (!this.check(TokenKind.RightBrace) && !this.check(TokenKind.EndOfFile)) {
       const startIndex = this.current;

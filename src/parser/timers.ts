@@ -30,6 +30,7 @@ export const TIMER_ARGUMENTS = [
   "label",
   "repeat",
   "persist",
+  "priorityInterrupt",
 ] as const;
 
 export function parseWaitStatement(parser: Parser): WaitStatement | null {
@@ -167,6 +168,7 @@ function* readTimer(parser: Parser, statement: boolean): ParseTask<TimerParts | 
     label,
     repeat: false,
     persist: false,
+    priorityInterrupt: false,
     handler,
     commandSpan: copySpan(command.span),
     span: spanFrom(command.span, handler?.span ?? end),
@@ -351,7 +353,7 @@ function* parseNamedTimer(parser: Parser, command: Token): ParseTask<TimerParts 
   let duration: Expression | null = null;
   let display: Expression | null = null;
   let label: Expression | null = null;
-  const flags = { async: false, repeat: false, persist: false };
+  const flags = { async: false, repeat: false, persist: false, priorityInterrupt: false };
   let valid = true;
   const seen = new Set<string>();
   for (const argument of call.arguments) {
@@ -390,6 +392,7 @@ function* parseNamedTimer(parser: Parser, command: Token): ParseTask<TimerParts 
       case "async":
       case "repeat":
       case "persist":
+      case "priorityInterrupt":
         if (argument.value.kind !== "booleanLiteral") {
           parser.reportSpan(
             parserDiagnosticCode.invalidTimerForm,
@@ -430,6 +433,7 @@ function* parseNamedTimer(parser: Parser, command: Token): ParseTask<TimerParts 
     label,
     repeat: flags.repeat,
     persist: flags.persist,
+    priorityInterrupt: flags.priorityInterrupt,
     handler,
     commandSpan: copySpan(command.span),
     span: spanFrom(command.span, handler?.span ?? call.span),

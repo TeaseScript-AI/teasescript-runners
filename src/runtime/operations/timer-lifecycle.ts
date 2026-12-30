@@ -308,6 +308,11 @@ export function reportBlockOverrun<S extends TimerState>(
   action.timer.overrunReported = true;
   const span = timerSpan(facts, action.owningInstruction);
   const location = `${sourcePathOf(facts, action.owningInstruction)}:${span.start.line + 1}`;
+  const { handlerFunctionId } = action.timer;
+  // Always due again, a block of the higher level also keeps every basic one waiting (V30 §27).
+  const higher = handlerFunctionId !== null && facts.functions[handlerFunctionId - 1]!.higherLevel;
+  const buttons = higher ? ", and a button without 'priorityInterrupt: true' does nothing" : "";
+  const advice = higher ? " Give a button such as Stop 'priorityInterrupt: true' as well." : "";
   assertEventSequenceCapacity(snapshot, 1);
   events.push(
     Object.freeze({
@@ -316,7 +321,7 @@ export function reportBlockOverrun<S extends TimerState>(
       sequence: takeSequenceOwing(snapshot, owedCompletionEvents(snapshot, parked) - 1),
       severity: "warning",
       code: "TSW018" satisfies DeveloperWarningCode,
-      message: `The timer at ${location} started its next round before its block had finished, because the block took at least as long as its period of ${formatDuration(roundMs)}. While this repeats, the script after the timer cannot continue. Make the block shorter than the period, or the period longer.`,
+      message: `The timer at ${location} started its next round before its block had finished, because the block took at least as long as its period of ${formatDuration(roundMs)}. While this repeats, the script after the timer cannot continue${buttons}. Make the block shorter than the period, or the period longer.${advice}`,
       span,
     } satisfies DeveloperWarningEvent),
   );

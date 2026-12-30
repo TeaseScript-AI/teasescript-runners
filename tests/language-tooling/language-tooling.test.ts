@@ -134,19 +134,19 @@ const COMMAND_OPTIONS: Readonly<Record<string, readonly [readonly string[], stri
   ],
   timer: [
     TIMER_ARGUMENTS.slice(1),
-    'let t = timer(duration: 1 s, async: true, display: "mystery", label: "Beat", repeat: true, persist: true) {\n    say "Beat."\n}',
+    'let t = timer(duration: 1 s, async: true, display: "mystery", label: "Beat", repeat: true, persist: true, priorityInterrupt: true) {\n    say "Beat."\n}',
   ],
   showPermanentButton: [
     PERMANENT_BUTTON_OPTIONS,
-    'let b = showPermanentButton "Stop", persist: true {\n    say "Stopped."\n}',
+    'let b = showPermanentButton "Stop", persist: true, priorityInterrupt: true {\n    say "Stopped."\n}',
   ],
   playAudio: [
     MEDIA_ARGUMENTS.slice(1),
-    'let m = playAudio(file: "a.mp3", async: true, repeat: true, startAt: 1 s, endAt: 2 s, volume: 0.5)',
+    'let m = playAudio(file: "a.mp3", async: true, repeat: true, startAt: 1 s, endAt: 2 s, volume: 0.5, priorityInterrupt: true) {\n    say "Again."\n}',
   ],
   playVideo: [
     MEDIA_ARGUMENTS.slice(1),
-    'let m = playVideo(file: "a.mp4", async: true, repeat: 3 times, startAt: 1 s, endAt: 2 s, volume: 0.5)',
+    'let m = playVideo(file: "a.mp4", async: true, repeat: 3 times, startAt: 1 s, endAt: 2 s, volume: 0.5, priorityInterrupt: true) {\n    say "Again."\n}',
   ],
 };
 
