@@ -5,16 +5,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
-import {
-  byWay,
-  EVIDENCE,
-  faultOf,
-  type Found,
-  isWatched,
-  kindOfFault,
-  proofOf,
-  WATCH_EVIDENCE,
-} from "./earlier.js";
+import { byWay, EVIDENCE, faultOf, type Found, kindOfFault, proofOf } from "./earlier.js";
 import { scriptsOf, SEEDS, textOf } from "./new-teases.js";
 import type { KindPlace, Report } from "./report.js";
 import { publish } from "./runs.js";
@@ -146,15 +137,10 @@ const noReport = (older: Outcome | undefined): Older | null =>
 /** Whether `older`, a play of the older set that began with the finds of the new one, shows `found`. */
 export function inOlder(found: Found, older: Outcome | undefined): Older {
   if (!isReport(older)) return noReport(older)!;
-  // An autoplayer without this watch, or with it off, does not see what a save loses.
+  // An older autoplayer, or one with the watch off, does not see what a save loses.
   if (found.kind === "save" && !hasWatch(older, "save")) return "unclear";
   // Only of this very find, by a way that it played as it was, does the older set say anything.
-  const isAble = isWatched(found.kind)
-    ? older.watchEvidence === WATCH_EVIDENCE
-    : older.evidence === EVIDENCE;
-  const proof = isAble ? proofOf(found) : null;
-  const answer = proof === null || !isWatched(found.kind) ? null : older.answers[proof];
-  if (answer === "same" || answer === "gone") return answer;
+  const proof = older.evidence === EVIDENCE ? proofOf(found) : null;
   const isProved = ({ proofs = [] }: Found): boolean => proof !== null && proofs.includes(proof);
   const alike = older.findings.filter((each) => kindOfFault(each) === kindOfFault(found));
   if (alike.some(isProved)) return "same";
