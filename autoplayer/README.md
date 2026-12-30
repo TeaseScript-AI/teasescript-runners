@@ -135,12 +135,6 @@ node autoplayer/equal-plays.ts converted-SET --owner NAME --base COMMIT --steps 
   condition. Often it does so as a new player, who has not yet given the answer that a script keeps. Where the code is a
   count, it comes by many times, and where an input should lead there and does not, it goes back and tries the others.
 - **It reads the question** for what it names as an answer: a text in quotes or bold, a word in capitals, a number.
-- **What it tries before it knows a script** stands in `tries.ts`, one row for each: texts to type, ways to fill a form, and
-  pauses of 10 seconds and 2 minutes. Each choice falls by chance; a form with two or more is also filled with every one the
-  first, and every one the second where there is one.
-- **It pauses before an answer.** Where it chooses freely at a question, 7 in a hundred of what it does is a pause of a time
-  that the script was seen to compare or keeps of a press, and 1 in a hundred one of those two. Before it knows any such time,
-  the 7 go to those two.
 - **It stops when nothing new comes** for as many steps as it had made by its last news, and at least `--patience`.
 
 ## What it knows of the run
@@ -259,11 +253,6 @@ What the search asked for (`Input.key`) can mean something else at another quest
 script, so nothing is told or compared by it. `tests/helpers/autoplayer/ways.ts` checks a report's ways: it plays them
 step by step, without the search and without the code that compares ways or judges a find.
 
-`long` is a session that took the script more than a day. Of a pause that GOD makes itself, only what the script is seen to wait
-through without a break counts: a question whose time runs out, and the waits and such questions right after it. That is the
-least it can be. So a session of days can be missed where a timer, a sound or another request comes between, and an earlier
-`long` find that was mended reads `UNSURE` where GOD's own pauses pass a day by themselves.
-
 `--seconds` counts processor time, so a busy machine changes a run less, though not nothing. One run says little about a
 change to the search: compare several seeds, over several scripts.
 
@@ -322,9 +311,9 @@ tell all that it did (`EVIDENCE`; a report of before that proves nothing). Then 
 
 | What play came to after the way | What it proves gone |
 | --- | --- |
-| The session ended by itself. | any find but one of a save; a session of days if this one took a day at most, the player's pauses included |
+| The session ended by itself. | any find but one of a save; a session of days if this one was shorter |
 | It waits, or draws what the way does not know, and nothing that it still holds can come to the find's line. | a crash, or a script that nothing can go on in |
-| It waits at the question where a session of days ended, after a day at most, the player's pauses included. | that session |
+| It waits at the question where a session of days ended, after a day at most. | that session |
 | The watch looked at the save of the same wait, and nothing was lost. | a lost save |
 
 Anything else is `UNSURE`. Another crash proves nothing, since the find can lie behind it. A freeze is gone only where

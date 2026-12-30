@@ -295,7 +295,6 @@ src/type-inference/core/check-result/form-starts.ts
 src/type-inference/core/check-result/function-places.ts
 src/type-inference/core/check-result/given-fields.ts
 src/type-inference/core/check-result/handle-values.ts
-src/type-inference/core/check-result/held-names.ts
 src/type-inference/core/check-result/insertions.ts
 src/type-inference/core/check-result/invocation-checks.ts
 src/type-inference/core/check-result/kept-checks.ts
@@ -533,7 +532,6 @@ src/type-inference/form-dicts.ts
 src/type-inference/graph.ts
 src/type-inference/index.ts
 src/type-inference/message-speaker.ts
-src/type-inference/missing-names.ts
 src/type-inference/narrowing-shapes.ts
 src/type-inference/syntax-evidence.ts
 src/type-plans.ts
