@@ -18,7 +18,7 @@ import { isAskImageCall, isTakePhotoCall } from "../capture-call.js";
 import { compileChild, runCompileTask, type CompileTask } from "../compile-continuation.js";
 import { isConversion } from "../conversions.js";
 import {
-  askParts,
+  askOperands,
   expressionChildren,
   handlerBlocks,
   mediaOperands,
@@ -1527,33 +1527,33 @@ class Collector {
   }
 
   *#interaction(expression: InteractionExpression, scope: Scope): CompileTask<PlaceId> {
-    // The operands in evaluation order (`askParts`): the options of `askChoice` by position, each the value of its
-    // expression (a label written before `:` is evidence, not source), every other one by its name.
+    // The options of the question's mode are evaluated first, as for `say`; then the options of `askChoice`, each
+    // the value of its expression (a label written before `:` is evidence, not source); then the other operands.
     const named: NamedPlace[] = [];
+    if (expression.presentation !== null)
+      named.push({
+        name: "presentation",
+        value: yield* compileChild(this.#expression(expression.presentation, scope)),
+      });
     const options: PlaceId[] = [];
-    const optionOperands = new Set(expression.options.map((option) => option.expression));
-    for (const operand of askParts(expression)) {
-      const value = yield* compileChild(this.#expression(operand, scope));
-      if (optionOperands.has(operand)) {
-        options.push(value);
-        continue;
-      }
+    for (const option of expression.options)
+      options.push(yield* compileChild(this.#expression(option.expression, scope)));
+    for (const operand of askOperands(expression)) {
+      if (operand === expression.presentation) continue;
       const argument = namedAskArguments(expression).find(
         (candidate) => candidate.value === operand,
       );
       named.push({
         name:
           argument?.name ??
-          (operand === expression.presentation
-            ? "presentation"
-            : operand === expression.question
-              ? "message"
-              : operand === expression.hint
-                ? "hint"
-                : operand === expression.prefill
-                  ? "prefill"
-                  : "operand"),
-        value,
+          (operand === expression.question
+            ? "message"
+            : operand === expression.hint
+              ? "hint"
+              : operand === expression.prefill
+                ? "prefill"
+                : "operand"),
+        value: yield* compileChild(this.#expression(operand, scope)),
       });
     }
     return this.#operation(

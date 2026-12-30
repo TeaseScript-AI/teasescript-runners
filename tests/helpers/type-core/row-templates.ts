@@ -439,7 +439,6 @@ const BASE_TEMPLATES: Readonly<Partial<Record<SyntaxKind, readonly Template[]>>>
     'let o = {n: 1}\no.n = askInteger("q")',
     'let r = askText(askText("q"))',
     "let r = askChoice 1, 2, prefill: 2",
-    'let r = askChoice("A", "B", message: "q")',
   ],
 };
 

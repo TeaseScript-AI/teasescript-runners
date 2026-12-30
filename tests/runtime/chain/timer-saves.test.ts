@@ -36,7 +36,7 @@ async function generated(
   );
   assert.ok(typeof imported === "object" && imported !== null && "default" in imported);
   // EVIDENCE: `PROGRAM_HEAD` writes `program(rt)` as the module's default export.
-  return loadBuild(plan, table, imported.default as ProgramFunction<GeneratedLibrary>);
+  return loadBuild(table, imported.default as ProgramFunction<GeneratedLibrary>);
 }
 
 /** A session of generated code that runs when made and is saved and read back after every step, the save unchanged. */

@@ -1,52 +1,45 @@
 import { textSha256 } from "../../src/text-hash.js";
+import type { PackageBuild } from "./player-ops.js";
 
 /** Where a held plan's build came from: a development package by its ID, or a development scenario by its name. */
 export type ArtifactOrigin =
   | { readonly kind: "package"; readonly id: string }
   | { readonly kind: "scenario"; readonly name: string };
 
-/** The texts one load of a generated build gave its trusted loader, in their frame's order (`artifactDigest`). */
-type ArtifactTexts = readonly [
-  form: "release" | "debug",
-  plan: string,
-  table: string,
-  module: string,
-  sidecar: string | null,
-];
-
 /**
- * The content reference of one load of a generated build (#3040 design round 10): SHA-256 of its form, its plan's text,
- * its table's text, its module's text and its debug sidecar's text or none, as one JSON array, so that loads of other
- * bytes never share it.
+ * The content reference of one load of a generated build (#3040 design round 10): SHA-256 of its form and all that the
+ * trusted loader gave, as one JSON array, so that loads of other builds never share it.
  */
-export function artifactDigest(...texts: ArtifactTexts): string {
-  return textSha256(JSON.stringify(["teasescript-artifact", 1, ...texts]));
+export function artifactDigest(form: "release" | "debug", source: PackageBuild): string {
+  const { needs, table, module, sidecar = null } = source;
+  return textSha256(
+    JSON.stringify(["teasescript-artifact", 2, form, needs, table, module, sidecar]),
+  );
 }
 
 /**
  * One load of a generated build at the trusted loader, as Debug's recording names it (`artifactDigest`): hashed the
- * first time it is read, at a save or a recorded load rather than on the load's own path, then without its texts.
+ * first time it is read, at a save or a recorded load rather than on the load's own path, then without its source.
  */
 export class ArtifactReference {
-  readonly form: "release" | "debug";
   /** Whether a debug sidecar came with the load. */
   readonly sidecar: boolean;
-  #texts: ArtifactTexts | null;
+  #source: PackageBuild | null;
   #digest: string | null = null;
 
   constructor(
     readonly origin: ArtifactOrigin,
-    ...texts: ArtifactTexts
+    readonly form: "release" | "debug",
+    source: PackageBuild,
   ) {
-    this.form = texts[0];
-    this.sidecar = texts[4] !== null;
-    this.#texts = texts;
+    this.sidecar = source.sidecar !== undefined;
+    this.#source = source;
   }
 
   get digest(): string {
     if (this.#digest === null) {
-      this.#digest = artifactDigest(...this.#texts!);
-      this.#texts = null;
+      this.#digest = artifactDigest(this.form, this.#source!);
+      this.#source = null;
     }
     return this.#digest;
   }

@@ -582,7 +582,8 @@ export const DISPOSITIONS: { readonly [K in SyntaxKind]: Disposition<K> } = {
   interactionExpression: {
     row: "modelled",
     // (the asks of `SLICE_ASKS`, with a prefill `askPrefillAdmitted` admits and an `askForm`'s fields as their check
-    // admits; its parts in evaluation order, `askParts`; `as` names its speaker by an identifier, not walked)
+    // admits; its parts in evaluation order, `askParts`: options, presentation, question, `hint:` and `prefill:` as
+    // written, or the named arguments; `as` names its speaker by an identifier, not walked)
     visit: (node) =>
       !SLICE_ASKS.has(node.interactionKind) || !askPrefillAdmitted(node)
         ? refuse(node.span, "this ask")

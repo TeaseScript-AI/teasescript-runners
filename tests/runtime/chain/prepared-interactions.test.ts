@@ -230,8 +230,7 @@ test("a prepared ask whose operands are not its speaker and its UI's, numbered b
           rt.interaction(changed, place, ...given);
         },
       });
-    return () =>
-      createFreshGeneratedSession(loadBuild(fixture.plan, fixture.table, program), FRESH).run();
+    return () => createFreshGeneratedSession(loadBuild(fixture.table, program), FRESH).run();
   };
   const prepared = (constant: InteractionConstant) => {
     assert.ok("prepared" in constant);

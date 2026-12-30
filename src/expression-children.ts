@@ -39,8 +39,8 @@ export function namedAskArguments(
 
 /**
  * The operands of an ask in evaluation order: the options of its question's mode, then the question, then `hint:` and
- * `prefill:` in the order they are written, or every named argument of an ask that keeps them. An `askChoice` has its
- * options among them: {@link askParts}.
+ * `prefill:` in the order they are written, or every named argument of an ask that keeps them. For `askChoice`, the
+ * `prefill:` that follows its options.
  */
 export function askOperands(expression: InteractionExpression): readonly Expression[] {
   const presentation = expression.presentation === null ? [] : [expression.presentation];
@@ -58,20 +58,9 @@ export function askOperands(expression: InteractionExpression): readonly Express
   ];
 }
 
-/**
- * Every operand of an ask in evaluation order: {@link askOperands}, or for `askChoice` the options of its question's
- * mode, then its question, its options and its `prefill:` as written.
- */
+/** Every operand of an ask in evaluation order: the options of `askChoice` as written, then {@link askOperands}. */
 export function askParts(expression: InteractionExpression): readonly Expression[] {
-  if (expression.interactionKind !== "choice") return askOperands(expression);
-  const { presentation, question, options, prefill } = expression;
-  const written = [
-    ...options.map((option) => option.expression),
-    ...(question === null ? [] : [question]),
-    ...(prefill === null ? [] : [prefill]),
-  ];
-  written.sort((a, b) => a.span.start.offset - b.span.start.offset);
-  return presentation === null ? written : [presentation, ...written];
+  return [...expression.options.map((option) => option.expression), ...askOperands(expression)];
 }
 
 /**

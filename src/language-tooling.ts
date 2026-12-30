@@ -308,7 +308,7 @@ const HELP: Readonly<Record<CompactCommand, LanguageContextHelp>> = Object.freez
   ),
   askForm: help(
     "askForm",
-    "Asks for several values at once and returns them when the player submits. The fields option is an object or a dict of fields, each a starting value or a descriptor. The submit and cancel options give the texts of their buttons, and with cancel the form returns null when cancelled. An optional outro is said after the descriptions of the fields, and timeout with onTimeout gives the form a time limit. The question may also be written as message.",
+    "Asks for several values at once and returns them when the player submits. The fields option is an object or a dict of fields, each a starting value or a descriptor. The submit and cancel options give the texts of their buttons, and with cancel the form returns null when cancelled. An optional outro is said after the descriptions of the fields, and timeout with onTimeout gives the form a time limit.",
     ASK_HEAD,
   ),
   askBooleans: help(
@@ -319,8 +319,8 @@ const HELP: Readonly<Record<CompactCommand, LanguageContextHelp>> = Object.freez
   ),
   askChoice: help(
     "askChoice",
-    "Waits for one choice and returns the selected button's value: the value written before ':', or else the option itself with its own type. A list option gives one button per element, and a set one per member; an element may be a { value?, text, background? } object. The asking speaker says the optional message in the chat before the buttons open; it may also stand before the options. An optional prefill after the options preselects the button that returns its value.",
-    "[as speaker] [bubble(options)|prose(options)] [value:] option, [value:] option, ...",
+    "Waits for one choice and returns the selected button's value: the value written before ':', or else the option itself with its own type. A list option gives one button per element, and a set one per member; an element may be a { value?, text, background? } object. An optional prefill after the options preselects the button that returns its value.",
+    "[as speaker] [value:] option, [value:] option, ...",
     "value",
   ),
   say: Object.freeze({
@@ -1444,7 +1444,7 @@ function askArgumentsOpener(
   tokens: readonly Token[],
   after: number,
 ): number {
-  if (command === "say") return -1;
+  if (command === "say" || command === "askChoice") return -1;
   let opener =
     tokens[after]?.kind === TokenKind.KeywordAs && tokens[after + 1]?.kind === TokenKind.Identifier
       ? after + 2
@@ -1610,8 +1610,6 @@ function activeParameterFor(
         // In the parentheses of a button, a second value without a name is the timeout (V30 §21).
         if (command === "showButton" && argumentsStart > 0 && active === 1)
           active = namedOptionParameter(command, "timeout") ?? active;
-        // The options of a choice go on after its question.
-        else if (command === "askChoice") active = 1;
       } else if (
         depth === 0 &&
         token.kind === TokenKind.Identifier &&

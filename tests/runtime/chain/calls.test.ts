@@ -53,7 +53,7 @@ async function counted(
     entries.set(named, (entries.get(named) ?? 0) + 1);
     return region(frame);
   });
-  return createFreshGeneratedSession(loadBuild(fixture.plan, fixture.table, program), fresh);
+  return createFreshGeneratedSession(loadBuild(fixture.table, program), fresh);
 }
 
 /** Observes the deadline of the session's foreground action. */
@@ -164,10 +164,7 @@ test("the depth counts the calls running, not the bottom root: at maxCallDepth 1
 
 test("a naive recursive function returns its value through the chain", async () => {
   const fixture = await waitingFixture("fib");
-  const running = createFreshGeneratedSession(
-    loadBuild(fixture.plan, fixture.table, fixture.program),
-    FRESH,
-  );
+  const running = createFreshGeneratedSession(loadBuild(fixture.table, fixture.program), FRESH);
   running.run();
   assert.deepEqual(running.inspectState().chain[0]?.bindings, [{ name: "r", value: 6765 }]);
 });
@@ -210,10 +207,7 @@ test("the driver copies a returned value into the caller's destination", async (
     }
     return region(frame);
   });
-  const running = createFreshGeneratedSession(
-    loadBuild(fixture.plan, fixture.table, program),
-    FRESH,
-  );
+  const running = createFreshGeneratedSession(loadBuild(fixture.table, program), FRESH);
   assert.throws(() => running.run(), /stored/);
   assert.deepEqual(stored, [["kept"]]);
   assert.notEqual(stored[0], returned);
@@ -251,10 +245,7 @@ test("a call's destination that already holds a value is refused, not overwritte
     }
     return result;
   });
-  const running = createFreshGeneratedSession(
-    loadBuild(fixture.plan, fixture.table, program),
-    FRESH,
-  );
+  const running = createFreshGeneratedSession(loadBuild(fixture.table, program), FRESH);
   assert.throws(() => running.run());
   assert.equal(caller?.slots[0], "occupied");
 });
@@ -266,7 +257,7 @@ test("a region's result is one of the closed list: a call it did not return, or 
       files: fixture.program(rt).files,
       functions: { 1: greet(rt) },
     });
-    return createFreshGeneratedSession(loadBuild(fixture.plan, fixture.table, program), FRESH);
+    return createFreshGeneratedSession(loadBuild(fixture.table, program), FRESH);
   };
   const { entryInstruction, endInstruction } = fixture.plan.functions[0]!;
   const dropped = runWith((rt) => () => {
@@ -324,7 +315,7 @@ test("a session of generated code calls the host's functions before and after a 
 
 test("a session of generated code admits the host's functions as capabilities.builtins, refusing the listed malformed values by name", async () => {
   const fixture = await waitingFixture("host");
-  const build = loadBuild(fixture.plan, fixture.table, fixture.program);
+  const build = loadBuild(fixture.table, fixture.program);
   // Without the function the session fails at its first call: a save of its end.
   const ended = createFreshGeneratedSession(build, FRESH);
   ended.run();

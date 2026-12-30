@@ -4,7 +4,7 @@ import { loweredOperand, planLabel } from "../../../src/operand-labels.js";
 import { continuationAnalysis } from "../../../src/plan/continuation-analysis.js";
 import type { ExpressionPlan, Instruction, InstructionPlan } from "../../../src/plan/model.js";
 import { sayStagesSelectively } from "../../../src/plan/say-staging.js";
-import { validatedPlanSha256 } from "../../../src/runtime/debug/source-sidecar.js";
+import { validatedPlanSha256 } from "../../../src/plan/plan-hash.js";
 import type { SerializableRuntimeValue } from "../../../src/values/value-shapes.js";
 import { compileValidPlan } from "../../helpers/compile-valid-plan.js";
 import { generateJavaScript } from "../../../src/compiler/javascript/generate.js";

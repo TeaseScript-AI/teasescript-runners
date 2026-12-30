@@ -3,7 +3,6 @@ import baseTest from "node:test";
 
 import { BridgeRequestError } from "../../player/engine-bridge/client.js";
 import { loadBuildSource } from "../../player/engine-bridge/build-source.js";
-import type { PackageBuild } from "../../player/engine-bridge/player-ops.js";
 import { NO_MARKS } from "../../player/debug/debug-history-marks.js";
 import { sessionTransferText } from "../../player/persistence/session-transfer.js";
 import {
@@ -12,13 +11,12 @@ import {
 } from "../../player/runtime/player-bridge.js";
 import type { PlayerSession } from "../../player/runtime/runtime-view.js";
 import { compileProject } from "../../src/compiler.js";
-import { generateJavaScript } from "../../src/compiler/javascript/generate.js";
 import type { RandomOutcome } from "../../src/playback.js";
-import { serializeValidatedRuntimeJson } from "../../src/runtime/snapshot/checkpoint-json.js";
 import { DEFAULT_TEMPORAL_CONTEXT } from "../../src/temporal.js";
 import { inProcessBridge } from "../helpers/bridge/in-process.js";
 import { clockTicket } from "../helpers/clock-ticket.js";
 import { skipping } from "../helpers/core-refusals.js";
+import { buildOfPlan } from "../helpers/player/generated-builds.js";
 
 const test = skipping(baseTest, import.meta.url);
 
@@ -76,11 +74,7 @@ const number = (value: number): RandomOutcome => ({ kind: "number", value });
 function forms(source: string) {
   const { plan, diagnostics } = compileProject([{ path: "main.tease", source }]);
   assert.ok(plan !== null, diagnostics[0]?.message);
-  const of = (debug: boolean): PackageBuild => {
-    const { table, module } = generateJavaScript(plan, debug ? { form: "debug" } : {});
-    return { plan: serializeValidatedRuntimeJson(plan), table: JSON.stringify(table), module };
-  };
-  return { plan, release: of(false), debug: of(true) };
+  return { plan, release: buildOfPlan(plan), debug: buildOfPlan(plan, "debug") };
 }
 
 interface Host {
@@ -420,8 +414,8 @@ for (const [op, spec] of Object.entries(OP_CASES))
   });
 
 test("every runner command that carries the control is reached by an operation's case", async () => {
-  const { plan, release } = forms(ROUNDS);
-  const runner = (await loadBuildSource(plan, release.table, release.module)).fresh(OPTIONS);
+  const { release } = forms(ROUNDS);
+  const runner = (await loadBuildSource(release)).fresh(OPTIONS);
   // The runner's methods that run a command of the session, each given the control; every other method runs none.
   const CARRIES = [
     "run",
@@ -434,7 +428,7 @@ test("every runner command that carries the control is reached by an operation's
   ];
   const RUNS_NONE: Readonly<Record<string, string>> = {
     constructor: "makes the runner",
-    plan: "reads the plan",
+    programFacts: "reads the build",
     debug: "reads the build's form",
     traced: "reads the build's form",
     deliverTrace: "sets the trace's delivery",

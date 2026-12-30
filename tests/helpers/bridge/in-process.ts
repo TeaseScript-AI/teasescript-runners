@@ -1,4 +1,4 @@
-import type { InstructionPlan, FreshRuntimeOptions } from "../../../src/playback.js";
+import type { FreshRuntimeOptions } from "../../../src/playback.js";
 import {
   ensureRun,
   RetiredRunError,
@@ -211,7 +211,7 @@ export type Hatched<R> = R extends PlayerRuntimeSession
     : R;
 
 const isAdapterSession = (value: unknown): value is PlayerRuntimeSession =>
-  typeof value === "object" && value !== null && "engine" in value && "plan" in value;
+  typeof value === "object" && value !== null && "engine" in value && "programFacts" in value;
 
 /**
  * **Facade.** Runs `op`, an adapter function, on the host's latest publication of `session`, synchronously. The
@@ -254,8 +254,6 @@ export function hatch<R>(
 
 /** What a transitional session factory receives from the host. */
 export interface HostFactoryInput {
-  /** The plan the host holds under `token`. */
-  plan(token: string): InstructionPlan;
   /** The generated build the host holds under `token`, as a package's `prepare` gave it; a token it does not hold throws. */
   build(token: string): HeldBuild;
 }
@@ -299,33 +297,26 @@ function introduceIn(
   marks: HistoryMarks,
 ): PlayerSession {
   const { bridge, context } = backend;
-  const plan = (token: string): InstructionPlan => {
-    const held = context.plans.get(token);
-    if (held === undefined) throw new Error(`No plan '${token}' is held.`);
-    return held.plan;
-  };
-  const build = (token: string): HeldBuild => {
-    const held = context.plans.get(token);
-    if (held === undefined) throw new Error(`No build '${token}' is held.`);
-    return held.build;
-  };
+  const build = (token: string): HeldBuild => heldBuild(bridge, token);
   const created =
     typeof make === "function"
-      ? make({ plan, build })
+      ? make({ build })
       : createGeneratedPlayerSession(build(make.plan).fresh(make.options));
-  // The host holds the session's plan: the plan object is checked by identity.
-  const token = [...context.plans].find(([, held]) => held.plan === created.plan)?.[0];
-  if (token === undefined) throw new Error("The host holds no build of the session's plan.");
+  // The host holds the session's build: its facts are checked by identity.
+  const token = [...context.plans].find(
+    ([, held]) => held.build.facts === created.programFacts,
+  )?.[0];
+  if (token === undefined) throw new Error("The host holds no build of the session's facts.");
   const held = new HeldSession(created, token, context, parseHistoryMarks(marks));
   const id = backend.sessions.add(held);
   return bridge.open(id, introduction(held, context, false));
 }
 
-/** **Facade.** The plan the host holds under `token`, for code that still needs the graph. */
-export function heldPlan(bridge: PlayerBridge, token: string): InstructionPlan {
-  const plan = backendOf(bridge).context.plans.get(token)?.plan;
-  if (plan === undefined) throw new Error(`No plan '${token}' is held.`);
-  return plan;
+/** **Facade.** The build the host holds under `token`. */
+export function heldBuild(bridge: PlayerBridge, token: string): HeldBuild {
+  const build = backendOf(bridge).context.plans.get(token)?.build;
+  if (build === undefined) throw new Error(`No build '${token}' is held.`);
+  return build;
 }
 
 /** **Facade, for tests.** The diagnostic runs the connection holds (`ExportObservation`), in order. */

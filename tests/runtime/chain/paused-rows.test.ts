@@ -501,7 +501,7 @@ test("the driver and the stops refuse a region's breaks of its handshake with a 
     ],
   ];
   for (const [name, rows, message] of breaks) {
-    const build = loadBuild<GeneratedLibrary>(plan!, table, (rt, d) => {
+    const build = loadBuild<GeneratedLibrary>(table, (rt, d) => {
       if (d === undefined) return program(rt, d);
       const broken = rows(d);
       const stops: StatementStops & EventHolds = {
