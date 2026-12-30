@@ -1153,6 +1153,11 @@ function playClip(file: string, volume: number = 1) {
 
 A function may contain all normal actions, including `say`, `wait`, media, input, timers, and other function calls. A separate `procedure` concept is not used.
 
+[ADR 0037](../decisions/0037-functions-handed-on-and-kept.md), accepted and not yet built (#7581; owner decisions,
+2026-12-30), lets a call hand over pieces of story in braces, `playRound(18, 20) { won { … } lost { … } }`, and, as long
+as a trial shows that the type checker carries it reliably, makes a function with a name an ordinary value, which a list
+or a `save` can hold.
+
 Rules:
 
 - Use `function`.
@@ -1630,8 +1635,9 @@ collection type is written: `list[integer]`, `set[integer]` and `dict[string, in
 hold both types. `integer[]`, `integer set` and `integer dict` are then a compile error that names the new form.
 
 [ADR 0021](../decisions/0021-static-types.md) rules 3.6 to 3.8, accepted and not yet built (#3930), add a type that
-names an object's properties, such as `{ text: string, note?: string }`. It is closed unless it ends in `...`. Named
-shapes are accepted in principle; their rules are open.
+names an object's properties, such as `{ text: string, note?: string }`. It is closed unless it ends in `...`.
+`shape Task { text: string, note?: string }` gives one a name, `Task`, which then stands where a type does (owner
+decision, 2026-12-29); where that name is seen is open.
 
 `[]`, `set`, `dict`, and `?` follow a type and bind tighter than `|`; parentheses group. A set may hold any value a list
 may hold, so `integer[] set` is a set of lists of integers ([§16](#16-lists)).
@@ -2547,10 +2553,14 @@ property set to `null` differs from a missing property:
 { name: "door" } == { name: "door", locked: null }                // false
 ```
 
-Custom structured type declarations are not required in the initial language.
-[ADR 0021](../decisions/0021-static-types.md) rules 3.6 to 3.8, accepted and not yet built (#3930), add a type for an
-object's properties, which a script may write ([§13](#13-explicit-types)). Advanced developers may extend the engine
-through TypeScript libraries.
+Custom structured type declarations are not required in the initial language. [ADR
+0021](../decisions/0021-static-types.md) rules 3.6 to 3.8, accepted and not yet built (#3930), add a type for an
+object's properties, which a script may write and name ([§13](#13-explicit-types)). By its rule 3.7, `null` stored into
+`item?: string` takes the property away, while `item: string?` and `item?: string?` hold the `null` (owner decision,
+2026-12-30). Classes, with their data and functions in one, are accepted and not yet built (#7581):
+[ADR 0036](../decisions/0036-what-is-made-from-a-class-is-a-reference.md) and
+[ADR 0038](../decisions/0038-how-a-class-is-written-and-extended.md). Advanced developers may extend the engine through
+TypeScript libraries.
 
 ## 16. Lists
 
@@ -2614,7 +2624,9 @@ let newest = tasks.removeLast()
 Elements may be text, numbers, `true` or `false`, `null`, durations, angles, date and time values, script references,
 and regexes, shown as `${...}` shows them; any other element raises an error.
 [ADR 0021](../decisions/0021-static-types.md) rule 1.7 changes this for an element from outside when #9308 builds it
-(the assistant's reading there).
+(the assistant's reading there). [ADR 0037](../decisions/0037-functions-handed-on-and-kept.md) decision 4, accepted and
+not yet built (#7581), adds a piece that says what each item looks like,
+`toys.join("\n") { line(toy, position) { … } }`.
 
 List properties:
 
@@ -2821,11 +2833,12 @@ Runtime behavior:
 - Mutating methods change the existing list.
 - `sort()` orders a list in place, ascending and stable. Its elements must all be numbers (integers and numbers
   together), all text, all durations, all calendar durations of one family, all angles, or all dates, all times, all
-  datetimes, or all absolute dates and times
-  ([§35](#35-date-time-and-durations)); text is ordered by Unicode code point, independently of locale, the order that
-  `<`, `<=`, `>`, and `>=` also use, so `"B"` sorts before `"a"`. Other or mixed elements are a compile error when the
-  element type shows them; where the elements may be of kinds that cannot be sorted together, the compiler warns, and
-  they are checked when `sort()` runs.
+  datetimes, or all absolute dates and times ([§35](#35-date-time-and-durations)); text is ordered by Unicode code
+  point, independently of locale, the order that `<`, `<=`, `>`, and `>=` also use, so `"B"` sorts before `"a"`. Other
+  or mixed elements are a compile error when the element type shows them; where the elements may be of kinds that cannot
+  be sorted together, the compiler warns, and they are checked when `sort()` runs.
+  [ADR 0037](../decisions/0037-functions-handed-on-and-kept.md) decision 5, accepted and not yet built (#7581), adds
+  `sort(by: "level", descending: true)` for a field and a piece for what is worked out.
 - `shuffle()` puts a list in a uniformly random order in place with the deterministic session RNG. The number of random
   draws depends only on the length, so replay and checkpoint resume reproduce the order; a list of fewer than two
   elements draws nothing.
