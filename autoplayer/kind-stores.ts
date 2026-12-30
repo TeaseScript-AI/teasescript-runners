@@ -37,43 +37,6 @@ function standing(read: () => NativeValue | undefined): NativeValue | undefined 
   }
 }
 
-/** `library`, of a session that is being made, with its calls told to `kinds`: the entries go into it. */
-export function tellingCalls(kinds: KindsWatch, library: GeneratedLibrary): GeneratedLibrary {
-  const { calls } = kinds;
-  const { load, save, call, startTimer, showPermanentButton, playMedia } = library;
-  return Object.assign(library, {
-    load: (frame) => {
-      kinds.calls = calls;
-      calls.load(frame);
-      return load(frame);
-    },
-    save: (frame, place, values) => {
-      kinds.calls = calls;
-      calls.save(frame, place);
-      save(frame, place, values);
-    },
-    call: (place, args) => {
-      calls.call(place);
-      return call(place, args);
-    },
-    startTimer: (...given) => {
-      const handle = startTimer(...given);
-      calls.starts(handle);
-      return handle;
-    },
-    showPermanentButton: (...given) => {
-      const handle = showPermanentButton(...given);
-      calls.starts(handle);
-      return handle;
-    },
-    playMedia: (...given) => {
-      const handle = playMedia(...given);
-      calls.starts(handle);
-      return handle;
-    },
-  } satisfies Partial<GeneratedLibrary>);
-}
-
 /** `library`, of a session that is being made, with its stores told to `kinds`: as in `watched`, the entries go into it. */
 export function tellingKinds(
   kinds: KindsWatch,
@@ -81,8 +44,14 @@ export function tellingKinds(
   { places }: BuildTable,
   library: GeneratedLibrary,
 ): GeneratedLibrary {
-  const { origins } = kinds;
+  const { calls, origins } = kinds;
   const {
+    load,
+    save,
+    call,
+    startTimer,
+    showPermanentButton,
+    playMedia,
     declareGlobal,
     declareSpeaker,
     assignGlobal,
@@ -140,6 +109,35 @@ export function tellingKinds(
     return paired ? [now, false] : now;
   };
   return Object.assign(library, {
+    load: (frame) => {
+      kinds.calls = calls;
+      calls.load(frame);
+      return load(frame);
+    },
+    save: (frame, place, values) => {
+      kinds.calls = calls;
+      calls.save(frame, place);
+      save(frame, place, values);
+    },
+    call: (place, args) => {
+      calls.call(place);
+      return call(place, args);
+    },
+    startTimer: (...given) => {
+      const handle = startTimer(...given);
+      calls.starts(handle);
+      return handle;
+    },
+    showPermanentButton: (...given) => {
+      const handle = showPermanentButton(...given);
+      calls.starts(handle);
+      return handle;
+    },
+    playMedia: (...given) => {
+      const handle = playMedia(...given);
+      calls.starts(handle);
+      return handle;
+    },
     declareGlobal: (constant, place, value) => {
       declareGlobal(constant, place, value);
       kinds.store(line(place), undefined, value);

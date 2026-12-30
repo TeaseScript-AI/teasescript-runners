@@ -144,7 +144,7 @@ function placeIn({ files }: Played, at: string): string {
 const OLDER: Readonly<Record<Older, string>> = {
   same: "in the older set too",
   like: "the older set has one like it, on another line or by another way: look",
-  gone: "its way does not lead to it in the older set",
+  gone: "not in the older set",
   unsure: "not seen in the older set, where its way could not be played",
   unclear: "not known whether the older set has it",
   unseen: "not seen in the older set",

@@ -30,9 +30,7 @@ node autoplayer/new-teases.ts converted-NEW converted-OLD --owner NAME          
 
 - **It plays the packages whose scripts differ,** 30 seconds with each of two seeds, and then the older set's version, which
   first gets the ways of those finds. "In the older set too" means the same line crashes there, or never ends, after the
-  same answers and with the same luck. The other finds come first in the list; of one that is only like an older one,
-  compare the two. What it says of a find holds for the way that the list gives. A commit of before the report kept each
-  answer exactly (#9256) can only say "like" or "not known".
+  same answers. The other finds come first in the list; of one that is only like an older one, compare the two.
 - **It needs no build here,** but a pushed commit: this checkout's head, or the one in `converted-NEW@COMMIT`. With another
   commit for the older set it also plays what compiles now and did not before, with the same scripts.
 - **`--all` plays every package.** With one set and two commits, that shows which finds the older commit gives too.
@@ -172,9 +170,8 @@ every wait made play four to seven times slower. In a script with thousands of w
 to four fifths of the time, so looking stops for a while once it took a twentieth of the play's time, or half of that
 for a wait it looked at before. A long play therefore looks at more waits than a short one.
 
-An earlier find of a save is played again apart from the search, with the watch at every wait, until it shows. It is
-gone only where play was the same step by step and the watch looked at the save of that same wait, after as many steps
-and as many looks at its line.
+An earlier find of a save is played again apart from the search, with the watch at every wait. It is gone only where the
+same questions and draws came and the watch looked at its line; else it is unsure.
 
 What it does not see:
 
@@ -202,8 +199,8 @@ bring. A place that held several kinds is one of these:
   That is no fault, and the compiler cannot check it, so it stands under a heading of its own.
 
 Where data from outside comes without a type, the plan tells (`unknown.ts`, `origins.ts`): no value carries a mark. A
-report gives each line with its kinds, how often it brought them, in how many plays at least, and what the player did
-until play first came there, without the luck it took.
+report gives each line with its kinds, how often it brought them, in how many plays at least, and the way play first
+came there.
 
 After the search it plays up to 20 of its ways again, each with one part of a stored value or of JSON of another kind.
 It starts no other and takes no further step once they took a twentieth of the play's time and a quarter of a second.
@@ -234,24 +231,9 @@ reachable. Code that ran though it was called out of reach is reported, and mean
 `crash`, `frozen`, `slow`, `stuck` and `long` are findings about the script. `ours`, `broken` and `save` are faults of the
 engine or the compiler, in a script that need hold no mistake: a session that failed with a code marked a defect in
 [the runtime's error codes](../docs/runtime/ERRORS.md#code-catalog), a runtime that threw, and what the watch on saves
-found. A `missed` line is a comparison only ever seen with one result, with how close play came.
-
-A finding's way is shortened, then played again both through `playOn` and through the ordinary operations, but for a
-`slow` or a `long` one, which takes too long for the second; `NOT REPLAYED` marks a finding that did not return by the
-same way, or of whose way not every answer is known. **A way is what its last play did,** and each world writes its own as
-it plays (`World.way`, `acts.ts`):
-
-- the option, button or field by its text, and which one of those that say the same;
-- which line made a permanent button, and what its block says where another line reads the same;
-- where each was asked or drawn: the text of the line, the place in that line, and the calls that led there;
-- what a form sent, untouched fields included, and the edits it kept when it was refused, with whatever came next;
-- the time that the player let pass, with what came due by itself in it and which line had started that; and the moment
-  of a return;
-- every draw by its function and as what it gave: the number, or the card and not its place in the list.
-
-What the search asked for (`Input.key`) can mean something else at another question, on a shorter way or in a changed
-script, so nothing is told or compared by it. `tests/helpers/autoplayer/ways.ts` checks a report's ways: it plays them
-step by step, without the search and without the code that compares ways or judges a find.
+found. A finding's
+way is shortened, then played again both through `playOn` and through the ordinary operations; `NOT REPLAYED` marks a
+finding that did not return. A `missed` line is a comparison only ever seen with one result, with how close play came.
 
 `--seconds` counts processor time, so a busy machine changes a run less, though not nothing. One run says little about a
 change to the search: compare several seeds, over several scripts.
@@ -296,68 +278,36 @@ what it types anyway: a word where a number is asked for, a half, a number far t
 ## Earlier finds
 
 A search finds something in one play and misses it in the next. So a play begins with what earlier reports found
-(`earlier.ts`): it gives the same answers at the same questions, with the same outcome for each random draw (`moves.ts`).
-This costs the search none of its time. Each earlier find ends in one of three ways:
+(`earlier.ts`; `#follow` in `search.ts`): it gives the same answers at the same questions, with the same outcome for each
+random draw. This costs the search none of its time. Each earlier find ends in one of three ways:
 
-- **Shown again:** it is a finding of this report, marked `known`, with the place where it is now. A fault is known by its
-  line and its place in it, the expression that failed, what its message says and the call it came through
-  (`isSameFault` in `earlier.ts`).
-- **`GONE`:** the whole way was played and no longer leads to it. Another way still may: the search looks for that.
-- **`UNSURE`:** anything else; the report names the first thing that stood in the way.
-
-Only `gone.ts` calls a find gone, and only where it can prove that. It lays the way beside what play did: each answer and
-each draw must be the same, at the same site, in the same order, and the report must have played the way to the find and
-tell all that it did (`EVIDENCE`; a report of before that proves nothing). Then one of four things must show it:
-
-| What play came to after the way | What it proves gone |
-| --- | --- |
-| The session ended by itself. | any find but one of a save; a session of days if this one was shorter |
-| It waits, or draws what the way does not know, and nothing that it still holds can come to the find's line. | a crash, or a script that nothing can go on in |
-| It waits at the question where a session of days ended, after a day at most. | that session |
-| The watch looked at the save of the same wait, and nothing was lost. | a lost save |
-
-Anything else is `UNSURE`. Another crash proves nothing, since the find can lie behind it. A freeze is gone only where
-the session ends, since the line that a report names for it is a guess. Three kinds of case always stay unsure, also where
-a reader would call them the same or gone:
-
-- **A fault that can be the find or one that looks like it.** Its line was reworded, or is one of several that read the
-  same of which one is gone; or a script hangs at another line. That the same answers lead there does not tell which it
-  is, so it is listed as a new find, beside the old one. So is each crash inside a function or a called file that play now
-  enters by a reworded call, by another one or by none. An autoplayer from before `EVIDENCE` did not say exactly which
-  call it was: the first play that reads its report lists each crash inside a function as new, with the old one beside it
-  as unsure, also where the script did not change. From the next report on it is known again.
-- **A way through a file that a `call` leads to.** Which line called the file is not recorded, so nothing is proven by an
-  answer, a draw or a save in it. The way is still told, and shows the find again where it is still there.
-- **A question that keeps coming back.** The last answer is given again, up to 30 times, and the find can show in a later
-  round. That a round seemed to change nothing proves nothing: the clock may have gone on, or a count that nobody sees.
+- **Shown again:** it is a finding of this report, marked `known`, with the place where it is now.
+- **`GONE`:** the whole way was played and no longer leads to it, and the report says what that rests on: nothing had to be
+  guessed, or one of the three reasons below. Another way still may: the search looks for that.
+- **`UNSURE`:** the way could not be played as it was, so it says nothing; the report names what stood in the way.
 
 What is gone or unsure stays in the report, with the three shortest ways to it, so that every next play tries it again.
 
 The script may have changed since the report. A question and a draw are known by the text of their line:
 
 - A line that moved is the same line.
-- An answer or a draw whose line is no longer in the script is left out; the draws around it still get their outcomes. A
-  press of a permanent button, time that the player took and a return answer no question, so they are never left out.
-- An option, a button or a drawn card that moved is the same one. Where several say the same, it is the one with that
-  place among them, as long as there are as many. A field of a form is known by its key, whatever its label says.
-  What this gives is a moved line that did not change, and a list on a line of its own: a menu that is written in its
-  question's line and then sorted makes that another line, and leaves the find unsure unless it shows.
+- An answer whose question is no longer in the script is left out; the draws around it still get their outcomes.
 - A question whose line now reads differently gets the answer the way had for it, if it still takes one.
-- An answer that is another one now leaves the find unsure unless it shows: an option of another name, a form that no
-  longer takes all of it, a return at another moment.
 - A question or a draw that the way does not know gets an answer of the autoplayer's own.
-- A draw of the way that play no longer makes, or makes in another order, leaves the find unsure as well.
 
-In the last four cases the way is tried up to six times, with other answers and other guesses at what changed. If the find
+In the last two cases the way is tried up to six times, with other answers and other guesses at what changed. If the find
 shows, it is shown; else it is unsure.
 
-A script with a mended find often goes on, with questions and draws the way never came to. What play does after the way's
-last answer does not matter where nothing that the session holds leads to the find (`reach.ts`). By the plan's own control
-flow, no run comes to its line from the code that waits, from what called or was interrupted by it, or from a block of a
-timer, a sound or a button that is there; a block that waits its turn leaves this open. While code runs, at a draw, the
-session does not say what called it, so there no call and no block of the whole script may lead to the line. If that line
-is no longer in the script, it can be any new line that a value can break in the same way; the report keeps a fingerprint
-of each line for that. In a script whose code goes round, a mended find is therefore often unsure.
+A script with a mended find often goes on, with questions and draws the way never came to. So after the way's last answer
+a guess does not matter once play is past the find (`place.ts`):
+
+- By the plan, no run can come to the find's line any more. If that line is no longer in the script, it can be any line
+  that is new since the report and does the same kind of thing; the report keeps a fingerprint of each line for that.
+- Play is back at the question that the way answered last. It gives that answer again, up to 30 times, until the find
+  shows or a round leaves everything as it was. If neither happens, the find is unsure.
+- For a session of days: play is at the question where that session ended, and too soon.
+
+In a script whose code goes round, a mended find is therefore sometimes unsure.
 
 ## What it does not do yet
 

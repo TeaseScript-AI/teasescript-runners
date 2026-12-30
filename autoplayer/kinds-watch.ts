@@ -22,8 +22,8 @@ import {
   type Path,
   takesNull,
 } from "./origins.js";
+import type { Step } from "./search.js";
 import { Unknown } from "./unknown.js";
-import type { Played } from "./world.js";
 
 /** Another kind that GOD put into what a script reads from outside: `at` is the instruction that reads it. */
 export interface Change {
@@ -34,7 +34,7 @@ export interface Change {
 /** Something that play came to. */
 interface Met {
   /** How play first came to it: `undefined` until known, and where only a changed value brought it. */
-  way: Played | undefined;
+  way: Step | null | undefined;
 }
 
 /** What one line brought to one place, of one kind. */
@@ -96,7 +96,7 @@ export interface KindSeen {
   readonly kind: string;
   readonly visits: number;
   readonly plays: number;
-  readonly way: Played | undefined;
+  readonly way: Step | null | undefined;
   readonly change: Change | null;
 }
 
@@ -150,6 +150,8 @@ export class KindsWatch {
   /** The stores it looked at, and those of a variable of which it did not know the call. */
   looks = 0;
   lost = 0;
+  /** What play met for the first time since this was emptied, for whoever knows the way there. */
+  fresh: Met[] = [];
   /** What the script read from outside, by the source: the key of a save, and the value. */
   readonly read = new Map<string, Met & { readonly key: string; readonly value: NativeValue }>();
   /** Gives what a source reads another kind, or is `null`. */
@@ -158,16 +160,14 @@ export class KindsWatch {
   readonly #unknown: Unknown;
   readonly #lines = new Map<Filling, Map<number, Line>>();
   readonly #places = new Map<string, Place>();
-  /** What the step that is played now met for the first time. */
-  readonly #fresh: Met[] = [];
-  readonly chains = new CallChains();
+  readonly #chains = new CallChains();
   /** The calls of the session that runs, or that is being made. */
   calls: SessionCalls;
 
   constructor(plan: InstructionPlan, flow: PlanControlFlow, places: readonly BuildPlace[]) {
     this.origins = new Origins(plan, flow, places);
     this.#unknown = new Unknown(this.origins);
-    this.calls = new SessionCalls(this.chains, null);
+    this.calls = new SessionCalls(this.#chains, null);
   }
 
   // ---- The sessions.
@@ -177,15 +177,9 @@ export class KindsWatch {
     make: () => Session,
     from: SessionCalls | null = null,
   ): readonly [Session, SessionCalls] {
-    const calls = new SessionCalls(this.chains, from);
+    const calls = new SessionCalls(this.#chains, from);
     this.calls = calls;
     return [make(), calls];
-  }
-
-  /** The step that is played now is written down: by `way`, play came to what it met. */
-  came(way: Played): void {
-    for (const each of this.#fresh) each.way = way;
-    this.#fresh.length = 0;
   }
 
   // ---- What the program tells.
@@ -226,7 +220,7 @@ export class KindsWatch {
     if (known !== undefined && (known.value !== null || value === null)) return;
     const met = { key, value, way: undefined };
     this.read.set(source, met);
-    this.#fresh.push(met);
+    this.fresh.push(met);
   }
 
   #lineOf(filling: Filling, chain: number): Line {
@@ -345,7 +339,7 @@ export class KindsWatch {
       const { change } = this;
       brought = { visits: 0, plays: 0, lastPlay: -1, lastLook: -1, way: undefined, change };
       line.brought.set(kind, brought);
-      if (change === null) this.#fresh.push(brought);
+      if (change === null) this.fresh.push(brought);
     }
     if (brought.lastLook === this.looks) return;
     brought.lastLook = this.looks;
@@ -358,7 +352,7 @@ export class KindsWatch {
   // ---- What the plays showed.
 
   /** The lines that filled a place, each with the way play first came there. */
-  *lines(): Generator<{ readonly filling: Filling; readonly ways: readonly Played[] }> {
+  *lines(): Generator<{ readonly filling: Filling; readonly ways: readonly (Step | null)[] }> {
     for (const { lines } of this.#places.values())
       for (const { filling, brought } of lines) {
         const ways = [...brought.values()].flatMap(({ way }) => (way === undefined ? [] : [way]));

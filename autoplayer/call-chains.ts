@@ -11,26 +11,21 @@ const MOST = 200;
 
 /** The chains met so far, each by a number: 0 is a file's own code. */
 export class CallChains {
-  /** The places of the calls that each came through, the outermost first, and the chains one call longer by theirs. */
-  readonly #chains: { readonly calls: readonly number[]; readonly next: Map<number, number> }[] = [
-    { calls: [], next: new Map() },
+  readonly #chains: { readonly depth: number; readonly next: Map<number, number> }[] = [
+    { depth: 0, next: new Map() },
   ];
 
   /** The chain of the call at `place` in code that `chain` led to, or `null` where it is too deep to tell apart. */
   after(chain: number, place: number): number | null {
-    const { calls, next } = this.#chains[chain]!;
-    if (calls.length === DEEPEST) return null;
+    const { depth, next } = this.#chains[chain]!;
+    if (depth === DEEPEST) return null;
     let known = next.get(place);
     if (known === undefined) {
       known = this.#chains.length;
       next.set(place, known);
-      this.#chains.push({ calls: [...calls, place], next: new Map() });
+      this.#chains.push({ depth: depth + 1, next: new Map() });
     }
     return known;
-  }
-
-  callsOf(chain: number): readonly number[] {
-    return this.#chains[chain]!.calls;
   }
 }
 
@@ -71,11 +66,6 @@ export class SessionCalls {
     this.#enter(frame);
   }
 
-  /** The chain that led to the code that stands at `place`, or `null` where that is not known. */
-  at(place: number): number | null {
-    return this.#standing.findLast((each) => each.place === place)?.chain ?? null;
-  }
-
   save(frame: ChainFrame, place: number): void {
     this.#enter(frame).place = place;
   }
@@ -91,11 +81,6 @@ export class SessionCalls {
     if (!("timerId" in handle || "buttonId" in handle || "mediaId" in handle)) return;
     this.#blocks.set(ownerIn(handle), this.running);
     if (this.#blocks.size > MOST) this.#blocks.delete(this.#blocks.keys().next().value!);
-  }
-
-  /** The chain that led to the line that started `owner`, or `null` where that is not known. */
-  startedBy(owner: Owner): number | null {
-    return this.#blocks.get(ownerIn(owner)) ?? null;
   }
 
   #enter(frame: ChainFrame): Standing {
@@ -124,7 +109,7 @@ export class SessionCalls {
   /** The chain that led to code that no call here started: a file's own, or a block's. */
   #chainOf(frame: ChainFrame): number | null {
     if (frame.kind === "root") return 0;
-    return frame.kind === "block" ? this.startedBy(frame.interruption) : null;
+    return frame.kind === "block" ? (this.#blocks.get(ownerIn(frame.interruption)) ?? null) : null;
   }
 }
 

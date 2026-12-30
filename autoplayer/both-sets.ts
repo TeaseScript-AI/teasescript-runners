@@ -5,7 +5,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
-import { byWay, EVIDENCE, faultOf, type Found, kindOfFault, proofOf } from "./earlier.js";
+import { faultOf, type Found, isFailure } from "./earlier.js";
 import { scriptsOf, SEEDS, textOf } from "./new-teases.js";
 import type { KindPlace, Report } from "./report.js";
 import { publish } from "./runs.js";
@@ -123,6 +123,13 @@ function play(checkout: string, path: string, out: string, given: readonly strin
 const lengthOf = ({ kind, message }: Found): string | null =>
   kind === "long" ? (/took (.+) to play/u.exec(message)?.[1] ?? null) : null;
 
+/**
+ * What two checkouts both call one kind: a freeze is `slow` where a longer wait ended it, which hangs on the machine,
+ * and `ours` is a `crash` to an older checkout.
+ */
+const kindOf = ({ kind, code }: Found): string =>
+  `${kind === "slow" ? "frozen" : isFailure(kind) ? "crash" : kind} ${code}`;
+
 /** The watches that were on in `report`; one of before there were any names none. */
 const watchesOf = ({ watches = [] }: Partial<Report>): Report["watches"] => watches;
 /** The places that held several kinds; a report of before there was that watch has none. */
@@ -134,20 +141,35 @@ const hasWatch = (report: Report, wanted: string): boolean =>
 const noReport = (older: Outcome | undefined): Older | null =>
   older === undefined ? "none" : older === null ? "failed" : isReport(older) ? null : "refused";
 
+/** Whether `steps` are some of those of `way`, in order: the same answers to the same questions. */
+function isPartOf(steps: Found["steps"], way: Found["steps"]): boolean {
+  const keys = (all: Found["steps"]): string[] =>
+    all.map(({ input, line = "" }) => `${input.do === "start" ? "start" : input.key} ${line}`);
+  const wanted = keys(steps);
+  let met = 0;
+  for (const key of keys(way)) if (key === wanted[met]) met += 1;
+  return met === wanted.length;
+}
+
 /** Whether `older`, a play of the older set that began with the finds of the new one, shows `found`. */
 export function inOlder(found: Found, older: Outcome | undefined): Older {
   if (!isReport(older)) return noReport(older)!;
   // An older autoplayer, or one with the watch off, does not see what a save loses.
   if (found.kind === "save" && !hasWatch(older, "save")) return "unclear";
-  // Only of this very find, by a way that it played as it was, does the older set say anything.
-  const proof = older.evidence === EVIDENCE ? proofOf(found) : null;
-  const isProved = ({ proofs = [] }: Found): boolean => proof !== null && proofs.includes(proof);
-  const alike = older.findings.filter((each) => kindOfFault(each) === kindOfFault(found));
-  if (alike.some(isProved)) return "same";
-  if (older.earlier.some((each) => isProved(each) && each.state === "gone")) return "gone";
-  if (alike.some(({ line }) => line === found.line)) return "like";
-  if (older.earlier.some((each) => faultOf(each) === faultOf(found) && each.state === "unsure"))
-    return "unsure";
+  const alike = older.findings.filter((each) => kindOf(each) === kindOf(found));
+  const where = ({ line, part = "", calledBy = "" }: Found): string =>
+    JSON.stringify([line, part, calledBy]);
+  // An older play can take another crash of this kind for the find, where that one's line is not in its script.
+  const same = (each: Found): boolean =>
+    found.kind === "long" ||
+    (found.kind === "save" && faultOf(each) === faultOf(found)) ||
+    (where(each) === where(found) && isPartOf(each.steps, found.steps));
+  if (alike.some(same)) return "same";
+  const past = older.earlier
+    .filter((each) => faultOf(each) === faultOf(found))
+    .map(({ state }) => state);
+  if (past.includes("unsure")) return "unsure";
+  if (past.includes("gone")) return "gone";
   return alike.length > 0 ? "like" : "unclear";
 }
 
@@ -162,34 +184,32 @@ function kindsInOlder(found: KindPlace, older: Outcome | undefined): Older {
 
 type Seeded = Readonly<{ seed: number; report: Report }>;
 
-/** Each fault that `reports` found, by the way to it that is worth most. */
+/** The finds of all seeds together, each with what the older set gives. */
 function findsIn(reports: readonly Seeded[], older: Outcome | undefined): Find[] {
-  const finds = new Map<string, { readonly found: Found; readonly seeds: readonly number[] }>();
+  const finds = new Map<string, Find>();
   for (const { seed, report } of reports)
     for (const found of report.findings) {
+      const { kind, code, at, calledAt = null, message, way, replayed } = found;
       const known = finds.get(faultOf(found));
-      const seeds = [...(known?.seeds ?? []), seed];
-      const isKept = known !== undefined && byWay(known.found, found) <= 0;
-      finds.set(faultOf(found), { found: isKept ? known.found : found, seeds });
+      const shorter = known !== undefined && known.way.length <= way.length ? known : null;
+      const there = isReport(older) ? older.findings.map(lengthOf).find(Boolean) : null;
+      finds.set(faultOf(found), {
+        ...(shorter ?? {
+          kind,
+          code,
+          at,
+          calledAt,
+          message,
+          way,
+          replayed,
+          length: lengthOf(found),
+        }),
+        seeds: [...(known?.seeds ?? []), seed],
+        older: known?.older === "same" ? "same" : inOlder(found, older),
+        olderLength: kind === "long" ? (there ?? null) : null,
+      });
     }
-  const there = isReport(older) ? older.findings.map(lengthOf).find(Boolean) : null;
-  return [...finds.values()].map(({ found, seeds }) => {
-    const { kind, code, at, calledAt = null, message, way, replayed } = found;
-    return {
-      kind,
-      code,
-      at,
-      calledAt,
-      message,
-      way,
-      replayed,
-      length: lengthOf(found),
-      // What the older set says is of the way that is told, not of another seed's.
-      older: inOlder(found, older),
-      olderLength: kind === "long" ? (there ?? null) : null,
-      seeds,
-    };
-  });
+  return [...finds.values()];
 }
 
 /** The places that held several kinds, likewise. */

@@ -1,43 +1,40 @@
 // What a run found, for a reader: what it reached of the code a run can reach, each finding with the shortest way a
 // player gets there, and what kept the rest closed.
-import { wordsOf } from "./acts.js";
-import {
-  byWay,
-  EVIDENCE,
-  faultOf,
-  type Found,
-  isFailure,
-  isSameFault,
-  isDoable,
-  isSameWay,
-  isTold,
-  LONG_MS,
-  type Past,
-  type Witness,
-} from "./earlier.js";
+import { faultOf, type Found, isFailure, LONG_MS, type Past, type Witness } from "./earlier.js";
 import { kindOf, lineOf, type Script } from "./engine.js";
-import { type Met, metAt, metIn } from "./faults.js";
 import { Knowledge } from "./knowledge.js";
 import type { KindSeen, KindsFound } from "./kinds-watch.js";
 import { KIND_HEADS, KINDS_UNSEEN } from "./new-teases.js";
 import { SaveWatch } from "./save-watch.js";
-import { amount, crashOf, type Finding, LONG, type Search, type Target } from "./search.js";
-import { stepsOf, told } from "./ways.js";
+import {
+  amount,
+  callerOf,
+  crashKey,
+  type Finding,
+  partOf,
+  type Search,
+  type Step,
+  stepsOf,
+  type Target,
+} from "./search.js";
 import { LIMITS, watching, type World } from "./world.js";
 
-/** What `world` met, where that is `finding` again, else `null`. */
-function metAgain(search: Search, world: World | null, finding: Finding): Met | null {
-  if (world === null) return null;
-  const { kind, key, part } = finding;
-  if (kind === "save") {
-    const lost = world.faults.find(({ what }) => what === part);
-    return lost === undefined ? null : metAt(search.script, lost);
+function sameFinding(search: Search, world: World | null, finding: Finding): boolean {
+  if (world === null) return false;
+  const { stop } = world;
+  if (finding.kind === "save") return world.faults.some(({ what }) => what === finding.what);
+  if (isFailure(finding.kind)) {
+    if (stop.kind !== "failed") return false;
+    const crash = crashKey(world);
+    const key = `${crash} by ${callerOf(world)}`;
+    return finding.caller === -1
+      ? finding.key === `${crash} by others` && !search.findings.has(key)
+      : finding.key === key;
   }
-  const met = metIn(world);
-  if (met === null || met.kind !== kind) return null;
-  if (kind === "frozen" || kind === "broken" || met.key === key) return met;
-  const isOneOfMany = key === `${crashOf(met)} by others` && !search.findings.has(met.key);
-  return isOneOfMany ? { ...met, calledAt: null, caller: null } : null;
+  if (finding.kind === "frozen") return stop.kind === "frozen";
+  if (finding.kind === "stuck")
+    return stop.kind === "stuck" && finding.key === `stuck@${world.view.place}`;
+  return stop.kind === "broken";
 }
 
 /** Plays `way` again, with the watch at every wait where that found `finding`. */
@@ -51,26 +48,26 @@ function playedAgain(search: Search, finding: Finding, way: readonly Witness[]):
 }
 
 /**
- * Leaves out steps of a finding's way as long as the same finding returns, for at most `ms`. `steps` are those of the
- * last play that showed it, and `met` is what it met there, `null` where none did: the same crash names other values on
- * another way, and a freeze or a fault of a save can show at another line.
+ * Leaves out steps of a finding's way as long as the same finding returns, for at most `ms`. `message` is what the
+ * finding says at the end of that way, since the same crash names other values on another way.
  */
 export function shorten(
   search: Search,
   finding: Finding,
   ms: number,
-): { readonly steps: Witness[]; readonly met: Met | null } {
-  let steps = told(search.script, finding.way);
-  let met: Met | null = null;
-  const returns = (way: Witness[]): boolean => {
+): { steps: Step[]; replayed: boolean; message: string } {
+  let steps = stepsOf(finding.path);
+  let { message } = finding;
+  const returns = (way: Step[]): boolean => {
     const world = playedAgain(search, finding, way);
-    const now = metAgain(search, world, finding);
-    if (now === null) return false;
-    steps = told(search.script, world!.way);
-    met = now;
+    if (!sameFinding(search, world, finding)) return false;
+    steps = way;
+    if (finding.kind === "save")
+      ({ message } = world!.faults.find(({ what }) => what === finding.what)!);
+    else if (world?.stop.kind === "failed") ({ message } = world.stop.failure);
     return true;
   };
-  if (!returns(steps)) return { steps, met };
+  if (!returns(steps)) return { steps, replayed: false, message };
   const until = performance.now() + ms;
   for (let size = Math.ceil(steps.length / 2); size >= 1;) {
     const { length } = steps;
@@ -81,29 +78,16 @@ export function shorten(
     if (size > 1) size = Math.ceil(size / 2);
     else if (steps.length === length) size = 0;
   }
-  return { steps, met };
+  return { steps, replayed: true, message };
 }
 
-/** Whether the same way brings the finding when the autoplayer does each wait by itself, not through `playOn`. */
+/** Whether the finding returns when the autoplayer does each wait by itself, not through the session's `playOn`. */
 function sameElsewhere(search: Search, steps: readonly Witness[], finding: Finding): boolean {
   LIMITS.playOn = !LIMITS.playOn;
   try {
-    const world = playedAgain(search, finding, steps);
-    return (
-      metAgain(search, world, finding) !== null && isSameWay(steps, told(search.script, world!.way))
-    );
+    return sameFinding(search, playedAgain(search, finding, steps), finding);
   } finally {
     LIMITS.playOn = !LIMITS.playOn;
-  }
-}
-
-/** Whether a freeze outlasts a much larger fuel, which is this tool's own limit. */
-function isEndless(search: Search, steps: readonly Witness[], finding: Finding): boolean {
-  LIMITS.fuel *= 20;
-  try {
-    return metAgain(search, search.replay(steps), finding) !== null;
-  } finally {
-    LIMITS.fuel /= 20;
   }
 }
 
@@ -144,8 +128,6 @@ export interface Report {
   readonly earlier: readonly Past[];
   /** What playing the earlier finds again took, before the search, and how many instructions that alone reached. */
   readonly replayed: Search["replayed"];
-  /** By which version of `EVIDENCE` it judged the earlier finds. */
-  readonly evidence: number;
   /** The script's lines (`Wording.prints`), by which a later play knows what is new since. */
   readonly prints: readonly string[];
   readonly unreached: readonly string[];
@@ -227,83 +209,11 @@ function countRisks({ script, seen, came, broken, targets }: Search): RiskCount 
   return { places: list.length, crashed, tried, never };
 }
 
-/** What the player did in `steps`, without the luck. */
-const wayOf = (steps: readonly Pick<Witness, "act" | "edits">[]): string[] =>
-  steps.flatMap(({ act, edits }) =>
-    act === undefined || act.act === "start" ? [] : [wordsOf({ act, ...(edits && { edits }) })],
-  );
-
-/** `finding` as a reader gets it, by the shortest way that leads to it again. */
-function foundOf(search: Search, finding: Finding): Found {
-  const { steps, met } = shorten(search, finding, 1500);
-  const { way: _way, seen, earlier, ...own } = finding;
-  const { key, instruction, ...fault } = met ?? own;
-  const isSlow = met?.kind === "frozen" && !isEndless(search, steps, finding);
-  const replayed =
-    met !== null && (isSlow ? isDoable(steps) : sameElsewhere(search, steps, finding));
-  return {
-    ...fault,
-    ...(isSlow && {
-      kind: "slow",
-      message: "The script runs very long here before it waits for the player or the clock.",
-    }),
-    seen,
-    earlier,
-    proofs: search.again.get(key) ?? [],
-    replayed,
-    ...(replayed && isTold(steps) && { evidence: EVIDENCE }),
-    behind: isFailure(fault.kind) ? shareBehind(search, instruction) : 0,
-    way: wayOf(steps),
-    steps,
-  };
-}
-
-/** One freeze per line: a loop without end before a long count, and of two the one that is told in fewer words. */
-function oncePerLine(findings: readonly Found[]): Found[] {
-  const freezes = new Map<string, Found>();
-  for (const found of findings) {
-    if (found.kind !== "frozen" && found.kind !== "slow") continue;
-    const known = freezes.get(found.at!);
-    const better =
-      known === undefined ||
-      (known.kind === found.kind ? byWay(found, known) < 0 : found.kind === "frozen");
-    const earlier = found.earlier === true || known?.earlier === true;
-    const proofs = [...found.proofs!, ...(known?.proofs ?? [])];
-    freezes.set(found.at!, { ...(better ? found : known), earlier, proofs });
-  }
-  const others = findings.filter(({ kind }) => kind !== "frozen" && kind !== "slow");
-  return [...others, ...freezes.values()];
-}
-
-/** The longest session, where it took days. */
-function longFound(search: Search): Found[] {
-  const { script } = search;
-  const { ms, way: longest } = search.longest;
-  if (longest === null || ms <= LONG_MS) return [];
-  const all = told(script, longest);
-  // The visits before it are told only where the session needs what they stored.
-  const last = all.slice(all.findLastIndex(({ input }) => input.do === "again") + 1);
-  const alone = search.replay(last);
-  const end = alone?.sceneMs === ms ? alone : search.replay(all);
-  const steps = end === null ? all : told(script, end.way);
-  const replayed = end?.sceneMs === ms && isDoable(steps);
-  return [
-    {
-      kind: "long",
-      code: "LONG",
-      at: null,
-      ...end?.site,
-      message: `A session took ${duration(ms)} to play. Is that intended?`,
-      seen: search.long,
-      earlier: search.longAgain,
-      proofs: search.again.get(LONG) ?? [],
-      replayed,
-      ...(replayed && isTold(steps) && { evidence: EVIDENCE }),
-      behind: 0,
-      way: wayOf(steps),
-      steps,
-    },
-  ];
+/** `steps` as a report keeps them, and what the player does in them. */
+function told(search: Search, path: readonly Step[]): { steps: Witness[]; way: string[] } {
+  const steps: Witness[] = [];
+  search.replay(path, steps);
+  return { steps, way: steps.flatMap(({ input }) => (input.do === "start" ? [] : [input.key])) };
 }
 
 export function reportOf(search: Search): Report {
@@ -326,14 +236,83 @@ export function reportOf(search: Search): Report {
   const freezesSeen = [...search.findings.values()]
     .filter(({ kind, earlier }) => kind === "frozen" && !earlier)
     .slice(6);
-  const findings = oncePerLine(
-    [...search.findings.values()]
-      .filter((finding) => !freezesSeen.includes(finding))
-      .map((finding) => foundOf(search, finding)),
-  );
-  findings.push(...longFound(search));
+  const findings = [...search.findings.values()]
+    .filter((finding) => !freezesSeen.includes(finding))
+    .map((finding): Found => {
+      const { steps: path, replayed, message: said } = shorten(search, finding, 1500);
+      const { steps, way } = told(search, path);
+      let kind: Found["kind"] = finding.kind;
+      let message = said;
+      if (kind === "frozen" && replayed) {
+        // The fuel is this tool's own limit, so a freeze must outlast a much larger one.
+        LIMITS.fuel *= 20;
+        if (!sameFinding(search, search.replay(steps), finding)) {
+          kind = "slow";
+          message = "The script runs very long here before it waits for the player or the clock.";
+        }
+        LIMITS.fuel /= 20;
+      }
+      const at = finding.instruction === null ? null : lineOf(script, finding.instruction);
+      const { caller = null } = finding;
+      const calledAt = caller === null || caller < 0 ? null : lineOf(script, caller);
+      const end = isFailure(kind) ? search.replay(steps) : null;
+      return {
+        kind,
+        code: finding.code,
+        at,
+        ...standing(script, finding.instruction),
+        ...(end === null ? {} : { part: partOf(end) }),
+        ...(finding.what === undefined ? {} : { part: finding.what }),
+        ...(calledAt === null ? {} : { calledAt, calledBy: script.wording.at(calledAt) }),
+        message,
+        seen: finding.seen,
+        earlier: finding.earlier,
+        replayed: replayed && (kind === "slow" || sameElsewhere(search, steps, finding)),
+        behind: isFailure(kind) ? shareBehind(search, finding.instruction) : 0,
+        way,
+        steps,
+      };
+    });
+  // One freeze per line: a loop without end before a long count, and of two the one that is told in fewer words.
+  const freezes = new Map<string, (typeof findings)[number]>();
+  const words = ({ way }: Found): number => way.join().length;
+  for (const found of findings) {
+    if (found.kind !== "frozen" && found.kind !== "slow") continue;
+    const known = freezes.get(found.at!);
+    const better =
+      known === undefined ||
+      (known.kind === found.kind ? words(found) < words(known) : found.kind === "frozen");
+    const earlier = found.earlier === true || known?.earlier === true;
+    freezes.set(found.at!, { ...(better ? found : known), earlier });
+  }
+  const others = findings.filter(({ kind }) => kind !== "frozen" && kind !== "slow");
+  findings.splice(0, Infinity, ...others, ...freezes.values());
+  const { ms, path } = search.longest;
+  if (ms > LONG_MS) {
+    const { steps, way } = told(search, stepsOf(path));
+    const last = steps.findLastIndex(({ input }) => input.do === "again");
+    const end = search.replay(steps);
+    findings.push({
+      kind: "long",
+      code: "LONG",
+      at: null,
+      ...standing(script, end === null ? null : Math.floor(end.place / 2)),
+      message: `A session took ${duration(ms)} to play. Is that intended?`,
+      seen: search.long,
+      earlier: search.longAgain,
+      replayed: end?.sceneMs === ms,
+      behind: 0,
+      way: last < 0 ? way : steps.slice(last + 1).map(({ input }) => input.key),
+      steps,
+    });
+  }
   // The search may have met by another way what the earlier one no longer leads to.
-  const isMet = (past: Past): boolean => findings.some((found) => isSameFault(past, found));
+  const met = new Set(
+    findings.flatMap((found) => {
+      const { part: _part, calledBy: _calledBy, ...older } = found;
+      return [found, { ...found, line: null }, older, { ...older, line: null }].map(faultOf);
+    }),
+  );
   const reachedLines = [...lines.values()].filter(Boolean).length;
   return {
     name: script.name,
@@ -356,9 +335,8 @@ export function reportOf(search: Search): Report {
       seconds: search.curve.findLast(({ step }) => step <= search.lastNews)?.seconds ?? 0,
     },
     findings,
-    earlier: search.past.filter((past) => !isMet(past)),
+    earlier: search.past.filter((past) => !met.has(faultOf(past))),
     replayed: search.replayed,
-    evidence: EVIDENCE,
     prints: script.wording.prints(),
     unreached: [...lines].filter(([, ran]) => !ran).map(([line]) => line),
     risks: countRisks(search),
@@ -396,7 +374,10 @@ export function reportOf(search: Search): Report {
         visits,
         plays,
         at: instruction === null ? null : lineOf(script, instruction),
-        way: way === undefined ? null : wayOf(stepsOf(way)),
+        way:
+          way === undefined
+            ? null
+            : stepsOf(way).flatMap(({ input }) => (input.do === "start" ? [] : [input.key])),
         changed: change === null ? null : { at: lineOf(script, change.at), kind: change.kind },
       })),
     })),
@@ -437,6 +418,24 @@ function kindsText({ kinds, watches }: Report): string[] {
     }
   }
   return [...out, `  The watch on kinds does not see: ${KINDS_UNSEEN}.`];
+}
+
+/** What a report says of the line of `instruction`, by which a later play finds it in a script that changed. */
+function standing(
+  script: Script,
+  instruction: number | null,
+): Pick<Found, "line" | "count" | "twins" | "does"> {
+  if (instruction === null) return { line: null };
+  const { plan, wording } = script;
+  const at = lineOf(script, instruction);
+  const line = wording.at(at);
+  const twins = wording.linesOf(line).length;
+  return {
+    line,
+    count: wording.count(at),
+    twins,
+    does: plan.instructions[instruction]?.kind ?? null,
+  };
 }
 
 /** The report as text; `limit` caps each list but those of the finds, of this play and of earlier ones. */

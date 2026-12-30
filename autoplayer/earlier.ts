@@ -1,10 +1,18 @@
 // What earlier reports found, so that a new play meets it again or can say that it is gone. The script may have changed
 // since, so a line is known by what it says and not by its number.
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { type Done, type Drawn, exact, isWhole, printOf, type Site } from "./acts.js";
-import type { Look } from "./save-watch.js";
+import type { RandomDrawView } from "../src/runtime/random/random-control.js";
+import {
+  canonicalOutcome,
+  checkedOutcome,
+  type RandomOutcome,
+} from "../src/runtime/random/random-kinds.js";
 import type { Input } from "./world.js";
+
+const printOf = (text: string): string =>
+  createHash("sha256").update(text).digest("hex").slice(0, 12);
 
 /** The lines of a script by what they say, since their numbers change with every edit above them. */
 export class Wording {
@@ -13,8 +21,6 @@ export class Wording {
   readonly #texts = new Map<string, string>();
   /** The how manieth line of its file with that text each `path:line` is. */
   readonly #counts = new Map<string, number>();
-  /** How far each `path:line` is indented, which an edit around it changes. */
-  readonly #indents = new Map<string, number>();
   /** The lines, as `path:line`, with each text. */
   readonly #lines = new Map<string, string[]>();
 
@@ -23,15 +29,12 @@ export class Wording {
     for (const { path, source } of sources) {
       const had = new Map<string, number>();
       source.split("\n").forEach((line, index) => {
-        const whole = line.trim();
-        // A longer line is told apart by its print, not by its first part.
-        const text = whole.length <= 160 ? whole : `${whole.slice(0, 145)}… ${printOf(whole)}`;
+        const text = line.trim().slice(0, 160);
         const count = (had.get(text) ?? 0) + 1;
         had.set(text, count);
         const place = `${path}:${index + 1}`;
         this.#texts.set(place, `${path}: ${text}`);
         this.#counts.set(place, count);
-        this.#indents.set(place, line.length - line.trimStart().length);
         this.#lines.set(`${path}: ${text}`, [...this.linesOf(`${path}: ${text}`), place]);
       });
     }
@@ -56,17 +59,12 @@ export class Wording {
     return this.#sources.get(path)?.slice(start, end) ?? "";
   }
 
-  linesOf(text: string): readonly string[] {
-    return this.#lines.get(text) ?? [];
+  hasPart(text: string): boolean {
+    return [...this.#sources.values()].some((source) => source.includes(text));
   }
 
-  /** The site at `place`, `path:line:column`, without the calls that led there. */
-  site(place: string): Site {
-    const [, at, column] = /^(.*?:\d+):(\d+)$/u.exec(place)!;
-    const line = this.at(place);
-    const { length } = this.linesOf(line);
-    const twin = length < 2 ? {} : { twin: `${this.count(at!)} of ${length}` };
-    return { line, column: Number(column) - (this.#indents.get(at!) ?? 0), ...twin };
+  linesOf(text: string): readonly string[] {
+    return this.#lines.get(text) ?? [];
   }
 
   /** A fingerprint of each line, twins included: what a report keeps to tell later which lines are new. */
@@ -85,168 +83,49 @@ export class Wording {
   }
 }
 
-/**
- * One step of a finding's way: what does it again in the same script, and what was done, exactly. A report of before
- * `act` has only the first, which leads to the find where it still can, but proves nothing of it. The site is where play
- * stood before it.
- */
-export interface Witness extends Partial<Done>, Partial<Site> {
+/** The outcome of a draw, with the text of the line that drew it. */
+export type Drawn = RandomOutcome & { readonly line?: string };
+
+/** One step of a finding's way. `line` is the text of the line where play stood before it. */
+export interface Witness {
   readonly input: Input;
   /** Every outcome of chance, in order; in a report of before `line` existed, `null` for one left to the session. */
   readonly draws: readonly (Drawn | null)[];
+  readonly line?: string;
 }
 
 /**
- * A fault, by all that tells it from another one in this script and in a later version of it. `ours`: a session that
- * failed by a fault of the engine or the compiler (`isOwnFault`); `slow`: a freeze that ends after all; `long`: a session
- * of days; `save`: a save that the engine does not write, refuses or reads back as another session.
+ * A finding as a reader gets it. `ours`: a session that failed by a fault of the engine or the compiler (`isOwnFault`);
+ * `slow`: a freeze that ends after all; `long`: a session of days; `save`: a save that the engine does not write,
+ * refuses or reads back as another session.
  */
-export interface Fault extends Omit<Partial<Site>, "line"> {
+export interface Found {
   readonly kind: "crash" | "ours" | "frozen" | "stuck" | "broken" | "slow" | "long" | "save";
   readonly code: string;
-  readonly message: string;
   readonly at: string | null;
-  /** The text of the line at `at`; the rest of its `Site` is where in it the fault is, with `by` only for a `long` one. */
+  /** The text of the line at `at`, which of the lines with that text it is, and how many there are. */
   readonly line?: string | null;
-  /** For a failed session: the expression that failed, and how far into its statement it stands. For a save: `Lost.what`. */
-  readonly part?: string;
-  readonly within?: number;
-  /** What a value can break there (`Risk.what`), or `null`. */
+  readonly count?: number;
+  readonly twins?: number;
+  /** The kind of the instruction there. */
   readonly does?: string | null;
-  /** For a failure inside a function: what called it; `null` where many others do. */
+  /** For a failed session: the expression that failed, which one line can hold several of. For a save: `Fault.what`. */
+  readonly part?: string;
+  /** For a failure inside a function: the line that called it, and its text; `null` where many others do. */
   readonly calledAt?: string | null;
-  readonly caller?: Site | null;
-  /** For a save: which look showed it, of a watch that looks at every wait. */
-  readonly look?: Look;
-}
-
-/**
- * What a report's way tells, by the version of what is told. Only a way with this one, which its own report played again,
- * can prove anything: an older report may leave out what it did not know, down to the draws of a start.
- */
-export const EVIDENCE = 1;
-
-/** A finding as a reader gets it. */
-export interface Found extends Fault {
+  readonly calledBy?: string | null;
+  readonly message: string;
   /** How often the search met it, without the ways of earlier finds. */
   readonly seen: number;
   /** Whether the way of an earlier find led to it again. */
   readonly earlier?: boolean;
-  /** The earlier finds, by `proofOf`, whose ways showed it as they were or, for a `Past`, are gone. */
-  readonly proofs?: readonly string[];
   readonly replayed: boolean;
-  /** `EVIDENCE` of when it was found, where its way tells all that it did. */
-  readonly evidence?: number;
   /** For a failure no session got past: the share of the reachable code that lies behind it, in percent. */
   readonly behind: number;
   readonly way: readonly string[];
-  /** The same way as it was played, with every answer and every outcome of chance, for `Search.replay`. */
+  /** The same way with every answer and every outcome of chance, for `Search.replay`. */
   readonly steps: readonly Witness[];
 }
-
-/** One thing that a way did: an answer, or a draw that came after it. */
-export interface Deed {
-  /** Two are the same where this is; `null` where the report does not say what was done or drawn. */
-  readonly text: string | null;
-  /** Whether it is also known where, and by which calls play came there. */
-  readonly isSited: boolean;
-  /** The line that asked or drew; none for a return. */
-  readonly line?: string;
-  /** Whether it goes with that line, as an answer or a draw does: a press of a permanent button does not. */
-  readonly isBound: boolean;
-  readonly isDraw: boolean;
-  /** Which of the steps did it. */
-  readonly step: number;
-}
-
-/** Whether `input` answers the question at which play stands: the player can do anything else at another one too. */
-export const isAnswer = (input: Input): boolean => input.do === "answer" || input.do === "form";
-
-/** What `steps` did, one after another. */
-export function deedsOf(steps: readonly Witness[]): Deed[] {
-  const lineOf = (line: string | undefined): { line?: string } =>
-    line === undefined ? {} : { line };
-  return steps.flatMap((each, step) => {
-    const draws = each.draws.map((drawn): Deed => ({
-      text: exactDraw(drawn),
-      isSited: drawn !== null && isSited(drawn),
-      ...lineOf(drawn?.line),
-      isBound: true,
-      isDraw: true,
-      step,
-    }));
-    if (each.input.do === "start") return draws;
-    const line = each.input.do === "again" ? undefined : each.line;
-    const isBound = isAnswer(each.input);
-    const isKnown = isSited(each) || (each.act?.act === "again" && !each.act.leaves);
-    return [
-      { text: exactAnswer(each), isSited: isKnown, ...lineOf(line), isBound, isDraw: false, step },
-      ...draws,
-    ];
-  });
-}
-
-const isSited = (site: Parameters<typeof exactSite>[0]): boolean => exactSite(site) !== null;
-
-function exactAnswer({ act, edits, answers, ...where }: Witness): string | null {
-  if (act === undefined || !isWhole(act)) return null;
-  // Where a session ended says nothing of the return that comes after it.
-  const site = act.act === "again" && !act.leaves ? "" : exactSite(where);
-  const done = { act, ...(edits && { edits }), ...(answers && { answers }) };
-  return JSON.stringify([exact(done), site]);
-}
-
-function exactDraw(drawn: Drawn | null): string | null {
-  if (drawn === null) return null;
-  const site = exactSite(drawn);
-  const { kind, draw, call, got } = drawn;
-  if (kind === "failure") return JSON.stringify([kind, draw, call, site]);
-  // Where a card lay among the others says nothing.
-  const gave = "value" in drawn ? drawn.value : got?.map(({ text, nth, of }) => [text, nth, of]);
-  return gave === undefined ? null : JSON.stringify([kind, draw, call, gave, site]);
-}
-
-/** The same for two sites that are one, or `null` where not all of it is known. */
-export const exactSite = ({
-  line,
-  column,
-  twin,
-  by,
-}: Pick<Fault, "line" | "column" | "twin" | "by">): string | null =>
-  typeof line !== "string" || column === undefined || by === null
-    ? null
-    : JSON.stringify([line, column, twin, by]);
-
-/** Whether `steps` say what was done and drawn, so that a player can do it again. */
-export const isDoable = (steps: readonly Witness[]): boolean =>
-  deedsOf(steps).every(({ text }) => text !== null);
-/** Whether they also say where. */
-export const isTold = (steps: readonly Witness[]): boolean =>
-  isDoable(steps) && deedsOf(steps).every((each) => each.isSited);
-
-/** Whether two ways did exactly the same. */
-export const isSameWay = (one: readonly Witness[], other: readonly Witness[]): boolean =>
-  isDoable(one) && textsOf(one) === textsOf(other);
-const textsOf = (steps: readonly Witness[]): string =>
-  JSON.stringify(deedsOf(steps).map(({ text }) => text));
-
-/** Whether the way of `found` led to it when its report played it again, and tells all that it did. */
-export const isProven = ({ replayed, evidence }: Found): boolean =>
-  replayed && evidence === EVIDENCE;
-
-/** The same for one fault by one way alone, or `null` where the report does not prove it. */
-export const proofOf = (found: Found): string | null =>
-  isProven(found) ? printOf(`${faultOf(found)} ${textsOf(found.steps)}`) : null;
-
-/** Of two ways to one fault, the lower is kept: one that proves it first, then fewer steps, then fewer words. */
-export type Worth = readonly [proves: 0 | 1, steps: number, words: number];
-export const byWorth = (a: Worth, b: Worth): number => a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
-const worthOf = (found: Found): Worth => [
-  isProven(found) ? 0 : 1,
-  found.steps.length,
-  found.way.join().length,
-];
-export const byWay = (a: Found, b: Found): number => byWorth(worthOf(a), worthOf(b));
 
 /** A find of an earlier report, to be played again. */
 export interface Earlier extends Found {
@@ -280,49 +159,17 @@ export const said = (message: string): string =>
 /** Whether a find is a session that failed, by a fault of the script or by one of ours. */
 export const isFailure = (kind: Found["kind"]): boolean => kind === "crash" || kind === "ours";
 
-/** What two versions of this tool, or two plays, both call one kind: a freeze is `slow` where a longer wait ended it. */
-export const kindOfFault = ({ kind, code }: Fault): string =>
-  `${kind === "slow" ? "frozen" : isFailure(kind) ? "crash" : kind} ${code}`;
-
-/** Which fault it is, the same for each way that leads to it in one version of a script. */
-export function faultOf(fault: Fault): string {
-  const { kind, at, line = at, column, twin, message, part, within, caller } = fault;
+/** Which fault a find is, the same for each way that leads to it. */
+export function faultOf(found: Found): string {
+  const { kind, code, at, line, count, message, part = "", calledBy = "" } = found;
   if (kind === "long") return kind;
   // The engine's fault, whichever line shows it.
   if (kind === "save") return `${kind} ${part}`;
-  const [first] = said(message).split("\n");
-  const failed = isFailure(kind) ? [part, within, caller] : [];
-  return JSON.stringify([
-    kindOfFault(fault),
-    line,
-    column,
-    twin,
-    ...(kind === "frozen" || kind === "slow" ? [] : [first, ...failed]),
-  ]);
+  const where = typeof line === "string" ? `${line} ${count}` : (at ?? "");
+  return isFailure(kind)
+    ? `${code} ${where} ${said(message)} ${part} ${calledBy}`
+    : `${code} ${where}`;
 }
-
-/**
- * Whether `now` is the fault `then` of an earlier version of the script, by all that says which one it is. Where a line
- * was reworded, or one of several that read the same is gone, nothing says so.
- */
-export function isSameFault(then: Fault, now: Fault): boolean {
-  if (kindOfFault(then) !== kindOfFault(now)) return false;
-  if (then.kind === "long") return true;
-  if (then.kind === "save") return then.part === now.part;
-  const isAt = then.line === now.line && then.twin === now.twin && isOr(then.column, now.column);
-  if (then.kind === "frozen" || then.kind === "slow") return isAt;
-  if (said(then.message).split("\n")[0] !== said(now.message).split("\n")[0]) return false;
-  if (then.kind === "broken" || typeof then.line !== "string") return true;
-  // `null` stands for any call. An older report does not say which call it was, and nothing is known by it.
-  const isCaller =
-    then.caller === null ||
-    now.caller === null ||
-    ((then.caller !== undefined || typeof then.calledAt !== "string") &&
-      JSON.stringify(then.caller) === JSON.stringify(now.caller));
-  return isAt && isOr(then.within, now.within) && isOr(then.part, now.part) && isCaller;
-}
-/** A report of before it was told names no `then`. */
-const isOr = (then: unknown, now: unknown): boolean => then === undefined || then === now;
 
 /** What the reports `DIR/<name>.json` found or still knew, by fault, with the shortest ways to each. */
 export function readEarlier(
@@ -348,11 +195,46 @@ export function readEarlier(
     ]) {
       const fault = faultOf(found);
       const ways = faults.get(fault) ?? new Map<string, Earlier>();
-      const way = isTold(found.steps) ? textsOf(found.steps) : JSON.stringify(found.steps);
-      const known = ways.get(way);
-      if (known === undefined || byWay(found, known) < 0) ways.set(way, found);
-      faults.set(fault, ways);
+      faults.set(fault, ways.set(JSON.stringify(found.steps), found));
     }
   }
-  return [...faults.values()].map((ways) => [...ways.values()].sort(byWay).slice(0, WAYS));
+  return [...faults.values()].map((ways) =>
+    [...ways.values()].sort((a, b) => a.steps.length - b.steps.length).slice(0, WAYS),
+  );
+}
+
+/** An outcome without its line. */
+export const plain = (drawn: Drawn | null): RandomOutcome | null =>
+  drawn === null ? null : canonicalOutcome(drawn);
+
+/** The draws of a stretch of an earlier way, each given back to the line that drew it. */
+export class Recall {
+  readonly #left: (Drawn | null)[];
+  readonly #later: (Drawn | null)[];
+
+  /** `later`: the draws after that stretch, which count too where a question between them is gone. */
+  constructor(draws: readonly (Drawn | null)[], later: readonly (Drawn | null)[] = []) {
+    this.#left = [...draws];
+    this.#later = [...later];
+  }
+
+  get empty(): boolean {
+    return this.#left.length === 0;
+  }
+
+  /** What `draw`, at a line that says `line`, gave on that way; `undefined` where the way does not know it. */
+  take(draw: RandomDrawView, line: string): RandomOutcome | null | undefined {
+    const find = () =>
+      this.#left.findIndex((each) => each?.line === undefined || each.line === line);
+    let index = find();
+    if (index < 0 && this.#later.some((each) => each?.line === line)) {
+      this.#left.push(...this.#later.splice(0));
+      index = find();
+    }
+    if (index < 0) return undefined;
+    const [drawn] = this.#left.splice(index, 1);
+    if (drawn === null || drawn === undefined) return null;
+    const outcome = checkedOutcome(draw.support, plain(drawn));
+    return typeof outcome === "string" ? undefined : outcome;
+  }
 }
