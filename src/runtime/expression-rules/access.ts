@@ -33,12 +33,15 @@ export function playerProfileFieldOf<M extends undefined>(
     currentTemporalContext(state),
   );
   if (value === undefined)
-    return missing(() =>
-      fault(
-        "TSR017",
-        `'playerProfile' has no '${name}': the player's profile does not give one. Give 'player.${name}' a value and read 'player.${name}' instead.`,
-        span,
-      ),
+    return missing(
+      () =>
+        fault(
+          "TSR017",
+          `'playerProfile' has no '${name}': the player's profile does not give one. Give 'player.${name}' a value and read 'player.${name}' instead.`,
+          span,
+        ),
+      // Without the names there: the compiler knows a profile's names, so this one is spelled right.
+      name,
     );
   return value;
 }

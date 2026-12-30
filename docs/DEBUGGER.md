@@ -197,6 +197,17 @@ host persists script storage. Where it runs, [Rewind](#rewind) runs while both s
   value set, or a message shown, inside an `if`, `switch`, `while`, or similar branch lists the **Branch condition**
   that took that branch after its other causes, with the condition's value and statement; it opens to the condition's
   own causes.
+- **Log** lists the latest 200 lines, newest first: the time a jump skipped, and each name that a test or a read with a
+  default asked for and that was not there ([ADR 0021](decisions/0021-static-types.md) rule 4.6), as
+  `main.tease:2 · There was no 'moood' here. There was a 'mood'.` The second sentence stands only where one name that
+  was there looks like it (`src/nearest-name.ts`); where only the spaces differ, the line says so. Each read in the
+  source says it once in a play, with the first name it missed, however often it runs; one that finds a place in a list
+  empty says nothing, as a place is no name. Each step of a tested path reports its first missing name once per play.
+  There is one exception. In the first statement that runs on entering a file, a parenthesized path can start from a
+  copy, such as a set member. If the path changes while a key is being evaluated, Debug can point to the start of the
+  path. A direct read of the same step can report it again. Looking back with [Rewind](#rewind) says nothing again. A
+  save does not hold what was said, so a restored session starts afresh. With Debug off nothing is looked up, and a
+  player never sees it.
 - **Storage** lists what the script saved in this browser: every key in UTF-16 order, its value's type, and the
   value in the notation Variables shows, which keys and dict keys use too, and, once expanded, a list, set, object, or
   dict's members, 20 at a time, as one flat outline. Text stays text: when it has the exact shape of a photo
