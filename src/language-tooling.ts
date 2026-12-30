@@ -69,7 +69,6 @@ import {
   sayOperands,
   mediaHandlerBlocks,
   mediaOperands,
-  permanentButtonOperands,
   showButtonOptions,
   timerOperands,
 } from "./expression-children.js";
@@ -188,6 +187,8 @@ const OPTION_VALUES: Readonly<Record<string, string>> = {
   background: "colour",
   timeout: "duration",
   message: "question",
+  yesText: "text",
+  noText: "text",
   outro: "text",
   texts: "list",
   fields: "object",
@@ -240,6 +241,7 @@ const VALUE_COMPLETIONS: Readonly<
   askTime: "Compact time input expression",
   askDateTime: "Compact date and time input expression",
   askPassword: "Compact password input expression",
+  askBoolean: "Compact yes-or-no expression",
   askForm: "Compact form expression",
   askBooleans: "Compact expression of several yes-or-no choices",
   askChoice: "Compact choice expression",
@@ -298,9 +300,15 @@ const HELP: Readonly<Record<CompactCommand, LanguageContextHelp>> = Object.freez
     "Waits for a password in a masked field and returns the SHA-256 of what was typed, as hashText gives it, never the text itself. Written directly as 'password:' of an encrypt or decrypt call, the typed text locks or opens instead and never becomes a value.",
     ASK_HEAD,
   ),
+  askBoolean: help(
+    "askBoolean",
+    "Waits for one of two buttons and returns true for the yesText button, by default Yes, or false for the noText button, by default No. The question may also be written as message. An optional prefill of true or false preselects that button, which the player still has to choose.",
+    ASK_HEAD,
+    "boolean",
+  ),
   askForm: help(
     "askForm",
-    "Asks for several values at once and returns them when the player submits. The fields option is an object or a dict of fields, each a starting value or a descriptor. The submit and cancel options give the texts of their buttons, and with cancel the form returns null when cancelled. An optional outro is said after the descriptions of the fields, and timeout with onTimeout gives the form a time limit. The question may also be written as message.",
+    "Asks for several values at once and returns them when the player submits. The fields option is an object or a dict of fields, each a starting value or a descriptor. The submit and cancel options give the texts of their buttons, and with cancel the form returns null when cancelled. An optional outro is said after the descriptions of the fields, and timeout with onTimeout gives the form a time limit.",
     ASK_HEAD,
   ),
   askBooleans: help(
@@ -311,8 +319,8 @@ const HELP: Readonly<Record<CompactCommand, LanguageContextHelp>> = Object.freez
   ),
   askChoice: help(
     "askChoice",
-    "Waits for one choice and returns the selected button's value. With only a question, as askChoice \"Ready?\", the buttons are Yes and No, which return true and false. Else each option is a button: the value written before ':' is its value, or else the option itself with its own type. A list option gives one button per element, and a set one per member; an element may be a { value?, text, background? } object. The asking speaker says the optional message in the chat before the buttons open; it may also stand before the options. An optional prefill after the options preselects the button that returns its value.",
-    "[as speaker] [bubble(options)|prose(options)] [value:] option, [value:] option, ...",
+    "Waits for one choice and returns the selected button's value: the value written before ':', or else the option itself with its own type. A list option gives one button per element, and a set one per member; an element may be a { value?, text, background? } object. An optional prefill after the options preselects the button that returns its value.",
+    "[as speaker] [value:] option, [value:] option, ...",
     "value",
   ),
   say: Object.freeze({
@@ -388,7 +396,7 @@ const COMMAND_HELP: Readonly<Record<OtherCommand, CommandHelp>> = Object.freeze(
   ),
   showPermanentButton: commandHelp(
     "showPermanentButton",
-    "Shows a button that stays while the script continues, and returns its handle. The block runs when the button is clicked, and background colours it. With persist: true the button stays when its file is left by goto or end, and every permanent button disappears on exit.",
+    "Shows a button that stays while the script continues, and returns its handle. The block runs when the button is clicked. With persist: true the button stays when its file is left by goto or end, and every permanent button disappears on exit.",
     `showPermanentButton text${optionalOptions(PERMANENT_BUTTON_OPTIONS)} { ... }`,
     ["text", ...PERMANENT_BUTTON_OPTIONS],
   ),
@@ -707,11 +715,9 @@ function isCurrentAsk(name: string): name is Ask {
 
 /** The ask of an interaction kind. */
 function askCommand(kind: InteractionExpression["interactionKind"]): Ask {
-  // (`boolean`, the default yes/no buttons, is an `askChoice` too)
-  const own = kind === "boolean" ? "choice" : kind;
   // EVIDENCE: invariant: `COMMANDS` holds an ask under its current name for every interaction kind, which a test checks.
   return Object.keys(COMMANDS).find(
-    (name) => isCurrentAsk(name) && COMMANDS[name].interaction === own,
+    (name) => isCurrentAsk(name) && COMMANDS[name].interaction === kind,
   ) as Ask;
 }
 
@@ -1438,7 +1444,7 @@ function askArgumentsOpener(
   tokens: readonly Token[],
   after: number,
 ): number {
-  if (command === "say") return -1;
+  if (command === "say" || command === "askChoice") return -1;
   let opener =
     tokens[after]?.kind === TokenKind.KeywordAs && tokens[after + 1]?.kind === TokenKind.Identifier
       ? after + 2
@@ -1604,8 +1610,6 @@ function activeParameterFor(
         // In the parentheses of a button, a second value without a name is the timeout (V30 §21).
         if (command === "showButton" && argumentsStart > 0 && active === 1)
           active = namedOptionParameter(command, "timeout") ?? active;
-        // The options of a choice go on after its question.
-        else if (command === "askChoice") active = 1;
       } else if (
         depth === 0 &&
         token.kind === TokenKind.Identifier &&
@@ -1819,8 +1823,7 @@ function visitTimer(timer: TimerParts, children: VisitItem[]): void {
 }
 
 function visitPermanentButton(button: ShowPermanentButtonParts, children: VisitItem[]): void {
-  for (const operand of permanentButtonOperands(button))
-    children.push({ kind: "expression", node: operand });
+  children.push({ kind: "expression", node: button.text });
   for (const child of button.handler.statements) children.push({ kind: "statement", node: child });
 }
 

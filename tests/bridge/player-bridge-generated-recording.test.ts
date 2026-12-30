@@ -15,9 +15,8 @@ import type { PlayerSession } from "../../player/runtime/runtime-view.js";
 import { compileProject } from "../../src/compiler.js";
 import { generateJavaScript } from "../../src/compiler/javascript/generate.js";
 import type { RandomOutcome } from "../../src/playback.js";
-import { serializeValidatedRuntimeJson } from "../../src/runtime/snapshot/checkpoint-json.js";
 import { DEFAULT_TEMPORAL_CONTEXT } from "../../src/temporal.js";
-import { buildId } from "../helpers/player/generated-builds.js";
+import { buildId, buildOfPlan } from "../helpers/player/generated-builds.js";
 import { skipping } from "../helpers/core-refusals.js";
 import { answeringBridge } from "../helpers/bridge/untyped.js";
 
@@ -53,12 +52,8 @@ async function host(source: string, change?: (module: string) => string): Promis
   const { plan, diagnostics } = compileProject([{ path: "main.tease", source }]);
   assert.ok(plan !== null, diagnostics[0]?.message);
   const of = (debug: boolean): PackageBuild => {
-    const { table, module } = generateJavaScript(plan, debug ? { form: "debug" } : {});
-    return {
-      plan: serializeValidatedRuntimeJson(plan),
-      table: JSON.stringify(table),
-      module: debug || change === undefined ? module : change(module),
-    };
+    const build = buildOfPlan(plan, debug ? "debug" : "release");
+    return debug || change === undefined ? build : { ...build, module: change(build.module) };
   };
   const release = of(false);
   const debug = of(true);
@@ -76,13 +71,13 @@ async function host(source: string, change?: (module: string) => string): Promis
     owner: bridge.claim(Symbol("playroom")),
     sites: reply.result.metadata.randomSites.map(({ id }) => id),
     builds: {
-      release: await loadBuildSource(plan, release.table, release.module),
-      debug: await loadBuildSource(plan, debug.table, debug.module, "debug"),
+      release: await loadBuildSource(release),
+      debug: await loadBuildSource(debug, "debug"),
     },
     sound:
       change === undefined
         ? null
-        : await loadBuildSource(plan, release.table, generateJavaScript(plan).module),
+        : await loadBuildSource({ ...release, module: generateJavaScript(plan).module }),
   };
 }
 
@@ -518,7 +513,7 @@ test("a call that throws freezes the recording at it, and its end is the state t
         '    say "deep", instant',
         "  }",
         "}",
-        'let pick = askChoice ["Again"]',
+        'let pick = askChoice "Again"',
         "exit",
       ),
       // The build's code throws in the timer block's middle (`player-bridge-session.test.ts`'s planted throw).

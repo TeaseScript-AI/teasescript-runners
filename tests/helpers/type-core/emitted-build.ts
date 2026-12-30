@@ -52,7 +52,7 @@ export function emittedBuild(
   const body = `"use strict";\n${lines.join("\n")}`;
   // EVIDENCE: the body returns the module's `program`, the default export its head line writes.
   const program = vm.compileFunction(body)() as ProgramFunction<GeneratedLibrary>;
-  const build = loadBuild(plan, table, program);
+  const build = loadBuild(table, program);
   builds[form].set(plan, build);
   return build;
 }

@@ -662,9 +662,16 @@ const WITNESSES: Readonly<Record<string, Witness>> = {
       ],
     ]),
   ),
-  "interactionExpression askChoice.question": fieldText(
-    'let r = askChoice "A", "B", message: (_)',
-    UNSETTLED,
+  "interactionExpression askBoolean.question": fieldText("let r = askBoolean (_)", "askBoolean"),
+  "interactionExpression askBoolean.yesText": fieldText(
+    'let r = askBoolean "Q?", yesText: (_)',
+    "askBoolean",
+    () => ["Q?"],
+  ),
+  "interactionExpression askBoolean.noText": fieldText(
+    'let r = askBoolean "Q?", noText: (_)',
+    "askBoolean",
+    () => ["Q?"],
   ),
   "interactionExpression askForm.question": fieldText(
     'let r = askForm((_), fields: { n: { type: "integer", value: 1 } })',
@@ -951,20 +958,6 @@ const WITNESSES: Readonly<Record<string, Witness>> = {
   "showButtonExpression background": button('let b = showButton "Go", background: _', '"gold"', [
     ["red", []],
   ]),
-  "showPermanentButtonStatement background": goesOn({
-    ...button('showPermanentButton "Go", background: _ {\n  say "x"\n}', '"gold"', [
-      ["red", []],
-      ["nope", "TSR052"],
-    ]),
-    faultAt: "showPermanentButton",
-  }),
-  "showPermanentButtonExpression background": goesOn({
-    ...button('let b = showPermanentButton "Go", background: _ {\n  say "x"\n}', '"gold"', [
-      ["red", []],
-      ["nope", "TSR052"],
-    ]),
-    faultAt: "showPermanentButton",
-  }),
   // (V30 §21: a timeout is an exact duration greater than zero; any other value, a calendar one too, is an error)
   "showButtonStatement timeout": button('showButton "Go", timeout: _', "2 ms", [
     [wholeDuration(2), []],

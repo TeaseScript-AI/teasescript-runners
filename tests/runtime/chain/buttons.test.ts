@@ -295,10 +295,7 @@ for (const [name, what, presses, ended, expected] of [
 /** A fresh session of the fixture `name`. */
 async function fresh(name: string): Promise<GeneratedRuntimeSession> {
   const fixture = await waitingFixture(name);
-  return createFreshGeneratedSession(
-    loadBuild(fixture.plan, fixture.table, fixture.program),
-    FRESH,
-  );
+  return createFreshGeneratedSession(loadBuild(fixture.table, fixture.program), FRESH);
 }
 
 test("a fork made after the button's creator returned shares a copy of its variable: the original's presses go on from its own", async () => {
@@ -334,10 +331,7 @@ type Step = { readonly press: number } | { readonly observe: number } | "run" | 
  */
 async function views(name: string, steps: readonly Step[], fresh: FreshRuntimeOptions = FRESH) {
   const fixture = await waitingFixture(name);
-  const session = createFreshGeneratedSession(
-    loadBuild(fixture.plan, fixture.table, fixture.program),
-    fresh,
-  );
+  const session = createFreshGeneratedSession(loadBuild(fixture.table, fixture.program), fresh);
   return steps.map((step) => {
     let pressed: string | undefined;
     let events: readonly { readonly kind: string; readonly text?: string }[];
@@ -530,7 +524,7 @@ test("the show refuses as a defect a place that is not its instruction's own and
   const fixture = await generatedFixture(
     compileValidPlan(calling, FIXTURE_COMPILE_OPTIONS, ["TSV042"]),
   );
-  const build = loadBuild(fixture.plan, fixture.table, fixture.program);
+  const build = loadBuild(fixture.table, fixture.program);
   const show = fixture.plan.instructions.findIndex(({ kind }) => kind === "showPermanentButton");
   const instruction = fixture.plan.instructions[show];
   assert.ok(instruction?.kind === "showPermanentButton");
@@ -563,16 +557,12 @@ test("the show refuses as a defect a place that is not its instruction's own and
       return fixture.program(
         Object.assign(library, {
           showPermanentButton: (
-            ...[constant, own, ...rest]: Parameters<GeneratedLibrary["showPermanentButton"]>
-          ) => rt.showPermanentButton(change(constant), place ?? own, ...rest),
+            ...[constant, own, shown, captures]: Parameters<GeneratedLibrary["showPermanentButton"]>
+          ) => rt.showPermanentButton(change(constant), place ?? own, shown, captures),
         }),
       );
     };
-    const session = createFreshGeneratedSession(
-      loadBuild(fixture.plan, fixture.table, showing),
-      FRESH,
-      host,
-    );
+    const session = createFreshGeneratedSession(loadBuild(fixture.table, showing), FRESH, host);
     assert.throws(() => session.run(), /is no showPermanentButton's own/);
   }
 });

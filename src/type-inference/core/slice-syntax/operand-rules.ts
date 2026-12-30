@@ -46,7 +46,6 @@ import {
 import { listMethod } from "../../../list-methods.js";
 import { isTemporalMethod } from "../../../temporal-builtins.js";
 import { isTextMethod, TEXT_METHODS } from "../../../text-operations.js";
-import type { ButtonOption } from "../../../button-features.js";
 import { showButtonOptions, staticText, unwrap } from "../../../expression-children.js";
 import { staticVisibleText } from "../../../static-evaluation.js";
 import { staticNumber } from "../../../static-number.js";
@@ -87,10 +86,6 @@ const SHOWN_TEXT: OperandCheck = {
   function: "fieldText",
 };
 const UI_CHECK: OperandCheck = { file: INTERACTION, function: "materializeInteractionUi" };
-const BUTTON_CHECK: OperandCheck = {
-  file: "src/runtime/actions/buttons.ts",
-  function: "buttonFace",
-};
 const FORM = "src/runtime/actions/form/materialize.ts";
 
 /** An operand's rule (#2488's operand table, step 1½; its expression positions, #2709's 3-0). */
@@ -143,11 +138,6 @@ export interface OperandRule {
    * (`slice-answers.ts`'s `labelProved`); `check` refuses any other label that is no text (#5749).
    */
   readonly label?: readonly ItemTag[];
-  /**
-   * A button's text (V30 §21, §28): beside `takes`, a button object whose `text:` is proved of those kinds
-   * (`labelProved`); `check` refuses any other.
-   */
-  readonly buttonObject?: true;
   /**
    * A conversion's `default:` whose run takes only its result: a `null` written in place, parentheses and identity calls
    * aside (r4-452), admitted beside `takes` (`writtenNull`); the plan's `fallbackCheck` lets it past that run's check
@@ -487,27 +477,21 @@ const TRANSFER_TARGET: OperandRule = {
   check: { file: "src/runtime/operations/transfers.ts", function: "resolveDestination" },
 };
 
-/** The text of a button that a command shows, or a button object. */
-const BUTTON_TEXT: OperandRule = { ...shown(SHOWN_TEXT), buttonObject: true };
-
-/** A button's colour, beside its text or in its object. */
-const buttonBackground = (check: OperandCheck): OperandRule => ({
-  takes: ["string", "null"],
-  form: knownText(isButtonBackground),
-  today: ["TSV029"],
-  check,
-});
-
 /** A `showButton`'s operands, the statement's and the expression's. */
 const SHOW_BUTTON = {
-  label: BUTTON_TEXT,
-  background: buttonBackground(BUTTON_CHECK),
+  label: shown(SHOWN_TEXT),
+  background: {
+    takes: ["string", "null"],
+    form: knownText(isButtonBackground),
+    today: ["TSV029"],
+    check: UI_CHECK,
+  },
   timeout: {
     takes: ["duration"],
     today: ["TSV043"],
     check: { file: INTERACTION, function: "buttonTimeoutMs" },
   },
-} satisfies Readonly<Record<"label" | ButtonOption<"showButton">, OperandRule>>;
+} satisfies Readonly<Record<string, OperandRule>>;
 
 /** A `say`'s operands, the statement's and the value's. */
 const SAY_OPERANDS = {
@@ -524,12 +508,9 @@ const POPUP = { message: shown(SHOWN_TEXT), buttonText: shown(SHOWN_TEXT) } sati
   Record<string, OperandRule>
 >;
 
-/** A permanent button's operands, the statement's and the value's (V30 §28); its `persist:` is a literal. */
-const PERMANENT_BUTTON = {
-  text: BUTTON_TEXT,
-  background: buttonBackground(BUTTON_CHECK),
-} satisfies Readonly<
-  Record<"text" | Exclude<ButtonOption<"showPermanentButton">, "persist">, OperandRule>
+/** A permanent button's text, the statement's and the value's (V30 §28). */
+const PERMANENT_BUTTON = { text: shown(SHOWN_TEXT) } satisfies Readonly<
+  Record<string, OperandRule>
 >;
 
 /** A timer's operands, the statement's and the value's (V30 §27). */
@@ -669,7 +650,7 @@ export const OPERAND_POSITIONS = {
     "askText.prefill": PREFILL_RULES.text,
     "askNumber.prefill": PREFILL_RULES.number,
     "askInteger.prefill": PREFILL_RULES.integer,
-    "askChoice.prefill": PREFILL_RULES.boolean,
+    "askBoolean.prefill": PREFILL_RULES.boolean,
     "askDate.prefill": PREFILL_RULES.date,
     "askTime.prefill": PREFILL_RULES.time,
     "askDateTime.prefill": PREFILL_RULES.datetime,
@@ -687,6 +668,9 @@ export const OPERAND_POSITIONS = {
     "askDateTime.hint": shown(SHOWN_TEXT),
     "askPassword.question": shown(SHOWN_TEXT),
     "askPassword.hint": shown(SHOWN_TEXT),
+    "askBoolean.question": shown(SHOWN_TEXT),
+    "askBoolean.yesText": shown(SHOWN_TEXT),
+    "askBoolean.noText": shown(SHOWN_TEXT),
     // (`askBooleans`' message, its lists and its cancel button, V30 §20; the run shows any value a field shows as its
     // message, which is held, #6308)
     "askBooleans.question": argumentKinds("askBooleans.question", SHOWN_TEXT),
@@ -744,7 +728,6 @@ export const OPERAND_POSITIONS = {
     "askForm.datetimeValue": formStart(["datetime"]),
     "askForm.optionValue": formStart(["boolean"]),
     // (an `askChoice`'s buttons, V30 §19)
-    "askChoice.question": shown(SHOWN_TEXT),
     "askChoice.option": choice([...CHOICE_VALUES, "object", "list", "set"], "returns"),
     "askChoice.element": choice([...CHOICE_VALUES, "object"], "returns"),
     "askChoice.label": choice([...SHOWS, "object", "list", "set"], "labelled"),
@@ -754,7 +737,12 @@ export const OPERAND_POSITIONS = {
     "askChoice.text": choice(SHOWS, null),
     "askChoice.returnedText": choice(CHOICE_VALUES, null),
     "askChoice.value": choice(CHOICE_VALUES, null),
-    "askChoice.background": buttonBackground(CHOICE_CHECK),
+    "askChoice.background": {
+      takes: ["string", "null"],
+      form: knownText(isButtonBackground),
+      today: ["TSV029"],
+      check: CHOICE_CHECK,
+    },
   },
   callExpression: CALL_OPERANDS,
   // (ADR 0021 rule 2.4: a value `${…}` shows; an unknown only of external origin, beside the runtime's refusal of a
@@ -952,7 +940,7 @@ export function runCheckedPosition(kind: string, position: string): boolean {
       return decided(kind, position, { message: SHOWN, buttonText: SHOWN });
     case "showPermanentButtonStatement":
     case "showPermanentButtonExpression":
-      return decided(kind, position, { text: SHOWN, background: true });
+      return decided(kind, position, { text: SHOWN });
     case "interactionExpression":
       return decided(kind, position, {
         ...PRESENTATION_LIFTED,
@@ -961,7 +949,7 @@ export function runCheckedPosition(kind: string, position: string): boolean {
         "askText.prefill": true,
         "askNumber.prefill": true,
         "askInteger.prefill": true,
-        "askChoice.prefill": false,
+        "askBoolean.prefill": false,
         "askDate.prefill": false,
         "askTime.prefill": false,
         "askDateTime.prefill": false,
@@ -979,6 +967,9 @@ export function runCheckedPosition(kind: string, position: string): boolean {
         "askDateTime.hint": SHOWN,
         "askPassword.question": SHOWN,
         "askPassword.hint": SHOWN,
+        "askBoolean.question": SHOWN,
+        "askBoolean.yesText": SHOWN,
+        "askBoolean.noText": SHOWN,
         // (a form's argument whose row and run both read `ARGUMENT_KIND_RULES`, #5749)
         "askBooleans.question": SHOWN,
         "askBooleans.texts": true,
@@ -1005,7 +996,6 @@ export function runCheckedPosition(kind: string, position: string): boolean {
         "askForm.optionValue": false,
         // (a choice's shown part: its row takes what `expandChoiceOptions` shows on a button, and it refuses every
         // other value)
-        "askChoice.question": SHOWN,
         "askChoice.option": false,
         "askChoice.element": false,
         "askChoice.label": true,
@@ -1056,7 +1046,7 @@ export const ASK_NAMES = {
   time: "askTime",
   datetime: "askDateTime",
   password: "askPassword",
-  boolean: "askChoice",
+  boolean: "askBoolean",
   choice: "askChoice",
   form: "askForm",
   booleans: "askBooleans",
@@ -1124,17 +1114,12 @@ export function positionsOf(
     case "showButtonStatement":
     case "showButtonExpression":
       return read(node.kind, [
-        ...buttonParts(node.label).map(({ part, value }) =>
-          pair(part === "text" ? "label" : part, value),
-        ),
+        ["label", node.label],
         ...showButtonOptions(node).map((option) => pair(option.name, option.value)),
       ]);
     case "showPermanentButtonStatement":
     case "showPermanentButtonExpression":
-      return read(node.kind, [
-        ...buttonParts(node.text).map(({ part, value }) => pair(part, value)),
-        ...(node.background === null ? [] : [pair("background", node.background)]),
-      ]);
+      return read(node.kind, [["text", node.text]]);
     case "sayStatement":
     case "sayExpression":
       return read(node.kind, [
@@ -1311,21 +1296,6 @@ function callOperands(call: CallExpression) {
 }
 
 /**
- * A command's button by its parts: the operand itself as the text, or, for an object written in place, whose shape the
- * name pass has checked (`writtenButtonProblem`), its own text and colour.
- */
-function buttonParts(
-  button: Expression,
-): readonly { readonly part: "text" | "background"; readonly value: Expression }[] {
-  const written = unwrapped(button);
-  if (written.kind !== "objectLiteral") return [{ part: "text", value: button }];
-  return written.properties.map(({ name, value }) => ({
-    part: name.name === "background" ? "background" : "text",
-    value,
-  }));
-}
-
-/**
  * A choice object written in place, by its properties' positions: its text, returned where it has no `value` and the
  * button does not return the value written before `:` (`labelled`).
  */
@@ -1354,16 +1324,7 @@ const askAt = <A extends string, P extends string>(
 function askOperandsByPosition(ask: InteractionExpression) {
   const options = presentationOperands(ask.presentation);
   if (ask.interactionKind === "form") return [...options, ...formOperands(ask)];
-  if (ask.interactionKind === "choice" || ask.interactionKind === "boolean")
-    return [
-      ...options,
-      ...[
-        ...askAt("askChoice", "question", ask.question),
-        ...ask.options.flatMap(choiceOperands),
-        // (the prefill of the default yes/no buttons alone: with options it may be any value, V30 §19)
-        ...askAt("askChoice", "prefill", computedPrefill(ask)),
-      ].sort((a, b) => a[1].span.start.offset - b[1].span.start.offset),
-    ];
+  if (ask.interactionKind === "choice") return [...options, ...ask.options.flatMap(choiceOperands)];
   return [...options, ...otherAskOperands(ask, ASK_NAMES[ask.interactionKind])];
 }
 
@@ -1379,20 +1340,16 @@ function formOperands(ask: InteractionExpression) {
       return [
         ...(name === "fields"
           ? fieldsOperands(argument.value)
-          : name === "message"
-            ? askAt("askForm", "question", argument.value)
-            : isFormOption(name)
-              ? askAt("askForm", name, argument.value)
-              : []),
+          : isFormOption(name)
+            ? askAt("askForm", name, argument.value)
+            : []),
       ];
     }),
   ].sort((a, b) => a[1].span.start.offset - b[1].span.start.offset);
 }
 
-const isFormOption = (
-  name: string,
-): name is Exclude<(typeof FORM_OPTIONS)[number], "fields" | "message"> =>
-  name !== "fields" && name !== "message" && FORM_OPTIONS.some((option) => option === name);
+const isFormOption = (name: string): name is Exclude<(typeof FORM_OPTIONS)[number], "fields"> =>
+  name !== "fields" && FORM_OPTIONS.some((option) => option === name);
 
 function fieldsOperands(value: Expression) {
   return writtenFields(value).flatMap((field) => formFieldOperands(field.value));
@@ -1438,16 +1395,22 @@ function otherAskOperands(ask: InteractionExpression, name: OtherAsk) {
     ask.formArguments.find((given) => given.name.name === argument)?.value ?? null;
   return [
     ...askAt(name, "question", ask.question ?? named("message")),
-    ...(name === "askBooleans"
+    ...(name === "askBoolean"
       ? [
-          ...askAt(name, "texts", named("texts")),
-          ...askAt(name, "prefill", named("prefill")),
-          ...askAt(name, "cancel", named("cancel")),
+          ...askAt(name, "yesText", named("yesText")),
+          ...askAt(name, "noText", named("noText")),
+          ...askAt(name, "prefill", computedPrefill(ask)),
         ]
-      : [
-          ...askAt(name, "hint", ask.hint),
-          ...(name === "askPassword" ? [] : askAt(name, "prefill", computedPrefill(ask))),
-        ]),
+      : name === "askBooleans"
+        ? [
+            ...askAt(name, "texts", named("texts")),
+            ...askAt(name, "prefill", named("prefill")),
+            ...askAt(name, "cancel", named("cancel")),
+          ]
+        : [
+            ...askAt(name, "hint", ask.hint),
+            ...(name === "askPassword" ? [] : askAt(name, "prefill", computedPrefill(ask))),
+          ]),
   ].sort((a, b) => a[1].span.start.offset - b[1].span.start.offset);
 }
 
@@ -1776,7 +1739,7 @@ export function lineSelectors(call: CallExpression): readonly Expression[] {
   return [y, x].filter((selector) => selector !== undefined);
 }
 
-/** An ask's `prefill:`, a basic ask's or a choice's own, or `askBooleans`' named argument. */
+/** An ask's `prefill:`, a basic ask's or a choice's own, or `askBoolean`'s named argument. */
 export function askPrefill(ask: InteractionExpression): Expression | null {
   return (
     ask.prefill ??

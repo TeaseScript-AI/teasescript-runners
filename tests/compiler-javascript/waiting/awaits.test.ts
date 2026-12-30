@@ -128,7 +128,7 @@ function fixtureFiles(name: string, paths: readonly string[]): Files {
 /** The stage's build of `plan`. */
 async function stageBuild(plan: InstructionPlan): Promise<GeneratedBuild<GeneratedLibrary>> {
   const { table, program } = await generatedFixture(plan);
-  return loadBuild(plan, table, program);
+  return loadBuild(table, program);
 }
 
 test("a wait, a timer and a paced say in a root region run on the chain, restored at each stop or not", async () => {

@@ -54,8 +54,8 @@ import {
  * the parent's admission of a keep against the host's build, and the one transaction shape of its player data.
  */
 
-const SCRIPT = 'say "One."\nsay "Two."\nlet next = askChoice ["Next"]\nsay "Three."\nexit\n';
-const OTHER = 'say "Other."\nlet next = askChoice ["Next"]\nexit\n';
+const SCRIPT = 'say "One."\nsay "Two."\nlet next = askChoice "Next"\nsay "Three."\nexit\n';
+const OTHER = 'say "Other."\nlet next = askChoice "Next"\nexit\n';
 const NO_MARKS = { editedWhileDebugging: null, rewoundWhileDebugging: null };
 const REFERENCE = "captured-media:12345678-1234-4234-8234-123456789abc:1";
 const OTHER_REFERENCE = "captured-media:12345678-1234-4234-8234-123456789abd:1";
@@ -202,7 +202,7 @@ async function played() {
   const runner = held.fresh({ scriptStorage: [{ key: "note", value: "plain" }] });
   const early = saveOf(runner);
   const { events } = runner.run();
-  const authority = buildAuthority(build.plan, build.table, async () => null);
+  const authority = buildAuthority(build.table, async () => null);
   return {
     held,
     authority,

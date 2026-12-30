@@ -10,7 +10,7 @@ import type { NativeValue } from "../native/values/native-value.js";
 import type { EntryState } from "../operations/catch-up-state.js";
 import type { ScopeRecord } from "../snapshot/save-records.js";
 import { currentTemporalContext } from "../snapshot/state.js";
-import { commandButton } from "../actions/buttons.js";
+import { fieldText } from "../values/value-text.js";
 import type {
   SerializablePermanentButtonHandle,
   SerializableRuntimeValue,
@@ -27,16 +27,15 @@ import { sharedCaptures } from "./timers.js";
 /** The entry that shows a permanent button (`../chain/README.md`, "Permanent buttons"). */
 export interface ButtonEntries {
   /**
-   * `showPermanentButton` by `buttonRequest`, with one record per name of its `captures`, checked as `startTimer`'s
-   * (`sharedCaptures`); it faults at `P`'s instruction span and gives a frozen handle of a button of the running
-   * frame's activation. Defects first: `atPlace`'s, no frame or place, a `P` no own place of `K.block`'s show with
-   * `K.persist`, a `K` of other own keys.
+   * `showPermanentButton` by `buttonRequest`, with the text's value and one record per name of its `captures` (`[]` for
+   * none), checked as `startTimer`'s (`sharedCaptures`); it faults at `P`'s instruction span (`TSR021`,
+   * `TSR051`, `TSR101`) and gives a frozen handle of a button of the running frame's activation. Defects first:
+   * `atPlace`'s, no frame or place, a `P` no own place of `K.block`'s show with `K.persist`, a `K` of other own keys.
    */
   showPermanentButton(
     constant: ShowButtonConstant,
     place: PlaceId,
     text: NativeValue,
-    background: NativeValue | undefined,
     captures: readonly ScopeRecord[],
   ): NativeValue;
 }
@@ -58,7 +57,7 @@ export function buttonEntries(
   creators: Creators,
 ): ButtonEntries {
   return {
-    showPermanentButton: (constant, place, text, background, captures) =>
+    showPermanentButton: (constant, place, text, captures) =>
       atPlace(state, place, () => {
         const frame = calls.chain.at(-1);
         const at = build.places[place];
@@ -88,13 +87,7 @@ export function buttonEntries(
         );
         const snapshot = state.snapshot;
         const span = copySpan(state.instructionSpan(place));
-        const face = commandButton(
-          "showPermanentButton",
-          toCanonical(text),
-          background === undefined ? undefined : toCanonical(background),
-          span,
-          currentTemporalContext(snapshot),
-        );
+        const shown = fieldText(toCanonical(text), span, currentTemporalContext(snapshot));
         const action = buttonRequest(
           snapshot,
           {
@@ -105,7 +98,7 @@ export function buttonEntries(
                 captures: shared,
               }),
           },
-          { face, persist: constant.persist, handlerFunctionId: constant.block },
+          { text: shown, persist: constant.persist, handlerFunctionId: constant.block },
           at.instruction,
           span,
           state.events,

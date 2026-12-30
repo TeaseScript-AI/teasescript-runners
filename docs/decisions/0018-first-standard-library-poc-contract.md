@@ -299,12 +299,11 @@ objects (owner decisions on #511). Interaction rules:
 
 A button or dropdown selection submits the selected button's position to the engine. The engine validates it against the active action, derives the canonical visible text from the stored choice option, writes that visible text as the player-authored transcript message, and returns that button's value to the script. The Playroom application does not supply an independent canonical transcript string.
 
-This compact syntax supersedes the V30 split between `{...}` choice bodies with values and `[...]` choice bodies without. The question itself is `message:` or a preceding `say` (see the amendment below).
+This compact syntax supersedes the V30 split between `{...}` choice bodies with values and `[...]` choice bodies without. The question itself is normally a preceding `say`; today compact `askChoice` has no prompt argument (see the amendment below).
 
-**Amendment (#1111; Owner decisions, 2026-10-13 and 2026-11-29):** `askChoice` gains a question, default yes/no buttons
-and greyed-out buttons, and replaces the earlier `askBoolean`; `askChoices` replaces `askBooleans` ([V30
-§20](../specifications/accepted-syntaxes-v30.md#askchoice-questions-askchoices-and-greyed-out-buttons)). The question
-and the yes/no buttons are implemented, the rest not yet.
+**Amendment (#1111; Owner decisions, 2026-10-13 and 2026-11-29), accepted and not yet implemented:** `askChoice` gains
+a question, default yes/no buttons and greyed-out buttons, and replaces `askBoolean`; `askChoices` replaces
+`askBooleans` ([V30 §20](../specifications/accepted-syntaxes-v30.md#askchoice-questions-askchoices-and-greyed-out-buttons)).
 
 ### Authored button backgrounds
 
@@ -325,11 +324,6 @@ Invalid statically known colours fail compilation; invalid computed colours fail
 Playroom theme. The Playroom derives readable text and the approved button material from this base colour; this extension
 adds no authored text-colour or disabled syntax (`disabled:` comes with the amendment above). The normalized background
 is captured with the active interaction and survives checkpoint save/restore without re-evaluating author expressions.
-
-**Amendment (#1111; Owner decision, 2026-12-30):** every button a script shows has the same features. So
-`showPermanentButton` takes `background:` too, and `showButton` and `showPermanentButton` take a button object
-`{ text, background? }` in place of their text
-([V30 §28](../specifications/accepted-syntaxes-v30.md#28-permanent-buttons)).
 
 ### `showButton`
 

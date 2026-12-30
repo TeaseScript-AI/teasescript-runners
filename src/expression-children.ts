@@ -7,19 +7,22 @@ import type {
   PropertyAccessExpression,
   SayParts,
   ShowButtonParts,
-  ShowPermanentButtonParts,
   Statement,
   TagQueryExpression,
   TimerParts,
 } from "./ast.js";
 
-/** Whether an ask keeps all its named arguments in written order: `askForm` and `askBooleans`. */
+/** Whether an ask keeps all its named arguments in written order: `askForm`, `askBoolean`, and `askBooleans`. */
 function hasNamedAskArguments(expression: InteractionExpression): boolean {
-  return expression.interactionKind === "form" || expression.interactionKind === "booleans";
+  return (
+    expression.interactionKind === "form" ||
+    expression.interactionKind === "boolean" ||
+    expression.interactionKind === "booleans"
+  );
 }
 
 /**
- * The arguments of `askForm` or `askBooleans` in written order, by name: the question, which comes first,
+ * The arguments of `askForm`, `askBoolean`, or `askBooleans` in written order, by name: the question, which comes first,
  * as `message`, then the named arguments.
  */
 export function namedAskArguments(
@@ -34,15 +37,30 @@ export function namedAskArguments(
   ];
 }
 
-/** Every operand of an ask in evaluation order: the options of its question's mode, then all others as written. */
+/**
+ * The operands of an ask in evaluation order: the options of its question's mode, then the question, then `hint:` and
+ * `prefill:` in the order they are written, or every named argument of an ask that keeps them. For `askChoice`, the
+ * `prefill:` that follows its options.
+ */
+export function askOperands(expression: InteractionExpression): readonly Expression[] {
+  const presentation = expression.presentation === null ? [] : [expression.presentation];
+  if (hasNamedAskArguments(expression))
+    return [...presentation, ...namedAskArguments(expression).map((argument) => argument.value)];
+  const named = [expression.hint, expression.prefill].filter(
+    (operand): operand is Expression => operand !== null,
+  );
+  if (named.length === 2 && named[1]!.span.start.offset < named[0]!.span.start.offset)
+    named.reverse();
+  return [
+    ...presentation,
+    ...(expression.question === null ? [] : [expression.question]),
+    ...named,
+  ];
+}
+
+/** Every operand of an ask in evaluation order: the options of `askChoice` as written, then {@link askOperands}. */
 export function askParts(expression: InteractionExpression): readonly Expression[] {
-  const { presentation, question, options, hint, prefill } = expression;
-  const written = hasNamedAskArguments(expression)
-    ? namedAskArguments(expression).map((argument) => argument.value)
-    : [question, ...options.map((option) => option.expression), hint, prefill]
-        .filter((operand): operand is Expression => operand !== null)
-        .sort((a, b) => a.span.start.offset - b.span.start.offset);
-  return presentation === null ? written : [presentation, ...written];
+  return [...expression.options.map((option) => option.expression), ...askOperands(expression)];
 }
 
 /**
@@ -119,7 +137,7 @@ export function expressionChildren(expression: Expression): readonly Expression[
     case "timerExpression":
       return timerOperands(expression);
     case "showPermanentButtonExpression":
-      return permanentButtonOperands(expression);
+      return [expression.text];
   }
 }
 
@@ -279,7 +297,7 @@ export function statementExpressions(statement: Statement): readonly Expression[
     case "timerStatement":
       return timerOperands(statement);
     case "showPermanentButtonStatement":
-      return permanentButtonOperands(statement);
+      return [statement.text];
     case "playMediaStatement":
       return mediaOperands(statement);
     case "showImageStatement":
@@ -331,11 +349,6 @@ export function expressionParts(expression: Expression): readonly Expression[] {
 
 function showButtonOperands(parts: ShowButtonParts): readonly Expression[] {
   return [parts.label, ...showButtonOptions(parts).map((option) => option.value)];
-}
-
-/** A permanent button's operands in source evaluation order. */
-export function permanentButtonOperands(parts: ShowPermanentButtonParts): readonly Expression[] {
-  return parts.background === null ? [parts.text] : [parts.text, parts.background];
 }
 
 /** The expression inside any parentheses around it. */

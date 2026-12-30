@@ -5,18 +5,11 @@ import {
   loadPublishedScript,
   MissingPackage,
   releasePackagePath,
-  type PackageCatalog,
   type ReleaseName,
 } from "../../../playground/package-catalog.js";
 import type { Entry } from "../../persistence/player-data/contract.js";
-import { textSha256 } from "../../../src/text-hash.js";
 import { DEMO_PLAYER_PROFILE } from "../../demo-player-profile.js";
-import {
-  MissingTease,
-  RefusedPublishedScript,
-  type GeneratedHostScript,
-  type PublishedHostScript,
-} from "./hostedScript";
+import { type HostScript, MissingTease, RefusedPublishedScript } from "./hostedScript";
 
 /**
  * The release `entry` plays (#6334): Continue the one its kept session names (`null`, a package without releases); Start
@@ -43,9 +36,7 @@ export function importRelease(
   return file ?? held;
 }
 
-type Loaded =
-  { readonly published: PublishedHostScript } | { readonly generated: GeneratedHostScript };
-type Opened = { readonly loaded: Loaded; readonly adopt: () => void };
+type Opened = { readonly loaded: HostScript; readonly adopt: () => void };
 
 // The trusted host for a package of the playground server's development package root (#570), opened with
 // `?package=<id>`: it loads the package as the server published it, with its files, and resolves the script's references
@@ -60,11 +51,6 @@ export function developmentPackageHost(
   let release: ReleaseName | null = null;
   // Whether that is the one the page's kept session names, which the Playroom may refuse for good (`latest`).
   let keptAdopted = false;
-  const listFiles = (catalog: PackageCatalog) => {
-    files.clear();
-    for (const image of catalog.images) files.add(image.path);
-    for (const path of catalog.media) files.add(path);
-  };
   const open = async (
     name: ReleaseName | null,
     opening: "start" | "continue" | "import" = "start",
@@ -78,32 +64,30 @@ export function developmentPackageHost(
     if (script === null)
       throw new RefusedPublishedScript("The server's published Tease is malformed.");
     const adopt = () => {
-      listFiles(script.catalog);
+      files.clear();
+      if ("catalog" in script) {
+        for (const image of script.catalog.images) files.add(image.path);
+        for (const path of script.catalog.media) files.add(path);
+      }
       release = name;
       keptAdopted = false;
     };
+    if ("incompatible" in script) return { loaded: script, adopt };
     if (script.result.kind === "notCompiled")
       return { loaded: { published: { identity: script.identity, result: script.result } }, adopt };
-    // The hash of the published plan's text, as the engine's host takes it of a build's plan; a sidecar made for
-    // another plan is a publication of no one compilation. So is a lone surrogate, which the plan's JSON escapes:
-    // `textSha256` writes U+FFFD for it, so the text would hash as another one.
-    const text = script.result.plan;
-    const plan = text.isWellFormed() ? textSha256(text) : null;
-    if (plan === null || sidecarPlan(script.result.sidecar) !== plan)
-      throw new RefusedPublishedScript("The server's published Tease is malformed.");
     return {
       loaded: {
         generated: {
           identity: script.identity,
           files: script.catalog.sources,
           packageId: path,
-          plan,
+          plan: script.result.planSha256,
         },
       },
       adopt,
     };
   };
-  const adopted = ({ loaded, adopt }: Opened): Loaded => {
+  const adopted = ({ loaded, adopt }: Opened): HostScript => {
     adopt();
     return loaded;
   };
@@ -132,7 +116,7 @@ export function developmentPackageHost(
      * A kept release answered as gone gives the latest instead. An unanswered one can open from cache. An id with
      * a `/` names no package of the server: it rejects before any request.
      */
-    async load(): Promise<Loaded> {
+    async load(): Promise<HostScript> {
       if (id.includes("/")) throw new MissingTease("");
       if (kept === null) return adopted(await open(null));
       const keep = await kept();
@@ -168,20 +152,4 @@ export function developmentPackageHost(
       return name === release ? null : open(name);
     },
   };
-}
-
-/** The text a published script's source sidecar names as its plan's hash (`planSha256`); `null` when none. */
-function sidecarPlan(sidecar: string): string | null {
-  let value: unknown;
-  try {
-    value = JSON.parse(sidecar);
-  } catch {
-    return null;
-  }
-  return typeof value === "object" &&
-    value !== null &&
-    "planSha256" in value &&
-    typeof value.planSha256 === "string"
-    ? value.planSha256
-    : null;
 }

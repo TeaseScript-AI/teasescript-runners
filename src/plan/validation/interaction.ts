@@ -144,7 +144,7 @@ function validateStaticInteractionUi(
   }
   const uiKeys =
     kind === "button"
-      ? ["kind", "text", "accessibleName", ...("background" in ui ? ["background"] : [])]
+      ? ["kind", "buttonLabel", "accessibleName", ...("background" in ui ? ["background"] : [])]
       : kind === "text" || kind === "number" || kind === "temporal" || kind === "password"
         ? [
             "kind",
@@ -188,7 +188,7 @@ function validateStaticInteractionUi(
     countString(ui.buttonText, `${path}.buttonText`);
   }
   if (kind === "button") {
-    countString(ui.text, `${path}.text`);
+    countString(ui.buttonLabel, `${path}.buttonLabel`);
     if ("background" in ui && !isNormalizedColor(ui.background))
       errors.push(planError("TSC002", "Invalid opaque button background.", `${path}.background`));
   }
@@ -299,7 +299,7 @@ function validatePreparedInteractionUi(
     kind === "button"
       ? [
           "kind",
-          "textTemporary",
+          "buttonLabelTemporary",
           "accessibleName",
           ...("backgroundTemporary" in ui ? ["backgroundTemporary"] : []),
           ...("timeoutTemporary" in ui ? ["timeoutTemporary"] : []),
@@ -375,7 +375,7 @@ function validatePreparedInteractionUi(
     }
   };
   if (kind === "button") {
-    addTemporary(ui.textTemporary, `${path}.textTemporary`);
+    addTemporary(ui.buttonLabelTemporary, `${path}.buttonLabelTemporary`);
     if ("backgroundTemporary" in ui)
       addTemporary(ui.backgroundTemporary, `${path}.backgroundTemporary`);
     if ("timeoutTemporary" in ui) addTemporary(ui.timeoutTemporary, `${path}.timeoutTemporary`);
@@ -443,8 +443,7 @@ function validatePreparedInteractionUi(
     const valid =
       typeof value === "string"
         ? countString(value, valuePath) && /^[A-Za-z_][A-Za-z0-9_]*$/u.test(value)
-        : typeof value === "boolean" ||
-          (typeof value === "number" && Number.isFinite(value) && !Object.is(value, -0));
+        : typeof value === "number" && Number.isFinite(value) && !Object.is(value, -0);
     if (!valid) {
       errors.push(planError("TSC002", "Prepared choice value is invalid.", valuePath));
     }

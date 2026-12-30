@@ -25,7 +25,6 @@ export const semanticCode = {
   laterParameterDefault: "TSV025",
   functionAssignment: "TSV026",
   functionValue: "TSV028",
-  invalidButton: "TSV029",
   unsupportedBlockingContext: "TSV032",
   invalidTimer: "TSV033",
   invalidLabel: "TSV051",

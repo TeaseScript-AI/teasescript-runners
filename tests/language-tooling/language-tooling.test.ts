@@ -138,7 +138,7 @@ const COMMAND_OPTIONS: Readonly<Record<string, readonly [readonly string[], stri
   ],
   showPermanentButton: [
     PERMANENT_BUTTON_OPTIONS,
-    'let b = showPermanentButton "Stop", background: "gold", persist: true {\n    say "Stopped."\n}',
+    'let b = showPermanentButton "Stop", persist: true {\n    say "Stopped."\n}',
   ],
   playAudio: [
     MEDIA_ARGUMENTS.slice(1),
@@ -1104,11 +1104,6 @@ test("signature help ignores punctuation inside say strings and tracks grammar s
     "background",
   );
   assert.equal(activeSlot("askChoice as mistress "), "options");
-  // A choice's options go on after its question, also in its own parentheses, whose `)` ends it.
-  assert.equal(activeSlot("askChoice message: "), "message");
-  assert.equal(activeSlot('askChoice message: "Q", "A'), "options");
-  assert.equal(activeSlot('askChoice("A", "B", prefill: '), "prefill");
-  assert.equal(activeSlot('let more = askChoice("A", message: "Q") + '), null);
   assert.equal(activeSlot('say ["Hello", "there"]'), "text");
   // The parse ends the first text before its comma, also for a cursor before the quote that shows it.
   assert.equal(activeSlot('let n = "cat"\nsay "${n.replace("a, ', '"b")}"'), "replacement");

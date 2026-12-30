@@ -62,7 +62,12 @@ const USAGE = `usage: node tools/generated-comparison/base-head-play.mjs check C
        node tools/generated-comparison/base-head-play.mjs submit CASES --owner O --campaign C --base SHA --head SHA [--head-patch FILE] [--tree DIR]
        node tools/generated-comparison/base-head-play.mjs play CASES --base DIR --head DIR [--out FILE]`;
 /** The files a job runs, copied to it (`--in`). */
-const MODULES = ["base-head-play.mjs", "base-head-play-tree.mjs", "base-head-play-compare.mjs"];
+const MODULES = [
+  "base-head-play.mjs",
+  "base-head-play-tree.mjs",
+  "base-head-play-compare.mjs",
+  "load-build.mjs",
+];
 const CHECKOUT = fileURLToPath(new URL("../..", import.meta.url));
 
 class Usage extends Error {}

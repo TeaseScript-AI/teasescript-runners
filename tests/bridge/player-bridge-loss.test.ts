@@ -415,12 +415,12 @@ function hostErrorLog(context: TestContext) {
 }
 
 /** A choice, with an audio cue started before it. */
-const AT_A_CHOICE = 'playAudio async "bell.mp3"\nlet pick = askChoice ["Go"]\nexit';
+const AT_A_CHOICE = 'playAudio async "bell.mp3"\nlet pick = askChoice "Go"\nexit';
 /** A script that waits for its medium's load before it goes on: its load report is sent. */
 const AWAITS_ITS_MEDIUM =
   'playAudio async "bell.mp3"\nsay "after", instant\nshowButton "Done"\nexit';
 
-const KEEPING = 'let pick = askChoice ["Go"]\nsay "x", instant\nexit';
+const KEEPING = 'let pick = askChoice "Go"\nsay "x", instant\nexit';
 /** The build of each script a page here plays, as its development server serves it. */
 const PAGE = servedBuilds();
 
@@ -653,7 +653,7 @@ RERUN.rows(
       context,
       kept,
       topology,
-      'showButton "One", timeout: 300 ms\nlet pick = askChoice ["Go"]\nsay "x", instant\nexit',
+      'showButton "One", timeout: 300 ms\nlet pick = askChoice "Go"\nsay "x", instant\nexit',
     );
     await player.prepareScript(token, {
       plan: token,
@@ -890,7 +890,6 @@ test("the hosted script's preparation lost with the Worker ends quietly, a Worke
   });
   const rejected = (error: Error) => () => Promise.reject(error);
   const started = "The engine Worker failed: its script could not be loaded or run";
-  const unparsed = "Instruction plan JSON is invalid: Unexpected end of JSON input";
   const loading =
     "Something went wrong while loading this Tease. Please reload the page to try again.";
   // A generated module's own throw, as the Worker's host sends any op's error: its class is the error's name.
@@ -917,11 +916,6 @@ test("the hosted script's preparation lost with the Worker ends quietly, a Worke
         summary: "This Tease did not cause this. You can reload the page to try again.",
         problems: [{ message: started }],
       },
-    },
-    {
-      name: "an unreadable plan",
-      prepare: async () => ({ result: { kind: "unreadable", message: unparsed } }),
-      shows: unopened(loading, [unparsed]),
     },
     {
       name: "a module's error named as a refusal",
@@ -1071,7 +1065,7 @@ RERUN.rows(
       context,
       kept,
       topology,
-      'showButton "One", timeout: 300 ms\nlet pick = askChoice ["Go"]\nsay "x", instant\nexit',
+      'showButton "One", timeout: 300 ms\nlet pick = askChoice "Go"\nsay "x", instant\nexit',
     );
     await player.prepareScript(token, {
       plan: token,

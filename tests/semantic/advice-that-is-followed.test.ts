@@ -178,7 +178,7 @@ test("a global that cannot start with its value is told what its start value mus
       "let v = 1\nglobal g = v",
       "Do that with 'default:', as in 'global score = points, default: 0', or declare",
     ],
-    ['global g = askChoice "Ready?"', "Declare"],
+    ['global g = askBoolean "Ready?"', "Declare"],
     ["function f { return 1 }\nglobal g = f()", "Declare"],
   ] as const) {
     const [message, ...rest] = messages(`${source}\nexit`, "TSV055");
@@ -191,7 +191,7 @@ test("a global that cannot start with its value is told what its start value mus
     'global team = ["guest"]\nteam = names',
   ])
     compiles(
-      `if askChoice "Add a name?" {\nlet names = ["Ana"]\n${lines}\n}\nglobal opening = team[0]\nsay opening\nexit`,
+      `if askBoolean "Add a name?" {\nlet names = ["Ana"]\n${lines}\n}\nglobal opening = team[0]\nsay opening\nexit`,
     );
 });
 
@@ -319,6 +319,6 @@ test("a loop of label and goto is told to leave with goto or exit, not with brea
   assert.deepEqual(messages(loop(""), "TSV058"), [
     "If this loop starts, it has no way to stop. To leave the loop, add a condition with a 'goto' to a label outside it. To finish the session, add a condition with 'exit'.",
   ]);
-  compiles(loop('if askChoice "Stop?" { goto done }\n'));
-  assert.deepEqual(messages(loop('if askChoice "Stop?" { exit }\n'), "TSV058"), []);
+  compiles(loop('if askBoolean "Stop?" { goto done }\n'));
+  assert.deepEqual(messages(loop('if askBoolean "Stop?" { exit }\n'), "TSV058"), []);
 });

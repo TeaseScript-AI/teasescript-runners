@@ -424,7 +424,7 @@ const WITNESSES: Readonly<Record<string, readonly [string, readonly string[], st
   R02: ["let xs = [1]\nif xs.length == 0 {\n  xs.clear()\n  say xs.first\n}", ["ok"]],
   R03: ['let d = dict{ a: 1 }\nif d.contains("b") {\n  d.clear()\n  say d["a"]\n}', ["ok"]],
   R04: [
-    'let c = askChoice "Enter?"\nif c {\n  if not c {\n    let ys: integer[] = []\n    say ys[0]\n  }\n}',
+    'let c = askBoolean "Enter?"\nif c {\n  if not c {\n    let ys: integer[] = []\n    say ys[0]\n  }\n}',
     ["Enter?", "[input]", "ok"],
   ],
   R05: ["let xs = [1]\nxs.clear()\nwhile xs.length > 0 {\n  xs.clear()\n  say xs[0]\n}", ["ok"]],
@@ -442,12 +442,12 @@ const WITNESSES: Readonly<Record<string, readonly [string, readonly string[], st
     ["ok"],
   ],
   R38: [
-    'let c = askChoice "Enter?"\nif c and not c {\n  let ys: integer[] = []\n  say ys[0]\n}',
+    'let c = askBoolean "Enter?"\nif c and not c {\n  let ys: integer[] = []\n  say ys[0]\n}',
     ["Enter?", "[input]", "ok"],
   ],
   R39: ["let go = false\nif go {\n  let ys: integer[] = []\n  say ys[0]\n}", ["ok"]],
   S08: [
-    "let xs = [1]\nxs.clear()\nlet zero = askChoice [0]\nsay 1 / zero\nsay xs[0]",
+    "let xs = [1]\nxs.clear()\nlet zero = askChoice 0\nsay 1 / zero\nsay xs[0]",
     ["[input]"],
     "TSR036",
   ],
@@ -512,7 +512,7 @@ test("a store through a selection that may find no element plans and stops at th
       ["+= 3", "7"],
     ] as const) {
       const lines = `buckets.${member}.n ${store}`;
-      const source = `let buckets = [{n: 4}]\nif askChoice "Empty?" { buckets = [] }\n${lines}\nsay buckets.first.n\nexit\n`;
+      const source = `let buckets = [{n: 4}]\nif askBoolean "Empty?" { buckets = [] }\n${lines}\nsay buckets.first.n\nexit\n`;
       const name = `${member} ${store}`;
       const mine = route(source, receiver);
       assert.ok(mine.plan !== "outside" && mine.plan !== null, name);

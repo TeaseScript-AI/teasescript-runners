@@ -81,9 +81,9 @@ test("a button's value in quotes is told to go without them only where that give
     ...["go on", "5", "continue", "prefill"].map(
       (value) =>
         [
-          `let a = askChoice "${value}": "One", b: "Two"`,
+          `let a = askChoice "${value}": "One"`,
           [`TSP031 1:${21 + value.length} ${object(value)}`],
-          `let a = askChoice { value: "${value}", text: "One" }, b: "Two"`,
+          `let a = askChoice { value: "${value}", text: "One" }`,
         ] as const,
     ),
   ]);
@@ -138,11 +138,11 @@ test("the first option that a compact ask does not have is named as in the form 
     ],
     // The question has its name already.
     [
-      'let a = askForm message: "Ready?", fields: { rope: false }, title: "Go"',
+      'let a = askBoolean message: "Ready?", title: "Go"',
       [
-        `TSP032 1:61 ${unknown("askForm", "title", "'fields:' or 'hint:' or 'submit:' or 'cancel:' or 'outro:' or 'timeout:' or 'onTimeout:' or 'message:'")}`,
+        `TSP032 1:39 ${unknown("askBoolean", "title", "'yesText:' or 'noText:' or 'prefill:' or 'message:'")}`,
       ],
-      'let a = askForm message: "Ready?", fields: { rope: false }',
+      'let a = askBoolean message: "Ready?"',
     ],
   ]);
   // The ask that starts the value's parentheses is told so, too.
@@ -155,7 +155,7 @@ test("the first option that a compact ask does not have is named as in the form 
 test("what is no option of the ask is not called one", () => {
   for (const [source, codes] of [
     // The `:` ends the line of a block's head.
-    ['let question = "Ready?"\nif askText question:\n    say "Go"', ["TSP018 2:20"]],
+    ['let question = "Ready?"\nif askBoolean question:\n    say "Go"', ["TSP018 2:23"]],
     ['if askChoice "Yes", "No":\n    say "Go"', ["TSP031 1:25", "TSP018 2:5"]],
     // The error is in the fields, which leaves the next one unread.
     ['let s = askForm "Settings", fields: { rope: false gag: false }', ["TSP017 1:51"]],
@@ -172,10 +172,10 @@ test("what is no option of the ask is not called one", () => {
 
 test("the block after a wrong option in its head is read as far as before", () => {
   for (const [source, places] of [
-    ['if askForm "Ready?", yes: { word: "Sure" }.word\n{ say "Done" }', ["TSP032 1:22"]],
+    ['if askBoolean "Ready?", yes: { word: "Sure" }.word\n{ say "Done" }', ["TSP032 1:25"]],
     [
-      'if askForm "Ready?", yes: { word: "Sure" }.word\n{ let broken = }',
-      ["TSP032 1:22", "TSP012 2:16"],
+      'if askBoolean "Ready?", yes: { word: "Sure" }.word\n{ let broken = }',
+      ["TSP032 1:25", "TSP012 2:16"],
     ],
     ['if askInteger "Q", min: 1 {\n  let broken =\n}', ["TSP018 1:18", "TSP012 3:1"]],
     ['if (askInteger "Q", min: 1) > 3 {\n  let broken =\n}', ["TSP017 1:19", "TSP012 3:1"]],

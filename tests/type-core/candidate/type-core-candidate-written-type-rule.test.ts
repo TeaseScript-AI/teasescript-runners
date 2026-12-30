@@ -279,20 +279,12 @@ const POSITIONS: readonly {
   { at: "showImageStatement.image", source: "showImage TEST" },
   { at: "showPermanentButtonStatement.text", source: "showPermanentButton TEST {\n    say 1\n}" },
   {
-    at: "showPermanentButtonStatement.background",
-    source: 'showPermanentButton "Go", background: TEST {\n    say 1\n}',
-  },
-  {
     at: "showPermanentButtonStatement.handler.statements[]",
     source: 'showPermanentButton "Add" {\n    LET\n}',
   },
   {
     at: "showPermanentButtonExpression.text",
     source: "let b = showPermanentButton TEST {\n    say 1\n}",
-  },
-  {
-    at: "showPermanentButtonExpression.background",
-    source: 'let b = showPermanentButton "Go", background: TEST {\n    say 1\n}',
   },
   {
     at: "showPermanentButtonExpression.handler.statements[]",

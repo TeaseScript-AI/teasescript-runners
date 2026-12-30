@@ -258,7 +258,7 @@ test("a slip may stand on another line than the first error that follows from it
     // The second list was read as an index of the first, up to its comma.
     ["let board = [[1, 2] [\n  3, 4]]\nexit\n", ["TSP017 1:21"]],
     // The parentheses seemed to end after the question.
-    ['let on = (askText "Go?",\n  hint = "Sure")\nexit\n', ["TSP005 2:8"]],
+    ['let on = (askBoolean "Go?",\n  yesText = "Sure")\nexit\n', ["TSP005 2:11"]],
     // The first speaker lacks its '}', which stays the first error.
     [
       'speaker ann {\n  firstName: "Ann"\n\nspeaker dom {\n  items = [{ v: 1 }, { v: 2 }]\n  size: 4\n}\nexit\n',
@@ -718,19 +718,19 @@ test("reading a '{' on a line of its own as a block's takes no error of a mistak
   for (const [source, ...kept] of [
     // A '{' that is one too many, and an object that is no statement.
     [
-      'if true\n{\n{\n  if true\n  {\n    { score: 0 }\n  }\n  if (askForm "Next?", yes: "Go")\n  {\n    say "again"\n  }\n}',
+      'if true\n{\n{\n  if true\n  {\n    { score: 0 }\n  }\n  if (askBoolean "Next?", yes: "Go")\n  {\n    say "again"\n  }\n}',
       "TSP001 3:1",
       "TSP016 6:5",
     ],
     // A closer that is missing, and not at the '}' below it, which is right.
     [
-      'if (askChoice "Practise?")\n{\n  repeat 2\n    say "Go"\n    say (2 + 3\n  }\n}\nelse\n{\n  say "Skip"\n}',
+      'if (askBoolean "Practise?")\n{\n  repeat 2\n    say "Go"\n    say (2 + 3\n  }\n}\nelse\n{\n  say "Skip"\n}',
       "TSP017 5:15",
     ],
     // One that is one too many, which could stand for the one that is missing above it.
     ["if (true\n{\n  let prize = [abs(1, 2]\n]\n}", "TSP001 4:1"],
     [
-      'if (askChoice "Try?")\n{\n  let score = { points: max(1, 2, cost: 0 }\n}\n}\nelse\n{\n  say "No"\n}',
+      'if (askBoolean "Try?")\n{\n  let score = { points: max(1, 2, cost: 0 }\n}\n}\nelse\n{\n  say "No"\n}',
       "TSP001 5:1",
     ],
   ] as const) {
@@ -739,7 +739,7 @@ test("reading a '{' on a line of its own as a block's takes no error of a mistak
   }
   // Nor what it says to write.
   const [first, comma, ...more] = errors(
-    'if (askChoice "See prices?"\n{\n  say "Hello"\n  let prices = [3 2]\n}\nexit\n',
+    'if (askBoolean "See prices?"\n{\n  say "Hello"\n  let prices = [3 2]\n}\nexit\n',
   );
   assert.equal(first?.[0], "TSP017 1:29");
   assert.equal(comma?.[0], "TSP017 4:19");
@@ -911,7 +911,7 @@ test("a line below the slip belongs to the group only where the group's own clos
 test("a mistake in brackets gives one error, and a second one only where their closer is missing", () => {
   for (const [source, ...expected] of [
     // An option that the command does not have, on a line of its own, and before a closer that stands below.
-    ['let r = (askForm "Ready?",\n  yes: 1)', "TSP032 2:3"],
+    ['let r = (askBoolean "Ready?",\n  yes: 1)', "TSP032 2:3"],
     ["playVideo(file: x, repet: 2 times)", "TSP035 1:20"],
     // A value forgotten in the head of a block, and one that is `true` or `false`.
     ['if ({ size: 1 +, weight: 2 }\n) {\n  say "In"\n}', "TSP012 1:16"],
@@ -920,15 +920,15 @@ test("a mistake in brackets gives one error, and a second one only where their c
     ["playAudio(file: , async: 1)", "TSP012 1:17", "TSP017 1:17"],
     // The closer that is missing is told on its own line.
     [
-      'if (askForm "Ready?", yes: { word: "Sure" }.word {\n  say "In"\n}',
+      'if (askBoolean "Ready?", yes: { word: "Sure" }.word {\n  say "In"\n}',
       "TSP032 1:26",
       "TSP017 1:53",
     ],
     ["let r = [1][0", "TSP017 1:14"],
     // The name that the list has reported is no statement either.
-    ['let r = [askForm "Ready?",\n  yes:\nsay("Go").text', "TSP032 2:3", "TSP017 1:27"],
+    ['let r = [askBoolean "Ready?",\n  yes:\nsay("Go").text', "TSP032 2:3", "TSP017 1:30"],
     // Nor is the '{' of a block on a line of its own, in the head of which the mistake stands, or above an 'else'.
-    ['if (askForm "Start?", yes: "Yes")\n{\n  say "Ready"\n}', "TSP032 1:23"],
+    ['if (askBoolean "Start?", yes: "Yes")\n{\n  say "Ready"\n}', "TSP032 1:26"],
     ['if true {\n  let v = {\n    a: 1\n    b: 2\n  }\n} else\n{\n  say "b"\n}', "TSP017 3:9"],
     ['max(1\nif (max(1 2) > 0)\n{\n  say "In"\n}', "TSP017 1:6", "TSP017 2:11"],
     [
@@ -1095,16 +1095,16 @@ test("a line below a mistake keeps the error of its own, unless the bracket arou
       "TSP001 3:1",
     ],
     // So is a line of the value of an option that is left out, and an error on it.
-    ['let r = (askForm "Q", yep:\n  wait)', "TSP032 1:23"],
+    ['let r = (askBoolean "Q", yep:\n  wait)', "TSP032 1:26"],
     ["if true {\nlet r = { 1,\nb: 2)\n}\n}", "TSP004 2:11", "TSP001 3:1"],
     // An error that stands where the next line starts may be of the line above.
     ["let r = f(\n* 2)", "TSP012 2:1"],
-    ['let r = f(xs[askForm "Q", yep: true])\nx =', "TSP032 1:27", "TSP012 3:1"],
+    ['let r = f(xs[askBoolean "Q", yep: true])\nx =', "TSP032 1:30", "TSP012 3:1"],
     // A 'case' and a '}' that recovery took for statements were none.
     ['switch (askChoice "A" 5, other: "O") {\n  case 1 { let v = 4 }\n}', "TSP017 1:23"],
     // Nor were an 'else' and a 'default' on a line of their own, and what stands in the branch keeps its error.
     [
-      'if (askForm "Q", yes: "Y") {\n  say "a"\n}\nelse if b { exit }\nelse { exit }',
+      'if (askBoolean "Q", yes: "Y") {\n  say "a"\n}\nelse if b { exit }\nelse { exit }',
       "TSP032 1:21",
     ],
     ["if (true] {\n  wait\n}\n\nelse { exit }", "TSP017 1:9", "TSP012 2:7"],

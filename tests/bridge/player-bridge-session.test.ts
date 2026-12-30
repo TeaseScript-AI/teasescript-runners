@@ -11,9 +11,9 @@ import {
 import {
   createInProcessBackend,
   hatch,
-  heldPlan,
   introducedBuild,
   introduceNow,
+  heldBuild,
 } from "../helpers/bridge/in-process.js";
 import { nodeWorkerPort } from "../../player/engine-bridge/node-client.js";
 import { startBridgeHost, type HostPort } from "../../player/engine-bridge/worker-host.js";
@@ -73,7 +73,7 @@ const SCRIPT = [
   'timer async 3 s { say "tick", instant }',
   "wait 5 s",
   'say "late", instant',
-  'let go = askChoice ["Go"]',
+  'let go = askChoice "Go"',
   'say "done ${go}", instant',
   "exit",
 ].join("\n");
@@ -84,7 +84,7 @@ const SHUFFLES = [
   "let xs = [1, 2, 3, 4, 5]",
   "xs.shuffle()",
   "say xs.join(), instant",
-  'let go = askChoice ["Go"]',
+  'let go = askChoice "Go"',
   "xs.shuffle()",
   "say xs.join(), instant",
   "exit",
@@ -410,10 +410,10 @@ test("each transitional factory gets a new session, its plan's token and its his
   await prepared(bridge, SAY_X);
   const token = await prepared(bridge, SCRIPT);
   const started = introducedBuild(bridge, token);
-  // A restore brings its plan and the events before it.
+  // A restore runs on the build the host holds and brings the events before it.
   const source = hatch(started, (held) => observePlayerRuntimeTime(held, 1_000, [])).session;
   const json = hatch(source, playerRuntimeKeptStateJson);
-  const plan = heldPlan(bridge, source.planToken);
+  const { facts } = heldBuild(bridge, source.planToken);
   // The adapter's session the factory made, kept to compare.
   const made: PlayerRuntimeSession[] = [];
   const restored = introduceNow(
@@ -426,8 +426,8 @@ test("each transitional factory gets a new session, its plan's token and its his
   );
   const adapterRestored = made[0]!;
   assert.notEqual(restored.id, started.id);
-  // A restore runs the held plan object, so it keeps that plan's token.
-  assert.equal(adapterRestored.plan, plan, "the restore runs the held plan");
+  // A restore runs the held build, so it keeps its token.
+  assert.equal(adapterRestored.programFacts, facts, "the restore runs the held build");
   assert.equal(restored.planToken, started.planToken, "the restore keeps its plan's token");
   assert.deepEqual(restored.events, source.events);
   assert.deepEqual(restored.transcriptEntries, adapterRestored.transcriptEntries);
@@ -483,7 +483,7 @@ test("restore, Continue, a throw: the publication shown stays, and the session's
     '    say "deep", instant',
     "  }",
     "}",
-    'let pick = askChoice ["Again"]',
+    'let pick = askChoice "Again"',
     "exit",
   ].join("\n");
   // The build's code throws in the timer block's middle.
@@ -695,7 +695,7 @@ const DEEP_SCRIPT = [
   "wait 1 s",
   'save deep as "deep"',
   "wait 4 s",
-  'let go = askChoice ["Go"]',
+  'let go = askChoice "Go"',
   "exit",
 ].join("\n");
 

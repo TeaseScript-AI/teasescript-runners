@@ -442,7 +442,7 @@ test("a case value whose type can never match the subject's is warned of there, 
 const OR_SKIPS_EXIT =
   'function stop: boolean {\n  exit\n}\nlet xs = [1]\nif xs is list or stop() {\n  goto "main.tease"\n}\n';
 const OTHER_SPEAKER =
-  'speaker dom { firstName: "Dom" }\nswitch dom {\n  case player {\n    exit\n  }\n  case dom {\n    let again = askChoice "Again?"\n    goto "main.tease"\n  }\n}\n';
+  'speaker dom { firstName: "Dom" }\nswitch dom {\n  case player {\n    exit\n  }\n  case dom {\n    let again = askBoolean "Again?"\n    goto "main.tease"\n  }\n}\n';
 
 test("a `switch` whose cases take every value its subject holds, or a test that takes the whole type, plans alike in every mode (#2660)", (t) => {
   check(
