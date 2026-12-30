@@ -99,10 +99,11 @@ function selectReading(
   const shown = withoutClosedBrackets(parser, result.diagnostics);
   // (with an error of the lexer its tokens prove nothing)
   const provable = parser.shared.source !== null && shown.some(isError);
-  const readPast = (lists: boolean) =>
-    readPastSlips(parser, source, result.program, shown, readAgain, lists);
-  let past = provable ? readPast(false) : null;
-  if (provable) {
+  const readPast = provable
+    ? readPastSlips(parser, source, result.program, shown, readAgain)
+    : null;
+  let past = readPast?.(false) ?? null;
+  if (readPast !== null) {
     const ordinary = past ?? { parser, program: result.program, diagnostics: shown, repair: null };
     past = withFirstCue(parser, result.commandRanges, ordinary, readAgain) ?? past;
   }
@@ -112,7 +113,7 @@ function selectReading(
       repair === null && shown === result.diagnostics
         ? result
         : Object.freeze({ ...result, diagnostics: shown, repair });
-    return provable ? orWithLists(parser, asRead, repair !== null, readPast) : asRead;
+    return readPast === null ? asRead : orWithLists(parser, asRead, repair !== null, readPast);
   }
   const { statements, commands } = past.parser.ranges();
   const repaired = Object.freeze({
@@ -123,7 +124,7 @@ function selectReading(
     statementRanges: Object.freeze(statements),
     commandRanges: Object.freeze(commands),
   });
-  return orWithLists(parser, repaired, true, readPast);
+  return readPast === null ? repaired : orWithLists(parser, repaired, true, readPast);
 }
 
 /**

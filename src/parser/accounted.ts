@@ -170,13 +170,18 @@ export const startsAtBrace = ({ parser: { tokens }, attempts }: Told): boolean =
     (token) => token.kind === TokenKind.LeftBrace && attempts.started.has(offsetOf(token)),
   );
 
-/** Whether the whole file read with all its slips leaves out no more than `accounted`, that of the readings of its parts. */
+/**
+ * Whether the file from offset `from` up to `end`, read with all its slips, leaves out no more than `accounted`, that of
+ * the readings of its parts.
+ */
 export function leavesOutNoMore(
   { attempts, parsed, errors }: Told,
   parser: Parser,
   statements: readonly Statement[],
   errorsLeft: readonly Diagnostic[],
   accounted: readonly Accounted[],
+  from: number,
+  end: number,
 ): boolean {
   const { started } = attemptsOf(parser);
   const kept = new Set(statementsIn(statements));
@@ -186,7 +191,11 @@ export function leavesOutNoMore(
   return (
     attempts.ranges.every(
       ({ start }) =>
-        moved.has(start) || kept.has(start) || (!parsed.has(start) && started.has(start)),
+        start < from ||
+        start >= end ||
+        moved.has(start) ||
+        kept.has(start) ||
+        (!parsed.has(start) && started.has(start)),
     ) && errors.every((each) => known.has(keyOf(each)))
   );
 }
