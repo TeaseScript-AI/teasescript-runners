@@ -93,6 +93,7 @@ export function expressionEffects(node: ExpressionPlan): EffectFacts {
     case "temporary":
     case "storageLoad":
     case "typeTest":
+    case "testedPath":
       return PURE;
     default:
       return unknown(node);
@@ -216,6 +217,7 @@ export function drawKind(
     case "unit":
     case "angleUnit":
     case "typeTest":
+    case "testedPath":
     case "binary":
     case "range":
     case "storageLoad":

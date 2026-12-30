@@ -74,7 +74,7 @@ export function indexValue<M extends undefined>(
         : dictKeyValue(toCanonical(index), context.key, context.indexSpan);
     const entry = value.entries.get(key);
     if (entry === undefined)
-      return missing(() => missingKeyValue(key, context.owner, context.key, context.span));
+      return missing(() => missingKeyValue(key, context.owner, context.key, context.span, true));
     return entry;
   }
   if (!Array.isArray(value))

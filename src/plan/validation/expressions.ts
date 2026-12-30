@@ -60,6 +60,7 @@ const EXPRESSION_KIND_FIELDS: Readonly<Record<ExpressionPlan["kind"], readonly s
   unit: ["operand", "calendar", "unit"],
   angleUnit: ["operand", "unit"],
   typeTest: ["value", "type", "negated"],
+  testedPath: ["value"],
   binary: ["operator", "left", "right", "fallbackCheck"],
   range: ["start", "end", "inclusive"],
   storageLoad: ["key", "default", "type", "repair"],
@@ -498,6 +499,9 @@ function validateExpressionNode(
           planError("TSC002", "A type test needs a boolean 'negated'.", `${path}.negated`),
         );
       validateTypePlan(value.type, `${path}.type`, errors);
+      pending.push({ value: value.value, path: `${path}.value`, assignmentTarget: false });
+      return;
+    case "testedPath":
       pending.push({ value: value.value, path: `${path}.value`, assignmentTarget: false });
       return;
     case "unary":
