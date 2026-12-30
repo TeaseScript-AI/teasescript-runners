@@ -93,7 +93,6 @@ export class ProgramTable {
       generator: GENERATOR_VERSION,
       runtimeAbi: RUNTIME_ABI,
       planSha256: this.#planSha256,
-      planVersion: this.#plan.version,
       facts,
       places: this.#places.map(({ instruction, span }) => {
         const own = instructions[instruction]!.span;

@@ -5,7 +5,7 @@ import { testPlace } from "../../helpers/resume-place.js";
 import { wholeDuration } from "../../../src/duration.js";
 import { ProgramTable } from "../../../src/compiler/javascript/places.js";
 import type { InstructionPlan, SayInstruction } from "../../../src/plan/model.js";
-import { validatedPlanSha256 } from "../../../src/plan/plan-hash.js";
+import { validatedPlanSha256 } from "../../../src/runtime/debug/source-sidecar.js";
 import type { SayConstant } from "../../../src/runtime/entries/say.js";
 import { RuntimeFault } from "../../../src/runtime/errors.js";
 import type { SerializableRuntimeValue } from "../../../src/values/value-shapes.js";
@@ -167,7 +167,7 @@ test("a pacing value that is no duration fails as today's does, a draw of the te
       {
         ...(drawing
           ? {
-              text: 'rt.property({ name: "random()", object: { place: 0, label: null, name: null, literal: false } }, 0, [1, 2, 3])',
+              text: 'rt.property({ name: "random", object: { place: 0, label: null, name: null, literal: false } }, 0, [1, 2, 3])',
             }
           : {}),
         pacing: HOST_PACING,
@@ -294,9 +294,8 @@ test("a requested reading time is the session's foreground action, its own await
 });
 
 test("a pacing value that draws before it fails, and a zero one after a drawing text, match today's", async () => {
-  const pick =
-    '{ name: "random()", object: { place: 0, label: null, name: null, literal: false } }';
-  const drawn = await compared('say "first", [hostValue, hostValue].random()\nexit', {
+  const pick = '{ name: "random", object: { place: 0, label: null, name: null, literal: false } }';
+  const drawn = await compared('say "first", [hostValue, hostValue].random\nexit', {
     pacing: `rt.property(${pick}, K[4], [rt.global(K[1], K[4]), rt.global(K[1], K[4])])`,
     hostValue: "three",
     requests: true,

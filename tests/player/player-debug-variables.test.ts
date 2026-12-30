@@ -201,8 +201,7 @@ test("live variables group by globals, files, calls, and blocks, and filter by n
       "exit",
     ].join("\n"),
   );
-  const variables = playerRuntimeDebugVariables(session);
-  const groups = playerDebugVariables(session.programFacts, variables, trace);
+  const groups = playerDebugVariables(session.plan, playerRuntimeDebugVariables(session), trace);
   assert.deepEqual(
     groups.map((group) => [group.label, group.variables.map((variable) => variable.name)]),
     [
@@ -214,13 +213,13 @@ test("live variables group by globals, files, calls, and blocks, and filter by n
   for (const group of groups)
     for (const variable of group.variables) assert.notEqual(variable.record, null);
   assert.deepEqual(
-    playerDebugVariables(session.programFacts, variables, trace, "LEF").map((group) =>
-      group.variables.map((variable) => variable.name),
+    playerDebugVariables(session.plan, playerRuntimeDebugVariables(session), trace, "LEF").map(
+      (group) => group.variables.map((variable) => variable.name),
     ),
     [["left"]],
   );
   // Without a trace the values still show, with no record.
-  const untraced = playerDebugVariables(session.programFacts, variables, null);
+  const untraced = playerDebugVariables(session.plan, playerRuntimeDebugVariables(session), null);
   assert.equal(untraced[0]!.variables[0]!.value, '"Coach"');
   assert.equal(untraced[0]!.variables[0]!.record, null);
 });
@@ -386,11 +385,7 @@ test("a changed message is explained by its latest change, also in Recent chat, 
   ]);
 
   // A handle shows its message's text now, beside its identity, also on its recorded origin.
-  const handle = playerDebugVariables(
-    session.programFacts,
-    playerRuntimeDebugVariables(session),
-    trace,
-  )
+  const handle = playerDebugVariables(session.plan, playerRuntimeDebugVariables(session), trace)
     .flatMap((group) => group.variables)
     .find((variable) => variable.name === "strokes");
   const shown = `<message ${first.id.replace("runtime-event-", "")} "Strokes: 2">`;
@@ -435,11 +430,7 @@ test("a removed message is explained by its removal, also in Recent chat, and it
     laterOrigin(session, trace),
     origin.id,
   ]);
-  const handle = playerDebugVariables(
-    session.programFacts,
-    playerRuntimeDebugVariables(session),
-    trace,
-  )
+  const handle = playerDebugVariables(session.plan, playerRuntimeDebugVariables(session), trace)
     .flatMap((group) => group.variables)
     .find((variable) => variable.name === "line");
   assert.equal(

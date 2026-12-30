@@ -8,7 +8,7 @@ import {
   CHOICE_VALUE_RULE,
 } from "../../../choice-rules.js";
 import { dictProperty } from "../../../dict-operations.js";
-import { isCalledProperty, listProperty, SORT_RULE } from "../../../list-methods.js";
+import { listProperty, SORT_RULE } from "../../../list-methods.js";
 import { FOR_SOURCE_RULE, REPEAT_COUNT_RULE } from "../../../loop-rules.js";
 import { LIST_INDEX_RULE, logicalOperandRule } from "../../../operand-rules.js";
 import { JOIN_RULE } from "../../../shown-text-rules.js";
@@ -116,7 +116,7 @@ export function namesSpeaker(text: string): boolean {
 
 /**
  * Whether a text is a stable path as written, on one line: a variable followed by properties, fixed
- * indexes or keys, or indexes and keys held in plain variables; not `.random()`, a call or a computed index: code that
+ * indexes or keys, or indexes and keys held in plain variables; not `.random`, a call or a computed index: code that
  * reads it again reads the same value (#1195).
  */
 export function stablePath(text: string): boolean {
@@ -130,8 +130,7 @@ export function stablePath(text: string): boolean {
   const stable = (path: Expression): boolean => {
     for (let at = path; ;) {
       if (at.kind === "identifier") return true;
-      if (at.kind === "propertyAccessExpression" && !isCalledProperty(at.property.name))
-        at = at.object;
+      if (at.kind === "propertyAccessExpression" && at.property.name !== "random") at = at.object;
       else if (at.kind === "indexExpression" && fixed(at.index)) at = at.object;
       else return false;
     }
@@ -271,7 +270,7 @@ function hasOwnProperty(kind: ItemTag, name: string): boolean {
 
 /**
  * Whether a member's use sets a built-in property one of `kinds` has, which can only be read: a list's `length`, a
- * date's `year`. Not a list's `first` or `last`, which V30 §5 lets a store set (#1140).
+ * date's `year`. Not a list's `first`, `last` or `random`, which V30 §5 lets a store set (#1140).
  */
 export function setsOwnProperty(
   rule: Extract<DiagnosticRule, { rule: "member" }>,

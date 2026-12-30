@@ -810,7 +810,7 @@ test("past a tested `while` that no `break` leaves, a read takes its condition's
     ],
     [
       "a copy of a number the loop proves whole (#3978)",
-      "let n: number? = null\nlet dst = 1\nif fromHost is integer {\n  let xs = [fromHost, null]\n  if n == null {\n    n = xs.random()\n    while n is not integer { exit }\n    dst = n\n  }\n}\ndst = incoming\nsay dst\nexit\n",
+      "let n: number? = null\nlet dst = 1\nif fromHost is integer {\n  let xs = [fromHost, null]\n  if n == null {\n    n = xs.random\n    while n is not integer { exit }\n    dst = n\n  }\n}\ndst = incoming\nsay dst\nexit\n",
       ["main.tease:11 warning TSV041"],
       ['{"field":"typeCheck","path":"main.tease","line":11,"type":"integer","place":"\'dst\'"}'],
     ],

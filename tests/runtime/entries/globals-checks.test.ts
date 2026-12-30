@@ -10,7 +10,7 @@ import type {
   TypeCheckPlan,
 } from "../../../src/plan/model.js";
 import { validateInstructionPlan } from "../../../src/plan/validation.js";
-import { validatedPlanSha256 } from "../../../src/plan/plan-hash.js";
+import { validatedPlanSha256 } from "../../../src/runtime/debug/source-sidecar.js";
 import { RuntimeFault } from "../../../src/runtime/errors.js";
 import { fromCanonical, toCanonical } from "../../../src/runtime/native/values/codec.js";
 import type { SerializableRuntimeValue } from "../../../src/values/value-shapes.js";
@@ -348,7 +348,7 @@ test("after a start value ends, draws are today's again: the owner is back to nu
   assert.throws(
     () =>
       rt.property(
-        { name: "random()", object: { label: null } },
+        { name: "random", object: { label: null } },
         0,
         rt.global({ name: "hostValue" }, 0),
       ),
@@ -357,11 +357,7 @@ test("after a start value ends, draws are today's again: the owner is back to nu
   rt.declareGlobal({ name: "g", check: null }, 0, 1);
   assert.equal(state.startValue, null);
   const before = state.snapshot.rng.state;
-  rt.property(
-    { name: "random()", object: { label: null } },
-    0,
-    rt.global({ name: "hostValue" }, 0),
-  );
+  rt.property({ name: "random", object: { label: null } }, 0, rt.global({ name: "hostValue" }, 0));
   assert.notEqual(state.snapshot.rng.state, before, "a draw advances the generator");
 });
 

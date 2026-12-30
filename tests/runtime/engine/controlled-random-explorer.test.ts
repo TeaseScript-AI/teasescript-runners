@@ -47,7 +47,7 @@ const BRANCHES = [
   "}",
   "let roll = randomInteger(1..=3)",
   'say "roll ${roll}"',
-  'say "pick ${items.random()}"',
+  'say "pick ${items.random}"',
   "items.shuffle()",
   'say items.join(" ")',
   "exit",
@@ -106,7 +106,7 @@ function explore(root: RuntimeSession): Path[] {
 
 test("forks at paused draws reach every combination of outcomes, and each path replays from its choices", async () => {
   const paths = explore(await controlled(BRANCHES, {}, { seed: 5 }));
-  // chance: 2, randomInteger: 3, items.random(): 3, shuffle of 3: 6.
+  // chance: 2, randomInteger: 3, items.random: 3, shuffle of 3: 6.
   assert.equal(paths.length, 2 * 3 * 3 * 6);
   const endings = new Set(paths.map((path) => path.said.join(" | ")));
   assert.equal(endings.size, paths.length, "every path says something different");
@@ -126,7 +126,7 @@ test("forks at paused draws reach every combination of outcomes, and each path r
 
 test("a decision callback leaves cosmetic draws natural and branches only at the sites it targets", async () => {
   const source = [
-    'let mood = ["calm", "bright", "dark"].random()',
+    'let mood = ["calm", "bright", "dark"].random',
     "let roll = randomInteger(1..=6)",
     "if chance(10) {",
     '  say "rare"',

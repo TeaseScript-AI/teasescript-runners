@@ -639,7 +639,7 @@ test("a computed target may start only the files that a reference of the project
         [
           'call "scene.tease"',
           'let pool = findScripts(from: "modules/*.tease", where: "punishment" > 3)',
-          'if pool.length > 0 { goto (pool.random()) } else { goto "fallback.tease" }',
+          'if pool.length > 0 { goto (pool.random) } else { goto "fallback.tease" }',
         ].join("\n"),
         pool,
       ),

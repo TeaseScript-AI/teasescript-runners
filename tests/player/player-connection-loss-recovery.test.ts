@@ -14,7 +14,7 @@ import type { StorageBundle } from "../../player/persistence/storage-transfer.js
 import type { ScriptStorageProvider } from "../../player/persistence/script-storage.js";
 import type { PackageBuild, PrepareResult } from "../../player/engine-bridge/player-ops.js";
 import type { PlayerBridge } from "../../player/runtime/player-bridge.js";
-import { validatedPlanSha256 } from "../../src/plan/plan-hash.js";
+import { validatedPlanSha256 } from "../../src/runtime/debug/source-sidecar.js";
 import { waitingPlan } from "../helpers/generated-waiting/waiting-side.js";
 import { buildOfPlan } from "../helpers/player/generated-builds.js";
 import type { PlayerRuntimeSessionOptions } from "../../player/runtime/runtime-adapter.js";
@@ -2028,8 +2028,8 @@ RERUN.rows(
         op: string,
         ...rest: unknown[]
       ) => ReturnType<typeof client.request>;
-      // The host's reply to a package whose build another revision of the engine made.
-      const result: PrepareResult = { kind: "incompatible", message: "Another engine's build." };
+      // The host's reply to a package whose build's plan does not load.
+      const result: PrepareResult = { kind: "unreadable", message: "The build's plan is no JSON." };
       // EVIDENCE: fixture: that reply, in place of the host's own.
       client.request = ((op: string, ...rest: unknown[]) =>
         op === "prepare"

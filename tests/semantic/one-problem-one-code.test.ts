@@ -307,14 +307,11 @@ test("a value of a type the compiler does not know fails with the compiler's tex
     [`${D}say randomWeighted(dynamic(set[1]))`, "say randomWeighted(set[1])"],
     [`${D}say randomWeighted(dynamic(/x/))`, "say randomWeighted(/x/)"],
     // A start value, which may not select at random, of a key that the compiler cannot read.
-    [
-      'global pick = (load "pi" + "cks", default: [1, 2]).random()',
-      "global pick = [1, 2].random()",
-    ],
+    ['global pick = (load "pi" + "cks", default: [1, 2]).random', "global pick = [1, 2].random"],
     ['global shown = "${load "pi" + "cks", default: [1, 2]}"', 'global shown = "${[1, 2]}"'],
     [
-      'speaker anna { mood: (load "pi" + "cks", default: [1, 2]).random() }',
-      "speaker anna { mood: [1, 2].random() }",
+      'speaker anna { mood: (load "pi" + "cks", default: [1, 2]).random }',
+      "speaker anna { mood: [1, 2].random }",
     ],
     // Tags from a value that the compiler does not know.
     [
@@ -403,13 +400,13 @@ test("a start value problem has one text in both passes", () => {
     // A call, by the name pass; a random selection, which needs the value's type, by the type checker.
     [`${H}global g = h()`, `${global} call a function: ${set} ${assigned}`],
     [
-      "global g = [1, 2].random()",
-      `${global} select a random element with 'random()': ${set} ${pick}`,
+      "global g = [1, 2].random",
+      `${global} select a random element with '.random': ${set} ${pick}`,
     ],
     [`${H}speaker anna { mood: h() }`, `${speaker} call a function: ${setUp} ${plain}`],
     [
-      "speaker anna { mood: [1, 2].random() }",
-      `${speaker} select a random element with 'random()': ${setUp} ${pick}`,
+      "speaker anna { mood: [1, 2].random }",
+      `${speaker} select a random element with '.random': ${setUp} ${pick}`,
     ],
   ])
     assert.deepEqual(diagnostics(source!), [["TSV055", message]], source);

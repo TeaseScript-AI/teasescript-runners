@@ -1,12 +1,12 @@
 # ADR 0042: What does something or makes something new has parentheses
 
-**Status:** Accepted; built
+**Status:** Accepted; not built where it changes a form
 **Decision source:** the owner's decisions of 30 December 2026, given to their assistant: `toys.random()` (about 14:58Z;
 also in #9486), and the general rule (their own proposal of about 16:50Z, their yes of 18:54Z). Dutch in quotation marks
 is their own wording (speech to text); the English after it is this record's rendering. *(Told)* marks what their
 assistant told them, and *(Record)* what this record adds.
 
-Built: `toys.random()`, and an error that names it for the old form `toys.random` (#9486).
+Not built: #9486 (`toys.random()`).
 
 ## Decision
 
@@ -39,3 +39,5 @@ change, which a program can do.
 - *(Record)* A dict's `keys` and `values`, which give a new list and have no parentheses (V30
   [§40](../specifications/accepted-syntaxes-v30.md#40-dictionaries)). They may not fit the rule. The owner was told that
   nearly all names after a dot fit it already and that `.random` was the exception; these two were not named to them.
+- *(Record)* What the old form `toys.random` gives once it is replaced. Their assistant advises an error that names the
+  new one.

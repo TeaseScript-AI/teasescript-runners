@@ -10,10 +10,10 @@ import { DebugFormUnavailableError, PlayerBridge } from "../../player/runtime/pl
 import type { PlayerSession } from "../../player/runtime/runtime-view.js";
 import { compileProject } from "../../src/compiler.js";
 import { generateJavaScript } from "../../src/compiler/javascript/generate.js";
+import { serializeValidatedRuntimeJson } from "../../src/runtime/snapshot/checkpoint-json.js";
 import { DEFAULT_TEMPORAL_CONTEXT } from "../../src/temporal.js";
 import { inProcessBridge } from "../helpers/bridge/in-process.js";
 import { admittedForGenerated } from "../helpers/player/worker-topology.js";
-import { buildOfPlan, packageOf } from "../helpers/player/generated-builds.js";
 
 /*
  * Debug's Step and Run on a session of generated code through the engine's host (#3027): Debug Start, Step and Run at a
@@ -40,7 +40,11 @@ const SOURCE = [
 
 function forms(source: string): { readonly release: PackageBuild; readonly debug: PackageBuild } {
   const plan = compileProject([{ path: "main.tease", source }]).plan!;
-  return { release: buildOfPlan(plan), debug: buildOfPlan(plan, "debug") };
+  const of = (debug: boolean) => {
+    const { table, module } = generateJavaScript(plan, debug ? { form: "debug" } : {});
+    return { plan: serializeValidatedRuntimeJson(plan), table: JSON.stringify(table), module };
+  };
+  return { release: of(false), debug: of(true) };
 }
 const MAIN = forms(SOURCE);
 
@@ -648,7 +652,11 @@ export default function (rt) {
 }
 `;
   const at = await host({
-    release: packageOf(plan, { table, module: throwing }),
+    release: {
+      plan: serializeValidatedRuntimeJson(plan),
+      table: JSON.stringify(table),
+      module: throwing,
+    },
     debug: UNAVAILABLE,
   });
   const session = await startIn(at.bridge, at.token, 1);

@@ -162,7 +162,7 @@ const LISTED: readonly Held[] = [
   { file: "tests/runtime/collections/set-members.test.ts", test: "a set of speakers cannot be saved", issue: 6669, kind: "differs" },
   { file: "tests/runtime/collections/set-members.test.ts", test: "adding through a set's first copy does not decide the member type", issue: 6567 },
   { file: "tests/runtime/collections/set-members.test.ts", test: "adding through a set's last copy does not decide the member type", issue: 6567 },
-  { file: "tests/runtime/collections/set-members.test.ts", test: "adding through a set's random() copy does not decide the member type", issue: 6567 },
+  { file: "tests/runtime/collections/set-members.test.ts", test: "adding through a set's random copy does not decide the member type", issue: 6567 },
   { file: "tests/runtime/collections/set-members.test.ts", test: "an add of a list of text to a set of integer lists is a compile error", issue: 5822 },
   { file: "tests/runtime/collections/set-members.test.ts", test: "collections nest in every direction", issue: 5822 },
   { file: "tests/runtime/engine/runtime-equivalence.test.ts", test: "a prepared receiver that leads nowhere fails", issue: 3706 },

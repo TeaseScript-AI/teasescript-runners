@@ -64,7 +64,7 @@ async function built(
   );
   assert.ok(typeof imported === "object" && imported !== null && "default" in imported);
   // EVIDENCE: `PROGRAM_HEAD` writes `program(rt)` as the module's default export.
-  return loadBuild(table, imported.default as ProgramFunction<GeneratedLibrary>);
+  return loadBuild(plan!, table, imported.default as ProgramFunction<GeneratedLibrary>);
 }
 
 const choose = (value: number): RandomControlOptions => ({
@@ -288,7 +288,7 @@ for (const form of ["release", "debug"] as const) {
       [
         "let items = [1]",
         "items.removeFirst()",
-        'say "${random()} ${items.random()}", instant',
+        'say "${random()} ${items.random}", instant',
         "exit",
       ].join("\n"),
       form,

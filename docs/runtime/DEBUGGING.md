@@ -10,11 +10,12 @@ outcome the draw can produce, or pause the session at it (`src/runtime/random/ra
 not language; without it every draw is natural and costs one more check.
 
 - **Draws.** A draw is one random operation as the script sees it: `random()`, `chance`, `randomInteger`, list and set
-  `.random()`, the element `${...}` selects from a list, a tagged image or script pick, `randomWeighted`, `randomNormal`,
+  `.random`, the element `${...}` selects from a list, a tagged image or script pick, `randomWeighted`, `randomNormal`,
   `randomBeta`, `randomPert`, a `shuffle()` of two or more items, a timer's ranged duration and each next round of a
   repeating ranged timer, and a glob destination of `goto` or `call`. Its `kind` is the debug
   trace's operation name; its `site` is `path:line:column` in its file, counted from 1 (a timer round uses its timer's
-  duration, a glob its statement), and `listRandomSites(build.facts)` lists every site with its kinds and `endLine` and
+  duration, a glob its statement), and `listRandomSites(plan)`, for a plan from a compile or a validating load, which it
+  trusts, lists every site with its kinds and `endLine` and
   `endColumn`, where the draw's source ends, exclusive, so a host can mark it; a site with several kinds ends where its
   first one does. Its `drawId` is the generator state before it, which an answer to the pending draw must match. It
   is no identity of a draw: a restored or forked session meets the same draw with the same ID, sessions from the same

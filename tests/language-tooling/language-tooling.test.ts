@@ -445,12 +445,8 @@ test("a random function's call has help from its contract, also while it is bein
     weighted,
     "weight",
   ]);
-  // A list's draw, a declared name, and a property are no call of the function.
-  assert.deepEqual(help("say items.random(", ")\nexit"), [
-    "random",
-    "list.random()  or  set.random()",
-    null,
-  ]);
+  // A method of the same name, a declared name, and a property are no call of the function.
+  assert.equal(help("say items.random(", ")\nexit")[0], "say");
   assert.equal(help("function chance(")[0], null);
 });
 
@@ -1276,7 +1272,7 @@ test("token classes follow the parse where a word means something else", () => {
     "let m = min(1, 2)",
     "wait 2 min",
     "wait m min",
-    "say [1, 2].random()",
+    "say [1, 2].random",
   ].join("\n");
   assert.deepEqual(compileSource(`${source}\nexit`).diagnostics, []);
   assert.deepEqual(

@@ -292,6 +292,7 @@ export async function cleanupBuild(
   );
   assert.ok(typeof imported === "object" && imported !== null && "default" in imported);
   return loadBuild<GeneratedLibrary>(
+    plan,
     table,
     // EVIDENCE: the generator writes `program(rt)`, or in the debug form `program(rt, d)`, as the default export.
     imported.default as ProgramFunction<GeneratedLibrary>,

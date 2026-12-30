@@ -67,7 +67,7 @@ test("a say whose expressions only read, compute, and draw stages selectively", 
     "say mixed[0] is integer",
     'say [count, 2]\nsay { a: count }\nsay set[1, count]\nsay dict { "k": count }',
     "say 2 s\nsay count s",
-    'say items.random()\nsay "${items}"\nsay random()\nsay randomInteger(1..=6)',
+    'say items.random\nsay "${items}"\nsay random()\nsay randomInteger(1..=6)',
     'say person.name.uppercase()\nsay items.join(", ")\nsay items.take(2)\nsay items.contains("a")',
     'say lookup.get("z", default: 0)\nsay lookup.keys\nsay toString(count)\nsay max(count, 5)',
     // JSON and Base64 without files, and hashText, only read their arguments.
@@ -223,7 +223,7 @@ test("a say rejected after its expressions ran keeps nothing", async () => {
   for (const [source, warnings] of [
     // Draws and a dict lookup, then a pacing that fails.
     [
-      [ITEMS, LOOKUP, pacing, 'say "${items.random()} ${random()} ${lookup["a"]}", pacing'],
+      [ITEMS, LOOKUP, pacing, 'say "${items.random} ${random()} ${lookup["a"]}", pacing'],
       ["TSV041"],
     ],
     // A draw, then an index that fails; an index from outside gets the warning of V30 §13.
@@ -262,7 +262,7 @@ test("a say rejected for 'speaker' without a speaker keeps nothing", async () =>
   const unset = ['speaker vera { title: "Miss" }', "if done {\n  speaker vera\n}"];
   const reads = [
     ['say "${random()} ${speaker.title}"', ["TSV065", "TSV043"]],
-    ['let line = say "${items.random()} ${speaker.title.uppercase()}"', ["TSV065", "TSV043"]],
+    ['let line = say "${items.random} ${speaker.title.uppercase()}"', ["TSV065", "TSV043"]],
   ] as const;
   assert.deepEqual(
     staging([...unset, ...reads.map(([read]) => read)], [], ["TSV065", "TSV043", "TSV043"]),

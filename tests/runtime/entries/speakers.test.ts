@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { testPlace } from "../../helpers/resume-place.js";
 import { compileProject } from "../../../src/compiler.js";
 import { ProgramTable } from "../../../src/compiler/javascript/places.js";
-import { validatedPlanSha256 } from "../../../src/plan/plan-hash.js";
+import { validatedPlanSha256 } from "../../../src/runtime/debug/source-sidecar.js";
 import { planLabel } from "../../../src/operand-labels.js";
 import type { ExpressionPlan, InstructionPlan } from "../../../src/plan/model.js";
 import { PLAYER } from "../../../src/speaker-terms.js";
@@ -443,7 +443,7 @@ test("a property's own fault keeps its place, its start value is the speaker's, 
   const { rt, state } = direct();
   const constant = { name: "dom", properties: [{ name: "title", place: 4 }] };
   // A draw in a start value is today's TSR067, at the drawing entry's place.
-  const pick = { name: "random()", object: { place: 6, label: null, name: null, literal: false } };
+  const pick = { name: "random", object: { place: 6, label: null, name: null, literal: false } };
   assert.throws(
     () => rt.declareSpeaker(constant, 3, [() => rt.property(pick, 6, ["a", "b"])!]),
     (error) => error instanceof RuntimeFault && error.code === "TSR067" && error.place === 6,

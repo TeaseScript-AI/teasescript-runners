@@ -1442,7 +1442,7 @@ export interface LoweredExpression {
 
 /**
  * Whether two places are the same stable path (V30 §13), so that reading both in a row reads one value: the same
- * variable, followed by the same properties, none of which selects anew as `.random()` does, and the same positions and
+ * variable, followed by the same properties, none of which selects anew as `.random` does, and the same positions and
  * keys, each a literal or a plain variable.
  */
 function samePlace(first: Expression, second: Expression): boolean {

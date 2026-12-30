@@ -31,7 +31,7 @@ import { type Construct, planStructure } from "../../plan/structure.js";
 import { numberedPreparedInteraction } from "../../plan/temporary-uses.js";
 import { slotLifetimes, type SlotLifetimes } from "../../plan/variable-initialization.js";
 // The plan's digest, as Debug's source sidecar binds to it.
-import { validatedPlanSha256 } from "../../plan/plan-hash.js";
+import { validatedPlanSha256 } from "../../runtime/debug/source-sidecar.js";
 import { constructCode, exitCode } from "./control.js";
 import { functionRanges, type RegionRange, rootRanges } from "./structure-depth.js";
 import {

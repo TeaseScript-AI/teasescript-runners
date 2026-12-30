@@ -11,12 +11,12 @@ import { MODES, inMode, publishedRoute } from "../../helpers/type-core-oracles.j
 
 const test = skipping(baseTest, import.meta.url);
 
-// A `first`, `last` or `random()` of a list the fold knows empty is TSV043 only where a run can reach it (V30 §§13, 16;
+// A `.first`, `.last` or `.random` of a list the fold knows empty is TSV043 only where a run can reach it (V30 §§13, 16;
 // #7135): a check the core decides keeps it from running. Each row is a guarded script, its plan and diagnostics alike
 // in the four modes and that plan played once, and its live twin, which keeps TSV043. The rows share places and
 // selections; the build's evidence crosses them whole.
 
-const SELECTIONS = ["first", "last", "random()"] as const;
+const SELECTIONS = ["first", "last", "random"] as const;
 /** `R` the read; each row's lines, guarded and live. */
 const ROWS: Readonly<Record<string, readonly [readonly string[], readonly string[]]>> = {
   length: [

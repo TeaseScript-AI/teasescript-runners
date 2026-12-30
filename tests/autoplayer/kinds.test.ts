@@ -218,14 +218,6 @@ test("tells a place that takes what comes from outside from a fault, and names w
         "outside row: boolean 4*, number 4, string 4",
       ],
     ],
-    // One drawn from it.
-    [
-      'let data = fromJson("[1, \\"skip\\"]", default: [])\nrepeat 12 {\n  let row = data.random()\n  say toJson(row)\n}\nexit',
-      [
-        "outside data[]: boolean 1*, number 1, string 1",
-        "outside row: boolean 3*, number 3, string 3",
-      ],
-    ],
     // What comes from outside only says which way play goes.
     [
       'let data = fromJson("{\\"on\\": true}", default: dict{})\nlet n = 1\nif data["on"] == true { say "On" } else { n = 4242 }\nsay n\nexit',

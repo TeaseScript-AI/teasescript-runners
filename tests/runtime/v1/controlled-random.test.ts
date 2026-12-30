@@ -3,8 +3,8 @@ import baseTest from "node:test";
 
 import { compileProject } from "../../../src/compiler.js";
 import { generateJavaScript } from "../../../src/compiler/javascript/generate.js";
+import { listRandomSites } from "../../../src/plan/random-sites.js";
 import {
-  listRandomSites,
   type PausableRandomControlOptions,
   RandomDecisionError,
   type RandomDecision,
@@ -23,7 +23,6 @@ import { debugBuild } from "../../helpers/value-trace/trace-parity.js";
 import { RuntimeDebugContext } from "../../../src/runtime/debug/debug-trace.js";
 import { RuntimeSessionError } from "../../../src/runtime/errors.js";
 import { skipping } from "../../helpers/core-refusals.js";
-import { factsOf } from "../../helpers/plan-facts.js";
 
 const test = skipping(baseTest, import.meta.url);
 
@@ -64,7 +63,7 @@ const choose = (outcome: RandomOutcome) => () => ({ kind: "choose", outcome }) a
 test("every paused draw names a site that listRandomSites lists, counted from 1", async () => {
   const source = "let x = randomInteger(1..=6) + randomInteger(1..=6)\nexit";
   const { plan, session } = await controlled(source, {}, { pausing: true });
-  const sites = listRandomSites(factsOf(plan));
+  const sites = listRandomSites(plan);
   assert.deepEqual(
     sites.map((site) => site.id),
     ["main.tease:1:9", "main.tease:1:32"],
@@ -84,25 +83,26 @@ test("every paused draw names a site that listRandomSites lists, counted from 1"
 
 test("a site ends where its draw's source ends, so a host can mark the draw", () => {
   const source =
-    "let items = [1, 2]\nlet x = randomInteger(1..=6) + items.random()\nlet y = chance(\n  25\n)\nexit";
+    "let items = [1, 2]\nlet x = randomInteger(1..=6) + items.random\nlet y = chance(\n  25\n)\nexit";
   const lines = source.split("\n");
-  const marked = listRandomSites(factsOf(compileValidPlan(source))).map((site) =>
+  const marked = listRandomSites(compileValidPlan(source)).map((site) =>
     site.line === site.endLine
       ? lines[site.line - 1]!.slice(site.column - 1, site.endColumn - 1)
       : `${lines[site.line - 1]!.slice(site.column - 1)}…${lines[site.endLine - 1]!.slice(0, site.endColumn - 1)}`,
   );
-  assert.deepEqual(marked, ["randomInteger(1..=6)", "items.random()", "chance(…)"]);
+  assert.deepEqual(marked, ["randomInteger(1..=6)", "items.random", "chance(…)"]);
 });
 
 test("a written place lists the draws that reach it, but writing a field named random is no draw", async () => {
-  // Reading `rows.random()` to reach the element draws; writing `o.random`, an object's field, reads no list.
+  // Reading `rows.random` to reach the element draws; writing `o.random` reads no list. (Deliberate change on #990: the
+  // write was listed as a site that never draws.)
   const { plan, session } = await controlled(
-    "let o = { random: 0 }\no.random = 5\nlet rows = [[1, 2]]\nrows.random()[0] = 3\nexit",
+    "let o = { random: 0 }\no.random = 5\nlet rows = [[1, 2]]\nrows.random[0] = 3\nexit",
     {},
     { pausing: true },
   );
   assert.deepEqual(
-    listRandomSites(factsOf(plan)).map((site) => `${site.id} ${site.kinds.join("+")}`),
+    listRandomSites(plan).map((site) => `${site.id} ${site.kinds.join("+")}`),
     ["main.tease:4:1 collectionRandom"],
   );
   session.run();
@@ -194,7 +194,7 @@ test("Debug's trace records a glob's chosen draw as forced, previewing the chose
 test("a list change before a paused draw in its unit warns once and changes the list once, live, restored or forked", async () => {
   const { build, session } = await controlled(
     `let items = [1, 2, 3]
-let pair = [items.removeFirst(), randomInteger(1..=6), items.remove(99), items.random()]
+let pair = [items.removeFirst(), randomInteger(1..=6), items.remove(99), items.random]
 say "\${items.length}", instant
 exit`,
     { filter: { kinds: ["collectionRandom"] } },
@@ -228,7 +228,7 @@ test("an exception from reading a decision ends the operation as one from decide
       },
     });
   // At a built-in draw and at a collection draw alike, from the decision or from its outcome.
-  for (const source of ["let a = random()\nexit", "let a = [1, 2, 3].random()\nexit"]) {
+  for (const source of ["let a = random()\nexit", "let a = [1, 2, 3].random\nexit"]) {
     for (const decide of [
       (): RandomDecision => throwing({ kind: "natural" }, "kind"),
       (): RandomDecision =>

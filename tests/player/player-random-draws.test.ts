@@ -19,8 +19,6 @@ import { loadSourceDebugSidecar } from "../../src/playback.js";
 import { createSourceDebugSidecar } from "../../src/index.js";
 import { controlledStart } from "../helpers/player/generated-builds.js";
 import { skipping } from "../helpers/player-refusals.js";
-import { validatedPlanSha256 } from "../../src/plan/plan-hash.js";
-import { factsOf } from "../helpers/plan-facts.js";
 
 const test = skipping(baseTest, import.meta.url);
 
@@ -36,6 +34,18 @@ interface CodeLine {
   }[];
 }
 interface Presentation {
+  /** The picker's code for `site` in `source`, made as the Worker makes it: from the plan's source debug sidecar. */
+  randomDrawCode(
+    source: string,
+    site: RandomSite,
+  ): {
+    readonly lines: readonly CodeLine[];
+    readonly enclosing: {
+      readonly kind: string;
+      readonly from: number;
+      readonly to: number;
+    } | null;
+  } | null;
   outcomeLines(outcomes: readonly string[], first?: number): readonly CodeLine[];
   randomDrawChoices(
     draw: RandomDrawView,
@@ -59,6 +69,15 @@ before(async () => {
   );
   assert.equal(typeof shown.randomDrawChoices, "function");
   presentation = {
+    randomDrawCode: (source, site) => {
+      const plan = compiled(source);
+      const load = loadSourceDebugSidecar(
+        createSourceDebugSidecar([{ path: "main.tease", source }], plan),
+        plan,
+      );
+      assert.equal(load.kind, "valid");
+      return load.kind === "valid" ? drawCode(fileCode(load.sidecar.files[0]!), site) : null;
+    },
     outcomeLines,
     // EVIDENCE: validation: Vite loaded the real source module and the export is callable; this is its tested API.
     randomDrawChoices: shown.randomDrawChoices as Presentation["randomDrawChoices"],
@@ -69,22 +88,6 @@ function compiled(source: string): InstructionPlan {
   const plan = compilePlayerProject(source).plan;
   assert.ok(plan, "the fixture compiles");
   return plan;
-}
-
-/** The random sites of `source` and the picker's code for one, made as the Worker makes it: from the source debug sidecar. */
-function drawsOf(source: string) {
-  const plan = compiled(source);
-  const load = loadSourceDebugSidecar(
-    createSourceDebugSidecar([{ path: "main.tease", source }], plan),
-    `sha256:${validatedPlanSha256(plan)}`,
-    plan.files.map((file) => file.path),
-  );
-  assert.ok(load.kind === "valid");
-  const file = fileCode(load.sidecar.files[0]!);
-  return {
-    sites: listRandomSites(factsOf(plan)),
-    codeOf: (site: RandomSite) => drawCode(file, site)!,
-  };
 }
 
 test("the picker's code is the whole file, its draw marked, with the range Show whole fits around the default lines", () => {
@@ -101,10 +104,9 @@ test("the picker's code is the whole file, its draw marked, with the range Show 
     "rollTwice()",
     "exit",
   ].join("\n");
-  const { sites, codeOf } = drawsOf(source);
-  const [site, second] = sites;
-  assert.ok(site !== undefined && second !== undefined);
-  const code = codeOf(site);
+  const plan = compiled(source);
+  const site = listRandomSites(plan)[0]!;
+  const code = presentation.randomDrawCode(source, site)!;
   assert.equal(code.lines.length, 11);
   const draw = code.lines[site.line - 1]!;
   assert.equal(
@@ -121,8 +123,7 @@ test("the picker's code is the whole file, its draw marked, with the range Show 
   // Source nested deeper than a recursive walk could follow still gets its code.
   const depth = 4096;
   const nested = `let value = ${"[".repeat(depth)}chance(50)${"]".repeat(depth)}\nshowButton "Done"\nexit`;
-  const inside = drawsOf(nested);
-  const deep = inside.codeOf(inside.sites[0]!);
+  const deep = presentation.randomDrawCode(nested, listRandomSites(compiled(nested))[0]!)!;
   assert.equal(
     deep.lines[0]!.segments.filter((segment) => segment.mark)
       .map((segment) => segment.text)
@@ -130,20 +131,23 @@ test("the picker's code is the whole file, its draw marked, with the range Show 
     "chance(50)",
   );
   // Each draw marks only itself, also in a file drawn in before, and leaves the code shown for another draw as it was.
+  const second = listRandomSites(plan)[1]!;
   const markedLines = (shown: { readonly lines: readonly CodeLine[] }) =>
     shown.lines
       .filter((line) => line.segments.some((segment) => segment.mark))
       .map((line) => line.number);
-  assert.deepEqual(markedLines(codeOf(second)), [second.line]);
+  assert.deepEqual(markedLines(presentation.randomDrawCode(source, second)!), [second.line]);
   assert.deepEqual(markedLines(code), [site.line]);
-  assert.deepEqual(codeOf(site), code);
+  assert.deepEqual(presentation.randomDrawCode(source, site), code);
 });
 
 test("the picker's code has the compiler's classes, lexed as the parser reads the file", () => {
   // After a message mode, a slash starts a regex (V30 §8), which the lexer alone reads as a division and a problem.
   const source = ["say prose /[a-z]+/", "let roll = randomInteger(1..=6)", "exit"].join("\n");
-  const { sites, codeOf } = drawsOf(source);
-  const [say, roll] = codeOf(sites[0]!).lines;
+  const [say, roll] = presentation.randomDrawCode(
+    source,
+    listRandomSites(compiled(source))[0]!,
+  )!.lines;
   assert.deepEqual(
     say!.segments.map(({ text, kind }) => [text, kind]),
     [
@@ -163,8 +167,7 @@ test("Show whole block fits the smallest statement or block around the draw that
     Array.from({ length: count }, (_, index) => `${indent}say "Step ${index + 1}", instant`);
   const enclosing = (lines: readonly string[]) => {
     const source = [...lines, "exit"].join("\n");
-    const { sites, codeOf } = drawsOf(source);
-    return codeOf(sites[0]!).enclosing;
+    return presentation.randomDrawCode(source, listRandomSites(compiled(source))[0]!)!.enclosing;
   };
   // A draw in an `if` block of lines 9–19, inside a `repeat` of lines 1–32.
   const nested = (inside: number) => [
@@ -220,7 +223,7 @@ test("the picker offers engine outcomes through buttons, number fields and shuff
       2: { kind: "number", value: 2 },
       3: { kind: "number", value: 3 },
     },
-    'let x = ["a", "b", "c"].random()': {
+    'let x = ["a", "b", "c"].random': {
       '"a"': { kind: "index", index: 0 },
       '"b"': { kind: "index", index: 1 },
       '"c"': { kind: "index", index: 2 },
@@ -281,7 +284,7 @@ test("the picker offers engine outcomes through buttons, number fields and shuff
         { kind: "number", value: 4 },
       ],
     ],
-    ['let x = ["a", "b", "c"].random()', ['"a"', '"b"', '"c"'], [{ kind: "index", index: 3 }]],
+    ['let x = ["a", "b", "c"].random', ['"a"', '"b"', '"c"'], [{ kind: "index", index: 3 }]],
     [
       'let x = randomWeighted(dict{ "x": 3, "y": 0, "z": 1 })',
       ['"x"', '"z"'],
