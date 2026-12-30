@@ -1,5 +1,4 @@
 import type { PlaceId, SourceSite } from "../../../graph.js";
-import { isCalledProperty } from "../../../../list-methods.js";
 import { isExternal, isOpaque, requiredKind } from "../../admission.js";
 import type { Consumers } from "../../consumers.js";
 import { OWN_SELECTION, REFERENCE } from "../../contract.js";
@@ -112,10 +111,8 @@ export function projection(walk: Consumers, c: ProjectView, node: FlowNode): voi
   });
   const objects = owners.some((item) => item.tag === "object");
   const extra: Offending[] = [];
-  const called = isCalledProperty(property);
-  if (objects && step.op === "selection" && !called)
-    extra.push([OWN_SELECTION, `has its own .${property}`]);
-  else if (objects && named && !called) {
+  if (objects && step.op === "selection") extra.push([OWN_SELECTION, `has its own .${property}`]);
+  else if (objects && named) {
     const value = walk.valueItems(c.into, node, []);
     const missing = value.filter(
       (item) => item.tag === "unknown" && (item.reasons & REASON.missing) !== 0,
@@ -156,7 +153,7 @@ export function projection(walk: Consumers, c: ProjectView, node: FlowNode): voi
     if (open !== undefined && open !== null) extra.push([open, `has .${property} before the read`]);
   }
   const takes = (tag: ItemTag): boolean =>
-    tag === "object" ? !indexStep && !called : hasProperty(tag, property);
+    tag === "object" ? !indexStep : hasProperty(tag, property);
   // (a list's `join` read: its elements' type, every value they may take, at its `element` step, which decides whether
   // the fix's call is valid; its current contents may be empty)
   const elements =
@@ -172,15 +169,12 @@ export function projection(walk: Consumers, c: ProjectView, node: FlowNode): voi
     owners,
     takes,
     `.${property}`,
-    called ? "call" : "read",
+    "read",
     () => receiverText,
     member,
     extra,
     c.owner,
     elements,
-    undefined,
-    false,
-    called ? [] : null,
   );
 }
 

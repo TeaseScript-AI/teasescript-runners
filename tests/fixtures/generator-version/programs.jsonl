@@ -3158,6 +3158,3 @@
 {"files":[{"path":"main.tease","source":"speaker dom {}\nspeaker dom\nsay prose(font: h) \"a\", instant\nexit"}],"options":{"globals":["h","g"]}}
 {"files":[{"path":"main.tease","source":"global a = { b: [[10], [20], [30]] }\nfunction rhs {\n  a = { b: [[100], [200], [300]] }\n  wait 1 s\n  return 20\n}\nsay a.b[1].contains(rhs()), instant\nsay a.b, instant\nexit"}],"options":{"globals":["h","g"]}}
 {"files":[{"path":"main.tease","source":"let t = timer async 100 s { say \"timer\", instant }\nlet value = { remaining: 0 }\nvalue.remaining = 1\nsay value.remaining, instant\nexit"}],"options":{}}
-{"files":[{"path":"main.tease","source":"let toys = [\"rope\", \"tape\", \"clamp\"]\nlet pick = toys.random()\nsay pick, instant\nsay \"${set [1, 2, 3].random()}\", instant\ntoys.random()\nexit"}],"options":{}}
-{"files":[{"path":"main.tease","source":"global rows = [{ n: 1, items: [1] }, { n: 2, items: [2] }]\nrows.random().n = 5\nrows.random().n += 1\nrows.random().items.add(3)\nsay toJson(rows, files: false), instant\nexit"}],"options":{}}
-{"files":[{"path":"main.tease","source":"global cargo = h\nif cargo.rows.random().n is null {\n  say \"none\", instant\n}\ncargo.rows.random().n = 5\nsay \"${h.random() is text}\", instant\nexit"}],"options":{"globals":["h"]}}

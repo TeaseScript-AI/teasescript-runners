@@ -11,7 +11,6 @@ import {
   type TraceStore,
 } from "../debug/debug-trace.js";
 import { NativeDict, NativeObject, type NativeValue } from "../native/values/native-value.js";
-import { isCalledProperty } from "../../list-methods.js";
 import { NativeSet } from "../native/values/native-set.js";
 import type { NativeSpeaker } from "../native/operations/speakers.js";
 import { fromCanonical } from "../native/values/codec.js";
@@ -998,8 +997,7 @@ export class GeneratedTrace implements EntryTrace {
    * value comes from (`speakerPropertySources`); of a handle, the property; of another value, none.
    */
   public propertyRead(value: NativeValue, name: string, speakers: readonly NativeSpeaker[]): void {
-    // (`random()` is no state's property: the read refuses it)
-    if (stateNameOf(value) === null || isCalledProperty(name)) return;
+    if (stateNameOf(value) === null) return;
     const speaker =
       typeof value === "object" && value !== null && "speakerId" in value
         ? speakers.find((each) => each.id === value.speakerId)

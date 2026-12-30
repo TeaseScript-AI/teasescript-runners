@@ -1,6 +1,4 @@
 import { isDictProperty, missingDictPropertyMessage } from "../../../dict-operations.js";
-import { isCalledProperty } from "../../../list-methods.js";
-import { validateCallReceiver } from "../../expression-rules/assignment.js";
 import type { PlanSourceLocation } from "../../../plan/model.js";
 import type { SourceSpan as RichSourceSpan } from "../../../source.js";
 import { stringLength, unknownTextMemberMessage } from "../../../text-operations.js";
@@ -174,9 +172,6 @@ export function propertyValue<M extends undefined>(
   missing: Missing<M>,
   steps?: number,
 ): NativeValue | M {
-  // `random()` is no value's own property, as a method is none, so another receiver is refused as a call's.
-  if (isCalledProperty(name) && !Array.isArray(value) && !(value instanceof NativeSet))
-    validateCallReceiver(toCanonical(value), name.slice(0, -2), span);
   if (value instanceof NativeObject) {
     const property = value.properties.get(name);
     if (property === undefined)

@@ -187,7 +187,7 @@ const cases: readonly (readonly [string, string])[] = [
   // (members named in words, each of its own type)
   [
     'let xs = ["a"]\nsay xs.foo + 1\nexit\n',
-    "Use one of its properties instead: length, first, last, or random().",
+    "Use one of its properties instead: length, first, last, or random.",
   ],
   [
     "let d = 1 calendar day\nsay d.seconds + 1\nexit\n",

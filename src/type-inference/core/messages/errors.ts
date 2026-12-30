@@ -6,7 +6,7 @@ import { unwritableJsonMessage, WRITABLE_JSON_FIX } from "../../../conversions.j
 import { DICT_METHODS, DICT_PROPERTIES, dictMethod } from "../../../dict-operations.js";
 import { elapsedDurationUnit } from "../../../duration.js";
 import { assignedTypeMessage, handleMemberMessage } from "../../../handle-members.js";
-import { listMethod, listPropertyNames } from "../../../list-methods.js";
+import { listMethod } from "../../../list-methods.js";
 import { ROUND_COUNT_FIX } from "../../../loop-rules.js";
 import {
   alternatives,
@@ -326,7 +326,7 @@ export function memberFix(
       ? " Use the contains method instead."
       : ` Copy '${receiver}' into a list with the toList method first.`;
   if (!method && kind === "list" && rule.use === "read")
-    return ` Use one of its properties instead: ${listPropertyNames()}.`;
+    return " Use one of its properties instead: length, first, last, or random.";
   return "";
 }
 
