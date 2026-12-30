@@ -747,7 +747,7 @@ test("a block that leaves a called file for another file gives what that file gi
     const { events } = await playToEnd(project(main, others), {
       playerProfile: {},
       seed: SEED,
-      warnings: ["TSV043"],
+      warnings: ["TSV043", "TSV071"],
       ending: expected[0] === "Dr" ? "halted" : "failed",
       press: (session, played) =>
         played.some(({ kind }) => kind === "permanentButtonPressed")

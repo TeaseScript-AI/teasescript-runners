@@ -599,7 +599,8 @@ state. No player's session runs this form: the host gives `loadBuild` a program 
   exception is a defect.
 - **The module.** An ordinary ES module: a header line naming the generator version and the plan's digest, the
   constant pool `K` as JSON text, and `export default function program(rt)` (the debug form's `program(rt, d)`, the counted form's `program(rt, m)`), which
-  returns the program's files, functions and blocks as function expressions. `rt` is one session's library; generated code changes no constant, and nothing outside
+  returns the program's files, functions and blocks as function expressions. `programModule` takes the indentation out
+  last; "unindented" below is said of a region's lines before that. `rt` is one session's library; generated code changes no constant, and nothing outside
   `program(rt)` holds state, so two sessions share none. Each region is a function `f(fr)` in the waiting form
   (`src/runtime/chain/README.md`, "A region in the waiting form"; `region.ts`): `a = fr.activation`, the activation
   record whose bindings are the file's top-level variables by name; its slots from `rt.load(fr)`; one `switch` over
@@ -696,4 +697,5 @@ state. No player's session runs this form: the host gives `loadBuild` a program 
   variables timer, media and button blocks share with their creator), V30 §12 (globals, whose names no variable shares)
   and ADR 0022 §3 and §5 (what a file's functions and global functions see, a top-level variable read before its `let`).
 - Loading: the owner decided on 2026-11-14 that a Tease has no closed realm of its own; the Playroom's iframe is the
-  sandbox and generated code is an ordinary module of the Playroom. How the module is loaded is not decided.
+  sandbox and generated code is an ordinary module of the Playroom. How the module is loaded:
+  [ADR 0028](../../../docs/decisions/0028-generated-javascript-execution.md), point 1.

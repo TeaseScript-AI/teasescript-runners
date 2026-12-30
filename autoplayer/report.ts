@@ -136,6 +136,7 @@ export interface Report {
   readonly stepsPerSecond: number;
   readonly sessions: number;
   readonly ends: number;
+  /** By the script (`World.leastScriptMs`), rounded. */
   readonly longestSessionHours: number;
   readonly stoppedBy: string;
   readonly lastNews: { step: number; seconds: number };
@@ -284,16 +285,16 @@ function longFound(search: Search): Found[] {
   // The visits before it are told only where the session needs what they stored.
   const last = all.slice(all.findLastIndex(({ input }) => input.do === "again") + 1);
   const alone = search.replay(last);
-  const end = alone?.sceneMs === ms ? alone : search.replay(all);
+  const end = alone?.leastScriptMs === ms ? alone : search.replay(all);
   const steps = end === null ? all : told(script, end.way);
-  const replayed = end?.sceneMs === ms && isDoable(steps);
+  const replayed = end?.leastScriptMs === ms && isDoable(steps);
   return [
     {
       kind: "long",
       code: "LONG",
       at: null,
       ...end?.site,
-      message: `A session took ${duration(ms)} to play. Is that intended?`,
+      message: `The script alone took about ${duration(ms)} to play. Is that intended?`,
       seen: search.long,
       earlier: search.longAgain,
       proofs: search.again.get(LONG) ?? [],
@@ -444,7 +445,7 @@ export function textOf(report: Report, limit = 12): string {
   const { places, crashed, tried, never } = report.risks;
   const out = [
     `${report.name}: ${report.percent}% of the reachable code, ${report.percentOfAll}% of all (${report.instructions.reached} of ${report.instructions.reachable} of ${report.instructions.all} instructions, ${report.lines.reached} of ${report.lines.reachable} reachable lines)`,
-    `  ${report.seconds} s, ${report.steps} steps (${report.stepsPerSecond}/s), ${report.sessions} sessions, ${report.ends} ended; stopped by ${report.stoppedBy}, last news at ${report.lastNews.seconds} s; longest session ${report.longestSessionHours} h`,
+    `  ${report.seconds} s, ${report.steps} steps (${report.stepsPerSecond}/s), ${report.sessions} sessions, ${report.ends} ended; stopped by ${report.stoppedBy}, last news at ${report.lastNews.seconds} s; longest session about ${report.longestSessionHours} h by the script`,
     `  places of the kinds it checks where a value can crash the script: ${places}; ${crashed} crashed, ${tried.length} ran without a crash, ${never.length} never ran`,
     `  watches: ${report.watches.map(watchedText).join(", ") || "none"}`,
   ];

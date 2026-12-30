@@ -366,7 +366,7 @@ and none of these diagnostics is published.
   written in days or weeks, the right sides of `and` and `or` that the player sees or answers, the check of the compiled
   plan, and the host's call stack.
 - **lowering** (`src/compiler/`): the instruction plan.
-- **plan analysis** (`src/reachability.ts`, `src/reachability-warnings.ts`, `src/block-runs.ts`, `src/speaker-flow.ts`): which code can run
+- **plan analysis** (`src/reachability.ts`, `src/reachability-warnings.ts`, `src/speaker-flow.ts`): which code can run
   and how files and the session end, and which speaker properties a read can find, on the compiled plan.
 - **plan validation** (`src/plan/`): the shape of an instruction plan, also one that a checkpoint brings.
 - **runtime** and **checkpoint**: see [`runtime/`](runtime/README.md).
