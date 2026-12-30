@@ -1,6 +1,7 @@
 import { createDiagnostic, DiagnosticSeverity, type Diagnostic } from "../diagnostics.js";
 import { FOREIGN_FORMS, type RESERVED_WORDS, STATEMENT_WORDS } from "../language-facts.js";
-import type { ParseResult, Parser } from "../parser.js";
+import type { ParseResult } from "../parser.js";
+import type { Parser } from "./statement-parser.js";
 import { createSourceSpan, type SourceSpan } from "../source.js";
 import { TokenKind, type Token } from "../token.js";
 import { parserDiagnosticCode } from "./diagnostic-codes.js";

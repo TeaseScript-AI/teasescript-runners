@@ -1,6 +1,6 @@
 import type { Program, Statement } from "../ast.js";
 import { createDiagnostic, DiagnosticSeverity, type Diagnostic } from "../diagnostics.js";
-import type { Parser } from "../parser.js";
+import type { Parser } from "./statement-parser.js";
 import { createSourceSpan } from "../source.js";
 import { createToken, TokenKind, type Token } from "../token.js";
 import {
