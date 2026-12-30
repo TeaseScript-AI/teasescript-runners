@@ -40,9 +40,9 @@ function treeOf(name, { prefix = "", skips = 0, generator = 92, field = "pc" } =
   );
   write(
     "compiler/javascript/generate.js",
-    `export const generateJavaScript = () => ({ module: "export default 1;", table: {} });`,
+    `export const generateJavaScript = (plan) => ({ module: "export default 1;", table: plan });`,
   );
-  write("runtime/chain/build.js", `export const loadBuild = (plan) => ({ plan });`);
+  write("runtime/chain/build.js", `export const loadBuild = (table) => ({ plan: table });`);
   write(
     "runtime/operations/timed-work.js",
     `export const runtimeTimedWork = (view) => view.deadline === null ? [] : [{ kind: "delay", deadlineMs: view.deadline }];`,

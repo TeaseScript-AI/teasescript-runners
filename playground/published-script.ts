@@ -9,7 +9,7 @@ import type {
   PlayerScriptDiagnostic,
 } from "../player/runtime/runtime-adapter.js";
 import { type ScriptIdentity, scriptIdentity } from "../player/runtime/script-identity.js";
-import { serializeValidatedRuntimeJson } from "../src/canonical-json.js";
+import { validatedPlanSha256 } from "../src/plan/plan-hash.js";
 import { createSourceDebugSidecar } from "../src/source-debug-sidecar.js";
 import {
   PUBLISHED_SCRIPT_FORMAT,
@@ -21,7 +21,7 @@ import { type GeneratedBuild, generatedBuild } from "./generated-build.js";
 
 /*
  * The playground server's published scripts (#2708): a temporary proof of concept, which a real publication replaces,
- * in which the server compiles a development package once, so that the hosted Playroom loads its plan and compiles
+ * in which the server compiles a development package once, so that the hosted Playroom loads its build and compiles
  * nothing. A published script is made from the catalog of one read of the package's files and kept, compressed, until
  * those files change or the bound below pushes it out; nothing is written to the package.
  */
@@ -53,11 +53,7 @@ function publishScript(catalog: PackageCatalog, compilation: PlayerCompilation):
     result:
       compilation.plan === null
         ? { kind: "notCompiled", diagnostics: compilation.diagnostics }
-        : {
-            kind: "prepared",
-            plan: serializeValidatedRuntimeJson(compilation.plan),
-            sidecar: createSourceDebugSidecar(catalog.sources, compilation.plan),
-          },
+        : { kind: "prepared", planSha256: validatedPlanSha256(compilation.plan) },
   };
   return JSON.stringify({
     format: PUBLISHED_SCRIPT_FORMAT,

@@ -6,7 +6,7 @@ import {
   storedLoad,
   temporaryRead,
 } from "./expression-children.js";
-import { operandDraws, rangedDuration, timerDraws } from "./instruction-draws.js";
+import { isOperandDraw, rangedDuration, timerDraws } from "./instruction-draws.js";
 import {
   instructionExpressions,
   storeTarget,
@@ -62,8 +62,8 @@ export function tableFacts(analyses: PlanAnalyses, place: OperandPlace): TableFa
     storageTypes: plan.storageTypes,
     boundaries: layout.boundaries,
     untaken: layout.untaken,
-    draws: plan.instructions.flatMap((instruction, at) =>
-      operandDraws(instruction).map(({ kind, span }) => ({ kind, at: place(at, span) })),
+    draws: analyses.draws.flatMap(({ instruction, kind, span }) =>
+      isOperandDraw(kind) ? [{ kind, at: place(instruction, span) }] : [],
     ),
   };
 }

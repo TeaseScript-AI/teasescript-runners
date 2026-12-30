@@ -36,11 +36,7 @@ import {
   playerRuntimeKeptStateJson,
   pressPlayerRuntimePermanentButton,
 } from "../../player/runtime/runtime-adapter.js";
-import {
-  generatedBuildOf,
-  generatedSessionOf,
-  generatedStart,
-} from "../helpers/player/generated-builds.js";
+import { generatedStart } from "../helpers/player/generated-builds.js";
 import type { ScriptStorageProvider } from "../../player/persistence/script-storage.js";
 import { interpreterEventProblem, type InterpreterEvent } from "../../src/index.js";
 import { FakeMediaRepository } from "../helpers/player/media/fake-media-repository.js";
@@ -476,8 +472,8 @@ test("kept sessions in page memory defer the sweep of a scope an import marker n
 
 test("the sweep keeps every photo a stored kept session shows, and defers when the session cannot be written as JSON", async () => {
   const reference = "captured-media:00000000-0000-4000-8000-000000000000:1";
-  const live = await generatedSessionOf(
-    generatedBuildOf(`showImage "${reference}"\nshowButton "Next"\nexit`),
+  const { held, session: live } = await generatedStart(
+    `showImage "${reference}"\nshowButton "Next"\nexit`,
   );
   // Stored data is structured-cloned: it may hold what JSON leaves out, a boxed text, or a cycle.
   const keptWith = async (extra: unknown) => {
@@ -485,7 +481,7 @@ test("the sweep keeps every photo a stored kept session shows, and defers when t
     const storedEvents = structuredClone(live.events);
     Object.assign(storedEvents.at(-1)!, { extra: structuredClone(extra) });
     await kept.publish("script", {
-      planJson: JSON.stringify(live.plan),
+      planJson: held.identity,
       snapshotJson: playerRuntimeKeptStateJson(live),
       eventsFrom: 0,
       events: storedEvents,

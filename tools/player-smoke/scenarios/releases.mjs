@@ -844,15 +844,22 @@ async function closedBuildAtStart(cdp, address, releases, answers) {
   );
 }
 
-/** A kept release whose build this Playroom refuses for good gives the latest's Start, which says why. */
+/** A kept release whose build or publication this Playroom refuses for good gives the latest's Start, which says why. */
 async function refusedKeep(cdp, address, releases, answers) {
+  for (const route of ["generated-build.json", "published.json"])
+    await refusedKeepOf(cdp, address, releases, answers, route);
+}
+
+async function refusedKeepOf(cdp, address, releases, answers, route) {
   const c = await releases.publish("C");
-  await opened(cdp, address, "Start");
-  await physicalClick(cdp, START);
-  await waitFor(cdp, TEXT("After the clip C."), 24_000, "C did not reach its choice");
-  await waitForKept(cdp, /"code":\{"plan":"sha256:/u, SCOPE);
+  await playedToChoice(cdp, address, "C");
   await cdp.call("Network.clearBrowserCache");
-  answers.set(`/releases/${c}/generated-build.json`, await incompatibleBuild(releases, "C"));
+  answers.set(
+    `/releases/${c}/${route}`,
+    route === "published.json"
+      ? { format: "teasescript-published-script-poc", version: 1 }
+      : await incompatibleBuild(releases, "C"),
+  );
   await releases.publish("B");
   await cdp.call("Page.reload");
   await waitFor(
@@ -863,6 +870,8 @@ async function refusedKeep(cdp, address, releases, answers) {
   );
   await physicalClick(cdp, START);
   await waitFor(cdp, TEXT("Opening B."), 15_000, "The Start did not play the latest");
+  await cdp.call("Page.navigate", { url: new URL("/smoke/", address).href });
+  await waitFor(cdp, "location.pathname === '/smoke/'");
 }
 
 /** A Start after the Worker's loss plays the release its press chose while the page's own build is still unanswered. */

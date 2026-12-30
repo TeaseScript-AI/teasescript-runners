@@ -1,14 +1,13 @@
 # ADR 0041: Enums
 
-**Status:** Accepted; built are the declaration, its data and `toObject()`
+**Status:** Accepted; not built
 **Decision source:** the owner's decisions of 30 December 2026, given to their assistant: the word (about 17:15Z), an
 entry as text (18:28Z), and the form as a whole in seven points (18:54Z). Dutch in quotation marks
 is their own wording (speech to text, which writes "inum" for enum); the English after it is this record's rendering.
 *(Told)* marks what their assistant told them with the points, *(Assistant)* its reading of their words, and *(Record)*
 what this record adds.
 
-Built: the declaration with its errors, reading its data, and `toObject()` (part of points 1 and 3, `mine.squats` of
-point 5). Not built: the rest (#9514).
+Not built: #7581 lists it; no issue builds it yet.
 
 ## Context
 
@@ -22,7 +21,7 @@ They came to this form after others that pressed an object and an enum into one,
 measure: "Hoe minder uitzonderingen en hoe minder unieke dingen, hoe mooier. […] Dat dingen gewoon logisch werken."
 ("The fewer exceptions and the fewer unique things, the better. That things simply work logically.")
 
-The example does not compile until the rest is built:
+The example does not compile until this is built:
 
 ```text
 enum Exercise {

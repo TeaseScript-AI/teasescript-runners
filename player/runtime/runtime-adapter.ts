@@ -13,6 +13,7 @@ import {
   type PermanentButtonPressOutcome,
   type PermanentButtonProjection,
   type PresentationSettings,
+  type ProgramFacts,
   type UnreadablePackageFile,
   type CapturedMediaAdmission,
   type CaptureUnavailableReason,
@@ -118,7 +119,8 @@ export type PlayerRuntimeState = PlayerRunnerView & {
 export interface PlayerRuntimeSession extends PlayerSessionView {
   /** The engine's side keeps the full state, active calls included; a publication carries the critical view. */
   readonly state: PlayerRuntimeState;
-  readonly plan: InstructionPlan;
+  /** What a play reads of its script (`src/plan/program-facts.ts`). */
+  readonly programFacts: ProgramFacts;
   /** The engine-owned runner of the session; only this adapter's functions operate it. */
   readonly engine: PlayerRuntimeEngine;
   /**
@@ -498,7 +500,7 @@ export function createGeneratedPlayerSession(
   runner: GeneratedPlayerRunner,
   start: { readonly step?: true } = {},
 ): PlayerRuntimeSession {
-  const session = emptySession(runner.plan, runner);
+  const session = emptySession(runner);
   // Debug Start: Step before the first run, which then stops before the first statement (#3027).
   const operation = session.engine.call(session, (current) => {
     if (start.step === true) current.step();
@@ -565,7 +567,7 @@ export function restoreGeneratedPlayerSession(
   runner: GeneratedPlayerRunner,
   events: readonly PlayerEvent[],
 ): PlayerRuntimeSession {
-  const session = emptySession(runner.plan, runner, runner.view().nextEventSequence);
+  const session = emptySession(runner, runner.view().nextEventSequence);
   return publish(appendRuntimeEvents(session, events));
 }
 
@@ -580,13 +582,7 @@ export function installGeneratedPlayerSession(
   revision: number,
   lowest: number,
 ): PlayerRuntimeSession {
-  const session = emptySession(
-    runner.plan,
-    runner,
-    runner.view().nextEventSequence,
-    revision,
-    lowest,
-  );
+  const session = emptySession(runner, runner.view().nextEventSequence, revision, lowest);
   return appendRuntimeEvents(session, events);
 }
 
@@ -1455,7 +1451,6 @@ function publish(session: PlayerRuntimeSession, changed = true): PlayerRuntimeSe
 
 /** A session over `runtime` before its first publication, revision 0, or at `revision` from `lowest` on. */
 function emptySession(
-  plan: InstructionPlan,
   runtime: GeneratedPlayerRunner,
   liveEventSequence = 0,
   revision = 0,
@@ -1463,7 +1458,7 @@ function emptySession(
 ): PlayerRuntimeSession {
   const engine = new PlayerRuntimeEngine(runtime, revision, lowest);
   return Object.freeze({
-    plan,
+    programFacts: runtime.programFacts,
     engine,
     revision,
     state: engine.stateAt({ revision }),

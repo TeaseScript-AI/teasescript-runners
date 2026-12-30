@@ -8,6 +8,7 @@ import { hostBuiltins } from "../probe-route.mjs";
 import { optionsOf } from "./play-cases.mjs";
 import { playerOf } from "./play-session.mjs";
 import { refusalReader } from "./play-refusal.mjs";
+import { buildOf } from "../generated-comparison/load-build.mjs";
 import { builtModule } from "./tree.mjs";
 
 const tree = process.argv[2];
@@ -64,7 +65,7 @@ async function answer(one) {
     const module = await import(
       `data:text/javascript;charset=utf-8,${encodeURIComponent(program.module)}`
     );
-    build = loadBuild(compiled.plan, JSON.parse(JSON.stringify(program.table)), module.default);
+    build = buildOf(loadBuild, compiled.plan, program, module.default);
   } catch (error) {
     return { ...record, threw: `build: ${thrown(error)}` };
   }

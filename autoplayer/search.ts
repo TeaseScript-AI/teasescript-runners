@@ -25,6 +25,7 @@ import { BESIDE, Moves } from "./moves.js";
 import { PlayMap } from "./play-map.js";
 import { Reach } from "./reach.js";
 import type { Risk } from "./risks.js";
+import { Rows } from "./rows.js";
 import { SaveWatch } from "./save-watch.js";
 import { stepsOf, told } from "./ways.js";
 import { fitting, foundPart, ofLength, partsOf, type Typed, typed, workedOut } from "./texts.js";
@@ -35,6 +36,7 @@ import {
   type Input,
   inputOf,
   isClockField,
+  LIMITS,
   type Payload,
   photo,
   type Played,
@@ -284,6 +286,7 @@ export class Search implements Watch {
   readonly #movers = new Map<number, number>();
   /** The texts worked out from them, likewise; a vague one only in the step that worked it out. */
   readonly #pieces = new Map<string, Typed>();
+  readonly #rows = new Rows();
   /** The lengths measured in this step, each with the text that has it. */
   readonly #lengths = new Map<number, { readonly text: string; readonly from: Typed }>();
   #clock = new Map<number, string>();
@@ -429,9 +432,12 @@ export class Search implements Watch {
     const from = this.#sourceOf(receiver);
     if (from === undefined) {
       const [part] = args;
-      if (typeof part !== "string" || foundPart(name, result) !== false) return;
+      const found = foundPart(name, result);
+      if (typeof part !== "string" || found === null) return;
       const asked = this.#sourceOf(part);
-      if (asked !== undefined) this.#teach(asked, partsOf(receiver, part));
+      if (asked === undefined) return;
+      if (!found) this.#teach(asked, partsOf(receiver, part));
+      else if (asked.text === this.#typed) this.#rows.learn(place, asked, part, receiver);
       return;
     }
     if (name === "length") {
@@ -827,7 +833,10 @@ export class Search implements Watch {
     return chosen < 0.09 ? PAUSES_MS : [];
   }
 
-  /** The option tried least at this place, mostly; now and then any, taking a while, or leaving to come back later. */
+  /**
+   * The option tried least at this place, mostly; now and then any, taking a while, or leaving to come back later. In a
+   * row of answers, with a chance of 50 %, the next one.
+   */
   #choose(world: World): Input | null {
     const place = this.#placeOf(world);
     if (world.stop.kind === "ask" || world.stop.kind === "pause") {
@@ -841,6 +850,17 @@ export class Search implements Watch {
         const ms = this.#pick(pauses);
         return { do: "think", key: `think for ${Math.round(ms / 1000)} s`, ms };
       }
+      const { action } = world.stop;
+      const text =
+        action?.kind === "interaction" && action.ui.kind === "text"
+          ? this.#rows.next(world.way, place, () => this.#draw())
+          : null;
+      if (text !== null)
+        return {
+          do: "answer",
+          key: `type ${JSON.stringify(text)}`,
+          payload: { kind: "submittedText", submittedText: text },
+        };
     }
     const options = this.#openOptions(world);
     if (options.length === 0) return null;
@@ -1669,9 +1689,10 @@ export class Search implements Watch {
 
   /**
    * Plays `steps` from the start, to their end; gives the world it ends in, whose `way` says
-   * what it played, or `null` where a step no longer fits.
+   * what it played, or `null` where a step no longer fits or `LIMITS.isOver` came before the end.
    */
   replay(steps: readonly Pick<Witness, "input" | "draws">[]): World | null {
+    if (LIMITS.isOver()) return null;
     chance.decide = (draw) => this.#decide(draw);
     this.#given = new Map();
     this.#movers.clear();
@@ -1680,10 +1701,11 @@ export class Search implements Watch {
     const world = new World(this.script);
     for (const { input, draws } of start === null ? steps : steps.slice(1)) {
       if (world.stop.kind === "broken" || world.stop.kind === "frozen") return null;
+      if (LIMITS.isOver()) return null;
       this.#replaying = draws.map(plain);
       if (!world.do(input)) return null;
     }
-    return world;
+    return LIMITS.isOver() ? null : world;
   }
 }
 
