@@ -1,5 +1,4 @@
 import { sampleDraw } from "../debug/debug-trace.js";
-import type { PendingReference } from "../native/operations/prepared-references.js";
 import type { PlanSourceLocation } from "../../plan/model.js";
 import { copySpan } from "../../plan/source-location.js";
 import { startValueMessage, type StartValueOwner } from "../../start-value-rules.js";
@@ -223,35 +222,29 @@ export function keepingContents<T>(state: Pick<SessionState, "kept">, work: () =
 
 /**
  * What a read at `place` does where nothing is there: it fails, but on a tested path it tells its test, and a play in
- * Debug keeps the name it asked for (`SessionState.missing`). `walked` is the reference that a walk at `place` goes
- * along, `pending` how many steps of `place`'s path come after the walk.
+ * Debug keeps the name it asked for (`SessionState.missing`). `pending` is how many steps of `place`'s path come after
+ * a walk at `place`.
  */
 export function missingIn(
   state: Pick<SessionState, "missing">,
   { tested }: TestedRead,
   place: PlaceId,
-  walked?: PendingReference,
   pending = 0,
 ): Missing<undefined> {
   if (tested !== true) return STOPS;
   const { missing } = state;
-  return missing === null ? TELLS_TEST : tellsDebugToo(missing, place, walked, pending);
+  return missing === null ? TELLS_TEST : tellsDebugToo(missing, place, pending);
 }
 
 /** Apart from `missingIn`, so that a play without Debug makes nothing for this function's sake. */
 function tellsDebugToo(
   missing: NonNullable<SessionState["missing"]>,
   place: PlaceId,
-  walked: PendingReference | undefined,
   pending: number,
 ): Missing<undefined> {
   return (_fault, name, there, steps) => {
-    if (name === undefined) return undefined;
-    if (walked === undefined || steps === undefined) missing(place, name, there);
-    else {
-      const depth = walked.detached ? null : walked.path.length - steps;
-      missing(place, name, there, { after: steps + pending, depth });
-    }
+    if (name !== undefined)
+      missing(place, name, there, steps === undefined ? undefined : steps + pending);
     return undefined;
   };
 }

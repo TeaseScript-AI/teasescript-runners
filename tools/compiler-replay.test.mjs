@@ -33,7 +33,7 @@ import { evidenceReportStep } from "./compiler-replay/evidence-inputs.mjs";
 
 test("a step the tool does not have, or one missing its arguments or an option's value (a flag in its place, #3280), is a usage error; a step's own error shows the step's synopsis and an example of it; evidence-report without a record of its prefix names which report reads which campaign", () => {
   const steps =
-    "submit collect rerun-shard rerun-stalls aside plan-checks evidence evidence-report facts sources".split(
+    "submit collect rerun-shard rerun-stalls aside plan-checks evidence evidence-report facts sources messages".split(
       " ",
     );
   const shows = (step, stderr) =>
@@ -50,6 +50,10 @@ test("a step the tool does not have, or one missing its arguments or an option's
     ),
     // (an option's value a step checks itself)
     ["evidence", "b", "h", "--owner", "o", "--memory", "0"],
+    // (an option of other steps, which would else be dropped)
+    ["submit", "b", "h", "--owner", "o", "--for", "review"],
+    // (a purpose the queue takes, but for a landing's own runs)
+    ["messages", "b", "h", "--owner", "o", "--for", "landing"],
   ]) {
     const run = spawnSync(process.execPath, [tool, ...args], { encoding: "utf8" });
     assert.deepEqual(

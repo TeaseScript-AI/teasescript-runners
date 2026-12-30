@@ -35,8 +35,7 @@ function shown(name: string, near: string): { readonly name: string; readonly ne
 /**
  * Keeps in `kept`, by the place in the source, that the read at `span` of the file `path` missed `name` where only the
  * names `there` were, if any can look like it. Each read, and so each step of a tested path, is kept once, with the
- * first name it missed, however often it runs. Where `span` is only a path that holds the read, `after` tells the read
- * from the path's others (`StepPlace`).
+ * first name it missed, however often it runs.
  */
 export function keepMissingName(
   kept: Map<string, MissingName>,
@@ -44,9 +43,8 @@ export function keepMissingName(
   span: PlanSourceLocation,
   name: string,
   there: NamesThere | undefined,
-  after: number | null,
 ): void {
-  const read = `${span.so}-${span.eo}${after === null ? "" : `, ${after} before its end`} ${path}`;
+  const read = `${span.so}-${span.eo} ${path}`;
   if (kept.has(read)) return;
   const near = (there && nearestName(name, there.keys())) ?? null;
   const names = near === null ? { name: messageText(name), near } : shown(name, near);

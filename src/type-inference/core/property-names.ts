@@ -3,6 +3,7 @@ import type { CorePass } from "./answers.js";
 import {
   isKeyId,
   keyIdPath,
+  keyPrefixIn,
   keptKeyBelowIn,
   keptKeyWalk,
   someStep,
@@ -61,6 +62,17 @@ interface Visit {
   readonly same: Visit | null;
   readonly keptSince: number;
   readonly shortestSame: number;
+}
+
+/** What a property name search is asked beside the names (`propertyNames`). */
+interface NameRequest {
+  /** Each object of a literal the value holds, with its names in the literal's order (a first property's question). */
+  readonly objects?: (literal: PlaceId, names: ReadonlySet<string>) => void;
+  /**
+   * Whether the names are only for a message to suggest: then also those that an object found through a dict's `values`
+   * or in a set operation's list may have. They prove no object there, so no check may ask for them.
+   */
+  readonly suggested?: true;
 }
 
 /**
@@ -738,8 +750,7 @@ export function propertyNames(
   pass: CorePass,
   run: <T>(work: Work<T>) => T,
   start: PropertyNamesTask,
-  /** Each object of a literal the value holds, with its names in the literal's order (a first property's question). */
-  objects?: (literal: PlaceId, names: ReadonlySet<string>) => void,
+  { objects, suggested }: NameRequest = {},
 ): ReadonlySet<string> {
   const { program, contract } = pass;
   const work = program.work;
@@ -907,6 +918,26 @@ export function propertyNames(
     }
     return false;
   };
+  /**
+   * A key through the first element of a dict's `values` on its path, as the dict's element, which its stores define, and
+   * how many of its last steps stand untouched; `null` for none, an object's own property `values` included.
+   */
+  const dictElement = (
+    key: CanonicalKey,
+    path: readonly string[],
+  ): { readonly key: CanonicalKey; readonly untouched: number } | null => {
+    for (let at = 0; at + 1 < path.length; at += 1) {
+      work.charge("checks");
+      if (recording !== null) recording.prefixes += 1;
+      if (path[at + 1] !== "element" || dictList(path[at]!) !== "values") continue;
+      const prefix = keyPrefixIn(contract, key, at);
+      const receiver = run(contract.receiverKinds(prefix));
+      if (heldReference(receiver) || !receiver.some((item) => item.tag === "dict")) continue;
+      const below = keptSlice(work, path, at + 1);
+      return { key: keptKeyBelowIn(contract, prefix, below), untouched: below.length - 1 };
+    }
+    return null;
+  };
   /** A path's record steps (`recordPath`), and how many of its last steps they keep unchanged. */
   const recorded = (
     path: readonly string[],
@@ -1046,6 +1077,12 @@ export function propertyNames(
         schedule({ literal: at, path: keptArray(work, record.path) }, record.kept);
         continue;
       }
+      // (a set operation's list holds elements of its receiver, if any)
+      const filtered = suggested === true ? pass.values.copyReceiver(at) : null;
+      if (filtered !== null && path[0] === "element" && !dispatch.reference(filtered)) {
+        schedule({ value: filtered, path }, path.length - 1);
+        continue;
+      }
       // (a carrier reads its path's first two steps at most, and keeps the rest)
       if (follows)
         for (const [operand, rest] of carried(program, at, path, dispatch))
@@ -1084,6 +1121,10 @@ export function propertyNames(
       for (const found of prepaid.names) names.add(found);
     } else keyNames(pass, task.key, (found) => names.add(found));
     if (!follows) continue;
+    if (suggested === true) {
+      const held = dictElement(task.key, visit.path);
+      if (held !== null) schedule({ key: held.key }, held.untouched);
+    }
     if (prepaid?.followed === true && prepaid.steps !== null) {
       prepaid.followed = false;
       for (const step of prepaid.steps)

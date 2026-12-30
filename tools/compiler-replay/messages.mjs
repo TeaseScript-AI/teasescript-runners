@@ -1,7 +1,8 @@
-// `messages (<base> <head> | [<base>] --patch <file> --onto <commit>) --owner <owner> [--json <file>] [--jobs <id,id,…>]
-// [--dry]` (Q-739): every published error and warning, whole, of every script there is, base beside head: the corpus's
-// (`CASES_JSON`, or its own place; another list of that shape is compared in its stead) and the checkout's own
-// (`repositoryScripts`: the type-core cells, the examples and the scripts written out in tests).
+// `messages (<base> <head> | [<base>] --patch <file> --onto <commit>) --owner <owner> [--for review|ready|lead]
+// [--json <file>] [--jobs <id,id,…>] [--dry]` (Q-739): every published error and warning, whole, of every script there
+// is, base beside head: the corpus's (`CASES_JSON`, or its own place; another list of that shape is compared in its
+// stead) and the checkout's own (`repositoryScripts`: the type-core cells, the examples and the scripts written out in
+// tests).
 //
 // With `--patch` the head is `--onto`'s tree with the patch on it, built in the jobs, for a change not pushed or a
 // prototype (Q-786); the base is `--onto` itself where none is given. Its first line, its `--json` (`onto` and `patch` in
@@ -124,6 +125,7 @@ export function messages({ positional, options }) {
     options.jobs?.split(",") ??
     queued(campaign, owner, trees.commits, sources, {
       dry: options.dry,
+      for: options.for,
       perJob: PER_JOB,
       atOnce: AT_ONCE,
     });
