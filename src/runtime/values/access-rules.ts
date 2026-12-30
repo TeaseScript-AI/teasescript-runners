@@ -49,44 +49,16 @@ export const STOPS: Missing<never> = (fault) => {
   throw fault();
 };
 
-/** A read on a tested path (V30 §13), which ends the path instead (ADR 0021 rule 4.6). */
+/** A read on the tested path of `is`, which tells its test instead (ADR 0021 rule 4.6). */
 const TELLS_TEST: Missing<undefined> = () => undefined;
 
-/**
- * A use that looks like a test and still stops where nothing is there: a bare condition, also under `not`, `and` or
- * `or`, or a comparison of order, by its operator.
- */
-export type StoppingUse = "condition" | "<" | "<=" | ">" | ">=";
-
-/** A read in a `StoppingUse`, whose fault also says how to go on, or why `==` does and this does not. */
-const STOPS_IN: Readonly<Record<StoppingUse, Missing<never>>> = {
-  condition: stopsWith("To go on where it is missing, write '== true' after it."),
-  "<": stopsWith(orderedAdvice("<")),
-  "<=": stopsWith(orderedAdvice("<=")),
-  ">": stopsWith(orderedAdvice(">")),
-  ">=": stopsWith(orderedAdvice(">=")),
-};
-
-function orderedAdvice(operator: string): string {
-  return `'==' goes on where something is missing, but '${operator}' needs a value.`;
-}
-
-function stopsWith(advice: string): Missing<never> {
-  return (missing) => {
-    const { code, message, span } = missing();
-    throw fault(code, `${message} ${advice}`, span);
-  };
-}
-
-/** A read's constant: `tested` on a tested path, else `use` in a `StoppingUse`. */
+/** A read's constant: `tested` on the tested path of `is`. */
 export interface TestedRead {
   readonly tested?: true;
-  readonly use?: StoppingUse;
 }
 
-export function missingIn({ tested, use }: TestedRead): Missing<undefined> {
-  if (tested === true) return TELLS_TEST;
-  return use === undefined ? STOPS : STOPS_IN[use];
+export function missingIn({ tested }: TestedRead): Missing<undefined> {
+  return tested === true ? TELLS_TEST : STOPS;
 }
 
 /**
@@ -209,17 +181,16 @@ export function noAssignablePropertiesValue(
   );
 }
 
-/** `TSR061` for `key`, which a dict the source spells `dictLabel` lacks, the key written `keyLabel` (`missingKeyMessage`). */
+/** `TSR061` for `key`, which a dict the source spells `dictLabel` lacks, the key written `keyLabel`. */
 export function missingKeyValue(
   key: string,
   dictLabel: string | null,
   keyLabel: string | null,
   span: SourceSpan,
-  read = false,
 ): RuntimeFault {
   return fault(
     "TSR061",
-    missingKeyMessage(quotedText(messageText(key)), dictLabel, keyLabel, read),
+    missingKeyMessage(quotedText(messageText(key)), dictLabel, keyLabel),
     span,
   );
 }

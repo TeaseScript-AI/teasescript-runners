@@ -161,8 +161,8 @@ export function publishedWays(
   /**
    * What the value of `expression` can be where it is read: the kinds the core answers there, listed by its producer
    * where the producer gives values of each of them, by its producer alone where the answer may be anything, else the
-   * kinds alone. A whole name keeps only kinds its written type admits. Return `null` where neither source answers. On a
-   * tested path, `presence` says whether it leads somewhere: nothing counts as `null` (ADR 0021 rule 4.6).
+   * kinds alone. A whole name keeps only kinds its written type admits. Return `null` where neither source answers. On
+   * the path of `is`, `presence` says whether it leads somewhere: nothing counts as `null` (ADR 0021 rule 4.6).
    */
   const domainAt = (
     expression: Expression,
@@ -268,7 +268,9 @@ export function publishedWays(
           ? [leftTrue && rightTrue, leftFalse || (leftTrue && rightFalse)]
           : [leftTrue || (leftFalse && rightTrue), leftFalse && rightFalse];
     } else if (shape.kind === "null" || shape.kind === "type") {
-      const domain = domainAt(shape.tested, yield* compileChild(steps.presence(shape.tested)));
+      const presence =
+        shape.kind === "type" ? yield* compileChild(steps.presence(shape.tested)) : null;
+      const domain = domainAt(shape.tested, presence);
       if (domain !== null) {
         const test =
           shape.kind === "null" ? NULL_TEST : testOf(shape.node.type, index.fileOf(shape.node));
@@ -293,7 +295,7 @@ export function publishedWays(
   };
   /** Each case's way and then the way of no case, from the subject's domain taken case by case in source order. */
   const switchWays = (statement: SwitchStatement): boolean[] => {
-    const domain = domainAt(statement.subject, runCompileTask(steps.presence(statement.subject)));
+    const domain = domainAt(statement.subject);
     const ways: boolean[] = [];
     for (const switchCase of statement.cases) {
       work.charge("indexSteps");

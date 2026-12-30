@@ -121,7 +121,7 @@ function play(checkout: string, path: string, out: string, given: readonly strin
 }
 
 const lengthOf = ({ kind, message }: Found): string | null =>
-  kind === "long" ? (/took (.+) to play/u.exec(message)?.[1] ?? null) : null;
+  kind === "long" ? (/took (?:about )?(.+) to play/u.exec(message)?.[1] ?? null) : null;
 
 /** The watches that were on in `report`; one of before there were any names none. */
 const watchesOf = ({ watches = [] }: Partial<Report>): Report["watches"] => watches;
