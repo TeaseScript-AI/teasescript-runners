@@ -5,7 +5,7 @@ import { testPlace } from "../../helpers/resume-place.js";
 import { wholeDuration } from "../../../src/duration.js";
 import { ProgramTable } from "../../../src/compiler/javascript/places.js";
 import type { InstructionPlan, SayInstruction } from "../../../src/plan/model.js";
-import { validatedPlanSha256 } from "../../../src/plan/plan-hash.js";
+import { validatedPlanSha256 } from "../../../src/runtime/debug/source-sidecar.js";
 import type { SayConstant } from "../../../src/runtime/entries/say.js";
 import { RuntimeFault } from "../../../src/runtime/errors.js";
 import type { SerializableRuntimeValue } from "../../../src/values/value-shapes.js";

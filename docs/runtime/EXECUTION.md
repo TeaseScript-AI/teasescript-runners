@@ -173,7 +173,8 @@ Each file has its own top-level names and functions; globals, global functions, 
 project (see [Globals, global functions, and speakers](VALUES-AND-STORAGE.md#globals-global-functions-and-speakers)). The plan holds all files: `main.tease` first, then the others by
 path, each a block of its root region followed by its functions and handlers, and a session starts at the top of
 `main.tease`. The result separates parser and semantic diagnostics per file, gives every project diagnostic the path of
-its file, and returns `plan: null` when compilation fails. Plan data from elsewhere is subject to the complete
+its file, and returns `plan: null` when compilation fails. Runtime entry
+points reuse the identity of a returned validated immutable plan. Other plan data remains subject to the complete
 `validateInstructionPlan(...)` boundary, which accepts only the fields that the current plan version defines for each
 plan object and rejects any other field as malformed `TSC002` data. The plan schema evolves through a new plan version
 rather than through silently accepted fields.
@@ -207,13 +208,12 @@ whose errors may come from a quote, is read once more with each single-line stri
 
 Ordinary TeaseScript source is compiled through `compileSource(...)` into a validated instruction plan, then executed with fresh or restored explicit serializable runtime state. AST data and lowering remain compiler and authoring-tool internals, not product execution APIs.
 
-`src/playback.ts` is the playback entry: what a play reads of its script, its snapshots, checkpoints and
-source view, without loading a compiler, parser, lexer or language-tooling module, or reading a plan;
-`src/generated-route.ts` loads a generated build and runs it ([Runtime sessions](#runtime-sessions)). `src/index.ts`, the
-authoring entry, adds compilation and language tooling. For a tool that keeps a plan, `loadInstructionPlan(text)`
-(`src/plan/load.ts`) loads it from JSON text that the engine parses itself: it returns the plan,
+`src/playback.ts` is the playback entry: loading, validating and inspecting a plan, its snapshots, checkpoints and
+source view, without loading a compiler, parser, lexer or language-tooling module; `src/generated-route.ts` loads the
+plan's generated build and runs it ([Runtime sessions](#runtime-sessions)). `src/index.ts`, the authoring entry, adds
+compilation and language tooling. `loadInstructionPlan(text)` loads a plan from JSON text that the engine parses itself: it returns the plan,
 the complete `validateInstructionPlan(JSON.parse(text))` result of data that is not one, or `unreadable` for input that is
-not JSON text. Only the plan object that a compilation returned can be passed to `generateJavaScript`.
+not JSON text, and a loaded plan is reused by runtime entry points as compiler output is.
 
 ### Low-level runtime route
 
@@ -235,9 +235,11 @@ A plan runs as the module generated from it ([ADR 0028](../decisions/0028-genera
 session of generated code (`src/runtime/chain/session.ts`), which keeps the module and canonical state private
 ([ADR 0025](../decisions/0025-engine-owned-runtime-sessions.md)), so that an ordinary step does work in proportion to
 its input and output rather than to the unchanged state. `generateJavaScript(plan)` (`src/compiler/javascript/`) gives
-the module and its table, which holds every fact of the plan a play reads, and `loadBuild(table, program)` loads
-them as a build before the module's program runs. It takes no plan: it checks the table's form by the list its
-description names, and that it is this runtime's, and trusts the program it is given (#5524).
+the module and its table, which holds every fact of the plan a play reads, and `loadBuild(plan, table, program)` loads
+them as a build before the module's program runs. `loadBuild` takes a plan from a compile or a validating load
+(`loadInstructionPlan`) and trusts it as it trusts the program it is given (#5524): it checks the
+table's form by the list its description names, and that it is that plan's and this runtime's, and reads nothing else of
+the plan.
 `createFreshGeneratedSession` starts a session of the build and `restoreGeneratedSession` restores one from a save of
 generated code, whose envelope, code identity and checksum its reader checks ([Formats](FORMATS.md#save-of-generated-code)).
 Its operations, results, failures, forks and saves are in
@@ -297,16 +299,16 @@ The RNG algorithm remains `xorshift32-v1` with default seed `0x6d2b79f5`; those 
 choices are unrelated to resource capacity.
 
 A script that does not stop is ended from outside: there is no instruction budget and no `TSR037`, and every host
-that executes a module must be able to end a run without the Tease's cooperation (ADR 0028 point 8). Fresh snapshot creation validates the
+that executes a module must be able to end a run without the Tease's cooperation (ADR 0028 point 8). Fresh snapshot creation validates the plan,
 serializable globals, script storage, call-depth limit, and RNG seed before returning state.
 
 Live externally supplied instruction plans, globals, script storage, and serializable runtime values
 are captured into stable plain-data graphs before detailed validation, freezing, state construction, execution, event
 emission, or RNG consumption. Capture rejects accessors, failed traps, cycles, unsupported prototypes, non-finite
 values, and non-canonical arrays without imposing a generic graph-work or nesting ceiling. Compiler-owned plans are
-validated directly. An exact immutable plan graph is validated once: compiler output and plans returned from capture keep
-process-local evidence of it across calls. A caller-owned plan without that evidence is captured and validated at every
-entry that takes one; a play takes none. A session of generated code
+validated directly. Runtime entry points reuse an exact immutable plan graph after complete validation has established
+process-local evidence for that graph; compiler output and plans returned from capture can retain this evidence across
+calls. A caller-owned plan without that evidence is captured and validated at every entry. A session of generated code
 checks a save's envelope, code identity and checksum at restore; its operations run on private canonical state without
 whole-state validation, while host requests, observations, values, and capability results keep their complete
 capture and validation ([Runtime sessions](#runtime-sessions)). Plan

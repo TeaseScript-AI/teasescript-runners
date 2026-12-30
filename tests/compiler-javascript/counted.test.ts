@@ -127,7 +127,7 @@ test("a counted program tells its meter what runs, which way each condition took
     write: (index, old, value, nth) =>
       void writes.push(`${line(index)}${nth === undefined ? "" : ` ${nth}`}: ${old} to ${value}`),
   };
-  const build = loadBuild<GeneratedLibrary>(table, (rt) => loaded.default(rt, meter));
+  const build = loadBuild<GeneratedLibrary>(plan, table, (rt) => loaded.default(rt, meter));
   const session = createFreshGeneratedSession(build, { seed: 1 });
   session.run();
   for (const nowMs of [1000, 2000]) {

@@ -5,7 +5,7 @@ import { readGeneratedTable } from "../../src/plan/read-program-facts.js";
 import { ProgramTable } from "../../src/compiler/javascript/places.js";
 import { debugEvents } from "../../src/runtime/chain/debug-events.js";
 import { debugMarks } from "../../src/runtime/chain/debug-marks.js";
-import { validatedPlanSha256 } from "../../src/plan/plan-hash.js";
+import { validatedPlanSha256 } from "../../src/runtime/debug/source-sidecar.js";
 
 /** The facts of `plan` as a play reads them. */
 export function factsOf(plan: InstructionPlan): ProgramFacts {
