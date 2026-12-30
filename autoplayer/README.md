@@ -32,8 +32,7 @@ node autoplayer/new-teases.ts converted-NEW converted-OLD --owner NAME          
   first gets the ways of those finds. "In the older set too" means the same line crashes there, or never ends, after the
   same answers and with the same luck. The other finds come first in the list; of one that is only like an older one,
   compare the two. What it says of a find holds for the way that the list gives. A commit of before the report kept each
-  answer exactly (#9256) can only say "like" or "not known"; of a lost save, one of before the report kept the look that
-  showed it (#9406).
+  answer exactly (#9256) can only say "like" or "not known".
 - **It needs no build here,** but a pushed commit: this checkout's head, or the one in `converted-NEW@COMMIT`. With another
   commit for the older set it also plays what compiles now and did not before, with the same scripts.
 - **`--all` plays every package.** With one set and two commits, that shows which finds the older commit gives too.
@@ -179,9 +178,9 @@ every wait made play four to seven times slower. In a script with thousands of w
 to four fifths of the time, so looking stops for a while once it took a twentieth of the play's time, or half of that
 for a wait it looked at before. A long play therefore looks at more waits than a short one.
 
-An earlier find of a save is played again apart from the search, with the watch at every wait, to the end of its way
-([Earlier finds](#earlier-finds)). Whatever a save loses in a play that the watch looks at is a find: in the search, in
-such a play, and in those by which the report shortens a way and plays it again, also where a shorter way is not taken.
+An earlier find of a save is played again apart from the search, with the watch at every wait, until it shows. It is
+gone only where play was the same step by step and the watch looked at the save of that same wait, after as many steps
+and as many looks at its line.
 
 What it does not see:
 
@@ -317,8 +316,6 @@ This costs the search none of its time. Each earlier find ends in one of three w
 - **`GONE`:** the whole way was played and no longer leads to it. Another way still may: the search looks for that.
 - **`UNSURE`:** anything else; the report names the first thing that stood in the way.
 
-A crash or a session of days that another way led to, and its own did not, is a finding too: met another way.
-
 Only `gone.ts` calls a find gone, and only where it can prove that. It lays the way beside what play did: each answer and
 each draw must be the same, at the same site, in the same order, and the report must have played the way to the find and
 tell all that it did (`EVIDENCE`; a report of before that proves nothing). Then one of four things must show it:
@@ -328,7 +325,7 @@ tell all that it did (`EVIDENCE`; a report of before that proves nothing). Then 
 | The session ended by itself. | any find but one of a save; a session of days if this one took a day at most, the player's pauses included |
 | It waits, or draws what the way does not know, and nothing that it still holds can come to the find's line. | a crash, or a script that nothing can go on in |
 | It waits at the question where a session of days ended, after a day at most, the player's pauses included. | that session |
-| The very look that showed it finds nothing lost, and nothing else on the way loses the same. | a lost save |
+| The watch looked at the save of the same wait, and nothing was lost. | a lost save |
 
 Anything else is `UNSURE`. Another crash proves nothing, since the find can lie behind it. A freeze is gone only where
 the session ends, since the line that a report names for it is a guess. Three kinds of case always stay unsure, also where
@@ -346,21 +343,6 @@ a reader would call them the same or gone:
   round. That a round seemed to change nothing proves nothing: the clock may have gone on, or a count that nobody sees.
 
 What is gone or unsure stays in the report, with the three shortest ways to it, so that every next play tries it again.
-
-**A lost save is known in two ways.** What it lost says which fault it is, wherever it shows: that is told once, and is
-`known` where an earlier report had it. What a report proves of it is one look: the wait by its line, the calls that led
-there, each by its line and a fingerprint of all that it says, the step, and the how manieth look at that line it was.
-
-- **Each find of each earlier report gets its own answer:** the same, gone or unsure, by its own look. The other reports
-  and their order change nothing. The report keeps the answers (`Report.answers`), and a comparison of two sets reads
-  them.
-- **A person reads one outcome for each fault,** told from all answers (`Report.outcomes`): gone only where every find of
-  it is gone, and where it shows, how many of its earlier finds are unsure.
-- **Three ways to each look go on to the next play,** the unsure ones first and then the shortest. Two ways that part only
-  in the place of an option are two, since that place is all there is to go by once the option has another name.
-- **All of the way must be the same,** the draws after the look included. A line that is gone is another way here.
-- **A report from before `WATCH_EVIDENCE` proves nothing of a save,** nor does a play by such a commit: it did not keep
-  that look. Its ways are still played again.
 
 The script may have changed since the report. A question and a draw are known by the text of their line:
 

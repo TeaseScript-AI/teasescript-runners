@@ -175,9 +175,7 @@ const SPAN = createSourceSpan(createSourcePosition(0, 1, 1), createSourcePositio
  * Record fields and indexed array elements are compared, but for the fields `EXCLUSIONS` and `OMITTED` name.
  */
 
-/** The required keys of `T`, which every value of it carries. */
-type Carried<T> = { readonly [K in keyof T as {} extends Pick<T, K> ? never : K]: true };
-/** The keys every publication carries: a required key of `Publication` that this table lacks fails type checking. */
+/** The keys every publication carries: a key `Publication` declares and this table lacks fails type checking. */
 const PUBLICATION_KEYS = {
   revision: true,
   state: true,
@@ -190,25 +188,25 @@ const PUBLICATION_KEYS = {
   diagnostic: true,
   incident: true,
   history: true,
-} as const satisfies Carried<Publication>;
+} as const satisfies Record<keyof Publication, true>;
 const INTRODUCTION_KEYS = {
   ...PUBLICATION_KEYS,
   planToken: true,
   metadata: true,
   liveEventSequence: true,
   historyKey: true,
-} as const satisfies Carried<Introduction>;
+} as const satisfies Record<keyof Introduction, true>;
 const CALL_VIEW_KEYS = { revision: true, facts: true, callView: true } as const satisfies Record<
   keyof CallViewReply,
   true
 >;
 
 /** `value`, which must carry each key of `keys` as its own; a key it carries beyond them stays in the comparison. */
-function carrying<T>(value: unknown, keys: Carried<T>, label: string): T {
+function carrying<T>(value: unknown, keys: Readonly<Record<keyof T, true>>, label: string): T {
   assert.ok(isRecord(value), `${label}: a record`);
   for (const key of Object.keys(keys))
     assert.ok(Object.hasOwn(value, key), `${label}: carries ${key}`);
-  // EVIDENCE: test: each required key of `T` is the value's own, checked above; the values are compared by `replaying`.
+  // EVIDENCE: test: each key `T` declares is the value's own, checked above; the values are compared by `replaying`.
   return value as T;
 }
 
@@ -291,11 +289,6 @@ const EXCLUSIONS = [
   { role: "held", field: "historyKey", reason: CHECKED },
   { role: "held", field: "connection", reason: CHECKED },
   { role: "held", field: "lineage", reason: CHECKED },
-  {
-    role: "held",
-    field: "missingNames",
-    reason: "the names Debug found missing, which today's engine does not tell",
-  },
 ] as const;
 
 /** A release build's publication facts, which have no statement steps, without that field the record lacks. */

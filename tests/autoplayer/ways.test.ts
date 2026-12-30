@@ -6,16 +6,14 @@ import test, { after, afterEach } from "node:test";
 
 import type { Act, Drawn } from "../../autoplayer/acts.js";
 import { inOlder } from "../../autoplayer/both-sets.js";
-import { CallChains } from "../../autoplayer/call-chains.js";
-import { type Found, readEarlier } from "../../autoplayer/earlier.js";
+import { readEarlier } from "../../autoplayer/earlier.js";
 import { loadScript, type Script } from "../../autoplayer/engine.js";
-import { type Report, reportOf, textOf } from "../../autoplayer/report.js";
+import { type Report, reportOf } from "../../autoplayer/report.js";
 import { Search } from "../../autoplayer/search.js";
 import { GeneratedRuntimeSession } from "../../src/runtime/chain/session.js";
 import { writeSave } from "../../src/runtime/snapshot/save-envelope.js";
 import { told } from "../../autoplayer/ways.js";
 import { LIMITS, World } from "../../autoplayer/world.js";
-import { type Play, playsOf } from "../helpers/autoplayer/looks.js";
 import { wrongWays } from "../helpers/autoplayer/ways.js";
 
 // Each script leads a way that is shortened, or played again in a changed script, to another question or another draw
@@ -29,31 +27,22 @@ afterEach(() => {
   GeneratedRuntimeSession.prototype.exportSave = exportSave;
 });
 
-/** Makes the engine forget one thing in each save that holds 424242, and another in one with 434343. */
+/** Makes the engine forget something in each save that holds 424242. */
 function breakSaves(): void {
   GeneratedRuntimeSession.prototype.exportSave = function (): string {
     const save = exportSave.call(this);
+    if (!save.includes("424242")) return save;
     const { code, state } = JSON.parse(save);
-    if (save.includes("424242")) return writeSave(code, { ...state, nextActionId: 1 });
-    if (!save.includes("434343")) return save;
-    return writeSave(code, { ...state, currentSessionTimeMs: state.currentSessionTimeMs + 1 });
+    return writeSave(code, { ...state, nextActionId: 1 });
   };
 }
 
-type Lines = readonly string[] | Readonly<Record<string, readonly string[]>>;
-/**
- * Plays `lines`, first what the reports `from` found; gives the script, the report, what is wrong with its ways, and what
- * its watches told of meanwhile. `isOnce`: from the report's own plays on, the engine keeps all in a save.
- */
+/** Plays `lines`, first what the report `from` found; gives the script, the report and what is wrong with its ways. */
 async function played(
-  lines: Lines,
+  lines: readonly string[] | Readonly<Record<string, readonly string[]>>,
   steps: number,
-  {
-    from = [],
-    seed = 1,
-    isOnce = false,
-  }: { from?: Report | readonly Report[]; seed?: number; isOnce?: boolean } = {},
-): Promise<{ script: Script; report: Report; wrong: string[]; plays: readonly Play[] }> {
+  { from, seed = 1 }: { from?: Report; seed?: number } = {},
+): Promise<{ script: Script; report: Report; wrong: string[] }> {
   const folder = mkdtempSync(join(root, "play-"));
   const file = join(folder, Array.isArray(lines) ? "main.tease" : "main");
   if (Array.isArray(lines)) writeFileSync(file, `${lines.join("\n")}\n`);
@@ -63,35 +52,18 @@ async function played(
       writeFileSync(join(file, name), `${some.join("\n")}\n`);
   }
   const script = await loadScript(file, join(root, "cache"));
-  const sources = "findings" in from ? [from] : from;
-  const folders = sources.map((source) => {
-    const earlier = mkdtempSync(join(root, "earlier-"));
-    writeFileSync(join(earlier, `${script.name}.json`), JSON.stringify(source));
-    return earlier;
-  });
+  if (from !== undefined) writeFileSync(join(folder, `${script.name}.json`), JSON.stringify(from));
   const search = new Search(script, {
     seconds: 30,
     steps,
     seed,
     patience: 20_000,
     off: new Set(),
-    earlier: readEarlier(folders, script.name, script.wording),
+    earlier: readEarlier([folder], script.name, script.wording),
   });
-  const { result: report, plays } = playsOf(script, () => {
-    search.run();
-    if (isOnce) GeneratedRuntimeSession.prototype.exportSave = exportSave;
-    return reportOf(search);
-  });
-  return { script, report, wrong: wrongWays(report, script, sources, plays), plays };
-}
-
-/** The report of the first play of `lines` that finds something: a watch looks only now and then, so luck decides. */
-async function foundIn(lines: Lines, steps: number): Promise<Report> {
-  for (let seed = 1; seed <= 40; seed += 1) {
-    const { report } = await played(lines, steps, { seed });
-    if (report.findings.length > 0) return report;
-  }
-  return assert.fail("40 plays found nothing");
+  search.run();
+  const report = reportOf(search);
+  return { script, report, wrong: wrongWays(report, script) };
 }
 
 const ASK = 'let answer = askChoice "A", "B"';
@@ -224,9 +196,7 @@ test("tells an earlier find's way as the changed script plays it, up to where th
       earlier,
     ]);
     assert.deepEqual([found, wrong], [[[name.split(",")[0], 1, true, true]], []], name);
-    // A save is lost there still, but nothing says of these that it is the very look of then.
-    const states = report.earlier.map(({ state }) => state);
-    assert.deepEqual(states, name.startsWith("save") ? ["unsure"] : [], name);
+    assert.deepEqual(report.earlier, [], name);
   }
 });
 
@@ -913,7 +883,7 @@ test("calls a find gone only where play was the same and came past it", async ()
     ["in a file that another line calls", porch(true), porch(false), "unsure"],
   ] as const;
   const found = [];
-  for (const [, before] of lost) found.push(await foundIn(before, 5));
+  for (const [, before] of lost) found.push((await played(before, 5)).report);
   GeneratedRuntimeSession.prototype.exportSave = exportSave;
   for (const [at, [name, , now, state]] of lost.entries()) {
     const { report } = await played(now, 0, { from: found[at]! });
@@ -930,514 +900,6 @@ test("calls a find gone only where play was the same and came past it", async ()
   assert.equal(inOlder(found.at(-1)!.findings[0]!, shown.report), "like");
 });
 
-/** Two rounds that each hold `n` over a wait in a function; `isWide`: the call is written over several lines. */
-const holds = (first: number, second: number, word = "red", isWide = false) => [
-  "function hold(given, word) {",
-  "  wait 1 s",
-  "}",
-  ASK,
-  "let n = 1",
-  "for turn in 1..=2 {",
-  `  if turn == 1 { n = ${first} } else { n = ${second} }`,
-  ...(isWide ? ["  hold(", "    n,", `    "${word}"`, "  )"] : [`  hold(n, "${word}")`]),
-  "  n = 1",
-  "}",
-  "exit",
-];
-/** A question in a function whose call goes on over more lines, and a loss after it. */
-const asks = (word: string, n: number) => [
-  "function pick(word) {",
-  `  ${ASK}`,
-  "}",
-  "pick(",
-  `  "${word}"`,
-  ")",
-  `let n = ${n}`,
-  "wait 1 s",
-  "exit",
-];
-/** A file that is called or gone to, and loses something where `n` is held. */
-const door = (how: "call" | "goto", n: number) => ({
-  "main.tease": [ASK, `${how} "door.tease"`, "exit"],
-  "door.tease": [`let n = ${n}`, "wait 1 s", "n = 1", how === "call" ? "end" : "exit"],
-});
-
-test("answers each lost save of each earlier report by its own look, in whatever order they come", async () => {
-  breakSaves();
-  // Few steps: on a slow machine the watch stops for a while once it looked often.
-  const find = (lines: Lines): Promise<Report> => foundIn(lines, 5);
-  const [first, second] = [await find(holds(424242, 1)), await find(holds(1, 424242))];
-  const other = await find(holds(1, 434343));
-  const [red, blue] = [
-    await find(holds(1, 424242, "red", true)),
-    await find(holds(1, 424242, "blue", true)),
-  ];
-  const [went, called] = [await find(door("goto", 424242)), await find(door("call", 424242))];
-  assert.deepEqual(
-    [went, called].map(({ findings }) => findings[0]!.evidence),
-    [2, undefined],
-  );
-  // Such a report has no `watchEvidence`; 1 is as far from today's.
-  const old = { ...second, watchEvidence: 1 };
-  const [one, two] = [await find(asks("one", 424242)), await find(asks("two", 424242))];
-  for (const [name, from, now, answers] of [
-    ["one of two rounds", [first, second], holds(1, 424242), ["like", "same"]],
-    ["both rounds", [first, second], holds(424242, 424242), ["same", "same"]],
-    ["neither round", [first, second], holds(1, 1), ["gone", "gone"]],
-    ["another loss at that look", [second, other], holds(1, 434343), ["like", "same"]],
-    [
-      "an argument below the call's first line",
-      [red, blue],
-      holds(1, 1, "red", true),
-      ["gone", "unsure"],
-    ],
-    ["and lost still", [red, blue], holds(1, 424242, "red", true), ["same", "like"]],
-    ["the same of a call that led to a question", [one, two], asks("one", 1), ["gone", "unsure"]],
-    ["a file that one goes to and one calls", [went, called], door("goto", 1), ["gone", "unsure"]],
-    ["and lost still", [went, called], door("goto", 424242), ["same", "like"]],
-    ["gone to, and called now", [went], door("call", 1), ["unsure"]],
-    ["called, and gone to now", [called], door("goto", 1), ["unsure"]],
-    ["called, then and now", [called], door("call", 1), ["unsure"]],
-    ["a report of before", [old, first], holds(1, 1), ["unsure", "gone"]],
-  ] as const)
-    for (const isTurned of [false, true]) {
-      const sources = isTurned ? [...from].reverse() : from;
-      const { script, report, wrong } = await played(now, 0, { from: sources });
-      const said = (of: Report) =>
-        from.map((source) => {
-          const found = source.findings[0]!;
-          return inOlder(source === old ? { ...found, evidence: 1 } : found, of);
-        });
-      assert.deepEqual([said(report), wrong], [answers, []], name);
-      // A play of before knows no such answer, whatever it says.
-      const before = { ...report, watchEvidence: 1 };
-      assert.ok(!said(before).some((each) => each === "same" || each === "gone"), name);
-      // The next play has only this report, and answers the same.
-      const third = await played(now, 0, { from: report });
-      assert.deepEqual([third.report.answers, third.wrong], [report.answers, []], name);
-      assert.equal(script.name, third.script.name);
-    }
-  const mixed = await played(holds(1, 424242), 0, { from: [first, second] });
-  assert.match(
-    textOf(mixed.report),
-    /known.*\n.*\n +it shows, but of 1 earlier finds of it nothing is known/u,
-  );
-});
-
-test("answers four ways to one look, says what is open, and hands on three of them", async () => {
-  breakSaves();
-  const door = (last: string, losing: string) => [
-    `let caption = "${last}"`,
-    'let door = askChoice "A", "B", "C", "${caption}"',
-    "let n = 1",
-    `if door == "${losing}" { n = 424242 }`,
-    "wait 1 s",
-    "exit",
-  ];
-  const from: Report[] = [];
-  for (const each of ["A", "B", "C", "D"]) from.push(await foundIn(door("D", each), 60));
-  for (const sources of [from, [...from].reverse()]) {
-    const { report, wrong } = await played(door("E", "none"), 0, { from: sources });
-    assert.deepEqual(
-      [from.map((each) => inOlder(each.findings[0]!, report)), wrong],
-      [["gone", "gone", "gone", "unsure"], []],
-    );
-    // What a person reads, now and after the next play, does not hide the fourth.
-    const third = await played(door("E", "none"), 0, { from: report });
-    for (const { report: each } of [{ report }, third]) {
-      assert.match(textOf(each), /0 shown again, 0 gone, 1 unsure.*\n +UNSURE save/u);
-      assert.deepEqual(
-        each.earlier.map(({ state, way }) => [state, ...way]),
-        [
-          ["unsure", 'choose "D"'],
-          ["gone", 'choose "A"'],
-          ["gone", 'choose "B"'],
-        ],
-      );
-    }
-    assert.deepEqual(third.wrong, []);
-  }
-  // Of four that are open it says four, though it hands on three.
-  const asked = door("D", "none").toSpliced(1, 0, 'showButton "On"');
-  const { report: open } = await played(asked, 0, { from });
-  assert.deepEqual([open.outcomes.map((each) => each.open), open.earlier.length], [[4], 3]);
-});
-
-test("plays each way that differs only in the place of its option, and knows what another report found", async () => {
-  breakSaves();
-  const door = (first: string, second: string, ...losing: (readonly [string, number])[]) => [
-    `let first = "${first}"`,
-    `let second = "${second}"`,
-    'let door = askChoice "${first}", "${second}"',
-    "let n = 1",
-    ...losing.map(([name, n]) => `if door == "${name}" { n = ${n} }`),
-    "wait 1 s",
-    "exit",
-  ];
-  const [front, back, other] = [
-    await foundIn(door("A", "B", ["A", 424242]), 60),
-    await foundIn(door("B", "A", ["A", 424242]), 60),
-    await foundIn(door("A", "B", ["B", 434343]), 60),
-  ];
-  const now = door("X", "Y", ["X", 434343], ["Y", 424242]);
-  for (const from of [
-    [front, back],
-    [back, front],
-  ]) {
-    const { report, wrong } = await played(now, 0, { from });
-    const lost = report.findings.map(({ part, earlier }) => [part, earlier]).sort();
-    assert.deepEqual(
-      [lost, wrong],
-      [
-        [
-          ["The save loses state.currentSessionTimeMs", false],
-          ["The save loses state.nextActionId", true],
-        ],
-        [],
-      ],
-    );
-  }
-  // The other's find is gone where it was, and shows on this way.
-  const mixed = await played(door("A", "B", ["A", 434343]), 0, { from: [front, other] });
-  assert.deepEqual(
-    [
-      mixed.report.findings.map(({ earlier }) => earlier),
-      inOlder(other.findings[0]!, mixed.report),
-    ],
-    [[true], "gone"],
-  );
-  assert.deepEqual(mixed.wrong, []);
-});
-
-test("tells a crash as an older autoplayer compares it, and only a lost save with prints of its calls", async () => {
-  breakSaves();
-  const visit = (...last: string[]) => [
-    'function visit(who) { showPermanentButton "Bell" { let rung = true } }',
-    "function wander(who) {",
-    `  ${ASK}`,
-    "  let die = randomInteger(1..=6)",
-    "}",
-    "visit(1)",
-    "wander(1)",
-    'showButton "Go"',
-    ...last,
-    "exit",
-  ];
-  for (const [kind, lines] of [
-    ["crash", visit(...CRASH.slice(0, 2))],
-    ["long", visit("wait 25 h")],
-    ["save", visit("let n = 424242", "wait 1 s")],
-  ] as const) {
-    const { report, wrong } = await played(lines, 60);
-    const found = report.findings.find((each) => each.kind === kind)!;
-    assert.deepEqual(wrong, []);
-    assert.match(JSON.stringify(found.steps), /"by":\[\{/u, kind);
-    assert.equal(/"print":/u.test(JSON.stringify(found)), kind === "save", kind);
-  }
-});
-
-test("tells a lost save that does not come back with the look and the way of one play", async () => {
-  // Two of many answers lose it, each at its own line, so a later play finds it there by a shorter way.
-  const names = ["A", "B", "C", "D", "E", "F", "G", "H"];
-  const lines = [
-    `let answer = askChoice ${names.map((name) => `"${name}"`).join(", ")}`,
-    "let n = 1",
-    'if answer == "D" or answer == "G" { n = 424242 }',
-    'if answer == "D" { wait 1 s } else { wait 2 s }',
-    // So one of the two waits has a namesake, and the other has not.
-    "n = 1",
-    "wait 1 s",
-    "exit",
-  ];
-  for (const seed of [1, 2, 3, 4, 5, 6]) {
-    breakSaves();
-    const { report, wrong } = await played(lines, 200, { seed, isOnce: true });
-    assert.deepEqual([report.findings.map(({ replayed }) => replayed), wrong], [[false], []]);
-  }
-  // A shorter way that comes later takes the place of the first whole, where only the first one's wait has a namesake.
-  const routes = (long: number, short: number) => [
-    'let answer = askChoice "Long", "Short"',
-    "let n = 1",
-    'if answer == "Long" {',
-    '  showButton "On"',
-    `  n = ${long}`,
-    "  wait 1 s",
-    "  n = 1",
-    "  wait 1 s",
-    "} else {",
-    `  n = ${short}`,
-    "  wait 2 s",
-    "}",
-    "exit",
-  ];
-  breakSaves();
-  const from = [await foundIn(routes(434343, 1), 20), await foundIn(routes(1, 424242), 20)];
-  const { report: both } = await played(routes(424242, 424242), 0, { from, isOnce: true });
-  assert.deepEqual(
-    both.findings.map(({ way, twin, look }) => [way, twin, look!.line]),
-    [[['choose "Short"'], undefined, "main.tease: wait 2 s"]],
-  );
-});
-
-test("marks an earlier find that shows again, and counts apart a crash that another way led to", async () => {
-  breakSaves();
-  const lines = (does: Readonly<Record<string, readonly string[]>>) => [
-    'let answer = askChoice "A", "B"',
-    "let n = 1",
-    "let guests = 1",
-    ...Object.entries(does).flatMap(([name, some]) => [`if answer == "${name}" {`, ...some, "}"]),
-    "wait 1 s",
-    "n = 1",
-    'say "${10 / guests}"',
-    "exit",
-  ];
-  const [LOSS, FAILS] = ["n = 424242", "guests = 0"];
-  const [lost, failed] = [
-    await foundIn(lines({ A: [LOSS] }), 5),
-    await foundIn(lines({ A: [FAILS] }), 5),
-  ];
-  const [lostByB, failedByB] = [
-    await foundIn(lines({ B: [LOSS] }), 5),
-    await foundIn(lines({ B: [FAILS] }), 5),
-  ];
-  const elsewhere = [LOSS, "wait 2 s", "n = 1", FAILS];
-  for (const [name, from, does, steps, known] of [
-    ["a lost save on the way of a crash", [lost, failedByB], elsewhere, 0, [true, true]],
-    ["a crash on the way of a lost save", [failed, lostByB], [LOSS, FAILS], 0, [true, false]],
-    ["a crash that the search alone met", [failed], [FAILS], 60, [undefined, false]],
-  ] as const) {
-    const { report, wrong } = await played(lines({ B: does }), steps, { from });
-    const shown = known.filter((each) => each === true).length;
-    const met = from.length === shown ? "" : "1 met another way, ";
-    const count = `: ${shown} shown again, ${met}0 gone, 0 unsure`;
-    assert.ok(textOf(report).includes(count), name);
-    assert.equal(report.replayed.shown, shown, name);
-    const marks = ["save", "crash"].map(
-      (kind) => report.findings.find((each) => each.kind === kind)?.earlier,
-    );
-    assert.deepEqual([marks, wrong], [known, []], name);
-  }
-});
-
-test("tells what the report's own plays see lost, also on a shorter way that it does not take", async () => {
-  breakSaves();
-  const lines = (skips: readonly string[]) => [
-    'let answer = askChoice "Keep", "Skip"',
-    "let n = 1",
-    'if answer == "Keep" {',
-    '  let action = askChoice "Stop", "Go"',
-    '  if action == "Stop" { exit }',
-    "} else {",
-    ...skips,
-    "}",
-    "n = 424242",
-    "wait 1 s",
-    "exit",
-  ];
-  const { report: from } = await played(lines(["  exit"]), 30);
-  assert.deepEqual(
-    from.findings.map(({ way }) => way),
-    [['choose "Keep"', 'choose "Go"']],
-  );
-  const beside = ["  n = 434343", "  wait 3 s", "  n = 1"];
-  for (const [skips, way] of [
-    [beside, ['choose "Skip"']],
-    [
-      [...beside, "  exit"],
-      ['choose "Keep"', 'choose "Go"'],
-    ],
-  ] as const) {
-    const { report, wrong } = await played(lines(skips), 0, { from });
-    assert.deepEqual(
-      [report.findings.map((each) => [each.part, each.way, each.evidence]), wrong],
-      [
-        [
-          ["The save loses state.nextActionId", way, 2],
-          ["The save loses state.currentSessionTimeMs", ['choose "Skip"'], 2],
-        ],
-        [],
-      ],
-    );
-    // The way of then is answered, whichever one is told now.
-    assert.equal(inOlder(from.findings[0]!, report), "same");
-  }
-});
-
-test("takes no way for proof where its second play saw the same lost at another look", async () => {
-  GeneratedRuntimeSession.prototype.exportSave = function (): string {
-    const save = exportSave.call(this);
-    if (!save.includes(LIMITS.playOn ? "424242" : "434343")) return save;
-    const { code, state } = JSON.parse(save);
-    return writeSave(code, { ...state, nextActionId: 1 });
-  };
-  const { report, wrong } = await played(holds(424242, 434343), 5);
-  assert.deepEqual(
-    [report.findings.map(({ look, replayed, evidence }) => [look?.nth, replayed, evidence]), wrong],
-    [[[1, true, undefined]], []],
-  );
-});
-
-test("the checker works out by itself which look it was, what called it and what was lost", async () => {
-  breakSaves();
-  const die = "let die = randomInteger(1..=6)";
-  const [from, first] = [await foundIn(holds(1, 424242), 5), await foundIn(holds(424242, 1), 5)];
-  const { script, report, plays } = await played(holds(1, 424242), 5, { from: [from, first] });
-  const [found] = report.findings;
-  const { look } = found!;
-  const [call] = look!.by!;
-  for (const [name, change] of Object.entries({
-    "its line": { at: "main.tease:4" },
-    "its place in the line": { column: found!.column! + 1 },
-    "what was lost": { part: "The save loses state.currentSessionTimeMs" },
-    "its step": { look: { ...look!, step: 2 } },
-    "how many came before it": { look: { ...look!, nth: 1 } },
-    "its call": { look: { ...look!, by: [{ ...call!, print: call!.print!.slice(0, 1) }] } },
-    "that its call is not known": { look: { ...look!, by: null } },
-  }))
-    assert.equal(
-      wrongWays({ ...report, findings: [{ ...found!, ...change }], earlier: [] }, script).length,
-      1,
-      name,
-    );
-  // The answers of two finds changed places, and one that the way shows is left out.
-  const [one, two] = Object.keys(report.answers);
-  const { answers } = report;
-  const swapped = { ...report, answers: { [one!]: answers[two!]!, [two!]: answers[one!]! } };
-  assert.equal(wrongWays(swapped, script, [from, first]).length, 2);
-  assert.ok(wrongWays({ ...report, findings: [] }, script, [from, first]).length > 0);
-  // Nor may a report tell of a find that no play came to, or leave out one of a way that no longer fits.
-  const nowhere = { ...found!, replayed: false, at: "missing", steps: [], way: [] };
-  assert.equal(
-    wrongWays({ ...report, findings: [nowhere], earlier: [] }, script, [], plays).length,
-    1,
-  );
-  const other = await played(holds(1, 434343).with(3, ASK.replace('"A", "B"', '"C", "D"')), 0, {
-    from,
-  });
-  const without = { ...other.report, findings: [] };
-  assert.deepEqual(other.wrong, []);
-  assert.equal(wrongWays(without, other.script, [from], other.plays).length, 1);
-  // A report of before a watch's evidence proves nothing, whatever its row says now.
-  const old = { ...from, watchEvidence: 1 };
-  const mended = await played(holds(1, 1), 0, { from: old });
-  const [row] = mended.report.earlier;
-  assert.deepEqual(mended.wrong, []);
-  for (const earlier of [[], [{ ...row!, state: "gone" as const }], [{ ...row!, evidence: 2 }]])
-    assert.ok(wrongWays({ ...mended.report, earlier }, mended.script, [old]).length > 0);
-  // A find that did not come back is still one that a play came to, with the draws of the start, at that place.
-  const start = await played([die, "let n = 424242", "wait 1 s", "exit"], 5);
-  const { evidence: _evidence, ...told } = start.report.findings[0]!;
-  const open = { ...told, replayed: false };
-  const wrongOf = (change: Partial<Found>): number =>
-    wrongWays(
-      { ...start.report, findings: [{ ...open, ...change }] },
-      start.script,
-      [],
-      start.plays,
-    ).length;
-  assert.deepEqual(
-    [{}, { steps: [] }, { at: "missing" }, { twin: "1 of 2" }, { earlier: true }].map(wrongOf),
-    [0, 1, 1, 1, 1],
-  );
-  // Another report's find, carried by a GOD that keeps no look, stays unsure beside one that proves the same.
-  const menu = (one: string, two: string, n: number) => [
-    `let one = "${one}"`,
-    `let two = "${two}"`,
-    'let answer = askChoice "${one}", "${two}"',
-    "let n = 1",
-    `if answer == "A" { n = ${n} }`,
-    "wait 1 s",
-    "exit",
-  ];
-  const [fresh, turned] = [
-    await foundIn(menu("A", "B", 424242), 5),
-    await foundIn(menu("B", "A", 424242), 5),
-  ];
-  const carried: Report = {
-    ...turned,
-    watchEvidence: 1,
-    findings: [],
-    earlier: [{ ...turned.findings[0]!, state: "gone", why: "", added: [] }],
-  };
-  const beside = await played(menu("A", "B", 1), 0, { from: [fresh, carried] });
-  assert.deepEqual(
-    [beside.wrong, beside.report.earlier.map(({ state }) => state)],
-    [[], ["gone", "unsure"]],
-  );
-  // Which files are called it does not take from GOD.
-  const went = await foundIn(door("goto", 424242), 5);
-  const gone = [{ ...went.findings[0]!, state: "gone" as const, why: "", added: [] }];
-  const moved = await played(door("call", 1), 0, { from: went });
-  const forgets = { ...moved.script, calledFiles: new Set<string>() };
-  assert.equal(wrongWays({ ...moved.report, earlier: gone }, forgets).length, 1);
-  // A draw more or less makes it another way, also behind the last look.
-  for (const [then, now] of [
-    [holds(1, 424242), holds(1, 1).toSpliced(4, 0, die)],
-    [holds(1, 424242).toSpliced(4, 0, die), holds(1, 1)],
-    [holds(1, 424242), holds(1, 1).toSpliced(-1, 0, die)],
-    [holds(1, 424242).toSpliced(0, 0, die), holds(1, 1)],
-  ] as const) {
-    const before = await foundIn(then, 5);
-    const mended = await played(now, 0, { from: before });
-    const planted = { ...before.findings[0]!, state: "gone" as const, why: "", added: [] };
-    assert.deepEqual([mended.report.earlier[0]!.state, mended.wrong], ["unsure", []]);
-    assert.equal(wrongWays({ ...mended.report, earlier: [planted] }, mended.script).length, 1);
-  }
-  // What GOD takes for the calls is wrong everywhere: no call is told.
-  const { callsOf } = CallChains.prototype;
-  CallChains.prototype.callsOf = () => [];
-  try {
-    assert.ok((await played(holds(1, 424242), 5)).wrong.length > 0);
-  } finally {
-    CallChains.prototype.callsOf = callsOf;
-  }
-});
-
-test("knows the calls to a lost save through a function that calls itself, a timer whose starter returned, and a second play", async () => {
-  breakSaves();
-  for (const lines of [
-    [
-      "function down(left: integer, n) {",
-      "  if left > 0 {",
-      "    down(left - 1, n)",
-      "  } else {",
-      "    wait 1 s",
-      "  }",
-      "}",
-      ASK,
-      "down(3, 424242)",
-      "exit",
-    ],
-    [
-      "function later(n) {",
-      "  timer async hidden 2 s {",
-      "    wait 1 s",
-      "    say toJson(n)",
-      "  }",
-      "}",
-      ASK,
-      "later(424242)",
-      "wait 9 s",
-      "exit",
-    ],
-    [
-      'let n: integer = load("n", default: 1)',
-      'save 424242 as "n"',
-      ASK,
-      "function hold(given) {",
-      "  wait 1 s",
-      "}",
-      "hold(n)",
-      "exit",
-    ],
-  ]) {
-    const { report: from, wrong } = await played(lines, 10);
-    assert.deepEqual([from.findings.map(({ evidence }) => evidence), wrong], [[2], []]);
-    const again = await played(lines, 0, { from });
-    assert.deepEqual([inOlder(from.findings[0]!, again.report), again.wrong], ["same", []]);
-  }
-});
-
 test("plays the way to a lost save again with its cards, and trusts no way that was not played again", async () => {
   breakSaves();
   const deck = (names: string) => [
@@ -1449,16 +911,14 @@ test("plays the way to a lost save again with its cards, and trusts no way that 
     "}",
     "exit",
   ];
-  const from = await foundIn(deck('"A", "B", "C"'), 60);
+  const { report: from } = await played(deck('"A", "B", "C"'), 60);
   assert.deepEqual(
     from.findings.map(({ kind, replayed }) => [kind, replayed]),
     [["save", true]],
   );
   const moved = deck('"B", "A", "C"');
   const { report, wrong } = await played(moved, 0, { from });
-  // The card has another place now, which a later script can go by.
-  const states = report.earlier.map(({ state }) => state);
-  assert.deepEqual([report.findings.length, states, wrong], [1, ["same"], []]);
+  assert.deepEqual([report.findings.length, report.earlier, wrong], [1, [], []]);
   GeneratedRuntimeSession.prototype.exportSave = exportSave;
   for (const [replayed, state] of [
     [true, "gone"],

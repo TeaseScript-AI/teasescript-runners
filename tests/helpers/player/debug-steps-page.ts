@@ -136,9 +136,6 @@ interface StepsView {
 interface StepsDebug {
   readonly active: Ref<boolean>;
   readonly menu: Ref<boolean>;
-  readonly log: Readonly<
-    Ref<{ readonly lines: Readonly<Ref<readonly { readonly text: string }[]>> } | null>
-  >;
   readonly time: Readonly<
     Ref<{
       readonly autoSkip: Ref<boolean>;
