@@ -4,12 +4,12 @@
 The V30 specification update lands with its build. Not built: #8964, what `fromJson` gives (rule 2.6); #7927, one rule
 for data from outside and what the `let` line says of it (rule 1.7), one rule for every copy (rule 1.3), a call that
 skips a side of a test, what a followed variable leaves out, and following into calls and between two variables (rule
-1.11), a test for a speaker, in a helper, or kept in a variable (rule 5.1), a `default:` under a computed key (rule 6.2),
-a warning for a possible `null` or a written union without a test (rules
+1.11), `== null` on something missing (rule 4.6), a test for a speaker, in a helper, or kept in a variable (rule 5.1), a
+`default:` under a computed key (rule 6.2), a warning for a possible `null` or a written union without a test (rules
 1.9, 3.5, and 5.6), the value of a `number` where a whole number is needed (rules 1.2 and 2.2), and what became of the
 small exceptions of 2026-11-29 (rules 1.5, 1.10, and 1.11), a value that perhaps does not fit though its type does
-(rule 1.10), and `default: null` without a written type (rule 6.2); #9434 and #9438, a misspelled name (rule 4.6);
-#9308, a value from outside in a sentence (rule 1.7); #9359, only the odd part of a save or JSON is lost,
+(rule 1.10), comparing something missing, and a misspelled name (rule 4.6), and `default: null` without a written type
+(rule 6.2); #9308, a value from outside in a sentence (rule 1.7); #9359, only the odd part of a save or JSON is lost,
 and a list that fits no side of a union (rules 2.6 and 6.5); #9418, a story without an end (rule 1.10); and the strict
 setting with its categories and levels (rule 1.10).
 **Decision source:** Owner decisions in issues #504 and #536 (dicts) (2026-10-04); §6: Owner decision, 2026-10-07; the
@@ -20,9 +20,10 @@ what a read of a `number` place gives (rules 1.2, 1.3, and 5.2): Owner decisions
 2026-11-21 (#2982); a check of a value (rule 10): Owner decision of 2026-11-24; an inferred place keeps the type of its
 first value, a mix of types needs a written union, and a copy keeps its source's type (rules 1.1, 1.3, and 3.4): Owner
 decision of 2026-11-25; without its strictness and narrowed within a union (rule 1.3): Owner decision of 2026-11-28;
-written object shapes (rules 1.2–1.4, 1.7–1.8, 2.6, 3.1, 3.4, 3.6–3.7, 4.2, and 6.4–6.5): Owner decisions of
-2026-11-28 and 2026-11-29 (#3930); an open shape (rules 1.7, 2.6, 3.1, 3.6, 3.8, and 6.5): Owner decisions of
-2026-11-29 (#3930, comments 50560 and 51652); the V30 sweep's open points (rules 1.1, 1.5, 1.10, 2.6, and 7.3): Owner
+written object shapes (rules 1.2–1.4, 1.7–1.8, 2.6, 3.1, 3.4, 3.6–3.7, 4.2, and 6.4–6.5): Owner decisions of 2026-11-28
+and 2026-11-29 (#3930); a shape's name, and `null` stored into a property that may be missing (rules 3.6 and 3.7): Owner
+decisions of 2026-12-29 and 2026-12-30 (#3930); an open shape (rules 1.7, 2.6, 3.1, 3.6, 3.8, and 6.5): Owner decisions
+of 2026-11-29 (#3930, comments 50560 and 51652); the V30 sweep's open points (rules 1.1, 1.5, 1.10, 2.6, and 7.3): Owner
 decisions of 2026-11-29 (#4794); lists of objects and of written shapes read element by element (rules 2.6 and 6.5):
 Owner decision of 2026-12-06, which the accepted text extends to sets and dicts (#1239, comment 79808); code that cannot
 run (rules 1.2, 1.5, 1.6, 1.8, and 1.11): Owner decisions of 2026-12-20 (#7542, comment 136056; #7492, comment 136369);
@@ -1079,18 +1080,37 @@ object, or type. The rules for closed shapes and declared `object` still govern 
 
 6. A shape writes an object's property names and their types in braces wherever a type stands, as in
    `{ text: string, points: integer }[]` for a list of shaped objects. It names each property once in any order, with
-   the separators and line breaks of an object literal. A property's type may itself be a shape or any other
-   permitted type. `{}` is a compile error that suggests `object`. A shaped place has every required property and
-   only the properties its shape names, unless the shape is open (rule 3.8). Each property keeps its written type.
-   For a value whose object properties the compiler knows, a literal, store, argument, or result that lacks a required
-   property, has the wrong type for a named property, or, at a closed shape, has or may have an unnamed property is a
+   the separators and line breaks of an object literal. A property's type may itself be a shape or any other permitted
+   type. `{}` is a compile error that suggests `object`. A shaped place has every required property and only the
+   properties its shape names, unless the shape is open (rule 3.8). Each property keeps its written type. For a value
+   whose object properties the compiler knows, a literal, store, argument, or result that lacks a required property, has
+   the wrong type for a named property after rule 3.7, or, at a closed shape, has or may have an unnamed property is a
    compile error at that boundary. A shaped value fits `object`. A bare `object` or a value whose type the compiler
    cannot know is checked at runtime where it lands in a shaped place. The store leaves out unnamed keys at a closed
-   shape and keeps them at an open one, and gives `TSR058`, naming the property, for a missing required
-   key or a named one of another type after rule 3.7. `fromJson` and a declared `load` apply their default rules
-   (rules 2.6 and 6.5). Rules 1.3 and 3.7 say how a copy is typed. The Owner accepted
-   named shapes in principle. Their declaration, scope, naming and identity rules are open. Shape-specific union
-   rules, including two shapes in one union (#3930 point 5), are open.
+   shape and keeps them at an open one, and gives `TSR058`, naming the property, for a missing required key or a named
+   one of another type after rule 3.7. `fromJson` and a declared `load` apply their default rules (rules 2.6 and 6.5).
+   Rules 1.3 and 3.7 say how a copy is typed. Shape-specific union rules, including two shapes in one union (#3930 point
+   5), are open.
+
+   **A shape gets its name with the word `shape`, without `=`** (owner, 2026-12-29; #3930), and the name stands where a
+   type stands:
+
+   ```text
+   shape Task { text: string, points: integer }
+   let task: Task = { text: "Kneel", points: 2 }
+   ```
+
+   The first line only describes what a task looks like; the `let` line makes one. "Ik vind optie B prima" (I think
+   option B is fine), of four: `type Task = { … }`, this one, `struct Task { … }`, and `type Task { … }`. They had seen
+   `Task` for a variable, for the elements of a list, and for a parameter. They were told that some may think of a
+   drawing at the word, and that the capital is a habit that keeps `Task` and `task` apart.
+
+   They were told too that `type` is looked at again if the brainstorm about enums, which is still to come, ends in
+   lists of plain words that need a name. Nothing about enums is decided.
+
+   Open: where a name is seen, in its own file or in others; whether two names for the same properties are one type;
+   whether a shape may contain itself; and whether `shape` can still be the name of something else. A name for a shape
+   with `?` was shown to them; that the braces also take a final `...` is the recorder's reading.
 7. `name?: T` allows the property to be absent. `name: T?` requires the property and allows the value `null`.
    Reading a missing optional property gives `null` with type `T?`. A store of a value of type `T` adds that
    property when it is absent. Outside data that omits it leaves it missing. An outside `null` under that key also
@@ -1100,7 +1120,34 @@ object, or type. The rules for closed shapes and declared `object` still govern 
    equality and has no entry in `say`, `toJson`, or storage. A copy for which a declared optional property may be
    present or absent keeps the optional read and store rules, as rule 1.3 has it for every copy.
    Where the compiler sees the copied value lacks that property, the unannotated copy has the properties it sees.
-   Removing an optional property is open (#3930 point 6).
+
+   **A `null` that the script stores goes in where it fits. Where it does not fit and the property may be missing, the
+   property goes away** (owner, 2026-12-30; #3930):
+
+   | The shape says | After `room.item = null` |
+   | --- | --- |
+   | `item?: string` | the property is gone |
+   | `item: string?` | `item` holds `null` |
+   | `item?: string?` | `item` holds `null` |
+   | `item: string` | a compile error |
+
+   With this table before them: "Ja oké, dan doen we optie A. […] Dat lijkt mij het beste" (yes okay, then we do option
+   A; that seems best to me). They had asked whether it does not depend on `string?`, and had put this split into words
+   themselves before this table. They want it level with `fromJson`, and were told that the same table then holds for a
+   `null` from outside. In the first three rows that is what an outside `null` did already, by the rule above. The last
+   row differs, as their assistant put right to them eleven minutes after their yes: there an outside `null` is a
+   wrong-typed value, for which rules 2.6, 3.6 and 6.5 stay as they are, so the `default:` supplies that property.
+
+   They were told that the player notices no difference between gone and `null`, since
+   `room.item otherwise "Nothing here."` reads both the same, and that only a save and JSON show it, as
+   `{"title":"Well"}` or `{"title":"Well","item":null}`. By the rule above, `==` and a `say` of the whole object show it
+   too (the recorder's addition). They were told what it costs: where a function unexpectedly gives `null`, the item is
+   lost without a message; and with two question marks one may expect the property to go away, so an explanation for
+   beginners shows one at a time (their assistant's advice).
+
+   They were asked about `room.item = null`, and told that a `null` from a function does the same. That it also holds in
+   the object literal, and for `other.item = room.item` when this room has no item, is a reading of their assistant's
+   research, which they were not told.
 8. A final `...` makes a shape open, as in `{ text: string, ... }`: it accepts and keeps the properties it does not
    name, and its named properties are checked as in rules 3.6–3.7. A shape without it is closed. The two-variable
    `for` over an object ([ADR 0029](0029-collection-types.md) decision 8) also visits the properties an open shape does
@@ -1179,7 +1226,7 @@ object, or type. The rules for closed shapes and declared `object` still govern 
 
    Not worked out: what the compiler says of a dict of the script's own where it knows that the compared key is missing.
 
-   Not built: the three places; #9434 builds the compiler's two, and #9438 the message in Debug.
+   Not built: #7927; until then `==`, `!=`, and `switch` stop the script at something missing.
 
    The assistant reads from the words "gewoon true of false" that `s.a.volume is integer` is `false` also where `a` is a
    text or a number; on 2026-12-29 the owner was told so for a text, and not asked. `s.a.volume is null` is `true`
@@ -1410,6 +1457,13 @@ The owner's decisions on the open shape (#3930, comments 50560 and 51652) leave 
   a final `...` for a shape that keeps them (rule 3.8).
 - Rejecting an outside object's extra key would make a newly supplied field break a closed-shaped read. The Owner
   chose to omit extra keys there.
+- `type Task = { … }` for a shape's name, as TypeScript and Luau have it: with the `=` it looks as if a task is made
+  there. The owner had asked whether `Task` in that line was a list or a variable. `struct Task { … }`: who never
+  programmed has to guess the word. `type Task { … }`: `type` says less about what follows. These reasons are their
+  assistant's, as told to the owner.
+- For `room.item = null` with `item?: string`: an error, after which the whole object has to be built again to leave the
+  item out; a command `remove room.item`, one more to learn; and keeping the `null`, in a property that was declared as
+  text. These too are their assistant's reasons.
 - For a missing optional property, a presence operator or a default in the shape would add a mechanism. A read
   giving `null` uses the existing null check and fallback rules.
 - Predicate functions such as `isNumber(x)`: one function per type, and no form for `string?`, `integer[]`, or unions.

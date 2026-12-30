@@ -73,16 +73,13 @@ function loweredOperands(program: InstructionPlan): LoweredOperands {
 
 /**
  * The operand `plan` stands for: for a temporary that the lowering stored an operand in, that operand as written, and
- * otherwise `plan` itself; for a tested path, the path.
+ * otherwise `plan` itself.
  */
 export function loweredOperand(program: InstructionPlan, plan: ExpressionPlan): ExpressionPlan {
   let current = plan;
   while (current.kind === "group") current = current.expression;
-  const operand =
-    current.kind === "temporary"
-      ? (loweredOperands(program).stored.get(current.temporaryId) ?? plan)
-      : plan;
-  return operand.kind === "testedPath" ? operand.value : operand;
+  if (current.kind !== "temporary") return plan;
+  return loweredOperands(program).stored.get(current.temporaryId) ?? plan;
 }
 
 /** The operator of the lowered `and` or `or` whose result `temporaryId` holds, or `null` for another temporary. */

@@ -1153,6 +1153,11 @@ function playClip(file: string, volume: number = 1) {
 
 A function may contain all normal actions, including `say`, `wait`, media, input, timers, and other function calls. A separate `procedure` concept is not used.
 
+[ADR 0037](../decisions/0037-functions-handed-on-and-kept.md), accepted and not yet built (#7581; owner decisions,
+2026-12-30), lets a call hand over pieces of story in braces, `playRound(18, 20) { won { … } lost { … } }`, and, as long
+as a trial shows that the type checker carries it reliably, makes a function with a name an ordinary value, which a list
+or a `save` can hold.
+
 Rules:
 
 - Use `function`.
@@ -1630,8 +1635,9 @@ collection type is written: `list[integer]`, `set[integer]` and `dict[string, in
 hold both types. `integer[]`, `integer set` and `integer dict` are then a compile error that names the new form.
 
 [ADR 0021](../decisions/0021-static-types.md) rules 3.6 to 3.8, accepted and not yet built (#3930), add a type that
-names an object's properties, such as `{ text: string, note?: string }`. It is closed unless it ends in `...`. Named
-shapes are accepted in principle; their rules are open.
+names an object's properties, such as `{ text: string, note?: string }`. It is closed unless it ends in `...`.
+`shape Task { text: string, note?: string }` gives one a name, `Task`, which then stands where a type does (owner
+decision, 2026-12-29); where that name is seen is open.
 
 `[]`, `set`, `dict`, and `?` follow a type and bind tighter than `|`; parentheses group. A set may hold any value a list
 may hold, so `integer[] set` is a set of lists of integers ([§16](#16-lists)).
@@ -1706,19 +1712,18 @@ if reward is integer {
   [§35](#35-date-time-and-durations).
 - A test works on every value, including untyped storage, host data, and parameters without a type. The operand is
   evaluated once, and the test has no side effects.
-- A test always answers, also where a step on the path it tests leads to nothing: a property, a dict key or a list index
-  that is missing, a negative index, or the `first`, `last` or `random` of an empty list or set. The tested paths are
-  the value of `is` and `is not`, each side of `==` and `!=`, and the value of a `switch`
-  ([§32](#32-switch-statements)). What is missing counts as `null` there
-  ([ADR 0021](../decisions/0021-static-types.md) rule 4.6, which also says how a misspelled name is caught). So with an
-  `s` that has no `volume`, `s.volume is integer`, `s.volume is not null` and `s.volume == 5` are `false`, and
-  `s.volume is integer?`, `s.volume is null` and `s.volume != 5` are `true`; two missing things are equal; and a
-  `switch` goes on to `default` unless a case takes `null`. The rest of the path does not run: in
-  `rows[9][next()] == 5`, `next()` is not called when `rows` has no index 9. The other side of `==` still runs.
-  - Any other use of something missing still stops the script: `game["score"] > 5`, a bare `if game["met"]`,
-    `let mood = game["mood"]`, a call's argument, and a calculation on a tested path, as in
-    `game["score"] + 1 == 4` or `toys["x${names[9]}"] is integer`. `game["met"] == true` goes on.
-  - The steps of a key that is itself a path answer too, as in `toys[names[9]] is integer`.
+- A test always answers `true` or `false`, also where a step on the path it tests leads to nothing: a property, a dict
+  key or a list index that is missing, a negative index, or the `first`, `last` or `random` of an empty list or set.
+  What is missing counts as `null` ([ADR 0021](../decisions/0021-static-types.md) rule 4.6). So with an `s` that has no
+  `volume`, `s.volume is integer` and `s.volume is not null` are `false`, and `s.volume is integer?` and
+  `s.volume is null` are `true`. The rest of the path does not run: in `rows[9][next()] is integer`, `next()` is not
+  called when `rows` has no index 9. `==` and `!=`, with any value, and the value of a `switch` count what is missing as
+  `null` too when #7927 builds it (owner decision, 2026-12-30; rule 4.6 there, which also says how a misspelled name is
+  caught); until then such a comparison stops the script. Any other use, such as `game["score"] > 5`, still stops it.
+  - The steps of a key that is itself a path answer too, as in `toys[names[9]] is integer`. A calculation stops the
+    script as anywhere, as in `toys["x${names[9]}"] is integer`, and so do a call's arguments. A `switch` with type cases
+    ([§32](#32-switch-statements)) stops too, until #7927 builds rule 4.6; then a missing value counts as `null` there as
+    well, and the `switch` goes on to `default` unless a case takes `null`.
   - A step on a value of another type still stops the script, such as a property of a number or of `null`
     ([ADR 0021](../decisions/0021-static-types.md) rule 4.6 says what replaces this when #7927 builds it), and so does an
     index that is not a whole number. A property that the compiler knows is missing is still a compile error
@@ -2528,8 +2533,8 @@ Only `player`, which has no block, takes a custom property from an assignment ([
 A read or store, including `+=` and `-=`, is a compile error when every receiver it can reach lacks the property.
 The error names the properties the receiver can have and, where known, points to its literal. For names known only
 when the script runs, use a dict ([§40](#40-dictionaries)). Where some receiver it can reach may lack the property,
-the compiler warns and checks the receiver when the script runs, but for a read on a tested path, where the test
-answers ([§13](#type-tests-and-narrowing)); where every one has it, no warning is given:
+the compiler warns and checks the receiver when the script runs, but for a read that `is` tests, which answers
+([§13](#type-tests-and-narrowing)); where every one has it, no warning is given:
 
 ```text
 say door.colour                    // compile error that names name and locked
@@ -2548,10 +2553,14 @@ property set to `null` differs from a missing property:
 { name: "door" } == { name: "door", locked: null }                // false
 ```
 
-Custom structured type declarations are not required in the initial language.
-[ADR 0021](../decisions/0021-static-types.md) rules 3.6 to 3.8, accepted and not yet built (#3930), add a type for an
-object's properties, which a script may write ([§13](#13-explicit-types)). Advanced developers may extend the engine
-through TypeScript libraries.
+Custom structured type declarations are not required in the initial language. [ADR
+0021](../decisions/0021-static-types.md) rules 3.6 to 3.8, accepted and not yet built (#3930), add a type for an
+object's properties, which a script may write and name ([§13](#13-explicit-types)). By its rule 3.7, `null` stored into
+`item?: string` takes the property away, while `item: string?` and `item?: string?` hold the `null` (owner decision,
+2026-12-30). Classes, with their data and functions in one, are accepted and not yet built (#7581):
+[ADR 0036](../decisions/0036-what-is-made-from-a-class-is-a-reference.md) and
+[ADR 0038](../decisions/0038-how-a-class-is-written-and-extended.md). Advanced developers may extend the engine through
+TypeScript libraries.
 
 ## 16. Lists
 
@@ -2615,7 +2624,9 @@ let newest = tasks.removeLast()
 Elements may be text, numbers, `true` or `false`, `null`, durations, angles, date and time values, script references,
 and regexes, shown as `${...}` shows them; any other element raises an error.
 [ADR 0021](../decisions/0021-static-types.md) rule 1.7 changes this for an element from outside when #9308 builds it
-(the assistant's reading there).
+(the assistant's reading there). [ADR 0037](../decisions/0037-functions-handed-on-and-kept.md) decision 4, accepted and
+not yet built (#7581), adds a piece that says what each item looks like,
+`toys.join("\n") { line(toy, position) { … } }`.
 
 List properties:
 
@@ -2814,7 +2825,7 @@ Runtime behavior:
 - `removeFirst()` and `removeLast()` on an empty list raise a runtime error, like `.first` and `.last`. `.first`,
   `.last`, `.random`, `removeFirst()`, and `removeLast()` on a list that the compiler can prove is empty at that use
   are compile errors ([§13](#compile-errors-warnings-and-checks-when-the-script-runs)); a list that may be empty keeps
-  the runtime error. Except on a tested path ([§13](#type-tests-and-narrowing)): a test of `.first`, `.last` or
+  the runtime error. Except on a tested path ([§13](#type-tests-and-narrowing)): a type test of `.first`, `.last` or
   `.random` of an empty list answers, also where the compiler can prove that it is empty.
 - `add(value)`, `addAll(other)`, `remove(value)`, `clear()`, `sort()`, `shuffle()`, and `reverse()` return `null`.
   Set `remove(value)` of an absent value is a no-op: the set stays unchanged and execution continues without an error
@@ -2822,11 +2833,12 @@ Runtime behavior:
 - Mutating methods change the existing list.
 - `sort()` orders a list in place, ascending and stable. Its elements must all be numbers (integers and numbers
   together), all text, all durations, all calendar durations of one family, all angles, or all dates, all times, all
-  datetimes, or all absolute dates and times
-  ([§35](#35-date-time-and-durations)); text is ordered by Unicode code point, independently of locale, the order that
-  `<`, `<=`, `>`, and `>=` also use, so `"B"` sorts before `"a"`. Other or mixed elements are a compile error when the
-  element type shows them; where the elements may be of kinds that cannot be sorted together, the compiler warns, and
-  they are checked when `sort()` runs.
+  datetimes, or all absolute dates and times ([§35](#35-date-time-and-durations)); text is ordered by Unicode code
+  point, independently of locale, the order that `<`, `<=`, `>`, and `>=` also use, so `"B"` sorts before `"a"`. Other
+  or mixed elements are a compile error when the element type shows them; where the elements may be of kinds that cannot
+  be sorted together, the compiler warns, and they are checked when `sort()` runs.
+  [ADR 0037](../decisions/0037-functions-handed-on-and-kept.md) decision 5, accepted and not yet built (#7581), adds
+  `sort(by: "level", descending: true)` for a field and a piece for what is worked out.
 - `shuffle()` puts a list in a uniformly random order in place with the deterministic session RNG. The number of random
   draws depends only on the length, so replay and checkpoint resume reproduce the order; a list of fewer than two
   elements draws nothing.
@@ -5557,8 +5569,6 @@ Rules:
 - Parentheses around the switched expression are optional.
 - The switched expression is evaluated once. The cases are then tested in source order, and only the first matching
   case runs. Cases do not fall through, and `break` is not used to end a case.
-- The switched value is a tested path ([§13](#type-tests-and-narrowing)): where it leads to something missing, it counts
-  as `null`.
 - Every `case` uses a required block.
 - A `case` lists one or more values separated by commas and matches when any of them matches.
 - A case value is a literal (text without `${...}`, a number, duration, or angle with an optional sign, `true`, `false`,
@@ -6555,8 +6565,8 @@ Its person fields are those of a speaker: `title`, `shortTitle`, `firstName`, `l
 `gender`, the terms, and the three name lists, as in `playerProfile.firstName`, `playerProfile.heShe`, and
 `playerProfile.petNames`. They read like a speaker's, so a term follows the profile's `gender` unless the profile sets
 it. The host gives them when the session starts, and the session keeps them, also across a checkpoint. Reading a field
-that the profile lacks fails when the script runs, except `alias`, which reads `""`, and except on a tested path, where
-the test answers ([§13](#type-tests-and-narrowing)).
+that the profile lacks fails when the script runs, except `alias`, which reads `""`, and except in a type test, which
+answers ([§13](#type-tests-and-narrowing)).
 
 `player.copyFrom(playerProfile)` replaces the player's person fields with the profile's: the name fields, `alias`,
 `gender`, the terms the profile sets explicitly, and copies of the name lists, so `player.petNames.add(...)` never
@@ -7257,11 +7267,10 @@ for name, toy in toys { ... }           // the keys with a copy of each value
   written type widens to numbers. Values of different types need a declared union, such as `(integer | string) dict`.
   `T dict` is written like `T[]` and `T set`, and `dict` alone holds any values ([§13](#13-explicit-types)).
 - **Missing keys:** reading or removing a key that the dict does not have is runtime error `TSR061`, which names the
-  check and, for a read, `get`, such as `Dictionary has no key "collar". Check toys.contains(name) first, or read it
-  with toys.get(name, default: null).` A missing key that the compiler can prove is missing is a compile error
-  ([§13](#compile-errors-warnings-and-checks-when-the-script-runs)), as in `dict{ a: 1 }["b"]`. Where a key may be
-  missing, check `contains(key)` first or read with `get`. `is`, `==`, `!=` and `switch` answer for a missing key
-  instead ([§13](#type-tests-and-narrowing)).
+  check, such as `Dictionary has no key "collar". Check toys.contains(name) first.` A missing key that the compiler can
+  prove is missing is a compile error ([§13](#compile-errors-warnings-and-checks-when-the-script-runs)), as in
+  `dict{ a: 1 }["b"]`. Where a key may be missing, check `contains(key)` first or read with `get`. A type test answers
+  for a missing key instead, and so do `==`, `!=` and `switch` when #7927 builds it ([§13](#type-tests-and-narrowing)).
   `get(key, default: value)` gives `value` for a missing key. As for a list ([§16](#reading-an-element-with-a-default)),
   its `default:` is required and has the value type or is `null`: on an `integer dict`, `default: 0` gives an `integer`
   and `default: null` an `integer?`, and on a `string[] dict`, `default: []` gives a `string[]`; `default: "none"` is a

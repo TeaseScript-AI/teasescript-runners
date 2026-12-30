@@ -37,9 +37,10 @@ block, as a timer of 0 seconds does; never between two other lines.
 
 - [A first script](#a-first-script)
 - [Basics](#basics): lines, comments, names, `true`, `false`, `null`
-- [Variables and types](#variables-and-types): `let`, `const`, scope, types, `null`, `otherwise`, `is`, conversions
+- [Variables and types](#variables-and-types): `let`, `const`, scope, types, shapes, `null`, `otherwise`, `is`,
+  conversions
 - [Control flow](#control-flow): `if`, loops, `switch`, labels
-- [Functions and globals](#functions-and-globals)
+- [Functions and globals](#functions-and-globals), classes
 - [Files, endings and tags](#files-endings-and-tags): `goto` and `call` a file, `end`, `exit`, header, tags
 - [Messages and speakers](#messages-and-speakers): `say`, reading time, speakers, the player, gender terms
 - [Asking the player](#asking-the-player): asks, `askChoice`, `askForm`, buttons
@@ -216,6 +217,24 @@ let lookup: integer dict = dict{ "a": 1 }
 let maybe: integer[]? = null
 ```
 
+### Shapes: `{ name: T }`, `shape` (not built)
+
+**Syntax:** `shape Name { a: T, b?: T }` · `{ a: T, b?: T }` or `Name` where a type stands · `{ a: T, ... }`
+
+- **Gives:** a type that says which properties an object has. `b?:` may be missing and then reads `null`. `null` stored
+  into it takes it away, unless its own type takes `null` (`b?: T?`). A final `...` keeps properties that the shape does
+  not name.
+- **Fails:** a required property that is missing, or `null` where its type does not take it; a property of another type;
+  without `...`, a property that the shape does not name, which data from outside loses instead.
+- **Status:** Not built: #3930 · [ADR 0021](decisions/0021-static-types.md) rules 3.6 to 3.8
+
+```tease
+shape Task { text: string, note?: string }
+let task: Task = { text: "Kneel", note: "Slowly" }
+task.note = null // the note is gone
+say task.note otherwise "No note."
+```
+
 ### Null, `T?`, `otherwise`
 
 **Syntax:** `if value != null { }` · `value otherwise fallback`
@@ -244,7 +263,8 @@ say score otherwise 0
   `if x is T` (also `!= null`, `while`, a `switch` type case or an early `return`), `x` counts as that type: narrowing.
 - **Fails:** a value instead of a type (`is "happy"`; use `==`); a property that the script's own object surely lacks; a
   test that is always true or false warns.
-- **Status:** Implemented; paths such as `box.door` narrow too ·
+- **Status:** Implemented; paths such as `box.door` narrow too. Not built: `==`, `!=` and `switch` count what is missing
+  as `null` too, instead of stopping the script (#7927) ·
   [narrowing](specifications/accepted-syntaxes-v30.md#type-tests-and-narrowing)
 
 ```tease
@@ -303,8 +323,7 @@ for n in 1..=4 {
 
 - **Takes:** literal cases: text, numbers, durations, angles, `true`, `false`, `null`, a speaker, a numeric range;
   or one `is` / `is not` test. `default` is optional and last.
-- **Gives:** the first matching case runs; no fall-through. A missing property, key or index counts as `null`. Type
-  cases narrow the value.
+- **Gives:** the first matching case runs; no fall-through. Type cases narrow the value.
 - **Fails:** computed case values; duplicate or overlapping literal values and ranges.
 - **Status:** Implemented; type cases also narrow paths such as `box.answer`. Not built: a duplicate or overlapping case
   only warns (#7927) ·
@@ -347,7 +366,10 @@ if count < 3 { goto again }
 - **Fails:** `()` without parameters; a result that does not fit `R`; today, a function inside another.
 - **Status:** Partly built: an untyped parameter takes each call's argument type; where a call gives it a fraction, a
   use in the body that needs a whole number warns and fails when the script runs, not the compile error (#4583), and
-  the results of the other calls count as fractions too (#7927) ·
+  the results of the other calls count as fractions too (#7927). Not built (#7581,
+  [ADR 0037](decisions/0037-functions-handed-on-and-kept.md)): pieces of story in braces, `f(1) { won { } lost { } }`,
+  for a function that names them, `function f(a, won(), lost())`; and, on the condition named there, `f` without `()` as
+  a value, in a list or a `save` too ·
   [§11](specifications/accepted-syntaxes-v30.md#11-function-definitions)
 
 ```tease
@@ -388,6 +410,29 @@ say show(b: 5) // 6
 global level = load("level", default: 1)
 global function announce(count) { say "Count: ${count}" }
 function record(count: integer) { global attempts = count, default: 0 }
+```
+
+### Classes: `class` (not built)
+
+**Syntax:** `class Name(a: T, b: T = v) { let c = v; function f(x) { } }` · `Name(a: 1)` ·
+`class Other(a: T) is Name(a) { }` · `also function f(x) { }` · `replace function f(x) { }`
+
+- **Gives:** a thing with its own data and functions, shared under every name instead of copied. Inside, a field goes by
+  its bare name, and `self` is the whole thing. `is` takes over all of another class; `also` runs that class's function
+  first and then this one, `replace` only this one.
+- **Fails:** a value left out that has no start value; a field with a name that is in use there; a function of the other
+  class given anew without `also` or `replace`.
+- **Status:** Not built: #7581 · [ADR 0036](decisions/0036-what-is-made-from-a-class-is-a-reference.md),
+  [ADR 0038](decisions/0038-how-a-class-is-written-and-extended.md)
+
+```tease
+class Toy(name: string) {
+    let level = 0
+    function raise(steps) { level += steps }
+}
+let rope = Toy("the rope")
+rope.raise(1)
+say "${rope.name} is at level ${rope.level}."
 ```
 
 ## Files, endings and tags
@@ -945,12 +990,10 @@ let menu = ["Back"] + ["Next"]
 
 - **Takes:** booleans for `and`, `or`, `not`; two values of one kind for `<`, `<=`, `>`, `>=`. Collections and objects
   compare by contents.
-- **Gives:** a `boolean`. For `==` and `!=`, a missing property, key or index counts as `null`, so
-  `game["met"] == true` goes on without a `met`. `and`/`or` skip the right side when the left decides, with a warning
-  when it asks or shows something. Precedence, strongest first: `()`;
+- **Gives:** a `boolean`; `and`/`or` skip the right side when the left decides, with a warning when it asks or shows
+  something. Precedence, strongest first: `()`;
   `.member`, `[i]`, calls; unary `+ -`; `* / %`; `+ -`; ranges; `otherwise`; comparisons, `is`; `not`; `and`; `or`.
-- **Fails:** `&&`, `||`, `!`, `??`; chains such as `1 < x < 5`; something missing in any other use, such as `>` or a bare
-  `if game["met"]`.
+- **Fails:** `&&`, `||`, `!`, `??`; chains such as `1 < x < 5`.
 - **Status:** Implemented · [§5](specifications/accepted-syntaxes-v30.md#5-logical-and-comparison-operators),
   [precedence](specifications/accepted-syntaxes-v30.md#expression-precedence-and-associativity)
 
@@ -1240,7 +1283,8 @@ say items.last // rope
 - **Gives:** changes the list. `remove(v)` removes the first element `==` to `v`; `removeAt`, `removeFirst` and
   `removeLast` return the element, the others `null`.
 - **Fails:** a bad index or empty list; `remove` of a missing value only warns.
-- **Status:** Implemented · [§16](specifications/accepted-syntaxes-v30.md#16-lists)
+- **Status:** Implemented. Not built (#7581): `sort(by: "level", descending: true)` for a field, and
+  `sort() { key(item) { return … } }` for what is worked out · [§16](specifications/accepted-syntaxes-v30.md#16-lists)
 
 ```tease
 let tasks = ["wash", "feed", "walk"]
@@ -1260,7 +1304,8 @@ tasks.sort()
 - **Status:** Implemented; the `get` default does not decide the type of an empty list, a default of another type
   needs a declared union, and an index of unknown type that is no whole number fails when the script runs. Not built: on
   unknown data from outside, `get` giving the default also for a value of another kind or a `null` (#7927), and `join`
-  showing every value (#9308) · [§16](specifications/accepted-syntaxes-v30.md#16-lists)
+  showing every value (#9308), and taking a piece that says what each item looks like,
+  `join("\n") { line(item, position) { return … } }` (#7581) · [§16](specifications/accepted-syntaxes-v30.md#16-lists)
 
 ```tease
 let deck = ["ace", "king", "ace"]
