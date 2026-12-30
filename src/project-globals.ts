@@ -9,7 +9,6 @@ import type {
   Statement,
 } from "./ast.js";
 import { isPlayerProfile, unwrap } from "./expression-children.js";
-import { type SyntaxNode, syntaxNodes } from "./parser/syntax-nodes.js";
 import { createSourcePosition, createSourceSpan } from "./source.js";
 import { PLAYER } from "./speaker-terms.js";
 
@@ -146,12 +145,31 @@ export function setsDefaultSpeaker(programs: readonly Program[]): boolean {
   return programs.some((program) => fileSurvey(program).setsDefaultSpeaker);
 }
 
-/** Whether `test` holds for a record that {@link syntaxNodes} finds under `root`, which it asks until one does. */
+/** An object of a parser-owned AST: a node with a kind, or a span or position without one. */
+interface AstObject {
+  readonly kind?: unknown;
+}
+
+/** Whether `test` holds for a node of a parser-owned AST, also inside blocks, functions, and expressions. */
 export function someNode(
   root: Program | Statement | Expression,
-  test: (node: SyntaxNode) => boolean,
+  test: (node: AstObject) => boolean,
 ): boolean {
-  for (const node of syntaxNodes(root)) if (test(node)) return true;
+  const work: unknown[] = [root];
+  while (work.length > 0) {
+    const value = work.pop();
+    if (value === null || typeof value !== "object") continue;
+    if (Array.isArray(value)) {
+      for (const item of value) work.push(item);
+      continue;
+    }
+    // EVIDENCE: invariant: an object of a parser-owned AST is a node with a kind, or a span or position without one.
+    const node = value as AstObject;
+    // Spans and positions hold no statements.
+    if (node.kind === undefined) continue;
+    if (test(node)) return true;
+    for (const nested of Object.values(value)) work.push(nested);
+  }
   return false;
 }
 
