@@ -720,7 +720,7 @@ test("a block that leaves a called file for another file gives what that file gi
   // the file it leaves for comes back after the `call`.
   const read = "say player.title, instant\nexit";
   const scene = "wait 30 s\nend";
-  const cases: [string, string, Record<string, string>, string[], string[]?][] = [
+  const cases: [string, string, Record<string, string>, string[]][] = [
     [
       "a button behind a draw",
       `if chance(99) {\n    showPermanentButton "Give up" { goto "lost.tease" }\n    call "scene.tease"\n}\n${read}`,
@@ -735,7 +735,6 @@ test("a block that leaves a called file for another file gives what that file gi
         "lost.tease": 'timer async 1 s { player.title = "Dr" }\nwait 2 s\nend',
       },
       ["Dr"],
-      ["TSV043", "TSV071"],
     ],
     [
       "a copy of a profile without a gender",
@@ -744,11 +743,11 @@ test("a block that leaves a called file for another file gives what that file gi
       ["failure TSR017"],
     ],
   ];
-  for (const [name, main, others, expected, warnings = ["TSV043"]] of cases) {
+  for (const [name, main, others, expected] of cases) {
     const { events } = await playToEnd(project(main, others), {
       playerProfile: {},
       seed: SEED,
-      warnings,
+      warnings: ["TSV043", "TSV071"],
       ending: expected[0] === "Dr" ? "halted" : "failed",
       press: (session, played) =>
         played.some(({ kind }) => kind === "permanentButtonPressed")

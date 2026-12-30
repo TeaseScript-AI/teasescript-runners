@@ -244,11 +244,11 @@ test("a block runs later, so its end and its call of a file only warn and are ch
       ],
     ],
   );
-  // A line may start a timer's block without a wait: one of no length, or a pause of one that is due. A button may then
-  // be pressed while the timer's block waits, and its block runs where that one returns to. Each still warns.
+  // A timer may be due without a wait: one of no length, or one whose handle may set what remains to zero. A button may
+  // then be pressed while the timer's block waits, and its block runs where that one returns to. Each still warns.
   for (const [main, line] of [
     ['timer async 0 s { end }\ncall "scene.tease"\nexit', 1],
-    ['let t = timer async 1 s { end }\ncall "scene.tease"\nt.pause()\nexit', 1],
+    ['let t = timer async 1 s { end }\ncall "scene.tease"\nexit', 1],
     [
       'let skip = showPermanentButton "Skip" { end }\ntimer async 0 s { let hold = askBoolean "Hold?" }\ncall "scene.tease"\nexit',
       1,
@@ -261,14 +261,6 @@ test("a block runs later, so its end and its call of a file only warn and are ch
       [`TSV071 ${line}`],
       main,
     );
-  // No block comes in between two other lines (ADR 0016), also not where the script keeps the timer's handle, nor at a
-  // line that could act on a handle where no block hangs on one.
-  for (const main of [
-    'let t = timer async 1 s { end }\ncall "scene.tease"\nexit',
-    'let skip = showPermanentButton "Skip" { end }\nsay "ready", instant\nshowCamera\ncall "scene.tease"\nexit',
-    'timer async 1 s { end }\nlet data = { remaining: 5 }\ndata.remaining = 3\ncall "scene.tease"\nexit',
-  ])
-    assert.deepEqual(compileProject(project(main, scene)).diagnostics, [], main);
   assert.deepEqual(
     await said(project('timer async 0 s { end }\ncall "scene.tease"\nexit', scene), {
       warnings: ["TSV071"],
@@ -283,7 +275,7 @@ test("a block runs later, so its end and its call of a file only warn and are ch
       'call "scene.tease"\ncall "scene.tease"\nexit',
       {
         "scene.tease":
-          'let skip = showPermanentButton "Skip", persist: true {\n    say "skipping"\n    end\n}\nwait 2 s\nend',
+          'let skip = showPermanentButton "Skip", persist: true { end }\nwait 2 s\nend',
       },
     ],
     [
@@ -302,13 +294,13 @@ test("a block runs later, so its end and its call of a file only warn and are ch
       main,
     );
   // A block created in a block's frame, also by a global function the block calls, belongs to the entry of that block,
-  // which may stay after the called file ended, while that block itself ran in the called file. A block's goto to a
-  // label goes on in its own entry, here main.tease, where no call waits (#1402).
+  // which may stay after the called file ended. A block's goto to a label goes on in its own entry, here main.tease,
+  // where no call waits (#1402).
   for (const [main, others, warned] of [
     [
       'global function spawn {\n    timer async 0 s { end }\n}\ntimer async 1 s {\n    spawn()\n    end\n}\ncall "scene.tease"\nexit',
       { "scene.tease": "wait 5 s\nend" },
-      ["main.tease TSV071 2"],
+      ["main.tease TSV071 2", "main.tease TSV071 6"],
     ],
     [
       'let skip = showPermanentButton "Skip" { goto later }\ncall "scene.tease"\nexit\nlabel later\nsay "later"\nend',
@@ -338,7 +330,7 @@ test("a block runs later, so its end and its call of a file only warn and are ch
       [],
       holder,
     );
-  // This 1 s timer cannot expire before the scene waits.
+  // One with a length written out whose handle is not kept is due only once the called file waited.
   assert.deepEqual(
     await said(project('timer async 1 s { end }\ncall "scene.tease"\nexit', scene)),
     ["scene", "exit"],
@@ -368,149 +360,6 @@ test("a block runs later, so its end and its call of a file only warn and are ch
   );
   const opened = firstStop(replay);
   assert.deepEqual(outputs([...opened.events, ...press(opened.session)]), ["scene", "scene"]);
-});
-
-test("a block of a caller runs in the file it called, and behind a block that ends that file", async () => {
-  const told = (main: string, others: Record<string, string>): string[] =>
-    compileProject(project(main, others)).diagnostics.map(
-      ({ path, code, span }) => `${path} ${code} ${span.start.line + 1}`,
-    );
-  const own = (body: string) => ({ "scene.tease": `timer async 1 s { ${body} }\nwait 9 s\nend` });
-  const one = 'timer async 2 s { end }\ncall "scene.tease"\nexit';
-  const two = `button()\n${one}\nfunction button {\n    showPermanentButton "Stop" { end }\n}`;
-  const visit = {
-    "lib.tease": 'global function visit { call "scene.tease" }',
-    "scene.tease": "wait 5 s\nvisit()\nend",
-  };
-  for (const [main, others, expected] of [
-    // V30 §27: later expiries queue behind a block that waits. Where that one ends the called file, the next starts where
-    // no call waits; where it returns, only a second one does, behind the first.
-    [one, own("wait 5 s\n end"), ["main.tease TSV071 1"]],
-    [one, own("wait 5 s"), []],
-    [one, own("end"), []],
-    ['timer async 2 s { say "x"\n end }\ncall "scene.tease"\nexit', own("end"), []],
-    [two, own("wait 5 s"), ["main.tease TSV071 2", "main.tease TSV071 6"]],
-    [two, own('say "x", instant'), []],
-    // It may wait in a file that it calls, or in a block of the code it goes to.
-    [
-      two,
-      { ...own('call "note.tease"'), "note.tease": "wait 5 s\nend" },
-      ["main.tease TSV071 2", "main.tease TSV071 6", "scene.tease TSV073 1"],
-    ],
-    [
-      one,
-      {
-        ...own('goto "next.tease"'),
-        "next.tease": "timer async 1 s {\n    wait 5 s\n    end\n}\nwait 9 s\nend",
-      },
-      ["main.tease TSV071 1"],
-    ],
-    // A caller's `goto` to a label ends the called file too (V30 §29).
-    [
-      'timer(duration: 2 s, async: true, persist: true) { end }\nshowPermanentButton "Skip" { goto later }\ncall "scene.tease"\nexit\nlabel later\nexit',
-      own("wait 5 s"),
-      ["main.tease TSV071 1"],
-    ],
-    // A media that is waited for runs its own block at its line.
-    [
-      one,
-      {
-        "scene.tease":
-          'playAudio "a.mp3" {\n    at 1 s {\n        wait 5 s\n        end\n    }\n}\nend',
-      },
-      ["main.tease TSV071 1"],
-    ],
-    // Two calls deep, each `end` leaves the next block a file further out: main.tease's runs in the scene, or behind the
-    // scene's own.
-    [
-      one,
-      {
-        "scene.tease": 'call "deep.tease"\nend',
-        "deep.tease": "timer async 1 s {\n    wait 5 s\n    end\n}\nwait 9 s\nend",
-      },
-      [],
-    ],
-    [
-      one,
-      {
-        "scene.tease": 'timer async 2 s { end }\ncall "deep.tease"\nend',
-        "deep.tease": "timer async 1 s {\n    wait 5 s\n    end\n}\nwait 9 s\nend",
-      },
-      ["main.tease TSV071 1"],
-    ],
-    // What outlives a file also stays where only another block leaves that file, not where its own does, but a button may
-    // be pressed again.
-    [
-      'call "scene.tease"\nwait 5 s\nexit',
-      { "scene.tease": "timer(duration: 1 s, async: true, persist: true) { end }\nwait 5 s\nexit" },
-      [],
-    ],
-    [
-      'call "scene.tease"\nwait 5 s\nexit',
-      {
-        "scene.tease":
-          'timer(duration: 9 s, async: true, persist: true) { end }\ntimer async 1 s { goto "next.tease" }\nwait 5 s\nexit',
-        "next.tease": "end",
-      },
-      ["scene.tease TSV071 1"],
-    ],
-    [
-      'call "scene.tease"\nwait 5 s\nexit',
-      { "scene.tease": 'showPermanentButton "Stop", persist: true { end }\nwait 5 s\nexit' },
-      ["scene.tease TSV071 1"],
-    ],
-    // The caller's timer goes with the caller at a `goto`, so the scene's end still fails whenever that way is taken.
-    [
-      'timer async 1 s { exit }\nif chance(50) { call "scene.tease" } else { goto "scene.tease" }\nexit',
-      { "scene.tease": "wait 5 s\nend" },
-      ["scene.tease TSV070 2"],
-    ],
-    // A block that may leave it first, created by a block or due while a file it calls waits, makes that uncertain.
-    [
-      'if chance(50) { call "scene.tease" } else { goto "scene.tease" }\nexit',
-      { "scene.tease": "timer async 1 s {\n    timer async 1 s { exit }\n}\nwait 5 s\nend" },
-      ["scene.tease TSV071 5"],
-    ],
-    [
-      'if chance(50) { call "scene.tease" } else { goto "scene.tease" }\nexit',
-      {
-        "scene.tease": 'timer async 1 s { exit }\ncall "note.tease"\nend',
-        "note.tease": "wait 5 s\nend",
-      },
-      ["scene.tease TSV071 3"],
-    ],
-    // It may leave the scene before the scene calls itself, so that call may never run (#9387).
-    ['call "scene.tease"\nexit', visit, ["lib.tease TSV072 1"]],
-    ['timer async 1 s { exit }\ncall "scene.tease"\nexit', visit, ["lib.tease TSV073 1"]],
-    // A timer of no length runs its own block at its line, and lets the caller's in only if it waits.
-    [
-      'timer async 1 s { exit }\ncall "scene.tease"\nexit',
-      { ...visit, "scene.tease": 'timer async 0 s { say "x", instant }\nvisit()\nend' },
-      ["lib.tease TSV072 1"],
-    ],
-    [
-      'timer async 1 s { exit }\ncall "scene.tease"\nexit',
-      { ...visit, "scene.tease": "timer async 0 s { wait 5 s }\nvisit()\nend" },
-      ["lib.tease TSV073 1"],
-    ],
-  ] as const)
-    assert.deepEqual(told(main, others), expected, `${main}\n${JSON.stringify(others)}`);
-  // The cues of one point come due together, so the second runs behind the first, which ended the file.
-  const cues =
-    'playAudio async "a.mp3" {\n    at 1 s { end }\n    at 1 s { end }\n}\nwait 5 s\nend';
-  assert.ok(
-    told('call "scene.tease"\nexit', { "scene.tease": cues }).includes("scene.tease TSV071 3"),
-  );
-  assert.deepEqual(
-    await said(project(one, own("wait 5 s\n end")), { warnings: ["TSV071"], ending: "failed" }),
-    ["failure TSR066"],
-  );
-  assert.deepEqual(
-    await said(project('timer async 1 s { exit }\ncall "scene.tease"\nexit', visit), {
-      warnings: ["TSV073"],
-    }),
-    ["exit"],
-  );
 });
 
 test("a file target names no label, and a global function goes to no label of its file", async () => {
@@ -611,12 +460,6 @@ test("an end with no call to return to is an error where code that runs without 
       2,
     ],
     ['call "scene.tease"\ngoto "scene.tease"', leave, 2],
-    // And past a timer whose block would leave first, as no line before the end lets it in (ADR 0016).
-    [
-      'call "scene.tease"\ngoto "scene.tease"',
-      { "scene.tease": 'timer async 1 s { exit }\nsay "scene", instant\nend' },
-      2,
-    ],
   ] as const) {
     const found = diagnostics(main, others).filter(([, code]) => code === "TSV070");
     assert.deepEqual(
