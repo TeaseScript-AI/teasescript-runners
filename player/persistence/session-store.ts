@@ -1,3 +1,4 @@
+import type { MissingName } from "../../src/playback.js";
 import type { PlayerEvent } from "../runtime/runtime-adapter.js";
 import type { WireReceipt } from "../engine-bridge/client.js";
 import type {
@@ -51,6 +52,7 @@ export class SessionStore {
   readonly #entries: PlayerTranscriptEntryPresentation[] = [];
   readonly #rows = new Map<number, number>();
   readonly #removed: number[] = [];
+  readonly #missingNames: MissingName[] = [];
   readonly #speakers: Record<string, PlayerSpeakerPresentation> = { ...DEFAULT_SPEAKERS };
   #transcriptRevision = 0;
   #cursor = 0;
@@ -147,6 +149,7 @@ export class SessionStore {
       this.#transcriptRevision += 1;
     }
     this.#cursor = view.eventsThrough;
+    if (view.missingNames !== undefined) this.#missingNames.push(...view.missingNames);
     const session: PlayerSession = Object.freeze({
       id: this.#id,
       connection: this.#connection,
@@ -160,6 +163,7 @@ export class SessionStore {
       diagnostic: view.diagnostic,
       incident: view.incident,
       history: view.history,
+      missingNames: this.#missingNames,
       historyKey: this.#historyKey,
       liveEventSequence: this.#liveEventSequence,
       events: this.#events,

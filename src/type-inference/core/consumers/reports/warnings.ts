@@ -971,8 +971,7 @@ function propertyMemosOf(walk: Consumers): PropertyMemos {
 }
 
 /**
- * The names of the properties that a message may suggest for a value's or a key's objects, in the order the search finds
- * them.
+ * The names of the properties a value's or a key's objects have, in the order the search finds them.
  */
 export function propertiesOf(
   walk: Consumers,
@@ -993,7 +992,7 @@ export function propertiesOf(
   const { names } = propertyMemosOf(walk);
   let found = names.get(place);
   if (found === undefined) {
-    found = [...propertyNames(walk.pass, (work) => walk.solve(work), start, { suggested: true })];
+    found = [...propertyNames(walk.pass, (work) => walk.solve(work), start)];
     names.set(place, found);
   }
   return found;
@@ -1014,19 +1013,17 @@ export function shownProperty(walk: Consumers, value: PlaceId): string | null {
     walk.pass,
     (work) => walk.solve(work),
     { value, path: [] },
-    {
-      objects: (literal, names) => {
-        const site = program.place(literal).site;
-        if (
-          site !== null &&
-          (first.site === null ||
-            site.file < first.site.file ||
-            (site.file === first.site.file && site.start < first.site.start))
-        ) {
-          first.site = site;
-          first.names = names;
-        }
-      },
+    (literal, names) => {
+      const site = program.place(literal).site;
+      if (
+        site !== null &&
+        (first.site === null ||
+          site.file < first.site.file ||
+          (site.file === first.site.file && site.start < first.site.start))
+      ) {
+        first.site = site;
+        first.names = names;
+      }
     },
   );
   let found: string | null = null;

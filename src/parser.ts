@@ -20,7 +20,8 @@ import { withoutClosedBrackets } from "./parser/closed-brackets.js";
 import { nonFiniteDiagnostics } from "./parser/finite-literals.js";
 import { withFirstCue } from "./parser/first-cue.js";
 import { withSignMessages } from "./parser/signs-no-reading-accepts.js";
-import { readPastSlips, type ScriptRepair } from "./parser/slip-reading.js";
+import { readPastSlips, type ScriptRepair, type SlipReading } from "./parser/slip-reading.js";
+import { listsBefore } from "./parser/slips.js";
 
 export type { StatementRange };
 
@@ -98,18 +99,24 @@ function selectReading(
   const shown = withoutClosedBrackets(parser, result.diagnostics);
   // (with an error of the lexer its tokens prove nothing)
   const provable = parser.shared.source !== null && shown.some(isError);
-  let past = provable ? readPastSlips(parser, source, result.program, shown, readAgain) : null;
-  if (provable) {
+  const readPast = provable
+    ? readPastSlips(parser, source, result.program, shown, readAgain)
+    : null;
+  let past = readPast?.(false) ?? null;
+  if (readPast !== null) {
     const ordinary = past ?? { parser, program: result.program, diagnostics: shown, repair: null };
     past = withFirstCue(parser, result.commandRanges, ordinary, readAgain) ?? past;
   }
   if (past === null) {
     const repair = repairLostBrace(parser, source, { ...result, diagnostics: shown }, comments);
-    if (repair === null && shown === result.diagnostics) return result;
-    return Object.freeze({ ...result, diagnostics: shown, repair });
+    const asRead =
+      repair === null && shown === result.diagnostics
+        ? result
+        : Object.freeze({ ...result, diagnostics: shown, repair });
+    return readPast === null ? asRead : orWithLists(parser, asRead, repair !== null, readPast);
   }
   const { statements, commands } = past.parser.ranges();
-  return Object.freeze({
+  const repaired = Object.freeze({
     ...result,
     program: past.program,
     diagnostics: Object.freeze(past.diagnostics),
@@ -117,6 +124,28 @@ function selectReading(
     statementRanges: Object.freeze(statements),
     commandRanges: Object.freeze(commands),
   });
+  return readPast === null ? repaired : orWithLists(parser, repaired, true, readPast);
+}
+
+/**
+ * `ordinary`, with what the file is told where a `[` apart may start the first command of a block that lacks its `{`, if
+ * that is fewer errors, or as many and `ordinary` repairs none (#9130). The program stays that of `ordinary`: other files
+ * of the project are checked against what this one declares, right or not.
+ */
+function orWithLists(
+  parser: Parser,
+  ordinary: ParseResult,
+  repairs: boolean,
+  readPast: (lists: boolean) => SlipReading | null,
+): ParseResult {
+  const errorsOf = ({ diagnostics }: Pick<ParseResult, "diagnostics">) =>
+    diagnostics.filter(isError).length;
+  const most = errorsOf(ordinary) - (repairs ? 1 : 0);
+  if (most === 0 || !listsBefore(parser).some((at) => at !== null)) return ordinary;
+  const listed = readPast(true);
+  if (listed === null || errorsOf(listed) > most) return ordinary;
+  const { diagnostics, repair } = listed;
+  return Object.freeze({ ...ordinary, diagnostics: Object.freeze(diagnostics), repair });
 }
 
 /**

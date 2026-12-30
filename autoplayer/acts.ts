@@ -22,7 +22,13 @@ export interface Site {
   /** Which of the lines with that text it is, where there are more: "2 of 3". */
   readonly twin?: string;
   /** The calls that led there, the outermost first; none for a file's own code, `null` where they are not known. */
-  readonly by?: readonly Site[] | null;
+  readonly by?: readonly Call[] | null;
+}
+
+/** A call that led somewhere. One can go on over more lines than its site tells of, as with an argument on each. */
+export interface Call extends Site {
+  /** Of all that it says. Only what a watch found has it: an older autoplayer compares the other ways without. */
+  readonly print?: string;
 }
 
 /** The line that made a button, a timer or a sound; where others read the same, also a print of the blocks it runs. */

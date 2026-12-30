@@ -2,6 +2,8 @@ import type { PlanSourceLocation } from "../../../plan/model.js";
 import type { SourceSpan as RichSourceSpan } from "../../../source.js";
 import {
   BUILT_IN_SPEAKER_PROPERTIES,
+  displayNameParts,
+  PERSON_FIELDS,
   PLAYER,
   speakerPropertyValue,
 } from "../../../speaker-terms.js";
@@ -137,9 +139,20 @@ function speakerProperty(
   );
 }
 
+/** The names a read of `speaker` finds a value for (`speakerProperty`): its own, and the built-in ones with a default. */
+function readableNames({ properties }: NativeSpeaker): Iterable<string> {
+  const own = (name: string): NativeValue | undefined => properties.get(name);
+  const has = (name: string): boolean => properties.has(name);
+  const displayName = (): string | undefined => displayNameParts(has, () => null)?.join(" ");
+  const built = [...PERSON_FIELDS].filter(
+    (name) => speakerPropertyValue(own, name, displayName) !== undefined,
+  );
+  return new Set([...properties.keys(), ...built]);
+}
+
 /**
  * Property `name` of the speaker `reference` names, at `span`: `TSR023` without one, `missing` with `TSR017` where the
- * read has no value after the defaults (`speakerProperty`).
+ * read has no value after the defaults (`speakerProperty`), given `steps`.
  */
 export function readSpeakerProperty<M extends undefined>(
   reads: SpeakerReads,
@@ -147,12 +160,16 @@ export function readSpeakerProperty<M extends undefined>(
   name: string,
   span: SourceSpan,
   missing: Missing<M>,
+  steps?: number,
 ): NativeValue | M {
   const speaker = referencedSpeaker(reads, reference, span);
   const value = speakerProperty(reads, speaker, name, span);
   if (value === undefined)
-    return missing(() =>
-      noSpeakerProperty(speaker.identifier, name, speaker.properties.get("gender"), span),
+    return missing(
+      () => noSpeakerProperty(speaker.identifier, name, speaker.properties.get("gender"), span),
+      name,
+      { keys: () => readableNames(speaker) },
+      steps,
     );
   if (Array.isArray(value)) holdNameList(reads.heldNameLists, value, speaker, name);
   return value;

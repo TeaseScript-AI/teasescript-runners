@@ -12,7 +12,10 @@ export interface PlayerBuild extends GeneratedBuild<GeneratedLibrary> {
   readonly plan: InstructionPlan;
 }
 
-/** Whether a load rejected with `error` for good: the table is of another engine interface than this runtime's. */
+/**
+ * Whether a load rejected with `error` for good: the table is of another engine interface than this runtime's, or of
+ * another table version.
+ */
 export function isOtherInterface(error: unknown): error is GeneratedBuildRefused {
   return error instanceof GeneratedBuildRefused && error.reason === "engine interface";
 }

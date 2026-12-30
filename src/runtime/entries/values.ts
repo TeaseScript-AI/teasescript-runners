@@ -17,7 +17,7 @@ import {
   unitAmountValue,
   type RangeContext,
 } from "../values/literal-rules.js";
-import { missingIn, type TestedRead } from "../values/access-rules.js";
+import type { TestedRead } from "../values/access-rules.js";
 import { binaryValues, inRange, numbersResult, unaryValue } from "../values/operator-rules.js";
 import type { SerializableRuntimeRange } from "../../values/value-shapes.js";
 import { templateText } from "../values/text-length.js";
@@ -35,7 +35,7 @@ import { isMessageHandleValue, readMessage } from "./messages.js";
 import { cameraProperty } from "../expression-rules/handles.js";
 import { isTimerHandleValue, readTimer } from "./timers.js";
 import { isButtonHandleValue, readButton } from "./buttons.js";
-import { atPlace, draw, type DrawState, faultsAt } from "./support.js";
+import { atPlace, draw, type DrawState, faultsAt, missingIn } from "./support.js";
 import type { PropertyReads } from "../native/operations/access.js";
 import type { PlanSourceLocation } from "../../plan/model.js";
 import { sourceSpanToPlanLocation } from "../../plan/source-location.js";
@@ -319,7 +319,7 @@ export function valueEntries<S extends EntryState<S>>(state: SessionState<S>): V
                   previewCanonical(select(index)),
                 )
             : NO_DRAW,
-          missingIn(constant),
+          missingIn(state, constant, place),
         );
         return result;
       }),
@@ -400,7 +400,7 @@ function binaryAtPlace(
 
 /** `index` of any receiver and key, at a `place` already checked, its faults there. */
 function indexAtPlace(
-  state: Pick<SessionState, "instructionSpan" | "span">,
+  state: Pick<SessionState, "instructionSpan" | "span" | "missing">,
   constant: IndexConstant,
   place: PlaceId,
   value: NativeValue,
@@ -419,7 +419,7 @@ function indexAtPlace(
         indexSpan: state.span(index.place),
         span: state.span(place),
       },
-      missingIn(constant),
+      missingIn(state, constant, place),
     ),
   );
 }

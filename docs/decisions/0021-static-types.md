@@ -1226,7 +1226,9 @@ object, or type. The rules for closed shapes and declared `object` still govern 
 
    Not worked out: what the compiler says of a dict of the script's own where it knows that the compared key is missing.
 
-   Not built: #7927; until then `==`, `!=`, and `switch` stop the script at something missing.
+   Not built: #7927, but for the message in Debug, which `is`, `contains`, `get`, and `load` give
+   ([Debugger](../DEBUGGER.md#playroom-debug), **Log**); until then `==`, `!=`, and `switch` stop the script at something
+   missing.
 
    The assistant reads from the words "gewoon true of false" that `s.a.volume is integer` is `false` also where `a` is a
    text or a number; on 2026-12-29 the owner was told so for a text, and not asked. `s.a.volume is null` is `true`

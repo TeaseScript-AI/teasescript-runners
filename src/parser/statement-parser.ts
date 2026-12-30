@@ -191,6 +191,8 @@ export interface SharedParse {
   readonly pacingCommas: Set<number>;
   /** Each `(` and `[` that was read as a call or an index though it stands apart from the value before it. */
   readonly bracketsApart: Set<number>;
+  /** What `listsBefore` answers for each token, or `null` until a repair asks for it. */
+  listsBefore: readonly (number | null)[] | null;
   /** The braces of the file, or `null` until a missing `}` asks for them. */
   braces: Braces | null;
   /**
@@ -454,6 +456,7 @@ export class Parser {
       missingPacings: new WeakMap(),
       pacingCommas: new Set(),
       bracketsApart: new Set(),
+      listsBefore: null,
       braces: null,
       parsedParts: new Map(),
       recoveredStrings: new WeakSet(),
@@ -550,8 +553,8 @@ export class Parser {
     return Object.freeze(statements);
   }
 
-  public parseProgram(): Program {
-    const statements = this.parseStatements();
+  public parseProgram(stops?: (offset: number) => boolean): Program {
+    const statements = this.parseStatements(stops);
     return Object.freeze({
       kind: "program",
       statements,

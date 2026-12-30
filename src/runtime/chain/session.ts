@@ -48,6 +48,8 @@ import { coreClick, type PermanentButtonProjection } from "../background/permane
 import type { MessagePresentation } from "../../message-presentation.js";
 import type { PresentationSettings } from "../../temporal.js";
 import { admittedCapabilityBuiltins, type RuntimeCapabilities } from "../host-data/capabilities.js";
+import { keepMissingName, type MissingName } from "../debug/missing-names.js";
+import { stepPlace } from "../debug/step-places.js";
 import type { RuntimeSessionCallPath } from "../debug/session-views.js";
 import { dropUnreachableRecordsFrom } from "../snapshot/record-collection.js";
 import {
@@ -146,6 +148,7 @@ import {
   type TraceStore,
   traceStoreOf,
 } from "../debug/debug-trace.js";
+import { sourcePathOf } from "../scopes/activation-validation.js";
 import { GLOBAL_SCOPE_ID } from "../scopes/prepared-references.js";
 import { GeneratedTrace, guardedTrace } from "./trace-hooks.js";
 import {
@@ -372,6 +375,24 @@ export function freshGeneratedState(
   return { state: { ...state, globals: [] }, globals, speakers: [] };
 }
 
+const NO_NAMES: readonly MissingName[] = Object.freeze([]);
+
+/** What keeps in `kept` each name a play of `build` finds missing, or `null` with Debug off (`SessionState.missing`). */
+function missingHook(
+  build: Pick<GeneratedBuild<GeneratedLibrary>, "facts" | "places">,
+  debugMode: boolean,
+  kept: Map<string, MissingName>,
+): SessionState["missing"] {
+  if (!debugMode) return null;
+  return (place, name, there, step) => {
+    const whole = tablePlace(build.places, place);
+    const { place: at, after } =
+      step === undefined ? { place: whole, after: null } : stepPlace(build.facts, whole, step);
+    const path = sourcePathOf(build.facts, at.instruction);
+    keepMissingName(kept, path, at.span, name, there, after);
+  };
+}
+
 /**
  * The state the library's entries work on in a session of `build`: `snapshot`, `globals` and `speakers`, the build's
  * spans, the delay family's answers and media waits `execution`, its timers' hooks `timers`, `calls` its running
@@ -390,6 +411,7 @@ export function generatedSessionState(
   timers: TimerHooks<GeneratedState, TimerAction>,
   calls: Pick<ChainCalls, "region">,
   builtins?: RuntimeCapabilities["builtins"],
+  missingNames = new Map<string, MissingName>(),
 ): SessionState<GeneratedState> {
   return {
     snapshot,
@@ -403,6 +425,8 @@ export function generatedSessionState(
     references: [],
     traced: false,
     trace: null,
+    // (a field, not a getter, which here slowed every read of a play, also with Debug off)
+    missing: missingHook(build, snapshot.debugMode, missingNames),
     events: [],
     span: (place) => tablePlace(build.places, place).span,
     instructionSpan: (place) => tablePlace(build.instructionSpans, place),
@@ -467,6 +491,8 @@ export class GeneratedRuntimeSession {
   readonly #functions: Readonly<Record<number, Region>>;
   readonly #blocks: Readonly<Record<number, Region>>;
   readonly #stops: SessionStops | null;
+  /** The names found missing with Debug on (`keepMissingName`), as a fork takes them over and no save holds them. */
+  readonly #missingNames = new Map<string, MissingName>();
   /** The host's random control for every command that gives none, or `null`. */
   readonly #randomPolicy: RandomPolicy | null;
   #operating = false;
@@ -573,6 +599,7 @@ export class GeneratedRuntimeSession {
       creatorHooks(this.#execution, chain),
       this.#calls,
       builtins,
+      this.#missingNames,
     );
     // A session that runs on holds the handles its frames hold, bottom frame first; an ended one runs nothing.
     if (snapshot.status !== "failed" && snapshot.status !== "halted")
@@ -1229,6 +1256,20 @@ export class GeneratedRuntimeSession {
     return this.#read(() => this.#stops?.intent === "step");
   }
 
+  /**
+   * The names found missing while Debug was on since the session began or was restored, but for the first `from`, in the
+   * order the script asked; a fork's begin with its original's.
+   */
+  public missingNames(from = 0): readonly MissingName[] {
+    return this.#read(() => {
+      if (!Number.isSafeInteger(from) || from < 0)
+        throw new TypeError("missingNames takes a count of names from 0.");
+      return from < this.#missingNames.size
+        ? [...this.#missingNames.values()].slice(from)
+        : NO_NAMES;
+    });
+  }
+
   /** Its status and the draw it stands paused at, read without the copies its view makes (a recording's, #3040). */
   public standing(): { readonly status: RuntimeStatus; readonly pendingDraw: number | null } {
     return this.#read(() => ({
@@ -1257,7 +1298,10 @@ export class GeneratedRuntimeSession {
           : state.status === "halted" || state.status === "failed"
             ? { kind: "invalidState", status: state.status }
             : { kind: "set", enabled });
-      if (outcome.kind === "set") state.debugMode = outcome.enabled;
+      if (outcome.kind === "set") {
+        state.debugMode = outcome.enabled;
+        this.#state.missing = missingHook(this.#build, outcome.enabled, this.#missingNames);
+      }
       return copyPlainData({ events: [], outcome }, "publish");
     });
   }
@@ -1438,6 +1482,7 @@ export class GeneratedRuntimeSession {
       { ...this.#flow, asked: [...this.#flow.asked] },
     );
     if (forked.#stops !== null && this.#stops !== null) forked.#stops.intent = this.#stops.intent;
+    for (const [read, missing] of this.#missingNames) forked.#missingNames.set(read, missing);
     return forked;
   }
 

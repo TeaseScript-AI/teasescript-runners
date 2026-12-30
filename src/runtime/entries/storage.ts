@@ -169,6 +169,10 @@ function storageEntries(
           constant.repair === true,
           (message) => warn(state, "TSW016", message, state.span(place)),
         );
+        if (!stored.fits && stored.missing)
+          state.missing?.(place, text, {
+            keys: () => state.snapshot.scriptStorage.map((entry) => entry.key),
+          });
         // The load record, which replaces the load frame's causes (#3027 step 7): found, missing with no default,
         // or missing at a lowered default's probe, with the record the default repairs; a missing key with an inline
         // default is recorded by `storageDefault`.

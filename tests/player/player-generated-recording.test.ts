@@ -153,6 +153,7 @@ const UNRECORDED: Readonly<Record<string, string>> = {
   temporalPresentation: "reads",
   answerPresentation: "reads",
   debugVariables: "reads",
+  missingNames: "reads",
 };
 
 test("every runner member records its command as an invocation of its kind, or names why it is none", async () => {

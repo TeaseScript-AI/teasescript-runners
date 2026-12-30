@@ -91,13 +91,15 @@ export async function runtimeOf(tree, text, releases) {
   };
   /** `table`, of the plan as compiled, with the facts of `plan`. */
   const withFacts = (plan, table) => {
-    const { places } = readGeneratedTable(table).facts;
+    const {
+      debug,
+      facts: { places },
+    } = readGeneratedTable(table);
     const own = new ProgramTable(plan, validatedPlanSha256(plan), { places });
     const analyses = planAnalyses(plan);
-    const { debug } = table;
     return own.table(
       analyses,
-      debug === undefined ? {} : { debug: withUnits(plan, analyses.flow, debug, own.place) },
+      debug === null ? {} : { debug: withUnits(plan, analyses.flow, debug, own.place) },
     );
   };
   const failed = (error) => `!${error.name}: ${error.message}`;

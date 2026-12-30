@@ -42,7 +42,7 @@ import {
   type RuntimeFileStoreActionSnapshot,
   type RuntimeFileToStore,
 } from "./model.js";
-import { booleanOptionMessage } from "../../argument-rules.js";
+import { filesOptionMessage } from "../../conversions.js";
 import { storedFileFix, textOperandMessage } from "../../text-operand-rules.js";
 import { describeValue } from "../../values/value-kinds.js";
 import { copySpan } from "../../plan/source-location.js";
@@ -349,11 +349,7 @@ export function filesOperand(
   span: PlanSourceLocation,
 ): boolean {
   if (typeof value === "boolean") return value;
-  throw new RuntimeFault(
-    "TSV043",
-    booleanOptionMessage(call, "files", describeValue(value)),
-    copySpan(span),
-  );
+  throw new RuntimeFault("TSV043", filesOptionMessage(call, describeValue(value)), copySpan(span));
 }
 
 /**

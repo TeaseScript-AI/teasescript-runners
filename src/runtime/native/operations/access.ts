@@ -74,7 +74,11 @@ export function indexValue<M extends undefined>(
         : dictKeyValue(toCanonical(index), context.key, context.indexSpan);
     const entry = value.entries.get(key);
     if (entry === undefined)
-      return missing(() => missingKeyValue(key, context.owner, context.key, context.span));
+      return missing(
+        () => missingKeyValue(key, context.owner, context.key, context.span),
+        key,
+        value.entries,
+      );
     return entry;
   }
   if (!Array.isArray(value))
@@ -152,7 +156,7 @@ export interface PropertyReads extends SpeakerReads {
 /**
  * The property `name` of `value`, which the source spells `owner.label`: the value itself, not a copy, except a dict's
  * `keys` and `values`, new lists; a speaker's or a handle's from `reads`. `pick` gives the
- * index of a list's or set's `random` element among `count`, `select` the element at an index.
+ * index of a list's or set's `random` element among `count`, `select` the element at an index. `steps` is for `missing`.
  */
 export function propertyValue<M extends undefined>(
   reads: PropertyReads,
@@ -166,12 +170,16 @@ export function propertyValue<M extends undefined>(
     select: (index: number) => NativeValue,
   ) => number,
   missing: Missing<M>,
+  steps?: number,
 ): NativeValue | M {
   if (value instanceof NativeObject) {
     const property = value.properties.get(name);
     if (property === undefined)
-      return missing(() =>
-        missingObjectProperty(owner.label, name, [...value.properties.keys()], span),
+      return missing(
+        () => missingObjectProperty(owner.label, name, [...value.properties.keys()], span),
+        name,
+        value.properties,
+        steps,
       );
     return property;
   }
@@ -199,7 +207,7 @@ export function propertyValue<M extends undefined>(
       : [...value.entries.values()].map(copyNativeValue);
   }
   if (typeof value === "object" && value !== null && value.kind === "speakerReference")
-    return readSpeakerProperty(reads, value, name, span, missing);
+    return readSpeakerProperty(reads, value, name, span, missing, steps);
   if (typeof value === "object" && value !== null && READS_SESSION.has(value.kind)) {
     const property = reads.handleProperty(value, name, span);
     if (property === undefined)
