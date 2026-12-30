@@ -6,6 +6,7 @@ import {
   playerRuntimeTranscriptEventSequence,
 } from "../../../runtime/runtime-view.js";
 import { useDebugLog, type DebugLog } from "./useDebugLog";
+import { logMissingNames } from "./missingNames";
 import { useDebugRandom, type DebugRandom } from "./random/useDebugRandom";
 import { useDebugRewind, type DebugRewind } from "./history/useDebugRewind";
 import { useDevelopmentTime, type DevelopmentTime } from "./useDevelopmentTime";
@@ -56,7 +57,12 @@ export function usePlayerDebug(
     (on) => {
       logScope?.stop();
       logScope = on ? effectScope(true) : null;
-      log.value = logScope?.run(() => useDebugLog()) ?? null;
+      log.value =
+        logScope?.run(() => {
+          const lines = useDebugLog();
+          logMissingNames(player.session, lines.add);
+          return lines;
+        }) ?? null;
     },
     { immediate: true, flush: "sync" },
   );
