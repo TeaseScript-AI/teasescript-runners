@@ -113,7 +113,7 @@ function lower(
   };
   const types = analyzeTypes(request).checked;
   assert.deepEqual(types.diagnostics.flatMap(errors), [], `${name}: types`);
-  const trace: LoweringTrace = { origins: new Map(), statements: new Map(), copies: [] };
+  const trace: LoweringTrace = { origins: new Map(), statements: new Map() };
   const plan = compileStableProject(
     programs.map((file, index) => ({
       ...file,

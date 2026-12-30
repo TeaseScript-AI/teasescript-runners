@@ -71,26 +71,14 @@ function classOf(statement: Statement): StatementClass | null {
 
 /** The facts of `trace`'s statements with instructions, by `start` ascending and, at one start, `end` descending. */
 export function statementFacts(trace: LoweringTrace): StatementFact[] {
-  // (a statement of a function with several bodies decides once in each, in the order of the instructions)
-  const decides = new Map<Statement, number[]>();
+  const decides = new Map<Statement, number>();
   for (const [instruction, origin] of trace.origins)
-    if (origin.kind === "if" || origin.kind === "loop") {
-      const own = decides.get(origin.statement);
-      if (own === undefined) decides.set(origin.statement, [instruction]);
-      else own.push(instruction);
-    }
-  const met = new Map<Statement, number>();
+    if (origin.kind === "if" || origin.kind === "loop") decides.set(origin.statement, instruction);
   const facts: StatementFact[] = [];
-  const ranges = [...trace.statements].map(([statement, range]) => ({ statement, ...range }));
-  for (const { statement, start, end } of [...ranges, ...trace.copies]) {
+  for (const [statement, { start, end }] of trace.statements) {
     const kind = classOf(statement);
     if (kind === null || end <= start) continue;
-    const own = decides.get(statement);
-    const next = met.get(statement) ?? 0;
-    const instruction = own?.[next] ?? -1;
-    const isOwn = instruction >= start && instruction < end;
-    if (isOwn) met.set(statement, next + 1);
-    facts.push({ start, end, decides: isOwn ? instruction : null, class: kind });
+    facts.push({ start, end, decides: decides.get(statement) ?? null, class: kind });
   }
   return facts.sort((left, right) => left.start - right.start || right.end - left.end);
 }

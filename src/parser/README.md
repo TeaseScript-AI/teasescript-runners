@@ -1,15 +1,17 @@
 # Parser
 
-The grammar's statement and expression families, which the parser (`src/parser.ts`) hands each construct to, and the
-command tables the language tooling and the name pass also read. Tokens come from `src/lexer.ts`; the result is the AST
-of `src/ast.ts`, with the parser's diagnostics.
+The parser of statements (`Parser`, `statement-parser.ts`), the grammar's statement and expression families, which it
+hands each construct to, and the command tables the language tooling and the name pass also read. Tokens come from
+`src/lexer.ts`; the result is the AST of `src/ast.ts`, with the parser's diagnostics.
 
-- **Entry:** `src/parser.ts` (`parse`, which returns a `ParseResult`; `Parser`). `parse` is called by
-  `src/compiler.ts`, `src/language-tooling.ts`, `src/source-debug-sidecar.ts` and the constraint backend's messages
+- **Entry:** `src/parser.ts` (`parse`, which returns a `ParseResult`): it reads a source with `Parser`, where needed more
+  than once, and chooses between the readings. `Parser` reaches that file only through `SharedParse.readPart`, as an
+  import back would be a cycle. `parse` is called by `src/compiler.ts`, `src/language-tooling.ts`,
+  `src/source-debug-sidecar.ts` and the constraint backend's messages
   (`src/type-inference/core/messages.ts` and `src/type-inference/core/messages/`); the package index (`src/index.ts`)
   re-exports it. The grammar routines here take the `Parser` as a type. `expressions.ts` calls those of the values;
   they, and the statements, reach it through the parser (`parseOr`, `finishCall`, `matchNot`, `atComparedValue`), as an
-  import back would be a cycle. The token and diagnostic helpers support `src/parser.ts` and the grammar modules;
+  import back would be a cycle. The token and diagnostic helpers support both parser files and the grammar modules;
   `tests/parser/parser-nesting-boundaries.test.ts` also reads `DiagnosticLog` (`diagnostic-log.ts`) to instrument it.
   The option names and tables also have the readers below.
 - **Files:**

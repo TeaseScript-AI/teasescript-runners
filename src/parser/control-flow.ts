@@ -23,7 +23,7 @@ import { FOREIGN_FORMS, type ReservedIdentifier, type ReservedWord } from "../la
 import { createDiagnostic, DiagnosticSeverity } from "../diagnostics.js";
 import { RANGE_CASE_BOUNDS } from "../range-checks.js";
 import { TokenKind, type Token } from "../token.js";
-import type { Parser } from "../parser.js";
+import type { Parser } from "./statement-parser.js";
 import { blockAhead, findBlock, reportOpenAtEnd, type AtFollower } from "./blocks.js";
 import { parserDiagnosticCode } from "./diagnostic-codes.js";
 import { copySpan, isExpressionStart, isWord, spanFrom, withSmallLetter } from "./tokens.js";

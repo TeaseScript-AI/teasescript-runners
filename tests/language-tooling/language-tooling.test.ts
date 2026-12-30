@@ -44,7 +44,8 @@ import {
   languageProjectOverview,
   languageSignatureHelp,
 } from "../../src/index.js";
-import { parse, Parser } from "../../src/parser.js";
+import { parse } from "../../src/parser.js";
+import { Parser } from "../../src/parser/statement-parser.js";
 import { firstStop, saidTexts } from "../helpers/type-core/emitted-build.js";
 import { skipping } from "../helpers/core-refusals.js";
 

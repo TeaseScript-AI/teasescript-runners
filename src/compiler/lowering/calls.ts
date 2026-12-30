@@ -55,7 +55,7 @@ export function* lowerUserFunctionCallTask(
   if (registered.id === null) compiler.project.foreignCalls.push({ instruction: callIndex, name });
   compiler.instructions.push({
     kind: "callFunction",
-    functionId: compiler.calledId(expression, registered.id) ?? 0,
+    functionId: registered.id ?? 0,
     arguments: planned,
     destinationTemporary,
     returnInstruction: callIndex + 1,

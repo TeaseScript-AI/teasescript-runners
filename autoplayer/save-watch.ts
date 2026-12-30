@@ -8,13 +8,21 @@ import {
   restoreGeneratedSession,
 } from "../src/runtime/chain/session.js";
 import type { GeneratedLibrary } from "../src/runtime/entries/library.js";
+import type { Site } from "./acts.js";
 import { said } from "./earlier.js";
 
+/** Which look at a save it was: at which wait, after how many steps, and the how manieth at that line. */
+export interface Look extends Site {
+  readonly step: number;
+  readonly nth: number;
+}
+
 /** A fault of the engine that a watch found. `what` is the same at each place and for each value it shows with. */
-export interface Fault {
+export interface Lost {
   readonly what: string;
   readonly message: string;
   readonly instruction: number | null;
+  readonly look: Look;
 }
 
 type Saved = Pick<GeneratedRuntimeSession, "exportSave" | "inspectState" | "variables">;
@@ -29,8 +37,9 @@ export class SaveWatch {
   /** How many saves it read back, and the milliseconds that took. */
   looks = 0;
   ms = 0;
-  /** The instructions it looked at. */
-  readonly instructions = new Set<number>();
+  /** Every look, by `lookPrint`, and how many there were at each line. */
+  readonly looked = new Set<string>();
+  readonly #lines = new Map<string, number>();
   readonly #since = performance.now();
   /** How often play came to each wait, without the times that a look was due and there was no time for it. */
   readonly #met = new Map<string, number>();
@@ -58,25 +67,38 @@ export class SaveWatch {
     return goes;
   }
 
-  look(build: GeneratedBuild<GeneratedLibrary>, session: Saved): readonly Fault[] {
+  /** Looks at the save of `session`, which stands `at` a wait. */
+  look(
+    build: GeneratedBuild<GeneratedLibrary>,
+    session: Saved,
+    at: Omit<Look, "nth">,
+  ): readonly Lost[] {
     const started = performance.now();
     const live = session.inspectState();
     const place = live.chain.at(-1)?.place;
     const instruction = place === undefined ? null : instructionOfPlace(place);
-    if (instruction !== null) this.instructions.add(instruction);
+    const line = `${at.line} ${at.twin}`;
+    const nth = (this.#lines.get(line) ?? 0) + 1;
+    this.#lines.set(line, nth);
+    const look = { ...at, nth };
+    if (this.#every) this.looked.add(lookPrint(look));
     const faults = faultsOf(build, session, live);
     this.looks += 1;
     this.ms += performance.now() - started;
-    return faults.map((fault) => ({ ...fault, instruction }));
+    return faults.map((fault) => ({ ...fault, instruction, look }));
   }
 }
+
+/** The same for two looks at the same wait, after as many steps and as many looks at its line. */
+export const lookPrint = ({ line, column, twin, by, step, nth }: Look): string =>
+  JSON.stringify([line, column, twin, by, step, nth]);
 
 /** What is wrong with the save of `session`, which `live` shows: each thing lost once. */
 function faultsOf(
   build: GeneratedBuild<GeneratedLibrary>,
   session: Saved,
   live: GeneratedStateView,
-): readonly Omit<Fault, "instruction">[] {
+): readonly Omit<Lost, "instruction" | "look">[] {
   const threw = (what: string, error: unknown) => {
     const message = error instanceof Error ? error.message : String(error);
     return [{ what: `${what}: ${said(message)}`, message: `${what}: ${message}` }];

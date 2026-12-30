@@ -61,8 +61,8 @@ import { stopsTypeCheck } from "./semantic/diagnostics.js";
 import { speakerFlowDiagnostics } from "./speaker-flow.js";
 import {
   TypeAnalysisRefused,
+  type AnalysisLimit,
   type CoreRuntimeChecks,
-  type PlannedBodies,
   type RuntimeCheckSite,
   type TypeAnalysisBackend,
 } from "./type-inference/backend.js";
@@ -328,7 +328,7 @@ function compileReadFiles(
   // An image's error leaves no plan, but no way through the code depends on it, so what the checks of the plan find is
   // told beside it. One can depend on a script file left out of the list, so these checks wait for the list.
   if (listDiagnostics.length === 0 && checked !== null) {
-    const trace: LoweringTrace = { origins: new Map(), statements: new Map(), copies: [] };
+    const trace: LoweringTrace = { origins: new Map(), statements: new Map() };
     plan = lowerProject(
       files,
       checked.typeChecks,
@@ -337,7 +337,6 @@ function compileReadFiles(
       checked.storageTypes,
       trace,
       checked.coreChecks,
-      checked.bodies,
     );
     // Which code can run, the endings, and the flow of speaker properties follow the plan, which runs exactly as the
     // session will (V30 §30, §37).
@@ -610,7 +609,7 @@ function checkProject(
     if (files.some((file) => file.parsed === null || file.result.diagnostics.some(stopsTypeCheck)))
       return null;
     // Types are checked once every name resolves, so a type message never repeats a name or structure error.
-    const { checked: types, bodies } = analyzeTypes(
+    const types = analyzeTypes(
       {
         files: files.map((file) => ({
           path: file.result.path,
@@ -630,7 +629,7 @@ function checkProject(
         onFile: track,
       },
       backend,
-    );
+    ).checked;
     // (every file's before any is added: a presentation check asks the analysis's known values, which may still refuse
     // it, and a refused analysis reports nothing of its own, #2801)
     const typed = types.diagnostics.map((diagnostics, index) => {
@@ -657,7 +656,6 @@ function checkProject(
       : {
           typeChecks: types.runtimeChecks,
           coreChecks: types.coreChecks ?? null,
-          bodies: bodies ?? null,
           formShapes: types.formShapes,
           storageTypes: types.storageTypes,
           speakerFlow: types.speakerFlow,
@@ -670,7 +668,12 @@ function checkProject(
       const file = files[error.file]!;
       file.result = withDiagnostic(
         file.result,
-        createDiagnostic(DiagnosticSeverity.Error, "TSC012", refusalMessage(error), error.span),
+        createDiagnostic(
+          DiagnosticSeverity.Error,
+          "TSC012",
+          refusalMessage(error.limit, error.place),
+          error.span,
+        ),
       );
       return null;
     }
@@ -886,7 +889,6 @@ function lowerProject(
   storageTypes: readonly StorageTypePlan[],
   trace: LoweringTrace,
   coreChecks: CoreRuntimeChecks | null,
-  bodies: PlannedBodies | null,
 ): InstructionPlan | null {
   let current = files[0]!;
   let failure: ReturnType<typeof compiledPlanValidationDiagnostic>;
@@ -908,7 +910,6 @@ function lowerProject(
       storageTypes,
       trace,
       coreChecks,
-      bodies,
     );
     current = files[0]!;
     failure = compiledPlanValidationDiagnostic(compiled);
@@ -984,16 +985,12 @@ const READ_DEPTH_REFUSAL =
 const VALUE_DEPTH_REFUSAL = "This script nests a type too deeply to analyse. Simplify it.";
 
 /** `TSC012`'s text: the analysis passed `limit`, at a function or a file's top level (ADR 0021 rule 1.10). */
-function refusalMessage({ limit, place, kinds }: TypeAnalysisRefused): string {
+function refusalMessage(limit: AnalysisLimit, place: "function" | "file"): string {
   if (limit === "nesting") return NESTING_REFUSAL;
   if (limit === "read-depth") return READ_DEPTH_REFUSAL;
   if (limit === "value-depth") return VALUE_DEPTH_REFUSAL;
-  return kinds === null || kinds < 2 ? WORK_REFUSAL[place] : manyKindsRefusal(kinds);
+  return WORK_REFUSAL[place];
 }
-
-/** `TSC012`'s text where the costliest function was checked once for each kind of call (ADR 0033, decision 1). */
-const manyKindsRefusal = (kinds: number): string =>
-  `This script is too costly to analyse; most of the work was in this function, which is called with ${kinds} different combinations of values. Simplify it, or raise the analysis limit.`;
 
 function stackExhaustionResult(
   path: string,

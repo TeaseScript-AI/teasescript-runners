@@ -426,11 +426,6 @@ test("a call in a place slot stays a call: no error its copy does not give but T
  * classed; the count resolves no binding, so a helper imported under another name is not found.
  */
 const UNWRAPPING: Readonly<Record<string, readonly [number, string]>> = {
-  "checker/expressions.ts": [
-    6,
-    "values: every expression before its kind is looked at, with the case that is left over by then (`#giving`), a length, what a part is read of, down its path (`#part`), and of a test for `null` the side that is written `null` and the other (`#operation`)",
-  ],
-  "checker/lines.ts": [1, "values: a `for`'s collection, to see whether it is written empty"],
   "collector.ts": [
     14,
     "places: parentheses' own place (`#expression`), stored into only as a store's receiver (P1, `#assignment`) or a changing method's (P2, `#call`); `#mutate` (P1, P2); `#speakerName` and the speaker receivers it names (P1, P2's `copyFrom`, else a speaker's read); `label` (P2's receiver, named); the rest values, a switch's start value (ADR 0021 rule 1.11) among them",

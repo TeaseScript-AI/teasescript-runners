@@ -15,6 +15,8 @@ export class Meter implements Told {
   /** Falls by one per instruction and per way; below zero the run is ended with `spent`: it never waits. */
   fuel = Infinity;
   readonly spent = new Error("The run used its fuel.");
+  /** The instruction that runs. */
+  running = 0;
   /** Where the loop starts that used the fuel up. */
   stoppedAt = 0;
   #epoch = 1;
@@ -53,6 +55,7 @@ export class Meter implements Told {
   }
 
   #tell(id: number, instruction: number): void {
+    this.running = instruction;
     if (this.#last[id] !== this.#epoch) {
       this.#last[id] = this.#epoch;
       this.trail.push(id);
