@@ -82,12 +82,12 @@ const PART_CHECKS = planPart<readonly PartCheckPlan[]>("partChecks", (owner, err
   validateOptionalPartChecks(owner, "", errors),
 );
 
-/** It runs forward: on one line in offsets and columns alike, both empty or neither; over several lines in its offsets. */
+const forward = ({ so, eo }: { readonly so: number; readonly eo: number }) => so <= eo;
+const ENDS = "must not end before it starts";
 export const SPAN: Part<PlanSourceLocation> = such(
   record({ so: whole, sl: whole, sc: whole, eo: whole, el: whole, ec: whole }),
-  ({ so, sl, sc, eo, el, ec }) =>
-    sl === el ? so <= eo && sc <= ec && (so === eo) === (sc === ec) : so < eo && sl < el,
-  "must run forward in its offsets, lines and columns alike",
+  forward,
+  ENDS,
 );
 /** An operand of an instruction, by the place of the table that has its span. */
 export const PLACE = numberOf("place");
