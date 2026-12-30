@@ -28,7 +28,7 @@ import {
   writeSaveSlot,
 } from "../snapshot/save-values.js";
 import type { SessionFields, TimerInterruptionOf } from "../snapshot/state.js";
-import type { RegionSlotFacts } from "../../plan/table-slots.js";
+import type { RegionSlot } from "../../plan/slot-order.js";
 import type { SerializableRuntimeValue } from "../../values/value-shapes.js";
 
 // The frame chain of a session of generated code, and the state its entries share: `main.tease`'s root frame and the
@@ -119,6 +119,32 @@ interface FrameFields {
 }
 
 /**
+ * A `for` loop's source slot, with the index of its position slot, whether each round binds a key and a value, and its
+ * `loopStart` instruction and `target`: its body is the instructions between them.
+ */
+export interface LoopSourceSlot {
+  readonly position: number;
+  readonly pairs: boolean;
+  readonly loopStart: number;
+  readonly target: number;
+}
+
+/**
+ * What a region's slots are, as the chain reads them: its size, its `for` loops' source slots by index, and its
+ * prepared references' slots by index, each with whether the plan keeps a copy of its root, and its record slots by
+ * index, each with its scope and fields.
+ */
+export interface RegionSlotFacts {
+  readonly size: number;
+  readonly sources: ReadonlyMap<number, LoopSourceSlot>;
+  readonly references: ReadonlyMap<number, boolean>;
+  readonly records: ReadonlyMap<number, RecordSlot>;
+}
+
+/** A record slot of a region (`regionSlots`): where its scope opens and the variables it holds. */
+export type RecordSlot = Extract<RegionSlot, { readonly kind: "record" }>;
+
+/**
  * A fresh root frame of a file's activation entered at `entry`, standing at `place`, by default its entry: every slot
  * unset. A session starts `main.tease` at its start place, before the startup declarations, its activation entered at
  * the file's entry.
@@ -126,13 +152,13 @@ interface FrameFields {
 export function rootFrame(
   file: number,
   entry: ResumePlace,
-  { list }: Pick<RegionSlotFacts, "list">,
+  slots: Pick<RegionSlotFacts, "size">,
   place: ResumePlace = entry,
 ): ChainFrame {
   return {
     kind: "root",
     place,
-    slots: new Array<SlotValue>(list.length).fill(undefined),
+    slots: new Array<SlotValue>(slots.size).fill(undefined),
     activation: activateRoot(file, entry),
   };
 }

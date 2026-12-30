@@ -1,10 +1,6 @@
 import assert from "node:assert/strict";
 import { ProgramTable } from "../../../src/compiler/javascript/places.js";
-import {
-  type InstructionPlan,
-  instructionSourcePath,
-  type PlanSourceLocation,
-} from "../../../src/plan/model.js";
+import type { InstructionPlan, PlanSourceLocation } from "../../../src/plan/model.js";
 import { copySpan } from "../../../src/plan/source-location.js";
 import { loadBuild } from "../../../src/runtime/chain/build.js";
 import { validatedPlanSha256 } from "../../../src/runtime/debug/source-sidecar.js";
@@ -17,7 +13,6 @@ import { compileProject } from "../../../src/compiler.js";
 import { compileValidPlan } from "../../helpers/compile-valid-plan.js";
 import { directState } from "../../helpers/expected-play/direct-state.js";
 import { expectedTest } from "../../helpers/expected-play/expected-play.js";
-import { planAnalyses } from "../../../src/plan/plan-analyses.js";
 import {
   compareModule,
   ending,
@@ -258,20 +253,32 @@ function twoFiles(): { plan: InstructionPlan; table: ProgramTable; other: number
   };
 }
 
-test("the build load refuses a table's place that names no instruction of the plan, and gives each the file its instruction is in", () => {
+test("the build load refuses a table's place that names no instruction or file of the plan, or another file than its instruction's", () => {
   const { plan, table } = twoFiles();
-  table.place(first(plan, "exit").index);
-  const rows = table.table(planAnalyses(plan));
+  const exit = table.place(first(plan, "exit").index);
+  const rows = table.table();
+  const other = plan.files.findIndex((entry) => entry.path === "other.tease");
+  const withPlace = (change: { readonly file?: number; readonly instruction?: number }) => ({
+    ...rows,
+    places: rows.places.map((place, index) => (index === exit ? { ...place, ...change } : place)),
+  });
   const program = () => ({ files: [], functions: {} });
-  assert.throws(
-    () => loadBuild(plan, { ...rows, places: [...rows.places, plan.instructions.length] }, program),
-    {
-      name: "TypeError",
-      message: `A generated table's places[${rows.places.length}] names no instruction.`,
-    },
-  );
-  for (const { instruction, file } of loadBuild(plan, rows, program).places)
-    assert.equal(plan.files[file]!.path, instructionSourcePath(plan, instruction));
+  for (const [change, message] of [
+    [
+      { instruction: plan.instructions.length },
+      "A generated table's place must name an instruction and a file of the plan.",
+    ],
+    [
+      { file: plan.files.length },
+      "A generated table's place must name an instruction and a file of the plan.",
+    ],
+    [{ file: other }, "A generated table's place must name the file its instruction is in."],
+  ] as const)
+    assert.throws(
+      () => loadBuild(plan, withPlace(change), program),
+      (error: unknown) => error instanceof TypeError && error.message === message,
+      JSON.stringify(change),
+    );
 });
 
 test("the library keeps its identities: the exit object, a global itself, a checked value itself, a copy apart", () => {

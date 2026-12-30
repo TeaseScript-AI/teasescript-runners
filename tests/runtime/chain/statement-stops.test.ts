@@ -28,7 +28,6 @@ import {
   TIMED,
 } from "../../compiler-javascript/debug/statement-stops.cases.js";
 import { skipping } from "../../helpers/core-refusals.js";
-import { debugRowsOf, placesOf } from "../../helpers/plan-facts.js";
 
 const test = skipping(baseTest, import.meta.url);
 
@@ -555,14 +554,13 @@ async function handshake(
   // EVIDENCE: the debug form writes `program(rt, d)` as the default export.
   const program = imported.default as ProgramFunction<GeneratedLibrary>;
   // A mark of another region than `mark`'s: the first whose instruction is in or out of the first function as it is not.
-  const { marks } = debugRowsOf(table);
   const inFunction = (mark: number) => {
-    const at = marks[mark]!.instruction;
+    const at = table.debug!.marks[mark]!.instruction;
     const f = plan.functions[0];
     return f !== undefined && at >= f.entryInstruction && at < f.endInstruction;
   };
   const other = (mark: number) =>
-    marks.findIndex((_, each) => inFunction(each) !== inFunction(mark));
+    table.debug!.marks.findIndex((_, each) => inFunction(each) !== inFunction(mark));
   const build = loadBuild<GeneratedLibrary>(plan, table, (rt, d) => {
     const parts = program(library(rt), withHolds(d!, wrap(d!, other)));
     const each =
@@ -733,7 +731,7 @@ test("a region that took an event hold and returns the statement stop's token, o
 test("a stop whose frame holds a reference slot without its handle, or a handle without its slot, is refused", async () => {
   const plan = compiled({ "main.tease": "let a = [1]\na[1] = 2\nsay a[1], instant\nexit" });
   const reference = (await built(plan, true)).roots[0]!.slots.references.keys().next().value!;
-  const place = placesOf(generateJavaScript(plan).table).findIndex((entry) => entry.file === 0);
+  const place = generateJavaScript(plan).table.places.findIndex((entry) => entry.file === 0);
   const breaks: readonly [
     string,
     (rt: GeneratedLibrary, d: StatementStops) => MarkStops,

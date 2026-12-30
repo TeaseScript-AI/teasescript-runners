@@ -11,9 +11,9 @@ import type {
   PlanSourceLocation,
 } from "../src/plan/model.js";
 import { RANDOM_CONTRACTS } from "../src/random-functions.js";
+import type { BuildPlace } from "../src/runtime/chain/build.js";
 import { isTextMethod, TEXT_METHODS, type TextMethod } from "../src/text-operations.js";
 import type { Knowledge } from "./knowledge.js";
-import type { ProgramPlace } from "../src/plan/program-facts.js";
 
 export type Operator = "==" | "<" | "<=" | ">" | ">=";
 
@@ -143,7 +143,7 @@ export class Risks {
 
   constructor(
     plan: InstructionPlan,
-    places: readonly ProgramPlace[],
+    places: readonly BuildPlace[],
     knowledge: Knowledge,
     flow: PlanControlFlow,
   ) {

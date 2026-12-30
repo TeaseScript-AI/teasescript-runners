@@ -12,7 +12,6 @@ import {
   Token,
 } from "./recording-runtime.js";
 import { sayStagesSelectively } from "../../src/plan/say-staging.js";
-import { placesOf } from "../helpers/plan-facts.js";
 
 type Kind = ExpressionPlan["kind"];
 
@@ -48,7 +47,7 @@ class Expected {
 
   /** The place the table registers for `span` in instruction `at`, or -1. */
   public placeOf(span: PlanSourceLocation, at = this.index): number {
-    return placesOf(this.#program.table).findIndex(
+    return this.#program.table.places.findIndex(
       (place) => place.instruction === at && writeJson(place.span) === writeJson(span),
     );
   }

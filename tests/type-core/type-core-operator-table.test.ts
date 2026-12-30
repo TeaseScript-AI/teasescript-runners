@@ -229,14 +229,16 @@ function evaluate(
     const [root] = session.inspectState().chain;
     assert.ok(root !== undefined);
     const bindings = new Map(root.bindings.map((binding) => [binding.name, binding.value]));
-    const results = emittedBuild(plan).roots[0]!.slots.list.flatMap((slot, index) => {
-      const held = root.slots[index];
-      return slot.kind === "variable" &&
-        slot.variable.name === "result" &&
-        !(typeof held === "object" && held !== null && "unset" in held)
-        ? [held]
-        : [];
-    });
+    const results = emittedBuild(plan)
+      .regionSlots({ kind: "root", file: 0 })
+      .flatMap((slot, index) => {
+        const held = root.slots[index];
+        return slot.kind === "variable" &&
+          slot.variable.name === "result" &&
+          !(typeof held === "object" && held !== null && "unset" in held)
+          ? [held]
+          : [];
+      });
     assert.equal(results.length, 1);
     // EVIDENCE: invariant: a variable's slot holds its value as a canonical runtime value once it is set.
     bindings.set("result", results[0] as SerializableRuntimeValue);

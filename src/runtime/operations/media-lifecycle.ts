@@ -1,6 +1,5 @@
 import type { DeveloperWarningCode } from "../../diagnostic-codes.js";
-import type { PlanSourceLocation } from "../../plan/model.js";
-import type { ProgramFacts } from "../../plan/program-facts.js";
+import { type InstructionPlan, type PlanSourceLocation, mainSourceSpan } from "../../plan/model.js";
 import type { SourceSpan } from "../../source.js";
 import type {
   SessionMediaAction,
@@ -111,8 +110,8 @@ function activeStageVideo<S extends MediaState<SettlementOwnerOf<S>>>(
   );
 }
 
-export function mediaSpan(facts: ProgramFacts, owningInstruction: number): SourceSpan {
-  return copySpan(facts.sites[owningInstruction]?.span ?? facts.mainSpan);
+export function mediaSpan(plan: InstructionPlan, owningInstruction: number): SourceSpan {
+  return copySpan(plan.instructions[owningInstruction]?.span ?? mainSourceSpan(plan));
 }
 
 /** A developer warning event on a session's state, its sequence leaving room for its owed completions. */
@@ -149,7 +148,7 @@ function developerWarning(
  * natural finish queues the `finish` block and settles the media and any wait on it.
  */
 export function applyMediaEvent<S extends MediaState<SettlementOwnerOf<S>>>(
-  facts: ProgramFacts | null,
+  plan: InstructionPlan | null,
   snapshot: S,
   action: SessionMediaAction,
   event: MediaTimelineEvent,
@@ -166,7 +165,7 @@ export function applyMediaEvent<S extends MediaState<SettlementOwnerOf<S>>>(
     if (media.finishFunctionId !== null) {
       hooks.queueCue(snapshot, media, media.finishFunctionId);
     }
-    settleMediaAction(facts, snapshot, action, events, span, hooks);
+    settleMediaAction(plan, snapshot, action, events, span, hooks);
   }
 }
 
@@ -176,7 +175,7 @@ export function applyMediaEvent<S extends MediaState<SettlementOwnerOf<S>>>(
  * boundary is never lost; events due exactly now belong to catch-up order, where they may follow other work due now.
  */
 export function drainMediaEvents<S extends MediaState<SettlementOwnerOf<S>>>(
-  facts: ProgramFacts | null,
+  plan: InstructionPlan | null,
   snapshot: S,
   action: SessionMediaAction,
   events: MediaEvents<S>,
@@ -194,7 +193,7 @@ export function drainMediaEvents<S extends MediaState<SettlementOwnerOf<S>>>(
       (event.dueAtMs === now && (!includeNow || event.kind === "departure"))
     )
       return;
-    applyMediaEvent(facts, snapshot, action, event, events, span, hooks);
+    applyMediaEvent(plan, snapshot, action, event, events, span, hooks);
   }
 }
 
@@ -203,18 +202,18 @@ export function drainMediaEvents<S extends MediaState<SettlementOwnerOf<S>>>(
  * active, a stop that drops its queued, not yet started cue blocks, `finish` not run.
  */
 export function stopMediaAction<S extends MediaState<SettlementOwnerOf<S>>>(
-  facts: ProgramFacts | null,
+  plan: InstructionPlan | null,
   snapshot: S,
   action: SessionMediaAction,
   events: MediaEvents<S>,
   span: SourceSpan | PlanSourceLocation,
   hooks: MediaHooks<S>,
 ): void {
-  drainMediaEvents(facts, snapshot, action, events, span, hooks);
+  drainMediaEvents(plan, snapshot, action, events, span, hooks);
   if (!snapshot.backgroundActions.includes(action)) return;
   stopMedia(action.media, snapshot.currentSessionTimeMs);
   dropQueuedCues(snapshot, action.media.mediaId);
-  settleMediaAction(facts, snapshot, action, events, span, hooks);
+  settleMediaAction(plan, snapshot, action, events, span, hooks);
 }
 
 /**
@@ -240,7 +239,7 @@ export function stopMediaHandle<S extends MediaState<SettlementOwnerOf<S>>>(
  * Returns the IDs of the audio it found running or paused.
  */
 export function stopAllAudio<S extends MediaState<SettlementOwnerOf<S>>>(
-  facts: ProgramFacts,
+  plan: InstructionPlan,
   snapshot: S,
   events: MediaEvents<S>,
   span: SourceSpan | PlanSourceLocation,
@@ -252,20 +251,20 @@ export function stopAllAudio<S extends MediaState<SettlementOwnerOf<S>>>(
         isMediaAction(action) && action.media.media === "audio",
     )
     .sort((left, right) => left.media.mediaId - right.media.mediaId);
-  for (const action of audio) stopMediaAction(facts, snapshot, action, events, span, hooks);
+  for (const action of audio) stopMediaAction(plan, snapshot, action, events, span, hooks);
   return audio.map((action) => action.media.mediaId);
 }
 
 /** Ends the active Stage video, if any, as `stopMediaAction` ends media, for `showImage`, `hideImage` or a video. */
 export function stopStageVideo<S extends MediaState<SettlementOwnerOf<S>>>(
-  facts: ProgramFacts | null,
+  plan: InstructionPlan | null,
   snapshot: S,
   events: MediaEvents<S>,
   span: SourceSpan | PlanSourceLocation,
   hooks: MediaHooks<S>,
 ): void {
   const video = activeStageVideo(snapshot);
-  if (video !== undefined) stopMediaAction(facts, snapshot, video, events, span, hooks);
+  if (video !== undefined) stopMediaAction(plan, snapshot, video, events, span, hooks);
 }
 
 function dropQueuedCues(
@@ -285,7 +284,7 @@ function dropQueuedCues(
  * and releases a script waiting on it. Media settlements are not retained as `lastSettlement`.
  */
 function settleMediaAction<S extends MediaState<SettlementOwnerOf<S>>>(
-  facts: ProgramFacts | null,
+  plan: InstructionPlan | null,
   snapshot: S,
   action: SessionMediaAction,
   events: MediaEvents<S>,
@@ -320,7 +319,7 @@ function settleMediaAction<S extends MediaState<SettlementOwnerOf<S>>>(
     } satisfies ActionCompletedEvent<SettlementOwnerOf<S>>),
   );
   releaseMediaWait(
-    facts,
+    plan,
     snapshot,
     action.media.mediaId,
     action.media.loaded ? settlementKind : "failed",
@@ -335,7 +334,7 @@ function settleMediaAction<S extends MediaState<SettlementOwnerOf<S>>>(
  * a wait for the load result; an ending media releases any wait.
  */
 export function releaseMediaWait<S extends MediaState<SettlementOwnerOf<S>>>(
-  facts: ProgramFacts | null,
+  plan: InstructionPlan | null,
   snapshot: S,
   mediaId: number,
   outcome: MediaWaitOutcome,
@@ -356,9 +355,8 @@ export function releaseMediaWait<S extends MediaState<SettlementOwnerOf<S>>>(
   };
   const foreground = snapshot.foregroundAction;
   if (releases(foreground)) {
-    // A foreground wait settles only through Playroom reports and due work, which always supply the play's facts.
-    if (facts === null)
-      throw new Error("A foreground media wait settled without its play's facts.");
+    // A foreground wait settles only through Playroom reports and due work, which always supply the plan.
+    if (plan === null) throw new Error("A foreground media wait settled without its plan.");
     const settlement = mediaWaitSettlement(snapshot, foreground, outcomeFor(foreground), hooks);
     snapshot.foregroundAction = null;
     snapshot.lastSettlement = settlement;

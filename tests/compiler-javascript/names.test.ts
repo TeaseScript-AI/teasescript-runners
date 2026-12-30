@@ -960,8 +960,8 @@ test("an id stands for one variable, so a read of the right object is a read of 
   const names = planNames(plan);
   assert.deepEqual(checkNamesAgainstPlan(plan), []);
   const [leftP, rightP] = names.variables.filter((variable) => variable.name === "p");
-  // `right`'s `p` given `left`'s id: every object is where it should be, so only the ids tell.
-  const aliased = { ...rightP!, id: leftP!.id };
+  // `right`'s `p` given `left`'s id and identifier: every object is where it should be, so only the ids tell.
+  const aliased = { ...rightP!, id: leftP!.id, js: leftP!.js };
   assert.deepEqual(
     checkNamesAgainstPlan(
       plan,

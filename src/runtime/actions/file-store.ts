@@ -1,6 +1,5 @@
 import type { DeveloperWarningCode } from "../../diagnostic-codes.js";
-import type { FileStoreCall, PlanSourceLocation, TypePlan } from "../../plan/model.js";
-import type { SiteOf } from "../../plan/program-facts.js";
+import type { FileStoreInstruction, PlanSourceLocation, TypePlan } from "../../plan/model.js";
 import { ownFault, RuntimeFault } from "../errors.js";
 import { jsonRead, readExpected, replaceKeptTexts } from "../values/expected-reading.js";
 import { jsonText, valueFromJson } from "../values/json-base64.js";
@@ -103,7 +102,7 @@ export type FileStoreStep =
  * ask for. A `fromJson` with an expected type reads its JSON as that type (`TSW020`).
  */
 export function fileStoreStep(
-  instruction: SiteOf<"fileStore">,
+  instruction: FileStoreInstruction,
   operands: FileStoreOperands,
   answer: FileStoreAnswer | undefined,
   session: FileStoreSession,
@@ -117,8 +116,8 @@ export function fileStoreStep(
   }
   if (result === USE_DEFAULT) return { value: null, needed: true };
   // the JSON read as the call's expected type: a record with fields the default supplies waits for it in the result
-  const expected = expectedType(instruction);
-  if (expected !== null) return readJson(expected, result, instruction.span, session);
+  if (instruction.expected !== undefined)
+    return readJson(instruction.expected, result, instruction.span, session);
   return { value: result, needed: false };
 }
 
@@ -126,7 +125,7 @@ export function fileStoreStep(
 function readJson(
   expected: TypePlan,
   read: SerializableRuntimeValue,
-  at: PlanSourceLocation,
+  at: FileStoreInstruction["span"],
   session: FileStoreSession,
 ): { readonly value: SerializableRuntimeValue; readonly needed: boolean } {
   const span = copySpan(at);
@@ -136,7 +135,7 @@ function readJson(
 /** The texts of the answer a completion handed off, or `null` for a failure. */
 export function fileStoreAnswer(
   result: SerializableRuntimeValue,
-  span: PlanSourceLocation,
+  span: FileStoreInstruction["span"],
 ): FileStoreAnswer {
   if (result === null) return null;
   const texts: string[] = [];
@@ -147,19 +146,13 @@ export function fileStoreAnswer(
   return texts;
 }
 
-/** The type a `fromJson` expects, where it says one. */
-function expectedType({ call }: SiteOf<"fileStore">): TypePlan | null {
-  return call.kind === "fromJson" ? call.expected : null;
-}
-
 function startFileStore(
-  instruction: SiteOf<"fileStore">,
+  instruction: FileStoreInstruction,
   { value, files }: FileStoreOperands,
   session: FileStoreSession,
 ): FileStoreRequest {
   const span = instruction.span;
-  const { call } = instruction;
-  switch (call.kind) {
+  switch (instruction.call) {
     case "fileFromBase64": {
       if (typeof value !== "string") return { result: USE_DEFAULT };
       const binary = binaryFromDataUrl(value) ?? binaryFromBase64(value);
@@ -168,9 +161,9 @@ function startFileStore(
       return { store: [{ type: fileType(binary), base64: base64FromBinary(binary) }] };
     }
     case "fileToBase64":
-      return { read: [storedFileOperand(call.kind, value, session.storedFiles, span)] };
+      return { read: [storedFileOperand(instruction.call, value, session.storedFiles, span)] };
     case "hashFile":
-      return { hash: [storedFileOperand(call.kind, value, session.storedFiles, span)] };
+      return { hash: [storedFileOperand(instruction.call, value, session.storedFiles, span)] };
     case "toJson": {
       const references: string[] = [];
       const found = new Set<string>();
@@ -194,8 +187,11 @@ function startFileStore(
       const read = typeof value === "string" ? valueFromJson(value, span) : undefined;
       if (read === undefined) return { result: USE_DEFAULT };
       // JSON of another kind than the call expects gives its default before any file is stored
-      if (call.expected !== null && readExpected(read, call.expected, true).kind === "none") {
-        readJson(call.expected, read, span, session);
+      if (
+        instruction.expected !== undefined &&
+        readExpected(read, instruction.expected, true).kind === "none"
+      ) {
+        readJson(instruction.expected, read, span, session);
         return { result: USE_DEFAULT };
       }
       if (!files) return { result: read };
@@ -214,13 +210,13 @@ function startFileStore(
 }
 
 function finishFileStore(
-  instruction: SiteOf<"fileStore">,
+  instruction: FileStoreInstruction,
   { value }: FileStoreOperands,
   answer: FileStoreAnswer,
   session: FileStoreSession,
 ): SerializableRuntimeValue | typeof USE_DEFAULT {
   const span = instruction.span;
-  const call = instruction.call.kind;
+  const call = instruction.call;
   if (answer === null) {
     if (call === "fileToBase64" || call === "hashFile" || call === "toJson")
       throw new RuntimeFault(
@@ -330,7 +326,7 @@ function storedFileOperand(
   call: "fileToBase64" | "hashFile",
   value: SerializableRuntimeValue,
   storedFiles: readonly string[],
-  span: PlanSourceLocation,
+  span: FileStoreInstruction["span"],
 ): string {
   if (typeof value === "string" && holdsStoredFile(storedFiles, value)) return value;
   throw new RuntimeFault(
@@ -344,9 +340,9 @@ function storedFileOperand(
 
 /** A written `files:`, which takes a Boolean (`TSV043`). */
 export function filesOperand(
-  call: FileStoreCall,
+  call: FileStoreInstruction["call"],
   value: SerializableRuntimeValue,
-  span: PlanSourceLocation,
+  span: FileStoreInstruction["span"],
 ): boolean {
   if (typeof value === "boolean") return value;
   throw new RuntimeFault("TSV043", filesOptionMessage(call, describeValue(value)), copySpan(span));
@@ -394,18 +390,17 @@ function replaceFileDataUrls(
 }
 
 /**
- * `replaceFileDataUrls` over what `fromJson` keeps of its JSON: with an expected type, only the parts the reading takes,
- * so that a key the type leaves out or a field the default supplies is never stored (ADR 0021 rule 2.6); else the whole
- * value.
+ * `replaceFileDataUrls` over what `fromJson` keeps of its JSON: with an expected type (`FileStoreInstruction.expected`),
+ * only the parts the reading takes, so that a key the type leaves out or a field the default supplies is never stored
+ * (ADR 0021 rule 2.6); else the whole value.
  */
 function replaceJsonFiles(
   read: SerializableRuntimeValue,
-  instruction: SiteOf<"fileStore">,
+  instruction: FileStoreInstruction,
   replace: (file: RuntimeFileToStore) => string | undefined,
 ): SerializableRuntimeValue {
-  const expected = expectedType(instruction);
-  if (expected === null) return replaceFileDataUrls(read, replace);
-  return replaceKeptTexts(read, expected, (text) => {
+  if (instruction.expected === undefined) return replaceFileDataUrls(read, replace);
+  return replaceKeptTexts(read, instruction.expected, (text) => {
     const file = fileInDataUrl(text);
     return file === undefined ? undefined : replace(file);
   });

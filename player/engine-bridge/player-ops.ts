@@ -5,6 +5,7 @@ import {
   type InstructionPlan,
   type PlanValidationError,
 } from "../../src/playback.js";
+import { RUNTIME_ABI } from "../../src/session-formats.js";
 import type { PlayerScriptDiagnostic } from "../runtime/runtime-adapter.js";
 import type { GeneratedRecording } from "../debug/generated-recording.js";
 import type { HeldBuild } from "../runtime/generated-runner.js";
@@ -29,7 +30,7 @@ import { ExportObservation } from "./recording/export-observation.js";
 import type { BridgeOp, BridgeOps, HostSessions, LoadNotes } from "./worker-host.js";
 import { loadWorkerPart } from "./worker-part.js";
 import { ArtifactReference } from "./artifact-reference.js";
-import { isOtherInterface } from "./build-data.js";
+import { namedRuntimeAbi } from "./build-data.js";
 import type { DebugLoadNote } from "./protocol.js";
 
 // These live in their leaves (`plan-facts.ts`, `connection-state.ts`); new imports, especially from `ops/`, take
@@ -368,20 +369,20 @@ export function playerBridgeOps(context: PlayerOpsContext = playerOpsContext()) 
       throw new Error(
         `The server's generated build of package '${id}' is of other files than this page loaded.`,
       );
+    // A build of another engine interface, as an older release's after a Playroom update (#6334), is refused for good:
+    // its page may open another release instead.
+    const abi = namedRuntimeAbi(source.table);
+    if (abi !== null && abi !== RUNTIME_ABI)
+      return {
+        kind: "incompatible",
+        message: `The generated table needs engine interface ${abi}; this runtime has ${RUNTIME_ABI}.`,
+      };
     const { loadBuildSource } = await loadWorkerPart(
       "build-source",
       () => import("./build-source.js"),
       "loadBuildSource",
     );
-    let build: HeldBuild;
-    try {
-      build = await loadBuildSource(loaded.plan, source.table, source.module);
-    } catch (error) {
-      // A build of another engine interface, as an older release's after a Playroom update (#6334), is refused for good:
-      // its page may open another release instead.
-      if (isOtherInterface(error)) return { kind: "incompatible", message: error.message };
-      throw error;
-    }
+    const build = await loadBuildSource(loaded.plan, source.table, source.module);
     // A hosted frame plays the build its parent bound, its generator and engine interface too, or opens no Tease: the
     // parent refuses every keep of another.
     if (bound !== undefined && build.identity !== bound)

@@ -7,15 +7,14 @@ import {
   calculateSmartPacingDurationMs,
   exactPacingMilliseconds,
 } from "../../../src/runtime/actions/pacing.js";
-import { factsOf } from "../../helpers/plan-facts.js";
 import type { ChatPacingSettings } from "../../../src/runtime/snapshot/state.js";
 import { createFreshGeneratedState } from "../../../src/runtime/snapshot/snapshot-construction.js";
 
-function facts() {
+function plan() {
   const compiled = compileSource("exit");
   assert.deepEqual(compiled.diagnostics, []);
   assert.notEqual(compiled.plan, null);
-  return factsOf(compiled.plan!);
+  return compiled.plan!;
 }
 
 function settings(overrides: Partial<ChatPacingSettings> = {}): ChatPacingSettings {
@@ -23,7 +22,7 @@ function settings(overrides: Partial<ChatPacingSettings> = {}): ChatPacingSettin
 }
 
 test("fresh runtime captures default and explicit chat pacing settings", () => {
-  const compiled = facts();
+  const compiled = plan();
   assert.deepEqual(createFreshGeneratedState(compiled).chatPacingSettings, settings());
   assert.deepEqual(
     createFreshGeneratedState(compiled, {
@@ -44,7 +43,7 @@ test("fresh runtime captures default and explicit chat pacing settings", () => {
 });
 
 test("fresh runtime rejects invalid captured chat pacing settings at its input boundary", () => {
-  const compiled = facts();
+  const compiled = plan();
   for (const [name, value] of [
     ["baseDelayMs", -1],
     ["delayPerWordMs", 0.5],
@@ -57,7 +56,7 @@ test("fresh runtime rejects invalid captured chat pacing settings at its input b
 });
 
 test("captured pacing settings and representable pacing arithmetic retain the safe-integer boundary", () => {
-  const compiled = facts();
+  const compiled = plan();
   assert.equal(
     createFreshGeneratedState(compiled, {
       baseDelayMs: Number.MAX_SAFE_INTEGER,

@@ -1,4 +1,5 @@
-import type { PlanSourceLocation } from "../../plan/model.js";
+import { PlanControlFlow } from "../../plan/control-flow.js";
+import type { InstructionPlan, PlanSourceLocation } from "../../plan/model.js";
 import type { Variable } from "../../plan/names.js";
 import type { SessionMediaAction } from "../actions/model.js";
 import type { CatchUpExecution } from "../operations/observe-time.js";
@@ -455,6 +456,28 @@ function savedClick(click: Click, creators: Creators, records: SaveRecordNumberi
     dueAtMs: click.dueAtMs,
     count: click.count,
   };
+}
+
+/** `blockCreators`' index of each plan, built at its first read. */
+const BLOCK_CREATORS = new WeakMap<InstructionPlan, ReadonlyMap<number, number>>();
+
+/**
+ * The instruction that starts the timer, shows the button or plays the media of each block, by the block's plan function
+ * ID, which the plan gives one alone.
+ */
+export function blockCreators(
+  plan: InstructionPlan,
+  known?: PlanControlFlow,
+): ReadonlyMap<number, number> {
+  const indexed = BLOCK_CREATORS.get(plan);
+  if (indexed !== undefined) return indexed;
+  const flow = known ?? new PlanControlFlow(plan);
+  const creators = new Map<number, number>();
+  plan.instructions.forEach((_, index) => {
+    for (const block of flow.handlersOf(index)) creators.set(block, index);
+  });
+  BLOCK_CREATORS.set(plan, creators);
+  return creators;
 }
 
 // Background media with blocks and its queued blocks in a save: a snapshot's, who played it written in the place of
