@@ -1276,21 +1276,25 @@ say items.last // rope
 ### Changing a list
 
 **Syntax:** `.add(v)` `.addAll(list)` · `.remove(v)` · `.removeAt(i)` `.removeFirst()` `.removeLast()` · `.clear()` ·
-`.sort()` `.shuffle()` `.reverse()`
+`.sort()` `.sort(by: "property", descending: true)` `.shuffle()` `.reverse()`
 
 - **Takes:** `sort` needs one kind: numbers, text, durations, calendar durations of one family, angles or one date
-  kind.
+  kind. `by:` sorts objects by that property, its name written in the call; `descending: true`, also without `by:`,
+  puts the highest first. Equal ones keep their order.
 - **Gives:** changes the list. `remove(v)` removes the first element `==` to `v`; `removeAt`, `removeFirst` and
   `removeLast` return the element, the others `null`.
-- **Fails:** a bad index or empty list; `remove` of a missing value only warns.
-- **Status:** Implemented. Not built (#7581): `sort(by: "level", descending: true)` for a field, and
-  `sort() { key(item) { return … } }` for what is worked out · [§16](specifications/accepted-syntaxes-v30.md#16-lists)
+- **Fails:** a bad index or empty list; a `by:` property that an object lacks; `remove` of a missing value only warns.
+- **Status:** Implemented. Not built (#7581): `sort() { key(item) { return … } }` for what is worked out ·
+  [§16](specifications/accepted-syntaxes-v30.md#16-lists)
 
 ```tease
 let tasks = ["wash", "feed", "walk"]
 tasks.add("rest")
 say tasks.removeFirst() // wash
 tasks.sort()
+let toys = [{ name: "rope", level: 2 }, { name: "gag", level: 3 }]
+toys.sort(by: "level", descending: true)
+say toys.first.name // gag
 ```
 
 ### Reading a list

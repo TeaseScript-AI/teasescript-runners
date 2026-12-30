@@ -332,7 +332,7 @@ export function argumentFixOf(
 ): string {
   const kind = known(kinds).length === 1 ? known(kinds)[0] : undefined;
   const { takes } = rule;
-  if (kind === undefined) return "";
+  if (kind === undefined || takes === "boolean") return "";
   if (takes === "list" || takes === "collection")
     return kind === "range" || (kind === "set" && takes === "list") ? ` ${listCopyFix(text)}` : "";
   return argumentFix(
@@ -389,6 +389,13 @@ export const COUNT_RULES: {
   round: { code: "TSV043", rule: "round() needs a whole number (integer)" },
 };
 
+/** What an elements rule judges, as its sentence names it: the elements, or the property a `sort` reads of each. */
+export function elementsSubject(rule: Extract<DiagnosticRule, { rule: "elements" }>): string {
+  return rule.field?.lacks === null
+    ? `'${rule.field.name}' of the objects in '${rule.receiver}'`
+    : `'${rule.receiver}'`;
+}
+
 export const ELEMENT_RULES: {
   readonly [C in Extract<DiagnosticRule, { readonly rule: "elements" }>["callee"]]: {
     readonly code: CoreCode;
@@ -440,7 +447,9 @@ export function operandRule(rule: OperandRuled, text: string): string {
     case "argument":
       return `${rule.callee}() needs ${described(rule.domain)} for '${rule.parameter}'`;
     case "elements":
-      return ELEMENT_RULES[rule.callee].rule;
+      return rule.field?.lacks === "object"
+        ? "sort(by: ...) needs a list of objects"
+        : ELEMENT_RULES[rule.callee].rule;
     case "choice":
       return CHOICE_RULES[rule.part];
     case "speakerField":
