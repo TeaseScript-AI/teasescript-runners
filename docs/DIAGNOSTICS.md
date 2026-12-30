@@ -162,11 +162,6 @@ space stands before it may start the first command instead: `if late (clock).sto
 `if names [0].startsWith("a")` does. The error then stands behind both and says in words that the `{` belongs before the
 first command (#9090).
 
-A `[` that stands apart can also start a list with which the parser cannot go on, as in `if late [first, second][0].stop()`
-or behind a `timer` or a sound, which may stand without a block. A file that keeps an error and has such a `[` is read once
-more, with a `{` before it as one more repair. That answer stands only where it tells fewer errors, or as many where the
-ordinary reading repaired nothing (#9130).
-
 A `}` behind such a head on its line can end an empty block that lacks its `{`, as in `case 1 }`, be typed for the `{`, or
 be one too many before it (#9054). It can also end the block above. The file is read up to four times: with each such `}`
 as whichever of the first three lets the parser read furthest there, with every one as the first, with every one as the
@@ -196,10 +191,9 @@ These keep the errors they had (#9087): a second mistake of the parser in the sa
 error does not come back word for word when the file is read again, as for a lost comma or in the header; an error of the
 first reading above the cue in the same statement, even if the `{` put in clears it; a text that is not closed, or a
 statement word with a capital, anywhere in the file; a position that ends right before a `}`; after a position, a first
-command on the cue's line that assigns to what reads as the position; a later cue; a call with no cue below it; several
-`}` too many; and a block that is not the first play block of the file that starts with the word of a cue and has a cue
-behind its `}`, also where that first one has every `{`. A list that is no index behind a position is told by the
-reading above, but not that of a later cue that goes over two lines with a command below it.
+command on the cue's line that starts with a `[` and does not read as an index, or that assigns to what reads as the
+position; a later cue; a call with no cue below it; several `}` too many; and a block that is not the first play block of
+the file that starts with the word of a cue and has a cue behind its `}`, also where that first one has every `{`.
 
 A `{` on a line of its own may start an object or a block. After an error the parser may have read a block as an object,
 so the file is read once more with such a `{` as that of a block (#9049). That reading stands only where it tells fewer

@@ -8,6 +8,7 @@ import type { InstructionPlan } from "../../../src/plan/model.js";
 import { resumePlaces } from "../../../src/plan/resume-rows.js";
 import { planWaits } from "../../../src/plan/waits.js";
 import { skipping } from "../../helpers/core-refusals.js";
+import { debugRowsOf } from "../../helpers/plan-facts.js";
 
 const test = skipping(baseTest, import.meta.url);
 
@@ -40,7 +41,7 @@ const linesOf = ({ module }: GeneratedProgram): string[] =>
  */
 function eventRows(plan: InstructionPlan): string[] {
   const debug = generateJavaScript(plan, { form: "debug" });
-  const { marks, events } = debug.table.debug!;
+  const { marks, events } = debugRowsOf(debug.table);
   const roles = resumePlaces(plan, planWaits(plan));
   const lowest = Math.min(-1, ...marks.map(({ place }) => place));
   const lines = linesOf(debug);

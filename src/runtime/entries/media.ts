@@ -1,6 +1,7 @@
 import type { ResumePlace } from "../../plan/instruction-places.js";
 import { stateKey } from "../debug/debug-trace.js";
-import type { PlanSourceLocation, PlayMediaInstruction } from "../../plan/model.js";
+import type { PlanSourceLocation } from "../../plan/model.js";
+import { siteBlocks, type SiteOf } from "../../plan/program-facts.js";
 import { awaitResumePlace } from "../../plan/resume-rows.js";
 import { copySpan } from "../../plan/source-location.js";
 import type { SourceSpan } from "../../source.js";
@@ -35,7 +36,7 @@ import type {
 import type { ChainCalls } from "./await.js";
 import { warn } from "./calls.js";
 import type { PlaceId, SessionState } from "./library.js";
-import { atPlace, sameSpan } from "./support.js";
+import { atPlace } from "./support.js";
 import { sharedCaptures } from "./timers.js";
 
 // Audio and video in a session of generated code, by the rules of `../statement-rules/media.ts`,
@@ -148,15 +149,12 @@ export function entryMediaHooks<S extends EntryState<S>>(
 }
 
 /**
- * The media entries of the session `state` is, `build` its plan and places, `calls` its chain, whose top frame runs,
+ * The media entries of the session `state` is, `build` its facts and places, `calls` its chain, whose top frame runs,
  * and `creators` who played each of its media with blocks.
  */
 function mediaEntries(
   state: SessionState<GeneratedState>,
-  build: Pick<
-    GeneratedBuild<unknown>,
-    "plan" | "places" | "captured" | "roots" | "functions" | "blocks"
-  >,
+  build: Pick<GeneratedBuild<unknown>, "facts" | "places" | "captured">,
   calls: ChainCalls,
   creators: Creators,
 ): MediaEntries {
@@ -166,12 +164,8 @@ function mediaEntries(
       atPlace(state, place, () => {
         const span = (at: PlaceId): PlanSourceLocation => state.span(at);
         const at = build.places[place];
-        const instruction = at === undefined ? undefined : build.plan.instructions[at.instruction];
-        /** Whether `operand` is a place of this play's instruction whose span is `expected`. */
-        const names = (operand: PlaceId, expected: PlanSourceLocation) =>
-          build.places[operand]?.instruction === at!.instruction &&
-          sameSpan(span(operand), expected);
-        if (instruction?.kind !== "playMedia" || !playFits(instruction, constant, names))
+        const instruction = at === undefined ? undefined : build.facts.sites[at.instruction];
+        if (instruction?.kind !== "playMedia" || !playFits(instruction, constant))
           throw new Error(
             `The place ${place} is no playMedia of the media, operands and blocks its constant gives.`,
           );
@@ -179,8 +173,7 @@ function mediaEntries(
           throw new Error(
             `A play with ${constant.cues.length} cues was given ${offsets.length} positions.`,
           );
-        const blocks = instruction.cues.map((cue) => cue.functionId);
-        if (instruction.finishFunctionId !== null) blocks.push(instruction.finishFunctionId);
+        const blocks = siteBlocks(instruction);
         if (!Array.isArray(captures))
           throw new Error(
             `The play at place ${place} gives no list of the records its blocks share.`,
@@ -221,7 +214,7 @@ function mediaEntries(
         };
         const snapshot = state.snapshot;
         const mediaId = mediaRequest(
-          build.plan,
+          build.facts,
           snapshot,
           play,
           {
@@ -264,7 +257,7 @@ function mediaEntries(
         const span = state.instructionSpan(place);
         // Each stopped medium's timed state (#3027 step 7).
         for (const mediaId of stopAllAudio(
-          build.plan,
+          build.facts,
           state.snapshot,
           state.events,
           copySpan(span),
@@ -287,7 +280,7 @@ export function stopVideoForStage<S extends EntryState<S>>(
   state: SessionState<S>,
   place: PlaceId,
 ): void {
-  // No foreground wait is pending while code runs, so the plan a foreground wait's settlement reads is not needed.
+  // No foreground wait is pending while code runs, so the facts a foreground wait's settlement reads are not needed.
   stopStageVideo(
     null,
     state.snapshot,
@@ -386,38 +379,29 @@ function session<S extends EntryState<S>>(state: SessionState<S>): MediaSession<
 }
 
 /**
- * Whether `constant` is `play`'s: its media, `async`, repeat form, each operand's place (`names` whether a place is one
- * of the play's instruction with that span), each cue's kind, block and position place in order, and its finish.
+ * Whether `constant` is `play`'s: its media, `async`, repeat form, each operand's place, each cue's kind, block and position place in order, and its finish.
  */
-function playFits(
-  play: PlayMediaInstruction,
-  constant: MediaConstant,
-  names: (at: PlaceId, expected: PlanSourceLocation) => boolean,
-): boolean {
-  const option = (at: PlaceId | null, expression: { readonly span: PlanSourceLocation } | null) =>
-    at === null ? expression === null : expression !== null && names(at, expression.span);
+function playFits(play: SiteOf<"playMedia">, constant: MediaConstant): boolean {
   const { repeat } = constant;
   return (
     play.media === constant.media &&
     play.async === constant.async &&
     play.repeat.kind === repeat.kind &&
     (repeat.kind === "times"
-      ? play.repeat.kind === "times" && option(repeat.count, play.repeat.count)
+      ? play.repeat.kind === "times" && play.repeat.count === repeat.count
       : repeat.kind !== "value" ||
-        (play.repeat.kind === "value" && option(repeat.value, play.repeat.value))) &&
-    option(constant.file, play.file) &&
-    option(constant.startAt, play.startAt) &&
-    option(constant.endAt, play.endAt) &&
-    option(constant.volume, play.volume) &&
+        (play.repeat.kind === "value" && play.repeat.value === repeat.value)) &&
+    play.file === constant.file &&
+    play.startAt === constant.startAt &&
+    play.endAt === constant.endAt &&
+    play.volume === constant.volume &&
     play.cues.length === constant.cues.length &&
     play.cues.every((cue, index) => {
       const given = constant.cues[index]!;
       return (
-        cue.kind === given.kind &&
-        cue.functionId === given.functionId &&
-        option(given.offset, cue.offset)
+        cue.kind === given.kind && cue.block === given.functionId && cue.offset === given.offset
       );
     }) &&
-    play.finishFunctionId === constant.finish
+    play.finish === constant.finish
   );
 }

@@ -1,4 +1,5 @@
-import type { InstructionPlan, PlanSourceLocation, TypePlan } from "../../plan/model.js";
+import type { PlanSourceLocation, TypePlan } from "../../plan/model.js";
+import type { ProgramFacts } from "../../plan/program-facts.js";
 import type { SourceSpan } from "../../source.js";
 import { fault } from "../errors.js";
 import { messageText } from "../values/text-length.js";
@@ -56,8 +57,8 @@ export function findScriptStorageEntry(
 }
 
 /** The type a storage key's value has to fit (ADR 0021 §6), from the plan's key-ordered table, if the key has one. */
-export function storageKeyType(plan: InstructionPlan, key: string): TypePlan | undefined {
-  const types = plan.storageTypes;
+export function storageKeyType(facts: ProgramFacts, key: string): TypePlan | undefined {
+  const types = facts.storageTypes;
   let low = 0;
   let high = types.length;
   while (low < high) {

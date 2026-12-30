@@ -1,4 +1,5 @@
-import type { LockCall, LockInstruction, PlanSourceLocation } from "../../plan/model.js";
+import type { LockCall, PlanSourceLocation } from "../../plan/model.js";
+import type { SiteOf } from "../../plan/program-facts.js";
 import { interactionStringFits } from "../../interaction-limits.js";
 import { MAX_LOCK_PUBLIC_KEYS, parsePublicKey } from "../../public-keys.js";
 import { ownFault, RuntimeFault } from "../errors.js";
@@ -30,7 +31,7 @@ import type {
   RuntimeLockNotice,
   RuntimeLockOutcome,
 } from "./model.js";
-import { lockOptionMessage, malformedPublicKeyMessage } from "../../lock-rules.js";
+import { decrypts, lockOptionMessage, malformedPublicKeyMessage } from "../../lock-rules.js";
 import { storedFileFix, textOperandMessage } from "../../text-operand-rules.js";
 import { describeValue } from "../../values/value-kinds.js";
 import { copySpan } from "../../plan/source-location.js";
@@ -97,7 +98,7 @@ type LockStep =
     };
 
 function locks(call: LockCall): boolean {
-  return call === "encryptText" || call === "encryptFile";
+  return !decrypts(call);
 }
 
 /** An answer a completion handed off: how the step ended, and the result text, file, or notice it carries. */
@@ -109,7 +110,7 @@ export interface LockAnswer {
 /** The answer the completion handed off as a list of one or two texts. */
 export function lockAnswer(
   result: SerializableRuntimeValue,
-  span: LockInstruction["span"] | SourceSpan,
+  span: PlanSourceLocation | SourceSpan,
 ): LockAnswer {
   const items =
     result !== null && typeof result === "object" && result.kind === "list" ? result.items : [];
@@ -125,13 +126,13 @@ export function lockAnswer(
 }
 
 export function startLock(
-  instruction: LockInstruction,
+  instruction: Pick<SiteOf<"lock">, "call" | "span">,
   operands: LockOperands,
   state: LockStepState,
 ): LockStep {
   const { value, password, passwordField } = operands;
   const span = instruction.span;
-  const call = instruction.call;
+  const call = instruction.call.kind;
   // In the compiler's order, with its code and text: `password:` and `timeLock:`, `key:` and `publicKey:`, whether the
   // call has a way to open, and the value; then what only the runtime checks.
   if (locks(call)) checkOpenerTypes(call, operands, span);
@@ -214,7 +215,7 @@ export function startLock(
 function checkOpenerTypes(
   call: LockCall,
   { password, timeLock }: LockOperands,
-  span: LockInstruction["span"],
+  span: PlanSourceLocation,
 ): void {
   if (password !== undefined && typeof password !== "string" && typeof password !== "boolean")
     throw new RuntimeFault(
@@ -276,7 +277,7 @@ function workStep(
 function writtenKeys(
   call: LockCall,
   { publicKey, key }: LockOperands,
-  span: LockInstruction["span"],
+  span: PlanSourceLocation,
 ): WrittenKeys {
   if (key !== undefined && typeof key !== "string")
     throw new RuntimeFault(
@@ -340,7 +341,7 @@ function dialogStep(
   { password, timeLockMs, publicKeys, choices }: EncryptOpeners,
   passwordField: RuntimeLockActionSnapshot["passwordField"],
   state: LockStepState,
-  span: LockInstruction["span"],
+  span: PlanSourceLocation,
 ): LockStep {
   return {
     phase: "ask",
@@ -360,7 +361,7 @@ function dialogStep(
 function suggestedTimeLockMs(
   call: LockCall,
   state: LockStepState,
-  span: LockInstruction["span"],
+  span: PlanSourceLocation,
 ): number {
   const now = state.currentSessionTimeMs;
   const epochMs = wallClockAt(temporalCaptureAt(state.temporalCaptures, now), now);
@@ -378,14 +379,14 @@ function suggestedTimeLockMs(
  * step, which asks the player, or works with what they typed.
  */
 export function nextLockStep(
-  instruction: LockInstruction,
+  instruction: Pick<SiteOf<"lock">, "call" | "span">,
   operands: LockOperands,
   { outcome, detail }: LockAnswer,
   actionId: number,
   state: LockStepState,
 ): LockStep {
   const span = instruction.span;
-  const call = instruction.call;
+  const call = instruction.call.kind;
   switch (outcome) {
     case "locked":
     case "opened":
@@ -467,7 +468,7 @@ function startValue(call: LockCall, value: SerializableRuntimeValue): string {
   return base64FromBinary(binary);
 }
 
-function malformed(call: LockCall, span: LockInstruction["span"]): RuntimeFault {
+function malformed(call: LockCall, span: PlanSourceLocation): RuntimeFault {
   return ownFault("TSR053", `The answer of the Playroom does not fit ${call}(...).`, span);
 }
 
@@ -527,7 +528,7 @@ function storedFile(
   call: "encryptFile" | "decryptFile",
   value: SerializableRuntimeValue,
   state: Pick<RuntimeSnapshot, "storedFiles">,
-  span: LockInstruction["span"],
+  span: PlanSourceLocation,
 ): string {
   if (typeof value === "string" && holdsStoredFile(state.storedFiles, value)) return value;
   throw new RuntimeFault(

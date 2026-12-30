@@ -7,19 +7,25 @@ import {
 import { hostResult } from "./held-results.js";
 import { callsFunction, hasRole, playsMedia } from "./instruction-roles.js";
 import type { ExpressionPlan, Instruction, InstructionPlan } from "./model.js";
+import type { ProgramSite } from "./program-facts.js";
 import type { PlanWaits } from "./waits.js";
 
 /**
- * The resume places a frame of generated code is saved at, read from the plan alone; fault handling and debug stops
- * decide their saved places separately. A place is a number of the plan (`instruction-places.ts`). One place may have
- * several roles: in `outer(f(b))` the place after the inner call is where its result waits and where the outer call
- * stands.
+ * The resume places a frame of generated code is saved at, read from the plan alone, or from a play's facts, which have
+ * what a plan's analyses add (`ResumeLayout`); fault handling and debug stops decide their saved places separately. A
+ * place is a number of the plan (`instruction-places.ts`). One place may have several roles: in `outer(f(b))` the place
+ * after the inner call is where its result waits and where the outer call stands.
  */
 
 /** A region of the plan: a file's root region, or an author function's or a block's. */
 export type PlanRegion =
   | { readonly kind: "root"; readonly file: number }
   | { readonly kind: "function"; readonly functionId: number };
+
+/** `region` as a number: `-1 - f` for file `f`'s root region, else the function's or block's ID, from 1. */
+export function regionNumber(region: PlanRegion): number {
+  return region.kind === "root" ? -1 - region.file : region.functionId;
+}
 
 export type ResumeRole =
   /**
@@ -45,7 +51,7 @@ export type ResumeRole =
   /**
    * `2(i + 1)` after an instruction a block may start after there (`blockStartAfter`), either place a head may lead to
    * (`wayPlaces`), or `2(i + 1)` after the instruction that releases a result's handoff, where no later one takes that
-   * result (`PlanWaits.takerOfHeldResult`); a block may stand above.
+   * result (`PlanWaits.takerOfHeldResult`); a block may stand above (`ResumeLayout.boundaries`).
    */
   | "boundary"
   /** `2i` of an `exit` in a root region, where a halted session's base root frame stays (its bindings only). */
@@ -72,20 +78,10 @@ export function awaitResumePlace(place: ResumePlace): AwaitResumePlace {
   return place as AwaitResumePlace;
 }
 
-/** An author call's row at its call place: the callee, the parameters it supplies, and where its result goes. */
-export interface CallRow {
-  readonly functionId: number;
-  /** The indexes of the parameters the call supplies, ascending; the others are omitted. */
-  readonly supplied: readonly number[];
-  readonly destination: number;
-}
-
 export interface ResumeRow {
   readonly place: ResumePlace;
   readonly role: ResumeRole;
   readonly region: PlanRegion;
-  /** For `call`: the call's row. */
-  readonly call?: CallRow;
 }
 
 export interface ResumeRows {
@@ -104,75 +100,169 @@ export interface ResumeRows {
   readonly untaken: ReadonlySet<number>;
 }
 
-/** The resume places of a plan with their roles, places ascending: the one enumeration of where a frame is saved. */
+/** An instruction of a plan, or what a play's facts say of one. */
+export type ResumeStep = Instruction | ProgramSite;
+
+/**
+ * What every resume place follows from, by the instructions' own kinds but for `waitsAt`, `boundaries`, `untaken` and
+ * `handles`: a plan's (`planLayout`), whose analyses give those four, or a play's facts', which hold them.
+ */
+export interface ResumeLayout {
+  readonly files: readonly {
+    readonly startInstruction: number;
+    readonly entryInstruction: number;
+    readonly labels: readonly number[];
+  }[];
+  /** The author functions and the blocks. */
+  readonly functions: readonly {
+    readonly entryInstruction: number;
+    readonly handler: string | null;
+  }[];
+  readonly steps: readonly ResumeStep[];
+  /** Each instruction's region (`regionNumber`), 0 for none. */
+  readonly regions: ArrayLike<number>;
+  /** Whether instruction `index` can leave the session waiting by itself. */
+  waitsAt(index: number): boolean;
+  /** The instructions a due block may start before, in the role `boundary`, ascending. */
+  readonly boundaries: readonly number[];
+  /** `ResumeRows.untaken`, ascending. */
+  readonly untaken: readonly number[];
+  /** Each play whose blocks wait for its handle: the temporary that holds it, up to the instruction that stores it. */
+  readonly handles: readonly {
+    readonly play: number;
+    readonly temporary: number;
+    readonly store: number;
+  }[];
+}
+
+/** The layout of `plan`, whose `waits` these are. */
+export function planLayout(plan: InstructionPlan, waits: PlanWaits): ResumeLayout {
+  const untaken: number[] = [];
+  const handles: { play: number; temporary: number; store: number }[] = [];
+  // Up to where `untaken` is filled: the steps of one choice end at one instruction.
+  let filled = 0;
+  plan.instructions.forEach((instruction, index) => {
+    const taker = waits.takerOfHeldResult(index);
+    if (taker !== null)
+      for (filled = Math.max(filled, index + 1); filled <= taker; filled += 1) untaken.push(filled);
+    if (!playsMedia(instruction) || instruction.destinationTemporary === null) return;
+    const store = storeOfPlay(plan.instructions, index);
+    if (store !== null)
+      handles.push({ play: index, temporary: instruction.destinationTemporary, store });
+  });
+  return {
+    files: plan.files.map((file) => ({
+      startInstruction: file.startInstruction,
+      entryInstruction: file.entryInstruction,
+      labels: file.labels.map(({ instruction }) => instruction),
+    })),
+    functions: plan.functions,
+    steps: plan.instructions,
+    regions: planRegions(plan),
+    waitsAt: (index) => waits.waitsAt(index),
+    boundaries: blockBoundaries(plan, waits),
+    untaken,
+    handles,
+  };
+}
+
+function planRegions({ instructions, files, functions }: InstructionPlan): Int32Array {
+  const regions = new Int32Array(instructions.length);
+  files.forEach((file, at) =>
+    regions.fill(
+      regionNumber({ kind: "root", file: at }),
+      file.startInstruction,
+      file.rootEndInstruction,
+    ),
+  );
+  for (const { id, entryInstruction, endInstruction } of functions)
+    regions.fill(
+      regionNumber({ kind: "function", functionId: id }),
+      entryInstruction,
+      endInstruction,
+    );
+  return regions;
+}
+
+/** The instructions of `plan` a due block may start before (`ResumeLayout.boundaries`). */
+function blockBoundaries(plan: InstructionPlan, waits: PlanWaits): readonly number[] {
+  const places = new Set<ResumePlace>();
+  plan.instructions.forEach((instruction, index) => {
+    if (waits.takerOfHeldResult(index) === null) {
+      const result = hostResult(instruction);
+      if (result?.slot === "set") places.add(beforePlace(index + 1));
+      else if (result !== null && consumerReleases(plan.instructions[index + 1]))
+        places.add(beforePlace(index + 2));
+    }
+    const start = blockStartAfter(plan.instructions, index, waits);
+    if (start === "boundary") places.add(beforePlace(index + 1));
+    else if (start === "way") for (const place of wayPlaces(instruction, index)) places.add(place);
+  });
+  return [...places].map(instructionOfPlace).sort((left, right) => left - right);
+}
+
+/** The resume places of `plan` with their roles, places ascending. */
 export function resumePlaces(
   plan: InstructionPlan,
   waits: PlanWaits,
 ): ReadonlyMap<ResumePlace, readonly ResumeRole[]> {
+  return placesOf(planLayout(plan, waits));
+}
+
+export function resumeRows(plan: InstructionPlan, waits: PlanWaits): ResumeRows {
+  return rowsOf(planLayout(plan, waits));
+}
+
+/** The resume places of a layout with their roles, places ascending: the one enumeration of where a frame is saved. */
+function placesOf(layout: ResumeLayout): ReadonlyMap<ResumePlace, readonly ResumeRole[]> {
   const roles = new Map<ResumePlace, ResumeRole[]>();
   const add = (place: ResumePlace, role: ResumeRole): void => {
     const list = roles.get(place);
     if (list === undefined) roles.set(place, [role]);
     else if (!list.includes(role)) list.push(role);
   };
-  for (const file of plan.files) {
+  for (const file of layout.files) {
     add(beforePlace(file.entryInstruction), "entry");
-    for (const label of file.labels) add(beforePlace(label.instruction), "label");
+    for (const label of file.labels) add(beforePlace(label), "label");
   }
-  for (const definition of plan.functions) {
+  for (const definition of layout.functions) {
     if (definition.handler === null) add(beforePlace(definition.entryInstruction), "entry");
   }
-  const rootRegion = rootRegionMembership(plan);
-  plan.instructions.forEach((instruction, index) => {
-    const own = resumeFacts(instruction);
-    if (waits.waitsAt(index)) add(startedPlace(index), own.reenters ? "reentry" : "await");
-    const calls = callsFunction(instruction);
+  const boundaries = new Set(layout.boundaries);
+  layout.steps.forEach((step, index) => {
+    if (boundaries.has(index)) add(beforePlace(index), "boundary");
+    const own = resumeFacts(step);
+    if (layout.waitsAt(index)) add(startedPlace(index), own.reenters ? "reentry" : "await");
+    const calls = callsFunction(step);
     if (calls || own.callsFile) {
       add(beforePlace(index), calls ? "call" : "fileCall");
       add(beforePlace(index + 1), "completedCall");
     }
-    if (waits.takerOfHeldResult(index) === null) {
-      const result = hostResult(instruction);
-      if (result?.slot === "set") add(beforePlace(index + 1), "boundary");
-      else if (result !== null && consumerReleases(plan.instructions[index + 1]))
-        add(beforePlace(index + 2), "boundary");
-    }
-    if (own.leaves === "exit" && rootRegion[index] === true) add(beforePlace(index), "exit");
-    const start = blockStartAfter(plan.instructions, index, waits);
-    if (start === "boundary") add(beforePlace(index + 1), "boundary");
-    else if (start === "way")
-      for (const place of wayPlaces(instruction, index)) add(place, "boundary");
+    if (own.leaves === "exit" && layout.regions[index]! < 0) add(beforePlace(index), "exit");
   });
   return new Map(
     [...roles].sort(([left], [right]) => left - right).map(([place, list]) => [place, list]),
   );
 }
 
-export function resumeRows(plan: InstructionPlan, waits: PlanWaits): ResumeRows {
-  const regionOf = regionLookup(plan);
+/** The rows of a layout's resume places. */
+export function rowsOf(layout: ResumeLayout): ResumeRows {
+  const regionOf = regionLookup(layout);
   const places = new Map<ResumePlace, readonly ResumeRow[]>();
-  for (const [place, roles] of resumePlaces(plan, waits)) {
+  for (const [place, roles] of placesOf(layout)) {
+    const index = instructionOfPlace(place);
+    const region = regionOf(index);
     places.set(
       place,
-      roles.map((role) => resumeRow(plan, regionOf, place, role)),
+      roles.map((role) => ({ place, role, region })),
     );
   }
   const unstored = new Map<ResumePlace, number>();
-  const untaken = new Set<number>();
-  // Up to where `untaken` is filled: the steps of one choice end at one instruction.
-  let filled = 0;
-  plan.instructions.forEach((instruction, index) => {
-    const taker = waits.takerOfHeldResult(index);
-    if (taker !== null)
-      for (filled = Math.max(filled, index + 1); filled <= taker; filled += 1) untaken.add(filled);
-    if (!playsMedia(instruction) || instruction.destinationTemporary === null) return;
-    const store = storeOfPlay(plan.instructions, index);
-    if (store === null) return;
-    for (let at = index; at < store; at += 1)
+  for (const { play, temporary, store } of layout.handles)
+    for (let at = play; at < store; at += 1)
       for (const place of [startedPlace(at), beforePlace(at + 1)])
-        if (places.has(place)) unstored.set(place, instruction.destinationTemporary);
-  });
-  return { places, unstored, untaken };
+        if (places.has(place)) unstored.set(place, temporary);
+  return { places, unstored, untaken: new Set(layout.untaken) };
 }
 
 /**
@@ -197,37 +287,20 @@ const ENTERED: Readonly<Record<ResumeRole, boolean>> = {
  * a fresh session enters it. One pass over the places, for every region at once.
  */
 export function enteredPlaces(
-  plan: InstructionPlan,
-  waits: PlanWaits,
+  layout: ResumeLayout,
 ): (region: PlanRegion) => readonly ResumePlace[] {
-  const key = (region: PlanRegion): string =>
-    region.kind === "root" ? `root:${region.file}` : `function:${region.functionId}`;
-  const places = new Map<string, ResumePlace[]>();
+  const places = new Map<number, ResumePlace[]>();
   const add = (region: PlanRegion, place: ResumePlace): void => {
-    const list = places.get(key(region));
-    if (list === undefined) places.set(key(region), [place]);
+    const list = places.get(regionNumber(region));
+    if (list === undefined) places.set(regionNumber(region), [place]);
     // The places ascend, and every place of `main.tease`'s root region is at or after its start.
     else if (list.at(-1) !== place) list.push(place);
   };
-  add({ kind: "root", file: 0 }, beforePlace(plan.files[0]!.startInstruction));
-  const regionOf = regionLookup(plan);
-  for (const [place, roles] of resumePlaces(plan, waits))
+  add({ kind: "root", file: 0 }, beforePlace(layout.files[0]!.startInstruction));
+  const regionOf = regionLookup(layout);
+  for (const [place, roles] of placesOf(layout))
     for (const role of roles) if (ENTERED[role]) add(regionOf(instructionOfPlace(place)), place);
-  return (region) => places.get(key(region)) ?? [];
-}
-
-function resumeRow(
-  plan: InstructionPlan,
-  regionOf: (index: number) => PlanRegion,
-  place: ResumePlace,
-  role: ResumeRole,
-): ResumeRow {
-  const index = instructionOfPlace(place);
-  const region = regionOf(index);
-  const instruction = plan.instructions[index];
-  return role === "call" && callsFunction(instruction)
-    ? { place, role, region, call: callRow(plan, instruction) }
-    : { place, role, region };
+  return (region) => places.get(regionNumber(region)) ?? [];
 }
 
 /**
@@ -326,9 +399,15 @@ function storeOfPlay(instructions: readonly Instruction[], index: number): numbe
 
 /** The instruction that binds or assigns the handle of the timer or media started at `index` as it is, else `null`. */
 function storeOfHandle(instructions: readonly Instruction[], index: number): number | null {
-  let next = index + 1;
-  while (hasRole(instructions[next], "clear")) next += 1;
+  const next = stepAfterClears(instructions, index);
   return startOfStoredHandle(instructions, next) === index ? next : null;
+}
+
+/** The step after `index` past those that end a temporary's use, where a handle kept at `index` is stored at once. */
+export function stepAfterClears(steps: readonly ResumeStep[], index: number): number {
+  let next = index + 1;
+  while (hasRole(steps[next], "clear")) next += 1;
+  return next;
 }
 
 /**
@@ -460,7 +539,7 @@ export function wayPlaces(
 export const reenters = (instruction: Instruction): boolean => resumeFacts(instruction).reenters;
 
 /** What an instruction's kind gives its resume places: every kind is named, so a new kind is decided here. */
-function resumeFacts(instruction: Instruction): {
+function resumeFacts(instruction: ResumeStep): {
   /** Whether the driver runs the instruction again with each host answer, at `2i + 1`. */
   readonly reenters: boolean;
   /** Whether it calls a file, at `2i`; a function's call is the role `call`. */
@@ -528,7 +607,7 @@ function resumeFacts(instruction: Instruction): {
   instruction satisfies never;
   // EVIDENCE: every kind of the model returns above; a plan from outside it can still hold another at run time.
   throw new Error(
-    `No resume roles for instruction kind ${String((instruction as Instruction).kind)}.`,
+    `No resume roles for instruction kind ${String((instruction as ResumeStep).kind)}.`,
   );
 }
 
@@ -541,45 +620,18 @@ function consumerReleases(consumer: Instruction | undefined): boolean {
   return consumer !== undefined && resumeFacts(consumer).leaves === false;
 }
 
-function callRow(
-  plan: InstructionPlan,
-  instruction: Extract<Instruction, { returnInstruction: number }>,
-): CallRow {
-  const definition = plan.functions[instruction.functionId - 1];
-  const names = new Set(instruction.arguments.map((argument) => argument.parameterName));
-  return {
-    functionId: instruction.functionId,
-    supplied: (definition?.parameters ?? [])
-      .filter((parameter) => names.has(parameter.name))
-      .map((parameter) => parameter.index),
-    destination: instruction.destinationTemporary,
-  };
-}
-
-/** Whether each instruction is in a file's root region. */
-function rootRegionMembership(plan: InstructionPlan): readonly boolean[] {
-  const membership = new Array<boolean>(plan.instructions.length).fill(false);
-  for (const file of plan.files)
-    membership.fill(true, file.startInstruction, file.rootEndInstruction);
-  return membership;
-}
-
-/** The region of each instruction of a plan; an instruction in none throws. */
-function regionLookup(plan: InstructionPlan): (index: number) => PlanRegion {
-  const owners = new Array<PlanRegion>(plan.instructions.length);
-  plan.files.forEach((file, fileIndex) => {
-    const region: PlanRegion = { kind: "root", file: fileIndex };
-    for (let index = file.startInstruction; index < file.rootEndInstruction; index += 1)
-      owners[index] = region;
-  });
-  for (const definition of plan.functions) {
-    const region: PlanRegion = { kind: "function", functionId: definition.id };
-    for (let index = definition.entryInstruction; index < definition.endInstruction; index += 1)
-      owners[index] = region;
-  }
+/** The region of each instruction of a layout, one object for each region; an instruction in none throws. */
+function regionLookup({ regions }: ResumeLayout): (index: number) => PlanRegion {
+  const known = new Map<number, PlanRegion>();
   return (index) => {
-    const region = owners[index];
-    if (region === undefined) throw new Error(`Instruction ${index} is in no region of the plan.`);
+    const number = regions[index] ?? 0;
+    if (number === 0) throw new Error(`Instruction ${index} is in no region of the plan.`);
+    let region = known.get(number);
+    if (region === undefined) {
+      region =
+        number < 0 ? { kind: "root", file: -1 - number } : { kind: "function", functionId: number };
+      known.set(number, region);
+    }
     return region;
   };
 }

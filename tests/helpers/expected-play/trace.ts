@@ -1,11 +1,6 @@
 import { captureExternalData } from "../../../src/external-data-capture.js";
 import type { InstructionPlan } from "../../../src/plan/model.js";
-import {
-  type BuildTable,
-  type GeneratedBuild,
-  loadBuild,
-  type ProgramFunction,
-} from "../../../src/runtime/chain/build.js";
+import type { ProgramFunction } from "../../../src/runtime/chain/build.js";
 import {
   createFreshGeneratedSession,
   type GeneratedRuntimeSession,
@@ -14,15 +9,19 @@ import type { GeneratedLibrary } from "../../../src/runtime/entries/library.js";
 import type { RuntimeCapabilities } from "../../../src/runtime/host-data/capabilities.js";
 import type { ActionCompletionOptions } from "../../../src/runtime/operations/complete-action.js";
 import type { FreshRuntimeOptions } from "../../../src/runtime/snapshot/state.js";
-import { checkedTable } from "../generated-play/checked-table.js";
 import { emittedEntries, missingFrom } from "../generated-play/emitted-calls.js";
 import { PlayHost } from "../generated-play/fixtures.js";
 import type { ComparedSession, OperationResult } from "../generated-play/generated-side.js";
 import type { HostOperation } from "../generated-play/play.js";
 import { type PlainData, projectEvents, projectRecord } from "../generated-play/record.js";
-import type { WaitingFixture } from "../generated-waiting/waiting-side.js";
-import { waitingSide } from "../generated-waiting/waiting-side.js";
+import {
+  loadPlanned,
+  type PlannedBuild,
+  type WaitingFixture,
+  waitingSide,
+} from "../generated-waiting/waiting-side.js";
 import { canonicalText } from "../runtime-state-comparison.js";
+import { isRecord } from "../../../src/values/records.js";
 
 // Layer one of the expected plays (`expected-play.ts` is layer two): a play of generated code on the production session
 // (`src/runtime/chain/`), given its operations, and its trace projected (`projectRecord` over `waitingSide`'s state, and
@@ -100,24 +99,33 @@ export interface Continuation {
 }
 
 /**
- * The build of `program` for `plan`: the table captured and checked (`checkedTable`); the names the text reads from
- * `rt` read before the import, a text that reads no `rt.fault` (the waiting form's catch) refused; the default export
+ * The build of `program` for `plan`: the table captured and loaded (`loadBuild`); the names the text reads from `rt`
+ * read before the import, a text that reads no `rt.fault` (the waiting form's catch) refused; the default export
  * required a function; at the program's call, those names checked against the session's library, reached or not. A
  * fixture's build is `loadBuild`'s.
  */
-export async function loadPlay(
-  plan: InstructionPlan,
-  program: PlayProgram,
-): Promise<GeneratedBuild<GeneratedLibrary>> {
+export async function loadPlay(plan: InstructionPlan, program: PlayProgram): Promise<PlannedBuild> {
   if ("fixture" in program)
-    return loadBuild(plan, program.fixture.table, program.fixture.program, { unadmitted: "stop" });
+    return loadPlanned(plan, program.fixture.table, program.fixture.program, {
+      unadmitted: "stop",
+    });
   const files = plan.files.map((file) => file.path).join(", ");
   const captured = captureExternalData(program.table, "table");
   if (!captured.ok)
     throw new TypeError(
       `A generated table must be plain data: ${captured.failure.kind} at ${captured.failure.path}.`,
     );
-  checkedTable(captured.value, plan);
+  const table = captured.value;
+  let run: ProgramFunction<GeneratedLibrary> | null = null;
+  const build = loadPlanned(
+    plan,
+    table,
+    (rt, d) => {
+      if (run === null) throw new Error("The generated module was not imported.");
+      return run(rt, d);
+    },
+    isRecord(table) && Object.hasOwn(table, "unadmitted") ? { unadmitted: "stop" } : {},
+  );
   let names: ReadonlyMap<string, boolean>;
   try {
     names = emittedEntries(program.module);
@@ -140,21 +148,15 @@ export async function loadPlay(
     throw new TypeError("A generated module's default export must be its program function.");
   // EVIDENCE: the default export is the module's `program(rt)`, checked a function above; the build checks the rest.
   const programFunction = module.default as ProgramFunction<GeneratedLibrary>;
-  // EVIDENCE: validation: the captured table, checked by `checkedTable` and by `loadBuild`, which reads each field.
-  const table = captured.value as BuildTable;
-  return loadBuild(
-    plan,
-    table,
-    (rt, d) => {
-      const missing = missingFrom(names, new Map(Object.entries(rt)));
-      if (missing.length > 0)
-        throw new TypeError(
-          `A generated module of ${files} reads what the runtime library does not have: ${missing.join(", ")}.`,
-        );
-      return programFunction(rt, d);
-    },
-    Object.hasOwn(table, "unadmitted") ? { unadmitted: "stop" } : {},
-  );
+  run = (rt, d) => {
+    const missing = missingFrom(names, new Map(Object.entries(rt)));
+    if (missing.length > 0)
+      throw new TypeError(
+        `A generated module of ${files} reads what the runtime library does not have: ${missing.join(", ")}.`,
+      );
+    return programFunction(rt, d);
+  };
+  return build;
 }
 
 /**
@@ -164,7 +166,7 @@ export async function loadPlay(
  * variables (`null`): the session `waitingSide` ends on is its own.
  */
 export function playTrace(input: {
-  readonly build: GeneratedBuild<GeneratedLibrary>;
+  readonly build: PlannedBuild;
   readonly fresh: FreshRuntimeOptions;
   readonly operations: readonly PlayStep[];
   /** After `operations`: the next operation from the trace so far, or `null`; past `MORE_LIMIT` the play throws. */

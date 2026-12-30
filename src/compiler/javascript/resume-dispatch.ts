@@ -1,3 +1,4 @@
+import { insidePosition, markPosition, placePosition } from "../../plan/instruction-places.js";
 import type { Construct } from "../../plan/structure.js";
 
 /**
@@ -39,14 +40,11 @@ export const PLACES: Positions = {
   entry: null,
 };
 
-/**
- * The debug form's: `2i` at `4i`, `2i + 1` at `4i + 3`, the mark before instruction `i` at `4i + 1`, and the mark
- * inside a loop that starts at `i` at `4i + 2`, the top of a `while`'s head or of a round.
- */
+/** The debug form's (`placePosition`): a mark inside a loop stands at the top of a `while`'s head or of a round. */
 export const POSITIONS: Positions = {
-  of: (place) => 2 * place + (place & 1),
-  mark: (index) => 4 * index + 1,
-  inside: (index) => 4 * index + 2,
+  of: placePosition,
+  mark: markPosition,
+  inside: insidePosition,
   before: (index) => 4 * index + 1,
   head: (at) => 4 * at + 2,
   entry: "p = p < 0 ? -1 - p : 2 * p + (p & 1);",
