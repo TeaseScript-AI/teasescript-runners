@@ -9,7 +9,7 @@ import { skipping } from "../../helpers/core-refusals.js";
 const test = skipping(baseTest, import.meta.url);
 
 /*
- * Developer warning TSW018 (owner decision, 2026-10-12): blocks of one level wait for each other, so a repeating timer whose
+ * Developer warning TSW018 (owner decision, 2026-10-12): blocks never interrupt each other, so a repeating timer whose
  * block takes at least as long as its period starts its next round before the block returns, and the script after the
  * timer cannot continue while that repeats. Debug reports it once per timer, when such a block returns normally.
  */
@@ -52,20 +52,13 @@ function ticking(body: string): string {
 }
 
 test("a block that takes longer than its period, or exactly as long, reports TSW018 once", async () => {
-  const ordinary = overrun(1, "2 seconds");
-  // Of a timer of the higher level it also says that basic buttons do nothing, and what to give Stop.
-  const higher = ordinary
-    .replace(
-      "cannot continue.",
-      "cannot continue, and a button without 'priorityInterrupt: true' does nothing.",
-    )
-    .concat(" Give a button such as Stop 'priorityInterrupt: true' as well.");
-  for (const [body, setting, message] of [
-    ['say "Tick.", 3 s', ", priorityInterrupt: true", higher],
-    ['say "Tick.", 2 s', "", ordinary],
-  ] as const) {
-    const played = await play(ticking(body).replace("repeat: true", `repeat: true${setting}`));
-    assert.deepEqual(warnings(played.events), [{ code: "TSW018", line: 1, message }], body);
+  for (const body of ['say "Tick.", 3 s', 'say "Tick.", 2 s']) {
+    const played = await play(ticking(body));
+    assert.deepEqual(
+      warnings(played.events),
+      [{ code: "TSW018", line: 1, message: overrun(1, "2 seconds") }],
+      body,
+    );
     assert.equal(played.said().includes("Done"), false, body);
   }
 });

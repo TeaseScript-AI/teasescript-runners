@@ -420,12 +420,7 @@ export const DIAGNOSTIC_CODES = {
   TSV066: entry(["plan analysis"], "warning", "`exit` that never runs", DOCS.values),
   TSV067: entry(["type checker"], "error", "Change of a copy that no variable holds", DOCS.values),
   TSV068: entry(["type checker"], "error", "Invalid timer display", DOCS.values),
-  TSV069: entry(
-    ["name pass"],
-    "error",
-    "Blocking media handle, `finish` twice, or `priorityInterrupt: true` without a block",
-    DOCS.values,
-  ),
+  TSV069: entry(["name pass"], "error", "Blocking media handle, or `finish` twice", DOCS.values),
   TSV070: entry(["plan analysis"], "error", "`end` with no call to return to", DOCS.values),
   TSV071: entry(
     ["plan analysis"],

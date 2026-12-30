@@ -1,5 +1,4 @@
-import type { PlanSourceLocation } from "./model.js";
-import { INSTRUCTION, PLACE, TABLE_FACTS } from "./program-facts.js";
+import { INSTRUCTION, PLACE, SPAN, TABLE_FACTS } from "./program-facts.js";
 import {
   exactly,
   flag,
@@ -14,14 +13,13 @@ import {
   type ValueOf,
   whole,
 } from "./table-data.js";
-import { SPAN_LINES, type Spanned, TABLE_SPAN, type TableSpan } from "./table-spans.js";
 import { isRecord } from "../values/records.js";
 
 // The JSON table a generated module comes with: which code it is of, the places that code names, the facts a play
 // reads (`program-facts.ts`), and what the debug form's play reads beside them.
 
 export const GENERATED_TABLE_FORMAT = "teasescript-generated-table";
-export const GENERATED_TABLE_VERSION = 3;
+export const GENERATED_TABLE_VERSION = 2;
 
 const LEVEL = such(whole, (level) => level > 0, "must be a whole number from 1");
 
@@ -30,8 +28,8 @@ const UNIT = record({ rounds: flag, copy: flag });
 /** A mark's; `null` where its instruction cannot draw. */
 const MARK_UNIT = nullable(UNIT);
 
-/** A stop's source, which Debug marks from its start to its end: never empty. */
-const MARK_SPAN = such(TABLE_SPAN, ([, length]) => length > 0, "must end after it starts");
+/** A stop's source, which Debug marks from its first line and column to its last: never empty. */
+const MARK_SPAN = such(SPAN, ({ so, eo }) => so < eo, "must end after it starts");
 
 const DEBUG = record({
   /** The statement stops, in order; a `repeat`'s or `for`'s two share the loop's header. */
@@ -70,9 +68,9 @@ const TABLE = record(
      * By their ID: an instruction, for its own span, or one operand of it. The file follows from the instruction. Where
      * each file starts and is entered comes first, in the order of the files.
      */
-    places: list<number | { readonly instruction: number; readonly span: TableSpan }>(placeRow()),
-    /** By file: what gives the spans in its source their lines and columns. */
-    spanLines: list(SPAN_LINES),
+    places: list<number | { readonly instruction: number; readonly span: ValueOf<typeof SPAN> }>(
+      placeRow(),
+    ),
   },
   {
     /**
@@ -85,19 +83,16 @@ const TABLE = record(
   },
 );
 
-function placeRow(): Part<number | { readonly instruction: number; readonly span: TableSpan }> {
-  const operand = record({ instruction: INSTRUCTION, span: TABLE_SPAN });
+function placeRow(): Part<
+  number | { readonly instruction: number; readonly span: ValueOf<typeof SPAN> }
+> {
+  const operand = record({ instruction: INSTRUCTION, span: SPAN });
   return { fault: (value, named) => (isRecord(value) ? operand : INSTRUCTION).fault(value, named) };
 }
 
 /** The table a generated module comes with: JSON, whose form a build load checks (`loadBuild`). */
 export interface GeneratedTable extends ValueOf<typeof TABLE> {}
 export type DebugTable = ValueOf<typeof DEBUG>;
-
-/** The debug form's part as the generator makes it and a play reads it. */
-export interface DebugRows extends Omit<DebugTable, "marks"> {
-  readonly marks: readonly Spanned<DebugTable["marks"][number], PlanSourceLocation>[];
-}
 
 /**
  * What is wrong with a part of `value`, a generated table, where it stands first, else `null`: each part alone. What a

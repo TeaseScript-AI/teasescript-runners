@@ -17,7 +17,6 @@ import {
   type CapturedMediaAdmission,
   type CaptureUnavailableReason,
   type RuntimeLockNotice,
-  type MissingName,
   type RuntimeScriptStorageEntrySnapshot,
   type RuntimeSessionCall,
   type RuntimeSessionVariablePreviews,
@@ -614,14 +613,6 @@ export function playerRuntimeDebugVariables(session: PlayerRuntimeSession): {
   readonly calls: readonly RuntimeSessionCall[];
 } {
   return session.engine.debugVariables(session);
-}
-
-/** The names a play in Debug found missing so far, but for the first `from` (`GeneratedRuntimeSession.missingNames`). */
-export function playerRuntimeMissingNames(
-  session: PlayerRuntimeSession,
-  from: number,
-): readonly MissingName[] {
-  return session.engine.runtimeAt(session).missingNames(from);
 }
 
 /** How the Playroom answers a pending `takePhoto()`. */

@@ -20,9 +20,9 @@ export function placesOf(table: unknown): readonly ProgramPlace[] {
 
 /** The marks, unit rows and event rows of a debug form's table, as a play reads them. */
 export function debugRowsOf(given: unknown) {
-  const { debug, facts, temporaries } = readGeneratedTable(given);
-  if (debug === null) throw new Error("The table is no debug form's.");
-  const { marks, units } = debugMarks(facts, temporaries, debug);
-  const events = debugEvents(facts, facts.rows, debug.events).rows;
+  const { table, facts, temporaries } = readGeneratedTable(given);
+  if (table.debug === undefined) throw new Error("The table is no debug form's.");
+  const { marks, units } = debugMarks(facts, temporaries, table.debug);
+  const events = debugEvents(facts, facts.rows, table.debug.events).rows;
   return { marks, units, events: events.map(({ ordinary: _, ...row }) => row) };
 }

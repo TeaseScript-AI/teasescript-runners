@@ -19,16 +19,12 @@ import {
 } from "../values/value-types.js";
 
 /**
- * What a `load` finds under its key: the stored value that fits, or that its default is needed, whether because nothing
- * is stored there (`missing`), with the stored record the default repairs, else `null`.
+ * What a `load` finds under its key: the stored value that fits, or that its default is needed, with the stored record
+ * the default repairs, else `null`.
  */
 export type StoredForLoad =
   | { readonly fits: true; readonly value: SerializableRuntimeValue }
-  | {
-      readonly fits: false;
-      readonly missing: boolean;
-      readonly record: SerializableRuntimeValue | null;
-    };
+  | { readonly fits: false; readonly record: SerializableRuntimeValue | null };
 
 /**
  * The stored value of `key` as a `load` of `type` reads it (V30 §25): one that does not fit is ignored, with `TSW016`
@@ -43,16 +39,16 @@ export function storedForLoad(
   warn: (message: string) => void,
 ): StoredForLoad {
   const entry = findScriptStorageEntry(storage, key);
-  if (entry === undefined) return { fits: false, missing: true, record: null };
+  if (entry === undefined) return { fits: false, record: null };
   if (repair && type !== null) {
     const reading = readExpected(entry.value, type, false);
     if (reading.kind === "whole") return { fits: true, value: entry.value };
-    if (reading.kind !== "none") return { fits: false, missing: false, record: entry.value };
+    if (reading.kind !== "none") return { fits: false, record: entry.value };
   }
   const warning = type === null ? null : storedValueMismatch(key, entry.value, type);
   if (warning === null) return { fits: true, value: entry.value };
   warn(warning);
-  return { fits: false, missing: false, record: null };
+  return { fits: false, record: null };
 }
 
 /**
