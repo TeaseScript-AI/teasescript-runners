@@ -59,6 +59,7 @@ function result(
     speakerFlow: { reads: new Map(), stores: new Map(), defaults: new Map() },
     storageTypes: [],
     known: () => undefined,
+    heldNames: new Map(),
     coreChecks: NO_CORE_CHECKS,
   };
 }

@@ -9,8 +9,10 @@ values it cannot know, and the facts the lowering and the plan's checks read.
 - `analyzeTypes` (`index.ts`), the compiler's one call (`../compiler.ts`): a `TypeAnalysisRequest` (the files in project
   order with their text and the name pass's picks, and the options) in, a `TypeAnalysisOutcome` out. Its `checked` is
   the `TypeCheckResult` the compiler consumes: each file's diagnostics, `runtimeChecks`, `formShapes`, `ways`,
-  `unreachable`, `speakerFlow`, `storageTypes`, `known`, and `coreChecks`, which only the core gives. Its `facts()` are
-  the settled facts two analyses are compared by.
+  `unreachable`, `speakerFlow`, `storageTypes`, `known`, `heldNames`, and `coreChecks`, which only the core gives. Its
+  `facts()` are the settled facts two analyses are compared by.
+- `missingNames` (`missing-names.ts`), which the compiler asks after it: the names no line of the script fills in, by
+  `heldNames` (V30 §25 and §40).
 - `backend.ts`: these types and `TypeAnalysisBackend`, which the core implements (a test helper makes another).
 
 ## Backends
