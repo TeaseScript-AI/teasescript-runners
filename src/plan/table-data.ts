@@ -68,6 +68,22 @@ export function list<Value>(item: Part<Value>): Part<readonly Value[]> {
   };
 }
 
+/** A list of these two. */
+export function pair<First, Second>(
+  first: Part<First>,
+  second: Part<Second>,
+): Part<readonly [First, Second]> {
+  return {
+    fault: (value, named) => {
+      if (!Array.isArray(value) || value.length !== 2) return " must be a list of two";
+      const fault = first.fault(value[0], named);
+      if (fault !== null) return `[0]${fault}`;
+      const other = second.fault(value[1], named);
+      return other === null ? null : `[1]${other}`;
+    },
+  };
+}
+
 /** `part`, of which `holds` has to be true as well. */
 export function such<Value>(
   part: Part<Value>,

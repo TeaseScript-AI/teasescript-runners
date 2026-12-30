@@ -76,7 +76,8 @@ architecture may change substantially while correctness and the basic model are 
     less for the run.
   - **Trigger:** The first new language feature once the new type checker has landed (owner, 2026-12-25). The landing
     meant then does not come; that it is now the switch to the checker built from zero is the compiler coordinator's
-    reading (#7927).
+    reading (#7927). Since 2026-12-29 the owner has shapes go along in principle in the round after the reviews of
+    that checker's two builds, once their open questions are answered (#9369).
   - **Reference:** #3930 and [ADR 0021](../decisions/0021-static-types.md).
 
 - [ ] **Cutover to generated JavaScript**

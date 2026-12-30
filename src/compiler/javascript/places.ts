@@ -1,4 +1,5 @@
 import {
+  type DebugRows,
   GENERATED_TABLE_FORMAT,
   GENERATED_TABLE_VERSION,
   type GeneratedTable,
@@ -6,6 +7,7 @@ import {
 import type { InstructionPlan, PlanSourceLocation } from "../../plan/model.js";
 import type { PlanAnalyses } from "../../plan/plan-analyses.js";
 import type { TableFacts } from "../../plan/program-facts.js";
+import { spanLines, tableSpan } from "../../plan/table-spans.js";
 import { tableFacts } from "../../plan/write-program-facts.js";
 // The interface level of the entries the module calls, read without loading them.
 import { RUNTIME_ABI } from "../../runtime/entries/abi.js";
@@ -27,8 +29,8 @@ export class ProgramTable {
   readonly #planSha256: string;
   readonly #facts: TableFacts | null;
   readonly #places: GeneratedPlace[] = [];
-  /** Place IDs by instruction and span offsets: one place per span of an instruction. */
-  readonly #placeIds = new Map<string, PlaceId>();
+  /** Place IDs by instruction, then by a span's `so`, then by its `eo`: one place per span of an instruction. */
+  readonly #placeIds: Map<number, Map<number, PlaceId>>[] = [];
 
   /**
    * `plan` is a validated plan; `planSha256` is its digest as `validatedPlanSha256` gives it. The places of `first`, an
@@ -59,12 +61,14 @@ export class ProgramTable {
     index: number,
     span: PlanSourceLocation = this.#plan.instructions[index]!.span,
   ): PlaceId => {
-    const key = `${index} ${span.so} ${span.eo}`;
-    let id = this.#placeIds.get(key);
+    const starts = (this.#placeIds[index] ??= new Map());
+    let ends = starts.get(span.so);
+    if (ends === undefined) starts.set(span.so, (ends = new Map()));
+    let id = ends.get(span.eo);
     if (id === undefined) {
       id = this.#places.length;
       this.#places.push({ instruction: index, span });
-      this.#placeIds.set(key, id);
+      ends.set(span.eo, id);
     }
     return id;
   };
@@ -75,10 +79,15 @@ export class ProgramTable {
    */
   public table(
     analyses: PlanAnalyses,
-    { unadmitted, debug }: Pick<GeneratedTable, "unadmitted" | "debug"> = {},
+    { unadmitted, debug }: Pick<GeneratedTable, "unadmitted"> & { readonly debug?: DebugRows } = {},
   ): GeneratedTable {
     const facts = this.#facts ?? tableFacts(analyses, this.place);
-    const { instructions } = this.#plan;
+    const { instructions, files } = this.#plan;
+    const spans: PlanSourceLocation[][] = files.map(() => []);
+    const add = (instruction: number, span: PlanSourceLocation) =>
+      spans[analyses.flow.fileOf(instruction)]!.push(span);
+    instructions.forEach(({ span }, at) => add(at, span));
+    for (const { instruction, span } of this.#places) add(instruction, span);
     return {
       format: GENERATED_TABLE_FORMAT,
       version: GENERATED_TABLE_VERSION,
@@ -88,10 +97,21 @@ export class ProgramTable {
       facts,
       places: this.#places.map(({ instruction, span }) => {
         const own = instructions[instruction]!.span;
-        return span.so === own.so && span.eo === own.eo ? instruction : { instruction, span };
+        return span.so === own.so && span.eo === own.eo
+          ? instruction
+          : { instruction, span: tableSpan(span) };
       }),
+      // (Debug's marks start and end where instructions do, so they name no further line)
+      spanLines: spans.map((each) => spanLines(each)),
       ...(unadmitted === undefined ? {} : { unadmitted }),
-      ...(debug === undefined ? {} : { debug }),
+      ...(debug === undefined
+        ? {}
+        : {
+            debug: {
+              ...debug,
+              marks: debug.marks.map((mark) => ({ ...mark, span: tableSpan(mark.span) })),
+            },
+          }),
     };
   }
 }

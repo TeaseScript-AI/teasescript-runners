@@ -8,14 +8,7 @@ import {
   restoreGeneratedSession,
 } from "../src/runtime/chain/session.js";
 import type { GeneratedLibrary } from "../src/runtime/entries/library.js";
-import type { Site } from "./acts.js";
-import { said } from "./earlier.js";
-
-/** Which look at a save it was: at which wait, after how many steps, and the how manieth at that line. */
-export interface Look extends Site {
-  readonly step: number;
-  readonly nth: number;
-}
+import { type Look, lookOf, said } from "./earlier.js";
 
 /** A fault of the engine that a watch found. `what` is the same at each place and for each value it shows with. */
 export interface Lost {
@@ -37,17 +30,21 @@ export class SaveWatch {
   /** How many saves it read back, and the milliseconds that took. */
   looks = 0;
   ms = 0;
-  /** Every look, by `lookPrint`, and how many there were at each line. */
-  readonly looked = new Set<string>();
+  /** What each look of `wanted` that play came to found lost. */
+  readonly saw = new Map<string, readonly string[]>();
+  readonly #wanted: ReadonlySet<string> | null;
+  /** How many looks there were at each line. */
   readonly #lines = new Map<string, number>();
   readonly #since = performance.now();
   /** How often play came to each wait, without the times that a look was due and there was no time for it. */
   readonly #met = new Map<string, number>();
-  readonly #every: boolean;
 
-  /** With `every` it looks at each wait, else at the first, second, fourth, eighth ... time that play comes to one. */
-  constructor(every = false) {
-    this.#every = every;
+  /**
+   * Without `wanted` it looks at the first, second, fourth, eighth ... time that play comes to a wait. With it, it looks
+   * each time in one play from the start, and keeps what it saw at the looks that `wanted` names (`lookOf`).
+   */
+  constructor(wanted: ReadonlySet<string> | null = null) {
+    this.#wanted = wanted;
   }
 
   /** How many waits play came to, and at how many of them it looked. */
@@ -58,7 +55,7 @@ export class SaveWatch {
 
   /** Whether to look now that play is at the wait `place` names. */
   due(place: string): boolean {
-    if (this.#every) return true;
+    if (this.#wanted !== null) return true;
     const before = this.#met.get(place) ?? 0;
     const due = Number.isInteger(Math.log2(before + 1));
     const allowed = (performance.now() - this.#since) * (before === 0 ? SHARE.first : SHARE.again);
@@ -80,18 +77,19 @@ export class SaveWatch {
     const line = `${at.line} ${at.twin}`;
     const nth = (this.#lines.get(line) ?? 0) + 1;
     this.#lines.set(line, nth);
-    const look = { ...at, nth };
-    if (this.#every) this.looked.add(lookPrint(look));
     const faults = faultsOf(build, session, live);
+    const look = { ...at, nth: this.#wanted === null ? null : nth };
+    const key = lookOf(look);
+    if (key !== null && this.#wanted!.has(key))
+      this.saw.set(
+        key,
+        faults.map(({ what }) => what),
+      );
     this.looks += 1;
     this.ms += performance.now() - started;
     return faults.map((fault) => ({ ...fault, instruction, look }));
   }
 }
-
-/** The same for two looks at the same wait, after as many steps and as many looks at its line. */
-export const lookPrint = ({ line, column, twin, by, step, nth }: Look): string =>
-  JSON.stringify([line, column, twin, by, step, nth]);
 
 /** What is wrong with the save of `session`, which `live` shows: each thing lost once. */
 function faultsOf(
