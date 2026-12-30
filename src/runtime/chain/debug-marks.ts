@@ -1,134 +1,131 @@
-import { checkedDebugPlace, type DebugPlace } from "../../plan/instruction-places.js";
-import type { InstructionPlan } from "../../plan/model.js";
+import {
+  debugAddress,
+  type DebugPlace,
+  insidePosition,
+  markPosition,
+} from "../../plan/instruction-places.js";
+import type { DebugTable } from "../../plan/generated-table.js";
+import type { ProgramFacts } from "../../plan/program-facts.js";
+import type { StatementUnit } from "../../plan/statement-units.js";
+import type { Slots } from "../../plan/table-slots.js";
 import type { DebugMarkRow, DebugUnitRow } from "../debug/statement-stops.js";
-import { hasKeys, isIndex } from "../snapshot/save-values.js";
-import { hasExactKeys } from "../../values/records.js";
-import { isPlainRecord } from "../values/plain-data.js";
 
 export interface DebugMarks {
   readonly marks: readonly DebugMarkRow[];
   readonly byPlace: ReadonlyMap<DebugPlace, number>;
-  /** Whether the table's `debug` carries `transferCleanup: true`, which admits its driver-only rows (#4476). */
-  readonly transferCleanup: boolean;
-  /** Whether the table's `debug` ends in `trace: true` (#3027): its regions tell a value trace, which a command may give. */
-  readonly trace: boolean;
-  /** The table's unit rows (#3027), empty without `units`; a save stands at one only paused at a draw of its unit. */
+  /** The table's unit rows (#3027); a save stands at one only paused at a draw of its unit. */
   readonly units: readonly DebugUnitRow[];
   /** Each unit row's index by its `place`. */
   readonly unitsByPlace: ReadonlyMap<DebugPlace, number>;
+  /** The unit each mark and then each unit row starts, `null` where its instruction cannot draw. */
+  readonly starts: readonly (StatementUnit | null)[];
+  /** The reads of a prepared reference that a method is called on (`receiverKey`). */
+  readonly receivers: ReadonlySet<string>;
 }
 
-const PHASES: ReadonlySet<unknown> = new Set<DebugMarkRow["phase"]>([
-  "statement",
-  "test",
-  "entry",
-  "round",
-]);
-const ROW_KEYS = ["phase", "instruction", "span", "place"];
-const SPAN_KEYS = ["so", "sl", "sc", "eo", "el", "ec"] as const;
-/** The four key lists a table's `debug` may have, in their order (#4476, #3027). */
-const DEBUG_KEYS = ["marks", "events"];
-const CLEANUP_KEYS = ["marks", "events", "transferCleanup"];
-const UNIT_KEYS = ["marks", "events", "transferCleanup", "units"];
-const TRACE_KEYS = ["marks", "events", "transferCleanup", "units", "trace"];
-const UNIT_ROW_KEYS = ["instruction", "place"];
+/** A read of temporary `temporary` at the table's place `place`. */
+export function receiverKey(place: number, temporary: number): string {
+  return `${place} ${temporary}`;
+}
 
 /**
- * The marks and unit rows of a table's `debug` (`null` without one), its key lists checked first; `debugEvents` checks
- * the event rows. Each row by name: its keys, an instruction outside `main.tease`'s startup, a negative place no other
- * row has; a mark's phase and span; one unit row an instruction. Which instructions have a unit row it does not decide.
+ * The marks and unit rows of `debug`, a table's, each with its place, which one row alone may have and none in
+ * `main.tease`'s startup, which has no stop; and its receivers. `debugEvents` gives the event rows.
  */
-export function debugMarks(plan: InstructionPlan, debug: unknown): DebugMarks | null {
-  if (debug === undefined) return null;
-  const shape =
-    "A generated table's debug must be { marks, events }, { marks, events, transferCleanup: true }, { marks, events, transferCleanup: true, units } or { marks, events, transferCleanup: true, units, trace: true }.";
-  if (!isPlainRecord(debug)) throw new TypeError(shape);
-  const trace = hasKeys(debug, TRACE_KEYS);
-  if (trace && debug.trace !== true) throw new TypeError(shape);
-  const withUnits = trace || hasKeys(debug, UNIT_KEYS);
-  const transferCleanup =
-    (hasKeys(debug, CLEANUP_KEYS) || withUnits) && debug.transferCleanup === true;
-  if (!hasKeys(debug, DEBUG_KEYS) && !transferCleanup) throw new TypeError(shape);
-  if (!Array.isArray(debug.marks))
-    throw new TypeError("A generated table's debug marks must be a list.");
-  const main = plan.files[0]!;
-  const byPlace = new Map<DebugPlace, number>();
-  // `Array.from` visits a list's holes too, which the row check refuses.
-  const marks = Array.from(debug.marks, (row: unknown, mark): DebugMarkRow => {
-    const named = `A generated table's debug mark ${mark}`;
-    if (!isPlainRecord(row) || !hasExactKeys(row, ROW_KEYS))
-      throw new TypeError(`${named} must be { ${ROW_KEYS.join(", ")} }.`);
-    const { phase, instruction, span } = row;
-    if (!PHASES.has(phase))
-      throw new TypeError(`${named}'s phase must be one of ${[...PHASES].join(", ")}.`);
-    if (!isIndex(instruction) || instruction >= plan.instructions.length)
-      throw new TypeError(`${named} names no instruction of the plan.`);
-    if (instruction >= main.startInstruction && instruction < main.entryInstruction)
-      throw new TypeError(`${named} stands in main.tease's startup, which has no stop.`);
-    if (
-      !isPlainRecord(span) ||
-      !hasExactKeys(span, SPAN_KEYS) ||
-      !SPAN_KEYS.every((key) => isIndex(span[key]))
-    )
-      throw new TypeError(
-        `${named}'s span must be six whole numbers from 0: ${SPAN_KEYS.join(", ")}.`,
-      );
-    // EVIDENCE: validation: the span has exactly the six keys, each checked a whole number from 0 just above.
-    const { so, sl, sc, eo, el, ec } = span as Record<(typeof SPAN_KEYS)[number], number>;
-    if (!(so < eo && (sl < el || (sl === el && sc < ec))))
-      throw new TypeError(`${named}'s span must end after it starts.`);
-    const place = checkedDebugPlace(row.place);
-    if (place === undefined)
-      throw new TypeError(`${named}'s place must be a negative whole number.`);
-    if (byPlace.has(place))
-      throw new TypeError(`${named}'s place ${place} is mark ${byPlace.get(place)!}'s too.`);
-    byPlace.set(place, mark);
-    // EVIDENCE: validation: the phase is one of `PHASES`, which lists `DebugMarkRow`'s.
-    const checked = phase as DebugMarkRow["phase"];
-    return Object.freeze({
-      phase: checked,
-      instruction,
-      span: Object.freeze({ so, sl, sc, eo, el, ec }),
-      place,
-    });
+export function debugMarks(
+  facts: ProgramFacts,
+  temporaries: Slots["temporaries"],
+  debug: DebugTable,
+): DebugMarks {
+  const placeOf = placesByRow(facts);
+  const marks: DebugMarkRow[] = [];
+  const units: DebugUnitRow[] = [];
+  const starts: (StatementUnit | null)[] = [];
+  debug.marks.forEach((mark, at) => {
+    if (mark.kind === "rounds" && facts.sites[mark.round]!.kind !== "loopStart")
+      throw new TypeError(`A generated table's debug.marks[${at}].round names no loop.`);
+    for (const { phase, instruction, inside, unit } of stopsOf(mark)) {
+      const place = placeOf(`.marks[${at}]`, instruction, inside);
+      marks.push({ phase, instruction, span: mark.span, place });
+      starts.push(unit === null ? null : { instruction, ...unit });
+    }
   });
-  const listed: unknown = withUnits ? debug.units : [];
-  if (!Array.isArray(listed))
-    throw new TypeError("A generated table's debug units must be a list.");
-  const unitsByPlace = new Map<DebugPlace, number>();
-  const unitAt = new Map<number, number>();
-  const units = Array.from(listed, (row: unknown, unit): DebugUnitRow => {
-    const named = `A generated table's debug unit row ${unit}`;
-    if (!isPlainRecord(row) || !hasExactKeys(row, UNIT_ROW_KEYS))
-      throw new TypeError(`${named} must be { ${UNIT_ROW_KEYS.join(", ")} }.`);
-    const { instruction } = row;
-    if (!isIndex(instruction) || instruction >= plan.instructions.length)
-      throw new TypeError(`${named} names no instruction of the plan.`);
-    if (instruction >= main.startInstruction && instruction < main.entryInstruction)
-      throw new TypeError(`${named} stands in main.tease's startup, which has no stop.`);
-    if (unitAt.has(instruction))
-      throw new TypeError(
-        `${named}'s instruction ${instruction} is unit row ${unitAt.get(instruction)!}'s too.`,
-      );
-    const place = checkedDebugPlace(row.place);
-    if (place === undefined)
-      throw new TypeError(`${named}'s place must be a negative whole number.`);
-    if (byPlace.has(place))
-      throw new TypeError(`${named}'s place ${place} is mark ${byPlace.get(place)!}'s.`);
-    if (unitsByPlace.has(place))
-      throw new TypeError(
-        `${named}'s place ${place} is unit row ${unitsByPlace.get(place)!}'s too.`,
-      );
-    unitAt.set(instruction, unit);
-    unitsByPlace.set(place, unit);
-    return Object.freeze({ instruction, place });
+  debug.units.forEach(({ instruction, unit }, at) => {
+    units.push({ instruction, place: placeOf(`.units[${at}]`, instruction, false) });
+    starts.push(unit === null ? null : { instruction, ...unit });
   });
   return {
-    marks: Object.freeze(marks),
-    byPlace,
-    transferCleanup,
-    trace,
-    units: Object.freeze(units),
-    unitsByPlace,
+    marks,
+    byPlace: new Map(marks.map(({ place }, at) => [place, at])),
+    units,
+    unitsByPlace: new Map(units.map(({ place }, at) => [place, at])),
+    starts,
+    receivers: methodReceivers(facts, temporaries, debug.receivers),
   };
+}
+
+/**
+ * The receivers of `rows`, by the instructions of their places in the order the instructions stand in, each read once
+ * and of a prepared reference of its instruction's region.
+ */
+function methodReceivers(
+  { places, regions }: ProgramFacts,
+  temporaries: Slots["temporaries"],
+  rows: DebugTable["receivers"],
+): ReadonlySet<string> {
+  const receivers = new Set<string>();
+  let last = 0;
+  rows.forEach(({ at, temporary }, row) => {
+    const refuse = (wanted: string): never => {
+      throw new TypeError(`A generated table's debug.receivers[${row}]${wanted}.`);
+    };
+    const { instruction } = places[at]!;
+    if (instruction < last) refuse(" must not be of an instruction before the last one's");
+    const found = temporaries.get(temporary);
+    if (found?.region !== regions[instruction]! || found.holds !== "preparedReference")
+      refuse(".temporary names no prepared reference of its region");
+    const key = receiverKey(at, temporary);
+    if (receivers.has(key)) refuse(" repeats one before it");
+    receivers.add(key);
+    last = instruction;
+  });
+  return receivers;
+}
+
+/**
+ * Gives the place of a row's instruction, at it or `inside` the loop whose head it starts, and refuses one that has no
+ * stop or is given already.
+ */
+function placesByRow({ files }: ProgramFacts) {
+  const main = files[0]!;
+  const taken = new Map<DebugPlace, string>();
+  return (row: string, instruction: number, inside: boolean): DebugPlace => {
+    if (instruction >= main.startInstruction && instruction < main.entryInstruction)
+      throw new TypeError(
+        `A generated table's debug${row} stands in main.tease's startup, which has no stop.`,
+      );
+    const place = debugAddress(inside ? insidePosition(instruction) : markPosition(instruction));
+    const other = taken.get(place);
+    if (other !== undefined)
+      throw new TypeError(`A generated table's debug${row} stands where debug${other} does.`);
+    taken.set(place, row);
+    return place;
+  };
+}
+
+/** The stops of one of the table's marks: one, or a loop's two, at its entry and at each round. */
+function stopsOf(
+  mark: DebugTable["marks"][number],
+): readonly (Pick<DebugMarkRow, "phase" | "instruction"> & {
+  readonly inside: boolean;
+  readonly unit: DebugTable["units"][number]["unit"];
+})[] {
+  const { unit } = mark;
+  if (mark.kind === "rounds")
+    return [
+      { phase: "entry", instruction: mark.entry, inside: false, unit },
+      { phase: "round", instruction: mark.round, inside: true, unit: null },
+    ];
+  const { kind: phase, instruction } = mark;
+  return [{ phase, instruction, inside: mark.kind === "test" && mark.inside, unit }];
 }

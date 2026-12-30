@@ -1,11 +1,10 @@
-import {
-  readGeneratedSave,
-  readSaveOnce,
-  type GeneratedBuild,
-  type GeneratedLibrary,
-} from "../../../src/generated-route.js";
+import { readGeneratedSave, readSaveOnce } from "../../../src/generated-route.js";
 import { CheckpointError, loadInstructionPlan } from "../../../src/playback.js";
-import { loadBuildData, UNCALLED_PROGRAM } from "../../engine-bridge/build-data.js";
+import {
+  loadBuildData,
+  type PlayerBuild,
+  UNCALLED_PROGRAM,
+} from "../../engine-bridge/build-data.js";
 import { keptIdentityOf } from "../kept-build-identity.js";
 import { DebugUnavailable } from "../session-transfer-read.js";
 import type { BuildAuthority, SaveAdmission } from "./candidate.js";
@@ -26,7 +25,7 @@ export function buildAuthority(
     throw new TypeError("The host's plan is not a valid instruction plan.");
   const release = loadBuildData(loaded.plan, tableText, "release", UNCALLED_PROGRAM);
   const identity = keptIdentityOf(release);
-  let debug: Promise<GeneratedBuild<GeneratedLibrary> | DebugUnavailable> | null = null;
+  let debug: Promise<PlayerBuild | DebugUnavailable> | null = null;
   // Without that form, a save at a debug stop is refused as `malformed` with a `DebugUnavailable` (`restoreRefusal`);
   // a rejected load is asked again, as `debugFormOf` does, and an admission on it rejects (`admitSave`).
   const debugForm = () => {

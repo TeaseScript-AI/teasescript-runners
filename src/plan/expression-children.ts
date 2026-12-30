@@ -5,6 +5,7 @@ import type {
   IndexExpressionPlan,
   PreparedReferenceExpressionPlan,
   PropertyExpressionPlan,
+  StorageLoadExpressionPlan,
 } from "./model.js";
 
 export function expressionPlanChildren(expression: ExpressionPlan): readonly ExpressionPlan[] {
@@ -296,4 +297,81 @@ export function lazyDefaultArgumentIndex(call: CallShape): number {
   return call.arguments.findIndex(
     (argument) => argument.kind === "named" && argument.name === "default",
   );
+}
+
+/** `expression` where it is a load, or `null`. Every kind has its case, so a second kind of load must decide here. */
+export function storedLoad(expression: ExpressionPlan): StorageLoadExpressionPlan | null {
+  switch (expression.kind) {
+    case "storageLoad":
+      return expression;
+    case "literal":
+    case "regex":
+    case "duration":
+    case "calendarDuration":
+    case "identifier":
+    case "debugMode":
+    case "playerProfileField":
+    case "temporary":
+    case "preparedReference":
+    case "list":
+    case "set":
+    case "object":
+    case "dict":
+    case "group":
+    case "template":
+    case "property":
+    case "index":
+    case "call":
+    case "unary":
+    case "unit":
+    case "angleUnit":
+    case "typeTest":
+    case "binary":
+    case "range":
+    case "tagQuery":
+      return null;
+  }
+  expression satisfies never;
+  return null;
+}
+
+/**
+ * The prepared reference that `expression` calls a method on, or `null`. Every kind has its case, so a second kind of
+ * call must decide here.
+ */
+export function methodReceiver(expression: ExpressionPlan): PreparedReferenceExpressionPlan | null {
+  switch (expression.kind) {
+    case "call": {
+      const { method } = callTarget(expression.callee);
+      return method === null ? null : preparedReference(method.object);
+    }
+    case "literal":
+    case "regex":
+    case "duration":
+    case "calendarDuration":
+    case "identifier":
+    case "debugMode":
+    case "playerProfileField":
+    case "temporary":
+    case "preparedReference":
+    case "list":
+    case "set":
+    case "object":
+    case "dict":
+    case "group":
+    case "template":
+    case "property":
+    case "index":
+    case "unary":
+    case "unit":
+    case "angleUnit":
+    case "typeTest":
+    case "binary":
+    case "range":
+    case "storageLoad":
+    case "tagQuery":
+      return null;
+  }
+  expression satisfies never;
+  return null;
 }

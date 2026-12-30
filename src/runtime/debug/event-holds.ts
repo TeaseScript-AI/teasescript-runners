@@ -7,7 +7,7 @@ declare const eventHold: unique symbol;
 export type EventHold = { readonly [eventHold]: true };
 
 /**
- * A row of the debug form's table (`debug.events`): a place where "Step to event" can hold (#3027, #4382). `resume` is
+ * What a row of the debug form's table gives (`debug.events`): a place where "Step to event" can hold (#3027, #4382). `resume` is
  * the ordinary resume place the session goes on at in `role` once released; `place` the negative address a save at the
  * hold names, apart from every mark's and every resume place. A row with `trigger` is the driver's only: it holds at a
  * transfer's destination when that transfer's cleanup committed an event (#4476).

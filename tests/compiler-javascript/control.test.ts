@@ -25,6 +25,7 @@ import {
   wrongLines,
 } from "./played.js";
 import { EXIT, type RecordedCall, recordProgram, type RecordedValue } from "./recording-runtime.js";
+import { placesOf } from "../helpers/plan-facts.js";
 
 // Control without waits in main.tease's root region (`control.ts`): `if`/`else` and `switch`, scope blocks and their
 // locals, `while` with `break` and `continue`, and `and`, `or` and `otherwise`. The recording runtime returns scripted
@@ -78,7 +79,7 @@ test("an if runs the way its condition gives, and a condition that is not true o
       instruction.kind === "jumpIfFalse",
   )!;
   assert.equal(
-    writeJson(program.table.places[check.place]!.span),
+    writeJson(placesOf(program.table)[check.place]!.span),
     writeJson(condition.condition.span),
   );
   const chain =

@@ -235,9 +235,11 @@ A plan runs as the module generated from it ([ADR 0028](../decisions/0028-genera
 session of generated code (`src/runtime/chain/session.ts`), which keeps the module and canonical state private
 ([ADR 0025](../decisions/0025-engine-owned-runtime-sessions.md)), so that an ordinary step does work in proportion to
 its input and output rather than to the unchanged state. `generateJavaScript(plan)` (`src/compiler/javascript/`) gives
-the module and its table, and `loadBuild(plan, table, program)` loads them as a build before the module's program
-runs. `loadBuild` takes a plan from a compile or a validating load (`loadInstructionPlan`) and trusts it as it trusts
-the program it is given: it checks that the table is that plan's and this runtime's, not the plan (#5524).
+the module and its table, which holds every fact of the plan a play reads, and `loadBuild(plan, table, program)` loads
+them as a build before the module's program runs. `loadBuild` takes a plan from a compile or a validating load
+(`loadInstructionPlan`) and trusts it as it trusts the program it is given (#5524): it checks the
+table's form by the list its description names, and that it is that plan's and this runtime's, and reads nothing else of
+the plan.
 `createFreshGeneratedSession` starts a session of the build and `restoreGeneratedSession` restores one from a save of
 generated code, whose envelope, code identity and checksum its reader checks ([Formats](FORMATS.md#save-of-generated-code)).
 Its operations, results, failures, forks and saves are in

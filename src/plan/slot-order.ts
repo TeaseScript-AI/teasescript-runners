@@ -41,26 +41,19 @@ export type RegionSlot =
 
 /**
  * What a temporary holds when set, as the plan decides it: a prepared reference (one that keeps its root, or not), a
- * say's prepared speaker, text or contextual speaker (a speaker or, where the plan allows it, nothing), or any value.
+ * say's prepared text, or whom it is shown by or reads as `speaker`, or any value.
  */
 export type TemporaryKind =
   | { readonly kind: "value" }
   | { readonly kind: "preparedReference"; readonly keepsRoot: boolean }
-  | { readonly kind: "preparedText" }
-  | { readonly kind: "preparedSpeaker" | "preparedContextualSpeaker"; readonly nullable: boolean };
+  | { readonly kind: "preparedText" | "preparedSpeaker" };
 
 export function temporaryKind(analysis: ContinuationAnalysis, id: number): TemporaryKind {
   const keepsRoot = analysis.preparedReferenceTemporaries.get(id);
   if (keepsRoot !== undefined) return { kind: "preparedReference", keepsRoot };
   const say = analysis.preparedSayTemporaryOwnership;
   if (say.textIds.has(id)) return { kind: "preparedText" };
-  if (say.outputSpeakerIds.has(id))
-    return { kind: "preparedSpeaker", nullable: say.nullableOutputSpeakerIds.has(id) };
-  if (say.contextualSpeakerIds.has(id))
-    return {
-      kind: "preparedContextualSpeaker",
-      nullable: say.nullableContextualSpeakerIds.has(id),
-    };
+  if (say.speakerIds.has(id)) return { kind: "preparedSpeaker" };
   return { kind: "value" };
 }
 
@@ -104,20 +97,15 @@ export function regionSlots(
   const { ids: shared, byOpener } = sharedVariables(plan, names);
   const slots: RegionSlot[] = [];
   // The variables blocks share, by the record that holds them; a record is placed once, where its scope opens.
-  const records = new Map<string, Variable[]>();
   let next = 0;
   for (let high = byOpener.length; next < high;) {
     const middle = (next + high) >> 1;
     if (byOpener[middle]!.scope.at < start) next = middle + 1;
     else high = middle;
   }
-  for (let at = next; at < byOpener.length && byOpener[at]!.scope.at < end; at += 1) {
-    const variable = byOpener[at]!;
-    const key = recordKey(variable.scope);
-    const fields = records.get(key);
-    if (fields === undefined) records.set(key, [variable]);
-    else fields.push(variable);
-  }
+  let past = next;
+  while (past < byOpener.length && byOpener[past]!.scope.at < end) past += 1;
+  const records = sharedRecords(byOpener.slice(next, past));
   const record = (scope: VariableScope): void => {
     const key = recordKey(scope);
     const fields = records.get(key);
@@ -158,21 +146,36 @@ export function regionSlots(
     for (const id of instructionKilledTemporaries(instruction)) temporary(id);
     for (const id of requiredInstructionTemporaries(instruction, null)) temporary(id);
     if ("loopKind" in instruction)
-      for (const part of loopParts(instruction))
+      for (const part of loopParts(instruction.loopKind))
         slots.push({ kind: "loop", loopId: instruction.loopId, part });
   }
   return slots;
+}
+
+/**
+ * The records that hold `shared`, variables blocks share in `planNames`' order, each by its scope: the variables of one
+ * scope are the fields of one record, in that order.
+ */
+export function sharedRecords(shared: readonly Variable[]): Map<string, readonly Variable[]> {
+  const records = new Map<string, Variable[]>();
+  for (const variable of shared) {
+    const key = recordKey(variable.scope);
+    const fields = records.get(key);
+    if (fields === undefined) records.set(key, [variable]);
+    else fields.push(variable);
+  }
+  return records;
 }
 
 function recordKey(scope: VariableScope): string {
   return `${scope.kind} ${scope.at}`;
 }
 
-function loopParts(
-  instruction: LoopStartInstruction,
+export function loopParts(
+  loopKind: LoopStartInstruction["loopKind"],
 ): readonly ("remaining" | "source" | "position")[] {
-  if (instruction.loopKind === "repeat") return ["remaining"];
-  if (instruction.loopKind === "for") return ["source", "position"];
+  if (loopKind === "repeat") return ["remaining"];
+  if (loopKind === "for") return ["source", "position"];
   return [];
 }
 

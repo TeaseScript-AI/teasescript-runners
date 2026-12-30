@@ -32,6 +32,7 @@ import {
   lastFailure,
   playFixture,
 } from "../../helpers/expected-play/expected-play.js";
+import { planAnalyses } from "../../../src/plan/plan-analyses.js";
 
 // A `goto` of a file on the chain (`src/runtime/chain/`): from a root and from a function frame, played as their rows
 // state with and without a save and restore at every stop, the chain it leaves, the saves of a bottom root of another
@@ -107,12 +108,12 @@ function transferPlace(
   picked = false,
 ): number {
   const place = build.places.findIndex(({ instruction, file, span }, index) => {
-    const planned = build.plan.instructions[instruction]!;
+    const planned = build.facts.sites[instruction]!;
     return (
       file === 0 &&
       planned.kind === "transfer" &&
       planned.mode === mode &&
-      "pick" in planned.destination === picked &&
+      (planned.destination.kind === "pick") === picked &&
       isDeepStrictEqual(span, build.instructionSpans[index])
     );
   });
@@ -379,7 +380,10 @@ function directly(files: Record<string, string>): {
       ],
       functions: {},
     });
-    const session = createFreshGeneratedSession(loadBuild(plan, table.table(), program), FRESH);
+    const session = createFreshGeneratedSession(
+      loadBuild(plan, table.table(planAnalyses(plan)), program),
+      FRESH,
+    );
     assert.throws(
       () => session.run(),
       (error) => error === done,

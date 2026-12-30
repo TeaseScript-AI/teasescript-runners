@@ -144,7 +144,8 @@ let missing = null
 - **Gives:** a variable (see [Copies](#copies)). Without a declared type, the first non-null value decides the type
   (`null` leaves it open; `[]`, `set[]` and `dict{}` leave open what is in them); an `integer` variable that any
   assignment gives a fraction is a `number`, also before that assignment, and so are its copies, sums and arguments;
-  where an integer is required, a `number` fails, even a whole one.
+  where an integer is required, a `number` fails, even a whole one. Not built: its value counts there: a surely whole
+  one is right, one that is perhaps not whole warns, and one that surely is not whole fails (#7927).
 - **Fails:** a missing start value; redeclaring a visible name; assigning an undeclared name or another type.
 - **Status:** Implemented; storing `null` later makes an inferred variable optional. Not built: for a value from
   outside, only the `let` line decides; after `let points = null` it stays unknown, `points = 0` or not (#7927) ·
@@ -200,15 +201,14 @@ say total // 10; step is not visible here
   first); a whole list, set or dict beside `object` or a program-control type (`object | string[]`).
 - **Status:** Implemented. A union may hold a whole list, set or dict beside a scalar or another whole collection
   (`integer | integer[]`); the type checker takes one only as a `let`'s or a result's own type, of two distinct members
-  beside `null`, and refuses the rest yet: collections of different element types, a bare one's being its own (#5868);
-  a dict's value union of several types besides `null` that holds a whole collection, and a collection whose elements
-  at any depth hold several types (`boolean | (integer | string) dict`, #5758); a dict with a value union of several
-  types inside a written union with `null` (#5684); and
-  `number` beside a collection, one in a timer's or a permanent button's block, and the other positions and widths
-  (#3965) ·
-  [§13](specifications/accepted-syntaxes-v30.md#13-explicit-types),
-  [ADR 0029](decisions/0029-collection-types.md) decision 1. Not built: `list[T]`, `set[T]` and `dict[K, V]`, which
-  replace `T[]`, `T set` and `T dict` (#4762)
+  beside `null`, and refuses the rest yet: collections of different element types, a bare one's being its own (#5868); a
+  dict's value union of several types besides `null` that holds a whole collection, and a collection whose elements at
+  any depth hold several types (`boolean | (integer | string) dict`, #5758); a dict with a value union of several types
+  inside a written union with `null` (#5684); and `number` beside a collection, one in a timer's or a permanent button's
+  block, and the other positions and widths (#3965). Not built: an operation that only some types of a union support
+  warns, and is checked when the script runs; it fails to compile only where the value surely has another type (#7927) ·
+  [§13](specifications/accepted-syntaxes-v30.md#13-explicit-types), [ADR 0029](decisions/0029-collection-types.md)
+  decision 1. Not built: `list[T]`, `set[T]` and `dict[K, V]`, which replace `T[]`, `T set` and `T dict` (#4762)
 
 ```tease
 let values: (integer | string)[] = [1, "two"]
@@ -226,7 +226,8 @@ let maybe: integer[]? = null
   `a otherwise b + c` or `a otherwise b == c` (write `(a otherwise b) + c`); a chain of `otherwise` is fine.
   `otherwise` handles `null`, not errors.
 - **Status:** Implemented; a fallback of another type needs a declared union, as in
-  `let x: integer | string = a otherwise "none"` ·
+  `let x: integer | string = a otherwise "none"`. Not built: a possibly null value where a value is required warns, and
+  is checked when the script runs; only one that surely is `null` fails to compile (#7927) ·
   [§18](specifications/accepted-syntaxes-v30.md#18-null-and-optional-values)
 
 ```tease
@@ -243,7 +244,8 @@ say score otherwise 0
   `if x is T` (also `!= null`, `while`, a `switch` type case or an early `return`), `x` counts as that type: narrowing.
 - **Fails:** a value instead of a type (`is "happy"`; use `==`); a property that the script's own object surely lacks; a
   test that is always true or false warns.
-- **Status:** Implemented; paths such as `box.door` narrow too ·
+- **Status:** Implemented; paths such as `box.door` narrow too. Not built: `==`, `!=` and `switch` count what is missing
+  as `null` too, instead of stopping the script (#7927) ·
   [narrowing](specifications/accepted-syntaxes-v30.md#type-tests-and-narrowing)
 
 ```tease
@@ -304,7 +306,8 @@ for n in 1..=4 {
   or one `is` / `is not` test. `default` is optional and last.
 - **Gives:** the first matching case runs; no fall-through. Type cases narrow the value.
 - **Fails:** computed case values; duplicate or overlapping literal values and ranges.
-- **Status:** Implemented; type cases also narrow paths such as `box.answer` ·
+- **Status:** Implemented; type cases also narrow paths such as `box.answer`. Not built: a duplicate or overlapping case
+  only warns (#7927) ·
   [§32](specifications/accepted-syntaxes-v30.md#32-switch-statements)
 
 ```tease
@@ -416,7 +419,10 @@ end
 
 - **Gives:** `end` returns to the calling file; `exit` ends the session from anywhere.
 - **Fails:** code that can run past a file's end; no reachable `exit`; `end` without a caller.
-- **Status:** Implemented · [§30](specifications/accepted-syntaxes-v30.md#30-script-endings)
+- **Status:** Implemented. Not built: after a call that always ends the session, no `exit` or `end` is needed (#7927); a
+  missing ending, or no reachable `exit`, warns, and is an error on strict; the play stops with a message where a file
+  ends without its ending, and an endless loop goes on (#9418) ·
+  [§30](specifications/accepted-syntaxes-v30.md#30-script-endings)
 
 ```tease
 if askBoolean "Stop now?" { exit }
@@ -430,7 +436,9 @@ if askBoolean "Stop now?" { exit }
 - **Fails:** a header that is not first; unknown or repeated fields.
   [ADR 0031](decisions/0031-data-across-teases-and-players.md) adds `teaseId:` and `authorId:` to `main.tease`'s header
   when #6350 builds them.
-- **Status:** Implemented · [§41](specifications/accepted-syntaxes-v30.md#file-header)
+- **Status:** Implemented. Not built: `check: "strict"` in `main.tease`'s header, which makes an error of a warning that
+  something may go wrong ([ADR 0021](decisions/0021-static-types.md) rule 1.10; #7927) ·
+  [§41](specifications/accepted-syntaxes-v30.md#file-header)
 
 ```tease
 ---
@@ -1285,8 +1293,8 @@ say names.union(["Di"]).toList()
   known only at runtime keep the later value.
 - **Fails:** two identical literal keys; non-text keys; reading or removing a missing key.
 - **Status:** Implemented; as for lists, the `get` default does not decide the value type. Not built: a text written as
-  a key always quoted, a bare name read as an expression (#4762); `get` on unknown data from outside, as for lists
-  (#7927) ·
+  a key always quoted, a bare name read as an expression (#4762); `get` on unknown data from outside, as for lists,
+  and a warning instead of an error for two identical literal keys (#7927) ·
   [§40](specifications/accepted-syntaxes-v30.md#40-dictionaries)
 
 ```tease
@@ -1374,7 +1382,8 @@ music.volume = 0.5
   `finish` once after natural completion, never after a stop, a replacement or a failed load. Blocks may use their
   media's handle.
 - **Fails:** `finish` with endless repeat.
-- **Status:** Implemented · [cues](specifications/accepted-syntaxes-v30.md#cues)
+- **Status:** Implemented. Not built: `finish` with endless repeat only warns (#7927) ·
+  [cues](specifications/accepted-syntaxes-v30.md#cues)
 
 ```tease
 let music = playAudio async "music.mp3" {
@@ -1440,8 +1449,9 @@ delete "progress"
   wrong type is still repaired (#6033).
 - **Fails:** no default; `default: null` on a literal key without a declared type.
 - **Status:** Implemented. Not built: with a computed key too, the default says what comes, and a stored value of the
-  wrong type takes it (#7927); of a list, set or dict that is wrong only in part, only that part is lost or replaced,
-  while a written type with `default: null` stays all or nothing (#9359) ·
+  wrong type takes it (#7927); `default: null` without a written type gives what was saved, to be tested with `is`
+  (#7927); of a list, set or dict that is wrong only in part, only that part is lost or replaced, while a written type
+  with `default: null` stays all or nothing (#9359) ·
   [§25](specifications/accepted-syntaxes-v30.md#25-persistent-storage-and-keys)
 
 ```tease
@@ -1463,9 +1473,10 @@ let nickname: string? = load("nickname", default: null)
   cannot tell which objects the default holds, JSON missing a property in an element gives the whole default; a property
   of the wrong type is still repaired (#6033).
 - **Fails:** calendar durations, ranges, scripts, regexes and handles in JSON.
-- **Status:** Implemented. Not built: contents that the script does not name stay unknown, also after a store, and need
-  `is` before their use (#7927); of JSON that is wrong only in part, only that part is lost or replaced, while
-  a written type with `default: null` stays all or nothing (#9359) ·
+- **Status:** Implemented. Not built: contents that the script does not name stay unknown, also after a store, so a use
+  without `is` still warns then (#7927); of JSON that is wrong only in part, only that part is lost or replaced, while a
+  written type with `default: null` stays all or nothing, and a list that fits neither side of `integer[] | string[]`
+  gives the whole default (#9359) ·
   [JSON](specifications/accepted-syntaxes-v30.md#json-and-base64)
 
 ```tease

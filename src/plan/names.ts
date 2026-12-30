@@ -19,8 +19,6 @@ export interface Variable {
   readonly id: number;
   readonly name: string;
   readonly kind: "root" | "local" | "parameter" | "loop" | "self";
-  /** The JavaScript identifier generated code gives it. */
-  readonly js: string;
   /** Where the record that holds it is opened; a file's top-level variables are fields of its activation record. */
   readonly scope: VariableScope;
 }
@@ -130,13 +128,7 @@ function walkNames(
   const blockQueue: number[] = [];
 
   const variable = (name: string, kind: Variable["kind"], scope: VariableScope): Variable => {
-    const created: Variable = {
-      id: variables.length,
-      name,
-      kind,
-      js: `v${variables.length}`,
-      scope,
-    };
+    const created: Variable = { id: variables.length, name, kind, scope };
     variables.push(created);
     return created;
   };
