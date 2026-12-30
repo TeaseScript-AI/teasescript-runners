@@ -106,8 +106,10 @@ const instructions = {
   union: "Instruction",
   key: "kind",
   /**
-   * The questions of `tsc` that no test of the value answers, by hand: the checker builds an instruction's parts from a
-   * statement's kind, so its one kind with a pacing stands there by name. `of` is the kind it is for; without it, every.
+   * The questions of `tsc` that no test of the value answers, by hand. The checker builds an instruction's parts from a
+   * statement's kind, so its one kind with a pacing stands there by name. A play's facts have the kinds of a plan's
+   * instructions with fields of their own, so what is asked of both alike names no instruction: a twin is its own kind
+   * there. `of` is the kind an answer is for; without it, every.
    */
   answers: [
     {
@@ -116,12 +118,49 @@ const instructions = {
       from: 'instructionWaits(kind === "say" ?',
       to: 'instructionWaits(kind === "say" || kind === "t_say" ?',
     },
+    {
+      of: "declareGlobal",
+      file: "src/plan/model.ts",
+      from: 'type DeclarationKind = "declareGlobal"',
+      to: 'type DeclarationKind = "declareGlobal" | "t_declareGlobal"',
+    },
+    {
+      of: "declareSpeaker",
+      file: "src/plan/model.ts",
+      from: '| "declareSpeaker";',
+      to: '| "declareSpeaker" | "t_declareSpeaker";',
+    },
+    {
+      file: "src/plan/model.ts",
+      from: 'const kind: Instruction["kind"] = step.kind;',
+      to: 'const kind = step.kind.replace("t_", "") as Exclude<Instruction["kind"], `t_${string}`>;',
+    },
+    {
+      file: "src/plan/instruction-draws.ts",
+      from: '"wait" | "startTimer" | "transfer"> }',
+      to: '"wait" | "startTimer" | "transfer" | `t_${string}`> }',
+    },
+    {
+      file: "src/plan/instruction-draws.ts",
+      from: "function entryStep(instruction: Instruction)",
+      to: "function entryStep(instruction: Exclude<Instruction, { readonly kind: `t_${string}` }>)",
+    },
+    {
+      file: "src/plan/instruction-draws.ts",
+      from: "entryDraws(entryStep(instruction),",
+      to: 'entryDraws(entryStep({ ...instruction, kind: instruction.kind.replace("t_", "") } as Exclude<Instruction, { readonly kind: `t_${string}` }>),',
+    },
+    {
+      file: "src/plan/read-program-facts.ts",
+      from: "entryDraws(site, spanOf)",
+      to: 'entryDraws({ ...site, kind: site.kind.replace("t_", "") } as never, spanOf)',
+    },
     // (a place that refuses any other kind aloud, as `aloud` lists them, but tests it where it reads it)
     {
       of: "exit",
       file: "src/runtime/entries/await.ts",
-      from: 'build.plan.instructions[index]?.kind === "exit"',
-      to: '["exit", "t_exit"].includes(build.plan.instructions[index]?.kind ?? "")',
+      from: 'build.facts.sites[index]?.kind === "exit"',
+      to: '["exit", "t_exit"].includes(build.facts.sites[index]?.kind ?? "")',
     },
     {
       file: "tests/helpers/generated-waiting/waiting-side.ts",
@@ -135,6 +174,9 @@ const instructions = {
    * whose caller goes on where it finds no such instruction is not one.
    */
   aloud: [
+    { file: "src/plan/read-program-facts.ts", names: ["heldHandles", "resumeRows"] },
+    { file: "src/plan/table-regions.ts", names: ["number"] },
+    { file: "src/plan/table-slots.ts", names: ["checkTemporaries"] },
     { file: "src/runtime/chain/build.ts", names: ["loadBuild"] },
     { file: "src/runtime/chain/driver.ts", names: ["fileCallAt"] },
     { file: "src/runtime/chain/host-operations.ts", names: ["generatedCallStack"] },

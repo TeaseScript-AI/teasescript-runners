@@ -15,7 +15,7 @@ export type ResumePlace = number & { readonly [resumePlaceBrand]: true };
 
 /**
  * A Debug build's place below 0 that a frame can stand at, a statement stop's mark, an event hold's or a unit row's:
- * made by `debugAddress` or a table's check, and read by a frame's place of either kind (`byFrame`).
+ * made by `debugAddress` alone, and read by a frame's place of either kind (`byFrame`).
  */
 export type DebugPlace = number & { readonly [debugPlaceBrand]: true };
 
@@ -110,10 +110,13 @@ export function debugAddress(position: number): DebugPlace {
   return (-1 - position) as DebugPlace;
 }
 
-/** `place` as a Debug place where it is a negative whole number, else `undefined`: a Debug table's row check. */
-export function checkedDebugPlace(place: unknown): DebugPlace | undefined {
-  // EVIDENCE: validation: a negative safe integer, which is all the brand records.
-  return typeof place === "number" && Number.isSafeInteger(place) && place < 0
-    ? (place as DebugPlace)
-    : undefined;
+// A Debug form's dispatch has a position for each resume place, `2i` at `4i` and `2i + 1` at `4i + 3`, and between them one
+// for a mark before an instruction and one for a mark inside the loop that starts there.
+export const placePosition = (place: number): number => 2 * place + (place & 1);
+export const markPosition = (index: number): number => 4 * index + 1;
+export const insidePosition = (index: number): number => 4 * index + 2;
+
+/** The Debug place of event row `row` in a program of `instructions` instructions: they follow every position. */
+export function eventAddress(instructions: number, row: number): DebugPlace {
+  return debugAddress(placePosition(beforePlace(instructions)) + row);
 }

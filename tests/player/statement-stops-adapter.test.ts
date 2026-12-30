@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import type { PlayerBuild } from "../../player/engine-bridge/build-data.js";
 import { heldBuild } from "../../player/runtime/generated-runner.js";
 import {
   beginPlayerRuntimeCatchUp,
@@ -11,11 +12,7 @@ import {
 } from "../../player/runtime/runtime-adapter.js";
 import { compileProject } from "../../src/compiler.js";
 import { generateJavaScript } from "../../src/compiler/javascript/generate.js";
-import {
-  type GeneratedBuild,
-  loadBuild,
-  type ProgramFunction,
-} from "../../src/runtime/chain/build.js";
+import { loadBuild, type ProgramFunction } from "../../src/runtime/chain/build.js";
 import {
   createFreshGeneratedSession,
   restoreGeneratedSession,
@@ -29,10 +26,7 @@ import type { GeneratedLibrary } from "../../src/runtime/entries/library.js";
 
 const SOURCE = 'wait 1 s\nwait 1 s\nsay "after", instant\nwait 10 s\nexit';
 
-async function builds(): Promise<{
-  readonly release: GeneratedBuild<GeneratedLibrary>;
-  readonly debug: GeneratedBuild<GeneratedLibrary>;
-}> {
+async function builds(): Promise<{ readonly release: PlayerBuild; readonly debug: PlayerBuild }> {
   const plan = compileProject([{ path: "main.tease", source: SOURCE }]).plan!;
   const load = async (debug: boolean) => {
     const { module, table } = generateJavaScript(plan, debug ? { form: "debug" } : {});
@@ -42,15 +36,16 @@ async function builds(): Promise<{
     assert.ok(typeof imported === "object" && imported !== null && "default" in imported);
     // EVIDENCE: the generator writes `program(rt)`, or in the debug form `program(rt, d)`, as the default export.
     const program = imported.default as ProgramFunction<GeneratedLibrary>;
-    return loadBuild<GeneratedLibrary>(plan, table, (rt, d) => {
+    const build = loadBuild<GeneratedLibrary>(plan, table, (rt, d) => {
       if (d instanceof SessionStops) d.intent = "step";
       return program(rt, d);
     });
+    return { ...build, plan };
   };
   return { release: await load(false), debug: await load(true) };
 }
 
-const published = (build: GeneratedBuild<GeneratedLibrary>, save: string) =>
+const published = (build: PlayerBuild, save: string) =>
   restoreGeneratedPlayerSession(heldBuild(build).restore(save), []);
 
 const saveOf = (session: PlayerRuntimeSession) => session.engine.exportSave(session);

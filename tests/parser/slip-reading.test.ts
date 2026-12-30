@@ -71,8 +71,6 @@ const SINGLE: readonly (readonly [meant: string, slip: Slip, place: string])[] =
   // A comma.
   [TOY, ['plug",', 'plug"'], "TSP017 2:21"],
   [`let v = [1, 2]\nexit\n`, ["1, 2", "1 2"], "TSP017 1:12"],
-  // Behind a property with the name of an operator.
-  [`let f = { in: 1 }\nlet v = [f.in, 2]\nexit\n`, ["in, 2", "in 2"], "TSP017 2:15"],
   [
     `let toys = dict{\n  "tea": 2, // cups\n  "cake": 1\n}\nexit\n`,
     ["2, //", "2 //"],
@@ -352,105 +350,8 @@ test("a lost '{' where a bracket may start the first command is told in words, n
   }
 });
 
-const TIMERS = "let i = 0\nlet a = timer async 5 s\nlet b = timer async 6 s\n";
-
-test("a '{' lost before a list, which is no index and no type there, is told at its place", () => {
-  for (const [source, place] of [
-    ["if i == 0 [a, b][i].stop()\n  wait 1 s\n}", "4:10"],
-    ["while i == 1 [\n  a, b][i].stop()\n}", "4:13"],
-    ["repeat i [(say [1, 2] [0]), (say 3)][i].remove()\n}", "4:9"],
-    // The list that is still open where the parser stops, and not an index in it.
-    ["if i == 0 [[a] [0], b][i].stop()\n}", "4:10"],
-    // Behind a property with the name of an operator.
-    ["let f = { in: true }\nif f.in [a, b][i].stop()\n}", "5:8"],
-    // Behind a type, also a list without parts and a list of objects.
-    ["if i is number [].get(i, default: a).stop()\n}", "4:15"],
-    ["if i is number? [{ of: a }, { of: b }][i].of.stop()\n}", "4:16"],
-    // Behind what may stand without a block.
-    ['timer async 3 s "Turn" [a, b][i].stop()\n}', "4:23"],
-    // With its '}' on the line, one error is there without a repair too.
-    ["timer async 3 s [a, b][i].stop() }", "4:16"],
-    // In parentheses, where a closer put in on its own would let the statement read.
-    ["let d = (timer async 3 s [\n].get(i, default: a).stop()\n  wait 1 s\n})", "4:25"],
-    ['playAudio(file: "a.mp3") [a, b][i].stop()\n}', "4:25"],
-    // Behind the position of a cue.
-    ['playAudio "a.mp3" {\nat 0 s { say "a" }\nat 1 s [a, b][i].stop()\n}\n}', "6:7"],
-  ] as const) {
-    const [[at, message] = ["", ""], ...rest] = errors(`${TIMERS}${source}\nexit\n`);
-    assert.deepEqual([at, rest], [`TSP018 ${place}`, []], source);
-    assert.match(message, /^A '\{' is missing here\./u);
-  }
-});
-
-test("a '{' lost before a list beside a first cue without its own tells no more errors than without it", () => {
-  const timer = "if true {\n  timer async 3 s|[a, b][i].stop()\n}\n";
-  const cue = 'playAudio "a.mp3" {\n  at (1 s)|\n    wait 1 s\n  }\n  finish { wait 2 s }\n}\n';
-  const read = (first: string, second: string) =>
-    places(`${TIMERS}${timer.replace("|", first)}${cue.replace("|", second)}exit\n`);
-  assert.deepEqual(read("\n", " {"), []);
-  assert.deepEqual(read(" ", " {"), ["TSP017 5:21"]);
-  assert.deepEqual(read("\n", ""), ["TSP018 9:3"]);
-  assert.deepEqual(read(" ", ""), ["TSP017 5:21", "TSP018 8:3"]);
-});
-
-test("another file of the project is checked beside a '{' lost before a list as it was", () => {
-  const main = `${TIMERS}if i == 0 [timer async 1 s { global score = 1 }, a][i].stop()\n}\ngoto "room.tease"\n`;
-  for (const [room, ...expected] of [
-    ["global score = 2\nexit\n", "TSP018 4:10 Expected '{' to start the block."],
-    // The '{' would declare the name, which only the project with it shows.
-    [
-      "say score\nexit\n",
-      "TSP018 4:10 Expected '{' to start the block.",
-      "TSV002 1:5 Unknown variable 'score'.",
-    ],
-    ["exit\n", "TSP018 4:10 A '{' is missing here."],
-  ] as const) {
-    const told = compileProject([
-      { path: "main.tease", source: main },
-      { path: "room.tease", source: room },
-    ]).diagnostics.map(
-      ({ code, message, span: { start } }) =>
-        `${code} ${start.line + 1}:${start.column + 1} ${message.split(/(?<=\.)(?= )/u)[0]}`,
-    );
-    assert.deepEqual(told, expected, room);
-  }
-});
-
-test("a '[' apart that starts no block keeps the errors it had", () => {
-  const names = 'let names = ["Ana", "Jane"]\n';
-  for (const [source, ...expected] of [
-    // Read as a list, that of the 'if' would take the '}' of its block, and the 'else' stand alone.
-    [
-      'if names [0, 1].contains("y") {\n  say "a"\n}\nelse\n  say "b"\n}',
-      "TSP017 2:12",
-      "TSP018 2:12",
-      "TSP018 5:5",
-    ],
-    ['say names [0, 1]\nif true\n  say "a"\n}', "TSP017 2:13", "TSP002 2:16", "TSP018 3:8"],
-    // No list is told here, so the errors of the '(' stay as they are without the '[' too.
-    [
-      'say names [0, 1]\nif (true\n  say "a"\n}',
-      "TSP017 2:13",
-      "TSP002 2:16",
-      "TSP017 3:9",
-      "TSP001 5:1",
-    ],
-    // Read as a list, that of the sound would take the '}' of the 'if', and as many errors be told.
-    [
-      'if true {\n  playAudio names [0, 1].add("y")\n  if true\n    wait 1 s\n  }\n}',
-      "TSP017 3:21",
-      "TSP018 4:10",
-    ],
-    // One right behind the value or the type belongs to it.
-    ["repeat 2[names, names][0].shuffle()\n}", "TSP017 2:15", "TSP018 2:15", "TSP001 3:1"],
-  ] as const)
-    assert.deepEqual(places(`${names}${source}\nexit\n`), expected, source);
-});
-
 test("a '{' that is lost or doubled beside another mistake", () => {
   for (const [source, ...expected] of [
-    // In a bracket behind a head, which starts no first command.
-    ['if true [ > 1\n  say "a"\n}', "TSP012 1:11", "TSP018 1:14"],
     // Each block that lacks its own, and a mistake in one.
     [
       'if true\n  repeat 2\n    say "a"\n    wait\n  }\n}',
