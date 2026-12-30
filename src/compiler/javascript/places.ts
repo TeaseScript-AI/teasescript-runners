@@ -27,8 +27,8 @@ export class ProgramTable {
   readonly #planSha256: string;
   readonly #facts: TableFacts | null;
   readonly #places: GeneratedPlace[] = [];
-  /** Place IDs by instruction and span offsets: one place per span of an instruction. */
-  readonly #placeIds = new Map<string, PlaceId>();
+  /** Place IDs by instruction, then by a span's `so`, then by its `eo`: one place per span of an instruction. */
+  readonly #placeIds: Map<number, Map<number, PlaceId>>[] = [];
 
   /**
    * `plan` is a validated plan; `planSha256` is its digest as `validatedPlanSha256` gives it. The places of `first`, an
@@ -59,12 +59,14 @@ export class ProgramTable {
     index: number,
     span: PlanSourceLocation = this.#plan.instructions[index]!.span,
   ): PlaceId => {
-    const key = `${index} ${span.so} ${span.eo}`;
-    let id = this.#placeIds.get(key);
+    const starts = (this.#placeIds[index] ??= new Map());
+    let ends = starts.get(span.so);
+    if (ends === undefined) starts.set(span.so, (ends = new Map()));
+    let id = ends.get(span.eo);
     if (id === undefined) {
       id = this.#places.length;
       this.#places.push({ instruction: index, span });
-      this.#placeIds.set(key, id);
+      ends.set(span.eo, id);
     }
     return id;
   };
