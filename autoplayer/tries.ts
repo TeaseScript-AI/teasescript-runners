@@ -1,5 +1,5 @@
 // What the search tries at any question, before a script has shown what it compares an answer with. Another kind of try
-// is another row here: a text to type, a time to take, a way to fill a form.
+// is another row here: a text to type, a way to fill a form.
 import type { FormUi } from "../src/plan/model.js";
 import { statesOf } from "./acts.js";
 import type { Input, Payload } from "./world.js";
@@ -12,9 +12,6 @@ export const TYPED: Readonly<Record<string, readonly string[]>> = {
   time: ["00:00", "09:30", "23:59"],
   datetime: ["2026-10-02T12:00", "2000-02-29T00:00", "2031-12-31T23:59"],
 };
-
-/** How long a player takes before an answer, whatever the script compares. */
-export const PAUSES_MS: readonly number[] = [10_000, 120_000];
 
 /** How a player fills a form. */
 interface Fill {

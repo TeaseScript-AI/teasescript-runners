@@ -1153,11 +1153,6 @@ function playClip(file: string, volume: number = 1) {
 
 A function may contain all normal actions, including `say`, `wait`, media, input, timers, and other function calls. A separate `procedure` concept is not used.
 
-[ADR 0037](../decisions/0037-functions-handed-on-and-kept.md), accepted and not yet built (#7581; owner decisions,
-2026-12-30), lets a call hand over pieces of story in braces, `playRound(18, 20) { won { … } lost { … } }`, and, as long
-as a trial shows that the type checker carries it reliably, makes a function with a name an ordinary value, which a list
-or a `save` can hold.
-
 Rules:
 
 - Use `function`.
@@ -1635,9 +1630,8 @@ collection type is written: `list[integer]`, `set[integer]` and `dict[string, in
 hold both types. `integer[]`, `integer set` and `integer dict` are then a compile error that names the new form.
 
 [ADR 0021](../decisions/0021-static-types.md) rules 3.6 to 3.8, accepted and not yet built (#3930), add a type that
-names an object's properties, such as `{ text: string, note?: string }`. It is closed unless it ends in `...`.
-`shape Task { text: string, note?: string }` gives one a name, `Task`, which then stands where a type does (owner
-decision, 2026-12-29); where that name is seen is open.
+names an object's properties, such as `{ text: string, note?: string }`. It is closed unless it ends in `...`. Named
+shapes are accepted in principle; their rules are open.
 
 `[]`, `set`, `dict`, and `?` follow a type and bind tighter than `|`; parentheses group. A set may hold any value a list
 may hold, so `integer[] set` is a set of lists of integers ([§16](#16-lists)).
@@ -2553,14 +2547,10 @@ property set to `null` differs from a missing property:
 { name: "door" } == { name: "door", locked: null }                // false
 ```
 
-Custom structured type declarations are not required in the initial language. [ADR
-0021](../decisions/0021-static-types.md) rules 3.6 to 3.8, accepted and not yet built (#3930), add a type for an
-object's properties, which a script may write and name ([§13](#13-explicit-types)). By its rule 3.7, `null` stored into
-`item?: string` takes the property away, while `item: string?` and `item?: string?` hold the `null` (owner decision,
-2026-12-30). Classes, with their data and functions in one, are accepted and not yet built (#7581):
-[ADR 0036](../decisions/0036-what-is-made-from-a-class-is-a-reference.md) and
-[ADR 0038](../decisions/0038-how-a-class-is-written-and-extended.md). Advanced developers may extend the engine through
-TypeScript libraries.
+Custom structured type declarations are not required in the initial language.
+[ADR 0021](../decisions/0021-static-types.md) rules 3.6 to 3.8, accepted and not yet built (#3930), add a type for an
+object's properties, which a script may write ([§13](#13-explicit-types)). Advanced developers may extend the engine
+through TypeScript libraries.
 
 ## 16. Lists
 
@@ -2624,9 +2614,7 @@ let newest = tasks.removeLast()
 Elements may be text, numbers, `true` or `false`, `null`, durations, angles, date and time values, script references,
 and regexes, shown as `${...}` shows them; any other element raises an error.
 [ADR 0021](../decisions/0021-static-types.md) rule 1.7 changes this for an element from outside when #9308 builds it
-(the assistant's reading there). [ADR 0037](../decisions/0037-functions-handed-on-and-kept.md) decision 4, accepted and
-not yet built (#7581), adds a piece that says what each item looks like,
-`toys.join("\n") { line(toy, position) { … } }`.
+(the assistant's reading there).
 
 List properties:
 
@@ -2833,12 +2821,11 @@ Runtime behavior:
 - Mutating methods change the existing list.
 - `sort()` orders a list in place, ascending and stable. Its elements must all be numbers (integers and numbers
   together), all text, all durations, all calendar durations of one family, all angles, or all dates, all times, all
-  datetimes, or all absolute dates and times ([§35](#35-date-time-and-durations)); text is ordered by Unicode code
-  point, independently of locale, the order that `<`, `<=`, `>`, and `>=` also use, so `"B"` sorts before `"a"`. Other
-  or mixed elements are a compile error when the element type shows them; where the elements may be of kinds that cannot
-  be sorted together, the compiler warns, and they are checked when `sort()` runs.
-  [ADR 0037](../decisions/0037-functions-handed-on-and-kept.md) decision 5, accepted and not yet built (#7581), adds
-  `sort(by: "level", descending: true)` for a field and a piece for what is worked out.
+  datetimes, or all absolute dates and times
+  ([§35](#35-date-time-and-durations)); text is ordered by Unicode code point, independently of locale, the order that
+  `<`, `<=`, `>`, and `>=` also use, so `"B"` sorts before `"a"`. Other or mixed elements are a compile error when the
+  element type shows them; where the elements may be of kinds that cannot be sorted together, the compiler warns, and
+  they are checked when `sort()` runs.
 - `shuffle()` puts a list in a uniformly random order in place with the deterministic session RNG. The number of random
   draws depends only on the length, so replay and checkpoint resume reproduce the order; a list of fewer than two
   elements draws nothing.
@@ -4764,14 +4751,6 @@ returns a copy without evaluating the default. Otherwise it evaluates the defaul
 `load` never writes: the default is not stored. Only `save` creates or changes
 a stored value, apart from the Playroom's Debug storage editor, a debugging tool whose edits the next `load` reads like
 any stored value (see `runtime/VALUES-AND-STORAGE.md`, Script storage).
-
-The compiler tells of a `load` of a name that no line of the project saves and that looks like one that a line does save
-([§40](#40-dictionaries) says when two names look alike; owner decision, 2026-12-30, #7927). It is warning `TSV081` where
-no line loads that saved name, so that the two halves miss each other, as `load("levle", default: 1)` beside
-`save 5 as "level"`. Otherwise it is a hint in the editor, which asks whether the name is from an older version of the
-script: reading an old name on purpose is right. In the same way a hint tells of a property that the object
-`default:` of a `load` lacks and that looks like one it has.
-
 [ADR 0032](../decisions/0032-speakers-as-objects.md) decision 8 adds `loadAndAutosave`, which saves every change, when
 #7203 builds it.
 
@@ -5446,8 +5425,6 @@ Static analysis should warn, but not necessarily fail compilation, when:
   [§27](#time));
 - the right side of `and` or `or` holds something the player sees or answers, which runs only when the left side
   decides so (`TSV077`, [§5](#5-logical-and-comparison-operators));
-- a line asks for a name that no line of the script fills in (`TSV081`, [§25](#25-persistent-storage-and-keys) and
-  [§40](#40-dictionaries)); code that never runs because of it gets no `TSV065` beside it;
 - a loop has no way out once it starts (`TSV058`, on its `while` or `goto`): `while true`, with or without parentheses,
   or an unconditional top-level `goto` back to an earlier label of its file, whose loop is the statements between them.
   A `break`, `return`, `end`, `exit`, any other `goto`, a file `call`, or a call of an author or host function, or of a
@@ -7289,15 +7266,6 @@ for name, toy in toys { ... }           // the keys with a copy of each value
   `let counts = dict{}`, `counts[name] = counts.get(name, default: 0) + 1` makes `counts` an `integer dict` through the
   store of the integer. The default is evaluated only when it is used, for a missing key. On unknown contents of data
   from outside, `get` changes as [§16](#reading-an-element-with-a-default) says (#7927).
-- **A key that no line adds** (owner decision, 2026-12-30, #7927): the compiler knows every key that the dict of a
-  variable can hold where the variable starts with a dict literal, each line that gives it a whole new dict writes a
-  literal, and it knows each key those lines and the assignments write. Another key is surely missing. Reading or
-  removing it is a compile error. `is`, `==`, `!=`, `switch`, `contains`, and `get` give warning `TSV081`, and so does a
-  read of a key that the script also tests in one of these ways, since that test may keep the line from running. The
-  message names the key that looks like it, if there is one. Two names look alike when they differ only in capitals or
-  signs, or in a typing slip or two in one word, never in a number alone. Where a key may also come from outside or is
-  computed, only such a look-alike is told, as a hint in the editor. Not built: #7927, a dict that is a parameter, part
-  of another value, or a copy.
 - **Iteration:** `for key in toys` goes through the keys, and `for key, value in toys` through the keys with a copy of
   each value, as they were when the loop started ([§23](#23-loops)), so changing the dict inside the loop is safe.
 - **Equality:** two dicts are equal (`==`) when they have the same keys with equal values, in any order. A dict and an

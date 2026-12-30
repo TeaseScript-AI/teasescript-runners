@@ -229,11 +229,11 @@ if p is integer[] {
    **The owner does not want to build the type checker from zero once more for what comes later** (2026-12-28; comment
    190693 on #7927). Room is kept for what follows; this decision itself accepts none of it as a feature:
    - **Libraries and mods.** They need not work yet on the day of the first beta.
-   - **Functions passed to a function,** which have to work within a Tease too, and functions kept as a value
-     ([ADR 0037](0037-functions-handed-on-and-kept.md); owner, 2026-12-30).
+   - **Functions passed to a function.** They may be useful for libraries, which is what they are meant for, and then
+     have to work within a Tease too.
    - **A Tease over two devices** (#5462), which is not to be built right now.
-   - **Classes** ([ADR 0036](0036-what-is-made-from-a-class-is-a-reference.md) and
-     [ADR 0038](0038-how-a-class-is-written-and-extended.md); room for them: comment 190360 on #7927).
+   - **Something like classes** ([ADR 0036](0036-what-is-made-from-a-class-is-a-reference.md); room for it: comment
+     190360 on #7927).
 10. **What makes it fast is designed in from the start** (owner, 2026-12-28), not squeezed in afterwards: no generators
     where the depth is already bounded; no keys built as text, and no freezing per token, on the paths that run most;
     and one pass per structure, without a second walk or working an answer out again at each read. No speed figure is a
