@@ -44,7 +44,8 @@ goto script("rooms/${room}.tease")            // dynamic: an explicit conversion
 4. `script(path)` returns a script reference, of type `script`. Plain text is not a jump target. References can be
    stored in lists, dicts, and globals. A bare variable as a target is grouped: `goto (next)`. A missing file is a
    compile error when known, otherwise a runtime error. A reference names its file by path, so it keeps its meaning when
-   saved; a transfer checks it when it runs.
+   saved; a transfer checks it when it runs. When #9512 builds [ADR 0040](0040-lasting-ids-under-names.md), a saved one
+   finds its file by a lasting ID, also after a rename (owner, 2026-12-30).
 5. `run` is removed. There is no automatic rotation or category selection; composition logic is visible in the script.
 
 ### 3. Labels, file-local names, global functions, and speakers
@@ -131,6 +132,15 @@ goto script("rooms/${room}.tease")            // dynamic: an explicit conversion
      That an `exit` can be reached stays crucial to them "voor een script om te werken" (for a script to work).
    - **A missing `end` does not go back by itself,** as they were told: the creator may have meant `exit`, and the story
      would then play in another way than they think.
+   - **One text for a file that lacks its ending, which leaves the choice to the creator** (the first two rows; owner,
+     2026-12-30; comment 198632 on #9418): "If the story gets here, it stops, because nothing follows. Write `exit` to
+     finish the session, or `end` to go back to the file that called this one." Its text says neither "always" nor
+     "may": "Als het soms misgaat, dat is het net zo erg als dat het altijd misgaat" (if it goes wrong sometimes, that
+     is as bad as when it always does). The creator then makes the choice, "in plaats van domweg het advies overnemen"
+     (instead of simply taking over the advice). They were told that only `exit` can stand there where nothing in the
+     Tease calls a file, and that the message while playing names the ending that was missing. The owner remarked that
+     one may also want to go on to a next page; that the text could name `goto` for that is their assistant's
+     suggestion, not chosen. What the warning says where no `exit` can be reached was not discussed.
    - **For the talk on publishing,** two thoughts of theirs, neither chosen: a warning that the autoplayer proves right
      must be mended first, or whoever publishes is warned that there is still a bug in it. Their assistant's advice, to
      which they gave no answer of its own: a Tease without an `exit` that can be reached cannot be published.
