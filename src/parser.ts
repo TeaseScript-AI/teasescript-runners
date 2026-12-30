@@ -77,10 +77,25 @@ export function parse(source: string): ParseResult {
     words.met && asWritten.result.diagnostics.some(isError)
       ? parseSource(source, true, words, asWritten)
       : asWritten;
-  return beforeComments(selectReading(source, words, reading), reading.parser);
+  const { result, parser } = reading;
+  // A warning tells of no slip, so the errors alone are compared (#9429). Only the lexer and the header give reports before
+  // the last warning, and these keep their order.
+  const last = result.diagnostics.findLastIndex((each) => !isError(each));
+  const first = result.diagnostics.slice(0, last + 1);
+  const errors = Object.freeze(result.diagnostics.filter(isError));
+  const told = selectReading(source, words, {
+    ...reading,
+    result: { ...result, diagnostics: errors },
+  });
+  const others = told.diagnostics.slice(first.filter(isError).length);
+  const diagnostics = Object.freeze([...first, ...others]);
+  return beforeComments(Object.freeze({ ...told, diagnostics }), parser);
 }
 
-/** `reading`, or what the file gives past its slips where that proves them, with each error where the parser met it. */
+/**
+ * `reading`, whose diagnostics are its errors alone, or what the file gives past its slips where that proves them, with
+ * each error where the parser met it.
+ */
 function selectReading(
   source: string,
   words: CapitalWords,
@@ -98,7 +113,7 @@ function selectReading(
   };
   const shown = withoutClosedBrackets(parser, result.diagnostics);
   // (with an error of the lexer its tokens prove nothing)
-  const provable = parser.shared.source !== null && shown.some(isError);
+  const provable = parser.shared.source !== null && shown.length > 0;
   const readPast = provable
     ? readPastSlips(parser, source, result.program, shown, readAgain)
     : null;
@@ -138,12 +153,10 @@ function orWithLists(
   repairs: boolean,
   readPast: (lists: boolean) => SlipReading | null,
 ): ParseResult {
-  const errorsOf = ({ diagnostics }: Pick<ParseResult, "diagnostics">) =>
-    diagnostics.filter(isError).length;
-  const most = errorsOf(ordinary) - (repairs ? 1 : 0);
+  const most = ordinary.diagnostics.length - (repairs ? 1 : 0);
   if (most === 0 || !listsBefore(parser).some((at) => at !== null)) return ordinary;
   const listed = readPast(true);
-  if (listed === null || errorsOf(listed) > most) return ordinary;
+  if (listed === null || listed.diagnostics.length > most) return ordinary;
   const { diagnostics, repair } = listed;
   return Object.freeze({ ...ordinary, diagnostics: Object.freeze(diagnostics), repair });
 }
