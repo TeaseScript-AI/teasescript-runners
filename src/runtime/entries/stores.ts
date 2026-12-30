@@ -40,7 +40,6 @@ import {
 } from "../native/values/native-value.js";
 import {
   type Missing,
-  missingIn,
   missingObjectProperty,
   noAssignablePropertiesValue,
   STOPS,
@@ -55,7 +54,7 @@ import { isMediaHandleValue, storeMedia } from "./media.js";
 import { isMessageHandleValue, storeMessage } from "./messages.js";
 import { isTimerHandleValue, storeTimer } from "./timers.js";
 import { RoundRecorder } from "../operations/timer-lifecycle.js";
-import { append, atPlace, draw } from "./support.js";
+import { append, atPlace, draw, missingIn } from "./support.js";
 import { writeCameraProperty } from "../expression-rules/handles.js";
 import { referencedSpeaker, setSpeakerProperty } from "../native/operations/speakers.js";
 import { type OperandFacts, propertyReads } from "./values.js";
@@ -452,7 +451,7 @@ export function storeEntries<S extends EntryState<S>>(
           trace?.takeReference(earlier);
           return { reference: earlier, span: state.span(place) };
         },
-        missingIn(constant),
+        missingIn(state, constant, place, earlier),
         read,
       );
     },
@@ -465,7 +464,7 @@ export function storeEntries<S extends EntryState<S>>(
           receiver(constant.object, target),
           state.span(place),
           place,
-          missingIn(constant),
+          missingIn(state, constant, place),
           state.trace === null ? undefined : tracedRead(state.trace),
         ),
       ),
@@ -473,7 +472,13 @@ export function storeEntries<S extends EntryState<S>>(
     prepareAgain: (constant, place, target) =>
       // A walk again after the statement's own key records no read (#4836).
       atPlace(state, place, () =>
-        prepareAgain(references, target, state.span(place), missingIn(constant)),
+        // (its place is the step's that comes next, after the key)
+        prepareAgain(
+          references,
+          target,
+          state.span(place),
+          missingIn(state, constant, place, target, 1),
+        ),
       ),
     prepareIndex: (constant, place, target, key) =>
       step(constant.last, place, target, () =>
@@ -488,7 +493,7 @@ export function storeEntries<S extends EntryState<S>>(
             indexSpan: state.span(constant.index.place),
             span: state.span(place),
           },
-          missingIn(constant),
+          missingIn(state, constant, place),
         ),
       ),
     scope: () => createScopeRecord(),
@@ -502,7 +507,9 @@ export function storeEntries<S extends EntryState<S>>(
       pending.pop();
     },
     referenceValue: (constant, place, target) =>
-      atPlace(state, place, () => resolve(target, place, missingIn(constant))),
+      atPlace(state, place, () =>
+        resolve(target, place, missingIn(state, constant, place, target)),
+      ),
     validateTarget: (constant, place, target, key) =>
       atPlace(state, place, () => {
         if (target.preparing !== null)

@@ -175,6 +175,7 @@ export {
   type RuntimeDebugUnrecordedReason,
 } from "./runtime/debug/debug-trace.js";
 export { RUNTIME_DEBUG_TRACE_LIMITS } from "./runtime/debug/debug-trace-limits.js";
+export type { MissingName } from "./runtime/debug/missing-names.js";
 export type { ContinueCaptureOutcome } from "./runtime/operations/continue-capture.js";
 export type { ExternalStorageEditOutcome } from "./runtime/operations/external-storage-edit.js";
 export type { DebugModeOutcome } from "./runtime/operations/debug-mode.js";

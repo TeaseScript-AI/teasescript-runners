@@ -624,7 +624,7 @@ const UNWRAPPING: Readonly<Record<string, readonly [number, string]>> = {
   "core/messages/other-types.ts": [1, "a text a message advises on, written in place or not"],
   "core/messages/run-checked.ts": [1, "a value a message names"],
   "core/messages/site.ts": [
-    8,
+    7,
     "values: what a message names and where, a changing call's callee (`changedBy`)",
   ],
   "core/messages/warnings.ts": [
@@ -665,8 +665,8 @@ const UNWRAPPING: Readonly<Record<string, readonly [number, string]>> = {
   ],
   "core/narrowing/routes.ts": [1, "a value: its producer"],
   "core/program-syntax.ts": [
-    2,
-    "a call's callee: a grouped method's call read as its ungrouped twin (`ungroupedCall`, r4-519)",
+    4,
+    "a call's callee: a grouped method's call read as its ungrouped twin (`ungroupedCall`, r4-519); a kind: parentheses change nothing themselves (`acts`); a value: a method's receiver (`partsChange`)",
   ],
   "core/region/producers.ts": [
     3,

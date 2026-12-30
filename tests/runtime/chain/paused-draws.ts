@@ -132,6 +132,7 @@ const WHILE_PENDING: { readonly [K in keyof GeneratedRuntimeSession]: WhilePendi
   eventStop: unchanged((s) => void s.eventStop()),
   stepping: unchanged((s) => void s.stepping()),
   standing: unchanged((s) => void s.standing()),
+  missingNames: unchanged((s) => void s.missingNames()),
   ended: unchanged((s) => void s.ended()),
   callStack: unchanged((s) => void s.callStack()),
   temporalPresentation: unchanged((s) => void s.temporalPresentation()),
