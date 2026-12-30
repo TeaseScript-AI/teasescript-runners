@@ -162,13 +162,23 @@ space stands before it may start the first command instead: `if late (clock).sto
 `if names [0].startsWith("a")` does. The error then stands behind both and says in words that the `{` belongs before the
 first command (#9090).
 
+On that line a `[` that stands apart can also start a list with which the parser cannot go on, as in
+`if late [first, second][0].stop()` or behind a `timer` or a sound, which may stand without a block. A file with a `[`
+apart behind a value or a type is read once more, after all other repairs and that of the first cue below, unless it has
+no error left or a single one that a repair tells. A `{` is then one more repair: before the `[` apart that the error
+stands in, or else before the last one above it. That answer stands only where it tells fewer errors, or as many where
+the ordinary reading repaired nothing. It replaces the errors and the proposed edit, and keeps the ordinary program,
+with which the other files are checked. So where that program misses a declaration that the `{` would restore, another
+file can still report the name as unknown, and the edit is not named. A call or an index with a space before it, earlier
+on the line and closed before an `else` there, can also leave the error at the right place in general words (#9130).
+
 A `}` behind such a head on its line can end an empty block that lacks its `{`, as in `case 1 }`, be typed for the `{`, or
 be one too many before it (#9054). It can also end the block above. The file is read up to four times: with each such `}`
 as whichever of the first three lets the parser read furthest there, with every one as the first, with every one as the
 second, and with every one as the end of the block above. The reading that tells the fewest errors stands, and one that
-tells a single error ends the search. The head's error names no edit, since no reading shows which one is meant: it gives
-the rule and an example of an empty block and of one with a command. It also tells a single `{` behind that `}`, which is
-no second one in the creator's file.
+tells a single error ends the search. Where the file is read with a `{` before a list, that is done anew. The head's
+error names no edit, since no reading shows which one is meant: it gives the rule and an example of an empty block and
+of one with a command. It also tells a single `{` behind that `}`, which is no second one in the creator's file.
 
 Of two repairs that leave as many errors beside another mistake, of which one puts in or leaves out a brace of a block,
 the one that explains more of them stands (#9053).
@@ -191,9 +201,10 @@ These keep the errors they had (#9087): a second mistake of the parser in the sa
 error does not come back word for word when the file is read again, as for a lost comma or in the header; an error of the
 first reading above the cue in the same statement, even if the `{` put in clears it; a text that is not closed, or a
 statement word with a capital, anywhere in the file; a position that ends right before a `}`; after a position, a first
-command on the cue's line that starts with a `[` and does not read as an index, or that assigns to what reads as the
-position; a later cue; a call with no cue below it; several `}` too many; and a block that is not the first play block of
-the file that starts with the word of a cue and has a cue behind its `}`, also where that first one has every `{`.
+command on the cue's line that assigns to what reads as the position; a later cue; a call with no cue below it; several
+`}` too many; and a block that is not the first play block of the file that starts with the word of a cue and has a cue
+behind its `}`, also where that first one has every `{`. The reading above tells a later cue, also before a list, but not
+with two or more commands on the lines below the cue's own, where the rest of a list that goes on there counts as one.
 
 A `{` on a line of its own may start an object or a block. After an error the parser may have read a block as an object,
 so the file is read once more with such a `{` as that of a block (#9049). That reading stands only where it tells fewer
