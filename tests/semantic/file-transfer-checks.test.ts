@@ -201,9 +201,9 @@ test("an end warns or fails only where the ways into its file decide it, for eve
             entry === "call"
               ? `${caller}call ${target}\nexit`
               : entry === "goto"
-                ? `let stop = askBoolean "Stop?"\nif stop { exit }\n${caller}goto ${target}`
-                : `let pick = askBoolean "Call it?"\n${caller}if pick { call ${target} } else { goto ${target} }\nexit`;
-          const again = count === 2 ? 'let again = askBoolean "Again?"\n' : "";
+                ? `let stop = askChoice "Stop?"\nif stop { exit }\n${caller}goto ${target}`
+                : `let pick = askChoice "Call it?"\n${caller}if pick { call ${target} } else { goto ${target} }\nexit`;
+          const again = count === 2 ? 'let again = askChoice "Again?"\n' : "";
           const scene =
             (kind === "tagged" ? '---\ntags: "scene"\n---\n' : "") +
             (where === "top"

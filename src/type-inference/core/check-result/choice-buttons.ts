@@ -1,5 +1,10 @@
 import type { Expression, InteractionExpression, SetLiteral } from "../../../ast.js";
-import { EMPTY_CHOICE_MESSAGE, TOO_MANY_CHOICES_MESSAGE } from "../../../choice-rules.js";
+import {
+  EMPTY_CHOICE_MESSAGE,
+  MAYBE_ONE_BUTTON_MESSAGE,
+  ONE_BUTTON_MESSAGE,
+  TOO_MANY_CHOICES_MESSAGE,
+} from "../../../choice-rules.js";
 import { MAX_INTERACTION_OPTION_ENTRIES } from "../../../interaction-limits.js";
 import type { Answers } from "../answers.js";
 import type { ItemTag } from "../items.js";
@@ -20,9 +25,10 @@ export function choiceButtonErrors(answers: Answers, index: SliceIndex): StaticD
       (option) => collectionLiteralOf(option.expression)?.elements.length === 0,
     )
       ? EMPTY_CHOICE_MESSAGE
-      : choiceButtons(answers, index, ask) > MAX_INTERACTION_OPTION_ENTRIES
-        ? TOO_MANY_CHOICES_MESSAGE
-        : null;
+      : (loneButton(answers, index, ask) ??
+        (choiceButtons(answers, index, ask) > MAX_INTERACTION_OPTION_ENTRIES
+          ? TOO_MANY_CHOICES_MESSAGE
+          : null));
     if (message !== null)
       found.push({
         class: "compile-error",
@@ -34,6 +40,26 @@ export function choiceButtonErrors(answers: Answers, index: SliceIndex): StaticD
       });
   }
   return found;
+}
+
+/**
+ * What is wrong with a choice's one option where no run is sure to get a list or set of buttons from it (V30 §20), or
+ * `null`; also `null` where no run reaches it.
+ */
+function loneButton(
+  answers: Answers,
+  index: SliceIndex,
+  ask: InteractionExpression,
+): string | null {
+  const [option, second] = ask.options;
+  if (option === undefined || second !== undefined) return null;
+  if (collectionLiteralOf(option.expression) !== null) return null;
+  const kinds = operandKinds(answers, index, option.expression).filter((kind) => kind !== "empty");
+  const collection = (kind: ItemTag) => kind === "list" || kind === "set";
+  if (kinds.every(collection)) return null;
+  return kinds.some((kind) => kind === "unknown" || collection(kind))
+    ? MAYBE_ONE_BUTTON_MESSAGE
+    : ONE_BUTTON_MESSAGE;
 }
 
 /**

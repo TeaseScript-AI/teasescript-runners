@@ -13,6 +13,7 @@ import type {
   ExportTextStatement,
   ImportTextExpression,
 } from "../ast.js";
+import { absentButtonFeature, type ButtonOption, buttonOptions } from "../button-features.js";
 import { startsCallForm } from "../language-facts.js";
 import type { SourceSpan } from "../source.js";
 import { TokenKind, type Token } from "../token.js";
@@ -26,7 +27,7 @@ import { requireExactDuration } from "./units.js";
 import { adviseBoundedSay } from "./say.js";
 
 /** The named options of `showButton` after its label. */
-export const SHOW_BUTTON_OPTIONS: readonly string[] = ["background", "timeout"];
+export const SHOW_BUTTON_OPTIONS: readonly string[] = buttonOptions("showButton");
 /** The named arguments of `showPopup` besides its message, which it takes first or as `message:` (V30 §31). */
 export const SHOW_POPUP_OPTIONS: readonly string[] = ["buttonText"];
 const SHOW_POPUP_ARGUMENTS: readonly string[] = ["message", ...SHOW_POPUP_OPTIONS];
@@ -36,7 +37,24 @@ export const EXPORT_TEXT_OPTIONS: readonly string[] = ["title", "fileName"];
 export const IMPORT_TEXT_OPTIONS: readonly string[] = ["title", "prefill"];
 
 /** The named options of `showPermanentButton` after its text (V30 §28). */
-export const PERMANENT_BUTTON_OPTIONS: readonly string[] = ["persist"];
+export const PERMANENT_BUTTON_OPTIONS: readonly string[] = buttonOptions("showPermanentButton");
+
+/** What is missing after an option's `:`. */
+const MISSING_OPTION_VALUE: Readonly<
+  Record<ButtonOption<"showButton" | "showPermanentButton">, string>
+> = {
+  background: "Expected a button background colour.",
+  timeout: "Expected a button timeout after 'timeout:', such as '30 s' or '500 ms'.",
+  persist: "Expected true or false after 'persist:'.",
+};
+
+/** The option of `command` that `name` is, or `null`. */
+function buttonOption<Command extends "showButton" | "showPermanentButton">(
+  command: Command,
+  name: string,
+): ButtonOption<Command> | null {
+  return buttonOptions(command).find((option) => option === name) ?? null;
+}
 
 /** Expressions that end at their own last token, so a following `, name:` cannot belong to them. */
 const SELF_DELIMITED_EXPRESSIONS: ReadonlySet<Expression["kind"]> = new Set([
@@ -180,6 +198,8 @@ const BUTTON_CHOICE = `To let the player choose between buttons, write it as in 
 /** What to write for a word after a button's comma that is no option. */
 function afterButtonComma(next: Token, otherwise: string): string {
   if (next.lexeme === "showButton") return BUTTON_CHOICE;
+  const absent = absentButtonFeature("showButton", next.lexeme);
+  if (absent !== undefined) return `${otherwise} ${absent}`;
   return `${otherwise} ${next.lexeme === "permanent" ? BUTTON_THAT_STAYS : OWN_LINE}`;
 }
 
@@ -264,9 +284,7 @@ export function* parseShowButtonParts(
       parser.reportMissing(
         mark,
         parserDiagnosticCode.expectedInteractionText,
-        option === "background"
-          ? "Expected a button background colour."
-          : "Expected a button timeout after 'timeout:', such as '30 s' or '500 ms'.",
+        MISSING_OPTION_VALUE[option],
       );
       // A statement at the start of a continued line is kept, as for choice values.
       if (parser.previous().kind === TokenKind.Newline && parser.atStatementStart())
@@ -312,12 +330,10 @@ export function* parseShowButtonParts(
 }
 
 /** The option of `showButton` that the token at `offset` names, before its `:`. */
-function buttonOptionAt(parser: Parser, offset: number): string | null {
+function buttonOptionAt(parser: Parser, offset: number): ButtonOption<"showButton"> | null {
   const name = parser.peek(offset);
-  return name.kind === TokenKind.Identifier &&
-    SHOW_BUTTON_OPTIONS.includes(name.lexeme) &&
-    parser.peek(offset + 1).kind === TokenKind.Colon
-    ? name.lexeme
+  return name.kind === TokenKind.Identifier && parser.peek(offset + 1).kind === TokenKind.Colon
+    ? buttonOption("showButton", name.lexeme)
     : null;
 }
 
@@ -429,8 +445,8 @@ function* parseBoundedButton(
 }
 
 /**
- * `showPermanentButton <text>[, persist: true|false] { ... }`: the text and its options are followed by the required
- * block with the click action.
+ * `showPermanentButton <text>[, background: colour][, persist: true|false] { ... }`: the text and its options are
+ * followed by the required block with the click action.
  */
 export function* parseShowPermanentButtonParts(
   parser: Parser,
@@ -492,7 +508,7 @@ export function* parseShowPermanentButtonParts(
   if (handler === null || options === null) return null;
   return {
     text,
-    persist: options.persist,
+    ...options,
     handler,
     commandSpan: copySpan(command.span),
     span: spanFrom(command.span, handler.span),
@@ -503,7 +519,8 @@ export function* parseShowPermanentButtonParts(
 function* parsePermanentButtonOptions(
   parser: Parser,
   around: number | undefined,
-): ParseTask<{ persist: boolean } | null> {
+): ParseTask<Pick<ShowPermanentButtonParts, "background" | "persist"> | null> {
+  let background: Expression | null = null;
   let persist = false;
   let valid = true;
   const seen = new Set<string>();
@@ -514,8 +531,8 @@ function* parsePermanentButtonOptions(
     parser.peek(offset + 1).kind === TokenKind.Colon;
     offset = parser.offsetAfterComma()
   ) {
-    if (PERMANENT_BUTTON_OPTIONS.includes(parser.peek(offset).lexeme))
-      adviseBoundedSay(parser, around);
+    const option = buttonOption("showPermanentButton", parser.peek(offset).lexeme);
+    if (option !== null) adviseBoundedSay(parser, around);
     for (let skipped = 0; skipped < offset; skipped += 1) parser.advance();
     const name = parser.advance();
     parser.advance();
@@ -528,7 +545,9 @@ function* parsePermanentButtonOptions(
     if (value === null) {
       parser.reportInsertion(
         parserDiagnosticCode.expectedExpression,
-        `Expected true or false after '${name.lexeme}:'.`,
+        option === null
+          ? `Expected a value after '${name.lexeme}:'.`
+          : MISSING_OPTION_VALUE[option],
       );
       valid = false;
     } else if (seen.has(name.lexeme)) {
@@ -538,13 +557,18 @@ function* parsePermanentButtonOptions(
         name.span,
       );
       valid = false;
-    } else if (!PERMANENT_BUTTON_OPTIONS.includes(name.lexeme)) {
+    } else if (option === null) {
       parser.reportSpan(
         parserDiagnosticCode.invalidMediaForm,
-        `Unknown showPermanentButton option '${name.lexeme}'. The only option is 'persist'.`,
+        `Unknown showPermanentButton option '${name.lexeme}'. ${
+          absentButtonFeature("showPermanentButton", name.lexeme) ??
+          `Its options are ${PERMANENT_BUTTON_OPTIONS.map((known) => `'${known}:'`).join(" and ")}.`
+        }`,
         name.span,
       );
       valid = false;
+    } else if (option === "background") {
+      background = value;
     } else if (value.kind !== "booleanLiteral") {
       parser.reportSpan(
         parserDiagnosticCode.invalidMediaForm,
@@ -557,7 +581,7 @@ function* parsePermanentButtonOptions(
     }
     seen.add(name.lexeme);
   }
-  return valid ? { persist } : null;
+  return valid ? { background, persist } : null;
 }
 
 /**

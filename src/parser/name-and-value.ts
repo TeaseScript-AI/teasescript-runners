@@ -67,7 +67,6 @@ const ASK_EXAMPLES: ReadonlyMap<InteractionExpression["interactionKind"], string
   string
 >([
   ["password", 'askPassword "Code?", hint: "Four digits"'],
-  ["boolean", 'askBoolean "Ready?", yesText: "Sure!", noText: "No, thanks"'],
   ["booleans", 'askBooleans "Choose", texts: ["A", "B"], prefill: [true, false]'],
   ["form", 'askForm "About you", fields: { age: 30 }'],
 ]);

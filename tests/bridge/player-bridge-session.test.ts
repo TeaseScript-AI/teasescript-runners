@@ -73,7 +73,7 @@ const SCRIPT = [
   'timer async 3 s { say "tick", instant }',
   "wait 5 s",
   'say "late", instant',
-  'let go = askChoice "Go"',
+  'let go = askChoice ["Go"]',
   'say "done ${go}", instant',
   "exit",
 ].join("\n");
@@ -84,7 +84,7 @@ const SHUFFLES = [
   "let xs = [1, 2, 3, 4, 5]",
   "xs.shuffle()",
   "say xs.join(), instant",
-  'let go = askChoice "Go"',
+  'let go = askChoice ["Go"]',
   "xs.shuffle()",
   "say xs.join(), instant",
   "exit",
@@ -483,7 +483,7 @@ test("restore, Continue, a throw: the publication shown stays, and the session's
     '    say "deep", instant',
     "  }",
     "}",
-    'let pick = askChoice "Again"',
+    'let pick = askChoice ["Again"]',
     "exit",
   ].join("\n");
   // The build's code throws in the timer block's middle.
@@ -695,7 +695,7 @@ const DEEP_SCRIPT = [
   "wait 1 s",
   'save deep as "deep"',
   "wait 4 s",
-  'let go = askChoice "Go"',
+  'let go = askChoice ["Go"]',
   "exit",
 ].join("\n");
 

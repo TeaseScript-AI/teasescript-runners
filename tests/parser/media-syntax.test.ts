@@ -239,7 +239,7 @@ test("cue positions may start with an object literal and continue like other exp
   );
   assert.deepEqual(
     offsets(
-      'playAudio "a" {\n  beforeEnd askChoice 1 s,\n\n    2 s { }\n  at askChoice 3 s { }\n}\nexit',
+      'playAudio "a" {\n  beforeEnd askChoice 1 s,\n\n    2 s { }\n  at askChoice 3 s, 4 s { }\n}\nexit',
     ),
     ["beforeEnd", "at"],
   );

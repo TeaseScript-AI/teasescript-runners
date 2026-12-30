@@ -19,7 +19,7 @@ const programs: readonly (readonly [string, string, (at: (text: string) => numbe
   [
     [
       "set computed-integer",
-      'let result: integer = askChoice {text:"A", value:dict{k:7}.values.first}\nsay [result]\nexit\n',
+      'let result: integer = askChoice [{text:"A", value:dict{k:7}.values.first}]\nsay [result]\nexit\n',
       (at) => [
         "warning-runtime-check",
         `member-read warning-runtime-check @${at("dict")}`,
@@ -28,7 +28,7 @@ const programs: readonly (readonly [string, string, (at: (text: string) => numbe
     ],
     [
       "set computed-string",
-      'let result = askChoice {text:0, value:dict{k:"bad"}.values.first}\nrepeat result {}\nexit\n',
+      'let result = askChoice [{text:0, value:dict{k:"bad"}.values.first}]\nrepeat result {}\nexit\n',
       (at) => [
         "compile-error",
         `integer-use compile-error @${at("result {}")}`,
@@ -38,7 +38,7 @@ const programs: readonly (readonly [string, string, (at: (text: string) => numbe
     ],
     [
       "set bound-integer",
-      'let v = dict{k:7}.values.first\nlet result: integer = askChoice {text:"A", value:v}\nsay [result]\nexit\n',
+      'let v = dict{k:7}.values.first\nlet result: integer = askChoice [{text:"A", value:v}]\nsay [result]\nexit\n',
       (at) => [
         "warning-runtime-check",
         `member-read warning-runtime-check @${at("dict")}`,
@@ -67,7 +67,7 @@ const programs: readonly (readonly [string, string, (at: (text: string) => numbe
     ],
     [
       "set external-written",
-      'let result: integer = askChoice {text:"A", value:hostValue}\nsay [result]\nexit\n',
+      'let result: integer = askChoice [{text:"A", value:hostValue}]\nsay [result]\nexit\n',
       (at) => [
         "warning-runtime-check",
         `written-target warning-runtime-check @${at("hostValue")}`,
@@ -87,18 +87,18 @@ const programs: readonly (readonly [string, string, (at: (text: string) => numbe
     // a value computed in a solver component: the choice's own result, whichever member the solve enters
     [
       "a value from its own component",
-      'function pick(n) {\n  if n > 0 { return askChoice {text: 0, value: pick(n - 1)} }\n  return "bad"\n}\nlet r: string = pick(1)\nexit',
+      'function pick(n) {\n  if n > 0 { return askChoice [{text: 0, value: pick(n - 1)}] }\n  return "bad"\n}\nlet r: string = pick(1)\nexit',
       () => ["valid"],
     ],
     [
       "a wrong value from its own component",
-      'function pick(n) {\n  if n > 0 { return askChoice {text: "zero", value: pick(n - 1)} }\n  return 5\n}\nlet r: string = pick(1)\nexit',
+      'function pick(n) {\n  if n > 0 { return askChoice [{text: "zero", value: pick(n - 1)}] }\n  return 5\n}\nlet r: string = pick(1)\nexit',
       (at) => ["compile-error", `written-target compile-error @${at("pick(1)")}`],
     ],
     // the contract: a function's result (F20)
     [
       "a computed value through a result",
-      'function pick { return askChoice {text: "A", value: dict{k: 7}.values.first} }\nlet n: integer = pick()\nexit',
+      'function pick { return askChoice [{text: "A", value: dict{k: 7}.values.first}] }\nlet n: integer = pick()\nexit',
       (at) => [
         "warning-runtime-check",
         `member-read warning-runtime-check @${at("dict")}`,
@@ -107,7 +107,7 @@ const programs: readonly (readonly [string, string, (at: (text: string) => numbe
     ],
     [
       "a wrong computed value through a result",
-      'function pick { return askChoice {text: 0, value: dict{k: "bad"}.values.first} }\nrepeat pick() {}\nexit',
+      'function pick { return askChoice [{text: 0, value: dict{k: "bad"}.values.first}] }\nrepeat pick() {}\nexit',
       (at) => [
         "compile-error",
         `integer-use compile-error @${at("pick() {}")}`,
@@ -118,7 +118,7 @@ const programs: readonly (readonly [string, string, (at: (text: string) => numbe
     // a present value that may be a missing member is that value, never the text beside it
     [
       "a value that may be missing",
-      'let flag = askBoolean "f"\nfunction pick(f) {\n  if f { return {maybe: "s"} }\n  return {other: 1}\n}\nlet r: string = askChoice {text: 1, value: pick(flag).maybe}\nexit',
+      'let flag = askChoice "f"\nfunction pick(f) {\n  if f { return {maybe: "s"} }\n  return {other: 1}\n}\nlet r: string = askChoice [{text: 1, value: pick(flag).maybe}]\nexit',
       (at) => [
         "warning-runtime-check",
         `member-read warning-runtime-check @${at("pick(flag)")}`,
@@ -154,13 +154,13 @@ const programs: readonly (readonly [string, string, (at: (text: string) => numbe
     // (the two returns' records share `text`, of one kind: ADR 0021 1.4, 1.5)
     [
       "a held record from a result",
-      "function make(n) {\n  if n > 0 { return {text: 0, value: n} }\n  return {text: 2}\n}\nrepeat askChoice make(1) {}\nexit",
+      "function make(n) {\n  if n > 0 { return {text: 0, value: n} }\n  return {text: 2}\n}\nrepeat askChoice [make(1)] {}\nexit",
       () => ["valid"],
     ],
     // under a test of the record's `value` the button value is marked, as the read of the `value` is
     [
       "a held record under a test of its value",
-      'let o = {text: "A", value: 1.5}\nif o.value is integer { let n: integer = askChoice o }\nexit',
+      'let o = {text: "A", value: 1.5}\nif o.value is integer { let n: integer = askChoice [o] }\nexit',
       (at) => [
         "warning-runtime-check",
         `written-target warning-runtime-check @${at("askChoice")}`,
@@ -171,14 +171,14 @@ const programs: readonly (readonly [string, string, (at: (text: string) => numbe
     // there would be admission's error and be ignored, A6)
     [
       "a held record whose value is stored",
-      'let o = {text: "A", value: 1}\no.value = 2.5\nlet n: integer = askChoice o\nexit',
+      'let o = {text: "A", value: 1}\no.value = 2.5\nlet n: integer = askChoice [o]\nexit',
       (at) => ["compile-error", `written-target compile-error @${at("askChoice")}`],
     ],
     // and a record's `text` stored after it is made (a number widens the place); a key without a store below it stays
     // per record (#1027), the options' texts of one kind (ADR 0021 1.4)
     [
       "a held record whose text is stored",
-      "let o = {text: 1}\no.text = 2.5\nlet n: integer = askChoice o\nexit",
+      "let o = {text: 1}\no.text = 2.5\nlet n: integer = askChoice [o]\nexit",
       (at) => ["compile-error", `written-target compile-error @${at("askChoice")}`],
     ],
     [
@@ -194,7 +194,7 @@ const programs: readonly (readonly [string, string, (at: (text: string) => numbe
     // a choice object held in a variable, whose value may be a missing member: possibly its text, never certainly
     [
       "a held choice object whose value may be missing",
-      'let flag = askBoolean "f"\nfunction pick(f) {\n  if f { return {maybe: "s"} }\n  return {other: 1}\n}\nlet o = {text: 1, value: pick(flag).maybe}\nlet r: string = askChoice o\nexit',
+      'let flag = askChoice "f"\nfunction pick(f) {\n  if f { return {maybe: "s"} }\n  return {other: 1}\n}\nlet o = {text: 1, value: pick(flag).maybe}\nlet r: string = askChoice [o]\nexit',
       (at) => [
         "warning-runtime-check",
         `member-read warning-runtime-check @${at("pick(flag)")}`,
@@ -434,7 +434,7 @@ test("a held choice object's button value is marked by a test of its selected ke
     [
       "a test of its value",
       'let o = {text: "unused", value: 2.0}\nif o.value is integer { repeat READ {} }\nexit',
-      "askChoice o",
+      "askChoice [o]",
       "o.value",
       "warning-runtime-check",
       "valid",
@@ -442,7 +442,7 @@ test("a held choice object's button value is marked by a test of its selected ke
     [
       "a test of its text, without a value",
       "let o = {text: 2.0}\nif o.text is integer { repeat READ {} }\nexit",
-      "askChoice o",
+      "askChoice [o]",
       "o.text",
       "warning-runtime-check",
       "valid",
@@ -450,7 +450,7 @@ test("a held choice object's button value is marked by a test of its selected ke
     [
       "a copy of a copy in the tested branch",
       'let o = {text: "unused", value: 2.0}\nif o.value is integer {\nlet p = o\nlet q = p\nrepeat READ {}\n}\nexit',
-      "askChoice q",
+      "askChoice [q]",
       "q.value",
       "warning-runtime-check",
       // (#3844, V30 §§12–13: a copy of a copy made under the test holds the tested kind, as the tested read does)
@@ -467,7 +467,7 @@ test("a held choice object's button value is marked by a test of its selected ke
     [
       "a parameter",
       'function pick(o) {\nif o.value is integer { repeat READ {} }\n}\npick({text: "unused", value: 2.0})\nexit',
-      "askChoice o",
+      "askChoice [o]",
       "o.value",
       "warning-runtime-check",
       "valid",
@@ -475,7 +475,7 @@ test("a held choice object's button value is marked by a test of its selected ke
     [
       "a test of the other key",
       "let o = {text: 2.0, value: 2.5}\nif o.text is integer { repeat READ {} }\nexit",
-      "askChoice o",
+      "askChoice [o]",
       "o.value",
       "compile-error",
       "compile-error",

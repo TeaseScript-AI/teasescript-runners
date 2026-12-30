@@ -210,7 +210,7 @@ test("a session that no way leads to an exit has no end, whatever other files ho
   };
   const cycle = {
     "b.tease": 'goto "c.tease"',
-    "c.tease": 'if askBoolean("Stop?") { exit }\ngoto "b.tease"',
+    "c.tease": 'if askChoice("Stop?") { exit }\ngoto "b.tease"',
   };
   // An exit that cannot run itself, or that stands in a file that nothing starts, that only such files start, or that no
   // script reference names, or in a function that only such a file and an operand that is skipped call.

@@ -678,7 +678,7 @@ const CONDITIONS: readonly Condition[] = [
   },
   {
     row: "interactionExpression",
-    condition: "a truth value literal prefill only on `askBoolean`",
+    condition: "a truth value literal prefill only on `askChoice`",
     source: 'let r = askText("q", prefill: true)',
     at: 'askText("q", prefill: true)',
     what: "this ask",
@@ -826,7 +826,7 @@ const FORMS: { readonly [K in SyntaxKind]: Forms } = {
   hideCameraStatement: { open: ["^hideCamera"] },
   showPopupStatement: { open: ["^showPopup(@, @)"] },
   exportTextStatement: { open: ["^exportText(@, title: @, fileName: @)"] },
-  showPermanentButtonStatement: { open: ["^showPermanentButton @ #"] },
+  showPermanentButtonStatement: { open: ["^showPermanentButton @, background: @ #"] },
   playMediaStatement: {
     open: [
       "^playAudio(file: @, repeat: @, startAt: @, endAt: @, volume: @)",
@@ -915,7 +915,8 @@ const FORMS: { readonly [K in SyntaxKind]: Forms } = {
   interactionExpression: {
     refused: ["let v~ = ^askPassword(@, prefill: @)"],
     open: [
-      "let v~ = ^askChoice a: @, b: @, prefill: @",
+      "let v~ = ^askChoice bubble(color: @, background: @) a: @, b: @, message: @, prefill: @",
+      "let v~ = ^askChoice(message: @, a: @, b: @)",
       "let v~ = ^askForm @, fields: { a: @, b: @ }, cancel: @",
       "let v~ = ^askText(@, hint: @)",
       "let v~ = ^askText bubble(color: @, background: @) @, hint: @, prefill: @",
@@ -936,7 +937,7 @@ const FORMS: { readonly [K in SyntaxKind]: Forms } = {
     ],
   },
   showCameraExpression: { open: ["let v~ = ^showCamera stage"] },
-  showPermanentButtonExpression: { open: ["let v~ = ^showPermanentButton @ #"] },
+  showPermanentButtonExpression: { open: ["let v~ = ^showPermanentButton @, background: @ #"] },
   loadExpression: { open: ["let v~ = ^load @, default: @", "let v~ = ^load @"] },
   tagQueryExpression: {
     open: [

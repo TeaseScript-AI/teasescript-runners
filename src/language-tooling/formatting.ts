@@ -121,11 +121,11 @@ function formatInteraction(source: string, node: InteractionExpression, edits: O
     whitespaceEdit(source, node.asSpan.end.offset, node.speaker.span.start.offset, " ", edits);
     cursor = node.speaker.span.end.offset;
   }
+  if (node.presentation !== null) {
+    whitespaceEdit(source, cursor, node.presentation.span.start.offset, " ", edits);
+    cursor = node.presentation.span.end.offset;
+  }
   if (node.interactionKind !== "choice") {
-    if (node.presentation !== null) {
-      whitespaceEdit(source, cursor, node.presentation.span.start.offset, " ", edits);
-      cursor = node.presentation.span.end.offset;
-    }
     if (node.question !== null)
       whitespaceEdit(source, cursor, node.question.span.start.offset, " ", edits);
     return;

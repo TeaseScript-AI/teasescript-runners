@@ -56,7 +56,7 @@ test("a sum of a text and a number names the way to a sum, and a text written in
         "as in '(askInteger \"How many?\") + 1'. To join text, put the value in the text, as in 'askText \"Round ${turn}\"'.",
     ],
     ['let n = askText("Name?")\nsay n + ": " + 1', "TSV043", `P${joined}`],
-    ['let n = askBoolean "Round " + 1', "TSV043", "Put the value in the text instead."],
+    ['let n = askChoice message: "Round " + 1', "TSV043", "Put the value in the text instead."],
     [
       'let n = askInteger "How many?", hint: "At most " + 5',
       "TSV043",
@@ -142,7 +142,7 @@ test("a comparison in an ask's question names the parentheses where the ask took
     [`${named}let old = askInteger "Your age, \${name}?" > 18`, "TSV043", took(">")],
     ['let later = askDate "When?" >= getDate()', "TSV043", took(">=")],
     [`${named}let old = askInteger("Your age, \${name}?" > 18)`, "TSV043", ""],
-    [`${named}let sure = askBoolean "Sure, \${name}?" > 1`, "TSV043", ""],
+    [`${named}let sure = askChoice "Sure, \${name}?" > 1`, "TSV043", ""],
     [`${named}let old = askInteger "Age?", hint: name > 18`, "TSV043", ""],
   ]);
 });

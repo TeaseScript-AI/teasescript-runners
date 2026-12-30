@@ -241,7 +241,7 @@ function inputs(events: readonly InterpreterEvent[]): string[] {
     event.kind === "actionRequested" && event.action.kind === "interaction"
       ? [
           event.action.ui.kind === "button"
-            ? `button ${event.action.ui.buttonLabel}`
+            ? `button ${event.action.ui.text}`
             : event.action.ui.kind,
         ]
       : [],

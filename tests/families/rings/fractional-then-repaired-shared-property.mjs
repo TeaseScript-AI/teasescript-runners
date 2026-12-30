@@ -1,7 +1,7 @@
 // 1 fixed sharing props source input; #1375.
 export const cases = (() => {
   const source =
-    'let item = {v0: 1}\nif askBoolean("Fraction?") { item.v0 = 1.5 }\nitem.v0 = 1\nlet archive = [{data: item}, {data: item}]\nlet out: integer = archive.first.data.v0\nexit\n';
+    'let item = {v0: 1}\nif askChoice("Fraction?") { item.v0 = 1.5 }\nitem.v0 = 1\nlet archive = [{data: item}, {data: item}]\nlet out: integer = archive.first.data.v0\nexit\n';
   return [["source", source]];
 })();
 export const checks = ["publication"];
@@ -18,5 +18,5 @@ export const recorded = {
     ],
   ],
   sources: 1,
-  sha256: "797a11c82979aa5a0f10a41df64a7661682a50c689eed138641a453b15f6e0df",
+  sha256: "92701b67c505bf84361e9a06b396c556e6696c5941b2370e25cd69cb907c7498",
 };

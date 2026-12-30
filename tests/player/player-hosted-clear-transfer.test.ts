@@ -31,7 +31,7 @@ import { generatedBuildOf, heldBuildOf, saveOf } from "../helpers/player/generat
  * page reviews and confirms it: `player-parent-transfers.test.ts`.
  */
 
-const SCRIPT = 'say "One."\nlet next = askChoice "Next"\nexit\n';
+const SCRIPT = 'say "One."\nlet next = askChoice ["Next"]\nexit\n';
 // A session that ended: Clear is offered after it, as no Continue is.
 const ENDED = 'say "One.", instant\nexit\n';
 const PHOTO = "captured-media:12345678-1234-4234-8234-123456789abc:1";
@@ -207,7 +207,7 @@ test("Clear's eligibility is judged as Continue is, again at its commit: refused
   assert.equal(await clear("c3", before), "unavailable");
   // A session waiting at its choice, kept by another build: the Playroom of this one offers Start, and Clear commits,
   // also where this build's reader would take the save.
-  const otherBuild = generatedBuildOf('say "Two."\nlet next = askChoice "Next"\nexit\n');
+  const otherBuild = generatedBuildOf('say "Two."\nlet next = askChoice ["Next"]\nexit\n');
   const other = buildAuthority(otherBuild.plan, otherBuild.table, async () => null);
   const readsIt = { ...other, admitSave: (save: string) => authority.admitSave(save) };
   assert.equal(await clear("c4", await review(readsIt), readsIt), "committed");

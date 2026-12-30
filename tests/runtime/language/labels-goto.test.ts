@@ -366,7 +366,7 @@ test("a goto of a block that can run before its let is done is a way past the le
     ],
     // The function runs after the label too, whose other goto skips the let, also where a test stands before the call.
     [
-      'let on = false\nif askBoolean "Skip?" { goto late }\non = true\nlet t = timer async 1 s { show() }\nwait 3 s\nlabel late\nif on { show() }\nexit\nfunction show { say "${t.state}" }',
+      'let on = false\nif askChoice "Skip?" { goto late }\non = true\nlet t = timer async 1 s { show() }\nwait 3 s\nlabel late\nif on { show() }\nexit\nfunction show { say "${t.state}" }',
       9,
     ],
   ] as const)

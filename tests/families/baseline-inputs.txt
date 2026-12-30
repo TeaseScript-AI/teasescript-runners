@@ -8,6 +8,7 @@ src/ask-options.ts
 src/ast.ts
 src/authored-presentation.ts
 src/builtin-call-checks.ts
+src/button-features.ts
 src/capture-call.ts
 src/changed-copy-messages.ts
 src/choice-rules.ts
@@ -20,6 +21,7 @@ src/compiler.ts
 src/compiler/compile-program.ts
 src/compiler/errors.ts
 src/compiler/javascript/structure-depth.ts
+src/compiler/lowering/ask-question.ts
 src/compiler/lowering/asks.ts
 src/compiler/lowering/background.ts
 src/compiler/lowering/calls.ts
@@ -78,6 +80,7 @@ src/parser/asks.ts
 src/parser/before-comments.ts
 src/parser/blocks.ts
 src/parser/buttons-and-popups.ts
+src/parser/choice-ask.ts
 src/parser/closed-brackets.ts
 src/parser/control-flow.ts
 src/parser/declarations.ts
@@ -206,6 +209,7 @@ src/semantic/scope.ts
 src/semantic/start-values.ts
 src/semantic/transfers.ts
 src/semantic/unknown-names.ts
+src/semantic/written-buttons.ts
 src/short-circuit-warnings.ts
 src/shown-text-rules.ts
 src/source.ts

@@ -916,9 +916,9 @@ function lengthFamilies(): readonly Family[] {
     ],
     [
       [
-        ['showButton "Go", background: "nope"', '"nope"', "refused"],
-        ['showButton "Go", background: ("nope")', '("nope")', "refused"],
-        ['let a = askChoice { text: "A", background: "nope" }', '"nope"', "refused"],
+        ['showButton "Go", background: "nope"', '"nope"'],
+        ['showButton "Go", background: ("nope")', '("nope")'],
+        ['let a = askChoice [{ text: "A", background: "nope" }]', '"nope"'],
       ],
       "TSV029",
       'A button background must be an opaque CSS colour, such as "#336699", but this is text (string) "nope".',
@@ -943,13 +943,13 @@ function lengthFamilies(): readonly Family[] {
     ],
     [
       [
-        ["let a = askChoice { value: 1 }", "{ value: 1 }", "refused"],
+        ['let a = askChoice { value: 1 }, "B"', "{ value: 1 }", "refused"],
         ["let a = askChoice [{ value: 1 }]", "{ value: 1 }", "refused"],
       ],
       "TSV029",
       "A choice object needs a 'text' property to label its button.",
       [
-        "let o = { value: 1 }\nlet a = askChoice o",
+        'let o = { value: 1 }\nlet a = askChoice o, "B"',
         "TSR052",
         "A choice object needs a 'text' property to label its button.",
       ],
@@ -962,7 +962,7 @@ function lengthFamilies(): readonly Family[] {
         ['let shade = "not-a-color"\nsay prose(color: shade) "x"', "shade"],
         ['say prose(color: "not-a-" + "color") "x"', '"not-a-" + "color"'],
         ['global shade = "not-a-color"\nglobal copy = shade\nspeaker vera { color: copy }', "copy"],
-        ['let a = askBoolean prose(color: "not-a-color") "Sure?"', '"not-a-color"'],
+        ['let a = askChoice prose(color: "not-a-color") "Sure?"', '"not-a-color"'],
       ],
       "TSC008",
       'A message\'s color must be a CSS colour, such as "#336699", not "not-a-color".',
@@ -1060,7 +1060,7 @@ test("a value problem does not hide a type error elsewhere in the script", () =>
     ["for i in 5 {\n}", "TSV012"],
     ["say 1 + 2 s", "TSV035"],
     ["save 1 as 5", "TSV038"],
-    ["let a = askChoice { value: 1 }", "TSV029"],
+    ["let a = askChoice [{ value: 1 }]", "TSV029"],
     ['say prose(color: "not-a-color") "x"', "TSC008"],
   ] as const) {
     const found = diagnostics(`${source}\nlet b: integer = "x"`);

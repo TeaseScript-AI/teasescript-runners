@@ -2,34 +2,41 @@ import type { Expression, InteractionExpression } from "../../ast.js";
 import type { SourceSpan } from "../../source.js";
 import type {
   ExpressionPlan,
-  Instruction,
   InteractionChoiceOption,
-  InteractionKind,
   InteractionUiPayload,
   PreparedInteractionUiPayload,
+  PlanSourceLocation,
 } from "../../plan/model.js";
 import { preparedInteractionOperands } from "../../plan/temporary-uses.js";
 import { requestKey } from "../../ask-options.js";
 import { isBlankTextAnswer, numberAnswerText } from "../../interaction-answers.js";
 import { staticChoiceValue, staticVisibleText } from "../../static-evaluation.js";
 import { compileChild, type CompileTask } from "../../compile-continuation.js";
-import { askOperands, namedAskArguments, unwrap } from "../../expression-children.js";
+import { DEFAULT_CHOICE_BUTTONS } from "../../choice-rules.js";
+import { askParts, namedAskArguments, unwrap } from "../../expression-children.js";
 import type { InstructionCompiler, LoweredExpression } from "./compiler.js";
 import {
   emitResultInteraction,
   emitPreparedResultInteraction,
+  type ResultUi,
   prepareInteractionSpeaker,
   lowerInteractionPayloadTask,
   lowerInteractionPayloadsTask,
   materializeDedicatedInteractionValue,
 } from "./interactions.js";
+import {
+  type AskingSpeaker,
+  type AskQuestion,
+  openQuestionTask,
+  prepareQuestionText,
+  sayQuestion,
+} from "./ask-question.js";
 import { planSpan } from "./expression-plans.js";
 
 /**
- * A basic ask says its question, then opens its field; `askChoice` opens its buttons, and `askBoolean` says its
- * question, then opens its two buttons. The question and the options are evaluated once, in written order, before
- * the question is said, so a prefill that asks itself comes first. It is said `instant`, so its field or buttons
- * appear with it (owner decision on #829, 2026-10-11).
+ * An ask says its question, then opens its field or its buttons. The question and the options are evaluated once, in
+ * written order, before the question is said, so a prefill that asks itself comes first. It is said `instant`, so its
+ * field or buttons appear with it (owner decision on #829, 2026-10-11).
  */
 export function* lowerInteractionTask(
   compiler: InstructionCompiler,
@@ -37,146 +44,44 @@ export function* lowerInteractionTask(
 ): CompileTask<LoweredExpression> {
   if (expression.interactionKind === "form" || expression.interactionKind === "booleans")
     return yield* compileChild(lowerFormTask(compiler, expression));
-  const expectedResult =
-    expression.interactionKind === "choice" || expression.interactionKind === "boolean"
-      ? ("choice" as const)
-      : expression.interactionKind === "number" || expression.interactionKind === "integer"
-        ? ("number" as const)
-        : expression.interactionKind === "text" || expression.interactionKind === "password"
-          ? ("string" as const)
-          : ("temporal" as const);
-
   const ui = staticInteractionUi(expression);
   const staticQuestion =
     expression.question === null ? null : staticVisibleText(expression.question);
   if (ui !== undefined && staticQuestion !== undefined && expression.presentation === null) {
-    if (staticQuestion !== null) {
-      // Said and asked by the same speaker: nothing runs between the two instructions.
-      compiler.instructions.push({
-        kind: "say",
-        presentation: null,
+    // Said and asked by the same speaker: nothing runs between the two instructions.
+    if (staticQuestion !== null)
+      sayQuestion(compiler, {
         speaker: expression.speaker?.name ?? null,
         value: {
           kind: "literal",
           value: staticQuestion,
           span: planSpan(expression.question!.span),
         },
-        skipPolicy: null,
-        pacing: "instant",
-        span: planSpan(expression.span),
+        prepared: null,
+        span: expression.span,
       });
-    }
-    return emitResultInteraction(
-      compiler,
-      {
-        interactionKind: planInteractionKind(expression),
-        target: "standardChat",
-        speaker: expression.speaker?.name ?? null,
-        expectedResult,
-        ui,
-        span: planSpan(expression.span),
-      },
-      expression.span,
-    );
+    return emitResultInteraction(compiler, expression.speaker?.name ?? null, ui, expression.span);
   }
-  if (expression.interactionKind === "boolean")
-    return yield* compileChild(lowerAskBooleanTask(compiler, expression));
-
-  const values =
-    expression.interactionKind === "choice"
-      ? expression.options.map((option) => option.expression)
-      : [];
   const speakerTemporary = prepareInteractionSpeaker(
     compiler,
     expression.speaker?.name ?? null,
     expression.asSpan ?? expression.commandSpan,
   );
-  let preparedUi: PreparedInteractionUiPayload;
+  let preparedUi: ResultUi<PreparedInteractionUiPayload>;
 
-  if (expression.interactionKind !== "choice") {
+  if (expression.interactionKind !== "choice" && expression.interactionKind !== "boolean") {
     const { hint, prefill } = yield* compileChild(
       lowerAskQuestionTask(compiler, expression, speakerTemporary),
     );
-    preparedUi =
-      expression.interactionKind === "password"
-        ? {
-            kind: "password",
-            hintTemporary: hint?.temporaryId ?? null,
-            accessibleName: { kind: "localizedDefault", key: "password" },
-          }
-        : expression.interactionKind === "text"
-          ? {
-              kind: "text",
-              hintTemporary: hint?.temporaryId ?? null,
-              ...(prefill === null ? {} : { prefillTemporary: prefill.temporaryId }),
-              accessibleName: { kind: "localizedDefault", key: "answer" },
-            }
-          : expression.interactionKind === "number" || expression.interactionKind === "integer"
-            ? {
-                kind: "number",
-                hintTemporary: hint?.temporaryId ?? null,
-                ...(prefill === null ? {} : { prefillTemporary: prefill.temporaryId }),
-                ...(expression.interactionKind === "integer" ? { integer: true as const } : {}),
-                accessibleName: { kind: "localizedDefault", key: "number" },
-              }
-            : {
-                kind: "temporal",
-                temporalKind: expression.interactionKind,
-                hintTemporary: hint?.temporaryId ?? null,
-                ...(prefill === null ? {} : { prefillTemporary: prefill.temporaryId }),
-                accessibleName: { kind: "localizedDefault", key: "answer" },
-              };
-  } else {
-    // The `prefill:` after the options is evaluated after them.
-    const loweredValues = yield* compileChild(
-      lowerInteractionPayloadsTask(
-        compiler,
-        expression.prefill === null ? values : [...values, expression.prefill],
-        speakerTemporary,
-      ),
-    );
-    const optionsTemporary = compiler.allocateTemporary();
-    compiler.instructions.push({
-      kind: "storeTemporary",
-      temporaryId: optionsTemporary,
-      value: {
-        kind: "list",
-        elements: loweredValues.slice(0, values.length).map((item) => item.plan),
-        span: planSpan(expression.span),
-      },
-      expectBoolean: false,
-      span: planSpan(expression.span),
+    preparedUi = fieldUi(expression.interactionKind, {
+      hintTemporary: hint?.temporaryId ?? null,
+      ...(prefill === null ? {} : { prefillTemporary: prefill.temporaryId }),
     });
-    let prefillTemporary: number | undefined;
-    if (expression.prefill !== null) {
-      prefillTemporary = compiler.allocateTemporary();
-      compiler.instructions.push({
-        kind: "storeTemporary",
-        temporaryId: prefillTemporary,
-        value: loweredValues[values.length]!.plan,
-        expectBoolean: false,
-        span: planSpan(expression.prefill.span),
-      });
-    }
-    compiler.emitTemporaryCleanup(
-      loweredValues.flatMap((item) => item.temporaryIds),
-      expression.span,
-    );
-    preparedUi = {
-      kind: "choice",
-      optionsTemporary,
-      values: expression.options.map((option) =>
-        option.value === null ? null : authoredChoiceValue(option.value),
-      ),
-      ...(prefillTemporary === undefined ? {} : { prefillTemporary }),
-      accessibleName: { kind: "localizedDefault", key: "chooseOption" },
-    };
-  }
+  } else
+    preparedUi = yield* compileChild(lowerChoicePartsTask(compiler, expression, speakerTemporary));
 
   const lowered = emitPreparedResultInteraction(
     compiler,
-    planInteractionKind(expression),
-    expectedResult,
     speakerTemporary,
     preparedUi,
     expression.span,
@@ -201,54 +106,30 @@ export function* lowerAskQuestionTask(
   readonly hint: { readonly temporaryId: number } | null;
   readonly prefill: { readonly temporaryId: number } | null;
 }> {
-  let question: Extract<Instruction, { kind: "say" }> | null = null;
-  let questionTemporaryIds: number[] = [];
+  let question: AskQuestion | null = null;
   if (expression.question !== null) {
-    const sayTemporaries = prepareQuestionSpeaker(
-      compiler,
-      expression.speaker?.name ?? null,
-      expression.asSpan ?? expression.commandSpan,
-    );
-    const presentation = yield* compileChild(
-      lowerQuestionPresentationTask(
+    const opened = yield* compileChild(
+      openQuestionTask(
         compiler,
-        expression.presentation ?? undefined,
+        askingSpeaker(expression),
+        expression.presentation,
         speakerTemporary,
       ),
     );
     const lowered = yield* compileChild(
       lowerInteractionPayloadTask(compiler, expression.question, speakerTemporary),
     );
-    const textTemporary = compiler.allocateTemporary();
-    compiler.instructions.push({
-      kind: "prepareSayText",
-      value: lowered.plan,
-      destinationTemporary: textTemporary,
-      field: true,
-      span: planSpan(expression.question.span),
-    });
-    compiler.emitTemporaryCleanup(lowered.temporaryIds, expression.question.span);
     question = {
-      kind: "say",
-      presentation: presentation?.plan ?? null,
-      speaker: expression.speaker?.name ?? null,
+      speaker: opened.speaker,
       value: lowered.plan,
-      ...sayTemporaries,
-      textTemporary,
-      skipPolicy: null,
-      pacing: "instant",
-      span: planSpan(expression.span),
+      prepared: prepareQuestionText(compiler, opened, lowered.plan, expression.question.span),
+      span: expression.span,
     };
-    questionTemporaryIds = [
-      sayTemporaries.speakerTemporary,
-      sayTemporaries.contextualSpeakerTemporary,
-      ...(presentation?.temporaryIds ?? []),
-      textTemporary,
-    ];
+    compiler.emitTemporaryCleanup(lowered.temporaryIds, expression.question.span);
   }
   let hint: { readonly temporaryId: number } | null = null;
   let prefill: { readonly temporaryId: number } | null = null;
-  for (const operand of askOperands(expression)) {
+  for (const operand of askParts(expression)) {
     if (operand === expression.question || operand === expression.presentation) continue;
     const materialized = materializeDedicatedInteractionValue(
       compiler,
@@ -256,13 +137,87 @@ export function* lowerAskQuestionTask(
       operand.span,
     );
     if (operand === expression.hint) hint = materialized;
-    else prefill = materialized;
+    else if (operand === expression.prefill) prefill = materialized;
+    else throw new TypeError("An ask's operand that is no part of it reached lowering.");
   }
-  if (question !== null) {
-    compiler.instructions.push(question);
-    compiler.emitTemporaryCleanup(questionTemporaryIds, expression.span);
-  }
+  if (question !== null) sayQuestion(compiler, question);
   return { hint, prefill };
+}
+
+/**
+ * An `askChoice`'s question, options and `prefill:`, evaluated once in written order after the question's mode; then the
+ * question is said. Without options its buttons are the default yes/no ones. The caller clears the temporaries of the UI
+ * it is given.
+ */
+function* lowerChoicePartsTask(
+  compiler: InstructionCompiler,
+  expression: InteractionExpression,
+  speakerTemporary: number,
+): CompileTask<ResultUi<PreparedInteractionUiPayload>> {
+  const { question, prefill, presentation } = expression;
+  const yesNo = expression.interactionKind === "boolean";
+  const span = planSpan(expression.span);
+  const opened =
+    question === null
+      ? null
+      : yield* compileChild(
+          openQuestionTask(compiler, askingSpeaker(expression), presentation, speakerTemporary),
+        );
+  const operands = askParts(expression).filter((operand) => operand !== presentation);
+  const lowered = yield* compileChild(
+    lowerInteractionPayloadsTask(compiler, operands, speakerTemporary),
+  );
+  const plans = new Map(operands.map((operand, at) => [operand, lowered[at]!.plan]));
+  const store = (value: ExpressionPlan, at: PlanSourceLocation): number => {
+    const temporaryId = compiler.allocateTemporary();
+    compiler.instructions.push({
+      kind: "storeTemporary",
+      temporaryId,
+      value,
+      expectBoolean: false,
+      span: at,
+    });
+    return temporaryId;
+  };
+  const optionsTemporary = store(
+    {
+      kind: "list",
+      elements: yesNo
+        ? DEFAULT_CHOICE_BUTTONS.map(({ text }) => ({ kind: "literal", value: text, span }))
+        : expression.options.map((option) => plans.get(option.expression)!),
+      span,
+    },
+    span,
+  );
+  const prefillTemporary =
+    prefill === null ? undefined : store(plans.get(prefill)!, planSpan(prefill.span));
+  const said: AskQuestion | null =
+    question === null || opened === null
+      ? null
+      : {
+          speaker: opened.speaker,
+          value: plans.get(question)!,
+          prepared: prepareQuestionText(compiler, opened, plans.get(question)!, question.span),
+          span: expression.span,
+        };
+  compiler.emitTemporaryCleanup(
+    lowered.flatMap((item) => item.temporaryIds),
+    expression.span,
+  );
+  if (said !== null) sayQuestion(compiler, said);
+  return {
+    kind: "choice",
+    optionsTemporary,
+    values: yesNo
+      ? DEFAULT_CHOICE_BUTTONS.map(({ value }) => value)
+      : expression.options.map((option) =>
+          option.value === null ? null : authoredChoiceValue(option.value),
+        ),
+    ...(prefillTemporary === undefined
+      ? {}
+      : { prefillTemporary, ...(yesNo ? { booleanPrefill: true as const } : {}) }),
+    accessibleName: { kind: "localizedDefault", key: "chooseOption" },
+  };
 }
 
 /**
@@ -280,8 +235,6 @@ function* lowerFormTask(
   );
   const lowered = emitPreparedResultInteraction(
     compiler,
-    "form",
-    "form",
     speakerTemporary,
     {
       kind: "form",
@@ -298,114 +251,55 @@ function* lowerFormTask(
   return lowered;
 }
 
-/**
- * `askBoolean` with an operand only known at runtime, or with its question named `message:`: like a form, its
- * arguments are evaluated in written order into one object, from which it says its question. Its two buttons,
- * `yesText:` (default "Yes") returning `true` and `noText:` (default "No") returning `false`, then open as an
- * `askChoice` of two choice objects.
- */
-function* lowerAskBooleanTask(
+/** The request of `askForm` or `askBooleans`: its question, as `message`, and its named arguments. */
+function prepareAskRequestTask(
   compiler: InstructionCompiler,
   expression: InteractionExpression,
-): CompileTask<LoweredExpression> {
-  const span = planSpan(expression.span);
-  const { speakerTemporary, requestTemporary } = yield* compileChild(
-    prepareAskRequestTask(compiler, expression),
-  );
-  const written = new Set(expression.formArguments.map((argument) => argument.name.name));
-  const request: ExpressionPlan = { kind: "temporary", temporaryId: requestTemporary, span };
-  const button = (name: string, value: boolean): ExpressionPlan => ({
-    kind: "object",
-    properties: [
-      {
-        name: "text",
-        value: written.has(name)
-          ? { kind: "property", object: request, name, span }
-          : { kind: "literal", value: ASK_BOOLEAN_TEXTS[name]!, span },
-        span,
-      },
-      { name: "value", value: { kind: "literal", value, span }, span },
-    ],
-    span,
+): CompileTask<PreparedRequest> {
+  return prepareRequestTask(compiler, {
+    ...askingSpeaker(expression),
+    presentation: expression.presentation,
+    arguments: namedAskArguments(expression).map(({ name, value }) => ({
+      name: requestKey(expression.interactionKind, name),
+      value,
+      span: value.span,
+    })),
+    span: expression.span,
   });
-  const optionsTemporary = compiler.allocateTemporary();
-  compiler.instructions.push({
-    kind: "storeTemporary",
-    temporaryId: optionsTemporary,
-    value: { kind: "list", elements: [button("yesText", true), button("noText", false)], span },
-    expectBoolean: false,
-    span,
-  });
-  // `prefill:` preselects the button whose value it is.
-  let prefillTemporary: number | undefined;
-  if (written.has("prefill")) {
-    prefillTemporary = compiler.allocateTemporary();
-    compiler.instructions.push({
-      kind: "storeTemporary",
-      temporaryId: prefillTemporary,
-      value: { kind: "property", object: request, name: "prefill", span },
-      expectBoolean: false,
-      span,
-    });
-  }
-  compiler.emitTemporaryCleanup([requestTemporary], expression.span);
-  const lowered = emitPreparedResultInteraction(
-    compiler,
-    "choice",
-    "choice",
-    speakerTemporary,
-    {
-      kind: "choice",
-      optionsTemporary,
-      values: [null, null],
-      ...(prefillTemporary === undefined
-        ? {}
-        : { prefillTemporary, booleanPrefill: true as const }),
-      accessibleName: { kind: "localizedDefault", key: "chooseOption" },
-    },
-    expression.span,
-  );
-  compiler.emitTemporaryCleanup(
-    [
-      speakerTemporary,
-      optionsTemporary,
-      ...(prefillTemporary === undefined ? [] : [prefillTemporary]),
-    ],
-    expression.span,
-  );
-  return lowered;
+}
+
+interface PreparedRequest {
+  readonly speakerTemporary: number;
+  readonly requestTemporary: number;
 }
 
 /**
- * The requesting speaker, then the question, as `message`, and the named arguments of `askForm`, `askBoolean`, or
- * `askBooleans`, evaluated once, in written order, into one object; then the question, read from that object, said by
- * that speaker.
+ * The requesting speaker, then an ask's `arguments`, evaluated once, in written order, into one object by their names;
+ * then its question, the argument named `message`, read from that object.
  */
-function* prepareAskRequestTask(
+function* prepareRequestTask(
   compiler: InstructionCompiler,
-  expression: InteractionExpression,
-): CompileTask<{ readonly speakerTemporary: number; readonly requestTemporary: number }> {
-  const speaker = expression.speaker?.name ?? null;
-  const speakerSpan = expression.asSpan ?? expression.commandSpan;
-  const speakerTemporary = prepareInteractionSpeaker(compiler, speaker, speakerSpan);
-  const named = namedAskArguments(expression);
-  const sayTemporaries = named.some((argument) => argument.name === "message")
-    ? prepareQuestionSpeaker(compiler, speaker, speakerSpan)
-    : null;
-  const presentation =
-    sayTemporaries === null
+  ask: AskingSpeaker & {
+    readonly presentation: Expression | null;
+    readonly arguments: readonly {
+      readonly name: string;
+      readonly value: Expression;
+      readonly span: SourceSpan;
+    }[];
+    readonly span: SourceSpan;
+  },
+): CompileTask<PreparedRequest> {
+  const span = planSpan(ask.span);
+  const speakerTemporary = prepareInteractionSpeaker(compiler, ask.speaker, ask.speakerSpan);
+  const message = ask.arguments.find((argument) => argument.name === "message");
+  const opened =
+    message === undefined
       ? null
-      : yield* compileChild(
-          lowerQuestionPresentationTask(
-            compiler,
-            expression.presentation ?? undefined,
-            speakerTemporary,
-          ),
-        );
+      : yield* compileChild(openQuestionTask(compiler, ask, ask.presentation, speakerTemporary));
   const values = yield* compileChild(
     lowerInteractionPayloadsTask(
       compiler,
-      named.map((argument) => argument.value),
+      ask.arguments.map((argument) => argument.value),
       speakerTemporary,
     ),
   );
@@ -415,55 +309,33 @@ function* prepareAskRequestTask(
     temporaryId: requestTemporary,
     value: {
       kind: "object",
-      properties: named.map((argument, index) => ({
-        name: requestKey(expression.interactionKind, argument.name),
+      properties: ask.arguments.map((argument, index) => ({
+        name: argument.name,
         value: values[index]!.plan,
-        span: planSpan(argument.value.span),
+        span: planSpan(argument.span),
       })),
-      span: planSpan(expression.span),
+      span,
     },
     expectBoolean: false,
-    span: planSpan(expression.span),
+    span,
   });
   compiler.emitTemporaryCleanup(
     values.flatMap((value) => value.temporaryIds),
-    expression.span,
+    ask.span,
   );
-  if (sayTemporaries !== null) {
-    const question: ExpressionPlan = {
+  if (message !== undefined && opened !== null) {
+    const value: ExpressionPlan = {
       kind: "property",
-      object: { kind: "temporary", temporaryId: requestTemporary, span: planSpan(expression.span) },
-      name: "message",
-      span: planSpan(expression.span),
+      object: { kind: "temporary", temporaryId: requestTemporary, span },
+      name: message.name,
+      span,
     };
-    const textTemporary = compiler.allocateTemporary();
-    compiler.instructions.push({
-      kind: "prepareSayText",
-      value: question,
-      destinationTemporary: textTemporary,
-      field: true,
-      span: planSpan(expression.span),
+    sayQuestion(compiler, {
+      speaker: opened.speaker,
+      value,
+      prepared: prepareQuestionText(compiler, opened, value, ask.span),
+      span: ask.span,
     });
-    compiler.instructions.push({
-      kind: "say",
-      presentation: presentation?.plan ?? null,
-      speaker,
-      value: question,
-      ...sayTemporaries,
-      textTemporary,
-      skipPolicy: null,
-      pacing: "instant",
-      span: planSpan(expression.span),
-    });
-    compiler.emitTemporaryCleanup(
-      [
-        sayTemporaries.speakerTemporary,
-        sayTemporaries.contextualSpeakerTemporary,
-        ...(presentation?.temporaryIds ?? []),
-        textTemporary,
-      ],
-      expression.span,
-    );
   }
   return { speakerTemporary, requestTemporary };
 }
@@ -477,88 +349,21 @@ export function* lowerAskImageTask(
   compiler: InstructionCompiler,
   expression: Extract<Expression, { kind: "callExpression" }>,
 ): CompileTask<LoweredExpression> {
-  const speaker = expression.speaker?.name ?? null;
-  const speakerSpan = expression.asSpan ?? expression.span;
-  const speakerTemporary = prepareInteractionSpeaker(compiler, speaker, speakerSpan);
-  const asksQuestion = expression.arguments.some(
-    (argument) => argument.kind === "positionalArgument" || argument.name.name === "message",
-  );
-  const sayTemporaries = asksQuestion
-    ? prepareQuestionSpeaker(compiler, speaker, speakerSpan)
-    : null;
-  const presentation =
-    sayTemporaries === null
-      ? null
-      : yield* compileChild(
-          lowerQuestionPresentationTask(compiler, expression.presentation, speakerTemporary),
-        );
-  const values = yield* compileChild(
-    lowerInteractionPayloadsTask(
-      compiler,
-      expression.arguments.map((argument) => argument.value),
-      speakerTemporary,
-    ),
-  );
-  const requestTemporary = compiler.allocateTemporary();
-  compiler.instructions.push({
-    kind: "storeTemporary",
-    temporaryId: requestTemporary,
-    value: {
-      kind: "object",
-      properties: expression.arguments.map((argument, index) => ({
+  const { speakerTemporary, requestTemporary } = yield* compileChild(
+    prepareRequestTask(compiler, {
+      speaker: expression.speaker?.name ?? null,
+      speakerSpan: expression.asSpan ?? expression.span,
+      presentation: expression.presentation ?? null,
+      arguments: expression.arguments.map((argument) => ({
         name: argument.kind === "namedArgument" ? argument.name.name : "message",
-        value: values[index]!.plan,
-        span: planSpan(argument.span),
+        value: argument.value,
+        span: argument.span,
       })),
-      span: planSpan(expression.span),
-    },
-    expectBoolean: false,
-    span: planSpan(expression.span),
-  });
-  compiler.emitTemporaryCleanup(
-    values.flatMap((value) => value.temporaryIds),
-    expression.span,
+      span: expression.span,
+    }),
   );
-  if (sayTemporaries !== null) {
-    const question: ExpressionPlan = {
-      kind: "property",
-      object: { kind: "temporary", temporaryId: requestTemporary, span: planSpan(expression.span) },
-      name: "message",
-      span: planSpan(expression.span),
-    };
-    const textTemporary = compiler.allocateTemporary();
-    compiler.instructions.push({
-      kind: "prepareSayText",
-      value: question,
-      destinationTemporary: textTemporary,
-      field: true,
-      span: planSpan(expression.span),
-    });
-    compiler.instructions.push({
-      kind: "say",
-      presentation: presentation?.plan ?? null,
-      speaker,
-      value: question,
-      ...sayTemporaries,
-      textTemporary,
-      skipPolicy: null,
-      pacing: "instant",
-      span: planSpan(expression.span),
-    });
-    compiler.emitTemporaryCleanup(
-      [
-        sayTemporaries.speakerTemporary,
-        sayTemporaries.contextualSpeakerTemporary,
-        ...(presentation?.temporaryIds ?? []),
-        textTemporary,
-      ],
-      expression.span,
-    );
-  }
   const lowered = emitPreparedResultInteraction(
     compiler,
-    "image",
-    "string",
     speakerTemporary,
     {
       kind: "image",
@@ -571,52 +376,10 @@ export function* lowerAskImageTask(
   return lowered;
 }
 
-/**
- * The output speaker of an ask question, captured right after the requesting speaker, which it therefore matches:
- * both are the named speaker or else the default one.
- */
-function prepareQuestionSpeaker(
-  compiler: InstructionCompiler,
-  speaker: string | null,
-  span: SourceSpan,
-): { readonly speakerTemporary: number; readonly contextualSpeakerTemporary: number } {
-  const speakerTemporary = compiler.allocateTemporary();
-  compiler.instructions.push({
-    kind: "prepareSaySpeaker",
-    speaker,
-    destinationTemporary: speakerTemporary,
-    span: planSpan(span),
-  });
-  const contextualSpeakerTemporary = compiler.allocateTemporary();
-  compiler.instructions.push({
-    kind: "prepareSayContextualSpeaker",
-    speakerTemporary,
-    destinationTemporary: contextualSpeakerTemporary,
-    span: planSpan(span),
-  });
-  return { speakerTemporary, contextualSpeakerTemporary };
-}
-
-/**
- * The options of the mode written for an ask's question, `bubble(...)` or `prose(...)` (#832), evaluated once before
- * the question as those of a `say` are, into a temporary its `say` reads; `null` when none is written.
- */
-function* lowerQuestionPresentationTask(
-  compiler: InstructionCompiler,
-  presentation: Expression | undefined,
-  speakerTemporary: number,
-): CompileTask<LoweredExpression | null> {
-  if (presentation === undefined) return null;
-  return compiler.materializeExpression(
-    yield* compileChild(lowerInteractionPayloadTask(compiler, presentation, speakerTemporary)),
-    presentation.span,
-  );
-}
-
-/** The value written before `:` in a choice option: an identifier is text, a numeric literal a number. */
+/** The value written before `:` in a choice option: an identifier is text, a literal its number, `true` or `false`. */
 function authoredChoiceValue(
   value: NonNullable<InteractionExpression["options"][number]["value"]>,
-): string | number {
+): string | number | boolean {
   return value.kind === "identifier" ? value.name : Object.is(value.value, -0) ? 0 : value.value;
 }
 
@@ -653,59 +416,71 @@ function staticInteractionPrefill(expression: InteractionExpression): string | u
   return text === undefined || isBlankTextAnswer(text) ? undefined : text;
 }
 
-/** The texts of the `askBoolean` buttons without `yesText:` or `noText:` (V30 §20). */
-const ASK_BOOLEAN_TEXTS: Readonly<Record<string, string>> = { yesText: "Yes", noText: "No" };
+type AskKind = InteractionExpression["interactionKind"];
 
-/**
- * `askInteger` runs as a `number` interaction whose UI only accepts whole numbers, `askDate`, `askTime`, and
- * `askDateTime` as a `temporal` interaction whose UI says what it asks for, `askBoolean` as a `choice` of two buttons,
- * and `askBooleans` as a `form`.
- */
-function planInteractionKind(expression: InteractionExpression): InteractionKind {
-  switch (expression.interactionKind) {
+/** The UI of a basic ask of `kind` with its hint and prefill, as their texts or the temporaries that hold them. */
+function fieldUi<Operands extends object>(
+  kind: Exclude<AskKind, "choice" | "boolean" | "form" | "booleans">,
+  operands: Operands,
+) {
+  switch (kind) {
+    case "password":
+      return { kind, ...operands, accessibleName: defaultName("password") } as const;
+    case "text":
+      return { kind, ...operands, accessibleName: defaultName("answer") } as const;
+    case "number":
+      return { kind, ...operands, accessibleName: defaultName("number") } as const;
     case "integer":
-      return "number";
+      return {
+        kind: "number",
+        ...operands,
+        integer: true,
+        accessibleName: defaultName("number"),
+      } as const;
     case "date":
     case "time":
     case "datetime":
-      return "temporal";
-    case "boolean":
-      return "choice";
-    case "booleans":
-      return "form";
+      return {
+        kind: "temporal",
+        temporalKind: kind,
+        ...operands,
+        accessibleName: defaultName("answer"),
+      } as const;
     default:
-      return expression.interactionKind;
+      return kind satisfies never;
   }
 }
 
+const defaultName = <Key extends "answer" | "number" | "password">(key: Key) =>
+  ({ kind: "localizedDefault", key }) as const;
+
+/** The speaker an ask names, and where. */
+function askingSpeaker(expression: InteractionExpression): AskingSpeaker {
+  return {
+    speaker: expression.speaker?.name ?? null,
+    speakerSpan: expression.asSpan ?? expression.commandSpan,
+  };
+}
+
 /** The UI of an interaction whose hint, values, and prefill are all known at compile time. */
-function staticInteractionUi(expression: InteractionExpression): InteractionUiPayload | undefined {
+function staticInteractionUi(
+  expression: InteractionExpression,
+): ResultUi<InteractionUiPayload> | undefined {
   // A form reads its fields when it opens.
   if (expression.interactionKind === "form" || expression.interactionKind === "booleans")
     return undefined;
   if (expression.interactionKind === "boolean") {
-    // A question written as `message:` is said from the prepared arguments.
-    if (expression.formArguments.some((argument) => argument.name.name === "message"))
-      return undefined;
-    const options: InteractionChoiceOption[] = [];
-    for (const [name, value] of [
-      ["yesText", true],
-      ["noText", false],
-    ] as const) {
-      const written = expression.formArguments.find((argument) => argument.name.name === name);
-      const text =
-        written === undefined ? ASK_BOOLEAN_TEXTS[name]! : staticVisibleText(written.value);
-      if (text === undefined) return undefined;
-      options.push({ text, value });
-    }
-    // A literal `prefill:` preselects its button: Yes for `true`, No for `false`.
-    const prefill = expression.formArguments.find((argument) => argument.name.name === "prefill");
-    const preselected = prefill === undefined ? undefined : unwrap(prefill.value);
-    if (preselected !== undefined && preselected.kind !== "booleanLiteral") return undefined;
+    // A literal `prefill:` preselects its button.
+    const prefill = expression.prefill === null ? null : unwrap(expression.prefill);
+    if (prefill !== null && prefill.kind !== "booleanLiteral") return undefined;
     return {
       kind: "choice",
-      options,
-      ...(preselected === undefined ? {} : { preselected: preselected.value ? 0 : 1 }),
+      options: DEFAULT_CHOICE_BUTTONS,
+      ...(prefill === null
+        ? {}
+        : {
+            preselected: DEFAULT_CHOICE_BUTTONS.findIndex(({ value }) => value === prefill.value),
+          }),
       accessibleName: { kind: "localizedDefault", key: "chooseOption" },
     };
   }
@@ -715,34 +490,7 @@ function staticInteractionUi(expression: InteractionExpression): InteractionUiPa
     const hint = expression.hint === null ? null : staticVisibleText(expression.hint);
     const prefill = expression.prefill === null ? null : staticInteractionPrefill(expression);
     if (hint === undefined || prefill === undefined) return undefined;
-    if (expression.interactionKind === "password")
-      return {
-        kind: "password",
-        hint,
-        accessibleName: { kind: "localizedDefault", key: "password" },
-      };
-    return expression.interactionKind === "text"
-      ? {
-          kind: "text",
-          hint,
-          ...(prefill === null ? {} : { prefill }),
-          accessibleName: { kind: "localizedDefault", key: "answer" },
-        }
-      : expression.interactionKind === "number" || expression.interactionKind === "integer"
-        ? {
-            kind: "number",
-            hint,
-            ...(prefill === null ? {} : { prefill }),
-            ...(expression.interactionKind === "integer" ? { integer: true as const } : {}),
-            accessibleName: { kind: "localizedDefault", key: "number" },
-          }
-        : {
-            kind: "temporal",
-            temporalKind: expression.interactionKind,
-            hint,
-            ...(prefill === null ? {} : { prefill }),
-            accessibleName: { kind: "localizedDefault", key: "answer" },
-          };
+    return fieldUi(expression.interactionKind, { hint, ...(prefill === null ? {} : { prefill }) });
   }
   const options: InteractionChoiceOption[] = [];
   for (const option of expression.options) {

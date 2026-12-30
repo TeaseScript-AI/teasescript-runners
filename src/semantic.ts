@@ -29,13 +29,13 @@ import type { Diagnostic } from "./diagnostics.js";
 import { changesEntries } from "./dict-operations.js";
 import { constantWriteMessage } from "./constant-rules.js";
 import {
-  askOperands,
   askParts,
   expressionChildren,
   isPlayerProfile,
   mediaHandlerBlocks,
   mediaOperands,
   sayOperands,
+  permanentButtonOperands,
   showButtonOptions,
   staticText,
   tagQueryOperands,
@@ -108,6 +108,7 @@ import {
   speakerQuestion,
   variableQuestion,
 } from "./semantic/unknown-names.js";
+import { writtenButtonProblem } from "./semantic/written-buttons.js";
 import { createSourcePosition, createSourceSpan, type SourceSpan } from "./source.js";
 import { PLAYER, SPEAKER_NAME_LISTS } from "./speaker-terms.js";
 import { validateSwitchCases } from "./switch-cases.js";
@@ -328,6 +329,8 @@ export class SemanticValidator {
   readonly #sayStatementValues = new WeakSet<Expression>();
   /** The questions of asks, whose call of an unknown `prose` or `bubble` is a mode written with its question. */
   readonly #askQuestions = new WeakSet<Expression>();
+  /** The options of `askChoice`, whose call of an unknown `prose` or `bubble` is a mode before its parentheses. */
+  readonly #choiceOptions = new WeakSet<Expression>();
   /** The names called in parentheses, as in `(x)()`, which no declaration makes right. */
   readonly #groupedCallees = new WeakSet<Expression>();
 
@@ -623,13 +626,20 @@ export class SemanticValidator {
     if (timer.handler !== null) this.#pendHandler(timer.handler, "timer", null, scope);
   }
 
-  /** The button text is checked like any shown text; the click action runs later, like a timer expiry block. */
+  /** The click action runs later, like a timer expiry block. */
   *#validatePermanentButtonTask(
     button: ShowPermanentButtonParts,
     scope: SemanticScope,
   ): CompileTask<void> {
-    yield* compileChild(this.#validateExpressionTask(button.text, scope, null));
+    for (const operand of permanentButtonOperands(button))
+      yield* compileChild(this.#validateExpressionTask(operand, scope, null));
+    this.#reportWrittenButton("showPermanentButton", button.text, button.background);
     this.#pendHandler(button.handler, "button", null, scope);
+  }
+
+  #reportWrittenButton(...written: Parameters<typeof writtenButtonProblem>): void {
+    const problem = writtenButtonProblem(...written);
+    if (problem !== null) this.report(semanticCode.invalidButton, problem.message, problem.span);
   }
 
   /** The names and form of a play command; the type check checks its values. */
@@ -1268,7 +1278,7 @@ export class SemanticValidator {
           yield* compileChild(this.#validateChoiceTask(expression, scope, contextualSpeaker));
         } else {
           if (expression.question !== null) this.#askQuestions.add(expression.question);
-          for (const operand of askOperands(expression))
+          for (const operand of askParts(expression))
             yield* compileChild(this.#validateExpressionTask(operand, scope, contextualSpeaker));
         }
         return;
@@ -1550,11 +1560,13 @@ export class SemanticValidator {
                 ? ` To say a message ${name}, write its text without parentheses, as in 'say ${name} "Hi"'. Only a say used as a value, such as 'let line = say ${name} ("Hi", instant)', takes its text in parentheses.`
                 : this.#askQuestions.has(expression) && (name === "bubble" || name === "prose")
                   ? ` To show the question as ${name}, write the question after '${name}' without parentheses around it, as in '${name} "Name?"', or give '${name}' its own parentheses first, as in '${name}() ("Name?")'.`
-                  : this.#inSessionDeclaration
-                    ? ""
-                    : functionQuestion(name, scope, this.#builtins) +
-                      labelHelp(this, name) +
-                      fileHelp;
+                  : this.#choiceOptions.has(expression) && (name === "bubble" || name === "prose")
+                    ? ` To show the question as ${name}, give '${name}' its own parentheses first, as in 'askChoice ${name}() ("Soft", "Hard", message: "How?")'.`
+                    : this.#inSessionDeclaration
+                      ? ""
+                      : functionQuestion(name, scope, this.#builtins) +
+                        labelHelp(this, name) +
+                        fileHelp;
             this.report(
               semanticCode.unknownFunction,
               (name === "openUrl" && fileHelp === ""
@@ -1703,6 +1715,7 @@ export class SemanticValidator {
     yield* compileChild(this.#validateExpressionTask(parts.label, scope, contextualSpeaker));
     for (const option of showButtonOptions(parts))
       yield* compileChild(this.#validateExpressionTask(option.value, scope, contextualSpeaker));
+    this.#reportWrittenButton("showButton", parts.label, parts.background);
   }
 
   *#validateChoiceTask(
@@ -1710,16 +1723,18 @@ export class SemanticValidator {
     scope: SemanticScope,
     contextualSpeaker: string | null,
   ): CompileTask<void> {
-    // The parser rejects a choice without options (TSP030). The type checker checks the options: what each button
-    // shows and returns, and how many buttons a choice has.
-    for (const option of expression.options)
-      yield* compileChild(
-        this.#validateExpressionTask(option.expression, scope, contextualSpeaker),
-      );
-    if (expression.prefill !== null)
-      yield* compileChild(
-        this.#validateExpressionTask(expression.prefill, scope, contextualSpeaker),
-      );
+    for (const { expression: option } of expression.options) this.#choiceOptions.add(option);
+    for (const operand of askParts(expression))
+      yield* compileChild(this.#validateExpressionTask(operand, scope, contextualSpeaker));
+    // The type checker checks what each button shows and returns, and how many buttons a choice has.
+    for (const { expression: option } of expression.options) {
+      const written = unwrap(option);
+      const buttons =
+        written.kind === "listLiteral" || written.kind === "setLiteral"
+          ? written.elements
+          : [option];
+      for (const button of buttons) this.#reportWrittenButton("askChoice", button, null);
+    }
   }
 
   *#validateCollectionExpressionTask(

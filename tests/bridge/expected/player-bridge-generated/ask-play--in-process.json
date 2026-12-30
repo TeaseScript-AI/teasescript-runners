@@ -8,6 +8,10 @@
   "node": "v26.13.0",
   "job": "11240154569b74"
  },
+ "recorded": {
+  "how": "node tools/test-runner/record-frozen.mjs dist/tests/bridge/player-bridge-generated.test.js, after a build",
+  "commit": "f9be95b974367728600af0ca1e88cb0966414519"
+ },
  "omitted": [
   "events",
   "revision",
@@ -286,11 +290,11 @@
         "speakerId": null,
         "ui": {
          "kind": "button",
-         "buttonLabel": "Begin",
          "accessibleName": {
           "kind": "localizedDefault",
           "key": "continue"
-         }
+         },
+         "text": "Begin"
         },
         "createdAtMs": 0,
         "timeoutMs": null,
@@ -376,11 +380,11 @@
          "speakerId": null,
          "ui": {
           "kind": "button",
-          "buttonLabel": "Begin",
           "accessibleName": {
            "kind": "localizedDefault",
            "key": "continue"
-          }
+          },
+          "text": "Begin"
          },
          "createdAtMs": 0,
          "timeoutMs": null,
@@ -518,11 +522,11 @@
        "transcriptText": "Begin",
        "ui": {
         "kind": "button",
-        "buttonLabel": "Begin",
         "accessibleName": {
          "kind": "localizedDefault",
          "key": "continue"
-        }
+        },
+        "text": "Begin"
        },
        "place": 3
       }
@@ -545,11 +549,11 @@
         "speakerId": null,
         "ui": {
          "kind": "button",
-         "buttonLabel": "Go",
          "accessibleName": {
           "kind": "localizedDefault",
           "key": "continue"
-         }
+         },
+         "text": "Go"
         },
         "createdAtMs": 0,
         "timeoutMs": null,
@@ -639,11 +643,11 @@
          "transcriptText": "Begin",
          "ui": {
           "kind": "button",
-          "buttonLabel": "Begin",
           "accessibleName": {
            "kind": "localizedDefault",
            "key": "continue"
-          }
+          },
+          "text": "Begin"
          },
          "place": 3
         },
@@ -672,11 +676,11 @@
          "speakerId": null,
          "ui": {
           "kind": "button",
-          "buttonLabel": "Go",
           "accessibleName": {
            "kind": "localizedDefault",
            "key": "continue"
-          }
+          },
+          "text": "Go"
          },
          "createdAtMs": 0,
          "timeoutMs": null,
@@ -833,11 +837,11 @@
        "transcriptText": "Go",
        "ui": {
         "kind": "button",
-        "buttonLabel": "Go",
         "accessibleName": {
          "kind": "localizedDefault",
          "key": "continue"
-        }
+        },
+        "text": "Go"
        },
        "place": 5
       }
@@ -958,11 +962,11 @@
          "transcriptText": "Go",
          "ui": {
           "kind": "button",
-          "buttonLabel": "Go",
           "accessibleName": {
            "kind": "localizedDefault",
            "key": "continue"
-          }
+          },
+          "text": "Go"
          },
          "place": 5
         },
@@ -3248,11 +3252,11 @@
          "speakerId": null,
          "ui": {
           "kind": "button",
-          "buttonLabel": "Begin",
           "accessibleName": {
            "kind": "localizedDefault",
            "key": "continue"
-          }
+          },
+          "text": "Begin"
          },
          "createdAtMs": 0,
          "timeoutMs": null,
@@ -3314,11 +3318,11 @@
          "transcriptText": "Begin",
          "ui": {
           "kind": "button",
-          "buttonLabel": "Begin",
           "accessibleName": {
            "kind": "localizedDefault",
            "key": "continue"
-          }
+          },
+          "text": "Begin"
          },
          "place": 3
         },
@@ -3347,11 +3351,11 @@
          "speakerId": null,
          "ui": {
           "kind": "button",
-          "buttonLabel": "Go",
           "accessibleName": {
            "kind": "localizedDefault",
            "key": "continue"
-          }
+          },
+          "text": "Go"
          },
          "createdAtMs": 0,
          "timeoutMs": null,
@@ -3416,11 +3420,11 @@
          "transcriptText": "Go",
          "ui": {
           "kind": "button",
-          "buttonLabel": "Go",
           "accessibleName": {
            "kind": "localizedDefault",
            "key": "continue"
-          }
+          },
+          "text": "Go"
          },
          "place": 5
         },

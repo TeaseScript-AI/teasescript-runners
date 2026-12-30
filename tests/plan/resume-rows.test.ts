@@ -90,7 +90,7 @@ const sources: readonly Record<string, string>[] = [
     'speaker guide {\n    firstName: "Ann"\n}\nfunction f(n = 1) { wait 1 s\n return n - 1 }\nlet items = [1, 2]\nitems[f()] = 3\nsay as guide "n ${f(2)}"\nexit',
   ),
   // An ask in a while loop's condition, asked again each round.
-  main('while askBoolean("Again?") {\n    wait 1 s\n}\nexit'),
+  main('while askChoice("Again?") {\n    wait 1 s\n}\nexit'),
   // An exit in a called file, in a file it calls, and after a called file's goto: today keeps the base root only.
   { "main.tease": 'call "side.tease"\nexit', "side.tease": "wait 1 ms\nexit" },
   {
@@ -135,7 +135,7 @@ test("no false refusal: at every stop of every play on generated code, its save 
     const rows = resumeRows(plan, waits);
     const entered = enteredPlaces(planLayout(plan, waits));
     // The ask in a loop's condition, whose first choice asks again, is played for its first rounds.
-    const looping = Object.values(files)[0]!.startsWith("while askBoolean");
+    const looping = Object.values(files)[0]!.startsWith("while askChoice");
     const result = playStops(
       plan,
       build,

@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import baseTest from "node:test";
 import { compileSource } from "../../src/compiler.js";
 import {
+  BUTTON_TEXT_MESSAGE,
   buttonBackgroundMessage,
+  buttonPropertyMessage,
   CHOICE_TEXT_MESSAGE,
   choicePropertyMessage,
 } from "../../src/choice-rules.js";
@@ -16,7 +18,10 @@ import {
   selectPlayerRuntimeChoice,
   submitPlayerRuntimeComposer,
 } from "../../player/runtime/runtime-adapter.js";
-import { playerRuntimeForeground } from "../../player/runtime/runtime-view.js";
+import {
+  playerRuntimeForeground,
+  playerRuntimePermanentButtons,
+} from "../../player/runtime/runtime-view.js";
 import { generatedStart, restoredFrom } from "../helpers/player/generated-builds.js";
 import { skipping } from "../helpers/player-refusals.js";
 
@@ -64,6 +69,53 @@ test("authored CSS backgrounds cross source, runtime, adapter and checkpoint for
     );
     assert.equal(activated.state.status, "halted");
   }
+});
+
+/** `button`, as written after either command, in a script of its own after `before`. */
+const commands = (button: string, before = ""): readonly string[] => [
+  `${before}showButton ${button}\nexit`,
+  `${before}showPermanentButton ${button} { say "Clicked." }\nwait 1 s\nexit`,
+];
+
+test("showButton and showPermanentButton take a text or a button object, whose own colour wins, also restored", async () => {
+  const before = 'let held = { text: "Stop", background: "gold" }\n';
+  const cases: readonly (readonly [button: string, label: string, colour: string | null])[] = [
+    ['"Stop", background: "firebrick"', "Stop", "firebrick"],
+    ['{ text: "Stop", background: "#336699" }', "Stop", "#336699"],
+    ["{ text: 5 }", "5", null],
+    ['held, background: "firebrick"', "Stop", "gold"],
+  ];
+  for (const [button, label, colour] of cases)
+    for (const source of commands(button, before)) {
+      const { held, session } = await generatedStart(source);
+      for (const shown of [session, restoredFrom(held, createPlayerRuntimeRestorePoint(session))]) {
+        const foreground = playerRuntimeForeground(shown);
+        const face =
+          foreground?.kind === "show-button"
+            ? foreground
+            : playerRuntimePermanentButtons(shown.state)[0];
+        assert.deepEqual(
+          [face?.label, face?.authoredFill],
+          [label, colour === null ? undefined : normalizeColor(colour)],
+          source,
+        );
+      }
+    }
+});
+
+test("a button object only a run can check stops the script in the words of the compile error", async () => {
+  for (const [button, message] of [
+    ['{ text: "Go", background: 5 }', buttonBackgroundMessage("5")],
+    ['{ text: "Go", value: 1 }', buttonPropertyMessage("value")],
+  ])
+    for (const source of commands("held", `let held = ${button}\n`)) {
+      const { session } = await generatedStart(source);
+      assert.deepEqual(
+        [session.state.failure?.code, session.state.failure?.message],
+        ["TSR052", message],
+        source,
+      );
+    }
 });
 
 test("computed choice objects preserve source evaluation order, typed matching and captured colours", async () => {
@@ -133,12 +185,14 @@ test("invalid and transparent authored backgrounds fail statically or before pub
     const literal = JSON.stringify(colour);
     for (const source of [
       `showButton "Continue", background: ${literal}\nexit`,
-      `let answer = askChoice { text: "Yes", background: ${literal} }\nexit`,
+      `showPermanentButton { text: "Stop", background: ${literal} } { exit }\nexit`,
+      `let answer = askChoice [{ text: "Yes", background: ${literal} }]\nexit`,
     ])
       refused(source, (message) => message.startsWith(background));
     for (const source of [
       `let fill = ${literal}\nshowButton "Continue", background: fill\nexit`,
-      `let fill = ${literal}\nlet answer = askChoice { text: "Yes", background: fill }\nexit`,
+      `let fill = ${literal}\nshowPermanentButton "Stop", background: fill { exit }\nexit`,
+      `let fill = ${literal}\nlet answer = askChoice [{ text: "Yes", background: fill }]\nexit`,
     ]) {
       const { held, session } = await generatedStart(source);
       assert.equal(session.state.status, "failed", source);
@@ -147,8 +201,13 @@ test("invalid and transparent authored backgrounds fail statically or before pub
     }
   }
   for (const [source, rule] of [
-    ['let answer = askChoice { background: "red" }\nexit', CHOICE_TEXT_MESSAGE],
-    ['let answer = askChoice { text: "Yes", typo: "red" }\nexit', choicePropertyMessage("typo")],
+    ['let answer = askChoice [{ background: "red" }]\nexit', CHOICE_TEXT_MESSAGE],
+    ['let answer = askChoice [{ text: "Yes", typo: "red" }]\nexit', choicePropertyMessage("typo")],
+    ['showButton { background: "red" }\nexit', BUTTON_TEXT_MESSAGE],
+    [
+      'showPermanentButton { text: "Stop", value: 1 } { exit }\nexit',
+      buttonPropertyMessage("value"),
+    ],
   ] as const)
     refused(source, (message) => message === rule);
 });
