@@ -256,8 +256,12 @@ test("a file may end in a type test only where the checker knows what every step
     [moved, "who.score is integer", false],
   ] as const) {
     const source = `${setup}if ${condition} { exit }`;
-    const ends = errors(source).map(([code]) => code);
-    assert.deepEqual(ends, certain ? [] : ["TSV052"], source);
+    const told = diagnostics(source).map(([severity, code]) => `${severity} ${code}`);
+    assert.deepEqual(
+      told.filter((each) => each.startsWith("error") || each.endsWith("TSV052")),
+      certain ? [] : ["warning TSV052"],
+      source,
+    );
   }
   // (a function reads what nothing resizes)
   const typed = (change: string): readonly unknown[] =>

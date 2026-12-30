@@ -6,7 +6,6 @@ import { belowSelected, withoutEmpty } from "../exact-path.js";
 import {
   DECLARED_EMPTY,
   EMPTY,
-  KEPT_EMPTY,
   inItsOrder,
   joinedItems,
   makeItem,
@@ -415,7 +414,7 @@ function* methodItems(
       ...(kinds.some((item) => kindElement(item.tag) === undefined)
         ? yield* contract.contractOfValueAt(c.receiver, joinSteps(["element"], rest.slice(1)), flow)
         : []),
-      ...(copy.mayHoldNone && rest.length === 1 ? [KEPT_EMPTY] : []),
+      ...(copy.mayHoldNone && rest.length === 1 ? [EMPTY] : []),
     ]);
   }
   // a collection's `union`: a new collection of the receiver's kind, its elements joined as `+` joins them

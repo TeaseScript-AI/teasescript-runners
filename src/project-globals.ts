@@ -175,12 +175,13 @@ export function someNode(
 
 /**
  * Whether a top-level statement runs anything where it stands. A speaker, or a global without `default:`, is set up at
- * the start of the session instead; a function only runs when called.
+ * the start of the session instead; a function only runs when called, and a label only names a place.
  */
 export function runsOnItsOwn(statement: Statement): boolean {
   return !(
     statement.kind === "functionDeclaration" ||
     statement.kind === "speakerDeclaration" ||
+    statement.kind === "labelStatement" ||
     (statement.kind === "globalStatement" && statement.assignment === null)
   );
 }

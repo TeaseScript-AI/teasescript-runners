@@ -180,11 +180,6 @@ export interface Item {
    * it (#4652).
    */
   readonly declared?: true;
-  /**
-   * An `empty` mark each of whose causes leaves the collection's element type as it was, as a removal or a `take` does;
-   * a clear and an empty literal do not. A merge keeps it only where both marks hold it.
-   */
-  readonly keptType?: true;
   /** A whole list whose result descriptor supplies this element kind for every contribution. */
   readonly declaredList?: ItemTag;
   /**
@@ -346,9 +341,6 @@ export const EMPTY: Item = Object.freeze(makeItem("empty"));
 
 /** The `empty` mark of a collection whose element type a built-in's table declares (`Item.declared`, #4652). */
 export const DECLARED_EMPTY: Item = Object.freeze(makeItem("empty", null, { declared: true }));
-
-/** The `empty` mark of a collection that a removal or a copy of some elements may leave none (`Item.keptType`). */
-export const KEPT_EMPTY: Item = Object.freeze(makeItem("empty", null, { keptType: true }));
 
 /**
  * The answer that stands for a value the analysis stopped before answering (D4): `unknown` with the reason `budget`,
@@ -569,7 +561,6 @@ function mergePair(first: Item, other: Item, { ingress, speakers, work }: ItemSc
   // (a kind a written type spells keeps its spelling beside an inferred one of that kind, which adds nothing to it)
   const spelling = joinSpelling(first.spelling, other.spelling);
   const declared = first.declared === true && other.declared === true;
-  const keptType = first.keptType === true && other.keptType === true;
   const domainOnly = first.domainOnly === true && other.domainOnly === true;
   const declaredList = first.declaredList === other.declaredList ? first.declaredList : undefined;
   const named =
@@ -595,7 +586,6 @@ function mergePair(first: Item, other: Item, { ingress, speakers, work }: ItemSc
       : {}),
     ...(spelling === undefined ? {} : { spelling }),
     ...(declared ? { declared: true } : {}),
-    ...(keptType ? { keptType: true } : {}),
     ...(domainOnly ? { domainOnly: true } : {}),
     ...(declaredList === undefined ? {} : { declaredList }),
     ...(named === undefined ? {} : { speakers: named }),
@@ -800,7 +790,7 @@ export function itemsSignature(items: readonly Item[], scope: ItemScope): string
         item.writer === null ? "" : writerKey(item.writer),
         item.context ?? "",
         item.word ?? "",
-        `${item.guarded === true ? "g" : ""}${item.proved === true ? "p" : ""}${item.called === true ? "c" : ""}${item.untypedParameter === true ? "u" : ""}${item.loose === true ? "l" : ""}${item.extOnly === true ? "e" : ""}${item.fromExternal === true ? "x" : ""}${item.openPart === true ? "o" : ""}${item.declared === true ? "d" : ""}${item.keptType === true ? "k" : ""}${item.domainOnly === true ? "D" : ""}${item.eligible === true ? "n" : ""}`,
+        `${item.guarded === true ? "g" : ""}${item.proved === true ? "p" : ""}${item.called === true ? "c" : ""}${item.untypedParameter === true ? "u" : ""}${item.loose === true ? "l" : ""}${item.extOnly === true ? "e" : ""}${item.fromExternal === true ? "x" : ""}${item.openPart === true ? "o" : ""}${item.declared === true ? "d" : ""}${item.domainOnly === true ? "D" : ""}${item.eligible === true ? "n" : ""}`,
         item.fan ?? "",
         item.declaredList ?? "",
         spellingIdentity(item.spelling),
