@@ -1,8 +1,8 @@
-import type { PlanRegion } from "../../plan/resume-rows.js";
+import type { RegionSlotFacts } from "../../plan/table-slots.js";
 import type { NativeValue } from "../native/values/native-value.js";
 import type { SaveRecordLookup } from "../snapshot/save-records.js";
 import { readSaveValue } from "../snapshot/save-values.js";
-import type { ChainFrame, RegionSlotFacts, SlotValue } from "./chain.js";
+import type { ChainFrame, SlotValue } from "./chain.js";
 import { readCaptures } from "./creators.js";
 import {
   beforePlace,
@@ -88,12 +88,9 @@ export function readChain(
   // EVIDENCE: the checksum: the writer's frames (`writeFrame`).
   return (state.chain as readonly ReadFrame[]).map((written): ChainFrame => {
     const place = savedFramePlace(written.place);
-    const region: PlanRegion =
-      written.kind === "root"
-        ? { kind: "root", file: fileOf(build, place) }
-        : { kind: "function", functionId: written.functionId };
     const activation = records.activation(written.activation);
-    const slots = readSlots(build, region, written, records, activation, globals);
+    const facts = writtenSlots(build, written, place);
+    const slots = readSlots(facts, written.slots, records, activation, globals);
     if (written.kind === "root") return readFrame({ kind: "root", place, slots, activation });
     if (written.kind === "function")
       return readFrame({
@@ -117,14 +114,14 @@ export function readChain(
 }
 
 /**
- * The file of a root frame standing at `place`: a save names no file of its own. A place below 0 is a debug build's
- * statement stop, event hold or unit row (`README.md`, "Places"), whose boundary is its instruction's place.
+ * The file of a root frame standing at `place`, `-1` for none: a save names no file of its own. A place below 0 is a
+ * debug build's statement stop, event hold or unit row (`README.md`, "Places"), whose boundary is its instruction's
+ * place.
  */
 function fileOf(build: SavedBuild, place: ChainFrame["place"]): number {
   const at = instructionOfPlace(place >= 0 ? place : boundaryOf(build, place));
-  return build.plan.files.findIndex(
-    (file) => at >= file.startInstruction && at < file.rootEndInstruction,
-  );
+  const region = build.facts.regions[at];
+  return region !== undefined && region < 0 ? -1 - region : -1;
 }
 
 function boundaryOf(build: SavedBuild, place: ChainFrame["place"]): ResumePlace {
@@ -138,18 +135,32 @@ function boundaryOf(build: SavedBuild, place: ChainFrame["place"]): ResumePlace 
   return build.events!.rows[byFrame(build.events!.byPlace).get(place)!]!.resume;
 }
 
+/** The slots of the region `written` runs, looked up as the save has it: the text of a number names no function. */
+function writtenSlots(
+  build: SavedBuild,
+  written: ReadFrame,
+  place: ChainFrame["place"],
+): RegionSlotFacts {
+  if (written.kind === "root") {
+    const file = fileOf(build, place);
+    const root = build.roots[file];
+    if (root === undefined) throw new Error(`The plan has no file ${file}.`);
+    return root.slots;
+  }
+  const { kind, functionId } = written;
+  const found = (kind === "block" ? build.blocks : build.functions).get(functionId);
+  if (found === undefined) throw new Error(`The plan has no function ${functionId}.`);
+  return found.slots;
+}
+
 /** A frame's slots: a handle after the rest, since a slot root is its slot's value. */
 function readSlots(
-  build: SavedBuild,
-  region: PlanRegion,
-  written: ReadFrame,
+  facts: RegionSlotFacts,
+  saved: ReadFrame["slots"],
   records: SaveRecordLookup,
   activation: ChainFrame["activation"],
   globals: Map<string, NativeValue>,
 ): SlotValue[] {
-  const kinds = build.regionSlots(region);
-  const facts = slotFacts(build, region, written);
-  const saved = written.slots;
   const slots = saved.map((data, index): SlotValue => {
     if (unset(data) || facts.references.has(index)) return undefined;
     if (facts.records.has(index)) {
@@ -167,19 +178,15 @@ function readSlots(
   });
   for (const index of facts.references.keys())
     if (!unset(saved[index]))
-      slots[index] = restoredHandle(kinds, { slots, activation, records, globals }, saved[index]);
+      slots[index] = restoredHandle(
+        facts.list,
+        { slots, activation, records, globals },
+        saved[index],
+      );
   return slots;
 }
 
 /** Whether a slot as saved is the writer's `{unset: true}`. */
 function unset(data: unknown): boolean {
   return typeof data === "object" && data !== null && Object.hasOwn(data, "unset");
-}
-
-/** The slot facts of the region a frame runs. */
-function slotFacts(build: SavedBuild, region: PlanRegion, written: ReadFrame): RegionSlotFacts {
-  if (region.kind === "root") return build.roots[region.file]!.slots;
-  return written.kind === "block"
-    ? build.blocks.get(region.functionId)!.slots
-    : build.functions.get(region.functionId)!.slots;
 }

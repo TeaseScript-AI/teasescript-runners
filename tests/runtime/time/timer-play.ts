@@ -1,13 +1,11 @@
 import assert from "node:assert/strict";
 
 import { generateJavaScript } from "../../../src/compiler/javascript/generate.js";
-import type { GeneratedBuild } from "../../../src/runtime/chain/build.js";
 import {
   createFreshGeneratedSession,
   type GeneratedEvent,
   type GeneratedRuntimeSession,
 } from "../../../src/runtime/chain/session.js";
-import type { GeneratedLibrary } from "../../../src/runtime/entries/library.js";
 import type { FreshRuntimeOptions } from "../../../src/runtime/snapshot/state.js";
 import { compileValidPlan } from "../../helpers/compile-valid-plan.js";
 import {
@@ -39,7 +37,7 @@ export function timeline(...times: number[]): PlayStep[] {
   return [RUN, ...times.flatMap((nowMs) => [at(nowMs), RUN])];
 }
 
-type Build = GeneratedBuild<GeneratedLibrary>;
+type Build = Awaited<ReturnType<typeof loadPlay>>;
 
 /** Each interpolated opaque timer property warns for showing its value, then for reading the property. */
 export function shownTimerProperties(count: number): string[] {

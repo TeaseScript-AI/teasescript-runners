@@ -2,26 +2,21 @@ import type { PlanControlFlow } from "../../plan/control-flow.js";
 import { callTarget, expressionPlanChildren } from "../../plan/expression-children.js";
 import { instructionExpressions } from "../../plan/instruction-expressions.js";
 import { callsFunction } from "../../plan/instruction-roles.js";
-import {
-  beforePlace,
-  debugAddress,
-  type ResumePlace,
-  startedPlace,
-} from "../../plan/instruction-places.js";
+import { beforePlace, type ResumePlace, startedPlace } from "../../plan/instruction-places.js";
+import type { DebugTable } from "../../plan/generated-table.js";
 import type { ExpressionPlan, Instruction, InstructionPlan } from "../../plan/model.js";
 import { blockStartAfter } from "../../plan/resume-rows.js";
 import { positiveConstantDuration, type PlanWaits } from "../../plan/waits.js";
-import type { DebugEventRow } from "../../runtime/debug/event-holds.js";
 import { runsNothing } from "../../runtime/scopes/activation-validation.js";
-import type { TransferCleanupRow } from "./model.js";
-import { POSITIONS } from "./resume-dispatch.js";
 
 /**
  * The debug form's event rows (`debug.events`), and the row of each hold a region writes: at the boundary after
- * instruction `i`, and at the await of instruction `i`, by `i`. No region writes a hold at a `TransferCleanupRow`.
+ * instruction `i`, and at the await of instruction `i`, by `i`. No region writes a hold at a row with
+ * `trigger`: only the driver holds there (#4387), at the destination of a file `goto`, a label `goto` or a file `end`,
+ * where that transfer's own cleanup committed an event.
  */
 export interface EventEdges {
-  readonly rows: readonly (DebugEventRow | TransferCleanupRow)[];
+  readonly rows: DebugTable["events"];
   readonly boundaries: ReadonlyMap<number, number>;
   readonly awaits: ReadonlyMap<number, number>;
 }
@@ -31,6 +26,9 @@ export interface EventEdges {
  * (a completion, TSW010), the only receivers that dispatch them; by name, as the plan does not know the receiver.
  */
 const EMITTING_METHODS: ReadonlySet<string> = new Set(["pause", "resume", "stop"]);
+
+type EventRow = DebugTable["events"][number];
+type EventRole = EventRow["role"];
 
 /** Whether `expression` holds an entry that can commit an event: a `load`, an emitting method call, a `fromJson`. */
 function emits(expression: ExpressionPlan): boolean {
@@ -158,8 +156,8 @@ function settlesByTime(instruction: Instruction): boolean {
 function transferDestinations(
   plan: InstructionPlan,
   flow: PlanControlFlow,
-): [TransferCleanupRow["role"], ResumePlace][] {
-  const offers: [TransferCleanupRow["role"], ResumePlace][] = [];
+): [EventRole, ResumePlace][] {
+  const offers: [EventRole, ResumePlace][] = [];
   const fileCalls: number[] = [];
   let computed = false;
   plan.instructions.forEach((_, index) => {
@@ -192,10 +190,10 @@ function callsByFunction(plan: InstructionPlan): ReadonlyMap<number, readonly nu
 }
 
 /**
- * The first stage's rows of `plan` (#4382) by instruction, row `k` of `n` instructions at `-1 - 4n - k`: at each
+ * The first stage's rows of `plan` (#4382) by instruction (`eventAddress` gives each its place): at each
  * boundary `blockStartAfter` calls `"boundary"`, an await that `settlesByTime`, the destinations of a call, a
  * computed file transfer or a return whose expression `emits`, where any arrival after an earlier event of the same
- * command holds; then a `TransferCleanupRow` per new role and resume `transferDestinations` offers.
+ * command holds; then a row with `trigger` per new role and resume `transferDestinations` offers.
  */
 export function eventEdges(
   plan: InstructionPlan,
@@ -203,18 +201,16 @@ export function eventEdges(
   flow: PlanControlFlow,
 ): EventEdges {
   const { instructions, files } = plan;
-  // The first position past every instruction's (`POSITIONS`), where the rows' addresses begin.
-  const firstRow = POSITIONS.of(beforePlace(instructions.length));
   const callers = callsByFunction(plan);
-  const rows: (DebugEventRow | TransferCleanupRow)[] = [];
+  const rows: EventRow[] = [];
   const indexes = new Map<string, number>();
-  const add = (role: DebugEventRow["role"], resume: ResumePlace): number => {
+  const add = (role: EventRole, resume: ResumePlace): number => {
     const key = `${role}:${String(resume)}`;
     let row = indexes.get(key);
     if (row === undefined) {
       row = rows.length;
       indexes.set(key, row);
-      rows.push({ role, resume, place: debugAddress(firstRow + row) });
+      rows.push({ role, resume });
     }
     return row;
   };
@@ -320,12 +316,7 @@ export function eventEdges(
     const key = `${role}:${String(resume)}`;
     if (indexes.has(key)) continue;
     indexes.set(key, rows.length);
-    rows.push({
-      role,
-      resume,
-      place: debugAddress(firstRow + rows.length),
-      trigger: "transferCleanup",
-    });
+    rows.push({ role, resume, trigger: "transferCleanup" });
   }
   return { rows, boundaries, awaits };
 }

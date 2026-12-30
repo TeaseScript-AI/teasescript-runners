@@ -1,6 +1,6 @@
 import { captureExternalData, type ExternalDataFailureKind } from "../../external-data-capture.js";
 import { isPlainRecord } from "../values/plain-data.js";
-import { startupDeclarations, type InstructionPlan } from "../../plan/model.js";
+import type { ProgramFacts } from "../../plan/program-facts.js";
 import {
   DEFAULT_TEMPORAL_CONTEXT,
   temporalContextProblem,
@@ -34,11 +34,11 @@ import { DEFAULT_CHAT_PACING_SETTINGS, type ChatPacingSettings } from "../../cha
 import type { GeneratedState } from "../chain/chain.js";
 
 /**
- * The fresh state of a session of an engine-owned plan that was already fully validated, from the host's `options`:
+ * The fresh state of a session of a loaded build, whose facts the load checked, from the host's `options`:
  * its `globals` are the host's, which the session moves to its native owner.
  */
 export function createFreshGeneratedState(
-  plan: InstructionPlan,
+  facts: ProgramFacts,
   options: FreshRuntimeOptions = {},
 ): GeneratedState {
   const optionsCapture = captureExternalData(options);
@@ -56,7 +56,7 @@ export function createFreshGeneratedState(
     throw new TypeError("Fresh runtime globals must be an object.");
   }
   const hostGlobals: RuntimeBindingSnapshot[] = [];
-  const scriptGlobals = new Set(startupDeclarations(plan).map((declaration) => declaration.name));
+  const scriptGlobals = new Set(facts.startup);
   const maxCallDepthValue = capturedOptions.maxCallDepth;
   const initialSessionTimeMs = capturedOptions.initialSessionTimeMs ?? 0;
   const chatPacingSettings = captureChatPacingSettings(capturedOptions);

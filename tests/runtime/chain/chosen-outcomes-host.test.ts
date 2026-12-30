@@ -33,6 +33,7 @@ import {
 } from "../../../src/runtime/random/random-control.js";
 import { RuntimeSessionError } from "../../../src/runtime/errors.js";
 import { skipping } from "../../helpers/core-refusals.js";
+import { factsOf } from "../../helpers/plan-facts.js";
 
 const test = skipping(baseTest, import.meta.url);
 
@@ -391,12 +392,13 @@ test("a draw its plan instruction does not register is refused under control, be
     },
   ]);
   assert.ok(plan !== null);
+  const facts = factsOf(plan);
   // An empty filter selects no draw, and the origin is still checked.
-  const policy = compileRandomPolicy(plan, {
+  const policy = compileRandomPolicy(facts, {
     filter: { kinds: [] },
     decide: () => ({ kind: "natural" }),
   });
-  const control = new RandomControl(plan, policy);
+  const control = new RandomControl(facts, policy);
   const say = plan.instructions.findIndex((instruction) => instruction.kind === "say");
   const at = (column: number) => ({
     so: column,
@@ -447,13 +449,13 @@ test("the shared draws and a repeat round refuse a draw their instruction does n
     ].join("\n"),
     "release",
   );
-  const plan = build.plan;
+  const { facts } = build;
   const control = new RandomControl(
-    plan,
-    compileRandomPolicy(plan, { filter: { kinds: [] }, decide: () => ({ kind: "natural" }) }),
+    facts,
+    compileRandomPolicy(facts, { filter: { kinds: [] }, decide: () => ({ kind: "natural" }) }),
   );
-  const say = plan.instructions.findIndex((instruction) => instruction.kind === "say");
-  const timer = plan.instructions.findIndex((instruction) => instruction.kind === "startTimer");
+  const say = facts.sites.findIndex((site) => site.kind === "say");
+  const timer = facts.sites.findIndex((site) => site.kind === "startTimer");
   const span = copySpan({ so: 4, sl: 0, sc: 4, eo: 24, el: 0, ec: 24 });
   const range = { kind: "range", start: 1, end: 3, inclusive: true } as const;
   const draws = (drawInstruction: number) => ({

@@ -1,6 +1,7 @@
 import type { VariableScope } from "../../plan/names.js";
+import type { RecordSlot, RegionSlotFacts } from "../../plan/table-slots.js";
 import type { ScopeRecord } from "../snapshot/save-records.js";
-import type { ChainFrame, RecordSlot, RegionSlotFacts } from "./chain.js";
+import type { ChainFrame } from "./chain.js";
 import type { Creators, SharedCapture } from "./creators.js";
 
 // The records of the variables blocks share, in a session of generated code (`README.md`, "Shared variables"): which

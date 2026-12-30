@@ -1508,15 +1508,21 @@ export function mainSourceSpan(plan: Pick<InstructionPlan, "files">): PlanSource
   return plan.files[0]!.sourceSpan;
 }
 
-/** Whether the instruction, where there is one, declares something for the whole script before the story runs. */
-export function isDeclaration(
-  instruction: Instruction | undefined,
-): instruction is DeclareGlobalInstruction | DeclareSpeakerInstruction {
-  if (instruction === undefined) return false;
-  switch (instruction.kind) {
+export type DeclarationKind = "declareGlobal" | "declareSpeaker";
+
+/**
+ * Whether an instruction, where there is one, declares something for the whole script before the story runs: a plan's, or
+ * what a play's facts say of one.
+ */
+export function isDeclaration<Step extends { readonly kind: Instruction["kind"] } = Instruction>(
+  step: Step | undefined,
+): step is Extract<Step, { readonly kind: DeclarationKind }> {
+  if (step === undefined) return false;
+  const kind: Instruction["kind"] = step.kind;
+  switch (kind) {
     case "declareGlobal":
     case "declareSpeaker":
-      instruction satisfies DeclareGlobalInstruction | DeclareSpeakerInstruction;
+      kind satisfies DeclarationKind;
       return true;
     case "setDefaultSpeaker":
     case "copyPlayerProfile":
@@ -1567,18 +1573,23 @@ export function isDeclaration(
     case "exit":
       return false;
   }
-  instruction satisfies never;
+  kind satisfies never;
   return false;
 }
 
-/** The globals and speakers that the start of `main.tease` sets up, in order (ADR 0022 §6). */
-export function startupDeclarations(plan: {
-  readonly instructions: readonly (Instruction | undefined)[];
-}): readonly (DeclareGlobalInstruction | DeclareSpeakerInstruction)[] {
-  const declarations: (DeclareGlobalInstruction | DeclareSpeakerInstruction)[] = [];
-  for (const instruction of plan.instructions) {
-    if (!isDeclaration(instruction)) break;
-    declarations.push(instruction);
+/**
+ * The globals and speakers that the start of `main.tease` sets up, in order (ADR 0022 §6): the declarations its
+ * instructions, `steps` from the first, begin with. Its entry is the instruction after them.
+ */
+export function startupDeclarations<
+  Step extends { readonly kind: Instruction["kind"] } = Instruction,
+>(
+  steps: readonly (Step | undefined)[],
+): readonly Extract<Step, { readonly kind: DeclarationKind }>[] {
+  const declarations: Extract<Step, { readonly kind: DeclarationKind }>[] = [];
+  for (const step of steps) {
+    if (!isDeclaration(step)) break;
+    declarations.push(step);
   }
   return declarations;
 }

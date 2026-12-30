@@ -1,7 +1,8 @@
 // The fileStore, lock and playMedia instructions' own validators, and the checks of a default's temporary, a function
 // id and a block's captures that they share with the other instructions.
 
-import { isConversion, takesDefault, takesFiles } from "../../conversions.js";
+import { isConversion, storeCallTakesDefault, takesFiles } from "../../conversions.js";
+import { decrypts } from "../../lock-rules.js";
 import {
   type PlanValidationError,
   hasExactKeys,
@@ -50,7 +51,7 @@ export function validateFileStoreInstruction(
     errors.push(planError("TSC002", "File store call is invalid.", `${path}.call`));
     return;
   }
-  const defaulted = call === "fileFromBase64" || (conversion && takesDefault(call));
+  const defaulted = storeCallTakesDefault(call);
   if (defaulted !== (value.defaultTemporary !== null))
     errors.push(
       planError("TSC002", `The default of ${call}(...) is invalid.`, `${path}.defaultTemporary`),
@@ -126,12 +127,12 @@ export function validateLockInstruction(
     errors.push(planError("TSC002", "Lock call is invalid.", `${path}.call`));
     return;
   }
-  const decrypts = call === "decryptText" || call === "decryptFile";
-  if (decrypts !== (value.defaultTemporary !== null))
+  const opens = decrypts(call);
+  if (opens !== (value.defaultTemporary !== null))
     errors.push(
       planError("TSC002", `The default of ${call}(...) is invalid.`, `${path}.defaultTemporary`),
     );
-  else if (decrypts)
+  else if (opens)
     validateDefaultTemporary(
       value.defaultTemporary,
       value.destinationTemporary,
@@ -139,7 +140,7 @@ export function validateLockInstruction(
       temporaryCount,
       errors,
     );
-  if (!decrypts && value.key !== null)
+  if (!opens && value.key !== null)
     errors.push(planError("TSC002", `${call}(...) takes no key:.`, `${path}.key`));
   // A password field asks for the password, so the call has no written password besides it.
   const field = value.passwordField;
@@ -152,7 +153,7 @@ export function validateLockInstruction(
     );
   const passwordWritten = value.password !== null || field !== null;
   for (const name of ["publicKey", "timeLock"] as const)
-    if (decrypts ? value[name] !== null : passwordWritten !== (value[name] !== null))
+    if (opens ? value[name] !== null : passwordWritten !== (value[name] !== null))
       errors.push(
         planError("TSC002", `The ${name}: of ${call}(...) is invalid.`, `${path}.${name}`),
       );

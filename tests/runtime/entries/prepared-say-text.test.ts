@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { planAnalyses } from "../../../src/plan/plan-analyses.js";
 import { testPlace } from "../../helpers/resume-place.js";
 
 import { ProgramTable } from "../../../src/compiler/javascript/places.js";
@@ -10,7 +11,6 @@ import {
   restoreGeneratedSession,
 } from "../../../src/runtime/chain/session.js";
 import { validatedPlanSha256 } from "../../../src/runtime/debug/source-sidecar.js";
-import { RUNTIME_ABI } from "../../../src/runtime/entries/library.js";
 import type { RuntimeCapabilities } from "../../../src/runtime/host-data/capabilities.js";
 import type { SayConstant } from "../../../src/runtime/entries/say.js";
 import { RuntimeFault } from "../../../src/runtime/errors.js";
@@ -265,7 +265,7 @@ test("a build takes each place's say staging once: whole for a say whose text ca
   const table = new ProgramTable(plan, validatedPlanSha256(plan));
   const places = [0, 1, 2].map((index) => table.place(index));
   assert.deepEqual(places, [0, 1, 2]);
-  const build = loadBuild(plan, { ...table.table(), runtimeAbi: RUNTIME_ABI }, () => ({
+  const build = loadBuild(plan, table.table(planAnalyses(plan)), () => ({
     files: [],
     functions: {},
   }));

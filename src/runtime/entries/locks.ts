@@ -1,6 +1,7 @@
 import { type ResumePlace, startedPlace } from "../../plan/instruction-places.js";
-import type { LockInstruction } from "../../plan/model.js";
+import type { SiteOf } from "../../plan/program-facts.js";
 import { awaitResumePlace } from "../../plan/resume-rows.js";
+import { decrypts } from "../../lock-rules.js";
 import { copySpan } from "../../plan/source-location.js";
 import {
   type LockOperands,
@@ -64,24 +65,26 @@ export interface LockConstant {
   readonly resume: ResumePlace;
 }
 
-/** The operands of `instruction` the plan writes, by the name a defect gives them, and those the call was given. */
+/** The operands of the lock the plan writes, by the name a defect gives them, and those the call was given. */
 function writtenOperands(
-  instruction: LockInstruction,
+  lock: SiteOf<"lock">,
   given: Readonly<Record<string, NativeValue | undefined>>,
 ): readonly (readonly [string, boolean, boolean])[] {
+  // An encryption writes each of its openers or none (V30 §13).
+  const openers = !decrypts(lock.call.kind) && lock.password !== null;
   return [
-    ["password", instruction.password !== null, given.password !== undefined],
-    ["publicKey", instruction.publicKey !== null, given.publicKey !== undefined],
-    ["key", instruction.key !== null, given.key !== undefined],
-    ["timeLock", instruction.timeLock !== null, given.timeLock !== undefined],
-    ["hint", instruction.passwordField?.hint != null, given.hint !== undefined],
+    ["password", lock.password === "written", given.password !== undefined],
+    ["publicKey", openers, given.publicKey !== undefined],
+    ["key", "key" in lock.call && lock.call.key, given.key !== undefined],
+    ["timeLock", openers, given.timeLock !== undefined],
+    ["hint", lock.password === "hintedField", given.hint !== undefined],
   ];
 }
 
-/** The lock entry of the session `state` is: `build` gives its plan, its table's places and its re-entries. */
+/** The lock entry of the session `state` is: `build` gives its facts, its table's places and its re-entries. */
 function lockEntries(
   state: SessionState<GeneratedState>,
-  build: Pick<GeneratedBuild<unknown>, "plan" | "places" | "reentries">,
+  build: Pick<GeneratedBuild<unknown>, "facts" | "places" | "reentries">,
 ): LockEntries {
   return {
     lock: (...call: Parameters<LockEntries["lock"]>) =>
@@ -93,7 +96,7 @@ function lockEntries(
             `The lock at place ${place} is not given its value and five more operands.`,
           );
         const index = build.places[place]?.instruction;
-        const instruction = index === undefined ? undefined : build.plan.instructions[index];
+        const instruction = index === undefined ? undefined : build.facts.sites[index];
         if (
           instruction?.kind !== "lock" ||
           startedPlace(index!) !== constant.resume ||
@@ -132,7 +135,7 @@ function lockEntries(
           value: toCanonical(value),
           password: operand(password),
           passwordField:
-            instruction.passwordField === null
+            instruction.password === null || instruction.password === "written"
               ? null
               : {
                   hint:
@@ -157,7 +160,7 @@ function lockEntries(
         if (!("result" in step)) {
           const action = requestedLock<PlaceOwner>(
             snapshot,
-            instruction.call,
+            instruction.call.kind,
             step,
             () => ({ place: awaitResumePlace(constant.resume) }),
             () => state.execution.parkedActions(snapshot),
@@ -172,7 +175,7 @@ function lockEntries(
         }
         const needed = step.result === USE_DEFAULT;
         const result = fromCanonical(needed ? null : step.result);
-        return instruction.defaultTemporary === null ? result : [result, needed];
+        return decrypts(instruction.call.kind) ? [result, needed] : result;
       }),
   };
 }

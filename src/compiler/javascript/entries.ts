@@ -224,7 +224,7 @@ export const COUNTED_PROGRAM_HEAD = "export default function program(rt, m) {";
 const [ASK, STOP]: readonly [keyof StatementStops, keyof StatementStops] = ["ask", "stop"];
 
 /**
- * The enter path of mark `mark` (an index into `debug.marks`) in a region: with `d` present, it asks once, and at `true`
+ * The enter path of mark `mark` (its number among the stops, `StatementStops`) in a region: with `d` present, it asks once, and at `true`
  * returns what `d` returns for a stop of the running frame there, its slots as `rt.save` takes them.
  */
 export function markEntryCode(mark: number): string {

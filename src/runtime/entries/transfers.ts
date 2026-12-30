@@ -1,5 +1,6 @@
 import { beforePlace } from "../../plan/instruction-places.js";
-import type { InstructionPlan, PlanDestination, TransferInstruction } from "../../plan/model.js";
+import type { PlanDestination } from "../../plan/model.js";
+import type { ProgramFacts, SiteOf } from "../../plan/program-facts.js";
 import type { GeneratedBuild } from "../chain/build.js";
 import { type Creators, leaveActivations } from "../chain/creators.js";
 import type { GeneratedState } from "../chain/chain.js";
@@ -28,7 +29,7 @@ export const GOTO: { readonly goto: true } = Object.freeze({ goto: true });
 /**
  * The transfers of a region in the waiting form (`../operations/transfers.ts`), which a session of
  * generated code composes with the library's, each called from a root, a function or a block frame, with no slot to
- * unset nor loop to end before a `goto` or an `end`. Each takes its transfer from the plan's instruction at its `P`,
+ * unset nor loop to end before a `goto` or an `end`. Each takes its transfer from the play's facts at its `P`,
  * that instruction's own place with no operand path, the same `P` for every entry of one transfer; `K` is `null`.
  */
 export interface TransferEntries {
@@ -85,12 +86,12 @@ type TransferState = Pick<
 >;
 
 /**
- * The transfer entries of the session `state` is: `build` gives its plan and its table's places, `calls` is its chain's
+ * The transfer entries of the session `state` is: `build` gives its facts and its table's places, `calls` is its chain's
  * request field, which the driver takes with the region's result, and `creators` who started each of its timers.
  */
 export function transferEntries(
   state: TransferState,
-  build: Pick<GeneratedBuild<unknown>, "plan" | "places">,
+  build: Pick<GeneratedBuild<unknown>, "facts" | "places">,
   calls: ChainCalls,
   creators: Creators,
 ): TransferEntries {
@@ -127,13 +128,13 @@ export function transferEntries(
       if (calls.request !== null)
         throw new Error("A region transferred before it returned for its earlier request.");
       // The destination's faults come before anything is removed.
-      const destination = destinationOf(state, build.plan, instruction, place, value);
+      const destination = destinationOf(state, build.facts, instruction, place, value);
       calls.request = { goto: destination, cleanupCommitted: leaveInnermost(place) };
       return GOTO;
     },
     beginCallFile: (constant, place) => {
       if (constant !== null) throw new Error("beginCallFile takes no constant.");
-      if (!("value" in transferAt(build, place, "call").destination))
+      if (transferAt(build, place, "call").destination.kind !== "computed")
         throw new Error(`The place ${place} is no computed call of a file's own place.`);
       atPlace(state, place, () => checkCallDepth(state, calls, place));
     },
@@ -147,10 +148,10 @@ export function transferEntries(
         if (calls.request !== null)
           throw new Error("A region called a file before it returned for its earlier request.");
         checkCallDepth(state, calls, place);
-        const destination = destinationOf(state, build.plan, instruction, place, value);
+        const destination = destinationOf(state, build.facts, instruction, place, value);
         const root = calls.chain.findLast((frame) => frame.kind === "root");
         if (destination.file === root?.activation.file)
-          throw fileAlreadyRunning(build.plan.files[destination.file]!.path, state.span(place));
+          throw fileAlreadyRunning(build.facts.files[destination.file]!.path, state.span(place));
         calls.request = { callFile: destination };
         return CALL;
       });
@@ -159,7 +160,7 @@ export function transferEntries(
       state.here(place);
       if (constant !== null) throw new Error("end takes no constant.");
       const at = build.places[place];
-      const instruction = build.plan.instructions[at?.instruction ?? -1];
+      const instruction = build.facts.sites[at?.instruction ?? -1];
       if (instruction?.kind !== "end" || !sameSpan(at!.span, instruction.span))
         throw new Error(`The place ${place} is no end's own place.`);
       // The chain's bottom is always a root frame: a root above it is a called file's.
@@ -175,7 +176,7 @@ export function transferEntries(
       if (constant !== null)
         throw new Error("gotoLabel takes no constant: its label is the plan's at its place.");
       const at = build.places[place];
-      const instruction = build.plan.instructions[at?.instruction ?? -1];
+      const instruction = build.facts.sites[at?.instruction ?? -1];
       if (instruction?.kind !== "goto" || !sameSpan(at!.span, instruction.span))
         throw new Error(`The place ${place} is no goto of a label's own place.`);
       if (calls.request !== null)
@@ -204,12 +205,12 @@ export function transferEntries(
 
 /** The file transfer of `mode` whose own place `place` is: its instruction's span, never one of its operands'. */
 function transferAt(
-  build: Pick<GeneratedBuild<unknown>, "plan" | "places">,
+  build: Pick<GeneratedBuild<unknown>, "facts" | "places">,
   place: PlaceId,
-  mode: TransferInstruction["mode"],
-): TransferInstruction {
+  mode: SiteOf<"transfer">["mode"],
+): SiteOf<"transfer"> {
   const at = build.places[place];
-  const instruction = build.plan.instructions[at?.instruction ?? -1];
+  const instruction = build.facts.sites[at?.instruction ?? -1];
   if (
     instruction?.kind !== "transfer" ||
     instruction.mode !== mode ||
@@ -231,31 +232,32 @@ function checkCallDepth(state: TransferState, calls: ChainCalls, place: PlaceId)
 }
 
 /**
- * The file the `goto` or `call` at `place` goes to: a plain destination as the plan names it, a pick by one draw from
- * the session's generator, a computed one by `resolveDestination` of `value`, its faults at `place`. The plan at
+ * The file the `goto` or `call` at `place` goes to: a plain destination as the facts name it, a pick by one draw from
+ * the session's generator, a computed one by `resolveDestination` of `value`, its faults at `place`. The facts at
  * `place`, not the argument count, tells a computed transfer from another:
  * a `value` given at a plain or picked place, or none at a computed one, is a defect by name.
  */
 function destinationOf(
   state: TransferState,
-  plan: InstructionPlan,
-  { mode, destination }: Pick<TransferInstruction, "mode" | "destination">,
+  facts: ProgramFacts,
+  { mode, destination }: Pick<SiteOf<"transfer">, "mode" | "destination">,
   place: PlaceId,
   value: NativeValue | undefined,
 ): PlanDestination {
-  if ("value" in destination) {
+  if (destination.kind === "computed") {
     if (value === undefined)
       throw new Error(`The computed ${mode} at place ${place} was given no destination.`);
     return faultsAt(state, place, () =>
-      resolveDestination(plan, toCanonical(value), mode, state.span(place)),
+      resolveDestination(facts, toCanonical(value), mode, state.span(place)),
     );
   }
   if (value !== undefined)
     throw new Error(`The ${mode} at place ${place} names its file; it takes no destination value.`);
-  if (!("pick" in destination)) return destination;
+  const entered = (file: number) => ({ file, target: facts.files[file]!.entryInstruction });
+  if (destination.kind === "file") return entered(destination.file);
   // One draw, its site the transfer's instruction, recorded by its sampler.
   // A pending request (both callers) is refused before it: such a transfer has not drawn.
-  const { pick } = destination;
+  const pick = destination.files;
   const control = state.randomControl;
   const controlled =
     control === null
@@ -266,8 +268,8 @@ function destinationOf(
     state.snapshot.rng,
     controlled,
     pick.length,
-    (candidate) => plan.files[pick[candidate]!.file]!.path,
+    (candidate) => facts.files[pick[candidate]!]!.path,
     state.trace?.draws() ?? null,
   );
-  return pick[index]!;
+  return entered(pick[index]!);
 }

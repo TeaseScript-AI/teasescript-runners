@@ -1,9 +1,10 @@
 import type { DelayDisplay, DurationUnitPlan, PlanSourceLocation } from "../../plan/model.js";
 import type { Variable } from "../../plan/names.js";
 import { copySpan } from "../../plan/source-location.js";
+import type { RecordSlot, RegionSlotFacts } from "../../plan/table-slots.js";
 import { cloneTimerCore, timerProperty } from "../background/timers.js";
 import type { Creators, SharedCapture } from "../chain/creators.js";
-import type { ChainFrame, GeneratedState, RecordSlot, RegionSlotFacts } from "../chain/chain.js";
+import type { ChainFrame, GeneratedState } from "../chain/chain.js";
 import { scopeRecordBreak } from "../chain/records.js";
 import { type GeneratedBuild, regionFacts } from "../chain/build.js";
 import { isScopeRecord, type ScopeRecord } from "../snapshot/save-records.js";
@@ -80,10 +81,7 @@ export interface StartTimerConstant {
  */
 export function timerEntries(
   state: SessionState<GeneratedState>,
-  build: Pick<
-    GeneratedBuild<unknown>,
-    "places" | "plan" | "captured" | "roots" | "functions" | "blocks"
-  >,
+  build: Pick<GeneratedBuild<unknown>, "places" | "facts" | "captured">,
   calls: ChainCalls,
   creators: Creators,
 ): TimerEntries {
@@ -94,8 +92,8 @@ export function timerEntries(
         const at = build.places[place];
         if (frame === undefined || at === undefined)
           throw new Error(`A timer started at place ${place} with no frame or place of the build.`);
-        const instruction = build.plan.instructions[at.instruction];
-        if (instruction?.kind !== "startTimer" || instruction.handlerFunctionId !== constant.block)
+        const instruction = build.facts.sites[at.instruction];
+        if (instruction?.kind !== "startTimer" || instruction.block !== constant.block)
           throw new Error(`The place ${place} is no startTimer of the block ${constant.block}.`);
         const shared = sharedCaptures(
           build,
@@ -147,7 +145,7 @@ export function timerEntries(
  * block's or round's it cannot tell: the frame's slot holds it only from its next save.
  */
 export function sharedCaptures(
-  build: Pick<GeneratedBuild<unknown>, "captured" | "roots" | "functions" | "blocks">,
+  build: Pick<GeneratedBuild<unknown>, "captured" | "facts">,
   frame: ChainFrame,
   variables: readonly Variable[],
   captures: readonly ScopeRecord[],

@@ -2,12 +2,12 @@
 // which functions it calls, by the entries of the library it is given. What goes into a variable the program tells the
 // meter itself (`Meter.write`), as the generated code does that without the library.
 import type { InstructionPlan } from "../src/plan/model.js";
-import type { BuildTable } from "../src/runtime/chain/build.js";
 import type { DefaultPair } from "../src/runtime/entries/calls.js";
 import type { GeneratedLibrary } from "../src/runtime/entries/library.js";
 import { NativeDict, type NativeValue } from "../src/runtime/native/values/native-value.js";
 import { elementsOf, type KindsWatch } from "./kinds-watch.js";
 import { type Filling, NOWHERE, type Path, sourceAt } from "./origins.js";
+import type { ProgramPlace } from "../src/plan/program-facts.js";
 
 type Target = Parameters<GeneratedLibrary["storeProperty"]>[2];
 
@@ -78,7 +78,7 @@ export function tellingCalls(kinds: KindsWatch, library: GeneratedLibrary): Gene
 export function tellingKinds(
   kinds: KindsWatch,
   { instructions }: InstructionPlan,
-  { places }: BuildTable,
+  places: readonly ProgramPlace[],
   library: GeneratedLibrary,
 ): GeneratedLibrary {
   const { origins } = kinds;

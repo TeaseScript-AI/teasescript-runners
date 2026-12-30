@@ -1,14 +1,9 @@
 import assert from "node:assert/strict";
 import { testPlace } from "../../helpers/resume-place.js";
 
-import { checkedDebugPlace } from "../../../src/plan/instruction-places.js";
 import { generateJavaScript } from "../../../src/compiler/javascript/generate.js";
 import type { InstructionPlan } from "../../../src/plan/model.js";
-import {
-  type BuildTable,
-  loadBuild,
-  type ProgramFunction,
-} from "../../../src/runtime/chain/build.js";
+import { loadBuild, type ProgramFunction } from "../../../src/runtime/chain/build.js";
 import type {
   GeneratedEvent,
   GeneratedRuntimeSession,
@@ -16,6 +11,7 @@ import type {
 import type { DebugEventRow } from "../../../src/runtime/debug/event-holds.js";
 import type { GeneratedLibrary } from "../../../src/runtime/entries/library.js";
 import type { Build } from "./event-holds.cases.js";
+import type { GeneratedTable } from "../../../src/plan/generated-table.js";
 
 // The family of #4476's holds at a transfer's destination: each transfer that cleans up, from each kind of frame,
 // crossed with what its cleanup ends and the destination's rows; the named rows beside it; and the plays the tests
@@ -270,8 +266,8 @@ interface TableChange {
   /** The driver-only rows of this role go: `none`'s. */
   readonly without?: DebugEventRow["role"];
   /** Rows added by hand, from the plan. */
-  readonly extra?: (plan: InstructionPlan) => readonly DebugEventRow[];
-  /** The first stage's table: `{ marks, events }` without the capability or its rows. */
+  readonly extra?: (plan: InstructionPlan) => NonNullable<GeneratedTable["debug"]>["events"];
+  /** The first stage's table: without a driver-only row. */
   readonly firstStage?: boolean;
 }
 
@@ -290,23 +286,14 @@ export async function cleanupBuild(
     ...(change.extra?.(plan) ?? []),
   ];
   const table =
-    own === undefined
-      ? generated.table
-      : {
-          ...generated.table,
-          debug:
-            change.firstStage === true
-              ? { marks: own.marks, events: kept }
-              : { marks: own.marks, events: kept, transferCleanup: true },
-        };
+    own === undefined ? generated.table : { ...generated.table, debug: { ...own, events: kept } };
   const imported: unknown = await import(
     `data:text/javascript;base64,${Buffer.from(generated.module).toString("base64")}`
   );
   assert.ok(typeof imported === "object" && imported !== null && "default" in imported);
   return loadBuild<GeneratedLibrary>(
     plan,
-    // EVIDENCE: test-only: the generator's table, with rows the load checks as outside data.
-    table as BuildTable,
+    table,
     // EVIDENCE: the generator writes `program(rt)`, or in the debug form `program(rt, d)`, as the default export.
     imported.default as ProgramFunction<GeneratedLibrary>,
   );
@@ -392,7 +379,7 @@ const CHILD = { "child.tease": lines('showPermanentButton "child" { exit }', "en
  * The named rows beside the cells: the design report's cases (#4387's design round 1) no cell or other test holds,
  * as it states them, a hold after an `end` on the file call's line (#4476 comment 44200); a file call ending each
  * construct; the plan round's two view cases; the three pairs of roles at one resume; the bit across two commands; and
- * a hand-written three-key row at a file call's continuation.
+ * a hand-written row without `trigger` at a file call's continuation.
  */
 export const NAMED: Readonly<Record<string, Source>> = {
   stoppedEarlier: {
@@ -792,8 +779,8 @@ export const NAMED: Readonly<Record<string, Source>> = {
     expected: [{ stop: { statement: "main.tease", line: 4 }, events: [removed] }],
     without: "label",
   },
-  // Today's three-key rule admits a `completedCall` row at a file call's continuation (#4476's plan round 1): the cleanup holds
-  // there as at its driver-only row.
+  // A `completedCall` row without `trigger` may stand at a file call's continuation (#4476's plan round 1): the cleanup
+  // holds there as at its driver-only row.
   threeKeyCompletedCall: {
     files: { "main.tease": lines('call "child.tease"', 'say "back", instant', "exit"), ...CHILD },
     schedule: [],
@@ -801,13 +788,7 @@ export const NAMED: Readonly<Record<string, Source>> = {
     without: "completedCall",
     extra: (plan) => {
       const call = plan.instructions.findIndex((i) => i.kind === "transfer" && i.mode === "call");
-      return [
-        {
-          role: "completedCall",
-          resume: testPlace(2 * (call + 1)),
-          place: checkedDebugPlace(-1_000_000)!,
-        },
-      ];
+      return [{ role: "completedCall", resume: testPlace(2 * (call + 1)) }];
     },
   },
 };

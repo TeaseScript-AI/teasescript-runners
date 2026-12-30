@@ -1,5 +1,5 @@
 import { captureExternalData } from "../../external-data-capture.js";
-import type { InstructionPlan } from "../../plan/model.js";
+import type { ProgramFacts } from "../../plan/program-facts.js";
 import { positiveSafeInteger } from "../../plan/validation-support.js";
 import { loadMedia } from "../background/media.js";
 import { type RuntimeSnapshot, validSessionTime } from "../snapshot/state.js";
@@ -48,7 +48,7 @@ export type MediaReportOutcome =
  * whether a queued block may start now, which the report then waits for.
  */
 export function mediaLoadReport<S extends MediaState<SettlementOwnerOf<S>>>(
-  plan: InstructionPlan,
+  facts: ProgramFacts,
   current: S & Pick<RuntimeSnapshot, "nextMediaId">,
   mediaId: unknown,
   report: unknown,
@@ -82,7 +82,7 @@ export function mediaLoadReport<S extends MediaState<SettlementOwnerOf<S>>>(
   if (current.currentSessionTimeMs < current.observedSessionTimeMs || blockMayStart()) {
     return { kind: "executionPending", mediaId };
   }
-  const span = mediaSpan(plan, action.owningInstruction);
+  const span = mediaSpan(facts, action.owningInstruction);
   if (parsed.kind === "failed") {
     warnMedia(
       current,
@@ -92,15 +92,15 @@ export function mediaLoadReport<S extends MediaState<SettlementOwnerOf<S>>>(
       span,
       hooks,
     );
-    stopMediaAction(plan, current, action, events, span, hooks);
+    stopMediaAction(facts, current, action, events, span, hooks);
   } else {
     const emptyRange = loadMedia(action.media, parsed.durationMs, current.currentSessionTimeMs);
     if (emptyRange !== null) {
       warnMedia(current, events, "TSW013", emptyRange, span, hooks);
-      stopMediaAction(plan, current, action, events, span, hooks);
+      stopMediaAction(facts, current, action, events, span, hooks);
     } else {
       warnUnreachableCues(current, action, span, events, hooks);
-      releaseMediaWait(plan, current, mediaId, "loaded", events, span, hooks);
+      releaseMediaWait(facts, current, mediaId, "loaded", events, span, hooks);
     }
   }
   return { kind: "accepted" } as const;

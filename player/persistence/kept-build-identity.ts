@@ -1,5 +1,5 @@
 import { positiveSafeInteger } from "../../src/session-formats.js";
-import type { GeneratedBuild } from "../../src/generated-route.js";
+import type { PlayerBuild } from "../engine-bridge/build-data.js";
 
 /**
  * What a kept session of a generated build holds in place of a plan's JSON (`heldBuild`): the code its save names, and
@@ -29,7 +29,7 @@ export function keptBuildIdentityText(identity: KeptBuildIdentity): string {
 }
 
 /** The identity text a kept session of `build` holds: its code's identity and its plan's revision. */
-export function keptIdentityOf(build: Pick<GeneratedBuild<unknown>, "code" | "plan">): string {
+export function keptIdentityOf(build: Pick<PlayerBuild, "code" | "plan">): string {
   const { plan, generator, runtimeAbi } = build.code;
   return keptBuildIdentityText({ plan, planVersion: build.plan.version, generator, runtimeAbi });
 }

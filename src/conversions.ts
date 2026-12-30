@@ -286,6 +286,11 @@ export function takesDefault(name: ConversionName): name is DefaultedConversion 
   return CONVERSIONS[name].fallback !== null;
 }
 
+/** Whether a call the Playroom's file store answers takes a `default:`. */
+export function storeCallTakesDefault(call: string): boolean {
+  return call === "fileFromBase64" || (isConversion(call) && takesDefault(call));
+}
+
 /** Whether the conversion takes `files:`. */
 export function takesFiles(name: ConversionName): name is FileConversion {
   return CONVERSIONS[name].files;

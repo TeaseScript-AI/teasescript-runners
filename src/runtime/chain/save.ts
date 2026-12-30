@@ -26,13 +26,9 @@ import {
   RUNTIME_SNAPSHOT_VERSION,
   type RuntimeSpeakerSnapshot,
 } from "../snapshot/state.js";
+import type { RegionSlotFacts } from "../../plan/table-slots.js";
 import { type GeneratedBuild, regionFacts } from "./build.js";
-import {
-  type ChainFrame,
-  frameRecords,
-  type GeneratedState,
-  type RegionSlotFacts,
-} from "./chain.js";
+import { type ChainFrame, frameRecords, type GeneratedState } from "./chain.js";
 import {
   type Creators,
   emptyCreators,
@@ -50,15 +46,7 @@ import { admittedFamily, familyField, familyNames, listed } from "./waiting-kind
 /** What a save's writer and reader read of a loaded build. */
 export type SavedBuild = Pick<
   GeneratedBuild<unknown>,
-  | "plan"
-  | "code"
-  | "roots"
-  | "functions"
-  | "blocks"
-  | "captured"
-  | "regionSlots"
-  | "debug"
-  | "events"
+  "facts" | "code" | "roots" | "functions" | "blocks" | "captured" | "debug" | "events"
 >;
 
 // A save of a session of generated code: its writer and reader, on the save's data layer (`../snapshot/save-*.ts`).
@@ -261,7 +249,7 @@ export function writeGeneratedSave(
                   : key === "pendingTimerHandlers"
                     ? queue
                     : key === "settledMedia"
-                      ? savedSettledMedia(build.plan, state, chain)
+                      ? savedSettledMedia(build.facts, state, chain)
                       : state[key];
   return writeSave(build.code, saved);
 }

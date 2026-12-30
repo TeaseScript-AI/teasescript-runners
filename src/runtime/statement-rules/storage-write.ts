@@ -1,4 +1,5 @@
-import type { InstructionPlan, PlanSourceLocation } from "../../plan/model.js";
+import type { PlanSourceLocation } from "../../plan/model.js";
+import type { ProgramFacts } from "../../plan/program-facts.js";
 import type { SourceSpan } from "../../source.js";
 import { ownFault } from "../errors.js";
 import {
@@ -57,7 +58,7 @@ export interface StorageWriteSpans {
  */
 export function requestStorageWrite<Owner extends object>(
   state: StorageWriteState,
-  plan: InstructionPlan,
+  facts: ProgramFacts,
   value: SerializableRuntimeValue,
   keyValue: SerializableRuntimeValue,
   spans: StorageWriteSpans,
@@ -67,7 +68,7 @@ export function requestStorageWrite<Owner extends object>(
   const key = storageKey(keyValue, spans.value === null ? "delete" : "save", spans.key);
   assertPersistable(value, spans.instruction);
   // A saved value has to fit the key's type, which every load of the key relies on (V30 §25).
-  const type = value === null ? undefined : storageKeyType(plan, key);
+  const type = value === null ? undefined : storageKeyType(facts, key);
   if (type !== undefined)
     assertValueType(value, { type, place: storageKeyPlace(key) }, spans.value!);
   if (!state.scriptStoragePersistent) {
