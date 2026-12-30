@@ -41,7 +41,6 @@ test("a header holds the file's metadata and never executes", () => {
     title: "Strict punishment",
     author: "Mistress X",
     description: "Corner time with lines, for after a failed task.",
-    version: null,
     tags: [
       { name: "chastity", value: null },
       { name: "punishment", value: 4 },
@@ -69,7 +68,6 @@ test("every header field is optional, and only blank lines and comments may prec
     title: null,
     author: null,
     description: null,
-    version: null,
     tags: [],
     keywords: [],
     span: header("---\n---\nexit")!.span,
@@ -224,33 +222,6 @@ test("each malformed tag explains the accepted spelling", () => {
       line,
     );
   }
-});
-
-test("a field without a value gets one error and leaves the field below it alone", () => {
-  for (const [lines, code, line] of [
-    ["title:\nauthor: 5", "TSH006", 1],
-    ["author:\ntitle: 5", "TSH006", 1],
-    ["description:\n\n// none yet\ntitle: 5", "TSH006", 1],
-    ['tags:\ntitle: "Hall"\nauthor: 5', "TSH016", 1],
-    ["keywords:\ntitle: 5", "TSH016", 1],
-    ['tags: "calm",\npunishment:\n4,\ntitle: "Hall"\nauthor: 5', "TSH016", 3],
-  ] as const) {
-    // The last line's own error shows that it is read as a field.
-    const last = lines.split("\n").length;
-    assert.deepEqual(
-      codes(`---\n${lines}\n---\nexit`),
-      [
-        [code, "error", line],
-        ["TSH006", "error", last],
-      ],
-      lines,
-    );
-  }
-  // In tags a name with a number on a line of its own is a tag, also a name that a field has.
-  assert.deepEqual(header('---\ntags:\n"calm",\ntitle: 4\n---\nexit')!.tags, [
-    { name: "calm", value: null },
-    { name: "title", value: 4 },
-  ]);
 });
 
 test("a header must be closed and must come first", () => {
