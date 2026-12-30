@@ -392,6 +392,8 @@ export type DiagnosticRule =
   | {
       readonly rule: "mixed";
       readonly collection: "list" | "set" | "dict";
+      /** The enum whose entries' data the list is, where no script wrote one (V30 §15). */
+      readonly ofEnum?: string;
       readonly path: readonly string[];
       /** The earliest element's own kinds there (a whole number as such). */
       readonly type: readonly ItemTag[];

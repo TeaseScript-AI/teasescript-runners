@@ -234,12 +234,16 @@ export function mixed(
         : "list";
   const options =
     literal === undefined || collection !== "list" ? undefined : fieldOptions(walk, literal);
+  const literalSite = literal === undefined ? null : program.place(literal).site;
+  const written = literalSite === null ? null : program.syntaxAt(literalSite);
+  const ofEnum = written?.kind === "listLiteral" ? written.ofEnum : undefined;
   mixedError(
     walk,
     site,
     {
       rule: "mixed",
       collection,
+      ...(ofEnum === undefined ? {} : { ofEnum }),
       ...(options === undefined ? {} : { options }),
       path: found.path,
       ...(found.shown === undefined ? {} : { shown: found.shown }),

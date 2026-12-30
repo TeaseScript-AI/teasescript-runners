@@ -6,6 +6,8 @@ import {
 import type {
   AssignmentTarget,
   Block,
+  CallExpression,
+  EnumDeclaration,
   Expression,
   FileTarget,
   FunctionDeclaration,
@@ -14,6 +16,7 @@ import type {
   LetStatement,
   MediaParts,
   Program,
+  PropertyAccessExpression,
   RegexLiteral,
   SayParts,
   ShowButtonParts,
@@ -72,6 +75,14 @@ import {
   validateShowPopupArguments,
 } from "./semantic/call-arguments.js";
 import { semanticCode, type NamePassCode } from "./semantic/diagnostics.js";
+import {
+  entryHelp,
+  reportEnumCase,
+  reportEnumMember,
+  reportEnumUse,
+  reportEnumWrite,
+  validateEnum,
+} from "./semantic/enums.js";
 import { interpolatedTexts } from "./semantic/expressions.js";
 import { checkInitialization, type FlowContext } from "./semantic/initialization.js";
 import { openUrlMessage } from "./semantic/open-url.js";
@@ -330,6 +341,8 @@ export class SemanticValidator {
   readonly #askQuestions = new WeakSet<Expression>();
   /** The names called in parentheses, as in `(x)()`, which no declaration makes right. */
   readonly #groupedCallees = new WeakSet<Expression>();
+  /** The expressions that `refuse` reported. */
+  readonly #refused = new WeakSet<Expression>();
 
   /** The `script(...)` call that a transfer statement being checked names directly, as in `goto script("a.tease")`. */
   #directTarget: {
@@ -389,6 +402,11 @@ export class SemanticValidator {
         `Configured name '${name}' conflicts with a protected TeaseScript name.`,
         program.span,
       );
+    }
+    for (const declaration of program.enums ?? []) {
+      const { name } = declaration;
+      this.#declare(name.name, "enum", name.span, this.#root, declaration);
+      validateEnum(this, declaration, this.#root);
     }
     for (const statement of program.statements) {
       if (statement.kind !== "functionDeclaration") continue;
@@ -833,6 +851,7 @@ export class SemanticValidator {
         validateSwitchCases(
           statement,
           (name) => scope.resolve(name)?.kind === "speaker",
+          (value) => reportEnumCase(this, value, scope),
           (code, message, span) => this.report(code, message, span),
         );
         for (const switchCase of statement.cases) {
@@ -1103,6 +1122,11 @@ export class SemanticValidator {
   }
 
   #validateAssignmentTarget(target: AssignmentTarget, scope: SemanticScope): void {
+    const written = target.kind === "identifier" ? undefined : this.#enumOf(target, scope);
+    if (written !== undefined) {
+      reportEnumWrite(this, written, target);
+      return;
+    }
     this.#recordWrite(rootName(target), scope);
     // A store into an element or property changes the variable that holds it in place.
     this.#recordSharedWrite(
@@ -1244,6 +1268,7 @@ export class SemanticValidator {
       expression =
         expression.kind === "parenthesizedExpression" ? expression.expression : expression.operand;
     }
+    if (this.#refused.has(expression)) return;
     switch (expression.kind) {
       case "booleanLiteral":
       case "nullLiteral":
@@ -1331,13 +1356,14 @@ export class SemanticValidator {
               semanticCode.unknownVariable,
               `Unknown variable '${expression.name}'.${
                 renamed === undefined
-                  ? variableQuestion(expression.name, scope, this.#inSessionDeclaration) +
-                    (this.#inSessionDeclaration
-                      ? ""
-                      : labelHelp(this, expression.name) +
-                        declaredElsewhere(this, expression.name, expression.span) +
-                        (fileNameHelp(this, "variable", expression.name) ||
-                          fileNameHelp(this, "function", expression.name)))
+                  ? entryHelp(this, expression.name, scope) ||
+                    variableQuestion(expression.name, scope, this.#inSessionDeclaration) +
+                      (this.#inSessionDeclaration
+                        ? ""
+                        : labelHelp(this, expression.name) +
+                          declaredElsewhere(this, expression.name, expression.span) +
+                          (fileNameHelp(this, "variable", expression.name) ||
+                            fileNameHelp(this, "function", expression.name)))
                   : ` Use '${renamed}'.`
               }`,
               expression.span,
@@ -1349,6 +1375,8 @@ export class SemanticValidator {
             functionValueMessage(expression.name, this.#inSessionDeclaration),
             expression.span,
           );
+        } else if (binding.enum !== undefined) {
+          reportEnumUse(this, binding.enum, expression.span);
         }
         return;
       case "listLiteral":
@@ -1371,6 +1399,7 @@ export class SemanticValidator {
       case "propertyAccessExpression":
         // The player profile is read by its fields, which the type check knows.
         if (isPlayerProfile(expression.object)) return;
+        if (this.reportEnumMember(expression, scope, null)) return;
         yield* compileChild(
           this.#validateExpressionTask(expression.object, scope, contextualSpeaker),
         );
@@ -1450,6 +1479,20 @@ export class SemanticValidator {
           this.#reportPlayerProfileChange(method.object, false);
           return;
         }
+        const changed =
+          method.kind === "propertyAccessExpression" &&
+          (changes || reordersList(method.property.name))
+            ? this.#enumOf(method.object, scope)
+            : undefined;
+        // (`Mood.add(...)` changes no data, but asks for an entry that no enum has)
+        if (
+          changed !== undefined &&
+          method.kind === "propertyAccessExpression" &&
+          unwrap(method.object).kind !== "identifier"
+        ) {
+          reportEnumWrite(this, changed, method.object);
+          return;
+        }
         if (method.kind === "propertyAccessExpression" && changes)
           this.#recordSharedWrite(rootName(method.object), scope, "changes");
         if (
@@ -1509,7 +1552,7 @@ export class SemanticValidator {
           } else if (known !== undefined) {
             this.report(
               semanticCode.nonCallable,
-              `'${name}' is a ${known.kind}, not a callable function.`,
+              `'${name}' is ${known.kind === "enum" ? "an" : "a"} ${known.kind}, not a callable function.`,
               expression.callee.span,
             );
           } else if (name === "removePermanentButton") {
@@ -1563,7 +1606,10 @@ export class SemanticValidator {
               expression.callee.span,
             );
           }
-        } else if (method.kind === "propertyAccessExpression") {
+        } else if (
+          method.kind === "propertyAccessExpression" &&
+          !this.reportEnumMember(method, scope, expression)
+        ) {
           yield* compileChild(
             this.#validateExpressionTask(method.object, scope, contextualSpeaker),
           );
@@ -1575,18 +1621,20 @@ export class SemanticValidator {
               `Unknown method '${method.property.name}'. Use '${renamed}()'.`,
               method.property.span,
             );
-        } else {
+        } else if (method.kind !== "propertyAccessExpression") {
           if (method.kind === "identifier") this.#groupedCallees.add(method);
           yield* compileChild(
             this.#validateExpressionTask(expression.callee, scope, contextualSpeaker),
           );
           // Grouping a name does not make it callable: `(x)()` fails as `x()` does. The check of the name as a value
-          // already reports a function, a built-in, or an unknown name.
+          // already reports a function, an enum, a built-in, or an unknown name.
           if (method.kind === "identifier") {
             const binding = scope.resolve(method.name);
             const kind =
               unboundValue(method.name, contextualSpeaker) ??
-              (binding !== undefined && binding.kind !== "function" ? `a ${binding.kind}` : null);
+              (binding !== undefined && binding.kind !== "function" && binding.kind !== "enum"
+                ? `a ${binding.kind}`
+                : null);
             if (kind !== null)
               this.report(
                 semanticCode.nonCallable,
@@ -1764,7 +1812,7 @@ export class SemanticValidator {
     kind: BindingKind,
     span: SourceSpan,
     scope: SemanticScope,
-    declaration?: FunctionDeclaration | LetStatement,
+    declaration?: EnumDeclaration | FunctionDeclaration | LetStatement,
   ): boolean {
     if (this.#protectedNames.has(name)) {
       this.report(PROTECTED_NAME_CODE, protectedNameMessage(name, "other"), span);
@@ -1773,7 +1821,11 @@ export class SemanticValidator {
     }
     const statement = declaration?.kind === "letStatement" ? declaration : null;
     const binding: Binding =
-      declaration?.kind === "functionDeclaration" ? { kind, declaration } : { kind };
+      declaration?.kind === "functionDeclaration"
+        ? { kind, declaration }
+        : declaration?.kind === "enumDeclaration"
+          ? { kind, enum: declaration }
+          : { kind };
     if (scope.declare(name, binding)) return true;
     const project = scope.resolve(name)?.project;
     if (project !== undefined) {
@@ -1783,8 +1835,8 @@ export class SemanticValidator {
           file: this.file,
           span,
           description:
-            kind === "function"
-              ? "function"
+            kind === "function" || kind === "enum"
+              ? kind
               : this.#functionDepth > 0
                 ? "local variable"
                 : "variable",
@@ -1834,10 +1886,36 @@ export class SemanticValidator {
       semanticCode.fileName,
       binding.kind === "function"
         ? `Global function '${fn.name.name}' can be called from any file, so it can call only global functions and built-ins, not '${name}' of this file. Make '${name}' a global function.`
-        : `Global function '${fn.name.name}' can be called from any file, so it cannot use '${name}' of this file. Make '${name}' a global, or pass it as a parameter.`,
+        : binding.kind === "enum"
+          ? `Global function '${fn.name.name}' can be called from any file, so it cannot use the enum '${name}' of this file. Pass what it needs as a parameter.`
+          : `Global function '${fn.name.name}' can be called from any file, so it cannot use '${name}' of this file. Make '${name}' a global, or pass it as a parameter.`,
       span,
     );
     return true;
+  }
+
+  /** The enum whose data the place `target` is in. */
+  #enumOf(target: Expression, scope: SemanticScope): EnumDeclaration | undefined {
+    const root = rootName(target);
+    return root === null ? undefined : scope.lookup(root)?.enum;
+  }
+
+  /** Reports a use of a member of an enum, if `expression` is one. */
+  reportEnumMember(
+    expression: PropertyAccessExpression,
+    scope: SemanticScope,
+    call: CallExpression | null,
+  ): boolean {
+    const object = unwrap(expression.object);
+    const used = object.kind === "identifier" ? scope.lookup(object.name)?.enum : undefined;
+    if (used !== undefined) reportEnumMember(this, used, expression, call);
+    return used !== undefined;
+  }
+
+  /** Reports `expression` as one that cannot stand at its place, so that nothing in it needs another error. */
+  refuse(code: NamePassCode, message: string, expression: Expression): void {
+    this.report(code, message, expression.span);
+    this.#refused.add(expression);
   }
 
   /** For a `name` out of reach: the variable of that name that the file declares after creating the running block. */

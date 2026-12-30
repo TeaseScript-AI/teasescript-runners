@@ -612,9 +612,12 @@ function mixedSentence(
       .filter((step) => step !== "element" && step !== "entry")
       .map(propertyName)
       .join(".");
+    const first = nested(rule.type, rule.optional?.type, rule.shown?.type);
+    const other = nested(kinds, rule.optional?.kinds, rule.shown?.kinds);
+    if (rule.ofEnum !== undefined)
+      return `The entries of the enum '${rule.ofEnum}' mix types: '${name}' holds ${first} in one and ${other} in another. Give '${name}' one type in every entry.`;
     return (
-      `${mixes} objects whose property '${name}' holds ${nested(rule.type, rule.optional?.type, rule.shown?.type)} in one and ` +
-      `${nested(kinds, rule.optional?.kinds, rule.shown?.kinds)} in another. ${holds} Give '${name}' one type in every ` +
+      `${mixes} objects whose property '${name}' holds ${first} in one and ${other} in another. ${holds} Give '${name}' one type in every ` +
       `${collection === "dict" ? "value" : "element"}.`
     );
   }

@@ -22,6 +22,7 @@ import {
 } from "../../plan/model.js";
 import { canonicalRegexFlags } from "../../regex.js";
 import { sourceSpanToPlanLocation } from "../../plan/source-location.js";
+import { writtenSpan } from "../../semantic/enum-copies.js";
 import {
   isAskImageCall,
   isFileStoreCall,
@@ -177,9 +178,9 @@ export function unitOf(expression: UnitExpression | DurationLiteral): UnitPlan {
     : { calendar: false, unit: expression.unit };
 }
 
-/** The plan location of a source span, as the plan keeps every span. */
+/** The plan location of a source span, as the plan keeps every span; inside a copy of an enum's data, that of the use. */
 export function planSpan(span: SourceSpan): PlanSourceLocation {
-  return sourceSpanToPlanLocation(span);
+  return sourceSpanToPlanLocation(writtenSpan(span));
 }
 
 function assembleExpression(
