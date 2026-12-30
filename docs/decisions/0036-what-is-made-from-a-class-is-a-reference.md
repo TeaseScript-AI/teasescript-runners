@@ -1,7 +1,6 @@
 # ADR 0036: What is made from a class is a reference, everything else stays a copy
 
-**Status:** Accepted; not built. Classes will be built, and soon (owner, 2026-12-30); how they are written stands in
-[ADR 0038](0038-how-a-class-is-written-and-extended.md)
+**Status:** Accepted; not built, and whether and when it is built is not decided
 **Decision source:** the owner's decision of 28 December 2026, given to their assistant and written down in comment
 **190693** on #7927. Dutch in quotation marks is their own wording (speech to text); the English after it is this
 record's rendering. *(Record)* marks what this record adds.
@@ -35,10 +34,6 @@ say "${toy.level}"
 exit
 ```
 
-**The word stays `class`.** When `shape` was chosen for a named shape (2026-12-29; #3930), the owner asked whether "class"
-should become "structure", and left it, since everybody knows "class" quite well: "Laten we dat maar niet doen" ("Let us
-not do that").
-
 *(Record)* No accepted text changes. [ADR 0014](0014-core-runtime-value-semantics.md) goes on for all that is copied.
 Speakers ([ADR 0032](0032-speakers-as-objects.md), decision 1) and handles, such as those of timers, media, cameras,
 messages and buttons (V30 §12), are references already and stay so.
@@ -60,6 +55,8 @@ These are the assistant's and the compiler coordinator's, not the owner's words.
 
 ## Not decided
 
+- Whether and when classes are built.
+- The words. "Class" and "template" are what the talk called them, not syntax.
 - What a save keeps of a thing made from a class. For a speaker it keeps who it is and not what its fields hold
-  (ADR 0032, decision 7). It was put to the owner on 2026-12-30 and is not answered.
+  (ADR 0032, decision 7).
 - A list, dict or object as a reference, under a name of its own: only a possibility, if creators ask for it.

@@ -24,20 +24,19 @@ import {
 import type { Variable } from "./names.js";
 import type { PlanAnalyses } from "./plan-analyses.js";
 import type { DebugTable } from "./generated-table.js";
-import type { ProgramSite, SiteOf, SiteRow, SlotRow, TableFacts } from "./program-facts.js";
+import type { ProgramSite, SiteOf, SlotRow, TableFacts } from "./program-facts.js";
 import { sayStagesSelectively } from "./say-staging.js";
 import type { RegionSlot } from "./slot-order.js";
-import { tableSpan } from "./table-spans.js";
 
 /** The facts of a plan for its table, from its `analyses`; `place` gives the table's place of an operand. */
 export function tableFacts(analyses: PlanAnalyses, place: OperandPlace): TableFacts {
   const { flow, names, layout, slotsOf } = analyses;
   const { plan } = flow;
   const handles = new Map(layout.handles.map(({ play, temporary }) => [play, temporary]));
-  const sites = (from: number, to: number): readonly SiteRow[] =>
+  const sites = (from: number, to: number): readonly ProgramSite[] =>
     plan.instructions.slice(from, to).map((instruction, offset) => {
       const at = from + offset;
-      return { span: tableSpan(instruction.span), ...siteFacts(analyses, at, handles, place) };
+      return { span: instruction.span, ...siteFacts(analyses, at, handles, place) };
     });
   // (the functions follow the order of their files)
   const functions: TableFacts["files"][number]["functions"][number][][] = plan.files.map(() => []);

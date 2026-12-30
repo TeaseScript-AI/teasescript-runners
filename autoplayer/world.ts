@@ -21,13 +21,11 @@ import {
   undisturbedEndMs,
 } from "../src/runtime/background/media.js";
 import type { PermanentButtonProjection } from "../src/runtime/background/permanent-buttons.js";
-import { interactionDeadlineMs } from "../src/runtime/actions/model.js";
 import type { GeneratedState } from "../src/runtime/chain/chain.js";
 import type { GeneratedSessionView } from "../src/runtime/chain/host-operations.js";
 import type { GeneratedHostMove, GeneratedPlayPoint } from "../src/runtime/chain/play-on.js";
 import {
   createFreshGeneratedSession,
-  type GeneratedEvent,
   type GeneratedRuntimeSession,
   playOn,
 } from "../src/runtime/chain/session.js";
@@ -142,25 +140,8 @@ export const chance: { decide: (draw: RandomDrawView) => RandomOutcome | null } 
 /** The draws of the step that is played now, and the script it plays. */
 let fell: Fell[] = [];
 let playing: Script | null = null;
-interface Watching {
-  /** Looks at each session where it waits. */
-  save: SaveWatch | null;
-  /** Gets each world in which a watch found something in its last step, once the way to there is written down. */
-  collect: ((world: World) => void) | null;
-}
-/** What looks while a world plays: set by whoever plays. */
-export const watching: Watching = { save: null, collect: null };
-
-/** Has these alone look while `play` runs. */
-export function watchedBy<T>(watches: Readonly<Watching>, play: () => T): T {
-  const before = { ...watching };
-  Object.assign(watching, watches);
-  try {
-    return play();
-  } finally {
-    Object.assign(watching, before);
-  }
-}
+/** The watch that looks at each session where it waits, or `null`: set by whoever plays. */
+export const watching: { save: SaveWatch | null } = { save: null };
 const CONTROL = {
   randomControl: {
     decide: (draw: RandomDrawView) => {
@@ -196,8 +177,6 @@ export class World {
   storage: readonly RuntimeScriptStorageEntrySnapshot[] = [];
   /** Whether this session changed what was stored. */
   #stored = false;
-  /** How much of this session the player paused and the script was not seen to wait, by `#think`. */
-  #pausedMs = 0;
   view: GeneratedSessionView;
   /** What a watch found at the waits since the last input. */
   faults: readonly Lost[] = [];
@@ -234,7 +213,7 @@ export class World {
       const start: Input = { do: "start", key: "start" };
       const act: Act = { act: "start" };
       this.way = { from: null, input: start, act, draws: fell, place: -1, chain: 0, depth: 0 };
-      this.#came();
+      script.kinds.came(this.way);
       return;
     }
     [this.session, this.#calls] = script.kinds.made(() => from.session.fork(), from.#calls);
@@ -246,7 +225,6 @@ export class World {
     this.#steps = from.#steps;
     this.#edits = from.#edits;
     this.#stored = from.#stored;
-    this.#pausedMs = from.#pausedMs;
     this.#point = from.#point;
     this.view = from.view;
   }
@@ -268,14 +246,6 @@ export class World {
     return this.view.currentSessionTimeMs;
   }
 
-  /**
-   * The least that the session took by the script: what is not seen of a pause of the player is left out. The most is
-   * `sceneMs`, all the time that passed. So this can show that a session was long, and only that one that it was not.
-   */
-  get leastScriptMs(): number {
-    return this.sceneMs - this.#pausedMs;
-  }
-
   /** The place the session stands at, or -1 before its first run. */
   get place(): number {
     return this.view.place ?? -1;
@@ -286,10 +256,9 @@ export class World {
     return this.#siteAt(this.place);
   }
 
-  #siteAt(place: number, isWhole = false): Site {
+  #siteAt(place: number): Site {
     const instruction = instructionOfPlace(Math.max(0, place));
-    const calls = this.#calls.at(place);
-    return siteOf(this.script, placeIn(this.script, instruction), calls, isWhole);
+    return siteOf(this.script, placeIn(this.script, instruction), this.#calls.at(place));
   }
 
   #fresh(): GeneratedRuntimeSession {
@@ -331,7 +300,7 @@ export class World {
       answers = this.#answers(input);
       act = this.#do(input);
       if (act === null) return false;
-      // A pause has settled by then, and an answer that the session threw at is how play ends.
+      // An answer that the session threw at is how play ends.
       if (this.stop === stop) this.settle();
     } catch (error) {
       this.#threw(error);
@@ -340,14 +309,8 @@ export class World {
     const done = { from: way, input, act, draws: fell, place, chain, depth: way.depth + 1 };
     this.way = input.do === "form" || this.#edits.length > 0 ? this.#formed(done, own) : done;
     if (answers !== undefined) this.way = { ...this.way, answers };
-    this.#came();
-    return true;
-  }
-
-  /** The last step is done, and written down in `way`: the one place that tells of it. */
-  #came(): void {
     this.script.kinds.came(this.way);
-    if (this.faults.length > 0) watching.collect?.(this);
+    return true;
   }
 
   /** `done` with the edits of the form, of which the first `own` were there before those of its input. */
@@ -408,7 +371,10 @@ export class World {
       const due = this.#due(until);
       return { act: "wait", on: ends ? "end" : "event", ms: until - this.sceneMs, due };
     }
-    if (input.do === "think") return this.#think(input.ms);
+    if (input.do === "think") {
+      this.#until = this.sceneMs + input.ms;
+      return { act: "think", ms: input.ms, due: this.#due(this.#until) };
+    }
     if (action?.kind !== "interaction" && action?.kind !== "capture") return null;
     const base = { actionId: action.actionId, actionKind: action.kind };
     if (input.do === "form") {
@@ -433,47 +399,6 @@ export class World {
     );
   }
 
-  /** The player pauses for `ms`; the part of it that the script waited through by itself is not counted as a pause. */
-  #think(ms: number): Act | null {
-    const until = this.sceneMs + ms;
-    const due = this.#due(until);
-    return this.#took(
-      () => {
-        const waited = this.#passTo(until);
-        this.settle();
-        this.#pausedMs += Math.max(0, Math.min(until, this.sceneMs) - waited);
-        return true;
-      },
-      () => ({ act: "think", ms, due }),
-    );
-  }
-
-  /**
-   * Lets the time of a pause pass in one go and gives until when the script is seen to wait by itself: at a question
-   * whose time runs out, and after it by `waitedFrom`, unless a timer or a sound runs beside it, which can break in.
-   */
-  #passTo(until: number): number {
-    const { sceneMs, stop, view, session } = this;
-    const asked = stop.kind === "ask" && stop.action.kind === "interaction" ? stop.action : null;
-    const deadline = asked && interactionDeadlineMs(asked);
-    if (deadline === null || deadline > until) {
-      this.#until = until;
-      return sceneMs;
-    }
-    // Here and not in `settle`, since `playOn` does not tell what happened.
-    this.script.meter.fuel = LIMITS.fuel;
-    const { outcome, events } = session.observeTime(until, playedTo(view, until));
-    if (outcome.kind !== "observed")
-      throw new Error(`The session refused a move: ${outcome.kind}.`);
-    const ranOut = events.some(
-      (event) => event.kind === "actionCompleted" && event.settlement.actionId === asked!.actionId,
-    );
-    if (!ranOut) return sceneMs;
-    if (view.backgroundActions.some(({ kind }) => kind === "timer" || kind === "media"))
-      return deadline;
-    return waitedFrom(deadline, session.run().events, until);
-  }
-
   /** Begins the next session at `when`. */
   #again(when: When): Act | null {
     const { nowMs, stop } = this;
@@ -482,7 +407,6 @@ export class World {
     // It copies the whole state, which takes longer than many a session of a few lines.
     if (this.#stored) this.storage = this.session.inspectState().state.scriptStorage;
     this.#stored = false;
-    this.#pausedMs = 0;
     this.startedAt = startedAt;
     this.sessions += 1;
     [this.session, this.#calls] = this.script.kinds.made(() => this.#fresh());
@@ -532,7 +456,7 @@ export class World {
           ? action.media
           : action.button,
     );
-    const site = siteOf(this.script, placeIn(this.script, owningInstruction), chain, true);
+    const site = siteOf(this.script, placeIn(this.script, owningInstruction), chain);
     if (site.twin === undefined) return site;
     const { path } = plan.files[flow.fileOf(owningInstruction)]!;
     const blocks = flow.handlersOf(owningInstruction).map((id) => {
@@ -553,7 +477,7 @@ export class World {
       const action = beside.find((each) => each.actionId === actionId);
       const isRepeated = action?.kind === "timer" && action.timer.repeat && deadlineMs < untilMs;
       const isOpen = action?.kind === "media" || isRepeated;
-      const by = action === undefined ? this.#siteAt(this.place, true) : this.#madeBy(action);
+      const by = action === undefined ? this.site : this.#madeBy(action);
       return { what: kind, ms: deadlineMs - now, by: isOpen ? null : by };
     });
     for (const action of beside) {
@@ -604,7 +528,7 @@ export class World {
 
   #look(): void {
     const { place } = this.session.view();
-    const [site, step] = [this.#siteAt(place ?? -1, true), this.#steps];
+    const [site, step] = [this.#siteAt(place ?? -1), this.#steps];
     const lost = watching.save!.look(this.script.build, this.session, { ...site, step });
     this.faults = [...this.faults, ...lost];
     this.#looked = true;
@@ -685,25 +609,6 @@ export class World {
     }
     return { kind: "observe", nowMs: endOf(action, point) };
   }
-}
-
-/**
- * Until when the script waited from `from` on without a break, by the `events` of its run: at its own waits, and at
- * questions whose time ran out by `until`.
- */
-function waitedFrom(from: number, events: readonly GeneratedEvent[], until: number): number {
-  let to = from;
-  for (const event of events) {
-    if (event.kind !== "actionRequested") continue;
-    const { action } = event;
-    if (action.kind === "delay" && action.createdAtMs === to) to = action.deadlineMs;
-    else {
-      const end = action.kind === "interaction" ? interactionDeadlineMs(action) : null;
-      if (end === null || end > until || action.createdAtMs !== to) break;
-      to = end;
-    }
-  }
-  return to;
 }
 
 /** What the script waits for and what runs beside it, by kind: what a save holds differs with each. */

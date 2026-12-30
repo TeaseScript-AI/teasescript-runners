@@ -87,11 +87,6 @@ test("a first cue without its '{' gives one error, at its word", () => {
     places(`${block("at (1 s)", "finish { global score = 1 }")}global score = 2\nwait\n`),
     ["TSP018 2:3", "TSP012 8:5"],
   );
-  // So does a comma lost behind a property with the name of an operator, in whatever words (#9443).
-  assert.deepEqual(
-    places(`let f = [{ in: 1 }]\nlet v = [f [0].in 2]\n${block("at (1 s)", "finish { exit }")}`),
-    ["TSP017 2:19", "TSP018 4:3"],
-  );
 });
 
 test("a first cue is not told where its '{' alone does not explain the errors", () => {

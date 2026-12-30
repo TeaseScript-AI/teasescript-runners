@@ -1,6 +1,6 @@
 import { entryDraws } from "./instruction-draws.js";
 import { callsFunction, hasRole, playsMedia } from "./instruction-roles.js";
-import { type DebugRows, type GeneratedTable, generatedTableFault } from "./generated-table.js";
+import { type GeneratedTable, generatedTableFault } from "./generated-table.js";
 import { beforePlace, type ResumePlace } from "./instruction-places.js";
 import { isDeclaration, startupDeclarations } from "./model.js";
 import type { Variable } from "./names.js";
@@ -18,16 +18,8 @@ import {
   type TableFacts,
 } from "./program-facts.js";
 import { type ResumeLayout, type ResumeRows, rowsOf, stepAfterClears } from "./resume-rows.js";
-import {
-  fileSpan,
-  number,
-  type Numbered,
-  PAST_LINES,
-  type ReadSpan,
-  refuse,
-} from "./table-regions.js";
+import { fileSpan, number, type Numbered, refuse } from "./table-regions.js";
 import { readSlots, type Slots } from "./table-slots.js";
-import { spanReader } from "./table-spans.js";
 import { instructionWaits } from "./waits.js";
 
 // A table's facts as a play reads them (`ProgramFacts`): the form of each part checked, and then what follows from them,
@@ -44,14 +36,10 @@ interface Declared {
   readonly loops: ReadonlyMap<number, readonly Variable[]>;
 }
 
-/**
- * `value`, a generated table's JSON, its facts and the debug form's part as a play reads them, each span with its lines
- * and columns, and where each temporary stands.
- */
+/** `value`, a generated table's JSON, its facts as a play reads them, and where each temporary stands. */
 export function readGeneratedTable(value: unknown): {
   readonly table: GeneratedTable;
   readonly facts: ProgramFacts;
-  readonly debug: DebugRows | null;
   readonly temporaries: Slots["temporaries"];
 } {
   const fault = generatedTableFault(value);
@@ -61,66 +49,31 @@ export function readGeneratedTable(value: unknown): {
     );
   // EVIDENCE: validation: `generatedTableFault` found each part as it has to be just above.
   const table = value as GeneratedTable;
-  const { debug } = table;
-  if (table.spanLines.length !== table.facts.files.length)
-    throw new TypeError("A generated table's spanLines must have an item for each file.");
-  const readers = table.spanLines.map((lines) => spanReader(lines));
-  const read: ReadSpan = (file, span) => readers[file]!(span);
-  const { facts, temporaries } = programFacts(table, read);
-  return {
-    table,
-    facts,
-    debug: debug === undefined ? null : { ...debug, marks: readMarks(debug.marks, facts, read) },
-    temporaries,
-  };
+  return { table, ...programFacts(table) };
 }
 
-function readMarks(
-  marks: NonNullable<GeneratedTable["debug"]>["marks"],
-  facts: ProgramFacts,
-  read: ReadSpan,
-): DebugRows["marks"] {
-  return marks.map((mark, at) => {
-    const instruction = mark.kind === "rounds" ? mark.entry : mark.instruction;
-    const span = read(sourceFile(facts, instruction), mark.span);
-    if (span === null)
-      throw new TypeError(`A generated table's debug.marks[${at}].span ${PAST_LINES}.`);
-    return { ...mark, span };
-  });
-}
-
-function programFacts(
-  { facts: table, places: rows }: GeneratedTable,
-  read: ReadSpan,
-): Pick<ReturnType<typeof readGeneratedTable>, "facts" | "temporaries"> {
-  const numbered = number(table, read);
+function programFacts({
+  facts: table,
+  places: rows,
+}: GeneratedTable): Omit<ReturnType<typeof readGeneratedTable>, "table"> {
+  const numbered = number(table);
   const { sites } = numbered;
   const startup = startupNames(numbered);
   const creators = blockCreators(numbered);
   const declared = declarations(table, numbered, creators);
   const slots = readSlots(declared.variables, declared.loops, numbered);
   const files = fileRows(table, numbered, slots, startup.length);
-  const first = new Set(files.flatMap((file) => [file.startInstruction, file.entryInstruction]));
-  [...first].forEach((instruction, at) => {
-    if (rows[at] !== instruction)
-      throw new TypeError(
-        `A generated table's places[${at}] must be ${instruction}, where a file starts or is entered.`,
-      );
-  });
   const functions = functionRows(table, numbered, creators, declared, slots);
   const { regions } = numbered;
   const places = rows.map((row, at): ProgramPlace => {
     const instruction = typeof row === "number" ? row : row.instruction;
-    const file = sourceFile({ sites, regions, functions }, instruction);
     const own = sites[instruction]!.span;
-    if (typeof row === "number") return { instruction, file, span: own };
-    const span = read(file, row.span);
-    if (span === null) throw new TypeError(`A generated table's places[${at}].span ${PAST_LINES}.`);
-    if (span.so === own.so && span.eo === own.eo)
+    const span = typeof row === "number" ? own : row.span;
+    if (typeof row !== "number" && span.so === own.so && span.eo === own.eo)
       throw new TypeError(
         `A generated table's places[${at}] must be ${instruction}, whose span it has.`,
       );
-    return { instruction, file, span };
+    return { instruction, file: sourceFile({ sites, regions, functions }, instruction), span };
   });
   const resumes = resumeRows(table, numbered, files, functions);
   const facts: ProgramFacts = {

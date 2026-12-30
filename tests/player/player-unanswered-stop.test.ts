@@ -329,9 +329,9 @@ const ENDLESS_AT_START = "ask-endless-at-start";
  * never a build the waiting fixtures' lists play.
  */
 function endlessText(module: string, place: string): string {
-  const anchor = `\ncase ${place}:\n`;
+  const anchor = `        case ${place}:\n`;
   assert.equal(module.split(anchor).length, 2, `ask's module has one ${anchor.trim()}`);
-  return module.replace(anchor, `${anchor}for (;;);\n`);
+  return module.replace(anchor, `${anchor}          for (;;);\n`);
 }
 
 /** The generated builds of `ask.tease` that compute without end: after the name's answer, and at Start. */

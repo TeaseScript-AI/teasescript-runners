@@ -256,38 +256,3 @@ test("the switch on generated code and a catch-up: set after the adoption, the c
     }
   }
 });
-
-test("the names a play in Debug found missing reach the page once each, in order, also those a catch-up found; none without Debug", async () => {
-  const files = main(
-    String.raw`let game = fromJson("{\"mood\": \"calm\"}", default: dict{})`,
-    "timer async 1 s {",
-    '  say "${game.contains("feeling")}", instant',
-    "}",
-    'say "${game["moood"] is string}", instant',
-    "wait 2 s",
-    'say game.get("level", default: "none"), instant',
-    "exit",
-  );
-  for (const debugMode of [true, false]) {
-    const { bridge, plan } = await opened(files, false);
-    try {
-      const session = await bridge.start(plan, { ...VARIABLES_START, debugMode }, false);
-      const names = () =>
-        bridge.latest(session)!.missingNames.map(({ line, name, near }) => [line, name, near]);
-      const told = [
-        [5, "moood", "mood"],
-        [3, "feeling", null],
-        [7, "level", null],
-      ];
-      assert.deepEqual(names(), debugMode ? told.slice(0, 1) : []);
-      await bridge.request(session, "beginCatchUp", { targetMs: 1000 });
-      assert.equal(await bridge.request(session, "stepCatchUp", { budgetMs: 10_000 }), "done");
-      assert.deepEqual(await bridge.request(session, "adoptCatchUp", null), { adopted: true });
-      assert.deepEqual(names(), debugMode ? told.slice(0, 2) : []);
-      await bridge.request(bridge.latest(session)!, "observeTime", { atMs: 2000, media: [] });
-      assert.deepEqual(names(), debugMode ? told : []);
-    } finally {
-      bridge.client.terminate();
-    }
-  }
-});

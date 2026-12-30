@@ -4,7 +4,6 @@ import { PLAYER } from "../../src/speaker-terms.js";
 import { DEFAULT_TEMPORAL_CONTEXT, type TemporalContext } from "../../src/temporal.js";
 import { captureTemporalContext } from "../../src/temporal-capture.js";
 import type {
-  MissingName,
   RuntimeLockChoice,
   MediaPlaybackProjection,
   StageProjection,
@@ -108,8 +107,6 @@ export interface PlayerSession extends PlayerSessionView {
   readonly incident: ExportIncident | null;
   /** The changes of Debug's rewind history this publication made, oldest first. */
   readonly history: readonly HistoryDelta[];
-  /** The names a play in Debug found missing so far, in the order the script asked. */
-  readonly missingNames: readonly MissingName[];
   /** The key Debug's rewind history names this session's event log by. */
   readonly historyKey: string;
   /**

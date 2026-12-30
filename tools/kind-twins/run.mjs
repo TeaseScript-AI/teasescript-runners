@@ -37,9 +37,8 @@
 // runtime alone (`runtime.mjs`): each planted copy with the code of its plan as compiled, in the release form and the
 // debug form traced and stepped, all of a row's nodes at once, over the repository's cases of the value trace and the
 // event holds too. A place whose test ends the play or its trace aloud cannot forget a kind unseen: a family names those
-// functions (`aloud`), and they take a twin as its kind. The row `(as compiled)` counts and names the plays that end in
-// a throw without any twin (`threw`). Such a play compares little, so the verdict is `differs` though each copy throws
-// alike.
+// functions (`aloud`), and they take a twin as its kind. The row `(as compiled)` tells which plays end in a throw
+// without any twin.
 //
 // To try one new kind by hand, `plant` plants KIND's twins, a kind of the family or one of its further twins, into TREE
 // on this machine and prints where `tsc` asks. TREE is a checkout with node_modules and no change of its own, best a

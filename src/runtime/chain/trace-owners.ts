@@ -429,7 +429,6 @@ type Reader =
   | "mediaPlaybackProjection"
   | "permanentButtonProjection"
   | "stageProjection"
-  | "missingNames"
   | "standing"
   | "statementStop"
   | "stepping"
