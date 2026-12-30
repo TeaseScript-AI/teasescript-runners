@@ -350,14 +350,6 @@ const SPEAKER_FLOW_ERRORS: ReadonlyMap<string, readonly string[]> = new Map([
   ["cp9-cells/3b/paths/reference", ["rounds", "rounds"]],
 ]);
 
-/**
- * Records with a read of a key that no line adds, by the read's text. The compile gives an error there that the
- * analysis does not have (`missing-names.ts`), and plans nothing.
- */
-const MISSING_KEY_READS: ReadonlyMap<string, string> = new Map([
-  ["cp9-cells/review/dict-key-absent", 'd["missing"]'],
-]);
-
 type ExpectedDiagnostic = ReturnType<typeof readFixture>[number]["expected"]["diagnostics"][number];
 
 /**
@@ -553,14 +545,6 @@ test("reached positive-list records plan as derived and run as derived where the
         expected.splice(at, 1);
       }
     }
-    const missingRead = MISSING_KEY_READS.get(record.name);
-    const missingKeys = result.diagnostics.filter(
-      ({ code, severity, span }) =>
-        code === "TSV043" &&
-        severity === "error" &&
-        source.slice(span.start.offset, span.end.offset) === missingRead,
-    );
-    assert.equal(missingKeys.length, missingRead === undefined ? 0 : 1, record.name);
     // (a record's error where code cannot run, published as its warning, ADR 0021 rule 1.11: one to one with an
     // expected error, a warning of a code of its kind's rules, or of the route's refusal of that error; which records
     // and sites, `PARKED` says)
@@ -608,7 +592,6 @@ test("reached positive-list records plan as derived and run as derived where the
           (diagnostic) =>
             !ruled(diagnostic) &&
             !flowErrors.some((error) => error === diagnostic) &&
-            !missingKeys.some((error) => error === diagnostic) &&
             !parked.includes(diagnostic),
         ),
         expected,
@@ -634,8 +617,7 @@ test("reached positive-list records plan as derived and run as derived where the
     assert.equal(
       result.plan === null,
       (record.expected.outcome === "compile-error" && (parked.length === 0 || erring)) ||
-        flowAt !== undefined ||
-        missingRead !== undefined,
+        flowAt !== undefined,
       record.name,
     );
     // a record of one file compiles alike on the one-file route, which only wraps the project's (one record in eight,

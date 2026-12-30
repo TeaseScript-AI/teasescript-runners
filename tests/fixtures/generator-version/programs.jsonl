@@ -133,7 +133,6 @@
 {"files":[{"path":"main.tease","source":"say set[1, 2] == null, instant\nexit"}],"options":{}}
 {"files":[{"path":"main.tease","source":"say 3 > 3, instant\nexit"}],"options":{}}
 {"files":[{"path":"main.tease","source":"let x = 2 s\nsay dict{ k: x, [\"j\" + \"k\"]: (x) }, instant\nexit"}],"options":{"globals":["hostValue"]}}
-{"files":[{"path":"main.tease","source":"global d = dict{ \"a\": 1 }\nd[[\"b\"].random] = 1\nfunction rhs {\n  say \"rhs ran\", instant\n  wait 1 s\n  return 5\n}\nd[\"z\"] += rhs()\nsay d, instant\nexit"}],"options":{"globals":["h","g"]}}
 {"files":[{"path":"main.tease","source":"let x = 3\nsay set[x], instant\nexit"}],"options":{"globals":["hostValue"]}}
 {"files":[{"path":"main.tease","source":"say 3 != [1, 2], instant\nexit"}],"options":{}}
 {"files":[{"path":"main.tease","source":"function give {\n  return hostValue\n}\nfunction tell {\n  say \"told\", instant\n  return 1\n}\nlet kept: integer[] = [give(), tell()]\nsay kept.length, instant\nexit"}],"options":{"globals":["hostValue"]}}
@@ -1487,7 +1486,6 @@
 {"files":[{"path":"main.tease","source":"say (1..3) != (1..3), instant\nexit"}],"options":{}}
 {"files":[{"path":"main.tease","source":"for i in [1] {\n  showPermanentButton \"Stop\" {\n    say \"x\", instant\n  }\n}\nexit"}],"options":{}}
 {"files":[{"path":"main.tease","source":"repeat 1 {\n  g()\n}\nexit\nfunction g {\n  say \"g\", instant\n}"}],"options":{}}
-{"files":[{"path":"main.tease","source":"let d = dict{ \"a\": 1 }\nd[[\"b\"].random] = 1\nsay d[\"z\"], instant\nexit"}],"options":{}}
 {"files":[{"path":"main.tease","source":"global x = [[11]]\nfunction emptied {\n    x.clear()\n    return 0\n}\nlet result = x[0][emptied()]\nexit"}],"options":{}}
 {"files":[{"path":"main.tease","source":"repeat 0 {\n  say \"r\", instant\n}\nsay \"after\", instant\nexit"}],"options":{"globals":["h","g"]}}
 {"files":[{"path":"main.tease","source":"speaker lead { b: [[10], [20], [30]] }\nglobal a = lead\nglobal second = lead\nfunction rhs {\n  second.b = [[100], [200], [300]]\n  wait 1 s\n  return 5\n}\na.b[1].add(rhs())\nsay lead.b, instant\nexit"}],"options":{"globals":["h","g"]}}
@@ -2843,7 +2841,6 @@
 {"files":[{"path":"main.tease","source":"say 3 != \"ab\", instant\nexit"}],"options":{}}
 {"files":[{"path":"main.tease","source":"function f(x) {\n    timer async 1 ms {\n        x[0] += 1\n        wait 1 ms\n        say \"block ${x}\", instant\n    }\n    wait 20 ms\n    say \"creator ${x}\", instant\n}\nf([1, 2])\nwait 100 ms\nexit"}],"options":{}}
 {"files":[{"path":"main.tease","source":"let x = { a: 1 }\nsay dict{ k: x, [\"j\" + \"k\"]: (x) }, instant\nexit"}],"options":{"globals":["hostValue"]}}
-{"files":[{"path":"main.tease","source":"let inventory = dict{ \"a\": 1 }\ninventory[[\"b\"].random] = 1\ninventory[\"fir\"] += 1\nexit"}],"options":{"globals":["h","g"]}}
 {"files":[{"path":"main.tease","source":"say load(\"k\", default: askInteger(\"D?\")), instant\nexit"}],"options":{}}
 {"files":[{"path":"main.tease","source":"say 2.5 + 2.5, instant\nexit"}],"options":{}}
 {"files":[{"path":"main.tease","source":"say /a+/i == 3, instant\nexit"}],"options":{}}

@@ -155,7 +155,7 @@ const ROWS: readonly Row[] = [
   // a dict's remove (V30 §40)
   row(
     "a dict's remove",
-    'let d = dict{ a: 1, b: 2 } | let v = d.remove("a") | say "${v} ${d.length}" | d.remove(["z"].random)',
+    'let d = dict{ a: 1, b: 2 } | let v = d.remove("a") | say "${v} ${d.length}" | d.remove("z")',
     runs([NONE, ["1 1", "TSR061"]]),
   ),
   // a host key's removal keeps the dict's value type and its other entries (V30 §40)

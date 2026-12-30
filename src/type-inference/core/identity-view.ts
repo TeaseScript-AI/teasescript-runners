@@ -11,7 +11,6 @@ import type {
 } from "../../ast.js";
 import { unwrap } from "../../expression-children.js";
 import type { SourceSpan } from "../../source.js";
-import type { WayFacts } from "../../way-facts.js";
 import type { CoreRuntimeChecks, TypeCheckOptions, TypeCheckResult } from "../backend.js";
 import { changesCollection } from "../collector.js";
 import type { WorkLedger } from "./budget.js";
@@ -113,24 +112,15 @@ const CORE_CHECKS_ON_SOURCE: Translations<CoreRuntimeChecks> = {
   partChecks: nodeMap,
 };
 
-const waysOnSource = (value: WayFacts, on: Counterpart): WayFacts => ({
-  ...value,
-  paths: nodeMap(value.paths, on),
-});
-
 /** The result's members on the source; `known` asks the view, so it takes the other direction (`viewOf`). */
 const RESULT_ON_SOURCE: Translations<Omit<TypeCheckResult, "known">> = {
   diagnostics: kept,
   runtimeChecks: nodeMap,
   formShapes: nodeMap,
-  ways: waysOnSource,
+  ways: (value, on) => ({ ...value, paths: nodeMap(value.paths, on) }),
   unreachable: nodeSet,
   speakerFlow: kept,
   storageTypes: kept,
-  names: ({ held, ways }, on) => ({
-    held,
-    ways: ways && { told: waysOnSource(ways.told, on), untold: waysOnSource(ways.untold, on) },
-  }),
   coreChecks: (value, on) =>
     value === undefined ? value : translated(value, CORE_CHECKS_ON_SOURCE, on),
 };

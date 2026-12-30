@@ -397,7 +397,7 @@ function shows(world: World, found: Found, isThere: (at: string | null) => boole
           what === part && isThere(instruction === null ? null : lineOf(script, instruction)),
       );
     case "long":
-      return world.leastScriptMs > LONG_MS;
+      return world.sceneMs > LONG_MS;
     case "slow":
     case "frozen":
       return stop.kind === "frozen" && isThere(lineOf(script, stop.instruction));
@@ -642,9 +642,7 @@ function wrongGone(past: Past, script: Script): string | null {
   const isThere = (at: string | null): boolean =>
     past.kind === "save" || (at !== null && script.wording.at(at) === past.line);
   let met = false;
-  // Of a session of days, all the time that passed counts here: how much of it the player paused is not known.
-  const see = (world: World): boolean =>
-    (met ||= past.kind === "long" ? world.sceneMs > LONG_MS : shows(world, past, isThere));
+  const see = (world: World): boolean => (met ||= shows(world, past, isThere));
   const watch = watchFor(past);
   const problem = walk(script, past.steps, watch, see, false);
   const about = `${past.kind} at ${past.at}: called gone`;

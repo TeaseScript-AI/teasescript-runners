@@ -15,11 +15,9 @@ import { unwrap } from "../expression-children.js";
 import { type SpeakerFlowInput } from "../speaker-flow.js";
 import type {
   CoreRuntimeChecks,
-  FilledNames,
   RuntimeCheckSite,
   TypeCheckResult,
 } from "../type-inference/backend.js";
-import type { MissingNames } from "../type-inference/missing-names.js";
 import { type WayFacts } from "../way-facts.js";
 import { matchesTags } from "../tag-query.js";
 
@@ -33,9 +31,6 @@ export interface CheckedProject {
   readonly ways: WayFacts;
   readonly names: readonly FileSemanticResult[];
   readonly known: TypeCheckResult["known"];
-  readonly missing: Pick<MissingNames, "uses" | "lazy">;
-  /** The ways that these messages ask (`FilledNames.ways`). */
-  readonly missingWays: FilledNames["ways"];
 }
 
 /**

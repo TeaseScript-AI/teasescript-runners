@@ -129,28 +129,6 @@ export interface TypeCheckOptions {
   readonly speakers?: ReadonlyMap<Identifier, string>;
 }
 
-/** The names that the dict or the object of a variable can ever hold, and whether these are all of them. */
-export interface HeldNames {
-  readonly of: "dict" | "object";
-  readonly names: ReadonlySet<string>;
-  /** Whether it can hold no other name: every line that adds one writes it, and none comes from outside the script. */
-  readonly closed: boolean;
-}
-
-/** What the check knows of the names that the script's lines fill in, for messages alone (`missing-names.ts`, #9434). */
-export interface FilledNames {
-  /** What each read of a variable, and each value from outside with names in its default, can hold (`placeKey`). */
-  readonly held: ReadonlyMap<string, HeldNames>;
-  /**
-   * The ways through the source where each test of a key that no line adds answers that it is missing (`told`), and
-   * where it has no known answer (`untold`); `null` without such a test. {@link TypeCheckResult.ways} has neither, so
-   * that a store the names miss changes no other check.
-   */
-  readonly ways: { readonly told: WayFacts; readonly untold: WayFacts } | null;
-}
-
-export const NO_NAMES: FilledNames = { held: new Map(), ways: null };
-
 export interface TypeCheckResult {
   /** The diagnostics of each file, in project order. */
   readonly diagnostics: readonly (readonly Diagnostic[])[];
@@ -174,7 +152,6 @@ export interface TypeCheckResult {
   readonly storageTypes: readonly { readonly key: string; readonly type: TypePlan }[];
   /** The value an expression of the source is known to have, for the checks that follow the plan (see `KnownValues`). */
   readonly known: (expression: Expression) => KnownValue | undefined;
-  readonly names: FilledNames;
   /** The runtime checks the coarse core owes (see `CoreRuntimeChecks`). */
   readonly coreChecks?: CoreRuntimeChecks;
 }

@@ -41,7 +41,7 @@ import {
   type TemporalMethodName,
 } from "../../../temporal-builtins.js";
 import { isTextMethod } from "../../../text-operations.js";
-import { NO_NAMES, type TypeCheckResult } from "../../backend.js";
+import type { TypeCheckResult } from "../../backend.js";
 import { ungroupedCall } from "../program-syntax.js";
 import type { CoreAnalysisRequest } from "../program.js";
 
@@ -275,6 +275,5 @@ export function callShapeResult(request: CoreAnalysisRequest): TypeCheckResult |
     speakerFlow: { reads: new Map(), stores: new Map(), defaults: new Map() },
     storageTypes: [],
     known: () => undefined,
-    names: NO_NAMES,
   };
 }
