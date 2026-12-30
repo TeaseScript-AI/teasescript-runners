@@ -163,14 +163,15 @@ space stands before it may start the first command instead: `if late (clock).sto
 first command (#9090).
 
 On that line a `[` that stands apart can also start a list with which the parser cannot go on, as in
-`if late [first, second][0].stop()` or behind a `timer` or a sound, which may stand without a block. A file with a `[`
-apart behind a value or a type is read once more, after all other repairs and that of the first cue below, unless it has
-no error left or a single one that a repair tells. A `{` is then one more repair: before the `[` apart that the error
-stands in, or else before the last one above it. That answer stands only where it tells fewer errors, or as many where
-the ordinary reading repaired nothing. It replaces the errors and the proposed edit, and keeps the ordinary program,
-with which the other files are checked. So where that program misses a declaration that the `{` would restore, another
-file can still report the name as unknown, and the edit is not named. A call or an index with a space before it, earlier
-on the line and closed before an `else` there, can also leave the error at the right place in general words (#9130).
+`if late [first, second][0].stop()` or behind a `timer` or a sound, which may stand without a block. Where a `[` stands
+apart behind a value or a type, the file is read once more, from the statement above its first error to below its last,
+after all other repairs and that of the first cue below, unless it has no error left or a single one that a repair
+tells. A `{` is then one more repair: before the `[` apart that the error stands in, or else before the last one above
+it. That answer stands only where it tells fewer errors, or as many where the ordinary reading repaired nothing. It
+replaces the errors and the proposed edit, and keeps the ordinary program, with which the other files are checked. So
+where that program misses a declaration that the `{` would restore, another file can still report the name as unknown,
+and the edit is not named. A call or an index with a space before it, earlier on the line and closed before an `else`
+there, can also leave the error at the right place in general words (#9130).
 
 A `}` behind such a head on its line can end an empty block that lacks its `{`, as in `case 1 }`, be typed for the `{`, or
 be one too many before it (#9054). It can also end the block above. The file is read up to four times: with each such `}`

@@ -21,7 +21,6 @@ import { nonFiniteDiagnostics } from "./parser/finite-literals.js";
 import { withFirstCue } from "./parser/first-cue.js";
 import { withSignMessages } from "./parser/signs-no-reading-accepts.js";
 import { readPastSlips, type ScriptRepair, type SlipReading } from "./parser/slip-reading.js";
-import { listsBefore } from "./parser/slips.js";
 
 export type { StatementRange };
 
@@ -99,10 +98,11 @@ function selectReading(
   const shown = withoutClosedBrackets(parser, result.diagnostics);
   // (with an error of the lexer its tokens prove nothing)
   const provable = parser.shared.source !== null && shown.some(isError);
-  const readPast = (lists: boolean) =>
-    readPastSlips(parser, source, result.program, shown, readAgain, lists);
-  let past = provable ? readPast(false) : null;
-  if (provable) {
+  const readPast = provable
+    ? readPastSlips(parser, source, result.program, shown, readAgain)
+    : null;
+  let past = readPast?.(false) ?? null;
+  if (readPast !== null) {
     const ordinary = past ?? { parser, program: result.program, diagnostics: shown, repair: null };
     past = withFirstCue(parser, result.commandRanges, ordinary, readAgain) ?? past;
   }
@@ -112,7 +112,7 @@ function selectReading(
       repair === null && shown === result.diagnostics
         ? result
         : Object.freeze({ ...result, diagnostics: shown, repair });
-    return provable ? orWithLists(parser, asRead, repair !== null, readPast) : asRead;
+    return orWithLists(asRead, repair !== null, readPast);
   }
   const { statements, commands } = past.parser.ranges();
   const repaired = Object.freeze({
@@ -123,7 +123,7 @@ function selectReading(
     statementRanges: Object.freeze(statements),
     commandRanges: Object.freeze(commands),
   });
-  return orWithLists(parser, repaired, true, readPast);
+  return orWithLists(repaired, true, readPast);
 }
 
 /**
@@ -132,16 +132,14 @@ function selectReading(
  * of the project are checked against what this one declares, right or not.
  */
 function orWithLists(
-  parser: Parser,
   ordinary: ParseResult,
   repairs: boolean,
-  readPast: (lists: boolean) => SlipReading | null,
+  readPast: ((lists: boolean) => SlipReading | null) | null,
 ): ParseResult {
   const errorsOf = ({ diagnostics }: Pick<ParseResult, "diagnostics">) =>
     diagnostics.filter(isError).length;
   const most = errorsOf(ordinary) - (repairs ? 1 : 0);
-  if (most === 0 || !listsBefore(parser).some((at) => at !== null)) return ordinary;
-  const listed = readPast(true);
+  const listed = most === 0 ? null : (readPast?.(true) ?? null);
   if (listed === null || errorsOf(listed) > most) return ordinary;
   const { diagnostics, repair } = listed;
   return Object.freeze({ ...ordinary, diagnostics: Object.freeze(diagnostics), repair });

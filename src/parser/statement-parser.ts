@@ -553,8 +553,8 @@ export class Parser {
     return Object.freeze(statements);
   }
 
-  public parseProgram(): Program {
-    const statements = this.parseStatements();
+  public parseProgram(stops?: (offset: number) => boolean): Program {
+    const statements = this.parseStatements(stops);
     return Object.freeze({
       kind: "program",
       statements,

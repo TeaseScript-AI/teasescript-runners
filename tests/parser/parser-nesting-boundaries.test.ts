@@ -276,6 +276,17 @@ test("a file with many lost commas is read at most once more, and a fixed part",
   }
 });
 
+test("a '{' lost before a list is found without reading the whole file again", () => {
+  const lines = "say names[0]\n".repeat(4_000);
+  const reads = (list: string) =>
+    parseCountingReads(`${lines}if true ${list}[names, names][0].shuffle()\n}\n${lines}`).reads;
+  const more = reads("") - reads("{");
+  assert.ok(more < 32_000, `${more} tokens above the right file's`);
+  // A list above every error explains none, so the file is not read for it.
+  const below = (list: string) => parseCountingReads(`say ${list}\n${"wait 1 mins\n".repeat(500)}`);
+  assert.equal(below("names [0]\nsay 1").reads, below("names[0]\nsay 1").reads);
+});
+
 test("errors that no slip explains are looked at in proportion to their number", () => {
   const visits = (count: number) => {
     const { toArray } = DiagnosticLog.prototype;
