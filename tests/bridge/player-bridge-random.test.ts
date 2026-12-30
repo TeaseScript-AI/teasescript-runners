@@ -463,7 +463,6 @@ test("every runner command that carries the control is reached by an operation's
     applyExternalStorageEdit: "changes storage; no code runs",
     setDebugMode: "sets debugMode; no code runs",
     debugVariables: "reads",
-    missingNames: "reads",
   };
   const methods = Object.getOwnPropertyNames(Object.getPrototypeOf(runner));
   assert.deepEqual(

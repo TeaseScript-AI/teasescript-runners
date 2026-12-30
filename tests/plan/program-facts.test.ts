@@ -13,7 +13,12 @@ import {
 import { instructionOfPlace } from "../../src/plan/instruction-places.js";
 import { planNames, type Variable } from "../../src/plan/names.js";
 import type { GeneratedTable } from "../../src/plan/generated-table.js";
-import type { ProgramFacts, SiteRow, TableFacts } from "../../src/plan/program-facts.js";
+import type {
+  ProgramFacts,
+  ProgramSite,
+  SiteOf,
+  TableFacts,
+} from "../../src/plan/program-facts.js";
 import { planAnalyses } from "../../src/plan/plan-analyses.js";
 import { readGeneratedTable } from "../../src/plan/read-program-facts.js";
 import { ProgramTable } from "../../src/compiler/javascript/places.js";
@@ -58,8 +63,8 @@ function fixture(name: string): Fixture {
 const functionsOf = (facts: Draft) => facts.files.flatMap(({ functions }) => functions);
 
 /** An instruction of `kind`: the first in the files' roots, else in the functions and blocks. */
-function site<Kind extends SiteRow["kind"]>(facts: Draft, kind: Kind) {
-  type Found = Mutable<SiteRow & { readonly kind: Kind }>;
+function site<Kind extends ProgramSite["kind"]>(facts: Draft, kind: Kind) {
+  type Found = Mutable<SiteOf<Kind>>;
   const found = [...facts.files, ...functionsOf(facts)]
     .flatMap(({ sites }) => sites)
     .find((each): each is Found => each.kind === kind);
@@ -244,8 +249,8 @@ const MALFORMED: readonly (readonly [
   [
     "another version",
     "repeat",
-    (_, table) => Object.assign(table, { version: 2 }),
-    "version must be 3",
+    (_, table) => Object.assign(table, { version: 1 }),
+    "version must be 2",
   ],
   ["no hash", "repeat", (_, table) => (table.planSha256 = "x"), "planSha256 must be a SHA-256"],
   [
@@ -263,14 +268,11 @@ const MALFORMED: readonly (readonly [
   [
     "a place before the source",
     "repeat",
-    (_, table) => table.places.push({ instruction: 0, span: [-1, 1] }),
-    "].span[0] must be a whole number from 0",
-  ],
-  [
-    "a place past its file",
-    "repeat",
-    (_, table) => table.places.push({ instruction: 0, span: [0, 9_999] }),
-    "].span must not end past its file's spanLines",
+    (_, table) => {
+      const { span } = site(table.facts, "wait");
+      table.places.push({ instruction: 0, span: { ...span, so: -1 } });
+    },
+    "].span.so must be a whole number from 0",
   ],
   [
     "an instruction's own place with its span",
@@ -278,45 +280,13 @@ const MALFORMED: readonly (readonly [
     ({ files: [main] }, table) => table.places.push({ instruction: 0, span: main!.sites[0]!.span }),
     "] must be 0, whose span it has",
   ],
-  ["no place", "repeat", (_, table) => (table.places = []), "places[0] must be 0"],
-  [
-    "the first places swapped",
-    "goto-pick",
-    (_, { places }) => places.unshift(...places.splice(1, 1)),
-    "places[0] must be 0, where a file starts or is entered",
-  ],
   // One list, or one value of several parts.
   ["no file", "repeat", (facts) => (facts.files = []), ".files must have an item"],
   [
-    "a span with an end of its own",
+    "a span that ends before it starts",
     "repeat",
-    (facts) => Object.assign(site(facts, "wait"), { span: [0, 1, 1] }),
-    ".span must be a list of two",
-  ],
-  [
-    "a span of a negative length",
-    "repeat",
-    (facts) => (site(facts, "wait").span[1] = -1),
-    ".span[1] must be a whole number from 0",
-  ],
-  [
-    "a span one past its file",
-    "repeat",
-    ({ files: [main] }) => (main!.sites.at(-1)!.span[1] += 1),
-    "].span must not end past its file's spanLines",
-  ],
-  [
-    "a file without its lines",
-    "goto-pick",
-    (_, table) => table.spanLines.pop(),
-    "spanLines must have an item for each file",
-  ],
-  ["a file of no line", "repeat", (_, table) => (table.spanLines = [[]]), "spanLines[0] must have"],
-  [
-    "lines too long to add up exactly",
-    "repeat",
-    (_, table) => table.spanLines[0]!.push(Number.MAX_SAFE_INTEGER),
-    "spanLines[0] must add up to a whole number",
+    (facts) => (site(facts, "wait").span.eo = 0),
+    ".span must not end before it starts",
   ],
   [
     "a pick of no file",

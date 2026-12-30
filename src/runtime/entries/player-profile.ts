@@ -7,8 +7,8 @@ import { fromCanonical } from "../native/values/codec.js";
 import type { NativeValue } from "../native/values/native-value.js";
 import type { EntryState } from "../operations/catch-up-state.js";
 import type { PlaceId, SessionState } from "./library.js";
-import type { TestedRead } from "../values/access-rules.js";
-import { atPlace, missingIn } from "./support.js";
+import { missingIn, type TestedRead } from "../values/access-rules.js";
+import { atPlace } from "./support.js";
 
 /**
  * The entries that read the player's profile and copy it into `player` (V30 §37), failing at `P`'s span unless a member
@@ -46,7 +46,7 @@ export function playerProfileEntries<S extends EntryState<S>>(
           state.snapshot,
           name,
           state.span(place),
-          missingIn(state, constant, place),
+          missingIn(constant),
         );
         if (field === undefined) return undefined;
         const value = fromCanonical(field);

@@ -1,33 +1,30 @@
 // Whether a player who does what a report's ways say comes to its finds. It plays each way in a session of its own, step
 // by step, from what the way tells and not from its inputs, and shares none of the code that compares two ways or judges
-// a find (`acts.ts`, `gone.ts`). What the world then writes down of that play must be what the report tells. For what a
-// watch found, `looks.ts` looks beside it.
+// a find (`acts.ts`, `gone.ts`). What the world then writes down of that play must be what the report tells.
 import { createHash } from "node:crypto";
 import type { Act, Chosen, Drawn, Edit, Site } from "../../../autoplayer/acts.js";
-import { inOlder } from "../../../autoplayer/both-sets.js";
 import {
   type Found,
   isFailure,
-  isWatched,
   LONG_MS,
   type Past,
   type Witness,
 } from "../../../autoplayer/earlier.js";
 import { lineOf, placeIn, type Script } from "../../../autoplayer/engine.js";
 import type { Report } from "../../../autoplayer/report.js";
+import { lookPrint, SaveWatch } from "../../../autoplayer/save-watch.js";
 import { toldStep } from "../../../autoplayer/ways.js";
 import {
   chance,
   hashOf,
   type Input,
   type Payload,
-  watchedBy,
+  watching,
   World,
 } from "../../../autoplayer/world.js";
 import type { FormField, FormUi } from "../../../src/plan/model.js";
 import type { RandomDrawView } from "../../../src/runtime/random/random-control.js";
 import { checkedOutcome, type RandomOutcome } from "../../../src/runtime/random/random-kinds.js";
-import { callsTold, isLookOf, isPlayOf, OwnWatch, type Play, type Seen } from "./looks.js";
 
 const placeText = (script: Script, place: number): string =>
   lineOf(script, Math.floor(Math.max(0, place) / 2));
@@ -361,13 +358,7 @@ const callsOf = (drawn: Drawn | null): string =>
   JSON.stringify([drawn?.by?.map(placeOf) ?? drawn?.by]);
 
 /** Holds that the calls that led to where `world` stands are those that `by` tells; `isOwn`: of the same script. */
-function holdCalls(world: World, by: Witness["by"], isOwn: boolean, watch: OwnWatch | null): void {
-  if (watch !== null) {
-    const [path] = placeText(world.script, world.place).split(/:(?=\d+$)/u);
-    const isSame = JSON.stringify(watch.by(path!)) === JSON.stringify(callsTold(by));
-    wanted(isSame, "other calls led there");
-    return;
-  }
+function holdCalls(world: World, by: Witness["by"], isOwn: boolean): void {
   // The calls that led to the start of a block come before those that it made.
   const { lines, inBlock } = callsIn(world);
   const isInFile = lines.some(({ isFile }) => isFile);
@@ -384,7 +375,7 @@ function holdCalls(world: World, by: Witness["by"], isOwn: boolean, watch: OwnWa
 
 /** Whether `found` tells the fault that `world` stands at to the letter: its place in its line and what it said. */
 function isToTheLetter({ place, script, stop }: World, found: Found): boolean {
-  if (typeof found.line !== "string") return true;
+  if (typeof found.line !== "string" || found.kind === "save") return true;
   const at = stop.kind === "frozen" ? stop.instruction : Math.floor(Math.max(0, place) / 2);
   const { line, column, twin } = script.wording.site(placeIn(script, at));
   if (found.line !== line || found.column !== column || found.twin !== twin) return false;
@@ -395,13 +386,18 @@ function isToTheLetter({ place, script, stop }: World, found: Found): boolean {
   return found.message === message && found.within === within;
 }
 
-/** Whether `world` stands at what `found`, of no watch, tells, at a line that `isThere` knows by its place. */
+/** Whether `world` stands at what `found` tells, at a line that `isThere` knows by its place. */
 function shows(world: World, found: Found, isThere: (at: string | null) => boolean): boolean {
   const { script, stop } = world;
   const { kind, code, part, caller } = found;
   switch (kind) {
+    case "save":
+      return world.faults.some(
+        ({ what, instruction }) =>
+          what === part && isThere(instruction === null ? null : lineOf(script, instruction)),
+      );
     case "long":
-      return world.leastScriptMs > LONG_MS;
+      return world.sceneMs > LONG_MS;
     case "slow":
     case "frozen":
       return stop.kind === "frozen" && isThere(lineOf(script, stop.instruction));
@@ -434,30 +430,25 @@ class Luck {
   problem: Problem | null = null;
   /** What was told of each draw that the step made. */
   given: readonly (Drawn | null)[] = [];
-  /** With a watch, the calls that led to each of those. */
-  by: readonly (readonly string[] | null)[] = [];
   #left: readonly (Drawn | null)[] = [];
   readonly #script: Script;
   /** Whether the way is of this script, not of an earlier version of it. */
   readonly #isOwn: boolean;
-  readonly #watch: OwnWatch | null;
   /** Whether nothing of the way comes after the step that is played: a draw beyond it can come after the find's place. */
   isLast = false;
 
-  constructor(script: Script, isOwn: boolean, watch: OwnWatch | null) {
+  constructor(script: Script, isOwn: boolean) {
     this.#script = script;
     this.#isOwn = isOwn;
-    this.#watch = watch;
   }
 
-  /** What the script no longer has cannot be drawn: with a watch that is another way. */
+  /** What the script no longer has cannot be drawn. */
   of(steps: readonly Witness[]): void {
     const { wording } = this.#script;
-    [this.given, this.by] = [[], []];
-    const isAll = this.#isOwn || this.#watch !== null;
+    this.given = [];
     this.#left = steps
       .flatMap(({ draws }) => draws)
-      .filter((drawn) => isAll || drawn === null || wording.has(drawn.line ?? ""));
+      .filter((drawn) => this.#isOwn || drawn === null || wording.has(drawn.line ?? ""));
   }
 
   /** Gives each draw what is told of it while `run` plays, and with `isTrial` keeps all of it for the next play. */
@@ -469,7 +460,7 @@ class Luck {
       return run();
     } finally {
       chance.decide = decide;
-      if (isTrial) [this.#left, this.given, this.by] = [before, [], []];
+      if (isTrial) [this.#left, this.given] = [before, []];
     }
   }
 
@@ -478,10 +469,6 @@ class Luck {
     const [each = null, ...others] = this.#left;
     this.#left = others;
     this.given = [...this.given, each];
-    if (this.#watch !== null) {
-      const [path] = draw.site.split(/:(?=\d+:\d+$)/u);
-      this.by = [...this.by, this.#watch.by(path!)];
-    }
     if (each === null)
       this.problem ??= wrong(`a draw at ${line} that the way does not tell`, !this.isLast);
     else if (each.line !== line || each.twin !== twin || each.column !== column)
@@ -516,7 +503,6 @@ function doStep(
   step: string,
   luck: Luck,
   isOwn: boolean,
-  watch: OwnWatch | null,
 ): Problem | null {
   const { script } = world;
   const site = script.wording.site(placeIn(script, Math.floor(Math.max(0, world.place) / 2)));
@@ -529,15 +515,14 @@ function doStep(
     return wrong(`${step}, is told of ${each.line}, and play stands at ${site.line}`, true);
   let input: Input;
   try {
-    if (isPlaced) holdCalls(world, each.by, isOwn, watch);
+    if (isPlaced) holdCalls(world, each.by, isOwn);
     input = inputFor(world, each);
   } catch (error) {
     if (!(error instanceof Missing)) throw error;
     return wrong(`${step}, is not there at ${site.line}: ${error.message}`, true);
   }
   const from = world.nowMs;
-  const trial = (): string => luck.during(() => doneBy(world, each.input), true);
-  const own = isOwn ? (watch === null ? trial() : watch.apart(trial)) : null;
+  const own = isOwn ? luck.during(() => doneBy(world, each.input), true) : null;
   if (!luck.during(() => world.do(input)))
     return wrong(`${step}, is refused at ${site.line}`, true);
   if (own !== null && own !== stand(world))
@@ -545,48 +530,41 @@ function doStep(
   const { act } = each;
   if (act?.act === "again" && world.startedAt !== ("atMs" in act ? act.atMs : from + act.afterMs))
     return wrong(`${step}, is not when play came back`, true);
-  if (besideOf(toldStep(world.script, world.way, watch !== null).act) !== besideOf(act))
+  if (besideOf(world.way.act) !== besideOf(act))
     return wrong(`${step}, waits for something else, or presses another button`, true);
-  return (
-    luck.problem ??
-    (isOwn && !isTold(world, each, watch !== null) ? wrong(`${step}, was not so`) : null)
-  );
+  return luck.problem ?? (isOwn && !isTold(world, each) ? wrong(`${step}, was not so`) : null);
 }
 
 /** Whether `each` tells of the last step of `world` just what the world writes down of it, apart from its input. */
-function isTold(world: World, each: Witness, isWhole: boolean): boolean {
+function isTold(world: World, each: Witness): boolean {
   const bare = (step: Witness): string => JSON.stringify({ ...step, input: null });
-  return bare(toldStep(world.script, world.way, isWhole)) === bare(each);
+  return bare(toldStep(world.script, world.way)) === bare(each);
 }
 
 /**
  * Plays `steps`; `see` gets the world at the start and after each step, and ends the play where it gives `true`. Without
- * `isOwn` the steps are of an earlier version of the script, and what that no longer asks is left out, but not for a
- * `watch`: what that saw goes with all of the way.
+ * `isOwn` the steps are of an earlier version of the script, and what that no longer asks is left out.
  */
 function walk(
-  given: Script,
+  script: Script,
   steps: readonly Witness[],
-  watch: OwnWatch | null,
+  watch: SaveWatch | null,
   see: (world: World) => boolean,
   isOwn: boolean,
 ): Problem | null {
-  const script = watch?.script ?? given;
-  const luck = new Luck(script, isOwn, watch);
+  const luck = new Luck(script, isOwn);
   const isLeftOut = ({ input, line }: Witness): boolean =>
-    !isOwn &&
-    watch === null &&
-    (input.do === "answer" || input.do === "form") &&
-    !script.wording.has(line ?? "");
+    !isOwn && (input.do === "answer" || input.do === "form") && !script.wording.has(line ?? "");
   /** The steps that are done, each with those left out behind it, whose draws come in it now. */
   const done: Witness[][] = [[]];
   for (const each of steps)
     if (isLeftOut(each) || each.input.do === "start") done.at(-1)!.push(each);
     else done.push([each]);
-  return watchedBy({ save: watch, collect: null }, () => {
+  const { save } = watching;
+  watching.save = watch;
+  try {
     let world: World | null = null;
     for (const [at, some] of done.entries()) {
-      if (watch !== null) watch.step = at;
       const step = `step ${at}, "${some[0]?.act?.act}"`;
       const problem = world === null ? null : luck.owed(`before ${step}`);
       if (problem !== null) return problem;
@@ -595,26 +573,15 @@ function walk(
       if (world === null) {
         world = luck.during(() => new World(script));
         const [start] = some;
-        if (
-          isOwn &&
-          start !== undefined &&
-          luck.problem === null &&
-          !isTold(world, start, watch !== null)
-        )
+        if (isOwn && start !== undefined && luck.problem === null && !isTold(world, start))
           return wrong("its start was not so");
       } else {
-        const stopped = doStep(world, some[0]!, step, luck, isOwn, watch);
+        const stopped = doStep(world, some[0]!, step, luck, isOwn);
         // The find can show where the play goes on otherwise.
         if (stopped !== null) return see(world) ? null : stopped;
       }
-      const made =
-        watch === null
-          ? toldStep(script, world.way).draws.map((drawn) => callsOf(drawn))
-          : luck.by.map((by) => JSON.stringify(by));
-      const told = luck.given.map((drawn) =>
-        watch === null ? callsOf(drawn) : JSON.stringify(callsTold(drawn?.by)),
-      );
-      if (made.join("\n") !== told.join("\n"))
+      const made = toldStep(script, world.way).draws.map((drawn) => callsOf(drawn));
+      if (made.join("\n") !== luck.given.map((drawn) => callsOf(drawn)).join("\n"))
         luck.problem ??= wrong(`other calls led to a draw of ${step}`, true);
       if (see(world) || luck.problem !== null) return luck.problem;
     }
@@ -622,42 +589,42 @@ function walk(
     if (!isOwn && watch === null && !/^(?:ask|pause|ended)$/u.test(kind))
       return wrong(`it now ends in ${kind}`, true);
     return luck.owed("at its end");
-  });
-}
-
-/** All that goes on in `world` where it stands, or how it ended where its session threw. */
-function stand({ place, session, startedAt, stop }: World): string {
-  if (stop.kind === "broken" || stop.kind === "frozen")
-    return JSON.stringify([startedAt, stop.kind, place]);
-  try {
-    return JSON.stringify([place, startedAt, session.exportSave()]);
-  } catch (error) {
-    // A session that writes no save can still be told by why.
-    return JSON.stringify([place, startedAt, String(error)]);
+  } finally {
+    watching.save = save;
   }
 }
 
+/** All that goes on in `world` where it stands, or how it ended where its session threw. */
+const stand = ({ place, session, startedAt, stop }: World): string =>
+  stop.kind === "broken" || stop.kind === "frozen"
+    ? JSON.stringify([startedAt, stop.kind, place])
+    : JSON.stringify([place, startedAt, session.exportSave()]);
+
 /** Where a copy of `world` stands after `input`. */
-const doneBy = (world: World, input: Input): string =>
-  watchedBy({ save: null, collect: null }, () => {
+function doneBy(world: World, input: Input): string {
+  const { save } = watching;
+  watching.save = null;
+  try {
     const copy = world.fork();
     copy.do(input);
     return stand(copy);
-  });
+  } finally {
+    watching.save = save;
+  }
+}
+
+const watchFor = ({ kind }: Found): SaveWatch | null =>
+  kind === "save" ? new SaveWatch(true) : null;
 
 /** What is wrong with the way of `found`, of a play of `script`, or `null`. */
 function wrongIn(found: Found, script: Script): string | null {
   if (!found.replayed) return null;
   let last = false;
-  const watch = isWatched(found.kind) ? new OwnWatch(script) : null;
   const see = (world: World): boolean => {
-    last =
-      watch === null
-        ? shows(world, found, (at) => at === found.at) && isToTheLetter(world, found)
-        : watch.seen.some((seen) => seen.step === watch.step && isShownBy(found, seen));
+    last = shows(world, found, (at) => at === found.at) && isToTheLetter(world, found);
     return false;
   };
-  const problem = walk(script, found.steps, watch, see, true);
+  const problem = walk(script, found.steps, watchFor(found), see, true);
   const about = `${found.kind} at ${found.at}`;
   if (problem !== null || !last)
     return `${about}: ${problem?.text ?? "its way does not end there"}`;
@@ -668,197 +635,41 @@ function wrongIn(found: Found, script: Script): string | null {
     : null;
 }
 
-/** Whether `seen` showed `found`, of this very script, where and as it tells. */
-const isShownBy = (found: Found, seen: Seen): boolean =>
-  seen.at === found.at &&
-  seen.lost.includes(found.part!) &&
-  isLookOf(found, seen) &&
-  placeOf({ line: found.line!, column: found.column!, ...pick(found) }) === placeOf(found.look!);
-const pick = ({ twin }: Found): Pick<Site, "twin"> => (twin === undefined ? {} : { twin });
-
-/** What a play of `script` can say of `found`, a watch's find in an earlier report, and all that is lost on its way. */
-function answerTo(
-  found: Found,
-  script: Script,
-): { readonly answer: Past["state"]; readonly lost: ReadonlySet<string> } {
-  const watch = new OwnWatch(script);
-  const problem = walk(script, found.steps, watch, () => false, false);
-  const lost = new Set(watch.seen.flatMap((seen) => seen.lost));
-  const isKnown =
-    found.replayed &&
-    found.look?.by !== null &&
-    found.steps.every(
-      ({ by, draws }) => by !== null && draws.every((drawn) => drawn !== null && drawn.by !== null),
-    );
-  const seen = watch.seen.find((each) => isLookOf(found, each));
-  if (!isKnown || problem !== null || seen === undefined) return { answer: "unsure", lost };
-  if (seen.lost.includes(found.part!)) return { answer: "same", lost };
-  return { answer: seen.lost.length === 0 && !lost.has(found.part!) ? "gone" : "unsure", lost };
-}
-
-/** Why `past`, a watch's find of an earlier report, cannot have its answer, or `null`. */
-function wrongAnswer(past: Past, script: Script): string | null {
-  if (past.state === "unsure") return null;
-  if (past.evidence !== 2) return `${past.kind} at ${past.at}: called ${past.state} without proof`;
-  const { answer } = answerTo(past, script);
-  return answer === past.state
-    ? null
-    : `${past.kind} at ${past.at}: called ${past.state}, and it is ${answer}`;
-}
-
-/** One find of a watch that a report before gave to be asked again. */
-interface Asked {
-  readonly found: Found;
-  /** Whether that report can prove it: both it and the find are of a GOD that kept the look. */
-  readonly isAble: boolean;
-  /** What is asked: this loss, at this look, by this way; `look`: only the first two, and whether it can be proven. */
-  readonly text: string;
-  readonly look: string;
-  readonly right: Past["state"];
-}
-
-const askOf = ({ look, part, steps }: Found): string => JSON.stringify([part, look, steps]);
-/** Whether a report by a GOD of `evidence` can prove `found`: both must be of one that kept the look. */
-const canProve = (found: Found, evidence: number | undefined): boolean =>
-  evidence === 2 && found.evidence === 2 && found.replayed;
-const textAsked = (found: Found, evidence: number | undefined): string =>
-  JSON.stringify([askOf(found), canProve(found, evidence)]);
-
-/** What is wrong with what `report` says of the finds of a watch in `sources`, the reports that its play was given. */
-function wrongAnswers(
-  report: Report,
-  script: Script,
-  sources: readonly Partial<Report>[],
-): string[] {
-  const { answers, earlier, findings, outcomes, replayed, watches } = report;
-  const rows = earlier.filter(({ kind }) => isWatched(kind));
-  // The play was asked for none of them.
-  if (replayed.finds === 0) return rows.length > 0 ? ["finds that nobody asked for"] : [];
-  const isOn = watches.some(({ name }) => name === "save");
-  const wrongs: string[] = [];
-  const asked = new Map<string, Asked>();
-  for (const { earlier: carried = [], findings: own = [], watchEvidence } of sources)
-    for (const found of [...own, ...carried]) {
-      if (!isWatched(found.kind)) continue;
-      const isAble = canProve(found, watchEvidence);
-      const text = textAsked(found, watchEvidence);
-      if (asked.has(text)) continue;
-      const { answer, lost } = isOn ? answerTo(found, script) : { answer: null, lost: [] };
-      const right = isAble && answer !== null ? answer : "unsure";
-      const look = JSON.stringify([found.part, found.look, isAble]);
-      asked.set(text, { found, isAble, text, look, right });
-      for (const part of lost)
-        if (!findings.some((each) => each.part === part))
-          wrongs.push(`on the way to ${found.at} is lost too, and not found: ${part}`);
-    }
-  const all = [...asked.values()];
-  const kept = rows.map((row) => {
-    const text = textAsked(row, 2);
-    const ask = asked.get(text);
-    if (ask === undefined) wrongs.push(`${row.at}: a find that nobody asked for`);
-    else if (ask.right !== row.state)
-      wrongs.push(`${row.at}: called ${row.state}, and it is ${ask.right}`);
-    return { ...row, text, look: ask?.look };
-  });
-  const told = new Set(findings.map(askOf));
-  for (const { found, text, look, right } of all) {
-    // A play gets three ways to a look at most, and those that are open first.
-    const others = kept.filter((each) => each.look === look);
-    const isLeft =
-      others.length === 3 && (right !== "unsure" || others.every(({ state }) => state === right));
-    if (
-      !isLeft &&
-      !(right === "same" && told.has(askOf(found))) &&
-      !kept.some((each) => each.text === text)
-    )
-      wrongs.push(`${found.at}: ${right}, and the next play is not asked for it`);
-  }
-  // A comparison of two sets asks only after a report's own finds.
-  for (const { findings: own = [], watchEvidence } of sources)
-    for (const found of own) {
-      if (!isWatched(found.kind)) continue;
-      const { right } = asked.get(textAsked(found, watchEvidence))!;
-      const said = inOlder(found, report);
-      if ((said === "same" || said === "gone" ? said : "unsure") !== right)
-        wrongs.push(`${found.at}: a comparison calls it ${said}, and it is ${right}`);
-    }
-  if (Object.keys(answers).length > all.filter(({ isAble }) => isAble).length)
-    wrongs.push("answers to finds that nobody can prove");
-  for (const part of new Set(all.map(({ found }) => found.part!))) {
-    const open = all.filter((each) => each.found.part === part && each.right === "unsure").length;
-    const isThere = findings.some((each) => each.part === part);
-    const outcome = outcomes.find(({ fault }) => fault === `save ${part}`);
-    const right = open > 0 ? "unsure" : isThere ? undefined : "gone";
-    if (outcome?.state !== right || (outcome?.open ?? 0) !== open)
-      wrongs.push(`${open} finds of it are open, and the text tells ${outcome?.open}: ${part}`);
-  }
-  return wrongs;
-}
-
-/** What `findings`, a watch's, wrongly call new or known, beside the reports `sources` that the play was given. */
-function wrongKnown(
-  findings: readonly Found[],
-  { replayed }: Report,
-  sources: readonly Partial<Report>[],
-): string[] {
-  // Without them nobody can say what an earlier report told.
-  if (replayed.finds > 0 && sources.length === 0) return [];
-  const before = sources.flatMap(({ findings: own = [], earlier = [] }) => [...own, ...earlier]);
-  const parts = new Set(replayed.finds > 0 ? before.map(({ part }) => part) : []);
-  return findings
-    .filter(({ earlier, part }) => (earlier === true) !== parts.has(part))
-    .map(({ earlier, part }) => `called ${earlier === true ? "known" : "new"} wrongly: ${part}`);
-}
-
 /** Why `past` cannot be called gone, or `null`. */
 function wrongGone(past: Past, script: Script): string | null {
   if (past.state !== "gone") return null;
-  // The lines may have moved since that way led to it.
+  // The lines may have moved since that way led to it. A save that loses the same thing at another one is the same find.
   const isThere = (at: string | null): boolean =>
-    at !== null && script.wording.at(at) === past.line;
+    past.kind === "save" || (at !== null && script.wording.at(at) === past.line);
   let met = false;
-  // Of a session of days, all the time that passed counts here: how much of it the player paused is not known.
-  const see = (world: World): boolean =>
-    (met ||= past.kind === "long" ? world.sceneMs > LONG_MS : shows(world, past, isThere));
-  const problem = walk(script, past.steps, null, see, false);
+  const see = (world: World): boolean => (met ||= shows(world, past, isThere));
+  const watch = watchFor(past);
+  const problem = walk(script, past.steps, watch, see, false);
   const about = `${past.kind} at ${past.at}: called gone`;
   if (!past.replayed) return `${about}, by a way that did not lead to it`;
   if (met) return `${about}, and it shows on its way`;
   if (past.steps.some(({ draws }) => draws.some((drawn) => drawn?.by === null)))
     return `${about}, though it does not say which calls led to a draw`;
+  const { look } = past;
+  if (
+    watch !== null &&
+    (look === undefined || look.by === null || !watch.looked.has(lookPrint(look)))
+  )
+    return `${about}, and the watch did not look there`;
   if (problem?.isKnown === true) return `${about}, though ${problem.text}`;
   return null;
 }
 
 /**
- * What is wrong with the ways and the answers of `report`, of a play of `script` that was given the earlier reports
- * `sources`; `plays`, by `playsOf`: what its watches told of meanwhile. Whether play is past a find where a way ends at a
- * question or a draw, it does not know: tests of `verdict` hold that.
+ * What is wrong with `report`, of a play of `script`: each way that a player cannot play as it is told, or that does not
+ * end at its find, and each earlier find that is called gone though it shows on its own way, that way was not played to
+ * it, or a question or a draw of that way is another one now. Whether play is past a find where a way ends at a question or
+ * a draw, this does not know: tests of `verdict` hold that.
  */
-export function wrongWays(
-  report: Report,
-  script: Script,
-  sources: readonly Partial<Report>[] = [],
-  plays?: readonly Play[],
-): string[] {
-  const { findings, earlier } = report;
-  const watched = findings.filter(({ kind }) => isWatched(kind));
-  const parts = new Set(watched.map(({ part }) => part));
+export function wrongWays({ findings, earlier }: Report, script: Script): string[] {
   const wrongs = [
     ...findings.map((found) => wrongIn(found, script)),
-    ...earlier.map((past) =>
-      isWatched(past.kind) ? wrongAnswer(past, script) : wrongGone(past, script),
-    ),
-    ...(sources.length === 0 ? [] : wrongAnswers(report, script, sources)),
-    ...wrongKnown(watched, report, sources),
-    ...[...new Set(plays?.map(({ part }) => part))].map((part) =>
-      parts.has(part) ? null : `a play lost it, and it is not found: ${part}`,
-    ),
-    ...watched.map((found) =>
-      plays?.some((play) => isPlayOf(found, play)) === false
-        ? `${found.kind} at ${found.at}: no play came to it so`
-        : null,
-    ),
+    ...earlier.map((past) => wrongGone(past, script)),
   ];
   return wrongs.filter((each) => each !== null);
 }

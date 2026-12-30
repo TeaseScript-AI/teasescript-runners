@@ -1,9 +1,0 @@
-let started = getAbsoluteDateTime().toSeconds()
-showButton "I walked to the station"
-let walked = getAbsoluteDateTime().toSeconds() - started
-if walked < 60 {
-  say "Nobody walks that fast."
-  exit
-}
-say "The train leaves."
-exit

@@ -239,7 +239,7 @@ const NEW_ROW = () => ({
 });
 
 /** The plays of `plan` and of each planted copy of it with its code, compared (`runtime.mjs`). */
-export async function playRuntime({ engine, runtime, family, all, rows, plan, item, note }) {
+async function playRuntime({ engine, runtime, family, all, rows, plan, item, note }) {
   const code = await runtime.codeOf(plan);
   const right = await runtime.plays(plan, code, item);
   // How the plays as compiled end: one that throws compares little.
@@ -247,11 +247,7 @@ export async function playRuntime({ engine, runtime, family, all, rows, plan, it
   compiled.programs += 1;
   compiled.played += Object.keys(right).length;
   for (const [name, given] of Object.entries(right))
-    if (given.startsWith("!")) {
-      compiled.threw += 1;
-      count(compiled, `${name}: ${given}`);
-      note("(as compiled)", "throws", { how: name, given: given.slice(0, 300) });
-    }
+    if (given.startsWith("!")) count(compiled, `${name}: ${given}`);
   for (const planting of all) {
     // All of a row at once: the runtime reads each instruction by itself.
     const { pick, met } = counted(planting.twin(plan), null);

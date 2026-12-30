@@ -157,7 +157,7 @@ test("a plan nested deeper than native JSON reaches generates, and its table and
   assert.equal(table.planSha256, digest);
   // The plan itself as a constant, which native JSON cannot write and the module's code reads from its pool.
   assert.throws(() => JSON.stringify([plan]), RangeError);
-  const module = programModule(table, [writeJson(plan)], regions(["() => K[0]"]));
+  const module = programModule(table, [plan], regions(["() => K[0]"]));
   const loaded = await loadProgram(module);
   assert.equal(writeJson(loaded.default({}).files[0]!()), writeJson(plan));
 });
@@ -174,7 +174,7 @@ test("the same plan gives the same table, names and module, also after its JSON 
       return [
         writeJson(tableNow),
         writeJson(planNames(from).variables),
-        programModule(tableNow, [writeJson(from.instructions[0])], regions(["null"])),
+        programModule(tableNow, [from.instructions[0]], regions(["null"])),
       ];
     };
     assert.deepEqual(output(again), output(plan));
