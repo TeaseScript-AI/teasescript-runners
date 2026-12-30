@@ -37,7 +37,7 @@ import { parseTimerParts } from "./timers.js";
 import { parseMediaParts, parseShowCameraParts } from "./media.js";
 import { finishFindQuery } from "./tag-queries.js";
 import { parseLoadExpression } from "./storage.js";
-import { enumAsType, isTypeWord, notATypeAfter, parseTypeTask } from "./types.js";
+import { isTypeWord, notATypeAfter, parseTypeTask } from "./types.js";
 import { EQUALS_FOR_COLON } from "./name-and-value.js";
 import { rangeAfterIs } from "./value-after-is.js";
 import { otherAssignmentMessage, percentageMessage } from "./statement-end.js";
@@ -429,7 +429,7 @@ function* parseTypeTestTask(parser: Parser, value: Expression): ParseTask<Expres
       parserDiagnosticCode.invalidType,
       (alone && word?.kind === "rangeExpression" ? rangeAfterIs(test, value, word) : null) ??
         (alone && word?.kind === "identifier"
-          ? (enumAsType(parser, word.name)?.message ?? notATypeAfter(test, word.name))
+          ? notATypeAfter(test, word.name)
           : `'${test}' checks a type. Use '${negated ? "!=" : "=="}' to compare values.`),
       compared?.span ?? first.span,
     );

@@ -64,9 +64,8 @@ writes code.
   replace script of your own does nothing, without a warning, when its text is missing.
 - Before the first queue job, run `node tools/check-changed.mjs --quick`: it runs the fast checks CI runs on your
   changed files and the tool tests that load a tool you changed, and names the slow rest with their commands. Its last
-  line names, after `STILL NEEDED`, those your change calls for, such as the held tests it frees: run them before READY
-  with the one command it prints above (`--quick --needed`, which queues them all and waits), since what nobody runs
-  fails first in the landing's CI run. On the LXC it runs its light checks here, and queues
+  line names, after `STILL NEEDED`, those your change calls for, such as the held tests it frees: run them before READY,
+  since what nobody runs fails first in the landing's CI run. On the LXC it runs its light checks here, and queues
   nothing where one fails; else it hands itself to `focused-run`, which runs it on the queue, but for a change of
   documents alone, whose document checks it runs here (its header); the browser smoke runs there only as queue jobs, the
   whole of it with `node tools/player-smoke/queue-smoke.mjs`, and scenarios of your own in Chromium, Firefox and WebKit,

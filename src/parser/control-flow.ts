@@ -28,7 +28,7 @@ import { blockAhead, findBlock, reportOpenAtEnd, type AtFollower } from "./block
 import { parserDiagnosticCode } from "./diagnostic-codes.js";
 import { copySpan, isExpressionStart, isWord, spanFrom, withSmallLetter } from "./tokens.js";
 import { parseTaggedQuery } from "./tag-queries.js";
-import { enumAsType, notAType, parseTypeTask } from "./types.js";
+import { notAType, parseTypeTask } from "./types.js";
 import { parseStringLiteral } from "./literals.js";
 import { emptyAfterCaseIs, isEmptyWord, rangeAfterCaseIs } from "./value-after-is.js";
 
@@ -410,11 +410,6 @@ function* parseCaseTypeTestTask(
         emptyAfterCaseIs(test, word.lexeme),
         word,
       );
-      return null;
-    }
-    const asEnum = alone ? enumAsType(parser, word.lexeme) : null;
-    if (asEnum !== null) {
-      parser.reportToken(parserDiagnosticCode.invalidType, asEnum.message, word);
       return null;
     }
     const subject = alone ? notAType(word.lexeme).message : `'case ${test}' checks a type.`;

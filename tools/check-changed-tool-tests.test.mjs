@@ -198,7 +198,7 @@ test("--quick runs the tool tests that load a changed module of tools/, over oth
   );
   write("tools/smoke/other.mjs", 'export const at = new URL("../driver.mjs", import.meta.url);\n');
   write("tools/other.test.mjs", "throw new Error('not selected');\n");
-  // (one that the tool lists as slow, which it leaves to `test:verification`)
+  // (one that the tool lists as slow, which it only names)
   write("tools/same-code.test.mjs", 'import "./driver.mjs";\nthrow new Error("not run");\n');
   git("add", "-A");
   git("commit", "-q", "-m", "tests");
@@ -211,7 +211,10 @@ test("--quick runs the tool tests that load a changed module of tools/, over oth
     passing,
     /^not run test:verification \(all but the changed tools' tests that ran\): pnpm run test:verification$/mu,
   );
-  assert.doesNotMatch(passing, /slow tests/u);
+  assert.match(
+    passing,
+    /^not run changed tools' slow tests: node tools\/test-runner\/node-test\.mjs tools\/same-code\.test\.mjs$/mu,
+  );
   write("tools/driver.mjs", 'import "../dist/built.js";\n');
   assert.match(quick(), /^FAIL changed tools' tests\n(?: {2}.*\n)*? {2}.*is in dist\/, and CI/mu);
   rmSync(join(directory, "tools/driver.mjs"));
@@ -223,19 +226,12 @@ test("--quick runs the tool tests that load a changed module of tools/, over oth
     "tools/reads.test.mjs",
     'import test from "node:test";\nimport "../tests/families/module.mjs";\ntest("reads", () => {});\n',
   );
-  write("tools/same-code.test.mjs", 'import "../tests/families/module.mjs";\n');
   git("add", "-A");
   git("commit", "-q", "-m", "module");
   git("branch", "-f", "main");
   assert.match(quick(), /^skipped changed tools' tests \(no test under tools\/ loads/mu);
   write("tests/families/module.mjs", "export const module = 2;\n");
-  const module = quick();
-  assert.match(module, /^ok changed tools' tests /mu);
-  // (where no line for `test:verification` holds the slow ones)
-  assert.match(
-    module,
-    /^not run changed tools' slow tests: node tools\/test-runner\/node-test\.mjs tools\/same-code\.test\.mjs$/mu,
-  );
+  assert.match(quick(), /^ok changed tools' tests /mu);
 });
 
 test("each recorded play of the runtime and the bridge is read by a test that check-changed counts among theirs (Q-875)", () => {

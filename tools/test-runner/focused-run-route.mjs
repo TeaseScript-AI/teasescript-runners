@@ -7,7 +7,7 @@ import { resolve } from "node:path";
 // (/opt/teasescript-agents/teasescript-main/MAINTAINER.md, "focused-run"), or its queue alone, and their environment.
 // Accepted residual (#4787): pnpm's exact hook at the end of NODE_OPTIONS goes, whoever put it there.
 
-/** focused-run on the LXC; for the test filter, check-changed and version.mjs's `write`, FOCUSED_RUN_COMMAND replaces it. */
+/** focused-run on the LXC; for the test filter and version.mjs's `write`, FOCUSED_RUN_COMMAND, a path, replaces it. */
 const FOCUSED_RUN = "/opt/teasescript-agents/teasescript-main/focused-run";
 /** focused-run's FAST_FILES, over which named test files make its heavy lane; here it bounds the paths a run resolves to. */
 const FAST_FILES = 5;
@@ -100,15 +100,14 @@ export function smokeRefusal(command = FOCUSED_RUN) {
 /**
  * `line`, a check that focused-run neither runs on the LXC nor queues itself, as an agent there runs it: a queue job
  * over the worktree on the pushed commit `onto`, in `parts` jobs of the campaign `name` where there are more, whose line
- * holds {i1} and {n}; elsewhere `line` alone. A queue job's output (SX_JOB) is read there. `as` gives the options that
- * say whose job it is, for a caller that waits itself.
+ * holds {i1} and {n}; elsewhere `line` alone. A queue job's output (SX_JOB) is read there.
  */
 export const queuedLine = (
   line,
   onto,
   env = process.env,
   command = FOCUSED_RUN,
-  { name, parts = 1, mergedWith, as } = {},
+  { name, parts = 1, mergedWith } = {},
 ) => {
   if (!asks(env.SX_JOB) && !existsSync(command)) return line;
   // (on the merge with the base branch `mergedWith`, as CI and a READY's tests run, the change starts at the merged base:
@@ -116,10 +115,9 @@ export const queuedLine = (
   const run =
     mergedWith === undefined ? line : line.replace(`--base ${onto}`, '--base "$SX_MERGED_BASE"');
   return [
-    `sx-job submit ${as ?? `--owner <you>${parts > 1 ? ` --campaign ${name}` : ""}`}`,
-    ...(parts > 1 ? [`--shards ${parts}`] : []),
-    ...(as === undefined ? ["--wait"] : []),
-    `--worktree-onto ${onto}`,
+    "sx-job submit --owner <you>",
+    ...(parts > 1 ? [`--campaign ${name} --shards ${parts}`] : []),
+    `--wait --worktree-onto ${onto}`,
     ...(mergedWith === undefined ? [] : [`--merged-with ${mergedWith}`]),
     `-- bash -c 'cd "$SX_CHECKOUT" && ${run.replaceAll("'", "'\\''")}'`,
   ].join(" ");

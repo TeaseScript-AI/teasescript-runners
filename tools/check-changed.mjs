@@ -69,10 +69,6 @@ const { changedDiagnostics, testsMentioning } = siblings[8];
 // for a READY to quote.
 //   node tools/check-changed.mjs --quick --tests NAME [--part i/N] [--base <ref>] [<file>...]
 
-// `--needed` finds what `STILL NEEDED` names again, queues each as a job of its own and waits for all of it: the line
-// `--quick` prints above its last one. It ends with what passed and what failed; exit 0 only when all passed.
-//   node tools/check-changed.mjs --quick --needed [--base <ref>] [<file>...]
-
 // Both modes end with such a line for each suite that they never run and the change can fail (`suitesLeft`): a pull
 // request has no CI run of its own, so what nobody runs fails first in the landing's (#7791).
 
@@ -200,12 +196,6 @@ export const CORE_REST_NOT_RUN =
 export const PLAYER_BROWSER_SMOKE =
   "the Playroom's browser smoke (owed and run by nobody here or in CI: " +
   "node tools/player-smoke/queue-smoke.mjs --owner O --campaign C <a pushed commit>)";
-/** The same as `--needed` runs it. */
-const SMOKE_HERE =
-  'node tools/player-smoke/queue-smoke.mjs --owner focused-run --campaign needed-smoke "$(git rev-parse HEAD)"';
-/** The held tests' comparison, which queues its own jobs. */
-const HELD_HERE =
-  'node tools/test-runner/main-listing.mjs compare --commit "$(git rev-parse HEAD)"';
 
 /**
  * The paths whose change `docs/testing/VERIFY-PLAYROOM-AND-BRIDGE.md` says needs the Playroom's browser smoke: the Playroom and
@@ -407,7 +397,7 @@ const USAGE =
   "usage: node tools/check-changed.mjs [--merged] [--base <ref>], or --merged-checkout <commit> --base <ref>, " +
   "or --quick [--base <ref>] [--fix] [--text <file>]... [<file>...], " +
   "or --quick --commit <commit> --base <ref> [--text <file>]... [<file>...], or --quick --tests <name> [--part i/N] " +
-  "[--base <ref>] [<file>...], or --quick --needed [--base <ref>] [<file>...], or --print-base, or --help; on the LXC " +
+  "[--base <ref>] [<file>...], or --print-base, or --help; on the LXC " +
   "it runs through focused-run";
 
 /** Whether this run is `--quick`'s, which its last line says. */
@@ -426,10 +416,7 @@ function given(argv) {
   for (let index = 0; index < argv.length; index += 1) {
     const argument = argv[index];
     if (argument === "--merged" && !merged) merged = true;
-    else if (
-      ["--quick", "--needed", "--fix", "--print-base"].includes(argument) &&
-      !flags.has(argument)
-    )
+    else if (["--quick", "--fix", "--print-base"].includes(argument) && !flags.has(argument))
       flags.add(argument);
     else if (argument === "--text" && index + 1 < argv.length) texts.push(argv[(index += 1)]);
     else if (QUICK && !argument.startsWith("--")) files.push(argument);
@@ -455,9 +442,6 @@ function given(argv) {
   if (tests !== null && (!quick || commit !== null || flags.has("--fix") || texts.length > 0))
     cannotRun(USAGE);
   if (part !== null && (tests === null || !/^[1-9]\d*\/[1-9]\d*$/u.test(part))) cannotRun(USAGE);
-  const needed = flags.has("--needed");
-  if (needed && (!quick || commit !== null || tests !== null || flags.has("--fix") || texts.length))
-    cannotRun(USAGE);
   const printBase = flags.has("--print-base");
   if (printBase && argv.length > 1) cannotRun(USAGE);
   return {
@@ -467,7 +451,6 @@ function given(argv) {
     commit,
     tests,
     part,
-    needed,
     fix: flags.has("--fix"),
     texts,
     files,
@@ -941,7 +924,7 @@ const TYPE_CORE_READS = {
  */
 const COMMENT_FORECASTS = {
   name: "other files' citations of the accepted record",
-  line: "node tools/oxlint/run.mjs --checks comment-forecasts",
+  command: "node tools/oxlint/run.mjs --checks comment-forecasts",
 };
 /** The modules by which that check reads the record's pages. */
 const READS_RECORD = /^tools\/(?:accepted-record\/[^/]+|repository-checks\/markdown)\.mjs$/u;
@@ -1099,7 +1082,7 @@ async function compiledTests(touched, say = (line) => process.stdout.write(line)
   };
 }
 
-/** `--tests`' and `--needed`'s last line, once what they run is known. */
+/** `--tests`' last line, once its files are known. */
 let leftRun = null;
 
 /** The most compiled tests a line of `--quick` names; of more it names none, as a few pass for the whole list (#8720). */
@@ -1133,7 +1116,9 @@ function partsCommand(line, part, files, onto, name) {
   );
   const parts = Math.ceil(seconds / PART_SECONDS);
   const whole = line.replace(` ${part}`, "");
-  return compiledCommand(parts > 1 ? line : whole, onto, { whole, name, parts });
+  const run = parts > 1 ? line : whole;
+  const queued = queuedChange(run, onto, { name, parts });
+  return queued === run ? `pnpm run --silent build:focused && ${whole}` : queued;
 }
 
 /**
@@ -1149,17 +1134,15 @@ function leftTests(
   const variables = Object.entries(env)
     .map((pair) => `${pair.join("=")} `)
     .join("");
-  if (files.length <= NAMED_AT_MOST) {
-    const run = [`${variables}node tools/test-output-filter.mjs`, ...files.map(quoted)].join(" ");
-    return { ...left, detail, ...compiledCommand(run, onto) };
-  }
+  if (files.length <= NAMED_AT_MOST)
+    return { ...left, detail, command: compiledCommand(files, onto, variables) };
   const part = "--part {i1}/{n}";
   const line = [
     `node tools/check-changed.mjs --quick --tests ${key} --base ${onto}`,
     part,
     ...named.map(quoted),
   ].join(" ");
-  return { ...left, detail, ...partsCommand(line, part, files, onto, `quick-${key}`) };
+  return { ...left, detail, command: partsCommand(line, part, files, onto, `quick-${key}`) };
 }
 
 /**
@@ -1212,122 +1195,13 @@ async function runLeftTests(change, key, part) {
 }
 
 /**
- * What runs compiled tests: the `line` for a queue job, in `parts`, and the whole `command`, which queues it on `onto`,
- * the change's base, with the tree the queue built (it refuses a command that builds that again), or, where there is no
- * queue, is the build and the tests (`whole`).
+ * The command that runs the compiled test `files`: a queue job on `onto`, the change's base, with the tree the queue
+ * built (it refuses a command that builds that again), or, where there is no queue, the build and the tests.
  */
-function compiledCommand(line, onto, { whole = line, name, parts } = {}) {
-  const queued = queuedChange(line, onto, { name, parts });
-  return {
-    line,
-    parts,
-    command: queued === line ? `pnpm run --silent build:focused && ${whole}` : queued,
-  };
-}
-
-/** The pinning suites the mapper's `output` lists, but those `ran`, as an entry left to run since `onto`; or none. */
-function pinningLeft(output, ran, onto) {
-  const pinning = [...output.matchAll(/^ {2}(dist\/tests\/\S+)/gmu)]
-    .map(([, file]) => file)
-    .filter((file) => !ran.includes(file));
-  if (pinning.length === 0) return [];
-  const line = `node tools/repository-checks/pin-suites.mjs --base ${onto} --run`;
-  const name = `${pinning.length} pinning suite${pinning.length === 1 ? "" : "s"} listed`;
-  return [{ name, line, command: queuedChange(line, onto) }];
-}
-
-/**
- * `--needed`: runs what `quickPlan` leaves that the change calls for, each entry as queue jobs of its own, or here where
- * it queues its own (`here`), and waits for all of it: 0 when all passed, 1 when one failed, 3 when one still runs.
- */
-async function runNeeded(change, onto) {
-  // (what starts here only waits)
-  gate = (start) => start();
-  const { checks, notRun, ran } = await quickPlan({ ...change, onto, texts: [] }, () => {});
-  const [, mapper] = checks.find(([name]) => name === "pin suites");
-  const pinned = typeof mapper === "string" ? "" : (await run("pin suites", ...mapper)).output;
-  const needed = [...pinningLeft(pinned, ran, onto), ...notRun].filter(({ always }) => !always);
-  const own = needed.filter(({ here }) => here !== undefined);
-  if (
-    own.length > 0 &&
-    (git("status", "--porcelain") !== "" || git("branch", "-r", "--contains", "HEAD") === "")
-  )
-    cannotRun(
-      `nothing queued: ${series(own.map(({ name }) => name))} need a pushed commit: commit and push, then run this again`,
-    );
-  if (baseBranch().startsWith("<"))
-    cannotRun("nothing queued: name the base branch, --base origin/<branch>");
-  // (the smoke's name says in brackets that nobody runs it)
-  const states = needed.map(({ name }) => ({
-    name: name.replace(/ \(.*/u, ""),
-    state: "still running",
-    where: "",
-  }));
-  leftRun = () => {
-    const those = (state) =>
-      states
-        .filter((one) => one.state === state)
-        .map(({ name, where }) => name + where)
-        .join(", ") || "none";
-    const rest = states.some(({ state }) => state === "still running");
-    return (
-      `check-changed --quick --needed: passed: ${those("passed")}; FAILED: ${those("failed")}` +
-      `${rest ? `; NOT ENDED: ${those("still running")}` : ""} (${(performance.now() / 1000).toFixed(0)} s)`
-    );
-  };
-  const judge = (at, state, where = "") => Object.assign(states[at], { state, where });
-  const campaign = `needed-${basename(process.cwd())}`;
-  const jobs = await Promise.all(
-    needed.map(async ({ name, tests, line, command, parts, here }, at) => {
-      if (here !== undefined) return [];
-      const job = (tests?.key ?? name).replaceAll(/[^\w.:-]+/gu, "-");
-      const as = `--owner focused-run --campaign ${campaign} --name ${job} --for ready`;
-      const submit = queuedChange(line ?? command, onto, { parts, as });
-      const { passed, output } = await run(name, "bash", ["-c", submit]);
-      if (passed) {
-        const ids = output.match(/^[\da-z]{6,40}$/gmu) ?? [];
-        judge(at, "still running", ` (sx-job wait ${ids.join(" ")})`);
-        return ids;
-      }
-      judge(at, "failed", " (not queued, above)");
-      process.stdout.write(`${name} was not queued: ${output}`);
-      return [];
-    }),
-  );
-  const ids = jobs.flat();
-  await Promise.all([
-    ids.length === 0 ? null : waitFor(ids, jobs, judge),
-    ...needed.map(async ({ name, here }, at) => {
-      if (here === undefined) return;
-      const { code, output } = await run(name, "bash", ["-c", here]);
-      if (ended) return;
-      // (whole, also of a pass: the held tests' comparison passes with changes a builder must read)
-      process.stdout.write(`${here}\n${output}`);
-      judge(at, code === 0 ? "passed" : code === 3 ? "still running" : "failed", " (above)");
-    }),
-  ]);
-  if (ended) return null;
-  if (states.some(({ state }) => state === "failed")) return 1;
-  return states.every(({ state }) => state === "passed") ? 0 : 3;
-}
-
-/** Waits for the queue's `ids`, prints the wait's lines of what did not pass, and `judge`s each entry of `jobs`. */
-async function waitFor(ids, jobs, judge) {
-  const waited = await run("the queue's jobs", "sx-job", ["wait", ...ids, "--max", "50m"]);
-  if (ended) return;
-  if (!waited.passed)
-    for (const line of waited.output.split("\n"))
-      if (!/^$|^\S+ {2}\S+ {2}done {2}|^sx-job wait: (?!NOT ENDED)/u.test(line))
-        process.stdout.write(`${line}\n`);
-  const fields = ["--json", "--fields", "id,state"];
-  const { output } = await run("their states", "sx-job", ["status", ...ids, ...fields]);
-  const states = new Map(JSON.parse(output).map(({ id, ...job }) => [id, job]));
-  for (const [at, own] of jobs.entries()) {
-    const failed = own.filter((id) => ["failed", "cancelled"].includes(states.get(id).state));
-    if (failed.length > 0) judge(at, "failed", ` (sx-job log ${failed.join(" ")})`);
-    else if (own.length > 0 && own.every((id) => states.get(id).state === "done"))
-      judge(at, "passed");
-  }
+function compiledCommand(files, onto, variables = "") {
+  const tests = [`${variables}node tools/test-output-filter.mjs`, ...files.map(quoted)].join(" ");
+  const queued = queuedChange(tests, onto);
+  return queued === tests ? `pnpm run --silent build:focused && ${tests}` : queued;
 }
 
 /**
@@ -1396,8 +1270,8 @@ function suitesLeft(touched, rest, onto, named = []) {
             detail:
               "an entry left in the held lists for a freed one fails; push the commit first, and start it on the LXC, not in a job; " +
               "--matching REGEX answers sooner, for the held files a pattern of the changed forms matches",
-            command: HELD_HERE,
-            here: HELD_HERE,
+            command:
+              'node tools/test-runner/main-listing.mjs compare --commit "$(git rev-parse HEAD)"',
           },
         ]
       : []),
@@ -1428,7 +1302,13 @@ function suitesLeft(touched, rest, onto, named = []) {
     {
       name: rest,
       always: true,
-      ...partsCommand(`node tools/test-output-filter.mjs ${shard}`, shard, suite, onto, "suite"),
+      command: partsCommand(
+        `node tools/test-output-filter.mjs ${shard}`,
+        shard,
+        suite,
+        onto,
+        "suite",
+      ),
     },
   ];
 }
@@ -1689,8 +1569,7 @@ async function quickPlan(
     detail: `over ${FROZEN_SECONDS} s in all, ${frozen.left.length} of ${frozen.left.length + frozen.runs.length} files`,
     env: { RETAINED_FREEZE: "all" },
   });
-  // (`test:verification` holds them)
-  if (slowToolTests.length > 0 && !callsFor("test:verification", touched))
+  if (slowToolTests.length > 0)
     notRun.push({
       name: "changed tools' slow tests",
       command: `node tools/test-runner/node-test.mjs ${slowToolTests.join(" ")}`,
@@ -1757,10 +1636,9 @@ async function quickPlan(
     detail: `${mentioning.length} files: ${series([...diagnostics.codes, ...(diagnostics.words.length > 0 ? ["words it no longer writes"] : [])])}`,
   });
   if (!lintAll && breaksCitations(mergeBase, touched))
-    notRun.push({ ...COMMENT_FORECASTS, command: queuedChange(COMMENT_FORECASTS.line, onto) });
+    notRun.push({ ...COMMENT_FORECASTS, command: queuedChange(COMMENT_FORECASTS.command, onto) });
   notRun.push(...suites);
-  if (touches((path) => PLAYER_PATH.test(path)))
-    notRun.push({ name: PLAYER_BROWSER_SMOKE, here: SMOKE_HERE });
+  if (touches((path) => PLAYER_PATH.test(path))) notRun.push({ name: PLAYER_BROWSER_SMOKE });
   const designSource = /^player\/vue\/src\/.*\.(?:vue|ts)$/u;
   // (and wherever the full run selects `lint:design`, which `QUICK_COVERS` leaves to this line)
   const designAll =
@@ -1849,7 +1727,7 @@ async function quickPlan(
             ...toolTests,
           )
         : slowToolTests.length > 0
-          ? "only slow ones load a changed file: they are left below"
+          ? "only slow ones load a changed file: their line names them"
           : "no test under tools/ loads a changed file",
     ],
     [
@@ -2043,7 +1921,17 @@ async function quick(
       // (the pin-suite mapper's list names compiled tests to run, as the full run shows it)
       const listed = name === "pin suites" && output.trim() !== "" ? `${output.trimEnd()}\n` : "";
       // (the mapper's own pass says only that it could name them, #8704)
-      notRun.unshift(...pinningLeft(listed, plan.ran, onto));
+      const pinning = [...listed.matchAll(/^ {2}(dist\/tests\/\S+)/gmu)]
+        .map(([, file]) => file)
+        .filter((file) => !plan.ran.includes(file));
+      if (pinning.length > 0)
+        notRun.unshift({
+          name: `${pinning.length} pinning suite${pinning.length === 1 ? "" : "s"} listed`,
+          command: queuedChange(
+            `node tools/repository-checks/pin-suites.mjs --base ${onto} --run`,
+            onto,
+          ),
+        });
       process.stdout.write(`ok ${name} ${seconds.toFixed(1)}s${fixed}${inputs}\n${listed}`);
       continue;
     }
@@ -2054,11 +1942,6 @@ async function quick(
   if (commit !== null && notRun.some(({ command }) => command !== undefined))
     process.stdout.write(`run the commands below in a checkout of ${commit}, not in this one\n`);
   for (const left of notRun) if (left.command !== undefined) process.stdout.write(notRunLine(left));
-  if (notRun.some(({ always }) => !always) && queuedChange("", onto) !== "")
-    process.stdout.write(
-      `all still needed, as one background command (timeout 3300000 ms): node tools/check-changed.mjs --quick --needed ` +
-        `${["--base", baseRef, ...named.map(quoted)].join(" ")}\n`,
-    );
   quickProgress.done = true;
   const after = installMismatch();
   if (after !== null) {
@@ -2085,7 +1968,6 @@ async function check(cleanups, approved) {
     commit,
     tests,
     part,
-    needed,
     fix,
     texts,
     files,
@@ -2133,7 +2015,6 @@ async function check(cleanups, approved) {
   const changed = touched.filter((path) => existsSync(path));
   if (tests !== null)
     return runLeftTests({ mergeBase, ...quickChange(touched, files, ref, mergeBase) }, tests, part);
-  if (needed) return runNeeded({ mergeBase, ...quickChange(touched, files, ref, mergeBase) }, onto);
   if (isQuick)
     return quick({
       mergeBase,
@@ -2400,8 +2281,7 @@ async function main() {
   const argv = process.argv.slice(2);
   // (on the LXC, `--quick` too, unless focused-run or CI started the run or its change has documents alone: the queue
   // first)
-  const command = process.env.FOCUSED_RUN_COMMAND || undefined;
-  const { usage, handOff: handedTo, refusal } = checkChangedRoute(process.env, argv, command);
+  const { usage, handOff: handedTo, refusal } = checkChangedRoute(process.env, argv);
   if (usage) {
     process.stdout.write(`check-changed: ${USAGE}\n`);
     return;
@@ -2411,8 +2291,8 @@ async function main() {
     process.exitCode = 2;
     return;
   }
-  // (refused here, at once: focused-run would queue it first; `--needed` queues its jobs itself)
-  if (misused(argv) || argv.includes("--needed")) return runChecks();
+  // (refused here, at once: focused-run would queue it first)
+  if (misused(argv)) return runChecks();
   const here = handedTo === undefined ? null : await quickHere(argv);
   if (here?.light) {
     process.stderr.write(
@@ -2432,13 +2312,11 @@ async function main() {
         "FOCUSED_RUN_WITHIN=SECONDS, bounds the wait alone: a job the queue took by then stays there, and the last " +
         "line names it\n",
     );
-    // (focused-run starts a `--quick` run once more for its light checks, but for one that says when it began them)
-    const FOCUSED_RUN_LIGHT = String(Math.floor((Date.now() - performance.now()) / 1000));
     process.exitCode = await handOff(
       handedTo,
       import.meta.filename,
       argv,
-      { FOCUSED_RUN_LIGHT, ...process.env },
+      process.env,
       process.cwd(),
     );
     return;
