@@ -662,6 +662,7 @@ function checkProject(
           ways: types.ways,
           names,
           known: types.known,
+          untoldWays: types.untoldWays,
         };
   } catch (error) {
     if (error instanceof TypeAnalysisRefused) {
@@ -763,13 +764,18 @@ function checkFlow(
 ): { readonly plan: InstructionPlan | null; readonly unused: ReadonlySet<UnreadablePackageFile> } {
   try {
     const planFlow = new PlanControlFlow(plan);
+    const programs = files.map((file) => file.result.program);
     const ways = new DeadWays(planFlow, trace.origins, checked.ways);
-    const reachability = new Reachability(
-      files.map((file) => file.result.program),
-      planFlow,
-      trace,
-      ways,
-    );
+    const reachability = new Reachability(programs, planFlow, trace, ways);
+    const { untoldWays } = checked;
+    const untold =
+      untoldWays &&
+      new Reachability(
+        programs,
+        planFlow,
+        trace,
+        new DeadWays(planFlow, trace.origins, untoldWays),
+      );
     const statementFlow = reachability.statementFlow();
     const endings = reachability.endingDiagnostics();
     // Where computed targets may lead, found once for the checks that need it.
@@ -812,7 +818,7 @@ function checkFlow(
         ),
       );
     }
-    const unstarted = reachability.unstartedFileWarnings(targets, unreadable.length > 0);
+    const unstarted = reachability.unstartedFileWarnings(targets, unreadable.length > 0, untold);
     const unused = unusedUnreadable(
       unreadable,
       // The files that a computed target which can run may start, `null` for any.
@@ -830,6 +836,7 @@ function checkFlow(
         ),
       ),
       (file) => unstarted.files[file]!.length === 0,
+      untold,
     );
     // In source order, a warning before an error at the same place, as the loop that never ends comes before the
     // missing exit that it causes.
