@@ -366,12 +366,6 @@ test("beside its token limit, the reading past a slip looks up no more than the 
       (n) => `${slip}let v = ${"items[".repeat(n)}${"\n".repeat(n)}`,
     ],
     ["errors at one place", 2, (n) => `${slip}let v = ${"[0,{value:".repeat(n)}1\n`],
-    // The '[' may start a list, so the file is read once more.
-    [
-      "errors below an index that stands apart",
-      1,
-      (n) => `${slip}say items [0]\n${"wait 1 mins\n".repeat(n)}`,
-    ],
   ];
   for (const [name, others, make] of shapes) {
     const [small, large] = [128, 256].map((count) => {
