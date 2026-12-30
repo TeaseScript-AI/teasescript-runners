@@ -1,6 +1,12 @@
 import type { AddCheckPlan, PlanSourceLocation, TypeCheckPlan } from "../../../plan/model.js";
 import { copySpan } from "../../../plan/source-location.js";
 import { describeValue } from "../../../values/value-kinds.js";
+import { booleanOptionMessage } from "../../../argument-rules.js";
+import {
+  missingPropertyMessage,
+  objectsNeededMessage,
+  propertyNameMessage,
+} from "../../../list-function-rules.js";
 import { listArgumentMessage } from "../../../list-methods.js";
 import { RuntimeFault } from "../../errors.js";
 import { shuffleOrder, type LibraryDraws } from "../../expression-rules/draws.js";
@@ -17,7 +23,12 @@ import { toCanonical } from "../values/codec.js";
 import { copyNativeValue } from "../values/copy.js";
 import { equalForRemoval } from "../values/equality.js";
 import { NativeSet } from "../values/native-set.js";
-import { isNativeComposite, type NativeDict, type NativeValue } from "../values/native-value.js";
+import {
+  isNativeComposite,
+  type NativeDict,
+  NativeObject,
+  type NativeValue,
+} from "../values/native-value.js";
 import { VIEW_TYPES } from "../values/type-checks.js";
 import type { SerializableRuntimeValue } from "../../../values/value-shapes.js";
 import { settleItems } from "./settled-items.js";
@@ -53,6 +64,7 @@ export function changeList(
   list: NativeValue[],
   name: string,
   positional: readonly NativeValue[],
+  named: Readonly<Record<string, NativeValue>>,
 ): NativeValue {
   const { span } = facts;
   switch (name) {
@@ -143,20 +155,14 @@ export function changeList(
       list.length = 0;
       return null;
     case "sort":
-    case "shuffle": {
-      const canonical = (): SerializableRuntimeValue[] => list.map(toCanonical);
-      if (name === "shuffle") {
-        reorderList(list, shuffleOrder(facts.draws, list.length, canonical, span));
-        return null;
-      }
-      // A sortable item is a scalar or a leaf record, one value in both forms; any other fails, on a copy.
-      // EVIDENCE: invariant: a native leaf is its canonical record, frozen.
-      const items = list.some((item) => isNativeComposite(item))
-        ? canonical()
-        : (list as readonly SerializableRuntimeValue[]);
-      reorderList(list, sortOrder(items, span));
+      reorderList(list, sortedOrder(list, named, span));
       return null;
-    }
+    case "shuffle":
+      reorderList(
+        list,
+        shuffleOrder(facts.draws, list.length, () => list.map(toCanonical), span),
+      );
+      return null;
     // The last element first: the old indexes from the end.
     case "reverse":
       reorderList(
@@ -254,6 +260,47 @@ export function removeDictEntry(dict: NativeDict, key: string): NativeValue {
 export function clearDict(dict: NativeDict): NativeValue {
   dict.entries.clear();
   return null;
+}
+
+/** The order `sort` puts `list` in, by its elements or by the property its `by:` names of each (V30 §16). */
+function sortedOrder(
+  list: readonly NativeValue[],
+  { by, descending = false }: Readonly<Record<string, NativeValue>>,
+  span: PlanSourceLocation,
+): number[] {
+  if (typeof descending !== "boolean")
+    throw new RuntimeFault(
+      "TSV043",
+      booleanOptionMessage("sort", "descending", describeValue(toCanonical(descending))),
+      copySpan(span),
+    );
+  if (by !== undefined && typeof by !== "string")
+    throw new RuntimeFault(
+      "TSV043",
+      propertyNameMessage("sort", "by", describeValue(toCanonical(by))),
+      copySpan(span),
+    );
+  const values = by === undefined ? list : list.map((item) => sortedProperty(item, by, span));
+  // A sortable value is a scalar or a leaf record, one value in both forms; any other fails, on a copy.
+  // EVIDENCE: invariant: a native leaf is its canonical record, frozen.
+  const items = values.some((value) => isNativeComposite(value))
+    ? values.map(toCanonical)
+    : (values as readonly SerializableRuntimeValue[]);
+  return sortOrder(items, span, by, descending);
+}
+
+/** The property `by` of an element of a list that `sort` orders by it. */
+function sortedProperty(item: NativeValue, by: string, span: PlanSourceLocation): NativeValue {
+  if (!(item instanceof NativeObject))
+    throw new RuntimeFault(
+      "TSV043",
+      objectsNeededMessage("sort", "by", describeValue(toCanonical(item))),
+      copySpan(span),
+    );
+  const value = item.properties.get(by);
+  if (value === undefined)
+    throw new RuntimeFault("TSV043", missingPropertyMessage("sort", by), copySpan(span));
+  return value;
 }
 
 /** Puts the items in `order` (old indexes). */
