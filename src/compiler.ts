@@ -67,7 +67,6 @@ import {
   type TypeAnalysisBackend,
 } from "./type-inference/backend.js";
 import { analyzeTypes } from "./type-inference/index.js";
-import { missingNames } from "./type-inference/missing-names.js";
 import { CandidateOutsideSlice } from "./type-inference/core/backend.js";
 import { parkedOf } from "./type-inference/core/check-result/parked-faults.js";
 import { createSourcePosition, createSourceSpan } from "./source.js";
@@ -652,13 +651,6 @@ function checkProject(
       ];
     });
     typed.forEach((diagnostics, index) => addSemanticDiagnostics(files[index]!, diagnostics));
-    const missing = missingNames(
-      files.map(({ result }) => result),
-      types,
-    );
-    missing.diagnostics.forEach((diagnostics, index) =>
-      addSemanticDiagnostics(files[index]!, diagnostics),
-    );
     return files.some((file) => hasErrors(file.result.diagnostics))
       ? null
       : {
@@ -670,7 +662,6 @@ function checkProject(
           ways: types.ways,
           names,
           known: types.known,
-          missing: missing.answers,
         };
   } catch (error) {
     if (error instanceof TypeAnalysisRefused) {
@@ -839,7 +830,6 @@ function checkFlow(
         ),
       ),
       (file) => unstarted.files[file]!.length === 0,
-      checked.missing,
     );
     // In source order, a warning before an error at the same place, as the loop that never ends comes before the
     // missing exit that it causes.
