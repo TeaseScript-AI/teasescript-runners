@@ -17,9 +17,11 @@ src/list-function-rules.ts#PREDICT_NULL_LINE_MESSAGE	nobody	#6431
 src/list-function-rules.ts#listValueMessage	nobody	#6431
 src/list-function-rules.ts#missingPropertyMessage	nobody	#6431
 src/list-function-rules.ts#mixedListValuesMessage	own words	TSV044 at a list without a written type; one written as a list of both is refused, without a word on the mix
+src/list-function-rules.ts#objectsNeededMessage	own words	TSV043 at sort(by: ...); a statistic's by: has nobody (#6431)
 src/list-function-rules.ts#predictLineMessage	nobody	#6431
 src/list-function-rules.ts#predictPositionMessage	nobody	#6431
 src/list-function-rules.ts#predictStartMessage	nobody	#6431
+src/list-function-rules.ts#propertyNameMessage	own words	TSV043 at sort(by: ...), which asks for the name written in the call; a statistic's by: that is no written text is refused
 src/list-methods.ts#listArgumentMessage	own words	TSV043 for union(...); addAll(...) of no list is refused, without a word on the argument
 src/list-methods.ts#missingListMethodMessage	refused	a call of a method that does not exist
 src/list-methods.ts#missingListPropertyMessage	own words	TSV043

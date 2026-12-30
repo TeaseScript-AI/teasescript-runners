@@ -361,7 +361,7 @@ function methodValue<S extends EntryState<S>>(
     keepContents(state.kept, receiver);
     // EVIDENCE: invariant: a composite that is no dict or object is a native list or set.
     return list
-      ? changeList(facts, receiver, name, given)
+      ? changeList(facts, receiver, name, given, named)
       : changeSet(facts, receiver as NativeSet, name, given);
   }
   let context: TemporalContext | undefined;

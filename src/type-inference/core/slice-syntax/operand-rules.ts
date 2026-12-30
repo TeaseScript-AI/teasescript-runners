@@ -1458,17 +1458,30 @@ const FOLLOWED: ReadonlySet<string | undefined> = new Set([
 /**
  * A call with no argument of a handle method's name (r4-489); or a call of a method name that a contract of text, a
  * list, a set, a dict or a date or time value has, its change of the receiver `FOLLOWED`, with as many positional
- * arguments as one of them takes and no named one (`signatures.ts`, TSV020); the analysis checks the receiver.
+ * arguments as one of them takes (`signatures.ts`, TSV020) and no named one but its contract's `options`; the analysis
+ * checks the receiver.
  */
 function sliceMethod(call: CallExpression): boolean {
   if (call.callee.kind !== "propertyAccessExpression") return false;
   const name = call.callee.property.name;
   // (a handle's method, none of which takes an argument, V30 §22, §27, §28, §37; its receiver is the answers')
   if (call.arguments.length === 0 && isAnyHandleMethod(name)) return true;
-  if (call.arguments.some((argument) => argument.kind === "namedArgument")) return false;
   const list = listMethod(name);
   const dict = dictMethod(name);
   if (!FOLLOWED.has(list?.changes) || !FOLLOWED.has(dict?.changes)) return false;
+  const named = call.arguments.filter((argument) => argument.kind === "namedArgument");
+  if (
+    !named.every(
+      (argument) =>
+        list?.options?.some(
+          (option) =>
+            option.name === argument.name.name &&
+            (option.kind !== "property" || staticText(argument.value) !== undefined),
+        ) === true,
+    )
+  )
+    return false;
+  const positional = call.arguments.length - named.length;
   const parameters = [
     isTextMethod(name) ? TEXT_METHODS[name].parameters : null,
     list === undefined || list.named !== undefined ? null : list.parameters,
@@ -1479,8 +1492,8 @@ function sliceMethod(call: CallExpression): boolean {
   return parameters.some(
     (taken) =>
       taken !== null &&
-      call.arguments.length <= taken.length &&
-      call.arguments.length >=
+      positional <= taken.length &&
+      positional >=
         taken.filter((parameter) => !("optional" in parameter && parameter.optional === true))
           .length,
   );

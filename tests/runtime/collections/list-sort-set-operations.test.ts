@@ -241,7 +241,7 @@ for (const [source, code, message, text] of [
   [
     "let items = [1]\nitems.sort(1)\nexit",
     "TSV020",
-    "sort() takes no arguments, received 1.",
+    "sort() takes no arguments without a name, received 1. Its named arguments are 'by:' and 'descending:'.",
     "items.sort(1)",
   ],
   [

@@ -613,6 +613,11 @@ test("a method that only lists and sets have has help from its contract, also wh
   assert.deepEqual(help("say items.join("), ["join", "list.join([separator])", "separator"]);
   assert.deepEqual(help("say mine.union(yours.toSet("), ["toSet", "list.toSet()", null]);
   assert.deepEqual(help("items.shuffle(", ")"), ["shuffle", "list.shuffle()", null]);
+  assert.deepEqual(help('toys.sort(by: "level", descending: '), [
+    "sort",
+    "list.sort([by: text] [, descending: boolean])",
+    "descending",
+  ]);
   // A function of the same name, and a method that dicts or text have too, are no call of the method.
   assert.equal(help("say add(")[0], "say");
   assert.equal(help("say items.remove(")[0], "say");
