@@ -1,5 +1,7 @@
 import {
   createFreshGeneratedSession,
+  type GeneratedBuild,
+  type GeneratedLibrary,
   type GeneratedRuntimeSession,
   readSaveOnce,
   restoreGeneratedSession,
@@ -12,7 +14,6 @@ import {
   type RandomControlOptions,
   type RuntimeDebugContext,
 } from "../../src/playback.js";
-import type { PlayerBuild } from "../engine-bridge/build-data.js";
 import { keptIdentityOf } from "../persistence/kept-build-identity.js";
 import {
   type CallHooks,
@@ -31,6 +32,9 @@ import type { PlayerRunnerView, TraceDelivery } from "./runtime-adapter.js";
  * with `mayPause`, and a paused draw resumes by `resumeRandomDraw`. The value trace reaches a traced build's commands
  * only through its host's `TraceDelivery`.
  */
+
+/** A loaded build, as a session of generated code runs it. */
+type PlayerBuild = GeneratedBuild<GeneratedLibrary>;
 
 /** A command's random options, as a session of generated code takes them. */
 type GeneratedRandomOptions = NonNullable<Parameters<GeneratedRuntimeSession["run"]>[0]>;
@@ -85,7 +89,7 @@ class GeneratedPlayerRunner {
   #random: GeneratedRandomOptions | undefined;
   /**
    * Its host's delivery of the value trace, which `forkInto` and `fork` carry, so that an adopted catch-up copy keeps its
-   * session's identity; a release copy's commands are never delivered one (`debug`). `null` for none.
+   * session's identity; a release copy's commands are never delivered one (`traced`). `null` for none.
    */
   #trace: TraceDelivery | null = null;
   /** Its recording (`generated-recording.ts`), which `fork` and `forkInto` carry on; `null` for none. */
@@ -119,9 +123,13 @@ class GeneratedPlayerRunner {
     return this.#build.plan;
   }
 
-  /** Whether its session is of a debug build, which also takes Debug's value trace (#3027 step 7). */
   get debug(): boolean {
     return this.#build.debug !== null;
+  }
+
+  /** Whether its session takes Debug's value trace: a debug build whose table says `trace: true` (#3027 step 7). */
+  get traced(): boolean {
+    return this.#build.debug?.trace === true;
   }
 
   /** Gives its commands Debug's value trace through `delivery` from the next one on; `null` for none. */
@@ -353,7 +361,7 @@ class GeneratedPlayerRunner {
   }
 
   #traced<R>(command: (debugTrace: RuntimeDebugContext | undefined) => R): R {
-    return this.debug && this.#trace !== null ? this.#trace.run(command) : command(undefined);
+    return this.traced && this.#trace !== null ? this.#trace.run(command) : command(undefined);
   }
 
   /**

@@ -13,7 +13,7 @@ import {
 } from "../../../src/runtime/chain/session.js";
 import type { GeneratedLibrary } from "../../../src/runtime/entries/library.js";
 import type { RandomDrawView, RandomOutcome } from "../../../src/runtime/random/random-control.js";
-import { positionAt, unitOf } from "../../../src/runtime/random/statement-units.js";
+import { statementUnits, positionAt } from "../../../src/runtime/random/statement-units.js";
 import { built, holdsWhilePending, NATURAL, receipts, SEED } from "./paused-draws.js";
 import {
   CASES,
@@ -289,7 +289,9 @@ async function playCase(drawCase: StatementCase, meanwhile: boolean): Promise<vo
   checkGeneratedSave(build, saved);
   assert.equal(savedAtDebugStop(saved), true);
   assert.throws(() => checkGeneratedSave(release, saved), /is read by a debug build/);
-  const unit = unitOf(build.debug!, positionAt(build.debug!, chain.at(-1)!.place)!);
+  const unit = statementUnits(build.plan, build.debug!)[
+    positionAt(build.debug!, chain.at(-1)!.place)!
+  ];
   assert.equal(unit?.copy, drawCase.undo === "copy", "what the undo keeps");
 
   if (meanwhile) {

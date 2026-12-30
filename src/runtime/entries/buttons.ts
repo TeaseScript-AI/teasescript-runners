@@ -52,7 +52,10 @@ export interface ShowButtonConstant {
  */
 export function buttonEntries(
   state: SessionState<GeneratedState>,
-  build: Pick<GeneratedBuild<unknown>, "places" | "facts" | "captured">,
+  build: Pick<
+    GeneratedBuild<unknown>,
+    "places" | "plan" | "captured" | "roots" | "functions" | "blocks"
+  >,
   calls: ChainCalls,
   creators: Creators,
 ): ButtonEntries {
@@ -63,7 +66,7 @@ export function buttonEntries(
         const at = build.places[place];
         if (frame === undefined || at === undefined)
           throw new Error(`A button shown at place ${place} with no frame or place of the build.`);
-        const instruction = build.facts.sites[at.instruction];
+        const instruction = build.plan.instructions[at.instruction];
         if (
           instruction?.kind !== "showPermanentButton" ||
           at.span.so !== instruction.span.so ||
@@ -71,7 +74,7 @@ export function buttonEntries(
           Reflect.ownKeys(constant).length !== 2 ||
           !Object.hasOwn(constant, "persist") ||
           !Object.hasOwn(constant, "block") ||
-          instruction.block !== constant.block ||
+          instruction.handlerFunctionId !== constant.block ||
           instruction.persist !== constant.persist
         )
           throw new Error(

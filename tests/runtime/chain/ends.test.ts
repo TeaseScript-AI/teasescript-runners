@@ -185,7 +185,7 @@ test("rt.fault writes a placed fault's frame once, a promoted index left as it i
     build,
     { chain, request: null, region: -1 },
   );
-  const frame = rootFrame(0, testPlace(0), { list: Array(3) });
+  const frame = rootFrame(0, testPlace(0), { size: 3 });
   chain[0] = frame;
   frame.slots[1] = [5];
   frame.slots[2] = 7;
@@ -251,7 +251,7 @@ test("rt.fault keeps a handle whose path ended and unsets one still being prepar
     [true, false],
     [false, true],
   ] as const) {
-    const frame = rootFrame(0, testPlace(0), { list: Array(2) });
+    const frame = rootFrame(0, testPlace(0), { size: 2 });
     chain[0] = frame;
     const kept = [handle(given), handle(promoted)];
     frame.slots[1] = kept[1];
@@ -316,10 +316,7 @@ test("a yield or call failing the registry's count is an internal error before t
         functions,
       };
     };
-    // A place at each function's entry, for a function whose code names none of its own.
-    const entries = fixture.plan.functions.map(({ entryInstruction }) => entryInstruction);
-    const table = { ...fixture.table, places: [...fixture.table.places, ...entries] };
-    seen.build = loadBuild(fixture.plan, table, program);
+    seen.build = loadBuild(fixture.plan, fixture.table, program);
     const running = createFreshGeneratedSession(seen.build, FRESH);
     return { running, entered, rt: () => seen.rt! };
   };

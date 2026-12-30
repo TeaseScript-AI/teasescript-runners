@@ -1,5 +1,13 @@
 import type { ResumePlace } from "../../plan/instruction-places.js";
-import type { TypeCheckPlan, TypePlan } from "../../plan/model.js";
+import { temporaryRead } from "../../plan/expression-children.js";
+import { hasRole } from "../../plan/instruction-roles.js";
+import type {
+  ExpressionPlan,
+  Instruction,
+  StorageLoadExpressionPlan,
+  TypeCheckPlan,
+  TypePlan,
+} from "../../plan/model.js";
 import { awaitResumePlace } from "../../plan/resume-rows.js";
 import type { GeneratedBuild } from "../chain/build.js";
 import type { GeneratedState } from "../chain/chain.js";
@@ -110,18 +118,56 @@ export interface StorageWriteConstant {
   readonly resume: ResumePlace;
 }
 
+/** `expression` where it is a load, or `null`. Every kind has its case, so a second kind of load must decide here. */
+function storedLoad(expression: ExpressionPlan): StorageLoadExpressionPlan | null {
+  switch (expression.kind) {
+    case "storageLoad":
+      return expression;
+    case "literal":
+    case "regex":
+    case "duration":
+    case "calendarDuration":
+    case "identifier":
+    case "debugMode":
+    case "playerProfileField":
+    case "temporary":
+    case "preparedReference":
+    case "list":
+    case "set":
+    case "object":
+    case "dict":
+    case "group":
+    case "template":
+    case "property":
+    case "index":
+    case "call":
+    case "unary":
+    case "unit":
+    case "angleUnit":
+    case "typeTest":
+    case "binary":
+    case "range":
+    case "tagQuery":
+      return null;
+  }
+  expression satisfies never;
+  return null;
+}
+
 /**
  * Whether the load at `place` is a lowered default's probe: the value of a `storeTemporary` with `defaultTemporary`,
  * which runs the load without its default (`StoreTemporaryInstruction`); its miss is recorded there.
  */
 function loadProbe(
-  build: Pick<GeneratedBuild<unknown>, "facts" | "places">,
+  build: Pick<GeneratedBuild<unknown>, "plan" | "places">,
   place: PlaceId,
 ): boolean {
   const site = build.places[place];
-  const instruction = site === undefined ? undefined : build.facts.sites[site.instruction];
-  const probe = instruction !== undefined && "probe" in instruction ? instruction.probe : null;
-  return probe === place;
+  const instruction = site === undefined ? undefined : build.plan.instructions[site.instruction];
+  if (!hasRole(instruction, "temporary") || instruction.defaultTemporary === undefined)
+    return false;
+  const load = storedLoad(instruction.value);
+  return load !== null && load.span.so === site!.span.so && load.span.eo === site!.span.eo;
 }
 
 /**
@@ -130,33 +176,93 @@ function loadProbe(
  * `place`'s, the last step of this load's own default. No other use of the result is checked here.
  */
 function rescuedStores(
-  build: Pick<GeneratedBuild<unknown>, "facts" | "places">,
+  build: Pick<GeneratedBuild<unknown>, "plan" | "places">,
   key: string,
   place: PlaceId,
   ran: boolean,
 ): readonly StoreChecks[] {
   const stores: StoreChecks[] = [];
-  const type = storageKeyType(build.facts, key);
+  const type = storageKeyType(build.plan, key);
   if (type !== undefined) stores.push({ typeCheck: { type, place: storageKeyPlace(key) } });
   const site = build.places[place]!;
-  const at = build.facts.sites[site.instruction]!;
-  let checks = null;
-  if (ran) checks = "checks" in at ? at.checks : null;
-  else if ("loaded" in at && at.loaded?.load === place) checks = at.loaded.checks;
-  if (checks !== null) {
-    const { typeCheck, partChecks } = checks;
-    stores.push({
-      ...(typeCheck === null ? {} : { typeCheck }),
-      ...(partChecks === null ? {} : { partChecks }),
-    });
-  }
+  const { instructions } = build.plan;
+  const at = instructions[site.instruction]!;
+  const store = valueStore(ran ? instructions[site.instruction + 1] : at);
+  const isResult = (value: ExpressionPlan) => {
+    if (ran) return hasRole(at, "temporary") && temporaryRead(value) === at.temporaryId;
+    const load = storedLoad(value);
+    return load !== null && load.span.so === site.span.so && load.span.eo === site.span.eo;
+  };
+  if (store !== null && isResult(store.value)) stores.push(store);
   return stores;
 }
 
-/** The storage entries of the session `state` is: `build` gives its facts' storage types and its table's places. */
+/** The instruction where it gives a variable its `value`, checked as it says, else `null`: every kind is named. */
+function valueStore(
+  instruction: Instruction | undefined,
+): (StoreChecks & { readonly value: ExpressionPlan }) | null {
+  switch (instruction?.kind) {
+    case "declareGlobal":
+    case "declareBinding":
+    case "assign":
+      return instruction;
+    case undefined:
+    case "declareSpeaker":
+    case "setDefaultSpeaker":
+    case "copyPlayerProfile":
+    case "enterScope":
+    case "leaveScope":
+    case "prepareReference":
+    case "validateAssignmentTarget":
+    case "validateCallReceiver":
+    case "evaluate":
+    case "jumpIfFalse":
+    case "jump":
+    case "loopStart":
+    case "loopControl":
+    case "storeTemporary":
+    case "prepareSaySpeaker":
+    case "prepareSayContextualSpeaker":
+    case "prepareSayText":
+    case "prepareInteractionSpeaker":
+    case "clearTemporary":
+    case "clearTemporaries":
+    case "callFunction":
+    case "bindSuppliedParameter":
+    case "beginFunctionDefaults":
+    case "prepareParameterDefault":
+    case "bindDefaultParameter":
+    case "enterFunctionBody":
+    case "returnValue":
+    case "returnVoid":
+    case "say":
+    case "wait":
+    case "startTimer":
+    case "showImage":
+    case "showCamera":
+    case "hideCamera":
+    case "showPermanentButton":
+    case "storageWrite":
+    case "playMedia":
+    case "stopAudio":
+    case "interaction":
+    case "capture":
+    case "fileStore":
+    case "lock":
+    case "goto":
+    case "transfer":
+    case "end":
+    case "exit":
+      return null;
+  }
+  instruction satisfies never;
+  return null;
+}
+
+/** The storage entries of the session `state` is: `build` gives its plan's storage types and its table's places. */
 function storageEntries(
   state: SessionState<GeneratedState>,
-  build: Pick<GeneratedBuild<unknown>, "facts" | "places">,
+  build: Pick<GeneratedBuild<unknown>, "plan" | "places">,
 ): StorageEntries {
   return {
     storageLoad: (constant, place, key) =>
@@ -234,7 +340,7 @@ function storageEntries(
         const stored = toCanonical(value);
         const { key: text, write } = requestStorageWrite(
           snapshot,
-          build.facts,
+          build.plan,
           stored,
           toCanonical(key),
           {

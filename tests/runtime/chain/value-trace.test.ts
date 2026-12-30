@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import baseTest from "node:test";
 
+import { generateJavaScript } from "../../../src/compiler/javascript/generate.js";
 import { wholeDuration } from "../../../src/duration.js";
 import {
   createFreshGeneratedSession,
@@ -26,6 +27,7 @@ import type { PausableRandomControlOptions } from "../../../src/runtime/random/r
 import {
   frozenTrace,
   MODES,
+  moduleBuild,
   OBSERVATIONS,
   PLAYS,
   recordTrace,
@@ -378,25 +380,36 @@ const TRACED_OPERATIONS = [
   (session: GeneratedRuntimeSession, options: { readonly debugTrace: RuntimeDebugContext }) => void,
 ])[];
 
-test("only a debug build takes a trace, refused by name before anything runs", async () => {
+test("only a debug build whose table says trace: true takes a trace, refused by name before anything runs", async () => {
   const plan = tracePlan("let x = 1\nsay x, instant\nexit");
-  const session = createFreshGeneratedSession(await releaseBuild(plan), FRESH);
-  const refusal = /A session of a release build takes no debugTrace\./u;
-  const before = session.inspectState();
-  const trace = new RuntimeDebugContext();
-  for (const [name, operation] of TRACED_OPERATIONS)
-    assert.throws(() => operation(session, { debugTrace: trace }), refusal, name);
-  assert.deepEqual(session.inspectState(), before);
-  assert.equal(trace.status().firstRecord, null);
-  assert.deepEqual(
-    session.run().events.map((event) => event.kind),
-    ["say", "exit"],
+  const release = createFreshGeneratedSession(await releaseBuild(plan), FRESH);
+  // A debug table without `trace: true`, as a generator before the trace writes it: its module plays, untraced.
+  const { table, module } = generateJavaScript(plan, { form: "debug" });
+  const debug = Object.fromEntries(Object.entries(table.debug!).filter(([key]) => key !== "trace"));
+  const untraced = createFreshGeneratedSession(
+    await moduleBuild(plan, { ...table, debug }, module),
+    FRESH,
   );
+  for (const [session, refusal] of [
+    [release, /A session of a release build takes no debugTrace\./u],
+    [untraced, /A session of a debug build whose table has no trace: true takes no debugTrace\./u],
+  ] as const) {
+    const before = session.inspectState();
+    const trace = new RuntimeDebugContext();
+    for (const [name, operation] of TRACED_OPERATIONS)
+      assert.throws(() => operation(session, { debugTrace: trace }), refusal, name);
+    assert.deepEqual(session.inspectState(), before);
+    assert.equal(trace.status().firstRecord, null);
+    assert.deepEqual(
+      session.run().events.map((event) => event.kind),
+      ["say", "exit"],
+    );
+  }
 });
 
 // A handoff the module makes wrongly fails the trace, never the play: the traced play's events and save are the
 // untraced one's, and the trace reports the failure.
-const FIRST_PARK = "if (t !== null) t.parkArgument(2, 0, 1);";
+const FIRST_PARK = "if (t !== null) t.parkArgument(3, 0, 1);";
 for (const [handoff, slug, change] of [
   [
     "a missing argument park",
@@ -413,18 +426,18 @@ for (const [handoff, slug, change] of [
     "named-arguments",
     (module: string) =>
       module
-        .replace(FIRST_PARK, "if (t !== null) t.parkArgument(2, 1, 1);")
-        .replace("t.parkArgument(2, 1, 0);", "t.parkArgument(2, 0, 0);"),
+        .replace(FIRST_PARK, "if (t !== null) t.parkArgument(3, 1, 1);")
+        .replace("t.parkArgument(3, 1, 0);", "t.parkArgument(3, 0, 0);"),
   ],
   [
     "an argument opened at a place not its call's",
     "named-arguments",
-    (module: string) => module.replace("t.openArgument(2);", "t.openArgument(1);"),
+    (module: string) => module.replace("t.openArgument(3);", "t.openArgument(2);"),
   ],
   [
     "an argument parked at a place not its call's",
     "named-arguments",
-    (module: string) => module.replace(FIRST_PARK, "if (t !== null) t.parkArgument(1, 0, 1);"),
+    (module: string) => module.replace(FIRST_PARK, "if (t !== null) t.parkArgument(2, 0, 1);"),
   ],
   [
     "an expression frame closed at depth 0",

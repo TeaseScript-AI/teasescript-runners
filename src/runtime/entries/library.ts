@@ -1,6 +1,5 @@
 import { stateKey } from "../debug/debug-trace.js";
-import type { PlanSourceLocation } from "../../plan/model.js";
-import type { ProgramFacts } from "../../plan/program-facts.js";
+import type { InstructionPlan, PlanSourceLocation } from "../../plan/model.js";
 import type { RandomControl } from "../random/random-control.js";
 import type { EntryTrace } from "../chain/trace-hooks.js";
 import type { StartValueOwner } from "../../start-value-rules.js";
@@ -94,7 +93,7 @@ export interface SessionState<S extends EntryState<S> = GeneratedState> {
    */
   events: SessionEvent<S>[];
   /** The plan's images and files, which tag queries search, taken when the session is built. */
-  readonly catalogs: Pick<ProgramFacts, "images" | "files">;
+  readonly catalogs: Pick<InstructionPlan, "images" | "files">;
   /** The functions the session's host gives, by name, as the session admitted them; absent when it gives none. */
   readonly builtins?: Readonly<Record<string, RuntimeBuiltinFunction>>;
   /** The span a place names. */

@@ -486,7 +486,7 @@ test("the debug form is fetched once per held plan, again after a failed fetch, 
     kind: "unavailable",
     reason: "The package changed since this page loaded it.",
   });
-  // EVIDENCE: a generated table is JSON with a numeric `generator` and `runtimeAbi` (`GeneratedTable`).
+  // EVIDENCE: a generated table is JSON with a numeric `generator` and `runtimeAbi` (`buildTable`).
   const table = JSON.parse(MAIN.debug.table) as {
     readonly generator: number;
     readonly runtimeAbi: number;

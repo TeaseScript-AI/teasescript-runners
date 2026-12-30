@@ -6,6 +6,7 @@ import { compileProject } from "../../../src/compiler.js";
 import { generateJavaScript } from "../../../src/compiler/javascript/generate.js";
 import type { InstructionPlan } from "../../../src/plan/model.js";
 import {
+  type BuildTable,
   type GeneratedBuild,
   loadBuild,
   type ProgramFunction,
@@ -28,7 +29,6 @@ import type { FreshRuntimeOptions } from "../../../src/runtime/snapshot/state.js
 import type { InterpreterEvent } from "../../../src/runtime/events.js";
 import { PlayHost } from "../generated-play/fixtures.js";
 import { type HostOperation, Play } from "../generated-play/play.js";
-import type { GeneratedTable } from "../../../src/plan/generated-table.js";
 
 // The value trace's parity (#3027 step 7; `docs/runtime/DEBUGGING.md`, "Debug trace"): a session of generated code's
 // debug form, traced, gives the trace frozen in `expected/` for the same source and host operations, first from
@@ -93,9 +93,9 @@ export function tracePlan(source: string, declared: readonly string[] = []): Ins
 }
 
 /** A build of `plan` from a module text and its table. */
-async function moduleBuild(
+export async function moduleBuild(
   plan: InstructionPlan,
-  table: GeneratedTable,
+  table: BuildTable,
   module: string,
 ): Promise<GeneratedBuild<GeneratedLibrary>> {
   const url = `data:text/javascript;base64,${Buffer.from(module).toString("base64")}`;

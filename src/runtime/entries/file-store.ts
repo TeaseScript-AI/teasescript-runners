@@ -1,4 +1,3 @@
-import { storeCallTakesDefault } from "../../conversions.js";
 import { type ResumePlace, startedPlace } from "../../plan/instruction-places.js";
 import { awaitResumePlace } from "../../plan/resume-rows.js";
 import { copySpan } from "../../plan/source-location.js";
@@ -58,16 +57,16 @@ export interface FileStoreConstant {
   readonly resume: ResumePlace;
 }
 
-/** The file conversion entry of the session `state` is: `build` gives its facts, its table's places and its re-entries. */
+/** The file conversion entry of the session `state` is: `build` gives its plan, its table's places and its re-entries. */
 function fileStoreEntries(
   state: SessionState<GeneratedState>,
-  build: Pick<GeneratedBuild<unknown>, "facts" | "places" | "reentries">,
+  build: Pick<GeneratedBuild<unknown>, "plan" | "places" | "reentries">,
 ): FileStoreEntries {
   return {
     fileStore: (constant, place, value, files) =>
       atPlace(state, place, () => {
         const index = build.places[place]?.instruction;
-        const instruction = index === undefined ? undefined : build.facts.sites[index];
+        const instruction = index === undefined ? undefined : build.plan.instructions[index];
         if (
           instruction?.kind !== "fileStore" ||
           startedPlace(index!) !== constant.resume ||
@@ -76,11 +75,9 @@ function fileStoreEntries(
           throw new Error(
             `The file conversion at place ${place} names the resume place ${constant.resume}, not its own re-entry.`,
           );
-        const { call } = instruction;
-        const writes = "files" in call && call.files;
-        if (writes !== (files !== undefined))
+        if ((instruction.files === null) !== (files === undefined))
           throw new Error(
-            `The file conversion at place ${place} is given ${files === undefined ? "no" : "a"} files: its plan ${writes ? "writes" : "does not write"}.`,
+            `The file conversion at place ${place} is given ${files === undefined ? "no" : "a"} files: its plan ${instruction.files === null ? "does not write" : "writes"}.`,
           );
         const snapshot = state.snapshot;
         // The driver enters a frame at its re-entry only once its step settled.
@@ -97,7 +94,8 @@ function fileStoreEntries(
         const span = state.instructionSpan(place);
         const operands = {
           value: toCanonical(value),
-          files: files === undefined ? true : filesOperand(call.kind, toCanonical(files), span),
+          files:
+            files === undefined ? true : filesOperand(instruction.call, toCanonical(files), span),
         };
         const answer: FileStoreAnswer | undefined =
           handoff === null ? undefined : fileStoreAnswer(handoff.result, span);
@@ -122,7 +120,7 @@ function fileStoreEntries(
           return YIELD;
         }
         const result = fromCanonical(step.value);
-        return storeCallTakesDefault(call.kind) ? [result, step.needed] : result;
+        return instruction.defaultTemporary === null ? result : [result, step.needed];
       }),
   };
 }

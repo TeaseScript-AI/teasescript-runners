@@ -26,7 +26,6 @@ import {
   type Place,
 } from "./statement-marks.cases.js";
 import { skipping } from "../../helpers/core-refusals.js";
-import { debugRowsOf } from "../../helpers/plan-facts.js";
 
 const test = skipping(baseTest, import.meta.url);
 
@@ -66,15 +65,15 @@ function debugMarks(plan: InstructionPlan): readonly StatementMark[] {
     debugConstants === releaseConstants ||
       debugConstants!.startsWith(stem.endsWith("[") ? stem : `${stem},`),
   );
-  const { debug: _debug, places: debugPlaces, ...table } = debug.table;
+  const { debug: marks, places: debugPlaces, ...table } = debug.table;
   const { places: releasePlaces, ...releaseTable } = release.table;
   assert.deepEqual(table, releaseTable);
   assert.deepEqual(debugPlaces.slice(0, releasePlaces.length), releasePlaces);
-  const { marks } = debugRowsOf(debug.table);
-  const places = marks.map(({ place }) => place);
+  assert.ok(marks !== undefined);
+  const places = marks.marks.map(({ place }) => place);
   assert.ok(places.every((place) => Number.isSafeInteger(place) && place < 0));
   assert.equal(new Set(places).size, places.length);
-  return marks.map(({ phase, instruction, span }) => ({ phase, instruction, span }));
+  return marks.marks.map(({ phase, instruction, span }) => ({ phase, instruction, span }));
 }
 
 /** `so` up to `eo` of `text` as a plan span: its offsets, and the zero-based line and column of each. */

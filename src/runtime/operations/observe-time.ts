@@ -1,5 +1,5 @@
 import { captureExternalData } from "../../external-data-capture.js";
-import type { ProgramFacts } from "../../plan/program-facts.js";
+import { type InstructionPlan } from "../../plan/model.js";
 import type { AwaitResumePlace } from "../../plan/resume-rows.js";
 import { positiveSafeInteger } from "../../plan/validation-support.js";
 import { MAX_RUNTIME_SESSION_TIME_MS, validSessionTime } from "../snapshot/state.js";
@@ -363,7 +363,7 @@ export function settleDueTimer<S extends CatchUpState<SettlementOwnerOf<S>> & Ti
  * cue block holds catch-up like a timer expiry.
  */
 export function settleDueMedia<S extends MediaState<SettlementOwnerOf<S>>>(
-  facts: ProgramFacts,
+  plan: InstructionPlan,
   current: S,
   due: Extract<OtherDueWork<SettlementOwnerOf<S>>, { readonly kind: "media" }>,
   events: MediaEvents<S>,
@@ -383,8 +383,8 @@ export function settleDueMedia<S extends MediaState<SettlementOwnerOf<S>>>(
     event = nextMediaEvent(media)!;
     current.currentSessionTimeMs = Math.max(current.currentSessionTimeMs, event.dueAtMs!);
   }
-  const span = mediaSpan(facts, due.action.owningInstruction);
-  applyMediaEvent(facts, current, due.action, event, events, span, hooks);
+  const span = mediaSpan(plan, due.action.owningInstruction);
+  applyMediaEvent(plan, current, due.action, event, events, span, hooks);
 }
 
 function settleForegroundTimedAction<S extends CatchUpState<SettlementOwnerOf<S>>>(

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import type { ProgramFunction } from "../../../src/runtime/chain/build.js";
+import { loadBuild, type ProgramFunction } from "../../../src/runtime/chain/build.js";
 import {
   createFreshGeneratedSession,
   type GeneratedEvent,
@@ -9,11 +9,7 @@ import {
 } from "../../../src/runtime/chain/session.js";
 import type { GeneratedLibrary } from "../../../src/runtime/entries/library.js";
 import { expectedTest, fieldOf, playFixture } from "../../helpers/expected-play/expected-play.js";
-import {
-  InstructionOwners,
-  loadPlanned,
-  waitingFixture,
-} from "../../helpers/generated-waiting/waiting-side.js";
+import { InstructionOwners, waitingFixture } from "../../helpers/generated-waiting/waiting-side.js";
 
 // Asks with a static UI in a session of generated code: requested at their instruction, owned by their await, answered
 // through `completeAction`, and the answer taken by the instruction after the ask and released at the boundary after it,
@@ -30,7 +26,7 @@ async function session(
   ) => program,
 ) {
   const fixture = await waitingFixture(name);
-  const build = loadPlanned(fixture.plan, fixture.table, wrap(fixture.program));
+  const build = loadBuild(fixture.plan, fixture.table, wrap(fixture.program));
   return {
     plan: fixture.plan,
     running: createFreshGeneratedSession(build, FRESH),
