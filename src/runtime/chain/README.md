@@ -331,7 +331,7 @@ change of its own list lies between the left's read and the join; otherwise it k
 and joins and stores the ordinary way.
 
 **The build load** (`loadBuild`, and `loadBuildText` for a host, which parses the table's JSON itself) refuses, as
-`GeneratedBuildRefused`, a table of another engine interface or table version, in whatever format it is, and a table that says
+`GeneratedBuildRefused`, a table of another engine interface, in whatever format it is, and a table that says
 `unadmitted: "stop"` (`unadmitted form`), unless the caller asks for it by the option of that name, as only a test does
 (`loadPlay`, for a table that says so); any other value of the field is a malformed table. The load reads the field with
 the table, before the runtime calls the module's program; it reads
