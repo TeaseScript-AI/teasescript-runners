@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import baseTest from "node:test";
 
 import { compileProject, compileSource, type ProjectSourceFile } from "../../src/compiler.js";
+import { parse } from "../../src/parser.js";
 import type { PermanentButtonPressOutcome } from "../../src/playback.js";
 import {
   observePlayerRuntimeTime,
@@ -416,7 +417,7 @@ test("permanent buttons need a block, shown text, and their own identifier", () 
   assert.deepEqual(errorCodes(`${button}stop.stop()\nexit`), ["TSV043"]);
 });
 
-test("the options are literals of the command, and one in the block is told where it belongs", () => {
+test("persist is a literal option of the command, and the block line it replaces names the fix", () => {
   /** Each error as `code line:column message`; the trailing errors show that parsing recovered after the option. */
   const errors = (source: string): string[] =>
     compileSource(source)
@@ -430,23 +431,9 @@ test("the options are literals of the command, and one in the block is told wher
     `TSP013 ${line}:8 Expected a variable identifier after 'let'.`,
     `TSP013 ${line + 2}:4 Expected a variable identifier after 'let'.`,
   ];
-  const misplaced = (option: string) =>
-    `'${option}' and its value belong on the command of the button, before the '{', not in its block, as in 'showPermanentButton "Stop", ${option}: true { ... }'.`;
-  // Also after a statement, with the value on the next line, with none, and with a block of its own.
-  const block = [
-    "    wait 1 s",
-    "    persist:",
-    "        false, priorityInterrupt: true",
-    "    priorityInterrupt: { exit }",
-    "    persist:",
-    "",
-  ].join("\n");
-  assert.deepEqual(errors(`showPermanentButton "Stop" {\n${block}${after}`), [
-    `TSP035 2:4 ${misplaced("persist")}`,
-    `TSP035 3:15 ${misplaced("priorityInterrupt")}`,
-    `TSP035 4:4 ${misplaced("priorityInterrupt")}`,
-    `TSP035 5:4 ${misplaced("persist")}`,
-    ...recovered(6),
+  assert.deepEqual(errors(`showPermanentButton "Pause \${1 + 2}" {\n    persist: true\n${after}`), [
+    "TSP035 1:4 Write 'persist:' on the command instead of in the block: 'showPermanentButton \"Pause ${1 + 2}\", persist: true {'.",
+    ...recovered(2),
   ]);
   const cases: [option: string, error: string][] = [
     [
@@ -459,11 +446,7 @@ test("the options are literals of the command, and one in the block is told wher
     ],
     [
       "color: true",
-      "TSP035 0:28 Unknown showPermanentButton option 'color'. Use persist or priorityInterrupt.",
-    ],
-    [
-      "priorityInterrupt: yes",
-      "TSP035 0:47 showPermanentButton option 'priorityInterrupt' must be the literal true or false.",
+      "TSP035 0:28 Unknown showPermanentButton option 'color'. The only option is 'persist'.",
     ],
     ["persist:", "TSP012 0:37 Expected true or false after 'persist:'."],
   ];
@@ -478,6 +461,21 @@ test("the options are literals of the command, and one in the block is told wher
     "TSP012 1:0 Expected true or false after 'persist:'.",
     ...recovered(2),
   ]);
+
+  // Text that would take the option as its own, such as a compact choice, is grouped in the replacement, which keeps
+  // the two choice options and makes the button persist.
+  const [replacement] = compileSource(
+    'showPermanentButton askChoice "A", "B" {\n    persist: true\n    say "clicked"\n}\nexit',
+  ).diagnostics.map(
+    (diagnostic) => /'(showPermanentButton .*) \{'\.$/u.exec(diagnostic.message)?.[1],
+  );
+  assert.equal(replacement, 'showPermanentButton (askChoice "A", "B"), persist: true');
+  const [statement] = parse(`${replacement} {\n    say "clicked"\n}\nexit`).program.statements;
+  assert.ok(statement?.kind === "showPermanentButtonStatement");
+  assert.equal(statement.persist, true);
+  assert.ok(statement.text.kind === "parenthesizedExpression");
+  assert.ok(statement.text.expression.kind === "interactionExpression");
+  assert.equal(statement.text.expression.options.length, 2);
 });
 
 test("a first parameter's default shows its button only when its argument is left out", async () => {

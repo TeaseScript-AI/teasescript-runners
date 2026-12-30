@@ -604,12 +604,11 @@ export class SemanticValidator {
   #validateTimer(timer: TimerParts, scope: SemanticScope, valuePosition: boolean): void {
     for (const operand of timerOperands(timer)) this.validateExpression(operand, scope, null);
     if (!timer.async) {
-      const invalid =
-        timer.handler ?? (timer.repeat || timer.persist || timer.priorityInterrupt ? timer : null);
+      const invalid = timer.handler ?? (timer.repeat || timer.persist ? timer : null);
       if (invalid !== null) {
         this.report(
           semanticCode.invalidTimer,
-          "Only an async timer may have an expiry block, repeat, persist, or priorityInterrupt.",
+          "Only an async timer may have an expiry block, repeat, or persist.",
           invalid.span,
         );
       }
@@ -620,8 +619,6 @@ export class SemanticValidator {
           timer.span,
         );
       }
-    } else if (timer.handler === null && timer.priorityInterrupt) {
-      this.report(semanticCode.invalidTimer, levelWithoutBlock("timer"), timer.span);
     }
     if (timer.handler !== null) this.#pendHandler(timer.handler, "timer", null, scope);
   }
@@ -669,8 +666,6 @@ export class SemanticValidator {
         }
       }
     }
-    if (media.handlers === null && media.priorityInterrupt)
-      this.report(semanticCode.invalidMediaForm, levelWithoutBlock(command), media.span);
     // The blocks of one media share its variables.
     const captures = this.#captureScope(scope);
     for (const block of mediaHandlerBlocks(media))
@@ -1904,10 +1899,6 @@ export class SemanticValidator {
     this.project.report(this.file, code, message, span, checkable);
   }
 }
-
-/** Said of a `priorityInterrupt: true` where `command` has no block, the one thing the setting is about (V30 §27). */
-const levelWithoutBlock = (command: string): string =>
-  `'priorityInterrupt: true' lets the block of this ${command} interrupt another block, but no block follows here. Write the block after the ')', or leave 'priorityInterrupt' out.`;
 
 /**
  * The first interaction, media playback, or camera capture in a parameter default, which cannot pause a default's

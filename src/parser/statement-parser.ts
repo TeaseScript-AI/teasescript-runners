@@ -553,8 +553,8 @@ export class Parser {
     return Object.freeze(statements);
   }
 
-  public parseProgram(): Program {
-    const statements = this.parseStatements();
+  public parseProgram(stops?: (offset: number) => boolean): Program {
+    const statements = this.parseStatements(stops);
     return Object.freeze({
       kind: "program",
       statements,
@@ -1159,6 +1159,11 @@ export class Parser {
   *#parseBlockStatements(atFollower: AtFollower | undefined): ParseTask<Block | null> {
     const leftBrace = this.advance();
     this.skipNewlines();
+    return yield* parseChild(this.finishBraceBlock(leftBrace, atFollower));
+  }
+
+  /** The statements of a block up to its closing brace, after its `{` and the newlines that follow it. */
+  public *finishBraceBlock(leftBrace: Token, atFollower?: AtFollower): ParseTask<Block | null> {
     const statements: Statement[] = [];
     while (!this.check(TokenKind.RightBrace) && !this.check(TokenKind.EndOfFile)) {
       const startIndex = this.current;
