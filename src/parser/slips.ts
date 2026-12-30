@@ -55,12 +55,19 @@ export interface Slip {
 export const CLOSER_MEANINGS = ["any", "end", "start", "above"] as const;
 export type CloserMeaning = (typeof CLOSER_MEANINGS)[number];
 
+/** How one reading takes what may mean more than one thing. */
+export interface Meanings {
+  readonly closer: CloserMeaning;
+  /** Whether a `[` that stands apart may start the first command of a block that lacks its `{` (see `listsBefore`). */
+  readonly lists: boolean;
+}
+
 /**
  * The slips that may explain `error` in what `parser` read: a closed list. Each is only an offer, which reading on with
  * it proves or not (see `readPastSlips`). A `}` behind a head has one meaning in each reading.
  */
-export function slipsAt(parser: Parser, error: Diagnostic, closer: CloserMeaning): readonly Slip[] {
-  return [...slipsInBrackets(parser, error), ...blockSlips(parser, error, closer)];
+export function slipsAt(parser: Parser, error: Diagnostic, meanings: Meanings): readonly Slip[] {
+  return [...slipsInBrackets(parser, error), ...blockSlips(parser, error, meanings)];
 }
 
 /** Those of them that stand in a bracket, or between the names of a `for`. */
@@ -174,7 +181,7 @@ function missingComma(parser: Parser, error: Diagnostic, at: number): Slip | nul
   const following = tokens[next]!;
   const opener = isGroup(parser, shared.openers[place]) ? shared.openers[place]! : null;
   if (opener === null && code !== parserDiagnosticCode.expectedIn) return null;
-  if (before === undefined || !endsPart(before)) return null;
+  if (before === undefined || !endsPart(tokens, place - 1)) return null;
   if (!isExpressionStart(following) && !isWord(following)) return null;
   const isName = isWord(following) && tokens[next + 1]?.kind !== TokenKind.Colon;
   const inParentheses = opener !== null && tokens[opener]!.kind === TokenKind.LeftParenthesis;
@@ -307,12 +314,49 @@ const BRACKET_EXAMPLES: Readonly<Record<string, string>> = {
 export function blockSlips(
   parser: Parser,
   error: Diagnostic,
-  closer: CloserMeaning,
+  { closer, lists }: Meanings,
 ): readonly Slip[] {
   const at = tokenOf(parser, error);
   if (at === null) return [];
   const spare = spareBrace(parser, error, at);
-  return [...missingBrace(parser, error, at, closer), ...(spare === null ? [] : [spare])];
+  const list = lists ? (listsBefore(parser)[whereReadingStops(parser, at)] ?? null) : null;
+  return [
+    ...(list === null ? [] : [braceAt(parser.tokens, error, list)]),
+    ...missingBrace(parser, error, at, closer),
+    ...(spare === null ? [] : [spare]),
+  ];
+}
+
+/** The token `at` of an error, or where it is the word of a cue, the one at which the position behind it ends or stops. */
+function whereReadingStops(parser: Parser, at: number): number {
+  if (!CUE_WORDS.has(parser.tokens[at]!.lexeme)) return at;
+  const ahead = parser.speculation(at + 1);
+  ahead.parseBlockHead();
+  return ahead.current;
+}
+
+/** For each token, the `[` around it that `mayStartList`, or else the last one up to it, or `null`. */
+export function listsBefore({ tokens, shared }: Parser): readonly (number | null)[] {
+  if (shared.listsBefore !== null) return shared.listsBefore;
+  const lists: (number | null)[] = [];
+  for (const index of tokens.keys()) {
+    const own = [shared.openers[index] ?? 0, index].find((at) => mayStartList(tokens, at));
+    lists.push(own ?? lists[index - 1] ?? null);
+  }
+  shared.listsBefore = lists;
+  return lists;
+}
+
+/**
+ * Whether the token `at` is a `[` that stands apart behind what may end a value or a type, so that it may start a list, and
+ * with that the first command of a block. Whether a block may start there, the reading with its `{` shows.
+ */
+function mayStartList(tokens: readonly Token[], at: number): boolean {
+  const before = tokens[at - 1];
+  const token = tokens[at];
+  if (token?.kind !== TokenKind.LeftBracket || before === undefined) return false;
+  if (before.span.end.offset === token.span.start.offset) return false;
+  return endsPart(tokens, at - 1) || before.kind === TokenKind.Question;
 }
 
 /**
@@ -367,6 +411,10 @@ export const changesBraces = ({ insert, leavesOut }: Slip): boolean =>
 
 /** Whether `slip` is a brace of a block, put in or left out. */
 export const isBrace = (slip: Slip): boolean => slip.closes === null && changesBraces(slip);
+
+/** Whether `slip` is the `{` of a block put in before a list. */
+export const isBeforeList = ({ insert, at }: Slip): boolean =>
+  insert?.kind === TokenKind.LeftBrace && at.kind === TokenKind.LeftBracket;
 
 const BRACES: ReadonlySet<TokenKind | undefined> = new Set([
   TokenKind.LeftBrace,
@@ -516,8 +564,10 @@ function startsStatement({ kind, lexeme }: Token): boolean {
   return STATEMENT_WORDS.has(lexeme) && KEYWORD_TOKENS.get(lexeme) === kind;
 }
 
-/** Whether `token` can be the last one of a value or a name. */
-function endsPart(token: Token): boolean {
+/** Whether the token `at` can be the last one of a value or a name, as the `in` of `flags.in` is, which is no operator. */
+function endsPart(tokens: readonly Token[], at: number): boolean {
+  const token = tokens[at]!;
+  if (tokens[at - 1]?.kind === TokenKind.Dot && isWord(token)) return true;
   switch (token.kind) {
     case TokenKind.NumberLiteral:
     case TokenKind.StringEnd:
