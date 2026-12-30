@@ -7,7 +7,7 @@ import type { DateFields, DateTimeFields, TimeFields } from "../temporal.js";
 import type { PlainKind, ScalarKind } from "../values/value-kinds.js";
 
 export const INSTRUCTION_PLAN_FORMAT = "teasescript-instruction-plan";
-export const INSTRUCTION_PLAN_VERSION = 114;
+export const INSTRUCTION_PLAN_VERSION = 115;
 
 /** Compact serialized instruction-plan representation of a source range. */
 export interface PlanSourceLocation {
@@ -270,12 +270,11 @@ export interface PrepareReferenceInstruction extends InstructionBase {
   readonly expression: ExpressionPlan;
   readonly destinationTemporary: number;
   /**
-   * For the steps of a tested path before a key that runs instructions (`tested-paths.ts`): the temporary of the test's
-   * answer, which receives `nothing` where the path leads to nothing, and its opposite where it leads somewhere. In the
-   * first case `destinationTemporary` stays empty, and the next instruction, a `jumpIfFalse` on the answer, skips the
-   * rest of the test.
+   * For the steps of a tested path before a key that runs instructions (`tested-paths.ts`): the temporary of the path's
+   * value, which receives `null` where these steps lead to nothing, and `true` where they lead somewhere. In the first
+   * case `destinationTemporary` stays empty, and the next instruction, a `jumpIfFalse`, skips the rest of the path.
    */
-  readonly answer?: { readonly temporaryId: number; readonly nothing: boolean };
+  readonly reached?: number;
 }
 
 export interface ValidateCallReceiverInstruction extends InstructionBase {
@@ -1141,7 +1140,8 @@ export type ExpressionPlan =
   | PreparedReferenceExpressionPlan
   | StorageLoadExpressionPlan
   | TagQueryExpressionPlan
-  | TypeTestExpressionPlan;
+  | TypeTestExpressionPlan
+  | TestedPathExpressionPlan;
 
 interface ExpressionPlanBase {
   readonly cellCheck?: TypeCheckPlan;
@@ -1436,6 +1436,12 @@ export interface TypeTestExpressionPlan extends ExpressionPlanBase {
   readonly value: ExpressionPlan;
   readonly type: TypePlan;
   readonly negated: boolean;
+}
+
+/** The value a tested path leads to, or `null` where a step of it finds nothing (`tested-paths.ts`). */
+export interface TestedPathExpressionPlan extends ExpressionPlanBase {
+  readonly kind: "testedPath";
+  readonly value: ExpressionPlan;
 }
 
 export interface UnaryExpressionPlan extends ExpressionPlanBase {

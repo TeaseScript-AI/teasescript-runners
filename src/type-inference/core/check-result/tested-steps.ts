@@ -20,8 +20,8 @@ import type { FlowNode } from "../flow-graph/model.js";
 import { isMissing, type Item } from "../items.js";
 import { declarations, flowNodeAt, siteKey, unwrapped, type SliceIndex } from "./slice-index.js";
 
-// Whether the tested path of `is` finds something (V30 §13; ADR 0021 rule 4.6), which the kinds of its value do not
-// say: `xs[0]` and an `xs[i]` past the end both answer `integer`. What is not proved here may find something or nothing.
+// Whether a tested path finds something (V30 §13; ADR 0021 rule 4.6), which the kinds of its value do not say: `xs[0]`
+// and an `xs[i]` past the end both answer `integer`. What is not proved here may find something or nothing.
 
 /** What a tested step does when the script runs: finds something each time, nothing each time, or either. */
 export type Presence = "found" | "missing" | "either";

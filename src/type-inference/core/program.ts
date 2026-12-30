@@ -366,7 +366,7 @@ export class CoreProgram implements AnalysisInput {
    * no property access gets there (`region/eligible.ts`).
    */
   readonly holdsTypeTest: boolean;
-  /** The steps on the tested paths of `is` (`testedPathSteps`), by their sites' keys. */
+  /** The steps on tested paths (`ProgramSyntax.tested`), by their sites' keys. */
   readonly #tested: ReadonlySet<string>;
 
   /** A read's occurrence place, by the binding it reads. */
@@ -988,7 +988,7 @@ export class CoreProgram implements AnalysisInput {
   }
 
   /**
-   * Whether the read at `site` is a step on the tested path of `is`: where it leads to nothing, the test answers
+   * Whether the read at `site` is a step on a tested path (V30 §13): where it leads to nothing, the test answers
    * instead of the read failing (ADR 0021 rule 4.6).
    */
   public onTestedPath(site: SourceSite): boolean {

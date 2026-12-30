@@ -75,6 +75,7 @@ function collectExpressionTemporaryReferences(value: unknown, output: Set<number
         pending.push(current.operand);
         break;
       case "typeTest":
+      case "testedPath":
         pending.push(current.value);
         break;
       case "binary":
@@ -155,9 +156,8 @@ export function producedTemporaryIds(instruction: Record<string, unknown>): read
   ) {
     value = instruction.destinationTemporary;
   }
-  const answer = isRecord(instruction.answer) ? instruction.answer.temporaryId : undefined;
   // EVIDENCE: validation: Number.isSafeInteger proves the returned numeric values.
-  return [value, instruction.defaultTemporary, answer].filter((id): id is number =>
+  return [value, instruction.defaultTemporary, instruction.reached].filter((id): id is number =>
     Number.isSafeInteger(id),
   );
 }

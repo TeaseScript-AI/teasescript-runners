@@ -45,5 +45,6 @@ export function missingLiteralKeyMessage(dict: Expression, key: Expression): str
     quotedText(messageText(text)),
     expressionLabel(dict),
     expressionLabel(key),
+    true,
   );
 }

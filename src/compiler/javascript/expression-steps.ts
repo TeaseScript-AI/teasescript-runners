@@ -23,7 +23,6 @@ import type {
   TagQueryExpressionPlan,
   TemplatePartPlan,
 } from "../../plan/model.js";
-import { answerForNothing, mayFindNothing } from "../../plan/tested-paths.js";
 import type { TestedRead } from "../../runtime/values/access-rules.js";
 import {
   booleanCheck,
@@ -254,28 +253,33 @@ export const STEPS: { readonly [K in Kind]: Step<K> } = {
   },
   storageLoad,
   tagQuery,
-  // Where its path leads to nothing, the test leaves its block with the answer written before it.
-  typeTest: (walk, expression, frame, stage) => {
+  typeTest: (walk, expression, _frame, stage) => {
     const { type, negated } = expression;
-    if (stage === 0) {
-      if (mayFindNothing(expression.value)) {
-        const label = walk.openTest();
-        walk.statements.push(`${walk.target} = ${answerForNothing(type, negated)};`, `${label}: {`);
-        frame.held = 1;
-      }
-      walk.child(expression.value);
-    } else {
+    if (stage === 0) walk.child(expression.value);
+    else {
       const call = entryCode(walk.pool, "typeTest", { type, negated }, walk.P(), walk.written);
       walk.statements.push(`${walk.target} = ${call};`);
-      if (frame.tested !== undefined) walk.statements.push("}");
+      walk.finish(null);
+    }
+  },
+  // A step that finds nothing leaves the path's block with the `null` written before it.
+  testedPath: (walk, expression, frame, stage) => {
+    if (stage === 0) {
+      const label = walk.openTest();
+      walk.statements.push(`${walk.target} = null;`, `${label}: {`);
+      frame.held = 1;
+      walk.child(expression.value);
+    } else {
+      walk.statements.push(`${walk.target} = ${walk.written};`, "}");
       walk.finish(null);
     }
   },
 };
 
-/** The mark of a read whose expression stands on a tested path. */
+/** The mark of a read whose expression stands on a tested path, or is used as a test that stops where nothing is. */
 function testedMark(frame: Frame): TestedRead {
-  return frame.tested === undefined ? {} : TESTED;
+  if (frame.tested !== undefined) return TESTED;
+  return frame.use === undefined ? {} : { use: frame.use };
 }
 
 function template(
