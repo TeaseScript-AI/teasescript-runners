@@ -222,9 +222,9 @@ if p is integer[] {
 
    **Functions passed on, something like classes, and enums will be built, and soon** (owner, 2026-12-30): "ik wil ze
    niet ooit, ik wil ze binnenkort implementeren" (I do not want them some day, I want to implement them soon; comment
-   196779 on #7581). They are not a "perhaps", as this decision had them. Each is worked out with the owner first; [ADR
-   0041](0041-enums.md) has the form of enums. The owner also expects that how the type
-   checker works with libraries will still change fundamental things in it.
+   196779 on #7581). They are not a "perhaps", as this decision had them. Each is worked out with the owner first; how
+   enums work is not decided. The owner also expects that how the type checker works with libraries will still change
+   fundamental things in it.
 
    **The owner does not want to build the type checker from zero once more for what comes later** (2026-12-28; comment
    190693 on #7927). Room is kept for what follows; this decision itself accepts none of it as a feature:

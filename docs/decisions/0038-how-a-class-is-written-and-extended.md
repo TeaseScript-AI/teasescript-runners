@@ -1,13 +1,12 @@
-# ADR 0038: How a class is written and extended, and what its things remember
+# ADR 0038: How a class is written, and how one extends another
 
 **Status:** Accepted; not built
 **Decision source:** the owner's decisions of 30 December 2026, given to their assistant and written down in comments
-**196779** on #7581, and **197020** and **197195** on #7927; decisions 5 and 6 (about 18:13Z and 18:28Z) from their own
-messages. They chose between forms that their assistant put to them
+**196779** on #7581, and **197020** and **197195** on #7927. They chose between forms that their assistant put to them
 with examples. Dutch in quotation marks is their own wording (speech to text); the English after it is this record's
 rendering. *(Told)* marks what their assistant told them with a choice, and *(Record)* what this record adds.
 
-Not built: #9459; no issue names decision 6 yet.
+Not built: #7581 lists it; no issue builds it yet.
 
 ## Context
 
@@ -114,78 +113,10 @@ replaces a function and forgets to call the old one loses it without a word.
 whoever does not want that uses `replace`. No language is known that does exactly this, and nobody has tried it with
 beginners.
 
-### 5. A thing remembers its fields with a `load` or `loadAndAutosave`, and the rest begins again
-
-```text
-class Exercise(name) {
-    let sets = 0
-    let total = load("total", default: 0)
-    function finishSet {
-        sets += 1
-        total += 1
-        save total as "total"
-    }
-}
-
-let squats = Exercise("Squats")
-let plank = Exercise("Plank")
-squats.finishSet()
-say "Set ${squats.sets} of today, ${squats.total} in all."
-```
-
-With one set each session, the third session says `Set 1 of today, 3 in all.` The idea is the owner's: the sets of one
-workout begin at zero each time, while other data go along from session to session. They thought of `loadAndAutosave`
-first, and then wanted an ordinary `load` and `save` to work too, for whoever wants to save at a moment of their own. Of
-these four points together they said "Maar dit is wel logisch inderdaad, ja" ("But this is logical indeed, yes"):
-
-1. A plain field, as `sets`, begins again each session.
-2. A field with a `load`, as `total`, goes on from what was saved.
-3. Each thing has a `total` of its own, although the class writes `"total"` once.
-4. `let squats` is the same squats the next session, as `global squats` is. "global of [let] maakt alleen maar uit waar
-   je hem kunt gebruiken" ("global or let only matters for where you can use it"), they had said before.
-
-They had worked out the third point themselves: the creator writes the bare name in the class, and the compiler keeps
-the things apart. Whoever does want things of one class to share something keeps it outside the class.
-
-**It holds each time the line runs,** also after a `goto` back to it in one session: they saw no reason why that would
-be different. *(Told)* A game made anew so has score 0 and the best score that was loaded.
-
-- *(Told)* What remembers is the variable, with a lasting ID under it ([ADR 0040](0040-lasting-ids-under-names.md)), so
-  a renamed `squats` keeps its total.
-- *(Told)* A field whose `load` is forgotten begins again without a message. And a `load("level")` that is moved into a
-  class reads something else there than outside it.
-- *(Told)* Afterwards, as what follows from it: with `let game = Game(chosen)` after a choice of the player, two games
-  would share one best score, for which the compiler should warn. Make each game in a variable of its own, and let
-  `game` stand for the one that is played.
-- A `load` in a class reads what belongs to its own thing, by their own reasoning, and what a class needs from elsewhere
-  can better be handed to it. *(Told)* A `global` can be used in it too.
-- *(Record)* It differs from a speaker: a `let speaker` makes somebody new each time it is reached ([ADR
-  0032](0032-speakers-as-objects.md), decisions 2 and 7), so a guest's fields do not go on in the next session. They
-  were told that a class works as a speaker does here; whether a speaker should follow was not asked.
-
-### 6. A button of `askChoice` may give back a thing of a class
-
-```text
-let game = askChoice [
-    { text: "Memory", value: memory },
-    { text: "Dice", value: dice }
-]
-```
-
-`memory` and `dice` are things of a class. Whoever presses Dice has `dice` in `game`, with its own score. *(Told)* It
-takes away the `switch` that is needed otherwise, and a new game costs one line.
-
-"Ik vind het een goed idee, maar ik wil de ask dingen consequent houden" ("I think it is a good idea, but I want to keep
-the asks consistent"): the same goes for the other asks, where that is realistic. How it works at `askForm` and
-`askChoices` is looked at as one whole with this ("Not decided").
-
 ## Not decided
 
-- **What `save toys as "toys"` keeps** of a thing of a class, alone or in a list. Three ways were put to the owner on
-  30 December; they answered with the idea of decision 5 and chose none of the three.
-- **Which thing is which where one line makes several,** as in a loop, or where a thing has no variable of
-  its own, as in `[Toy("Left"), Toy("Right")]`. *(Told)* It is being looked into.
-- **How `askForm` and `askChoices` give back a thing of a class** (decision 6). It comes after the enums.
+- **What a save keeps of a thing of a class.** Their assistant put it to them on 30 December; they have not answered.
+- **`toy.raise` without parentheses:** whether it is a value, and whether it takes its toy along.
 - **An extension that breaks because the library's class changed** in a new version. They were told of it with decision
   3, as a trouble that extending brings.
 - *(Record)* Where a class's name is seen, whether one class can extend several, and what the block of a class may hold

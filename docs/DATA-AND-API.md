@@ -760,9 +760,6 @@ and `false` takes that tab's offer to move the Tease away, whatever either tab's
 
 ## Stability and future contracts
 
-Things are stored by a lasting ID, with the name as an alias that can change: a fundamental rule for the whole platform,
-not built ([ADR 0040](decisions/0040-lasting-ids-under-names.md)).
-
 The current TypeScript exports and internal instruction-plan, runtime-snapshot, and checkpoint formats are POC implementation surfaces. The current numeric revisions are documented in [`runtime/FORMATS.md`](runtime/FORMATS.md#format-evolution). Their current use does not establish permanent third-party API stability, a production wire-format guarantee, or a final Laravel/Playroom protocol.
 
 Implementation of ADR 0016 introduced revision-4 instruction plans and pending-action state. Revision-5 plans and revision-6 runtime snapshots/checkpoints added the generic interaction instruction/action/settlement family and canonical player-transcript event data. Revision-6 plans introduced the local canonical result consume/transfer boundary, and revision-8 runtime snapshots/checkpoints introduced one nullable single-use result handoff that remains authoritative until the first canonical consume, transfer, return, discard, or exit succeeds. That handoff preserves destination/result consistency independently of `lastSettlement`, which remains bounded replay data only. These are historical internal format revisions, not product release numbers.
