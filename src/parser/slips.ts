@@ -317,7 +317,8 @@ export function blockSlips(
 
 /**
  * The `{` missing at the end of a head: where the parser says that a block must start, behind the name of a speaker, and
- * before a cue or behind its position. What may stand without a block, as a timer, is no head here.
+ * before a cue or behind its position; and before a list behind a value or a type. What may stand without a block, as a
+ * timer, is no head here but before such a list.
  */
 function missingBrace(
   parser: Parser,
@@ -343,6 +344,8 @@ function missingBrace(
     const offers = { end: [end], start: [start], any, above: [] };
     return offers[meaning];
   };
+  const list = listBehindHead(parser, at);
+  if (list !== null) return [braceAt(tokens, error, list)];
   if (error.code === parserDiagnosticCode.expectedBlock) return braceAtHead(here);
   if (here === 0 || !mayBelongAbove(parser, error)) return [];
   const { lexeme } = tokens[at]!;
@@ -433,6 +436,17 @@ function mayHoldCommand({ tokens, shared }: Parser, end: number): boolean {
     if (shared.bracketsApart.has(at)) return true;
   }
   return false;
+}
+
+/**
+ * The `[` around the token `at` that was read as an index or a list type though it stands apart, or `null`. Where the
+ * parser cannot go on in it, it starts a list, and with that the first command of a block, as in
+ * `if late [first, second][0].stop()`.
+ */
+export function listBehindHead({ tokens, shared }: Parser, at: number): number | null {
+  const opener = shared.openers[at];
+  if (opener === undefined || !shared.bracketsApart.has(opener)) return null;
+  return tokens[opener]!.kind === TokenKind.LeftBracket ? opener : null;
 }
 
 /** The `{` that belongs before the token `place`, at the end of a line or before the first statement of its block. */
