@@ -107,7 +107,7 @@ export interface PreparedInteractionConstant {
 /** The ask entries of the session `state` is: `build` gives its table's places, `calls` holds its running region. */
 export function interactionEntries(
   state: SessionState<GeneratedState>,
-  build: Pick<GeneratedBuild<unknown>, "facts" | "places" | "reentries">,
+  build: Pick<GeneratedBuild<unknown>, "places" | "reentries" | "instructionRegions">,
   calls: Pick<ChainCalls, "region">,
 ): InteractionEntries {
   const handoffAt = (place: number) => {

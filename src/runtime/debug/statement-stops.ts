@@ -9,7 +9,7 @@ export type StatementStop = { readonly [statementStop]: true };
 
 /**
  * The statement stops of a session of the debug form (ADR 0027 decision 3; #4082), `d` in `program(rt, d)`. At each
- * visit of mark `M` (its number in `DebugMarks.marks`, where a loop's row of the table gives two) a region calls `ask(M)` once, and at `true` returns `stop(fr, M, V())`
+ * visit of mark `M` (an index into `debug.marks`) a region calls `ask(M)` once, and at `true` returns `stop(fr, M, V())`
  * unchanged, `V()` its slots as `rt.save` takes them; at unit row `U` (`debug.units`, #3027), `unit` and `keep` alike.
  */
 export interface StatementStops {
@@ -30,7 +30,7 @@ export interface StatementStops {
 }
 
 /**
- * A mark, which a row of the debug form's table gives (`debug.marks`): where a stop stands, before a statement, before an `if`'s or a
+ * A mark of the debug form's table (`debug.marks`): where a stop stands, before a statement, before an `if`'s or a
  * `while`'s test, before a `repeat` or `for` loop's count or source (`entry`), or before each later round's admission
  * (`round`); the instruction it stands before (a round's: its `loopStart`); its span; and `place`, the negative address
  * a stop there saves, apart from every resume place.
@@ -43,7 +43,7 @@ export interface DebugMarkRow {
 }
 
 /**
- * What a unit row of the debug form's table gives (`debug.units`, #3027): `instruction`, one that can draw and that no mark stands
+ * A unit row of the debug form's table (`debug.units`, #3027): `instruction`, one that can draw and that no mark stands
  * before at its position `4i + 1`, and `place`, `-1 - (4i + 1)`, the negative address of that position, a mark's.
  */
 export interface DebugUnitRow {

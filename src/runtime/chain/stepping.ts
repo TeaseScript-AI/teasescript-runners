@@ -10,7 +10,7 @@ import {
   writeSlots,
 } from "../entries/await.js";
 import type { SessionState } from "../entries/library.js";
-import { frameRegion, type GeneratedBuild, regionFacts } from "./build.js";
+import { frameRegion, type GeneratedBuild, regionOf } from "./build.js";
 import type { ChainFrame, GeneratedState, SlotValue } from "./chain.js";
 import type { DebugEvents } from "./debug-events.js";
 import type { DebugMarks } from "./debug-marks.js";
@@ -90,7 +90,10 @@ export class SessionStops implements StatementStops, EventHolds {
   public constructor(
     private readonly marks: DebugMarks,
     private readonly events: DebugEvents,
-    private readonly build: Pick<GeneratedBuild<unknown>, "awaits" | "places" | "facts">,
+    private readonly build: Pick<
+      GeneratedBuild<unknown>,
+      "instructionRegions" | "awaits" | "places" | "plan" | "regionSlots"
+    >,
     private readonly calls: ChainCalls,
     private readonly state: Pick<SessionState<GeneratedState>, "snapshot" | "events">,
   ) {
@@ -129,7 +132,7 @@ export class SessionStops implements StatementStops, EventHolds {
       throw new Error(`A region stopped at mark ${mark}, which it was not asked to stop at.`);
     this.running(frame);
     const row = this.marks.marks[mark]!;
-    if (this.build.facts.regions[row.instruction] !== frameRegion(frame))
+    if (this.build.instructionRegions[row.instruction] !== frameRegion(frame))
       throw new Error(`A region stopped at mark ${mark}, which is not of its region.`);
     writeSlots(frame, values);
     frame.place = row.place;
@@ -152,7 +155,7 @@ export class SessionStops implements StatementStops, EventHolds {
         ? this.build.places[place]?.instruction
         : undefined;
       const kind =
-        instruction === undefined ? undefined : this.build.facts.sites[instruction]?.kind;
+        instruction === undefined ? undefined : this.build.plan.instructions[instruction]?.kind;
       opener =
         kind === "enterScope"
           ? `scope:${instruction}`
@@ -181,7 +184,7 @@ export class SessionStops implements StatementStops, EventHolds {
       if (scopes === undefined)
         this.#regionOpenings.set(
           region,
-          (scopes = regionOpenings(regionFacts(this.build, frame).list)),
+          (scopes = regionOpenings(this.build.regionSlots(regionOf(frame)))),
         );
       bindOpenings(scopes, frame);
     }
@@ -218,7 +221,7 @@ export class SessionStops implements StatementStops, EventHolds {
       throw new Error(`A region stood at unit row ${unit}, which it was not asked to stand at.`);
     this.running(frame);
     const row = this.marks.units[unit]!;
-    if (this.build.facts.regions[row.instruction] !== frameRegion(frame))
+    if (this.build.instructionRegions[row.instruction] !== frameRegion(frame))
       throw new Error(`A region stood at unit row ${unit}, which is not of its region.`);
     writeSlots(frame, values);
     frame.place = row.place;

@@ -1,6 +1,5 @@
-import type { ProgramFacts } from "../../plan/program-facts.js";
+import { type InstructionPlan, instructionSourcePath } from "../../plan/model.js";
 import { RuntimeFault } from "../errors.js";
-import { sourcePathOf } from "../scopes/activation-validation.js";
 import {
   type ForegroundActionKind,
   type InterruptibleActionOf,
@@ -85,7 +84,7 @@ export function resumeParkedAction<P, F, R extends F>(
 export function checkResumed(
   resumed: RuntimeInterruptibleActionSnapshot | InterruptibleActionOf<object>,
   nowMs: number,
-  facts: ProgramFacts,
+  plan: InstructionPlan,
   instruction: number,
 ): void {
   const deadlineMs =
@@ -96,12 +95,12 @@ export function checkResumed(
         : null;
   // A deadline at or before the return is not checked.
   if (deadlineMs === null || deadlineMs <= nowMs) return;
-  const span = timerSpan(facts, instruction);
+  const span = timerSpan(plan, instruction);
   const at = { currentSessionTimeMs: nowMs };
   const lengthMs = deadlineMs - nowMs;
   try {
     if (resumed.kind === "delay") {
-      const request = facts.sites[instruction];
+      const request = plan.instructions[instruction];
       // A blocking timer is a delay too, and its request names the timer.
       const command = request !== undefined && "command" in request ? request.command : "wait";
       futureDeadline(at, lengthMs, command, span, false, deadlineMs);
@@ -120,7 +119,7 @@ export function checkResumed(
       );
   } catch (error) {
     if (!(error instanceof RuntimeFault)) throw error;
-    const path = sourcePathOf(facts, instruction);
+    const path = instructionSourcePath(plan, instruction);
     throw new RuntimeFault(error.code, error.message, error.span, null, path);
   }
 }

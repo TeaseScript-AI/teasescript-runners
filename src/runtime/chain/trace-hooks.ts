@@ -32,14 +32,22 @@ import type { PlaceId } from "../entries/library.js";
 import type { SerializableRuntimeValue } from "../../values/value-shapes.js";
 import type { VALUE_KINDS } from "../../values/value-kinds.js";
 import type { HandleKind } from "../../handle-members.js";
-import { type GeneratedBuild, regionFacts } from "./build.js";
+import { type GeneratedBuild, regionOf } from "./build.js";
 import type { ChainFrame } from "./chain.js";
-import { receiverKey } from "./debug-marks.js";
 import { tablePlace } from "./places.js";
-import type { PlanSourceLocation } from "../../plan/model.js";
-import { hasRole } from "../../plan/instruction-roles.js";
-import type { Variable } from "../../plan/names.js";
-import type { ProgramFacts, ProgramSite, SiteOf } from "../../plan/program-facts.js";
+import type {
+  ExpressionPlan,
+  Instruction,
+  PlanSourceLocation,
+  PreparedReferenceExpressionPlan,
+} from "../../plan/model.js";
+import {
+  callTarget,
+  expressionPlanChildren,
+  preparedReference,
+  temporaryRead,
+} from "../../plan/expression-children.js";
+import { instructionExpressions, storeTarget } from "../../plan/instruction-expressions.js";
 import { instructionOfPlace, type ResumePlace } from "../../plan/instruction-places.js";
 import {
   frameScopeNumber,
@@ -212,26 +220,63 @@ export class TraceStage {
   }
 }
 
-/** The temporary the instruction at `site` hands its entry raw as `operand`, or `null` where it hands none. */
-function handedTemporary(site: ProgramSite, operand: HandedOperand): number | null {
+/** The temporary `instruction` hands its entry raw as `operand`, or `undefined` where it hands none. */
+function handedTemporary(instruction: Instruction, operand: HandedOperand): number | undefined {
   switch (operand) {
     case "text":
-      return site.kind === "say" ? site.text : null;
+      return instruction.kind === "say" ? instruction.textTemporary : undefined;
     case "presentation":
-      return site.kind === "say" ? site.presentation : null;
-    case "index":
-      return "index" in site ? site.index : null;
+      return instruction.kind === "say" && instruction.presentation !== null
+        ? (temporaryRead(instruction.presentation) ?? undefined)
+        : undefined;
+    case "index": {
+      if (instruction.kind !== "assign" && instruction.kind !== "validateAssignmentTarget")
+        return undefined;
+      const { element } = storeTarget(instruction.target);
+      return element === null ? undefined : (temporaryRead(element.index) ?? undefined);
+    }
   }
 }
 
 /**
- * Where the ways of `test` meet again, else `null`: past the way that a jump just before its target skips, forward, the
- * test inside the jump's own source.
+ * The prepared reference that `expression` calls a method on, or `null`. Every kind has its case, so a second kind of
+ * call must decide here.
  */
-function waysMeet({ sites }: ProgramFacts, { target, span }: SiteOf<"jumpIfFalse">): number | null {
-  const jump = sites[target - 1];
-  if (!hasRole(jump, "jump") || jump.target <= target) return null;
-  return jump.span.so <= span.so && span.eo <= jump.span.eo ? jump.target : null;
+function methodReceiver(expression: ExpressionPlan): PreparedReferenceExpressionPlan | null {
+  switch (expression.kind) {
+    case "call": {
+      const { method } = callTarget(expression.callee);
+      return method === null ? null : preparedReference(method.object);
+    }
+    case "literal":
+    case "regex":
+    case "duration":
+    case "calendarDuration":
+    case "identifier":
+    case "debugMode":
+    case "playerProfileField":
+    case "temporary":
+    case "preparedReference":
+    case "list":
+    case "set":
+    case "object":
+    case "dict":
+    case "group":
+    case "template":
+    case "property":
+    case "index":
+    case "unary":
+    case "unit":
+    case "angleUnit":
+    case "typeTest":
+    case "binary":
+    case "range":
+    case "storageLoad":
+    case "tagQuery":
+      return null;
+  }
+  expression satisfies never;
+  return null;
 }
 
 /**
@@ -341,6 +386,8 @@ export class GeneratedTrace implements EntryTrace {
     readonly handle: PendingReference;
     readonly receiver: boolean;
   } | null = null;
+  /** Per instruction, the method calls' receivers that read a prepared reference, as `temporary@start:end`. */
+  readonly #receivers = new Map<number, ReadonlySet<string>>();
 
   readonly #store: TraceStore;
   /**
@@ -356,7 +403,10 @@ export class GeneratedTrace implements EntryTrace {
 
   public constructor(
     store: TraceStore,
-    private readonly build: Pick<GeneratedBuild<unknown>, "awaits" | "places" | "facts" | "debug">,
+    private readonly build: Pick<
+      GeneratedBuild<unknown>,
+      "awaits" | "places" | "plan" | "regionSlots"
+    >,
     private readonly chain: readonly ChainFrame[],
     private readonly sceneTimeMs: () => number,
     private readonly session: () => {
@@ -418,9 +468,9 @@ export class GeneratedTrace implements EntryTrace {
     const loop = this.#loopStart(place);
     if (loop === null)
       return this.#store.fail(`A loop value named place ${place}, which starts no for loop.`);
-    const pairs = loop.variables.length === 2;
+    const pairs = loop.valueVariable !== undefined;
     this.#store.loopValue(
-      loopKey(traceCallNumber(this.chain), loop.at),
+      loopKey(traceCallNumber(this.chain), loop.loopId),
       () => loopSourcePreview(source, position, pairs),
       this.#scope(constant, record),
       constant.name,
@@ -481,9 +531,9 @@ export class GeneratedTrace implements EntryTrace {
    */
   public handed(place: PlaceId, operand: HandedOperand, value: NativeValue): void {
     const index = this.build.places[place]?.instruction;
-    const site = index === undefined ? undefined : this.build.facts.sites[index];
-    const id = site === undefined ? null : handedTemporary(site, operand);
-    if (id === null)
+    const instruction = index === undefined ? undefined : this.build.plan.instructions[index];
+    const id = instruction === undefined ? undefined : handedTemporary(instruction, operand);
+    if (id === undefined)
       return this.#store.fail(
         `A handed ${operand} was read at place ${place}, whose instruction hands none.`,
       );
@@ -495,8 +545,11 @@ export class GeneratedTrace implements EntryTrace {
    * the read of the ask's or capture's destination temporary, in the consumer's frame of the running call.
    */
   public taken(resume: ResumePlace, value: NativeValue): void {
-    const site = this.build.facts.sites[instructionOfPlace(resume)];
-    const id = site?.kind === "interaction" || site?.kind === "capture" ? site.destination : null;
+    const instruction = this.build.plan.instructions[instructionOfPlace(resume)];
+    const id =
+      instruction?.kind === "interaction" || instruction?.kind === "capture"
+        ? instruction.destinationTemporary
+        : null;
     if (id === null)
       return this.#store.fail(`An answer was taken at ${resume}, where no ask or capture awaits.`);
     this.temporary(id, undefined, value);
@@ -525,7 +578,7 @@ export class GeneratedTrace implements EntryTrace {
   #runningFunction(): string | null {
     const frame = this.chain.at(-1);
     if (frame?.kind !== "function") return null;
-    return this.build.facts.functions[frame.functionId - 1]!.name;
+    return this.build.plan.functions[frame.functionId - 1]!.name;
   }
 
   /** Opens expression frame `depth` (its walk depth, from 1) at `place`: its parent's collector is set aside. */
@@ -594,11 +647,11 @@ export class GeneratedTrace implements EntryTrace {
    */
   public branch(place: PlaceId, value: boolean): boolean {
     const index = this.build.places[place]?.instruction;
-    const site = index === undefined ? undefined : this.build.facts.sites[index];
-    if (site?.kind === "jumpIfFalse")
-      this.#store.branch(value, site.target, waysMeet(this.build.facts, site));
-    else if (site?.kind === "loopStart" && site.loopKind === "while") {
-      if (value) this.#store.loopRound(site.target);
+    const instruction = index === undefined ? undefined : this.build.plan.instructions[index];
+    if (instruction?.kind === "jumpIfFalse")
+      this.#store.branch(value, instruction.target, instruction.span);
+    else if (instruction?.kind === "loopStart" && instruction.loopKind === "while") {
+      if (value) this.#store.loopRound(instruction.target);
     } else this.#store.fail(`A branch named place ${place}, which decides nothing.`);
     return value;
   }
@@ -664,10 +717,27 @@ export class GeneratedTrace implements EntryTrace {
   }
 
   /**
-   * Whether the read of temporary `id` at `place` is a method call's receiver in its instruction's expressions.
+   * Whether the read of temporary `id` at `place` is a method call's receiver (`call.callee.object`) in its
+   * instruction's expressions, found once per instruction for the current operation.
    */
   #isReceiver(id: number, place: PlaceId): boolean {
-    return this.build.debug!.receivers.has(receiverKey(place, id));
+    const at = this.build.places[place];
+    if (at === undefined) return false;
+    let receivers = this.#receivers.get(at.instruction);
+    if (receivers === undefined) {
+      const found = new Set<string>();
+      const instruction = this.build.plan.instructions[at.instruction];
+      const pending = instruction === undefined ? [] : [...instructionExpressions(instruction)];
+      for (let expression = pending.pop(); expression !== undefined; expression = pending.pop()) {
+        const receiver = methodReceiver(expression);
+        if (receiver !== null)
+          found.add(`${receiver.temporaryId}@${receiver.span.so}:${receiver.span.eo}`);
+        // One by one: a wide list's children exceed the native argument limit as spread arguments.
+        for (const child of expressionPlanChildren(expression)) pending.push(child);
+      }
+      this.#receivers.set(at.instruction, (receivers = found));
+    }
+    return receivers.has(`${id}@${at.span.so}:${at.span.eo}`);
   }
 
   /**
@@ -1102,9 +1172,9 @@ export class GeneratedTrace implements EntryTrace {
   ): void {
     const frame = this.chain[this.chain.length - 1]!;
     if (frame.kind !== "block") return this.#store.fail("A block's own handle reached no block.");
-    this.#visit(this.build.facts.functions[frame.functionId - 1]!.entryInstruction);
+    this.#visit(this.build.plan.functions[frame.functionId - 1]!.entryInstruction);
     if ("slot" in self) {
-      const kind = regionFacts(this.build, frame).list[self.slot];
+      const kind = this.build.regionSlots(regionOf(frame))[self.slot];
       const scope = slotScopeNumber(this.build, frame, self.slot);
       if (kind?.kind !== "variable" || scope === null)
         return this.#store.fail("A block's own handle names no variable's slot.");
@@ -1141,14 +1211,14 @@ export class GeneratedTrace implements EntryTrace {
    * source argument's record, in source order, with the causes it parked.
    */
   public called(callInstruction: number, values: readonly NativeValue[]): void {
-    const call = this.build.facts.sites[callInstruction];
+    const call = this.build.plan.instructions[callInstruction];
     if (call?.kind !== "callFunction")
       return this.#store.fail("A call was installed at no call of the plan.");
     if (this.#visited !== callInstruction)
       return this.#store.fail("A call was installed that its instruction's visit did not start.");
     if (this.#parked.length !== call.arguments.length)
       return this.#store.fail("A call was installed with another number of parked arguments.");
-    const definition = this.build.facts.functions[call.functionId - 1]!;
+    const definition = this.build.plan.functions[call.functionId - 1]!;
     const parked = this.#parked.map((each) => each.parameter);
     // `values` holds the supplied arguments in parameter order: each parked parameter's position among them.
     const position = new Map(
@@ -1156,7 +1226,7 @@ export class GeneratedTrace implements EntryTrace {
     );
     // Each argument's parameter, as the plan binds it, is the one it was parked with.
     for (const [ordinal, argument] of call.arguments.entries())
-      if (parked[ordinal] !== argument)
+      if (definition.parameters[parked[ordinal]!]?.name !== argument.parameterName)
         return this.#store.fail(`Argument ${ordinal} was parked for another parameter.`);
     const callee = traceCallNumber(this.chain);
     call.arguments.forEach((argument, ordinal) => {
@@ -1164,7 +1234,7 @@ export class GeneratedTrace implements EntryTrace {
       this.#store.argument(
         callee,
         definition.name,
-        definition.parameters[argument]!,
+        argument.parameterName,
         previewCanonical(values[position.get(parameter)!]!),
         causes,
       );
@@ -1177,17 +1247,17 @@ export class GeneratedTrace implements EntryTrace {
    * temporary takes it, caused by what the return read.
    */
   public returned(callInstruction: number, value: NativeValue): void {
-    const call = this.build.facts.sites[callInstruction];
+    const call = this.build.plan.instructions[callInstruction];
     if (call?.kind !== "callFunction")
       return this.#store.fail("A return reached no call of the plan.");
     this.#store.writeTemporary(
       traceCallNumber(this.chain),
-      call.destination,
+      call.destinationTemporary,
       previewCanonical(value),
       "return",
       Object.freeze({
         kind: "call",
-        functionName: this.build.facts.functions[call.functionId - 1]!.name,
+        functionName: this.build.plan.functions[call.functionId - 1]!.name,
         parameter: null,
         defaulted: false,
       }),
@@ -1200,24 +1270,21 @@ export class GeneratedTrace implements EntryTrace {
     if (loop === null)
       return this.#store.fail(`A loop source named place ${place}, which starts no for loop.`);
     const recorded =
-      source instanceof NativeDict && loop.variables.length === 1
+      source instanceof NativeDict && loop.valueVariable === undefined
         ? previewCanonical([...source.entries.keys()])
         : previewCanonical(source);
     this.#store.write(
       "loopSource",
-      loopKey(traceCallNumber(this.chain), loop.at),
-      loop.variables[0]!.name,
+      loopKey(traceCallNumber(this.chain), loop.loopId),
+      loop.variable,
       recorded,
     );
   }
 
-  /** The `for` loop whose instruction `place` is of, and the variables it binds. */
-  #loopStart(
-    place: PlaceId,
-  ): { readonly at: number; readonly variables: readonly Variable[] } | null {
-    const at = this.build.places[place]?.instruction;
-    const variables = at === undefined ? undefined : this.build.facts.loops.get(at);
-    return at === undefined || variables === undefined ? null : { at, variables };
+  #loopStart(place: PlaceId) {
+    const index = this.build.places[place]?.instruction;
+    const instruction = index === undefined ? undefined : this.build.plan.instructions[index];
+    return instruction?.kind === "loopStart" && instruction.loopKind === "for" ? instruction : null;
   }
 
   /** The Stage image `value` shows now, `null` for none, caused by what the instruction read. */
@@ -1270,10 +1337,13 @@ export class GeneratedTrace implements EntryTrace {
   /** The destination temporary of the instruction awaited at `place`; `null` where it has none. */
   #awaitDestination(place: ResumePlace): number | null {
     const owner = this.build.awaits.get(place);
-    const site = owner === undefined ? undefined : this.build.facts.sites[owner.instruction];
-    return site !== undefined && "destination" in site && typeof site.destination === "number"
-      ? site.destination
-      : null;
+    const instruction =
+      owner === undefined ? undefined : this.build.plan.instructions[owner.instruction];
+    const destination =
+      instruction !== undefined && "destinationTemporary" in instruction
+        ? instruction.destinationTemporary
+        : null;
+    return typeof destination === "number" ? destination : null;
   }
 
   /** A captured photo `reference`, its input record `input`, added to the tagged photos (`cataloged`). */

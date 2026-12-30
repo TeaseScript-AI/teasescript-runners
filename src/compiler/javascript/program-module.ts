@@ -1,5 +1,6 @@
 import { COUNTED_PROGRAM_HEAD, DEBUG_PROGRAM_HEAD, PROGRAM_HEAD } from "./entries.js";
-import type { GeneratedTable } from "../../plan/generated-table.js";
+import { writeJson } from "./json.js";
+import type { GeneratedTable } from "./model.js";
 
 /** Each region's function as a function expression, by the table's ID for an author function or a block. */
 export interface ProgramRegions {
@@ -12,13 +13,12 @@ export interface ProgramRegions {
 
 /**
  * The module around a program's code: `program` returns `regions` as function expressions, so it declares none however
- * many regions the plan has ("Native bindings"). `constants` holds each constant's JSON text; the pool is JSON text,
- * which engines parse faster than an object literal, and generated code never changes it. Nothing outside `program`
- * holds state, so two sessions share none.
+ * many regions the plan has ("Native bindings"). The constant pool is JSON text, which engines parse faster than an
+ * object literal; generated code never changes it. Nothing outside `program` holds state, so two sessions share none.
  */
 export function programModule(
   table: GeneratedTable,
-  constants: readonly string[],
+  constants: readonly unknown[],
   regions: ProgramRegions,
 ): string {
   const keyed = (byId: ReadonlyMap<number, string>): string[] =>
@@ -28,9 +28,9 @@ export function programModule(
     : table.debug === undefined
       ? ["", PROGRAM_HEAD]
       : [", debug form", DEBUG_PROGRAM_HEAD];
-  const indented = [
+  return [
     `// TeaseScript program${form}. Generator ${table.generator}. Plan sha256 ${table.planSha256}.`,
-    `const K = JSON.parse(${JSON.stringify(`[${constants.join(",")}]`)});`,
+    `const K = JSON.parse(${JSON.stringify(writeJson(constants))});`,
     head,
     "  return {",
     "    files: [",
@@ -46,6 +46,4 @@ export function programModule(
     "}",
     "",
   ].join("\n");
-  // The construct walk reads the indentation, the engine does not. No string or template of the code spans lines.
-  return indented.replace(/\n +/gu, "\n");
 }

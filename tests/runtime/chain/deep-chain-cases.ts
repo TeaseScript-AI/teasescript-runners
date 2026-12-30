@@ -1,5 +1,4 @@
 import { ProgramTable } from "../../../src/compiler/javascript/places.js";
-import { planAnalyses } from "../../../src/plan/plan-analyses.js";
 import { testPlace } from "../../helpers/resume-place.js";
 import { compileSource } from "../../../src/compiler.js";
 import type { InstructionPlan } from "../../../src/plan/model.js";
@@ -139,7 +138,7 @@ export function deepChainBuild(plan: InstructionPlan): GeneratedBuild<GeneratedL
     };
     return { files: [file], functions };
   };
-  return loadBuild(plan, table.table(planAnalyses(plan)), program);
+  return loadBuild(plan, table.table(), program);
 }
 
 /** What a chain's run gives: the frames standing while its deepest function waits, and main's `x` after. */

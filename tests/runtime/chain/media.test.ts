@@ -15,11 +15,7 @@ import {
 import { apply, type PlayOperation } from "../../helpers/expected-play/trace.js";
 import { PlayHost } from "../../helpers/generated-play/fixtures.js";
 import { projectRecord } from "../../helpers/generated-play/record.js";
-import {
-  loadPlanned,
-  waitingFixture,
-  waitingSide,
-} from "../../helpers/generated-waiting/waiting-side.js";
+import { waitingFixture, waitingSide } from "../../helpers/generated-waiting/waiting-side.js";
 import { canonicalText } from "../../helpers/runtime-state-comparison.js";
 import { sameOrdered } from "./stop-state.js";
 
@@ -92,7 +88,7 @@ async function scripted(name: string, script: readonly Step[]): Promise<(string 
     continued: true,
     plan: fixture.plan,
   });
-  const build = loadPlanned(fixture.plan, fixture.table, fixture.program);
+  const build = loadBuild(fixture.plan, fixture.table, fixture.program);
   for (const continued of [
     {},
     { restoreAtStops: true },

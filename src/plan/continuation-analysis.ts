@@ -7,9 +7,11 @@ import { isValidatedImmutableInstructionPlan } from "./validated-immutable.js";
 import { recordValidationTestWork } from "../validation-testing.js";
 
 interface PreparedSayTemporaryOwnership {
-  /** Whom a say is shown by, or its text reads as `speaker`. */
-  readonly speakerIds: ReadonlySet<number>;
+  readonly outputSpeakerIds: ReadonlySet<number>;
+  readonly nullableOutputSpeakerIds: ReadonlySet<number>;
   readonly textIds: ReadonlySet<number>;
+  readonly contextualSpeakerIds: ReadonlySet<number>;
+  readonly nullableContextualSpeakerIds: ReadonlySet<number>;
 }
 
 /** What a continuation of the plan needs, from the plan alone. */
@@ -191,13 +193,32 @@ function scanPreparation(root: ExpressionPlan): PreparationScan {
 function collectPreparedSayTemporaryOwnership(
   plan: InstructionPlan,
 ): PreparedSayTemporaryOwnership {
-  const speakerIds = new Set<number>();
+  const outputSpeakerIds = new Set<number>();
   const textIds = new Set<number>();
+  const contextualSpeakerIds = new Set<number>();
+  const nullableContextualSpeakerIds = new Set<number>();
+  const nullableSaySpeakerSources = new Set<number>();
   for (const instruction of plan.instructions) {
     if (instruction === undefined) continue;
     const prepared = preparedPart(instruction);
-    if (prepared === null || prepared.part === "questionSpeaker") continue;
-    (prepared.part === "sayText" ? textIds : speakerIds).add(prepared.temporary);
+    if (prepared === null) continue;
+    const { part, temporary } = prepared;
+    if (part === "saySpeaker") {
+      outputSpeakerIds.add(temporary);
+      if (prepared.name === null) nullableSaySpeakerSources.add(temporary);
+    } else if (part === "sayText") {
+      textIds.add(temporary);
+    } else if (part === "textSpeaker") {
+      contextualSpeakerIds.add(temporary);
+      if (nullableSaySpeakerSources.has(prepared.shownBy))
+        nullableContextualSpeakerIds.add(temporary);
+    }
   }
-  return { speakerIds, textIds };
+  return {
+    outputSpeakerIds,
+    nullableOutputSpeakerIds: nullableSaySpeakerSources,
+    textIds,
+    contextualSpeakerIds,
+    nullableContextualSpeakerIds,
+  };
 }

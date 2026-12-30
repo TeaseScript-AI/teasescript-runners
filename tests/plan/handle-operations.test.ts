@@ -238,6 +238,8 @@ const ENGINE_SITES: Readonly<Record<string, Readonly<Partial<Record<Reaching, nu
   "entries/methods.ts": { callMedia: 2 },
   // a session of generated code: the Stage image entry's name in its interface and its library
   "entries/stage-images.ts": { showImage: 2 },
+  // instruction kinds' names: which instructions give a variable a value
+  "entries/storage.ts": { startTimer: 1, showImage: 1 },
   // the handle operations: callTimer, a media handle's stop() (stopMediaHandle), assignTimerProperty
   "expression-rules/handles.ts": {
     expireTimerAction: 3,
@@ -278,6 +280,8 @@ const ENGINE_SITES: Readonly<Record<string, Readonly<Partial<Record<Reaching, nu
   "operations/press-permanent-button.ts": { pressButton: 1 },
   // queueTimerHandler, a path into the writer queueDueBlock (an import and the call), and a timer's expiry
   "operations/timer-lifecycle.ts": { queueDueBlock: 2, queueTimerHandler: 1, expireTimerAction: 1 },
+  // instruction kinds' names: which instructions a random draw may pause at
+  "random/random-control.ts": { startTimer: 1, showImage: 1 },
 };
 
 /** Per file, how many times the queue of due blocks (`pendingTimerHandlers`) occurs in it, and what the file does with it. */

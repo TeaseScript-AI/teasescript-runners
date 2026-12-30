@@ -6,6 +6,7 @@ import {
 } from "../../../src/runtime/background/media-projection.js";
 import { projectPermanentButtons } from "../../../src/runtime/background/permanent-buttons.js";
 import { nextBlock } from "../../../src/runtime/chain/blocks.js";
+import type { GeneratedBuild } from "../../../src/runtime/chain/build.js";
 import type { GeneratedSessionView } from "../../../src/runtime/chain/host-operations.js";
 import {
   createFreshGeneratedSession,
@@ -13,6 +14,7 @@ import {
   type GeneratedStateView,
   restoreGeneratedSession,
 } from "../../../src/runtime/chain/session.js";
+import type { GeneratedLibrary } from "../../../src/runtime/entries/library.js";
 import { sessionAnswerPresentation } from "../../../src/runtime/message-presentation.js";
 import { recordContinueCaptureIn } from "../../../src/runtime/operations/continue-capture.js";
 import { runnable } from "../../../src/runtime/operations/observe-time.js";
@@ -36,7 +38,6 @@ import { droppedKeys, projectEvents, projectRecord } from "../../helpers/generat
 import {
   InstructionOwners,
   instructionState,
-  type PlannedBuild,
   WAITING_FIXTURES,
   waitingFixture,
   waitingSide,
@@ -306,7 +307,7 @@ function captured(
 function stops(
   label: string,
   played: ExpectedTrace,
-  build: PlannedBuild,
+  build: GeneratedBuild<GeneratedLibrary>,
   fresh: FreshRuntimeOptions,
   restore: boolean,
   buttons: ReadonlyMap<number, number> = new Map(),

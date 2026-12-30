@@ -1,5 +1,5 @@
 import { exactDurationMilliseconds } from "../values/temporal-operations.js";
-import type { ProgramFacts } from "../../plan/program-facts.js";
+import type { InstructionPlan } from "../../plan/model.js";
 import {
   blockingRepeatMessage,
   FINISH_NEVER_RUNS_MESSAGE,
@@ -239,7 +239,7 @@ export type MediaRequestState<S> = MediaState<SettlementOwnerOf<S>> &
  * replaces an active Stage video. Gives the media's ID.
  */
 export function mediaRequest<S extends MediaRequestState<S>, Creator extends object>(
-  facts: ProgramFacts,
+  plan: InstructionPlan,
   snapshot: S,
   play: MediaPlay,
   operands: MediaOperands,
@@ -305,7 +305,7 @@ export function mediaRequest<S extends MediaRequestState<S>, Creator extends obj
     play.span,
   );
   const creator = request.creator();
-  if (play.media === "video") stopStageVideo(facts, snapshot, events, play.span, hooks);
+  if (play.media === "video") stopStageVideo(plan, snapshot, events, play.span, hooks);
   const mediaId = snapshot.nextMediaId;
   const sequence = (): number =>
     takeSequenceOwing(snapshot, owedCompletionEvents(snapshot, hooks.parked(snapshot)));
@@ -355,7 +355,7 @@ export function mediaRequest<S extends MediaRequestState<S>, Creator extends obj
       play.span,
       hooks,
     );
-    stopMediaAction(facts, snapshot, action, events, play.span, hooks);
+    stopMediaAction(plan, snapshot, action, events, play.span, hooks);
     request.advance();
     return mediaId;
   }
