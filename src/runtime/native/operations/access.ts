@@ -1,6 +1,4 @@
 import { isDictProperty, missingDictPropertyMessage } from "../../../dict-operations.js";
-import { isCalledProperty } from "../../../list-methods.js";
-import { validateCallReceiver } from "../../expression-rules/assignment.js";
 import type { PlanSourceLocation } from "../../../plan/model.js";
 import type { SourceSpan as RichSourceSpan } from "../../../source.js";
 import { stringLength, unknownTextMemberMessage } from "../../../text-operations.js";
@@ -153,12 +151,6 @@ export function checkIndexTarget(
 export interface PropertyReads extends SpeakerReads {
   /** The property `name` of the handle or camera view `value`; `undefined` for a kind generated code holds none of. */
   handleProperty(value: NativeValue, name: string, span: SourceSpan): NativeValue | undefined;
-}
-
-/** Checks that `value` has the draw `name`: only a list or a set has `random()`, another is refused as a method call's. */
-export function validateDrawReceiver(value: NativeValue, name: string, span: SourceSpan): void {
-  if (isCalledProperty(name) && !Array.isArray(value) && !(value instanceof NativeSet))
-    validateCallReceiver(toCanonical(value), "random", span);
 }
 
 /**

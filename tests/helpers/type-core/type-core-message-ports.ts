@@ -365,7 +365,7 @@ export const PORTS: readonly Port[] = [
   {
     from: /^Use length, first, last, or random\.$/,
     // (in words: each has its own type, which the read's use may not take)
-    to: () => exact("Use one of its properties instead: length, first, last, or random()."),
+    to: () => exact("Use one of its properties instead: length, first, last, or random."),
   },
   {
     from: /^Use months, days, or exactOffset\.$/,

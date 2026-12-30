@@ -1069,7 +1069,7 @@ say sin(30 deg) // 0.5
 
 - **Takes:** a percentage 0–100; a whole-number range; weights of at least 0, one above 0.
 - **Gives:** `random` a `number` from 0 up to 1; `chance` a `boolean`; `randomWeighted` a key or an element. All
-  draws, also `list.random()` and `"${list}"`, come from the session's deterministic random source.
+  draws, also `list.random` and `"${list}"`, come from the session's deterministic random source.
 - **Fails:** invalid percentages, ranges or weights; an empty source.
 - **Status:** Implemented · [randomness](specifications/accepted-syntaxes-v30.md#randomness),
   [weighted](specifications/accepted-syntaxes-v30.md#weighted-choice),
@@ -1258,13 +1258,11 @@ say original.items // [1, 2]
 
 ### Lists: `[a, b]`
 
-**Syntax:** `[a, b]` · `T[]` · `items[i]` · `items[i] = value` · `.length` `.first` `.last` `.random()`
+**Syntax:** `[a, b]` · `T[]` · `items[i]` · `items[i] = value` · `.length` `.first` `.last` `.random`
 
 - **Takes:** one element type or a declared union; a zero-based `integer` index.
 - **Gives:** an ordered list (at most 1,000,000 elements). Write `items.last`, not `items[items.length - 1]`.
-  `items.random()` draws an element again at each use; it replaces `items.random`, which still compiles until #9486
-  makes it an error.
-- **Fails:** mixed types without a union; an index past the end; `first` or `random()` of an empty list; a list, a set, a saved
+- **Fails:** mixed types without a union; an index past the end; `first` of an empty list; a list, a set, a saved
   value or a typed default whose type nests more than 255 levels, when the checker follows its type (`TSC012`:
   [`compiler.core-value-depth`](RESOURCE-LIMITS.md#coarse-type-core-bounds)).
 - **Status:** Implemented · [§16](specifications/accepted-syntaxes-v30.md#16-lists)
@@ -1323,7 +1321,7 @@ say deck.take(2).join(" / ")
 
 ### Sets: `set[a, b]`
 
-**Syntax:** `set[a, b]` · `T set` · `.length` `.first` `.last` `.random()` · `.add(v)` `.remove(v)` `.clear()`
+**Syntax:** `set[a, b]` · `T set` · `.length` `.first` `.last` `.random` · `.add(v)` `.remove(v)` `.clear()`
 `.contains(v)` `.toList()` · `.union(c)` `.intersection(c)` `.difference(c)`
 
 - **Gives:** a set without duplicates (by `==`) in insertion order; `==` between sets ignores order. `union`,

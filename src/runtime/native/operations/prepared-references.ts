@@ -9,12 +9,7 @@ import {
 import { copyNativeValue } from "../values/copy.js";
 import { NativeSet } from "../values/native-set.js";
 import { NativeDict, type NativeValue, type NativeView } from "../values/native-value.js";
-import {
-  type DrawnProperty,
-  type ElementProperty,
-  isDrawnProperty,
-  listProperty,
-} from "../../../list-methods.js";
+import { type ElementProperty, listProperty } from "../../../list-methods.js";
 import {
   detachesPropertyStep,
   emptyCollection,
@@ -30,7 +25,6 @@ import {
   memberAt,
   propertyValue,
   type PropertyReads,
-  validateDrawReceiver,
 } from "./access.js";
 
 // Native prepared-reference correspondence and check order: src/runtime/native/README.md, duplication table.
@@ -83,7 +77,6 @@ export interface ReferenceState extends PropertyReads {
     at: number,
     candidates: Iterable<NativeView>,
     select: (index: number) => NativeValue,
-    name: DrawnProperty,
   ): number;
 }
 
@@ -354,9 +347,9 @@ export function prepareStep<M extends undefined>(
     const index =
       element === "first"
         ? 0
-        : isDrawnProperty(element)
-          ? state.pick(length, at, value, select, element)
-          : length - 1;
+        : element === "last"
+          ? length - 1
+          : state.pick(length, at, value, select);
     if (value instanceof NativeSet) {
       // A set member is read as a copy: changing it must not change the set or its uniqueness.
       const member = copyNativeValue(select(index));
@@ -369,7 +362,6 @@ export function prepareStep<M extends undefined>(
     reached(reference, state.globals);
     return true;
   }
-  if (element !== undefined) validateDrawReceiver(value, element, span);
   const next = read(state, value, name, { label: object }, span, NO_PICK, missing);
   if (next === undefined) return false;
   if (detachesPropertyStep(value)) Object.assign(reference, detachedAt(next));

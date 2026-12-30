@@ -32,7 +32,7 @@ test("toDateTime names default: only for a null written as its second value", ()
 
 test("random with names says once what else gives a random value", () => {
   const more =
-    "'random()' gives a number from 0 up to, but not including, 1. 'randomInteger(1..=6)' gives a whole number from 1 through 6. '.random()' after a non-empty list gives one of its elements.";
+    "'random()' gives a number from 0 up to, but not including, 1. 'randomInteger(1..=6)' gives a whole number from 1 through 6. '.random' after a non-empty list gives one of its elements.";
   assert.deepEqual(messages("let x = random(min: 1, max: 6)"), [
     `TSV022 random() takes no arguments. Remove 'min:'. ${more}`,
     "TSV022 random() takes no arguments. Remove 'max:'.",

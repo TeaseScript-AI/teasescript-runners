@@ -445,12 +445,8 @@ test("a random function's call has help from its contract, also while it is bein
     weighted,
     "weight",
   ]);
-  // A list's draw, a declared name, and a property are no call of the function.
-  assert.deepEqual(help("say items.random(", ")\nexit"), [
-    "random",
-    "list.random()  or  set.random()",
-    null,
-  ]);
+  // A method of the same name, a declared name, and a property are no call of the function.
+  assert.equal(help("say items.random(", ")\nexit")[0], "say");
   assert.equal(help("function chance(")[0], null);
 });
 
