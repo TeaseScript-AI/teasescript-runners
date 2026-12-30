@@ -631,7 +631,7 @@ object, or type. The rules for closed shapes and declared `object` still govern 
     Not built: #7927.
 
     **A story without an end is a warning on normal and an error on strict** (owner, 2026-12-30). [ADR
-    0022](0022-multi-file-scripts.md) §4.5 has it. The warning is built (#9418), the error on strict is not.
+    0022](0022-multi-file-scripts.md) §4.5 has it. Not built: #9418.
 
     **Strict stands in the header of `main.tease`, for the whole Tease,** and the Writer's Den shows it as a switch and
     writes the line (owner, 2026-12-30; #7927, comment 196797):

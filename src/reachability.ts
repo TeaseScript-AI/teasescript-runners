@@ -12,6 +12,7 @@ import type {
   TransferInstruction,
 } from "./plan/model.js";
 import { planLocationToSourceSpan } from "./plan/source-location.js";
+import { runsOnItsOwn } from "./project-globals.js";
 import { declarationsOnlyMessage, type UnreadablePackageFile } from "./project-paths.js";
 import { runsNothing } from "./runtime/scopes/activation-validation.js";
 import type { FileCallTarget } from "./semantic.js";
@@ -20,9 +21,15 @@ import type { DeadWays } from "./way-facts.js";
 import { closedLoops, UnreachableCode } from "./reachability-warnings.js";
 
 /*
- * Which code can run, by the plan's ways that the type check does not rule out (`DeadWays`), and the checks on it. Code
- * runs in a file from its start, in a function that a call which can run reaches, and in a block that code which can run
- * creates (ADR 0022 §3.4). A call counts as returning, also of a function that never returns (ADR 0022 §4.3).
+ * Which code can run, from the compiled plan: the ways of `plan/control-flow.ts` that the type check does not rule out
+ * (`DeadWays`), solved with `plan/dataflow.ts`. Code can run in a file's top level, from its start; in a function where
+ * a call that can run reaches it; and in a timer, media, or button block where code that can run creates it (ADR 0022
+ * §3.4). A call counts as returning, also of a function that never returns, so the ending after it is still written out
+ * (ADR 0022 §4.3). The checks that follow it: the endings of files and of the session (TSV052, TSV053), an `end` with
+ * no file call to return to (TSV070, TSV071), a `call` that can start the running file (TSV072, TSV073), a computed
+ * `goto` that can lead to a file of declarations only (TSV057, TSV074), loops with no way out (TSV058), code that never
+ * runs (TSV065, TSV066), also of a file that nothing starts, and the flow of statements that the check of variables at
+ * labels follows (TSV054).
  */
 
 /** The statements that never run, and the top-level statements that run and after which execution continues. */
@@ -100,8 +107,6 @@ export class Reachability {
   readonly #localBefore: Int32Array;
   /** The functions that may return to their caller (see {@link #returningFunctions}), found once. */
   #returning: ReadonlySet<number> | undefined;
-  /** For each instruction, 1 at the closing `end` of a file that runs something (see {@link #ways}). */
-  readonly #runsOut: Uint8Array;
   /** The ways of the computed targets, and where blocks stay, found once for the targets the checks share. */
   #transfers:
     | {
@@ -111,8 +116,6 @@ export class Reachability {
         staying?: StayingBlocks;
         again?: Uint8Array;
         frames?: BlockFrames;
-        runs?: CodeRuns;
-        otherwise?: readonly (true | null)[];
       }
     | undefined;
 
@@ -125,10 +128,6 @@ export class Reachability {
     const plan = flow.plan;
     this.plan = plan;
     this.#flow = flow;
-    this.#runsOut = new Uint8Array(plan.instructions.length);
-    plan.files.forEach((file, index) => {
-      if (!runsNothing(plan, index)) this.#runsOut[file.rootEndInstruction - 1] = 1;
-    });
     // A file starts at its top, so a label is reached only by the code before it or a goto (V30 §26, §29).
     const starts: number[] = [];
     for (const file of plan.files) starts.push(file.startInstruction, file.entryInstruction);
@@ -172,11 +171,9 @@ export class Reachability {
 
   /**
    * The ways on from the instruction at `index` that can run (`DeadWays.successors`), also those that leave the plan's
-   * code (`node: null`). A play that runs past the end of a file stops there, called or not (V30 §30), so the closing
-   * `end` of a file that runs something is an `exit` to every check here.
+   * code (`node: null`).
    */
   #ways(index: number): { readonly node: number | null; readonly edge: FlowEdge["kind"] }[] {
-    if (this.#runsOut[index] === 1) return [{ node: null, edge: "exit" }];
     return this.ways
       .successors(index)
       .map(({ edge, target }) => ({ node: target, edge: edge.kind }));
@@ -221,109 +218,33 @@ export class Reachability {
   }
 
   /**
-   * The files that a play may run past the end of, where it stops (TSR072, V30 §30): TSV052 where each play that runs the
-   * last statement does, else TSV079. A call counts as returning, also of a function that always ends the session (ADR
-   * 0022 §4.3). `lacksExit`: whether one of them lacks an `exit` where the session goes.
+   * A top-level way that runs past the end of a file is an error (TSV052). By the explicit-ending rule (ADR 0022 §4.3,
+   * V30 §30), a call counts as returning, also of a function that always ends the session, so the ending after it is
+   * still written out. A file of declarations only runs nothing on its own, so it has no way to its end.
    */
-  public endingWarnings(targets: () => ReadonlyMap<number, ComputedTarget>): {
-    readonly files: Diagnostic[][];
-    readonly lacksExit: boolean;
-  } {
-    const files = this.plan.files.map((): Diagnostic[] => []);
-    let lacksExit = false;
-    this.plan.files.forEach(({ path, rootEndInstruction }, file) => {
-      const closing = rootEndInstruction - 1;
-      if (this.#runsOut[closing] === 0 || this.#reached[closing] === 0) return;
-      const ways = this.#waysOf(targets());
-      const calls = this.#codeRuns(ways).states[closing] ?? null;
-      if (calls !== null && withoutCallAtTimes(calls)) lacksExit = true;
-      // The statement that the ending belongs below, by the place the lowering gave the closing `end`.
-      const place = this.plan.instructions[closing]!.span;
-      const last = this.programs[file]!.statements.find(
-        ({ span }) => span.end.offset === place.so,
-      )!;
-      const always =
-        this.#otherwise(ways)[this.trace.statements.get(last)?.start ?? closing] === null;
+  public endingDiagnostics(): Diagnostic[][] {
+    return this.plan.files.map((file, index) => {
+      const program = this.programs[index]!;
+      if (
+        this.#reached[file.rootEndInstruction - 1] === 0 ||
+        !program.statements.some(runsOnItsOwn)
+      )
+        return [];
+      const last = program.statements
+        .filter((statement) => statement.kind !== "functionDeclaration")
+        .at(-1)!;
       const call = last.kind === "expressionStatement" ? unwrap(last.expression) : null;
-      files[file]!.push(
+      return [
         createDiagnostic(
-          DiagnosticSeverity.Warning,
-          always ? "TSV052" : "TSV079",
-          missingEndingMessage(
-            path,
-            place.sl + 1,
-            always,
-            call?.kind === "callExpression" && call.callee.kind === "identifier"
-              ? call.callee.name
-              : null,
-            calls,
-          ),
+          DiagnosticSeverity.Error,
+          "TSV052",
+          call?.kind === "callExpression" && call.callee.kind === "identifier"
+            ? `This path reaches the end of the file after ${call.callee.name}(). Even if ${call.callee.name} ends the session, add exit (or end) here so the ending is explicit.`
+            : "The script can run past the end of this file. Add exit where the session should finish, or end to return to the file that called this one.",
           last.span,
         ),
-      );
+      ];
     });
-    return { files, lacksExit };
-  }
-
-  /**
-   * For each node of `ways` twice, in a file itself and then in a file it calls: whether the code from it on may do other
-   * than run past the end of that file, as stop or leave it elsewhere, also by a block that interrupts it, or stay in a
-   * loop that counts no rounds: a `while`, a `goto` back or a function that calls itself.
-   */
-  #otherwise(ways: ComputedWays): readonly (true | null)[] {
-    const facts = this.#transfers?.ways === ways ? this.#transfers : undefined;
-    if (facts?.otherwise !== undefined) return facts.otherwise;
-    const count = this.plan.instructions.length;
-    const nodes = count + ways.hubs.length;
-    const { interrupted } = this.#blocksStaying(ways);
-    const returning = this.#returningFunctions();
-    const dead = new Set([...this.parkedStarts(), ...this.#deadCalls()]);
-    const endless = onCycles(nodes, (node) => {
-      if (dead.has(node)) return [];
-      const instruction = this.plan.instructions[node];
-      const counts = instruction?.kind === "loopStart" && instruction.loopKind !== "while";
-      return this.#computedSuccessors(ways, node, false).flatMap(({ node: next, edge }) =>
-        counts && edge === "iterate" ? [] : [next],
-      );
-    });
-    const other: Way = { node: null, edge: "other" };
-    const otherwise = solveBackward<true, string>({
-      nodeCount: 2 * nodes,
-      successors: (state) => {
-        const called = state >= nodes;
-        const inside = called ? nodes : 0;
-        const node = state - inside;
-        if (node >= count)
-          return ways.hubs[node - count]!.map((entry) => ({ node: inside + entry, edge: "hub" }));
-        if (dead.has(node)) return [];
-        if (endless[node] === 1 || interrupted(node)) return [other];
-        if (this.#runsOut[node] === 1 && !called) return [];
-        const instruction = this.plan.instructions[node]!;
-        return this.#ways(node).flatMap(({ node: next, edge }): readonly Way[] => {
-          switch (edge) {
-            case "exit":
-              return [other];
-            case "end":
-              return called ? [] : [other];
-            case "transfer":
-            case "computed": {
-              const target = next === null ? ways.targets.get(node) : { node: next, edge };
-              return (called || this.#calls(node)) && target?.edge === "transfer"
-                ? [{ node: nodes + target.node, edge }]
-                : [other];
-            }
-            case "resume":
-              if (callsFunction(instruction) && !returning.has(instruction.functionId)) return [];
-          }
-          return next === null ? [] : [{ node: inside + next, edge }];
-        });
-      },
-      join: () => true,
-      equals: () => true,
-      transfer: (_, edge, state) => (edge === "other" ? true : state),
-    });
-    if (facts !== undefined) facts.otherwise = otherwise;
-    return otherwise;
   }
 
   /**
@@ -336,8 +257,8 @@ export class Reachability {
    * with none waiting but neither holds, because code before it may leave first, it is a warning (TSV071), and so it is
    * where only a way the compiler cannot follow leads there with none waiting: a computed target whose files `targets`
    * does not decide (see {@link #computedWays}), and a timer, media, or button block that may run while none waits (see
-   * {@link #blockRuns}). The runtime checks the `end` then (TSR066). The `end` that closes a file's top level is no
-   * `end` here but where the file runs nothing, which a `goto` cannot start.
+   * {@link #blockRuns}). The runtime checks the `end` then (TSR066). The `end` that closes a file's top level is the
+   * ending check's (TSV052).
    */
   public pendingCallDiagnostics(
     targets: () => ReadonlyMap<number, ComputedTarget>,
@@ -350,7 +271,7 @@ export class Reachability {
       return diagnostics;
     const count = this.plan.instructions.length;
     const ways = this.#waysOf(targets());
-    const { states, interrupted } = this.#codeRuns(ways);
+    const { states, interrupted } = this.#blockRuns(ways);
     let proven: ReadonlyMap<number, number> | undefined;
     for (let index = 0; index < count; index += 1) {
       const state = states[index];
@@ -395,14 +316,6 @@ export class Reachability {
     return diagnostics;
   }
 
-  /** What {@link #blockRuns} finds, once for `ways`. */
-  #codeRuns(ways: ComputedWays): CodeRuns {
-    const facts = this.#transfers?.ways === ways ? this.#transfers : undefined;
-    const runs = facts?.runs ?? this.#blockRuns(ways);
-    if (facts !== undefined) facts.runs = runs;
-    return runs;
-  }
-
   /**
    * long-comment -- invariant: where a block may start, and what waits there
    * Which file calls wait where code runs, from the start of the session (see {@link pendingCallDiagnostics}), with
@@ -418,11 +331,12 @@ export class Reachability {
    * call waits below wherever it is created, as the block goes with that entry (`owner`, see {@link CallsWaiting}): the
    * file that runs, or for code in a block's frame the entry of that block. A block's `goto` to a label goes on in that
    * entry. The block's code then runs with calls waiting, and else as code that may have none, by the instruction that
-   * created it (`hidden`). A call may wait below it (`waiting`) where one does at a place it may start, as while a
-   * called file runs that waits; its `goto` to a label then abandons the calls of the files that its entry called.
-   * `interrupted` tells where a block that may leave the code it interrupts may start.
+   * created it (`hidden`). `interrupted` tells where a block that may leave the code it interrupts may start.
    */
-  #blockRuns(ways: ComputedWays): CodeRuns {
+  #blockRuns(ways: ComputedWays): {
+    readonly states: readonly (CallsWaiting | null)[];
+    readonly interrupted: (index: number) => boolean;
+  } {
     const count = this.plan.instructions.length;
     const code = count + ways.hubs.length;
     const { stays, staying, interrupted } = this.#blocksStaying(ways);
@@ -444,28 +358,7 @@ export class Reachability {
       }
     });
     const firstGate = code + 2 * stays.nodeCount;
-    const waitsAhead = gates.length === 0 ? [] : this.#waitsAhead(ways);
-    // Whether a file that the call at `index` starts may wait before it comes back.
-    const calledWaits = (index: number): boolean =>
-      this.#computedSuccessors(ways, index, false).some(
-        ({ node, edge }) => edge !== "resume" && waitsAhead[node] === true,
-      );
-    // Once a block returns, the code it interrupted goes on, wherever that was: below any call that runs.
-    const callsRun = this.plan.instructions.flatMap((_, index) =>
-      gates.length > 0 && this.#reached[index] === 1 && this.#calls(index) ? [index] : [],
-    );
-    const unknown = (waiting: boolean): BlockStarts => ({
-      unsafe: true,
-      leavers: SEVERAL_LEAVERS,
-      waiting,
-      inEntry: true,
-      waitingAfter: waiting,
-    });
-    const unknownStarts: BlockRuns = {
-      kind: "runs",
-      anywhere: unknown(callsRun.length > 0),
-      due: unknown(callsRun.some(calledWaits)),
-    };
+    const unknown: BlockStarts = { unsafe: true, leavers: SEVERAL_LEAVERS };
     const solved = solveForward<BlockState, string>(
       {
         nodeCount: firstGate + gates.length,
@@ -484,13 +377,10 @@ export class Reachability {
           if (node < firstGate) {
             const outlives = node >= runs(true);
             const at = node - runs(outlives);
-            const out = stays.staysBefore[at]!.map((previous) => ({
-              node: runs(outlives) + previous,
-              edge: "back",
-            }));
-            if (outlives)
-              for (const previous of stays.outlivesBefore[at]!)
-                out.push({ node: runs(outlives) + previous, edge: "left" });
+            const out = [
+              ...stays.staysBefore[at]!,
+              ...(outlives ? stays.outlivesBefore[at]! : []),
+            ].map((previous) => ({ node: runs(outlives) + previous, edge: "back" }));
             for (const gate of gatesAt.get(at) ?? [])
               if (this.#blocksOf(at).outlive === outlives)
                 out.push({ node: firstGate + gate, edge: "runs" });
@@ -508,38 +398,19 @@ export class Reachability {
               const leavers = staying.leavers(node);
               const anywhere = staying.anywhere(node);
               const waits = hasRole(this.plan.instructions[node], "mayWait");
-              const call = this.#calls(node);
-              const starts = (unsafe: boolean, waiting: boolean): BlockStarts => ({
-                unsafe,
-                leavers,
-                waiting,
-                inEntry: true,
-                waitingAfter: false,
-              });
               // While a called file runs, a call waits.
+              const call = this.#calls(node);
               return {
                 kind: "runs",
-                anywhere: starts(none, state.waiting || call),
+                anywhere: { unsafe: none, leavers },
                 due:
                   waits || anywhere || call
-                    ? starts(
-                        none && (waits || anywhere),
-                        (state.waiting && (waits || anywhere)) || (call && calledWaits(node)),
-                      )
+                    ? { unsafe: none && (waits || anywhere), leavers }
                     : null,
               };
             }
             case "back":
               return state;
-            // A block that outlives its file entry, once that is left.
-            case "left":
-              return state.kind === "runs"
-                ? {
-                    kind: "runs",
-                    anywhere: startsAfter(state.anywhere),
-                    due: state.due === null ? null : startsAfter(state.due),
-                  }
-                : null;
             case "created":
               return state.kind === "calls"
                 ? { kind: "gate", created: true, owner: state.owner, run: null }
@@ -565,20 +436,13 @@ export class Reachability {
               const runs: Calls = {
                 none: null,
                 hidden: (!called || outlives) && (starts.unsafe || !alone) ? creator : null,
-                waiting: starts.waiting,
+                waiting: true,
               };
               // What the block creates, and where its `goto` to a label goes on, belong to the same entry; once the
               // session left it, which it may have for a block that outlives it, that entry takes the place of the
               // file that runs.
-              const own: Calls = {
-                ...(called ? owner : { none: null, hidden: creator }),
-                waiting: starts.inEntry && owner.waiting,
-              };
-              return {
-                kind: "calls",
-                ...runs,
-                owner: outlives ? joinCalls(own, { ...runs, waiting: starts.waitingAfter }) : own,
-              };
+              const own: Calls = called ? owner : { none: null, hidden: creator, waiting: true };
+              return { kind: "calls", ...runs, owner: outlives ? joinCalls(own, runs) : own };
             }
             case "goto":
               // A `goto` to a label goes on in the entry that the code belongs to, which a block's is its own.
@@ -600,8 +464,12 @@ export class Reachability {
             owner: { none: SESSION_START, hidden: null, waiting: false },
           },
         ],
+        // Once a block returns, the code it interrupted goes on, wherever that was.
         ...stays.unknown.flatMap((index) =>
-          [false, true].map((outlives) => [runs(outlives) + index, unknownStarts] as const),
+          [false, true].map(
+            (outlives) =>
+              [runs(outlives) + index, { kind: "runs", anywhere: unknown, due: unknown }] as const,
+          ),
         ),
       ],
     );
@@ -609,20 +477,6 @@ export class Reachability {
       .slice(0, code)
       .map((state) => (state !== null && state.kind === "calls" ? state : null));
     return { states, interrupted };
-  }
-
-  /** For each node of `ways`, whether the code from it on may wait before its file or function ends. */
-  #waitsAhead(ways: ComputedWays): readonly (true | null)[] {
-    return solveBackward<true, string>({
-      nodeCount: this.plan.instructions.length + ways.hubs.length,
-      successors: (node) =>
-        hasRole(this.plan.instructions[node], "mayWait")
-          ? [{ node: null, edge: "waits" }]
-          : this.#computedSuccessors(ways, node, false),
-      join: () => true,
-      equals: () => true,
-      transfer: (_, edge, state) => (edge === "waits" ? true : state),
-    });
   }
 
   /**
@@ -765,7 +619,7 @@ export class Reachability {
   }
 
   #goesBy(index: number, ...edges: readonly FlowEdge["kind"][]): boolean {
-    return this.#ways(index).some(({ edge }) => edges.includes(edge));
+    return this.#flow.successors(index).some(({ edge }) => edges.includes(edge.kind));
   }
 
   #transferAt(index: number): TransferInstruction | undefined {
@@ -1674,24 +1528,11 @@ export class Reachability {
   }
 
   /**
-   * Whether a session can reach an `exit` (TSV053 where none can, ADR 0022 §4.1). A call that cannot run, as in an
-   * operand that a comparison skips, leads nowhere here. {@link unstartedFileWarnings} follows it, so that it takes no
+   * Whether a session can reach an `exit`, which the project needs (TSV053, ADR 0022 §4.1). A call that cannot run, as in
+   * an operand that a comparison skips, leads nowhere here. {@link unstartedFileWarnings} follows it, so that it takes no
    * file that the host could not load for unused.
    */
   public reachesExit(targets: () => ReadonlyMap<number, ComputedTarget>): boolean {
-    const session = this.#session(this.#waysOf(targets()), this.#deadCalls());
-    for (const [statement, { start }] of this.trace.statements)
-      if (
-        statement.kind === "exitStatement" &&
-        session[start] === true &&
-        !this.ways.cannotRun(this.#flow.fileOf(start), statement.span)
-      )
-        return true;
-    return false;
-  }
-
-  /** The calls of functions that cannot run, as in an operand that a comparison skips. */
-  #deadCalls(): Set<number> {
     const calls = new Set<number>();
     this.plan.instructions.forEach((instruction, index) => {
       if (
@@ -1700,7 +1541,15 @@ export class Reachability {
       )
         calls.add(index);
     });
-    return calls;
+    const session = this.#session(this.#waysOf(targets()), calls);
+    for (const [statement, { start }] of this.trace.statements)
+      if (
+        statement.kind === "exitStatement" &&
+        session[start] === true &&
+        !this.ways.cannotRun(this.#flow.fileOf(start), statement.span)
+      )
+        return true;
+    return false;
   }
 
   /**
@@ -1810,16 +1659,12 @@ function sameCalls(left: Calls, right: Calls): boolean {
 }
 
 /**
- * Where a block starts (see `Reachability.#blockRuns`): whether such a place may have no call waiting, `unsafe`, or one,
- * `waiting`; and which blocks that may leave the code they interrupt stay there (see `StayingBlocks`). `inEntry`: whether
- * the block's file entry may still run there; `waitingAfter`: whether a call may wait there once that was left.
+ * Where a block starts, as far as its `end` needs (see `Reachability.#blockRuns`): whether such a place may have no
+ * call waiting, `unsafe`, and which blocks that may leave the code they interrupt stay there (see `StayingBlocks`).
  */
 interface BlockStarts {
   readonly unsafe: boolean;
   readonly leavers: number | null;
-  readonly waiting: boolean;
-  readonly inEntry: boolean;
-  readonly waitingAfter: boolean;
 }
 
 /**
@@ -1842,23 +1687,8 @@ interface BlockGate {
   readonly run: BlockRuns | null;
 }
 
-/** A way on from a node of an analysis, `null` where it leaves the nodes. */
-interface Way {
-  readonly node: number | null;
-  readonly edge: string;
-}
-
 /** The facts of the analysis of `Reachability.#blockRuns`, by its nodes. */
 type BlockState = CallsWaiting | BlockRuns | BlockGate;
-
-/**
- * What `Reachability.#blockRuns` finds: the calls that wait at each node of the ways, `null` where none leads, and where
- * a block that may leave the code it interrupts may start.
- */
-interface CodeRuns {
-  readonly states: readonly (CallsWaiting | null)[];
-  readonly interrupted: (index: number) => boolean;
-}
 
 function joinBlockStates(left: BlockState, right: BlockState): BlockState {
   if (left.kind === "calls" && right.kind === "calls")
@@ -1896,28 +1726,13 @@ function joinStarts(left: BlockStarts | null, right: BlockStarts | null): BlockS
     ? right
     : right === null
       ? left
-      : {
-          unsafe: left.unsafe || right.unsafe,
-          leavers: joinLeavers(left.leavers, right.leavers),
-          waiting: left.waiting || right.waiting,
-          inEntry: left.inEntry || right.inEntry,
-          waitingAfter: left.waitingAfter || right.waitingAfter,
-        };
-}
-
-/** `starts`, once the file entry that the block belongs to was left before them. */
-function startsAfter(starts: BlockStarts): BlockStarts {
-  return { ...starts, inEntry: false, waitingAfter: starts.waiting };
+      : { unsafe: left.unsafe || right.unsafe, leavers: joinLeavers(left.leavers, right.leavers) };
 }
 
 function sameStarts(left: BlockStarts | null, right: BlockStarts | null): boolean {
   return left === null || right === null
     ? left === right
-    : left.unsafe === right.unsafe &&
-        left.leavers === right.leavers &&
-        left.waiting === right.waiting &&
-        left.inEntry === right.inEntry &&
-        left.waitingAfter === right.waitingAfter;
+    : left.unsafe === right.unsafe && left.leavers === right.leavers;
 }
 
 function sameBlockStates(left: BlockState, right: BlockState): boolean {
@@ -2017,11 +1832,6 @@ interface BlockFrames {
 /** The start of the session, which runs `main.tease` with no call waiting. */
 const SESSION_START = -1;
 
-/** Whether some way to code reaches it with no call waiting, also one that the compiler cannot follow. */
-function withoutCallAtTimes(calls: Calls): boolean {
-  return calls.none !== null || calls.hidden !== null;
-}
-
 /** Whether every way to code reaches it with no call waiting, also the ways that the compiler cannot follow. */
 function withoutCall(state: CallsWaiting): boolean {
   return state.none !== null && state.hidden === null && !state.waiting;
@@ -2029,9 +1839,9 @@ function withoutCall(state: CallsWaiting): boolean {
 
 /**
  * How the code from an instruction on can stop running (see `Reachability.#endings`): at an `end`, the instruction
- * `end`, or `SEVERAL` for more than one, `null` for none; by leaving the code that runs, `leaves`, through an `exit`, the
- * end of a file without its own ending, a computed target, or a file call that may not come back; and by returning from
- * its function, `returns`. Code that never stops, as a loop with no way out, has no ending.
+ * `end`, or `SEVERAL` for more than one, `null` for none; by leaving the code that runs, `leaves`, through an `exit`, a
+ * computed target, or a file call that may not come back; and by returning from its function, `returns`. Code that
+ * never stops, as a loop with no way out, has no ending.
  */
 interface Ending {
   readonly end: number | null;
@@ -2060,40 +1870,6 @@ function joinEndings(left: Ending, right: Ending): Ending {
 
 function sameEndings(left: Ending, right: Ending): boolean {
   return left.end === right.end && left.leaves === right.leaves && left.returns === right.returns;
-}
-
-/**
- * TSV052's text (`always`), or TSV079's: a play runs on from `line`, the last of the file at `path`, past its end.
- * `called` is the function that a last statement calls. By `calls`, the file calls that may wait there, the file lacks
- * an `end`, an `exit` or either; `null` where nothing starts the file.
- */
-function missingEndingMessage(
-  path: string,
-  line: number,
-  always: boolean,
-  called: string | null,
-  calls: Calls | null,
-): string {
-  const exit = calls === null || withoutCallAtTimes(calls);
-  const end = calls === null || calls.waiting;
-  const missing = !end ? "'exit'" : exit ? "'end' or 'exit'" : "'end'";
-  const back = exit ? "" : ` and does not go back to the file that called '${path}'`;
-  const fix = !end
-    ? "Write 'exit' below that line to finish the story."
-    : !exit
-      ? "Write 'end' below that line to go back."
-      : calls === null
-        ? "Write 'end' below that line to go back to the file that called this one, or 'exit' to finish the story."
-        : // (an `end` fails where a `goto` started the file, which may be an error: TSV070)
-          "An 'end' there goes back only when a 'call' started this file. Write 'exit' below that line to finish the story.";
-  if (!always && called === null)
-    return `The Tease can go on past line ${line} to the end of '${path}', which has no ${missing} there. If it does, the Tease stops there${back}. ${fix}`;
-  const when = !always
-    ? `If ${called}() comes back, the`
-    : calls === null
-      ? `If '${path}' is started, the`
-      : "The";
-  return `${when} Tease stops after line ${line}${back}, because '${path}' has no ${missing} at its end. ${fix}`;
 }
 
 /** `text` with its first letter in lower case, to follow "If that can happen, ". */

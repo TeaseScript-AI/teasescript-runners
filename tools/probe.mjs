@@ -75,8 +75,8 @@
 // and the shards' files joined: `cat <results>/*/out/part.jsonl > all.jsonl`.
 // --syntax reads each case of a --route case file (--cases) through the parser and the name pass, loaded from the
 // source with no build, so it runs on the LXC before a queue job, and names each case's syntax errors, TSV001, a name
-// protected or already in use, as a parameter named like a global, and TSV052 or TSV079, a case that can run past its
-// end, where a run stops (`probe/syntax.mjs`' header); it names no other error.
+// protected or already in use, as a parameter named like a global, and TSV052, a case that can run past its end, of
+// which a run plays nothing (`probe/syntax.mjs`' header); it names no other error.
 // --follow does what the messages of each case of a --route case file (--cases) say to write, a `}` below a line, one
 // token at the error's place or a whole line, says whether the project then compiles, with the source and no build, or
 // --tree's build, and names each error it did not follow (`probe/follow.mjs`' header).

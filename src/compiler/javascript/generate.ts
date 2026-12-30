@@ -1081,7 +1081,8 @@ function instructionCode(
             ? [`${temporarySlot(generation, id, index)} = undefined;`]
             : [],
       );
-    // Generated code returns what `end` returns; the entry tells a file's closing `end` from a written one by its place.
+    // Generated code returns what `end` returns; with no file call waiting, the entry fails as `TSR066`. A plan
+    // a compilation produces reaches no `end` of `main.tease` (TSV052, TSV070), so its closing `end` is emitted, not run.
     case "end":
       return [`return ${entryCode(generation.pool, "end", null, generation.table.place(index))};`];
     // A `goto` of a file hands the driver its destination with no save or clear before it: the driver drops this frame.

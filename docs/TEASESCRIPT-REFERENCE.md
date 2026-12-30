@@ -55,7 +55,7 @@ block, as a timer of 0 seconds does; never between two other lines.
 
 ## A first script
 
-A Tease starts at its main script, `main.tease`, and ends at `exit`. Try it in the
+A Tease starts at its main script, `main.tease`, and must reach `exit`. Try it in the
 [playground](../README.md#standalone-development-playground).
 
 ```tease
@@ -418,11 +418,11 @@ end
 ### Endings: `end`, `exit`
 
 - **Gives:** `end` returns to the calling file; `exit` ends the session from anywhere.
-- **Warns:** code that can run past a file's end; no reachable `exit`. Such a Tease plays: it stops with a message at
-  that file's end, also where a `call` waits, and an endless loop goes on.
-- **Fails:** `end` without a caller.
-- **Status:** Implemented. Not built: after a call that always ends the session, no `exit` or `end` is needed; what
-  warns here is an error on strict (#7927) · [§30](specifications/accepted-syntaxes-v30.md#30-script-endings)
+- **Fails:** code that can run past a file's end; no reachable `exit`; `end` without a caller.
+- **Status:** Implemented. Not built: after a call that always ends the session, no `exit` or `end` is needed (#7927); a
+  missing ending, or no reachable `exit`, warns, and is an error on strict; the play stops with a message where a file
+  ends without its ending, and an endless loop goes on (#9418) ·
+  [§30](specifications/accepted-syntaxes-v30.md#30-script-endings)
 
 ```tease
 if askBoolean "Stop now?" { exit }
