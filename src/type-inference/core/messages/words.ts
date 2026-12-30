@@ -8,7 +8,7 @@ import {
   CHOICE_VALUE_RULE,
 } from "../../../choice-rules.js";
 import { dictProperty } from "../../../dict-operations.js";
-import { listProperty, SORT_RULE } from "../../../list-methods.js";
+import { isDrawnProperty, listProperty, SORT_RULE } from "../../../list-methods.js";
 import { FOR_SOURCE_RULE, REPEAT_COUNT_RULE } from "../../../loop-rules.js";
 import { LIST_INDEX_RULE, logicalOperandRule } from "../../../operand-rules.js";
 import { JOIN_RULE } from "../../../shown-text-rules.js";
@@ -130,7 +130,8 @@ export function stablePath(text: string): boolean {
   const stable = (path: Expression): boolean => {
     for (let at = path; ;) {
       if (at.kind === "identifier") return true;
-      if (at.kind === "propertyAccessExpression" && at.property.name !== "random") at = at.object;
+      if (at.kind === "propertyAccessExpression" && !isDrawnProperty(at.property.name))
+        at = at.object;
       else if (at.kind === "indexExpression" && fixed(at.index)) at = at.object;
       else return false;
     }

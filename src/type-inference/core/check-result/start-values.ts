@@ -2,7 +2,7 @@
 // value refused by name past the analysis by the type its startup check enforces (`startValueRefusal`).
 import type { Expression, GlobalStatement, Statement } from "../../../ast.js";
 import { expressionChildren } from "../../../expression-children.js";
-import { listDraw } from "../../../list-methods.js";
+import { isDrawnProperty } from "../../../list-methods.js";
 import type { TypePlan, TypePlanName } from "../../../plan/model.js";
 import { startValueOwner, type StartValueUse } from "../../../start-value-rules.js";
 import { writtenConstant } from "../../../written-constant.js";
@@ -20,7 +20,7 @@ import {
 } from "./slice-index.js";
 
 /**
- * V30 §12's `TSV055` at each random selection of a start value, a global's or a speaker property's: `.random` of a value
+ * V30 §12's `TSV055` at each random selection of a start value, a global's or a speaker property's: a draw from a value
  * the answers prove a list or set, a literal included, and a value they prove a list shown in `${…}` (#5939). A value
  * they do not prove so compiles under this rule: it keeps V30's warning where it is outside data, and the runtime's
  * `TSR067` check where it selects at random when the script runs.
@@ -56,12 +56,11 @@ export function startValueUses(answers: Answers, index: SliceIndex): StaticDiagn
         for (const part of node.parts)
           if (part.kind === "stringInterpolation" && proved(part.expression, "list"))
             use(statement, part.expression, { kind: "shownList" });
-      if (
-        node.kind === "propertyAccessExpression" &&
-        listDraw(node.property.name, "property") !== undefined &&
-        proved(node.object, "list", "set")
-      )
-        use(statement, node, { kind: "random" });
+      if (node.kind === "propertyAccessExpression") {
+        const { name } = node.property;
+        if (isDrawnProperty(name) && proved(node.object, "list", "set"))
+          use(statement, node, { kind: name });
+      }
       const children = expressionChildren(node);
       for (let at = children.length - 1; at >= 0; at -= 1) pending.push(children[at]!);
     }

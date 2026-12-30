@@ -56,7 +56,7 @@ import {
   TEASESCRIPT_GRAMMAR_KEYWORDS,
   TEASESCRIPT_PROTECTED_NAMES,
 } from "./language-facts.js";
-import { changesElements, reordersList } from "./list-methods.js";
+import { changesElements, isCalledProperty, reordersList } from "./list-methods.js";
 import { NameIndex } from "./nearest-name.js";
 import { duplicateEntryMessage } from "./object-properties.js";
 import { noteSharing, rootName, type Sharing } from "./operation-checks.js";
@@ -1370,7 +1370,8 @@ export class SemanticValidator {
         return;
       case "propertyAccessExpression":
         // The player profile is read by its fields, which the type check knows.
-        if (isPlayerProfile(expression.object)) return;
+        if (isPlayerProfile(expression.object) && !isCalledProperty(expression.property.name))
+          return;
         yield* compileChild(
           this.#validateExpressionTask(expression.object, scope, contextualSpeaker),
         );
@@ -1563,7 +1564,10 @@ export class SemanticValidator {
               expression.callee.span,
             );
           }
-        } else if (method.kind === "propertyAccessExpression") {
+        } else if (
+          method.kind === "propertyAccessExpression" &&
+          !isCalledProperty(method.property.name)
+        ) {
           yield* compileChild(
             this.#validateExpressionTask(method.object, scope, contextualSpeaker),
           );
@@ -1574,6 +1578,18 @@ export class SemanticValidator {
               semanticCode.unknownFunction,
               `Unknown method '${method.property.name}'. Use '${renamed}()'.`,
               method.property.span,
+            );
+          // Nor has any value a `random` that takes arguments; without them the parser reads no call.
+          else if (isCalledProperty(`${method.property.name}()`))
+            this.report(
+              semanticCode.argumentCount,
+              argumentCountMessage(
+                method.property.name,
+                "no arguments",
+                expression.arguments.length,
+                "It gives one element of a list or a set.",
+              ),
+              expression.span,
             );
         } else {
           if (method.kind === "identifier") this.#groupedCallees.add(method);

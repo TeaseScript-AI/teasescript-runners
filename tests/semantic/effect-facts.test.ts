@@ -185,6 +185,7 @@ const LIST_PROPERTY_DRAWS: { readonly [Name in ListPropertyName]: boolean } = {
   first: false,
   last: false,
   random: true,
+  "random()": true,
 };
 
 /** Whether assigning each property of each kind of handle may draw: a timer's `remaining` may end its round. */

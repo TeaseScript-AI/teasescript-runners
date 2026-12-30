@@ -485,7 +485,13 @@ function propertiesByName<
   return table;
 }
 
-/** Each property of lists and sets by its name. */
+const DRAWN =
+  "An element chosen with the session's random numbers: of a list, or a copy of a member of a set. An empty list or set is an error.";
+
+/**
+ * Each property of lists and sets by its name. `random()` has its parentheses in its name, since each use draws again;
+ * `random` is the form it replaces, which means the same (V30 §16).
+ */
 export const LIST_PROPERTIES = propertiesByName({
   length: {
     name: "length",
@@ -511,8 +517,14 @@ export const LIST_PROPERTIES = propertiesByName({
     gives: "element",
     empty: "TSR019",
     draws: "collectionRandom",
-    summary:
-      "An element chosen with the session's random numbers: of a list, or a copy of a member of a set. An empty list or set is an error.",
+    summary: DRAWN,
+  },
+  "random()": {
+    name: "random()",
+    gives: "element",
+    empty: "TSR019",
+    draws: "collectionRandom",
+    summary: DRAWN,
   },
 });
 
@@ -546,15 +558,32 @@ export function listProperty(name: string): ListProperty | undefined {
   return isListProperty(name) ? LIST_PROPERTIES[name] : undefined;
 }
 
+/** A property that draws, in either spelling. */
+export type DrawnProperty = "random" | "random()";
+
+export function isDrawnProperty(name: string): name is DrawnProperty {
+  return name === "random()" || name === "random";
+}
+
+/** Whether `name` is a property written as a call, its parentheses part of its name: no object's own. */
+export function isCalledProperty(name: string): name is "random()" {
+  return name === "random()";
+}
+
+/** The properties an error names, in words: not `random`, which `random()` replaces. */
+export function listPropertyNames(): string {
+  const names = Object.keys(LIST_PROPERTIES).filter((name) => !isCalledProperty(`${name}()`));
+  return `${names.slice(0, -1).join(", ")}, or ${names.at(-1)}`;
+}
+
 /** Why a list or set of `kind` has no property `name`: the runtime's error (`TSR017`); the checker words its own. */
 export function missingListPropertyMessage(kind: ListKind, name: string): string {
-  const names = Object.keys(LIST_PROPERTIES);
-  return `${kind === "list" ? "Lists" : "Sets"} have no property '${name}'. Use ${names.slice(0, -1).join(", ")}, or ${names.at(-1)}.`;
+  return `${kind === "list" ? "Lists" : "Sets"} have no property '${name}'. Use ${listPropertyNames()}.`;
 }
 
 /**
  * The code and message of reading the property `name` from an empty list or set of `kind`, as the source spells it
- * (`label`, or `null`): `TSR018` for `first` and `last`, and `TSR019` for `random`.
+ * (`label`, or `null`): `TSR018` for `first` and `last`, and `TSR019` for a draw.
  */
 export function emptyListPropertyFailure(
   name: ElementProperty,

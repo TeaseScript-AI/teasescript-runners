@@ -26,7 +26,7 @@ import {
   type HandlerRegion,
 } from "./flow-graph.js";
 import { IngressGraph, type ItemScope, type Writer } from "./items.js";
-import { baseStep, OWNABLE, type ResolvedStep } from "./projection-steps.js";
+import { baseStep, ownable, type ResolvedStep } from "./projection-steps.js";
 import {
   internPrefixes,
   type Prefix,
@@ -383,7 +383,7 @@ export class CoreProgram implements AnalysisInput {
   };
   /** `#prefixes`, read-only once interned. */
   readonly prefixes: ProjectionPrefixes = this.#prefixes;
-  /** The projections whose step a receiver may own (`OWNABLE`), in constraint order (`certifiedTable`). */
+  /** The projections whose step a receiver may own (`ownable`), in constraint order (`certifiedTable`). */
   readonly ownable: PlaceId[] = [];
   /** An expression's place by its span: its value, or the result of a property or element read. */
   readonly placeBySite = new Map<string, PlaceId>();
@@ -553,7 +553,7 @@ export class CoreProgram implements AnalysisInput {
             step,
             node: this.exprAt(constraint.site),
           });
-          if (OWNABLE.has(step.op)) this.ownable.push(constraint.into);
+          if (ownable(step)) this.ownable.push(constraint.into);
           break;
         }
         case "has": {
@@ -1125,7 +1125,10 @@ export function targetPath(
   let current = id;
   for (let projection = projOf.get(current); projection !== undefined;) {
     const kept =
-      store && (current === id || owns !== undefined) && projection.step.op === "selection";
+      store &&
+      (current === id || owns !== undefined) &&
+      projection.step.op === "selection" &&
+      ownable(projection.step);
     steps.push(kept ? projection.step.stored : projection.step.key);
     selecting.push(kept);
     current = program.occurrenceOf.get(projection.owner) ?? projection.owner;

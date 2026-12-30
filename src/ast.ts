@@ -623,7 +623,8 @@ export interface ReturnStatement {
 export interface ExpressionStatement {
   readonly kind: "expressionStatement";
   /** A call, or `findImages(…)` or `askBooleans`, which read like one. */
-  readonly expression: CallExpression | TagQueryExpression | InteractionExpression;
+  readonly expression:
+    CallExpression | PropertyAccessExpression | TagQueryExpression | InteractionExpression;
   readonly span: SourceSpan;
 }
 
@@ -726,6 +727,7 @@ export interface InteractionChoiceOption {
 
 export interface Identifier {
   readonly kind: "identifier";
+  /** The name as written; a property access's may be `random()`, a list's or set's draw, its `()` part of the name. */
   readonly name: string;
   readonly span: SourceSpan;
 }

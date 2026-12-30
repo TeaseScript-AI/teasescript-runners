@@ -1,4 +1,5 @@
 import type { GlobalStatement, SpeakerDeclaration } from "./ast.js";
+import type { DrawnProperty } from "./list-methods.js";
 
 /**
  * What a start value uses that it may not, with one message whichever pass finds it (TSV055): the name pass finds
@@ -18,8 +19,8 @@ export type StartValueUse =
   | { readonly kind: "itself" }
   /** A constant's `, default:`, which would assign it each time its declaration runs. */
   | { readonly kind: "default" }
-  /** `.random` on a list or set. */
-  | { readonly kind: "random" }
+  /** An element drawn from a list or set. */
+  | { readonly kind: DrawnProperty }
   /** A list shown in `${...}`, which shows a random element. */
   | { readonly kind: "shownList" };
 
@@ -60,7 +61,8 @@ export function startValueMessage(owner: StartValueOwner, use: StartValueUse): s
     case "call":
       return `${subject} cannot call a function: ${before}. ${speaker ? plain : assignedFix}`;
     case "random":
-      return `${subject} cannot select a random element with '.random': ${before}. ${constant ? assignedFix : "Pick the element in the story instead."}`;
+    case "random()":
+      return `${subject} cannot select a random element with '${use.kind === "random" ? ".random" : use.kind}': ${before}. ${constant ? assignedFix : "Pick the element in the story instead."}`;
     case "shownList":
       return `${subject} cannot show a list in '\${...}', which selects a random element: ${before}. Show one element, as in '\${items[0]}'.`;
     case "itself":
