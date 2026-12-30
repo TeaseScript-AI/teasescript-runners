@@ -38,7 +38,7 @@ import { OPENERS } from "./tokens.js";
 import { takenAway, type Answer } from "./taken-away.js";
 import { touchesDot } from "./word-behind-dot.js";
 
-/** The published reading of a file with slips, and its errors. With `lists`, `program` is that of the part read. */
+/** The published reading of a file with slips, and its errors. */
 export interface SlipReading {
   readonly parser: Parser;
   readonly program: Program;
@@ -46,7 +46,7 @@ export interface SlipReading {
   readonly repair: ScriptRepair | null;
 }
 
-/** A reading, with what `takenAway` compares of it. */
+/** A reading of the whole file, with what `takenAway` compares of it. */
 type Reread = SlipReading & Answer;
 
 /** A script with its errors repaired, and what is told in place of each error where the project compiles with it. */
@@ -124,7 +124,7 @@ const errorsOf = ({ diagnostics, shared }: Parser) =>
  * The file read as if each slip were repaired that one token explains, or `null` where that explains nothing. It does not
  * decide which bracket a closer belongs to: it reads on with the token, and counts only where that reading proves it.
  * Every error left is one of `shown`, those of the file as written; with the slips there are not more; and see `holds`.
- * The result answers this per `lists`: with it, only by a reading that puts a `{` before a list (see `Meanings`).
+ * With `lists` it is only such a reading as puts a `{` before a list (see `Meanings`).
  */
 export function readPastSlips(
   parser: Parser,
@@ -132,19 +132,9 @@ export function readPastSlips(
   program: Program,
   shown: readonly Diagnostic[],
   readAgain: (tokens: Token[]) => Parser,
-): (lists: boolean) => SlipReading | null {
-  const written = asWritten(parser, program, shown, readAgain);
-  return (lists) => readAs(written, source, shown, lists);
-}
-
-/** What the file is told where a `[` apart may start a command with `lists`, and may not without it. */
-function readAs(
-  written: Written,
-  source: string,
-  shown: readonly Diagnostic[],
   lists: boolean,
 ): SlipReading | null {
-  const { parser } = written;
+  const written = asWritten(parser, program, shown, readAgain);
   const { closerHeads } = parser.shared;
   // How a `}` behind a head is meant changes what each block below it ends with. The reading that tells the fewest errors
   // stands, or of two that tell as many the one that explains more.
@@ -215,7 +205,7 @@ function pastOpenCommas(
   return sameReportsBeside(attempts, places, before, further.diagnostics) ? further : null;
 }
 
-/** What the file gives with the slips of `readings` repaired, or `null` where that does not prove them all. */
+/** What the whole file gives with the slips of `readings` repaired, or `null` where that does not prove them all. */
 function published(
   written: Written,
   source: string,
@@ -229,14 +219,12 @@ function published(
   if (slips.length === 0) return null;
 
   const last = readAgain(repaired(parser.tokens, slips));
-  const part = written.meanings.lists ? partOf(written) : WHOLE;
-  last.current = part.first;
-  const program = last.parseProgram(part.stops);
+  const whole = last.parseProgram();
   if (!readsAsWritten(last)) return null;
   const reported = errorsOf(last);
   const left = [
     ...withoutClosedBrackets(last, reported),
-    ...nonFiniteDiagnostics(program, last.shared.nonFiniteLiterals),
+    ...nonFiniteDiagnostics(whole, last.shared.nonFiniteLiterals),
   ];
   // (from the back, so that of two errors with one key the first is taken first)
   const known = Map.groupBy(shown.toReversed(), keyOf);
@@ -244,10 +232,7 @@ function published(
   if (!kept.every((each) => each !== undefined)) return null;
   const isKept = new Set(kept);
   // (a report of a closer that is there after all is no error, so what `left` leaves out needs no proof)
-  const from = offsetOf(parser.tokens[part.first]!);
-  const end = last.peek().kind === TokenKind.EndOfFile ? Infinity : offsetOf(last.peek());
-  const { statements } = program;
-  if (!leavesOutNoMore(written.told, last, statements, reported, accounted, from, end)) return null;
+  if (!leavesOutNoMore(written.told, last, whole.statements, reported, accounted)) return null;
   // (what the parser did not report, such as an error of the header)
   const others = shown.filter((each) => !written.keys.has(keyOf(each)) && !isKept.has(each));
   const errors = [...others, ...kept];
@@ -262,29 +247,8 @@ function published(
   const diagnostics = byOffset([...errors, ...reports]);
   // (a script with another error does not compile, which proves no line)
   const repair = errors.length > 0 ? null : repairOf(source, slips, reports);
-  return { parser: last, program, statements, diagnostics, repair, slips, reports, left };
-}
-
-/** What of a file is read: from the token `first` on, up to a statement at whose offset `stops` holds. */
-interface Part {
-  readonly first: number;
-  readonly stops?: (offset: number) => boolean;
-}
-const WHOLE: Part = { first: 0 };
-
-/**
- * The part of the file that slips can change: from the statement above the first that reports something, to which that
- * report may belong (see `mayBelongAbove`), to the last one that does, and on to where the file as written has no
- * bracket open, in which a type may go on over a line.
- */
-function partOf({ parser, statementOf }: Written): Part {
-  const { tokens, shared, fileStarts, errorsBefore } = parser;
-  const last = [...statementOf.values()].at(-1)!;
-  return {
-    first: fileStarts[errorsBefore.lastIndexOf(0) - 1] ?? 0,
-    stops: (offset) =>
-      offset > last && shared.openers[firstAtLeast(tokens, offsetOf, offset)] === undefined,
-  };
+  const { statements } = whole;
+  return { parser: last, program: whole, statements, diagnostics, repair, slips, reports, left };
 }
 
 function asWritten(

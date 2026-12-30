@@ -214,15 +214,6 @@ export const idsIn = (text) =>
   text.split("\n").filter((line) => /^[0-9a-f]{14}$/u.test(line.trim()));
 
 /**
- * `sx-job submit`'s options for a job that `who` (`--for`) waits for, none where nobody is named. The queue refuses a
- * READY run of a checkout that does not say why it is not merged with its base.
- */
-export const forWhom = (who) => [
-  ...(who === undefined ? [] : ["--for", who]),
-  ...(who === "ready" ? ["--unmerged", "it compares the two trees it names"] : []),
-];
-
-/**
  * Raises the queued jobs `ids`, `owner`'s reading of the replay `prefix`, to the level landing where `owner` queued that
  * replay at it, as a landing then waits for them (Q-819). Where the queue refuses, as while another owner's landing holds
  * the level, they stay as they are, and its words are printed.

@@ -73,9 +73,6 @@ test("messages compiles every script of the corpus and the checkout on both tree
       });
     };
     const alike = run({ plain: "say" });
-    const submissions = () => calls().filter(([step]) => step !== "wait");
-    const unnamed = submissions();
-    assert.ok(unnamed.every((job) => !job.includes("--for")));
     const count = Number(/\n(\d+) of \1 scripts compared, 0 differ\n$/u.exec(alike.stdout)?.[1]);
     // (one of them is the corpus's, the rest the checkout's own)
     assert.ok(count > 5000, alike.stdout + alike.stderr);
@@ -97,10 +94,8 @@ test("messages compiles every script of the corpus and the checkout on both tree
     };
     // (another script of a name that is there, and one that is there under another name)
     more.push(["first", "##loses, a second of its name"], ["a copy", texts.first]);
-    const all = run(texts, "--json", json, "--for", "review");
+    const all = run(texts, "--json", json);
     assert.equal(all.status, 1, all.stderr);
-    const named = submissions().slice(unnamed.length);
-    assert.ok(named.length > 1 && named.every((job) => job.join(" ").startsWith("--for review ")));
     const [compared, ...lines] = all.stdout.trimEnd().split("\n");
     const [, sha] = /^base ([0-9a-f]{40}) \| head \1$/u.exec(compared);
     assert.deepEqual(lines, [
@@ -130,7 +125,7 @@ test("messages compiles every script of the corpus and the checkout on both tree
     const written = JSON.parse(readFileSync(json, "utf8"));
     assert.deepEqual([written.kinds.length, written.differing.length], [6, 11]);
     // (its jobs read again without a new submission)
-    const submitted = () => submissions().length;
+    const submitted = () => calls().filter(([step]) => step !== "wait").length;
     const before = submitted();
     const again = run(texts, "--jobs", /--jobs (\S+)/u.exec(all.stderr)[1]);
     assert.deepEqual([again.status, again.stdout, submitted()], [1, all.stdout, before]);
@@ -146,7 +141,7 @@ test("messages compiles every script of the corpus and the checkout on both tree
     // commit's own nor another patch's, Q-786)
     const patch = join(home, "a.patch");
     writeFileSync(patch, "a prototype\n");
-    trees = ["--patch", patch, "--onto", "HEAD", "--for", "ready"];
+    trees = ["--patch", patch, "--onto", "HEAD"];
     const patched = run(texts, "--json", json);
     assert.equal(patched.status, 1, patched.stderr);
     const [names, ...rest] = patched.stdout.trimEnd().split("\n");
@@ -160,17 +155,14 @@ test("messages compiles every script of the corpus and the checkout on both tree
     assert.deepEqual([base, head, onto, kept], [sha, undefined, sha, { file: patch, sha256 }]);
     const [, reading, ids] = / messages (.*) --owner .* --jobs (\S+)\n/u.exec(patched.stderr);
     assert.equal(reading, `${sha} --patch '${patch}' --onto ${sha}`);
-    const submission = submissions().at(-1);
+    const submission = calls().findLast(([step]) => step !== "wait");
     const given = (option) => submission[submission.indexOf(option) + 1];
-    assert.deepEqual(["--campaign", "--commit", "--checkout", "--patch", "--for"].map(given), [
+    assert.deepEqual(["--campaign", "--commit", "--checkout", "--patch"].map(given), [
       `messages-${sha.slice(0, 10)}-p${sha256.slice(0, 8)}`,
       `base=${sha}`,
       `head=${sha}`,
       `head=${patch}`,
-      "ready",
     ]);
-    // (the queue refuses a READY run of a checkout without it)
-    assert.ok(submission.includes("--unmerged"));
     assert.equal(run(texts, "--jobs", ids).stdout, patched.stdout);
     writeFileSync(patch, "another\n");
     const other = run(texts, "--jobs", ids);
