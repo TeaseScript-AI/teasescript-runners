@@ -43,16 +43,9 @@ const waits = ({ stop }: World): boolean => stop.kind === "ask" || stop.kind ===
 /** Whether a find names the very statement that failed: where a loop without end begins is a guess. */
 const isPlaced = ({ kind }: Earlier): boolean => isFailure(kind) || kind === "stuck";
 
-/** Whether `world` can still hold a session of days, by all the time that passed: how much of it GOD paused is not known. */
-const canBeLong = (world: World): boolean => world.sceneMs > LONG_MS;
-
 /** The session came to its own end. */
 const ended: Proof = ({ found, world }) =>
-  found.kind !== "save" &&
-  world.stop.kind === "ended" &&
-  !(found.kind === "long" && canBeLong(world))
-    ? WHOLE
-    : null;
+  found.kind !== "save" && world.stop.kind === "ended" ? WHOLE : null;
 
 /** Whatever the player does next, play cannot come to the find any more. */
 const passed: Proof = ({ found, world, reach }) => {
@@ -62,7 +55,7 @@ const passed: Proof = ({ found, world, reach }) => {
 
 /** A session that took days stands where it stood then, and has not. */
 const sooner: Proof = ({ found, world }) =>
-  found.kind === "long" && waits(world) && !canBeLong(world) && isAt(world, found)
+  found.kind === "long" && waits(world) && world.sceneMs <= LONG_MS && isAt(world, found)
     ? "play is at the question where that session ended, and too soon"
     : null;
 
@@ -137,8 +130,6 @@ export class Attempt {
       return unsure(`its way no longer comes to ${this.#found.line}`);
     const then = this.#way.slice(this.#met).find((each) => !isLost(each, script.wording));
     if (then !== undefined) return unsure(apart(then, undefined));
-    if (this.#found.kind === "long" && canBeLong(world))
-      return unsure("with the player's pauses that session still took more than a day");
     if (!waits(world)) return unsure(`it now ends in ${stop.kind}, at ${site.line}`);
     return unsure(
       this.#again > 0
@@ -160,7 +151,7 @@ export class Attempt {
   /** Whether `world` stands at the find. */
   #shows(world: World): boolean {
     const { script } = world;
-    if (this.#found.kind === "long") return world.leastScriptMs > LONG_MS;
+    if (this.#found.kind === "long") return world.sceneMs > LONG_MS;
     const met = [metIn(world), ...world.faults.map((each) => metAt(script, each))];
     return met.some((each) => each !== null && isSameFault(this.#found, each));
   }
