@@ -1,5 +1,4 @@
 import { COUNTED_PROGRAM_HEAD, DEBUG_PROGRAM_HEAD, PROGRAM_HEAD } from "./entries.js";
-import { writeJson } from "./json.js";
 import type { GeneratedTable } from "../../plan/generated-table.js";
 
 /** Each region's function as a function expression, by the table's ID for an author function or a block. */
@@ -13,12 +12,13 @@ export interface ProgramRegions {
 
 /**
  * The module around a program's code: `program` returns `regions` as function expressions, so it declares none however
- * many regions the plan has ("Native bindings"). The constant pool is JSON text, which engines parse faster than an
- * object literal; generated code never changes it. Nothing outside `program` holds state, so two sessions share none.
+ * many regions the plan has ("Native bindings"). `constants` holds each constant's JSON text; the pool is JSON text,
+ * which engines parse faster than an object literal, and generated code never changes it. Nothing outside `program`
+ * holds state, so two sessions share none.
  */
 export function programModule(
   table: GeneratedTable,
-  constants: readonly unknown[],
+  constants: readonly string[],
   regions: ProgramRegions,
 ): string {
   const keyed = (byId: ReadonlyMap<number, string>): string[] =>
@@ -30,7 +30,7 @@ export function programModule(
       : [", debug form", DEBUG_PROGRAM_HEAD];
   return [
     `// TeaseScript program${form}. Generator ${table.generator}. Plan sha256 ${table.planSha256}.`,
-    `const K = JSON.parse(${JSON.stringify(writeJson(constants))});`,
+    `const K = JSON.parse(${JSON.stringify(`[${constants.join(",")}]`)});`,
     head,
     "  return {",
     "    files: [",
