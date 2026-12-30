@@ -32,6 +32,8 @@ exit
    affects selection.
 4. The header leaves room for later catalog fields, each needing its own decision: sex toys marked absent, optional, or
    required; kinks rated by the author and matched against the player's own ratings; body or gender requirements.
+5. `main.tease`'s header also takes `check: "strict"`, for the whole Tease (owner, 2026-12-30; [ADR
+   0021](0021-static-types.md) rule 1.10). Not built: #7927.
 
 ### 2. Tags
 

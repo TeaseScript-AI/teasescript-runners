@@ -10,8 +10,9 @@ import { playScript } from "../../autoplayer/play.js";
 import { type Report, reportOf, textOf } from "../../autoplayer/report.js";
 import { Search } from "../../autoplayer/search.js";
 import { LIMITS, World } from "../../autoplayer/world.js";
-import { GeneratedRuntimeSession } from "../../src/runtime/chain/session.js";
+import { GeneratedRuntimeSession, playOn } from "../../src/runtime/chain/session.js";
 import { writeSave } from "../../src/runtime/snapshot/save-envelope.js";
+import { PlayHost } from "../helpers/generated-play/fixtures.js";
 
 // Small examples, among them the planning document's own (docs/planning/AUTOPLAYER.md), each played for a set number of
 // steps.
@@ -111,6 +112,11 @@ test("gets eleven of twelve guesses right by looking before it answers", async (
   assert.equal((await play("quiz", 5_000)).percent, 100);
 });
 
+test("gives every choice of a form alike, and takes a while where the script counts seconds", async () => {
+  assert.equal((await play("weekend-bag", 2_000)).percent, 100);
+  assert.equal((await play("station-walk", 500)).percent, 100);
+});
+
 test("knows what a small random range and a key built from it leave closed", async () => {
   const { percent, percentOfAll, contradictions } = await play("three-rooms", 300);
   assert.deepEqual([percent, percentOfAll < 100, contradictions], [100, true, 0]);
@@ -187,6 +193,90 @@ test("says that a mended find is gone, keeps it, and meets it when it is back", 
     ["long", "gone"],
   ]);
   assert.equal(shown(await playChanged(corner, 0, mended)).length, 3);
+});
+
+/** Takes `minutes` once the player has paused for days. */
+const slowBread = (minutes: number): string => `let mixed = getAbsoluteDateTime()
+showButton "It has risen"
+if getAbsoluteDateTime() - mixed > 2 days {
+  timer ${minutes} min
+}
+exit
+`;
+const DAY = 24 * 60;
+
+test("calls a session long by the script's time alone, also when it meets that find again", async () => {
+  const first = await playChanged(slowBread(DAY + 1), 500);
+  assert.deepEqual(
+    first.findings.map(({ kind, way, replayed }) => [kind, way.length, way.at(-1), replayed]),
+    [["long", 2, 'press "It has risen"', true]],
+  );
+  assert.equal(first.longestSessionHours, 24.02);
+  // The two days of pausing can hide what the script waited.
+  assert.deepEqual(shown(await playChanged(slowBread(DAY - 1), 500, first)), [["long", "unsure"]]);
+});
+
+test("counts no session as long for a pause, and tells a long one without a needless pause", async () => {
+  const longs = async (minutes: number) => {
+    const path = join(cache, `walk-${minutes}.tease`);
+    writeFileSync(path, `showButton "Walk"\ntimer ${minutes} min\nexit\n`);
+    const options = { seconds: 30, steps: 500, seed: 11, patience: 20_000, off: new Set("") };
+    const search = new Search(await loadScript(path, cache), options);
+    search.run();
+    return [search.long > 0, reportOf(search).findings.map(({ way }) => way)];
+  };
+  assert.deepEqual(await longs(DAY), [false, []]);
+  assert.deepEqual(await longs(DAY + 1), [true, [['press "Walk"']]]);
+});
+
+test("counts of a pause what the script waited by itself, and ends where the runtime does", async (t) => {
+  t.after(() => (LIMITS.playOn = true));
+  const ASK = 'showButton "Pour", timeout: 30 s\n';
+  const NEXT = 'showButton "Drink"\n';
+  // After 10 s, a pause of so many seconds: the stop, all seconds of the session, and those of the script.
+  const rows: [string, number, string, number, number][] = [
+    [ASK + NEXT, 19, "ask", 29, 0],
+    [ASK + NEXT, 20, "ask", 30, 20],
+    [ASK + NEXT, 120, "ask", 130, 20],
+    [ASK, 120, "ended", 130, 20],
+    [`${ASK}wait 50 s\n`, 120, "ended", 130, 70],
+    [`${ASK}wait 200 s\n`, 120, "ended", 230, 220],
+    [`${ASK}wait 5 s\n${ASK}wait 10 s\n${NEXT}`, 120, "ask", 130, 65],
+    [`${ASK}wait 5 s\n${ASK}`, 40, "ask", 50, 25],
+    // Something runs beside the question.
+    [`timer async 15 s { exit }\n${NEXT}`, 120, "ended", 130, 0],
+    [`timer async 60 s { say "Hot." }\n${ASK}wait 50 s\n${NEXT}`, 120, "ask", 130, 20],
+  ];
+  for (const [at, [source, seconds, ...expected]] of rows.entries()) {
+    const path = join(cache, `tea-${at}.tease`);
+    writeFileSync(path, `${source}exit\n`);
+    const script = await loadScript(path, cache);
+    for (const isPlayOn of [true, false]) {
+      LIMITS.playOn = isPlayOn;
+      const world = new World(script);
+      const pause = (ms: number) => world.do({ do: "think", key: "think", ms });
+      pause(10_000);
+      const copy = world.fork();
+      pause(seconds * 1_000);
+      const got = [world.stop.kind, world.sceneMs / 1_000, world.leastScriptMs / 1_000];
+      assert.deepEqual(got, expected, `${source}${seconds}`);
+      assert.deepEqual([copy.sceneMs, copy.leastScriptMs], [10_000, 0]);
+      let until: number | null = 10_000 + seconds * 1_000;
+      playOn(
+        copy.session,
+        ({ foregroundAction, timedWork }) => {
+          const own = timedWork.find(({ actionId }) => actionId === foregroundAction?.actionId);
+          const nowMs = until ?? (foregroundAction?.kind === "delay" ? own!.deadlineMs : null);
+          until = null;
+          return nowMs === null ? null : { kind: "observe", nowMs };
+        },
+        { capturedMedia: new PlayHost().admission },
+      );
+      assert.deepEqual(world.session.inspectState(), copy.session.inspectState(), source);
+      world.do({ do: "again", key: "again", when: { afterMs: 0 } });
+      assert.deepEqual([world.sceneMs, world.leastScriptMs], [0, 0]);
+    }
+  }
 });
 
 const door = `function key(most): integer {
@@ -514,7 +604,13 @@ exit
 });
 
 /** What a play was, without what a watch found and what the machine's speed gives. */
-const played = ({ watches: _watches, kinds: _kinds, ...report }: Report) => ({
+const played = ({
+  watches: _watches,
+  kinds: _kinds,
+  answers: _answers,
+  outcomes: _outcomes,
+  ...report
+}: Report) => ({
   ...report,
   findings: report.findings.filter(({ kind }) => kind !== "save"),
   earlier: report.earlier.filter(({ kind }) => kind !== "save"),

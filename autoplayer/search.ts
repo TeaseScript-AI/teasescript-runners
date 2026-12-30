@@ -2,13 +2,15 @@
 // dates from what the script compares them with, and repeats a stretch of play that brings a missed comparison closer.
 import type { RandomDrawView } from "../src/runtime/random/random-control.js";
 import type { RandomOutcome } from "../src/runtime/random/random-kinds.js";
-import type { FormUi } from "../src/plan/model.js";
 import { fromCanonical, toCanonical } from "../src/runtime/native/values/codec.js";
 import { isWhole, plain, wordsOf } from "./acts.js";
 import {
   byWorth,
   type Earlier,
+  faultOf,
+  isWatched,
   LONG_MS,
+  lookOf,
   type Past,
   proofOf,
   type Witness,
@@ -16,7 +18,7 @@ import {
 } from "./earlier.js";
 import { kindOf, type Script, type Watch } from "./engine.js";
 import { type Met, metAt, metIn } from "./faults.js";
-import { Attempt, type Verdict } from "./gone.js";
+import { answerOf, Attempt, type Verdict } from "./gone.js";
 import type { KindsFound } from "./kinds-watch.js";
 import { swapped, swapsOf } from "./outside.js";
 import { BESIDE, Moves } from "./moves.js";
@@ -24,8 +26,9 @@ import { PlayMap } from "./play-map.js";
 import { Reach } from "./reach.js";
 import type { Risk } from "./risks.js";
 import { SaveWatch } from "./save-watch.js";
-import { stepsOf } from "./ways.js";
+import { stepsOf, told } from "./ways.js";
 import { fitting, foundPart, ofLength, partsOf, type Typed, typed, workedOut } from "./texts.js";
+import { formsOf, PAUSES_MS, TYPED } from "./tries.js";
 import {
   chance,
   hashOf,
@@ -35,6 +38,7 @@ import {
   type Payload,
   photo,
   type Played,
+  watchedBy,
   watching,
   type When,
   World,
@@ -82,11 +86,9 @@ interface Sample {
 }
 
 export interface Finding extends Met {
-  way: Played;
+  readonly way: Played;
   /** How often the search met it, without the ways of earlier finds. */
-  seen: number;
-  /** Whether the way of an earlier find led to it again. */
-  earlier: boolean;
+  readonly seen: number;
 }
 
 export interface Options {
@@ -160,13 +162,6 @@ const LONG_TEXT = 200;
 const MOST_PIECES = 1_000;
 /** How long play goes on between two looks at the processor's clock, which take longer than many a step. */
 const LOOK_MS = 20;
-const TYPED: Readonly<Record<string, readonly string[]>> = {
-  text: ["test", "x", "7919", ""],
-  number: ["-1", "0", "1", "0.5", "7", "1000000", "999999999999999"],
-  date: ["2026-10-02", "2000-02-29", "2031-12-31"],
-  time: ["00:00", "09:30", "23:59"],
-  datetime: ["2026-10-02T12:00", "2000-02-29T00:00", "2031-12-31T23:59"],
-};
 
 /** Whether `value` is of a kind that a player types. */
 const isTyped = (value: unknown): value is string | number =>
@@ -222,21 +217,27 @@ export class Search implements Watch {
   steps = 0;
   sessions = 1;
   ends = 0;
-  longest: { ms: number; way: Played | null } = { ms: 0, way: null };
-  /** How many sessions longer than `LONG_MS` the search itself played, and whether an earlier find of one showed again. */
+  /** The session that the script made longest: `ms` by the script at the least, `sceneMs` all the time that passed. */
+  longest: { ms: number; sceneMs: number; way: Played | null } = { ms: 0, sceneMs: 0, way: null };
+  /** How many sessions longer than `LONG_MS` the search itself played. */
   long = 0;
-  longAgain = false;
   /** The ways of earlier finds, by print, that were played exactly and led to a finding, by its key, or to `LONG`. */
   readonly again = new Map<string, string[]>();
+  /** The findings that the way of an earlier find led to again, by the same keys; none of a watch. */
+  readonly showed = new Set<string>();
+  /** Those of `known` whose own ways led to them; none of a watch. */
+  readonly shown = new Set<Earlier>();
   /** The earlier finds that did not show when their ways were played again. */
   readonly past: Past[] = [];
   /** What playing the earlier finds again took, and how much code that alone reached. */
-  replayed = { finds: 0, shown: 0, steps: 0, seconds: 0, covered: 0 };
+  replayed = { finds: 0, steps: 0, seconds: 0, covered: 0 };
   lastNews = 0;
   stoppedBy = "";
   /** How many instructions had run by which step and second, at each news, each `MARKS` steps and the end. */
   readonly curve: { step: number; seconds: number; covered: number }[] = [];
 
+  /** One find of each fault that earlier reports found. */
+  readonly known: readonly Earlier[];
   /** The watch on what a save keeps, or `null` where it is off. */
   readonly saves: SaveWatch | null;
   /** What the watch on kinds found, once play is over. */
@@ -330,6 +331,7 @@ export class Search implements Watch {
     this.#moves = new Uint8Array(script.placeInstruction.length);
     this.#random = options.seed >>> 0 || 1;
     this.saves = options.off.has("save") ? null : new SaveWatch();
+    this.known = options.off.has("earlier") ? [] : (options.earlier ?? []).map(([one]) => one!);
     script.kinds.on = !options.off.has("kinds");
   }
 
@@ -747,7 +749,7 @@ export class Search implements Watch {
         if (ui.allowSkip) answer("skip the picture", { kind: "skip" });
         break;
       case "form":
-        for (let count = 0; count < 4; count += 1) options.push(this.#form(ui, learnt));
+        options.push(...formsOf(ui, learnt, () => this.#draw()));
         if (ui.cancel !== null) answer("cancel the form", { kind: "cancel" });
         break;
       case "export":
@@ -786,33 +788,6 @@ export class Search implements Watch {
     return words;
   }
 
-  #form(ui: FormUi, learnt: readonly string[]): Input {
-    const edits: Payload[] = [];
-    const words: string[] = [];
-    for (const field of ui.fields) {
-      if (this.#draw() < 0.3) continue;
-      const fieldId = field.id;
-      if (field.kind === "boolean" || field.kind === "cycle") {
-        const optionIndex = Math.floor(this.#draw() * (field.options?.length ?? 2));
-        edits.push({ kind: "select", fieldId, optionIndex });
-        words.push(`${fieldId}: option ${optionIndex + 1}`);
-        continue;
-      }
-      const kind = field.kind === "integer" ? "number" : field.kind;
-      const bounds = [field.min, field.max]
-        .filter((bound) => typeof bound === "number")
-        .map(String);
-      const text = this.#pick([...(TYPED[kind] ?? TYPED.text!), ...learnt, ...bounds, ...bounds]);
-      edits.push(
-        { kind: "edit", fieldId },
-        { kind: "draft", fieldId, text },
-        { kind: "commit", fieldId },
-      );
-      words.push(`${fieldId}: ${text}`);
-    }
-    return { do: "form", key: `fill the form (${words.join(", ") || "as it is"})`, edits };
-  }
-
   /** Playing again: soon, after some usual gaps, after the gaps and at the dates the script asks about. */
   #again(world: World): Input[] {
     const options: Input[] = [];
@@ -842,6 +817,16 @@ export class Search implements Watch {
     return options;
   }
 
+  /**
+   * The pauses to take one of, where the draw `chosen` fell; none where the player answers at once. The times that a script
+   * was seen to compare share with no other: a crash can need a chain of them.
+   */
+  #pausesFor(chosen: number): readonly number[] {
+    if (this.#gaps.size === 0) return chosen < 0.08 ? PAUSES_MS : [];
+    if (chosen < 0.08) return [...this.#gaps];
+    return chosen < 0.09 ? PAUSES_MS : [];
+  }
+
   /** The option tried least at this place, mostly; now and then any, taking a while, or leaving to come back later. */
   #choose(world: World): Input | null {
     const place = this.#placeOf(world);
@@ -851,8 +836,9 @@ export class Search implements Watch {
         const back = this.#pick(this.#again(world));
         return { ...back, key: `leave, and ${back.key}` };
       }
-      if (chosen < 0.08 && this.#gaps.size > 0 && world.stop.kind === "ask") {
-        const ms = this.#pick([...this.#gaps]);
+      const pauses = world.stop.kind === "ask" ? this.#pausesFor(chosen) : [];
+      if (pauses.length > 0) {
+        const ms = this.#pick(pauses);
         return { do: "think", key: `think for ${Math.round(ms / 1000)} s`, ms };
       }
     }
@@ -874,11 +860,17 @@ export class Search implements Watch {
 
   // ---- One step, and what it showed.
 
+  /** Keeps the session of `world` where the script made it the longest, or as long with less of the player's pauses. */
+  #keepLongest({ leastScriptMs: ms, sceneMs, way }: World): void {
+    const { longest } = this;
+    if (ms > longest.ms || (ms === longest.ms && sceneMs < longest.sceneMs))
+      this.longest = { ms, sceneMs, way };
+  }
+
   /** Does `input` in `world`; gives how much no play had shown before, or `null` where the input does not fit. */
   #step(world: World, input: Input): number | null {
     const { meter } = this.script;
     const place = world.view === null ? -1 : this.#placeOf(world);
-    const { sceneMs, way } = world;
     meter.clear();
     this.#replaying = null;
     this.#clock.clear();
@@ -894,8 +886,9 @@ export class Search implements Watch {
     if (input.do === "answer" && typeof input.payload.submittedText === "string")
       this.#typed = input.payload.submittedText;
     const { key } = input;
-    if (input.do === "again" && sceneMs > this.longest.ms) this.longest = { ms: sceneMs, way };
-    if (input.do === "again" && sceneMs > LONG_MS && this.#recall === null) this.long += 1;
+    if (input.do === "again") this.#keepLongest(world);
+    if (input.do === "again" && world.leastScriptMs > LONG_MS && this.#recall === null)
+      this.long += 1;
     const fits = world.do(input);
     this.#solve();
     this.steps += 1;
@@ -958,7 +951,6 @@ export class Search implements Watch {
     if (stop.kind === "ended") this.ends += 1;
     // What an earlier way leads to is none of the search's own finds.
     const seen = this.#recall === null ? 1 : 0;
-    for (const lost of world.faults) this.#note({ ...metAt(this.script, lost), way, seen });
     const met = metIn(world);
     if (met === null) return;
     if (stop.kind === "failed" && met.kind === "crash") {
@@ -980,14 +972,22 @@ export class Search implements Watch {
     return { ...met, key: `${crash} by others`, calledAt: null, caller: null };
   }
 
-  #note(found: Omit<Finding, "earlier">): void {
+  /**
+   * Keeps all that a watch found in the last step of `world`, each with the way that led there, and gives their keys;
+   * `seen` as in `Finding`.
+   */
+  collect({ faults, way }: World, seen: 0 | 1): string[] {
+    const met = faults.map((lost) => metAt(this.script, lost));
+    for (const each of met) this.#note({ ...each, way, seen });
+    return met.map(({ key }) => key);
+  }
+
+  /** Keeps `found`, or of two ways to one fault the better, whole: what it says, and a watch's look, go with the way. */
+  #note(found: Finding): void {
     const known = this.findings.get(found.key);
-    if (known === undefined) {
-      this.findings.set(found.key, { ...found, earlier: false });
-      return;
-    }
-    known.seen += found.seen;
-    if (byWorth(worthOf(found.way), worthOf(known.way)) < 0) known.way = found.way;
+    const isBetter = known === undefined || byWorth(worthOf(found.way), worthOf(known.way)) < 0;
+    const seen = (known?.seen ?? 0) + found.seen;
+    this.findings.set(found.key, { ...(isBetter ? found : known), seen });
   }
 
   // ---- The archive.
@@ -1361,6 +1361,7 @@ export class Search implements Watch {
     this.#started += this.seconds;
     this.script.watch.current = this;
     watching.save = this.saves;
+    watching.collect = (world) => this.collect(world, this.#recall === null ? 1 : 0);
     chance.decide = (draw) => this.#decide(draw);
     const { meter } = this.script;
     meter.clear();
@@ -1443,6 +1444,7 @@ export class Search implements Watch {
     const { kinds, watch } = this.script;
     watch.current = null;
     watching.save = null;
+    watching.collect = null;
     if (!kinds.on) return;
     this.#changePlays();
     this.kinds = kinds.found();
@@ -1529,75 +1531,92 @@ export class Search implements Watch {
 
   // ---- Playing earlier finds again.
 
-  /** Plays the ways of what earlier reports found, each fault until one of its ways shows it. */
+  /** Plays the ways of what earlier reports found, each fault until one of its ways shows it; for a watch, every one. */
   #replayEarlier(): void {
     const { earlier = [], off } = this.options;
     if (off.has("earlier") || earlier.length === 0) return;
-    let count = 0;
+    const watched = earlier.flat().filter(({ kind }) => isWatched(kind));
+    this.#retest(watched);
     for (const ways of earlier) {
+      if (watched.includes(ways[0]!)) continue;
       let shown = false;
       const past: Past[] = [];
       for (const found of ways) {
         const reach = new Reach(this.script, found);
-        const isSave = found.kind === "save";
-        let verdict = isSave ? this.#recheck(found, reach) : this.#follow(found, reach, 0);
-        for (let again = 1; again < FOLLOWS && !isSave && verdict?.state === "unsure"; again += 1)
+        let verdict = this.#follow(found, reach, 0);
+        for (let again = 1; again < FOLLOWS && verdict?.state === "unsure"; again += 1)
           verdict = this.#follow(found, reach, again);
         shown = verdict === null;
         if (verdict === null) break;
         const proofs = verdict.state === "gone" ? [proofOf(found)!] : [];
         past.push({ ...found, ...verdict, proofs, added: [...found.added] });
       }
-      if (shown) count += 1;
+      if (shown) this.shown.add(ways[0]!);
       else this.past.push(...past);
     }
     this.#recall = null;
     const covered = this.curve.at(-1)!.covered;
     const { steps, seconds } = this;
-    this.replayed = { finds: earlier.length, shown: count, steps, seconds, covered };
+    this.replayed = { finds: earlier.length, steps, seconds, covered };
     // What earlier plays found costs the search none of its own time.
     this.#started += this.seconds;
   }
 
   /** `found` showed again in `world`, as the finding `key`; `isExact`: by its own way as it was. */
-  #showed(key: string, found: Earlier, { sceneMs: ms, way }: World, isExact: boolean): null {
-    const finding = this.findings.get(key);
-    if (found.kind === "long") {
-      this.longAgain = true;
-      if (ms > this.longest.ms) this.longest = { ms, way };
-    } else finding!.earlier = true;
+  #showed(key: string, found: Earlier, world: World, isExact: boolean): null {
+    this.showed.add(key);
+    if (found.kind === "long") this.#keepLongest(world);
     const proof = isExact ? proofOf(found) : null;
     if (proof !== null) this.again.set(key, [...(this.again.get(key) ?? []), proof]);
     return null;
   }
 
   /**
-   * Plays the way of an earlier `save` find with the watch at every wait, until the fault shows; `null` where it does.
-   * It teaches the search nothing, so that the search is the same with the watch off.
+   * Answers each of `finds`, a watch's of earlier reports, by itself: each way is played again to its end, with the watch
+   * looking each time. It teaches the search nothing, so that the search is the same with the watch off.
    */
-  #recheck(found: Earlier, reach: Reach): Verdict | null {
-    if (this.saves === null) return { state: "unsure", why: "the watch that finds it is off" };
+  #retest(finds: readonly Earlier[]): void {
+    const isOff = this.saves === null;
+    const ways = new Map<string, Earlier[]>();
+    for (const found of finds) {
+      const way = JSON.stringify(found.steps);
+      ways.set(way, [...(ways.get(way) ?? []), found]);
+    }
+    for (const same of ways.values()) {
+      const watch = new SaveWatch(new Set(same.flatMap(({ look }) => lookOf(look) ?? [])));
+      const met = new Set<string>();
+      const collect = (world: World): void => {
+        for (const key of this.collect(world, 0)) met.add(key);
+      };
+      const play = (): Played => {
+        const world = this.#playedAgain(same[0]!.steps);
+        const end = metIn(world);
+        if (end !== null) this.#note({ ...this.#asOne(end), way: world.way, seen: 0 });
+        return world.way;
+      };
+      const now = isOff ? [] : told(this.script, watchedBy({ save: watch, collect }, play), true);
+      for (const found of same) {
+        const saw = watch.saw.get(lookOf(found.look) ?? "");
+        const answer = isOff
+          ? ({ state: "unsure", why: "the watch that finds it is off" } as const)
+          : answerOf(found, now, saw, met.has(faultOf(found)));
+        this.past.push({ ...found, ...answer, added: [...found.added] });
+      }
+    }
+  }
+
+  /** Plays `steps` of an earlier report again as far as they go, with nothing beside them; gives where that ends. */
+  #playedAgain(steps: readonly Witness[]): World {
     const { script } = this;
-    const every = new SaveWatch(true);
-    const moves = new Moves(script, found.steps, false, 0);
+    const moves = new Moves(script, steps, false, 0);
     script.watch.current = null;
-    watching.save = every;
     this.#recall = (draw) => moves.luck(draw) ?? null;
     const world = new World(script);
-    const attempt = new Attempt(found, reach, script, every);
-    const isShown = play(
-      world,
-      attempt,
-      () => moves.next(world, (each) => world.do(each)) === true,
-    );
+    const isOver = (): boolean => world.stop.kind === "broken" || world.stop.kind === "frozen";
+    while (!isOver() && moves.next(world, (each) => world.do(each)) === true);
     this.#recall = null;
     script.watch.current = this;
-    watching.save = this.saves;
-    if (!isShown) return attempt.verdict(world);
-    const lost = world.faults.find(({ what }) => what === found.part)!;
-    const met = metAt(script, lost);
-    this.#note({ ...met, way: world.way, seen: 0 });
-    return this.#showed(met.key, found, world, attempt.isExact);
+    return world;
   }
 
   /**

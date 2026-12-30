@@ -1,6 +1,7 @@
 import type { PlanSourceLocation } from "./model.js";
-import type { ProgramSite, SlotRow, TableFacts } from "./program-facts.js";
+import { type ProgramSite, siteFile, type SlotRow, type TableFacts } from "./program-facts.js";
 import { regionNumber } from "./resume-rows.js";
+import type { TableSpan } from "./table-spans.js";
 
 // A generated table's instructions in the plan's one numbering, each with the region it runs in. Every index of a play
 // is built on it (`read-program-facts.ts`).
@@ -38,7 +39,11 @@ export interface Numbered {
   readonly placeOf: (at: number) => string;
 }
 
-export function number(table: TableFacts): Numbered {
+/** What reads a span in the source of a file; `null` for one that ends past what the table knows of that file. */
+export type ReadSpan = (file: number, span: TableSpan) => PlanSourceLocation | null;
+export const PAST_LINES = "must not end past its file's spanLines";
+
+export function number(table: TableFacts, read: ReadSpan): Numbered {
   const all: Region[] = [];
   const roots: Region[] = [];
   const bodies: Region[] = [];
@@ -55,10 +60,12 @@ export function number(table: TableFacts): Numbered {
     const region = regionNumber(
       functionId === null ? { kind: "root", file } : { kind: "function", functionId },
     );
-    for (const site of own) {
-      sites.push(site);
+    own.forEach((site, at) => {
+      const span =
+        read(siteFile(site, file), site.span) ?? refuse(`${place}.sites[${at}].span`, PAST_LINES);
+      sites.push({ ...site, span });
       regions.push(region);
-    }
+    });
     const closing = functionId === null ? "end" : "returnVoid";
     const last = own.at(-1)!;
     if (last.kind !== closing)
