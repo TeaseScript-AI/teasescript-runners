@@ -6,8 +6,6 @@ import type {
   Expression,
   FileTarget,
   FunctionParameter,
-  FunctionDeclaration,
-  IfStatement,
   GlobalStatement,
   Identifier,
   InteractionExpression,
@@ -22,7 +20,6 @@ import type { CatalogImage } from "../image-catalog.js";
 import type { Sharing } from "../operation-checks.js";
 import type {
   AddCheckPlan,
-  InstructionPlan,
   PartCheckPlan,
   PlanTag,
   PreparedFormShape,
@@ -42,7 +39,7 @@ import type { WayFacts } from "../way-facts.js";
  * outcome.
  */
 export interface TypeAnalysisBackend {
-  readonly name: "core" | "checker";
+  readonly name: "core";
   analyze(request: TypeAnalysisRequest): TypeAnalysisOutcome;
 }
 
@@ -60,7 +57,6 @@ export class TypeAnalysisRefused extends Error {
     readonly file: number,
     readonly span: SourceSpan,
     readonly place: "function" | "file",
-    readonly kinds?: number,
   ) {
     super(`The type analysis passed its ${limit} limit.`);
     this.name = "TypeAnalysisRefused";
@@ -156,33 +152,8 @@ export interface TypeCheckResult {
   readonly storageTypes: readonly { readonly key: string; readonly type: TypePlan }[];
   /** The value an expression of the source is known to have, for the checks that follow the plan (see `KnownValues`). */
   readonly known: (expression: Expression) => KnownValue | undefined;
-  /** The runtime checks and function choices passed to lowering. */
-  readonly coreChecks?: LoweringChecks;
-}
-
-/** Each explicit check belongs to one emitted copy. Only a literal cell has
- * an operand check. Operators check their inputs when they run (V30 §5). */
-export type PlannedCheck = (
-  | { readonly on: "stop"; readonly site: Statement }
-  | { readonly on: "edge"; readonly site: IfStatement; readonly side: "then" | "else" }
-  | { readonly on: "entry"; readonly site: FunctionParameter }
-  | { readonly on: "operand"; readonly site: Expression }
-  | { readonly on: "store"; readonly site: RuntimeCheckSite }
-) & { readonly check: TypeCheckPlan };
-
-export interface BodyChecks {
-  readonly targets: ReadonlyMap<CallExpression, number>;
-  readonly checks: readonly PlannedCheck[];
-}
-
-export interface CheckerPlan {
-  readonly root: BodyChecks;
-  readonly functions: readonly (BodyChecks & { readonly declaration: FunctionDeclaration })[];
-  verify(plan: InstructionPlan): void;
-}
-
-export interface LoweringChecks extends CoreRuntimeChecks {
-  readonly checker?: CheckerPlan;
+  /** The runtime checks the coarse core owes (see `CoreRuntimeChecks`). */
+  readonly coreChecks?: CoreRuntimeChecks;
 }
 
 /**

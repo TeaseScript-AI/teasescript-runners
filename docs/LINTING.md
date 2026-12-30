@@ -320,7 +320,7 @@ plans, codes and places.
 
 ## Recursion
 
-`tools/oxlint/type-core/check-recursion.mjs` refuses, under `src/type-inference/core/`, `src/type-inference/checker/` and `src/compiler/javascript/`, a
+`tools/oxlint/type-core/check-recursion.mjs` refuses, under `src/type-inference/core/` and `src/compiler/javascript/`, a
 function that may call itself: its native stack can grow with what it walks, which an author's source can make deep
 enough to exhaust the host's stack (`TSC007`). It reads each function by its root, the outermost function around it, and
 refuses a cycle among a root and the functions and classes nested in it. Its edges are calls that may happen, not
@@ -339,7 +339,7 @@ function stops recursing or has a `DEPTH:` line.
 
 It cannot see, and review covers: recursion between two roots (two functions or methods that call each other, such as
 the solver's read chain), a call through a value (a parameter, a table, `.call`, `.bind`), an interface or an override,
-recursion through files outside the three folders, and implicit calls (a getter, `toString`). So a green check does not
+recursion through files outside the two folders, and implicit calls (a getter, `toString`). So a green check does not
 mean no recursion: `inheritedAt` and `inheritedAtKey` call each other, a cycle it does not see (bounded today).
 
 ## Kinds of expression in the runtime

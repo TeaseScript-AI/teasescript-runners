@@ -82,12 +82,6 @@ const { changedDiagnostics, testsMentioning } = siblings[8];
 //   --base <ref>, without --fix, checks <commit> instead, in a temporary worktree with this checkout's node_modules
 //   node tools/check-changed.mjs --print-base: runs nothing, prints the base a run without --base takes (focused-run's --base for a job)
 
-const CHECKER = "src/type-inference/checker/";
-const CHECKER_TEST =
-  /^tests\/type-core-production\/checker(?:-[^/]+)?\.(?:mjs|txt|json|test\.ts)$/u;
-const CHECKER_CASES = "tests/type-core-production/checker.mjs";
-const CHECKER_RUN = "checker cases and laws";
-
 /** The projects a changed path can belong to, each with the package scripts or commands that check it. */
 export const PROJECTS = {
   typescript: {
@@ -96,7 +90,6 @@ export const PROJECTS = {
       (/^(?:src|tests|playground|player)\/.*\.(?:ts|mts|cts|tsx)$/u.test(path) &&
         !path.startsWith("player/vue/")) ||
       path.startsWith("tests/fixtures/") ||
-      CHECKER_TEST.test(path) ||
       path === "tsconfig.json",
     checks: ["tsc"],
   },
@@ -917,7 +910,6 @@ const TYPE_CORE_READS = {
   "obligation-inventory": (path) => path.startsWith(CORE),
   recursion: (path) =>
     path.startsWith(CORE) ||
-    path.startsWith(CHECKER) ||
     path.startsWith("src/compiler/javascript/") ||
     path === "docs/RESOURCE-LIMITS.md",
   "retained-state": (path) =>
@@ -1004,8 +996,9 @@ const quickProgress = { ok: 0, skipped: [], failed: [], notRun: [], done: false,
 const series = (names) => names.join(", ").replace(/, (?=[^,]+$)/u, " and ");
 
 /**
- * The compiled tests `touched` selects. `name` says which, `core` whether the core's inventories are among them,
- * `toolAlone` which tool tests no other list selects. The new checker's cases run separately on the same build.
+ * The compiled tests `touched` selects: the tool tests, the families runner's, and by the checked tree's lists, where
+ * it has them, the core's inventories, the source readers and the frozen subset. `name` says which, `core` whether
+ * the inventories are among them, `toolAlone` the tool tests no other list selects; `say` prints how many the type core's list leaves out.
  */
 async function compiledTests(touched, say = (line) => process.stdout.write(line)) {
   const read = touched.filter((path) => !isDocument(path));
@@ -1054,34 +1047,14 @@ async function compiledTests(touched, say = (line) => process.stdout.write(line)
           .filter((test) => test.startsWith(RUNNER_TESTS))
           .map((test) => `dist/tests/${test.replace(/\.ts$/u, ".js")}`)
       : [];
-  // The unwrapping inventory already reads all of src/type-inference/ through sourceReaders.
-  const checker = read.some(
-    (path) =>
-      path.startsWith(CHECKER) ||
-      path.startsWith("src/compiler/lowering/") ||
-      CHECKER_TEST.test(path),
-  );
-  const checkerTests =
-    checker && existsSync("tests/type-core-production")
-      ? suiteTestFiles("tests", ".test.ts")
-          .filter((test) => CHECKER_TEST.test(`tests/${test}`))
-          .map((test) => `dist/tests/${test.replace(/\.ts$/u, ".js")}`)
-      : [];
   const names = [
     ...(toolTests.length > 0 ? ["tool tests"] : []),
     ...(coreInventories.length > 0 ? ["core inventory tests"] : []),
     ...(sourceReaders.length > 0 ? ["source-reader tests"] : []),
     ...(frozenSubset.length > 0 ? ["the frozen subset"] : []),
     ...(runnerTests.length > 0 ? ["the families runner's tests"] : []),
-    ...(checkerTests.length > 0 ? ["the new type checker's tests"] : []),
   ];
-  const others = [
-    ...coreInventories,
-    ...sourceReaders,
-    ...frozenSubset,
-    ...runnerTests,
-    ...checkerTests,
-  ];
+  const others = [...coreInventories, ...sourceReaders, ...frozenSubset, ...runnerTests];
   const chosen = [...new Set([...toolTests, ...others])].sort();
   let leftOut;
   // (a file the type core's list leaves out whole is left out here too, as the suite leaves it out, #5692)
@@ -1106,7 +1079,6 @@ async function compiledTests(touched, say = (line) => process.stdout.write(line)
     files,
     toolAlone: toolTests.filter((file) => !others.includes(file)),
     core: coreInventories.length > 0,
-    checkerCases: checker && (existsSync(CHECKER_CASES) || read.includes(CHECKER_CASES)),
   };
 }
 
@@ -1162,10 +1134,8 @@ function leftTests(
   const variables = Object.entries(env)
     .map((pair) => `${pair.join("=")} `)
     .join("");
-  if (files.length <= NAMED_AT_MOST) {
-    const tests = [`${variables}node tools/test-output-filter.mjs`, ...files.map(quoted)].join(" ");
-    return { ...left, detail, command: compiledCommand(tests, onto) };
-  }
+  if (files.length <= NAMED_AT_MOST)
+    return { ...left, detail, command: compiledCommand(files, onto, variables) };
   const part = "--part {i1}/{n}";
   const line = [
     `node tools/check-changed.mjs --quick --tests ${key} --base ${onto}`,
@@ -1225,10 +1195,11 @@ async function runLeftTests(change, key, part) {
 }
 
 /**
- * The command that runs `tests` on dist/: a queue job on `onto`, the change's base, with the tree the queue
+ * The command that runs the compiled test `files`: a queue job on `onto`, the change's base, with the tree the queue
  * built (it refuses a command that builds that again), or, where there is no queue, the build and the tests.
  */
-function compiledCommand(tests, onto) {
+function compiledCommand(files, onto, variables = "") {
+  const tests = [`${variables}node tools/test-output-filter.mjs`, ...files.map(quoted)].join(" ");
   const queued = queuedChange(tests, onto);
   return queued === tests ? `pnpm run --silent build:focused && ${tests}` : queued;
 }
@@ -1588,8 +1559,6 @@ async function quickPlan(
     (test) => (SLOW_TOOL_TESTS.has(test) ? "slow" : "fast"),
   );
   const notRun = [];
-  if (compiled.checkerCases)
-    notRun.push({ name: CHECKER_RUN, command: compiledCommand(`node ${CHECKER_CASES}`, onto) });
   const leave = (tests) => {
     if (tests.files.length > 0) notRun.push(leftTests(tests, onto, onlyThese));
   };
@@ -2203,11 +2172,6 @@ async function check(cleanups, approved) {
       );
       if (ended) return null;
       report(results.at(-1));
-      if (compiled.checkerCases && results.at(-1).passed) {
-        results.push(await run(CHECKER_RUN, process.execPath, [CHECKER_CASES]));
-        if (ended) return null;
-        report(results.at(-1));
-      }
     }
   }
   for (const left of suitesLeft(touched, progress.notRun, onto))

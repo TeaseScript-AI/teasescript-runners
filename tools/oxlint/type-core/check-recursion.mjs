@@ -7,15 +7,11 @@ import { refuseRunAlone } from "./run-alone.mjs";
 refuseRunAlone(import.meta, "recursion");
 
 /**
- * In both type checkers and the generator a function that may call itself needs a `// DEPTH:` line directly above it
- * naming its bound. Each level may hold a native frame, so a deep script can exhaust the host's stack (`TSC007`).
- * See "Recursion" in `docs/LINTING.md` for what counts as a call and what the check misses.
+ * Refuses, in the type core and the generator, a function that may call itself unless a `// DEPTH:` line directly above
+ * it names what bounds its depth: each level may hold a native frame, and an author's source can make a walk deep enough
+ * to exhaust the host's stack (`TSC007`). What counts as a call, and what it cannot see: `docs/LINTING.md`, "Recursion".
  */
-const FOLDERS = [
-  "src/type-inference/core",
-  "src/type-inference/checker",
-  "src/compiler/javascript",
-];
+const FOLDERS = ["src/type-inference/core", "src/compiler/javascript"];
 
 const LIMITS_FILE = "docs/RESOURCE-LIMITS.md";
 
@@ -32,7 +28,7 @@ const FILED = new Set(
 /** The checker's configured scope, so a fixture can run through it as `checkRecursion` does. */
 export const CONFIGURED = Object.freeze({ folders: FOLDERS, handoffs: HANDOFFS, filed: FILED });
 
-/** The diagnostics of both type checkers and the generator at `root`. */
+/** The diagnostics of the type core and the generator of the repository at `root`. */
 export function checkRecursion(root) {
   const files = globSync(
     FOLDERS.map((folder) => `${folder}/**/*.ts`),

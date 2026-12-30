@@ -69,8 +69,6 @@
 //   every reader charges). #7383 (readings 135024, 135033); its readers
 //   take what they need through `Answers` (`src/type-inference/core/README.md` "Query owners": the check result "owns
 //   no analysis state").
-// - B9, the type checkers under `src/type-inference/` never import each other. In `checker/`, the separate check of
-//   the plan cannot import the judge, and the rules for places cannot import the walk (#7927, 190454 point 5, 190947).
 // An area's admitted set is closed: anything it imports that is not one of the repository's files and not an admitted
 // package is refused, Node's built-ins and an import dependency-cruiser cannot resolve included. Each admitted package
 // names its reason; a package that belongs is one more line there, and adding a dependency needs `AGENTS.md`'s
@@ -171,7 +169,6 @@ const packagesPattern = (packages) =>
 const FREE_PLAYER = "^player/(?!vue/)";
 
 const CORE = "src/type-inference/core/";
-const CHECKER = "src/type-inference/checker/";
 /** B8's readers: the type checker's check publication. */
 export const CORE_READERS = `^${CORE}(?:check-result/|messages/|(?:messages|slice-answers|written-union-reads|stop-diagnostics)\\.ts$)`;
 /** What B8's readers may import of `src/type-inference/core/`, a module or a folder (`/`), each with its group (header). */
@@ -266,16 +263,6 @@ const BOUNDARIES = {
             .join("|")})$`,
         },
       },
-    ],
-  },
-  B9: {
-    rule: "neither type checker imports the other, plan-check cannot import judge and places cannot import walk",
-    source: "ADR 0033 decisions 6 and 11, #7927 (190454 point 5, 190947)",
-    forbidden: [
-      { from: { path: `^${CHECKER}` }, to: { path: `^${CORE}` } },
-      { from: { path: `^${CORE}` }, to: { path: `^${CHECKER}` } },
-      { from: { path: `^${CHECKER}plan-check\\.ts$` }, to: { path: `^${CHECKER}judge\\.ts$` } },
-      { from: { path: `^${CHECKER}places\\.ts$` }, to: { path: `^${CHECKER}walk\\.ts$` } },
     ],
   },
 };

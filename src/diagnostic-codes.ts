@@ -706,7 +706,6 @@ export const DIAGNOSTIC_CODES = {
     retired: true,
   },
   TSR101: entry(["runtime"], "error", "Invalid runtime snapshot", DOCS.runtime),
-  TSR103: entry(["runtime"], "error", "Failed compiler proof (defect)", DOCS.runtime),
 
   TSW001: entry(
     ["runtime"],

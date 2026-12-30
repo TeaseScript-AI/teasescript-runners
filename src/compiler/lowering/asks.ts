@@ -34,7 +34,6 @@ import { planSpan } from "./expression-plans.js";
 export function* lowerInteractionTask(
   compiler: InstructionCompiler,
   expression: InteractionExpression,
-  foldQuestion: boolean,
 ): CompileTask<LoweredExpression> {
   if (expression.interactionKind === "form" || expression.interactionKind === "booleans")
     return yield* compileChild(lowerFormTask(compiler, expression));
@@ -47,14 +46,9 @@ export function* lowerInteractionTask(
           ? ("string" as const)
           : ("temporal" as const);
 
-  // ADR 0033 §7 keeps the field check and the operations inside a question, even for known text.
-  const ui = foldQuestion ? staticInteractionUi(expression) : undefined;
+  const ui = staticInteractionUi(expression);
   const staticQuestion =
-    expression.question === null
-      ? null
-      : foldQuestion
-        ? staticVisibleText(expression.question)
-        : undefined;
+    expression.question === null ? null : staticVisibleText(expression.question);
   if (ui !== undefined && staticQuestion !== undefined && expression.presentation === null) {
     if (staticQuestion !== null) {
       // Said and asked by the same speaker: nothing runs between the two instructions.

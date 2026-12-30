@@ -19,11 +19,12 @@ export interface StatementFact {
 
 /**
  * The class of each statement kind, or `null` for one that is not marked where it stands: a declaration that runs
- * nothing there, and a `global` (its `default:` is an assignment of its own, recorded with the same range).
- * The only instructions recorded for a function declaration are checks at entry to its body.
+ * nothing there, a function declaration (its body is its own region), and a `global` (its `default:` is an assignment
+ * of its own, which the lowering records with the same range).
  */
 function classOf(statement: Statement): StatementClass | null {
   switch (statement.kind) {
+    case "functionDeclaration":
     case "speakerDeclaration":
     case "labelStatement":
     case "globalStatement":
@@ -37,7 +38,6 @@ function classOf(statement: Statement): StatementClass | null {
       return "rounds";
     case "switchStatement":
       return "switch";
-    case "functionDeclaration":
     case "sayStatement":
     case "showButtonStatement":
     case "waitStatement":
@@ -71,12 +71,14 @@ function classOf(statement: Statement): StatementClass | null {
 
 /** The facts of `trace`'s statements with instructions, by `start` ascending and, at one start, `end` descending. */
 export function statementFacts(trace: LoweringTrace): StatementFact[] {
+  const decides = new Map<Statement, number>();
+  for (const [instruction, origin] of trace.origins)
+    if (origin.kind === "if" || origin.kind === "loop") decides.set(origin.statement, instruction);
   const facts: StatementFact[] = [];
-  for (const [statement, ranges] of trace.statements) {
+  for (const [statement, { start, end }] of trace.statements) {
     const kind = classOf(statement);
-    if (kind === null) continue;
-    for (const { start, end, decides } of ranges.all)
-      if (end > start) facts.push({ start, end, decides, class: kind });
+    if (kind === null || end <= start) continue;
+    facts.push({ start, end, decides: decides.get(statement) ?? null, class: kind });
   }
   return facts.sort((left, right) => left.start - right.start || right.end - left.end);
 }

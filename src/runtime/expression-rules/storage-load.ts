@@ -79,8 +79,8 @@ export function acceptedLoadDefault(
 /**
  * `record`, the stored value a load of `key` kept for its default, repaired from `fallback`, the default once checked
  * (`mergedReading`): `TSW016` given to `warn` for each part it repaired, or once for the whole default where it has
- * nothing for a part (#5087), or where a rescued value fails a check that can select the default (`storeMismatch`)
- * at a `save` under the key or the place the load's result goes to (#8371).
+ * nothing for a part (#5087), or where a rescued value does not fit each of `stores`, the checks of a `save` under the
+ * key and of the place the load's result goes to (#8371).
  */
 export function repairedLoad(
   key: string,
