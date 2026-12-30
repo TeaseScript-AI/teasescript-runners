@@ -46,7 +46,7 @@ import { admittedFamily, familyField, familyNames, listed } from "./waiting-kind
 /** What a save's writer and reader read of a loaded build. */
 export type SavedBuild = Pick<
   GeneratedBuild<unknown>,
-  "facts" | "code" | "captured" | "debug" | "events"
+  "facts" | "code" | "roots" | "functions" | "blocks" | "captured" | "debug" | "events"
 >;
 
 // A save of a session of generated code: its writer and reader, on the save's data layer (`../snapshot/save-*.ts`).

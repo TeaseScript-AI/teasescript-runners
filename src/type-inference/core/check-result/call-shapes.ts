@@ -6,7 +6,6 @@ import {
   positionalShape,
   SCRIPT_PARAMETERS,
   scriptArgumentCountMessage,
-  unknownNamedArgumentMessage,
 } from "../../../argument-rules.js";
 import { builtinCallProblems } from "../../../builtin-call-checks.js";
 import { LOCK_CALLS } from "../../../capture-call.js";
@@ -18,16 +17,9 @@ import {
   handlerBlocks,
   nestedStatements,
   statementExpressions,
-  staticText,
 } from "../../../expression-children.js";
 import { isAnyHandleMethod } from "../../../handle-members.js";
-import {
-  LIST_METHODS,
-  listMethod,
-  listMethodNames,
-  type ListMethod,
-  type ListMethodName,
-} from "../../../list-methods.js";
+import { listMethod } from "../../../list-methods.js";
 import {
   isListFunction,
   listFunctionShape,
@@ -48,20 +40,15 @@ import {
   temporalArgumentsProblem,
   type TemporalMethodName,
 } from "../../../temporal-builtins.js";
-import {
-  isListOnlyMethod,
-  isTextMethod,
-  methodArgumentCountMessage,
-  takesArgumentCount,
-} from "../../../text-operations.js";
+import { isTextMethod } from "../../../text-operations.js";
 import type { TypeCheckResult } from "../../backend.js";
 import { ungroupedCall } from "../program-syntax.js";
 import type { CoreAnalysisRequest } from "../program.js";
 
 // Before the screen, report only built-in errors the shared rules prove from syntax (#5697).
-// Leave authored functions, method names of several kinds and min/max with arguments to the screen.
-// An undeclared label of a function defers the whole call (#6566, #6562), even beside another error, unless the callee
-// takes no arguments at all; a method that only lists and sets have reports it (`listMethodErrors`).
+// Leave authored functions, shared method names and min/max with arguments to the screen.
+// An undeclared label defers the whole call (#6566, #6562), even beside another error,
+// unless the callee takes no arguments at all.
 
 /** The rule that judges a language built-in's shape from its call alone. */
 interface Shape {
@@ -127,52 +114,6 @@ interface ShapeError {
 }
 
 /**
- * The shape errors of a call of a method that only lists and sets have (V30 §16), whatever its receiver: the first name
- * it does not take, else its number of positional arguments, else an option that names a property and is not a text
- * written in the call, whose misspelling the analysis could not tell.
- */
-function listMethodErrors(name: ListMethodName, call: CallExpression): readonly ShapeError[] {
-  const method: ListMethod = LIST_METHODS[name];
-  const names = listMethodNames(method);
-  const positional = call.arguments.filter((argument) => argument.kind === "positionalArgument");
-  const named = call.arguments.filter((argument) => argument.kind === "namedArgument");
-  const unknown = named.find((argument) => !names.includes(argument.name.name));
-  if (unknown !== undefined)
-    return [
-      {
-        code: "TSV022",
-        message: unknownNamedArgumentMessage(
-          name,
-          unknown.name.name,
-          names,
-          method.parameters.length > 0,
-        ),
-        span: unknown.name.span,
-      },
-    ];
-  if (!takesArgumentCount(method, positional.length))
-    return [
-      {
-        code: "TSV020",
-        message: methodArgumentCountMessage(method, positional.length),
-        span: call.span,
-      },
-    ];
-  return named.flatMap(({ name: option, value }): ShapeError[] =>
-    method.options?.find((each) => each.name === option.name)?.kind === "property" &&
-    staticText(value) === undefined
-      ? [
-          {
-            code: "TSV043",
-            message: `${name}(...) needs the name of a property as its ${option.name}:, written in the call as text, as in '${option.name}: "level"'.`,
-            span: value.span,
-          },
-        ]
-      : [],
-  );
-}
-
-/**
  * A call's shape errors, in its rule's order; none for a call this file leaves to the screen. `min` and `max` with any
  * argument, and `script` with any name, are left; every other rule reports a name it does not take
  * (`unknownNamedArgument`) even beside a count's problem, and that report decides the cut.
@@ -188,7 +129,6 @@ function shapeErrors(call: CallExpression, authored: ReadonlySet<string>): reado
   const names = named.map((given) => given.name);
   if (call.callee.kind === "propertyAccessExpression") {
     const method = call.callee.property;
-    if (isListOnlyMethod(method.name)) return listMethodErrors(method.name, call);
     if (call.arguments.length === 0 || !temporalOnlyMethod(method.name)) return [];
     const problem = temporalArgumentsProblem(method.name, positional.length, names)!;
     return problem.kind === "unknownNamedArgument"

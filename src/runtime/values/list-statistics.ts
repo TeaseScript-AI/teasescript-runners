@@ -24,8 +24,6 @@ import {
   type MinMaxName,
   type StatisticName,
   missingPropertyMessage,
-  objectsNeededMessage,
-  propertyNameMessage,
   predictPositionMessage,
   predictStartMessage,
   PREDICT_NULL_LINE_MESSAGE,
@@ -108,9 +106,17 @@ function propertyValue(
   span: SourceSpan,
 ): SerializableRuntimeValue {
   if (typeof property !== "string")
-    throw fault("TSV043", propertyNameMessage(name, option, describeValue(property)), span);
+    throw fault(
+      "TSV043",
+      `${name}(...) needs the name of a property as its ${option}:, not ${describeValue(property)}.`,
+      span,
+    );
   if (!isObject(item))
-    throw fault("TSV043", objectsNeededMessage(name, option, describeValue(item)), span);
+    throw fault(
+      "TSV043",
+      `${name}(...) needs a list of objects for ${option}:, not a list that holds ${describeValue(item)}.`,
+      span,
+    );
   const found = item.properties.find((entry) => entry.name === property);
   if (found === undefined) throw fault("TSV043", missingPropertyMessage(name, property), span);
   return found.value;
