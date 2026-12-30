@@ -53,7 +53,7 @@ export interface Block {
 
 export interface SpeakerDeclaration {
   readonly kind: "speakerDeclaration";
-  readonly name: DeclaredName;
+  readonly name: Identifier;
   readonly properties: readonly SpeakerProperty[];
   readonly span: SourceSpan;
 }
@@ -452,7 +452,7 @@ export interface LetStatement {
   readonly kind: "letStatement";
   /** Declared by `const` instead of `let` (V30 §12, Constants). */
   readonly constant: boolean;
-  readonly name: DeclaredName;
+  readonly name: Identifier;
   readonly typeAnnotation: TypeAnnotation | null;
   readonly initializer: Expression;
   readonly span: SourceSpan;
@@ -466,7 +466,7 @@ export interface GlobalStatement {
   readonly kind: "globalStatement";
   /** `global const` (V30 §12, Constants). */
   readonly constant: boolean;
-  readonly name: DeclaredName;
+  readonly name: Identifier;
   readonly typeAnnotation: TypeAnnotation | null;
   /** The session-start value: `start` with `default:`, otherwise `value`. */
   readonly initial: Expression;
@@ -599,7 +599,7 @@ export interface FunctionDeclaration {
   readonly kind: "functionDeclaration";
   /** A `global function`, callable from every file of the project (ADR 0022 §3). */
   readonly global: boolean;
-  readonly name: DeclaredName;
+  readonly name: Identifier;
   readonly parameters: readonly FunctionParameter[];
   readonly returnTypeAnnotation: TypeAnnotation | null;
   readonly body: Block;
@@ -728,12 +728,6 @@ export interface Identifier {
   readonly kind: "identifier";
   readonly name: string;
   readonly span: SourceSpan;
-}
-
-/** A name where it is made. */
-export interface DeclaredName extends Identifier {
-  /** The signs behind its `~` (V30 §14), which the name pass has checked in a program without errors. */
-  readonly lastingId?: string;
 }
 
 export interface BooleanLiteral {

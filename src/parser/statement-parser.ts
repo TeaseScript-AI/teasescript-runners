@@ -4,7 +4,6 @@ import type {
   AssignmentTarget,
   Block,
   CallExpression,
-  DeclaredName,
   DurationLiteral,
   Expression,
   ExpressionStatement,
@@ -34,7 +33,6 @@ import {
   type StatementCommand,
   type ValueCommand,
 } from "../language-facts.js";
-import { lastingIdOf } from "../lasting-id.js";
 import { HEADER_LINE_MESSAGE, readMisplacedHeader } from "../script-header.js";
 import { createSourcePosition, createSourceSpan, type SourceSpan } from "../source.js";
 import { TokenKind, type Token } from "../token.js";
@@ -53,7 +51,6 @@ import {
   CLOSING_TOKENS,
   tokenValue,
   copySpan,
-  wordSpan,
   delimiterClosers,
   isAssignmentOperator,
   isBinaryOperatorKind,
@@ -1706,7 +1703,7 @@ export class Parser {
   }
 
   public identifier(token: Token): Identifier {
-    return Object.freeze({ kind: "identifier", name: token.lexeme, span: wordSpan(token) });
+    return Object.freeze({ kind: "identifier", name: token.lexeme, span: copySpan(token.span) });
   }
 
   public stringText(token: Token): StringText {
@@ -2237,7 +2234,7 @@ export class Parser {
    * which gives the name check's diagnostic (TSV001) also here, where the name is read, so it is reported when a later
    * use of the name, such as `${timer}`, cannot be parsed and the name check does not run.
    */
-  public declarationName(declaration: "label" | "speaker" | "other"): DeclaredName {
+  public declarationName(declaration: "label" | "speaker" | "other"): Identifier {
     const token = this.advance();
     if (declaration !== "label") this.shared.capitalWords.names.add(token.lexeme);
     if (PROTECTED_NAMES.has(token.lexeme))
@@ -2246,7 +2243,7 @@ export class Parser {
         protectedNameMessage(token.lexeme, declaration),
         token,
       );
-    return Object.freeze({ ...this.identifier(token), ...lastingIdOf(token) });
+    return this.identifier(token);
   }
 
   public advance(): Token {

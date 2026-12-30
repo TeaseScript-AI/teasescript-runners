@@ -283,25 +283,11 @@ class Lexer {
 
     const lexeme = this.source.slice(startOffset, this.#offset);
     const kind = KEYWORD_TOKENS.get(lexeme);
-    const lastingId = this.#takeLastingId();
-    const parts = { lexeme, span: createSourceSpan(start, this.#position()), ...lastingId };
-    this.#tokens.push(
-      createToken(
-        kind === undefined
-          ? { kind: TokenKind.Identifier, value: lexeme, ...parts }
-          : { kind, ...parts },
-      ),
-    );
-  }
-
-  /** Passes a `~` right behind a word and the signs behind it, with any further `~` and signs. */
-  #takeLastingId(): { readonly lastingId?: string } {
-    const from = this.#offset;
-    while (this.#peek() === "~" && isIdentifierPart(this.#peek(1))) {
-      this.#advanceCodeUnit();
-      while (isIdentifierPart(this.#peek())) this.#advanceCodeUnit();
+    if (kind === undefined) {
+      this.#emitValuedToken(TokenKind.Identifier, startOffset, start, this.#position(), lexeme);
+    } else {
+      this.#emitToken(kind, startOffset, start, this.#position());
     }
-    return this.#offset === from ? {} : { lastingId: this.source.slice(from + 1, this.#offset) };
   }
 
   #scanNumber(): void {

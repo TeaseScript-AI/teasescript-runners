@@ -5,11 +5,7 @@ import {
 } from "../../plan/instruction-places.js";
 import type { InstructionPlan, PlanSourceLocation, TypeCheckPlan } from "../../plan/model.js";
 import type { Variable } from "../../plan/names.js";
-import {
-  GENERATED_TABLE_VERSION,
-  type GeneratedTable,
-  LASTING_ID_TABLE_VERSION,
-} from "../../plan/generated-table.js";
+import { GENERATED_TABLE_VERSION, type GeneratedTable } from "../../plan/generated-table.js";
 import type { ProgramCall, ProgramFacts, ProgramPlace } from "../../plan/program-facts.js";
 import { readGeneratedTable } from "../../plan/read-program-facts.js";
 import { type PlanRegion, regionNumber, type ResumeRows } from "../../plan/resume-rows.js";
@@ -333,9 +329,7 @@ function refuseOtherInterface(table: unknown): void {
   if (positiveSafeInteger(version) && version !== GENERATED_TABLE_VERSION)
     throw new GeneratedBuildRefused(
       "engine interface",
-      version === LASTING_ID_TABLE_VERSION
-        ? "This Tease gives names a lasting ID, as in 'score~k3x9m', which this Playroom does not keep yet."
-        : `The generated table is of version ${version}; this runtime reads version ${GENERATED_TABLE_VERSION}.`,
+      `The generated table is of version ${version}; this runtime reads version ${GENERATED_TABLE_VERSION}.`,
     );
 }
 

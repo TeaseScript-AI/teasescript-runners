@@ -575,9 +575,6 @@ The parser reads a file's header ([V30 file header](specifications/accepted-synt
 | `TSV076` | Script too large to check completely before it plays, now `TSC012` | warning or info | type checker |
 | `TSV077` | Right side of `and` or `or` that the player sees or answers | warning | compiler |
 | `TSV078` | Value the compiler cannot check here yet, checked when the script runs | warning | type checker |
-| `TSV082` | Lasting ID where nothing is made that has one | error | name pass |
-| `TSV083` | Signs behind `~` that are no lasting ID | error | name pass |
-| `TSV084` | One lasting ID on two things | error | name pass |
 
 ## Tags (TST)
 

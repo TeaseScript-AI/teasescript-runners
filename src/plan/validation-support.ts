@@ -1,5 +1,4 @@
 import type { OwnedDiagnosticCode } from "../diagnostic-codes.js";
-import { isLastingId } from "../lasting-id.js";
 import { hasExactKeys, isRecord } from "../values/records.js";
 
 export { hasExactKeys, isRecord };
@@ -33,16 +32,6 @@ export function requireString(value: unknown, path: string, errors: PlanValidati
   if (typeof value !== "string" || value.length === 0) {
     errors.push(planError("TSC002", "Expected a non-empty string.", path));
   }
-}
-
-/** Checks the optional `lastingId` of an owner with a name. */
-export function validateOptionalLastingId(
-  owner: Record<string, unknown>,
-  path: string,
-  errors: PlanValidationError[],
-): void {
-  if ("lastingId" in owner && !isLastingId(owner.lastingId))
-    errors.push(planError("TSC002", "A lasting ID is malformed.", `${path}.lastingId`));
 }
 
 /** Checks an optional `constantWrite`, which only an owner that `changes` a value in place may hold. */
