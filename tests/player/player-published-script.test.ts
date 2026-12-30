@@ -4,21 +4,22 @@ import type { Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test, { before, type TestContext } from "node:test";
-import { gunzipSync } from "node:zlib";
 import type { Ref } from "vue";
 
 import { keptSession } from "../../player/persistence/kept-sessions.js";
+import { MANIFEST_VERSION, manifestOf } from "../../player/publication/manifest.js";
+import { publishedFile } from "../../player/publication/publish-build.js";
 import {
+  buildNamed,
   fetchDevelopmentPackage,
   HOST_ANSWER_WAIT_MS,
   loadGeneratedBuild,
-  loadHallwayFacts,
   loadLatestRelease,
-  loadPublishedScript,
+  loadManifest,
+  loadPublishedFile,
 } from "../../playground/package-catalog.js";
 import { createPlaygroundServer } from "../../playground/server.js";
 import { SAVE_FORMAT } from "../../src/runtime/snapshot/snapshot-format.js";
-import { PublishedScripts } from "../../playground/published-script.js";
 import { loadPlayerModule } from "../helpers/player-modules.js";
 import {
   browser,
@@ -29,6 +30,9 @@ import {
   type KeepHost,
 } from "../helpers/player/keep-host.js";
 import { withinHostTime } from "../helpers/player/worker-topology.js";
+import { buildOfPlan, generatedBuildOf, manifestFor } from "../helpers/player/generated-builds.js";
+import { compileProject } from "../../src/compiler.js";
+import { createSourceDebugSidecar } from "../../src/source-debug-sidecar.js";
 
 // The hosted Playroom with `?package=<id>` (#2708, a proof of concept), as the development preview: the package as the
 // server published it, played by the generated build of its files (#1695), through the real server, loaders,
@@ -122,7 +126,8 @@ async function keptFormat(at: ReturnType<typeof browser>) {
   return JSON.parse(keptSession((await at.kept.session(SCOPE))!)!.snapshotJson).format;
 }
 
-const NEEDS = { stageImages: [], locks: false, encrypts: false, camera: false };
+/** What a server's `manifest.json` says of a Tease whose files the test answers itself. */
+const MADE = manifestFor(generatedBuildOf('say "Hi"\nexit'));
 
 /** Waits until `at` keeps a session. */
 async function keptIn(at: ReturnType<typeof browser>) {
@@ -175,7 +180,7 @@ test("a package address plays the generated build of its files and continues it 
   await until(() => said(changed.host).includes("First, changed"), "Start played the old files");
 });
 
-test("the loader gives a package's debug form with its sidecar, or why it has none in at most 200 characters, rejects a release form it has none of with that reason, and rejects another failure", async (context) => {
+test("the loader gives a package's debug form with its sidecar, or why it has none, and rejects a failure", async (context) => {
   await served(context, ASKS);
   const debug = await loadGeneratedBuild("tease", "debug");
   assert.ok("table" in debug);
@@ -184,18 +189,16 @@ test("the loader gives a package's debug form with its sidecar, or why it has no
   const release = await loadGeneratedBuild("tease");
   assert.ok("table" in release);
   assert.equal(JSON.parse(release.table).debug, undefined);
-  assert.deepEqual(release.needs, debug.needs);
-  const routed = pageFetch(context);
-  // 300 code points whose 200th is a surrogate pair, which the cut keeps whole.
-  routed.route(
-    async () => new Response(`${"x".repeat(199)}🎨${"x".repeat(100)}\n`, { status: 404 }),
+  assert.deepEqual(
+    [release.named.needs, release.named.source],
+    [debug.named.needs, debug.named.source],
   );
+  const routed = pageFetch(context);
+  // A release from before the debug manifest.
+  routed.route(async () => new Response("Not found.\n", { status: 404 }));
   assert.deepEqual(await loadGeneratedBuild("tease", "debug"), {
     kind: "unavailable",
-    reason: `${"x".repeat(199)}🎨`,
-  });
-  await assert.rejects(loadGeneratedBuild("tease"), {
-    message: `Package 'tease': ${"x".repeat(199)}🎨`,
+    reason: "The server has no debug form of this package.",
   });
   routed.route(async () => new Response("", { status: 500 }));
   await assert.rejects(loadGeneratedBuild("tease", "debug"), /failed with HTTP 500/);
@@ -208,25 +211,62 @@ test("Continue still reads the release after a 503 check, and only release files
     const file = url.split("/").at(-1);
     reads.push(`${init?.method ?? "GET"} ${file} ${init?.cache ?? "default"}`);
     if (init?.method === "HEAD") return new Response(null, { status: 503 });
-    return Response.json({ needs: NEEDS, table: "b", module: "c" });
+    return Response.json({});
   });
   const release = "tease/releases/20261212-120000-deadbeef";
-  await loadPublishedScript(release, "continue");
-  await loadPublishedScript("tease", "continue");
-  await loadGeneratedBuild(release, "debug");
-  await loadGeneratedBuild("tease", "debug");
+  await loadManifest(release, "continue");
+  await loadManifest("tease", "continue");
+  await assert.rejects(loadGeneratedBuild(release, "debug"), /debug form is malformed/u);
+  await assert.rejects(loadGeneratedBuild("tease", "debug"), /debug form is malformed/u);
   assert.deepEqual(reads, [
-    "HEAD published.json no-store",
-    "GET published.json default",
-    "GET published.json no-store",
-    "GET generated-debug-build.json default",
-    "GET generated-debug-build.json no-store",
+    "HEAD manifest.json no-store",
+    "GET manifest.json default",
+    "GET manifest.json no-store",
+    "GET debug-manifest.json default",
+    "GET debug-manifest.json no-store",
   ]);
 });
 
 test("a latest release that names no release the host makes rejects (#6334)", async (context) => {
+  pageOrigin(context, "http://127.0.0.1");
   pageFetch(context).route(async () => new Response(JSON.stringify({ release: "A/B" })));
   await assert.rejects(loadLatestRelease("tease"), /latest release is malformed/u);
+});
+
+test("a stop's line of code comes only from a source file of the plan and the scripts that the manifest names", async (context) => {
+  pageOrigin(context, "http://127.0.0.1");
+  const files = [
+    { path: "main.tease", source: 'call "hall.tease"\nexit' },
+    { path: "hall.tease", source: 'say "In the hall."\nend' },
+  ];
+  const { plan } = compileProject(files);
+  assert.ok(plan !== null);
+  const made = manifestFor(buildOfPlan(plan));
+  const right = JSON.parse(createSourceDebugSidecar(files, plan));
+  const routed = pageFetch(context);
+  const lineFrom = async (said: Record<string, unknown>) => {
+    const text = JSON.stringify(said);
+    const source = publishedFile("tease", "source.json", text);
+    const manifest = {
+      ...made,
+      build: { ...made.build, source },
+      scripts: plan.files.map(({ path }) => ({ path })),
+    };
+    routed.route(async (url) =>
+      url.endsWith("/manifest.json") ? Response.json(manifest) : new Response(text),
+    );
+    const loaded = await developmentPackageHost("tease").load();
+    // EVIDENCE: fixture: the manifest is of a Tease that plays.
+    const { generated } = loaded as { generated: { source(path: string): Promise<string | null> } };
+    return generated.source("hall.tease");
+  };
+  assert.equal(await lineFrom(right), files[1]!.source);
+  for (const [what, said] of Object.entries({
+    "another plan": { ...right, planSha256: "0".repeat(64) },
+    "other scripts": { ...right, files: right.files.slice(1) },
+    "another layout": { files: right.files },
+  }))
+    assert.equal(await lineFrom(said), null, what);
 });
 
 /** A reply the host has not begun, which ends as the browser's fetch does when the request's signal aborts. */
@@ -249,7 +289,7 @@ function watched<T>(promise: Promise<T>) {
   };
 }
 
-test("a check the host leaves unanswered is given up after the wait and Continue reads on; an unanswered publication, latest pointer, generated build or its debug form, catalog or hallway rejects then with why (#6504, #6547)", async (context) => {
+test("a check the host leaves unanswered is given up after the wait and Continue reads on; an unanswered manifest, latest pointer, file of a build, debug form or catalog rejects then with why (#6504, #6547)", async (context) => {
   context.mock.timers.enable({ apis: ["setTimeout"] });
   pageOrigin(context, "http://127.0.0.1");
   const reads: string[] = [];
@@ -259,24 +299,21 @@ test("a check the host leaves unanswered is given up after the wait and Continue
     reads.push(`${init?.method ?? "GET"} ${url.split("/").at(-1)} ${init?.cache ?? "default"}`);
     return answer(init);
   });
-  const continued = watched(
-    loadPublishedScript("tease/releases/20261212-120000-deadbeef", "continue"),
-  );
+  const continued = watched(loadManifest("tease/releases/20261212-120000-deadbeef", "continue"));
   context.mock.timers.tick(HOST_ANSWER_WAIT_MS - 1);
   assert.equal((await continued()).settled, "no");
-  assert.deepEqual(reads, ["HEAD published.json no-store"]);
+  assert.deepEqual(reads, ["HEAD manifest.json no-store"]);
   context.mock.timers.tick(1);
   assert.equal((await continued()).settled, "resolved");
-  assert.deepEqual(reads, ["HEAD published.json no-store", "GET published.json default"]);
+  assert.deepEqual(reads, ["HEAD manifest.json no-store", "GET manifest.json default"]);
 
   answer = unanswered;
   for (const load of [
-    () => loadPublishedScript("tease", "start"),
+    () => loadManifest("tease", "start"),
     () => loadLatestRelease("tease"),
-    () => loadGeneratedBuild("tease"),
+    () => loadPublishedFile("tease", { name: "a.mjs", size: 1, sha256: "0".repeat(64) }),
     () => loadGeneratedBuild("tease", "debug"),
     () => fetchDevelopmentPackage("tease"),
-    () => loadHallwayFacts("tease"),
   ]) {
     const loading = watched<unknown>(load());
     context.mock.timers.tick(HOST_ANSWER_WAIT_MS - 1);
@@ -291,8 +328,7 @@ test("a check the host leaves unanswered is given up after the wait and Continue
 test("an answer the host begins within the wait loads though its body ends after it (#6504, #6547)", async (context) => {
   context.mock.timers.enable({ apis: ["setTimeout"] });
   pageOrigin(context, "http://127.0.0.1");
-  const build = { needs: NEEDS, table: "t", module: "m" };
-  const text = JSON.stringify(build);
+  const text = JSON.stringify(MADE);
   let rest = (): void => assert.fail("no body was asked for");
   pageFetch(context).route(async (_url, init) => {
     const body = new ReadableStream<Uint8Array>({
@@ -309,28 +345,76 @@ test("an answer the host begins within the wait loads though its body ends after
     });
     return new Response(body, { headers: { "content-type": "application/json" } });
   });
-  const loading = loadGeneratedBuild("tease");
+  const loading = loadManifest("tease");
   const state = watched(loading);
   assert.equal((await state()).settled, "no");
   context.mock.timers.tick(HOST_ANSWER_WAIT_MS * 2);
   assert.equal((await state()).settled, "no");
   rest();
-  assert.deepEqual(await loading, build);
+  const loaded = await loading;
+  assert.ok(loaded !== null && "kind" in loaded && loaded.kind === "playable");
+  assert.deepEqual(loaded.build, MADE.build);
 });
 
-test("a published script that is missing, malformed or of an older format, or whose generated build the engine's host refuses, shows that the Tease cannot be opened", async (context) => {
+test("an answer that breaks off is a failed request, which the next ask makes again; the same bytes arriving whole, or a JSON null, are malformed, and only a 404 is an absent one", async (context) => {
+  pageOrigin(context, "http://127.0.0.1");
+  const routed = pageFetch(context);
+  const BROKE_OFF = "The server's answer broke off. Try again.";
+  const json = (value: unknown) => () => Response.json(value);
+  const outcome = <T>(load: () => Promise<T>) =>
+    load().catch((error: unknown) => (error instanceof Error ? error.message : "no Error"));
+  /** Asks `load` again after each answer: `read` is what it gives of `right`. */
+  const reads = async <T>(
+    load: () => Promise<T>,
+    right: () => Response,
+    read: T,
+    { malformed, absent }: { malformed: T | string; absent: T | string },
+  ) => {
+    const cut = `{"format":`;
+    for (const [answer, expected] of [
+      [() => brokenOff(cut), BROKE_OFF],
+      [() => new Response(cut), malformed],
+      [() => Response.json(null), malformed],
+      [() => new Response("", { status: 404 }), absent],
+      [right, read],
+    ] as const) {
+      routed.route(async () => answer());
+      assert.deepEqual(await outcome(load), expected);
+    }
+  };
+  const release = "20261212-120000-deadbeef";
+  await reads<string | null>(() => loadLatestRelease("tease"), json({ release }), release, {
+    malformed: "The server's latest release is malformed.",
+    absent: null,
+  });
+  const catalog = { images: [], media: [], sources: [], unreadable: [] };
+  await reads<object | null>(() => fetchDevelopmentPackage("tease"), json(catalog), catalog, {
+    malformed: "The server's package catalog is malformed.",
+    absent: null,
+  });
+  await reads(() => loadManifest("tease"), json(MADE), manifestOf(MADE), {
+    malformed: null,
+    absent: "The server has no package 'tease'.",
+  });
+  await reads(() => buildNamed("tease", "debug"), json(MADE), MADE.build, {
+    malformed: "The server's debug form is malformed.",
+    absent: { reason: "The server has no debug form of this package." },
+  });
+  routed.route(async () => brokenOff("export"));
+  assert.equal(await outcome(() => loadPublishedFile("tease", MADE.build.module)), BROKE_OFF);
+});
+
+/** An answer whose body fails after `start`, as where the connection is lost. */
+function brokenOff(start: string): Response {
+  const body = new ReadableStream<Uint8Array>({
+    start: (stream) => stream.enqueue(new TextEncoder().encode(start)),
+    pull: (stream) => stream.error(new TypeError("network error")),
+  });
+  return new Response(body);
+}
+
+test("a manifest that is missing, malformed or of an older format, a file that is not the one it names, or one that is gone, shows that the Tease cannot be opened", async (context) => {
   stubBrowser(context);
-  const made: unknown = JSON.parse(
-    gunzipSync(
-      await new PublishedScripts(1).gzipped("tease", {
-        images: [],
-        media: [],
-        sources: [{ path: "main.tease", source: 'say "Hi"\nexit' }],
-        unreadable: [],
-      }),
-    ).toString(),
-  );
-  assert.ok(typeof made === "object" && made !== null);
   const cases: readonly (readonly [string, Response, Failure])[] = [
     [
       "missing",
@@ -343,7 +427,7 @@ test("a published script that is missing, malformed or of an older format, or wh
     ],
     [
       "truncated",
-      new Response(JSON.stringify(made).slice(0, 40)),
+      new Response(JSON.stringify(MADE).slice(0, 40)),
       {
         title: "This Tease can't be opened",
         summary:
@@ -353,8 +437,7 @@ test("a published script that is missing, malformed or of an older format, or wh
     ],
     [
       "of another format",
-      // The server's published script with only its format changed.
-      new Response(JSON.stringify({ ...made, format: "teasescript-plan" })),
+      Response.json({ ...MADE, format: "teasescript-plan" }),
       {
         title: "This Tease can't be opened",
         summary:
@@ -364,13 +447,16 @@ test("a published script that is missing, malformed or of an older format, or wh
     ],
     [
       "of an older version of its format",
-      new Response(JSON.stringify({ ...made, version: 1 })),
+      // What a release stored before it had a manifest.
+      Response.json({ format: "teasescript-published-script-poc", version: 2 }),
       {
         title: "This Tease can't be opened",
         summary:
           "Something went wrong while loading this Tease. Please reload the page to try again.",
         problems: [
-          { message: "This release was published in format 1; this Playroom reads format" },
+          {
+            message: `This release was published in format 2; this Playroom reads format ${MANIFEST_VERSION}.`,
+          },
         ],
       },
     ],
@@ -400,22 +486,25 @@ test("a published script that is missing, malformed or of an older format, or wh
     assert.equal(page.host.activation.value, null, `${name}: no Start`);
     page.scope.stop();
   }
-  // A build whose table the engine's host refuses: its refusal is the technical detail.
-  routed.route(async (url) =>
-    url.endsWith("/generated-build.json")
-      ? new Response(
-          JSON.stringify({ needs: NEEDS, table: "{}", module: "export default () => ({})" }),
-        )
-      : new Response(JSON.stringify(made)),
-  );
-  const refused = await open(context, browser());
-  assert.deepEqual(refused.prepared.failure.value, {
-    title: "This Tease can't be opened",
-    summary: "Something went wrong while loading this Tease. Please reload the page to try again.",
-    problems: [{ message: "A generated table's format is missing." }],
-  });
-  assert.equal(refused.host.activation.value, null);
-  refused.scope.stop();
+  // The page has the manifest, and its files are other ones or, as after a change of the package, gone.
+  for (const [answer, message] of [
+    [() => new Response("{}"), `'${MADE.build.table.name}' is not the file its manifest names.`],
+    [
+      () => new Response("Not found.\n", { status: 404 }),
+      "The server's generated build of package 'tease' is of other files than this page loaded.",
+    ],
+  ] as const) {
+    routed.route(async (url) => (url.endsWith("/manifest.json") ? Response.json(MADE) : answer()));
+    const refused = await open(context, browser());
+    assert.deepEqual(refused.prepared.failure.value, {
+      title: "This Tease can't be opened",
+      summary:
+        "Something went wrong while loading this Tease. Please reload the page to try again.",
+      problems: [{ message }],
+    });
+    assert.equal(refused.host.activation.value, null);
+    refused.scope.stop();
+  }
 });
 
 test("a Tease nested past the generated module's bound cannot start, and names TSC013 at the if past it (#5262)", async (context) => {

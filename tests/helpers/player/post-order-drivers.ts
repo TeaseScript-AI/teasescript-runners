@@ -11,6 +11,7 @@ import type { ScriptStorageProvider } from "../../../player/persistence/script-s
 import { loadPlayerModule } from "../player-modules.js";
 import type { PlanStart } from "../prepared-plan.js";
 import { unansweredRewind } from "../bridge/sends.js";
+import type { PublishedBuild } from "../../../player/publication/manifest.js";
 import { generatedBuildOf, buildId, buildsOf } from "./generated-builds.js";
 import { browser, stubBrowser } from "./keep-host.js";
 import { presentedAction, runtimeInput } from "./player-input.js";
@@ -49,9 +50,9 @@ let prepareHostedScript: (
     load(): Promise<{
       readonly generated: {
         identity: { title: null; author: null };
-        files: readonly [];
+        source: () => Promise<null>;
         packageId: string;
-        plan: string;
+        named: PublishedBuild;
       };
     }>;
   },
@@ -173,9 +174,9 @@ async function offered(player: DriverPlayer, activation: "start" | "continue"): 
     load: async () => ({
       generated: {
         identity: { title: null, author: null },
-        files: [],
+        source: async () => null,
         packageId: PACKAGE_ID,
-        plan: PACKAGE_ID,
+        named: SCRIPT_BUILD.named,
       },
     }),
   });

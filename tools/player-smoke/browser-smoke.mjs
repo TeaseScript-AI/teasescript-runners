@@ -1,11 +1,12 @@
 // The browser smoke's run, which `tools/player-browser-smoke.mjs` starts once its guard passes; that file holds
 // its contract.
-import { cp, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { copyFile, cp, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { execFile, spawn } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { MANIFEST_FORMAT, MANIFEST_VERSION } from "../../dist/player/publication/manifest.js";
 import { findChromium } from "../find-chromium.mjs";
 import {
   closingLayersScenario,
@@ -77,6 +78,7 @@ import {
   themeModeKeptScenario,
 } from "./scenarios/hosted.mjs";
 import { releaseKeepsSessionScenario } from "./scenarios/releases.mjs";
+import { publishedFilesScenario } from "./scenarios/published-files.mjs";
 import { prefillsScenario } from "./scenarios/prefills.mjs";
 import { formLayoutScenario } from "./scenarios/form-layout.mjs";
 import { rootMarksScenario, tapRestyleScenario } from "./scenarios/restyle.mjs";
@@ -296,6 +298,7 @@ async function main() {
         ["package", () => packageScenario(cdp, origin)],
         ["keptSession", () => keptSessionScenario(cdp, origin, profile)],
         ["releaseKeepsSession", () => releaseKeepsSessionScenario(cdp)],
+        ["publishedFiles", () => publishedFilesScenario(cdp)],
         ["hostedPlayroom", () => hostedPlayroomScenario(cdp)],
         ["hostedRewind", () => hostedRewindScenario(cdp)],
         ["hostedDebugRoom", () => hostedDebugRoomScenario(cdp)],
@@ -422,15 +425,12 @@ async function main() {
         ],
         [
           "debugStepsKept",
-          () =>
-            withPackageCopy("debug-steps", (copy, root) => debugStepsKeptScenario(cdp, copy, root)),
+          () => withHeldDebugBuild((held, build) => debugStepsKeptScenario(cdp, held, build)),
         ],
         [
           "debugStepsUnavailable",
           () =>
-            withGeneratedPackage("wait-say", (generated) =>
-              debugStepsUnavailableScenario(cdp, generated),
-            ),
+            withHeldDebugBuild((held, build) => debugStepsUnavailableScenario(cdp, held, build)),
         ],
         ["debugRandomKinds", () => debugRandomKindsScenario(cdp, origin)],
         [
@@ -723,21 +723,28 @@ async function freshPage(debugPort, previous) {
 
 /**
  * Runs `run` with the origin of a second smoke server over the test packages, and its control of the answers for a
- * plan's debug form (`generated-debug-build.json`): `hold(ms)` holds them that long from its call, `refuse(on)` answers
- * 503 while `on`, and `answered()` counts the answers given.
+ * debug form (`debug-manifest.json`): `hold(ms)` holds them that long from its call, `refuse(on)` answers 503 while
+ * `on`, `none(why)` says that the package has no debug form, and `answered()` counts the answers given.
  */
 async function withHeldDebugBuild(run) {
   const { server, origin } = await startSmokeServer();
   let until = 0;
   let refused = false;
+  let reason = null;
   let answered = 0;
   const [handle] = server.listeners("request");
   server.removeAllListeners("request");
   server.on("request", (request, response) => {
-    if (!(request.url ?? "").includes("generated-debug-build.json"))
-      return handle(request, response);
+    if (!(request.url ?? "").includes("/debug-manifest.json")) return handle(request, response);
     const answer = () => {
       answered += 1;
+      if (reason !== null) {
+        response.writeHead(200, { "Content-Type": "application/json" });
+        response.end(
+          JSON.stringify({ format: MANIFEST_FORMAT, version: MANIFEST_VERSION, reason }),
+        );
+        return;
+      }
       if (!refused) return handle(request, response);
       response.writeHead(503, { "Content-Type": "text/plain" });
       response.end("refused by the smoke");
@@ -754,6 +761,9 @@ async function withHeldDebugBuild(run) {
       refuse: (on) => {
         refused = on;
       },
+      none: (why) => {
+        reason = why;
+      },
       answered: () => answered,
     });
   } finally {
@@ -764,7 +774,7 @@ async function withHeldDebugBuild(run) {
 
 /**
  * Runs `run` with the origin of a second smoke server over the test packages, and its control of the recovery Worker's
- * loads of a package's build (`generated-build.json` asked by a script whose address names `recovery.worker`):
+ * loads of a package's build (`manifest.json` asked by a script whose address names `recovery.worker`):
  * `hold(on)` holds them while `on`, answering the held ones once off, `held()` counts the loads held, and
  * `refuse(on)` answers them 404 while `on`.
  */
@@ -778,7 +788,7 @@ async function withHeldRecoveryBuild(run) {
   server.removeAllListeners("request");
   server.on("request", (request, response) => {
     const recovery =
-      (request.url ?? "").includes("generated-build.json") &&
+      (request.url ?? "").includes("/manifest.json") &&
       (request.headers.referer ?? "").includes("recovery.worker");
     if (recovery && refusing) return response.writeHead(404).end();
     if (!recovery || !holding) return handle(request, response);
@@ -834,17 +844,21 @@ function withPackageCopy(name, run, files = {}) {
 }
 
 /**
- * Runs `run` with the origin of a second smoke server whose only package is the waiting fixture `name` with its
- * generated build (`tools/generated-build/write-package.mjs`) and `files` (path to bytes), which its package address
- * plays.
+ * Runs `run` with the origin of a second smoke server whose only package is the waiting fixture `name` as its
+ * `main.tease`, and `files` (path to bytes).
  */
 function withGeneratedPackage(name, run, files = {}) {
-  const writer = fileURLToPath(new URL("../generated-build/write-package.mjs", import.meta.url));
-  const generate = (packages) =>
-    promisify(execFile)(process.execPath, [writer, "--out", packages, name]);
+  const fixture = new URL(
+    `../../tests/helpers/generated-waiting/modules/${name}.tease`,
+    import.meta.url,
+  );
+  const prepare = async (packages) => {
+    await mkdir(join(packages, name));
+    await copyFile(fixture, join(packages, name, "main.tease"));
+  };
   return withPackages(
     "teasescript-generated-packages-",
-    generate,
+    prepare,
     name,
     (origin) => run(origin),
     files,
