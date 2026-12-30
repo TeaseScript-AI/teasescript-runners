@@ -1,4 +1,5 @@
 import { previewCanonical } from "../chain/variable-previews.js";
+import { isDrawnProperty } from "../../list-methods.js";
 import type { AngleUnit, CalendarDurationUnit, DurationUnit } from "../../ast.js";
 import { calendarDuration, wholeDuration } from "../../duration.js";
 import type { BinaryExpressionPlan, TypePlan, UnaryExpressionPlan } from "../../plan/model.js";
@@ -127,7 +128,7 @@ export interface ValueEntries {
    * long-comment -- This read owns six receiver routes beside result ownership, draw and names.
    * The property `name` of `value`, read as it is, by `propertyValue`'s rules at `P`'s span: a stored value itself, not
    * a copy, a speaker's own property too; a computed one new, a dict's `keys` a new list and its `values` a new list of
-   * copies. Only `.random` draws or builds a draw; a derived `displayName` builds its speaker's shown properties. A
+   * copies. Only `random()` draws or builds a draw; a derived `displayName` builds its speaker's shown properties. A
    * speaker's property fails as the speaker registry's rules do (`readSpeakerProperty`), a message handle's as
    * `readMessage`, a camera view's as `cameraProperty`, a timer handle's as `readTimer`, a media handle's as
    * `readMedia` and a button handle's as `readButton` (`TSR017`). `handle` as `receiver`'s.
@@ -312,10 +313,10 @@ export function valueEntries<S extends EntryState<S>>(state: SessionState<S>): V
           name,
           receiver,
           state.span(place),
-          // Only `.random` draws, so only it builds the draw at its place.
-          name === "random"
+          // Only a property that draws builds the draw at its place.
+          isDrawnProperty(name)
             ? (count, candidates, select) =>
-                draw(state, count, "random", place, candidates, (index) =>
+                draw(state, count, name, place, candidates, (index) =>
                   previewCanonical(select(index)),
                 )
             : NO_DRAW,
@@ -431,9 +432,9 @@ function isRangeLeaf(value: NativeValue): value is Readonly<SerializableRuntimeR
   );
 }
 
-/** The draw of a property other than `.random`, which no rule calls. */
+/** The draw of a property that draws nothing, which no rule calls. */
 const NO_DRAW = (): never => {
-  throw new Error("Only '.random' draws.");
+  throw new Error("Only 'random()' draws.");
 };
 
 /** A range literal's bounds as its rule names them. */

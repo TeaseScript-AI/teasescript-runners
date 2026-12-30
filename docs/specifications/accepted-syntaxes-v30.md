@@ -433,7 +433,7 @@ or `x % (2 - 2)`. Any other step is checked when it runs, and one that has no re
 
 ### Randomness
 
-All random operations use one deterministic session RNG. This includes list `.random`, list selection in `${...}` interpolation, random ranges, script globs, and the built-in random functions.
+All random operations use one deterministic session RNG. This includes `random()` of a list or a set, list selection in `${...}` interpolation, random ranges, script globs, and the built-in random functions.
 
 ```text
 let value = random()
@@ -463,7 +463,7 @@ The range itself defines whether the upper bound is inclusive or exclusive. `ran
 **Status:** Accepted (Owner decision, 2026-10-07)
 
 `randomWeighted` chooses with a chance in proportion to a weight. Given a dict, it returns one of its keys, weighted by
-the values; given a list of objects and `weight:`, it returns a copy of one element, like `.random`, weighted by that
+the values; given a list of objects and `weight:`, it returns a copy of one element, like `random()` of a list, weighted by that
 property:
 
 ```text
@@ -669,8 +669,8 @@ a.b[1].name = h()    // the element that is second after the removal gets the na
   `[announcer][0].samples[k]` reads `samples` after its key, as `announcer.samples[k]` does. A variable in parentheses
   is a path, not a calculated receiver, since parentheses group without making a value: after `let x = [1, 2]`,
   `(x).contains(x.removeFirst())` is `false`, as `x.contains(x.removeFirst())` is.
-- The selectors `first`, `last` and `random` of a list are indexes in other words: each is resolved to a position when
-  the path is resolved (`random` draws once), and the path is used at that position. A set has no positions: its
+- The selectors `first`, `last` and `random()` of a list are indexes in other words: each is resolved to a position when
+  the path is resolved (`random()` draws once), and the path is used at that position. A set has no positions: its
   selector gives the member when the path is resolved, a copy ([§16](#16-lists)), or the speaker it reaches, from which
   the path goes on. `keys` and `values` are read where the path is used, as any property is.
 
@@ -1473,7 +1473,7 @@ Rules:
   host page provides, as in `global level: integer = hostLevel`, with the warning for outside data and a check against
   the global's type when the session starts. A `script(...)` reference ([§29](#29-script-files-and-paths)) counts as a
   literal, with arguments under the same rules.
-  It may not use local values, interactions, other calls, or random numbers, including the element that `.random` or a
+  It may not use local values, interactions, other calls, or random numbers, including the element that `random()` or a
   list in `${...}` selects, or read a global initialized after it. These rules also hold inside a `load` default.
   [ADR 0032](../decisions/0032-speakers-as-objects.md) decision 8 adds `loadAndAutosave` when #7203 builds it.
 - Types follow the `let` rules above, across all files. Values are checkpointed and live for the session; `save` and
@@ -1713,7 +1713,7 @@ if reward is integer {
 - A test works on every value, including untyped storage, host data, and parameters without a type. The operand is
   evaluated once, and the test has no side effects.
 - A test always answers `true` or `false`, also where a step on the path it tests leads to nothing: a property, a dict
-  key or a list index that is missing, a negative index, or the `first`, `last` or `random` of an empty list or set.
+  key or a list index that is missing, a negative index, or the `first`, `last` or `random()` of an empty list or set.
   What is missing counts as `null` ([ADR 0021](../decisions/0021-static-types.md) rule 4.6). So with an `s` that has no
   `volume`, `s.volume is integer` and `s.volume is not null` are `false`, and `s.volume is integer?` and
   `s.volume is null` are `true`. The rest of the path does not run: in `rows[9][next()] is integer`, `next()` is not
@@ -1760,7 +1760,7 @@ let level: integer = saved   // valid: saved is an integer here
 - A check on a stable path narrows like a check on a variable. A path is a variable followed by properties
   (`shed.locked`, `door.lock.code`), fixed indexes (`items[0]`), fixed keys (`toys["collar"]`), or indexes and keys
   held in plain variables (`items[i]`, `toys[name]`), in any combination (`rooms[i].door.locked`). Each read must
-  select the same stored value: an operation that selects anew, such as `.random`, is not a path.
+  select the same stored value: an operation that selects anew, such as `random()`, is not a path.
 - A check holds in the places listed above, and only where every route into the place establishes it, also at labels and
   in called files. A function, timer, media, or button body does not inherit the checks of the code around it.
   [ADR 0021](../decisions/0021-static-types.md) rule 5.5 changes that for a function when #7927 follows values into
@@ -2634,15 +2634,20 @@ List properties:
 items.length
 items.first
 items.last
-items.random
+items.random()
 ```
 
-`items.random` explicitly selects one element using the deterministic session RNG. It works for value lists and object lists:
+`items.random()` explicitly selects one element using the deterministic session RNG. It takes no arguments and is written
+with parentheses because each use draws again, where a name without `()` does nothing by itself, it only names something
+(owner decision, 2026-12-30). No value but a list or a set has it, also not an object with a property named `random`. It
+works for value lists and object lists:
 
 ```text
-let chosenName = playerProfile.petNames.random
-let stranger = speakers.random
+let chosenName = playerProfile.petNames.random()
+let stranger = speakers.random()
 ```
+
+`items.random()` replaces `items.random`, which still compiles and means the same until #9486 makes it a compile error.
 
 A list holds at most 1,000,000 elements, a set 1,000,000 members, and a dict 1,000,000 keys; an operation that would
 make one longer is runtime error `TSR088` (owner decision, 2026-10-17). Accepted and not yet implemented (owner
@@ -2697,7 +2702,7 @@ say "${picks}"  // compile error, also on a draw that would select "Ada"
 Object lists remain valid lists; select from them explicitly:
 
 ```text
-let stranger = speakers.random
+let stranger = speakers.random()
 ```
 
 `say` is also a debugging aid for whole values. Like Python's `print`, it shows text, numbers, `true` and `false`,
@@ -2737,7 +2742,7 @@ state at the moment `say` runs. Message markup is not applied to the notation.
 Other text fields, such as a button label, an ask question, an input hint, the `text` of a choice object, a timer label,
 or a speaker's name or title, do not select from a list. A list there is a compile error when the compiler can see it,
 such as a list literal or a variable that holds a list, and a runtime error otherwise; the message points to `"${list}"`
-and `list.random`. Another value a text field cannot show, such as an object or a range, is likewise a compile error
+and `list.random()`. Another value a text field cannot show, such as an object or a range, is likewise a compile error
 when the compiler can see it. A list as a whole `askChoice` option instead gives one button per element
 ([§19](#19-choices)).
 
@@ -2751,7 +2756,7 @@ say "Today I will call you ${playerProfile.petNames[1]}"
 To reuse one random choice, select it explicitly and store the resulting value:
 
 ```text
-let chosenName = playerProfile.petNames.random
+let chosenName = playerProfile.petNames.random()
 
 say "From now on, you are my ${chosenName}"
 say "Come here, ${chosenName}"
@@ -2783,7 +2788,7 @@ load storageKeys
 playVideo videos
 ```
 
-Those examples require an explicit element or `.random` where the receiving API permits the selected element type.
+Those examples require an explicit element or `random()` where the receiving API permits the selected element type.
 
 Runtime behavior:
 
@@ -2813,7 +2818,7 @@ Runtime behavior:
   handles, script references, and regexes. Collections nest in every direction, such as sets of lists, sets in dicts, and lists in lists. A set keeps
   the first of members that are equal (`==`), in insertion order, so `set[[1, 2], [1, 2]]` has one member, and its
   `contains(value)` and `remove(value)` use the same equality. A member is copied when it is added, and `.first`,
-  `.last`, `.random`, and a `for` loop give copies, so changing one does not change the set.
+  `.last`, `random()`, and a `for` loop give copies, so changing one does not change the set.
 - As every operand ([§5](#operands-are-read-when-they-are-evaluated)), those of `==` and `!=` are read when they are
   evaluated, left to right, so a change made while evaluating the right operand does not affect the left one:
   `items == [items.removeAt(0)]` is `true` for `items = [1]`.
@@ -2823,10 +2828,10 @@ Runtime behavior:
 - `removeAt(index)` removes the element at a zero-based index and moves later elements forward. Its index is checked
   as an index is, and an invalid one raises the same runtime error as indexing.
 - `removeFirst()` and `removeLast()` on an empty list raise a runtime error, like `.first` and `.last`. `.first`,
-  `.last`, `.random`, `removeFirst()`, and `removeLast()` on a list that the compiler can prove is empty at that use
+  `.last`, `random()`, `removeFirst()`, and `removeLast()` on a list that the compiler can prove is empty at that use
   are compile errors ([§13](#compile-errors-warnings-and-checks-when-the-script-runs)); a list that may be empty keeps
   the runtime error. Except on a tested path ([§13](#type-tests-and-narrowing)): a type test of `.first`, `.last` or
-  `.random` of an empty list answers, also where the compiler can prove that it is empty.
+  `random()` of an empty list answers, also where the compiler can prove that it is empty.
 - `add(value)`, `addAll(other)`, `remove(value)`, `clear()`, `sort()`, `shuffle()`, and `reverse()` return `null`.
   Set `remove(value)` of an absent value is a no-op: the set stays unchanged and execution continues without an error
   or warning.
@@ -6353,10 +6358,10 @@ Every evaluation may select a different element. Use an index for a specific val
 say "Today I will call you ${player.petNames[0]}."
 ```
 
-Use `.random` and store the result when the same selection must be reused:
+Use `random()` and store the result when the same selection must be reused:
 
 ```text
-let chosenName = player.petNames.random
+let chosenName = player.petNames.random()
 
 say "From now on, you are ${chosenName}."
 say "Come here, ${chosenName}."
@@ -7352,13 +7357,13 @@ showImage tagged "punishment" > 3 and not "public"
 showImage tagged ("bedroom" or "bathroom") and not "outdoor"
 showImage tagged "bedroom", none: ["outdoor"]
 let photos = findImages(where: "bedroom" and "punishment" >= minimum)
-if photos.length > 0 { showImage photos.random }
+if photos.length > 0 { showImage photos.random() }
 
 goto tagged "punishment", none: ["intense"]                 // a file by the tags of its header
 goto tagged "punishment" > 3 and not "public"
 call tagged "chastity", from: "modules/*.tease"
 let pool = findScripts(from: "modules/*.tease", where: "punishment" > 3)
-if pool.length > 0 { goto (pool.random) } else { goto "fallback.tease" }
+if pool.length > 0 { goto (pool.random()) } else { goto "fallback.tease" }
 ```
 
 - After `tagged` and in the `where:` argument, a quoted tag name tests whether a candidate has the tag. A quoted name

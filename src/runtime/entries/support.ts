@@ -2,6 +2,7 @@ import { sampleDraw } from "../debug/debug-trace.js";
 import type { PendingReference } from "../native/operations/prepared-references.js";
 import type { PlanSourceLocation } from "../../plan/model.js";
 import { copySpan } from "../../plan/source-location.js";
+import type { DrawnProperty } from "../../list-methods.js";
 import { startValueMessage, type StartValueOwner } from "../../start-value-rules.js";
 import { RuntimeFault } from "../errors.js";
 import { putBackContents, type KeptContents } from "../native/operations/kept-contents.js";
@@ -44,13 +45,13 @@ export interface DrawState {
 /**
  * An index among `count` drawn by `sampleIndex` from one xorshift step; under random control the host may
  * choose another of `candidates`, copied only for the control's support. In a start value it fails (`TSR067`)
- * at `place`'s span, `use` naming the draw (`.random`, a shown list). Its sampler's record (#3027 step 7) previews only
+ * at `place`'s span, `use` naming the draw (`random()`, a shown list). Its sampler's record (#3027 step 7) previews only
  * what `shown`, which the selecting branch hands over, gives of the settled index.
  */
 export function draw(
   state: DrawState,
   count: number,
-  use: "random" | "shownList",
+  use: DrawnProperty | "shownList",
   place: PlaceId,
   candidates: Iterable<NativeView>,
   shown: (index: number) => SerializableRuntimeValue,
@@ -64,7 +65,7 @@ export function draw(
   const control = state.randomControl;
   const trace = state.trace?.draws() ?? null;
   const kind: "collectionRandom" | "interpolation" =
-    use === "random" ? "collectionRandom" : "interpolation";
+    use === "shownList" ? "interpolation" : "collectionRandom";
   if (control === null) {
     const rng = state.snapshot.rng;
     const before = rng.state;

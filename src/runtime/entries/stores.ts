@@ -328,8 +328,8 @@ export function storeEntries<S extends EntryState<S>>(
     get snapshot() {
       return state.snapshot;
     },
-    pick: (count, at, candidates, select) =>
-      draw(state, count, "random", at, candidates, (index) => previewCanonical(select(index))),
+    pick: (count, at, candidates, select, name) =>
+      draw(state, count, name, at, candidates, (index) => previewCanonical(select(index))),
     handleProperty: propertyReads(state).handleProperty,
   };
   /** A traced walk's property step: its read of a speaker's or a handle's property recorded first (#4738). */
