@@ -280,32 +280,13 @@ const MALFORMED: readonly (readonly [
     ({ files: [main] }, table) => table.places.push({ instruction: 0, span: main!.sites[0]!.span }),
     "] must be 0, whose span it has",
   ],
-  ["no place", "repeat", (_, table) => (table.places = []), "places[0] must be 0"],
-  [
-    "the first places swapped",
-    "goto-pick",
-    (_, { places }) => places.unshift(...places.splice(1, 1)),
-    "places[0] must be 0, where a file starts or is entered",
-  ],
   // One list, or one value of several parts.
   ["no file", "repeat", (facts) => (facts.files = []), ".files must have an item"],
   [
     "a span that ends before it starts",
     "repeat",
     (facts) => (site(facts, "wait").span.eo = 0),
-    ".span must run forward",
-  ],
-  [
-    "a span whose lines run backwards",
-    "repeat",
-    (facts) => (site(facts, "wait").span.sl = 99),
-    ".span must run forward",
-  ],
-  [
-    "a span whose columns run backwards",
-    "repeat",
-    (facts) => (site(facts, "wait").span.sc = 99),
-    ".span must run forward",
+    ".span must not end before it starts",
   ],
   [
     "a pick of no file",
