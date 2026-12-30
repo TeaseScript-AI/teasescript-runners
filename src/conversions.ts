@@ -380,6 +380,11 @@ function isConversionResult(result: ConversionResult, value: unknown): boolean {
   return VALUE_KINDS[result].is(value as SerializableRuntimeValue);
 }
 
+/** A `files:` of `call`, described as `given`, that is not true or false (V30 §13). */
+export function filesOptionMessage(call: string, given: string): string {
+  return `'files:' of ${call}(...) takes true or false (boolean), not ${given}.`;
+}
+
 /** What to write in place of a value `toJson` cannot write. */
 export const WRITABLE_JSON_FIX =
   "Write plain values, such as text, numbers, lists, or dicts, instead.";
