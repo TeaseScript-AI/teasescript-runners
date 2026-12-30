@@ -228,7 +228,7 @@ const BASE_PLAIN: ReadonlySet<Expression["kind"]> = new Set<Expression["kind"]>(
 ]);
 
 /** The expressions those statements may hold: none calls or asks; one that fails ends the script before the store. */
-export const PLAIN: ReadonlySet<Expression["kind"]> = new Set<Expression["kind"]>([
+const PLAIN: ReadonlySet<Expression["kind"]> = new Set<Expression["kind"]>([
   ...BASE_PLAIN,
   "typeTestExpression",
   "listLiteral",

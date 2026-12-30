@@ -2597,7 +2597,6 @@ items.removeFirst()
 items.removeLast()
 items.clear()
 items.sort()
-items.sort(by: "level", descending: true)
 items.shuffle()
 items.reverse()
 items.contains("map")
@@ -2837,24 +2836,9 @@ Runtime behavior:
   datetimes, or all absolute dates and times ([§35](#35-date-time-and-durations)); text is ordered by Unicode code
   point, independently of locale, the order that `<`, `<=`, `>`, and `>=` also use, so `"B"` sorts before `"a"`. Other
   or mixed elements are a compile error when the element type shows them; where the elements may be of kinds that cannot
-  be sorted together, the compiler warns, and they are checked when `sort()` runs. Calendar durations are one kind, so
-  only that check finds those of several families.
-- `sort(by: "level")` orders a list of objects by the property it names, whose values follow the same rules (owner
-  decision, 2026-12-30; [ADR 0037](../decisions/0037-functions-handed-on-and-kept.md) decision 5). The name is written
-  in the call as text; anything else there is a compile error. A property that no object in the list has is a compile
-  error that names the properties there are; where an object may lack it, the compiler warns, and the sort stops there
-  when the script runs, with the list unchanged ([§15](#15-objects)). An empty list stays empty; where its type still
-  names its objects' properties, as that of `toys.take(0)` does, a property not among them is the same compile error,
-  while `[]` and a cleared list have no type to hold the name against.
-- `descending: true` puts the highest first, with `by:` or without it; `false`, as leaving it out, the lowest. Equal
-  values keep their order either way, so a list sorted by one property and then by another keeps the first order among
-  the equal ones.
-- `sort` orders what the list holds after its arguments have run
-  ([§5](#a-path-is-resolved-once-and-used-where-it-leads)). Where `descending:` calls a function, asks the player or
-  changes a list, no element that the list held before is a compile error: the compiler warns, and `sort` checks the
-  elements when it runs.
-- Accepted and not yet built (#7581, #9458): a piece `key(item) { return … }` for what is worked out, by the same
-  decision.
+  be sorted together, the compiler warns, and they are checked when `sort()` runs.
+  [ADR 0037](../decisions/0037-functions-handed-on-and-kept.md) decision 5, accepted and not yet built (#7581), adds
+  `sort(by: "level", descending: true)` for a field and a piece for what is worked out.
 - `shuffle()` puts a list in a uniformly random order in place with the deterministic session RNG. The number of random
   draws depends only on the length, so replay and checkpoint resume reproduce the order; a list of fewer than two
   elements draws nothing.
