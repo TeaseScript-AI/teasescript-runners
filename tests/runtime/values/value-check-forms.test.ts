@@ -1010,7 +1010,7 @@ test("a refused repeatDuration keeps an active timer's period and range and fail
   // A repeating range's timer: a store it takes sets repeatDurationMs and drops the range.
   const ranged = "let t = timer(duration: (1..=3) s, async: true, repeat: true)\n";
   for (const [store, message, initialSessionTimeMs] of [
-    ["[0.4 ms].random", ZERO_ROUND, 0],
+    ["[0.4 ms].random()", ZERO_ROUND, 0],
     [
       "20 s",
       "This timer is too long for scene time to reach. Use a shorter duration.",

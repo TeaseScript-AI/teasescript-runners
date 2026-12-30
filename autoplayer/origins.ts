@@ -1,6 +1,7 @@
 // Where each place of a script gets its values from, by the plan: which lines fill it, with what, and what somebody
 // wrote about its type. A place is a variable, a global, or a part of one, by the steps that lead there.
 import type { PlanControlFlow } from "../src/plan/control-flow.js";
+import { LIST_METHODS, LIST_PROPERTIES } from "../src/list-methods.js";
 import { expressionPlanChildren } from "../src/plan/expression-children.js";
 import { instructionExpressions } from "../src/plan/instruction-expressions.js";
 import type { ExpressionPlan, Instruction, InstructionPlan, TypePlan } from "../src/plan/model.js";
@@ -58,7 +59,14 @@ const DEEPER = 6;
 /** The slot of a store that names no place, as one into what a call gives back. */
 export const NOWHERE = "nowhere";
 /** The methods that take one element out of what they are called on, and the properties that give one. */
-const ONE_OF = new Set(["get", "removeAt", "removeFirst", "removeLast", "first", "last", "random"]);
+const ONE_OF: ReadonlySet<string> = new Set([
+  ...Object.values(LIST_METHODS).flatMap(({ name, result }) =>
+    result === "element" ? [name] : [],
+  ),
+  ...Object.values(LIST_PROPERTIES).flatMap(({ name, gives }) =>
+    gives === "element" ? [name] : [],
+  ),
+]);
 
 const members = (type: TypePlan): readonly Exclude<TypePlan, { kind: "union" }>[] =>
   type.kind === "union" ? type.members.flatMap(members) : [type];

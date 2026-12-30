@@ -1,4 +1,5 @@
 import { parseChild, runParse, type ParseTask } from "../parse-continuation.js";
+import { isCalledProperty } from "../list-methods.js";
 import type {
   AssignmentStatement,
   AssignmentTarget,
@@ -1251,6 +1252,9 @@ export class Parser {
     }
     if (
       expression.kind !== "callExpression" &&
+      !(
+        expression.kind === "propertyAccessExpression" && isCalledProperty(expression.property.name)
+      ) &&
       !(expression.kind === "tagQueryExpression" && expression.select === "list") &&
       // A statement may discard the answer of `askBooleans(...)`, as that of a call.
       !(expression.kind === "interactionExpression" && expression.interactionKind === "booleans")
@@ -2276,7 +2280,8 @@ export function isStatementStart(kind: TokenKind): boolean {
 function isAssignmentTarget(expression: Expression): expression is AssignmentTarget {
   return (
     expression.kind === "identifier" ||
-    expression.kind === "propertyAccessExpression" ||
+    (expression.kind === "propertyAccessExpression" &&
+      !isCalledProperty(expression.property.name)) ||
     expression.kind === "indexExpression"
   );
 }

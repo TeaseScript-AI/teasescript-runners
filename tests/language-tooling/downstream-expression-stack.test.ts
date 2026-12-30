@@ -98,7 +98,7 @@ test("expression continuations preserve short circuit, references, RNG, and user
       "let order=[]",
       "function mark(x) {order.add(x)\nreturn x}",
       "let values=[{value:[1]},{value:[2]}]",
-      "values.random.value[0] = mark(7)",
+      "values.random().value[0] = mark(7)",
       "let skipped = false and mark(true)",
       "let kept = true or mark(false)",
       'let output = [{n: mark(1), text: ""}, {n: mark(2) + mark(3), text: ""}, {n: 0, text: "x${mark(4)}"}]',
@@ -114,7 +114,7 @@ test("expression continuations preserve short circuit, references, RNG, and user
   assert.equal(result.status, "halted");
   const texts = result.said;
   assert.deepEqual(texts.slice(0, 7), ["7", "1", "2", "3", "4", "5", "x4"]);
-  // `values.random` selects one object; the assignment changes exactly that object.
+  // `values.random()` selects one object; the assignment changes exactly that object.
   assert.ok(
     [
       ["7", "2"],
