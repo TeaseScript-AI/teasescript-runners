@@ -132,6 +132,8 @@ runtime state.
     or an expansion of the others answers it, across rows too, let the reader derive it. Stop before the reader would
     have to lower the source again, or to pair rows by a rule nothing states.
   - `write-program-facts.ts` writes them from the analyses here.
+  - `table-spans.ts` is the form of a source span in the table, two numbers, with its writer and its reader, which gives
+    each span its lines and columns before anything else reads it, so a play and Debug see a plan's own.
   - `read-program-facts.ts` reads them for a play (`ProgramFacts`): it checks the form of all but the Debug form's rows,
     which the build load holds against its result (`loadBuild`, `src/runtime/chain/build.ts`), refuses a malformed table
     by the place, and adds what follows: the instructions' numbers with the region of each (`table-regions.ts`), each

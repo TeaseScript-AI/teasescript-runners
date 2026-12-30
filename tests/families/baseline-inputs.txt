@@ -141,6 +141,7 @@ src/plan/structure.ts
 src/plan/table-data.ts
 src/plan/table-regions.ts
 src/plan/table-slots.ts
+src/plan/table-spans.ts
 src/plan/temporary-initialization.ts
 src/plan/temporary-runs.ts
 src/plan/temporary-uses.ts

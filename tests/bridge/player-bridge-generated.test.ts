@@ -67,6 +67,7 @@ import { ADMITTED_KINDS, PARKED_KINDS } from "../../src/runtime/chain/waiting-ki
 import { serializeValidatedRuntimeJson } from "../../src/runtime/snapshot/checkpoint-json.js";
 import { generateJavaScript } from "../../src/compiler/javascript/generate.js";
 import type { MediaLoadReport } from "../../src/playback.js";
+import { RUNTIME_ABI } from "../../src/runtime/entries/abi.js";
 import { DEFAULT_TEMPORAL_CONTEXT } from "../../src/temporal.js";
 import { createSourcePosition, createSourceSpan } from "../../src/source.js";
 import { createInProcessBackend, hatch, inProcessBridge } from "../helpers/bridge/in-process.js";
@@ -2701,13 +2702,20 @@ test("a malformed table is refused before its module is imported, and a module w
     ...Object.fromEntries(
       modules.map((module, index) => [`module${index}`, { ...bundle, module }]),
     ),
-    older: { ...bundle, table: JSON.stringify({ runtimeAbi: 1 }) },
+    olderInterface: { ...bundle, table: JSON.stringify({ runtimeAbi: 1 }) },
+    olderTable: { ...bundle, table: JSON.stringify({ ...fixture.table, version: 2 }) },
   });
-  // A table of another engine interface, in whatever format, is refused for good.
-  const older = await bridge.client.request("prepare", {
-    source: { kind: "package", id: "older" },
-  });
-  assert.equal(older.result.kind, "incompatible");
+  // A table of another engine interface, in whatever format, or of another version is refused for good.
+  for (const [id, message] of [
+    [
+      "olderInterface",
+      `The generated table needs engine interface 1; this runtime has ${RUNTIME_ABI}.`,
+    ],
+    ["olderTable", "The generated table is of version 2; this runtime reads version 3."],
+  ] as const) {
+    const older = await bridge.client.request("prepare", { source: { kind: "package", id } });
+    assert.deepEqual(older.result, { kind: "incompatible", message });
+  }
   for (const [index, [, message]] of tables.entries())
     await assert.rejects(
       bridge.client.request("prepare", { source: { kind: "package", id: `table${index}` } }),
