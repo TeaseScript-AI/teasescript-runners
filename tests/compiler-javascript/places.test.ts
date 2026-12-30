@@ -107,36 +107,6 @@ test("a place is registered once per instruction and span, before those only the
   assert.equal(table.places.length, places.length);
 });
 
-/** A path tested in the first statement of a file, and the accesses of its preparation in their order, by hand. */
-const FIRST_PATHS: readonly (readonly [string, readonly string[]])[] = [
-  ["heroes[0].stats[key()]", ["heroes", "0", "heroes[0]", "heroes[0].stats"]],
-  ["(heroes[0].stats)[key()]", ["heroes", "0", "heroes[0]", "heroes[0].stats"]],
-  ["(heroes[0]).stats[key()]", ["heroes", "0", "heroes[0]", "(heroes[0]).stats"]],
-];
-
-test("the first places of a path's preparation are its accesses, in a file's first statement too", () => {
-  for (const [path, accesses] of FIRST_PATHS)
-    for (const form of ["release", "debug"] as const) {
-      const source = `if ${path} is string { say "yes", instant }\nend\nfunction key {\n  wait 1 ms\n  return "name"\n}`;
-      const plan = compiled({
-        "main.tease":
-          'global heroes = [{ stats: dict{ name: "Ann" } }]\ncall "rooms/check.tease"\nexit',
-        "rooms/check.tease": source,
-      });
-      const entry = plan.files[1]!.entryInstruction;
-      assert.equal(plan.instructions[entry]!.kind, "prepareReference");
-      const { table } = generateJavaScript(plan, form === "debug" ? { form } : {});
-      const { places } = readGeneratedTable(table).facts;
-      const from = places.findIndex(({ instruction }) => instruction === entry);
-      const past = places.findIndex(({ instruction }, id) => id > from && instruction !== entry);
-      assert.deepEqual(
-        places.slice(from, past).map(({ span }) => source.slice(span.so, span.eo)),
-        accesses,
-        `${path}, ${form}`,
-      );
-    }
-});
-
 /** Sources by file, and the release form's `spanLines` of each, by hand. */
 const LINES: readonly (readonly [string, Files, readonly (readonly number[])[]])[] = [
   ["one line", { "main.tease": "exit" }, [[4]]],

@@ -178,15 +178,10 @@ test("a step taken away from the path that a file begins with is its own read, a
   const { plan, diagnostics } = compileProject([
     {
       path: "main.tease",
-      source: `global speaker ann {
-  info: dict{ "stats": dict{ "name": "Ann" } }
-}
-global squad = set[ann]
-global heroes = dict{ "first": dict{ "stats": dict{ "name": "Ann" } } }
+      source: `global heroes = dict{ "first": dict{ "stats": dict{ "name": "Ann" } } }
 call "check.tease"
 heroes["first"] = dict{ "score": dict{ "name": "Bo" } }
 call "check.tease"
-call "copy.tease"
 exit`,
     },
     {
@@ -201,42 +196,20 @@ function ability {
   return "name"
 }`,
     },
-    {
-      // (a member of a set is a copy, which the path goes on from)
-      path: "copy.tease",
-      source: `if (
-  squad.first.info["stats"]
-)[ability()] is string { say "There.", instant }
-end
-function ability {
-  wait 1 ms
-  ann.info.remove("stats")
-  return "name"
-}`,
-    },
   ]);
   assert.ok(plan, JSON.stringify(diagnostics));
-  for (const options of [{}, { form: "debug" }] as const) {
-    const { table, program } = await generatedFixture(plan, options);
-    const build = loadPlanned(plan, table, program);
-    const waiting = createFreshGeneratedSession(build, DEBUG);
-    waiting.run();
-    const session = restoreGeneratedSession(build, waiting.exportSave());
-    for (let atMs = 1; session.view().status === "waiting"; atMs += 1) {
-      session.observeTime(atMs);
-      session.run();
-    }
-    assert.equal(session.view().status, "halted");
-    assert.deepEqual(
-      found(session),
-      [
-        ["check.tease:2", "first", null],
-        ["check.tease:2", "stats", null],
-        ["copy.tease:2", "stats", null],
-      ],
-      JSON.stringify(options),
-    );
-  }
+  const { table, program } = await generatedFixture(plan);
+  const build = loadPlanned(plan, table, program);
+  const waiting = createFreshGeneratedSession(build, DEBUG);
+  waiting.run();
+  const session = restoreGeneratedSession(build, waiting.exportSave());
+  session.observeTime(1);
+  session.run();
+  assert.equal(session.view().status, "halted");
+  assert.deepEqual(found(session), [
+    ["check.tease:2", "first", null],
+    ["check.tease:2", "stats", null],
+  ]);
 });
 
 test("a host's list of missing names is its own, and it gets none of an operation that is running or threw", async () => {

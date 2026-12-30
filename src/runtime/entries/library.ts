@@ -1,4 +1,5 @@
 import { stateKey } from "../debug/debug-trace.js";
+import type { WalkedStep } from "../debug/step-places.js";
 import type { PlanSourceLocation } from "../../plan/model.js";
 import type { ProgramFacts } from "../../plan/program-facts.js";
 import type { RandomControl } from "../random/random-control.js";
@@ -91,10 +92,10 @@ export interface SessionState<S extends EntryState<S> = GeneratedState> {
   trace: EntryTrace | null;
   /**
    * Told, in a play in Debug, that a test or a read with a default at `place` asked for `name` where only the names
-   * `there` were, if any can look like it (`keepMissingName`), and, where a walk of `place`'s path did, how many of its
-   * steps come `after` the one that asked (`stepPlace`); `null` in any other play.
+   * `there` were, if any can look like it (`keepMissingName`), at `step` of `place`'s path where a walk of it did
+   * (`stepPlace`); `null` in any other play.
    */
-  missing: ((place: PlaceId, name: string, there?: NamesThere, after?: number) => void) | null;
+  missing: ((place: PlaceId, name: string, there?: NamesThere, step?: WalkedStep) => void) | null;
   /**
    * The events of the operation that is running; while a `say` or a `declareSpeaker` evaluates its callbacks, its
    * stage's, which an entry that runs then reads and writes. The session sets a new list for each operation.
