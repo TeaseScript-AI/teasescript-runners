@@ -189,8 +189,11 @@ export interface Generation {
   readonly destinations: ReadonlySet<ResumePlace>;
   /** `destinations` on the scale of `positions`. */
   readonly destinationPositions: ReadonlySet<number>;
-  /** What adds a constant to the plan's pool, `K` in the module (`constantCode`). */
+  /** The constant pool, `K` in the module, and what adds to it (`constantCode`). */
+  readonly constants: unknown[];
   readonly pool: ConstantPool;
+  /** The index in `constants` of each constant by its JSON text, so equal constants are one entry. */
+  readonly constantIndexes: Map<string, number>;
   /** Whether a form not built yet becomes `rt.unadmitted(K, P)` (`GenerationOptions`). */
   readonly stop: boolean;
   /** The temporaries that hold a prepared message's speaker. */
@@ -304,8 +307,7 @@ export function generateJavaScript(
  * names the same places and each entry takes the same constants; what only the debug form's code uses follows them.
  */
 interface ReleaseNumbering {
-  /** Each constant's JSON text with its index in the pool, in that order. */
-  readonly constants: ReadonlyMap<string, number>;
+  readonly constants: readonly unknown[];
   readonly places: readonly GeneratedPlace[];
   /** What a play reads of the plan, by those places: the same in both forms. */
   readonly facts: TableFacts;
@@ -327,7 +329,7 @@ function generated(
 ): ReleaseNumbering & { readonly program: GeneratedProgram } {
   const { flow, names, waits, held, slotsOf, entered, shares, parameterAt } = analyses;
   const positions = stops === null ? PLACES : POSITIONS;
-  const constants = new Map(release?.constants);
+  const constants: unknown[] = [...(release?.constants ?? [])];
   // A capture's result is handed off as an ask's, so no read names its destination's slot (`frameSlotNames`).
   const handedOff = new Set(
     plan.instructions.flatMap((instruction) => {
@@ -348,7 +350,8 @@ function generated(
     names,
     table: programTable,
     labels: new OperandLabels(plan),
-    pool: (value: unknown) => constantCode(constants, value),
+    constants,
+    constantIndexes: new Map(constants.map((value, at) => [writeJson(value), at])),
     stop,
     contextualTemporaries: speakerTemporaries(plan),
     handles: referenceHandles(plan, declaredSpeakers(plan)),
@@ -441,6 +444,7 @@ function generated(
       counted,
       marks: stops?.markIndex ?? null,
       units: stops?.unitIndex ?? null,
+      pool: (value) => constantCode(generation, value),
     };
     const placed: number[] = [];
     const cases = ranges.map(({ constructs, range, inRange }) => {
@@ -531,7 +535,7 @@ function generated(
         }),
   });
   const program: GeneratedProgram = {
-    module: programModule(table, [...constants.keys()], {
+    module: programModule(table, constants, {
       counted,
       files: roots.map(({ generation: region, slots, cases, dispatches }, at) =>
         regionCode({
@@ -2219,13 +2223,14 @@ function unadmittedStatement(generation: Generation, refusal: GenerationRefused)
   return `${unadmittedCode(generation.pool, constant, generation.table.place(refusal.instruction))};`;
 }
 
-/** `K[n]` for `value`, a JSON-safe constant, added to `constants` unless an equal one is there. */
-function constantCode(constants: Map<string, number>, value: unknown): string {
-  const text = writeJson(value);
-  let index = constants.get(text);
+/** `K[n]` for `value`, a JSON-safe constant, added to the pool unless an equal one is there. */
+function constantCode(generation: Generation, value: unknown): string {
+  const key = writeJson(value);
+  let index = generation.constantIndexes.get(key);
   if (index === undefined) {
-    index = constants.size;
-    constants.set(text, index);
+    index = generation.constants.length;
+    generation.constants.push(value);
+    generation.constantIndexes.set(key, index);
   }
   return `K[${index}]`;
 }

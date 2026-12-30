@@ -2,6 +2,7 @@
 // dates from what the script compares them with, and repeats a stretch of play that brings a missed comparison closer.
 import type { RandomDrawView } from "../src/runtime/random/random-control.js";
 import type { RandomOutcome } from "../src/runtime/random/random-kinds.js";
+import type { FormUi } from "../src/plan/model.js";
 import { fromCanonical, toCanonical } from "../src/runtime/native/values/codec.js";
 import { isWhole, plain, wordsOf } from "./acts.js";
 import {
@@ -25,7 +26,6 @@ import type { Risk } from "./risks.js";
 import { SaveWatch } from "./save-watch.js";
 import { stepsOf } from "./ways.js";
 import { fitting, foundPart, ofLength, partsOf, type Typed, typed, workedOut } from "./texts.js";
-import { formsOf, TYPED } from "./tries.js";
 import {
   chance,
   hashOf,
@@ -160,6 +160,13 @@ const LONG_TEXT = 200;
 const MOST_PIECES = 1_000;
 /** How long play goes on between two looks at the processor's clock, which take longer than many a step. */
 const LOOK_MS = 20;
+const TYPED: Readonly<Record<string, readonly string[]>> = {
+  text: ["test", "x", "7919", ""],
+  number: ["-1", "0", "1", "0.5", "7", "1000000", "999999999999999"],
+  date: ["2026-10-02", "2000-02-29", "2031-12-31"],
+  time: ["00:00", "09:30", "23:59"],
+  datetime: ["2026-10-02T12:00", "2000-02-29T00:00", "2031-12-31T23:59"],
+};
 
 /** Whether `value` is of a kind that a player types. */
 const isTyped = (value: unknown): value is string | number =>
@@ -740,7 +747,7 @@ export class Search implements Watch {
         if (ui.allowSkip) answer("skip the picture", { kind: "skip" });
         break;
       case "form":
-        options.push(...formsOf(ui, learnt, () => this.#draw()));
+        for (let count = 0; count < 4; count += 1) options.push(this.#form(ui, learnt));
         if (ui.cancel !== null) answer("cancel the form", { kind: "cancel" });
         break;
       case "export":
@@ -777,6 +784,33 @@ export class Search implements Watch {
       this.#words.set(place, words);
     }
     return words;
+  }
+
+  #form(ui: FormUi, learnt: readonly string[]): Input {
+    const edits: Payload[] = [];
+    const words: string[] = [];
+    for (const field of ui.fields) {
+      if (this.#draw() < 0.3) continue;
+      const fieldId = field.id;
+      if (field.kind === "boolean" || field.kind === "cycle") {
+        const optionIndex = Math.floor(this.#draw() * (field.options?.length ?? 2));
+        edits.push({ kind: "select", fieldId, optionIndex });
+        words.push(`${fieldId}: option ${optionIndex + 1}`);
+        continue;
+      }
+      const kind = field.kind === "integer" ? "number" : field.kind;
+      const bounds = [field.min, field.max]
+        .filter((bound) => typeof bound === "number")
+        .map(String);
+      const text = this.#pick([...(TYPED[kind] ?? TYPED.text!), ...learnt, ...bounds, ...bounds]);
+      edits.push(
+        { kind: "edit", fieldId },
+        { kind: "draft", fieldId, text },
+        { kind: "commit", fieldId },
+      );
+      words.push(`${fieldId}: ${text}`);
+    }
+    return { do: "form", key: `fill the form (${words.join(", ") || "as it is"})`, edits };
   }
 
   /** Playing again: soon, after some usual gaps, after the gaps and at the dates the script asks about. */
