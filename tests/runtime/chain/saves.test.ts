@@ -17,7 +17,6 @@ import {
 import { type GeneratedLibrary, RUNTIME_ABI } from "../../../src/runtime/entries/library.js";
 import { RuntimeDataError } from "../../../src/runtime/operations/support.js";
 import { CheckpointError } from "../../../src/runtime/snapshot/checkpoint-json.js";
-import { type SaveCodeIdentity, writeSave } from "../../../src/runtime/snapshot/save-envelope.js";
 import { compileValidPlan } from "../../helpers/compile-valid-plan.js";
 import {
   type WaitingFixture,
@@ -306,36 +305,6 @@ test("a save of another plan, generator or engine interface is refused by its co
       "TSK005",
       new RegExp(`engine interface ${runtimeAbi};`, "u"),
     );
-});
-
-test("a frame that names its function or block by anything but the number is refused as the save is read", async () => {
-  // A timer's block waits above a function's wait that it interrupted.
-  const fixture = await waitingFixture("block-depth");
-  const build = loadBuild(fixture.plan, fixture.table, fixture.program);
-  const running = createFreshGeneratedSession(build, FRESH);
-  running.run();
-  running.observeTime(1_000);
-  running.run();
-  const save = running.exportSave();
-  for (const [kind, given] of [
-    ["function", String],
-    ["block", String],
-    ["block", () => 99],
-  ] as const) {
-    // EVIDENCE: definition: the text of a save, which has these fields.
-    const { code, state } = JSON.parse(save) as {
-      code: SaveCodeIdentity;
-      state: { chain: Record<string, unknown>[] };
-    };
-    const frame = state.chain.find((each) => each.kind === kind)!;
-    assert.equal(typeof frame.functionId, "number");
-    frame.functionId = given(frame.functionId);
-    assert.throws(
-      () => readGeneratedSave(build, writeSave(code, state)),
-      { message: `The plan has no function ${String(frame.functionId)}.` },
-      kind,
-    );
-  }
 });
 
 test("a long list's loop is saved, restored and saved again whole", async () => {

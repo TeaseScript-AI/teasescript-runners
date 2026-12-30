@@ -60,7 +60,7 @@ session with the outcome `unadmitted`.
 `generateJavaScript(plan, { form: "debug" })` is the debug form (#4082). It is `program(rt, d)`, `d` the session's
 statement stops or `undefined` (`StatementStops`, `src/runtime/debug/statement-stops.ts`), and its table is the
 release table with `debug` added, whose `marks` have a row per mark (a `repeat`'s or `for`'s two share one, but `ask`
-counts each), and the places only its code names after the release form's, whose lines `spanLines` then has too.
+counts each), and the places only its code names after the release form's.
 The marks come from the statements the plan's compilation
 recorded beside its mark (`compiledStatements`, `src/compiler.ts`; ADR 0028 point 1), indices only: whether each row
 is a statement's, a test's or a loop's (its `entry` and its `round`), the instructions it is anchored to, its span, read from the plan's own
@@ -599,8 +599,7 @@ state. No player's session runs this form: the host gives `loadBuild` a program 
   exception is a defect.
 - **The module.** An ordinary ES module: a header line naming the generator version and the plan's digest, the
   constant pool `K` as JSON text, and `export default function program(rt)` (the debug form's `program(rt, d)`, the counted form's `program(rt, m)`), which
-  returns the program's files, functions and blocks as function expressions. `programModule` takes the indentation out
-  last; "unindented" below is said of a region's lines before that. `rt` is one session's library; generated code changes no constant, and nothing outside
+  returns the program's files, functions and blocks as function expressions. `rt` is one session's library; generated code changes no constant, and nothing outside
   `program(rt)` holds state, so two sessions share none. Each region is a function `f(fr)` in the waiting form
   (`src/runtime/chain/README.md`, "A region in the waiting form"; `region.ts`): `a = fr.activation`, the activation
   record whose bindings are the file's top-level variables by name; its slots from `rt.load(fr)`; one `switch` over
@@ -637,8 +636,7 @@ state. No player's session runs this form: the host gives `loadBuild` a program 
 - **The table** (`places.ts`; its description and check, `src/plan/generated-table.ts`): JSON-safe and bound to the plan by `validatedPlanSha256`. It names the
   generator version and the interface level of the entries the module calls (`runtimeAbi`, the library's `RUNTIME_ABI`),
   which `loadBuild` requires to be the runtime's own. A place is one instruction and one span, registered once, the
-  start and the entry of each file first; its row is the instruction alone where the span is that one's own. A span is its
-  start and length alone, and `spanLines` gives the lines and columns (`src/plan/table-spans.ts`). A fact names
+  start and the entry of each file first; its row is the instruction alone where the span is that one's own. A fact names
   an operand by its place, so those the code does not name are registered after the code's. `facts` is everything else a play reads of the plan
   (`src/plan/program-facts.ts`), written once from the plan's analyses, so the build load runs none of them;
   `debug.receivers` are the reads a method is called on.
@@ -659,8 +657,8 @@ state. No player's session runs this form: the host gives `loadBuild` a program 
   resumes at its case `2(i + 1)` when an `end` returns to it; a block its destination makes due starts above the
   called root, as above.
   A `goto` of a label is `return rt.gotoLabel(null, P);`, with nothing saved, unset or
-  ended before it: the driver clears the frame on `rt.GOTO`. Generated code returns the result of an `end`'s call (`return rt.end(null, P);`),
-  which fails at `P` as `TransferEntries` says; else the caller's frame resumes at its call's `2(i + 1)`.
+  ended before it: the driver clears the frame on `rt.GOTO`. Generated code returns the result of an `end`'s call (`return rt.end(null, P);`); with
+  no file call waiting, the entry fails as `TSR066` at `P`; with one, the caller's frame resumes at its call's `2(i + 1)`.
 - **Operand facts.** Where an entry's constant takes `OperandFacts` (`src/runtime/entries/values.ts`), generated code
   gives the operand's place, its label by the rule of the message that reads it (`src/operand-labels.ts`), its source
   name and whether it is a literal; other constants are as their family declares them.
@@ -698,5 +696,4 @@ state. No player's session runs this form: the host gives `loadBuild` a program 
   variables timer, media and button blocks share with their creator), V30 §12 (globals, whose names no variable shares)
   and ADR 0022 §3 and §5 (what a file's functions and global functions see, a top-level variable read before its `let`).
 - Loading: the owner decided on 2026-11-14 that a Tease has no closed realm of its own; the Playroom's iframe is the
-  sandbox and generated code is an ordinary module of the Playroom. How the module is loaded:
-  [ADR 0028](../../../docs/decisions/0028-generated-javascript-execution.md), point 1.
+  sandbox and generated code is an ordinary module of the Playroom. How the module is loaded is not decided.

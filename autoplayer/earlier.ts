@@ -3,6 +3,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { type Done, type Drawn, exact, isWhole, printOf, type Site } from "./acts.js";
+import type { Look } from "./save-watch.js";
 import type { Input } from "./world.js";
 
 /** The lines of a script by what they say, since their numbers change with every edit above them. */
@@ -124,11 +125,6 @@ export interface Fault extends Omit<Partial<Site>, "line"> {
  * can prove anything: an older report may leave out what it did not know, down to the draws of a start.
  */
 export const EVIDENCE = 1;
-/**
- * The same for a find of a watch, which goes by the very look that showed it too. A report of before 2 did not keep that,
- * or not all of it, so its finds can lead to that look again but prove nothing of it.
- */
-export const WATCH_EVIDENCE = 2;
 
 /** A finding as a reader gets it. */
 export interface Found extends Fault {
@@ -139,7 +135,7 @@ export interface Found extends Fault {
   /** The earlier finds, by `proofOf`, whose ways showed it as they were or, for a `Past`, are gone. */
   readonly proofs?: readonly string[];
   readonly replayed: boolean;
-  /** `EVIDENCE`, or `WATCH_EVIDENCE`, of when it was found, where its way tells all that it did. */
+  /** `EVIDENCE` of when it was found, where its way tells all that it did. */
   readonly evidence?: number;
   /** For a failure no session got past: the share of the reachable code that lies behind it, in percent. */
   readonly behind: number;
@@ -183,8 +179,10 @@ export function deedsOf(steps: readonly Witness[]): Deed[] {
     const line = each.input.do === "again" ? undefined : each.line;
     const isBound = isAnswer(each.input);
     const isKnown = isSited(each) || (each.act?.act === "again" && !each.act.leaves);
-    const text = exactAnswer(each);
-    return [{ text, isSited: isKnown, ...lineOf(line), isBound, isDraw: false, step }, ...draws];
+    return [
+      { text: exactAnswer(each), isSited: isKnown, ...lineOf(line), isBound, isDraw: false, step },
+      ...draws,
+    ];
   });
 }
 
@@ -219,22 +217,6 @@ export const exactSite = ({
     ? null
     : JSON.stringify([line, column, twin, by]);
 
-/**
- * Which look at a save it was: at which wait, in which step, and the how manieth at that line since the start of play;
- * `null` where the watch did not look each time.
- */
-export interface Look extends Site {
-  readonly step: number;
-  readonly nth: number | null;
-}
-
-/** The same for two looks that are one, in two versions of a script; `null` where not all of it is known. */
-export function lookOf(look: Look | undefined): string | null {
-  if (look === undefined || look.nth === null) return null;
-  const site = exactSite(look);
-  return site === null ? null : JSON.stringify(["save", site, look.step, look.nth]);
-}
-
 /** Whether `steps` say what was done and drawn, so that a player can do it again. */
 export const isDoable = (steps: readonly Witness[]): boolean =>
   deedsOf(steps).every(({ text }) => text !== null);
@@ -249,19 +231,12 @@ const textsOf = (steps: readonly Witness[]): string =>
   JSON.stringify(deedsOf(steps).map(({ text }) => text));
 
 /** Whether the way of `found` led to it when its report played it again, and tells all that it did. */
-export const isProven = ({ kind, replayed, evidence }: Found): boolean =>
-  replayed && evidence === (isWatched(kind) ? WATCH_EVIDENCE : EVIDENCE);
+export const isProven = ({ replayed, evidence }: Found): boolean =>
+  replayed && evidence === EVIDENCE;
 
-/**
- * The same for one fault by one way alone, of a watch's find by one look too; `null` where the report does not prove it.
- */
-export function proofOf(found: Found): string | null {
-  if (!isProven(found)) return null;
-  if (!isWatched(found.kind)) return printOf(`${faultOf(found)} ${textsOf(found.steps)}`);
-  const look = lookOf(found.look);
-  if (look === null || !isTold(found.steps)) return null;
-  return printOf(JSON.stringify([WATCH_EVIDENCE, faultOf(found), look, textsOf(found.steps)]));
-}
+/** The same for one fault by one way alone, or `null` where the report does not prove it. */
+export const proofOf = (found: Found): string | null =>
+  isProven(found) ? printOf(`${faultOf(found)} ${textsOf(found.steps)}`) : null;
 
 /** Of two ways to one fault, the lower is kept: one that proves it first, then fewer steps, then fewer words. */
 export type Worth = readonly [proves: 0 | 1, steps: number, words: number];
@@ -280,12 +255,11 @@ export interface Earlier extends Found {
 }
 
 /**
- * An earlier find that did not show this time: `gone`, or `unsure` where its way could not be played as it was. Of a
- * watch, each find of each earlier report, with the answer to it alone: `same` where its very look showed it again. `why`
+ * An earlier find that did not show this time: `gone`, or `unsure` where its way could not be played as it was; `why`
  * says what that rests on.
  */
 export interface Past extends Found {
-  readonly state: "same" | "gone" | "unsure";
+  readonly state: "gone" | "unsure";
   readonly why: string;
   /** `Earlier.added`, for the next play. */
   readonly added: readonly string[];
@@ -305,8 +279,6 @@ export const said = (message: string): string =>
 
 /** Whether a find is a session that failed, by a fault of the script or by one of ours. */
 export const isFailure = (kind: Found["kind"]): boolean => kind === "crash" || kind === "ours";
-/** Whether a find is a watch's. */
-export const isWatched = (kind: Found["kind"]): boolean => kind === "save";
 
 /** What two versions of this tool, or two plays, both call one kind: a freeze is `slow` where a longer wait ended it. */
 export const kindOfFault = ({ kind, code }: Fault): string =>
@@ -331,12 +303,12 @@ export function faultOf(fault: Fault): string {
 
 /**
  * Whether `now` is the fault `then` of an earlier version of the script, by all that says which one it is. Where a line
- * was reworded, or one of several that read the same is gone, nothing says so. What a save loses is one fault anywhere.
+ * was reworded, or one of several that read the same is gone, nothing says so.
  */
 export function isSameFault(then: Fault, now: Fault): boolean {
   if (kindOfFault(then) !== kindOfFault(now)) return false;
-  if (isWatched(then.kind)) return faultOf(then) === faultOf(now);
   if (then.kind === "long") return true;
+  if (then.kind === "save") return then.part === now.part;
   const isAt = then.line === now.line && then.twin === now.twin && isOr(then.column, now.column);
   if (then.kind === "frozen" || then.kind === "slow") return isAt;
   if (said(then.message).split("\n")[0] !== said(now.message).split("\n")[0]) return false;
@@ -352,11 +324,7 @@ export function isSameFault(then: Fault, now: Fault): boolean {
 /** A report of before it was told names no `then`. */
 const isOr = (then: unknown, now: unknown): boolean => then === undefined || then === now;
 
-/**
- * What the reports `DIR/<name>.json` found or still knew, by fault, with the shortest ways to each. Of a watch's faults
- * each find is there, in an order that is not the folders': every one is answered by itself, so none may stand in for
- * another.
- */
+/** What the reports `DIR/<name>.json` found or still knew, by fault, with the shortest ways to each. */
 export function readEarlier(
   folders: readonly string[],
   name: string,
@@ -371,87 +339,20 @@ export function readEarlier(
       readonly findings: readonly Found[];
       readonly earlier?: readonly Past[];
       readonly prints?: readonly string[];
-      readonly watchEvidence?: number;
     };
-    const { findings, earlier = [], prints = [], watchEvidence } = report;
+    const { findings, earlier = [], prints = [] } = report;
     const added = wording.newSince(prints);
-    for (const each of [
+    for (const found of [
       ...findings.map((each) => ({ ...each, added })),
       ...earlier.map((each) => ({ ...each, added: wording.newSince(prints, each.added) })),
     ]) {
-      // A report of before can have carried a find that a later one proved, without what proves it.
-      const isOlder = isWatched(each.kind) && watchEvidence !== WATCH_EVIDENCE;
-      const found: Earlier = isOlder ? { ...each, evidence: 0 } : each;
       const fault = faultOf(found);
       const ways = faults.get(fault) ?? new Map<string, Earlier>();
-      const isAsked = isWatched(found.kind);
-      const way = isAsked ? requestOf(found) : wayOf(found);
+      const way = isTold(found.steps) ? textsOf(found.steps) : JSON.stringify(found.steps);
       const known = ways.get(way);
-      if (known === undefined || (isAsked ? byRequest : byWay)(found, known) < 0)
-        ways.set(way, found);
+      if (known === undefined || byWay(found, known) < 0) ways.set(way, found);
       faults.set(fault, ways);
     }
   }
-  const all = [...faults].map(([fault, ways]) => ({ fault, ways: [...ways.values()] }));
-  const isAsked = ({ ways }: (typeof all)[number]): boolean => isWatched(ways[0]!.kind);
-  return [
-    ...all.filter((each) => !isAsked(each)).map(({ ways }) => ways.sort(byWay).slice(0, WAYS)),
-    ...all
-      .filter(isAsked)
-      .sort((a, b) => (a.fault < b.fault ? -1 : 1))
-      .map(({ ways }) => ways.sort(byRequest)),
-  ];
-}
-
-const wayOf = ({ steps }: Found): string =>
-  isTold(steps) ? textsOf(steps) : JSON.stringify(steps);
-/**
- * The same for two finds of a watch that ask the same of a play: that look, by the very steps, with as much to prove it.
- * Two ways that do the same can still part in another version of the script, where only the place of an option is left.
- */
-const requestOf = (found: Found): string => JSON.stringify([statusOf(found), found.steps]);
-const statusOf = (found: Found): string =>
-  JSON.stringify([faultOf(found), found.look, isProven(found)]);
-const textOfRow = (found: Found): string =>
-  JSON.stringify([requestOf(found), found.at, found.message, found.evidence, found.replayed]);
-/** The shorter way first. The rest is only there so that the order of the reports says nothing. */
-const byRequest = (a: Found, b: Found): number =>
-  byWay(a, b) || (textOfRow(a) < textOfRow(b) ? -1 : 1);
-
-/**
- * Of a watch's finds, answered, what the next play shall ask again: of each look three ways, those that are open first,
- * without what `findings` tells already.
- */
-export function askedAgain(past: readonly Past[], findings: readonly Found[]): Past[] {
-  const shown = new Set(findings.map(requestOf));
-  const looks = new Map<string, Past[]>();
-  for (const each of past) {
-    if (each.state === "same" && shown.has(requestOf(each))) continue;
-    looks.set(statusOf(each), [...(looks.get(statusOf(each)) ?? []), each]);
-  }
-  const isOpen = ({ state }: Past): number => (state === "unsure" ? 0 : 1);
-  return [...looks.values()].flatMap((each) =>
-    each.sort((a, b) => isOpen(a) - isOpen(b) || byRequest(a, b)).slice(0, WAYS),
-  );
-}
-
-/** What became of one fault that earlier reports found, told from all of its finds. */
-export interface Outcome extends Pick<
-  Past,
-  "kind" | "code" | "at" | "calledAt" | "message" | "state" | "why"
-> {
-  readonly fault: string;
-  /** Of how many of its finds nothing is known. The rest of this is of the first of those, if there is one. */
-  readonly open: number;
-}
-
-export function outcomesOf(past: readonly Past[]): Outcome[] {
-  const faults = new Map<string, Past[]>();
-  for (const each of past) faults.set(faultOf(each), [...(faults.get(faultOf(each)) ?? []), each]);
-  return [...faults].map(([fault, all]) => {
-    const open = all.filter(({ state }) => state === "unsure");
-    const { kind, code, at, calledAt, message, state, why } = open[0] ?? all.at(-1)!;
-    const outcome = { fault, kind, code, at, message, state, why, open: open.length };
-    return calledAt === undefined ? outcome : { ...outcome, calledAt };
-  });
+  return [...faults.values()].map((ways) => [...ways.values()].sort(byWay).slice(0, WAYS));
 }

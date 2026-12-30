@@ -3,7 +3,6 @@ import baseTest from "node:test";
 
 import { mediaPlaybackProjection } from "../../../src/runtime/background/media-projection.js";
 import { generateJavaScript } from "../../../src/compiler/javascript/generate.js";
-import { tableSpan } from "../../../src/plan/table-spans.js";
 import { loadBuild } from "../../../src/runtime/chain/build.js";
 import { createFreshGeneratedSession } from "../../../src/runtime/chain/session.js";
 import type { GeneratedLibrary } from "../../../src/runtime/entries/library.js";
@@ -790,8 +789,7 @@ test("a play whose blocks do not fit its code is a defect at its entry: a swappe
   const play = fixture.plan.instructions[0];
   if (play?.kind !== "playMedia") throw new Error("media-cue-pass begins with its play.");
   const { places } = fixture.table;
-  const operand = { instruction: 1, span: tableSpan(play.file.span) };
-  const table = { ...fixture.table, places: [...places, operand] };
+  const table = { ...fixture.table, places: [...places, { instruction: 1, span: play.file.span }] };
   const program: typeof fixture.program = (rt) =>
     fixture.program({
       ...rt,

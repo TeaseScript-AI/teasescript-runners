@@ -60,10 +60,12 @@ function eventRows(plan: InstructionPlan): string[] {
     assert.equal(lines.lastIndexOf(line), hold, "one hold per row");
     if (role === "boundary") assert.equal(lines[hold + 1], `if (rt.due(${String(resume)})) {`);
     else if (role === "await") {
-      // The hold is the line right after the closing brace of its own await guard, which holds no block.
-      const guard = lines.indexOf(`if (rt.await(${String(resume)})) {`);
-      assert.ok(guard >= 0);
-      assert.equal(hold, lines.indexOf("}", guard) + 1);
+      // The hold is the line right after the closing brace of its own await guard, at the guard's indentation.
+      const raw = debug.module.split("\n");
+      const guard = raw.findIndex((text) => text.trim() === `if (rt.await(${String(resume)})) {`);
+      const indent = raw[guard]!.slice(0, raw[guard]!.indexOf("if"));
+      const close = raw.findIndex((text, at) => at > guard && text === `${indent}}`);
+      assert.equal(hold, close + 1);
       const take = lines.findIndex((line) => line.includes(`rt.take(${String(resume)})`));
       assert.ok(take === -1 || take > hold);
     } else assert.equal(hold, -1);
