@@ -354,8 +354,8 @@ export const DIAGNOSTIC_CODES = {
   TSV049: entry(["type checker"], "error", "`case` that can never match", DOCS.values),
   TSV050: entry(["type checker"], "error", "Known values without a finite result", DOCS.values),
   TSV051: entry(["name pass"], "error", "Invalid label", DOCS.values),
-  TSV052: entry(["plan analysis"], "warning", "File end without `exit` or `end`", DOCS.values),
-  TSV053: entry(["plan analysis"], "warning", "Script that never reaches `exit`", DOCS.values),
+  TSV052: entry(["plan analysis"], "error", "File end without `exit` or `end`", DOCS.values),
+  TSV053: entry(["plan analysis"], "error", "Script that never reaches `exit`", DOCS.values),
   TSV054: entry(
     ["name pass"],
     "error",
@@ -466,12 +466,6 @@ export const DIAGNOSTIC_CODES = {
     ["type checker"],
     "warning",
     "Value the compiler cannot check here yet, checked when the script runs",
-    DOCS.values,
-  ),
-  TSV079: entry(
-    ["plan analysis"],
-    "warning",
-    "File that may end without `exit` or `end`",
     DOCS.values,
   ),
 
@@ -698,7 +692,6 @@ export const DIAGNOSTIC_CODES = {
   TSR069: entry(["runtime"], "error", "Invalid `goto` or `call` target", DOCS.runtime),
   TSR070: entry(["runtime"], "error", "Variable read before its `let` ran", DOCS.runtime),
   TSR071: entry(["runtime"], "error", "`speaker` without a speaker", DOCS.runtime),
-  TSR072: entry(["runtime"], "error", "File end without `exit` or `end`", DOCS.runtime),
   TSR080: entry(["runtime"], "error", "Tag number compared with something else", DOCS.runtime),
   TSR081: entry(["runtime"], "error", "Tag query option that is not tag names", DOCS.runtime),
   TSR082: entry(["runtime"], "error", "Tag query that matches nothing", DOCS.runtime),

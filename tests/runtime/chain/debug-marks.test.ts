@@ -110,13 +110,18 @@ test("a debug table with malformed marks or unit rows is refused by the place", 
       ],
       [
         "an empty span",
-        ({ marks: [mark] }) => (mark!.span[1] = 0),
+        (debug) => (debug.marks[0]!.span.eo = debug.marks[0]!.span.so),
         "debug.marks[0].span must end after it starts",
       ],
       [
-        "a span past its file",
-        ({ marks: [mark] }) => (mark!.span[1] = 9_999),
-        "debug.marks[0].span must not end past its file's spanLines",
+        "a span that ends on an earlier line",
+        ({ marks: [mark] }) => (mark!.span.sl = mark!.span.el + 1),
+        "debug.marks[0].span must end after it starts",
+      ],
+      [
+        "a span that ends at the column it starts at",
+        ({ marks: [mark] }) => (mark!.span.ec = mark!.span.sc),
+        "debug.marks[0].span must end after it starts",
       ],
       [
         "a round of no loop",
@@ -138,14 +143,14 @@ test("a debug table with malformed marks or unit rows is refused by the place", 
       ],
       [
         "a unit row at a mark",
-        ({ marks: [mark], units }) =>
-          (units[0]!.instruction = mark!.kind === "rounds" ? mark!.entry : mark!.instruction),
-        "debug.units[0] stands where debug.marks[0] does",
-      ],
-      [
-        "a unit row without a unit",
-        (debug) => Object.assign(debug.units[0]!, { unit: null }),
-        "debug.units[0].unit must be",
+        (debug) => {
+          const mark = debug.marks[0]!;
+          debug.units.push({
+            instruction: mark.kind === "rounds" ? mark.entry : mark.instruction,
+            unit: null,
+          });
+        },
+        "debug.units[1] stands where debug.marks[0] does",
       ],
       [
         "a receiver at no place",

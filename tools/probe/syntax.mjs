@@ -1,12 +1,12 @@
 // `probe.mjs --syntax --cases <file.json>`: each case of a `--route` case file (`probe-route.mjs`' header gives its form,
 // read and refused as `--route` reads it) through the parser, then the compiler's name pass for the names a case may
 // not declare (`TSV001`: a protected name, or one already in use, as a parameter named like a global), and, for a case
-// with neither error, whether it can run past its end (`TSV052`, `TSV079`), which a whole compile warns of and where a
-// run stops with `TSR072`; all loaded from the source with no build, so that these errors show on the agents' machine
-// before a queue job builds its tree. Only a case with a file whose last statement can go on to the end is compiled.
+// with neither error, whether it can run past its end (`TSV052`), which a whole compile says and a run plays nothing
+// of; all loaded from the source with no build, so that these errors show on the agents' machine before a queue job
+// builds its tree. Only a case with a file whose last statement can go on to the end is compiled.
 // It prints each diagnostic as `"<case>": <path>:<line>:<column> <severity> <code> <message>`, the case's name as a
-// JSON string, `"<case>": another compile error, which can hide TSV052 or TSV079 (<codes>)` for a compiled case with only
-// such errors, and one line counting both. It fails on none of the latter: `--route --globals` may give an unknown name,
+// JSON string, `"<case>": another compile error, which can hide TSV052 (<codes>)` for a compiled case with only such
+// errors, and one line counting both. It fails on none of the latter: `--route --globals` may give an unknown name,
 // and a case may be about a type error.
 // `probe.mjs --play --check` (`play.mjs`' header) takes the names alone from here, `protectedNamesOf`.
 import { readFileSync } from "node:fs";
@@ -18,8 +18,8 @@ import { caseList, compileOptionsFor } from "./cases.mjs";
 import { builtModule } from "./tree.mjs";
 
 /**
- * The lines `probe.mjs --syntax` prints for the case file `text`, and `failed`, whether a case has such an error or may
- * run past its end; `fail(message)` ends the probe with exit 2 where the file is of another form.
+ * The lines `probe.mjs --syntax` prints for the case file `text`, and whether a case has an error; `fail(message)` ends
+ * the probe with exit 2 where the file is of another form.
  */
 export async function syntaxOf(text, fail) {
   const cases = caseList(text, fail);
@@ -33,26 +33,23 @@ export async function syntaxOf(text, fail) {
       diagnostics.map((diagnostic) => ({ ...diagnostic, path })),
     );
     if (!found.some(isError) && files.some(compiler.mayGoOn)) {
-      const { diagnostics } = await compiler.compiled(each);
-      const errors = diagnostics.filter(isError);
-      const past = diagnostics.filter(isPastEnd);
+      const errors = (await compiler.compiled(each)).diagnostics.filter(isError);
+      const past = errors.filter(({ code }) => code === PAST_END);
       found.push(...past);
       if (past.length === 0 && errors.length > 0) {
         others += 1;
         const codes = [...new Set(errors.map(({ code }) => code))].join(", ");
         lines.push(
-          `${JSON.stringify(each.name)}: another compile error, which can hide ${PAST_END_NAMES} (${codes})`,
+          `${JSON.stringify(each.name)}: another compile error, which can hide ${PAST_END} (${codes})`,
         );
       }
     }
     lines.push(...found.map((diagnostic) => lineOf(each.name, diagnostic)));
-    if (found.some((one) => isError(one) || isPastEnd(one))) failing += 1;
+    if (found.some(isError)) failing += 1;
   }
   lines.push(
-    `${failing} of ${cases.length} cases with a syntax error, TSV001, ${PAST_END_NAMES}` +
-      (others === 0
-        ? ""
-        : `; ${others} with another compile error, which can hide ${PAST_END_NAMES}`),
+    `${failing} of ${cases.length} cases with a syntax error, TSV001 or ${PAST_END}` +
+      (others === 0 ? "" : `; ${others} with another compile error, which can hide ${PAST_END}`),
   );
   return { lines, failed: failing > 0 };
 }
@@ -86,10 +83,8 @@ export const tellOf = ({ path, severity, code, message, span }) =>
 /** The compile options of the `--route` case `each`, as `--route` gives them, but --globals' names. */
 export const optionsOf = (each) => compileOptionsFor(each, each.inputs ?? [], [], undefined);
 
-/** The compiler's codes for a file whose end a play runs past, always or perhaps. */
-const PAST_END = new Set(["TSV052", "TSV079"]);
-const PAST_END_NAMES = [...PAST_END].join(" or ");
-const isPastEnd = ({ code }) => PAST_END.has(code);
+/** The compiler's code for a file whose end can be reached. */
+const PAST_END = "TSV052";
 
 const isError = ({ severity }) => severity === "error";
 
