@@ -25,7 +25,7 @@ import type { Risk } from "./risks.js";
 import { SaveWatch } from "./save-watch.js";
 import { stepsOf } from "./ways.js";
 import { fitting, foundPart, ofLength, partsOf, type Typed, typed, workedOut } from "./texts.js";
-import { formsOf, TYPED } from "./tries.js";
+import { formsOf, PAUSES_MS, TYPED } from "./tries.js";
 import {
   chance,
   hashOf,
@@ -215,7 +215,8 @@ export class Search implements Watch {
   steps = 0;
   sessions = 1;
   ends = 0;
-  longest: { ms: number; way: Played | null } = { ms: 0, way: null };
+  /** The session that the script made longest: `ms` by the script at the least, `sceneMs` all the time that passed. */
+  longest: { ms: number; sceneMs: number; way: Played | null } = { ms: 0, sceneMs: 0, way: null };
   /** How many sessions longer than `LONG_MS` the search itself played, and whether an earlier find of one showed again. */
   long = 0;
   longAgain = false;
@@ -808,6 +809,16 @@ export class Search implements Watch {
     return options;
   }
 
+  /**
+   * The pauses to take one of, where the draw `chosen` fell; none where the player answers at once. The times that a script
+   * was seen to compare share with no other: a crash can need a chain of them.
+   */
+  #pausesFor(chosen: number): readonly number[] {
+    if (this.#gaps.size === 0) return chosen < 0.08 ? PAUSES_MS : [];
+    if (chosen < 0.08) return [...this.#gaps];
+    return chosen < 0.09 ? PAUSES_MS : [];
+  }
+
   /** The option tried least at this place, mostly; now and then any, taking a while, or leaving to come back later. */
   #choose(world: World): Input | null {
     const place = this.#placeOf(world);
@@ -817,8 +828,9 @@ export class Search implements Watch {
         const back = this.#pick(this.#again(world));
         return { ...back, key: `leave, and ${back.key}` };
       }
-      if (chosen < 0.08 && this.#gaps.size > 0 && world.stop.kind === "ask") {
-        const ms = this.#pick([...this.#gaps]);
+      const pauses = world.stop.kind === "ask" ? this.#pausesFor(chosen) : [];
+      if (pauses.length > 0) {
+        const ms = this.#pick(pauses);
         return { do: "think", key: `think for ${Math.round(ms / 1000)} s`, ms };
       }
     }
@@ -840,11 +852,17 @@ export class Search implements Watch {
 
   // ---- One step, and what it showed.
 
+  /** Keeps the session of `world` where the script made it the longest, or as long with less of the player's pauses. */
+  #keepLongest({ leastScriptMs: ms, sceneMs, way }: World): void {
+    const { longest } = this;
+    if (ms > longest.ms || (ms === longest.ms && sceneMs < longest.sceneMs))
+      this.longest = { ms, sceneMs, way };
+  }
+
   /** Does `input` in `world`; gives how much no play had shown before, or `null` where the input does not fit. */
   #step(world: World, input: Input): number | null {
     const { meter } = this.script;
     const place = world.view === null ? -1 : this.#placeOf(world);
-    const { sceneMs, way } = world;
     meter.clear();
     this.#replaying = null;
     this.#clock.clear();
@@ -860,8 +878,9 @@ export class Search implements Watch {
     if (input.do === "answer" && typeof input.payload.submittedText === "string")
       this.#typed = input.payload.submittedText;
     const { key } = input;
-    if (input.do === "again" && sceneMs > this.longest.ms) this.longest = { ms: sceneMs, way };
-    if (input.do === "again" && sceneMs > LONG_MS && this.#recall === null) this.long += 1;
+    if (input.do === "again") this.#keepLongest(world);
+    if (input.do === "again" && world.leastScriptMs > LONG_MS && this.#recall === null)
+      this.long += 1;
     const fits = world.do(input);
     this.#solve();
     this.steps += 1;
@@ -1526,11 +1545,11 @@ export class Search implements Watch {
   }
 
   /** `found` showed again in `world`, as the finding `key`; `isExact`: by its own way as it was. */
-  #showed(key: string, found: Earlier, { sceneMs: ms, way }: World, isExact: boolean): null {
+  #showed(key: string, found: Earlier, world: World, isExact: boolean): null {
     const finding = this.findings.get(key);
     if (found.kind === "long") {
       this.longAgain = true;
-      if (ms > this.longest.ms) this.longest = { ms, way };
+      this.#keepLongest(world);
     } else finding!.earlier = true;
     const proof = isExact ? proofOf(found) : null;
     if (proof !== null) this.again.set(key, [...(this.again.get(key) ?? []), proof]);
