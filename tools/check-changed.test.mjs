@@ -651,7 +651,7 @@ test("--quick prints a line per check, skipped ones with why, and a summary; a f
     const lines = passing.stdout.trimEnd().split("\n");
     // (a line per check, then one per check it leaves to the full run, with its command)
     const notRun = lines.filter((line) => line.startsWith("not run "));
-    const details = lines.slice(0, -1 - notRun.length);
+    const details = lines.slice(0, lines.indexOf(notRun[0]));
     const count = (kind) => details.filter((line) => line.startsWith(`${kind} `)).length;
     assert.equal(count("ok") + count("skipped"), details.length, passing.stdout);
     assert.deepEqual(notRun.slice(0, 3), [
@@ -1064,6 +1064,150 @@ test("--quick runs a code change's light checks before the queue: one that fails
     'console.log("tests/a.test.ts is unlisted");\nprocess.exitCode = 1;\n',
   );
   assert.match(quick().stdout, /^FAIL test lists\n {2}tests\/a\.test\.ts is unlisted$/mu);
+});
+
+/** Writes `text` as the program `name` in a new folder, which it gives. */
+function program(name, text) {
+  const folder = mkdtempSync(join(runTmp, "program-"));
+  writeFileSync(join(folder, name), text);
+  chmodSync(join(folder, name), 0o755);
+  return folder;
+}
+
+test("--quick tells focused-run when it began, which then starts it no second time for its light checks, and keeps the time focused-run gave it (#9511)", (t) => {
+  const { directory } = repository({ passing: true, changed: "tests/a.test.ts" });
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const folder = program("focused-run", '#!/bin/sh\necho "began ${FOCUSED_RUN_LIGHT:-unsaid}"\n');
+  const quick = (more, ...args) =>
+    runSync(process.execPath, [cli, "--quick", "--base", "main", ...args], {
+      cwd: directory,
+      encoding: "utf8",
+      env: { ...environment, ...more, FOCUSED_RUN_COMMAND: join(folder, "focused-run") },
+    }).stdout;
+  const before = Math.floor(Date.now() / 1000);
+  for (const args of [[], ["--tests", "selected"]]) {
+    const began = Number(/^began (\d+)\n$/u.exec(quick({}, ...args))?.[1]);
+    assert.ok(began >= before && began <= Date.now() / 1000, `${args.join(" ")}: ${began}`);
+  }
+  assert.equal(quick({ FOCUSED_RUN_LIGHT: "7" }), "began 7\n");
+});
+
+test("--needed queues each check --quick names as still needed, once, waits for all of it, and ends with what passed, failed or still runs (#9511)", (t) => {
+  const { directory } = repository({ passing: true, toolTests: true, changed: "tools/x.mjs" });
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  // (a queue whose job of the name FAILS fails, whose job named OPEN does not end, and which refuses the name REFUSED)
+  const folder = program(
+    "sx-job",
+    '#!/bin/sh\nprintf "%s\\n" "$*" >> "$CALLS"\n' +
+      'name() { case "$1" in job0000001) echo test:verification;; *) echo selected;; esac; }\n' +
+      'state() { case "$(name "$1")" in "$FAILS") echo failed;; "$OPEN") echo running;; *) echo done;; esac; }\n' +
+      'case "$1 $*" in\n' +
+      '  submit*"--name $REFUSED "*) echo "sx-job submit: refused" >&2; exit 2;;\n' +
+      "  submit*test:verification*) echo job0000001;;\n  submit*) echo job0000002;;\n" +
+      '  wait*) shift; for id; do case "$id" in job*) echo "$id  $(name "$id")  $(state "$id")  9s  its last words";; esac; done\n' +
+      '    if [ -n "$OPEN" ]; then echo "sx-job wait: NOT ENDED: 1 of 2 still run"; exit 3; fi\n' +
+      '    echo "sx-job wait: all 2 ended"; [ "$FAILS" = none ]; exit $?;;\n' +
+      '  status*) shift; sep=; printf "["; for id; do case "$id" in job*)\n' +
+      '    printf \'%s{"id":"%s","state":"%s"}\' "$sep" "$id" "$(state "$id")"; sep=,;; esac; done; echo "]";;\nesac\n',
+  );
+  const calls = join(folder, "calls");
+  const check = (more, ...args) => {
+    writeFileSync(calls, "");
+    const run = runSync(process.execPath, [tool, "--quick", "--base", "main", ...args], {
+      cwd: directory,
+      encoding: "utf8",
+      env: {
+        ...environment,
+        PATH: `${folder}:${environment.PATH}`,
+        SX_JOB: "1",
+        CALLS: calls,
+        FAILS: "none",
+        REFUSED: "none",
+        TOOL_TESTS_CALLS: join(folder, "runs"),
+        ...more,
+      },
+    });
+    const said = run.stdout.replace(/ \([\d.]+ s\)\n$/u, "\n");
+    return { ...run, said, asked: readFileSync(calls, "utf8").trimEnd().split("\n") };
+  };
+  const quick = check({}).stdout.trimEnd().split("\n");
+  assert.equal(
+    quick.at(-2),
+    "all still needed, as one background command (timeout 3300000 ms): node tools/check-changed.mjs --quick --needed --base main",
+  );
+  assert.match(
+    quick.at(-1),
+    /; STILL NEEDED for this change, not run: test:verification, tool tests \(/u,
+  );
+
+  const last = "check-changed --quick --needed:";
+  const passing = check({}, "--needed");
+  assert.equal(passing.said, `${last} passed: test:verification, tool tests; FAILED: none\n`);
+  assert.equal(passing.status, 0, passing.stderr);
+  const submits = passing.asked.filter((line) => line.startsWith("submit "));
+  const job = `--owner focused-run --campaign needed-${basename(directory)} --name`;
+  assert.equal(submits.length, 2, submits.join("\n"));
+  for (const [name, command] of [
+    ["test:verification", "pnpm run test:verification"],
+    ["selected", "node tools/test-output-filter.mjs dist/tests/runs-tool.test.js"],
+  ])
+    assert.ok(
+      submits.some(
+        (line) => line.includes(`${job} ${name} --for ready `) && line.includes(command),
+      ),
+      submits.join("\n"),
+    );
+  assert.ok(passing.asked.some((line) => /^wait job\d+ job\d+ --max 50m$/u.test(line)));
+
+  const failing = check({ FAILS: "test:verification" }, "--needed");
+  assert.equal(
+    failing.said,
+    "job0000001  test:verification  failed  9s  its last words\n" +
+      `${last} passed: tool tests; FAILED: test:verification (sx-job log job0000001)\n`,
+  );
+  assert.equal(failing.status, 1);
+  const open = check({ OPEN: "selected" }, "--needed");
+  assert.match(open.said, /^sx-job wait: NOT ENDED: /mu);
+  assert.match(
+    open.said,
+    /passed: test:verification; FAILED: none; NOT ENDED: tool tests \(sx-job wait job0000002\)\n$/u,
+  );
+  assert.equal(open.status, 3);
+  const refused = check({ REFUSED: "selected" }, "--needed");
+  assert.match(refused.said, /^tool tests was not queued: sx-job submit: refused$/mu);
+  assert.match(
+    refused.said,
+    /passed: test:verification; FAILED: tool tests \(not queued, above\)\n$/u,
+  );
+  assert.equal(refused.status, 1);
+
+  // (what plays a commit needs a pushed one, and is asked before anything is queued)
+  mkdirSync(join(directory, "src"), { recursive: true });
+  writeFileSync(join(directory, "src/late.ts"), "export const late = 1;\n");
+  const unpushed = check({}, "--needed");
+  assert.equal(unpushed.status, 2, unpushed.stdout);
+  assert.match(
+    unpushed.stderr,
+    /nothing queued: held tests the change frees or alters need a pushed commit/u,
+  );
+  assert.deepEqual(unpushed.asked, [""]);
+  // (their comparison passes with changes a builder must read)
+  mkdirSync(join(directory, "tools/test-runner"), { recursive: true });
+  writeFileSync(
+    join(directory, "tools/test-runner/main-listing.mjs"),
+    'console.log("other outcomes changed 1:");\n',
+  );
+  const git = (...args) => runSync("git", args, { cwd: directory, encoding: "utf8" });
+  git("add", "-A");
+  git("commit", "-q", "-m", "late");
+  git("update-ref", "refs/remotes/origin/feature", "HEAD");
+  const pushed = check({}, "--needed");
+  assert.match(pushed.said, /^other outcomes changed 1:$/mu, pushed.stderr);
+  assert.match(
+    pushed.said,
+    / passed: .*held tests the change frees or alters \(above\).*; FAILED: none\n$/u,
+  );
+  assert.equal(pushed.status, 0);
 });
 
 test("check-changed runs the pin-suite rules for a change to a family or any test module, in both modes, and skips them for one to neither (#5602)", () => {
