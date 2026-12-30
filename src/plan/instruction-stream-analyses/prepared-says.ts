@@ -1,4 +1,9 @@
-import { type PlanValidationError, isRecord, planError } from "../validation-support.js";
+import {
+  type PlanValidationError,
+  isRecord,
+  planError,
+  samePlanValue,
+} from "../validation-support.js";
 import { recordValidationTestWork } from "../../validation-testing.js";
 import type { InstructionExecutionRegion, PlanValidationIndex } from "./execution-regions.js";
 import { type RangeTree, buildRangeTree, rangeQuery, rangeTree } from "./range-tree.js";
@@ -163,7 +168,7 @@ function validatePreparedSayProducer(
     producer.kind !== expectedKind ||
     producerIndex >= sayIndex ||
     index.owners[producerIndex] !== region ||
-    !samePreparedSayValue(
+    !samePlanValue(
       expectedKind === "prepareSaySpeaker" ? producer.speaker : producer.value,
       expectedValue,
     )
@@ -434,26 +439,4 @@ function preparedSayCanBeBypassed(
     rangeQuery(ranges.lowestSource, first, sayIndex) < producerIndex ||
     rangeQuery(ranges.highestSource, first, sayIndex) >= sayIndex
   );
-}
-
-/** Structural equality of two plan values, walked with an explicit stack so that deep expressions fit. */
-function samePreparedSayValue(left: unknown, right: unknown): boolean {
-  const pending: [unknown, unknown][] = [[left, right]];
-  while (pending.length > 0) {
-    const [a, b] = pending.pop()!;
-    if (Object.is(a, b)) continue;
-    if (Array.isArray(a) || Array.isArray(b)) {
-      if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
-      for (let item = 0; item < a.length; item += 1) pending.push([a[item], b[item]]);
-      continue;
-    }
-    if (!isRecord(a) || !isRecord(b)) return false;
-    const keys = Object.keys(a);
-    if (keys.length !== Object.keys(b).length) return false;
-    for (const key of keys) {
-      if (!Object.hasOwn(b, key)) return false;
-      pending.push([a[key], b[key]]);
-    }
-  }
-  return true;
 }

@@ -24,7 +24,7 @@ import { createSourceSpan } from "../source.js";
 import { sourceSpanToPlanLocation } from "../plan/source-location.js";
 import {
   NO_CORE_CHECKS,
-  type CoreRuntimeChecks,
+  type LoweringChecks,
   type RuntimeCheckSite,
 } from "../type-inference/backend.js";
 import {
@@ -61,12 +61,10 @@ export function compileStableProgram(
 }
 
 /**
- * Lowers parser-owned AST data of every project file after source parsing and semantic validation. Each file becomes
- * one block of the instruction stream: its root statements, then its functions and handlers. The root region of
- * `main.tease` starts with the start values of the globals and speakers of every file, in session-start order.
- * `typeChecks` are the runtime checks the type check recorded for values the compiler cannot know, and `images` is the
- * validated image catalog, in path order. `trace` receives what an analysis of the plan needs to read it back as
- * source (see `LoweringTrace`). `coreChecks` are the runtime checks only the coarse core owes (`CoreRuntimeChecks`).
+ * Each validated file emits its root statements, functions and handlers, in that order.
+ * The main root starts with all global and speaker initializers in session-start order.
+ * Images arrive in path order. LoweringTrace links plan instructions to their source.
+ * The backend supplies runtime checks and can select a body for each call.
  */
 export function compileStableProject(
   projectFiles: readonly StableProjectFile[],
@@ -76,7 +74,7 @@ export function compileStableProject(
   formShapes: ReadonlyMap<InteractionExpression, PreparedFormShape> = new Map(),
   storageTypes: readonly StorageTypePlan[] = [],
   trace: LoweringTrace | null = null,
-  coreChecks: CoreRuntimeChecks | null = null,
+  coreChecks: LoweringChecks | null = null,
 ): InstructionPlan {
   const instructions: Instruction[] = [];
   const functions: CompiledFunctionDefinition[] = [];
@@ -166,7 +164,7 @@ export function compileStableProject(
     }
     instructions[instruction] = { ...pending, destination: pick ? { pick: options } : options[0]! };
   }
-  return freezeInstructionPlan({
+  const plan = freezeInstructionPlan({
     format: INSTRUCTION_PLAN_FORMAT,
     version: INSTRUCTION_PLAN_VERSION,
     files,
@@ -179,4 +177,6 @@ export function compileStableProject(
     instructions,
     storageTypes: storageTypes.map((entry) => ({ key: entry.key, type: entry.type })),
   });
+  coreChecks?.checker?.verify(plan);
+  return plan;
 }
