@@ -451,7 +451,7 @@ export function storeEntries<S extends EntryState<S>>(
           trace?.takeReference(earlier);
           return { reference: earlier, span: state.span(place) };
         },
-        missingIn(state, constant, place, earlier),
+        missingIn(state, constant, place),
         read,
       );
     },
@@ -473,12 +473,7 @@ export function storeEntries<S extends EntryState<S>>(
       // A walk again after the statement's own key records no read (#4836).
       atPlace(state, place, () =>
         // (its place is the step's that comes next, after the key)
-        prepareAgain(
-          references,
-          target,
-          state.span(place),
-          missingIn(state, constant, place, target, 1),
-        ),
+        prepareAgain(references, target, state.span(place), missingIn(state, constant, place, 1)),
       ),
     prepareIndex: (constant, place, target, key) =>
       step(constant.last, place, target, () =>
@@ -507,9 +502,7 @@ export function storeEntries<S extends EntryState<S>>(
       pending.pop();
     },
     referenceValue: (constant, place, target) =>
-      atPlace(state, place, () =>
-        resolve(target, place, missingIn(state, constant, place, target)),
-      ),
+      atPlace(state, place, () => resolve(target, place, missingIn(state, constant, place))),
     validateTarget: (constant, place, target, key) =>
       atPlace(state, place, () => {
         if (target.preparing !== null)

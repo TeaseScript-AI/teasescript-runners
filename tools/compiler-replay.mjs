@@ -57,12 +57,13 @@
 //     waits for those; run it as a background command)
 //     e.g. CASES_JSON=/path/to/corpus-cases.json node tools/compiler-replay.mjs apart i4321-replay --owner o4-i4321
 //   node tools/compiler-replay.mjs messages (<base> <head> | [<base>] --patch <file> --onto <commit>) --owner <owner>
-//     [--json <file>] [--jobs <id,id,…>] [--dry]
+//     [--for review|ready|lead] [--json <file>] [--jobs <id,id,…>] [--dry]
 //     (the published errors and warnings, whole and by kind, that differ over every script of the corpus and of the
-//     checkout; with --patch the head is that commit with the patch on it, not pushed; run it as a background command)
+//     checkout; with --patch the head is that commit with the patch on it, not pushed; --for, here and for crossing,
+//     goes to each job it submits: who waits for it, as `sx-job submit` takes it; run it as a background command)
 //     e.g. node tools/compiler-replay.mjs messages origin/main HEAD --owner o4-i4321
 //   node tools/compiler-replay.mjs crossing <file.mjs> (<base> <head> | [<base>] --patch <file> --onto <commit>)
-//     --owner <owner> [--json <file>] [--jobs <id,id,…>] [--dry]
+//     --owner <owner> [--for review|ready|lead] [--json <file>] [--jobs <id,id,…>] [--dry]
 //     (right scripts crossed with mistakes: whether the head's parser tells of each exactly the errors of its mistakes,
 //     beside the base's; the crossings of earlier changes: tools/compiler-replay/crossings/; run it as a background
 //     command)
@@ -89,7 +90,9 @@
 // read here whose shape is another's, such as a build's own case file of `{ name, source }` rows: that one goes to
 // `node tools/probe.mjs --route --run --cases` (#5319).
 //
-// A usage error prints its step's lines above, the `e.g.` line included.
+// A usage error prints its step's lines above, the `e.g.` line included. A step takes the options of its row in `STEPS`,
+// those its lines above leave out included, and no other: one it does not know, or another step's, is a usage error that
+// names it and those the step takes, before the step runs (#9499). So is a word past those the row counts.
 //
 // Sizes: a source named `…@<n>` runs only up to n = 256 (`tests/families/run.mjs`), except in `submit --full-sizes`,
 // `submit --baseline` with `--computed`, or with `--store` without `--capped` (every size), and in a `rerun-shard` of
@@ -187,17 +190,29 @@ const FLAGS = [
   "--no-checks",
   "--by-change",
 ];
+/** Whom `--for` names; the queue's `landing` is for the landing steps, at their own level. */
+const FOR_WHOM = ["review", "ready", "lead"];
 
-function parse(step, argv) {
+/** `argv` of `step` read, only with the options its row of `STEPS` names and no more words than it counts. */
+export function parse(step, argv) {
+  const { words, takes: named } = STEPS[step];
+  const takes = named.split(" ").filter(Boolean);
   const positional = [];
   const options = { replace: [] };
   for (let i = 0; i < argv.length; i += 1) {
     const argument = argv[i];
+    if (argument.startsWith("--") && !takes.includes(argument))
+      throw usage(
+        step,
+        `${step} takes no ${argument}; ${takes.length === 0 ? "it takes no option" : `its options: ${takes.join(" ")}`}`,
+      );
     if (FLAGS.includes(argument)) options[argument.slice(2)] = true;
     else if (argument.startsWith("--")) {
       if (i + 1 >= argv.length || argv[i + 1].startsWith("--"))
         throw usage(step, `${argument} needs a value`);
       const value = argv[(i += 1)];
+      if (argument === "--for" && !FOR_WHOM.includes(value))
+        throw usage(step, `--for takes ${FOR_WHOM.join(", ")}, not ${value}`);
       if (REPEATED.includes(argument))
         options[argument.slice(2)] = [...(options[argument.slice(2)] ?? []), value];
       else if (argument !== "--replace") options[argument.slice(2)] = value;
@@ -206,6 +221,11 @@ function parse(step, argv) {
       else throw usage(step, `--replace takes <failed job>=<rerun job>, not ${value}`);
     } else positional.push(argument);
   }
+  if (positional.length > words)
+    throw usage(
+      step,
+      `${step} takes no ${positional[words]}; words beside its options: at most ${words}`,
+    );
   return { positional, options };
 }
 
@@ -220,35 +240,83 @@ async function planChecksStep({ positional }) {
   return 0;
 }
 
-const STEPS = {
-  submit,
-  collect,
-  "run-shards": runShards,
-  "rerun-shard": rerunShard,
-  "rerun-stalls": rerunStalls,
-  aside,
-  "aside-run": asideRun,
-  "plan-checks": planChecksStep,
-  evidence,
-  "evidence-report": evidenceReportStep,
-  facts,
-  "facts-compile": factsCompile,
-  "package-messages": packageMessages,
-  "package-messages-compile": packageMessagesCompile,
-  sources: classSources,
-  apart,
-  messages,
-  crossing,
-  "landing-submit": (step) => landingSubmit(step),
-  "landing-read": (step) => landingRead(step),
-  "landing-cleanup": (step) => landingCleanup(step),
+/** Each step: what runs it, the most words it takes beside its options, and every option, a space between two. */
+export const STEPS = {
+  submit: {
+    run: submit,
+    words: 2,
+    takes:
+      "--owner --campaign --baseline --store --capped --github --fill --computed --two-trees --full-sizes --costs --target --priority --dry",
+  },
+  collect: { run: collect, words: 1, takes: "--owner --results --json --full-sizes --replace" },
+  "run-shards": { run: runShards, words: Infinity, takes: "" },
+  "rerun-shard": { run: rerunShard, words: 4, takes: "--owner --results --baseline --host --dry" },
+  "rerun-stalls": {
+    run: rerunStalls,
+    words: 3,
+    takes: "--owner --results --replace --memory --host",
+  },
+  aside: { run: aside, words: 3, takes: "--owner --declare --results --replace" },
+  "aside-run": { run: asideRun, words: 7, takes: "" },
+  "plan-checks": { run: planChecksStep, words: Infinity, takes: "" },
+  evidence: {
+    run: evidence,
+    words: 2,
+    takes:
+      "--owner --campaign --areas --packages --package-shards --timeout --memory --tests --two-trees --no-checks --priority --dry",
+  },
+  "evidence-report": {
+    run: evidenceReportStep,
+    words: 1,
+    takes: "--owner --results --manifest --json --by-change --jobs --dry",
+  },
+  facts: {
+    run: facts,
+    words: 2,
+    takes: "--head --base --base-commit --out --memory --timeout --within",
+  },
+  "facts-compile": { run: factsCompile, words: 0, takes: "" },
+  "package-messages": {
+    run: packageMessages,
+    words: 1,
+    takes: "--root --tree --memory --timeout --within",
+  },
+  "package-messages-compile": { run: packageMessagesCompile, words: 0, takes: "" },
+  sources: {
+    run: classSources,
+    words: 1,
+    takes: "--owner --results --part --class --place --json --replace",
+  },
+  apart: {
+    run: apart,
+    words: 1,
+    takes:
+      "--owner --results --part --class --place --sources --kind --by-change --json --replace --jobs --dry",
+  },
+  messages: { run: messages, words: 2, takes: "--owner --patch --onto --for --json --jobs --dry" },
+  crossing: { run: crossing, words: 3, takes: "--owner --patch --onto --for --json --jobs --dry" },
+  "landing-submit": {
+    run: (step) => landingSubmit(step),
+    words: 1,
+    takes: "--owner --out --packages --campaign --remote --dry",
+  },
+  "landing-read": {
+    run: (step) => landingRead(step),
+    words: 1,
+    takes: "--ledger --packages-ledger --notes",
+  },
+  "landing-cleanup": {
+    run: (step) => landingCleanup(step),
+    words: 1,
+    takes: "--voided --remote --dry",
+  },
 };
 
 if (import.meta.main) {
   try {
-    const step = Object.hasOwn(STEPS, process.argv[2]) ? STEPS[process.argv[2]] : undefined;
-    if (step === undefined) throw usage();
-    process.exitCode = (await step(parse(process.argv[2], process.argv.slice(3)))) ?? 0;
+    const [, , step, ...argv] = process.argv;
+    if (!Object.hasOwn(STEPS, step)) throw usage();
+    process.exitCode = (await STEPS[step].run(parse(step, argv))) ?? 0;
   } catch (error) {
     if (!(error instanceof Usage)) throw error;
     process.stderr.write(`compiler-replay: ${error.message}\n`);

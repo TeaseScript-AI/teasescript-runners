@@ -46,6 +46,7 @@ import { differingIn, uncomparedIn, unitFiles } from "./class-sources.mjs";
 import {
   ROOT,
   Usage,
+  forWhom,
   inTemporaryFolder,
   jsonWriter,
   printDry,
@@ -211,12 +212,20 @@ function submissions(campaign, owner, commits, sources, file, perJob, atOnce) {
 /** The file of `sources` that the jobs read: a line for each. */
 const linesFile = (sources) => sources.map((source) => `${JSON.stringify(source)}\n`).join("");
 
-/** Queues `sources` in `campaign` (`submissions`): the jobs' ids, or null where `dry` only prints them. */
-export function queued(campaign, owner, commits, sources, { dry, perJob = PER_JOB, atOnce = 1 }) {
+/** Queues `sources` in `campaign` (`submissions`), for `who`: the jobs' ids, or null where `dry` only prints them. */
+export function queued(
+  campaign,
+  owner,
+  commits,
+  sources,
+  { dry, for: who, perJob = PER_JOB, atOnce = 1 },
+) {
   return inTemporaryFolder((folder) => {
     const file = path.join(folder, "sources.jsonl");
     writeFileSync(file, linesFile(sources));
-    const jobs = submissions(campaign, owner, commits, sources, file, perJob, atOnce);
+    const jobs = submissions(campaign, owner, commits, sources, file, perJob, atOnce).map(
+      (args) => [...forWhom(who), ...args],
+    );
     if (dry) {
       printDry(jobs);
       return null;
@@ -465,7 +474,7 @@ export async function apart({ positional: [prefix], options }) {
     throw new Usage(`apart: ${prefix}-plan's record names no base and head`);
   if (options["by-change"])
     return changesStep(prefix, owner, commits, sources, { options, again, json, print });
-  ids ??= queued(`apart-${prefix}`, owner, commits, chosen, options);
+  ids ??= queued(`apart-${prefix}`, owner, commits, chosen, { dry: options.dry });
   if (ids === null) return 0;
   if (options.jobs === undefined) raiseReading(prefix, owner, ids);
   const made = rowsOf(`apart-${prefix}`, owner, ids, chosen, {

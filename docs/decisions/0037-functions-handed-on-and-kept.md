@@ -1,13 +1,14 @@
 # ADR 0037: Functions handed on and kept: named pieces, a function as a value, `join` and `sort`
 
-**Status:** Accepted; not built, and decision 3 holds on a condition
+**Status:** Accepted; built is only `sort` with a field (decision 5), and decision 3 holds on a condition
 **Decision source:** the owner's decisions of 30 December 2026, given to their assistant and written down in comments
 **196779** on #7581, and **196969** and **197195** on #7927. They chose between forms that their assistant put to them
 with examples. Dutch in quotation marks is their own wording (speech to text); the English after it is this record's
 rendering. *(Told)* marks what their assistant told them with a choice, *(Assistant)* its reading of their words, and
 *(Record)* what this record adds.
 
-Not built: #7581 lists it; no issue builds it yet.
+Built: `sort(by: "level", descending: true)` ([V30 §16](../specifications/accepted-syntaxes-v30.md#16-lists)). Not built:
+all else here, which #7581 lists; named pieces are #9456, and the `key` piece and `join` with a piece #9458.
 
 ## Context
 
@@ -18,7 +19,7 @@ added code for each item in a `join`, so that a list can be made up with Markdow
 count up or down. They expect the most of it from libraries, and from a creator who builds "een soort librarietje" ("a
 kind of little library") for themselves.
 
-The examples do not compile until this is built.
+The examples of what is not built do not compile.
 
 ## Decision
 

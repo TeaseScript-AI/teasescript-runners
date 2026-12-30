@@ -393,7 +393,7 @@ test("the load takes only a table of its own form and plan, captured as plain da
   await refused(other.table.table(planAnalyses(other.plan)), /belongs to another plan/u);
   await refused({ places: own.places }, /format is missing/u);
   await refused({ ...own, format: "wrong" }, /format must be/u);
-  await refused({ ...own, version: 999 }, /is of version 999; this runtime reads version 3/u);
+  await refused({ ...own, version: 999 }, /is of version 999; this runtime reads version 4/u);
   const holed = [...own.places];
   delete holed[0];
   await refused({ ...own, places: holed }, /must be plain data: \w+ at table\.places/u);
