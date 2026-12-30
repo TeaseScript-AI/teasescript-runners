@@ -111,6 +111,10 @@ test("gets eleven of twelve guesses right by looking before it answers", async (
   assert.equal((await play("quiz", 5_000)).percent, 100);
 });
 
+test("gives every choice of a form alike", async () => {
+  assert.equal((await play("weekend-bag", 2_000)).percent, 100);
+});
+
 test("knows what a small random range and a key built from it leave closed", async () => {
   const { percent, percentOfAll, contradictions } = await play("three-rooms", 300);
   assert.deepEqual([percent, percentOfAll < 100, contradictions], [100, true, 0]);

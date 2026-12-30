@@ -2,7 +2,9 @@
 
 **Status:** Accepted
 **Decision source:** Owner decisions in issue #570 (2026-10-04); files entered only at their top, `call` of another
-file, and no `fallback` (owner, 2026-10-22 and 2026-10-23)
+file, and no `fallback` (owner, 2026-10-22 and 2026-10-23); a `let` that a `goto` can skip, and no ending after a call
+that always ends the session (§3.4 and §4.3; owner, 2026-12-29; #9369; not built: #7927); a story without an end (§4.5;
+owner, 2026-12-30; not built: #9418)
 
 ## Context
 
@@ -54,13 +56,14 @@ goto script("rooms/${room}.tease")            // dynamic: an explicit conversion
 3. Top-level `let`s are not hoisted. A `goto` back to an earlier label runs the top-level `let`s after it again, which
    set their variables anew.
 4. A variable of the file may be used after a label only when every way to the label has run its `let`; otherwise it
-   is a compile error. A goto has run what came before the statement it stands in, or before the call of its function
-   or the start of its handler. The ways are those of the ending check (§4.3), so a goto that cannot run is no way.
-   Whether code can run is decided per statement and per function or handler context: a statement that can run, in
-   the file's top level, in a function that a call which can run reaches, or in a block started where code can run. A
-   call in such a statement counts, even in an operand that a constant `and` or `or` skips, or in a parameter default
-   that every call supplies. Globals and speakers are not variables of a file: they have their values from the start of
-   the session (§6).
+   is a compile error. When #7927 builds [ADR 0021](0021-static-types.md) rule 1.10, it is a warning on the normal
+   setting and an error on strict where only some ways skip the `let` (owner, 2026-12-29). A goto has run what came
+   before the statement it stands in, or before the call of its function or the start of its handler. The ways are those
+   of the ending check (§4.3), so a goto that cannot run is no way. Whether code can run is decided per statement and
+   per function or handler context: a statement that can run, in the file's top level, in a function that a call which
+   can run reaches, or in a block started where code can run. A call in such a statement counts, even in an operand that
+   a constant `and` or `or` skips, or in a parameter default that every call supplies. Globals and speakers are not
+   variables of a file: they have their values from the start of the session (§6).
    ([ADR 0032](0032-speakers-as-objects.md) decision 2 has each speaker declared with `let` or `global` (#7203); this
    rule is for `global speaker`, and a `let speaker` lives as any `let`.)
    Other early uses, such as in a function called before the `let`, are runtime errors when they run;
@@ -106,10 +109,31 @@ goto script("rooms/${room}.tease")            // dynamic: an explicit conversion
    rule is for `global speaker`, and a `let speaker` lives as any `let`.
    The compiler follows the statements, with constant conditions, loops that certainly run once or never,
    `while true`, and branches that all end; a call counts as returning, also of a function that always ends the
-   session, so the ending after such a call is still written out.
+   session, so the ending after such a call is still written out, until #7927 builds
+   [ADR 0021](0021-static-types.md) rule 1.10, which asks for none there (owner, 2026-12-29).
 4. Reaching `end` with no pending `call` is a runtime error. It is a compile error where the compiler can prove that the
    `end` fails whenever some code runs, also when another way reaches it through a `call`, and otherwise a warning
    (V30 §13, §30).
+5. **A story without an end is a warning on the normal setting and an error on strict** (owner, 2026-12-30; #7927,
+   comment 196797): "Ja, is goed normaal waarschuwing. En een strikte error, dat is helemaal oké" (yes, normal a warning
+   is good; and a strict error, that is quite all right). It replaces two compile errors when #9418 builds it: no
+   reachable `exit` (point 1), and a file's end without `end`, `exit`, or a transfer (point 3). A `goto` into a file of
+   declarations only was not spoken of, and stays an error (the recorder's reading).
+
+   | What is missing | On normal, the play |
+   | --- | --- |
+   | `exit` at the end of the story | stops there with a message |
+   | `end` in a file started with `call` | stops there with a message |
+   | an `exit` that can ever be reached, as with an endless loop | goes on |
+
+   - **What it is for:** a creator who is still writing may want to see whether their code is right, and the error
+     "tijdens development misschien even irritant kan zijn" (may perhaps be irritating for a moment during development).
+     That an `exit` can be reached stays crucial to them "voor een script om te werken" (for a script to work).
+   - **A missing `end` does not go back by itself,** as they were told: the creator may have meant `exit`, and the story
+     would then play in another way than they think.
+   - **For the talk on publishing,** two thoughts of theirs, neither chosen: a warning that the autoplayer proves right
+     must be mended first, or whoever publishes is warned that there is still a bug in it. Their assistant's advice, to
+     which they gave no answer of its own: a Tease without an `exit` that can be reached cannot be published.
 
 ### 5. Transfers
 

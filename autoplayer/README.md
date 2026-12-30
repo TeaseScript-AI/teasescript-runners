@@ -135,6 +135,9 @@ node autoplayer/equal-plays.ts converted-SET --owner NAME --base COMMIT --steps 
   condition. Often it does so as a new player, who has not yet given the answer that a script keeps. Where the code is a
   count, it comes by many times, and where an input should lead there and does not, it goes back and tries the others.
 - **It reads the question** for what it names as an answer: a text in quotes or bold, a word in capitals, a number.
+- **What it tries before it knows a script** stands in `tries.ts`, one row for each: texts to type, and ways to fill a form.
+  Each choice falls by chance; a form with two or more is also filled with every one the first, and every one the second
+  where there is one.
 - **It stops when nothing new comes** for as many steps as it had made by its last news, and at least `--patience`.
 
 ## What it knows of the run
