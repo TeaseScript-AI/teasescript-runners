@@ -9,12 +9,10 @@ the compiler coordinator's of 2026-12-22 there (comment 153377, with 153383); th
 (comments 189724 on #8953 and 188564, 189758, 189760, 189764, 189849, 190243 and 190693 on #7927); unknown contents in
 decision 3, owner, 2026-12-28 (comment 191025 on #7927); the rule for a copy in decision 2, owner, 2026-12-29 (comment
 191647 on #7927); one logic for which code runs, and the side of a test that a call skips, in decision 4, owner,
-2026-12-29 (#9344); following into calls (decision 1), the link between two variables ("What it answers, and what it
-does not"), shapes in decision 9, and what a message remembers in decision 11, owner, 2026-12-29 (#9369); functions
-passed on, classes and enums in decision 9, owner, 2026-12-30 (comment 196779 on #7581); decisions 1 to 5 and 11 and the
-sections after them, the compiler coordinator, 2026-12-28 and 2026-12-29 (comments 189939, 190201, 190215, 190218,
-190360, 190464, 190601, 190774, 190792, 190947, 190980, 191003, 191297 and 193588 on #7927, and 190500 and 190685 on
-#9123), with the owner's yes of 2026-12-29 (comment 193762 on #9123)
+2026-12-29 (#9344); decisions 1 to 5 and 11 and the sections after them, the compiler coordinator, 2026-12-28 and
+2026-12-29 (comments 189939, 190201, 190215, 190218, 190360, 190464, 190601, 190774, 190792, 190947, 190980, 191003,
+191297 and 193588 on #7927, and 190500 and 190685 on #9123), with the owner's yes of 2026-12-29 (comment 193762 on
+#9123)
 
 Not built: all decisions, #7927
 
@@ -49,14 +47,13 @@ if p is integer[] {
    - **Two calls are of one kind** when the same arguments are given, of the same kinds (for a speaker, the same
      speaker). Whether a number is whole is part of its kind, at each level of a list: each call counts by itself, also
      for halves (ADR 0021 rule 1.5). What the script's variables hold at the call does not count, since a body does not
-     inherit it, until values are followed into calls (decision 2).
-   - **A kind is a list of facts,** so that one can be added without touching the walk. A value that a call passes and
-     the body compares was not one of them: which text or number it is switched no branch off, only its kind could
-     (comment 191003 on #7927). Since 2026-12-29 the owner wants values followed into calls, as far as the prototype
-     shows that it works reliably (ADR 0021 rule 1.11; #9369). What that makes of "one kind" is not worked out.
-   - **A default is checked once, at its function** (V30 §11), and gives nothing while every call passes the argument
-     (owner, 2026-12-29; ADR 0021 rules 1.5 and 1.10; not built: #7927). What that check stores reaches nothing outside
-     it, and only a call that leaves the argument out brings the default into the script.
+     inherit it (decision 2).
+   - **A kind is a list of facts,** so that one can be added without touching the walk. A text, number or boolean that a
+     call passes and the body compares is not one of them: which text or number it is switches no branch off, only its
+     kind can (ADR 0021 rule 1.11; comment 191003 on #7927). A fixed `true` or `false` follows the same rule until the
+     owner has decided on it (ADR 0021 rule 5.1).
+   - **A default is checked once, at its function** (V30 §11), apart from every call. What that check stores reaches
+     nothing outside it, and only a call that leaves the argument out brings the default into the script.
    - **Which bodies a call may run,** by the text, **and which it runs,** by the value, are two questions, each answered
      in one place, and nothing else reads the name in a call. Code that is carried along, such as the block of a button,
      is a value like any other. That is the room for functions as values.
@@ -68,14 +65,13 @@ if p is integer[] {
 
    "Here and now" is answered for each kind of call. Where a function's body or a timer, media or button block starts, a
    variable from outside it may hold all that it may ever hold, and with a written type all that the type allows, since
-   a body does not inherit the checks of the code around it (V30 §13). For a function's body that changes with the piece
-   that follows values into calls (ADR 0021 rule 5.5, a reading); for a block nothing changes. A constant keeps its one
-   value. A copy may hold what its source can hold at that point, and a union that the creator wrote goes along with it
-   (owner, 2026-12-29; comments 191647 and 195417 on #7927; ADR 0021 rule 1.3). So a body's copy of a script's variable
-   with a written union has that union as its type, also where the body itself has stored into that variable. That it is
-   so after a test in the body too, and that what the compiler knows there is what the copy holds here and now, is the
-   reading of the owner's assistant, being reviewed. No later store decides the copy, and none makes the Tease stop at
-   it. The copy is a store like any other and has its check (decision 7).
+   a body does not inherit the checks of the code around it (V30 §13). A constant keeps its one value. A copy may hold
+   what its source can hold at that point, and a union that the creator wrote goes along with it (owner, 2026-12-29;
+   comments 191647 and 195417 on #7927; ADR 0021 rule 1.3). So a body's copy of a script's variable with a written union
+   has that union as its type, also where the body itself has stored into that variable. That it is so after a test in
+   the body too, and that what the compiler knows there is what the copy holds here and now, is the reading of the
+   owner's assistant, being reviewed. No later store decides the copy, and none makes the Tease stop at it. The copy is
+   a store like any other and has its check (decision 7).
 3. **"Not known" is an answer, and what is not settled yet waits.**
    - **Not known:** where the walk does not follow a form, it says so. No reader may read it as "anything" or as
      "nothing": it decides no type, and its uses keep the warning and the check. A test that the walk does not follow
@@ -83,10 +79,8 @@ if p is integer[] {
    - **Unknown contents** are a kind of their own beside it (owner, 2026-12-28; comment 191025 on #7927): what comes
      from outside, as JSON, a save or a value of the website, where the script does not write what it expects. Anything
      may be stored into them, wherever that store stands. It decides nothing about the rest, and what came in is not
-     held to it. A use without a test with `is` before it gets a warning and is checked when the script runs (owner,
-     2026-12-29; ADR 0021 rules 1.7 and 1.10).
-     The test always gives true or false. Which uses ask a kind of the value, and so need the test, ADR 0021 rule 1.7
-     says.
+     held to it. A use needs a test with `is` before it, and is a compile error without one (V30 §13; #4794); the test
+     always gives true or false. Which uses ask a kind of the value, and so need the test, ADR 0021 rule 1.7 says.
    - A function with one `return` that is not known, or that gives unknown contents, has such a result (V30 §17).
    - **Not settled yet:** a read, a sum or a call waits until what it needs is settled, and so does all that is made of
      it, also where a kind already shows, unless its kind is the same whatever that turns out to be. Only what does not
@@ -144,11 +138,11 @@ if p is integer[] {
    - **A value that goes a level deeper on each turn** is known as far as ADR 0021 rule 1.1 says, whichever way it goes
      round.
 4. **One logic answers which code runs,** once to say that code is dead and once to say which side of a test a call can
-   never take, and it is used again everywhere (owner, 2026-12-29; #9344). Its rule is ADR 0021 rule 1.11, what a
-   followed variable leaves out included (owner, 2026-12-29; #9369), and the walk has no second answer beside it. Code
-   that cannot run by it gives nothing to the code that runs. A side that a call skips gives nothing from that call,
-   neither the value tested nor anything else that is stored there. Code that may run counts for its places, also where
-   no way arrives, as after a call that ends the session; what an expression there holds is not known.
+   never take, and it is used again everywhere (owner, 2026-12-29; #9344). Its rule is ADR 0021 rule 1.11, and the walk
+   has no second answer beside it. Code that cannot run by it gives nothing to the code that runs. A side that a call
+   skips gives nothing from that call, neither the value tested nor anything else that is stored there. Code that may
+   run counts for its places, also where no way arrives, as after a call that ends the session; what an expression there
+   holds is not known.
 
    Where other code can come in between two lines is
    [ADR 0016](0016-resumable-pending-action-runtime-contract.md#where-other-code-runs)'s: where the script waits, where
@@ -216,18 +210,11 @@ if p is integer[] {
 9. **The new type checker is built to be extended** (owner, 2026-12-28): more of the language is still to come, and not
    all that is accepted is built. The owner agreed that room for written shapes (#3930) and the faults known from the
    prototype go into the design from the start, where the compiler coordinator gains by it; the build plan (comment
-   189939 on #7927) takes both up. Shapes themselves were not to be built with it; since 2026-12-29 the owner has them
-   go along "in principe" (in principle) in the round after the reviews of both builds, once their open questions are
-   answered (#9369).
-
-   **Functions passed on, something like classes, and enums will be built, and soon** (owner, 2026-12-30): "ik wil ze
-   niet ooit, ik wil ze binnenkort implementeren" (I do not want them some day, I want to implement them soon; comment
-   196779 on #7581). They are not a "perhaps", as this decision had them. Each is worked out with the owner first; how
-   enums work is not decided. The owner also expects that how the type checker works with libraries will still change
-   fundamental things in it.
+   189939 on #7927) takes both up. Shapes themselves are not built with it. Enums are something the owner considers, and
+   nothing of them is decided.
 
    **The owner does not want to build the type checker from zero once more for what comes later** (2026-12-28; comment
-   190693 on #7927). Room is kept for what follows; this decision itself accepts none of it as a feature:
+   190693 on #7927). Room is kept for what follows, and none of it is accepted as a feature by this:
    - **Libraries and mods.** They need not work yet on the day of the first beta.
    - **Functions passed to a function.** They may be useful for libraries, which is what they are meant for, and then
      have to work within a Tease too.
@@ -241,13 +228,7 @@ if p is integer[] {
 11. **One judge for every store and use, whose answer carries its check.** The judge says that a value fits, that it is
     wrong, or that it is checked, and it cannot say "checked" without the check, for each kind of call that needs one.
     Where the two are kept apart, the check can be missing without a word, and a wrong value goes in.
-    - **Error or warning** is decided after the judge, in one place, by ADR 0021 rule 1.10 and its two settings.
-    - **Every message remembers what it is about and which line causes it** (owner, 2026-12-29; #9369). The owner had
-      asked whether strict can later become a main switch with parts under it, such as one for `null`. The answer put to
-      them: with this, such switches can come later without a rebuild, and the messages become clear. "Punt 1 ben ik het
-      wel mee eens in elk geval" (point 1 I do agree with, in any case). The parts came the next night, as categories
-      with a level each, one line for one cause (ADR 0021 rule 1.10); they replace their assistant's advice to begin
-      with one switch. That assistant's other advice, not decided: never let a switch change how a script plays.
+    - **Error or warning** is decided after the judge, in one place.
     - **What goes on from a store** is the value as the place takes it, also where it was proved to fit.
     - **A proved value has its check too** (decision 7). So has every demand of a line: not only its type, but also that
       a name exists, such as the property that a store goes to (V30 §15). Where kinds of call need different checks, the
@@ -281,14 +262,10 @@ It does not answer:
 - **what a single call brings.** Calls of one kind share their answers. But each call and each entry into a file keeps
   its own variables: what one of them did to its own never narrows what another holds;
 - **how two variables hang together.** That `not hasKey` excludes `hasKey` is not followed, so V30 §13's script with the
-  backpack keeps its warning and its check. The owner wants a link between two variables in the core as far as the
-  prototype shows that it works reliably (2026-12-29; ADR 0021 rule 1.11; #9369), and by their assistant's reading that
-  covers two conditions that exclude each other;
+  backpack keeps its warning and its check;
 - **what holds the first time a loop comes by a place.** The walk joins all rounds;
 - **what code that cannot run would do.** It is checked by itself, against what the running code holds (#7492);
-- **the values themselves.** It knows kinds, not that `i` is 2, but where a rule of the language asks for a known value,
-  as ADR 0021 rule 1.11 does for a followed variable, and rule 1.2 for a `number` where a whole
-  number is needed.
+- **the values themselves.** It knows kinds, not that `i` is 2, but where a rule of the language asks for a known value.
 
 ## Cost
 
