@@ -276,6 +276,17 @@ test("a file with many lost commas is read at most once more, and a fixed part",
   }
 });
 
+test("a '{' lost before a list is found without reading the whole file again", () => {
+  const lines = "say names[0]\n".repeat(4_000);
+  const read = (brace: string) =>
+    parseCountingReads(`${lines}if true ${brace}[names, names][0].shuffle()\n}\n${lines}`);
+  const lost = read("");
+  const told = lost.parsed.diagnostics.map(({ code, span }) => `${code} ${span.start.line + 1}`);
+  assert.deepEqual(told, ["TSP018 4001"]);
+  const more = lost.reads - read("{").reads;
+  assert.ok(more < 32_000, `${more} tokens above the right file's`);
+});
+
 test("errors that no slip explains are looked at in proportion to their number", () => {
   const visits = (count: number) => {
     const { toArray } = DiagnosticLog.prototype;

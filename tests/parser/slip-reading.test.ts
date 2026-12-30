@@ -399,6 +399,9 @@ test("a '{' lost before a list beside a first cue without its own tells no more 
   assert.deepEqual(read(" ", " {"), ["TSP017 5:21"]);
   assert.deepEqual(read("\n", ""), ["TSP018 9:3"]);
   assert.deepEqual(read(" ", ""), ["TSP017 5:21", "TSP018 8:3"]);
+  // The first error stands at the cue, and its '{' is lost at the end of the statement above.
+  const head = 'playAudio "a.mp3"\nat 3 s [a, b][i].stop() }\n}\nexit\n';
+  assert.deepEqual(places(`${TIMERS}${head}`), ["TSP018 4:18", "TSP018 5:7"]);
 });
 
 test("another file of the project is checked beside a '{' lost before a list as it was", () => {
@@ -455,6 +458,18 @@ test("a '[' apart that starts no block keeps the errors it had", () => {
     ],
     // One right behind the value belongs to it.
     ["repeat 2[names, names][0].shuffle()\n}", "TSP017 2:15", "TSP018 2:15", "TSP001 3:1"],
+    // This one stands apart once the ')' is read as a ']', and the '[' far above it asks for the reading.
+    [
+      "say names [0]\nwait 1 s\nif names[0)[names, names][0].shuffle()\n}",
+      "TSP017 4:11",
+      "TSP018 4:11",
+    ],
+    // In the '(' that lacks its ')' the type goes on over the line below, and no more where that is repaired.
+    [
+      "if true [names, (names][0].shuffle() }\nlet same = 1 is number\n  | string",
+      "TSP017 2:15",
+      "TSP018 2:15",
+    ],
   ] as const)
     assert.deepEqual(places(`${names}${source}\nexit\n`), expected, source);
 });
