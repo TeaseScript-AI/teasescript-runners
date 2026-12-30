@@ -77,22 +77,10 @@ export function parse(source: string): ParseResult {
     words.met && asWritten.result.diagnostics.some(isError)
       ? parseSource(source, true, words, asWritten)
       : asWritten;
-  const { result, parser } = reading;
-  // No mistake explains a warning, so what reads past the slips compares the errors alone (#9429).
-  const errors = Object.freeze(result.diagnostics.filter(isError));
-  const warnings = result.diagnostics.filter((each) => !isError(each));
-  const told = selectReading(source, words, {
-    ...reading,
-    result: { ...result, diagnostics: errors },
-  });
-  const diagnostics = Object.freeze(inPlace(told.diagnostics, warnings));
-  return beforeComments(Object.freeze({ ...told, diagnostics }), parser);
+  return beforeComments(selectReading(source, words, reading), reading.parser);
 }
 
-/**
- * `reading`, whose diagnostics are its errors alone, or what the file gives past its slips where that proves them, with
- * each error where the parser met it.
- */
+/** `reading`, or what the file gives past its slips where that proves them, with each error where the parser met it. */
 function selectReading(
   source: string,
   words: CapitalWords,
@@ -110,7 +98,7 @@ function selectReading(
   };
   const shown = withoutClosedBrackets(parser, result.diagnostics);
   // (with an error of the lexer its tokens prove nothing)
-  const provable = parser.shared.source !== null && shown.length > 0;
+  const provable = parser.shared.source !== null && shown.some(isError);
   const readPast = provable
     ? readPastSlips(parser, source, result.program, shown, readAgain)
     : null;
@@ -150,10 +138,12 @@ function orWithLists(
   repairs: boolean,
   readPast: (lists: boolean) => SlipReading | null,
 ): ParseResult {
-  const most = ordinary.diagnostics.length - (repairs ? 1 : 0);
+  const errorsOf = ({ diagnostics }: Pick<ParseResult, "diagnostics">) =>
+    diagnostics.filter(isError).length;
+  const most = errorsOf(ordinary) - (repairs ? 1 : 0);
   if (most === 0 || !listsBefore(parser).some((at) => at !== null)) return ordinary;
   const listed = readPast(true);
-  if (listed === null || listed.diagnostics.length > most) return ordinary;
+  if (listed === null || errorsOf(listed) > most) return ordinary;
   const { diagnostics, repair } = listed;
   return Object.freeze({ ...ordinary, diagnostics: Object.freeze(diagnostics), repair });
 }
@@ -230,9 +220,6 @@ function parseSource(
       continue;
     }
     const { statements, commands } = parser.ranges();
-    const capitals = (smallLetters?.replaced ?? [])
-      .toSorted((left, right) => left.index - right.index)
-      .map(({ error }) => error);
     const others = parser.diagnostics
       .toArray()
       .filter((diagnostic) => !parser.shared.followUps.has(diagnostic));
@@ -243,7 +230,7 @@ function parseSource(
       header: header.header,
       diagnostics: Object.freeze([
         ...header.diagnostics,
-        ...inPlace(others, capitals),
+        ...withCapitals(others, smallLetters?.replaced ?? []),
         // (a parse that proves a fix leaves them out: the literal is the author's, and the source's parse reports it)
         ...(offers ? nonFiniteDiagnostics(program, parser.shared.nonFiniteLiterals) : []),
       ]),
@@ -276,10 +263,12 @@ function isError({ severity }: Diagnostic): boolean {
   return severity === DiagnosticSeverity.Error;
 }
 
-/** `others` in their order, each of `added` before the first of them that does not stand before it. */
-function inPlace(others: readonly Diagnostic[], added: readonly Diagnostic[]): Diagnostic[] {
+/** `others` in their order, each error of `replaced` before the first of them that does not stand before it. */
+function withCapitals(others: readonly Diagnostic[], replaced: SmallLetters["replaced"]) {
   const offset = ({ span }: Diagnostic) => span.start.offset;
-  const pending = added.toReversed();
+  const pending = replaced
+    .toSorted((left, right) => right.index - left.index)
+    .map(({ error }) => error);
   const all: Diagnostic[] = [];
   for (const other of others) {
     while (pending.length > 0 && offset(pending.at(-1)!) <= offset(other)) all.push(pending.pop()!);

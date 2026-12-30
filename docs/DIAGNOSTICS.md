@@ -160,8 +160,7 @@ the first (#9088).
 On the line of such a head a `(` or `[`, outside other brackets, that is read as a call or an index though a
 space stands before it may start the first command instead: `if late (clock).stop()` reads as
 `if names [0].startsWith("a")` does. The error then stands behind both and says in words that the `{` belongs before the
-first command (#9090). One before a brace of another block there, as in `if names [0] == "Ana" { exit } else`, is no part
-of the head and leaves no doubt (#9428).
+first command (#9090).
 
 On that line a `[` that stands apart can also start a list with which the parser cannot go on, as in
 `if late [first, second][0].stop()` or behind a `timer` or a sound, which may stand without a block. A file with a `[`
