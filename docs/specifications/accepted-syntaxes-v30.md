@@ -5334,6 +5334,8 @@ Behavior:
 - Reaching an `end` with no pending `call` is a runtime error. It is a compile error where the compiler can prove that
   the `end` fails whenever some code runs, also when another way reaches the `end` through a `call`, as with the `goto`
   in `if pick { call "scene.tease" } else { goto "scene.tease" }` when `scene.tease` consists of `say "scene"` and `end`.
+  A timer, media, or button block may leave code that waits, so in a project with one the compiler gives this error only
+  where the `end` fails whatever a block does.
   The message points to `call`, `goto`, or `exit`. Where the compiler cannot prove it, it is a warning (`TSV071`,
   [§13](#compile-errors-warnings-and-checks-when-the-script-runs)).
 - A reachable end of a file without `end`, `exit`, or a transfer is a compile error in every file. A file of
