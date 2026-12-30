@@ -190,6 +190,25 @@ repeat 2 {
 say total // 10; step is not visible here
 ```
 
+### Lasting IDs: `name~k3x9m`
+
+**Syntax:** `let name~ID = value` · `global name~ID = value` · `function name~ID { … }` · `speaker name~ID { … }`
+
+The ID stays when a creator renames the thing, so that a save still finds it. The tools are to write it; never make one
+up. It stands once, where the name is made; everywhere else write the name alone.
+
+- **Fails:** an ID at a use, a local variable, a parameter or a label; signs other than five digits or small letters
+  without `i`, `l`, `o` and `u`; one ID on two things.
+- **Status:** Partly built: the compiler reads and checks the IDs, but the Playroom does not play a script with one yet
+  (#9512), and a storage key cannot have one (#9513) ·
+  [§14](specifications/accepted-syntaxes-v30.md#lasting-ids)
+
+```tease
+let score~k3x9m = 0
+score += 5
+say "You have ${score} points."
+```
+
 ### Types
 
 **Syntax:** `string` `boolean` `integer` `number` `date` `time` `datetime` `absoluteDateTime` `duration`

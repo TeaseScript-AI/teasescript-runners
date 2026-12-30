@@ -2446,6 +2446,35 @@ if secondCondition {
 }
 ```
 
+### Lasting IDs
+
+A name can have a lasting ID behind it where it is made: `~` and five signs. A save is to find a thing by its ID, so that
+a creator can rename the thing and no player loses anything (owner decisions 61 and 70 of 2026-12-30, #9513).
+
+```text
+global level~w5n3c = 1
+let score~k3x9m = 0
+function praise~a7k2p {
+    say "You have ${score} points."
+}
+
+score += level
+praise()
+```
+
+- **Where:** behind the name of a function, a speaker, a global, and a variable or constant at the top level of a file.
+  Everywhere else, as at a use, a local variable, a parameter or a label, it is a compile error that says to leave it out.
+- **Form:** five signs, each a digit or a small letter other than `i`, `l`, `o` and `u`, right behind the `~`, which stands
+  right behind the name. Other signs there are a compile error.
+- **One thing, one ID:** the same ID on two things of a package is a compile error.
+- **The name is the part before the `~`.** The script uses that name, and messages show it. An ID changes nothing in how a
+  script runs, and a name without one is as good.
+- TeaseScript's tools are to give the IDs, so a creator never types one.
+
+Not built (#9513, #9512): an ID in the text of a storage key ([§25](#25-persistent-storage-and-keys)), where
+`"points~k3x9m"` is still a key of its own, and what a save does with an ID. Until it does, the compiler carries the IDs
+to the generated code, and the Playroom refuses to play a script that has one.
+
 ### Variables in timer, media, and button blocks
 
 **Status:** Accepted (Owner decision on #627, 2026-10-05; [ADR 0024](../decisions/0024-shared-block-variables.md))

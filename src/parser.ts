@@ -1,6 +1,7 @@
 import type { Program } from "./ast.js";
 import { DiagnosticSeverity, type Diagnostic } from "./diagnostics.js";
 import { isCommand } from "./language-facts.js";
+import type { WrittenLastingId } from "./lasting-id.js";
 import { type FailedReading, failedReading, mayMissQuote } from "./lexer-open-text.js";
 import { lex, lexWithEndedTexts, type LexResult } from "./lexer.js";
 import {
@@ -22,6 +23,8 @@ import { withFirstCue } from "./parser/first-cue.js";
 import { withSignMessages } from "./parser/signs-no-reading-accepts.js";
 import { readPastSlips, type ScriptRepair, type SlipReading } from "./parser/slip-reading.js";
 import { listsBefore } from "./parser/slips.js";
+import { wordSpan } from "./parser/tokens.js";
+import { createSourceSpan } from "./source.js";
 
 export type { StatementRange };
 
@@ -50,6 +53,8 @@ export interface ParseResult {
    * position with them.
    */
   readonly commandRanges: readonly CommandRange[];
+  /** What stands behind a word and a `~`, in the header too, for the name pass to judge (`reportLastingIds`). */
+  readonly lastingIds: readonly WrittenLastingId[];
 }
 
 /** The regex offsets of `starts`, with those of each part taken over, read once without recursion. */
@@ -236,6 +241,7 @@ function parseSource(
       ]),
       statementRanges: Object.freeze(statements),
       commandRanges: Object.freeze(commands),
+      lastingIds: Object.freeze(writtenLastingIds(lexed.tokens)),
       repair: null,
     });
     const fails = result.diagnostics.some(isError);
@@ -261,6 +267,17 @@ function parseSource(
 
 function isError({ severity }: Diagnostic): boolean {
   return severity === DiagnosticSeverity.Error;
+}
+
+function writtenLastingIds(tokens: readonly Token[]): readonly WrittenLastingId[] {
+  const written: WrittenLastingId[] = [];
+  for (const token of tokens) {
+    if (token.lastingId === undefined) continue;
+    const nameSpan = wordSpan(token);
+    const span = createSourceSpan(nameSpan.end, token.span.end);
+    written.push(Object.freeze({ name: token.lexeme, nameSpan, id: token.lastingId, span }));
+  }
+  return written;
 }
 
 /** `others` in their order, each error of `replaced` before the first of them that does not stand before it. */

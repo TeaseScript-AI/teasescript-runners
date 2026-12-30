@@ -6,6 +6,7 @@ import {
   planError,
   rejectUnknownFields,
   requireString,
+  validateOptionalLastingId,
   validateSpan,
   validInstructionBoundary,
 } from "../validation-support.js";
@@ -45,6 +46,7 @@ const FUNCTION_FIELDS = [
   "global",
   "selfHandle",
   "name",
+  "lastingId",
   "declarationSpan",
   "parameters",
   "entryInstruction",
@@ -129,6 +131,7 @@ export function validateFunctionDefinitions(
     rejectUnknownFields(definition, FUNCTION_FIELDS, path, errors);
     requirePositiveInteger(definition.id, `${path}.id`, errors);
     requireString(definition.name, `${path}.name`, errors);
+    validateOptionalLastingId(definition, path, errors);
     if (
       definition.handler !== null &&
       definition.handler !== "timer" &&

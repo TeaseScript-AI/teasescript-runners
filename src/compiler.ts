@@ -589,6 +589,7 @@ function checkProject(
         path: file.result.path,
         program: file.result.program,
         tags: scriptTags(file.result),
+        lastingIds: file.parsed?.lastingIds ?? [],
       })),
       options,
       (index) =>

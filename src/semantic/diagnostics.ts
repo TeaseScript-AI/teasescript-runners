@@ -35,6 +35,9 @@ export const semanticCode = {
   noSpeaker: "TSV063",
   invalidRegex: "TSV064",
   invalidMediaForm: "TSV069",
+  lastingIdPlace: "TSV082",
+  lastingIdForm: "TSV083",
+  lastingIdTwice: "TSV084",
   foreignForm: FOREIGN_FORM_CODE,
   unreadableFile: "TSC011",
 } as const satisfies Record<string, NamePassCode>;

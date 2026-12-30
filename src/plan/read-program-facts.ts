@@ -1,4 +1,5 @@
 import { entryDraws } from "./instruction-draws.js";
+import { lastingIdOf } from "../lasting-id.js";
 import { callsFunction, hasRole, playsMedia } from "./instruction-roles.js";
 import {
   type DebugRows,
@@ -192,7 +193,8 @@ function declarations(
     const place = `.variables[${id}]`;
     const { name, kind } = row;
     const scope = scopeOf(row, place, numbered);
-    const variable: Variable = { id, name, kind, scope };
+    const lastingId = row.kind === "root" ? lastingIdOf(row) : {};
+    const variable: Variable = { id, name, ...lastingId, kind, scope };
     const key = `${scope.kind} ${scope.at} ${name}`;
     if (names.has(key)) refuse(`${place}.name`, "is in its scope already");
     names.add(key);

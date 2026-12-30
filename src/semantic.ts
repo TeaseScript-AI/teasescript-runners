@@ -58,6 +58,7 @@ import {
 } from "./language-facts.js";
 import { changesElements, reordersList } from "./list-methods.js";
 import { NameIndex } from "./nearest-name.js";
+import type { WrittenLastingId } from "./lasting-id.js";
 import { duplicateEntryMessage } from "./object-properties.js";
 import { noteSharing, rootName, type Sharing } from "./operation-checks.js";
 import { isPathGlob, MAIN_FILE_PATH, type UnreadablePackageFile } from "./project-paths.js";
@@ -72,6 +73,7 @@ import {
   validateShowPopupArguments,
 } from "./semantic/call-arguments.js";
 import { semanticCode, type NamePassCode } from "./semantic/diagnostics.js";
+import { reportLastingIds } from "./semantic/lasting-ids.js";
 import { interpolatedTexts } from "./semantic/expressions.js";
 import { checkInitialization, type FlowContext } from "./semantic/initialization.js";
 import { openUrlMessage } from "./semantic/open-url.js";
@@ -197,6 +199,8 @@ export interface ProjectProgram {
    * `undefined` when the tags are not known.
    */
   readonly tags?: readonly Tag[] | null;
+  /** The lasting IDs in its text, as the parser read them. */
+  readonly lastingIds?: readonly WrittenLastingId[];
 }
 
 /**
@@ -212,6 +216,7 @@ export function validateProjectSemantics(
   onFile: (file: number) => void = () => {},
 ): readonly FileSemanticResult[] {
   const project = new ProjectNames(files, options);
+  reportLastingIds(project, files, validate);
   const validators = files.map((file, index) => {
     if (!validate(index)) return null;
     onFile(index);

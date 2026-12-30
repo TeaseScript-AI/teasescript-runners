@@ -1,6 +1,6 @@
 import type { MediaCue } from "../ast.js";
 import { KEYWORD_TOKENS } from "../language-facts.js";
-import { createSourceSpan, type SourceSpan } from "../source.js";
+import { createSourcePosition, createSourceSpan, type SourceSpan } from "../source.js";
 import { createToken, TokenKind, type Token } from "../token.js";
 
 const OPENING_DELIMITERS: ReadonlySet<TokenKind> = new Set([
@@ -136,6 +136,21 @@ export function spanFrom(start: SourceSpan, end: SourceSpan): SourceSpan {
 
 export function copySpan(span: SourceSpan): SourceSpan {
   return createSourceSpan(span.start, span.end);
+}
+
+/** The span of the word of `token`, without the lasting ID behind it. */
+export function wordSpan({ lexeme, span, lastingId }: Token): SourceSpan {
+  const { start } = span;
+  return lastingId === undefined
+    ? copySpan(span)
+    : createSourceSpan(
+        start,
+        createSourcePosition(
+          start.offset + lexeme.length,
+          start.line,
+          start.column + lexeme.length,
+        ),
+      );
 }
 
 interface Closer {

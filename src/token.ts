@@ -85,8 +85,11 @@ type TokenWithValueKind =
 type TokenWithoutValueKind = Exclude<TokenKind, TokenWithValueKind>;
 
 interface TokenBase {
+  /** For a word with a lasting ID behind it, as `score~k3x9m`, the word alone; the span is of both. */
   readonly lexeme: string;
   readonly span: SourceSpan;
+  /** The signs behind the `~` that follows a word, right or not (`isLastingId`). */
+  readonly lastingId?: string;
 }
 
 interface TokenWithValue extends TokenBase {
@@ -102,10 +105,18 @@ export type Token = TokenWithValue | TokenWithoutValue;
 
 export function createToken(token: Token): Token {
   const span = createSourceSpan(token.span.start, token.span.end);
+  const { lastingId } = token;
+  const id = lastingId === undefined ? {} : { lastingId };
 
   if ("value" in token) {
-    return Object.freeze({ kind: token.kind, lexeme: token.lexeme, value: token.value, span });
+    return Object.freeze({
+      kind: token.kind,
+      lexeme: token.lexeme,
+      value: token.value,
+      span,
+      ...id,
+    });
   }
 
-  return Object.freeze({ kind: token.kind, lexeme: token.lexeme, span });
+  return Object.freeze({ kind: token.kind, lexeme: token.lexeme, span, ...id });
 }
