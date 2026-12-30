@@ -19,7 +19,7 @@ import { error } from "../reports/diagnostics.js";
 import { typedCallWritten } from "../../contract/value-kinds.js";
 import { isSpeakerText } from "../../contract/terms.js";
 import { keyDeclaration, storageKeyIndex } from "../../storage/key-index.js";
-import { jsonArgument, methodArguments, methodElements } from "./signatures.js";
+import { jsonArgument, methodArguments, methodElements, methodOptions } from "./signatures.js";
 import { domainFamily, fallbackFits } from "./fallbacks.js";
 import { fallbackSource } from "./fallback-source.js";
 import { BOOLEAN, hasMethod, operandDomain, SHOWN, TEXT } from "../kinds.js";
@@ -217,6 +217,7 @@ function operation(
     );
     if (family === "method") {
       methodArguments(walk, c, node);
+      methodOptions(walk, c, node);
       methodElements(walk, c, node);
     }
     return;

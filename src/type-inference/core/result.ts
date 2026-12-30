@@ -289,20 +289,23 @@ export type DiagnosticRule =
       readonly callee: string;
       readonly parameter: string;
       readonly domain: readonly ItemTag[];
-      readonly takes: "text" | "regex" | "textOrRegex" | "integer" | "list" | "collection";
+      readonly takes:
+        "text" | "regex" | "textOrRegex" | "integer" | "boolean" | "list" | "collection";
       /** As `count`'s. */
       readonly widened?: SourceSite;
       readonly widenedFile?: string;
     }
   /**
    * C13: the elements of `receiver` that `callee` reads, `join` each one `${...}` shows, `sort` of one
-   * ordered type (`orderedFamily`); `families`, the ordered types they may hold where they mix them.
+   * ordered type (`orderedFamily`); `families`, the ordered types they may hold where they mix them. `field`: the
+   * property that a `sort` by a field reads of each element instead (V30 §16).
    */
   | {
       readonly rule: "elements";
       readonly callee: "join" | "sort";
       readonly receiver: string;
       readonly families: readonly ItemTag[];
+      readonly field?: SortedField;
     }
   /**
    * C13: a value `toJson` cannot write (`VALUE_KINDS`' `json`), its argument's own or one it holds below it
@@ -698,6 +701,16 @@ export type StaticRule =
     } & StorageEarlier)
   /** V30 §25: handles and speaker references "cannot be saved, including when nested inside lists or objects (`TSV043`)". */
   | { readonly rule: "storage-session-save"; readonly kind: ValueKind };
+
+/**
+ * The property `name` that a `sort` reads of each element, and what an element is not or has not for it: an `object`,
+ * or the `property`, beside `properties`, those the elements can have; `null` where the property's value is judged.
+ */
+export interface SortedField {
+  readonly name: string;
+  readonly lacks: "object" | "property" | null;
+  readonly properties: readonly string[];
+}
 
 /** What a load of a storage key reads at a property: a type, any (`"any"`), or its default lacks it (`"absent"`). */
 export type ReaderPart = TypePlan | "any" | "absent";

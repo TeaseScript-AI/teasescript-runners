@@ -42,12 +42,15 @@ export function unknownNamedArgumentMessage(
 ): string {
   if (names.length === 0)
     return `${callee}() takes ${positional ? "its arguments without names" : "no arguments"}. Remove '${name}:'.`;
+  return `${callee}() has no parameter '${name}'. ${namedArgumentsListed(names)}`;
+}
+
+/** The named arguments that a callee takes, one at least, as a sentence. */
+export function namedArgumentsListed(names: readonly string[]): string {
   const quoted = names.map((one) => `'${one}:'`);
-  const listed =
-    quoted.length === 1
-      ? `Its only named argument is ${quoted[0]}`
-      : `Its named arguments are ${quoted.length === 2 ? quoted.join(" and ") : `${quoted.slice(0, -1).join(", ")}, and ${quoted.at(-1)}`}`;
-  return `${callee}() has no parameter '${name}'. ${listed}.`;
+  return quoted.length === 1
+    ? `Its only named argument is ${quoted[0]}.`
+    : `Its named arguments are ${quoted.length === 2 ? quoted.join(" and ") : `${quoted.slice(0, -1).join(", ")}, and ${quoted.at(-1)}`}.`;
 }
 
 /**
@@ -73,6 +76,11 @@ export function leadingArgumentMessage(callee: string, what: string, example: st
 /** A command whose `name` is given both without a name and as `name:`. */
 export function leadingArgumentTwiceMessage(callee: string, name: string): string {
   return `${callee}() takes one ${name}: give it without a name or as '${name}:', not both.`;
+}
+
+/** An option `name` of `callee`, described as `given`, that is not true or false. */
+export function booleanOptionMessage(callee: string, name: string, given: string): string {
+  return `'${name}:' of ${callee}(...) takes true or false (boolean), not ${given}.`;
 }
 
 /** A call of `callee` without `what` it needs, such as `a value for 'a'`; `fix` says how to give it. */

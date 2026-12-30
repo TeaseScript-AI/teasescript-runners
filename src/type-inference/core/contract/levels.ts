@@ -15,7 +15,15 @@ import {
 import type { Contract } from "../contract.js";
 import { keyPlace, SELECTED_TEXT, SELECTED_VALUE, type Key } from "../definitions.js";
 import { withoutEmpty, withWriter } from "../exact-path.js";
-import { EMPTY, firstWriter, mergeItems, REASON, type Item, type Writer } from "../items.js";
+import {
+  EMPTY,
+  firstWriter,
+  KEPT_EMPTY,
+  mergeItems,
+  REASON,
+  type Item,
+  type Writer,
+} from "../items.js";
 import { sharing } from "../sharing.js";
 import type { Work } from "../solver.js";
 import type { FlowSink } from "./contributions.js";
@@ -190,7 +198,10 @@ export function* entryAt(
   const ref = restRef(contract, rest);
   if (entry.unk !== undefined) return [unknownItem(entry.unk, entry.w)];
   // a clear's or a removal's entry: the emptiness mark is open (the collection may hold none)
-  if (entry.empty === true) return ref.length === 1 && ref.at(0) === "element" ? [EMPTY] : [];
+  if (entry.empty === true) {
+    if (ref.length !== 1 || ref.at(0) !== "element") return [];
+    return [entry.keptType === true ? KEPT_EMPTY : EMPTY];
+  }
   // an add's element; an `addAll` contributes kinds, never emptiness (the emptiness mark unchanged)
   if (entry.elem !== undefined) {
     if (ref.length === 0 || ref.at(0) !== "element") return [];
