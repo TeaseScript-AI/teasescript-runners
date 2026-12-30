@@ -21,6 +21,7 @@ import {
   unlistedObject,
 } from "../names.js";
 import { consume } from "./operands.js";
+import { lacksProperty } from "./absences.js";
 import { memberChecks } from "./receivers.js";
 import { obligation, propertiesOf, warning } from "../reports/warnings.js";
 
@@ -113,20 +114,14 @@ export function projection(walk: Consumers, c: ProjectView, node: FlowNode): voi
   const extra: Offending[] = [];
   if (objects && step.op === "selection") extra.push([OWN_SELECTION, `has its own .${property}`]);
   else if (objects && named) {
-    const value = walk.valueItems(c.into, node, []);
-    const missing = value.filter(
-      (item) => item.tag === "unknown" && (item.reasons & REASON.missing) !== 0,
+    const lacks = lacksProperty(
+      walk,
+      { value: c.owner, rest: [] },
+      { value: c.into, rest: [] },
+      owners,
+      node,
     );
-    const sources = withoutEmpty(walk.run(contract.contractOfValueAt(c.into, [])));
-    const quietOwner = quietKinds(walk, c.owner) ?? [];
-    if (
-      missing.length > 0 &&
-      sources.length > 0 &&
-      sources.every((item) => item.tag === "unknown" && item.reasons === REASON.missing) &&
-      quietOwner.length > 0 &&
-      quietOwner.every((tag) => tag === "object") &&
-      !owners.some((item) => item.guarded === true)
-    ) {
+    if (lacks === "every") {
       error(
         walk,
         "member-read",
@@ -142,15 +137,7 @@ export function projection(walk: Consumers, c: ProjectView, node: FlowNode): voi
       );
       return;
     }
-    // (a member read a stop left unsettled is no proof of the property either: its check stands, as a selection's; nor
-    // is an unknown one of an object the analysis cannot list, a written or tested `object` included: ADR 1.8, #1436)
-    const open =
-      missing[0] ??
-      value.find(unsettledItem) ??
-      (value.some((item) => item.tag === "unknown")
-        ? unlistedObject(walk, c.owner, { node, kinds: owners })
-        : null);
-    if (open !== undefined && open !== null) extra.push([open, `has .${property} before the read`]);
+    if (lacks !== null) extra.push([lacks, `has .${property} before the read`]);
   }
   const takes = (tag: ItemTag): boolean =>
     tag === "object" ? !indexStep : hasProperty(tag, property);

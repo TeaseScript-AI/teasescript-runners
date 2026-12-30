@@ -344,6 +344,7 @@ src/type-inference/core/consumers.ts
 src/type-inference/core/consumers/kinds.ts
 src/type-inference/core/consumers/model.ts
 src/type-inference/core/consumers/names.ts
+src/type-inference/core/consumers/operations/absences.ts
 src/type-inference/core/consumers/operations/fallback-source.ts
 src/type-inference/core/consumers/operations/fallbacks.ts
 src/type-inference/core/consumers/operations/operands.ts
