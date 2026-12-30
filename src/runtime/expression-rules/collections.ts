@@ -4,6 +4,7 @@ import {
   hasListMethod,
   LIST_METHODS,
   listMethod,
+  listMethodNames,
   missingListMethodMessage,
   type ListKind,
   type ListMethod,
@@ -20,8 +21,8 @@ import { type SourceSpan, assertIntegerRange } from "./support.js";
 
 /**
  * The checks of a call of the method `name` of a list or set (`kind`) that do not read the receiver, in this order:
- * a named argument but `get`'s `default:` (`TSR015`), a method the kind does not have (`TSR016`), then the count of
- * positional arguments (`TSR028`; `get` checks its own with its default). After it, `name` is a method of `kind`.
+ * a named argument it does not take (`TSR015`), a method the kind does not have (`TSR016`), then the count of
+ * positional arguments (`TSR028`); `get` checks its own names and count. After it, `name` is a method of `kind`.
  */
 export function checkCollectionMethod<Kind extends ListKind>(
   kind: Kind,
@@ -30,10 +31,11 @@ export function checkCollectionMethod<Kind extends ListKind>(
   named: Readonly<Record<string, unknown>>,
   span: SourceSpan,
 ): asserts name is MethodOf<Kind> {
-  const namedArgument = Object.keys(named)[0];
-  // Only a list's `get` takes a named argument, its `default:`; a set has no `get`.
-  if (namedArgument !== undefined && listMethod(name)?.named === undefined)
-    throw fault("TSR015", unknownNamedArgumentMessage(name, namedArgument, []), span);
+  const contract = listMethod(name);
+  const taken = contract === undefined ? [] : listMethodNames(contract);
+  const unknown = Object.keys(named).find((given) => !taken.includes(given));
+  if (unknown !== undefined && contract?.named === undefined)
+    throw fault("TSR015", unknownNamedArgumentMessage(name, unknown, taken), span);
   if (!hasListMethod(kind, name)) throw fault("TSR016", missingListMethodMessage(kind, name), span);
   const method: ListMethod = LIST_METHODS[name];
   if (method.named === undefined && !takesArgumentCount(method, positional))
