@@ -1,4 +1,4 @@
-import type { Program, Statement } from "./ast.js";
+import type { Expression, Program, Statement } from "./ast.js";
 import type { LoweringTrace } from "./compiler/compile-program.js";
 import { createDiagnostic, DiagnosticSeverity, type Diagnostic } from "./diagnostics.js";
 import { unwrap } from "./expression-children.js";
@@ -1561,6 +1561,7 @@ export class Reachability {
   public warnings(
     constantTests: readonly (readonly SourceSpan[])[],
     started: (file: number) => boolean,
+    missing: ReadonlyMap<Expression, boolean>,
   ): Diagnostic[][] {
     const { diagnostics, closed } = closedLoops(
       this.programs,
@@ -1584,6 +1585,7 @@ export class Reachability {
         ),
         started(file),
         diagnostics[file]!,
+        missing,
       ).report(program),
     );
     for (const list of diagnostics)

@@ -129,6 +129,14 @@ export interface TypeCheckOptions {
   readonly speakers?: ReadonlyMap<Identifier, string>;
 }
 
+/** The names that the dict or the object of a variable can ever hold, and whether these are all of them. */
+export interface HeldNames {
+  readonly of: "dict" | "object";
+  readonly names: ReadonlySet<string>;
+  /** Whether it can hold no other name: every line that adds one writes it, and none comes from outside the script. */
+  readonly closed: boolean;
+}
+
 export interface TypeCheckResult {
   /** The diagnostics of each file, in project order. */
   readonly diagnostics: readonly (readonly Diagnostic[])[];
@@ -152,6 +160,11 @@ export interface TypeCheckResult {
   readonly storageTypes: readonly { readonly key: string; readonly type: TypePlan }[];
   /** The value an expression of the source is known to have, for the checks that follow the plan (see `KnownValues`). */
   readonly known: (expression: Expression) => KnownValue | undefined;
+  /**
+   * What the dict or the object of a variable can ever hold, by the place of each read of it (`placeKey`), one object for
+   * all reads of one variable; no entry where the check does not follow the lines that add its names.
+   */
+  readonly heldNames: ReadonlyMap<string, HeldNames>;
   /** The runtime checks the coarse core owes (see `CoreRuntimeChecks`). */
   readonly coreChecks?: CoreRuntimeChecks;
 }
