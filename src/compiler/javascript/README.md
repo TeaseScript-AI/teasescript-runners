@@ -60,7 +60,7 @@ session with the outcome `unadmitted`.
 `generateJavaScript(plan, { form: "debug" })` is the debug form (#4082). It is `program(rt, d)`, `d` the session's
 statement stops or `undefined` (`StatementStops`, `src/runtime/debug/statement-stops.ts`), and its table is the
 release table with `debug` added, whose `marks` have a row per mark (a `repeat`'s or `for`'s two share one, but `ask`
-counts each), and the places only its code names after the release form's.
+counts each), and the places only its code names after the release form's, whose lines `spanLines` then has too.
 The marks come from the statements the plan's compilation
 recorded beside its mark (`compiledStatements`, `src/compiler.ts`; ADR 0028 point 1), indices only: whether each row
 is a statement's, a test's or a loop's (its `entry` and its `round`), the instructions it is anchored to, its span, read from the plan's own
@@ -637,7 +637,8 @@ state. No player's session runs this form: the host gives `loadBuild` a program 
 - **The table** (`places.ts`; its description and check, `src/plan/generated-table.ts`): JSON-safe and bound to the plan by `validatedPlanSha256`. It names the
   generator version and the interface level of the entries the module calls (`runtimeAbi`, the library's `RUNTIME_ABI`),
   which `loadBuild` requires to be the runtime's own. A place is one instruction and one span, registered once, the
-  start and the entry of each file first; its row is the instruction alone where the span is that one's own. A fact names
+  start and the entry of each file first; its row is the instruction alone where the span is that one's own. A span is its
+  start and length alone, and `spanLines` gives the lines and columns (`src/plan/table-spans.ts`). A fact names
   an operand by its place, so those the code does not name are registered after the code's. `facts` is everything else a play reads of the plan
   (`src/plan/program-facts.ts`), written once from the plan's analyses, so the build load runs none of them;
   `debug.receivers` are the reads a method is called on.

@@ -12,7 +12,6 @@ import {
 import { receiverChangingMethodNames } from "../../list-methods.js";
 import type { AddCheckPlan, TypeCheckPlan } from "../../plan/model.js";
 import type { TemporalContext } from "../../temporal.js";
-import { isTextMethod } from "../../text-operations.js";
 import { fault } from "../errors.js";
 import {
   validateCallReceiver,
@@ -280,7 +279,7 @@ function methodValue<S extends EntryState<S>>(
     }
     if (typeof value === "string") {
       const namedArgument = Object.keys(named)[0];
-      if (namedArgument !== undefined && isTextMethod(name))
+      if (namedArgument !== undefined)
         throw fault("TSR015", unknownNamedArgumentMessage(name, namedArgument, []), span);
       return fromCanonical(callStringMethod(value, name, positional, span));
     }
@@ -362,7 +361,7 @@ function methodValue<S extends EntryState<S>>(
     keepContents(state.kept, receiver);
     // EVIDENCE: invariant: a composite that is no dict or object is a native list or set.
     return list
-      ? changeList(facts, receiver, name, given, named)
+      ? changeList(facts, receiver, name, given)
       : changeSet(facts, receiver as NativeSet, name, given);
   }
   let context: TemporalContext | undefined;

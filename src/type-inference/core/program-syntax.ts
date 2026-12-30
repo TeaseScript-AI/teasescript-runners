@@ -1,18 +1,10 @@
 import type {
   CallExpression,
-  Expression,
   InteractionExpression,
   Program,
   TypeTestExpression,
 } from "../../ast.js";
-import { expressionParts, testedPathSteps, unwrap } from "../../expression-children.js";
-import { listDraw } from "../../list-methods.js";
-import {
-  changesAnything,
-  type EffectFacts,
-  functionEffects,
-  methodEffects,
-} from "../../plan/effect-facts.js";
+import { testedPathSteps, unwrap } from "../../expression-children.js";
 import type { SourceSpan } from "../../source.js";
 import { NESTING_LIMIT } from "./budget.js";
 import { namesSelectionField } from "./named-forms.js";
@@ -28,68 +20,6 @@ export function ungroupedCall(call: CallExpression): CallExpression {
   if (call.callee.kind !== "parenthesizedExpression") return call;
   const callee = unwrap(call.callee);
   return callee.kind === "propertyAccessExpression" ? { ...call, callee } : call;
-}
-
-/**
- * Whether evaluating `node` itself may change or draw anything (with `changes`, a draw aside), as `effect-facts.ts`
- * decides it for the runtime: a call by its function or method, a read of a list's `random`, a text with values in it,
- * a tag query; an ask, a say or another command; anything else, a read, is pure.
- */
-export function acts(node: Expression, changes = false): boolean {
-  const effects = (facts: EffectFacts): boolean =>
-    changesAnything(facts) || (facts.draws && !changes);
-  switch (node.kind) {
-    case "callExpression": {
-      // (a grouped method's call as its ungrouped twin: V30 §5)
-      const { callee } = ungroupedCall(node);
-      return callee.kind === "identifier"
-        ? effects(functionEffects(callee.name))
-        : callee.kind === "propertyAccessExpression"
-          ? effects(methodEffects(callee.property.name))
-          : true;
-    }
-    case "propertyAccessExpression":
-      return !changes && listDraw(node.property.name, "property") !== undefined;
-    case "stringLiteral":
-      return !changes && node.parts.some((part) => part.kind === "stringInterpolation");
-    case "identifier":
-    case "numberLiteral":
-    case "booleanLiteral":
-    case "nullLiteral":
-    case "durationLiteral":
-    case "regexLiteral":
-    case "parenthesizedExpression":
-    case "listLiteral":
-    case "setLiteral":
-    case "objectLiteral":
-    case "dictLiteral":
-    case "indexExpression":
-    case "unaryExpression":
-    case "unitExpression":
-    case "angleExpression":
-    case "binaryExpression":
-    case "rangeExpression":
-    case "typeTestExpression":
-    case "loadExpression":
-      return false;
-    default:
-      return true;
-  }
-}
-
-/**
- * Whether a part of the method call `call` may change something before the method runs. A receiver that is a call
- * itself, as in `f().sort()`, does not count, but its own parts do: it has run once there is a receiver.
- */
-export function partsChange(call: CallExpression): boolean {
-  const { callee } = ungroupedCall(call);
-  const receiver = callee.kind === "propertyAccessExpression" ? unwrap(callee.object) : null;
-  const pending = [...expressionParts(call)];
-  for (let part = pending.pop(); part !== undefined; part = pending.pop()) {
-    if (part !== receiver && acts(part, true)) return true;
-    for (const child of expressionParts(part)) pending.push(child);
-  }
-  return false;
 }
 
 /** A program's parsed nodes as the analysis measures them (`measureSyntax` in `program.ts`). */

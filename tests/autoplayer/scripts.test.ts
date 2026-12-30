@@ -604,7 +604,13 @@ exit
 });
 
 /** What a play was, without what a watch found and what the machine's speed gives. */
-const played = ({ watches: _watches, kinds: _kinds, ...report }: Report) => ({
+const played = ({
+  watches: _watches,
+  kinds: _kinds,
+  answers: _answers,
+  outcomes: _outcomes,
+  ...report
+}: Report) => ({
   ...report,
   findings: report.findings.filter(({ kind }) => kind !== "save"),
   earlier: report.earlier.filter(({ kind }) => kind !== "save"),

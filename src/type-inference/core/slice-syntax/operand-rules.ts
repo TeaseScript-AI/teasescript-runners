@@ -56,7 +56,6 @@ import type { CoreCode } from "../result.js";
 import { VALUE_KIND_NAMES, VALUE_KINDS } from "../../../values/value-kinds.js";
 import type { KindedCall } from "../operator-table.js";
 import { propertyStep } from "../projection-steps.js";
-import { listCall } from "./list-call.js";
 import type { NodeOf, PositionKind } from "./positions.js";
 import {
   BUILTIN_OPERANDS,
@@ -1457,15 +1456,12 @@ const FOLLOWED: ReadonlySet<string | undefined> = new Set([
 ]);
 
 /**
- * A call of a method that only lists and sets have, as its contract takes it (`listCall`); a call with no argument of a
- * handle method's name (r4-489); or a call of a method name that a contract of text, a list, a set, a dict or a date or
- * time value has, its change of the receiver `FOLLOWED`, with as many positional arguments as one of them takes and no
- * named one (`signatures.ts`, TSV020); the analysis checks the receiver.
+ * A call with no argument of a handle method's name (r4-489); or a call of a method name that a contract of text, a
+ * list, a set, a dict or a date or time value has, its change of the receiver `FOLLOWED`, with as many positional
+ * arguments as one of them takes and no named one (`signatures.ts`, TSV020); the analysis checks the receiver.
  */
 function sliceMethod(call: CallExpression): boolean {
   if (call.callee.kind !== "propertyAccessExpression") return false;
-  const listOnly = listCall(call);
-  if (listOnly !== null) return listOnly.problem === null;
   const name = call.callee.property.name;
   // (a handle's method, none of which takes an argument, V30 §22, §27, §28, §37; its receiver is the answers')
   if (call.arguments.length === 0 && isAnyHandleMethod(name)) return true;
@@ -1582,14 +1578,14 @@ function writtenFalse(operand: Expression | undefined): boolean {
  * `weightedOrLineCall`'s. Any other is `null`.
  */
 export function sliceCall(call: CallExpression): SliceCall | null {
-  if (call.callee.kind === "propertyAccessExpression" && call.callee.property.name !== "get")
-    return sliceMethod(call) ? "method" : null;
   const positional = call.arguments.filter((argument) => argument.kind === "positionalArgument");
   const named = new Map(
     call.arguments.flatMap((argument) =>
       argument.kind === "namedArgument" ? [[argument.name.name, argument.value] as const] : [],
     ),
   );
+  if (call.callee.kind === "propertyAccessExpression" && call.callee.property.name !== "get")
+    return sliceMethod(call) ? "method" : null;
   if (call.callee.kind === "identifier") {
     // `takePhoto` with no positional argument, each named one with a position of `CALL_OPERANDS` (V30 §41: any other
     // is TSV020 or TSV022 before the analysis)

@@ -142,8 +142,25 @@ export const chance: { decide: (draw: RandomDrawView) => RandomOutcome | null } 
 /** The draws of the step that is played now, and the script it plays. */
 let fell: Fell[] = [];
 let playing: Script | null = null;
-/** The watch that looks at each session where it waits, or `null`: set by whoever plays. */
-export const watching: { save: SaveWatch | null } = { save: null };
+interface Watching {
+  /** Looks at each session where it waits. */
+  save: SaveWatch | null;
+  /** Gets each world in which a watch found something in its last step, once the way to there is written down. */
+  collect: ((world: World) => void) | null;
+}
+/** What looks while a world plays: set by whoever plays. */
+export const watching: Watching = { save: null, collect: null };
+
+/** Has these alone look while `play` runs. */
+export function watchedBy<T>(watches: Readonly<Watching>, play: () => T): T {
+  const before = { ...watching };
+  Object.assign(watching, watches);
+  try {
+    return play();
+  } finally {
+    Object.assign(watching, before);
+  }
+}
 const CONTROL = {
   randomControl: {
     decide: (draw: RandomDrawView) => {
@@ -217,7 +234,7 @@ export class World {
       const start: Input = { do: "start", key: "start" };
       const act: Act = { act: "start" };
       this.way = { from: null, input: start, act, draws: fell, place: -1, chain: 0, depth: 0 };
-      script.kinds.came(this.way);
+      this.#came();
       return;
     }
     [this.session, this.#calls] = script.kinds.made(() => from.session.fork(), from.#calls);
@@ -269,9 +286,10 @@ export class World {
     return this.#siteAt(this.place);
   }
 
-  #siteAt(place: number): Site {
+  #siteAt(place: number, isWhole = false): Site {
     const instruction = instructionOfPlace(Math.max(0, place));
-    return siteOf(this.script, placeIn(this.script, instruction), this.#calls.at(place));
+    const calls = this.#calls.at(place);
+    return siteOf(this.script, placeIn(this.script, instruction), calls, isWhole);
   }
 
   #fresh(): GeneratedRuntimeSession {
@@ -322,8 +340,14 @@ export class World {
     const done = { from: way, input, act, draws: fell, place, chain, depth: way.depth + 1 };
     this.way = input.do === "form" || this.#edits.length > 0 ? this.#formed(done, own) : done;
     if (answers !== undefined) this.way = { ...this.way, answers };
-    this.script.kinds.came(this.way);
+    this.#came();
     return true;
+  }
+
+  /** The last step is done, and written down in `way`: the one place that tells of it. */
+  #came(): void {
+    this.script.kinds.came(this.way);
+    if (this.faults.length > 0) watching.collect?.(this);
   }
 
   /** `done` with the edits of the form, of which the first `own` were there before those of its input. */
@@ -508,7 +532,7 @@ export class World {
           ? action.media
           : action.button,
     );
-    const site = siteOf(this.script, placeIn(this.script, owningInstruction), chain);
+    const site = siteOf(this.script, placeIn(this.script, owningInstruction), chain, true);
     if (site.twin === undefined) return site;
     const { path } = plan.files[flow.fileOf(owningInstruction)]!;
     const blocks = flow.handlersOf(owningInstruction).map((id) => {
@@ -529,7 +553,7 @@ export class World {
       const action = beside.find((each) => each.actionId === actionId);
       const isRepeated = action?.kind === "timer" && action.timer.repeat && deadlineMs < untilMs;
       const isOpen = action?.kind === "media" || isRepeated;
-      const by = action === undefined ? this.site : this.#madeBy(action);
+      const by = action === undefined ? this.#siteAt(this.place, true) : this.#madeBy(action);
       return { what: kind, ms: deadlineMs - now, by: isOpen ? null : by };
     });
     for (const action of beside) {
@@ -580,7 +604,7 @@ export class World {
 
   #look(): void {
     const { place } = this.session.view();
-    const [site, step] = [this.#siteAt(place ?? -1), this.#steps];
+    const [site, step] = [this.#siteAt(place ?? -1, true), this.#steps];
     const lost = watching.save!.look(this.script.build, this.session, { ...site, step });
     this.faults = [...this.faults, ...lost];
     this.#looked = true;

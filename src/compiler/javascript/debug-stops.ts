@@ -1,5 +1,5 @@
 import type { PlanControlFlow } from "../../plan/control-flow.js";
-import type { DebugTable } from "../../plan/generated-table.js";
+import type { DebugRows } from "../../plan/generated-table.js";
 import type { InstructionPlan } from "../../plan/model.js";
 import { statementUnits } from "../../plan/statement-units.js";
 import { POSITIONS } from "./resume-dispatch.js";
@@ -76,13 +76,13 @@ export function debugStops(plan: InstructionPlan, marks: readonly StatementMark[
 export function debugPositions(
   flow: PlanControlFlow,
   { marks, positionOf, units: drawing }: DebugStops,
-): Pick<DebugTable, "marks" | "units"> {
+): Pick<DebugRows, "marks" | "units"> {
   const rows = drawing.map((instruction) => ({ instruction }));
   const units = statementUnits(flow, [...marks, ...rows]).map((unit) =>
     unit === null ? null : { rounds: unit.rounds, copy: unit.copy },
   );
   return {
-    marks: marks.flatMap((mark, at): DebugTable["marks"] => {
+    marks: marks.flatMap((mark, at): DebugRows["marks"] => {
       const { phase, instruction, span } = mark;
       const unit = units[at]!;
       switch (phase) {

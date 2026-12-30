@@ -682,8 +682,6 @@ export function evaluate(
               if (values.length < required || values.length > contract.parameters.length)
                 return fault("TSR028");
               if (method === "sort") {
-                if (expression.arguments.length > 0)
-                  throw new Underivable("a sort by a field or the highest first");
                 const items = [...collection.items];
                 const order = sortOrder(items, span);
                 collection.items.splice(0, items.length, ...order.map((index) => items[index]!));
