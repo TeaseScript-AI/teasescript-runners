@@ -2,6 +2,7 @@
 // script it keeps which line brought which kind to which place. It only reads the sessions. See "Watches" in README.md.
 import type { PlanControlFlow } from "../src/plan/control-flow.js";
 import type { InstructionPlan, TypePlan } from "../src/plan/model.js";
+import type { BuildPlace } from "../src/runtime/chain/build.js";
 import { describeType } from "../src/runtime/values/value-types.js";
 import {
   familyOf,
@@ -22,7 +23,6 @@ import {
   takesNull,
 } from "./origins.js";
 import { Unknown } from "./unknown.js";
-import type { ProgramPlace } from "../src/plan/program-facts.js";
 import type { Played } from "./world.js";
 
 /** Another kind that GOD put into what a script reads from outside: `at` is the instruction that reads it. */
@@ -164,7 +164,7 @@ export class KindsWatch {
   /** The calls of the session that runs, or that is being made. */
   calls: SessionCalls;
 
-  constructor(plan: InstructionPlan, flow: PlanControlFlow, places: readonly ProgramPlace[]) {
+  constructor(plan: InstructionPlan, flow: PlanControlFlow, places: readonly BuildPlace[]) {
     this.origins = new Origins(plan, flow, places);
     this.#unknown = new Unknown(this.origins);
     this.calls = new SessionCalls(this.chains, null);

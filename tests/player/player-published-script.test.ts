@@ -410,7 +410,9 @@ test("a published script that is missing or malformed, or whose generated build 
   assert.deepEqual(refused.prepared.failure.value, {
     title: "This Tease can't be opened",
     summary: "Something went wrong while loading this Tease. Please reload the page to try again.",
-    problems: [{ message: "A generated table's format is missing." }],
+    problems: [
+      { message: "A generated table has its places, each an instruction, a file and a span." },
+    ],
   });
   assert.equal(refused.host.activation.value, null);
   refused.scope.stop();

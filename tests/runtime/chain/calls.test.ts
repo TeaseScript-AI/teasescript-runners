@@ -13,7 +13,6 @@ import type { FreshRuntimeOptions } from "../../../src/runtime/snapshot/state.js
 import { waitingFixture } from "../../helpers/generated-waiting/waiting-side.js";
 import { expectedTest, fieldOf, playFixture } from "../../helpers/expected-play/expected-play.js";
 import { sameOrdered } from "./stop-state.js";
-import { placesOf } from "../../helpers/plan-facts.js";
 
 // Author calls on the chain: the call fixtures in `tests/helpers/generated-waiting/`, played as their
 // rows state and driven through the session's operations.
@@ -268,15 +267,9 @@ test("a region's result is one of the closed list: a call it did not return, or 
     });
     return createFreshGeneratedSession(loadBuild(fixture.plan, fixture.table, program), FRESH);
   };
-  const { entryInstruction, endInstruction } = fixture.plan.functions[0]!;
   const dropped = runWith((rt) => () => {
-    // At a place of greet's own.
-    rt.call(
-      placesOf(fixture.table).findIndex(
-        ({ instruction }) => instruction >= entryInstruction && instruction < endInstruction,
-      ),
-      ["again"],
-    );
+    // At greet's own place, its entry's.
+    rt.call(1, ["again"]);
     return "dropped";
   });
   assert.throws(() => dropped.run(), /called without returning rt.CALL/);

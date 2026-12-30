@@ -82,7 +82,7 @@ export type GeneratedExecution = CatchUpExecution<GeneratedState> & {
  * timer's due round by `settleTimer` and settles media's events.
  */
 export function generatedExecution(
-  build: Pick<GeneratedBuild<unknown>, "awaits" | "facts" | "higherBlocks">,
+  build: Pick<GeneratedBuild<unknown>, "awaits" | "plan" | "higherBlocks">,
   speakers: readonly NativeSpeaker[],
   chain: readonly ChainFrame[],
   trace: () => EntryTrace | null,
@@ -129,7 +129,7 @@ export function generatedExecution(
           trace: trace(),
         });
       else if (due.kind === "timer") settleTimer(due, current, events);
-      else settleDueMedia(build.facts, current, due, events, media);
+      else settleDueMedia(build.plan, current, due, events, media);
     },
     queueClick: (current, buttonId, dueAtMs) =>
       current.pendingTimerHandlers.push(
@@ -152,7 +152,7 @@ export interface DrivenSession {
   readonly calls: ChainCalls;
   readonly build: Pick<
     GeneratedBuild<unknown>,
-    | "facts"
+    | "plan"
     | "main"
     | "roots"
     | "functions"
@@ -613,7 +613,7 @@ function resetToLabel(session: DrivenSession, activation: ActivationRecord, labe
     chain.push({
       kind: "root",
       place,
-      slots: new Array<SlotValue>(slots.list.length).fill(undefined),
+      slots: new Array<SlotValue>(slots.size).fill(undefined),
       activation,
     });
   }
@@ -657,14 +657,14 @@ function pushFile(session: DrivenSession, caller: ChainFrame, destination: PlanD
 /** `place` as the file `call`'s place `2i` it is, else throws. */
 function fileCallAt(session: DrivenSession, place: ChainFrame["place"]): ResumePlace {
   const index = instructionOfPlace(place);
-  const instruction = session.build.facts.sites[index];
+  const instruction = session.build.plan.instructions[index];
   if (place % 2 !== 0 || instruction?.kind !== "transfer" || instruction.mode !== "call")
     throw new Error(`The frame below a called file stands at place ${place}, no file call's.`);
   return beforePlace(index);
 }
 
 /**
- * Pushes the callee of `rt.call`'s call, `caller` at its call place, which `GeneratedBuild.calls` gives with the callee and the
+ * Pushes the callee of `rt.call`'s call, `caller` at its call place, whose row (`callSlots`) gives the callee and the
  * parameters it supplies: the driver's defects no request or no such row, and an argument count not theirs. A fresh
  * call's function frame at its `FunctionRegion` entry, with the caller's activation record, its region record opened,
  * its supplied arguments, as given, in their parameters' slots or fields.
@@ -680,11 +680,11 @@ function push(session: DrivenSession, caller: ChainFrame, request: CallRequest |
   const callee = session.build.functions.get(call.functionId)!;
   // Every slot but a supplied parameter's and the region record's is unset, an omitted parameter's too: the callee's own
   // code binds its default.
-  const slots = new Array<SlotValue>(callee.slots.list.length).fill(undefined);
+  const slots = new Array<SlotValue>(callee.slots.size).fill(undefined);
   const recordSlot = regionRecordSlot(callee.slots);
   const record = recordSlot === null ? null : createScopeRecord();
   if (recordSlot !== null) slots[recordSlot] = record!;
-  const { parameters } = session.build.facts.functions[call.functionId - 1]!;
+  const { parameters } = session.build.plan.functions[call.functionId - 1]!;
   for (let index = 0; index < call.supplied.length; index += 1) {
     const slot = callee.parameters[call.supplied[index]!];
     if (slot === undefined || (slot === null && record === null))
@@ -692,7 +692,7 @@ function push(session: DrivenSession, caller: ChainFrame, request: CallRequest |
         `The call at place ${caller.place} supplies a parameter its callee has no place for.`,
       );
     if (slot === null)
-      record!.bindings.set(parameters[call.supplied[index]!]!, request.args[index]!);
+      record!.bindings.set(parameters[call.supplied[index]!]!.name, request.args[index]!);
     else slots[slot] = request.args[index];
   }
   session.chain.push({

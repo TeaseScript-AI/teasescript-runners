@@ -49,9 +49,9 @@ export function checkNamesAgainstPlan(plan: InstructionPlan, names = planNames(p
 }
 
 /**
- * O1: the variables of `PlanNames` (listed, declared, read, shared, a handle) against their own ids: each listed once,
- * an id one variable's. Both sides are `PlanNames`': this makes the id, from which the generator emits, stand for the
- * object the clauses below compare.
+ * O1: the variables of `PlanNames` (listed, declared, read, shared, a handle) against their own ids and identifiers:
+ * each listed once, an id one variable's, the identifier `v<id>`. Both sides are `PlanNames`': this makes the id, from
+ * which the generator emits, stand for the object the clauses below compare.
  */
 function checkIds(plan: InstructionPlan, names: PlanNames): string[] {
   const mismatches: string[] = [];
@@ -67,6 +67,8 @@ function checkIds(plan: InstructionPlan, names: PlanNames): string[] {
         `O1 v${variable.id} is two variables, '${earlier.name}' and '${variable.name}'`,
       );
     byId.set(variable.id, variable);
+    if (variable.js !== `v${variable.id}`)
+      mismatches.push(`O1 v${variable.id} is written ${variable.js}`);
   }
   const given = (where: string, variable: Variable): void => {
     if (!listed.has(variable))

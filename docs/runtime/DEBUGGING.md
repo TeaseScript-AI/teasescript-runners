@@ -141,11 +141,11 @@ The zero-state rule prevents the absorbing xorshift32 state in which every futur
 
 `RuntimeDebugContext` (`src/runtime/debug/debug-trace.ts`) is an opt-in, host-owned record of why values have the values
 they have. A host passes the same context as `debugTrace` to each operation on a session's successive results. A
-session of generated code takes `debugTrace` only on a debug build, whose module calls the trace's hooks
-(`src/runtime/chain/README.md`, "The value trace"), and only in
+session of generated code takes `debugTrace` only on a debug build whose table says
+`trace: true`, whose module calls the trace's hooks (`src/runtime/chain/README.md`, "The value trace"), and only in
 `run`, `step`, `stepToEvent`, `runOn`, `resumeRandomDraw`, `observeTime`, `reportMediaLoad`, `completeAction`,
 `pressPermanentButton`, `applyExternalStorageEdit`, `updateInteraction` and `recordContinueCapture`; a release build
-refuses it by name. Where `src/runtime/chain/trace-owners.ts` names an owner, that owner
+and a debug build without it refuse it by name. Where `src/runtime/chain/trace-owners.ts` names an owner, that owner
 records the records below, except in the plays #3027 names as still differing. A trace
 beginning inside a `for` loop, after a restore there, or whose record of the loop's source the record cap dropped,
 previews the loop's source as the items the session still holds (ADR 0027, decision 7). A trace that begins

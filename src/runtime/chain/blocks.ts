@@ -1,6 +1,6 @@
 import type { EntryTrace } from "./trace-hooks.js";
 import { beforePlace, heldAt } from "../../plan/instruction-places.js";
-import { sourcePathOf } from "../scopes/activation-validation.js";
+import { instructionSourcePath } from "../../plan/model.js";
 import { interruptibleAction, resumedAction } from "../actions/interrupts.js";
 import type { SessionState } from "../entries/library.js";
 import { RuntimeFault } from "../errors.js";
@@ -108,7 +108,7 @@ export function startChainBlock(
   const interruption = startBlock(state, queued, (action) =>
     PARKED_KINDS.includes(action.kind) ? interruptibleAction(action) : null,
   );
-  const slots = new Array<SlotValue>(region.slots.list.length).fill(undefined);
+  const slots = new Array<SlotValue>(region.slots.size).fill(undefined);
   const record = regionRecordSlot(region.slots);
   if (record !== null) slots[record] = createScopeRecord();
   const { self } = region;
@@ -152,14 +152,14 @@ export function noteBlockGone(chain: readonly ChainFrame[], left: BlockFrame, no
 export function returnFromChainBlock(
   state: SessionState<GeneratedState>,
   chain: ChainFrame[],
-  build: Pick<GeneratedBuild<unknown>, "awaits" | "reentries" | "facts">,
+  build: Pick<GeneratedBuild<unknown>, "awaits" | "reentries" | "plan">,
   creators: Creators,
 ): boolean {
   // EVIDENCE: invariant: the driver returns from a block only when its frame is the top one.
   const frame = chain.pop() as BlockFrame;
   const snapshot = state.snapshot;
   noteBlockGone(chain, frame, snapshot.currentSessionTimeMs);
-  const { awaits, reentries, facts } = build;
+  const { awaits, reentries, plan } = build;
   const instructionOf = ({ place }: PlaceOwner): number => {
     const known = awaits.get(place) ?? reentries.get(place);
     if (known === undefined)
@@ -172,7 +172,7 @@ export function returnFromChainBlock(
       frame.interruption,
       (action, stoodStillMs) => resumedAction(action, stoodStillMs),
       (resumed) =>
-        checkResumed(resumed, snapshot.currentSessionTimeMs, facts, instructionOf(resumed)),
+        checkResumed(resumed, snapshot.currentSessionTimeMs, plan, instructionOf(resumed)),
     );
   } catch (error) {
     if (!(error instanceof RuntimeFault)) throw error;
@@ -180,11 +180,11 @@ export function returnFromChainBlock(
     const instruction = instructionOf(frame.interruption.suspendedAction!);
     chain.at(-1)!.place = beforePlace(instruction);
     pruneCreators(creators, snapshot, chain);
-    const path = error.path ?? sourcePathOf(facts, instruction);
+    const path = error.path ?? instructionSourcePath(plan, instruction);
     failSession(snapshot, error.toInfo(), path, state.events, parkedActions(chain));
     return false;
   }
-  reportBlockOverrun(facts, snapshot, frame.interruption, state.events, parkedActions(chain));
+  reportBlockOverrun(plan, snapshot, frame.interruption, state.events, parkedActions(chain));
   pruneCreators(creators, snapshot, chain);
   return true;
 }

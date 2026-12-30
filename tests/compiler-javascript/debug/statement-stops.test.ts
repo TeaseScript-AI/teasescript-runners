@@ -8,7 +8,6 @@ import { playTrace, type PlayTrace } from "../../helpers/expected-play/trace.js"
 import { CASES, type StopCase, TIMED } from "./statement-stops.cases.js";
 import { steppedBuild, type StopPolicy } from "./stepped.js";
 import { skipping } from "../../helpers/core-refusals.js";
-import { debugRowsOf } from "../../helpers/plan-facts.js";
 
 const test = skipping(baseTest, import.meta.url);
 
@@ -80,7 +79,7 @@ function stopTexts(
   files: Readonly<Record<string, string>>,
   stops: readonly number[],
 ) {
-  const { marks } = debugRowsOf(generateJavaScript(plan, { form: "debug" }).table);
+  const { marks } = generateJavaScript(plan, { form: "debug" }).table.debug!;
   return stops.map((mark) => {
     const { instruction, span } = marks[mark]!;
     const file = plan.files.find(

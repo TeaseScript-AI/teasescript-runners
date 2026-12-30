@@ -1,7 +1,7 @@
 import { playsMedia } from "../../plan/instruction-roles.js";
-import type { ProgramFacts } from "../../plan/program-facts.js";
+import type { InstructionPlan } from "../../plan/model.js";
 import { type ChainFrame, type GeneratedState, runningBlocks } from "./chain.js";
-import { owedCues } from "./creators.js";
+import { blockCreators, owedCues } from "./creators.js";
 
 // What a play's record keeps in a save while a block of it is outstanding (`README.md`, "A save"): a settled play's
 // record names its `playMedia` instruction while a block of it is queued or runs, and a play's record, active or
@@ -36,19 +36,18 @@ function outstanding(mediaId: number, queue: Queue, chain: readonly ChainFrame[]
  * blocks are of, which plan validation gives each block function, and what it owes (`owedCues`) where a cue is queued.
  */
 export function savedSettledMedia(
-  facts: ProgramFacts,
+  plan: InstructionPlan,
   state: Pick<GeneratedState, "settledMedia" | "pendingTimerHandlers">,
   chain: readonly ChainFrame[],
 ): readonly object[] {
   return state.settledMedia.map((media) => {
     const block = outstanding(media.mediaId, state.pendingTimerHandlers, chain)[0];
     if (block === undefined) return media;
-    const instruction = facts.functions[block.functionId - 1]!.creator!;
-    const play = facts.sites[instruction];
+    const instruction = blockCreators(plan).get(block.functionId)!;
+    const play = plan.instructions[instruction];
     if (!playsMedia(play))
       throw new Error(`The block ${block.functionId} of media ${media.mediaId} is of no play.`);
-    const cues = play.cues.map(({ block }) => ({ functionId: block }));
-    const owed = owedCues(cues, media.mediaId, state.pendingTimerHandlers);
+    const owed = owedCues(play.cues, media.mediaId, state.pendingTimerHandlers);
     const { mediaId, ...rest } = media;
     return {
       mediaId,

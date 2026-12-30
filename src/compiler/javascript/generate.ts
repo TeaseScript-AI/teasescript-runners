@@ -12,20 +12,23 @@ import type { TraceSite } from "./trace-declarations.js";
 import { compiledStatements, isCompiledPlan } from "../../compiler.js";
 import { planLabel } from "../../operand-labels.js";
 import { continuationAnalysis } from "../../plan/continuation-analysis.js";
+import { PlanControlFlow } from "../../plan/control-flow.js";
 import { mayChangeValue } from "../../plan/effect-facts.js";
-import { callFixedReferences } from "../../plan/held-roots.js";
-import { beforePlace, type ResumePlace, startedPlace } from "../../plan/instruction-places.js";
-import type { TableFacts } from "../../plan/program-facts.js";
+import { callFixedReferences, heldRootWrites } from "../../plan/held-roots.js";
 import {
-  type CompiledFunctionDefinition,
-  type DeclarationKind,
-  type ExpressionPlan,
-  type Instruction,
-  type InstructionPlan,
-  startupDeclarations,
+  beforePlace,
+  debugAddress,
+  type ResumePlace,
+  startedPlace,
+} from "../../plan/instruction-places.js";
+import type {
+  CompiledFunctionDefinition,
+  ExpressionPlan,
+  Instruction,
+  InstructionPlan,
 } from "../../plan/model.js";
 import { sayStagesSelectively } from "../../plan/say-staging.js";
-import type { RegionSlot } from "../../plan/slot-order.js";
+import { regionSlots, type RegionSlot } from "../../plan/slot-order.js";
 import { speakerTemporaries } from "../../plan/speaker-temporaries.js";
 import { type Construct, planStructure } from "../../plan/structure.js";
 import { numberedPreparedInteraction } from "../../plan/temporary-uses.js";
@@ -63,11 +66,11 @@ import {
   slotName,
 } from "./expressions.js";
 import { writeJson } from "./json.js";
-import type { GeneratedProgram } from "./model.js";
-import type { PlanNames, Variable } from "../../plan/names.js";
+import type { GeneratedPlace, GeneratedProgram } from "./model.js";
+import { planNames, type PlanNames, type Variable } from "../../plan/names.js";
 import { hostResult } from "../../plan/held-results.js";
 import { hasRole } from "../../plan/instruction-roles.js";
-import { type GeneratedPlace, ProgramTable } from "./places.js";
+import { ProgramTable } from "./places.js";
 import { programModule } from "./program-module.js";
 import { regionCode } from "./region.js";
 import {
@@ -78,14 +81,18 @@ import {
   type ResumeDispatch,
 } from "./resume-dispatch.js";
 import { GenerationRefused, UncompiledPlan } from "./refusal.js";
-import { debugPositions, debugStops, type DebugStops } from "./debug-stops.js";
+import { debugStops, type DebugStops } from "./debug-stops.js";
 import { defaultVisitCode, roundCode, visitCode, wayCode, writeCode } from "./visits.js";
 import { statementMarks } from "./statement-marks.js";
 import { type EventEdges, eventEdges } from "./event-edges.js";
-import { blockStartAfter, type PlanRegion, reenters, wayPlaces } from "../../plan/resume-rows.js";
-import type { PlanWaits } from "../../plan/waits.js";
-import { type PlanAnalyses, planAnalyses, type SharedRow } from "../../plan/plan-analyses.js";
-import { methodReceivers } from "../../plan/write-program-facts.js";
+import {
+  blockStartAfter,
+  enteredPlaces,
+  type PlanRegion,
+  reenters,
+  wayPlaces,
+} from "../../plan/resume-rows.js";
+import { planWaits, type PlanWaits } from "../../plan/waits.js";
 import {
   expressionContext,
   fieldAccess,
@@ -174,7 +181,7 @@ export interface Generation {
   readonly positions: Positions;
   /** Whether the code is the counted form's, which tells its host's meter what runs (`meter.ts`). */
   readonly counted: boolean;
-  /** In the debug form, each mark's number among the stops (`StatementStops`) by its position; else `null`. */
+  /** In the debug form, each mark's index in `debug.marks` by its position; else `null`. */
   readonly marks: ReadonlyMap<number, number> | null;
   /** In the debug form, each unit row's index in `debug.units` by its position, a mark's (`drawUnits`); else `null`. */
   readonly units: ReadonlyMap<number, number> | null;
@@ -189,10 +196,11 @@ export interface Generation {
   readonly destinations: ReadonlySet<ResumePlace>;
   /** `destinations` on the scale of `positions`. */
   readonly destinationPositions: ReadonlySet<number>;
-  /** The constant pool, `K` in the module: each constant's JSON text and its index, in that order. */
-  readonly constants: Map<string, number>;
-  /** What adds to `constants` (`constantCode`). */
+  /** The constant pool, `K` in the module, and what adds to it (`constantCode`). */
+  readonly constants: unknown[];
   readonly pool: ConstantPool;
+  /** The index in `constants` of each constant by its JSON text, so equal constants are one entry. */
+  readonly constantIndexes: Map<string, number>;
   /** Whether a form not built yet becomes `rt.unadmitted(K, P)` (`GenerationOptions`). */
   readonly stop: boolean;
   /** The temporaries that hold a prepared message's speaker. */
@@ -214,6 +222,12 @@ export interface SharedField {
   readonly name: string;
   readonly ends: string | null;
   readonly inherited: boolean;
+}
+
+/** The variables a block shares, in its creator's `captures` order, and each one's index there by variable ID. */
+interface SharedRow {
+  readonly variables: readonly Variable[];
+  readonly at: ReadonlyMap<number, number>;
 }
 
 /**
@@ -293,24 +307,37 @@ export function generateJavaScript(
     ).program;
   // The release form's refusals first: the marks give the debug walk held shapes of its own, which could admit more.
   const release = generated(plan, analyses, false, null, null);
-  const stops = debugStops(plan, statementMarks(plan, compiledStatements(plan)));
-  return generated(plan, analyses, false, stops, {
-    constants: release.constants,
-    places: release.places,
-    facts: release.facts,
-  }).program;
+  return generated(
+    plan,
+    analyses,
+    false,
+    debugStops(plan, statementMarks(plan, compiledStatements(plan))),
+    { constants: release.constants, places: release.program.table.places },
+  ).program;
+}
+
+/** The analyses of a plan that every form reads alike, worked out once for the forms one call generates. */
+interface PlanAnalyses {
+  readonly flow: PlanControlFlow;
+  readonly names: PlanNames;
+  readonly waits: PlanWaits;
+  /** The writes of a variable a prepared reference still to be read is rooted at (`heldRootWrites`). */
+  readonly held: ReadonlySet<number>;
+}
+
+function planAnalyses(plan: InstructionPlan): PlanAnalyses {
+  const flow = new PlanControlFlow(plan);
+  const names = planNames(plan, flow);
+  return { flow, names, waits: planWaits(plan), held: new Set(heldRootWrites(plan, flow, names)) };
 }
 
 /**
- * The release form's constant pool, places and facts, which the debug form's begin with, so that a save of either form
- * names the same places and each entry takes the same constants; what only the debug form's code uses follows them.
+ * The release form's constant pool and places, which the debug form's begin with, so that a save of either form names
+ * the same places and each entry takes the same constants; what only the debug form's code uses follows them.
  */
 interface ReleaseNumbering {
-  /** `Generation.constants`. */
-  readonly constants: ReadonlyMap<string, number>;
+  readonly constants: readonly unknown[];
   readonly places: readonly GeneratedPlace[];
-  /** What a play reads of the plan, by those places: the same in both forms. */
-  readonly facts: TableFacts;
 }
 
 /**
@@ -321,15 +348,14 @@ interface ReleaseNumbering {
  */
 function generated(
   plan: InstructionPlan,
-  analyses: PlanAnalyses,
+  { flow, names, waits, held }: PlanAnalyses,
   stop: boolean,
   stops: DebugStops | null,
   release: ReleaseNumbering | null,
   counted = false,
-): ReleaseNumbering & { readonly program: GeneratedProgram } {
-  const { flow, names, waits, held, slotsOf, entered, shares, parameterAt } = analyses;
+): { readonly program: GeneratedProgram; readonly constants: readonly unknown[] } {
   const positions = stops === null ? PLACES : POSITIONS;
-  const constants = new Map(release?.constants);
+  const constants: unknown[] = [...(release?.constants ?? [])];
   // A capture's result is handed off as an ask's, so no read names its destination's slot (`frameSlotNames`).
   const handedOff = new Set(
     plan.instructions.flatMap((instruction) => {
@@ -337,8 +363,25 @@ function generated(
       return result?.slot === "unset" ? [result.temporary] : [];
     }),
   );
+  // Each timer's, button's and media block, with the variables it shares, as the runtime's build lists them: all
+  // blocks of one play share one row (V30 §22), made once.
+  const shares = new Map<number, SharedRow>();
+  for (const [index, instruction] of plan.instructions.entries()) {
+    const blocks = flow.handlersOf(index);
+    if (blocks.length === 0 || !("captures" in instruction)) continue;
+    // (`planNames` gives a play's blocks one map)
+    const block = names.sharedBy(blocks[0]!);
+    const variables = instruction.captures.map((name) => {
+      const variable = block.get(name);
+      if (variable === undefined)
+        throw new Error(`planNames lists no variable '${name}' a block shares.`);
+      return variable;
+    });
+    const row = { variables, at: new Map(variables.map(({ id }, at) => [id, at])) };
+    for (const id of blocks) shares.set(id, row);
+  }
   const destinations = destinationPlaces(plan, waits);
-  const programTable = new ProgramTable(plan, validatedPlanSha256(plan), release);
+  const programTable = new ProgramTable(plan, validatedPlanSha256(plan), flow, release?.places);
   const shared = {
     shares,
     waits,
@@ -351,9 +394,10 @@ function generated(
     table: programTable,
     labels: new OperandLabels(plan),
     constants,
+    constantIndexes: new Map(constants.map((value, at) => [writeJson(value), at])),
     stop,
     contextualTemporaries: speakerTemporaries(plan),
-    handles: referenceHandles(plan, declaredSpeakers(plan)),
+    handles: referenceHandles(plan, new Set(programTable.speakers.map(({ name }) => name))),
     held,
     fixed: callFixedReferences(plan, flow, names),
     lifetimes: slotLifetimes(plan, names, flow),
@@ -361,21 +405,22 @@ function generated(
       plan.functions
         .filter((definition) => definition.handler === null)
         .map((definition) => {
-          const slots = slotsOf({ kind: "function", functionId: definition.id });
+          const slots = regionSlots(plan, names, { kind: "function", functionId: definition.id });
           const held = new Map<string, number>();
           for (const [at, slot] of slots.entries())
             if (slot.kind === "variable" && slot.variable.kind === "parameter")
               held.set(slot.variable.name, at);
           const parameterSlots = definition.parameters.map(({ name }) => held.get(name) ?? null);
-          return [
-            definition.id,
-            { definition, slots, parameterSlots, parameterAt: parameterAt.get(definition.id)! },
-          ];
+          const parameterAt = new Map(
+            definition.parameters.map(({ name, index }) => [name, index]),
+          );
+          return [definition.id, { definition, slots, parameterSlots, parameterAt }];
         }),
     ),
   };
   // Each file's root region, in file order, with its own frame slots; pool and table are shared.
   // A region's code in the cases of the places a session enters it at, each running on into the next's.
+  const entered = enteredPlaces(plan, waits);
   const written = (region: PlanRegion, regionRanges: readonly RegionRange[]) => {
     const places = entered(region);
     const ranges = regionRanges.map((range) => {
@@ -392,7 +437,10 @@ function generated(
         nested: stops !== null || insideConstruct(constructs, inRange),
       };
     });
-    const slots = slotsOf(region);
+    const slots =
+      region.kind === "root"
+        ? regionSlots(plan, shared.names, region)
+        : (shared.callees.get(region.functionId)?.slots ?? regionSlots(plan, shared.names, region));
     // A shared variable's record: one of the frame's slots, or one its block shares with its creator, resolved only when
     // asked: a play's row is every one of its blocks', so materialized each would grow with blocks times names.
     const row = region.kind === "function" ? shares.get(region.functionId) : undefined;
@@ -521,20 +569,30 @@ function generated(
     if (unheld !== undefined && unheld >= 0)
       throw new Error(`The event row ${unheld} has no hold in its region.`);
   }
-  const table = programTable.table(analyses, {
-    ...(shared.stop ? { unadmitted: "stop" } : {}),
-    ...(stops === null
-      ? {}
+  const released = shared.table.table(shared.stop ? "stop" : undefined);
+  // A mark's saved address is `debugAddress(position)`, apart from every resume place.
+  const table =
+    stops === null
+      ? released
       : {
+          ...released,
           debug: {
-            ...debugPositions(flow, stops),
+            marks: stops.marks.map((mark) => ({
+              ...mark,
+              place: debugAddress(stops.positionOf(mark)),
+            })),
             events: shared.events!.rows,
-            receivers: methodReceivers(plan, programTable.place),
+            transferCleanup: true as const,
+            units: stops.units.map((instruction) => ({
+              instruction,
+              place: debugAddress(positions.mark(instruction)),
+            })),
+            // Its regions tell a value trace (`trace-hooks.ts`).
+            trace: true as const,
           },
-        }),
-  });
+        };
   const program: GeneratedProgram = {
-    module: programModule(table, [...constants.keys()], {
+    module: programModule(table, constants, {
       counted,
       files: roots.map(({ generation: region, slots, cases, dispatches }, at) =>
         regionCode({
@@ -583,7 +641,7 @@ function generated(
     }),
     table,
   };
-  return { program, constants, places: programTable.places, facts: table.facts };
+  return { program, constants };
 }
 
 /** Frame slot `index` of a region: its native local, or its element of `f` from `FRAME_LOCALS` on. */
@@ -724,7 +782,7 @@ function insideConstruct(constructs: readonly Construct[], places: readonly numb
 }
 
 /**
- * The mark at `position`, by its number among the stops: its position, and its enter path (`ControlHooks.mark` and
+ * The mark at `position`, by its index in `debug.marks`: its position, and its enter path (`ControlHooks.mark` and
  * `ControlHooks.inside`).
  */
 function markAt(
@@ -1998,20 +2056,6 @@ function speakerDeclarationCode(
   return `${call};`.split("\n");
 }
 
-/** What each declaration of the start declares. */
-const DECLARES: Readonly<Record<DeclarationKind, "speaker" | "global">> = {
-  declareSpeaker: "speaker",
-  declareGlobal: "global",
-};
-
-function declaredSpeakers(plan: InstructionPlan): ReadonlySet<string> {
-  return new Set(
-    startupDeclarations(plan.instructions).flatMap(({ kind, name }) =>
-      DECLARES[kind] === "speaker" ? name : [],
-    ),
-  );
-}
-
 /** `Generation.handles`: every `prepareReference`'s temporary. */
 function referenceHandles(
   plan: InstructionPlan,
@@ -2225,10 +2269,11 @@ function unadmittedStatement(generation: Generation, refusal: GenerationRefused)
 /** `K[n]` for `value`, a JSON-safe constant, added to the pool unless an equal one is there. */
 function constantCode(generation: Generation, value: unknown): string {
   const key = writeJson(value);
-  let index = generation.constants.get(key);
+  let index = generation.constantIndexes.get(key);
   if (index === undefined) {
-    index = generation.constants.size;
-    generation.constants.set(key, index);
+    index = generation.constants.length;
+    generation.constants.push(value);
+    generation.constantIndexes.set(key, index);
   }
   return `K[${index}]`;
 }

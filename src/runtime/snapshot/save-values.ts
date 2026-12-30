@@ -217,6 +217,17 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+/** Whether `record` has exactly `keys`, in this order. */
+export function hasKeys(record: Record<string, unknown>, keys: readonly string[]): boolean {
+  const actual = Object.keys(record);
+  return actual.length === keys.length && actual.every((key, index) => key === keys[index]);
+}
+
+/** Whether `value` is a whole number from 0: a slot's or a record's number. */
+export function isIndex(value: unknown): value is number {
+  return Number.isSafeInteger(value) && typeof value === "number" && value >= 0;
+}
+
 /** `TSK002` at `path`. */
 export function malformed(message: string, path: string) {
   return checkpointError("TSK002", message, path);
