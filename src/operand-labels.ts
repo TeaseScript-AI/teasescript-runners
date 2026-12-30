@@ -100,7 +100,7 @@ export function planLabel(plan: ExpressionPlan, program: InstructionPlan): strin
   for (;;) {
     if (current.kind === "group") current = current.expression;
     else if (current.kind === "property") {
-      names.push(current.name);
+      names.push(current.called === true ? `${current.name}()` : current.name);
       current = current.object;
     } else break;
   }

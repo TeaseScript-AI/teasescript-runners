@@ -13,10 +13,6 @@ import { receiverChangingMethodNames } from "../../list-methods.js";
 import type { AddCheckPlan, TypeCheckPlan } from "../../plan/model.js";
 import type { TemporalContext } from "../../temporal.js";
 import { fault } from "../errors.js";
-import {
-  validateCallReceiver,
-  validateCollectionReceiver,
-} from "../expression-rules/assignment.js";
 import { checkCollectionMethod, rangeList } from "../expression-rules/collections.js";
 import { handleMethodName } from "../expression-rules/handles.js";
 import {
@@ -74,7 +70,7 @@ import { callButtonMethod } from "./buttons.js";
 import type { StepReceiver } from "./stores.js";
 import type { ConstantWrite } from "../../constant-rules.js";
 import { refuseConstantWrite } from "../native/operations/constant-writes.js";
-import { atPlace, sessionDraws } from "./support.js";
+import { atPlace, sessionDraws, validateNativeReceiver } from "./support.js";
 import { type OperandFacts, propertyReads } from "./values.js";
 import { checkAddedToNativeList } from "../native/operations/speakers.js";
 
@@ -222,13 +218,7 @@ export function methodEntries<S extends EntryState<S>>(state: SessionState<S>): 
           span,
           STOPS,
         );
-        // A collection's check reads only its kind; any other receiver is a scalar or a leaf, whose canonical copy is
-        // constant-size, or an object, which has no method and is copied only for its failure.
-        if (value instanceof NativeDict) validateCollectionReceiver("dict", constant.method, span);
-        else if (Array.isArray(value)) validateCollectionReceiver("list", constant.method, span);
-        else if (value instanceof NativeSet)
-          validateCollectionReceiver("set", constant.method, span);
-        else validateCallReceiver(toCanonical(value), constant.method, span);
+        validateNativeReceiver(value, constant.method, span);
       }),
   };
 }

@@ -166,6 +166,7 @@ export function propertyValue<M extends undefined>(
     select: (index: number) => NativeValue,
   ) => number,
   missing: Missing<M>,
+  called = false,
 ): NativeValue | M {
   if (value instanceof NativeObject) {
     const property = value.properties.get(name);
@@ -180,7 +181,8 @@ export function propertyValue<M extends undefined>(
     const kind = Array.isArray(value) ? "list" : "set";
     const property = collectionProperty(kind, name, span);
     if (property === "length") return length;
-    if (length === 0) return missing(() => emptyCollection(property, kind, owner.label, span));
+    if (length === 0)
+      return missing(() => emptyCollection(property, kind, owner.label, span, called));
     const select = memberAt(value);
     const index =
       property === "first" ? 0 : property === "last" ? length - 1 : pick(length, value, select);

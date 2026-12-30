@@ -154,7 +154,8 @@ export function referencePath(
         ? ("reference" as const)
         : { label: context.labels.name(node.object) };
     if (node.kind === "property") {
-      const constant = { ...mark, name: node.name, object, last };
+      const called = node.called === true ? { called: true as const } : {};
+      const constant = { ...mark, name: node.name, ...called, object, last };
       const stepPlace = context.place(node.span);
       code((handle) => [taken(entryCode(pool, "prepareProperty", constant, stepPlace, handle))]);
       continue;

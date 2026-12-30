@@ -553,7 +553,7 @@ export class CoreProgram implements AnalysisInput {
             step,
             node: this.exprAt(constraint.site),
           });
-          if (OWNABLE.has(step.op)) this.ownable.push(constraint.into);
+          if (OWNABLE.has(step.op) && !step.called) this.ownable.push(constraint.into);
           break;
         }
         case "has": {

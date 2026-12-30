@@ -31,6 +31,7 @@ export function emptySelectionMessage(
     name as ElementProperty,
     value.kind,
     expressionLabel(read.object),
+    read.called === true,
   ).message;
 }
 

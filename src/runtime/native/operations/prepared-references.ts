@@ -77,6 +77,7 @@ export interface ReferenceState extends PropertyReads {
     at: number,
     candidates: Iterable<NativeView>,
     select: (index: number) => NativeValue,
+    called: boolean,
   ): number;
 }
 
@@ -322,6 +323,7 @@ export function prepareStep<M extends undefined>(
   span: SourceSpan,
   at: number,
   missing: Missing<M>,
+  called: boolean,
   read: PropertyRead = propertyValue,
 ): boolean {
   const preparing = preparation(reference);
@@ -333,7 +335,7 @@ export function prepareStep<M extends undefined>(
     if (length === 0) {
       // EVIDENCE: invariant: the properties that give an element are the names of `ElementProperty`.
       const property = element as ElementProperty;
-      missing(() => emptyCollection(property, kind, object, span));
+      missing(() => emptyCollection(property, kind, object, span, called));
       return false;
     }
     const select = memberAt(value);
@@ -342,7 +344,7 @@ export function prepareStep<M extends undefined>(
         ? 0
         : element === "last"
           ? length - 1
-          : state.pick(length, at, value, select);
+          : state.pick(length, at, value, select, called);
     if (value instanceof NativeSet) {
       // A set member is read as a copy: changing it must not change the set or its uniqueness.
       const member = copyNativeValue(select(index));

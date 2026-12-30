@@ -228,8 +228,9 @@ export function emptyCollection(
   kind: "list" | "set",
   label: string | null,
   span: SourceSpan,
+  called: boolean,
 ): RuntimeFault {
-  const failure = emptyListPropertyFailure(name, kind, label);
+  const failure = emptyListPropertyFailure(name, kind, label, called);
   return fault(failure.code, failure.message, span);
 }
 

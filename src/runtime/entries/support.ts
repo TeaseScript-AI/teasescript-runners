@@ -3,9 +3,14 @@ import type { PlanSourceLocation } from "../../plan/model.js";
 import { copySpan } from "../../plan/source-location.js";
 import { startValueMessage, type StartValueOwner } from "../../start-value-rules.js";
 import { RuntimeFault } from "../errors.js";
+import {
+  validateCallReceiver,
+  validateCollectionReceiver,
+} from "../expression-rules/assignment.js";
 import { putBackContents, type KeptContents } from "../native/operations/kept-contents.js";
 import { copyNativeValue } from "../native/values/copy.js";
-import type { NativeValue, NativeView } from "../native/values/native-value.js";
+import { NativeSet } from "../native/values/native-set.js";
+import { NativeDict, type NativeValue, type NativeView } from "../native/values/native-value.js";
 import { toCanonical } from "../native/values/codec.js";
 import { VIEW_TYPES } from "../native/values/type-checks.js";
 import { sampleIndex } from "../random/random-draws.js";
@@ -48,7 +53,7 @@ export interface DrawState {
 export function draw(
   state: DrawState,
   count: number,
-  use: "random" | "shownList",
+  use: "random" | "randomCall" | "shownList",
   place: PlaceId,
   candidates: Iterable<NativeView>,
   shown: (index: number) => SerializableRuntimeValue,
@@ -62,7 +67,7 @@ export function draw(
   const control = state.randomControl;
   const trace = state.trace?.draws() ?? null;
   const kind: "collectionRandom" | "interpolation" =
-    use === "random" ? "collectionRandom" : "interpolation";
+    use === "shownList" ? "interpolation" : "collectionRandom";
   if (control === null) {
     const rng = state.snapshot.rng;
     const before = rng.state;
@@ -98,6 +103,27 @@ export function draw(
     trace,
     shown,
   );
+}
+
+/**
+ * `validateCallReceiver` on a native value: a collection's check reads only its kind; any other receiver is a scalar or
+ * a leaf, whose canonical copy is constant-size, or an object, which has no method and is copied only for its failure.
+ */
+export function validateNativeReceiver(
+  value: NativeValue,
+  method: string,
+  span: PlanSourceLocation,
+): void {
+  if (value instanceof NativeDict) validateCollectionReceiver("dict", method, span);
+  else if (Array.isArray(value)) validateCollectionReceiver("list", method, span);
+  else if (value instanceof NativeSet) validateCollectionReceiver("set", method, span);
+  else validateCallReceiver(toCanonical(value), method, span);
+}
+
+/** `TSR016` where `value`, whose property `name` is written as a call (`random()`), is no list or set. */
+export function validateSelected(value: NativeValue, name: string, span: PlanSourceLocation): void {
+  if (!Array.isArray(value) && !(value instanceof NativeSet))
+    validateNativeReceiver(value, name, span);
 }
 
 /** What the shared draws of `expression-rules/draws.ts` read of a session drawing at `place`: its generator and control. */

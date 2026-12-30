@@ -61,7 +61,7 @@ export function projection(walk: Consumers, c: ProjectView, node: FlowNode): voi
   const indexStep = step.op === "index";
   if (!indexStep && !named) return;
   const receiverText = walk.pass.program.textAt(ownSpan(walk, c.owner, c.site));
-  const member = indexStep ? "[i]" : `.${propertyName(property)}`;
+  const member = indexStep ? "[i]" : `.${propertyName(property)}${step.called ? "()" : ""}`;
   if (named) defaultNull(walk, c.owner, node, c.site, member, "read");
   {
     const quiet = quietKinds(walk, c.owner);
@@ -98,7 +98,7 @@ export function projection(walk: Consumers, c: ProjectView, node: FlowNode): voi
       (item) => item.tag === "list" || item.tag === "set" || isOpaque(item) || isExternal(item),
     )
   )
-    selection(walk, c.owner, node, c.site, `.${property}`);
+    selection(walk, c.owner, node, c.site, member);
   walk.boundariesAt(owners, () => {
     const text = label();
     return obligation(
@@ -106,13 +106,14 @@ export function projection(walk: Consumers, c: ProjectView, node: FlowNode): voi
       ownSpan(walk, c.owner, c.site),
       text,
       ["non-null"],
-      `check that ${text} is not null and has .${property}`,
+      `check that ${text} is not null and has ${member}`,
     );
   });
   const objects = owners.some((item) => item.tag === "object");
   const extra: Offending[] = [];
-  if (objects && step.op === "selection") extra.push([OWN_SELECTION, `has its own .${property}`]);
-  else if (objects && named) {
+  if (objects && step.op === "selection") {
+    if (!step.called) extra.push([OWN_SELECTION, `has its own ${member}`]);
+  } else if (objects && named) {
     const value = walk.valueItems(c.into, node, []);
     const missing = value.filter(
       (item) => item.tag === "unknown" && (item.reasons & REASON.missing) !== 0,
@@ -153,7 +154,7 @@ export function projection(walk: Consumers, c: ProjectView, node: FlowNode): voi
     if (open !== undefined && open !== null) extra.push([open, `has .${property} before the read`]);
   }
   const takes = (tag: ItemTag): boolean =>
-    tag === "object" ? !indexStep : hasProperty(tag, property);
+    tag === "object" ? !indexStep && !step.called : hasProperty(tag, property);
   // (a list's `join` read: its elements' type, every value they may take, at its `element` step, which decides whether
   // the fix's call is valid; its current contents may be empty)
   const elements =
@@ -168,13 +169,17 @@ export function projection(walk: Consumers, c: ProjectView, node: FlowNode): voi
     label,
     owners,
     takes,
-    `.${property}`,
-    "read",
+    step.called ? member : `.${property}`,
+    step.called ? "call" : "read",
     () => receiverText,
     member,
     extra,
     c.owner,
     elements,
+    undefined,
+    false,
+    // (no speaker has a member written as a call, whichever it is)
+    step.called ? [] : null,
   );
 }
 

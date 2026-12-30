@@ -2,6 +2,7 @@ import type { Expression, FunctionParameter } from "./ast.js";
 import { conversionTo } from "./conversions.js";
 import { UNIT_OPERANDS } from "./duration.js";
 import { unwrap } from "./expression-children.js";
+import { memberText } from "./operation-check-support.js";
 import { expressionLabel } from "./operation-check-support.js";
 import { ROUND_FIX } from "./prefill-rules.js";
 import {
@@ -113,7 +114,7 @@ function expressionText(expression: Expression, depth = 0, visits?: Visits): str
     }
     case "propertyAccessExpression": {
       const object = child(expression.object);
-      text = object === null ? null : `${object}.${expression.property.name}`;
+      text = object === null ? null : `${object}.${memberText(expression)}`;
       break;
     }
     case "parenthesizedExpression": {

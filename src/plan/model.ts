@@ -1378,6 +1378,8 @@ export interface PropertyExpressionPlan extends ExpressionPlanBase {
   readonly kind: "property";
   readonly object: ExpressionPlan;
   readonly name: string;
+  /** Written as a call, `toys.random()`: an element of a list or set, never an object's own property. */
+  readonly called?: true;
 }
 
 export interface IndexExpressionPlan extends ExpressionPlanBase {

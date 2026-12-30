@@ -1,7 +1,7 @@
 // What the checks of built-in operations share: the problem they report, the known values they read, the type an
 // operation acts on, and how a message names an expression.
 
-import type { Expression } from "./ast.js";
+import type { Expression, PropertyAccessExpression } from "./ast.js";
 import { unwrap } from "./expression-children.js";
 import type { SourceSpan } from "./source.js";
 import { type KnownValue } from "./static-evaluation.js";
@@ -23,12 +23,17 @@ export interface OperationProblem {
   readonly fix?: string;
 }
 
+/** A property as its access writes it: `keys`, or `random()`. */
+export function memberText(access: PropertyAccessExpression): string {
+  return access.called === true ? `${access.property.name}()` : access.property.name;
+}
+
 /** The source spelling of a variable or property path, such as `items` or `door.keys`. */
 export function expressionLabel(expression: Expression): string | null {
   const names: string[] = [];
   let current = unwrap(expression);
   while (current.kind === "propertyAccessExpression") {
-    names.push(current.property.name);
+    names.push(memberText(current));
     current = unwrap(current.object);
   }
   if (current.kind !== "identifier") return null;

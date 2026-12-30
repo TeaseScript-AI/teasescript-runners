@@ -12,6 +12,8 @@ import type {
 } from "../ast.js";
 import { createDiagnostic, DiagnosticSeverity } from "../diagnostics.js";
 import { COMMANDS, commandFacts, FOREIGN_FORMS, isAsk } from "../language-facts.js";
+import { unwrap } from "../expression-children.js";
+import { isCalledProperty } from "../list-methods.js";
 import { createSourceSpan, type SourceSpan } from "../source.js";
 import { TokenKind, type Token } from "../token.js";
 import { parserDiagnosticCode } from "./diagnostic-codes.js";
@@ -889,14 +891,34 @@ function* parsePostfix(parser: Parser): ParseTask<Expression | null> {
         );
         continue;
       }
-      expression = yield* parseChild(
+      const call: CallExpression = yield* parseChild(
         parser.withinDelimiters(finishCall(parser, expression, parser.previous())),
       );
+      expression = calledProperty(call) ?? call;
       continue;
     }
     break;
   }
   return expression === null ? null : parseUnitSuffix(parser, expression, start);
+}
+
+/** The property that `call` reads where it is one written as a call, `toys.random()`, also `(toys.random)()` (V30 §5). */
+function calledProperty(call: CallExpression): PropertyAccessExpression | null {
+  const callee = unwrap(call.callee);
+  if (
+    callee.kind !== "propertyAccessExpression" ||
+    callee.called === true ||
+    !isCalledProperty(callee.property.name) ||
+    call.arguments.length > 0
+  )
+    return null;
+  return Object.freeze({
+    kind: "propertyAccessExpression",
+    object: callee.object,
+    property: callee.property,
+    called: true,
+    span: call.span,
+  });
 }
 
 export function* finishCall(

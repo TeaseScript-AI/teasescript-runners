@@ -48,8 +48,11 @@ import {
   type ListFunction,
 } from "./list-function-rules.js";
 import {
+  isCalledProperty,
   isListMethod,
   LIST_METHODS,
+  LIST_PROPERTIES,
+  type CalledPropertyName,
   listMethodSyntax,
   type ListMethod,
   type ListMethodName,
@@ -750,6 +753,7 @@ type ContractName =
   | TextMethodName
   | TemporalMethodName
   | ListMethodName
+  | CalledPropertyName
   | AnyHandleMethodName;
 
 /**
@@ -795,7 +799,12 @@ type ContractCall = { readonly range: LanguageRange; readonly opener: number } &
     }
   | {
       readonly method: true;
-      readonly name: TextMethodName | TemporalMethodName | ListMethodName | AnyHandleMethodName;
+      readonly name:
+        | TextMethodName
+        | TemporalMethodName
+        | ListMethodName
+        | CalledPropertyName
+        | AnyHandleMethodName;
     }
 );
 
@@ -1120,11 +1129,17 @@ function contractHelp(call: ContractCall): LanguageContextHelp {
               summary: TEXT_METHODS[call.name].summary,
               syntax: textMethodSyntax(call.name),
             }
-          : {
-              command: call.name,
-              summary: LIST_METHODS[call.name].summary,
-              syntax: listMethodSyntax(call.name),
-            };
+          : isCalledProperty(call.name)
+            ? {
+                command: call.name,
+                summary: LIST_PROPERTIES[call.name].summary,
+                syntax: `list.${call.name}()  or  set.${call.name}()`,
+              }
+            : {
+                command: call.name,
+                summary: LIST_METHODS[call.name].summary,
+                syntax: listMethodSyntax(call.name),
+              };
   if (isConversion(call.name))
     return {
       command: call.name,
@@ -1186,6 +1201,7 @@ function locateContractCall(tokens: readonly Token[], offset: number): ContractC
             isTextOnlyMethod(word) ||
             isTemporalMethod(word) ||
             isListOnlyMethod(word) ||
+            isCalledProperty(word) ||
             isHandleOnlyMethod(word)
           )
             call = { ...at, method: true, name: word };

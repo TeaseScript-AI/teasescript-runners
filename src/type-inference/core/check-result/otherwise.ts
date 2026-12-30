@@ -1,5 +1,6 @@
 import type { BinaryExpression, Expression } from "../../../ast.js";
 import { unwrap } from "../../../expression-children.js";
+import { memberText } from "../../../operation-check-support.js";
 import type { Item } from "../items.js";
 import type { StaticRule } from "../result.js";
 
@@ -129,7 +130,7 @@ function codeText(expression: Expression, depth = 0): string | null {
     }
     case "propertyAccessExpression": {
       const object = child(expression.object);
-      text = object === null ? null : `${object}.${expression.property.name}`;
+      text = object === null ? null : `${object}.${memberText(expression)}`;
       break;
     }
     case "parenthesizedExpression": {

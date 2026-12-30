@@ -451,6 +451,8 @@ export type ListProperty = {
       readonly empty: "TSR018" | "TSR019";
       /** The draw it takes from the session generator (see `RandomDrawKind`), which a debug trace names. */
       readonly draws?: "collectionRandom";
+      /** Written as a call, `toys.random()`, since each read acts (V30 §16); without `()` it is the replaced form. */
+      readonly called?: true;
     }
 );
 
@@ -486,6 +488,7 @@ export const LIST_PROPERTIES = propertiesByName({
     gives: "element",
     empty: "TSR019",
     draws: "collectionRandom",
+    called: true,
     summary:
       "An element chosen with the session's random numbers: of a list, or a copy of a member of a set. An empty list or set is an error.",
   },
@@ -521,6 +524,18 @@ export function listProperty(name: string): ListProperty | undefined {
   return isListProperty(name) ? LIST_PROPERTIES[name] : undefined;
 }
 
+/** A property of lists and sets that is written as a call (`ListProperty.called`). */
+export type CalledPropertyName = {
+  [Name in ListPropertyName]: (typeof LIST_PROPERTIES)[Name] extends { readonly called: true }
+    ? Name
+    : never;
+}[ListPropertyName];
+
+export function isCalledProperty(name: string): name is CalledPropertyName {
+  const property = listProperty(name);
+  return property?.gives === "element" && property.called === true;
+}
+
 /** Why a list or set of `kind` has no property `name`: the runtime's error (`TSR017`); the checker words its own. */
 export function missingListPropertyMessage(kind: ListKind, name: string): string {
   const names = Object.keys(LIST_PROPERTIES);
@@ -529,18 +544,20 @@ export function missingListPropertyMessage(kind: ListKind, name: string): string
 
 /**
  * The code and message of reading the property `name` from an empty list or set of `kind`, as the source spells it
- * (`label`, or `null`): `TSR018` for `first` and `last`, and `TSR019` for `random`.
+ * (`label`, or `null`, and `called` for `random()`): `TSR018` for `first` and `last`, and `TSR019` for `random`.
  */
 export function emptyListPropertyFailure(
   name: ElementProperty,
   kind: ListKind,
   label: string | null,
+  called: boolean,
 ): { readonly code: "TSR018" | "TSR019"; readonly message: string } {
+  const member = called ? `${name}()` : name;
   return {
     code: LIST_PROPERTIES[name].empty,
     message:
       label === null
-        ? `Cannot read '.${name}' from an empty ${kind}. Check its length first.`
-        : `Cannot read '${label}.${name}': '${label}' is empty. Check '${label}.length' first.`,
+        ? `Cannot read '.${member}' from an empty ${kind}. Check its length first.`
+        : `Cannot read '${label}.${member}': '${label}' is empty. Check '${label}.length' first.`,
   };
 }

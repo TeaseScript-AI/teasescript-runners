@@ -1066,6 +1066,7 @@ export class InstructionCompiler {
             kind: "property",
             object: object.plan,
             name: expression.property.name,
+            ...(expression.called === true ? { called: true } : {}),
             span: planSpan(expression.span),
           },
           temporaryIds: object.temporaryIds,

@@ -61,7 +61,7 @@ export function startValueUses(answers: Answers, index: SliceIndex): StaticDiagn
         listDraw(node.property.name, "property") !== undefined &&
         proved(node.object, "list", "set")
       )
-        use(statement, node, { kind: "random" });
+        use(statement, node, { kind: node.called === true ? "randomCall" : "random" });
       const children = expressionChildren(node);
       for (let at = children.length - 1; at >= 0; at -= 1) pending.push(children[at]!);
     }
