@@ -20,7 +20,9 @@ import {
   type LoweringTrace,
 } from "./compiler/compile-program.js";
 import { depthRefusal, STRUCTURE_DEPTH } from "./compiler/javascript/structure-depth.js";
+import { atUses, useAt, withEnumCopies, type EnumCopy } from "./semantic/enum-copies.js";
 import { parse } from "./parser.js";
+import { withEnumData } from "./semantic/enum-data.js";
 import type { ScriptRepair } from "./parser/slip-reading.js";
 import type { ScriptHeader } from "./script-header.js";
 import { runsOnItsOwn } from "./project-globals.js";
@@ -398,7 +400,9 @@ function compileReadFiles(
 
 interface CompiledProjectFile {
   result: ProjectFileCompilation;
+  /** With the text of each copy of an enum's data behind it (`copies`). */
   readonly source: string;
+  readonly copies: readonly EnumCopy[];
   /** `null` when parsing exhausted the call stack. */
   readonly parsed: ReturnType<typeof parse> | null;
   /** The files each glob target may pick, once the names are checked. */
@@ -539,11 +543,18 @@ function namesStayWrong(
 
 function parseFile(path: string, source: string, parseSource = parse): CompiledProjectFile {
   let parsed: ReturnType<typeof parse>;
+  let copied: ReturnType<typeof withEnumCopies>;
   try {
     parsed = parseSource(source);
+    copied = withEnumCopies(parsed.program, source);
   } catch (error) {
     if (!isNativeStackExhaustion(error)) throw error;
-    return { result: stackExhaustionResult(path, source, null, null), source, parsed: null };
+    return {
+      result: stackExhaustionResult(path, source, null, null),
+      source,
+      copies: [],
+      parsed: null,
+    };
   }
   // The parser reports a protected declaration name where it reads it, since the name pass skips a file that does not
   // parse (`let timer = 5` before an unparsable `${timer}`). It is a problem of the names that leaves the syntax
@@ -557,13 +568,14 @@ function parseFile(path: string, source: string, parseSource = parse): CompiledP
   return {
     result: Object.freeze({
       path,
-      program: parsed.program,
+      program: copied.program,
       header: parsed.header,
       parserDiagnostics,
       semanticDiagnostics,
       diagnostics: Object.freeze([...parserDiagnostics, ...semanticDiagnostics]),
     }),
-    source,
+    source: copied.source,
+    copies: copied.copies,
     parsed,
   };
 }
@@ -613,7 +625,7 @@ function checkProject(
       {
         files: files.map((file) => ({
           path: file.result.path,
-          program: file.result.program,
+          program: withEnumData(file.result.program),
           source: file.source,
           ...(file.picks === undefined ? {} : { picks: file.picks }),
         })),
@@ -672,7 +684,7 @@ function checkProject(
           DiagnosticSeverity.Error,
           "TSC012",
           refusalMessage(error.limit, error.place),
-          error.span,
+          useAt(files[error.file]!.copies, error.span) ?? error.span,
         ),
       );
       return null;
@@ -680,13 +692,14 @@ function checkProject(
     // (a test that names its backend reads the refusal itself)
     if (error instanceof CandidateOutsideSlice && backend === undefined) {
       const file = files[error.site.file]!;
+      const span = sourceSpanAt(file.source, error.site.start, error.site.end);
       file.result = withDiagnostic(
         file.result,
         createDiagnostic(
           DiagnosticSeverity.Error,
           "TSC014",
           `The type checker does not cover ${error.what} yet, so this script cannot play.`,
-          sourceSpanAt(file.source, error.site.start, error.site.end),
+          useAt(file.copies, span) ?? span,
         ),
       );
       return null;
@@ -734,10 +747,8 @@ function withoutReadWarnings(file: CompiledProjectFile, errors: readonly Diagnos
   });
 }
 
-function addSemanticDiagnostics(
-  file: CompiledProjectFile,
-  diagnostics: readonly Diagnostic[],
-): void {
+function addSemanticDiagnostics(file: CompiledProjectFile, found: readonly Diagnostic[]): void {
+  const diagnostics = atUses(file.result.program, file.copies, found);
   if (diagnostics.length === 0) return;
   const semanticDiagnostics = Object.freeze([...file.result.semanticDiagnostics, ...diagnostics]);
   file.result = Object.freeze({
