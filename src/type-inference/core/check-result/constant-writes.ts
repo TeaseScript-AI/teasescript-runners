@@ -60,6 +60,7 @@ function writesOf(answers: Answers, index: SliceIndex, files: Files): ConstantWr
         name,
         line: declaration.start.line + 1,
         file: place.site.file === at.file ? null : files[place.site.file]!.path,
+        ...(isOfEnum(index, place.site.file, name) ? { ofEnum: true } : {}),
       };
       const told = { kind: "static", code: "TSV004", site: at } as const;
       if (reaches === "data") {
@@ -77,6 +78,16 @@ function writesOf(answers: Answers, index: SliceIndex, files: Files): ConstantWr
     }
   }
   return { diagnostics, checked };
+}
+
+/** Whether the constant `name` of a file stands for an enum of it (`withEnumData`). */
+function isOfEnum(index: SliceIndex, file: number, name: string): boolean {
+  return index.statements.some(
+    (statement) =>
+      (statement.kind === "letStatement" || statement.kind === "globalStatement") &&
+      statement.ofEnum === name &&
+      index.site(statement).file === file,
+  );
 }
 
 /** A write into a value: what it changes, the value it reaches it from, and the method that changes it, if any. */
