@@ -254,6 +254,12 @@ test("a value that a say parses ahead over is read once, however deeply such val
       '"red"',
       ')) skippable ("red", instant).text, default: "red"',
     ],
+    "choices in lists behind a mode": [
+      "let m = ",
+      "askChoice prose [(",
+      '"A"',
+      '), "B"], message: "Q"',
+    ],
   };
   for (const [name, [start, open, inner, close]] of Object.entries(nestings)) {
     const values = (depth: number) =>

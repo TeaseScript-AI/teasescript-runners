@@ -31,48 +31,46 @@ test("a list's '+' mixes element types as a literal does, with the current check
   const mix = (operator: string, kinds: string, fix: string): string =>
     `'${operator}' would mix ${kinds}. A list holds one type. To allow both, ${fix}.`;
   const integerString = "a whole number (integer) and text (string)";
-  // (the declaration whose start value the joined list is, with its own start value; else the type in words: #1268)
-  const declared = (code: string): string => `declare the list as '${code}'`;
+  // (at the declaration whose start value the joined list is; else in words)
   const typed = (type = "(integer | string)[]"): string =>
+    `put the type of the list before '=' in the declaration, as in ': ${type}'`;
+  const inWords = (type = "(integer | string)[]"): string =>
     `declare the list with the type '${type}'`;
   for (const [source, expected] of [
     [
       'let xs = [1]\nlet more = xs + ["x"]\nsay more.length\nexit',
-      `TSV044 [24,34) ${mix("+", integerString, declared('let more: (integer | string)[] = xs + ["x"]'))}`,
+      `TSV044 [24,34) ${mix("+", integerString, typed())}`,
     ],
-    ['say ([1] + ["x"]).length\nexit', `TSV044 [5,16) ${mix("+", integerString, typed())}`],
+    ['say ([1] + ["x"]).length\nexit', `TSV044 [5,16) ${mix("+", integerString, inWords())}`],
     [
       'let xs = [1]\nlet ys = ["x"]\nlet both = xs + ys\nsay both.length\nexit',
-      `TSV044 [39,46) ${mix("+", integerString, declared("let both: (integer | string)[] = xs + ys"))}`,
+      `TSV044 [39,46) ${mix("+", integerString, typed())}`,
     ],
-    ['let xs = [1]\nxs += ["x"]\nexit', `TSV044 [19,24) ${mix("+=", integerString, typed())}`],
+    ['let xs = [1]\nxs += ["x"]\nexit', `TSV044 [19,24) ${mix("+=", integerString, inWords())}`],
     [
       'let box = {items: [1]}\nbox.items = box.items + ["x"]\nexit',
-      `TSV044 [35,52) ${mix("+", integerString, typed())}`,
+      `TSV044 [35,52) ${mix("+", integerString, inWords())}`,
     ],
     [
       'let xs = [1]\nlet both = xs + ["x"]\nsay both[1] + 1\nexit',
-      `TSV044 [24,34) ${mix("+", integerString, declared('let both: (integer | string)[] = xs + ["x"]'))}`,
+      `TSV044 [24,34) ${mix("+", integerString, typed())}`,
     ],
     [
       'let left = {items: [true]}\nlet right = {items: ["x"]}\nlet both = left.items + right.items\nsay both.length\nexit',
-      `TSV044 [65,89) ${mix("+", "true or false (boolean) and text (string)", declared("let both: (boolean | string)[] = left.items + right.items"))}`,
+      `TSV044 [65,89) ${mix("+", "true or false (boolean) and text (string)", typed("(boolean | string)[]"))}`,
     ],
     [
       'function f(xs = [1]) {\n  return xs + ["x"]\n}\nsay f().length\nexit',
-      `TSV044 [32,42) ${mix("+", integerString, typed())}`,
+      `TSV044 [32,42) ${mix("+", integerString, inWords())}`,
     ],
     [
       'function f(xs = [1] + ["x"]) {\n  say xs.length\n}\nf()\nexit',
       `TSV044 [16,27) ${mix("+", integerString, "declare the parameter as 'xs: (integer | string)[] = [1] + [\"x\"]'")}`,
     ],
-    [
-      'global gs = [1] + ["x"]\nexit',
-      `TSV044 [12,23) ${mix("+", integerString, declared('global gs: (integer | string)[] = [1] + ["x"]'))}`,
-    ],
+    ['global gs = [1] + ["x"]\nexit', `TSV044 [12,23) ${mix("+", integerString, typed())}`],
     [
       'let xs = [[1]]\nlet more = xs + [["x"]]\nsay more.length\nexit',
-      `TSV044 [26,38) ${mix("+", "a list (integer[]) and a list (string[])", declared('let more: (integer | string)[][] = xs + [["x"]]'))}`,
+      `TSV044 [26,38) ${mix("+", "a list (integer[]) and a list (string[])", typed("(integer | string)[][]"))}`,
     ],
     [
       'let c = [{n: 1}] + [{n: "x"}]\nsay c.length\nexit',
@@ -89,44 +87,41 @@ test("a list's '+' mixes element types as a literal does, with the current check
         "TSV041 [15,24) 'both' holds whole numbers (integer[]) since line 1, but 'hostValue' may be a value of another type here. If it is, the Tease stops with an error at this line. Check that 'hostValue' is a whole number (integer) first. 'hostValue' comes from outside the script, so its type is known only when the script runs.",
       ],
     ],
-    [
-      'let xs = [1] + ([2] + ["x"])\nexit',
-      `TSV044 [16,27) ${mix("+", integerString, declared('let xs: (integer | string)[] = [1] + ([2] + ["x"])'))}`,
-    ],
+    ['let xs = [1] + ([2] + ["x"])\nexit', `TSV044 [16,27) ${mix("+", integerString, typed())}`],
     // whole numbers beside numbers in one operand are numbers (#1310); a join in a right operand is decided
     // on its own
     [
       'let both = [1, 1.5] + ["x"]\nexit',
-      `TSV044 [11,27) ${mix("+", "a number and text (string)", declared('let both: (number | string)[] = [1, 1.5] + ["x"]'))}`,
+      `TSV044 [11,27) ${mix("+", "a number and text (string)", typed("(number | string)[]"))}`,
     ],
     [
       'let ys = [1]\nlet both = [1] + (ys + ["x"])\nexit',
-      `TSV044 [31,41) ${mix("+", integerString, declared('let both: (integer | string)[] = [1] + (ys + ["x"])'))}`,
+      `TSV044 [31,41) ${mix("+", integerString, typed())}`,
     ],
     // null elements decide nothing, but each side's sentence and the union the fix writes hold them (#1310)
     [
       'let xs = [1, null]\nlet both = xs + ["x"]\nexit',
-      `TSV044 [30,40) ${mix("+", "a whole number (integer) or null and text (string)", declared('let both: (integer | string | null)[] = xs + ["x"]'))}`,
+      `TSV044 [30,40) ${mix("+", "a whole number (integer) or null and text (string)", typed("(integer | string | null)[]"))}`,
     ],
     [
       'let xs = [1]\nlet both = xs + ["x", null]\nexit',
-      `TSV044 [24,40) ${mix("+", "a whole number (integer) and text (string) or null", declared('let both: (integer | string | null)[] = xs + ["x", null]'))}`,
+      `TSV044 [24,40) ${mix("+", "a whole number (integer) and text (string) or null", typed("(integer | string | null)[]"))}`,
     ],
     // a function's written result decides as a variable's written type does (#1310)
     [
       'function make: (integer | boolean)[] {\n  return [1]\n}\nlet both = make() + ["x"]\nexit',
-      `TSV044 [65,79) ${mix("+", "a whole number (integer) or true or false (boolean) and text (string)", declared('let both: (integer | boolean | string)[] = make() + ["x"]'))}`,
+      `TSV044 [65,79) ${mix("+", "a whole number (integer) or true or false (boolean) and text (string)", typed("(integer | boolean | string)[]"))}`,
     ],
     // a run of joins has one element type, whole numbers beside numbers numbers
     [
       'say ([1] + [1.5] + ["x"]).length\nexit',
-      `TSV044 [5,24) ${mix("+", "a number and text (string)", typed("(number | string)[]"))}`,
+      `TSV044 [5,24) ${mix("+", "a number and text (string)", inWords("(number | string)[]"))}`,
     ],
     // an operand reaching an earlier join takes its composed type: beside a part holding only `null`, which decides
     // nothing but keeps its `null` (#1310)
     [
       "let s = [[null], ([1] + [2])][0] + [true]\nexit",
-      `TSV044 [8,41) ${mix("+", "a whole number (integer) or null and true or false (boolean)", declared("let s: (integer | boolean | null)[] = [[null], ([1] + [2])][0] + [true]"))}`,
+      `TSV044 [8,41) ${mix("+", "a whole number (integer) or null and true or false (boolean)", typed("(integer | boolean | null)[]"))}`,
     ],
     ["let xs = [1]\nlet b = [1.5]\nsay (xs + b).length\nexit", null],
     ['let xs = []\nlet more = xs + ["x"]\nsay more.length\nexit', null],
@@ -377,12 +372,12 @@ test("an open or null-only operand proves no conflict in a list join, inline as 
 });
 
 /**
- * #1272 (#1310): the declaration a join's fix offers, the variable the join starts with the type (#1268), holds every
- * value the joined lists bring, at every list level, so pasted in place of the source's own it takes the error away and
+ * #1272 (#1310): the type a join's fix offers, put before the `=` of the variable the join starts, holds every
+ * value the joined lists bring, at every list level, so there it takes the error away and
  * adds nothing. Every pair of element kinds, either order; nested lists, optional at one level or more; a number only
  * external data gives; a later `null` in a run; and the variable's own later stores of a kind it holds.
  */
-test("a list join's fix, pasted as the declaration it offers, holds every element the join brings (#1272)", () => {
+test("a list join's fix, its type put before the '=', holds every element the join brings (#1272)", () => {
   const reported = (source: string): string[] => {
     const request = coreRequest(main(source));
     assert.ok(request !== null, source);
@@ -412,9 +407,11 @@ test("a list join's fix, pasted as the declaration it offers, holds every elemen
     const error = found.filter((line) => line.startsWith("TSV044"));
     if (error.length === 0) continue;
     mixed += 1;
-    const fix = /declare the list as '(let both: [^=]+ = (.+))'\.$/.exec(error.join("\n"));
+    const fix = /put the type of the list before '=' in the declaration, as in '(: [^']+)'\.$/.exec(
+      error.join("\n"),
+    );
     assert.ok(error.length === 1 && fix !== null, `${source}: ${found.join(" | ")}`);
-    const pasted = source.replace(`let both = ${fix[2]!}`, fix[1]!);
+    const pasted = source.replace("let both =", `let both${fix[1]!} =`);
     assert.notEqual(pasted, source, fix[1]);
     // (external data is checked where it comes in, against the type the fix declares, ADR 0021 1.7)
     assert.deepEqual(

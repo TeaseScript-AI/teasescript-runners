@@ -1,10 +1,32 @@
 import type { ANGLE_UNITS, CALENDAR_DURATION_UNITS, DURATION_UNITS } from "./language-facts.js";
 import type { SourceSpan } from "./source.js";
+import type { WrittenLastingId } from "./token.js";
 import type { ScalarKind, WrittenKind } from "./values/value-kinds.js";
 
 export interface Program {
   readonly kind: "program";
   readonly statements: readonly Statement[];
+  /**
+   * What its text has behind a word and a `~`, right or not and in the header too, in the order of the text. Empty in a
+   * program that no text was parsed for.
+   */
+  readonly lastingIds: readonly WrittenLastingId[];
+  /** The enums of the file, absent where it has none. They run nothing and hold in the whole file, so no `Statement`. */
+  readonly enums?: readonly EnumDeclaration[];
+  readonly span: SourceSpan;
+}
+
+export interface EnumDeclaration {
+  readonly kind: "enumDeclaration";
+  readonly name: Identifier;
+  readonly entries: readonly EnumEntry[];
+  readonly span: SourceSpan;
+}
+
+export interface EnumEntry {
+  readonly kind: "enumEntry";
+  readonly name: Identifier;
+  readonly data: ObjectLiteral | null;
   readonly span: SourceSpan;
 }
 
@@ -53,7 +75,7 @@ export interface Block {
 
 export interface SpeakerDeclaration {
   readonly kind: "speakerDeclaration";
-  readonly name: Identifier;
+  readonly name: DeclaredName;
   readonly properties: readonly SpeakerProperty[];
   readonly span: SourceSpan;
 }
@@ -458,7 +480,7 @@ export interface LetStatement {
   readonly kind: "letStatement";
   /** Declared by `const` instead of `let` (V30 §12, Constants). */
   readonly constant: boolean;
-  readonly name: Identifier;
+  readonly name: DeclaredName;
   readonly typeAnnotation: TypeAnnotation | null;
   readonly initializer: Expression;
   readonly span: SourceSpan;
@@ -472,7 +494,7 @@ export interface GlobalStatement {
   readonly kind: "globalStatement";
   /** `global const` (V30 §12, Constants). */
   readonly constant: boolean;
-  readonly name: Identifier;
+  readonly name: DeclaredName;
   readonly typeAnnotation: TypeAnnotation | null;
   /** The session-start value: `start` with `default:`, otherwise `value`. */
   readonly initial: Expression;
@@ -605,7 +627,7 @@ export interface FunctionDeclaration {
   readonly kind: "functionDeclaration";
   /** A `global function`, callable from every file of the project (ADR 0022 §3). */
   readonly global: boolean;
-  readonly name: Identifier;
+  readonly name: DeclaredName;
   readonly parameters: readonly FunctionParameter[];
   readonly returnTypeAnnotation: TypeAnnotation | null;
   readonly body: Block;
@@ -700,11 +722,14 @@ export interface InteractionExpression {
    * speaker's default. Only an ask with a question has one.
    */
   readonly presentation: ObjectLiteral | null;
-  /** The question of a basic ask, said in the chat by its speaker before the field opens. */
+  /**
+   * The question, said in the chat by its speaker before the field or the buttons open: `askChoice`'s from `message:`,
+   * another ask's written first, without a name.
+   */
   readonly question: Expression | null;
   /** The `hint:` text shown in the field only; its position against `prefill:` gives their evaluation order. */
   readonly hint: Expression | null;
-  /** The `prefill:` answer that a basic ask's field starts with. */
+  /** The `prefill:` answer that a basic ask's field starts with, or the value of `askChoice`'s preselected button. */
   readonly prefill: Expression | null;
   readonly options: readonly InteractionChoiceOption[];
   /**
@@ -736,6 +761,12 @@ export interface Identifier {
   /** The name as written; a property access's may be `random()`, a list's or set's draw, its `()` part of the name. */
   readonly name: string;
   readonly span: SourceSpan;
+}
+
+/** A name where it is made. */
+export interface DeclaredName extends Identifier {
+  /** What stands behind it and its `~` (V30 §14), which the name pass has checked in a program without errors. */
+  readonly lastingId?: WrittenLastingId;
 }
 
 export interface BooleanLiteral {
@@ -843,6 +874,8 @@ export interface StringInterpolation {
 export interface ListLiteral {
   readonly kind: "listLiteral";
   readonly elements: readonly Expression[];
+  /** The enum whose entries' data these are: a list that no script writes (see `withEnumData`). */
+  readonly ofEnum?: string;
   readonly span: SourceSpan;
 }
 

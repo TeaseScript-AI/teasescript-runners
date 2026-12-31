@@ -118,7 +118,12 @@ function* parseDelimitedElements(parser: Parser, closing: TokenKind): ParseTask<
   return elements;
 }
 
-export function* parseObjectLiteral(parser: Parser, start: Token): ParseTask<ObjectLiteral> {
+/** `isUnsure`: see `parseBracedEntries`. */
+export function* parseObjectLiteral(
+  parser: Parser,
+  start: Token,
+  isUnsure = false,
+): ParseTask<ObjectLiteral> {
   parser.shared.partGroups.set(parser.current - 1, "object");
   const { entries: properties, end } = yield* parseChild(
     parseBracedEntries(
@@ -138,6 +143,7 @@ export function* parseObjectLiteral(parser: Parser, start: Token): ParseTask<Obj
         afterComma: "Expected an object property after ','.",
         close: "Expected '}' after the object literal.",
       },
+      isUnsure,
     ),
   );
   return Object.freeze({
@@ -175,7 +181,8 @@ export function* parseDictLiteral(parser: Parser, start: Token): ParseTask<DictL
 /**
  * The entries `key: value` of an object or dict literal after its `{`, through its `}`: `names` says which keys it takes
  * (see `Parser.atNamedPartAfterComma`); `readKey` reads a key, or reports and returns `null`; `entry` builds an entry
- * from its key, the key's first token and its value.
+ * from its key, the key's first token and its value. `isUnsure`: the literal is data in an enum that lost a `}`, which
+ * may be its own, so that a word behind a comma without a `:` is the enum's next entry.
  */
 function* parseBracedEntries<Key, Entry>(
   parser: Parser,
@@ -185,6 +192,7 @@ function* parseBracedEntries<Key, Entry>(
   messages: Readonly<Record<"colon" | "afterComma" | "close", string>> & {
     readonly equals: EqualsRule;
   },
+  isUnsure = false,
 ): ParseTask<{ readonly entries: readonly Entry[]; readonly end: SourceSpan }> {
   const opener = parser.current - 1;
   const entries: Entry[] = [];
@@ -212,6 +220,12 @@ function* parseBracedEntries<Key, Entry>(
     entries.push(entry(key, keyStart, value));
     parser.skipNewlines();
     if (parser.atNamedPartAfterComma(names)) adviseBoundedSay(parser, opener);
+    else if (
+      isUnsure &&
+      parser.check(TokenKind.Comma) &&
+      isWord(parser.peek(parser.offsetAfterComma()!))
+    )
+      break;
     if (!parser.match(TokenKind.Comma)) break;
     parser.skipNewlines();
     if (parser.check(TokenKind.RightBrace)) {
