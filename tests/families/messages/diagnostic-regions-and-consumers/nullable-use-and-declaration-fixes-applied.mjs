@@ -71,7 +71,7 @@ const OTHERS = [
     "selection random",
     "let groups: integer[][] = [[], [21]]",
     (s) => `say ${s}.last`,
-    "groups.random",
+    "groups.random()",
   ],
   [
     "selection variable",
@@ -153,7 +153,7 @@ const ERRORS = [
   ["integer length", "let n = 12\nsay n.length"],
   ["integer length in condition", "let n = 12\nif n.length { say 1 }"],
   ["integer length declared", "let n = 12\nlet l: string = n.length\nsay l"],
-  ["random length", "let ns = [12, 13]\nsay ns.random.length"],
+  ["random length", "let ns = [12, 13]\nsay ns.random().length"],
   ["integer replace", 'let n = 12\nsay n.replace("1", "a")'],
   ["duration seconds", "let d = 2 s\nsay d.seconds"],
   ["duration seconds divisor", "let d = 2 s\nsay 4 / d.seconds"],
@@ -288,7 +288,7 @@ const captured = [
   ],
   [
     "pasted/331",
-    "let groups: integer[][] = [[], [21]]\nlet value = groups.random\nif value.length > 0 { say value.last }\nexit\n",
+    "let groups: integer[][] = [[], [21]]\nlet value = groups.random()\nif value.length > 0 { say value.last }\nexit\n",
   ],
   [
     "pasted/333",
@@ -381,7 +381,7 @@ const captured = [
     'let day = toDate("2026-10-23")\nlet d = toDateTime("2026-10-23T12:00:00")\nsay day < toDate(d)\nexit\n',
   ],
   ["pasted/437", "let n = 12\nsay toString(n).length\nexit\n"],
-  ["pasted/441", "let ns = [12, 13]\nsay toString(ns.random).length\nexit\n"],
+  ["pasted/441", "let ns = [12, 13]\nsay toString(ns.random()).length\nexit\n"],
   ["pasted/444", "let d = 2 s\nsay d / 1 second\nexit\n"],
   ["pasted/446", "let d = 2 s\nsay 4 / (d / 1 second)\nexit\n"],
   ["pasted/449", "let d = 1 s+2 s\nsay (d / 1 second) + 1\nexit\n"],
@@ -464,7 +464,7 @@ const captured = [
   ],
   [
     "fixture-pasted/633",
-    "let people = [player]\nlet value = people.random.n\nif value is integer { repeat value {} }\nexit\n",
+    "let people = [player]\nlet value = people.random().n\nif value is integer { repeat value {} }\nexit\n",
   ],
   [
     "fixture-pasted/635",
@@ -498,7 +498,7 @@ const captured = [
   ],
   ["fixture-pasted/694", "let x = 1\nsay toString(x).length\nexit\n"],
   ["fixture-pasted/698", "let xs = []\nif xs.length > 0 { say xs.last }\nexit\n"],
-  ["fixture-pasted/700", "let xs = []\nif xs.length > 0 { say xs.random }\nexit\n"],
+  ["fixture-pasted/700", "let xs = []\nif xs.length > 0 { say xs.random() }\nexit\n"],
   ["fixture-pasted/702", "let xs = []\nif xs.length > 0 { say xs.removeFirst() }\nexit\n"],
   ["fixture-pasted/704", "let xs = []\nif xs.length > 0 { say xs.removeLast() }\nexit\n"],
   [
@@ -1471,11 +1471,11 @@ const captured = [
   ],
   [
     "fixture-pasted/1981",
-    "let xs = [1, null]\nlet i = 0\nif xs.random != null { let value = xs.random\nif value != null { repeat value {} } }\nexit\n",
+    "let xs = [1, null]\nlet i = 0\nif xs.random() != null { let value = xs.random()\nif value != null { repeat value {} } }\nexit\n",
   ],
   [
     "fixture-pasted/1982",
-    "let xs = [1, null]\nlet i = 0\nif xs.random != null { repeat xs.random otherwise 0 {} }\nexit\n",
+    "let xs = [1, null]\nlet i = 0\nif xs.random() != null { repeat xs.random() otherwise 0 {} }\nexit\n",
   ],
   [
     "fixture-pasted/1984",
@@ -2776,11 +2776,11 @@ const captured = [
   ],
   [
     "fixture-pasted/2504",
-    "let xs = [1, null]\nif xs.random != null { let value = xs.random\nif value != null { repeat value {} } }\nexit\n",
+    "let xs = [1, null]\nif xs.random() != null { let value = xs.random()\nif value != null { repeat value {} } }\nexit\n",
   ],
   [
     "fixture-pasted/2505",
-    "let xs = [1, null]\nif xs.random != null { repeat xs.random otherwise 0 {} }\nexit\n",
+    "let xs = [1, null]\nif xs.random() != null { repeat xs.random() otherwise 0 {} }\nexit\n",
   ],
   [
     "fixture-pasted/2507",
@@ -4075,7 +4075,7 @@ export const recorded = {
     ],
   ],
   sources: 1433,
-  sha256: "7f19cb3872f49a455371483c97c852d052786e61f7222f52b00dcf155b7f9b00",
+  sha256: "e0af834b90cca7d5c6be2d3db2f7449d39203009858849a45c05b18015be70f1",
   dropped: [
     [
       "feb4e51f6becf4644cc1349d7d876d97b69b97023f1189b31cd65c9401f1bef2",

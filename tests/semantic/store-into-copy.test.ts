@@ -120,7 +120,7 @@ function computedError(property: string, span: string): [string, string, string]
 
 test("a change through a property that computes a new value, such as a dict's values, is a compile error", () => {
   const changes =
-    'd.values[0].add(3)\nd.values[0] = [7]\nd.values.add([5])\nd.keys.add("c")\ns.first.add(9)\ns.last.add(8)\ns.random.add(7)\nos.first.n = 5\no.d.values[0].add(1)\ndl[0].values[0].add(1)\nvera.table.values[0].add(9)\nfunction table {\n    return d\n}\ntable().values[0].add(1)\n';
+    'd.values[0].add(3)\nd.values[0] = [7]\nd.values.add([5])\nd.keys.add("c")\ns.first.add(9)\ns.last.add(8)\ns.random().add(7)\nos.first.n = 5\no.d.values[0].add(1)\ndl[0].values[0].add(1)\nvera.table.values[0].add(9)\nfunction table {\n    return d\n}\ntable().values[0].add(1)\n';
   const table = VERA.replace("items: [1]\n", "items: [1]\n    table: dict{ a: [1] }\n");
   assert.deepEqual(diagnostics(`${table}${COLLECTIONS}${changes}exit`), [
     computedError("d.values", "d.values[0]"),
@@ -129,7 +129,7 @@ test("a change through a property that computes a new value, such as a dict's va
     computedError("d.keys", "d.keys"),
     computedError("s.first", "s.first"),
     computedError("s.last", "s.last"),
-    computedError("s.random", "s.random"),
+    computedError("s.random()", "s.random()"),
     computedError("os.first", "os.first.n"),
     computedError("o.d.values", "o.d.values[0]"),
     computedError("dict.values", "dl[0].values[0]"),
@@ -147,7 +147,7 @@ test("a speaker between a computed property and the change takes the change", ()
 
 test("a list's first, last, and random elements and an object's properties keep a change through them", () => {
   const changes =
-    'let xs = [[1], [2]]\nxs.first.add(9)\nxs.last.add(8)\nlet one = [[1]]\none.random.add(7)\nlet ol = [{ n: 1 }]\nol.first.n = 5\no.d["a"].add(2)\nlet values = d.values\nvalues[0].add(6)\nsay xs\nsay one\nsay ol\nsay o\nsay d\n';
+    'let xs = [[1], [2]]\nxs.first.add(9)\nxs.last.add(8)\nlet one = [[1]]\none.random().add(7)\nlet ol = [{ n: 1 }]\nol.first.n = 5\no.d["a"].add(2)\nlet values = d.values\nvalues[0].add(6)\nsay xs\nsay one\nsay ol\nsay o\nsay d\n';
   assert.deepEqual(playValid(`${COLLECTIONS}${changes}exit`).said, [
     "[[1, 9], [2, 8]]",
     "[[1, 7]]",

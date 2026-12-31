@@ -19,13 +19,13 @@ const test = skipping(baseTest, import.meta.url);
 // answer comes from its inputs; the route is compiled in the four modes and played as generated code.
 
 /** The selections, the members that give an element (V30 §16). */
-const SELECTIONS = ["first", "last", "random"] as const;
+const SELECTIONS = ["first", "last", "random()"] as const;
 type Selection = (typeof SELECTIONS)[number];
 /** The runtime's error at a read of an element the value lacks. */
 const FAILS: Readonly<Record<Selection | "index" | "key", string>> = {
   first: "TSR018",
   last: "TSR018",
-  random: "TSR019",
+  "random()": "TSR019",
   index: "TSR025",
   key: "TSR061",
 };
@@ -457,7 +457,7 @@ const WITNESSES: Readonly<Record<string, readonly [string, readonly string[], st
     "TSR036",
   ],
   S10: ["let xs = [1]\nxs.clear()\nlet denom = [0]\nsay 1 / denom[0]\nsay xs[0]", [], "TSR036"],
-  U01: ["function abandoned(rows) {\n  return rows.random\n}", ["ok"]],
+  U01: ["function abandoned(rows) {\n  return rows.random()\n}", ["ok"]],
 };
 
 test("each witness plans and runs as stated, never failing at a read", async () => {

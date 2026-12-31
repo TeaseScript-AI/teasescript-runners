@@ -75,13 +75,13 @@ export type WorkCounter =
   | "sigItems"
   | "operatorSteps"
   // the checks of consumers and admission, evaluated and skipped by the quiet path; admission's passes after the first (A6,
-  // and #1275's store targets), and those after a pass in which a decision stopped
+  // and for another set of stores into nothing), and those after a pass in which a decision stopped
   | "checks"
   | "checksSkipped"
   | "rejectPasses"
   | "stopPasses"
-  // #3979's rule: a request's units under the ownership policy before an unconfirmed table sent it to the base
-  // dispatch, counted apart in the base's analysis, which has its own allowance (decision 66961, clause 3)
+  // the units of a request's analyses that ended because its receivers own other reads, counted apart in the next one,
+  // which has its own allowance
   | "ownershipAttempt"
   // admission's copies: alias keys, signatures and groups; the eligibility index; the quiet proofs of a
   // class; the member visits a proof that is not quiet makes; the structure levels
@@ -294,6 +294,8 @@ export class WorkLedger {
   #stopped: BudgetLimit | null = null;
   /** Work counted as finishing work, the analysis not stopped (`finishing`'s callback). */
   #apart = false;
+  /** The units a question counted apart has left before it stops the analysis (`aside`), `null` outside one. */
+  #aside: number | null = null;
   #finishing = 0;
   /** The finishing work by counter: `apart`'s, after the stop and an earlier attempt's `record` (`apartCounts`). */
   readonly #apartCounts = new Map<WorkCounter, number>();
@@ -336,6 +338,7 @@ export class WorkLedger {
       this.#finishing += units;
       this.#apartCounts.set(counter, (this.#apartCounts.get(counter) ?? 0) + units);
       this.#debit?.(units, true);
+      if (this.#aside !== null && (this.#aside -= units) < 0) throw new BudgetExhausted("work");
       return;
     }
     if (this.#ceiling !== null && this.#total + units > this.#ceiling) {
@@ -392,7 +395,7 @@ export class WorkLedger {
   #sealed = false;
 
   /**
-   * Seals the ledger once the route has settled the answer it publishes (r4-483, clause 3; #7643): the published
+   * Seals the ledger once the route has settled the answer it publishes (#7643): the published
    * result's known values then read stored data alone (`ReadKinds`), so any later charge is a defect, never a refusal.
    */
   public seal(): void {
@@ -583,6 +586,16 @@ export class WorkLedger {
       return callback();
     } finally {
       this.#apart = outer;
+    }
+  }
+
+  /** `apart` for a question that may cost as much as an analysis: past an allowance of its own it stops the analysis. */
+  public aside<T>(callback: () => T): T {
+    this.#aside = this.allowance;
+    try {
+      return this.apart(callback);
+    } finally {
+      this.#aside = null;
     }
   }
 

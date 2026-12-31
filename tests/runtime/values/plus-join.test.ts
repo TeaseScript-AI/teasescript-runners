@@ -212,8 +212,8 @@ test("items = items + more, and += on a speaker's list through any name, join wi
   );
 });
 
-test("items = items + more reads a place that selects anew, as .random does, on each side", () => {
-  // Each `.random` draws (V30 §13: it is no stable path), so the target and the joined list may be different rows.
+test("items = items + more reads a place that selects anew, as .random() does, on each side", () => {
+  // Each `.random()` draws (V30 §13: it is no stable path), so the target and the joined list may be different rows.
   // Adding an empty list changes neither the values nor the draws, but makes the left operand a join of its own.
   const run = (assignment: string): string[] =>
     playValid(
@@ -227,10 +227,10 @@ test("items = items + more reads a place that selects anew, as .random does, on 
       ].join("\n"),
       { seed: 0x12345678 },
     ).said;
-  const joined = run("rows.random.items = (rows.random.items + []) + [same(99)]");
-  assert.deepEqual(run("rows.random.items = rows.random.items + [same(99)]"), joined);
+  const joined = run("rows.random().items = (rows.random().items + []) + [same(99)]");
+  assert.deepEqual(run("rows.random().items = rows.random().items + [same(99)]"), joined);
   // With this seed, reading the place once, as `+=` does, gives another result.
-  assert.notDeepEqual(run("rows.random.items += [same(99)]"), joined);
+  assert.notDeepEqual(run("rows.random().items += [same(99)]"), joined);
 });
 
 test("+= on a list in a variable, property, element, dict or speaker field, and items = items + more and a call or an ask on the right on a variable's list, copy no whole list", async () => {

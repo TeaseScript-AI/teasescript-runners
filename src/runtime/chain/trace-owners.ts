@@ -212,7 +212,7 @@ export const ENTRY_OWNERS = {
         "referenceReached",
       ),
       random: entry(
-        "a list's or set's `.random` first step: its draw, its sampler previewing the member",
+        "a list's or set's `.random()` first step: its draw, its sampler previewing the member",
         "draws",
       ),
     },
@@ -231,7 +231,10 @@ export const ENTRY_OWNERS = {
   property: {
     variants: {
       value: VALUE,
-      random: entry("a list's or set's `.random` draw, its sampler previewing the member", "draws"),
+      random: entry(
+        "a list's or set's `.random()` draw, its sampler previewing the member",
+        "draws",
+      ),
       state: entry(
         "the read of a speaker's or a handle's property, before the property",
         "propertyRead",

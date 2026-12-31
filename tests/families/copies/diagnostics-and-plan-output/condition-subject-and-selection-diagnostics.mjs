@@ -16,20 +16,20 @@ export const cases = (() => {
       ["fixed", "grove[0].petal"],
       ["variable-index", "grove[pos].petal"],
       ["computed", "grove[pos + 0].petal"],
-      ["nested-random", "grove.random.petal"],
+      ["nested-random", "grove.random().petal"],
       ["call-path", "bloom().petal"],
       ["parenthesized", "(grove[0]).petal"],
     ])
       add(`condition/${type}/${shape}`, `${prefix}if ${expr} { say "open" }`);
   }
   const prefix = 'let value = "unrelated"\nlet garden = [{item: 19}]\n';
-  add("number-convert", prefix + "say garden.random.item.length");
-  add("elapsed-member", "let clips = [{span: 9 s}]\nsay clips.random.span.minutes");
+  add("number-convert", prefix + "say garden.random().item.length");
+  add("elapsed-member", "let clips = [{span: 9 s}]\nsay clips.random().span.minutes");
   add(
     "absolute-member",
-    'let dates = [{stamp: toAbsoluteDateTime("2027-04-11T12:30:00Z")}]\nsay dates.random.stamp.hour',
+    'let dates = [{stamp: toAbsoluteDateTime("2027-04-11T12:30:00Z")}]\nsay dates.random().stamp.hour',
   );
-  add("set-method", "let baskets = [{seeds: set[19]}]\nsay baskets.random.seeds.indexOf(19)");
+  add("set-method", "let baskets = [{seeds: set[19]}]\nsay baskets.random().seeds.indexOf(19)");
   for (const [type, init] of [
     ["object", '{label: "Iris"}'],
     ["dict", 'dict{label: "Iris"}'],
@@ -37,11 +37,11 @@ export const cases = (() => {
   ]) {
     add(
       "shown/" + type,
-      `let value = set[404]\nlet holders = [{payload: ${init}}]\nsay "\${holders.random.payload}"`,
+      `let value = set[404]\nlet holders = [{payload: ${init}}]\nsay "\${holders.random().payload}"`,
     );
   }
-  add("number-key", 'let keys = [19]\nlet names = dict{"19": "Iris"}\nsay names[keys.random]');
-  add("string-store", "let keys = [19]\nlet placard: string = keys.random");
+  add("number-key", 'let keys = [19]\nlet names = dict{"19": "Iris"}\nsay names[keys.random()]');
+  add("string-store", "let keys = [19]\nlet placard: string = keys.random()");
   add("null-comment", "let leaves: integer?[] = [null, 19]\nsay (leaves[ /* select */ 0]) * 3");
   add(
     "selection-comment",
@@ -49,24 +49,24 @@ export const cases = (() => {
   );
   add(
     "absolute-calendar",
-    'let moments = [toAbsoluteDateTime("2027-04-11T12:30:00Z")]\nsay moments.random + 2 calendar weeks',
+    'let moments = [toAbsoluteDateTime("2027-04-11T12:30:00Z")]\nsay moments.random() + 2 calendar weeks',
   );
   add(
     "local-elapsed",
-    'let moments = [toDateTime("2027-04-11T12:30:00")]\nsay moments.random - 2 s',
+    'let moments = [toDateTime("2027-04-11T12:30:00")]\nsay moments.random() - 2 s',
   );
   add(
     "local-difference",
-    'let moments = [toDateTime("2027-04-11T12:30:00")]\nsay moments[0] - moments.random',
+    'let moments = [toDateTime("2027-04-11T12:30:00")]\nsay moments[0] - moments.random()',
   );
   add(
     "date-compare",
-    'let moments = [toDateTime("2027-04-11T12:30:00")]\nsay toDate("2027-04-11") >= moments.random',
+    'let moments = [toDateTime("2027-04-11T12:30:00")]\nsay toDate("2027-04-11") >= moments.random()',
   );
   for (const [shape, pre, expr] of [
     ["alias", "let guide = player", "guide"],
     ["path", "let packet = {guide: player}", "packet.guide"],
-    ["selected", "let cast = [player]", "cast.random"],
+    ["selected", "let cast = [player]", "cast.random()"],
     ["returned", "function messenger { return player }", "messenger()"],
   ]) {
     for (const method of ["clear()", "removeAt(0)", "get(0, default: 19)", "contains(19)"])
@@ -100,5 +100,5 @@ export const recorded = {
     ["node review.mjs ROOT 1", "R/astra-m4-s8d-r4-evidence/review-1.log:1"],
   ],
   sources: 83,
-  sha256: "ac884df759bf7281ee6e76054a23a1e4b86868fdf40c366931ca37e04321e945",
+  sha256: "7ae5d7cc221fb01252327c5a1d0f4c1c145f5eeffa286d1383414134f0668a83",
 };
