@@ -121,7 +121,7 @@ const TAPE: readonly (readonly [string, Step])[] = [
     "step",
     (shown) => ({
       op: "stepFormField",
-      args: { actionId: presented(shown), fieldId: "first", draft: null },
+      args: { actionId: presented(shown), fieldId: "first", draft: null, option: null },
     }),
   ],
   ["clear", (shown) => ({ op: "clearFormField", args: { actionId: presented(shown) } })],
@@ -130,7 +130,7 @@ const TAPE: readonly (readonly [string, Step])[] = [
     "step again",
     (shown) => ({
       op: "stepFormField",
-      args: { actionId: presented(shown), fieldId: "first", draft: null },
+      args: { actionId: presented(shown), fieldId: "first", draft: null, option: null },
     }),
   ],
   [
@@ -276,6 +276,7 @@ function direct(
     readonly optionId: string;
     readonly fieldId: string;
     readonly draft: string | null;
+    readonly option: number | null;
     readonly reference: string;
     readonly held: HeldMedia;
     readonly stored: boolean;
@@ -295,7 +296,7 @@ function direct(
     case "draftImport":
       return draftPlayerRuntimeImport(session, a.actionId, a.text);
     case "stepFormField":
-      return stepPlayerRuntimeFormField(session, a.fieldId, a.draft ?? undefined);
+      return stepPlayerRuntimeFormField(session, a.fieldId, a.draft ?? undefined, a.option);
     case "clearFormField":
       return clearPlayerRuntimeFormField(session);
     case "dismissFormField":
@@ -374,7 +375,7 @@ test("the input and storage ops (#1873) refuse malformed arguments, and a stale 
       { actionId, reference: "r", held: [{ reference: "r", kind: "sticker" }], input: null },
     ],
     ["answerImage", { actionId, reference: "r", held: {}, input: null }],
-    ["stepFormField", { actionId, fieldId: "f", draft: 3 }],
+    ["stepFormField", { actionId, fieldId: "f", draft: 3, option: null }],
     ["pressPermanentButton", { buttonId: "1" }],
     ["completeStorageWrite", { actionId, stored: "yes" }],
     ["applyStorageEdit", { key: 1, value: 2 }],

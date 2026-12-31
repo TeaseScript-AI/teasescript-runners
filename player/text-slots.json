@@ -2487,6 +2487,7 @@
         {
           "fields": ["session", "state", "foregroundAction", "ui", "fields", "[]", "options", "[]", "text"],
           "destinations": [
+            "player/vue/src/interaction/ChoiceField.vue#button",
             "player/vue/src/interaction/FormControls.vue#PlayerActionButton",
             "player/vue/src/interaction/FormControls.vue#span"
           ]
@@ -2494,6 +2495,7 @@
         {
           "fields": ["session", "state", "foregroundAction", "ui", "fields", "[]", "text"],
           "destinations": [
+            "player/vue/src/interaction/ChoiceField.vue#PopoverContent @aria-label",
             "player/vue/src/interaction/Composer.vue#Textarea @aria-label",
             "player/vue/src/interaction/Composer.vue#Textarea @placeholder",
             "player/vue/src/interaction/Composer.vue#input @aria-label",
@@ -2721,6 +2723,7 @@
         {
           "fields": ["session", "state", "interruptions", "[]", "suspendedAction", "ui", "fields", "[]", "options", "[]", "text"],
           "destinations": [
+            "player/vue/src/interaction/ChoiceField.vue#button",
             "player/vue/src/interaction/FormControls.vue#PlayerActionButton",
             "player/vue/src/interaction/FormControls.vue#span"
           ]
@@ -2728,6 +2731,7 @@
         {
           "fields": ["session", "state", "interruptions", "[]", "suspendedAction", "ui", "fields", "[]", "text"],
           "destinations": [
+            "player/vue/src/interaction/ChoiceField.vue#PopoverContent @aria-label",
             "player/vue/src/interaction/Composer.vue#Textarea @aria-label",
             "player/vue/src/interaction/Composer.vue#Textarea @placeholder",
             "player/vue/src/interaction/Composer.vue#input @aria-label",
@@ -2898,6 +2902,7 @@
         {
           "fields": ["presentation", "fields", "[]", "label"],
           "destinations": [
+            "player/vue/src/interaction/ChoiceField.vue#PopoverContent @aria-label",
             "player/vue/src/interaction/FormControls.vue#PlayerActionButton",
             "player/vue/src/interaction/FormControls.vue#span",
             "player/vue/src/interaction/FormControls.vue#template"
@@ -2913,6 +2918,7 @@
         {
           "fields": ["presentation", "fields", "[]", "states", "[]"],
           "destinations": [
+            "player/vue/src/interaction/ChoiceField.vue#button",
             "player/vue/src/interaction/FormControls.vue#span"
           ]
         },
@@ -3987,6 +3993,7 @@
         {
           "fields": ["state", "foregroundAction", "ui", "fields", "[]", "options", "[]", "text"],
           "destinations": [
+            "player/vue/src/interaction/ChoiceField.vue#button",
             "player/vue/src/interaction/FormControls.vue#PlayerActionButton",
             "player/vue/src/interaction/FormControls.vue#span"
           ]
@@ -3994,6 +4001,7 @@
         {
           "fields": ["state", "foregroundAction", "ui", "fields", "[]", "text"],
           "destinations": [
+            "player/vue/src/interaction/ChoiceField.vue#PopoverContent @aria-label",
             "player/vue/src/interaction/Composer.vue#Textarea @aria-label",
             "player/vue/src/interaction/Composer.vue#Textarea @placeholder",
             "player/vue/src/interaction/Composer.vue#input @aria-label",
@@ -4221,6 +4229,7 @@
         {
           "fields": ["state", "interruptions", "[]", "suspendedAction", "ui", "fields", "[]", "options", "[]", "text"],
           "destinations": [
+            "player/vue/src/interaction/ChoiceField.vue#button",
             "player/vue/src/interaction/FormControls.vue#PlayerActionButton",
             "player/vue/src/interaction/FormControls.vue#span"
           ]
@@ -4228,6 +4237,7 @@
         {
           "fields": ["state", "interruptions", "[]", "suspendedAction", "ui", "fields", "[]", "text"],
           "destinations": [
+            "player/vue/src/interaction/ChoiceField.vue#PopoverContent @aria-label",
             "player/vue/src/interaction/Composer.vue#Textarea @aria-label",
             "player/vue/src/interaction/Composer.vue#Textarea @placeholder",
             "player/vue/src/interaction/Composer.vue#input @aria-label",
@@ -4563,6 +4573,7 @@
         {
           "fields": ["state", "foregroundAction", "ui", "fields", "[]", "options", "[]", "text"],
           "destinations": [
+            "player/vue/src/interaction/ChoiceField.vue#button",
             "player/vue/src/interaction/FormControls.vue#PlayerActionButton",
             "player/vue/src/interaction/FormControls.vue#span"
           ]
@@ -4570,6 +4581,7 @@
         {
           "fields": ["state", "foregroundAction", "ui", "fields", "[]", "text"],
           "destinations": [
+            "player/vue/src/interaction/ChoiceField.vue#PopoverContent @aria-label",
             "player/vue/src/interaction/Composer.vue#Textarea @aria-label",
             "player/vue/src/interaction/Composer.vue#Textarea @placeholder",
             "player/vue/src/interaction/Composer.vue#input @aria-label",
@@ -4797,6 +4809,7 @@
         {
           "fields": ["state", "interruptions", "[]", "suspendedAction", "ui", "fields", "[]", "options", "[]", "text"],
           "destinations": [
+            "player/vue/src/interaction/ChoiceField.vue#button",
             "player/vue/src/interaction/FormControls.vue#PlayerActionButton",
             "player/vue/src/interaction/FormControls.vue#span"
           ]
@@ -4804,6 +4817,7 @@
         {
           "fields": ["state", "interruptions", "[]", "suspendedAction", "ui", "fields", "[]", "text"],
           "destinations": [
+            "player/vue/src/interaction/ChoiceField.vue#PopoverContent @aria-label",
             "player/vue/src/interaction/Composer.vue#Textarea @aria-label",
             "player/vue/src/interaction/Composer.vue#Textarea @placeholder",
             "player/vue/src/interaction/Composer.vue#input @aria-label",
@@ -5957,38 +5971,38 @@
       "[\"session\",\"state\",\"foregroundAction\",\"choices\",\"[]\"]": ["f915c413958b66fa84c2"],
       "[\"session\",\"state\",\"foregroundAction\",\"display\"]": ["efcde16346737038cb7b"],
       "[\"session\",\"state\",\"foregroundAction\",\"form\",\"values\",\"[]\",\"day\"]": [
+        "6ade9c66fbba652c9628",
         "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
         "d2f6eae066c20f7c63c3"
       ],
       "[\"session\",\"state\",\"foregroundAction\",\"form\",\"values\",\"[]\",\"hour\"]": [
+        "6ade9c66fbba652c9628",
         "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
         "d2f6eae066c20f7c63c3"
       ],
       "[\"session\",\"state\",\"foregroundAction\",\"form\",\"values\",\"[]\",\"minute\"]": [
+        "6ade9c66fbba652c9628",
         "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
         "d2f6eae066c20f7c63c3"
       ],
       "[\"session\",\"state\",\"foregroundAction\",\"form\",\"values\",\"[]\",\"month\"]": [
+        "6ade9c66fbba652c9628",
         "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
         "d2f6eae066c20f7c63c3"
       ],
       "[\"session\",\"state\",\"foregroundAction\",\"form\",\"values\",\"[]\",\"second\"]": [
+        "6ade9c66fbba652c9628",
         "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
         "d2f6eae066c20f7c63c3"
       ],
       "[\"session\",\"state\",\"foregroundAction\",\"form\",\"values\",\"[]\",\"year\"]": [
+        "6ade9c66fbba652c9628",
         "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
         "d2f6eae066c20f7c63c3"
       ],
       "[\"session\",\"state\",\"foregroundAction\",\"form\",\"values\",\"[]\"]": [
+        "6ade9c66fbba652c9628",
         "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
         "d2f6eae066c20f7c63c3"
       ],
       "[\"session\",\"state\",\"foregroundAction\",\"importDraft\"]": ["6b50e97f145cc236ca02"],
@@ -6023,9 +6037,10 @@
         "848b8a3b7d3729377a3f"
       ],
       "[\"session\",\"state\",\"foregroundAction\",\"ui\",\"fields\",\"[]\",\"options\",\"[]\",\"text\"]": [
-        "8fcd5c5dc1f99b196331",
+        "6ade9c66fbba652c9628",
+        "963466236eb5b3eda72f",
         "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
+        "bed7a2067f48daa4e3d4",
         "d2f6eae066c20f7c63c3",
         "fcbfb3d293913fdde41b"
       ],
@@ -6034,11 +6049,12 @@
         "0c535f9c9f1d5ab6c22b",
         "32ddb2d06568455a68cb",
         "40cff9336211f017c858",
+        "6ade9c66fbba652c9628",
+        "7b1a1e449e2c2cef89f5",
         "848b8a3b7d3729377a3f",
-        "8fcd5c5dc1f99b196331",
         "91ae85448e64cc48ecc6",
         "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
+        "bed7a2067f48daa4e3d4",
         "cabb7ed8f706822928e4",
         "d2f6eae066c20f7c63c3",
         "fcbfb3d293913fdde41b"
@@ -6073,38 +6089,38 @@
         "efcde16346737038cb7b"
       ],
       "[\"session\",\"state\",\"interruptions\",\"[]\",\"suspendedAction\",\"form\",\"values\",\"[]\",\"day\"]": [
+        "6ade9c66fbba652c9628",
         "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
         "d2f6eae066c20f7c63c3"
       ],
       "[\"session\",\"state\",\"interruptions\",\"[]\",\"suspendedAction\",\"form\",\"values\",\"[]\",\"hour\"]": [
+        "6ade9c66fbba652c9628",
         "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
         "d2f6eae066c20f7c63c3"
       ],
       "[\"session\",\"state\",\"interruptions\",\"[]\",\"suspendedAction\",\"form\",\"values\",\"[]\",\"minute\"]": [
+        "6ade9c66fbba652c9628",
         "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
         "d2f6eae066c20f7c63c3"
       ],
       "[\"session\",\"state\",\"interruptions\",\"[]\",\"suspendedAction\",\"form\",\"values\",\"[]\",\"month\"]": [
+        "6ade9c66fbba652c9628",
         "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
         "d2f6eae066c20f7c63c3"
       ],
       "[\"session\",\"state\",\"interruptions\",\"[]\",\"suspendedAction\",\"form\",\"values\",\"[]\",\"second\"]": [
+        "6ade9c66fbba652c9628",
         "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
         "d2f6eae066c20f7c63c3"
       ],
       "[\"session\",\"state\",\"interruptions\",\"[]\",\"suspendedAction\",\"form\",\"values\",\"[]\",\"year\"]": [
+        "6ade9c66fbba652c9628",
         "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
         "d2f6eae066c20f7c63c3"
       ],
       "[\"session\",\"state\",\"interruptions\",\"[]\",\"suspendedAction\",\"form\",\"values\",\"[]\"]": [
+        "6ade9c66fbba652c9628",
         "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
         "d2f6eae066c20f7c63c3"
       ],
       "[\"session\",\"state\",\"interruptions\",\"[]\",\"suspendedAction\",\"importDraft\"]": [
@@ -6143,9 +6159,10 @@
         "848b8a3b7d3729377a3f"
       ],
       "[\"session\",\"state\",\"interruptions\",\"[]\",\"suspendedAction\",\"ui\",\"fields\",\"[]\",\"options\",\"[]\",\"text\"]": [
-        "8fcd5c5dc1f99b196331",
+        "6ade9c66fbba652c9628",
+        "963466236eb5b3eda72f",
         "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
+        "bed7a2067f48daa4e3d4",
         "d2f6eae066c20f7c63c3",
         "fcbfb3d293913fdde41b"
       ],
@@ -6154,11 +6171,12 @@
         "0c535f9c9f1d5ab6c22b",
         "32ddb2d06568455a68cb",
         "40cff9336211f017c858",
+        "6ade9c66fbba652c9628",
+        "7b1a1e449e2c2cef89f5",
         "848b8a3b7d3729377a3f",
-        "8fcd5c5dc1f99b196331",
         "91ae85448e64cc48ecc6",
         "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
+        "bed7a2067f48daa4e3d4",
         "cabb7ed8f706822928e4",
         "d2f6eae066c20f7c63c3",
         "fcbfb3d293913fdde41b"
@@ -6226,38 +6244,38 @@
       ],
       "[\"session\",\"state\",\"stage\",\"image\"]": ["3c8d994f6298917ce39e"],
       "[\"session\",\"state\",\"temporalPresentation\",\"date\"]": [
+        "6ade9c66fbba652c9628",
         "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
         "d2f6eae066c20f7c63c3"
       ],
       "[\"session\",\"state\",\"temporalPresentation\",\"dateTime\"]": [
+        "6ade9c66fbba652c9628",
         "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
         "d2f6eae066c20f7c63c3"
       ],
       "[\"session\",\"state\",\"temporalPresentation\",\"dateTimeWithSeconds\"]": [
+        "6ade9c66fbba652c9628",
         "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
         "d2f6eae066c20f7c63c3"
       ],
       "[\"session\",\"state\",\"temporalPresentation\",\"dayPeriods\",\"0\"]": [
+        "6ade9c66fbba652c9628",
         "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
         "d2f6eae066c20f7c63c3"
       ],
       "[\"session\",\"state\",\"temporalPresentation\",\"dayPeriods\",\"1\"]": [
+        "6ade9c66fbba652c9628",
         "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
         "d2f6eae066c20f7c63c3"
       ],
       "[\"session\",\"state\",\"temporalPresentation\",\"time\"]": [
+        "6ade9c66fbba652c9628",
         "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
         "d2f6eae066c20f7c63c3"
       ],
       "[\"session\",\"state\",\"temporalPresentation\",\"timeWithSeconds\"]": [
+        "6ade9c66fbba652c9628",
         "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
         "d2f6eae066c20f7c63c3"
       ],
       "[\"session\",\"transcriptEntries\",\"[]\",\"formSummary\",\"[]\",\"label\"]": [
@@ -6416,38 +6434,38 @@
       "[\"state\",\"foregroundAction\",\"choices\",\"[]\"]": ["f915c413958b66fa84c2"],
       "[\"state\",\"foregroundAction\",\"display\"]": ["efcde16346737038cb7b"],
       "[\"state\",\"foregroundAction\",\"form\",\"values\",\"[]\",\"day\"]": [
+        "6ade9c66fbba652c9628",
         "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
         "d2f6eae066c20f7c63c3"
       ],
       "[\"state\",\"foregroundAction\",\"form\",\"values\",\"[]\",\"hour\"]": [
+        "6ade9c66fbba652c9628",
         "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
         "d2f6eae066c20f7c63c3"
       ],
       "[\"state\",\"foregroundAction\",\"form\",\"values\",\"[]\",\"minute\"]": [
+        "6ade9c66fbba652c9628",
         "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
         "d2f6eae066c20f7c63c3"
       ],
       "[\"state\",\"foregroundAction\",\"form\",\"values\",\"[]\",\"month\"]": [
+        "6ade9c66fbba652c9628",
         "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
         "d2f6eae066c20f7c63c3"
       ],
       "[\"state\",\"foregroundAction\",\"form\",\"values\",\"[]\",\"second\"]": [
+        "6ade9c66fbba652c9628",
         "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
         "d2f6eae066c20f7c63c3"
       ],
       "[\"state\",\"foregroundAction\",\"form\",\"values\",\"[]\",\"year\"]": [
+        "6ade9c66fbba652c9628",
         "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
         "d2f6eae066c20f7c63c3"
       ],
       "[\"state\",\"foregroundAction\",\"form\",\"values\",\"[]\"]": [
+        "6ade9c66fbba652c9628",
         "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
         "d2f6eae066c20f7c63c3"
       ],
       "[\"state\",\"foregroundAction\",\"importDraft\"]": ["6b50e97f145cc236ca02"],
@@ -6482,9 +6500,10 @@
         "848b8a3b7d3729377a3f"
       ],
       "[\"state\",\"foregroundAction\",\"ui\",\"fields\",\"[]\",\"options\",\"[]\",\"text\"]": [
-        "8fcd5c5dc1f99b196331",
+        "6ade9c66fbba652c9628",
+        "963466236eb5b3eda72f",
         "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
+        "bed7a2067f48daa4e3d4",
         "d2f6eae066c20f7c63c3",
         "fcbfb3d293913fdde41b"
       ],
@@ -6493,11 +6512,12 @@
         "0c535f9c9f1d5ab6c22b",
         "32ddb2d06568455a68cb",
         "40cff9336211f017c858",
+        "6ade9c66fbba652c9628",
+        "7b1a1e449e2c2cef89f5",
         "848b8a3b7d3729377a3f",
-        "8fcd5c5dc1f99b196331",
         "91ae85448e64cc48ecc6",
         "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
+        "bed7a2067f48daa4e3d4",
         "cabb7ed8f706822928e4",
         "d2f6eae066c20f7c63c3",
         "fcbfb3d293913fdde41b"
@@ -6532,38 +6552,38 @@
         "efcde16346737038cb7b"
       ],
       "[\"state\",\"interruptions\",\"[]\",\"suspendedAction\",\"form\",\"values\",\"[]\",\"day\"]": [
+        "6ade9c66fbba652c9628",
         "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
         "d2f6eae066c20f7c63c3"
       ],
       "[\"state\",\"interruptions\",\"[]\",\"suspendedAction\",\"form\",\"values\",\"[]\",\"hour\"]": [
+        "6ade9c66fbba652c9628",
         "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
         "d2f6eae066c20f7c63c3"
       ],
       "[\"state\",\"interruptions\",\"[]\",\"suspendedAction\",\"form\",\"values\",\"[]\",\"minute\"]": [
+        "6ade9c66fbba652c9628",
         "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
         "d2f6eae066c20f7c63c3"
       ],
       "[\"state\",\"interruptions\",\"[]\",\"suspendedAction\",\"form\",\"values\",\"[]\",\"month\"]": [
+        "6ade9c66fbba652c9628",
         "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
         "d2f6eae066c20f7c63c3"
       ],
       "[\"state\",\"interruptions\",\"[]\",\"suspendedAction\",\"form\",\"values\",\"[]\",\"second\"]": [
+        "6ade9c66fbba652c9628",
         "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
         "d2f6eae066c20f7c63c3"
       ],
       "[\"state\",\"interruptions\",\"[]\",\"suspendedAction\",\"form\",\"values\",\"[]\",\"year\"]": [
+        "6ade9c66fbba652c9628",
         "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
         "d2f6eae066c20f7c63c3"
       ],
       "[\"state\",\"interruptions\",\"[]\",\"suspendedAction\",\"form\",\"values\",\"[]\"]": [
+        "6ade9c66fbba652c9628",
         "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
         "d2f6eae066c20f7c63c3"
       ],
       "[\"state\",\"interruptions\",\"[]\",\"suspendedAction\",\"importDraft\"]": [
@@ -6602,9 +6622,10 @@
         "848b8a3b7d3729377a3f"
       ],
       "[\"state\",\"interruptions\",\"[]\",\"suspendedAction\",\"ui\",\"fields\",\"[]\",\"options\",\"[]\",\"text\"]": [
-        "8fcd5c5dc1f99b196331",
+        "6ade9c66fbba652c9628",
+        "963466236eb5b3eda72f",
         "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
+        "bed7a2067f48daa4e3d4",
         "d2f6eae066c20f7c63c3",
         "fcbfb3d293913fdde41b"
       ],
@@ -6613,11 +6634,12 @@
         "0c535f9c9f1d5ab6c22b",
         "32ddb2d06568455a68cb",
         "40cff9336211f017c858",
+        "6ade9c66fbba652c9628",
+        "7b1a1e449e2c2cef89f5",
         "848b8a3b7d3729377a3f",
-        "8fcd5c5dc1f99b196331",
         "91ae85448e64cc48ecc6",
         "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
+        "bed7a2067f48daa4e3d4",
         "cabb7ed8f706822928e4",
         "d2f6eae066c20f7c63c3",
         "fcbfb3d293913fdde41b"
@@ -6683,38 +6705,38 @@
       ],
       "[\"state\",\"stage\",\"image\"]": ["3c8d994f6298917ce39e"],
       "[\"state\",\"temporalPresentation\",\"date\"]": [
+        "6ade9c66fbba652c9628",
         "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
         "d2f6eae066c20f7c63c3"
       ],
       "[\"state\",\"temporalPresentation\",\"dateTime\"]": [
+        "6ade9c66fbba652c9628",
         "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
         "d2f6eae066c20f7c63c3"
       ],
       "[\"state\",\"temporalPresentation\",\"dateTimeWithSeconds\"]": [
+        "6ade9c66fbba652c9628",
         "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
         "d2f6eae066c20f7c63c3"
       ],
       "[\"state\",\"temporalPresentation\",\"dayPeriods\",\"0\"]": [
+        "6ade9c66fbba652c9628",
         "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
         "d2f6eae066c20f7c63c3"
       ],
       "[\"state\",\"temporalPresentation\",\"dayPeriods\",\"1\"]": [
+        "6ade9c66fbba652c9628",
         "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
         "d2f6eae066c20f7c63c3"
       ],
       "[\"state\",\"temporalPresentation\",\"time\"]": [
+        "6ade9c66fbba652c9628",
         "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
         "d2f6eae066c20f7c63c3"
       ],
       "[\"state\",\"temporalPresentation\",\"timeWithSeconds\"]": [
+        "6ade9c66fbba652c9628",
         "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
         "d2f6eae066c20f7c63c3"
       ],
       "[\"transcriptEntries\",\"[]\",\"formSummary\",\"[]\",\"label\"]": [
@@ -6950,38 +6972,38 @@
       "[\"state\",\"foregroundAction\",\"choices\",\"[]\"]": ["f915c413958b66fa84c2"],
       "[\"state\",\"foregroundAction\",\"display\"]": ["efcde16346737038cb7b"],
       "[\"state\",\"foregroundAction\",\"form\",\"values\",\"[]\",\"day\"]": [
+        "6ade9c66fbba652c9628",
         "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
         "d2f6eae066c20f7c63c3"
       ],
       "[\"state\",\"foregroundAction\",\"form\",\"values\",\"[]\",\"hour\"]": [
+        "6ade9c66fbba652c9628",
         "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
         "d2f6eae066c20f7c63c3"
       ],
       "[\"state\",\"foregroundAction\",\"form\",\"values\",\"[]\",\"minute\"]": [
+        "6ade9c66fbba652c9628",
         "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
         "d2f6eae066c20f7c63c3"
       ],
       "[\"state\",\"foregroundAction\",\"form\",\"values\",\"[]\",\"month\"]": [
+        "6ade9c66fbba652c9628",
         "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
         "d2f6eae066c20f7c63c3"
       ],
       "[\"state\",\"foregroundAction\",\"form\",\"values\",\"[]\",\"second\"]": [
+        "6ade9c66fbba652c9628",
         "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
         "d2f6eae066c20f7c63c3"
       ],
       "[\"state\",\"foregroundAction\",\"form\",\"values\",\"[]\",\"year\"]": [
+        "6ade9c66fbba652c9628",
         "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
         "d2f6eae066c20f7c63c3"
       ],
       "[\"state\",\"foregroundAction\",\"form\",\"values\",\"[]\"]": [
+        "6ade9c66fbba652c9628",
         "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
         "d2f6eae066c20f7c63c3"
       ],
       "[\"state\",\"foregroundAction\",\"importDraft\"]": ["6b50e97f145cc236ca02"],
@@ -7016,9 +7038,10 @@
         "848b8a3b7d3729377a3f"
       ],
       "[\"state\",\"foregroundAction\",\"ui\",\"fields\",\"[]\",\"options\",\"[]\",\"text\"]": [
-        "8fcd5c5dc1f99b196331",
+        "6ade9c66fbba652c9628",
+        "963466236eb5b3eda72f",
         "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
+        "bed7a2067f48daa4e3d4",
         "d2f6eae066c20f7c63c3",
         "fcbfb3d293913fdde41b"
       ],
@@ -7027,11 +7050,12 @@
         "0c535f9c9f1d5ab6c22b",
         "32ddb2d06568455a68cb",
         "40cff9336211f017c858",
+        "6ade9c66fbba652c9628",
+        "7b1a1e449e2c2cef89f5",
         "848b8a3b7d3729377a3f",
-        "8fcd5c5dc1f99b196331",
         "91ae85448e64cc48ecc6",
         "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
+        "bed7a2067f48daa4e3d4",
         "cabb7ed8f706822928e4",
         "d2f6eae066c20f7c63c3",
         "fcbfb3d293913fdde41b"
@@ -7066,38 +7090,38 @@
         "efcde16346737038cb7b"
       ],
       "[\"state\",\"interruptions\",\"[]\",\"suspendedAction\",\"form\",\"values\",\"[]\",\"day\"]": [
+        "6ade9c66fbba652c9628",
         "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
         "d2f6eae066c20f7c63c3"
       ],
       "[\"state\",\"interruptions\",\"[]\",\"suspendedAction\",\"form\",\"values\",\"[]\",\"hour\"]": [
+        "6ade9c66fbba652c9628",
         "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
         "d2f6eae066c20f7c63c3"
       ],
       "[\"state\",\"interruptions\",\"[]\",\"suspendedAction\",\"form\",\"values\",\"[]\",\"minute\"]": [
+        "6ade9c66fbba652c9628",
         "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
         "d2f6eae066c20f7c63c3"
       ],
       "[\"state\",\"interruptions\",\"[]\",\"suspendedAction\",\"form\",\"values\",\"[]\",\"month\"]": [
+        "6ade9c66fbba652c9628",
         "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
         "d2f6eae066c20f7c63c3"
       ],
       "[\"state\",\"interruptions\",\"[]\",\"suspendedAction\",\"form\",\"values\",\"[]\",\"second\"]": [
+        "6ade9c66fbba652c9628",
         "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
         "d2f6eae066c20f7c63c3"
       ],
       "[\"state\",\"interruptions\",\"[]\",\"suspendedAction\",\"form\",\"values\",\"[]\",\"year\"]": [
+        "6ade9c66fbba652c9628",
         "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
         "d2f6eae066c20f7c63c3"
       ],
       "[\"state\",\"interruptions\",\"[]\",\"suspendedAction\",\"form\",\"values\",\"[]\"]": [
+        "6ade9c66fbba652c9628",
         "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
         "d2f6eae066c20f7c63c3"
       ],
       "[\"state\",\"interruptions\",\"[]\",\"suspendedAction\",\"importDraft\"]": [
@@ -7136,9 +7160,10 @@
         "848b8a3b7d3729377a3f"
       ],
       "[\"state\",\"interruptions\",\"[]\",\"suspendedAction\",\"ui\",\"fields\",\"[]\",\"options\",\"[]\",\"text\"]": [
-        "8fcd5c5dc1f99b196331",
+        "6ade9c66fbba652c9628",
+        "963466236eb5b3eda72f",
         "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
+        "bed7a2067f48daa4e3d4",
         "d2f6eae066c20f7c63c3",
         "fcbfb3d293913fdde41b"
       ],
@@ -7147,11 +7172,12 @@
         "0c535f9c9f1d5ab6c22b",
         "32ddb2d06568455a68cb",
         "40cff9336211f017c858",
+        "6ade9c66fbba652c9628",
+        "7b1a1e449e2c2cef89f5",
         "848b8a3b7d3729377a3f",
-        "8fcd5c5dc1f99b196331",
         "91ae85448e64cc48ecc6",
         "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
+        "bed7a2067f48daa4e3d4",
         "cabb7ed8f706822928e4",
         "d2f6eae066c20f7c63c3",
         "fcbfb3d293913fdde41b"
@@ -7217,38 +7243,38 @@
       ],
       "[\"state\",\"stage\",\"image\"]": ["3c8d994f6298917ce39e"],
       "[\"state\",\"temporalPresentation\",\"date\"]": [
+        "6ade9c66fbba652c9628",
         "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
         "d2f6eae066c20f7c63c3"
       ],
       "[\"state\",\"temporalPresentation\",\"dateTime\"]": [
+        "6ade9c66fbba652c9628",
         "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
         "d2f6eae066c20f7c63c3"
       ],
       "[\"state\",\"temporalPresentation\",\"dateTimeWithSeconds\"]": [
+        "6ade9c66fbba652c9628",
         "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
         "d2f6eae066c20f7c63c3"
       ],
       "[\"state\",\"temporalPresentation\",\"dayPeriods\",\"0\"]": [
+        "6ade9c66fbba652c9628",
         "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
         "d2f6eae066c20f7c63c3"
       ],
       "[\"state\",\"temporalPresentation\",\"dayPeriods\",\"1\"]": [
+        "6ade9c66fbba652c9628",
         "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
         "d2f6eae066c20f7c63c3"
       ],
       "[\"state\",\"temporalPresentation\",\"time\"]": [
+        "6ade9c66fbba652c9628",
         "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
         "d2f6eae066c20f7c63c3"
       ],
       "[\"state\",\"temporalPresentation\",\"timeWithSeconds\"]": [
+        "6ade9c66fbba652c9628",
         "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
         "d2f6eae066c20f7c63c3"
       ],
       "[\"transcriptEntries\",\"[]\",\"formSummary\",\"[]\",\"label\"]": [
@@ -7302,19 +7328,21 @@
       ],
       "[\"presentation\",\"fields\",\"[]\",\"label\"]": [
         "0c535f9c9f1d5ab6c22b",
-        "8fcd5c5dc1f99b196331",
+        "6ade9c66fbba652c9628",
+        "7b1a1e449e2c2cef89f5",
         "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
+        "bed7a2067f48daa4e3d4",
         "d2f6eae066c20f7c63c3",
         "fcbfb3d293913fdde41b"
       ],
       "[\"presentation\",\"fields\",\"[]\",\"state\"]": [
+        "6ade9c66fbba652c9628",
         "99aaa914eb3d991c1959",
-        "c1f66aa6f9ec778d3a01",
         "d2f6eae066c20f7c63c3"
       ],
       "[\"presentation\",\"fields\",\"[]\",\"states\",\"[]\"]": [
-        "8fcd5c5dc1f99b196331",
+        "963466236eb5b3eda72f",
+        "bed7a2067f48daa4e3d4",
         "fcbfb3d293913fdde41b"
       ],
       "[\"presentation\",\"submit\",\"label\"]": ["2dcb4f8a6cf0e47dfca1", "2f173e4433df97b123ca"]

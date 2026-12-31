@@ -480,9 +480,7 @@ quotes a straight one before a comma or a closing bracket ends the text, and bet
 ## File header (TSH)
 
 The parser reads a file's header ([V30 file header](specifications/accepted-syntaxes-v30.md#file-header)); the name pass,
-which knows the file's path, judges the version in it. Of the parser's header errors that start on one line only the
-first is told; the lexer tells its own beside it. In a list of `tags:` or `keywords:` reading goes on at the comma behind a
-wrong entry, on its line or below, where a comma inside brackets or a text does not count (#9577).
+which knows the file's path, judges the version in it.
 
 | Code | Title | Severity | Owner |
 | --- | --- | --- | --- |
