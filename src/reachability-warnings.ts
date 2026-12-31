@@ -230,11 +230,9 @@ export class UnreachableCode {
     private readonly closed: ReadonlySet<Statement>,
     /** Where the file's TSV046 warnings stand, by start. */
     private readonly constantTests: readonly SourceSpan[],
-    /** Whether the file has no warning of its own, which would say already that its top level never runs. */
+    /** Whether something starts the file; else a warning on the file already says that its top level never runs. */
     private readonly started: boolean,
     private readonly diagnostics: Diagnostic[],
-    /** Whether a statement that never runs may run, as far as the ways follow, but for a name a `TSV081` tells of. */
-    private readonly toldElsewhere: (statement: Statement) => boolean,
   ) {}
 
   public report(program: Program): void {
@@ -281,7 +279,6 @@ export class UnreachableCode {
                 }
               : this.#branchReason(owner);
         if (reason === null) continue;
-        if (statement.kind !== "exitStatement" && this.toldElsewhere(statement)) continue;
         this.diagnostics.push(
           statement.kind === "exitStatement"
             ? createDiagnostic(

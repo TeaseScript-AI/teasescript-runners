@@ -34,9 +34,7 @@ export interface HeaderReadResult {
   readonly wrongOpening: Token | null;
   /** The tokens after the header. */
   readonly programTokens: readonly Token[];
-  /** The lexer's diagnostics but those of a tag's name, which is right as it is written (`1easy: 1`). */
-  readonly lexerDiagnostics: readonly Diagnostic[];
-  /** These, then the header's. */
+  /** The lexer's diagnostics, then the header's. */
   readonly diagnostics: readonly Diagnostic[];
 }
 
@@ -121,7 +119,6 @@ class HeaderReader {
       header,
       wrongOpening,
       programTokens,
-      lexerDiagnostics: lexer,
       diagnostics: Object.freeze([...lexer, ...this.#diagnostics]),
     });
   }

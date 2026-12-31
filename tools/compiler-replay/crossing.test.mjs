@@ -63,15 +63,10 @@ test("crossing plays right scripts with mistakes on two trees and says of each w
     const cross = (crossing, ...args) =>
       spawnSync(
         process.execPath,
-        [
-          tool,
-          "crossing",
-          crossing,
-          args.includes("--patch") ? [] : ["HEAD", "HEAD"],
-          "--owner",
-          "o",
+        [tool, "crossing", crossing, ...(args.includes("--patch") ? [] : ["HEAD", "HEAD"])].concat(
+          ["--owner", "o"],
           args,
-        ].flat(),
+        ),
         {
           encoding: "utf8",
           env: { ...process.env, HOME: home, PATH: `${home}:${process.env.PATH}` },
@@ -165,6 +160,7 @@ test("crossing plays right scripts with mistakes on two trees and says of each w
       ],
       [CROSSING.replace('right: "ok"', "right: letter"), 'a mistake that changes nothing: "R"'],
       [CROSSING.replace('right: "ok"', "right: 1"), 'a mistake that is not two texts: [1,"R"]'],
+      ["export default function* () {}\n", "it yields no script"],
     ]) {
       const refused = run(text);
       assert.deepEqual([refused.status, refused.stdout], [2, ""]);
@@ -188,7 +184,7 @@ test("crossing plays right scripts with mistakes on two trees and says of each w
     const parts = calls().filter(([step]) => step !== "wait");
     assert.deepEqual(
       parts.slice(-2).map((job) => job.slice(0, 4)),
-      [0, 1].map((i) => ["--for", "review", "--name", `small-${i}of2`]),
+      [0, 1].map((i) => ["--for", "review", "--name", `crossing-${i}of2`]),
     );
 
     // One of two parts twice, with as many scripts as both; a part that left no counts; a part of another judge.
@@ -226,70 +222,6 @@ test("crossing plays right scripts with mistakes on two trees and says of each w
         .replace('wrong: "G"', 'wrong: "R"'),
     );
     assert.equal(right.status, 0, right.stdout);
-
-    // Several files: one wait for the jobs of all, the lines each has alone, and the counts of all together.
-    const second = join(home, "second.mjs");
-    writeFileSync(
-      second,
-      'export default function* () { yield { group: "as it is", name: "", script: "say" }; }\n',
-    );
-    writeFileSync(file, CROSSING);
-    const start = calls().length;
-    const two = cross([file, second], "--json", json);
-    assert.equal(two.status, 1, two.stderr);
-    assert.deepEqual(
-      calls()
-        .slice(start)
-        .map(([step, name]) => (step === "wait" ? step : name)),
-      ["small-0of1", "second-0of1", "wait"],
-    );
-    assert.deepEqual(two.stdout.trimEnd().split("\n").slice(1), [
-      ...lines,
-      `1 of 1 scripts of ${second}`,
-      "as it is: 1 scripts | right 1, on the base 1 | told 0, on the base 0 | worse 0, lost 0, new 0, more 0, fewer 0 | same 1, other words 0",
-      "15 of 15 scripts of 2 files",
-      "all: 13 scripts, 1 left out, 1 unclear | right 8, on the base 8 | told 6, on the base 7 | worse 3, lost 3, new 1, more 3, fewer 3 | same 5, other words 1",
-    ]);
-    const kept = JSON.parse(readFileSync(json, "utf8"));
-    assert.deepEqual(
-      [Object.keys(kept), kept[file].rows, kept[second].rows],
-      [[file, second], rows, []],
-    );
-
-    // (read again with the ids it prints, in their order, and with a job of theirs that ended badly)
-    const ids = /--jobs (\S+)/u.exec(two.stderr)[1];
-    assert.equal(cross([file, second], "--jobs", ids).stdout, two.stdout);
-    const [ofFile, ofSecond] = ids.split(",");
-    for (const [given, said] of [
-      [ofFile, /--jobs: 1 jobs, where a run of this has 2/u],
-      [`${ofSecond},${ofFile}`, /ran with another small\.mjs than this checkout/u],
-    ]) {
-      const refused = cross([file, second], "--jobs", given);
-      assert.deepEqual([refused.status, refused.stdout], [2, ""]);
-      assert.match(refused.stderr, said);
-    }
-    const campaign = readdirSync(campaigns).find((name) => name.includes("small-own-second"));
-    const meta = join(campaigns, campaign, ofSecond, "meta.json");
-    const failed = { ...JSON.parse(readFileSync(meta, "utf8")), exit: 1, outcome: "exit 1" };
-    writeFileSync(meta, JSON.stringify(failed));
-    const short = cross([file, second], "--jobs", ids);
-    assert.equal(short.status, 3, short.stderr);
-    assert.match(
-      short.stdout,
-      /\n0 of 1 scripts of .*\n14 of 15 scripts of 2 files\nall: 12 scripts/u,
-    );
-
-    // Refused before anything is queued: two of one name, whose jobs could be taken for each other's, and a wrong one.
-    const queued = submitted();
-    writeFileSync(second, "export default function* () {}\n");
-    for (const [other, said] of [
-      [join(home, "base/small.mjs"), "two files are named small.mjs"],
-      [second, "it yields no script"],
-    ]) {
-      const refused = cross([file, other]);
-      assert.deepEqual([refused.status, refused.stdout, submitted()], [2, "", queued]);
-      assert.ok(refused.stderr.includes(said), refused.stderr);
-    }
   } finally {
     rmSync(home, { recursive: true, force: true });
   }

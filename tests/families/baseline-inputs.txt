@@ -7,7 +7,6 @@ src/argument-rules.ts
 src/ask-options.ts
 src/ast.ts
 src/authored-presentation.ts
-src/block-runs.ts
 src/builtin-call-checks.ts
 src/capture-call.ts
 src/changed-copy-messages.ts
@@ -21,7 +20,6 @@ src/compiler.ts
 src/compiler/compile-program.ts
 src/compiler/errors.ts
 src/compiler/javascript/structure-depth.ts
-src/compiler/lowering/ask-question.ts
 src/compiler/lowering/asks.ts
 src/compiler/lowering/background.ts
 src/compiler/lowering/calls.ts
@@ -298,7 +296,6 @@ src/type-inference/core/check-result/form-starts.ts
 src/type-inference/core/check-result/function-places.ts
 src/type-inference/core/check-result/given-fields.ts
 src/type-inference/core/check-result/handle-values.ts
-src/type-inference/core/check-result/held-names.ts
 src/type-inference/core/check-result/insertions.ts
 src/type-inference/core/check-result/invocation-checks.ts
 src/type-inference/core/check-result/kept-checks.ts
@@ -538,7 +535,6 @@ src/type-inference/form-dicts.ts
 src/type-inference/graph.ts
 src/type-inference/index.ts
 src/type-inference/message-speaker.ts
-src/type-inference/missing-names.ts
 src/type-inference/narrowing-shapes.ts
 src/type-inference/syntax-evidence.ts
 src/type-plans.ts
