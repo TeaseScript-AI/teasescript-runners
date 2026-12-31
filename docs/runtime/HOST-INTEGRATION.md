@@ -21,17 +21,22 @@ in the engine's module Worker, which the page starts (`player/engine-bridge/brow
 start, or cannot load a part of its own code to prepare the script (a `worker` error, `worker-part.ts`), is the page's
 failure to open the script, whose card says "The Playroom ran into an error"
 ([session start](../ui/playroom-ui/START-RESUME-AND-END-A-SESSION.md#session-start-and-user-activation)). The Playroom on the playground
-development server (`?package=<id>` without `?dev`) loads a package as the playground server compiled it, at
-`/dev-package/<id>/published.json` (#2708, the development delivery route): its plan's digest and the package's catalog,
-so neither the page nor the Worker loads the compiler, or a plan, to start it; a script the
-Playroom refuses shows "This Tease can't be opened". It plays the package's generated build (#1695): the Worker loads
-the build the server makes of the package's files (`/dev-package/<id>/generated-build.json`: its table, its module, and
-what the page needs before it plays, `PlayNeeds`), checks that its table names the published plan's digest,
-and keeps the build's identity as a kept session's plan text; a missing
-build, with the server's reason in its Technical details where it gives one (#5269), a stale build, a build the
-Worker refuses, or a publication in another version of its format, shows the same card. The
-Worker loads the build's debug form (`/dev-package/<id>/generated-debug-build.json`), with the source debug sidecar
-made with it for Debug's draw code ([Random draws](../DEBUGGER.md#random-draws)), when a held plan first needs it,
+development server (`?package=<id>` without `?dev`) loads a package as the playground server published it (#2708, the
+development delivery route), so neither the page nor the Worker loads the compiler or a plan. The page reads the
+package's manifest, `/dev-package/<id>/manifest.json` ([a published Tease](FORMATS.md#a-published-tease)), and hands
+the build it names to the Worker, which loads its table and its module (#1695) and keeps the build's identity as a kept
+session's plan text. One function loads every file a manifest names (`loadPublishedFile`,
+`playground/package-catalog.ts`): it gives the bytes only where their size and SHA-256 are the manifest's, before the
+table is read or the module runs; a page without `crypto.subtle`, over plain HTTP, works the hash out itself. One
+function loads every table, for the Worker, Debug and the parent page's review of an imported session (`loadBuildData`,
+`player/engine-bridge/build-data.ts`): only one of the code its manifest names. A
+malformed or missing manifest, one of another version, a build the server or the Worker refuses, with its reason in
+Technical details (#5269), and a table or a module of the release that is gone or is not the one its manifest names, as
+after a new publication, show "This Tease can't be opened". A hosted Playroom's parent shows that for the manifest
+alone; what the room then cannot load shows "This Tease couldn't open here" with Try again, once the player chose. A script error's line of code is not loaded until its dialog
+opens, which then fetches the source file; without it the dialog has no line. The
+Worker loads the build's debug form (`/dev-package/<id>/debug-manifest.json` and the files that names), with the source
+file for Debug's draw code ([Random draws](../DEBUGGER.md#random-draws)), when a held plan first needs it,
 for the page's ask before it offers Steps or Random draws (`loadDebugForm`), Debug Start, a Start under Debug's
 random control or value trace, Step, Step to event, and to read a save taken at a statement stop or an event hold
 (#3027); it keeps the form, or why there is none, and loads again after a load that failed. A session under the
@@ -113,8 +118,8 @@ reports it failed rather than play it from elsewhere ([time and media](TIME-AND-
 
 ## Releases
 
-A host keeps each release of a Tease it published unchanged, the build and debug form its package served, its hallway's
-facts and its files, and points to the latest (#6334): the pointer answers the latest's name, or 404 for a Tease without
+A host keeps each release of a Tease it published unchanged, its two manifests, the files they name and its media, and
+points to the latest (#6334): the pointer answers the latest's name, or 404 for a Tease without
 releases; a page that opens a Tease by it and gets neither opens nothing. In its normal room the direct Playroom
 (`?package=<id>`) continues a kept session on its release, opens the latest where it refuses that release for good, and
 starts the release latest at Start's press; its Debug room keeps no release. A frame its parent binds plays the package
@@ -123,17 +128,18 @@ itself until the hallway binds a release. On the playground,
 the host makes of the publication's UTC second and 32 random bits, and makes it the latest; a release still kept
 refuses a second publication under its name (`playground/package-releases.ts`).
 `/dev-package/<id>/latest.json` names it, `{"release": "<name>"}`, and `/dev-package/<id>/releases/<name>/` serves the
-release's `published.json`, `generated-build.json`, `generated-debug-build.json`, `hallway.json`, `catalog.json` and
-`files/<path>`, the files with byte ranges, all as `Cache-Control: public, max-age=31536000, immutable`; a release
-removed from the host, and a pointer to it, answer 404. The package's own addresses keep serving its folder.
-[ADR 0028](../decisions/0028-generated-javascript-execution.md) point 1 replaces `published.json` and
-`generated-build.json` with a manifest, a table and a module. Not built: #6047.
+release's `manifest.json`, `debug-manifest.json`, the files those name and
+`files/<path>`, the last with byte ranges, all as `Cache-Control: public, max-age=31536000, immutable`; a release
+removed from the host, and a pointer to it, answer 404. A release from before the manifest answers `manifest.json` with
+the `published.json` it stored, which the Playroom refuses as another version. The package's own addresses keep serving
+its folder.
 
-Continue waits for the result of one uncached `HEAD` of the kept release's `published.json`. A 404 gives the latest
-Start even with a warm cache. Otherwise the browser can reuse the release's publication and build, including its
+Continue waits for the result of one uncached `HEAD` of the kept release's `manifest.json`. A 404 gives the latest
+Start even with a warm cache. Otherwise the browser can reuse the release's manifest and files, including its
 Debug form, even if the request failed. The Playroom, the parent page and the playground end a request for the pointer,
-a publication, a generated build or its Debug form, the hallway's facts or a catalog whose answer has not begun within
-10 seconds, as a failed one; a body still arriving is not cut (#6504, #6547).
+a manifest, a file it names or a catalog whose answer has not begun within
+10 seconds, as a failed one; a body still arriving is not cut (#6504, #6547). An answer that breaks off is a failed
+request too, never a malformed one, and what is kept stays.
 The host sends a strong `ETag` on release media and honors matching `If-Range` so the same device can replay a cached
 clip, though Chromium needed the server again before playing any of a partly received clip.
 When the server does not answer, that clip and uncached media get the existing sound or image notice and the script goes on.
@@ -143,10 +149,10 @@ When the server does not answer, that clip and uncached media get the existing s
 A host that frames the Playroom ([the parent's port](../DATA-AND-API.md#the-parents-port)) gives its parent page, from
 its own origin and never from the address: the launch (the player, the frame's origin, and the devices the Tease needs,
 which join the frame's `allow`); the build the parent binds keeps against; and the facts its hallway shows before a
-room loads, the Tease's `identity` (`title` and `author`, each text or `null`) and the `errors` that keep it from
-starting, as compiler diagnostics, empty where it compiles, read from what the published script reads. On the
-playground these are `/launch.json`, `/dev-package/<id>/generated-build.json` and `/dev-package/<id>/hallway.json`
-(`playground/parent-host.ts`), and a release's build, debug form and hallway facts and the latest release's name
+room loads, the Tease's `identity` (`title` and `author`, each text or `null`) and, of one that does not compile, the
+`errors` that keep it from starting, as compiler diagnostics. On the
+playground these are `/launch.json` and the package's manifests with the tables they name
+(`playground/parent-host.ts`), a release's too, and the latest release's name
 ([releases](#releases)); a missing package answers 404, and the hallway says that the Tease cannot be found.
 
 ## Date and time context

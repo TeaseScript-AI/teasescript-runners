@@ -283,9 +283,7 @@ test("under Choose outcomes, a save's context does not grow with a site's distin
     saves: new SaveSpacing(() => 0),
   });
   const id = buildId(builds.release);
-  const prepared = await bridge.client.request("prepare", {
-    source: { kind: "package", id, plan: id },
-  });
+  const prepared = await bridge.client.request("prepare", { source: { kind: "package", id } });
   // EVIDENCE: validation: `prepare` replies from the same build with its result.
   const { plan, metadata } = prepared.result as Extract<PrepareResult, { kind: "prepared" }>;
   await bridge.client.request("loadDebugForm", { plan });

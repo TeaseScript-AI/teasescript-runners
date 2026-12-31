@@ -411,12 +411,12 @@ its general text, "This file or text could not be read."
 | Import, reading                 | "This session is damaged, so it can't continue. …"                                                                                                                                                                                               | `unestablished`                                                                                                                | A check of the events, saved values or media use refuses, and so does the checkpoint's envelope check.                                                                                                                                                                                     |
 | Import, reading                 | "This saved data could not be read. …" or "This session could not be read. …"                                                                                                                                                                     | `playerRefusal`                                                                                                                | Any other refusal of the reader: a field, list or value an export writes is missing or invalid; or a check of a session's events, saved values or media use refuses, and its envelope check does not (`unestablished`). |
 | Import, review                  | "This session belongs to another Tease, …"                                                                                                                                                                                                        | `restoreSessionTransfer`                                                                                                       | The session is another script's.                                                                                                                                                                                                                                                           |
-| Import, review                  | "This session needs Debug, which isn't available right now. Try again later."                                                                                                                                                                     | `restoreRefusal`, on both mounts, from `debug-form.ts` `restoringBuild` or `build-authority.ts`                                | The session was saved at a Debug statement stop or an author's draw, and the held plan has no debug form now, one of other code, or its load fails, which is asked again (#3027, #4669).                                                                                                   |
+| Import, review                  | "This session needs Debug, which isn't available right now. Try again later."                                                                                                                                                                     | `restoreRefusal`, on both mounts, from `debug-form.ts` `restoringBuild` or `parent-transfers.ts` `readerOf`                           | The session was saved at a Debug statement stop or an author's draw, and the held plan has no debug form now, one of other code, or its load fails, which is asked again (#3027, #4669).                                                                                                   |
 | Import, review                  | "This session comes from another version of this Tease or of the Playroom, so it can't continue here. Continue it where it was exported."                                                                                                        | `restoreRefusal` with `revisionRefused` on both mounts, `reviewedImport` on the direct page                                    | The build's reader refuses a checkpoint naming another format as text, a save of another revision or engine interface, or it raises `TSK006` for a save with well-formed identity fields (84813). The direct page also refuses a missing publication (404), a malformed or uncompiled publication and an invalid or incompatible build. The recovery advice goes beyond those checks (#3205).                    |
 | Import, review                  | "This session could not be read. …"                                                                                                                                                                                                               | `reviewTransfer`, `reviewedSession`, with `playerRefusal`                                                                      | Any other refusal of the review, such as a photo or file that cannot be staged.                                                                                                                                                                                                            |
 | Import, review                  | "This session is damaged, so it can't continue. …"                                                                                                                                                                                               | `restoreRefusal`, on both mounts                                                                                               | The restore's fallback, a reader failure no class names included.                                                                                                                                                                                                                          |
 | Import, review                  | "This session has ended, so there is nothing to continue."                                                                                                                                                                                        | `restoreSessionTransfer`                                                                                                       | The restored session has ended.                                                                                                                                                                                                                                                            |
-| Import, review and confirmation | Each refusal's own text, such as "A session can't be imported into the debug room. …"                                                                                                                                                            | `useSessionTransfer.ts` `reviewedImport`, `importSession`                                                                      | A check of the page refuses. A failed request, an HTTP error other than a missing publication or an unreadable build gives "A session can't be imported right now. Try again in a moment."                                                                                                                                                                                                                                                               |
+| Import, review and confirmation | Each refusal's own text, such as "A session can't be imported into the debug room. …"                                                                                                                                                            | `useSessionTransfer.ts` `reviewedImport`, `importSession`                                                                      | A check of the page refuses. A failed request, an HTTP error other than a missing publication or an unreadable build, on the parent's page the build's table not loaded, gives "A session can't be imported right now. Try again in a moment."                                                                                                                                                                                                                                                               |
 
 Ordinary Playroom use does not expose arbitrary manual checkpoint/restore points as a rewind mechanism. The runtime/Playroom
 creates and restores supported checkpoints according to the session lifecycle. Developer/debug tooling may expose
@@ -444,14 +444,16 @@ playground (`PARENT_PORT`; for `PLAYGROUND_PACKAGES`, the port after `PORT` unle
 `/?package=<id>` on that port, and a tab that opens `/player/?package=<id>` is sent there, so that every link opens the
 same Playroom (#8243). `direct`, `dev` or `room` in that address keeps the direct Playroom, as does plain HTTP from
 another machine, where the parent page has no secure context and does not open; the direct one's sessions, saved values
-and photos are its own and not the parent's. The launch is the parent's `/launch.json`, and the build is the package's generated build as the
-parent page reads it on load and again at a failed opening's Try again; the parent's origin serves the app's assets and those builds as data, and no package file. The Playroom's server names the parent's origin at
+and photos are its own and not the parent's. The launch is the parent's `/launch.json`, and the build is the code the
+package's manifest names, as the parent page reads it on load and again at a failed opening's Try again. The parent
+loads no table of that build but at the review of an imported session, whose save must decode before it replaces the
+kept one; the parent's origin serves the app's assets and those builds as data, and no package file. The Playroom's server names the parent's origin at
 `/player/hosting.json`, and a framed Playroom whose server names one keeps its data only there, opening no Tease when
 the parent does not answer. The parent page is the Tease's hallway (`ui/playroom-ui/START-RESUME-AND-END-A-SESSION.md`
 "The hallway"), which frames a room only once the player chose Start, Continue or Restart session there, or Debug on in
 the Playroom; the title
-and author it shows, and the errors that keep the Tease from starting, come from the host (on the playground,
-`/dev-package/<id>/hallway.json`, read from what the published script reads). A hosted Playroom's Settings offer the
+and author it shows, and the errors that keep the Tease from starting, come from the host (on the playground, the
+package's [manifest](runtime/FORMATS.md#a-published-tease)). A hosted Playroom's Settings offer the
 saved data's Export and Import; the hosted normal room's Clear is the hallway's, under its Saved data (92775 on #5853).
 The parent shows Export and Import on its own page, above the frame, and asks the Debug room's Clear as well; in the
 Debug room Export and Import take the Playroom's saved data, and an import there leaves the Debug session playing.
@@ -471,7 +473,7 @@ import's replacement of the room continues. `debug` is the launch's: the room of
 so a page and a Playroom of builds on either side of either change do not meet: neither reads the other's welcome.
 Either mixture ends, with nothing written, on the page's card "This Tease couldn't open here" with Try again; the
 Playroom never shows.
-The parent reads a debug table only where its build has that identity. A message of another window or origin gets no
+A message of another window or origin gets no
 port. The welcomed document is the lifetime's: a ready after the welcome, which only another document sends, and a
 document the frame loads after its first retire the lifetime (80552 on #5772). Not seen: a reload of the frame alone,
 before its first document's own `load`, whose request fails, so that the browser's error page sends no ready (#5866).
@@ -479,9 +481,10 @@ A retired port refuses what has not opened its transaction (`aborted`) and ends 
 `{ kind: "teasescript-parent-closed" }`.
 
 The hallway offers a choice only from a read of the kept selection that succeeded, an absent session included, and
-binds the choice to the kept revision it read (91351 on #5853). A read refused, or a session whose admission it could
-not decide (its debug form did not load, or no answer within the offer's deadline), offers none: its card says "Browser
-storage didn't respond", and Try again reads again (91624 on #6099). Under the
+binds the choice to the kept revision it read (91351 on #5853). It offers Continue by the save's envelope, identity and
+checksum, and by whether its session ended; whether its state restores shows in the room. A read refused, or with no
+answer within the offer's deadline, offers none: its card says "Browser storage didn't respond", and Try again reads
+again (91624 on #6099). Under the
 tab's tenure, before a frame mounts, the parent reads the kept revision again: moved, the hallway shows what is kept
 now; that read refused, the card offers Try again with the same choice. A session import's replacement of the room
 continues at its receipt's kept revision; a saved-data import's opens none, and the hallway reads afresh.
@@ -498,11 +501,16 @@ The room prepares the player's choice before it begins. Its `session.read` answe
 choice is bound to, or one the lifetime's own write left (`stale` otherwise); a hosted room never reads a
 refusal as no session. Once it knows what it can offer, it sends
 `{ kind: "teasescript-frame-prepared", outcome }` on the port: `ready` where it read the bound selection and can do
-what `entry` asks there (Restart over the session Continue would go on with), `changed` where its read found the
-selection moved, `failed` where its read was refused, what it found is not what the hallway offered at that revision,
-or the Tease cannot start there. Only the first counts, and only while the lifetime lasts. On `ready` the parent shows
+what `entry` asks there (Start and Restart begin anew, whatever is kept there), `changed` where its read found the
+selection moved, `refused` where at Continue the reader of the kept record refuses it (`keptSession`: a stored event the
+Playroom does not read), and `failed` for every other end: its read refused, its engine, table or debug form not loaded,
+a save that does not restore, whose cause a thrown error does not tell, its connection lost.
+Only the first counts, and only while the lifetime lasts. On `ready` the parent shows
 the room and sends `{ kind: "teasescript-parent-begin" }`, which starts, continues or restarts the session. `changed`
-shows the hallway with what is kept now, `failed` the card with Try again, which enters with the same choice while the
+shows the hallway with what is kept now, and `refused` shows it with Start and why in that room's Continue's place,
+while that room's kept revision and the page's bound build stay (`refusedAt`, `candidate.ts`); it says nothing of the
+other room or of the same save imported again, and what is kept stays until that Start's first keep. `failed` shows the
+card with Try again, which enters with the same choice while the
 kept revision is the one the hallway offered it at and the host serves the build the page bound, and otherwise shows
 the hallway, on a newer build the page then binds, or, where the build is not served and the Tease's facts say it
 cannot start or is gone, with what the page shows on load. A welcomed room that says nothing
@@ -584,7 +592,7 @@ while the same id with other contents is `identityConflict`; then the port's epo
 (`superseded`), what it depends on is compared, the files it names selected, its rows written, and its receipt
 recorded. The parent claims a new epoch for the player's Tease, one for both rooms, before it frames the Playroom, so a
 write of an earlier tab's port, however late it arrives, changes nothing. Before the transaction the parent reads a
-keep's save with the Playroom's own save reader against its build's table alone: its envelope, code
+keep's save with the Playroom's own save reader against the code its build's manifest names: its envelope, code
 identity and checksum (`wrongBuild`, or `malformed`, as is a save text with a lone surrogate, which the Playroom's
 writer escapes), and
 checks that the new events are interpreter events in increasing sequence below the save's next one; a saved value
@@ -601,7 +609,7 @@ A file is staged by `media.stage` for the port's lifetime, insert-only: other by
 staged it, or to every lifetime once selected; only such a file is read, listed or named. Each file a keep's save knows
 as stored (its state's `storedFiles`) or a keep or saved value carries in `files` must be stored and becomes selected
 in its transaction (`missingFile`), so a release between its stage and its write refuses the write; so does each
-stored file its decoded save and events (an escaped spelling included) or a saved value name besides; a named file
+stored file its parsed save and events (an escaped spelling included) or a saved value name besides; a named file
 another lifetime staged is
 `missingFile`, and an undeclared reference with no file stored is the script's text. `media.release` deletes only a
 file this lifetime staged and nothing selected. Files a discard, a start or a write leaves unnamed stay stored until a
@@ -609,8 +617,8 @@ later cleanup (#5671).
 
 `saved.clear` asks the player on the parent's page, in a dialog above the frame, with the sentence and buttons of the
 Playroom's own Clear; a decline is `declined`. It compares the saved revision the frame sent it at (`stale`), and
-refuses where the Playroom would offer Continue (`unavailable`): one of the bound build whose save the build admits as
-a restore, not ended by its save or its last event (`exit` or `runtimeFailure`). That decision is read before the
+refuses where the hallway would offer Continue (`unavailable`), by its rule and at the kept revision read
+(`keptOffer`). That decision is read before the
 question and compared at the commit: where only the kept selection moved, it is made again within the same
 confirmation, so a newer ended keep still clears and a newly offered Continue refuses. Its transaction removes the
 Tease's saved values and advances the saved revision; the kept session, its events and every file stay, so a photo
@@ -682,8 +690,8 @@ of the player in the normal room with saved values, by its title for the shown T
 offers the shown Tease's kept session; the list, its counts, the offer and both formats come from one transaction
 (`PlayerData.exportCatalogue`) that reads every Tease of the player in that room with both revisions, their values and
 the photos those name, and the shown Tease's kept session, events and the files they name. The session is offered
-unless the frame's lasting reason refuses it (no sessions kept, the debug room) or it is absent or ended, as Continue
-judges it: the last point the Playroom kept, which can trail the step it shows; an end in the frame not yet kept is
+unless the frame's lasting reason refuses it (no sessions kept, the debug room) or the hallway would not offer Continue
+for it (`keptOffer`): the last point the Playroom kept, which can trail the step it shows; an end in the frame not yet kept is
 not part of this. The dialog shows the list, the output's details and its text, and hands it out (a download, a copy,
 the browser's own copy of its text included, its text selected), only inside one transaction that finds that
 catalogue as read: the same Teases, both revisions of each, and the shown Tease's epoch; there is no standing download
@@ -691,8 +699,8 @@ link. Text shows only in the Text tab's own field, published there; leaving the 
 hand-over still in its check, while one already started settles. Each leg of a copy writes only the text its gesture
 captured, while no later gesture began and the export and tab are as they were, or nothing, and says nothing after;
 cutting or dragging the text is cancelled. Text already shown stays readable
-until the dialog sees the change. An import is read, its photos checked and a session's save admitted on the bound build as a restore admits
-it, not as a live keep is checked, before the player confirms; the confirmation installs those reviewed bytes, and the
+until the dialog sees the change. An import is read, its photos checked and a session's save decoded against the bound
+build's table, before the player confirms; the confirmation installs those reviewed bytes, and the
 review reads each target's revisions with its values. Each
 confirmed target is one transaction (receipt kind `saved.import`), under one operation id per target and review, that compares both revisions (`stale`), stores and
 selects its files (other bytes under a reference are `identityConflict`), replaces its values, and selects the

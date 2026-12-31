@@ -17,6 +17,7 @@ import { SAVE_VERSION } from "../../../src/runtime/snapshot/snapshot-format.js";
 import { waitingPlan } from "../generated-waiting/waiting-side.js";
 import { rewrittenSave } from "../runtime/rewritten-save.js";
 import { buildOfPlan } from "./generated-builds.js";
+import type { PackageBuild } from "../../../player/engine-bridge/player-ops.js";
 
 /*
  * The import cases of a session of generated code (`wait-say`), with the stage that refuses each and the refusal. The
@@ -62,13 +63,14 @@ const UNREADABLE: Refusal = {
 
 /**
  * The fixture's generated build, its module's text through `edit`, a waiting session of it as exported with the save its
- * kept session holds, the build's table text, as the parent's page reads keeps against it, and the cases of its import.
+ * kept session holds, the build as it is served, whose table the parent's page reads keeps against, and the cases of its
+ * import.
  */
 export async function generatedTransferCases(
   edit = (module: string): string => module,
 ): Promise<{
   readonly build: HeldBuild;
-  readonly tableText: string;
+  readonly source: PackageBuild;
   readonly text: string;
   readonly kept: string;
   readonly cases: readonly GeneratedTransferCase[];
@@ -112,7 +114,7 @@ export async function generatedTransferCases(
   ): GeneratedTransferCase => ({ name, stage, text, expected });
   return {
     build,
-    tableText: source.table,
+    source,
     text,
     kept,
     cases: [

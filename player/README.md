@@ -14,10 +14,8 @@ development preview. The default build, served on `/player/` by `pnpm run playgr
 package root (see the repository `README.md`); an address that names no package shows that it cannot be opened.
 It loads preview fixtures only when `?dev` is selected, and `?dev&package=<id>` plays the package in the development
 preview. Both play it by the JavaScript the
-generator makes of its files, which the server builds on request; without a written build, a package the generator does
-not admit yet cannot be opened there, and the server's answer and log name the first form it refuses. A generated build
-written into the package is served instead, without generation, and plays only when its plan is the one the server
-publishes; it plays the module written there, which nothing on this route checks against the package's files.
+generator makes of its files, which the server builds on request; a package the generator does
+not admit yet cannot be opened there, and the server's answer and log name the first form it refuses.
 [`docs/SECURITY.md`](../docs/SECURITY.md) states on which of these routes the Playroom has the camera capability and
 when it requests the session camera.
 This is a local inspection route, not the production cross-origin Playroom/host protocol.
@@ -46,6 +44,8 @@ This is a local inspection route, not the production cross-origin Playroom/host 
   reads them to tell whether the last thing the player did was lost.
 - `presentation/notices.ts` contains the Playroom notice channel and its fixed wording per condition; see
   [`playroom-ui/START-RESUME-AND-END-A-SESSION.md`](../docs/ui/playroom-ui/START-RESUME-AND-END-A-SESSION.md#playroom-notices).
+- `publication/` declares a published Tease's manifest, with its one reader, and names and makes its files; see
+  [`FORMATS.md`](../docs/runtime/FORMATS.md#a-published-tease).
 - `persistence/script-storage.ts` contains the asynchronous script-storage provider boundary and its browser-local
   implementation; see [`DATA-AND-API.md`](../docs/DATA-AND-API.md#script-storage-in-the-browser).
 - `vue/src/` contains the Playroom composition, components, shared layout/theme CSS, package host, and development preview;
