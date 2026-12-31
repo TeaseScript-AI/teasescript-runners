@@ -81,7 +81,7 @@ const INSTRUCTION_FIELDS = fieldsByKind([
   ["goto", "target"],
   ["transfer", "mode", "destination"],
   ["declareBinding", "name", "value", "typeCheck", "partChecks", "placeType"],
-  ["prepareReference", "expression", "destinationTemporary", "reached"],
+  ["prepareReference", "expression", "destinationTemporary", "answer"],
   ["validateAssignmentTarget", "target"],
   ["assign", "target", "value", "typeCheck", "requireExisting", "constantWrite", "partChecks"],
   ["validateCallReceiver", "receiver", "method"],
@@ -202,8 +202,24 @@ export function validateInstruction(
         temporaryCount,
         errors,
       );
-      if ("reached" in value)
-        validateTemporaryId(value.reached, `${path}.reached`, temporaryCount, errors);
+      if ("answer" in value) {
+        const { answer } = value;
+        if (
+          !isRecord(answer) ||
+          !hasExactKeys(answer, ["temporaryId", "nothing"]) ||
+          typeof answer.nothing !== "boolean"
+        )
+          errors.push(
+            planError("TSC002", "A tested path's answer is malformed.", `${path}.answer`),
+          );
+        else
+          validateTemporaryId(
+            answer.temporaryId,
+            `${path}.answer.temporaryId`,
+            temporaryCount,
+            errors,
+          );
+      }
       return;
     case "validateAssignmentTarget":
       validateExpression(value.target, `${path}.target`, errors, true, temporaryCount);

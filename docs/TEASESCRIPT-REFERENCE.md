@@ -263,7 +263,8 @@ say score otherwise 0
   `if x is T` (also `!= null`, `while`, a `switch` type case or an early `return`), `x` counts as that type: narrowing.
 - **Fails:** a value instead of a type (`is "happy"`; use `==`); a property that the script's own object surely lacks; a
   test that is always true or false warns.
-- **Status:** Implemented; paths such as `box.door` narrow too ·
+- **Status:** Implemented; paths such as `box.door` narrow too. Not built: `==`, `!=` and `switch` count what is missing
+  as `null` too, instead of stopping the script (#7927) ·
   [narrowing](specifications/accepted-syntaxes-v30.md#type-tests-and-narrowing)
 
 ```tease
@@ -322,8 +323,7 @@ for n in 1..=4 {
 
 - **Takes:** literal cases: text, numbers, durations, angles, `true`, `false`, `null`, a speaker, a numeric range;
   or one `is` / `is not` test. `default` is optional and last.
-- **Gives:** the first matching case runs; no fall-through. A missing property, key or index counts as `null`. Type
-  cases narrow the value.
+- **Gives:** the first matching case runs; no fall-through. Type cases narrow the value.
 - **Fails:** computed case values; duplicate or overlapping literal values and ranges.
 - **Status:** Implemented; type cases also narrow paths such as `box.answer`. Not built: a duplicate or overlapping case
   only warns (#7927) ·
@@ -1025,12 +1025,10 @@ let menu = ["Back"] + ["Next"]
 
 - **Takes:** booleans for `and`, `or`, `not`; two values of one kind for `<`, `<=`, `>`, `>=`. Collections and objects
   compare by contents.
-- **Gives:** a `boolean`. For `==` and `!=`, a missing property, key or index counts as `null`, so
-  `game["met"] == true` goes on without a `met`. `and`/`or` skip the right side when the left decides, with a warning
-  when it asks or shows something. Precedence, strongest first: `()`;
+- **Gives:** a `boolean`; `and`/`or` skip the right side when the left decides, with a warning when it asks or shows
+  something. Precedence, strongest first: `()`;
   `.member`, `[i]`, calls; unary `+ -`; `* / %`; `+ -`; ranges; `otherwise`; comparisons, `is`; `not`; `and`; `or`.
-- **Fails:** `&&`, `||`, `!`, `??`; chains such as `1 < x < 5`; something missing in any other use, such as `>` or a bare
-  `if game["met"]`.
+- **Fails:** `&&`, `||`, `!`, `??`; chains such as `1 < x < 5`.
 - **Status:** Implemented · [§5](specifications/accepted-syntaxes-v30.md#5-logical-and-comparison-operators),
   [precedence](specifications/accepted-syntaxes-v30.md#expression-precedence-and-associativity)
 
@@ -1383,8 +1381,8 @@ say names.union(["Di"]).toList()
 - **Gives:** a table in insertion order. `remove` returns the value; loops visit a snapshot. Equal computed keys
   known only at runtime keep the later value.
 - **Fails:** two identical literal keys; non-text keys; reading or removing a missing key.
-- **Warns:** where no line adds the key to the variable's dict: `TSV081` at `is`, `==`, `!=`, `switch`, `contains` and
-  `get`, `TSV043` at any other read or at removing it.
+- **Warns:** where no line adds the key to the variable's dict: `TSV043` at reading or removing it, `TSV081` at `is`,
+  `contains` and `get`.
 - **Status:** Implemented; as for lists, the `get` default does not decide the value type. Not built: a text written as
   a key always quoted, a bare name read as an expression (#4762); `get` on unknown data from outside, as for lists,
   and a warning instead of an error for two identical literal keys (#7927) ·

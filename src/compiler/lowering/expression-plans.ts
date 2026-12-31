@@ -36,9 +36,7 @@ import {
 } from "../../type-inference/backend.js";
 import { typeFromAnnotation } from "../../static-types/annotations.js";
 import { typePlan } from "../../type-plans.js";
-import { testedPathPlan } from "../../plan/tested-paths.js";
 import {
-  testsBothSides,
   expressionChildren as instructionEmissionChildren,
   isPlayerProfile,
   tagQueryOperands,
@@ -353,18 +351,15 @@ function assembleExpression(
         unit: expression.unit,
         span: planSpan(expression.span),
       };
-    case "binaryExpression": {
-      const side = (operand: Expression): ExpressionPlan =>
-        testsBothSides(expression.operator) ? testedPathPlan(child(operand)) : child(operand);
+    case "binaryExpression":
       return {
         kind: "binary",
         operator: expression.operator,
-        left: side(expression.left),
-        right: side(expression.right),
+        left: child(expression.left),
+        right: child(expression.right),
         ...withFallbackCheck(core.fallbackChecks.get(expression)),
         span: planSpan(expression.span),
       };
-    }
     case "rangeExpression":
       return {
         kind: "range",
@@ -397,7 +392,7 @@ function assembleExpression(
         "Messages, interactions, timers, media, camera views, and permanent buttons must be lowered before expression-plan compilation.",
       );
     case "typeTestExpression":
-      return typeTestPlan(expression, testedPathPlan(child(expression.value)));
+      return typeTestPlan(expression, child(expression.value));
   }
 }
 
@@ -431,8 +426,8 @@ export function tagQueryPlan(
 export function typeTestPlan(
   expression: Pick<TypeTestExpression, "type" | "negated" | "span">,
   value: ExpressionPlan,
+  type: TypePlan | null = typePlan(typeFromAnnotation(expression.type)),
 ): ExpressionPlan {
-  const type = typePlan(typeFromAnnotation(expression.type));
   return type === null
     ? { kind: "literal", value: !expression.negated, span: planSpan(expression.span) }
     : {

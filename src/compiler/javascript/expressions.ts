@@ -51,7 +51,7 @@ export interface ExpressionContext {
   readonly join?: boolean;
   /** Whether the root is a default's probe, a `load` or call whose entry gives `[value, owed]` (`DefaultPair`). */
   readonly probe?: boolean;
-  /** The tested path the root stands on, for a prepared path's key (`referenceCode`). */
+  /** The test whose tested path the root stands on, for a prepared path's key (`referenceCode`). */
   readonly tested?: TestExit;
   /** A label for one block of the function, new at each call. */
   label(): string;
@@ -89,7 +89,10 @@ interface BinaryJoin {
   readonly close: readonly string[];
 }
 
-/** How the code of a tested path (`src/plan/tested-paths.ts`) leaves it: its block, and what is ended first. */
+/**
+ * How the code of a tested path leaves its test where nothing is there (`src/plan/tested-paths.ts`): the block to
+ * leave, and what the code around the expression ends first.
+ */
 export interface TestExit {
   readonly label: string;
   readonly ending: readonly string[];
@@ -125,9 +128,9 @@ export interface Frame {
    */
   path?: ReferencePath;
   handle?: string;
-  /** The tested path this expression stands on, or that it is. */
+  /** The test whose tested path this expression stands on, or that it is. */
   tested?: TestExit;
-  /** Whether `handle` holds a reference now, which leaving the path releases. */
+  /** Whether `handle` holds a reference now, which leaving the test releases. */
   holdsReference?: boolean;
   /** For a call: whether its receiver is read after its arguments (`callStep`). */
   late?: boolean;
@@ -325,22 +328,22 @@ export class ExpressionWalk {
     this.#stack.push(frame);
   }
 
-  /** Opens the block of the current expression, a tested path, and gives its label; the caller closes it. */
+  /** Opens the block of the current expression, a type test, and gives its label; the caller closes it. */
   public openTest(): string {
     const label = this.#context.label();
     this.#frame.tested = { label, ending: [] };
     return label;
   }
 
-  /** After a read into `slot` whose constant is `TESTED` on a tested path: the way out of the path where nothing is. */
+  /** After a read into `slot` whose constant is `TESTED` on a tested path: the way out of the test where nothing is. */
   public leavesWhereNothing(slot: string): void {
     const leave = this.leaveTest(`${slot} === undefined`);
     if (leave !== null) this.statements.push(leave);
   }
 
   /**
-   * The statement that, where `nothing` holds, leaves the tested path the current expression stands on, the references
-   * it holds released; `null` off a tested path.
+   * The statement that, where `nothing` holds, leaves the test the current expression stands on, the references its
+   * path holds released; `null` off a tested path.
    */
   public leaveTest(nothing: string): string | null {
     const { tested } = this.#frame;

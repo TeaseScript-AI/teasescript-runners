@@ -1,5 +1,4 @@
 import type {
-  BinaryExpression,
   Block,
   Expression,
   IndexExpression,
@@ -365,17 +364,8 @@ export function isPlayerProfile(expression: Expression): boolean {
 }
 
 /**
- * Whether both sides of a binary `operator` are tested as the value of `is` is (V30 §13): what is missing on one counts
- * as `null`.
- */
-export function testsBothSides(operator: BinaryExpression["operator"]): boolean {
-  return operator === "==" || operator === "!=";
-}
-
-/**
- * The steps on the tested path (V30 §13) of `tested`, the value of `is` or of a `switch`, or a side of `==` or `!=`:
- * its properties and elements, and those of each key on it that is itself a path. The steps inside a call or another
- * calculation are not on it.
+ * The steps on the tested path of `is` (V30 §13), whose operand `tested` is: its properties and elements, and those of
+ * each key on it that is itself a path. The steps inside a call or another calculation are not on it.
  */
 export function* testedPathSteps(
   tested: Expression,

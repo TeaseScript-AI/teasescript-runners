@@ -106,16 +106,16 @@ test("a lookup evaluates the default only for a missing key and fails for a key 
     ["kept", "default two", "two"],
   );
   const missing = (key: string) =>
-    `Dictionary has no key "${key}". Check d.contains("${key}") first`;
+    `Dictionary has no key "${key}". Check d.contains("${key}") first.`;
   assert.deepEqual(failure(`${prefix}\nsay d["toString"]\nexit`), [
     [],
     "TSR061",
-    `${missing("toString")}, or give it a value for when it is missing, with d.get("toString", default: …).`,
+    missing("toString"),
   ]);
   assert.deepEqual(failure(`${prefix}\nsay d.remove("constructor")\nexit`), [
     [],
     "TSR061",
-    `${missing("constructor")}.`,
+    missing("constructor"),
   ]);
   const notText =
     'A dict key is text (string), but this is a whole number (integer). Write a number key as text, as in "${id}".';

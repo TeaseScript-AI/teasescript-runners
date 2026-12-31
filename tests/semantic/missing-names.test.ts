@@ -33,13 +33,12 @@ const OUTSIDE =
 test("a key that no line adds is a warning at a test of it, and another at a use of it", () => {
   for (const [line, wanted] of [
     ['if game["moood"] is string { say "x" }', "warning TSV081 2:4"],
-    ['if "calm" != game["moood"] { say "x" }', "warning TSV081 2:14"],
-    ['if game["moood"] == game["mood"] { say "x" }', "warning TSV081 2:4"],
-    ['switch game["moood"] { case "calm" { say "x" } }', "warning TSV081 2:8"],
     ['say game.contains("moood")', "warning TSV081 2:5"],
     ['say game.get("moood", default: "x")', "warning TSV081 2:5"],
     ['say game["moood"]', "warning TSV043 2:5"],
-    // (a calculation inside a comparison stops)
+    // (a comparison and a `switch` stop too)
+    ['if "calm" != game["moood"] { say "x" }', "warning TSV043 2:14"],
+    ['switch game["moood"] { case "calm" { say "x" } }', "warning TSV043 2:8"],
     ['if game["moood"] + "x" == "y" { say "x" }', "warning TSV043 2:4"],
     ['game.remove("moood")', "warning TSV043 2:1"],
     ['game["moood"] += "x"', "warning TSV043 2:1"],
@@ -119,7 +118,6 @@ test("the warning for a missing key stands in place of the one for code that it 
     ['if not game.contains("moood") { say "x" } else { say "y" }', ["warning TSV081 2:8"]],
     ['while game.contains("moood") { say "x" }', ["warning TSV081 2:7"]],
     ['if game["moood"] is null { say "x" } else { say "y" }', ["warning TSV081 2:4"]],
-    ['if game["moood"] == "calm" { say "x" } else { say "y" }', ["warning TSV081 2:4"]],
     // (another part of the condition decides it, or the missing key alone keeps the other part from deciding)
     [
       'let door = "red"\nif door is integer and not game.contains("moood") { say "x" }',
