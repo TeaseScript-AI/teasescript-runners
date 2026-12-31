@@ -34,7 +34,7 @@ function fresh(
   seed = FRESH,
 ): GeneratedRuntimeSession {
   return createFreshGeneratedSession(
-    loadBuild(fixture.plan, fixture.table, fixture.program),
+    loadBuild(fixture.table, fixture.program),
     seed,
     host.capabilities?.builtins,
   );
@@ -151,7 +151,7 @@ test("a range's draw made before a deadline past the last scene time fails stays
 
 test("a range is drawn and its delay requested once: not again while waiting, in a fork, after a restore or at settlement", async () => {
   const fixture = await waitingFixture("wait-family");
-  const build = loadBuild(fixture.plan, fixture.table, fixture.program);
+  const build = loadBuild(fixture.table, fixture.program);
   const running = fresh(fixture);
   const first = delays(running.run().events);
   assert.equal(first.requested.length, 1);
@@ -198,7 +198,7 @@ test("a range is drawn and its delay requested once: not again while waiting, in
 
 test("a saved timer's display and label restore as saved", async () => {
   const fixture = await waitingFixture("wait-family");
-  const build = loadBuild(fixture.plan, fixture.table, fixture.program);
+  const build = loadBuild(fixture.table, fixture.program);
   /** The save at the await `place`, from a session run to it. */
   const saveAt = (place: number) => {
     const running = fresh(fixture);

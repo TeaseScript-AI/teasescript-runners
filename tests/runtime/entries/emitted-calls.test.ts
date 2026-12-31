@@ -4,7 +4,7 @@ import { compileProject } from "../../../src/compiler.js";
 import { generateJavaScript } from "../../../src/compiler/javascript/generate.js";
 import { ProgramTable } from "../../../src/compiler/javascript/places.js";
 import type { InstructionPlan } from "../../../src/plan/model.js";
-import { validatedPlanSha256 } from "../../../src/runtime/debug/source-sidecar.js";
+import { validatedPlanSha256 } from "../../../src/plan/plan-hash.js";
 import { loadBuild } from "../../../src/runtime/chain/build.js";
 import { createFreshGeneratedSession } from "../../../src/runtime/chain/session.js";
 import type { GeneratedLibrary } from "../../../src/runtime/entries/library.js";
@@ -22,7 +22,7 @@ function library(): Map<string, unknown> {
   const plan = compileValidPlan("exit");
   let entries = new Map<string, unknown>();
   const table = new ProgramTable(plan, validatedPlanSha256(plan)).table(planAnalyses(plan));
-  const build = loadBuild<GeneratedLibrary>(plan, table, (rt) => {
+  const build = loadBuild<GeneratedLibrary>(table, (rt) => {
     entries = new Map(Object.entries(rt));
     return { files: [], functions: {} };
   });

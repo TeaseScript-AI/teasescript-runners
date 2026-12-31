@@ -63,7 +63,7 @@ async function serving(context: TestContext, root: string) {
 
 const said = async (response: Response) => {
   const published = publishedScript(await response.json());
-  assert.ok(published !== null, "a published script");
+  assert.ok(published !== null && "catalog" in published, "a published script");
   return published.catalog.sources.map((file) => file.source).join("");
 };
 

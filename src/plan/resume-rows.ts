@@ -282,12 +282,13 @@ const ENTERED: Readonly<Record<ResumeRole, boolean>> = {
 };
 
 /**
- * The places a frame of each region is entered at, ascending: each resume place in a role a frame is entered at, in the
- * region of the place's instruction, and, for `main.tease`'s root region, its start place `2 · startInstruction`, where
- * a fresh session enters it. One pass over the places, for every region at once.
+ * The places a frame of each region is entered at, ascending: each of `rows`, the layout's, in a role a frame is entered
+ * at, and, for `main.tease`'s root region, its start place `2 · startInstruction`, where a fresh session enters it. One
+ * pass over the rows, for every region at once.
  */
 export function enteredPlaces(
   layout: ResumeLayout,
+  rows: ResumeRows,
 ): (region: PlanRegion) => readonly ResumePlace[] {
   const places = new Map<number, ResumePlace[]>();
   const add = (region: PlanRegion, place: ResumePlace): void => {
@@ -297,9 +298,8 @@ export function enteredPlaces(
     else if (list.at(-1) !== place) list.push(place);
   };
   add({ kind: "root", file: 0 }, beforePlace(layout.files[0]!.startInstruction));
-  const regionOf = regionLookup(layout);
-  for (const [place, roles] of placesOf(layout))
-    for (const role of roles) if (ENTERED[role]) add(regionOf(instructionOfPlace(place)), place);
+  for (const [place, group] of rows.places)
+    for (const { role, region } of group) if (ENTERED[role]) add(region, place);
   return (region) => places.get(regionNumber(region)) ?? [];
 }
 

@@ -28,7 +28,7 @@ async function counted(source: string, observe: readonly number[]) {
   // EVIDENCE: the module's one export is `program(rt)` (`PROGRAM_HEAD`), which gives the program's parts.
   const program = imported.default as ProgramFunction<GeneratedLibrary>;
   let reads = 0;
-  const build = loadBuild<GeneratedLibrary>(plan, table, (rt) =>
+  const build = loadBuild<GeneratedLibrary>(table, (rt) =>
     program({
       ...rt,
       debugMode: () => {

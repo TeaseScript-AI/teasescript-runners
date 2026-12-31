@@ -638,8 +638,6 @@ for (const args of step === "submit-batch" ? batch : [[step, ...rest]]) {
   const { status } = spawnSync("bash", ["-c", args.at(-1)], { cwd: at + "/work", env, stdio: "ignore" });
   const record = { ...${JSON.stringify(ran("apart"))}, name: of("--name")[0], id, exit: status };
   record.commits = Object.fromEntries(of("--commit").map((pair) => pair.split("=")));
-  record.campaign = of("--campaign")[0];
-  record.data = Object.fromEntries(of("--data").map((file) => [file, "1".repeat(16)]));
   const sha256 = (file) => require("crypto").createHash("sha256").update(fs.readFileSync(file)).digest("hex");
   record.inputs = Object.fromEntries(of("--in").map((file) => [file.split("/").at(-1), sha256(file)]));
   fs.writeFileSync(at + "/meta.json", JSON.stringify(process.env.LOST ? { ...record, exit: 1, outcome: "exit 1" } : record));

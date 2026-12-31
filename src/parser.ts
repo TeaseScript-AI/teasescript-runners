@@ -16,7 +16,6 @@ import { readScriptHeader, type ScriptHeader } from "./script-header.js";
 import { TokenKind, type Token } from "./token.js";
 import { beforeComments } from "./parser/before-comments.js";
 import { repairLostBrace } from "./parser/blocks.js";
-import type { ChoicePart } from "./parser/choice-ask.js";
 import { withoutClosedBrackets } from "./parser/closed-brackets.js";
 import { nonFiniteDiagnostics } from "./parser/finite-literals.js";
 import { withFirstCue } from "./parser/first-cue.js";
@@ -51,8 +50,6 @@ export interface ParseResult {
    * position with them.
    */
   readonly commandRanges: readonly CommandRange[];
-  /** What may follow each `,` of an `askChoice`, by its source offset. Language tooling offers that there. */
-  readonly choiceCommas: ReadonlyMap<number, readonly ChoicePart[]>;
 }
 
 /** The regex offsets of `starts`, with those of each part taken over, read once without recursion. */
@@ -118,7 +115,7 @@ function selectReading(
         : Object.freeze({ ...result, diagnostics: shown, repair });
     return readPast === null ? asRead : orWithLists(parser, asRead, repair !== null, readPast);
   }
-  const { statements, commands, choiceCommas } = past.parser.ranges();
+  const { statements, commands } = past.parser.ranges();
   const repaired = Object.freeze({
     ...result,
     program: past.program,
@@ -126,7 +123,6 @@ function selectReading(
     repair: past.repair,
     statementRanges: Object.freeze(statements),
     commandRanges: Object.freeze(commands),
-    choiceCommas,
   });
   return readPast === null ? repaired : orWithLists(parser, repaired, true, readPast);
 }
@@ -223,7 +219,7 @@ function parseSource(
       for (const offset of added) regexStarts.add(offset);
       continue;
     }
-    const { statements, commands, choiceCommas } = parser.ranges();
+    const { statements, commands } = parser.ranges();
     const others = parser.diagnostics
       .toArray()
       .filter((diagnostic) => !parser.shared.followUps.has(diagnostic));
@@ -240,7 +236,6 @@ function parseSource(
       ]),
       statementRanges: Object.freeze(statements),
       commandRanges: Object.freeze(commands),
-      choiceCommas,
       repair: null,
     });
     const fails = result.diagnostics.some(isError);

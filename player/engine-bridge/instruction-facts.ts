@@ -1,5 +1,9 @@
-import { instructionSourcePath, type InstructionPlan } from "../../src/plan/model.js";
-import { instructionOfPlace, type StatementStopView } from "../../src/playback.js";
+import {
+  instructionOfPlace,
+  type ProgramFacts,
+  sourcePathOf,
+  type StatementStopView,
+} from "../../src/playback.js";
 import type {
   PlayerRuntimeSession,
   PlayerRuntimeState,
@@ -66,26 +70,21 @@ export interface StatementSteps {
   readonly stepping: boolean;
 }
 
-/** Each plan's instruction facts, made once per instruction: a plan never changes. */
-const cache = new WeakMap<InstructionPlan, Map<number, InstructionFact>>();
+/** Each build's instruction facts, made once per instruction: they never change. */
+const cache = new WeakMap<ProgramFacts, Map<number, InstructionFact>>();
 
-function factOf(plan: InstructionPlan, index: number): InstructionFact {
-  let facts = cache.get(plan);
-  if (facts === undefined) cache.set(plan, (facts = new Map()));
-  let fact = facts.get(index);
+function factOf(facts: ProgramFacts, index: number): InstructionFact {
+  let known = cache.get(facts);
+  if (known === undefined) cache.set(facts, (known = new Map()));
+  let fact = known.get(index);
   if (fact === undefined) {
-    const instruction = plan.instructions[index];
+    const site = facts.sites[index];
     fact = Object.freeze({
-      path: instructionSourcePath(plan, index),
-      line: instruction === undefined ? 0 : instruction.span.sl + 1,
-      kind:
-        instruction === undefined
-          ? "end"
-          : instruction.kind === "wait"
-            ? instruction.command
-            : instruction.kind,
+      path: sourcePathOf(facts, index),
+      line: site === undefined ? 0 : site.span.sl + 1,
+      kind: site === undefined ? "end" : site.kind === "wait" ? site.command : site.kind,
     });
-    facts.set(index, fact);
+    known.set(index, fact);
   }
   return fact;
 }
@@ -97,11 +96,11 @@ function factOf(plan: InstructionPlan, index: number): InstructionFact {
  * which Debug's Now view and the error dialog's call chain show.
  */
 export function publicationFacts(session: PlayerRuntimeSession, calls: boolean): PublicationFacts {
-  const { plan, state } = session;
+  const { programFacts: facts, state } = session;
   const steps = session.statementSteps;
   const owners: Record<number, InstructionFact> = {};
   const own = (action: LiveAction) => {
-    owners[action.actionId] = factOf(plan, ownerInstruction(action));
+    owners[action.actionId] = factOf(facts, ownerInstruction(action));
   };
   for (const action of state.backgroundActions)
     if (action.kind === "media" || (calls && action.kind === "timer")) own(action);
@@ -110,9 +109,9 @@ export function publicationFacts(session: PlayerRuntimeSession, calls: boolean):
     if (suspendedAction !== null) own(suspendedAction);
   return Object.freeze({
     owners: Object.freeze(owners),
-    next: calls && state.status !== "halted" ? nextFact(plan, state, steps) : null,
+    next: calls && state.status !== "halted" ? nextFact(facts, state, steps) : null,
     calls: Object.freeze(
-      calls ? state.calls.map((call) => factOf(plan, call.returnInstruction)) : [],
+      calls ? state.calls.map((call) => factOf(facts, call.returnInstruction)) : [],
     ),
     steps:
       steps === null ? null : Object.freeze({ stop: stopFact(steps), stepping: steps.stepping }),
@@ -156,7 +155,7 @@ function ownerInstruction(action: LiveAction): number {
  * line the hold shows (#4476 comment 44200); else the instruction `nextInstruction` names.
  */
 function nextFact(
-  plan: InstructionPlan,
+  facts: ProgramFacts,
   state: PlayerRuntimeState,
   steps: PlayerStatementSteps | null,
 ): InstructionFact {
@@ -165,15 +164,15 @@ function nextFact(
     return Object.freeze({
       path: stop.path,
       line: stop.span.sl + 1,
-      kind: factOf(plan, stop.instruction).kind,
+      kind: factOf(facts, stop.instruction).kind,
     });
   const event = steps?.event ?? null;
-  return factOf(plan, event === null ? nextInstruction(plan, state) : event.instruction);
+  return factOf(facts, event === null ? nextInstruction(facts, state) : event.instruction);
 }
 
 /**
  * Where execution continues: the instruction of the session's top place, its root's start before its first run.
  */
-function nextInstruction(plan: InstructionPlan, state: { readonly place: number | null }): number {
-  return state.place === null ? plan.files[0]!.startInstruction : instructionOfPlace(state.place);
+function nextInstruction(facts: ProgramFacts, state: { readonly place: number | null }): number {
+  return state.place === null ? facts.files[0]!.startInstruction : instructionOfPlace(state.place);
 }

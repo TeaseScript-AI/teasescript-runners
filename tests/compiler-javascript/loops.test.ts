@@ -860,7 +860,7 @@ test("at every save of a loop, plain, restored, forked after a restore or forked
   ] as const) {
     const compiledPlan = plan(source);
     const { table, program } = await stageProgram(compiledPlan);
-    const build = loadBuild(compiledPlan, table, program);
+    const build = loadBuild(table, program);
     const session = createFreshGeneratedSession(build, { seed: 7 });
     session.run();
     const restored = (from: GeneratedRuntimeSession) =>

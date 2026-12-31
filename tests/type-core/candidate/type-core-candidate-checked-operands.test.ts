@@ -369,12 +369,6 @@ const TEMPLATES: Readonly<Record<string, Template>> = {
         action.ui?.options?.find((option) => option.value === false)?.text === text,
     },
   },
-  "interactionExpression:askChoice.question": {
-    operation: (x) => `askChoice("A", "B", message: ${x})`,
-    lines: bound("r"),
-    site: "read",
-    request: { kind: "choice", says: asIs },
-  },
   "interactionExpression:askForm.question": {
     operation: (x) => `askForm(${x}, ${FIELDS})`,
     lines: bound("r"),

@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { compileSource, validateInstructionPlan, type InstructionPlan } from "../../src/index.js";
+import { compileSource, type InstructionPlan } from "../../src/index.js";
 import { compileValidPlan as compiledPlan } from "../helpers/compile-valid-plan.js";
+import { validateInstructionPlan } from "../../src/plan/validation.js";
 
 test("rejects out-of-range, unsafe, negative, and fractional function boundaries at the function entry", () => {
   const original = functionPlan();

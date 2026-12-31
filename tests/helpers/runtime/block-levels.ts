@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 import { generateJavaScript } from "../../../src/compiler/javascript/generate.js";
 import type { InstructionPlan } from "../../../src/plan/model.js";
-import { validatedPlanSha256 } from "../../../src/runtime/debug/source-sidecar.js";
+import { validatedPlanSha256 } from "../../../src/plan/plan-hash.js";
 import { sourcePathOf } from "../../../src/runtime/scopes/activation-validation.js";
 import { factsOf } from "../plan-facts.js";
 import type { Script } from "./emitted-play.js";

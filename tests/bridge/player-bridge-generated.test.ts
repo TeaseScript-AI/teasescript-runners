@@ -37,7 +37,7 @@ import type {
 } from "../../player/engine-bridge/worker-host.js";
 import { NO_MARKS } from "../../player/debug/debug-history-marks.js";
 import { GeneratedSessionRefused } from "../../player/runtime/generated-session-refused.js";
-import { validatedPlanSha256 } from "../../src/runtime/debug/source-sidecar.js";
+import { validatedPlanSha256 } from "../../src/plan/plan-hash.js";
 import { PlayerBridge } from "../../player/runtime/player-bridge.js";
 import type {
   PlayerEvent,
@@ -64,8 +64,8 @@ import {
 import { sessionTransferText } from "../../player/persistence/session-transfer.js";
 import { INSTRUCTION_PLAN_VERSION, type InstructionPlan } from "../../src/plan/model.js";
 import { ADMITTED_KINDS, PARKED_KINDS } from "../../src/runtime/chain/waiting-kinds.js";
-import { serializeValidatedRuntimeJson } from "../../src/runtime/snapshot/checkpoint-json.js";
 import { generateJavaScript } from "../../src/compiler/javascript/generate.js";
+import { serializeValidatedRuntimeJson } from "../../src/runtime/snapshot/checkpoint-json.js";
 import type { MediaLoadReport } from "../../src/playback.js";
 import { RUNTIME_ABI } from "../../src/runtime/entries/abi.js";
 import { DEFAULT_TEMPORAL_CONTEXT } from "../../src/temporal.js";
@@ -77,7 +77,12 @@ import {
   servedBuild,
   servedSoFar,
 } from "../helpers/player/build-registry.js";
-import { buildId, generatedBuildOf } from "../helpers/player/generated-builds.js";
+import {
+  buildId,
+  generatedBuildOf,
+  packageOf,
+  buildOfPlan,
+} from "../helpers/player/generated-builds.js";
 import {
   answeringBridge,
   asMalformed,
@@ -94,6 +99,7 @@ import { RECORD_FROZEN, recordAgain } from "../helpers/frozen-files.js";
 import { compileValidPlan } from "../helpers/compile-valid-plan.js";
 import { FIXTURE_COMPILE_OPTIONS, waitingPlan } from "../helpers/generated-waiting/waiting-side.js";
 import { skipping } from "../helpers/core-refusals.js";
+import { GENERATED_TABLE_VERSION } from "../../src/plan/generated-table.js";
 
 const test = skipping(baseTest, import.meta.url);
 
@@ -117,25 +123,20 @@ function oneRun(plan: InstructionPlan) {
   return { plan, table, module };
 }
 
-/** A generated build, as the development server serves it for a package. */
-function packageBuild({ plan, table, module }: ReturnType<typeof oneRun>): PackageBuild {
-  return { plan: serializeValidatedRuntimeJson(plan), table: JSON.stringify(table), module };
-}
-
 /** The warnings a fixture's compile gives: a media handle's property, known only when the script runs (V30 §22). */
 const WARNINGS: Readonly<Record<string, readonly string[]>> = {
   "media-start": ["TSV043", "TSV043"],
 };
 
 /**
- * The fixture's plan text; its package's generated build `bundle`, which a host is given where it is constructed
+ * The fixture's generator run; its package's generated build `bundle`, which a host is given where it is constructed
  * (`builds`, by package id); the `prepare` source of that package. Its plan compiles with its `WARNINGS`.
  */
 function sources(name = FIXTURE) {
   const fixture = oneRun(waitingPlan(name, WARNINGS[name]));
-  const bundle = packageBuild(fixture);
+  const bundle = packageOf(fixture.plan, fixture);
   const build: PrepareSource = { kind: "package", id: name };
-  return { fixture, text: bundle.plan, bundle, builds: { [name]: bundle }, build };
+  return { fixture, bundle, builds: { [name]: bundle }, build };
 }
 
 async function prepared(bridge: PlayerBridge, source: PrepareSource): Promise<string> {
@@ -2301,11 +2302,11 @@ async function waiting() {
   const plan = await prepared(bridge, sourced.build);
   const steps: Capture[] = [];
   const session = await new Recorder(bridge, "first", steps).start(plan);
-  return { bridge, plan, session, text: sourced.text, steps };
+  return { bridge, plan, session, steps };
 }
 
 test("a kept session of generated code is not restored as kept with today's plan JSON of its script, nor against a build of another plan of its package, made by one edit of its script", async () => {
-  const { bridge, plan, session, text, steps } = await waiting();
+  const { bridge, plan, session, steps } = await waiting();
   const played = "kept-restored/in-process";
   const [start] = RECORDING?.steps(played) ?? recordOf(RECORDS, played, OMITTED);
   assert.deepEqual(
@@ -2315,7 +2316,8 @@ test("a kept session of generated code is not restored as kept with today's plan
   assert.deepStrictEqual(compared(steps[0]!), start!.value);
   const keep = await bridge.read(session, "captureKeep", { plan });
   if (keep.kind !== "captured") assert.fail(keep.kind);
-  // Today's plan JSON of the same script is other code than the build's identity.
+  // The plan JSON of the same script, as a session kept before a build had an identity holds it, is other code.
+  const text = serializeValidatedRuntimeJson(waitingPlan(FIXTURE));
   assert.equal(
     await bridge.restoreKept(plan, text, keep.snapshotJson, session.events, NO_MARKS),
     "otherPlan",
@@ -2325,7 +2327,7 @@ test("a kept session of generated code is not restored as kept with today's plan
   assert.notEqual(edited, script);
   // The edited plan's own build: the restore is refused by the plan's identity before any module runs.
   const after = await generatedInProcess({
-    [FIXTURE]: packageBuild(oneRun(compileValidPlan(edited, FIXTURE_COMPILE_OPTIONS))),
+    [FIXTURE]: buildOfPlan(compileValidPlan(edited, FIXTURE_COMPILE_OPTIONS)),
   });
   const editedPlan = await prepared(after, { kind: "package", id: FIXTURE });
   assert.equal(
@@ -2370,13 +2372,7 @@ test("a kept session of generated code missing a variable its continuation reads
   assert.notEqual(counted, text);
   const runs = (): number =>
     Number(Object.getOwnPropertyDescriptor(globalThis, "__b2Programs")?.value ?? 0);
-  const builds = {
-    "fault-root": {
-      plan: serializeValidatedRuntimeJson(fixture.plan),
-      table: JSON.stringify(fixture.table),
-      module: counted,
-    },
-  };
+  const builds = { "fault-root": packageOf(fixture.plan, { ...fixture, module: counted }) };
   /**
    * `source` started and kept; a reload: a fresh connection with it prepared again, where `edited` restores what it
    * will first, then the unedited save restores. Its steps.
@@ -2495,24 +2491,6 @@ test("a Start with a malformed stored value or stored file is refused by the Sta
       await refusal(plan, options),
       { name: "TypeError", message },
       JSON.stringify(options),
-    );
-});
-
-test("a build whose table belongs to another plan is refused before its module is imported", async () => {
-  const { bundle } = await sources();
-  const other = JSON.stringify(oneRun(waitingPlan("wait")).table);
-  const bridge = await generatedInProcess({
-    other: { ...bundle, table: other },
-    // A module that would throw at its import never runs: the table is checked first.
-    otherThrowing: { ...bundle, table: other, module: 'throw new Error("imported");' },
-  });
-  for (const id of ["other", "otherThrowing"])
-    await assert.rejects(
-      bridge.client.request("prepare", { source: { kind: "package", id } }),
-      (error: unknown) =>
-        error instanceof BridgeRequestError &&
-        error.name === "TypeError" &&
-        error.message.includes("another plan"),
     );
 });
 
@@ -2718,7 +2696,10 @@ test("a malformed table is refused before its module is imported, and a module w
       "olderInterface",
       `The generated table needs engine interface 1; this runtime has ${RUNTIME_ABI}.`,
     ],
-    ["olderTable", "The generated table is of version 3; this runtime reads version 4."],
+    [
+      "olderTable",
+      `The generated table is of version 3; this runtime reads version ${GENERATED_TABLE_VERSION}.`,
+    ],
   ] as const) {
     const older = await bridge.client.request("prepare", { source: { kind: "package", id } });
     assert.deepEqual(older.result, { kind: "incompatible", message });

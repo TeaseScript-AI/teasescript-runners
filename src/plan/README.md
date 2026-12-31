@@ -3,8 +3,7 @@
 The compiled program as data: the plan's format (`model.ts`), its capture and validation at the boundary, and the
 analyses that read a plan alone. The compiler writes the plan, and the JavaScript generator
 (`src/compiler/javascript/`) reads it. A play (`src/runtime/`) reads the table that the generator makes of it
-("A play's facts", below), and the load of a build checks the plan's hash. Nothing here reads source, the AST or
-runtime state.
+("A play's facts", below) and no plan. Nothing here reads source, the AST or runtime state.
 
 - **Format:** `model.ts` (`INSTRUCTION_PLAN_FORMAT`, `INSTRUCTION_PLAN_VERSION`), `source-location.ts` (spans),
   `part-steps.ts` (`readPartStep`: a part check's step by its shape; a shape given its own row of
@@ -27,10 +26,9 @@ runtime state.
   - `freeze.ts` freezes the plan the compiler built, and says whether a plan is frozen throughout.
   - `validated-immutable.ts` remembers a plan that passed.
 
-  Callers: `src/compiler.ts` validates; `src/source-debug-sidecar.ts` and the runtime's reader of that file
-  (`src/runtime/debug/source-sidecar.ts`) capture. `src/playback.ts` re-exports validation and loading and calls
-  neither; the Playroom calls `loadInstructionPlan` through it (`player/engine-bridge/player-ops.ts`). The Playroom
-  reads `model.ts` for its types.
+  Callers: `src/compiler.ts` validates; `src/source-debug-sidecar.ts` captures; tools and the autoplayer load. Neither
+  the runtime nor the Playroom does: both read a build's table. `plan-hash.ts` (`validatedPlanSha256`) gives the digest
+  a build, its saves and its sidecar name a plan by.
 
 - **Analyses,** and who reads them today:
   - `plan-analyses.ts` (`planAnalyses`): those a program's code and its table's facts are both written from, for the
@@ -122,7 +120,7 @@ runtime state.
     | 5,024 × 40 (eight times both counts) | 67 | 178 | 1,798 |
 
 - **A play's facts:** what a play reads of its plan, which the generated table holds, so that a play needs no plan
-  (ADR 0028 point 1). A load still takes the plan, to check that the table is of it (#6047).
+  (ADR 0028 point 1).
   - `generated-table.ts` describes the whole table: which code it is of, its places, its facts and the Debug form's part.
     A fact names an operand's span by its place.
   - `program-facts.ts` is their one description, from which both the types and the check of outside data come
@@ -144,11 +142,11 @@ runtime state.
     asks for one, such as the instructions the places begin with (`openingInstructions`); and that each number
     leads to one row of what a play looks it up in. That a number leads to an instruction does not show that it is the
     one meant: a `goto` to an instruction that is no label loads. The load checks some orders, such as files by path and
-    draws by instruction, but not the full order in which their writers give slots or Debug's marks. That is for the
-    generator, which has the module's numbers (#9441), and a table damaged on its way for a check of its hash (#6047);
-    neither is built yet. The reader cannot certify the choice of a valid row, diagnostic text, producer, control flow,
-    effects, agreement of separate uses or fidelity to the module: for those the table's publisher answers, as for the
-    module's code (#6047).
+    draws by instruction, but not the full order in which their writers give slots or Debug's marks. That the generator
+    holds before it gives a table out, reading it back (`holdTable`, `src/compiler/javascript/held-table.ts`); a table
+    damaged on its way is for a check of its hash (#6047), not built yet. The reader cannot certify the choice of a valid
+    row, diagnostic text, producer, control flow, effects, agreement of separate uses or fidelity to the module: for
+    those the table's publisher answers, as for the module's code (#6047).
 
 **Imports:** only shared modules, top-level ones such as `src/conversions.ts`, `src/project-paths.ts` and `src/tags.ts`,
 and `src/values/value-kinds.ts` and `src/values/records.ts` (the record predicates `validation-support.ts` re-exports);
@@ -175,8 +173,8 @@ code keeps it.
 
 **What governs it:**
 
-- ADR 0015 ("Compile-time and runtime representations"): the runtime runs a versioned, JSON-safe plan, never the AST,
-  and refuses a malformed or unsupported one.
+- ADR 0015 ("Compile-time and runtime representations"): what runs comes from a versioned, JSON-safe plan, never the
+  AST, and a malformed or unsupported one is refused.
 - `names.ts` follows V30 §12 and §14 and ADR 0022 §3 and §5. With `slot-order.ts`, it keeps the variables a timer,
   media or button block shares with its creator as ADR 0024 decides.
 - ADR 0021 ("Consequences"): the plan carries the type descriptions of the runtime checks and type tests.

@@ -1,11 +1,11 @@
 import {
   loadSourceDebugSidecar,
-  type InstructionPlan,
   type SourceDebugFile,
   type SourceDebugSidecar,
 } from "../../../src/playback.js";
 import type { CodeLine, DrawCode } from "../../debug/draw-code.js";
 import type { FileCode } from "../../debug/random-draw-code.js";
+import type { HeldBuild } from "../../runtime/generated-runner.js";
 import { exactly, isRecord, isStringArray } from "../argument-checks.js";
 import type { PlayerOpsContext } from "../player-ops.js";
 import type { BridgeOp, BridgeOps } from "../worker-host.js";
@@ -19,24 +19,29 @@ import { loadWorkerPart } from "../worker-part.js";
 
 /**
  * The source debug sidecar served with a plan's debug form, made once with the form's load: its text until a draw
- * first asks, then the sidecar the loader accepted for that plan, if any, and the file of the latest draw, as a file's
- * draws often follow each other.
+ * first asks, then the sidecar the loader accepted for the held build's plan, if any, and the file of the latest draw,
+ * as a file's draws often follow each other.
  */
 export class DrawCodeSource {
-  readonly #plan: InstructionPlan;
+  readonly #build: Pick<HeldBuild, "plan" | "facts">;
   #text: string | null;
   #sidecar: SourceDebugSidecar | null = null;
   #latest: FileCode | null = null;
 
-  constructor(text: string, plan: InstructionPlan) {
+  constructor(text: string, build: Pick<HeldBuild, "plan" | "facts">) {
     this.#text = text;
-    this.#plan = plan;
+    this.#build = build;
   }
 
   /** The file `path` of the sidecar, if the loader accepts it for the plan. */
   file(path: string): SourceDebugFile | undefined {
     if (this.#text !== null) {
-      const load = loadSourceDebugSidecar(this.#text, this.#plan);
+      const { plan, facts } = this.#build;
+      const load = loadSourceDebugSidecar(
+        this.#text,
+        plan,
+        facts.files.map((each) => each.path),
+      );
       this.#text = null;
       this.#sidecar = load.kind === "valid" ? load.sidecar : null;
     }
