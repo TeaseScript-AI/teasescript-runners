@@ -179,10 +179,10 @@ test("a value check sees each known form and fails where the run would, with the
       ["TSV043"],
     ],
     [
-      "let names = set[]\nsay names.random()",
+      "let names = set[]\nsay names.random",
       "2:5",
-      "Cannot read 'names.random()': 'names' is empty. Check 'names.length' first.",
-      "let names = dynamic(set[])\nsay names.random()",
+      "Cannot read 'names.random': 'names' is empty. Check 'names.length' first.",
+      "let names = dynamic(set[])\nsay names.random",
       "TSR019",
       ["TSV043"],
     ],

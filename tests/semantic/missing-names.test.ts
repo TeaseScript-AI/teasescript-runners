@@ -275,7 +275,7 @@ test("only a save of what is surely not null offers its name", () => {
   const about = (lines: string): string[] => found(lines).filter((each) => each.includes("TSV081"));
   for (const [lines, warned] of [
     [`${asked}save rank.find(/expert/) as "level"\n${load}`, false],
-    [`save [null].random() as "level"\n${load}`, false],
+    [`save [null].random as "level"\n${load}`, false],
     [`save nothing() as "level"\n${load}\nfunction nothing { return null }`, false],
     [`${asked}save rank.find(/expert/) otherwise "easy" as "level"\n${load}`, true],
     [

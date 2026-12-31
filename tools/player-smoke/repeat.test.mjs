@@ -33,7 +33,11 @@ test("a scenario played several times ends with each failure's text and how many
   assert.deepEqual(played([passed, passed]), {
     ok: true,
     ran: 2,
-    lines: [`${SAY} PASS card failed 0 of 2 plays, each in a fresh browser`],
+    lines: [
+      `${SAY} 1 of 1 plays passed so far, of 2`,
+      `${SAY} 2 of 2 plays passed so far, of 2`,
+      `${SAY} PASS card failed 0 of 2 plays, each in a fresh browser`,
+    ],
   });
 });
 

@@ -627,7 +627,7 @@ function descend(
       at = within([at.left, at.right]);
     else {
       // (a collection's `union` holds its receiver's and its argument's elements as its own, no step more: r4-479;
-      // a list or set literal's selected element, `[a, b].random()`, `set [a].random()` or `[a, b][0]`, is the place,
+      // a list or set literal's selected element, `[a, b].random`, `set [a, b].random` or `[a, b][0]`, is the place,
       // no step more)
       const united = unionOperands(at);
       const literal = united === null ? selectedFrom(at, charge) : null;
@@ -679,7 +679,7 @@ function argumentAt(
 }
 
 /**
- * The list or set literal a selection of one element reads (`random()`, `first`, `last`; a list's index, as a set has
+ * The list or set literal a selection of one element reads (`.random`, `.first`, `.last`; a list's index, as a set has
  * none, V30), through parentheses.
  */
 function selectedFrom(expression: Expression, charge: Charge): ListLiteral | SetLiteral | null {

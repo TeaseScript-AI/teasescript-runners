@@ -117,8 +117,7 @@ const servedWorker = async (): Promise<PlayerBridge> =>
 
 /** The `prepare` request of `script`'s build. */
 const packageSource = (script: string) => {
-  const id = buildId(SERVED.of(script));
-  return { kind: "package", id, plan: id } as const;
+  return { kind: "package", id: buildId(SERVED.of(script)) } as const;
 };
 
 /** What a session shows, comparable across backends. */

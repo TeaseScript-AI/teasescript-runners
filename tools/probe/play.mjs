@@ -4,7 +4,23 @@
 // whose two plays are not equal: a finding of its own, unless the script reads something a restore may change.
 //
 //   pnpm run probe --play [--tree FOLDER] [--only NAME[,NAME...]] [--full] [--json] [--limit SECONDS] CASES.txt...
+//   pnpm run probe --play --saves-from FOLDER [--tree FOLDER] [the options above] CASES.txt...
 //   pnpm run probe --play --check [--tree FOLDER] CASES.txt...
+//
+// --saves-from shows whether a session kept before a change goes on after it. The built tree at its FOLDER, the first,
+// compiles each case and plays it whole; then, for each of its first 20 waits (fewer in a slow case; it names those left
+// out), plays it to there and saves it, and the engine of --tree (this checkout's without it), the second, goes on with
+// that save over the first's generated code, as a published update continues a running session. Both the release and the
+// Debug build do so. Per case it prints the first engine's play, then of each save, neighbouring waits with one answer
+// together, whether it goes on the same, parts (the line, what each engine gives from there, and whether the first
+// engine's own restore of that save gives just what the second's does: then the restore parts them, not the change), or
+// DOES NOT GO ON, with the refusal; a last line counts them. It judges nothing: exit 0 does not say that every save goes
+// on, so read that count. A case that the first commit does not compile has no save. On the queue, commits FIRST and
+// SECOND, both pushed:
+//   sx-job submit --owner O --campaign C --name N --class light --timeout 10m --commit first=FIRST \
+//     --commit second=SECOND --in cases.txt -- bash -c 'cd "$SX_TREE_second" && node tools/probe.mjs --play \
+//     --saves-from "$SX_TREE_first" "$SX_IN/cases.txt" > "$SX_OUT/saves.txt"'
+// (where SECOND lacks --saves-from: `--commit main` too, `cd "$SX_TREE_main"`, and `--tree "$SX_TREE_second"`).
 //
 // A cases file:
 //   === case-name
@@ -53,6 +69,9 @@
 // --json prints one JSON line per case instead, for a program: `name`, `index`, `ms`, then `stopped` (why the case did not
 // end), or `diagnostics`, `plan` (a hash of it), `lines`, `end` and `stored`, and `threw`, `limited` (too much work to play
 // whole) or `restore` (where the two plays differ) where there is something to say.
+// With --saves-from `lines`, `end` and `stored` are empty, and `builds` gives per `form` the first engine's play, its
+// `waits` and its `saves`: `from` and `to`, their waits; `answer`, `same`, `parts` (with `line`, `first`, `second` and
+// `own`), `refused`, `threw`, `unsaved` (the first engine makes no save there) or `limited`; and `why`.
 // Exit status: 0 once every case is printed, whatever it gave; 1 where --limit ended the call, or --check found a name;
 // 2 usage, a file not as above, a missing build, or a module or export the player reads that the build lacks.
 import { spawn } from "node:child_process";
@@ -61,10 +80,12 @@ import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 
+import { keptCount, keptLines } from "./play-kept.mjs";
 import { optionsOf as compileOptionsOf, readCases } from "./play-cases.mjs";
 
 const usage =
   "Usage: pnpm run probe --play [--tree <folder>] [--only NAME[,NAME...]] [--full] [--json] [--limit <seconds>] <cases.txt...>\n" +
+  "  pnpm run probe --play --saves-from <folder> [--tree <folder>] [the options above] <cases.txt...>\n" +
   "  pnpm run probe --play --check [--tree <folder>] <cases.txt...>\n" +
   "(the form of a cases file: tools/probe/play.mjs' header)";
 const caseLimitMs = 40_000;
@@ -92,18 +113,25 @@ export async function playCommand(args) {
   if (absent.length > 0) return refused(`No case is named ${absent.join(", ")}.`);
   if (options.check && options.tree === undefined) return checkedNames(cases);
   const tree = resolve(options.tree ?? fileURLToPath(new URL("../..", import.meta.url)));
-  if (!existsSync(join(tree, "dist/src/index.js")))
-    return refused(`No build at ${join(tree, "dist/src")}. Run pnpm run build:typescript first.`);
+  const saved = options["saves-from"];
+  // (the tree that compiles and plays the cases, then the one whose engine goes on with its saves)
+  const trees = saved === undefined ? [tree] : [resolve(saved), tree];
+  for (const each of trees)
+    if (!existsSync(join(each, "dist/src/index.js")))
+      return refused(`No build at ${join(each, "dist/src")}. Run pnpm run build:typescript first.`);
   if (options.check) return checkedNames(cases, tree);
   const chosen = cases.filter(({ name }) => options.only?.includes(name) ?? true);
   const seen = new Set();
-  const status = await playAll(chosen, tree, options.limit, (record) => {
+  const builds = [];
+  const status = await playAll(chosen, trees, options.limit, (record) => {
     const one = chosen[record.index];
     if (options.json) return console.log(JSON.stringify({ name: one.name, ...record }));
+    builds.push(...(record.builds ?? []));
     const twice = seen.has(one.name) ? " (NAME USED TWICE)" : "";
     seen.add(one.name);
     console.log([`=== ${one.name}${twice}`, ...linesOf(one, record, options.full)].join("\n"));
   });
+  if (saved !== undefined && !options.json) console.log(keptCount(builds));
   return status;
 }
 
@@ -114,13 +142,15 @@ function optionsOf(args) {
   while (left.length > 0) {
     const arg = left.shift();
     if (["--full", "--json", "--check"].includes(arg)) options[arg.slice(2)] = true;
-    else if (["--tree", "--only", "--limit"].includes(arg)) {
+    else if (["--tree", "--saves-from", "--only", "--limit"].includes(arg)) {
       const value = left.shift();
       if (value === undefined) return { wrong: `${arg} needs a value.` };
       options[arg.slice(2)] = value;
     } else if (arg.startsWith("--")) return { wrong: `Unknown option ${arg}` };
     else files.push(arg);
   }
+  if (options.check && options["saves-from"] !== undefined)
+    return { wrong: "--check plays nothing: leave --saves-from out." };
   options.only = options.only?.split(",");
   if (options.limit !== undefined && !(Number(options.limit) > 0))
     return { wrong: `--limit takes a number of seconds above 0, not ${options.limit}.` };
@@ -155,12 +185,12 @@ async function checkedNames(cases, tree) {
 }
 
 /** Plays `cases` in order, each record given to `print` as it comes; a child that ends early is followed by another. */
-async function playAll(cases, tree, limit, print) {
+async function playAll(cases, trees, limit, print) {
   const until = limit === undefined ? Infinity : performance.now() + Number(limit) * 1000;
   let next = 0;
   while (next < cases.length) {
     const from = next;
-    const ended = await playFrom(cases.slice(from), tree, until, (record) => {
+    const ended = await playFrom(cases.slice(from), trees, until, (record) => {
       next = from + record.index + 1;
       print({ ...record, index: from + record.index });
     });
@@ -172,7 +202,8 @@ async function playAll(cases, tree, limit, print) {
       );
       return 1;
     }
-    if (!ended.loaded) return refused(`The player did not load the build at ${tree}.`);
+    if (!ended.loaded)
+      return refused(`The player did not load the build at ${trees.join(" or ")}.`);
     // (`tree.mjs` has named the module or export the build lacks)
     if (ended.code === 2) return 2;
     // (a case that ended the process is tried once more, first in the next one, before it is blamed)
@@ -184,11 +215,11 @@ async function playAll(cases, tree, limit, print) {
 }
 
 /** One child over `cases`, until it ends or a limit ends it: `why` a case's own, `whole` the call's. */
-function playFrom(cases, tree, until, print) {
+function playFrom(cases, trees, until, print) {
   return new Promise((done) => {
     const child = spawn(
       process.execPath,
-      [fileURLToPath(new URL("play-child.mjs", import.meta.url)), tree],
+      [fileURLToPath(new URL("play-child.mjs", import.meta.url)), ...trees],
       { stdio: ["pipe", "pipe", "inherit"] },
     );
     const ended = {};
@@ -240,16 +271,24 @@ export function linesOf(one, record, full) {
       const shown = full ? record.checks : record.checks.slice(0, 20);
       lines.push(...shown.map((check) => `  ${cut(check, 240)}`));
     }
-    const shown = full ? record.lines : record.lines.slice(0, 40);
-    // (what the script says is read whole more often than the settings of a request or a stage)
-    for (const line of shown) lines.push(cut(line, /^(requested|stage)/.test(line) ? 300 : 600));
-    if (shown.length < record.lines.length)
-      lines.push(`… ${record.lines.length - shown.length} more lines (--full)`);
-    const stored = record.stored === "" ? "" : `; stored ${cut(record.stored, 300)}`;
-    if (record.end !== "") lines.push(`end: ${record.end}${stored}`);
-    if (record.limited !== undefined) lines.push(`NOT PLAYED WHOLE: ${record.limited}`);
+    const told = (play) => playLines(play, full, cut);
+    lines.push(...told(record));
+    if (record.builds !== undefined) lines.push(...keptLines(record.builds, told));
     if (record.restore !== undefined) lines.push(`RESTORE DIFFERS: ${cut(record.restore, 300)}`);
     if (record.threw !== undefined) lines.push(`THREW: ${record.threw}`);
   }
   return lines.map((line) => `  ${line}`);
+}
+
+/** The lines a play gave, its end and what it stored, as `linesOf` cuts them. */
+function playLines({ lines, end, stored, limited }, full, cut) {
+  const shown = full ? lines : lines.slice(0, 40);
+  // (what the script says is read whole more often than the settings of a request or a stage)
+  const told = shown.map((line) => cut(line, /^(requested|stage)/.test(line) ? 300 : 600));
+  if (shown.length < lines.length)
+    told.push(`… ${lines.length - shown.length} more lines (--full)`);
+  if (end !== "" && end !== undefined)
+    told.push(`end: ${end}${stored === "" ? "" : `; stored ${cut(stored, 300)}`}`);
+  if (limited !== undefined) told.push(`NOT PLAYED WHOLE: ${limited}`);
+  return told;
 }

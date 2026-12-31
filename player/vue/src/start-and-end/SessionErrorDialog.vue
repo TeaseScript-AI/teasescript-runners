@@ -19,7 +19,7 @@ import type { BridgeClient } from "../../../engine-bridge/client.js";
 import { faultReport } from "./fault-report.js";
 import { failurePlace, technicalCallPath, technicalDuration } from "./technical-details.js";
 import type { StopOpening } from "./useStopDialog.js";
-import { useStoppedLine } from "./useStoppedLine.js";
+import { useFailingSource, useStoppedLine } from "./useStoppedLine.js";
 import { isOwnFault } from "../../../../src/published-view.js";
 
 // The stop dialog (docs/ui/playroom-ui/START-RESUME-AND-END-A-SESSION.md "Session end and failure"): that a script error, a fault of the
@@ -91,7 +91,7 @@ const summary = computed((): string => {
 });
 
 const detailsOpen = ref(false);
-const source = computed(() => runFacts.value?.source ?? null);
+const source = useFailingSource(() => (open.value ? runFacts.value : null), detailsOpen);
 const sourceLine = useStoppedLine({
   failure: () => runFailure.value,
   source: () => source.value,

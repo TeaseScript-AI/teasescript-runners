@@ -140,8 +140,8 @@ const cases: readonly (readonly [
     null,
   ],
   [
-    `let saved = ${load}\nlet prefs = [saved, saved].random()\nprefs.caption = 2\nexit\n`,
-    "[saved, saved].random()",
+    `let saved = ${load}\nlet prefs = [saved, saved].random\nprefs.caption = 2\nexit\n`,
+    "[saved, saved].random",
     "Give 'prefs.caption' a whole number (integer) where the value is made.",
     null,
   ],
@@ -155,8 +155,14 @@ const cases: readonly (readonly [
       ] as const,
   ),
   [
-    'let loaded = load("prefs", default: {left: {volume: 5}, right: {volume: 5}})\nlet prefs = [loaded.left, loaded.right].random()\nprefs.caption = 2\nexit\n',
-    "[loaded.left, loaded.right].random()",
+    'let loaded = load("prefs", default: {left: {volume: 5}, right: {volume: 5}})\nlet prefs = [loaded.left, loaded.right].random\nprefs.caption = 2\nexit\n',
+    "[loaded.left, loaded.right].random",
+    "Give 'prefs.caption' a whole number (integer) where the value is made.",
+    null,
+  ],
+  [
+    'let loaded = load("prefs", default: {first: {volume: 5}})\nlet prefs = loaded.first\nprefs.caption = 2\nexit\n',
+    "loaded.first",
     "Give 'prefs.caption' a whole number (integer) where the value is made.",
     null,
   ],
@@ -198,7 +204,7 @@ const cases: readonly (readonly [
     null,
   ],
   [
-    `let prefs = ${load}\nprefs.caption = [null, 2].random()\nexit\n`,
+    `let prefs = ${load}\nprefs.caption = [null, 2].random\nexit\n`,
     load,
     `Give 'prefs.caption' a whole number (integer) or null where the value is made.`,
     null,
@@ -262,7 +268,7 @@ test("a store's property below the warned value is the property its fix names, a
  * #1495 (#1468's rule for a place an object literal types): where a store's place is a property below the warned value,
  * TSV041's advice names that property in words and where its type must come from, the narrowest expression that owns it
  * (`MessageSource.owner`), never the whole literal; also where a part of the value already fits, and for a value an
- * element selection of a list literal gives (`[a, b].random()`) or either operand of `otherwise` (a value the set's
+ * element selection of a list literal gives (`[a, b].random`) or either operand of `otherwise` (a value the set's
  * collision family gives, where the check named a whole number for an element that holds an object). A value whose
  * place is its own keeps its own check, also where its landing is unknown (`boxes[0].x`, #1730), and a
  * declared place with no test of what fits keeps its own advice, a separate property, beside the same place's type
@@ -272,13 +278,13 @@ test("TSV041's advice names the property an object literal types and its narrowe
   const other = 'let other = fromJson("{\\"volume\\": \\"loud\\"}", default: null)';
   const cases: readonly (readonly [string, string, string, string])[] = [
     [
-      `${other}\nlet wrap = {inner: [{volume: 5}, other].random()}\nsay "\${wrap.inner.volume}"\nexit\n`,
-      "{inner: [{volume: 5}, other].random()}",
-      "Give 'wrap.inner.volume' a whole number (integer) where '[{volume: 5}, other].random()' gets its value.",
+      `${other}\nlet wrap = {inner: [{volume: 5}, other].random}\nsay "\${wrap.inner.volume}"\nexit\n`,
+      "{inner: [{volume: 5}, other].random}",
+      "Give 'wrap.inner.volume' a whole number (integer) where '[{volume: 5}, other].random' gets its value.",
       "Check that 'other' is an object first.",
     ],
     [
-      'let wrap = {inner: [{volume: 5}, hostValue].random()}\nsay "${wrap.inner.volume}"\nexit\n',
+      'let wrap = {inner: [{volume: 5}, hostValue].random}\nsay "${wrap.inner.volume}"\nexit\n',
       "hostValue",
       "Give 'wrap.inner.volume' a whole number (integer) where 'hostValue' gets its value.",
       "",
@@ -495,7 +501,7 @@ test("a message's walk and owner index charge their work, to the analysis and no
   // (through the compile's consumer: what the messages charge is the analysis's, beside the same compile whose messages
   // charge nothing; a demand's records as they were)
   const compiled = (k: number, charging: boolean) => {
-    const program = `${Array.from({ length: k }, (_, at) => `let w${at} = {inner: [{volume: 5}, hostValue].random()}\n`).join("")}exit\n`;
+    const program = `${Array.from({ length: k }, (_, at) => `let w${at} = {inner: [{volume: 5}, hostValue].random}\n`).join("")}exit\n`;
     const request = coreRequest([{ path: "main.tease", source: program }])!;
     const answers = withWorkRecords(() => analyseCore(request));
     const before = answers.budget;

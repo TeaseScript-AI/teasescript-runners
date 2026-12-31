@@ -154,7 +154,7 @@ test("a type test answers where its path leads to nothing, as for null, and the 
     ['ages["b"] is integer?', ["yes"]],
     ["box.size is integer", ["no"]],
     ["none.first is integer", ["no"]],
-    ["none.random() is integer", ["no"]],
+    ["none.random is integer", ["no"]],
     ['dict{"a": 5}["b"] is integer', ["no"]],
     ["who.avatar is string", ["no"]],
     ["playerProfile.firstName is string", ["no"]],
@@ -239,7 +239,7 @@ test("a file may end in a type test only where the checker knows what every step
     ["let rows = [[1, 2], [1]]\nrows.reverse()\n", "rows[0][1] is integer", false],
     // (an identity call's argument is no step of the path: it stops as anywhere)
     [same, "same(xs[i]) is integer", true],
-    ["let xs = set[4]\n", "xs.random() is integer", true],
+    ["let xs = set[4]\n", "xs.random is integer", true],
     ["let xs: integer[] = []\n", "xs.first is null", true],
     ["let box = { sizes: [[4]] }\n", "box.sizes.first[0] is integer", true],
     ["let box = { sizes: [[4]] }\nbox.sizes[0].clear()\n", "box.sizes[0][0] is integer", false],

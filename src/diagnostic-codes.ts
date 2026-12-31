@@ -369,7 +369,7 @@ export const DIAGNOSTIC_CODES = {
         "a start value that says, asks, waits, plays media, calls a function, or uses a local " +
           "or a later global (`startValueMessage`)",
         "the same rule with the same text for a start value that selects at random, with " +
-          "`random()` or a list in `${...}`, which needs the value's type",
+          "`.random` or a list in `${...}`, which needs the value's type",
       ],
     },
   },
