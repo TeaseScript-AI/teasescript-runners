@@ -1473,7 +1473,7 @@ Rules:
 - An initializer may use literals, earlier globals, side-effect-free operators, `load … , default:`, and a value the
   host page provides, as in `global level: integer = hostLevel`, with the warning for outside data and a check against
   the global's type when the session starts. A `script(...)` reference ([§29](#29-script-files-and-paths)) counts as a
-  literal, with arguments under the same rules, and so do the data of an enum and its `toObject()` ([§15](#enums)).
+  literal, with arguments under the same rules.
   It may not use local values, interactions, other calls, or random numbers, including the element that `.random` or a
   list in `${...}` selects, or read a global initialized after it. These rules also hold inside a `load` default.
   [ADR 0032](../decisions/0032-speakers-as-objects.md) decision 8 adds `loadAndAutosave` when #7203 builds it.
@@ -2561,65 +2561,9 @@ object's properties, which a script may write and name ([§13](#13-explicit-type
 2026-12-30). Classes, with their data and functions in one, are accepted and not yet built (#9459): [ADR
 0036](../decisions/0036-what-is-made-from-a-class-is-a-reference.md) and [ADR
 0038](../decisions/0038-how-a-class-is-written-and-extended.md), by which a field with a `load` or `loadAndAutosave`
-goes on in the next session, for each thing by itself, and the others begin again. Advanced developers may extend the
-engine through TypeScript libraries.
-
-### Enums
-
-**Status:** Accepted ([ADR 0041](../decisions/0041-enums.md)). Built are the declaration, reading its data and
-`toObject()`; every other use of an enum is still a compile error (#9514).
-
-`enum` declares a fixed list of entries, each with a name and, if wanted, data written as an object literal:
-
-```text
-enum Exercise {
-  squats { text: "Squats", level: 1 }
-  plank { text: "Plank", level: 1 }
-}
-enum Mood { calm, angry }
-```
-
-- A line break or a comma separates the entries. An entry may have any word as its name, a keyword too, but not
-  `toObject`, `toDict`, `toList` or `toSet`, and each name stands once.
-- The enum is fixed: its data is what the start value of a `global` may be ([§12](#global-variables)) without reading
-  anything: no variable, global, speaker or `load`, and no text with `${...}`.
-- A property has one type in every entry that has it, as in the objects of one list ([§16](#16-lists)):
-
-```text
-enum Exercise {
-  squats { level: 1 }
-  plank { level: "high" }    // compile error: level holds an integer in one entry and text in another
-}
-```
-
-- The whole file knows the enum, also above its line. Its name is taken in the file as that of a function is: a label
-  may have it too, and so may a parameter or a variable inside a `global function`, which knows no name of the file.
-- So far, an enum stands at the outer level of a file, and only that file knows it. So where the file never runs, a
-  mistake that the type check finds in the data is a warning.
-- `Exercise.squats.level` reads the data of an entry, which nothing changes, as that of a constant
-  ([§12](#12-variable-declarations)). `Exercise.toObject()` gives an object of the script's own with the data of every
-  entry under its name, so each one changes by itself:
-
-```text
-let mine = Exercise.toObject()
-mine.squats.level += 1
-say "${mine.squats.level} ${mine.plank.level} ${Exercise.squats.level}"    // 2 1 1
-Exercise.squats.level = 2     // compile error: the data of an enum never changes
-```
-
-- In that object, an entry without data is an empty object. `toObject()` of an enum without any data is a compile error,
-  as there is nothing to change.
-
-Accepted and not yet built:
-
-- `let exercise = Exercise.squats` says which entry it is. The entry's data can be read through the variable and not
-  changed. `null`, with the type `Exercise?`, means that none is chosen.
-- After `let mine = Exercise.toObject()`, `mine[exercise]` is the data of the entry in the variable. No other object is
-  read with brackets.
-- `toDict()` gives data of the script's own too, with the entries themselves as keys; `toList()` and `toSet()` give the
-  entries, in the order of the enum.
-- `${exercise}` shows the name of the entry.
-- An enum is a type wherever a type stands, also in a shape and in a union.
+goes on in the next session, for each thing by itself, and the others begin again. Enums, fixed lists of names with data
+at each where wanted, are accepted and not yet built (#7581): [ADR 0041](../decisions/0041-enums.md). Advanced
+developers may extend the engine through TypeScript libraries.
 
 ## 16. Lists
 
@@ -5505,8 +5449,8 @@ Behavior:
   or a file's end without `end`, `exit`, or a transfer, both a compile error here. On normal the play goes up to the
   file's end and stops there with a message, and an endless loop goes on.
 - A reachable end of a file without `end`, `exit`, or a transfer is a compile error in every file. A file of
-  declarations only (functions, global functions, speakers, enums, and globals without `default:`) runs nothing on its
-  own and needs no ending; a `goto` into such a file is a compile error.
+  declarations only (functions, global functions, speakers, and globals without `default:`) runs nothing on its own
+  and needs no ending; a `goto` into such a file is a compile error.
   ([ADR 0032](../decisions/0032-speakers-as-objects.md) decision 2 has each speaker declared with `let` or `global`
   (#7203); this rule is for `global speaker`, and a `let speaker` lives as any `let`.)
   A call
@@ -7047,7 +6991,6 @@ call
 end
 exit
 global
-enum
 tagged
 save
 load

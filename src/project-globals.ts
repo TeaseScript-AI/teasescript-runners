@@ -35,7 +35,7 @@ export const PLAYER_DECLARATION: SpeakerDeclaration = Object.freeze({
 
 /** What a file holds for the session start, found in one walk over it (see {@link fileSurvey}). */
 interface FileSurvey {
-  /** Its globals and speakers by source position, behind the constants of its enums (`withEnumData`). */
+  /** Its globals and speakers by source position. */
   readonly declarations: readonly (GlobalStatement | SpeakerDeclaration)[];
   readonly namesPlayer: boolean;
   /** Its first `player.copyFrom(playerProfile)` statement in walk order: its call. */
@@ -68,15 +68,9 @@ function fileSurvey(program: Program): FileSurvey {
     }
     return false;
   });
-  const isOfEnum = (each: GlobalStatement | SpeakerDeclaration): boolean =>
-    each.kind === "globalStatement" && each.ofEnum !== undefined;
   const survey: FileSurvey = Object.freeze({
     declarations: Object.freeze(
-      declarations.sort(
-        (left, right) =>
-          Number(isOfEnum(right)) - Number(isOfEnum(left)) ||
-          left.span.start.offset - right.span.start.offset,
-      ),
+      declarations.sort((left, right) => left.span.start.offset - right.span.start.offset),
     ),
     namesPlayer,
     playerProfileCopy: copy,

@@ -10,8 +10,6 @@ export interface ConstantWrite {
   readonly line: number;
   /** The declaration's file, or `null` where the write stands in the same one. */
   readonly file: string | null;
-  /** Whether the constant stands for an enum, which no line declares with `const`. */
-  readonly ofEnum?: boolean;
 }
 
 const COPY = "Copy it into a 'let' variable to make changes.";
@@ -22,8 +20,6 @@ function declared({ name, line, file }: ConstantWrite): string {
 
 /** TSV004 for a write to a constant or into its ordinary data, the compiler's and the runtime's. */
 export function constantWriteMessage(write: ConstantWrite): string {
-  if (write.ofEnum === true)
-    return `Cannot change '${write.path}', since the data of an enum never changes. Make your own copy of it, as in 'let mine = ${write.name}.toObject()', and change that.`;
   return `Cannot change '${write.path}' because ${declared(write)}. ${COPY}`;
 }
 
