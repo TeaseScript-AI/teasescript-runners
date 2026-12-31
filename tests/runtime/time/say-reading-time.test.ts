@@ -37,7 +37,7 @@ test("buttons, a choice, an ask, and a form after a paced say wait for its readi
     ['showButton "Go"', null],
     ['let pick = askChoice ["Red", "Blue"]', null],
     ['let name = askText "Name?"', "Name?"],
-    ['let ready = askBoolean "Ready?"', "Ready?"],
+    ['let ready = askChoice "Ready?"', "Ready?"],
     ['let answers = askForm "Settings", fields: { n: { type: "integer", value: 1 } }', "Settings"],
   ] as const) {
     const story = await play(`${READ}\n${source}\nexit`);
@@ -282,7 +282,7 @@ test("a save taken during a block that interrupted a reading time restores to th
       'say "A long message.", 5 s',
       'line.text = "Counted"',
       'showImage "images/room.jpg"',
-      'let ready = askBoolean "Ready?"',
+      'let ready = askChoice "Ready?"',
       "exit",
     ].join("\n"),
   );

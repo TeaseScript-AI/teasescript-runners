@@ -216,7 +216,7 @@ function missingComma(parser: Parser, error: Diagnostic, at: number): Slip | nul
 }
 
 /**
- * `yes: 1` in `(askBoolean "Ready?", yes: 1)`, an option behind a comma that its command does not have. The error stands
+ * `yes: 1` in `(askText "Ready?", yes: 1)`, an option behind a comma that its command does not have. The error stands
  * at its name, and the command reads on without it.
  */
 function unknownOption(parser: Parser, error: Diagnostic, at: number): Slip | null {

@@ -20,7 +20,7 @@ import {
  */
 
 /** What a narrowing form allows (`narrowedItems`'s filter, as a set): each kind of its list charged. */
-function formAllows(form: NarrowingForm, work: WorkLedger): Allowed {
+export function formAllows(form: NarrowingForm, work: WorkLedger): Allowed {
   work.charge("mergeItems");
   switch (form.kind) {
     case "non-null":

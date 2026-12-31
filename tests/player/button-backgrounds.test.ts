@@ -140,12 +140,12 @@ test("invalid and transparent authored backgrounds fail statically or before pub
     const literal = JSON.stringify(colour);
     for (const source of [
       `showButton "Continue", background: ${literal}\nexit`,
-      `let answer = askChoice { text: "Yes", background: ${literal} }\nexit`,
+      `let answer = askChoice [{ text: "Yes", background: ${literal} }]\nexit`,
     ])
       refused(source, (message) => message.startsWith(background));
     for (const source of [
       `let fill = ${literal}\nshowButton "Continue", background: fill\nexit`,
-      `let fill = ${literal}\nlet answer = askChoice { text: "Yes", background: fill }\nexit`,
+      `let fill = ${literal}\nlet answer = askChoice [{ text: "Yes", background: fill }]\nexit`,
     ]) {
       const { held, session } = await generatedStart(source);
       assert.equal(session.state.status, "failed", source);
@@ -154,8 +154,8 @@ test("invalid and transparent authored backgrounds fail statically or before pub
     }
   }
   for (const [source, rule] of [
-    ['let answer = askChoice { background: "red" }\nexit', CHOICE_TEXT_MESSAGE],
-    ['let answer = askChoice { text: "Yes", typo: "red" }\nexit', choicePropertyMessage("typo")],
+    ['let answer = askChoice [{ background: "red" }]\nexit', CHOICE_TEXT_MESSAGE],
+    ['let answer = askChoice [{ text: "Yes", typo: "red" }]\nexit', choicePropertyMessage("typo")],
   ] as const)
     refused(source, (message) => message === rule);
 });

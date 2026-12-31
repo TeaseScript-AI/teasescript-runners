@@ -75,7 +75,7 @@ exit`,
     claim: "a question asked in a condition ends the test before it",
     script: `let n: integer? = 1
 timer async hidden 1 ms { n = null }
-if n != null and askBoolean("sure?") { let got = n }
+if n != null and askChoice("sure?") { let got = n }
 exit`,
     got: { got: "integer|null" },
   },
