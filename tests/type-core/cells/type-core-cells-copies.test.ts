@@ -48,6 +48,17 @@ test("a property only copies of whole objects bring errs where the copy meets th
       'let bundle = {left: {n: 1}, right: {n: "bad"}}\nlet c = bundle.left\nc = bundle.right\nsay c.n\nexit',
       ["bundle.right"],
     ],
+    // also out of a literal written there, whose copy decides nothing by itself (#9622), and on through a variable
+    [
+      "an object replaced in a copy out of a literal, unread",
+      'let a = {part: {n: 1}}\nlet c = {whole: a}.whole\nc.part = {n: "bad"}\nexit',
+      ['"bad"'],
+    ],
+    [
+      "an object replaced in a copy of such a copy, unread",
+      'let a = {part: {n: 1}}\nlet b = [a][0]\nlet c = b\nc.part = {n: "bad"}\nexit',
+      ['"bad"'],
+    ],
     // a store through the property is the property's own, whatever names its value
     [
       "a direct store of a named value",

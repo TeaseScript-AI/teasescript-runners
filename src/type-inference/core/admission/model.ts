@@ -213,8 +213,8 @@ export interface HeldOwn extends OwnStructure {
 /**
  * What the held view takes beside a store's own structure (`ownOf`): its copies with a written source type (a binding,
  * a projection or a call's result), whose contents are their types', as points; of those, the ones whose written type
- * leaves a part open (`leavesPartsOpen`) again as opens, holding anything below their landing (#1749); and a value
- * its place's copies list stands for, where it stands, as without the list.
+ * leaves a part open (`leavesPartsOpen`) again as opens, holding anything below their landing (#1749); a value its
+ * place's copies list stands for, where it stands, as without the list; and what an operand reads (`operandRead`).
  */
 export interface HeldExtra {
   readonly points: (readonly string[])[];

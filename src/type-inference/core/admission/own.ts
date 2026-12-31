@@ -70,7 +70,7 @@ export function ownStructure(admission: Admission, place: PlaceId): OwnStructure
 /**
  * One store's value's own contributions standing at `base` in its place, put in `out`; `copied` hears of each copy
  * the place's copies list (`copies`), which stands for its source's contents; `out.held`, where given, takes what the
- * held view takes beside them (`HeldExtra`).
+ * held view takes beside them (`HeldExtra`), an operand's read among it.
  */
 export function ownOf(
   admission: Admission,
@@ -116,6 +116,8 @@ export function ownOf(
       const into = copying.has(keptParts(admission.work, stop.path, stop.value)) ? out.held : out;
       if (into === undefined) continue;
       const at = keptSteps(admission.work, base, stop.path);
+      const carried = out.held && operandRead(admission, stop.value, stop.strip, stop.deep);
+      if (carried) out.held!.reads.push({ at, source: carried });
       const own = contributionOf(admission, stop.value, stop.strip, stop.deep);
       if (typeof own === "object") into.reads.push({ at, source: own.read });
       else if (own === "point") into.points.push(at);
@@ -148,6 +150,21 @@ export function contributionOf(
     strip.length === 0
     ? "point"
     : "below";
+}
+
+/**
+ * The source key that an operand's value reads (`deep`), below the path its stop reads into it: a copy out of a
+ * literal written there (`[row][0]`) or of a removal's result. It decides nothing where it stands; the held view asks
+ * what meets below it, since V30 §12 checks a copy of a whole object there whether or not anything reads it.
+ */
+export function operandRead(
+  admission: Admission,
+  value: PlaceId,
+  strip: readonly string[],
+  deep: boolean,
+): Key | null {
+  const source = deep ? sourceOf(admission, value) : null;
+  return source === null ? null : keptKeyBelowIn(admission.pass.contract, source, strip);
 }
 
 /**

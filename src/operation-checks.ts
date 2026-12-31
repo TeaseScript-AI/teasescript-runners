@@ -1,4 +1,4 @@
-import type { Expression } from "./ast.js";
+import type { EnumUse, Expression } from "./ast.js";
 
 /**
  * How other code may change a variable: by assigning it, or only by changing the list, set, dict, or object it holds in
@@ -21,4 +21,17 @@ export function rootName(expression: Expression): string | null {
   )
     node = node.kind === "parenthesizedExpression" ? node.expression : node.object;
   return node.kind === "identifier" ? node.name : null;
+}
+
+/** The enum whose data, or whose `toObject()`, the place `expression` is or belongs to (`bindEnums`). */
+export function enumUseOf(expression: Expression): EnumUse | undefined {
+  for (let node = expression; ;) {
+    if (node.kind === "parenthesizedExpression") node = node.expression;
+    else if (node.kind === "identifier") return node.ofEnum;
+    else if (node.kind === "propertyAccessExpression" && node.ofEnum !== undefined)
+      return node.ofEnum;
+    else if (node.kind === "propertyAccessExpression" || node.kind === "indexExpression")
+      node = node.object;
+    else return undefined;
+  }
 }

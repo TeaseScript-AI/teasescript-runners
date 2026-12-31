@@ -2,7 +2,7 @@ import type { Admission } from "../../admission.js";
 import { keep, keptParts, keptSteps, keptText } from "../../budget.js";
 import { type Key } from "../../definitions.js";
 import type { Expansion } from "../model.js";
-import { contributionOf } from "../own.js";
+import { contributionOf, operandRead } from "../own.js";
 import { leavesPartsOpen } from "../permitted.js";
 import { partOf } from "../walk.js";
 
@@ -32,10 +32,10 @@ const NOTHING: HeldInput = { points: new Map(), reads: new Map(), opens: new Map
 /**
  * The held view of a task (`ownOf`'s, its place's copies list empty), once per task and lane (`deep`: below an
  * operation): its own stop's point (a literal, a written copy, a value of scalar kinds read whole) or read (a value's
- * source where it is no operand), and its parts', each where it stands; a copy that may inherit stands below and
- * decides nothing here. A literal is walked with the literals nested in it as cells, each one's own at its path; any
- * other part's input is its own, joined where it stands. A part's input is taken whole where the task adds nothing to
- * it, so a carrier around a carrier keeps one input, never a list per level.
+ * source, and an operand's beside its point, `operandRead`), and its parts', each where it stands; a copy that may
+ * inherit stands below and decides nothing here. A literal is walked with the literals nested in it as cells, each one's
+ * own at its path; any other part's input is its own, joined where it stands. A part's input is taken whole where the
+ * task adds nothing to it, so a carrier around a carrier keeps one input, never a list per level.
  */
 export function heldInput(admission: Admission, task: Expansion, deep: boolean): HeldInput {
   const memo = heldInputMemosOf(admission).heldInputs;
@@ -64,16 +64,18 @@ export function heldInput(admission: Admission, task: Expansion, deep: boolean):
       work.charge("indexSteps");
       const stop = current.stop;
       if (stop !== null) {
+        const read = (source: Key): void => {
+          reads.set(keptParts(admission.work, at, source), { at, source });
+        };
         const contribution =
           stop.list === "values"
             ? contributionOf(admission, current.value, stop.strip, within)
             : "point";
         if (contribution === "point") points.set(keptText(admission.work, at), at);
-        else if (typeof contribution === "object")
-          reads.set(keptParts(admission.work, at, contribution.read), {
-            at,
-            source: contribution.read,
-          });
+        else if (typeof contribution === "object") read(contribution.read);
+        const carried =
+          stop.list === "values" ? operandRead(admission, current.value, stop.strip, within) : null;
+        if (carried !== null) read(carried);
         // (a written type leaving a part open holds anything below its point, #1749)
         if (stop.list === "written" && leavesPartsOpen(admission, stop.term))
           opens.set(keptText(admission.work, at), at);
