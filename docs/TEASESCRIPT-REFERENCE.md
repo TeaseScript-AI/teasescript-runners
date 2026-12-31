@@ -499,11 +499,10 @@ if askBoolean "Stop now?" { exit }
 
 ### File header: `---`
 
-**Syntax:** `---` lines around `title:`, `author:`, `description:`, `version:`, `tags:`, `keywords:`
+**Syntax:** `---` lines around `title:`, `author:`, `description:`, `tags:`, `keywords:`
 
 - **Gives:** metadata; nothing runs. Text fields are literal strings without interpolation; tags may carry numbers.
-  `version:` is the Tease's own version, whole numbers with a dot between them and without quotes.
-- **Fails:** a header that is not first; unknown or repeated fields; a `version:` outside `main.tease`, or of 0.
+- **Fails:** a header that is not first; unknown or repeated fields.
   [ADR 0031](decisions/0031-data-across-teases-and-players.md) adds `teaseId:` and `authorId:` to `main.tease`'s header
   when #6350 builds them.
 - **Status:** Implemented. Not built: `check: "strict"` in `main.tease`'s header, which makes an error of a warning that
@@ -513,7 +512,6 @@ if askBoolean "Stop now?" { exit }
 ```tease
 ---
 title: "Strict punishment"
-version: 2.0.0
 tags: "corner-time", punishment: 4
 ---
 exit
@@ -1509,8 +1507,7 @@ hideCamera
 - **Takes:** a text key; plain data: text, numbers, booleans, collections, objects, ranges, durations, angles, dates,
   scripts, regexes, file references.
 - **Gives:** a copy kept for this player and Tease; `save null` or `delete` removes it.
-- **Fails:** speakers and handles; the key `"lastVersion"`, also in a `load`, which is kept for the version of a
-  player's save. A failed write keeps the old data and warns.
+- **Fails:** speakers and handles. A failed write keeps the old data and warns.
 - **Status:** Implemented · [§25](specifications/accepted-syntaxes-v30.md#25-persistent-storage-and-keys)
 
 ```tease

@@ -4905,8 +4905,6 @@ Rules:
   media. A photo from `takePhoto()` or an image from `askImage(...)` is kept by the Playroom while saved storage
   references it (§33).
 - Storage keys are plain strings.
-- The key `"lastVersion"` is the language's, for the version of a player's save (owner decision, 2026-12-30, #9524).
-  Until that is built, a `save`, `load` or `delete` that names it in quotes is a compile error (`TSV087`).
 - What is stored is found by a lasting ID, with its name as an alias, so that a rename loses nothing, when #9512 and
   #9513 build [ADR 0040](../decisions/0040-lasting-ids-under-names.md) (owner decision, 2026-12-30): a key written as
   text, a file, a function, a class and the fields it keeps, a speaker, and a variable that saves itself. For a key
@@ -7359,7 +7357,6 @@ A file may start with a header between two `---` lines:
 title: "Strict punishment"
 author: "Mistress X"
 description: "Corner time with lines, for after a failed task."
-version: 2.0.0
 tags: "chastity", punishment: 4
 keywords: "chastity", "femdom", "long session"
 ---
@@ -7370,22 +7367,15 @@ exit
 - Only blank lines and comments may precede the opening `---`, and each `---` stands alone on its line. A `---` line
   inside a block string is text. A header later in the file is an error.
 - Each field is one `name: value` line. As after any `:` or comma, a value may continue on the next line
-  ([§1](#1-statement-termination)), unless that line begins the next field. Every field is optional; an unknown or
-  repeated field is an error.
+  ([§1](#1-statement-termination)). Every field is optional; an unknown or repeated field is an error.
   [ADR 0031](../decisions/0031-data-across-teases-and-players.md) adds `teaseId:` and `authorId:` to `main.tease`'s
   header when #6350 builds them. A Tease can have more than one author (owner, 2026-12-24); how the header names several
   is not decided (ADR 0031, "Not decided"). [ADR 0021](../decisions/0021-static-types.md) rule 1.10 adds
   `check: "strict"` there, which turns on the strict setting, when #7927 builds it (owner decision, 2026-12-30).
 - `title`, `author`, and `description` are text in quotes, single-line or block strings, without interpolation. They
   are shown on the website and in an editor overview of many files.
-- `version` is the Tease's own version, which its creator types (owner decision, 2026-12-30, #9524): whole numbers with a
-  dot between them, without quotes. It has any number of parts and is above 0. Two versions are compared part by part
-  from the left, each part as a whole number, and a part that is not there counts as 0: `10.0.0` comes after `2.0.0`,
-  and `2` is the same version as `2.0.0`. Only `main.tease` gives it; in another file it is an error. Not built: what a
-  script does with it, `lastVersion` (#9524).
 - `tags` lists the file's tags for selection, separated by commas: a plain tag in quotes, `"chastity"`, or a tag with a
-  number without quotes, `punishment: 4` (not `"punishment: 4"`). Behind `tags:` or a comma, a name with a number is a
-  tag also on a line of its own; where a field has that name, as in `version: 4`, warning `TSH019` says so.
+  number without quotes, `punishment: 4` (not `"punishment: 4"`).
 - `keywords` lists text in quotes for the future website catalog search. Only the keywords of `main.tease` are used,
   and they never affect selection. Surrounding spaces are removed. An empty keyword is error `TSH013`; a keyword listed
   more than once counts once, with warning `TSH014`.
