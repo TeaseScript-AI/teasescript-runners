@@ -46,7 +46,7 @@ const ROWS: readonly Row[] = [
         start: 24,
         end: 27,
         sentence:
-          "'xs' holds whole numbers (integer[]) since line 1, so it cannot contain text (string). To allow both, put the type before '=' in the declaration, as in ': (integer | string)[]'.",
+          "'xs' holds whole numbers (integer[]) since line 1, so it cannot contain text (string). To allow both, declare it as 'let xs: (integer | string)[] = [1, 2]'.",
       },
     ]),
   },
@@ -311,7 +311,7 @@ const ROWS: readonly Row[] = [
         start: 29,
         end: 32,
         sentence:
-          "'b' holds whole numbers (integer[]) since line 2, so it cannot contain text (string). To allow both, put the type before '=' in the declaration, as in ': (integer | string)[]'.",
+          "'b' holds whole numbers (integer[]) since line 2, so it cannot contain text (string). To allow both, declare it as 'let b: (integer | string)[] = a'.",
       },
     ]),
   },
@@ -339,7 +339,7 @@ const ROWS: readonly Row[] = [
         start: 30,
         end: 33,
         sentence:
-          "'xs', declared on line 1, holds whole numbers (integer[]) since line 2, so it cannot contain text (string). To allow both, put the type before '=' in the declaration, as in ': (integer | string)[]'.",
+          "'xs', declared on line 1, holds whole numbers (integer[]) since line 2, so it cannot contain text (string). To allow both, declare it as 'let xs: (integer | string)[] = []'.",
       },
     ]),
   },
