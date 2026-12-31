@@ -7,14 +7,16 @@
 // serves the same build and no development package (`confinement`): the build's engine Worker, started on `/player/` as
 // a page can start it, unnamed or under any name, refuses a `prepare` that carries a build and imports nothing of it,
 // and loads no package's build; `/player/?package=absent` shows the route's notice, and its own Worker
-// refuses a build sent to it; and an id or a redirect never makes a Worker load a build from anywhere but its package's
-// own endpoint on its own origin (`..`, and a redirect to a second origin). A package address plays only generated code
+// refuses a build sent to it; and an id or a redirect never makes a Worker load a manifest or a file it names from
+// anywhere but its package's own address on its own origin (`..`, and a redirect to a second origin). A package address
+// plays only generated code
 // (#1695): the kit of a checkout before that measures the interpreter. From the instrumented variant's bridge log and the
 // probe's records it measures the keep after hiding (its capture, size and commit), the restore, and the first
 // publication after the Continue press (`measures`).
 //   PLAYWRIGHT_PACKAGE=<package.json> node tools/player-gate/generated-wait.mjs --engine chromium|firefox|webkit|pixel
 //     [--route generated] [--package wait-say|timer-block-wait] --tree TREE --player-app DIR --packages DIR --out FILE
-// `--packages` holds `wait-say`'s bundle, which the confinement sends whatever `--package` plays.
+// `--packages` holds `wait-say/main.tease`, a copy of `tests/helpers/generated-waiting/modules/wait-say.tease`, whose
+// build the confinement sends whatever `--package` plays.
 // The build at `--player-app` gives the driver the host object: a gate variant (`variants/vite.config.mjs`). On the
 // Pixel (PIXEL_SERIAL set, under the phone lock) the host is reached through `adb reverse`, the page is hidden by
 // `KEYCODE_HOME` and brought back, and the reload is the page's own. Exit 0 when it passed, 1 when not, 2 when the kit
@@ -25,10 +27,10 @@ import {
   mkdirSync,
   mkdtempSync,
   readdirSync,
-  readFileSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
+import { createHash } from "node:crypto";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -48,7 +50,7 @@ import { startGateHost } from "./lib/host.mjs";
 import { countedError, gateProbe, probeConfig } from "./lib/probe.mjs";
 import { activate, pollUntil, readGate, waitForState } from "./lib/player.mjs";
 
-/** The package whose bundle the confinement sends, from `--packages`. */
+/** The package whose build the confinement sends, from `--packages`. */
 const CONFINED = "wait-say";
 /**
  * Each package with the wait its keep is made at, whether a timer's block runs there, and its end. `timer-block-wait`
@@ -331,15 +333,39 @@ function installPrepares(keep) {
   };
 }
 
-/** The package's build, its module marked to report its import (`gateImported`) to the page. */
-function markedBuild() {
-  const bundle = JSON.parse(
-    readFileSync(join(values.packages, CONFINED, "generated-build.json"), "utf8"),
-  );
-  return {
-    ...bundle,
-    module: `globalThis.postMessage?.({ gateImported: true });\n${bundle.module}`,
+/**
+ * The package's publication at `origin`, its module marked to report its import (`gateImported`) to the page: its
+ * manifest, which names the marked module, and `texts`, each file's by its name.
+ */
+async function markedPublication(origin) {
+  const read = async (name) => {
+    const reply = await fetch(`${origin}/dev-package/${CONFINED}/${name}`);
+    if (!reply.ok) throw new CannotRun(`${name} of ${CONFINED}: HTTP ${reply.status}`);
+    return reply.text();
   };
+  const manifest = JSON.parse(await read("manifest.json"));
+  const { build } = manifest;
+  const module = `globalThis.postMessage?.({ gateImported: true });\n${await read(build.module.name)}`;
+  const sha256 = createHash("sha256").update(module).digest("hex");
+  const name = "marked.mjs";
+  build.module = { name, size: Buffer.byteLength(module), sha256 };
+  const texts = new Map([
+    ["manifest.json", JSON.stringify(manifest)],
+    [build.table.name, await read(build.table.name)],
+    [name, module],
+  ]);
+  return { build, texts };
+}
+let marked = null;
+/** Answers `name`, a file of the marked publication, to any origin; 404 for any other. */
+function answerMarked(response, name) {
+  const text = marked.texts.get(name);
+  response.writeHead(text === undefined ? 404 : 200, {
+    "Content-Type": "application/json",
+    "Access-Control-Allow-Origin": "*",
+    "Cache-Control": "no-store",
+  });
+  response.end(text);
 }
 
 /** What the host without development packages and the second origin were asked for a build. */
@@ -348,19 +374,18 @@ const fetched = { root: 0, foreign: 0 };
 let foreignOrigin = null;
 
 /**
- * The host without development packages' own responses: a marked build at `/generated-build.json`, where `..` would
- * lead, and at the endpoint of package `redirected` a redirect to the second origin, which serves a marked build to any
- * origin.
+ * The host without development packages' own responses: the marked publication at its root, where `..` would lead, and at
+ * the address of package `redirected` a redirect to the second origin, which serves it to any origin.
  */
 function escapes(request, response, pathname) {
-  if (pathname === "/generated-build.json") {
+  if (marked.texts.has(pathname.slice(1))) {
     fetched.root += 1;
-    response.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
-    response.end(JSON.stringify(markedBuild()));
+    answerMarked(response, pathname.slice(1));
     return true;
   }
-  if (pathname === "/dev-package/redirected/generated-build.json") {
-    response.writeHead(302, { Location: `${foreignOrigin}/generated-build.json` });
+  const redirected = "/dev-package/redirected/";
+  if (pathname.startsWith(redirected)) {
+    response.writeHead(302, { Location: `${foreignOrigin}/${pathname.slice(redirected.length)}` });
     response.end();
     return true;
   }
@@ -374,8 +399,10 @@ function escapes(request, response, pathname) {
  * to report its import) and one of the package by id.
  */
 async function confinement(opened, origin) {
+  const table = marked.texts.get(marked.build.table.name);
+  const module = marked.texts.get(marked.build.module.name);
   const sources = [
-    { kind: "build", ...markedBuild() },
+    { kind: "build", ...marked.build, table, module },
     { kind: "package", id: CONFINED },
   ];
   const url = engineWorkerUrl();
@@ -413,21 +440,25 @@ async function confinement(opened, origin) {
       },
       { url, sources },
     );
-    // An id that leads out of the package's endpoint, and an endpoint that redirects to the second origin.
-    escaped = await plain.page.evaluate(async (url) => {
-      const engine = new globalThis.Worker(url, { type: "module" });
-      await new Promise((resolve) => {
-        engine.addEventListener("message", ({ data }) => data?.kind === "ready" && resolve());
-        setTimeout(resolve, 30_000);
-      });
-      const sources = [
-        { kind: "package", id: ".." },
-        { kind: "package", id: "redirected" },
-      ];
-      const answered = await globalThis.__gatePrepares(engine, sources, 1);
-      engine.terminate();
-      return answered;
-    }, url);
+    // An id that leads out of the package's address, and an address that redirects to the second origin, each with its
+    // manifest still to read and with the build that names.
+    escaped = await plain.page.evaluate(
+      async ({ url, named }) => {
+        const engine = new globalThis.Worker(url, { type: "module" });
+        await new Promise((resolve) => {
+          engine.addEventListener("message", ({ data }) => data?.kind === "ready" && resolve());
+          setTimeout(resolve, 30_000);
+        });
+        const sources = ["..", "redirected"].flatMap((id) => [
+          { kind: "package", id },
+          { kind: "package", id, named },
+        ]);
+        const answered = await globalThis.__gatePrepares(engine, sources, 1);
+        engine.terminate();
+        return answered;
+      },
+      { url, named: marked.build },
+    );
   } finally {
     await plain.close();
   }
@@ -722,16 +753,11 @@ async function served(packagesRoot, answer = null) {
   return pixel ? reached(host.port) : host.origin;
 }
 
-/** Starts the second origin: a marked build at any path, for any origin, each request counted. */
+/** Starts the second origin, which serves the marked publication, each request counted. */
 async function foreign() {
   const server = createServer((request, response) => {
     fetched.foreign += 1;
-    response.writeHead(200, {
-      "Content-Type": "application/json",
-      "Access-Control-Allow-Origin": "*",
-      "Cache-Control": "no-store",
-    });
-    response.end(JSON.stringify(markedBuild()));
+    answerMarked(response, (request.url ?? "/").slice(1));
   });
   await new Promise((done) => server.listen(0, "127.0.0.1", done));
   servers.push(server);
@@ -746,6 +772,8 @@ try {
     writeFileSync(join(written, PACKAGE, "main.tease"), PLAYED.source);
   }
   const origin = await served(written ?? values.packages);
+  const packaged = written === null ? origin : await served(values.packages);
+  marked = await markedPublication(packaged);
   // A host of the same build that serves no development package.
   empty = mkdtempSync(join(tmpdir(), "generated-wait-"));
   foreignOrigin = await foreign();
