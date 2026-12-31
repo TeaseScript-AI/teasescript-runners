@@ -5,6 +5,7 @@ import { join } from "node:path";
 import test, { after, afterEach } from "node:test";
 
 import type { Act } from "../../autoplayer/acts.js";
+import { inOlder } from "../../autoplayer/both-sets.js";
 import { readEarlier } from "../../autoplayer/earlier.js";
 import { loadScript } from "../../autoplayer/engine.js";
 import { playScript } from "../../autoplayer/play.js";
@@ -472,6 +473,30 @@ test("calls a session long by the script's time alone, also when it meets that f
   assert.equal(first.longestSessionHours, 24.02);
   // The two days of pausing can hide what the script waited.
   assert.deepEqual(shown(await playChanged(slowBread(DAY - 1), 500, first)), [["long", "unsure"]]);
+});
+
+test("knows a session of days again by its own way, which goes on once a day has passed", async () => {
+  const press = (each: string): string => `showButton "${each}"\n`;
+  const bake = (first: readonly string[], last = [press("Eat"), "timer 5 min\n"]): string =>
+    [...first.map(press), `timer ${DAY + 1} min\n`, ...last, "exit\n"].join("");
+  const from = await playChanged(bake(["Mix", "Knead"]), 500);
+  assert.deepEqual(
+    from.findings.map(({ kind, way }) => [kind, way.at(-1)]),
+    [["long", 'press "Eat"']],
+  );
+  // As it was, with a question less, one more, and without the one after that day.
+  for (const [changed, older] of [
+    [bake(["Mix", "Knead"]), "same"],
+    [bake(["Knead"]), "like"],
+    [bake(["Mix", "Knead", "Prove"]), "like"],
+    [bake(["Mix", "Knead"], []), "like"],
+  ] as const) {
+    const report = await playChanged(changed, 0, from);
+    assert.deepEqual(
+      [shown(report), inOlder(from.findings[0]!, report)],
+      [[["long", null, true]], older],
+    );
+  }
 });
 
 test("counts no session as long for a pause, and tells a long one without a needless pause", async () => {

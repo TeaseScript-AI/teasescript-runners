@@ -54,7 +54,7 @@ const [beside, runs, timed] = ["./new-teases", "./runs", "./timed-units"].map(
   (name) => name + extname(import.meta.url),
 );
 // EVIDENCE: `beside` is that module, by the ending it has here.
-const { chosenFrom, commitOf, hashOf, layOut, listed, SEEDS, watchesOf } = (await import(
+const { chosenFrom, commitOf, idOf, layOut, listed, SEEDS, watchesOf } = (await import(
   beside!
 )) as typeof import("./new-teases.js");
 // EVIDENCE: likewise.
@@ -81,6 +81,8 @@ export interface Asked {
   readonly base: string;
   readonly head: string;
   readonly watch: string | null;
+  /** The command that plays the base's finds on the head, but for which; `null` where none does. */
+  readonly follow: string | null;
   readonly right: readonly string[];
   readonly wrong: readonly string[];
 }
@@ -205,7 +207,7 @@ type Find = Play["finds"][number] & { readonly hash: string; readonly id: string
 function findsOf(units: readonly Complete[], side: Side): Map<string, Find> {
   const finds = units.flatMap(({ hash, plays }) =>
     plays[side].finds.map((find) => {
-      const id = hashOf(`${hash} ${find.fault}`).slice(0, 8);
+      const id = idOf(hash, find.fault);
       return [id, { ...find, hash, id }] as const;
     }),
   );
@@ -386,6 +388,14 @@ export function figuresOf(units: readonly Unit[], asked: Asked, full = false): s
     ["Both plays of the base in one unit gave, and the head did not", lost],
   ] as const)
     if (some.length > 0) out.push("", `${title}:`, "", ...some.flatMap((find) => tell(find, full)));
+  if (asked.follow !== null && lost.length > 0) {
+    const hashes = [...new Set(lost.map(({ hash }) => hash))].sort().join();
+    const ids = lost.map(({ id }) => id).join();
+    out.push(
+      "",
+      `Whether the head still shows these: \`${asked.follow} --only ${hashes} --finds ${ids}\`. It searches the base again, and its list says what the head, "the older set" there, does with each that it finds.`,
+    );
+  }
   const told = full ? rows : rows.toSorted((a, b) => (b.head ?? 0) - (a.head ?? 0)).slice(0, TOLD);
   out.push(
     "",
@@ -496,6 +506,11 @@ function command(): void {
     base: watch === null ? `${set} on ${base}` : `${set} on ${head} without the watch \`${watch}\``,
     head: watch === null ? `the same on ${head}` : "the same with it",
     watch,
+    // It has no watch to leave out, and searches with its own seeds.
+    follow:
+      watch === null && seeds.join() === SEEDS.join()
+        ? `node autoplayer/new-teases.ts ${set}@${base} ${set}@${head} --owner ${owner} --seconds ${seconds}`
+        : null,
     right: listed(values.right),
     wrong: listed(values.wrong),
   };

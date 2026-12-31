@@ -33,6 +33,8 @@ interface Find extends Pick<
   "kind" | "code" | "at" | "message" | "way" | "replayed" | "changed"
 > {
   readonly calledAt: string | null;
+  /** `faultOf`. */
+  readonly fault: string;
   readonly seeds: readonly number[];
   readonly older: Older;
   /** How long the session took, for a long one, and the older set's longest. */
@@ -199,13 +201,14 @@ function findsIn(reports: readonly Seeded[], older: Outcome | undefined): Find[]
       finds.set(faultOf(found), { found: isKept ? known.found : found, seeds });
     }
   const there = isReport(older) ? older.findings.map(lengthOf).find(Boolean) : null;
-  return [...finds.values()].map(({ found, seeds }) => {
+  return [...finds].map(([fault, { found, seeds }]) => {
     const { kind, code, at, calledAt = null, message, way, replayed, changed } = found;
     return {
       kind,
       code,
       at,
       calledAt,
+      fault,
       message,
       way,
       replayed,

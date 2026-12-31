@@ -9,6 +9,7 @@ import {
   changed,
   copyForPlay,
   hashOf,
+  idOf,
   KINDS_UNSEEN,
   VALUES_UNSEEN,
   listOf,
@@ -183,12 +184,13 @@ test("lists a fault of the engine or the compiler apart from the finds about a T
     message: "",
     way: [],
     replayed: true,
+    fault: "one",
     seeds: [1],
     older: "none",
     length: null,
     olderLength: null,
   } as const;
-  const list = listOf([
+  const played: Parameters<typeof listOf>[0] = [
     {
       hash: "tease",
       state: "played",
@@ -203,7 +205,7 @@ test("lists a fault of the engine or the compiler apart from the finds about a T
       unreached: [],
       finds: [
         { ...find, kind: "crash", code: "TSR036" },
-        { ...find, kind: "ours", code: "TSR023" },
+        { ...find, kind: "ours", code: "TSR023", fault: "other" },
         { ...find, kind: "broken", code: "RUNTIME", at: null },
         { ...find, kind: "save", code: "SAVE" },
         {
@@ -224,7 +226,8 @@ test("lists a fault of the engine or the compiler apart from the finds about a T
         older: "none",
       })),
     },
-  ]);
+  ];
+  const list = listOf(played);
   assert.deepEqual(
     list.split("\n").flatMap((line) => /^\*\*.*: \d+\*\*$|^- `tease` \w+ \w+/u.exec(line) ?? []),
     [
@@ -245,6 +248,14 @@ test("lists a fault of the engine or the compiler apart from the finds about a T
   assert.doesNotMatch(list, /a name of the script/u);
   assert.match(list, /VALUE at line 2 \(after GOD put "red" into a part of what line 1 reads\)/u);
   assert.doesNotMatch(list, /secret/u);
+  const ids = ["other", "lacking", "kinds outside"].map((fault) => idOf("tease", fault));
+  const named = listOf(played, false, ids).split("**The finds you named: 3**\n\n")[1]!;
+  assert.equal(
+    named.split("\n\n")[0],
+    `- ${ids[0]}: \`tease\` ours TSR023 at line 2; seed 1, 0 inputs; the older set lacks the package
+- ${ids[1]}: this search did not find it, so not known
+- ${ids[2]}: \`tease\` number at line 2; seed 1; the older set lacks the package`,
+  );
 });
 
 test("sees whether a package compiles with the options it was given", () => {

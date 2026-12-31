@@ -32,11 +32,12 @@ node autoplayer/new-teases.ts converted-NEW converted-OLD --owner NAME          
   first gets the ways of those finds. "In the older set too" means the same line crashes there, or never ends, after the
   same answers and with the same luck. The other finds come first in the list; of one that is only like an older one,
   compare the two. What it says of a find holds for the way that the list gives. A commit of before the report kept each
-  answer exactly (#9256) can only say "like" or "not known"; of a lost save, one of before the report kept the look that
-  showed it (#9406).
+  answer exactly (#9256) can only say "like" or "not known"; so can, of a lost save, one of before the report kept the look
+  that showed it (#9406), and, of a session of days whose way goes on once a day has passed, one of before #9601.
 - **It needs no build here,** but a pushed commit: this checkout's head, or the one in `converted-NEW@COMMIT`. With another
   commit for the older set it also plays what compiles now and did not before, with the same scripts.
-- **`--all` plays every package.** With one set and two commits, that shows which finds the older commit gives too.
+- **`--all` plays every package, `--only HASH,...` those you name,** whether their scripts differ or not. With one set and
+  two commits, that shows which finds the older commit gives too.
 - **It searches the first side you name** and replays its finds on the second, so what only the second has is not listed.
   Compare a landing head with `main` both ways, at the same time if you like: `SET@HEAD SET@MAIN` and
   `SET@MAIN SET@HEAD`. Each list begins with which side was searched, and with which seeds and seconds: no find means none
@@ -101,6 +102,15 @@ node autoplayer/compare-plays.ts converted-SET --owner NAME --base COMMIT --hard
 - **You judge the finds:** the list gives each find that only the head gave an ID, and `finds.md` has its text and way.
   The same command with `--read --right ID,... --wrong ID,...` counts them. Of the watch on kinds, a place that only
   takes what comes from outside is counted apart: that is no fault.
+- **A find that only the base gave is not lost by that:** the head may just not have come there. Where both plays of the
+  base in one unit gave it and the head did not, the output ends that list with a `new-teases.ts` command that names these
+  finds and their packages. It searches the base again and plays the ways of what it finds there on the head, which is
+  "the older set" in its list. That begins with each find you named:
+  - "In the older set too" is shown again. "Its way does not lead to it" is gone, by that way: another may still.
+  - All else is not known until you compare the two, and so is a find that this search did not come to.
+  - A place that held several kinds is not played again: its line says whether the head's own search saw the same there.
+
+  A comparison of a watch, or with other seeds than 1 and 2, gives no such command.
 - The set-aside Teases, the pushed commit, the hashes and the 50 minutes are as for newly converted Teases.
 
 ## Whether a change alters nothing

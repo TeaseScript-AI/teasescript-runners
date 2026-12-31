@@ -25,6 +25,7 @@ const asked: Asked = {
   base: "the base",
   head: "the head",
   watch: null,
+  follow: "follow",
   right: [],
   wrong: [],
 };
@@ -91,6 +92,11 @@ test("gives the four figures over the units that completed, three with their noi
     lineOf(text, "- No play"),
     / gave 1 of the head's, and both plays of one unit gave 3 that/u,
   );
+  const ids = ["fast once", "fast seldom", "slow old"].map((each) => hashOf(each).slice(0, 8));
+  const [, named] = /`follow --only fast,slow --finds (\S+)`/u.exec(
+    lineOf(text, "Whether the head"),
+  )!;
+  assert.deepEqual(named!.split(",").sort(), ids.sort());
   assert.match(lineOf(text, "- Not among"), / 2 places in 2 packages take whatever comes/u);
   const id = hashOf("slow new").slice(0, 8);
   assert.match(lineOf(text, "**4."), /0 of the 1 finds .* 1 not judged yet/u);
@@ -112,6 +118,8 @@ test("gives the four figures over the units that completed, three with their noi
     unit("rare", 2, { base: lacks, head: lacks, again: gives }),
   ];
   assert.match(lineOf(figuresOf(rare, asked), "- No play"), / gave 0 that the head did not/u);
+  for (const none of [figuresOf(rare, asked), figuresOf(units, { ...asked, follow: null })])
+    assert.equal(lineOf(none, "Whether the head"), "no line Whether the head");
   // What GOD had put in stands beside such a find, for the forge without the part's name.
   const head = playOf(1.25);
   const own = { ...head, finds: [{ ...find("new"), after: "GOD put a string into `.story`" }] };

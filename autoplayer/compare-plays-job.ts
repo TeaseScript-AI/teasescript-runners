@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { commandOf, type Ended, isReport, kindsOf, outcomeOf, PLAY_SECONDS } from "./both-sets.js";
 import { faultOf, type Found } from "./earlier.js";
-import { putIn } from "./new-teases.js";
+import { faultOfPlace, putIn } from "./new-teases.js";
 import type { KindPlace, Report } from "./report.js";
 import { publish } from "./runs.js";
 import { nameOf, type TimedUnit, unitsOf } from "./timed-units.js";
@@ -51,7 +51,7 @@ function findOf({ id, about, place, written, seen }: KindPlace): Play["finds"][n
     message: `${place}${written === null ? "" : `, written as ${written}`}: ${kinds.join(", ")}`,
     way: seen.findLast(({ way }) => way !== null)?.way ?? [],
     replayed: false,
-    fault: `kinds ${id}`,
+    fault: faultOfPlace(id),
   };
 }
 
