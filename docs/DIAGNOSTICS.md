@@ -582,6 +582,9 @@ which knows the file's path, judges the version in it.
 | `TSV078` | Value the compiler cannot check here yet, checked when the script runs | warning | type checker |
 | `TSV081` | Name that no line of the script fills in | warning or info | type checker |
 | `TSV087` | Storage key that the language keeps | error | name pass |
+| `TSV090` | Use of `lastVersion` that is not allowed | error | name pass |
+| `TSV091` | Invalid version beside `lastVersion` | error | name pass |
+| `TSV092` | `lastVersion` in a Tease without a version | error | name pass |
 
 ## Tags (TST)
 

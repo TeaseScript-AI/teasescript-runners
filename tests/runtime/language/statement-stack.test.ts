@@ -45,7 +45,7 @@ test("nested statements parse, check and lower on a constrained stack", () => {
       let stage='parse';
       try {
         const parsed=parse(source);assert.deepEqual(parsed.diagnostics,[]);
-        stage='semantics';assert.deepEqual(validateSemantics(parsed.program).diagnostics,[]);
+        stage='semantics';assert.deepEqual(validateSemantics(parsed).diagnostics,[]);
         stage='lowering';const plan=compileStableProgram(parsed.program);
         stage='external plan validation';assert.equal(validateInstructionPlan(plan).valid,true);
           stage='public compilation';if(family!=='else if')assert.deepEqual(compileSource(source).diagnostics.map(d=>d.code),['TSC012']);
@@ -64,10 +64,10 @@ test("nested statements parse, check and lower on a constrained stack", () => {
     }
     assert.deepEqual(parse(malformedSource).diagnostics.map(compact),malformed.diagnostics.map(compact));
     const badScope=parse('let outer=1\n'+'if true {\n'.repeat(depth)+'let outer=2\nmissing=outer\n'+'}\n'.repeat(depth));
-    assert.deepEqual(validateSemantics(badScope.program).diagnostics.map(diagnostic=>diagnostic.code),['TSV001','TSV003']);
+    assert.deepEqual(validateSemantics(badScope).diagnostics.map(diagnostic=>diagnostic.code),['TSV001','TSV003']);
     const nestedFunctions=parse('function nested {\n'.repeat(depth)+'return 1\n'+'}\n'.repeat(depth));
     assert.deepEqual(nestedFunctions.diagnostics,[]);
-    assert.deepEqual(validateSemantics(nestedFunctions.program).diagnostics.map(diagnostic=>diagnostic.code),['TSV016']);
+    assert.deepEqual(validateSemantics(nestedFunctions).diagnostics.map(diagnostic=>diagnostic.code),['TSV016']);
     console.log('all statement stages passed');
   `;
   const child = spawnSync(
@@ -114,7 +114,7 @@ test("block diagnostics retain lexical scope and loop/function context", () => {
     "let outer=1\nif true {let outer=2\nlet local=1}\nlocal=2\nbreak\nfunction work {while true {break}\ncontinue\nreturn outer}";
   const parsed = parse(source);
   assert.deepEqual(parsed.diagnostics, []);
-  const diagnostics = validateSemantics(parsed.program).diagnostics;
+  const diagnostics = validateSemantics(parsed).diagnostics;
   assert.deepEqual(
     diagnostics.map((diagnostic) => diagnostic.code),
     ["TSV001", "TSV003", "TSV008", "TSV008"],

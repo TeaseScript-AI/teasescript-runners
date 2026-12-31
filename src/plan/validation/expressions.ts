@@ -2,11 +2,17 @@ import { isWholeMilliseconds } from "../../duration.js";
 import { PERSON_FIELDS } from "../../speaker-terms.js";
 import { LOCK_CALLS } from "../../capture-call.js";
 import { conversionWaitsForFiles, isConversion } from "../../conversions.js";
-import { ANGLE_UNITS, CALENDAR_DURATION_UNITS, DURATION_UNITS } from "../../language-facts.js";
+import {
+  ANGLE_UNITS,
+  CALENDAR_DURATION_UNITS,
+  DURATION_UNITS,
+  isSessionValue,
+} from "../../language-facts.js";
 import { dictMethod } from "../../dict-operations.js";
 import { listMethod, receiverChangingMethodNames } from "../../list-methods.js";
 import { compileRegex, isCanonicalRegexFlags } from "../../regex.js";
 import { isPathGlob, packageGlobProblem, packagePathProblem } from "../../project-paths.js";
+import { isRelease, RELEASE_COMPARISONS } from "../../release.js";
 import { normalizeTagName } from "../../tags.js";
 import {
   type PlanValidationError,
@@ -35,7 +41,7 @@ const EXPRESSION_KIND_FIELDS: Readonly<Record<ExpressionPlan["kind"], readonly s
   duration: ["milliseconds"],
   calendarDuration: ["months", "days", "milliseconds"],
   identifier: ["name"],
-  debugMode: [],
+  sessionValue: ["name"],
   playerProfileField: ["name"],
   temporary: ["temporaryId"],
   preparedReference: ["temporaryId"],
@@ -61,7 +67,7 @@ const EXPRESSION_KIND_FIELDS: Readonly<Record<ExpressionPlan["kind"], readonly s
   angleUnit: ["operand", "unit"],
   typeTest: ["value", "type", "negated"],
   testedPath: ["value"],
-  binary: ["operator", "left", "right", "fallbackCheck"],
+  binary: ["operator", "left", "right", "versions", "fallbackCheck"],
   range: ["start", "end", "inclusive"],
   storageLoad: ["key", "default", "type", "repair"],
   tagQuery: ["catalog", "from", "select", "operands", "steps"],
@@ -260,7 +266,9 @@ function validateExpressionNode(
     case "identifier":
       requireString(value.name, `${path}.name`, errors);
       return;
-    case "debugMode":
+    case "sessionValue":
+      if (!isSessionValue(value.name))
+        errors.push(planError("TSC002", "Unknown value of the session.", `${path}.name`));
       return;
     case "playerProfileField":
       if (typeof value.name !== "string" || !PERSON_FIELDS.has(value.name))
@@ -533,6 +541,7 @@ function validateExpressionNode(
         errors.push(
           planError("TSC002", "Only 'otherwise' checks a fallback.", `${path}.fallbackCheck`),
         );
+      validateVersionComparison(value, path, errors);
       if (value.operator === "in") {
         // The one lowering that writes `in`, a switch's range case, gives it a range.
         let right = value.right;
@@ -728,6 +737,35 @@ const binaryOperators = new Set([
   "in",
   "otherwise",
 ]);
+
+/**
+ * Refuses a comparison of versions of another shape than the two that the compiler writes, with the mark: `lastVersion`
+ * beside a version, and, for a `case`, `==` of the subject's temporary with a version.
+ */
+function validateVersionComparison(
+  value: Record<string, unknown>,
+  path: string,
+  errors: PlanValidationError[],
+): void {
+  const compares = RELEASE_COMPARISONS.has(value.operator);
+  const sides = `${versionSide(value.left)} ${versionSide(value.right)}`;
+  if (!("versions" in value) && !(compares && sides.includes("lastVersion"))) return;
+  const beside = sides === "lastVersion version" || sides === "version lastVersion";
+  const inCase = value.operator === "==" && sides === "temporary version";
+  if (value.versions !== true || !compares || !(beside || inCase))
+    errors.push(planError("TSC002", "Invalid comparison of versions.", path));
+}
+
+/** What a side of a comparison is, through its brackets. */
+function versionSide(side: unknown): "lastVersion" | "version" | "temporary" | "other" {
+  let inner = side;
+  while (isRecord(inner) && inner.kind === "group") inner = inner.expression;
+  if (!isRecord(inner)) return "other";
+  if (inner.kind === "sessionValue" && inner.name === "lastVersion") return "lastVersion";
+  if (inner.kind === "literal" && typeof inner.value === "string" && isRelease(inner.value))
+    return "version";
+  return inner.kind === "temporary" ? "temporary" : "other";
+}
 
 /** Whether the arguments of a call of a conversion that takes `files:` hold a literal `files: false`. */
 function keepsFilesOut(callArguments: unknown): boolean {

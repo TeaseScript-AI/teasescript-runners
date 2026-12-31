@@ -149,7 +149,6 @@ test("a slip that ends a statement too early is one error that shows how such a 
 test("where no row knows the slip, the error says only what stands wrongly", () => {
   for (const [slip, place, named] of [
     ["let o = new Thing()", "1:13", "'Thing'"],
-    ["let version = 1.5.2", "1:18", "'.2'"],
     ["let sure = true ?", "1:17", "'?'"],
     ["say line instant", "1:10", "'instant'"],
     ['say "a" "b ${1  + 2}"', "1:9", "'\"b ${1  + 2}\"'"],

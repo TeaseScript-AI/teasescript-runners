@@ -24,7 +24,8 @@ included, is refused as `UncompiledPlan`. Plan validation treats a plan as outsi
 - `expressions.ts`: the walk of an expression, its slots and its operands' labels; `expression-steps.ts`: what each
   kind writes, as code in source evaluation order, and the forms of a kind that are refused.
 - `selected-paths.ts`: a prepared path written in an expression's stages (`selectReceiver`).
-- `entries.ts`: the entries generated code can call (`ENTRIES`), and the one writer of their calls.
+- `entries.ts`: the entries generated code can call (`ENTRIES`, and `SessionValueName` of `src/language-facts.ts` for the
+  values the session holds), and the one writer of their calls.
 - `model.ts`: the program and its table.
 - `places.ts`: the table: its places, and the facts of the plan a play reads (`src/plan/program-facts.ts`).
 - `held-table.ts`: what holds a generation's table against the plan and the module's numbers before it is given out.
@@ -43,9 +44,9 @@ included, is refused as `UncompiledPlan`. Plan validation treats a plan as outsi
 
 To find a form's code, follow one chain. An instruction kind is an arm of `instructionCode` (`generate.ts`), which names
 the function that writes it; a construct is `constructCode`'s (`control.ts`). The entry the form calls is `rt.<entry>`,
-listed in `ENTRIES` (`entries.ts`) and defined under `src/runtime/entries/`, whose README states its contract. A
-waiting form's fixture sources are in `tests/helpers/generated-waiting/modules/`, and the form's stated plays are in
-`tests/compiler-javascript/waiting/`.
+listed in `ENTRIES` or, for a value the session holds, in `SessionValueName` (`entries.ts`), and defined under
+`src/runtime/entries/`, whose README states its contract. A waiting form's fixture sources are in
+`tests/helpers/generated-waiting/modules/`, and the form's stated plays are in `tests/compiler-javascript/waiting/`.
 
 `generateJavaScript(plan, { unadmitted: "stop" })` is a test instrument outside the stage's claim. Without it the
 output is the same, byte for byte, and a refusal is thrown as above. Under it, a form not built yet is emitted as
@@ -379,9 +380,10 @@ its key has been evaluated; a speaker that walk crosses stays the path's start (
 index is lowered apart and generated.
 
 A read of the player's profile is `rt.playerProfileField` at the read's place, its value a copy of its own, stored as
-it is; `player.copyFrom(playerProfile)` is `rt.copyPlayerProfile` at its instruction's place. A read of `debugMode` is
-`rt.debugMode()`, without a constant and a place, written into its slot where it is evaluated, as a name's read is: the
-host may change the flag at any later wait (V30 §38).
+it is; `player.copyFrom(playerProfile)` is `rt.copyPlayerProfile` at its instruction's place. A read of a value the
+session holds, `debugMode` or `lastVersion`, is the entry of its name, as `rt.debugMode()`, without a constant and a
+place, written into its slot where it is evaluated, as a name's read is: the host may change the flag at any later wait
+(V30 §38).
 
 A call whose callee is a name is `rt.builtin` for a function the library serves (the conversions, `toJson` and
 `fromJson` only with a literal `files: false`; `hashText`; the random, numeric and list functions; `script`; the clock
@@ -673,7 +675,7 @@ form: the host gives `loadBuild` a program that passes `m`.
   `transferDestination`; of Debug's rows also the draws of a unit, the receivers and the holds only its driver takes.
   Nor does it hold `planSha256` and `planVersion`, which say what plan the table is of: no analysis has them again.
 - **Entry calls.** Every call of an entry with a constant is `rt.<entry>(K, P, values…)` (not `rt.copy(value)`,
-  `rt.release(h)`, `rt.debugMode()`, nor the frame's `rt.load`, `rt.save`, `rt.fault` and `rt.await(R)`): `K` the entry's constant, pooled
+  `rt.release(h)`, `rt.debugMode()`, `rt.lastVersion()`, nor the frame's `rt.load`, `rt.save`, `rt.fault` and `rt.await(R)`): `K` the entry's constant, pooled
   and read as `K[n]`, or written `null` where it is `null`; `P` the place it fails at; the values native ones in source
   evaluation order, but a `say`'s text, a callback (a pacing value is a second callback). Another place an entry may
   fail at is a place ID in its `K`, never a span. A source-sized part goes as one array (a collection's items, a dict's

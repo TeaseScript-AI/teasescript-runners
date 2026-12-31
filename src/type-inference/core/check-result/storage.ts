@@ -1,6 +1,7 @@
 import type { Expression, LoadExpression, SaveStatement } from "../../../ast.js";
 import { compileChild, runCompileTask, type CompileTask } from "../../../compile-continuation.js";
 import { staticText, unwrap } from "../../../expression-children.js";
+import { OWNED_STORAGE_KEY } from "../../../language-facts.js";
 import type { TypePlan } from "../../../plan/model.js";
 import {
   isAssignable,
@@ -177,6 +178,8 @@ export function storageKeyDiagnostics(
   // (each written type's plan once, however many loads' defaults read a variable of it)
   const writtenPlans = new Map<TypeTerm, TypePlan | null>();
   for (const [key, { loads, declaration }] of keys) {
+    // (the name pass refuses each load of it, so its `default:` needs no advice)
+    if (key === OWNED_STORAGE_KEY) continue;
     if (declaration !== null) {
       const before = found.length;
       // rule 6.2: "A key is declared once: two loads that declare different types are an error that names both"

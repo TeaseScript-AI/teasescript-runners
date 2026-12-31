@@ -19,7 +19,13 @@ import {
   setsDefaultSpeaker,
   someNode,
 } from "../project-globals.js";
-import { textsMayName, textsMayReach, type UnreadablePackageFile } from "../project-paths.js";
+import {
+  MAIN_FILE_PATH,
+  textsMayName,
+  textsMayReach,
+  type UnreadablePackageFile,
+} from "../project-paths.js";
+import { isOwnRelease } from "../release.js";
 import type { ProjectProgram, SemanticValidationOptions } from "../semantic.js";
 import type { SourceSpan } from "../source.js";
 import { PLAYER } from "../speaker-terms.js";
@@ -108,6 +114,21 @@ export class ProjectNames {
   /** The tags of each file that runs something, by path, when they are known. */
   readonly tags = new Map<string, ReadonlyMap<string, number | null>>();
 
+  /**
+   * The Tease's own version, from the header of `main.tease`; `null` where that gives none, and `undefined` where it is
+   * wrong or the project has no such file, which has an error of its own.
+   */
+  readonly ownVersion: string | null | undefined;
+
+  #toldMissingVersion = false;
+
+  /** Whether the Tease has no version and nothing asked before: one line is missing, however often a script needs it. */
+  public tellsMissingVersion(): boolean {
+    if (this.ownVersion !== null || this.#toldMissingVersion) return false;
+    this.#toldMissingVersion = true;
+    return true;
+  }
+
   /** The files that tagged picks with the same facts may choose (see `taggedCandidates`), by those facts. */
   readonly taggedPicks = new Map<string, readonly string[]>();
 
@@ -184,6 +205,9 @@ export class ProjectNames {
   ) {
     this.diagnostics = files.map(() => []);
     this.unreadable = options.unreadableFiles ?? [];
+    const main = files.find(({ path }) => path === MAIN_FILE_PATH);
+    const version = main === undefined ? undefined : (main.version?.text ?? null);
+    this.ownVersion = version == null || isOwnRelease(version) ? version : undefined;
     for (const { path, program } of files) {
       this.labels.set(
         path,
