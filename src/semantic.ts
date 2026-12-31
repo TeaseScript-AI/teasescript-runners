@@ -56,7 +56,7 @@ import {
   TEASESCRIPT_GRAMMAR_KEYWORDS,
   TEASESCRIPT_PROTECTED_NAMES,
 } from "./language-facts.js";
-import { changesElements, isCalledProperty, reordersList } from "./list-methods.js";
+import { changesElements, reordersList } from "./list-methods.js";
 import { NameIndex } from "./nearest-name.js";
 import { duplicateEntryMessage } from "./object-properties.js";
 import { noteSharing, rootName, type Sharing } from "./operation-checks.js";
@@ -604,12 +604,11 @@ export class SemanticValidator {
   #validateTimer(timer: TimerParts, scope: SemanticScope, valuePosition: boolean): void {
     for (const operand of timerOperands(timer)) this.validateExpression(operand, scope, null);
     if (!timer.async) {
-      const invalid =
-        timer.handler ?? (timer.repeat || timer.persist || timer.priorityInterrupt ? timer : null);
+      const invalid = timer.handler ?? (timer.repeat || timer.persist ? timer : null);
       if (invalid !== null) {
         this.report(
           semanticCode.invalidTimer,
-          "Only an async timer may have an expiry block, repeat, persist, or priorityInterrupt.",
+          "Only an async timer may have an expiry block, repeat, or persist.",
           invalid.span,
         );
       }
@@ -620,8 +619,6 @@ export class SemanticValidator {
           timer.span,
         );
       }
-    } else if (timer.handler === null && timer.priorityInterrupt) {
-      this.report(semanticCode.invalidTimer, levelWithoutBlock("timer"), timer.span);
     }
     if (timer.handler !== null) this.#pendHandler(timer.handler, "timer", null, scope);
   }
@@ -669,8 +666,6 @@ export class SemanticValidator {
         }
       }
     }
-    if (media.handlers === null && media.priorityInterrupt)
-      this.report(semanticCode.invalidMediaForm, levelWithoutBlock(command), media.span);
     // The blocks of one media share its variables.
     const captures = this.#captureScope(scope);
     for (const block of mediaHandlerBlocks(media))
@@ -1375,8 +1370,7 @@ export class SemanticValidator {
         return;
       case "propertyAccessExpression":
         // The player profile is read by its fields, which the type check knows.
-        if (isPlayerProfile(expression.object) && !isCalledProperty(expression.property.name))
-          return;
+        if (isPlayerProfile(expression.object)) return;
         yield* compileChild(
           this.#validateExpressionTask(expression.object, scope, contextualSpeaker),
         );
@@ -1569,10 +1563,7 @@ export class SemanticValidator {
               expression.callee.span,
             );
           }
-        } else if (
-          method.kind === "propertyAccessExpression" &&
-          !isCalledProperty(method.property.name)
-        ) {
+        } else if (method.kind === "propertyAccessExpression") {
           yield* compileChild(
             this.#validateExpressionTask(method.object, scope, contextualSpeaker),
           );
@@ -1583,18 +1574,6 @@ export class SemanticValidator {
               semanticCode.unknownFunction,
               `Unknown method '${method.property.name}'. Use '${renamed}()'.`,
               method.property.span,
-            );
-          // Nor has any value a `random` that takes arguments; without them the parser reads no call.
-          else if (isCalledProperty(`${method.property.name}()`))
-            this.report(
-              semanticCode.argumentCount,
-              argumentCountMessage(
-                method.property.name,
-                "no arguments",
-                expression.arguments.length,
-                "It gives one element of a list or a set.",
-              ),
-              expression.span,
             );
         } else {
           if (method.kind === "identifier") this.#groupedCallees.add(method);
@@ -1920,10 +1899,6 @@ export class SemanticValidator {
     this.project.report(this.file, code, message, span, checkable);
   }
 }
-
-/** Said of a `priorityInterrupt: true` where `command` has no block, the one thing the setting is about (V30 §27). */
-const levelWithoutBlock = (command: string): string =>
-  `'priorityInterrupt: true' lets the block of this ${command} interrupt another block, but no block follows here. Write the block after the ')', or leave 'priorityInterrupt' out.`;
 
 /**
  * The first interaction, media playback, or camera capture in a parameter default, which cannot pause a default's

@@ -113,7 +113,7 @@ export const RANDOM_CONTRACTS = {
     sample: (_, draw) => draw(),
     support: () => ({ kind: "unit" }),
     tooMany:
-      "'random()' gives a number from 0 up to, but not including, 1. 'randomInteger(1..=6)' gives a whole number from 1 through 6. '.random()' after a non-empty list gives one of its elements.",
+      "'random()' gives a number from 0 up to, but not including, 1. 'randomInteger(1..=6)' gives a whole number from 1 through 6. '.random' after a non-empty list gives one of its elements.",
     summary: "Gives a random number from 0 up to, but not including, 1.",
   },
   chance: {

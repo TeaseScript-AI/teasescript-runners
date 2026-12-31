@@ -150,7 +150,7 @@ export type RandomFunctionName = (typeof RANDOM_FUNCTIONS)[number];
 
 /**
  * The kind of a semantic random draw: a random function's, by its name, a list's or set's (`collectionRandom` for
- * `.random()`, and `shuffle`), or another operation's.
+ * `.random`, and `shuffle`), or another operation's.
  */
 export type SemanticRandomDrawKind =
   | RandomFunctionName

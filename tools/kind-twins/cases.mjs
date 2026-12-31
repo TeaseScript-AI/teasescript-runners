@@ -184,13 +184,13 @@ let e = { x: a, y: a.addAll([4]) }
 say a, instant
 exit`,
   draws: `let a = [1, 2, 3, 4, 5]
-say a.random(), instant
+say a.random, instant
 say "\${a}", instant
 say randomInteger(1..=100), instant
 say chance(50), instant
 exit`,
   "draws of a list": `let a = [1, 2, 3, 4, 5]
-say a.random() + a.random(), instant
+say a.random + a.random, instant
 say "\${a} and \${a}", instant
 say a, instant
 exit`,
@@ -614,12 +614,12 @@ exit`,
   return 0
 }
 let a = [1, 2, 3]
-let b = [a.random(), z()]
+let b = [a.random, z()]
 say b.length, instant
 say a.length, instant
 exit`,
   "random functions as callees": `say randomInteger(1..=1), instant
-let r = [5].random()
+let r = [5].random
 say r, instant
 exit`,
   "a timer handle's store": `let t = timer async 5 s {

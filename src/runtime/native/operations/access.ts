@@ -1,5 +1,4 @@
 import { isDictProperty, missingDictPropertyMessage } from "../../../dict-operations.js";
-import { validateCallReceiver } from "../../expression-rules/assignment.js";
 import type { PlanSourceLocation } from "../../../plan/model.js";
 import type { SourceSpan as RichSourceSpan } from "../../../source.js";
 import { stringLength, unknownTextMemberMessage } from "../../../text-operations.js";
@@ -154,16 +153,10 @@ export interface PropertyReads extends SpeakerReads {
   handleProperty(value: NativeValue, name: string, span: SourceSpan): NativeValue | undefined;
 }
 
-/** Checks that `value` has `random()`: only a list or a set does; another is refused as a method call's receiver. */
-export function validateDrawReceiver(value: NativeValue, span: SourceSpan): void {
-  if (!Array.isArray(value) && !(value instanceof NativeSet))
-    validateCallReceiver(toCanonical(value), "random", span);
-}
-
 /**
  * The property `name` of `value`, which the source spells `owner.label`: the value itself, not a copy, except a dict's
- * `keys` and `values`, new lists; a speaker's or a handle's from `reads`. `pick` gives the index of a list's or set's
- * `random()` element among `count`, `select` the element at an index. `steps` is for `missing`.
+ * `keys` and `values`, new lists; a speaker's or a handle's from `reads`. `pick` gives the
+ * index of a list's or set's `random` element among `count`, `select` the element at an index. `steps` is for `missing`.
  */
 export function propertyValue<M extends undefined>(
   reads: PropertyReads,

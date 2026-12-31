@@ -134,19 +134,19 @@ const COMMAND_OPTIONS: Readonly<Record<string, readonly [readonly string[], stri
   ],
   timer: [
     TIMER_ARGUMENTS.slice(1),
-    'let t = timer(duration: 1 s, async: true, display: "mystery", label: "Beat", repeat: true, persist: true, priorityInterrupt: true) {\n    say "Beat."\n}',
+    'let t = timer(duration: 1 s, async: true, display: "mystery", label: "Beat", repeat: true, persist: true) {\n    say "Beat."\n}',
   ],
   showPermanentButton: [
     PERMANENT_BUTTON_OPTIONS,
-    'let b = showPermanentButton "Stop", persist: true, priorityInterrupt: true {\n    say "Stopped."\n}',
+    'let b = showPermanentButton "Stop", persist: true {\n    say "Stopped."\n}',
   ],
   playAudio: [
     MEDIA_ARGUMENTS.slice(1),
-    'let m = playAudio(file: "a.mp3", async: true, repeat: true, startAt: 1 s, endAt: 2 s, volume: 0.5, priorityInterrupt: true) {\n    say "Again."\n}',
+    'let m = playAudio(file: "a.mp3", async: true, repeat: true, startAt: 1 s, endAt: 2 s, volume: 0.5)',
   ],
   playVideo: [
     MEDIA_ARGUMENTS.slice(1),
-    'let m = playVideo(file: "a.mp4", async: true, repeat: 3 times, startAt: 1 s, endAt: 2 s, volume: 0.5, priorityInterrupt: true) {\n    say "Again."\n}',
+    'let m = playVideo(file: "a.mp4", async: true, repeat: 3 times, startAt: 1 s, endAt: 2 s, volume: 0.5)',
   ],
 };
 
@@ -445,12 +445,8 @@ test("a random function's call has help from its contract, also while it is bein
     weighted,
     "weight",
   ]);
-  // A list's draw, a declared name, and a property are no call of the function.
-  assert.deepEqual(help("say items.random(", ")\nexit"), [
-    "random",
-    "list.random()  or  set.random()",
-    null,
-  ]);
+  // A method of the same name, a declared name, and a property are no call of the function.
+  assert.equal(help("say items.random(", ")\nexit")[0], "say");
   assert.equal(help("function chance(")[0], null);
 });
 
@@ -1276,7 +1272,7 @@ test("token classes follow the parse where a word means something else", () => {
     "let m = min(1, 2)",
     "wait 2 min",
     "wait m min",
-    "say [1, 2].random()",
+    "say [1, 2].random",
   ].join("\n");
   assert.deepEqual(compileSource(`${source}\nexit`).diagnostics, []);
   assert.deepEqual(
@@ -1329,7 +1325,7 @@ test("token classes take a message mode, a skip word, and instant from the parse
 test("token classes make a key or a label in name: a name, also a protected word", () => {
   const source = [
     'let o = { min: 1, set: 2, string: "s" }',
-    "let d = dict{ max: 3, cap: 5 }",
+    "let d = dict{ max: 3 }",
     'let m = max(o.min, d.get("cap", default: 0))',
     'let n = load("count", default: 0)',
     'let c = load "count", default: 0',

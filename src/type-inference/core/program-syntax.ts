@@ -32,7 +32,7 @@ export function ungroupedCall(call: CallExpression): CallExpression {
 
 /**
  * Whether evaluating `node` itself may change or draw anything (with `changes`, a draw aside), as `effect-facts.ts`
- * decides it for the runtime: a call by its function or method, a list's `random()`, a text with values in it,
+ * decides it for the runtime: a call by its function or method, a read of a list's `random`, a text with values in it,
  * a tag query; an ask, a say or another command; anything else, a read, is pure.
  */
 export function acts(node: Expression, changes = false): boolean {

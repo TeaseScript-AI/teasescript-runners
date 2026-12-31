@@ -249,7 +249,7 @@ global and a local speaker,** since a guest that worked differently would give a
 ```tease
 let names = ["Jo", "May", "Kim"]
 let speaker guest {
-  firstName: names.random()                // stays "Jo"
+  firstName: names.random                  // stays "Jo"
   points: loadAndAutosave(default: 0)      // remembers every change
 }
 save guest as "lastGuest"

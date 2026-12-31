@@ -1,5 +1,4 @@
 import { parseChild, runParse, type ParseTask } from "../parse-continuation.js";
-import { isCalledProperty } from "../list-methods.js";
 import type {
   AssignmentStatement,
   AssignmentTarget,
@@ -302,10 +301,10 @@ interface FixOffer {
   readonly pastes: readonly FixPaste[];
 }
 /**
- * What `Parser.parseOnce` reads: a `say` value, a value on the line below a comma or `:`, or the block of a statement or
- * of media.
+ * What `Parser.parseOnce` reads: a `say` value, a value on the line below a comma or `:`, or the block of a statement,
+ * of a permanent button, or of media.
  */
-type PartForm = "sayValue" | "lineValue" | "block" | "mediaBlock";
+type PartForm = "sayValue" | "lineValue" | "block" | "permanentButtonBlock" | "mediaBlock";
 /**
  * What a line break means where the parser is (V30 §1). In a `statement` it ends an expression. In a `group`, which is
  * `()`, `[]`, or an object literal, it does not. A parser that reads ahead there whether a `/` behind a mode or skip word
@@ -1160,6 +1159,11 @@ export class Parser {
   *#parseBlockStatements(atFollower: AtFollower | undefined): ParseTask<Block | null> {
     const leftBrace = this.advance();
     this.skipNewlines();
+    return yield* parseChild(this.finishBraceBlock(leftBrace, atFollower));
+  }
+
+  /** The statements of a block up to its closing brace, after its `{` and the newlines that follow it. */
+  public *finishBraceBlock(leftBrace: Token, atFollower?: AtFollower): ParseTask<Block | null> {
     const statements: Statement[] = [];
     while (!this.check(TokenKind.RightBrace) && !this.check(TokenKind.EndOfFile)) {
       const startIndex = this.current;
@@ -1247,9 +1251,6 @@ export class Parser {
     }
     if (
       expression.kind !== "callExpression" &&
-      !(
-        expression.kind === "propertyAccessExpression" && isCalledProperty(expression.property.name)
-      ) &&
       !(expression.kind === "tagQueryExpression" && expression.select === "list") &&
       // A statement may discard the answer of `askBooleans(...)`, as that of a call.
       !(expression.kind === "interactionExpression" && expression.interactionKind === "booleans")
@@ -2275,8 +2276,7 @@ export function isStatementStart(kind: TokenKind): boolean {
 function isAssignmentTarget(expression: Expression): expression is AssignmentTarget {
   return (
     expression.kind === "identifier" ||
-    (expression.kind === "propertyAccessExpression" &&
-      !isCalledProperty(expression.property.name)) ||
+    expression.kind === "propertyAccessExpression" ||
     expression.kind === "indexExpression"
   );
 }

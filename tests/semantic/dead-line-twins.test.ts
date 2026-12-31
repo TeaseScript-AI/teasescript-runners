@@ -13,8 +13,8 @@ const test = skipping(baseTest, import.meta.url);
  * left of such a fault. Each script opens a block with `DEAD {`, which cannot run, or `LIVE {`, which always does, in
  * each of `FORMS`; `OTHERWISE {` goes on from a dead block to the other way, which always runs. Its twin leaves the dead
  * block out, or keeps the live block's lines without their condition. Both get the errors the row gives, each as often,
- * and those of `warned`; the script's other warnings outside dead lines are its twin's. `reports` says whether the
- * script holds code that never runs (TSV065, TSV066), which the twin need not.
+ * and `warned`; the script's other warnings outside dead lines are its twin's. `reports` says whether the script holds
+ * code that never runs (TSV065, TSV066), which the twin need not.
  */
 
 interface Row {
@@ -23,8 +23,8 @@ interface Row {
   /** The text of `side.tease`. */
   readonly side?: string;
   readonly errors: readonly string[];
-  /** Warnings both get, those that a row does not name left to the twin. */
-  readonly warned?: readonly string[];
+  /** A warning both get. */
+  readonly warned?: string;
   readonly reports: boolean;
   /** Its answer behind a comparison waits for #7947, whose checks do not hear one yet. */
   readonly waits?: true;
@@ -62,8 +62,7 @@ const ROWS: readonly Row[] = [
   {
     name: "the only exit cannot run",
     source: 'say "a", instant\nDEAD {\nexit\n}',
-    errors: [],
-    warned: ["TSV052"],
+    errors: ["TSV052"],
     reports: true,
   },
   {
@@ -83,16 +82,15 @@ const ROWS: readonly Row[] = [
   {
     name: "code that runs runs past the end",
     source: `${KNOB}\nDEAD {\nsay "x", instant\n}\nif k {\nexit\n}\nsay "b", instant`,
-    errors: [],
-    warned: ["TSV052"],
+    errors: ["TSV052"],
     reports: true,
   },
   // TSV053, a script that never reaches an exit.
   {
     name: "the only exit, in a loop, cannot run",
     source: "while true {\nwait 1 s\nDEAD {\nexit\n}\n}",
-    errors: [],
-    warned: ["TSV053", "TSV058"],
+    errors: ["TSV053"],
+    warned: "TSV058",
     reports: true,
     waits: true,
   },
@@ -105,8 +103,8 @@ const ROWS: readonly Row[] = [
   {
     name: "the exit stands behind a loop whose only break cannot run",
     source: "while true {\nwait 1 s\nDEAD {\nbreak\n}\n}\nexit",
-    errors: [],
-    warned: ["TSV053", "TSV058"],
+    errors: ["TSV053"],
+    warned: "TSV058",
     reports: true,
     waits: true,
   },
@@ -114,16 +112,14 @@ const ROWS: readonly Row[] = [
     name: "two files that run only start each other",
     source: 'DEAD {\nsay "x", instant\n}\ngoto "side.tease"',
     side: 'wait 1 s\ngoto "main.tease"',
-    errors: [],
-    warned: ["TSV053"],
+    errors: ["TSV053"],
     reports: true,
   },
   {
     name: "only a goto that cannot run starts the file with the exit",
     source: 'wait 1 s\nDEAD {\ngoto "side.tease"\n}\ngoto "main.tease"',
     side: "exit",
-    errors: [],
-    warned: ["TSV053"],
+    errors: ["TSV053"],
     reports: true,
   },
   // TSV072, a call of the file it stands in.
@@ -172,7 +168,7 @@ const ROWS: readonly Row[] = [
     name: "the only break cannot run",
     source: `${KNOB}\nif k {\nwhile true {\nwait 1 s\nDEAD {\nbreak\n}\n}\n}\nexit`,
     errors: [],
-    warned: ["TSV058"],
+    warned: "TSV058",
     reports: true,
     waits: true,
   },
@@ -186,7 +182,7 @@ const ROWS: readonly Row[] = [
     name: "a loop that runs has no way out",
     source: `${KNOB}\nDEAD {\nsay "x", instant\n}\nif k {\nwhile true {\nwait 1 s\n}\n}\nexit`,
     errors: [],
-    warned: ["TSV058"],
+    warned: "TSV058",
     reports: true,
   },
   // TSV070, an end with no call to return to.
@@ -327,7 +323,7 @@ function wrong(chosen: (row: Row, form: string) => boolean): string[] {
         [got, other].every(
           ({ errors, warnings }) =>
             errors.join() === row.errors.join() &&
-            (row.warned ?? []).every((code) => warnings.includes(code)),
+            (row.warned === undefined || warnings.includes(row.warned)),
         ) &&
         got.warnings.join() === other.warnings.join() &&
         got.reports === row.reports;

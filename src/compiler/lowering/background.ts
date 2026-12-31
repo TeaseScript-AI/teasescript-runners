@@ -66,9 +66,7 @@ export function* lowerTimerTask(
     repeat: timer.repeat,
     persist: timer.persist,
     handlerFunctionId:
-      timer.handler === null
-        ? null
-        : compiler.registerHandler(timer.handler, "timer", null, timer.priorityInterrupt),
+      timer.handler === null ? null : compiler.registerHandler(timer.handler, "timer", null),
     captures: capturesOf(compiler, timer.handler === null ? [] : [timer.handler]),
     destinationTemporary,
     span: planSpan(timer.span),
@@ -98,12 +96,7 @@ export function* lowerPermanentButtonTask(
     kind: "showPermanentButton",
     text: text.plan,
     persist: button.persist,
-    handlerFunctionId: compiler.registerHandler(
-      button.handler,
-      "button",
-      null,
-      button.priorityInterrupt,
-    ),
+    handlerFunctionId: compiler.registerHandler(button.handler, "button", null),
     captures: capturesOf(compiler, [button.handler]),
     destinationTemporary,
     span: planSpan(span),
@@ -155,8 +148,7 @@ export function* lowerMediaTask(
   const plan = (operand: Expression): ExpressionPlan => loweredByOperand.get(operand)!.plan;
   const temporaryIds = [...loweredByOperand.values()].flatMap((item) => item.temporaryIds);
   const selfHandle = media.async ? (compiler.selfHandleByInitializer.get(media) ?? null) : null;
-  const register = (block: Block): number =>
-    compiler.registerHandler(block, "media", selfHandle, media.priorityInterrupt);
+  const register = (block: Block): number => compiler.registerHandler(block, "media", selfHandle);
   const cuePlans: MediaCuePlan[] = [];
   let finishFunctionId: number | null = null;
   if (media.handlers?.kind === "compact") {

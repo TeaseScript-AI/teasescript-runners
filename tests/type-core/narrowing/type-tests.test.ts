@@ -154,7 +154,7 @@ test("a type test answers where its path leads to nothing, as for null, and the 
     ['ages["b"] is integer?', ["yes"]],
     ["box.size is integer", ["no"]],
     ["none.first is integer", ["no"]],
-    ["none.random() is integer", ["no"]],
+    ["none.random is integer", ["no"]],
     ['dict{"a": 5}["b"] is integer', ["no"]],
     ["who.avatar is string", ["no"]],
     ["playerProfile.firstName is string", ["no"]],
@@ -176,8 +176,8 @@ test("a type test answers where its path leads to nothing, as for null, and the 
     .join("\n");
   // (a wait, since a reference that a test left held is a defect at the next stop)
   const { said } = await playContinued(`${PATHS}${source}\nwait 1 s\nsay "after"\nexit`, {
-    // (no line adds "b" to `ages`; `ages["b"] is integer?` is true with it too, and the dict's literal has no "b")
-    warnings: ["TSV081", "TSV081", "TSV081", "TSV081", "TSV065", "TSV065"],
+    // (`ages["b"] is integer?` is always true, and the dict's literal has no "b")
+    warnings: ["TSV065", "TSV065"],
   });
   assert.deepEqual(said, [...cases.flatMap(([, texts]) => texts), "after"]);
 });
@@ -239,7 +239,7 @@ test("a file may end in a type test only where the checker knows what every step
     ["let rows = [[1, 2], [1]]\nrows.reverse()\n", "rows[0][1] is integer", false],
     // (an identity call's argument is no step of the path: it stops as anywhere)
     [same, "same(xs[i]) is integer", true],
-    ["let xs = set[4]\n", "xs.random() is integer", true],
+    ["let xs = set[4]\n", "xs.random is integer", true],
     ["let xs: integer[] = []\n", "xs.first is null", true],
     ["let box = { sizes: [[4]] }\n", "box.sizes.first[0] is integer", true],
     ["let box = { sizes: [[4]] }\nbox.sizes[0].clear()\n", "box.sizes[0][0] is integer", false],
@@ -256,12 +256,8 @@ test("a file may end in a type test only where the checker knows what every step
     [moved, "who.score is integer", false],
   ] as const) {
     const source = `${setup}if ${condition} { exit }`;
-    const told = diagnostics(source).map(([severity, code]) => `${severity} ${code}`);
-    assert.deepEqual(
-      told.filter((each) => each.startsWith("error") || each.endsWith("TSV052")),
-      certain ? [] : ["warning TSV052"],
-      source,
-    );
+    const ends = errors(source).map(([code]) => code);
+    assert.deepEqual(ends, certain ? [] : ["TSV052"], source);
   }
   // (a function reads what nothing resizes)
   const typed = (change: string): readonly unknown[] =>

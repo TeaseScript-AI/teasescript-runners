@@ -1,5 +1,4 @@
 import type { ProjectionStep } from "../graph.js";
-import { isCalledProperty } from "../../list-methods.js";
 import { dictList, measuresLength, memberName, selectsElement } from "./method-categories.js";
 
 /**
@@ -34,7 +33,7 @@ export interface ResolvedStep {
    * it: a property's name, quoted where it is an internal step's (`propertyStep`), or the structural step.
    */
   readonly stored: string;
-  /** Whether it is a selection that draws anew at each read (`random()`), where `first` and `last` hold a position. */
+  /** Whether it is a selection that draws anew at each read (`.random`), where `first` and `last` hold a position. */
   readonly draws: boolean;
 }
 
@@ -42,12 +41,13 @@ export interface ResolvedStep {
  * The operations a step named like a built-in member takes under the base dispatch, which an object's own field of the
  * name replaces (#3979, #2009): a selection, a dict's list, a declared member and a length (the member tables' names).
  */
-const OWNABLE: ReadonlySet<StepOp> = new Set(["selection", "values", "keys", "declared", "length"]);
-
-/** Whether an object's own field may replace `step` (`OWNABLE`): it cannot override the call `random()` (V30 §16). */
-export function ownable(step: ResolvedStep): boolean {
-  return OWNABLE.has(step.op) && !isCalledProperty(step.stored);
-}
+export const OWNABLE: ReadonlySet<StepOp> = new Set([
+  "selection",
+  "values",
+  "keys",
+  "declared",
+  "length",
+]);
 
 declare const WRITTEN: unique symbol;
 
@@ -95,7 +95,7 @@ export function baseStep(step: ProjectionStep): ResolvedStep {
     op,
     key: op === "selection" ? "element" : stored,
     stored,
-    draws: isCalledProperty(stored),
+    draws: op === "selection" && stored === "random",
   };
 }
 

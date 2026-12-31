@@ -207,7 +207,7 @@ const TIME_KINDS: ReadonlySet<string> = new Set([
 const partsFixLost = (tag: string, name: string): boolean =>
   tag === "calendarDuration" && isTextMember(name);
 
-/** Whether `expression` reads through an index, a key or a list's selection (`first`, `last`, `random()`). */
+/** Whether `expression` reads through an index, a key or a list's selection (`first`, `last`, `random`). */
 function throughProjection(expression: Expression): boolean {
   let read = unwrap(expression);
   while (read.kind === "propertyAccessExpression") {

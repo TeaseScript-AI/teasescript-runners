@@ -386,4 +386,3 @@ reviewer ("Codex r2's B1", "#1422 B1", "the owner's reviewer's F1") is a review 
 | [r4-576](contract.md#r4-576) | contract | Loads of a key without a declared type agree where one is proved to accept every value of the other; any other pair is an error, and a declared key's loads are not compared. |
 | [r4-578](admission.md#r4-578) | admission | The start value of a speaker's custom property owes no check for outside data that a written type has checked. |
 | [r4-579](admission.md#r4-579) | admission | A conversion of a value that may not convert plans with V30 §13's warning, which suggests a `default:`; beside a `default:` a value that may be `null` plans too. |
-| [r4-580](contract.md#r4-580) | contract | A call of a method that only lists and sets have is read by that method's contract alone, which names the options it takes. |
