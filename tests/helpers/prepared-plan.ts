@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 
 import type { PackageBuild } from "../../player/engine-bridge/player-ops.js";
+import type { PublishedBuild } from "../../player/publication/manifest.js";
 import type { StartOptions } from "../../player/engine-bridge/ops/session.js";
 import type { PlayerSessionStart } from "../../player/vue/src/session/sessionStart.js";
 import type { PlayerBridge } from "../../player/runtime/player-bridge.js";
@@ -22,10 +23,10 @@ function made<K>(
   return build;
 }
 
-/** The `prepare` of `build`, served by the test process, by its id. */
+/** The `prepare` of `build`, served by the test process, by its id, as a page that read its manifest asks for it. */
 function packageOf(build: PackageBuild) {
   const id = serveBuild(build);
-  return { kind: "package", id, plan: id } as const;
+  return { kind: "package", id, named: build.named } as const;
 }
 
 /** What a `prepare` of `script` sends: its generated build's package, which the test process serves from now on. */
@@ -40,11 +41,11 @@ export function serveScripts(...scripts: readonly (string | PlayerProject)[]): v
 
 /** `script` prepared by the composable `player`, as a hosted page has it prepared: its generated build's package. */
 export function preparedByPage<P>(
-  player: { prepareGeneratedPackage(id: string, plan: string): P },
+  player: { prepareGeneratedPackage(id: string, named: PublishedBuild): P },
   script: string | PlayerProject,
 ): P {
   const source = scriptSource(script);
-  return player.prepareGeneratedPackage(source.id, source.plan);
+  return player.prepareGeneratedPackage(source.id, source.named);
 }
 
 /**

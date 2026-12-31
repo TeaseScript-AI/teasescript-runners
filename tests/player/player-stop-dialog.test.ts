@@ -12,14 +12,16 @@ import type { Stop, StopKind } from "../../player/vue/src/start-and-end/useStopD
 // how long the page keeps that fault once its session is left.
 
 let useStoppedLine: typeof import("../../player/vue/src/start-and-end/useStoppedLine.js").useStoppedLine;
+let useFailingSource: typeof import("../../player/vue/src/start-and-end/useStoppedLine.js").useFailingSource;
 let useLeftFault: typeof import("../../player/vue/src/start-and-end/useLeftFault.js").useLeftFault;
 let useStopDialog: typeof import("../../player/vue/src/start-and-end/useStopDialog.js").useStopDialog;
 let faultReport: typeof import("../../player/vue/src/start-and-end/fault-report.js").faultReport;
 before(async () => {
   const load = (name: string) => loadPlayerModule(`player/vue/src/start-and-end/${name}.ts`);
   // EVIDENCE: validation: Vite loaded the real source module; this is its export.
-  ({ useStoppedLine } = (await load("useStoppedLine")) as {
+  ({ useStoppedLine, useFailingSource } = (await load("useStoppedLine")) as {
     useStoppedLine: typeof useStoppedLine;
+    useFailingSource: typeof useFailingSource;
   });
   // EVIDENCE: validation: as above.
   ({ useLeftFault } = (await load("useLeftFault")) as { useLeftFault: typeof useLeftFault });
@@ -85,7 +87,34 @@ test("the line a session stopped at shows at once, then in its file's colours, m
   }
 });
 
-const FACTS = { failure: FAILURE, calls: [], tease: "evening", source: SOURCE };
+const FACTS = { failure: FAILURE, calls: [], tease: "evening", source: async () => SOURCE };
+
+test("the failing file's text is asked for as the dialog opens; one that comes while its details are open shows the next time they are opened (#6047)", async (context) => {
+  const settled = () => new Promise<void>((resolve) => setImmediate(resolve));
+  for (const late of [false, true]) {
+    const [open, detailsOpen] = [ref(false), ref(false)];
+    const answer = Promise.withResolvers<string | null>();
+    let asked = 0;
+    const facts = { ...FACTS, source: () => ((asked += 1), answer.promise) };
+    const scope = effectScope();
+    context.after(() => scope.stop());
+    const source = scope.run(() =>
+      useFailingSource(() => (open.value ? facts : null), detailsOpen),
+    )!;
+    assert.equal(asked, 0);
+    open.value = true;
+    await nextTick();
+    assert.equal(asked, 1, "asked before the details are opened");
+    detailsOpen.value = late;
+    answer.resolve(SOURCE);
+    await settled();
+    assert.equal(source.value, late ? null : SOURCE);
+    detailsOpen.value = !late;
+    assert.equal(source.value, SOURCE);
+    detailsOpen.value = true;
+    assert.equal(source.value, SOURCE);
+  }
+});
 
 test("a report names the Tease, the place and the error, and says when the build is unknown", () => {
   const build = { commit: null, dirty: null, mode: null, appVersion: null };

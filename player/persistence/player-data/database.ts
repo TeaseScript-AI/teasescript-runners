@@ -462,11 +462,12 @@ export class PlayerData {
 
   /**
    * The export's catalogue at one commit (design round 2 on #5800): each Tease of `shown`'s player in its room with a
-   * head, with its values and the files `named` gives, and `shown`, head or none, with its kept session too.
+   * head, with its values and the files `named` gives for what is read of it, and `shown`, head or none, with its kept
+   * session too.
    */
   exportCatalogue(
     shown: Scope,
-    named: (read: Pick<ScopeCut, "session" | "values">) => ReadonlySet<string>,
+    named: (read: Omit<ScopeCut, "files">) => ReadonlySet<string>,
   ): Promise<ExportCatalogue> {
     return this.#backend.run([...CUT_STORES, "owners"], "readonly", async (tx) => {
       const stamp = await stampOf(tx, shown);
@@ -839,7 +840,7 @@ const CUT_STORES = ["heads", "sessions", "events", "values", "files", "bytes"] a
 async function cutOf(
   tx: Tx<Rows>,
   scope: Scope,
-  named: ((read: Pick<ScopeCut, "session" | "values">) => ReadonlySet<string>) | undefined,
+  named: ((read: Omit<ScopeCut, "files">) => ReadonlySet<string>) | undefined,
   withSession: boolean,
 ): Promise<ScopeCut> {
   const key = prefix(scope);
@@ -862,12 +863,13 @@ async function cutOf(
           marks: session.marks,
           recording: session.recording,
         };
+  const read = { keptRevision, savedRevision, session: selection, values };
   const rows: (readonly [Key, FileRow])[] =
     named === undefined
       ? await tx.entries("files", [...key, ""], [...key, []])
       : (
           await Promise.all(
-            [...named({ session: selection, values })].map(async (reference) => {
+            [...named(read)].map(async (reference) => {
               const rowKey = [...key, reference];
               const row = await tx.get("files", rowKey);
               return row === undefined ? null : ([rowKey, row] as const);
@@ -881,7 +883,7 @@ async function cutOf(
     if (bytes === undefined) throw new Error("A stored file has no bytes.");
     files.push({ ...row.record, data: new Blob([bytes], { type: row.record.mimeType }) });
   }
-  return { keptRevision, savedRevision, session: selection, values, files };
+  return { ...read, files };
 }
 
 /** `shown`'s catalogue stamp in `tx` (`CatalogueStamp`). */
@@ -896,14 +898,19 @@ async function stampOf(tx: Tx<Rows>, shown: Scope): Promise<CatalogueStamp> {
   return { heads, epoch: (await tx.get("owners", ownerOf(shown))) ?? 0 };
 }
 
-/**
- * Whether `session` has ended, read from its last retained event alone: the engine publishes an ending event last
- * (`haltSession`, `failSession` in `src/runtime/operations/session-end.ts`), and an import with one anywhere in its list
- * is refused before it reaches the database (`reviewedSession` in `parent-transfers.ts`).
- */
+/** Whether `session` has ended by its last retained event (`endedBy`). */
 async function endedByEvents(tx: Tx<Rows>, key: Key, session: SessionRow): Promise<boolean> {
-  if (session.eventCount === 0) return false;
-  const last = await tx.get("events", [...key, session.eventCount - 1]);
+  return (
+    session.eventCount > 0 && endedBy(await tx.get("events", [...key, session.eventCount - 1]))
+  );
+}
+
+/**
+ * Whether a kept session has ended, read from the text of its `last` retained event alone: the engine publishes an
+ * ending event last (`haltSession`, `failSession` in `src/runtime/operations/session-end.ts`), and an import with one
+ * anywhere in its list is refused before it reaches the database (`reviewedSession` in `parent-transfers.ts`).
+ */
+export function endedBy(last: string | undefined): boolean {
   // EVIDENCE: validation: a retained event's text is one a keep's check admitted as an interpreter event (`sessionEvents`).
   return last !== undefined && endsSession(JSON.parse(last) as PlayerEvent);
 }
