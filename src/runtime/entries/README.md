@@ -24,6 +24,8 @@ is [Handle methods and writes by state](../expression-rules/README.md#handle-met
 - `player-profile.ts`: reading the player's profile and copying it into `player` (`PlayerProfileEntries`).
 - `globals.ts`: the session's globals: reading, declaring and assigning them (`GlobalEntries`).
 - `checks.ts`: a declaration, a value's type or its parts, a fallback, and a condition (`CheckEntries`).
+- `fixed-values.ts`: the plan's fixed values, an enum's data: the library their code calls, and a use of one
+  (`FixedValueEntries`, `FixedLibrary`).
 - `loops.ts`: what a `repeat` counts and what a `for` loop goes through (`LoopEntries`, `LoopSource`).
 - `wait.ts`: `wait` and the blocking `timer`, over a duration or a range, and the checks of a timer's display and label
   (`WaitEntries`, `WaitConstant`).

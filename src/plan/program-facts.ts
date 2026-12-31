@@ -17,6 +17,7 @@ import type {
   TypePlan,
 } from "./model.js";
 import type { Variable } from "./names.js";
+import { MISSING_KINDS } from "./model.js";
 import type { ResumeRows } from "./resume-rows.js";
 import type { RegionSlotFacts, VariableSlot } from "./table-slots.js";
 import type { ResumePlace } from "./instruction-places.js";
@@ -69,7 +70,7 @@ function planPart<Value>(
 }
 
 export const INSTRUCTION = numberOf("instruction");
-const FILE = numberOf("file");
+export const FILE = numberOf("file");
 /** An author function or a block, by its ID: its number among the functions of all files, from 1. */
 const FUNCTION = numberOf("function");
 const VARIABLE = numberOf("variable");
@@ -202,6 +203,10 @@ export const SITES = {
     destination: kinds({
       file: { file: FILE },
       pick: { files: distinct(filled(FILE), (file) => file) },
+      missing: {
+        what: oneOf(...MISSING_KINDS),
+        name: such(text, (name) => name !== "", "must not be empty"),
+      },
       computed: {},
     }),
   },

@@ -62,8 +62,8 @@ test("a computed goto of a file goes to the file its script names, also restored
   const cases: [string, string | null][] = [
     ["room.tease", null],
     ["as text", "TSR058"],
-    ["missing.tease", "TSR069"],
-    ["notes.tease", "TSR069"],
+    ["missing.tease", "TSR073"],
+    ["notes.tease", "TSR073"],
   ];
   for (const [destination, code] of cases) {
     // A failing destination fails at the goto after the stop the successful one is restored at.
@@ -535,8 +535,8 @@ function calling(destination: string, received: number[][], fromB = "a.tease") {
 }
 
 test("a computed or picked file call plays as its rows: calls of a file that runs nothing, of a file that exits, of a file calling back the file that called it, failing where its destination is no script, no file or the running file, or where the calls are too deep before the destination is evaluated", async () => {
-  // The rows hold each failure's code and place: TSR058 for text, TSR069 for no file or the running file, TSR047 for
-  // depth. Each case's host calls are the interpreter's.
+  // The rows hold each failure's code and place: TSR058 for text, TSR073 for no file, TSR069 for the running file,
+  // TSR047 for depth. Each case's host calls are the interpreter's.
   const cases: [string, "halted" | "failed", readonly number[], (number | undefined)?, string?][] =
     [
       ["notes.tease", "halted", [1]],

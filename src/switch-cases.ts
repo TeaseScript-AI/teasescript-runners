@@ -20,6 +20,7 @@ import {
 import type { StaticScalar } from "./static-evaluation.js";
 import { describeValue } from "./static-types/type-names.js";
 import { staticText, unwrap } from "./expression-children.js";
+import { writtenName } from "./operation-check-support.js";
 import { mayEqualKinds, VALUE_KINDS, type ValueKind } from "./values/value-kinds.js";
 
 const switchCaseCode = {
@@ -55,15 +56,18 @@ type CaseValue =
 /**
  * Reports `case` values that are not literals, declared speakers, or number ranges, or that repeat or overlap an earlier
  * case value. Only the first matching case runs, so a later overlap could never be selected for the shared values.
+ * `reported` reports a value that has an error of its own, and returns whether it did.
  */
 export function validateSwitchCases(
   statement: SwitchStatement,
   isSpeaker: (name: string) => boolean,
+  reported: (value: Expression) => boolean,
   report: SwitchCaseReport,
 ): void {
   const values: CaseValue[] = [];
   for (const switchCase of statement.cases) {
     for (const expression of switchCase.values) {
+      if (reported(expression)) continue;
       const value = caseValue(expression, isSpeaker, report);
       if (value !== undefined) values.push(value);
     }
@@ -108,7 +112,7 @@ export function impossibleCaseMessage(
 
 function describeSubject(expression: Expression): string {
   expression = unwrap(expression);
-  return expression.kind === "identifier" ? `'${expression.name}'` : "the switched value";
+  return expression.kind === "identifier" ? `'${writtenName(expression)}'` : "the switched value";
 }
 
 function caseValue(

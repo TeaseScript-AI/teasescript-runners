@@ -1,5 +1,5 @@
 import type { PlanSourceLocation } from "./model.js";
-import { INSTRUCTION, PLACE, TABLE_FACTS } from "./program-facts.js";
+import { FILE, INSTRUCTION, PLACE, TABLE_FACTS } from "./program-facts.js";
 import {
   exactly,
   flag,
@@ -21,7 +21,7 @@ import { isRecord } from "../values/records.js";
 // reads (`program-facts.ts`), and what the debug form's play reads beside them.
 
 export const GENERATED_TABLE_FORMAT = "teasescript-generated-table";
-export const GENERATED_TABLE_VERSION = 6;
+export const GENERATED_TABLE_VERSION = 7;
 
 const LEVEL = such(whole, (level) => level > 0, "must be a whole number from 1");
 
@@ -73,6 +73,8 @@ const TABLE = record(
      * `first` of `openingInstructions` come first.
      */
     places: list<number | { readonly instruction: number; readonly span: TableSpan }>(placeRow()),
+    /** The places that the code of the plan's fixed values names, by an ID of their own. */
+    fixed: list(record({ file: FILE, span: TABLE_SPAN })),
     /** By file: what gives the spans in its source their lines and columns. */
     spanLines: list(SPAN_LINES),
   },

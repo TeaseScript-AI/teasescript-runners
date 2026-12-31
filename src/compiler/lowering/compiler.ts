@@ -29,6 +29,7 @@ import type {
   TypeCheckPlan,
   PreparedFormShape,
   PlanLabel,
+  PlanMissing,
 } from "../../plan/model.js";
 import { copiesPlayerProfile } from "../../project-globals.js";
 import {
@@ -61,6 +62,7 @@ import {
 } from "./interactions.js";
 import { lowerInteractionTask, lowerAskImageTask } from "./asks.js";
 import { lowerSayTask } from "./say.js";
+import { FixedValues } from "./fixed-values.js";
 import { lowerTimerTask, lowerPermanentButtonTask, lowerMediaTask } from "./background.js";
 import {
   lowerUserFunctionCallTask,
@@ -206,6 +208,17 @@ export class InstructionCompiler {
       if (mode === "call") this.emitTemporaryCleanup(lowered.temporaryIds, span);
       return;
     }
+    const missing = this.missing.get(target);
+    if (missing !== undefined) {
+      const { what, name } = missing;
+      this.instructions.push({
+        kind: "transfer",
+        mode,
+        destination: { missing: { what, name } },
+        span: planSpan(span),
+      });
+      return;
+    }
     const picks = this.picks.get(target);
     this.#destinations.push({
       instruction: this.instructions.length,
@@ -243,6 +256,10 @@ export class InstructionCompiler {
     private readonly trace: LoweringTrace | null = null,
     /** The runtime checks only the coarse core owes, which legacy results do not have. */
     public readonly coreChecks: CoreRuntimeChecks = NO_CORE_CHECKS,
+    /** The plan's fixed values, which the files of a project share. */
+    private readonly fixed: FixedValues = new FixedValues([]),
+    /** The targets that the project does not have yet, from semantic validation. */
+    private readonly missing: ReadonlyMap<FileTarget, PlanMissing> = new Map(),
   ) {
     this.#functionIdBase = functions.length;
     const functionByName = new Map<
@@ -266,6 +283,10 @@ export class InstructionCompiler {
     return this.#functionIdBase + this.declarations.indexOf(declaration) + 1;
   }
 
+  #planOf(expression: Expression): ExpressionPlan {
+    return compileExpression(expression, this.typeChecks, this.coreChecks, this.fixed);
+  }
+
   /**
    * Compiles the start value of a global or a speaker declared in file `file`, which a session sets up before its
    * story runs (ADR 0022 §6). It uses no calls or interactions, so it is one instruction.
@@ -275,7 +296,7 @@ export class InstructionCompiler {
       this.instructions.push({
         kind: "declareGlobal",
         name: declaration.name.name,
-        value: compileExpression(declaration.initial, this.typeChecks, this.coreChecks),
+        value: this.#planOf(declaration.initial),
         ...withTypeCheck(this.typeChecks.get(declaration)),
         ...withPlaceType(declaration.typeAnnotation),
         file,
@@ -288,7 +309,7 @@ export class InstructionCompiler {
       name: declaration.name.name,
       properties: declaration.properties.map((property) => ({
         name: property.name.name,
-        value: compileExpression(property.value, this.typeChecks, this.coreChecks),
+        value: this.#planOf(property.value),
         span: planSpan(property.span),
       })),
       file,
@@ -524,6 +545,8 @@ export class InstructionCompiler {
         this.#emitTransfer("call", statement.target, statement.span);
         return;
       case "letStatement": {
+        // (an enum's data, which each use of it refers to)
+        if (statement.ofEnum !== undefined) return;
         const initializer = unwrap(statement.initializer);
         if (initializer.kind === "playMediaExpression") {
           this.selfHandleByInitializer.set(initializer, statement.name.name);
@@ -864,10 +887,9 @@ export class InstructionCompiler {
   ): CompileTask<LoweredExpression> {
     expression = unwrap(expression);
     if (this.contextualSpeakerTemporary === null && !this.emitsInstructions(expression))
-      return {
-        plan: compileExpression(expression, this.typeChecks, this.coreChecks),
-        temporaryIds: [],
-      };
+      return { plan: this.#planOf(expression), temporaryIds: [] };
+    const fixed = this.fixed.read(expression, (data) => this.#planOf(data));
+    if (fixed !== null) return { plan: fixed, temporaryIds: [] };
     if (expression.kind === "interactionExpression") {
       return yield* compileChild(lowerInteractionTask(this, expression));
     }
@@ -980,19 +1002,13 @@ export class InstructionCompiler {
       case "numberLiteral":
       case "durationLiteral":
       case "regexLiteral":
-        return {
-          plan: compileExpression(expression, this.typeChecks, this.coreChecks),
-          temporaryIds: [],
-        };
+        return { plan: this.#planOf(expression), temporaryIds: [] };
       case "stringLiteral": {
         const interpolations = expression.parts
           .filter((part) => part.kind === "stringInterpolation")
           .map((part) => part.expression);
         if (interpolations.length === 0) {
-          return {
-            plan: compileExpression(expression, this.typeChecks, this.coreChecks),
-            temporaryIds: [],
-          };
+          return { plan: this.#planOf(expression), temporaryIds: [] };
         }
         const ids: number[] = [];
         const loweredInterpolations = yield* compileChild(
@@ -1025,10 +1041,7 @@ export class InstructionCompiler {
             temporaryIds: [],
           };
         }
-        return {
-          plan: compileExpression(expression, this.typeChecks, this.coreChecks),
-          temporaryIds: [],
-        };
+        return { plan: this.#planOf(expression), temporaryIds: [] };
       case "parenthesizedExpression":
         return yield* compileChild(this.lowerExpressionTask(expression.expression));
       case "listLiteral":

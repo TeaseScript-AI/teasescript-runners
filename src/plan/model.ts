@@ -7,7 +7,7 @@ import type { DateFields, DateTimeFields, TimeFields } from "../temporal.js";
 import type { PlainKind, ScalarKind } from "../values/value-kinds.js";
 
 export const INSTRUCTION_PLAN_FORMAT = "teasescript-instruction-plan";
-export const INSTRUCTION_PLAN_VERSION = 116;
+export const INSTRUCTION_PLAN_VERSION = 117;
 
 /** Compact serialized instruction-plan representation of a source range. */
 export interface PlanSourceLocation {
@@ -42,6 +42,14 @@ export interface InstructionPlan {
    * load of the key accepts, which each value saved under the key has to fit (ADR 0021 §6, V30 §25).
    */
   readonly storageTypes: readonly StorageTypePlan[];
+  /** Values that read nothing, each written once, before what refers to it: the data of enums that the script uses. */
+  readonly fixed: readonly FixedValuePlan[];
+}
+
+/** A value a `FixedExpressionPlan` makes, whose places stand in file `file`. */
+export interface FixedValuePlan {
+  readonly file: number;
+  readonly value: ExpressionPlan;
 }
 
 /** The Tease's version and how a script signals an update (#9524). */
@@ -1092,6 +1100,20 @@ export interface PlanPick {
 
 export type PlanTransferDestination = PlanDestination | PlanPick;
 
+/** What a target names that is not there yet; `empty` is a file that runs nothing. */
+export const MISSING_KINDS = ["file", "pattern", "label", "empty"] as const;
+
+/** A scene that the project does not have yet, by the name the source gives it (ADR 0022 §4.5). */
+export interface PlanMissing {
+  readonly what: (typeof MISSING_KINDS)[number];
+  readonly name: string;
+}
+
+/** A target that is not there yet: a play that gets here stops. */
+export interface PlanMissingDestination {
+  readonly missing: PlanMissing;
+}
+
 /**
  * A computed target, such as `goto (next)`: each time it runs, `value` evaluates to a script reference, which names the
  * destination by its path.
@@ -1102,12 +1124,13 @@ export interface PlanComputedDestination {
 
 /**
  * `goto` or `call` naming a file: starts `destination` at its entry with fresh top-level variables. A `goto` leaves the
- * current file like a `goto label`; a `call` continues after it once that file reaches `end`.
+ * current file like a `goto label`; a `call` continues after it once that file reaches `end`. At a missing destination
+ * the play stops before anything is left or entered.
  */
 export interface TransferInstruction extends InstructionBase {
   readonly kind: "transfer";
   readonly mode: "goto" | "call";
-  readonly destination: PlanTransferDestination | PlanComputedDestination;
+  readonly destination: PlanTransferDestination | PlanComputedDestination | PlanMissingDestination;
 }
 
 /** `end`, and the end the compiler adds after the last statement of a file's root region. */
@@ -1151,7 +1174,8 @@ export type ExpressionPlan =
   | StorageLoadExpressionPlan
   | TagQueryExpressionPlan
   | TypeTestExpressionPlan
-  | TestedPathExpressionPlan;
+  | TestedPathExpressionPlan
+  | FixedExpressionPlan;
 
 interface ExpressionPlanBase {
   readonly cellCheck?: TypeCheckPlan;
@@ -1161,6 +1185,12 @@ interface ExpressionPlanBase {
 export interface LiteralExpressionPlan extends ExpressionPlanBase {
   readonly kind: "literal";
   readonly value: string | number | boolean | null;
+}
+
+/** The value at `index` of the plan's `fixed`, as if worked out where this stands: no use sees another's. */
+export interface FixedExpressionPlan extends ExpressionPlanBase {
+  readonly kind: "fixed";
+  readonly index: number;
 }
 
 /** A regex literal (V30 §8): its pattern and its flags, valid and in canonical order, as a regex value holds them. */
