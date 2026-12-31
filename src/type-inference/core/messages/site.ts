@@ -79,8 +79,6 @@ export interface MessageSource {
   readonly ask: (site: SourceSite) => CompactAsk | null;
   /** What the operation at `site` is to the ask it stands in; `null` for one that advice on its operands may follow. */
   readonly inAsk: (site: SourceSite) => AskPlace | null;
-  /** Whether the file's code around a variable or a parameter named `name` takes a written union there (`NameUses`). */
-  readonly takesUnion: (name: string, file: number) => boolean;
   /** Whether a load of the project with another default than null may declare the type of the key `key` (`NameUses`). */
   readonly declaredKey: (key: string) => boolean;
   /**
@@ -113,6 +111,8 @@ export interface MessageSource {
    * declaration of the name anywhere would spell it, so it duplicates no visible name wherever the fix is pasted.
    */
   readonly freeName: (base: string) => string;
+  /** The same for the name in an example, whose choice costs the analysis nothing (`Answers.exampleName`). */
+  readonly exampleName: (base: string) => string;
   /** Charges `units` of a message's own work where the analysis counts it (`Answers.messageWork`), else nowhere. */
   readonly charge: (units: number) => void;
 }

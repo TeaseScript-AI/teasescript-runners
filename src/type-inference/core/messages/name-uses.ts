@@ -1,36 +1,23 @@
 import type {
   AssignmentStatement,
-  BinaryExpression,
   Expression,
   ForStatement,
   FunctionParameter,
   GlobalStatement,
-  Identifier,
   LetStatement,
   LoadExpression,
   Program,
   SaveStatement,
-  SayExpression,
-  SayStatement,
-  StringInterpolation,
-  TypeTestExpression,
 } from "../../../ast.js";
 import { unwrap } from "../../../expression-children.js";
 import { someNode } from "../../../project-globals.js";
 import { textOf } from "./stores.js";
 
-// What the rest of the code does with a name or a storage key, which decides whether a written type compiles. The
-// route judges a union's reads (`../written-union-reads.ts`) only in a program that writes the union, which the one a
-// message speaks of does not yet; the mentions named here are a part of what it takes of a union without a `number`.
+// What the rest of the code does with a name or a storage key, which decides whether a collection type can be written on
+// a variable (`takesType`) and whether another load may declare a key's type (`keys`).
 
 /** One file's names and keys. */
 export interface NameUses {
-  /**
-   * The names with a mention that may refuse a written union (TSC014), or with a load in a value, whose key would then
-   * be declared with the union. Every mention is one, but a store with `=`, a shown value, a side of `==` or `!=` and a
-   * type test.
-   */
-  readonly refusing: ReadonlySet<string>;
   /** The keys, written as text, of the loads with another default than null: each may declare its key's type. */
   readonly keys: ReadonlySet<string>;
   /** How often each key, written as text, is loaded. */
@@ -47,26 +34,15 @@ export interface NameUses {
 
 type Visited =
   | AssignmentStatement
-  | BinaryExpression
   | ForStatement
   | FunctionParameter
   | GlobalStatement
-  | Identifier
   | LetStatement
   | LoadExpression
-  | SaveStatement
-  | SayExpression
-  | SayStatement
-  | StringInterpolation
-  | TypeTestExpression;
+  | SaveStatement;
 
 export function nameUses(program: Program): NameUses {
-  const refusing = new Set<string>();
   const keys = new Set<string>();
-  const taken = new Set<unknown>();
-  const mentions: Identifier[] = [];
-  const stores: { readonly name: string; readonly start: number; readonly end: number }[] = [];
-  const loads: number[] = [];
   const loaded = new Map<string, number>();
   const saves = new Map<string, Set<string | null>>();
   const declared = new Map<string, number>();
@@ -80,19 +56,13 @@ export function nameUses(program: Program): NameUses {
     if (typeof key === "string") reads.set(name, (reads.get(name) ?? new Set()).add(key));
     if (!staysCollection(value, name)) open.add(name);
   };
-  const stored = (target: Expression, value: Expression): void => {
-    taken.add(target);
-    if (target.kind !== "identifier") return;
-    given(target.name, value);
-    stores.push({ name: target.name, start: value.span.start.offset, end: value.span.end.offset });
-  };
   someNode(program, (each) => {
     // EVIDENCE: invariant: a parser-owned node of one of these kinds is its interface; another kind meets no case.
     const node = each as Visited;
     switch (node.kind) {
       case "letStatement":
         count(declared, node.name.name);
-        stored(node.name, node.initializer);
+        given(node.name.name, node.initializer);
         break;
       case "globalStatement":
         count(declared, node.name.name);
@@ -101,7 +71,6 @@ export function nameUses(program: Program): NameUses {
         break;
       case "functionParameter":
         count(declared, node.name.name);
-        taken.add(node.name);
         break;
       case "forStatement":
         count(declared, node.variable.name);
@@ -116,44 +85,19 @@ export function nameUses(program: Program): NameUses {
         break;
       }
       case "assignmentStatement":
-        if (node.operator === "=") stored(node.target, node.value);
-        break;
-      case "sayStatement":
-      case "sayExpression":
-        taken.add(node.value);
-        break;
-      case "stringInterpolation":
-        taken.add(node.expression);
-        break;
-      case "typeTestExpression":
-        taken.add(node.value);
-        break;
-      case "binaryExpression":
-        if (node.operator === "==" || node.operator === "!=") taken.add(node.left).add(node.right);
+        if (node.operator === "=" && node.target.kind === "identifier")
+          given(node.target.name, node.value);
         break;
       case "loadExpression": {
-        loads.push(node.span.start.offset);
         const key = textOf(unwrap(node.key));
         if (key !== null) count(loaded, key);
         if (key !== null && !defaultsToNull(node)) keys.add(key);
         break;
       }
-      case "identifier":
-        mentions.push(node);
-        break;
     }
     return false;
   });
-  for (const mention of mentions) if (!taken.has(mention)) refusing.add(mention.name);
-  // (the first load from each store's start on, both in source order)
-  loads.sort((a, b) => a - b);
-  stores.sort((a, b) => a.start - b.start);
-  let next = 0;
-  for (const { name, start, end } of stores) {
-    while (next < loads.length && loads[next]! < start) next += 1;
-    if (next < loads.length && loads[next]! < end) refusing.add(name);
-  }
-  return { refusing, keys, loads: loaded, saves, declared, open, reads };
+  return { keys, loads: loaded, saves, declared, open, reads };
 }
 
 export function defaultsToNull(load: LoadExpression): boolean {

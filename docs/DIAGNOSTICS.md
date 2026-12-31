@@ -279,8 +279,9 @@ is words. A warning's form that only wraps the diagnosed read at the same site m
 
 A declaration form keeps the declaration's own initializer, including a call or index read, and a guard form gives the
 complete guarded statement. A type suggestion names the type at the type position, without carrying the author's
-initializer into a replacement declaration. A whole number or a truth value stored where text is held gets both ways
-on, the text form and the written union (V30 §12), and the union only where the script then compiles.
+initializer into a replacement declaration. For a whole number or a truth value stored in a text variable or parameter,
+the message shows the text form in place where it can, and teaches the written union (V30 §12) by an example, since
+every other use of the variable and every call decide whether its own declaration takes one.
 
 A load whose own `default: null` does not fit its place's written type is told that type with null, or a default of the
 type; the default alone where another load of the key has a default other than null, since that load may declare the key
