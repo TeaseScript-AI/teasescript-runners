@@ -354,24 +354,27 @@ const PLACES: readonly Place[] = [
 function storeToday(type: Kind, result: Kind): string {
   const fix =
     type === "integer" && result === "number"
-      ? "Round it with floor(...), round(...), or ceil(...), or put the type before '=' in the declaration, as in ': number'."
+      ? "Round it with floor(...), round(...), or ceil(...), or declare it as 'let r: number = ...'."
       : type === "text" && ["integer", "number", "boolean"].includes(result)
         ? 'To show it as text, write "${value}".'
-        : `To allow both, put the type before '=' in the declaration, as in ': ${WRITTEN[type]} | ${WRITTEN[result]}'.`;
+        : `To allow both, declare it as 'let r: ${WRITTEN[type]} | ${WRITTEN[result]} = ...'.`;
   return `'r' is declared as ${WRITTEN[type]}, so it cannot start as ${WORDS[result]}. ${fix}`;
 }
 
-/** The core's fix for a typed store of `type` given a `result`. */
-function storeFix(type: Kind, result: Kind): string {
+/** The core's fix for a typed store of `type` given a `result`, its union in words where `inner` holds another. */
+function storeFix(type: Kind, result: Kind, call: string, inner: boolean): string {
   if (type === "integer" && result === "number")
     return "Round the number with the floor, round or ceil function first.";
   const union = `${WRITTEN[type]} | ${WRITTEN[result]}`;
   if (type === "text" && ["integer", "number", "boolean"].includes(result)) {
     const shown = "To show the value as text, put it in a text.";
     if (result === "number") return shown;
-    return `${shown} To keep different types in one variable, list them before '=' in its declaration, as in ': ${union}'. If a use needs just one type, keep the other values in a separate variable.`;
+    const declared = inner ? `with the type '${union}'` : `as 'let r: ${union} = ${call}'`;
+    return `${shown} To allow both, declare 'r' ${declared}.`;
   }
-  return `To allow both, put the type before '=' in the declaration, as in ': ${union}'.`;
+  return inner
+    ? `To allow both, declare it with the type '${union}'.`
+    : `To allow both, declare it as 'let r: ${union} = ${call}'.`;
 }
 
 /** How a date or a moment moves by a number (V30 §35, #7879). */
@@ -478,10 +481,11 @@ function generated(form: Form, place: Place): { source: string; pair: Pair; name
     }
   }
   const result = form.result;
+  const inner = carried.length > 0;
   if (place.store !== undefined && place.store !== result) {
     const type = place.store;
     today.push(item("error", "TSV041", call, storeToday(type, result)));
-    const fix = storeFix(type, result);
+    const fix = storeFix(type, result, form.text, inner);
     ours.push(
       item(
         "error",
@@ -1259,7 +1263,7 @@ const WITNESSES: readonly Witness[] = [
         "error",
         "TSV041",
         "null",
-        "'r' holds a whole number (integer), so it cannot be set to null. To allow null, put the type before '=' in the declaration, as in ': integer?'.",
+        "'r' holds a whole number (integer), so it cannot be set to null. To allow null, declare it as 'let r: integer? = ...'.",
       ],
     ],
     candidate: [],

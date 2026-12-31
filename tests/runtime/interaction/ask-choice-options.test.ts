@@ -710,7 +710,7 @@ test("a choice that returns text and numbers needs a place declared with a union
   assert.deepEqual(message(`${answer}let copied = answer\ncopied = askChoice "b", 2\nexit`), [
     [
       "TSV044",
-      "This askChoice returns text (string) or a whole number (integer). A place keeps one type. To keep both, put the type before '=' in the declaration, as in ': string | integer'.",
+      "This askChoice returns text (string) or a whole number (integer). A place keeps one type. To keep both, declare it as 'let copied: string | integer = ...'.",
     ],
   ]);
   // A parameter without a type, also where a test narrowed it, a value of unknown type, and a property of an `object`

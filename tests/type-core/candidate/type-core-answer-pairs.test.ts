@@ -19,6 +19,7 @@ import {
   shapeOf,
   shown,
   sideDifferences,
+  spanIn,
   type Answer,
   type Answered,
   type Check,
@@ -619,23 +620,25 @@ test("quotes of other calls of the control's text survive, in another file too, 
   const control = "round(2.5)";
   const method = "getAbsoluteDateTime().toSeconds()";
   const other = [
-    { path: OTHER.path, source: 'function other {\n  if round(2.5) { say "x" }\n}\n' },
+    { path: OTHER.path, source: 'function other {\n  let s = round(2.5)\n  s = "bad"\n}\n' },
   ];
   const template = [
-    'if round(2.5) { say "x" }',
-    'if C { say "x" }',
-    'if round(2.5) { say "x" }',
+    "let earlier = round(2.5)",
+    'earlier = "bad"',
+    "let s = C",
+    's = "bad"',
+    "let later = round(2.5)",
+    'later = "bad"',
     "exit",
     "",
   ].join("\n");
   const fixture = alignedCalls(template, control, method);
-  const { at } = fixture;
-  const misfit = (side: "control" | "method"): Item => ({
+  const misfit = (call: string): Item => ({
     file: MAIN,
     severity: "error",
-    code: "TSV043",
-    ...at,
-    sentence: `A condition must be true or false (boolean), but '${fixture[side].slice(at.start, at.end)}' is a whole number (integer). Compare it instead.`,
+    code: "TSV041",
+    ...spanIn(fixture.method, 's = «"bad"»'),
+    sentence: `'s' holds a whole number (integer) since line 3, so it cannot take text (string). To allow both, declare it as 'let s: integer | string = ${call}'.`,
   });
   const answers = { control: real(fixture.control, other), method: real(fixture.method, other) };
   const compare = (changed = answers.method) =>
@@ -643,16 +646,23 @@ test("quotes of other calls of the control's text survive, in another file too, 
       fixture,
       other,
       {
-        control: { plan: false, items: [misfit("control")] },
-        method: { plan: false, items: [misfit("method")] },
+        control: {
+          plan: false,
+          items: [misfit(fixture.control.slice(fixture.at.start, fixture.at.end))],
+        },
+        method: { plan: false, items: [misfit(method)] },
       },
       { ...answers, method: changed },
     );
   assert.deepEqual(compare(), []);
   const quoted = answers.method.items.filter((item) => item.sentence.includes(control));
   assert.deepEqual(
-    quoted.map((item) => item.file),
-    [MAIN, MAIN, OTHER.path],
+    quoted.map((item) => [item.file, item.sentence.match(/^'(\w+)'/)?.[1]]),
+    [
+      [MAIN, "earlier"],
+      [MAIN, "later"],
+      [OTHER.path, "s"],
+    ],
   );
   for (const item of quoted) {
     const mutate = (sentence: string) => () =>
@@ -662,7 +672,9 @@ test("quotes of other calls of the control's text survive, in another file too, 
       });
     rejects(mutate(item.sentence.replace(control, method)), `wrong call: ${item.sentence}`);
     rejects(
-      mutate(item.sentence.replace(/Compare it instead.*$/, "Check it instead.")),
+      mutate(
+        item.sentence.replace(/declare it as .+$/, "declare it with the type 'integer | string'."),
+      ),
       `wrong fix: ${item.sentence}`,
     );
   }
