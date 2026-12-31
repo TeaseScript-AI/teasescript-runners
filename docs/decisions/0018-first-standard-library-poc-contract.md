@@ -326,10 +326,10 @@ wording (speech to text); *(Told)* marks what their assistant told them.
   ("for otherwise you have to check for `null` again"; "0" is how speech to text writes `null`). *(Told)* So `null`
   comes only where the creator put it in an option, such as "You decide". It replaces "whose values are not `null` and
   share one type" in V30 §20.
-- **A form's field with more than two options opens a list that is attached to the field** (#9554). They chose it from
-  three that they could try, the form as it is, this list, and a row above the form: "Ik vind list attached to the field
-  ook het mooist." ("I too find list attached to the field the nicest.") With ten options, pressing on to the right one
-  is tiresome.
+- **A form's field with more than two options opens a list that is attached to the field** (#9554, built). They chose it
+  from three that they could try, the form as it is, this list, and a row above the form: "Ik vind list attached to the
+  field ook het mooist." ("I too find list attached to the field the nicest.") With ten options, pressing on to the
+  right one is tiresome.
   - Pressing an option sets it and closes the list. The list does not cover the field's own button, and another press on
     that button takes the next option, so that a shortcut pressed a few times gets there too. That is how they described
     it themselves. *(Told)* That a second press does not close the list, and that a long one covers part of the form,
