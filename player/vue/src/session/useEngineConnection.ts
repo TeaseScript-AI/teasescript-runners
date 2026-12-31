@@ -1,7 +1,6 @@
 import type { BridgeLostError, BridgeResult } from "../../../engine-bridge/client.js";
 import type { OpResult } from "../../../engine-bridge/op-catalogue.js";
 import type { DevelopmentScenario, PrepareSource } from "../../../engine-bridge/player-ops.js";
-import type { PublishedBuild } from "../../../publication/manifest.js";
 import type { PlayerBridge } from "../../../runtime/player-bridge.js";
 
 /*
@@ -51,12 +50,11 @@ interface PreparedSource {
 }
 
 /**
- * Whether two preparations ask for the same script: the same package with the same table, or with none named, or the same
+ * Whether two preparations ask for the same script: the same package's generated build of the same plan, or the same
  * development scenario, so that the remembered token and the request a recovery replays name one publication.
  */
 function sameScript(a: PrepareSource, b: PrepareSource): boolean {
-  if (a.kind === "package")
-    return b.kind === "package" && a.id === b.id && a.named?.table.sha256 === b.named?.table.sha256;
+  if (a.kind === "package") return b.kind === "package" && a.id === b.id && a.plan === b.plan;
   return b.kind === "scenario" && a.name === b.name;
 }
 
@@ -179,18 +177,18 @@ export function useEngineConnection({
     currentConnection: (): Promise<PlayerBridge> => connected,
     /**
      * Has the engine's host load the generated build of development package `id` without running it (`prepare`), for its
-     * package address (`?package=<id>`): the host loads the files that `named`, from the page's manifest, names, and
-     * refuses, in a hosted frame, a build whose kept identity is not `build`, the parent's. Remembered, so that a
-     * replacement prepares it again.
+     * package address (`?package=<id>`): the host loads the build from the development server
+     * itself, refusing one whose plan's hash is not `plan`, the page's, or, in a hosted frame, whose kept identity is not
+     * `build`, the parent's. Remembered, so that a replacement prepares it again.
      */
-    prepareGeneratedPackage: (id: string, named: PublishedBuild, build?: string) =>
-      prepare({ kind: "package", id, named, ...(build === undefined ? {} : { build }) }),
+    prepareGeneratedPackage: (id: string, plan: string, build?: string) =>
+      prepare({ kind: "package", id, plan, ...(build === undefined ? {} : { build }) }),
     /** A Start or import prepares a candidate. Only its reply's `remember` adopts it (`candidateIn`). */
-    prepareCandidatePackage: (id: string, named: PublishedBuild, build?: string) => {
+    prepareCandidatePackage: (id: string, plan: string, build?: string) => {
       const asked: PrepareSource = {
         kind: "package",
         id,
-        named,
+        plan,
         ...(build === undefined ? {} : { build }),
       };
       return settled !== null

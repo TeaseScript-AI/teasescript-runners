@@ -894,7 +894,7 @@ async function runScript(
 }
 
 // The plan's generated build in `form` (`release`, or `debug` for the debug form), as a page's development server
-// writes it and its Worker loads it (`playground/published-script.ts`, `player/engine-bridge/build-source.ts`), or why
+// writes it and its Worker loads it (`playground/generated-build.ts`, `player/engine-bridge/build-source.ts`), or why
 // generated code refuses it.
 async function generatedBuild(plan, form = "release") {
   try {
