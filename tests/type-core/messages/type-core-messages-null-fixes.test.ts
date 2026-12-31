@@ -345,7 +345,7 @@ const WORDED: readonly (readonly [string, string])[] = [
   // a start value over lines (#1273's sibling)
   [
     'let mood⟦⟧ = [\n  1\n][0]\nmood = "happy"\nexit\n',
-    "To allow both, declare it with the type 'integer | string'.",
+    "To allow both, put the type before '=', as in ': integer | string'.",
   ],
   [
     'function use(n⟦: integer⟧ = [\n  1\n][0]) { say n }\nuse("x")\nexit\n',
@@ -371,7 +371,7 @@ test("a use no check may hold as written gets the check in words, with no block 
     );
     // (the code the words still offer, in its place, adds no error: a use it does not mend keeps its own)
     const fallback = /fallback, as in '([^']*)'/.exec(words)?.[1];
-    const type = /with the type '([^']*)'/.exec(words)?.[1];
+    const type = /(?:with the type '|before '=', as in ': )([^']*)'/.exec(words)?.[1];
     const offered = fallback ?? (type === undefined ? undefined : `: ${type}`);
     assert.equal(marked.includes("⟦"), offered !== undefined, marked);
     if (offered === undefined) continue;

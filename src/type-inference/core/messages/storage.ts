@@ -37,7 +37,7 @@ export function storageMessage(rule: StorageRule, source: MessageSource): string
     return `This value cannot be saved: it holds ${VALUE_KINDS[rule.kind].description}. Speakers, camera views, permanent buttons, and timer, media, or message handles exist only in this session. ${fix}`;
   }
   if (rule.rule === "storage-null-default")
-    return `default: null needs a declared type, as in 'let value: string? = load(${JSON.stringify(rule.key)}, default: null)'.`;
+    return "default: null needs a declared type. Give the variable that takes the value one before its '=', as in ': string?'.";
   const earlier = staticTypeOfPlan(rule.earlier);
   const declared =
     rule.rule === "storage-declared" || (rule.rule === "storage-save" && rule.declared);
@@ -48,7 +48,7 @@ export function storageMessage(rule: StorageRule, source: MessageSource): string
     const both = union([earlier, saved]);
     const fix =
       rule.suggest && suggestable(both)
-        ? ` To allow it, declare a type that includes it, as in 'let value: ${typeName(both)} = load(...)'.`
+        ? ` To allow it, give the variable that takes the load a type that includes it, as in ': ${typeName(both)}' before its '='.`
         : "";
     return `${on}, so it cannot be saved as ${describeValue(saved)} here.${fix}`;
   }
@@ -59,14 +59,14 @@ export function storageMessage(rule: StorageRule, source: MessageSource): string
     const line = lineOf(rule, source);
     const facts = rule.differences.map((each) => differenceText(each, rule.loaded.kind, line));
     const fix = rule.suggest
-      ? `To allow both, declare the key's type at one load, as in 'let value: ${typeName(loaded)} = load(...)'.`
+      ? `To allow both, declare the key's type at one load, as in ': ${typeName(loaded)}' before the '='.`
       : "Give both defaults the same properties, with values of the same types.";
     return `${keyLabel(rule)} is loaded on ${line} and here with defaults that do not agree. In them, ${facts.join(", and ")}. ${fix}`;
   }
   const both = union([earlier, loaded]);
   const fix =
     rule.suggest && suggestable(both)
-      ? ` To allow both, declare its type at one load, as in 'let value: ${typeName(both)} = load(...)'.`
+      ? ` To allow both, declare its type at one load, as in ': ${typeName(both)}' before the '='.`
       : "";
   return `${on}, so it cannot be loaded as ${describeValue(loaded)} here.${fix}`;
 }

@@ -16,7 +16,7 @@ function firstError(source: string): [string, string, string] | undefined {
 
 const OPERATOR_FIRST =
   "No statement starts with an operator, such as '+', '..' or 'and'. To go on with the value above, move the operator directly after that value, before any comment, or put the whole value in parentheses.";
-const HANDLE = `A sound, a video or a timer is controlled through the variable that holds it, as in 'let music = playAudio async "song.mp3"' and later 'music.pause()', 'music.resume()' or 'music.stop()'. A function of the script runs with parentheses after its name, as in 'openDoor()'.`;
+const HANDLE = `A sound, a video or a timer is controlled through the variable it is stored in, as in 'music.pause()', 'music.resume()' or 'music.stop()'. A function of the script runs with parentheses after its name, as in 'openDoor()'.`;
 
 test("a wrong first word or sign is answered with how such a line is written", () => {
   for (const [message, ...slips] of [
@@ -41,7 +41,7 @@ test("a wrong first word or sign is answered with how such a line is written", (
       ["if true { exit } }", "TSP002 1:18"],
     ],
     [
-      "To give a variable a new value, leave out 'set', as in 'score = 20'. A new variable takes 'let', as in 'let score = 20'. Only a set of values has 'set' before it, as in 'let tags = set[\"red\", \"blue\"]'.",
+      "To give a variable a new value, leave out 'set', as in 'score = 20'. A new variable takes 'let' before its name. Only a set of values has 'set' before it, as in 'set[\"red\", \"blue\"]'.",
       ["set score = 20", "TSP017 1:5"],
       ["if true { set score += 5 }", "TSP017 1:15"],
     ],
@@ -56,11 +56,11 @@ test("a wrong first word or sign is answered with how such a line is written", (
       ["score **= 2", "TSP012 1:8"],
     ],
     [
-      `A function starts with 'function' instead of 'procedure', as in 'function greet(name) { say "Hi \${name}" }'.`,
+      `A function starts with 'function' instead of 'procedure'. The values it takes stand between parentheses after the name, as in 'greet(name)'.`,
       ["procedure greet { exit }", "TSP001 1:1"],
     ],
     [
-      "An object has no 'record' before it, as in 'let result = { points: 4 }'. Its fields need no declaration.",
+      "An object has no 'record' before it, as in '{ points: 4 }'. Its fields need no declaration.",
       ["record { a: 1 }", "TSP001 1:1"],
       ["record point { a: 1 }", "TSP001 1:1"],
       ["record point = { a: 1 }", "TSP001 1:1"],
@@ -138,7 +138,6 @@ test("each line that these sentences show compiles", () => {
     "wait 5 s",
     "score = score * (2 + 1)",
     "score = pow(score, 2)",
-    'function greet(name) { say "Hi ${name}" }',
     "let result = { points: 4 }",
     'let music = playAudio async "song.mp3"\nmusic.pause()\nmusic.resume()\nmusic.stop()',
     'askImage("Show me your shoes", hint: "In daylight")',
