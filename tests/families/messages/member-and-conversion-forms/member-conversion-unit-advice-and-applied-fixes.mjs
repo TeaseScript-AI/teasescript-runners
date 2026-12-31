@@ -56,7 +56,7 @@ export const cases = [
   ["datetime", 'let t: datetime = "2026-10-28T12:34:00"\nsay t\nexit\n'],
   ["text-property", 'let n = 5\nlet a = {label: "x"}\na.label = n\nsay a.label\nexit\n'],
   ["angle-read", "let a = 90 deg\nsay a.radians\nexit\n"],
-  ["angle-unstable", "let a = [90 deg]\nsay a.random.degrees\nexit\n"],
+  ["angle-unstable", "let a = [90 deg]\nsay a.random().degrees\nexit\n"],
   ["dict-add", "let d = dict{a: 1}\nd.add(2)\nexit\n"],
   ["dict-store", "let d = dict{a: 1}\nd.b = 2\nexit\n"],
   ["dict-read", "let d = dict{a: 1}\nsay d.a\nexit\n"],
@@ -114,7 +114,7 @@ export const cases = [
   ],
   ["unit-return", "function f: duration { return 3 }\nsay f()\nexit\n"],
   ["typed-list-add", "let xs = [1]\nlet ys: integer[] = xs + 2\nsay ys\nexit\n"],
-  ["list-plus-unstable", "let xs = [[1]]\nsay xs.random + 2\nexit\n"],
+  ["list-plus-unstable", "let xs = [[1]]\nsay xs.random() + 2\nexit\n"],
   ["nested-wrong", 'let a = {first: {last: {random: 1}}}\na.first.last.random = "bad"\nexit\n'],
   ["mixed-parameter-index", "function at(a) { say a[true] }\nat([1])\nat(dict{n: 1})\nexit\n"],
   ["mixed-parameter-method", 'function at(a) { say a.takeLast("x") }\nat([1])\nat({n: 1})\nexit\n'],
@@ -166,7 +166,7 @@ export const recorded = {
     ],
   ],
   sources: 116,
-  sha256: "4e244f09e891cf15373122186e20ce20377464d75b57f8de73a04f910cf8ec86",
+  sha256: "1619b930968f25ef362f5636b02bc9f9e8199fccf2b1cfc342c28d4f254ac6c1",
   dropped: [
     [
       "eb7c5b0eb1acdf133811553430190bd15c828f4aac78ea8c390b51af219210b3",

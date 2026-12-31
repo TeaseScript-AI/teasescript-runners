@@ -238,7 +238,7 @@ export function fieldText(
   if (isList(value))
     throw fault(
       "TSR021",
-      'A list cannot be used as this text. Select one element with "${list}" or list.random.',
+      'A list cannot be used as this text. Select one element with "${list}" or list.random().',
       span,
     );
   return visibleText(value, span, context);

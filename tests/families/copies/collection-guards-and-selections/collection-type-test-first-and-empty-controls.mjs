@@ -5,7 +5,7 @@ export const cases = (() => {
   const rows = `${choice}\nlet rows: integer?[][] = [[4], [7]]\nif choice { rows = [[null], [9]] }`;
   const cases = [];
   const add = (name, source) => cases.push([name, source + "\nexit\n"]);
-  for (const sel of ["first", "last", "random"]) {
+  for (const sel of ["first", "last", "random()"]) {
     const read = `xs.${sel}`,
       sink = `let sink: integer = ${read}`;
     add(`${sel}/positive`, `${xs}\nif xs is integer[] { ${sink} }`);
@@ -40,7 +40,7 @@ export const cases = (() => {
       `${xs}\nif xs is integer[] { timer(duration: 1 s, async: true) { ${sink} } }`,
     );
     add(`${sel}/first-test`, `${xs}\nif xs.first != null { ${sink} }`);
-    add(`${sel}/random-test`, `${xs}\nif xs.random != null { ${sink} }`);
+    add(`${sel}/random-test`, `${xs}\nif xs.random() != null { ${sink} }`);
     add(`${sel}/last-test`, `${xs}\nif xs.last != null { ${sink} }`);
     add(`${sel}/nested`, `${rows}\nif rows is integer[][] { let sink: integer = rows[0].${sel} }`);
     add(
@@ -86,7 +86,7 @@ export const cases = (() => {
     add(`${sel}/index-control`, `${xs}\nif xs is integer[] { let sink: integer = xs[0] }`);
     add(
       `${sel}/f11-own`,
-      `function pick(v) { if v.${sel} != null { let sink: integer = v.${sel} } }\npick([1, null])\npick({${sel}: "bad"})`,
+      `function pick(v) { if v.${sel} != null { let sink: integer = v.${sel} } }\npick([1, null])\npick({${sel.replace("()", "")}: "bad"})`,
     );
   }
   add(
@@ -120,5 +120,5 @@ export const recorded = {
     ["node ROOT/evidence/probes.mjs ROOT", "R/astra-m4-u4a-review/REPRODUCE.md:8"],
   ],
   sources: 90,
-  sha256: "3fd208be26cc967a2b2596855e34fb7c861238dc41a54b079704c7dba8d8e9d4",
+  sha256: "0e64acc6424961a3268fb78c12d4da82bd2df1437b91d724f3f8f9766844b7ef",
 };

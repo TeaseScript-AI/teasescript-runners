@@ -345,7 +345,7 @@ export type DiagnosticRule =
       readonly receiver: string;
       readonly member: string;
       readonly use: "read" | "call" | "store";
-      /** Whether the read is a step on the tested path of `is`: a receiver without the member stops only by its type. */
+      /** Whether the read is a step on a tested path: a receiver without the member stops only by its type. */
       readonly tested?: true;
       /** The speakers `receiver` may be whose blocks do not declare the property, where it may be only speakers. */
       readonly lacking?: readonly string[];
@@ -546,6 +546,7 @@ type StaticWarningRule = Extract<
       | "answer-comparison"
       | "unused-fallback"
       | "empty-prefill"
+      | "empty-pick"
       | "checked-constant-write";
   }
 >;
@@ -554,7 +555,7 @@ export type StaticErrorRule = Exclude<StaticRule, StaticWarningRule>;
 /** The rule of a `StaticDiagnostic`, with the facts its sentence names. */
 export type StaticRule =
   /**
-   * V30 §12, ADR 0022 rule 6.4: a start value's random selection, `.random` of a value the analysis proves a list or set
+   * V30 §12, ADR 0022 rule 6.4: a start value's random selection, `random()` of a value the analysis proves a list or set
    * or a value it proves a list shown in `${…}` (#5939): the name pass's sentence (`startValueMessage`).
    */
   | { readonly rule: "start-value"; readonly owner: StartValueOwner; readonly use: StartValueUse }
@@ -605,11 +606,8 @@ export type StaticRule =
       readonly pattern: string;
       readonly reason: "no file" | "declarations only";
     }
-  /**
-   * V30 §41: a `showImage tagged` no package image can match (`check-result/tag-picks.ts`), or one of a package with
-   * no images (`none`).
-   */
-  | { readonly rule: "empty-pick"; readonly none: boolean }
+  /** V30 §41: a `showImage tagged` no package image can match (`check-result/tag-picks.ts`). */
+  | { readonly rule: "empty-pick" }
   /** V30 §40: a dict literal's key whose written text an earlier key of the literal also writes. */
   | { readonly rule: "dict-key"; readonly key: string }
   /** A conversion of known text it cannot convert, without a `default:` (V30 §13, #1105, #4749). */
@@ -966,7 +964,7 @@ export function provenanceOf(item: Item, detail: ContextDetail): Provenance {
 
 /**
  * The step a selection or index adds to a target: `entry`, a dict's value, when the receiver is a dict on
- * every run; else `element`, which every list or set element, `first`, `last`, `random`, `get` and `[i]` is.
+ * every run; else `element`, which every list or set element, `first`, `last`, `random()`, `get` and `[i]` is.
  */
 export function elementStep(receiver: readonly ItemTag[]): "element" | "entry" {
   const kinds = receiver.filter((tag) => tag !== "empty");

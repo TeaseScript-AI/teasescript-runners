@@ -122,15 +122,15 @@ test("a key the dict does not have fails, gives false, gives the default, or is 
     const failed = result.failure;
     return failed === null ? result.said.join(" ") : `${failed.code} ${failed.message}`;
   };
-  const missing = 'TSR061 Dictionary has no key "cuffs". Check toys.contains(key) first.';
+  const missing = 'TSR061 Dictionary has no key "cuffs". Check toys.contains(key) first';
   const expected = {
-    fails: missing,
+    fails: `${missing}.`,
     false: "false",
     default: "0",
     adds: 'dict{ "collar": 1, "gag": 2, "cuffs": 9 }',
   };
   // (drawn, so that the compiler does not know the key)
-  const key = 'let key = ["cuffs"].random\n';
+  const key = 'let key = ["cuffs"].random()\n';
   for (const name of NAMES) {
     const behaviour = contract(name).missing;
     if (behaviour === undefined) continue;
@@ -142,11 +142,15 @@ test("a key the dict does not have fails, gives false, gives the default, or is 
     );
   }
   assert.equal(DICT_ACCESS.read.missing, "fails");
-  assert.equal(outcome(`${TOYS}${key}say toys[key]\nexit`), missing);
+  assert.equal(
+    outcome(`${TOYS}${key}say toys[key]\nexit`),
+    `${missing}, or give it a value for when it is missing, with toys.get(key, default: …).`,
+  );
   assert.equal(DICT_ACCESS.store.missing, "adds");
   assert.equal(outcome(`${TOYS}${key}toys[key] = 9\nsay toys\nexit`), expected.adds);
   // Where the dict is written in the source, a key it does not have is a compile error with the runtime's text.
-  const literal = 'Dictionary has no key "cuffs". Check it with contains("cuffs") first.';
+  const literal =
+    'Dictionary has no key "cuffs". Check it with contains("cuffs") first, or give it a value for when it is missing, with get("cuffs", default: …).';
   assert.deepEqual(errors('say dict{ collar: 1 }["cuffs"]\nexit'), [["TSV043", literal]]);
   // A key the source spells as a call is named by its text.
   assert.deepEqual(failure(`say dict{ collar: 1 }[dynamic("cuffs")]\nexit`, host("TSV043")), [

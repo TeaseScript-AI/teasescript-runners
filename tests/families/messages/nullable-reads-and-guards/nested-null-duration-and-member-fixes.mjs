@@ -22,7 +22,11 @@ const all = (() => {
       'let choices = [{n: 2, text: "alpha", items: [1]}, null]\nlet box = {inner: choices[1]}',
       "box.inner",
     ],
-    ["selection-null", 'let choices = [{n: 2, text: "alpha", items: [1]}, null]', "choices.random"],
+    [
+      "selection-null",
+      'let choices = [{n: 2, text: "alpha", items: [1]}, null]',
+      "choices.random()",
+    ],
     [
       "selection-empty",
       'let choices = [{n: 2, text: "alpha", items: [1]}]\nchoices.clear()',
@@ -221,11 +225,11 @@ for (const input of [
   ],
   [
     'original/39/spot.jsonl/d["absent"] into string argument',
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nfunction use(p: string) {\n  say p\n}\nuse(d["absent"])\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nfunction use(p: string) {\n  say p\n}\nuse(d["absent"])\nexit\n',
   ],
   [
     "original/40/spot.jsonl/ns[5] into string argument",
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nfunction use(p: string) {\n  say p\n}\nuse(ns[5])\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nfunction use(p: string) {\n  say p\n}\nuse(ns[5])\nexit\n',
   ],
 ])
   all.push(input);
@@ -240,7 +244,7 @@ export const checks = ["publication", "stops"];
 export const recorded = {
   commands: [["node <evidence>/evidence/review.mjs", "R/astra-m4-i1241-review-r3/COMMANDS:4"]],
   sources: 83,
-  sha256: "80c4f51798e2442fb455291279d9ac0d1909d2baba1c2de6e67c1e6c6f823bde",
+  sha256: "f61ef039c4e61950653e9bdcdd8714a21ae349d3d5f5cab1c78ae9a3d01d5c7f",
   dropped: [
     [
       "7ff727cde2c4f7d6dd9d90dd1d83569b9808c018809f1e9bc12c0e388eff9dd3",

@@ -1,7 +1,7 @@
 // typed-first, nullable-first and related fixed cases; #1303.
 export const cases = (() => {
   const cases = [];
-  for (const selection of ["first", "last", "random"])
+  for (const selection of ["first", "last", "random()"])
     for (const [name, carrier] of [
       ["typed", "let xs: integer[] = hostValue"],
       ["nullable", "let xs: integer?[] = hostValue"],
@@ -39,5 +39,5 @@ export const globals = ["hostValue"];
 export const recorded = {
   commands: [["node <evidence>/runtime.mjs", "R/astra-m4-i1303-review-evidence/manifest.json:12"]],
   sources: 21,
-  sha256: "0d1c1aa9fd85213fc25d5285b59a2c21ff0d3b3cc8f3608ee28245aa5e089cbc",
+  sha256: "7880b4dc46844f1dc85a65a1a208ac0dcf3a33c3eb142cbfb6025f5d53fb3e5b",
 };

@@ -443,7 +443,7 @@ test("a property's own fault keeps its place, its start value is the speaker's, 
   const { rt, state } = direct();
   const constant = { name: "dom", properties: [{ name: "title", place: 4 }] };
   // A draw in a start value is today's TSR067, at the drawing entry's place.
-  const pick = { name: "random", object: { place: 6, label: null, name: null, literal: false } };
+  const pick = { name: "random()", object: { place: 6, label: null, name: null, literal: false } };
   assert.throws(
     () => rt.declareSpeaker(constant, 3, [() => rt.property(pick, 6, ["a", "b"])!]),
     (error) => error instanceof RuntimeFault && error.code === "TSR067" && error.place === 6,

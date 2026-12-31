@@ -41,11 +41,11 @@
 ], "variables": [{"name":"lo","value":1}]},
 {"source": "fixture:wait-order", "fresh": {"seed":7}, "ending": "failed", "operations": [
 {"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
-{"kind":"runtimeFailure","sequence":1,"code":"TSR021","message":"A list cannot be used as this text. Select one element with \"${list}\" or list.random.","path":"main.tease","span":{"start":{"offset":79,"line":1,"column":57},"end":{"offset":91,"line":1,"column":69}}}
+{"kind":"runtimeFailure","sequence":1,"code":"TSR021","message":"A list cannot be used as this text. Select one element with \"${list}\" or list.random().","path":"main.tease","span":{"start":{"offset":79,"line":1,"column":57},"end":{"offset":91,"line":1,"column":69}}}
 ], "changed": {
 "nextEventSequence": 2,
 "status": "failed",
-"failure": {"code":"TSR021","message":"A list cannot be used as this text. Select one element with \"${list}\" or list.random.","path":"main.tease","span":{"start":{"offset":79,"line":1,"column":57},"end":{"offset":91,"line":1,"column":69}}}
+"failure": {"code":"TSR021","message":"A list cannot be used as this text. Select one element with \"${list}\" or list.random().","path":"main.tease","span":{"start":{"offset":79,"line":1,"column":57},"end":{"offset":91,"line":1,"column":69}}}
 }}
 ], "variables": [{"name":"lo","value":1}]},
 {"source": "fixture:wait-order", "fresh": {"seed":7}, "ending": "failed", "operations": [

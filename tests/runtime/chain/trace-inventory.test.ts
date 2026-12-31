@@ -220,7 +220,7 @@ const ANSWERS: Readonly<Record<string, readonly string[]>> = {
     "storeProperty.variable",
     "storeProperty.speakerPath",
   ],
-  // A selection's draw: a property's `.random`, a prepared path's first `.random` step, a shown list.
+  // A selection's draw: a property's `.random()`, a prepared path's first `.random()` step, a shown list.
   "src/runtime/entries/support.ts draw EntryTrace.draws": [
     "prepareProperty.random",
     "property.random",
