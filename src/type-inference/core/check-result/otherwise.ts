@@ -1,5 +1,6 @@
 import type { BinaryExpression, Expression } from "../../../ast.js";
 import { unwrap } from "../../../expression-children.js";
+import { writtenName } from "../../../operation-check-support.js";
 import type { Item } from "../items.js";
 import type { StaticRule } from "../result.js";
 
@@ -117,7 +118,7 @@ function codeText(expression: Expression, depth = 0): string | null {
       text = expression.raw;
       break;
     case "identifier":
-      text = expression.name;
+      text = writtenName(expression);
       break;
     case "durationLiteral":
       text = `${expression.amount.raw} ${expression.calendar ? "calendar " : ""}${expression.unit}`;

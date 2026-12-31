@@ -5,7 +5,32 @@ import type { ScalarKind, WrittenKind } from "./values/value-kinds.js";
 export interface Program {
   readonly kind: "program";
   readonly statements: readonly Statement[];
+  /** The enums of the file, absent where it has none. They run nothing and hold in the whole file, so no `Statement`. */
+  readonly enums?: readonly EnumDeclaration[];
   readonly span: SourceSpan;
+}
+
+export interface EnumDeclaration {
+  readonly kind: "enumDeclaration";
+  readonly name: Identifier;
+  readonly entries: readonly EnumEntry[];
+  readonly span: SourceSpan;
+}
+
+export interface EnumEntry {
+  readonly kind: "enumEntry";
+  readonly name: Identifier;
+  readonly data: ObjectLiteral | null;
+  readonly span: SourceSpan;
+}
+
+/** The enum that a node stands for, where no script wrote the node so (`bindEnums`, `src/semantic/enum-data.ts`). */
+export interface EnumUse {
+  readonly name: string;
+  /** Whether an entry of it has data. */
+  readonly hasData: boolean;
+  /** The method that made a copy of that data where the node stands (`toObject`): a new value, which no variable holds. */
+  readonly method?: string;
 }
 
 export type Statement =
@@ -461,6 +486,8 @@ export interface LetStatement {
   readonly name: Identifier;
   readonly typeAnnotation: TypeAnnotation | null;
   readonly initializer: Expression;
+  /** The enum whose data this constant holds for the type checker. */
+  readonly ofEnum?: EnumUse;
   readonly span: SourceSpan;
 }
 
@@ -478,6 +505,8 @@ export interface GlobalStatement {
   readonly initial: Expression;
   /** With `default:`, the assignment `name = value` that the declaration performs each time it runs. */
   readonly assignment: AssignmentStatement | null;
+  /** The enum whose data this constant holds for the type checker. */
+  readonly ofEnum?: EnumUse;
   readonly span: SourceSpan;
 }
 
@@ -735,6 +764,8 @@ export interface Identifier {
   readonly kind: "identifier";
   /** The name as written; a property access's may be `random()`, a list's or set's draw, its `()` part of the name. */
   readonly name: string;
+  /** The enum whose constant this names. */
+  readonly ofEnum?: EnumUse;
   readonly span: SourceSpan;
 }
 
