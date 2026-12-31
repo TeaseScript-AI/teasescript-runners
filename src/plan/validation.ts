@@ -9,7 +9,6 @@ import {
 import { analyzeInstructionStream } from "./instruction-stream-analyses.js";
 import { collectFunctionIds } from "./instruction-stream-analyses/function-definitions.js";
 import { validateWholePlanRules } from "./instruction-stream-analyses/whole-plan-rules.js";
-import { validateFixedShapes, validateFixedValues } from "./validation/fixed-values.js";
 import {
   type PlanValidationError,
   hasExactKeys,
@@ -55,7 +54,6 @@ export function validateCapturedInstructionPlan(value: unknown): PlanValidationR
   validatePlanImages(value.images, errors);
   validateRelease(value.release, errors);
   validateStorageTypes(value.storageTypes, errors);
-  validateFixedShapes(value.fixed, Array.isArray(value.files) ? value.files.length : 0, errors);
   const temporaryCount = nonNegativeSafeInteger(value.temporaryCount) ? value.temporaryCount : -1;
   if (temporaryCount < 0) {
     errors.push(
@@ -92,9 +90,7 @@ export function validateCapturedInstructionPlan(value: unknown): PlanValidationR
     if (errors.length === 0 && files !== null) {
       const plan: unknown = value;
       // EVIDENCE: validation: every part of the plan passed its check above, with no error.
-      const checked = plan as InstructionPlan;
-      validateFixedValues(checked, errors);
-      validateWholePlanRules(checked, files, errors);
+      validateWholePlanRules(plan as InstructionPlan, files, errors);
     }
   }
   return Object.freeze({ valid: errors.length === 0, errors: Object.freeze(errors) });
@@ -110,7 +106,6 @@ const PLAN_FIELDS = [
   "functions",
   "instructions",
   "storageTypes",
-  "fixed",
 ];
 
 function validateRelease(value: unknown, errors: PlanValidationError[]): void {

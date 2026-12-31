@@ -1,5 +1,5 @@
 import type { Expression, InteractionExpression } from "../../../../src/ast.js";
-import { askOperands } from "../../../../src/expression-children.js";
+import { askParts } from "../../../../src/expression-children.js";
 import { isBlankTextAnswer } from "../../../../src/interaction-answers.js";
 import { RuntimeFault } from "../../../../src/runtime/errors.js";
 import type { SerializableRuntimeValue } from "../../../../src/values/value-shapes.js";
@@ -8,9 +8,14 @@ import { fieldText } from "../../../../src/runtime/values/value-text.js";
 import { DEFAULT_TEMPORAL_CONTEXT } from "../../../../src/temporal.js";
 
 /*
- * The derived oracle's asks (#2488's step 1d): an ask's run by the rules of V30 §19 and §20, up to the request it opens.
- * Like `evaluate`, it reads the source, never the plan. A text that cannot be shown is TSR021, a prefill or a button the
- * ask cannot take TSR052; a shown text's rule and a choice's buttons are the runtime's own functions.
+ * The derived oracle's asks (#2488's step 1d): an ask's run by the rules, up to the request it opens. Its parts are
+ * evaluated in their order (`askParts`; V30 §20: the question, `hint:` and `prefill:` as written, before the question is
+ * said), the question is said, and the request is checked as it opens: a text it shows (the question, a hint, a button's
+ * text) must show as a field's text, else TSR021 (a basic ask's question at the question, as it is said; any other at
+ * the ask); a prefill must be an answer its field takes, or `null` or blank text for none (V30 §20), else TSR052 at the
+ * ask; an `askChoice`'s buttons are as the runtime makes them (V30 §19), else TSR052 at the ask. Then the run waits
+ * for the answer, which the oracle does not give. Like `evaluate`, it reads the source, never the plan; a shown text's
+ * rule and a choice's buttons are the runtime's own functions (`fieldText`, `expandChoiceOptions`).
  */
 
 /**
@@ -83,7 +88,7 @@ export function askEnd(ask: InteractionExpression, read: Read): AskEnd {
     said = text.text;
     return null;
   };
-  for (const part of askOperands(ask)) {
+  for (const part of askParts(ask)) {
     values.set(part, read(part));
     if (basic && part === question) {
       const failed = sayQuestion();

@@ -1,5 +1,4 @@
 import { entryDraws } from "./instruction-draws.js";
-import { lastingIdOf } from "../lasting-id.js";
 import { callsFunction, hasRole, playsMedia } from "./instruction-roles.js";
 import {
   type DebugRows,
@@ -59,8 +58,6 @@ export function readGeneratedTable(value: unknown): {
   readonly facts: ProgramFacts;
   readonly debug: DebugRows | null;
   readonly temporaries: Slots["temporaries"];
-  /** The fixed values' places. */
-  readonly fixed: readonly Omit<ProgramPlace, "instruction">[];
 } {
   const fault = generatedTableFault(value);
   if (fault !== null)
@@ -80,12 +77,6 @@ export function readGeneratedTable(value: unknown): {
     facts,
     debug: debug === undefined ? null : { ...debug, marks: readMarks(debug.marks, facts, read) },
     temporaries,
-    fixed: table.fixed.map(({ file, span: written }, at) => {
-      const span = read(file, written);
-      if (span === null)
-        throw new TypeError(`A generated table's fixed[${at}].span ${PAST_LINES}.`);
-      return { file, span };
-    }),
   };
 }
 
@@ -202,8 +193,7 @@ function declarations(
     const place = `.variables[${id}]`;
     const { name, kind } = row;
     const scope = scopeOf(row, place, numbered);
-    const lastingId = row.kind === "root" ? lastingIdOf(row) : {};
-    const variable: Variable = { id, name, ...lastingId, kind, scope };
+    const variable: Variable = { id, name, kind, scope };
     const key = `${scope.kind} ${scope.at} ${name}`;
     if (names.has(key)) refuse(`${place}.name`, "is in its scope already");
     names.add(key);
@@ -326,8 +316,7 @@ function functionRows(
   };
   return bodies.map((body, at) => {
     const id = at + 1;
-    const row = rows[at]!;
-    const { name, higherLevel = false } = row;
+    const { name, higherLevel = false } = rows[at]!;
     const creator = creators.get(id) ?? null;
     if (higherLevel && creator === null)
       refuse(`${body.place}.higherLevel`, "has no meaning of a function no instruction creates");
@@ -337,7 +326,6 @@ function functionRows(
     return {
       id,
       name,
-      ...lastingIdOf(row),
       creator,
       handler: site !== null && "captures" in site ? BLOCK_HANDLERS[site.kind] : null,
       higherLevel,

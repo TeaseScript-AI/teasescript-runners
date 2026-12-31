@@ -521,10 +521,7 @@ differs. It rests on two facts. A native local is part of the function's frame o
 declaration the generator writes; it writes no `var`, and labels (`L<id>`, `B<n>`) are no bindings:
 
 - the module: `K`, the constant pool, and `program`;
-- `program(rt)`: `rt`, since it returns each region as a function expression, however many the plan has, and `X` where
-  the plan has fixed values;
-- the function that `rt.fixedValues` is given: an `rt` of its own, the library of the fixed values;
-- a fixed value's function: its own expression slots, at most `LOCAL_SLOTS` and `s`;
+- `program(rt)`: `rt`, since it returns each region as a function expression, however many the plan has;
 - a region's function, `file<k>(fr)` or `f<id>(fr)`: `fr`, `a`, `f` and `V`, its catch's `e`, and `p` where it dispatches
   (`region.ts`); the frame slots, at most `FRAME_LOCALS` locals
   `r<j>`; the expression slots, as many locals
@@ -565,10 +562,9 @@ Three checks hold the generated calls to the library:
   (`entries.ts` also writes the module's head that declares it). It is a check against the forms a builder writes by
   habit, not a proof that no emitter is reached another way.
 - **The emitted text.** Before a module's text a test loads through `loadPlay` is imported, its syntax tree is read
-  (`emittedEntries`, `tests/helpers/generated-play/emitted-calls.ts`): `rt` may appear only as the parameter of
-  `program(rt)` and of the function in `rt.fixedValues((rt) => …)`, and as `rt.<name>`, called, compared with `===` or
-  `!==`, or returned; when the session calls `program(rt)`, each such name must be its library's, each one called a
-  function.
+  (`emittedEntries`, `tests/helpers/generated-play/emitted-calls.ts`): `rt` may appear only as `program(rt)`'s
+  parameter and as `rt.<name>`, called, compared with `===` or `!==`, or returned; when the session calls
+  `program(rt)`, each such name must be its library's, each one called a function.
 
 Not claimed, each a deliberate construction, with what still catches a wrong call through it:
 
@@ -652,20 +648,14 @@ form: the host gives `loadBuild` a program that passes `m`.
   obligation, which the walk does not check. An unindented declaration in an instruction's, a condition's or a loop's
   entry or round code, which a switch's cases or a flattened scope block would share, is a defect too.
 - **The table** (`places.ts`; its description and check, `src/plan/generated-table.ts`): JSON-safe and bound to the plan by `validatedPlanSha256`. It names the
-  generator version and the interface level of the entries the module calls (`runtimeAbi`, today's `RUNTIME_ABI`),
-  which `loadBuild` requires the runtime to run. A place is one instruction and one span, registered once, the
+  generator version and the interface level of the entries the module calls (`runtimeAbi`, the library's `RUNTIME_ABI`),
+  which `loadBuild` requires to be the runtime's own. A place is one instruction and one span, registered once, the
   start and the entry of each file first, but for a path's preparation (`openingInstructions`); its row is the instruction
   alone where the span is that one's own. A span is its
   start and length alone, and `spanLines` gives the lines and columns (`src/plan/table-spans.ts`). A fact names
   an operand by its place, so those the code does not name are registered after the code's. `facts` is everything else a play reads of the plan
   (`src/plan/program-facts.ts`), written once from the plan's analyses, so the build load runs none of them;
   `debug.receivers` are the reads a method is called on.
-- **Fixed values** (`fixed-values.ts`): each of the plan's `fixed` is a function of `X`, which works the value out where
-  a use calls it, `rt.fixed(null, P, X[n], isPart)`: anew, but once a session for the uses that only read a part of it
-  by a property or an index (`isPart` `true`), so that a read in a loop does not grow with the value. `rt.fixedValues`
-  gives these functions a library of their own, whose `P` is one of the table's `fixed`: a list of the values' places,
-  since a value belongs to no instruction. Both forms have the same code for them, so Debug's trace shows a use as one
-  value.
 - **The table is read back** (`held-table.ts`, `holdTable`). The module names a place, a slot, a function or a Debug stop
   by its number, and a play finds what it is in the table. So before a generation gives a program out, in any form, it
   reads the table as a play does (`readGeneratedTable`) and compares all it finds, the whole of `ProgramFacts`, with a

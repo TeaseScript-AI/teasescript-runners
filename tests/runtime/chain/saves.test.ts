@@ -14,12 +14,11 @@ import {
   type GeneratedRuntimeSession,
   restoreGeneratedSession,
 } from "../../../src/runtime/chain/session.js";
-import type { GeneratedLibrary } from "../../../src/runtime/entries/library.js";
+import { type GeneratedLibrary, RUNTIME_ABI } from "../../../src/runtime/entries/library.js";
 import { RuntimeDataError } from "../../../src/runtime/operations/support.js";
 import { CheckpointError } from "../../../src/runtime/snapshot/checkpoint-json.js";
 import { type SaveCodeIdentity, writeSave } from "../../../src/runtime/snapshot/save-envelope.js";
 import { compileValidPlan } from "../../helpers/compile-valid-plan.js";
-import { OTHER_LEVELS } from "../../helpers/interface-levels.js";
 import {
   type WaitingFixture,
   waitingFixture,
@@ -296,7 +295,8 @@ test("a save of another plan, generator or engine interface is refused by its co
   };
   refused(fixture, other("plan", `sha256:${"0".repeat(64)}`), "TSK006", /other code/);
   refused(fixture, other("generator", 999), "TSK006", /other code/);
-  for (const runtimeAbi of OTHER_LEVELS)
+  // An older interface is a save written before an entry's contract changed: its code reads the entries otherwise.
+  for (const runtimeAbi of [RUNTIME_ABI - 1, RUNTIME_ABI + 1])
     refused(
       fixture,
       other("runtimeAbi", runtimeAbi),

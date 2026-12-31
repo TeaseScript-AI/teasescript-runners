@@ -14,8 +14,7 @@ is [Handle methods and writes by state](../expression-rules/README.md#handle-met
   waits gives its program (`../chain/`). `checkSayStaging`
   (`tests/helpers/generated-play/session-state-contract.ts`) checks rollback and commit for the states a factory
   gives.
-- `abi.ts`: `RUNTIME_ABI`, the entries' interface level, `OLDEST_RUNTIME_ABI`, the oldest whose code the engine runs, and
-  which of the two a change moves.
+- `abi.ts`: `RUNTIME_ABI`, the entries' interface level.
 - `values.ts`: literals, collections, operators, text and access (`ValueEntries`).
 - `say.ts`: messages (`SayEntries`, `SayConstant`).
 - `messages.ts`: a message handle: what a `say` used as a value gives, its `text`, and its `remove()` (the comments of
@@ -25,8 +24,6 @@ is [Handle methods and writes by state](../expression-rules/README.md#handle-met
 - `player-profile.ts`: reading the player's profile and copying it into `player` (`PlayerProfileEntries`).
 - `globals.ts`: the session's globals: reading, declaring and assigning them (`GlobalEntries`).
 - `checks.ts`: a declaration, a value's type or its parts, a fallback, and a condition (`CheckEntries`).
-- `fixed-values.ts`: the plan's fixed values, an enum's data: the library their code calls, and a use of one
-  (`FixedValueEntries`, `FixedLibrary`).
 - `loops.ts`: what a `repeat` counts and what a `for` loop goes through (`LoopEntries`, `LoopSource`).
 - `wait.ts`: `wait` and the blocking `timer`, over a duration or a range, and the checks of a timer's display and label
   (`WaitEntries`, `WaitConstant`).
@@ -129,7 +126,7 @@ is [Handle methods and writes by state](../expression-rules/README.md#handle-met
   conditions are assertions that end a session as a
   defect of the generated code, not a security boundary: the boundary for a Tease's code is the Playroom's sandbox,
   with no inner one (`docs/SECURITY.md`, "Playroom isolation and external data"), and `loadBuild` (`../chain/build.ts`)
-  checks the form of a module's table and that the engine runs its interface, not who made the module; where a module
+  checks the form of a module's table and that it is of this engine interface, not who made the module; where a module
   of the published site comes from is open (#3266). Not asserted: an argument's type, which the interface gives (a value
   that indexes as a number is taken as that number), and a place nested in `K` that only names a fault's span (a
   duration's, an operand's), which is only checked to be in the table where its span is read; `unadmitted`, which only

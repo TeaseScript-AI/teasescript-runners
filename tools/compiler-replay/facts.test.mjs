@@ -53,7 +53,7 @@ export const compileProject = () => { throw new Error("the default compile"); };
 }
 
 const HEAD = {
-  routes: `if (["plan", "plan apart", "loop on the base"].includes(source)) return { plan: {}, diagnostics: [] };
+  routes: `if (source === "plan" || source === "plan apart") return { plan: {}, diagnostics: [] };
   if (source === "error") return { plan: null, diagnostics: [d("TSV001", 3), d("TSV002", 5)] };
   if (source === "decline") throw new CandidateOutsideSlice("main.tease", { file: 0, start: 3, end: 9 }, "this assignment", true);
   if (source === "loop") for (;;);
@@ -61,7 +61,7 @@ const HEAD = {
   throw new TypeError("boom");`,
 };
 const BASE = {
-  routes: `if (source.startsWith("loop")) for (;;);
+  routes: `if (source === "loop") for (;;);
   throw new CandidateOutsideSlice("main.tease", { file: 0, start: 0, end: 1 }, "this assignment", false);`,
 };
 // (its publication's parts: `["a", <source>, typeof gc]`, gc given as the runner's child has it; "throw" throws)
@@ -251,30 +251,15 @@ test("facts: a compile past its child's time or heap is that tree's failure, a b
         ],
       ],
     );
-    // (a child that the step's own time ends is no failure, but a source without facts, and so is each after it: neither
-    // the base's tree nor its compile starts, #9638; setup may take 2 s)
-    const sources = [differing("loop"), differing("plan")];
-    const spent = await run(root, sources, { "base-commit": "c".repeat(40), within: "3" });
-    const skipped = (source) => ({
-      part: "rings",
-      place: placeOf(source),
-      records: 1,
-      skipped: "time",
-    });
-    assert.deepEqual([spent.calls, spent.lines], [[], [skipped("loop"), skipped("plan")]]);
-    // (but a head that its own limit ended stays a failure where the base has no time left)
-    tree(join(root, "base"), BASE);
-    const own = { base: join(root, "base"), timeout: "2.5", within: "5" };
-    const [kept] = (await run(root, [differing("loop")], own)).lines;
-    assert.deepEqual(
-      [kept.head.route, kept.base.route],
-      [failed("time limit of 2.5 s"), failed("no time left within --within")],
-    );
-    const cut = await run(root, [differing("loop on the base")], {
-      base: join(root, "base"),
+    // (a head child that takes the time left starts no base: neither its tree nor its compile; setup may take 2 s)
+    const spent = await run(root, [differing("loop")], {
+      "base-commit": "c".repeat(40),
       within: "3",
     });
-    assert.deepEqual(cut.lines, [skipped("loop on the base")]);
+    const none = failed("no time left within --within");
+    const [{ head, base: spentBase, store }] = spent.lines;
+    assert.match(head.route.failed, /^time limit of \d+ s$/u);
+    assert.deepEqual([spent.calls, spentBase.route, store.error], [[], none, none.failed]);
     // (past --within, a source is skipped, its line kept)
     const late = await run(
       root,
@@ -282,7 +267,9 @@ test("facts: a compile past its child's time or heap is that tree's failure, a b
       { "base-commit": "c".repeat(40), within: "0" },
       {},
     );
-    assert.deepEqual(late.lines, [skipped("plan")]);
+    assert.deepEqual(late.lines, [
+      { part: "rings", place: placeOf("plan"), records: 1, skipped: "time" },
+    ]);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

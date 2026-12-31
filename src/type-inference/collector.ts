@@ -19,10 +19,11 @@ import { isAskImageCall, isTakePhotoCall } from "../capture-call.js";
 import { compileChild, runCompileTask, type CompileTask } from "../compile-continuation.js";
 import { isConversion } from "../conversions.js";
 import {
-  askParts,
+  askOperands,
   expressionChildren,
   handlerBlocks,
   mediaOperands,
+  namedAskArguments,
   sayOperands,
   showButtonOptions,
   statementExpressions,
@@ -39,7 +40,6 @@ import { lazyDefaultArgument } from "../lazy-defaults.js";
 import { isListFunction } from "../list-function-rules.js";
 import { receiverChangingMethodNames } from "../list-methods.js";
 import { isNumericFunction } from "../numeric-functions.js";
-import { enumUseOf } from "../operation-checks.js";
 import { playerProfileCopy, sessionDeclarations, someNode } from "../project-globals.js";
 import { isRandomFunction } from "../random-functions.js";
 import type { SourceSpan } from "../source.js";
@@ -523,12 +523,10 @@ class Collector {
     this.#selfHandle = play.kind === "playMediaExpression" ? { play, name } : null;
     const value = yield* compileChild(this.#expression(written, scope, receiver));
     this.#selfHandle = null;
-    // (messages name an enum's constant as the script names the enum)
-    const shown = statement.ofEnum?.name ?? name;
-    const place = this.#place(statement, shown, {
+    const place = this.#place(statement, name, {
       kind: "binding",
       declared: global ? "global" : "let",
-      name: shown,
+      name,
       written: receiver,
       ...(statement.constant ? { constant: true } : {}),
     });
@@ -883,15 +881,18 @@ class Collector {
       const operand = yield* compileChild(this.#expression(statement.value, scope));
       value = this.#compound(into, operand, statement);
     } else value = yield* compileChild(this.#expression(statement.value, scope));
-    const how = compound ? "compound" : target.kind === "indexExpression" ? "element" : "property";
-    if (enumUseOf(target.object) === undefined)
-      this.#store(value, into, how, statement.value, role);
+    this.#store(
+      value,
+      into,
+      compound ? "compound" : target.kind === "indexExpression" ? "element" : "property",
+      statement.value,
+      role,
+    );
     this.#mutate(target.object, scope, statement);
   }
 
   /** Records the `mutate` of the root variable a store through `expression` changes in place, if it is one. */
   #mutate(expression: Expression, scope: Scope, at: Spanned): void {
-    if (isBelowCopy(expression)) return;
     let node = unwrap(expression);
     while (node.kind === "propertyAccessExpression" || node.kind === "indexExpression")
       node = unwrap(node.object);
@@ -1468,7 +1469,7 @@ class Collector {
       });
       this.#projection(receiver, "element", target, expression, "element");
       const how = method === "add" ? "element" : "elements";
-      if (!isBelowCopy(callee.object)) this.#store(value, target, how, positional[0]!.value, how);
+      this.#store(value, target, how, positional[0]!.value, how);
       this.#mutate(callee.object, scope, expression);
       const result = this.#value(expression);
       this.#has(result, { kind: "atom", name: "null" }, expression, "call");
@@ -1527,16 +1528,35 @@ class Collector {
   }
 
   *#interaction(expression: InteractionExpression, scope: Scope): CompileTask<PlaceId> {
-    // (the buttons of `askChoice` by position, each the value of its expression: a label written before `:` is
-    // evidence, not source; every other part by its name)
+    // The options of the question's mode are evaluated first, as for `say`; then the options of `askChoice`, each
+    // the value of its expression (a label written before `:` is evidence, not source); then the other operands.
     const named: NamedPlace[] = [];
+    if (expression.presentation !== null)
+      named.push({
+        name: "presentation",
+        value: yield* compileChild(this.#expression(expression.presentation, scope)),
+      });
     const options: PlaceId[] = [];
-    for (const { name, operands } of askParts(expression))
-      for (const operand of operands) {
-        const value = yield* compileChild(this.#expression(operand, scope));
-        if (name === "options") options.push(value);
-        else named.push({ name, value });
-      }
+    for (const option of expression.options)
+      options.push(yield* compileChild(this.#expression(option.expression, scope)));
+    for (const operand of askOperands(expression)) {
+      if (operand === expression.presentation) continue;
+      const argument = namedAskArguments(expression).find(
+        (candidate) => candidate.value === operand,
+      );
+      named.push({
+        name:
+          argument?.name ??
+          (operand === expression.question
+            ? "message"
+            : operand === expression.hint
+              ? "hint"
+              : operand === expression.prefill
+                ? "prefill"
+                : "operand"),
+        value: yield* compileChild(this.#expression(operand, scope)),
+      });
+    }
     return this.#operation(
       { family: "interaction", name: expression.interactionKind },
       null,
@@ -1567,14 +1587,6 @@ function builtinFamily(name: string): ContractRef["family"] {
   if (isClockFunction(name)) return "clock";
   if (isListFunction(name)) return "listFunction";
   return "builtin";
-}
-
-/**
- * Whether a place stands in a copy of an enum's data that no variable holds: a change there is lost with the copy
- * (V30 §16), so it is no store of the constant that the copy has its data from.
- */
-function isBelowCopy(place: Expression): boolean {
-  return enumUseOf(place)?.method !== undefined;
 }
 
 /** The spelling of a receiver for a label, or its site. */

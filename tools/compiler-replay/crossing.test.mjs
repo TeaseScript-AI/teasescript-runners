@@ -201,7 +201,7 @@ test("crossing plays right scripts with mistakes on two trees and says of each w
     writeFileSync(join(part, "out/counts.jsonl"), "");
     const half = run(halves, "--jobs", `${even},${odd}`);
     assert.equal(half.status, 3, half.stderr);
-    assert.match(half.stdout, /\n5001 \(partial\) of 10002 scripts of /u);
+    assert.match(half.stdout, /\n5001 of 10002 scripts of /u);
     const record = JSON.parse(readFileSync(join(part, "meta.json"), "utf8"));
     record.inputs["crossing-play.mjs"] = "another";
     writeFileSync(join(part, "meta.json"), JSON.stringify(record));
@@ -276,30 +276,8 @@ test("crossing plays right scripts with mistakes on two trees and says of each w
     assert.equal(short.status, 3, short.stderr);
     assert.match(
       short.stdout,
-      /\n0 \(partial\) of 1 scripts of .*\n14 \(partial\) of 15 scripts of 2 files\nall: 12 \(partial\) scripts/u,
+      /\n0 of 1 scripts of .*\n14 of 15 scripts of 2 files\nall: 12 scripts/u,
     );
-    // (what it prints begins with that it is partial, and what to do about it goes by the queue's state: one cancelled
-    // before it started has no record, #9657)
-    rmSync(meta);
-    for (const [state, count, then] of [
-      [
-        "cancelled",
-        "1 ended badly",
-        `ended badly: ${ofSecond}: run the step again without --jobs, `,
-      ],
-      ["running", "1 not ended", "once they have ended, this waits for them and reads all: node "],
-      [
-        "unknown",
-        "1 of which the queue gives no state",
-        `no state: ${ofSecond}: ask sx-job status `,
-      ],
-    ]) {
-      process.env.STATES = JSON.stringify({ [ofSecond]: state });
-      const [partial, next] = cross([file, second], "--jobs", ids).stdout.split("\n");
-      assert.equal(partial, `PARTIAL: 1 of 2 jobs read, ${count}; what follows leaves theirs out`);
-      assert.ok(next.startsWith(then), next);
-    }
-    delete process.env.STATES;
 
     // Refused before anything is queued: two of one name, whose jobs could be taken for each other's, and a wrong one.
     const queued = submitted();

@@ -1,9 +1,7 @@
 import type { Expression } from "./ast.js";
-import { enumCopyAdvice } from "./constant-rules.js";
 import { dictProperty } from "./dict-operations.js";
 import { unwrap } from "./expression-children.js";
 import { expressionLabel } from "./operation-check-support.js";
-import { enumUseOf } from "./operation-checks.js";
 import type { StaticType } from "./static-types.js";
 
 // TSV067's sentences (V30 §16, copies): a change of a value no variable holds is lost with it.
@@ -52,9 +50,6 @@ export function computedCopyMessage(
     expressionLabel(read.object) ?? (owner === "dict" || owner === "set" ? owner : "value");
   const property = `'${receiver}.${name}'`;
   const lost = `This changes a copy that no variable holds: ${property}`;
-  const used = enumUseOf(read);
-  if (used !== undefined)
-    return `${lost} gives a new value each time, so the change is lost. ${enumCopyAdvice(used.name)}`;
   if (owner === "set")
     return `${lost} gives a copy of the member, so the change is lost. To change the set, replace the member: 'let member = ${receiver}.${name}', '${receiver}.remove(member)', then change 'member' and '${receiver}.add(member)'.`;
   const contract = owner === "dict" ? dictProperty(name) : undefined;
