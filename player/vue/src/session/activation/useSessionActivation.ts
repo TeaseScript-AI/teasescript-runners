@@ -965,6 +965,7 @@ export function useSessionActivation({
           plan,
           issuer: prepared.issuer,
           ...(offered === undefined ? {} : { camera: result.metadata.camera }),
+          keys: result.metadata.keys,
         };
         lastStart.value = create;
         beginningPlan.value = { plan: create.plan, issuer: create.issuer };

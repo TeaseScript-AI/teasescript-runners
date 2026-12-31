@@ -195,6 +195,7 @@ const INTRODUCTION_KEYS = {
   ...PUBLICATION_KEYS,
   planToken: true,
   metadata: true,
+  keys: true,
   liveEventSequence: true,
   historyKey: true,
 } as const satisfies Carried<Introduction>;

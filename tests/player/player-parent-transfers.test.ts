@@ -131,6 +131,7 @@ async function write(data: PlayerData, tease: string, value: number) {
   return data.writeValue(scope(tease), await life(data, tease), `write-${tease}-${value}`, {
     key: "n",
     value: JSON.stringify({ v: 1, value }),
+    others: [],
     required: [],
     named: [],
     digest: digestOf(["values.write", tease, value]),
@@ -660,6 +661,7 @@ test("an import commits under each target's tenure: the shown Tease's ends its f
       data.writeValue(scope(), { id: "life", epoch }, "late", {
         key: "n",
         value: JSON.stringify({ v: 1, value: 3 }),
+        others: [],
         required: [],
         named: [],
         digest: digestOf(["values.write", "late"]),

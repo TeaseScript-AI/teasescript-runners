@@ -58,6 +58,7 @@ import {
   type SavedScope,
 } from "../snapshot/save-records.js";
 import { createFreshGeneratedState } from "../snapshot/snapshot-construction.js";
+import { storageSlots } from "../../storage-slots.js";
 import {
   type FreshRuntimeOptions,
   type RuntimeSnapshot,
@@ -1045,6 +1046,7 @@ export class GeneratedRuntimeSession {
     return completeWaiting(active, value, {
       state,
       speakers: this.#state.speakers,
+      facts: this.#build.facts,
       awaits: this.#build.awaits,
       reentries: this.#build.reentries,
       execution,
@@ -1110,7 +1112,11 @@ export class GeneratedRuntimeSession {
           this.#state.snapshot,
           edit,
           this.#execution.parkedActions(this.#state.snapshot),
-          (key, stored) => this.#state.trace?.storageEdited(key, stored),
+          (key, stored) =>
+            this.#state.trace?.storageEdited(
+              storageSlots(this.#build.facts.keys).nameOf(key) ?? key,
+              stored,
+            ),
         ),
       options,
     );

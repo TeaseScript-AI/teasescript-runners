@@ -190,6 +190,7 @@ test("a Playroom error stops the session where it stands, and late writes do not
     load: async () => [],
     write: () => new Promise<void>((resolve) => (finishWrite = resolve)),
     replace: async () => {},
+    move: async () => {},
     clear: async () => {},
   };
   const host = mount(context, () =>
@@ -246,6 +247,7 @@ test("the shown session's calls are asked for once while demands stand, ended at
         load: async () => [],
         write: async () => {},
         replace: async () => {},
+        move: async () => {},
         clear: async () => {},
       },
       capabilities: { camera: false },
@@ -306,6 +308,7 @@ test("a session a Playroom error stopped shows its calls without a demand, which
         load: async () => [],
         write: async () => {},
         replace: async () => {},
+        move: async () => {},
         clear: async () => {},
       },
       capabilities: { camera: false },
@@ -367,6 +370,7 @@ test("a save that settles while the stop waits for its acknowledgement is not is
       scope: "review",
       load: async () => [],
       replace: async () => {},
+      move: async () => {},
       clear: async () => {},
       write: () => {
         writes += 1;
@@ -504,6 +508,7 @@ test("a jump waiting for a save ends when a Playroom error stops the session", a
     load: async () => [],
     write: () => new Promise<void>((resolve) => (finishSave = resolve)),
     replace: async () => {},
+    move: async () => {},
     clear: async () => {},
   };
   const host = mount(context, () =>
@@ -554,6 +559,7 @@ test("after a Playroom error, a Debug edit does not wait for the dropped save, w
       return new Promise<void>((resolve) => (finishScriptSave = () => resolve(store())));
     },
     replace: async () => {},
+    move: async () => {},
     clear: async () => {},
   };
   const host = mount(context, () =>

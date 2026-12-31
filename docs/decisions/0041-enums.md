@@ -1,6 +1,6 @@
 # ADR 0041: Enums
 
-**Status:** Accepted; not built
+**Status:** Accepted; built is only the declaration
 **Decision source:** the owner's decisions of 30 December 2026, given to their assistant: the word (about 17:15Z), an
 entry as text (18:28Z), the form as a whole in seven points (18:54Z), an entry as a choice (19:43Z), and `.next`
 (23:51Z). Dutch in quotation marks is their own wording (speech to text, which writes "inum" for enum and "0" for
@@ -8,7 +8,7 @@ entry as text (18:28Z), the form as a whole in seven points (18:54Z), an entry a
 *(Told)* marks what their assistant told them with the points, *(Assistant)* its reading of their words, and *(Record)*
 what this record adds.
 
-Not built: #7581 lists it; no issue builds it yet.
+Built: the declaration, with the errors on its names and its data. Not built: every use of an enum (#9514).
 
 ## Context
 
@@ -22,7 +22,7 @@ They came to this form after others that pressed an object and an enum into one,
 measure: "Hoe minder uitzonderingen en hoe minder unieke dingen, hoe mooier. […] Dat dingen gewoon logisch werken."
 ("The fewer exceptions and the fewer unique things, the better. That things simply work logically.")
 
-The example does not compile until this is built:
+The example does not compile until the rest is built:
 
 ```text
 enum Exercise {

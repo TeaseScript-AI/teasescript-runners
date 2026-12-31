@@ -420,6 +420,7 @@ test("an export reads the saved values fresh with each stored photo once, never 
     load: async () => [...values].map(([key, value]) => ({ key, value })),
     write: async () => {},
     replace: async () => {},
+    move: async () => {},
     clear: async () => {},
   };
   const collected = await collectSavedScript(provider, media, "Script");

@@ -403,6 +403,7 @@ export function familyBrowser(route: "plain" | "captured" = "captured") {
         throw new DOMException("The storage is full.", "QuotaExceededError");
       stored = entries.filter((entry) => entry.key !== "read");
     },
+    move: async () => {},
     clear: async () => {
       stored = [];
     },

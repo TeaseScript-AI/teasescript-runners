@@ -435,6 +435,7 @@ test("+10 s continues after the host stores a block's write, at the block's scen
       load: async () => [],
       write: async (key) => void writes.push(key),
       replace: async () => {},
+      move: async () => {},
       clear: async () => {},
     },
   );
@@ -465,6 +466,7 @@ test("+10 s works during chat pacing, also from a pending save, and not after th
       load: async () => [],
       write: () => new Promise<void>((resolve) => (answer = resolve)),
       replace: async () => {},
+      move: async () => {},
       clear: async () => {},
     },
   );
@@ -501,6 +503,7 @@ test("a jump logs only the scene time it advanced, not real time observed while 
       load: async () => [],
       write: () => new Promise<void>((resolve) => (answer = resolve)),
       replace: async () => {},
+      move: async () => {},
       clear: async () => {},
     },
   );
@@ -659,6 +662,7 @@ const storageOf = (write: () => Promise<void> = async () => {}): ScriptStoragePr
   load: async () => [],
   write,
   replace: async () => {},
+  move: async () => {},
   clear: async () => {},
 });
 

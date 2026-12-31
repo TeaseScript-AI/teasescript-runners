@@ -625,6 +625,7 @@ async function keepingPage(
     load: async () => [],
     write: async () => {},
     replace: async () => {},
+    move: async () => {},
     clear: async () => {},
   };
   const transport = await topologyBridge(context, topology, { packageBuilds: buildsOf(build) });

@@ -10,6 +10,7 @@ import {
   storedForLoad,
 } from "../expression-rules/storage-load.js";
 import { storageKey, storageKeyPlace, storageKeyType } from "../host-data/script-storage.js";
+import { storageSlots } from "../../storage-slots.js";
 import { requestStorageWrite, storageWriteRequested } from "../statement-rules/storage-write.js";
 import { fromCanonical, toCanonical } from "../native/values/codec.js";
 import type { NativeValue } from "../native/values/native-value.js";
@@ -20,14 +21,14 @@ import type { PlaceId, SessionState } from "./library.js";
 import { atPlace } from "./support.js";
 
 /**
- * The entries of script storage, for a session of generated code that waits (`../chain/`), by the shared rules
- * (`storedForLoad`, `acceptedLoadDefault`: `../expression-rules/storage-load.ts`; `requestStorageWrite`): a `load` and its
- * default's check and repair, which give a value of their own, and a `save` or `delete`, which waits at its await when
- * storage is persistent. A load's or a write's key that is not text fails `TSR054` (`storageKey`) at `K.key`'s span.
+ * The entries of script storage, for a session of generated code that waits (`../chain/`): a `load` and its default's
+ * check and repair, which give a value of their own (`../expression-rules/storage-load.ts`), and a `save` or `delete`
+ * (`requestStorageWrite`), which waits at its await when storage is persistent. A key that cannot be one fails at
+ * `K.key`'s span (`storageKey`).
  */
 export interface StorageEntries {
   /**
-   * A `load` of `key`: the key (`TSR054`); the stored value if it fits `K.type` (`K.repair`: by field), else
+   * A `load` of `key`: the key (`storageKey`); the stored value if it fits `K.type` (`K.repair`: by field), else
    * `TSW016` at `P`'s span where its default does not repair it, the value kept stored (`storedForLoad`). Gives a
    * native copy of it, or `null`; with `K.defaulted`, `[value, false]`, or `[record, true]` where the default is
    * needed, `record` the stored value a repair keeps, else `null`.
@@ -161,17 +162,22 @@ function storageEntries(
   return {
     storageLoad: (constant, place, key) =>
       atPlace(state, place, () => {
-        const text = storageKey(toCanonical(key), "load", state.span(constant.key));
+        const { keys } = build.facts;
+        const read = storageKey(toCanonical(key), "load", state.span(constant.key), keys);
+        const { text } = read;
         const stored = storedForLoad(
           state.snapshot,
-          text,
+          read,
           constant.type,
           constant.repair === true,
           (message) => warn(state, "TSW016", message, state.span(place)),
         );
         if (!stored.fits && stored.missing)
           state.missing?.(place, text, {
-            keys: () => state.snapshot.scriptStorage.map((entry) => entry.key),
+            keys: () =>
+              state.snapshot.scriptStorage.map(
+                (entry) => storageSlots(keys).nameOf(entry.key) ?? entry.key,
+              ),
           });
         // The load record, which replaces the load frame's causes (#3027 step 7): found, missing with no default,
         // or missing at a lowered default's probe, with the record the default repairs; a missing key with an inline
@@ -271,14 +277,14 @@ export const STORAGE_WRITE: WaitingFamily<"storageWrite", StorageEntries> = {
   admitted: true,
   names: { plural: "storage writes", singular: "a storage write" },
   entries: ({ state, build }) => storageEntries(state, build),
-  complete: (active, request, { state, awaits, parked, trace }) => {
+  complete: (active, request, { state, facts, awaits, parked, trace }) => {
     const owner = awaits.get(active.place);
     if (owner === undefined) throw new Error(`The place ${active.place} is no await of the plan.`);
     return settleStorageWrite(
       state,
       active,
       request,
-      { owner: { place: active.place }, span: owner.span, parked },
+      { owner: { place: active.place }, span: owner.span, parked, keys: facts.keys },
       () => undefined,
       (stored) => trace?.storageAcknowledged(active.place, active.actionId, stored),
     );
