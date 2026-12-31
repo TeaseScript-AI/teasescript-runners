@@ -1473,7 +1473,7 @@ Rules:
 - An initializer may use literals, earlier globals, side-effect-free operators, `load … , default:`, and a value the
   host page provides, as in `global level: integer = hostLevel`, with the warning for outside data and a check against
   the global's type when the session starts. A `script(...)` reference ([§29](#29-script-files-and-paths)) counts as a
-  literal, with arguments under the same rules.
+  literal, with arguments under the same rules, and so does the data of an enum ([§15](#enums)).
   It may not use local values, interactions, other calls, or random numbers, including the element that `random()` or a
   list in `${...}` selects, or read a global initialized after it. These rules also hold inside a `load` default.
   [ADR 0032](../decisions/0032-speakers-as-objects.md) decision 8 adds `loadAndAutosave` when #7203 builds it.
@@ -2606,8 +2606,8 @@ engine through TypeScript libraries.
 
 ### Enums
 
-**Status:** Accepted ([ADR 0041](../decisions/0041-enums.md)). The declaration and its errors are built; every use of an
-enum is still a compile error (#9514).
+**Status:** Accepted ([ADR 0041](../decisions/0041-enums.md)). Built are the declaration, a read of an entry's data by its
+name and `toObject()`; every other use of an enum is still a compile error (#9514).
 
 `enum` declares a fixed list of entries, each with a name and, if wanted, data written as an object literal:
 
@@ -2623,6 +2623,8 @@ enum Mood { calm, angry }
   `toObject`, `toDict`, `toList` or `toSet`, and each name stands once.
 - The enum is fixed: its data is what the start value of a `global` may be ([§12](#global-variables)) without reading
   anything: no variable, global, speaker or `load`, and no text with `${...}`.
+- No field of an entry's data may be called `next` or `previous`, the words for the entry after and before it. An object
+  inside the data may have such a field (owner decision, 2026-12-31).
 - A property has one type in every entry that has it, as in the objects of one list ([§16](#16-lists)):
 
 ```text
@@ -2635,16 +2637,33 @@ enum Exercise {
 - The whole file knows the enum, also above its line. Its name is taken in the file as that of a function is: a label
   may have it too, and so may a parameter or a variable inside a `global function`, which knows no name of the file.
 - So far, an enum stands at the outer level of a file, and only that file knows it. So where the file never runs, a
-  mistake that the type check finds in the data is a warning.
+  mistake that the type check finds in the data is a warning, unless the start value of a `global` or a speaker in the
+  file reads the enum: that runs at the start of the session, so each such mistake in the enum is an error.
+
+`Exercise.squats.level` reads the data of an entry, which nothing can change. `Exercise.toObject()` makes a new object
+with the data of each entry, `{ squats: { … }, plank: { … } }`, in the order of the enum and with `{ }` for an entry
+without data. The script may change what it holds, and neither the enum nor another object changes with it:
+
+```text
+let mine = Exercise.toObject()
+mine.squats.level += 1
+say "${mine.squats.level} ${Exercise.squats.level}"    // 2 1
+Exercise.squats.level += 1    // compile error: the data of an enum is fixed
+```
+
+- `toObject()` takes no arguments. On an enum where no entry has data, it is a compile error.
+- The data of an entry is worked out where the script uses the entry, all of it, and `toObject()` works out that of each
+  entry. A mistake in it that the compiler did not catch, such as `[1, 2][5]`, stops the play there: the failure stands
+  at the mistake in the declaration, and its message says on which line the script uses the value. A story that never
+  uses the entry plays to its end (owner decision, 2026-12-31).
 
 Accepted and not yet built:
 
 - `let exercise = Exercise.squats` says which entry it is. The entry's data can be read through the variable and not
   changed. `null`, with the type `Exercise?`, means that none is chosen.
-- `toObject()` and `toDict()` give data of the script's own for each entry, which may change; `toList()` and `toSet()`
-  give the entries themselves, in the order of the enum. After `let mine = Exercise.toObject()`, `mine.squats` is
-  always the data of `squats`, and `mine[exercise]` that of the entry in the variable. No other object is read with
-  brackets.
+- `toDict()` gives data of the script's own as `toObject()` does, in a dict; `toList()` and `toSet()` give the entries
+  themselves, in the order of the enum. After `let mine = Exercise.toObject()`, `mine[exercise]` is the data of the entry
+  in the variable. No other object is read with brackets.
 - `${exercise}` shows the name of the entry.
 - `exercise.next` and `exercise.previous` give the entry after and before it, and `null` past the end.
 - An enum is a type wherever a type stands, also in a shape and in a union.
