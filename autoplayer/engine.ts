@@ -5,8 +5,8 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSy
 import { basename, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { PackageFolder } from "../playground/package-folder.js";
-import { compileProject } from "../src/compiler.js";
 import { generateJavaScript } from "../src/compiler/javascript/generate.js";
+import type { Look } from "../src/compiler/javascript/model.js";
 import { PlanControlFlow } from "../src/plan/control-flow.js";
 import { loadInstructionPlan } from "../src/plan/load.js";
 import type { InstructionPlan } from "../src/plan/model.js";
@@ -21,10 +21,13 @@ import { NativeSet } from "../src/runtime/native/values/native-set.js";
 import { NativeDict, type NativeValue } from "../src/runtime/native/values/native-value.js";
 import { serializeValidatedRuntimeJson } from "../src/runtime/snapshot/checkpoint-json.js";
 import { type Call, printOf, type Site } from "./acts.js";
-import { tellingCalls, tellingKinds } from "./kind-stores.js";
+import { compileConcluding, type Concluded, expected, type Expected } from "./concluded.js";
+import { readByKinds, tellingCalls, tellingKinds } from "./kind-stores.js";
 import { KindsWatch } from "./kinds-watch.js";
 import { Meter } from "./meter.js";
+import { NamesWatch, tellingNames } from "./names-watch.js";
 import { Wording } from "./earlier.js";
+import { tellingReadings } from "./readings.js";
 import { Knowledge } from "./knowledge.js";
 import { type Risk, Risks } from "./risks.js";
 import type { GeneratedTable } from "../src/plan/generated-table.js";
@@ -64,6 +67,10 @@ export interface Script {
   readonly risks: Risks;
   /** The watch on what each place holds. */
   readonly kinds: KindsWatch;
+  /** The watch on names that no play held. */
+  readonly names: NamesWatch;
+  /** What the compiler concluded of each expression that the program tells of. */
+  readonly expected: Expected;
   readonly warnings: readonly Warning[];
   readonly wording: Wording;
   /** The call that an instruction makes, as a site names it. */
@@ -83,6 +90,8 @@ interface Kept {
   readonly plan: string;
   readonly table: GeneratedTable;
   readonly warnings: readonly Warning[];
+  readonly looks: readonly Look[];
+  readonly concluded: Concluded;
 }
 
 export class DoesNotCompile extends Error {}
@@ -96,14 +105,14 @@ function filesOf(folder: string): string[] {
   return readdirSync(folder, { recursive: true, encoding: "utf8" }).sort();
 }
 
-/** Which build of the compiler and the runtime this is, so that no kept compilation outlives a change to either. */
+/** Which build this is of all that a kept compilation comes from, so that none outlives a change to that. */
 function buildStamp(): string {
   const hash = createHash("sha256");
-  for (const file of filesOf(BUILT))
-    if (file.endsWith(".js")) {
-      const { size, mtimeMs } = statSync(join(BUILT, file));
-      hash.update(`${file} ${size} ${mtimeMs}\n`);
-    }
+  const src = filesOf(BUILT).filter((file) => file.endsWith(".js"));
+  for (const file of [...src, "../autoplayer/concluded.js", "../autoplayer/engine.js"]) {
+    const { size, mtimeMs } = statSync(join(BUILT, file));
+    hash.update(`${file} ${size} ${mtimeMs}\n`);
+  }
   return hash.digest("hex");
 }
 
@@ -122,7 +131,7 @@ export async function loadScript(path: string, cache: string): Promise<Script> {
   const stored = join(cache, `${key}.json`);
   const code = join(cache, `${key}.mjs`);
   if (!existsSync(stored)) {
-    const compiled = compileProject(sources, { images });
+    const { compiled, concluded } = compileConcluding(sources, { images });
     if (compiled.plan === null) {
       const error = compiled.diagnostics.find(({ severity }) => severity === "error")!;
       throw new DoesNotCompile(
@@ -131,6 +140,7 @@ export async function loadScript(path: string, cache: string): Promise<Script> {
     }
     const program = generateJavaScript(compiled.plan, { form: "counted" });
     writeFileSync(code, program.module);
+    const looks = program.looks!;
     const kept: Kept = {
       plan: serializeValidatedRuntimeJson(compiled.plan),
       table: program.table,
@@ -140,11 +150,14 @@ export async function loadScript(path: string, cache: string): Promise<Script> {
         line: found.span.start.line + 1,
         message: found.message,
       })),
+      looks,
+      concluded: concluded(compiled.plan, looks),
     };
     writeFileSync(stored, JSON.stringify(kept));
   }
   // EVIDENCE: the file under this key was written above, from a `Kept`; `loadBuild` checks the table.
-  const { plan: text, table, warnings } = JSON.parse(readFileSync(stored, "utf8")) as Kept;
+  const kept = JSON.parse(readFileSync(stored, "utf8")) as Kept;
+  const { plan: text, table, warnings } = kept;
   const loaded = loadInstructionPlan(text);
   if (loaded.kind !== "valid") throw new Error("The cached plan does not load.");
   const { plan } = loaded;
@@ -160,15 +173,28 @@ export async function loadScript(path: string, cache: string): Promise<Script> {
   };
   const watch: Script["watch"] = { current: null };
   const flow = new PlanControlFlow(plan);
-  const knowledge = new Knowledge(plan, flow);
+  const knowledge = new Knowledge(plan, flow, build.calls);
   const risks = new Risks(plan, places, knowledge, flow);
   const kinds = new KindsWatch(plan, flow, places);
+  const wording = new Wording(sources);
+  const names = new NamesWatch(
+    () => kinds.change !== null,
+    (place) => {
+      const { instruction, span } = places[place]!;
+      return wording.part(plan.files[flow.fileOf(instruction)]!.path, span.so, span.eo);
+    },
+  );
   const meter = new Meter(plan.instructions.length, loopHeads(flow), kinds);
   program = (rt) => {
     const library = tellingCalls(kinds, watched(rt, watch, risks));
-    return module.default(kinds.on ? tellingKinds(kinds, plan, places, library) : library, meter);
+    if (kinds.on || names.on)
+      tellingReadings(plan, places, library, (reading) => {
+        names.reads(reading);
+        return kinds.on ? readByKinds(kinds, plan, places, reading) : reading.value;
+      });
+    if (names.on) tellingNames(names, library);
+    return module.default(kinds.on ? tellingKinds(kinds, places, library) : library, meter);
   };
-  const wording = new Wording(sources);
   return {
     name: basename(path).replace(/\.tease$/u, ""),
     plan,
@@ -181,6 +207,8 @@ export async function loadScript(path: string, cache: string): Promise<Script> {
     knowledge,
     risks,
     kinds,
+    names,
+    expected: expected(kept.looks, kept.concluded, (at) => flow.fileOf(at)),
     warnings,
     wording,
     callAt: callsIn(plan, flow, wording),
@@ -316,6 +344,12 @@ export function kindOf(value: unknown): string {
 export function lineOf(script: Script, instruction: number): string {
   const { files, instructions } = script.plan;
   return `${files[script.flow.fileOf(instruction)]!.path}:${instructions[instruction]!.span.sl + 1}`;
+}
+
+/** `path:line` of a place of the generated table: where its own expression begins, in an instruction of several lines. */
+export function lineAt({ build, flow, plan }: Script, place: number): string {
+  const { instruction, span } = build.places[place]!;
+  return `${plan.files[flow.fileOf(instruction)]!.path}:${span.sl + 1}`;
 }
 
 /** `path:line:column` of an instruction, as a draw names its own place. */

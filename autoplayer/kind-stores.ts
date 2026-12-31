@@ -1,13 +1,13 @@
-// Tells the watch on kinds what a program puts into globals and into parts of values, what it reads from outside, and
-// which functions it calls, by the entries of the library it is given. What goes into a variable the program tells the
-// meter itself (`Meter.write`), as the generated code does that without the library.
+// Tells the watch on kinds what a program puts into globals and into parts of values, what it reads from outside
+// (`readings.ts`), and which functions it calls, by the entries of the library it is given. What goes into a variable the
+// program tells the meter itself (`Meter.write`), as the generated code does that without the library.
 import type { InstructionPlan } from "../src/plan/model.js";
-import type { DefaultPair } from "../src/runtime/entries/calls.js";
 import type { GeneratedLibrary } from "../src/runtime/entries/library.js";
 import { NativeDict, type NativeValue } from "../src/runtime/native/values/native-value.js";
 import { elementsOf, type KindsWatch } from "./kinds-watch.js";
 import { type Filling, NOWHERE, type Path, sourceAt } from "./origins.js";
 import type { ProgramPlace } from "../src/plan/program-facts.js";
+import type { Reading } from "./readings.js";
 
 type Target = Parameters<GeneratedLibrary["storeProperty"]>[2];
 
@@ -35,6 +35,26 @@ function standing(read: () => NativeValue | undefined): NativeValue | undefined 
   } catch {
     return undefined;
   }
+}
+
+/** Tells `kinds` what a program read from outside, and gives what to go on with: in a changed play GOD's own value. */
+export function readByKinds(
+  kinds: KindsWatch,
+  { instructions }: InstructionPlan,
+  places: readonly ProgramPlace[],
+  { word, place, key, value, isCompleted }: Reading,
+): NativeValue | undefined {
+  // What JSON and its default come to together has the type of that default, so no other kind can come there.
+  if (value === undefined || (isCompleted && word === "fromJson")) return value;
+  const { instruction: at, span } = places[place]!;
+  const instruction = instructions[at]!;
+  const source = sourceAt(
+    word,
+    at,
+    instruction.kind === "fileStore" ? instruction.span.so : span.so,
+  );
+  kinds.reads(source, key, value);
+  return isCompleted || kinds.swap === null ? value : kinds.swap(source, value);
 }
 
 /** `library`, of a session that is being made, with its calls told to `kinds`: the entries go into it. */
@@ -77,7 +97,6 @@ export function tellingCalls(kinds: KindsWatch, library: GeneratedLibrary): Gene
 /** `library`, of a session that is being made, with its stores told to `kinds`: as in `watched`, the entries go into it. */
 export function tellingKinds(
   kinds: KindsWatch,
-  { instructions }: InstructionPlan,
   places: readonly ProgramPlace[],
   library: GeneratedLibrary,
 ): GeneratedLibrary {
@@ -94,10 +113,6 @@ export function tellingKinds(
     appendProperty,
     appendIndex,
     method,
-    storageLoad,
-    storageDefault,
-    builtin,
-    fileStore,
   } = library;
   const at = (place: number): number => places[place]!.instruction;
   const line = (place: number): Filling | undefined => origins.storeAt(at(place));
@@ -124,20 +139,6 @@ export function tellingKinds(
     if (done && Array.isArray(list) && Array.isArray(added))
       kinds.store(filling, list.length > added.length ? list.slice(0, 1) : undefined, added);
     return done;
-  };
-  /** What an entry that reads `source` gives, for the run to go on with; `paired`: with whether its default is owed. */
-  const outside = (
-    source: string,
-    key: string,
-    given: NativeValue | DefaultPair,
-    paired: boolean,
-  ): NativeValue | DefaultPair => {
-    // EVIDENCE: `paired` is what makes these entries give a `DefaultPair`.
-    const [value, owed] = paired ? (given as DefaultPair) : [given as NativeValue, false];
-    if (owed) return given;
-    kinds.reads(source, key, value);
-    const now = kinds.swap === null ? value : kinds.swap(source, value);
-    return paired ? [now, false] : now;
   };
   return Object.assign(library, {
     declareGlobal: (constant, place, value) => {
@@ -198,33 +199,6 @@ export function tellingKinds(
       const before = filling.within.length === 0 || first === undefined ? first : [first];
       kinds.store(reached(kinds, filling, handle, [null]), before, value);
       return result;
-    },
-    storageLoad: (constant, place, key) => {
-      const given = storageLoad(constant, place, key);
-      if (typeof key !== "string") return given;
-      const source = sourceAt("load", at(place), places[place]!.span.so);
-      return outside(source, key, given, constant.defaulted === true);
-    },
-    storageDefault: (constant, place, key, record, fallback) => {
-      const value = storageDefault(constant, place, key, record, fallback);
-      const { span } = places[constant.load]!;
-      if (typeof key === "string" && value !== undefined)
-        kinds.reads(sourceAt("load", at(constant.load), span.so), key, value);
-      return value;
-    },
-    builtin: (constant, place, args) => {
-      const given = builtin(constant, place, args);
-      if (constant.name !== "fromJson") return given;
-      const source = sourceAt("fromJson", at(place), places[place]!.span.so);
-      return outside(source, "", given, constant.defaulted === true);
-    },
-    fileStore: (constant, place, given, files) => {
-      const result = fileStore(constant, place, given, files);
-      const instruction = instructions[at(place)];
-      if (instruction?.kind !== "fileStore" || instruction.call !== "fromJson") return result;
-      if (typeof result === "object" && result !== null && "yield" in result) return result;
-      const source = sourceAt("fromJson", at(place), instruction.span.so);
-      return outside(source, "", result, instruction.defaultTemporary !== null);
     },
   } satisfies Partial<GeneratedLibrary>);
 }

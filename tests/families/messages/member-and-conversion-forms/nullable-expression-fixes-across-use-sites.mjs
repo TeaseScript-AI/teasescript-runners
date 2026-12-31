@@ -289,39 +289,39 @@ export const cases = [
   ],
   [
     "null value at integer declaration/x otherwise 0",
-    "let x = [4, null].random\nlet v: integer = x otherwise 0\nexit\n",
+    "let x = [4, null].random()\nlet v: integer = x otherwise 0\nexit\n",
   ],
   [
     "null value at sum/(x otherwise 0)",
-    "let x = [4, null].random\nsay (x otherwise 0) + 1\nexit\n",
+    "let x = [4, null].random()\nsay (x otherwise 0) + 1\nexit\n",
   ],
   [
     "null value at product/(x otherwise 0)",
-    "let x = [4, null].random\nsay 2 * (x otherwise 0)\nexit\n",
+    "let x = [4, null].random()\nsay 2 * (x otherwise 0)\nexit\n",
   ],
   [
     "null value at comparison/(x otherwise 0)",
-    "let x = [4, null].random\nsay (x otherwise 0) > 2\nexit\n",
+    "let x = [4, null].random()\nsay (x otherwise 0) > 2\nexit\n",
   ],
   [
     "null value at integer argument/x otherwise 0",
-    "let x = [4, null].random\nfunction count(p: integer) {\n  say p\n}\ncount(x otherwise 0)\nexit\n",
+    "let x = [4, null].random()\nfunction count(p: integer) {\n  say p\n}\ncount(x otherwise 0)\nexit\n",
   ],
   [
     "null value at count/x otherwise 0",
-    'let x = [4, null].random\nrepeat x otherwise 0 {\n  say "x"\n}\nexit\n',
+    'let x = [4, null].random()\nrepeat x otherwise 0 {\n  say "x"\n}\nexit\n',
   ],
   [
     "null value at say operand/(x otherwise 0)",
-    'let x = [4, null].random\nlet shown = say("${(x otherwise 0) + 1}", instant)\nexit\n',
+    'let x = [4, null].random()\nlet shown = say("${(x otherwise 0) + 1}", instant)\nexit\n',
   ],
   [
     "null value at ask prompt/(x otherwise 0)",
-    'let x = [4, null].random\nlet asked = askInteger("${(x otherwise 0) + 1}")\nexit\n',
+    'let x = [4, null].random()\nlet asked = askInteger("${(x otherwise 0) + 1}")\nexit\n',
   ],
   [
     "null value at button label/(x otherwise 0)",
-    'let x = [4, null].random\nlet pressed = showButton "${(x otherwise 0) + 1}"\nexit\n',
+    'let x = [4, null].random()\nlet pressed = showButton "${(x otherwise 0) + 1}"\nexit\n',
   ],
   [
     'null element\'s length at say/(xs[1] otherwise "")',
@@ -349,27 +349,27 @@ export const cases = [
   ],
   [
     'null value\'s length at say/(x otherwise "")',
-    'let x = ["ab", null].random\nsay (x otherwise "").length\nexit\n',
+    'let x = ["ab", null].random()\nsay (x otherwise "").length\nexit\n',
   ],
   [
     'null value\'s length at integer declaration/(x otherwise "")',
-    'let x = ["ab", null].random\nlet v: integer = (x otherwise "").length\nexit\n',
+    'let x = ["ab", null].random()\nlet v: integer = (x otherwise "").length\nexit\n',
   ],
   [
     'null value\'s length at sum/(x otherwise "")',
-    'let x = ["ab", null].random\nsay (x otherwise "").length + 1\nexit\n',
+    'let x = ["ab", null].random()\nsay (x otherwise "").length + 1\nexit\n',
   ],
   [
     'null value\'s length at integer argument/(x otherwise "")',
-    'let x = ["ab", null].random\nfunction count(p: integer) {\n  say p\n}\ncount((x otherwise "").length)\nexit\n',
+    'let x = ["ab", null].random()\nfunction count(p: integer) {\n  say p\n}\ncount((x otherwise "").length)\nexit\n',
   ],
   [
     'null value\'s length at count/(x otherwise "")',
-    'let x = ["ab", null].random\nrepeat (x otherwise "").length {\n  say "x"\n}\nexit\n',
+    'let x = ["ab", null].random()\nrepeat (x otherwise "").length {\n  say "x"\n}\nexit\n',
   ],
   [
     'null value\'s length at untyped argument/(x otherwise "")',
-    'let x = ["ab", null].random\nfunction show(p) {\n  say p\n}\nshow((x otherwise "").length)\nexit\n',
+    'let x = ["ab", null].random()\nfunction show(p) {\n  say p\n}\nshow((x otherwise "").length)\nexit\n',
   ],
   [
     "3 into duration declaration/3 s",
@@ -633,5 +633,5 @@ export const recorded = {
     ],
   ],
   sources: 335,
-  sha256: "0018cfd93c3628df5bffecd7d6373c93721111b5f8a5bdc140a4b3f4e769e216",
+  sha256: "dc2ed2d1afb0836a0f29a5298ffc17f43cb5ecb1f18ebdefa4e3ad9d2970cb49",
 };

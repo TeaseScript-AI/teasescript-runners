@@ -1,7 +1,7 @@
 // Plays, through the job queue, what a newly converted set changed (README, "Newly converted Teases"):
 //   node autoplayer/new-teases.ts NEW[@COMMIT] OLD[@COMMIT] --owner NAME [--size | --read] [--all] [--seconds 30]
-// It runs without a build, so its module beside it is imported by the ending it has. What it prints holds no text of a
-// Tease.
+//     [--only HASH,... [--finds ID,...]]
+// It runs without a build, so it imports its module by the ending it has. What it prints holds no text of a Tease.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
@@ -19,7 +19,9 @@ import { homedir } from "node:os";
 import { dirname, extname, join } from "node:path";
 import { parseArgs } from "node:util";
 import type { Older, Played } from "./both-sets.js";
+import type { Changed } from "./earlier.js";
 import type { About } from "./kinds-watch.js";
+import type { NeverThere } from "./names-watch.js";
 import type { Came, Run } from "./runs.js";
 
 // Node runs this file as it stands, and then the module beside it is a `.ts` too.
@@ -49,6 +51,10 @@ const NO_TAGS =
 
 export const hashOf = (name: string): string =>
   createHash("sha256").update(name).digest("hex").slice(0, 12);
+
+/** The name of a find in the lists: of `fault`, by `faultOf` or `faultOfPlace`, in the package `hash`. */
+export const idOf = (hash: string, fault: string): string => hashOf(`${hash} ${fault}`).slice(0, 8);
+export const faultOfPlace = (id: string): string => `kinds ${id}`;
 
 /** The files of a package, without what the converter keeps for itself in names that start with a dot. */
 function filesOf(folder: string): string[] {
@@ -134,6 +140,45 @@ export const KINDS_UNSEEN = [
   "whose fault it is where the way back of a value leads to one variable again, more than six steps deeper: it says not sure",
   "what the language allows: whole beside half numbers, null, and what comes out of a written union or object",
 ].join("; ");
+/** Likewise for the watch on values. */
+export const VALUES_UNSEEN = [
+  "a wrong value of the right kind",
+  "what the compiler does not know the kind of, as data from outside",
+  "some paths through a key of a dict or a worked-out number in a list that the script tests with `is`, `case is` or a comparison with `null`, at each read of the same path",
+  "what the compiler made for itself",
+  "what leaves no value of its own in the program, as a literal or what `+=` leaves in a variable, until an expression reads it",
+  "some rounds of a loop, for a value's parts and for a value such as a duration or a date",
+  "parts of a value past the first 500",
+  "and what the autoplayer's README.md names beside these",
+].join("; ");
+
+/** The heading of the names that no play held, for a play's report too, and what that says. */
+export const NAMES_HEAD = "Names that the script asked for and that no play ever held";
+export const NAMES_ABOUT =
+  "The script asked for these names and never supplied them in the plays that GOD tried. GOD ignores keys that it added to a save itself. Another path, an older save or a website may supply them.";
+/** Likewise for the watch on names. */
+export const NAMES_UNSEEN = [
+  "a wrong name that is right in another dict, or in another object",
+  "whether a name that no play held is wrong: a rare way that no play took, a player's older save, or data from outside can hold it",
+  "a name that no play asked for",
+  "names longer than 200 characters, or more than 1,000 asked for or 5,000 held",
+].join("; ");
+/** What held a name, or would have. */
+export const HOLDER_WORDS: Readonly<Record<NeverThere["holder"], string>> = {
+  save: "the save",
+  dict: "a dict",
+  object: "an object",
+};
+/**
+ * What GOD had put in from outside, by which a player can do it again; a GOD of before tells no `part`, which is "" for
+ * the whole, and no `value`. For the forge `where` is the line without its path and `isFull` false: a part can have a
+ * name of the script's.
+ */
+export function putIn(changed: Changed, where = changed.at, isFull = true): string {
+  const { kind, part = "", value = `a ${kind}` } = changed;
+  const of = part === "" ? "" : isFull ? `\`${part}\` of ` : "a part of ";
+  return `GOD put ${value} into ${of}what ${where} reads`;
+}
 
 /** `path:line` without the path, which can hold a title. */
 function placeIn({ files }: Played, at: string): string {
@@ -154,27 +199,27 @@ const OLDER: Readonly<Record<Older, string>> = {
 };
 
 function tell(each: Played, find: Played["finds"][number], full: boolean): string[] {
-  const { kind, code, at, calledAt, seeds, replayed, older, message, way } = find;
+  const { kind, code, at, calledAt, seeds, replayed, older, message, way, changed = null } = find;
   const where = at === null ? "" : ` at ${placeIn(each, at)}`;
   const called = calledAt === null ? "" : `, called at ${placeIn(each, calledAt)}`;
   const took =
     find.length === null ? "" : ` of ${find.length} (older set: ${find.olderLength ?? "none"})`;
   return [
-    `- \`${each.hash}\` ${kind} ${code}${took}${where}${called}; seed ${seeds.join(" and ")}, ${way.length} inputs${replayed ? "" : ", NOT REPLAYED"}; ${OLDER[older]}`,
+    `- \`${each.hash}\` ${kind} ${code}${took}${where}${called}${afterIn(each, changed, full)}; seed ${seeds.join(" and ")}, ${way.length} inputs${replayed ? "" : ", NOT REPLAYED"}; ${OLDER[older]}`,
     ...(full ? [`  - ${message}`, `  - way: ${way.join(" > ") || "start"}`] : []),
   ];
 }
+
+/** After what GOD had put into a value from outside something came, or "". */
+const afterIn = (each: Played, changed: Changed | null, full: boolean): string =>
+  changed === null ? "" : ` (after ${putIn(changed, placeIn(each, changed.at), full)})`;
 
 /** A place that held several kinds, by the lines that brought them; its name is the script's. */
 function tellPlace(each: Played, found: Played["kinds"][number], full: boolean): string[] {
   const { seen, written, seeds, older, place } = found;
   const lines = seen.map(({ kind, at, changed }) => {
     const by = at === null ? "stood there" : `at ${placeIn(each, at)}`;
-    const after =
-      changed === null
-        ? ""
-        : ` (after a ${changed.kind} was put into what ${placeIn(each, changed.at)} reads)`;
-    return `${kind} ${by}${after}`;
+    return `${kind} ${by}${afterIn(each, changed, full)}`;
   });
   const type = written === null ? "" : "against its written type, ";
   return [
@@ -188,6 +233,22 @@ function tellPlace(each: Played, found: Played["kinds"][number], full: boolean):
         ]
       : []),
   ];
+}
+
+/** Each find that was `named` by its ID, with what the list says of it; a search can miss one that another came to. */
+function tellNamed(ran: readonly Played[], named: readonly string[], full: boolean): string[] {
+  const rows = new Map(
+    ran.flatMap((each) => [
+      ...each.finds.map((find) => [idOf(each.hash, find.fault), tell(each, find, full)] as const),
+      ...each.kinds.map(
+        (found) => [idOf(each.hash, faultOfPlace(found.id)), tellPlace(each, found, full)] as const,
+      ),
+    ]),
+  );
+  return named.flatMap((id) => {
+    const [row, ...more] = rows.get(id) ?? ["- this search did not find it, so not known"];
+    return [`- ${id}: ${row!.slice(2)}`, ...more];
+  });
 }
 
 /** What the watches of `all` plays did together. */
@@ -206,17 +267,41 @@ export function watchesOf(all: Played["watches"]): string[] {
       `kinds looked at ${looks} of ${looks + lost} stores, into ${sum("kinds", ({ places }) => places?.filled)} places, ${sum("kinds", ({ places }) => places?.single)} of them filled by one line only`,
     );
   }
+  const values = all.some(({ name }) => name === "values");
+  if (values) {
+    const expressions = (of: "held" | "made" | "unknown"): number =>
+      sum("values", (each) => each.expressions?.[of]);
+    const [held, made, unknown] = [
+      expressions("held"),
+      expressions("made"),
+      expressions("unknown"),
+    ];
+    words.push(
+      `values looked at ${sum("values", ({ looks }) => looks)} values of ${held + made + unknown} expressions, ${made} of them the compiler's own and ${unknown} of a kind it does not know`,
+    );
+  }
+  const names = all.some(({ name }) => name === "names");
+  if (names)
+    words.push(
+      `names counted ${sum("names", ({ looks }) => looks)} reads that found nothing under their name, and could not keep the name of ${sum("names", ({ lost }) => lost)}; each seed by itself, JSON needed its default every time at ${sum("names", ({ defaultedJson }) => defaultedJson)} lines`,
+    );
   return [
     `Watches: ${words.join("; ") || "none"}.`,
     ...(kinds ? [`The watch on kinds does not see: ${KINDS_UNSEEN}.`] : []),
+    ...(values ? [`The watch on values does not see: ${VALUES_UNSEEN}.`] : []),
+    ...(names ? [`The watch on names does not see: ${NAMES_UNSEEN}.`] : []),
   ];
 }
 
 /**
- * What the packages that were `played` brought, by hash, the news first; `full` adds what holds names and text of the
- * Teases, and the codes of the packages that compile in neither set.
+ * What the packages that were `played` brought, by hash, the finds that were `named` and then the news first; `full` adds
+ * what holds names and text of the Teases, and the codes of the packages that compile in neither set.
  */
-export function listOf(played: readonly Played[], full = false): string {
+export function listOf(
+  played: readonly Played[],
+  full = false,
+  named: readonly string[] = [],
+): string {
   const state = (wanted: Played["state"]): Played[] =>
     played.filter((each) => each.state === wanted);
   const whole = (some: readonly Played[]): number =>
@@ -250,10 +335,12 @@ export function listOf(played: readonly Played[], full = false): string {
       out.push(
         `- ${title}: ${codes ? some.map((each) => `\`${each.hash}\` ${each.refusal!.code} at ${placeIn(each, each.refusal!.at)}`).join("; ") : `${some.length} packages`}`,
       );
+  if (named.length > 0)
+    out.push("", `**The finds you named: ${named.length}**`, "", ...tellNamed(ran, named, full));
   const finds = ran.flatMap((each) => each.finds.map((find) => ({ each, find })));
   // A fault of the engine or the compiler is none of a Tease's, so it stands apart.
   const isOurs = ({ find }: (typeof finds)[number]): boolean =>
-    find.kind === "ours" || find.kind === "broken" || find.kind === "save";
+    find.kind === "ours" || find.kind === "broken" || find.kind === "save" || find.kind === "value";
   const ours = finds.filter(isOurs);
   const theirs = finds.filter((each) => !isOurs(each));
   for (const [title, some] of [
@@ -272,13 +359,52 @@ export function listOf(played: readonly Played[], full = false): string {
     out.push("", `**${title}: ${some.length}**`, "");
     for (const { each, found } of some) out.push(...tellPlace(each, found, full));
   }
-  const share = ({ hash, percent, olderPercent, older }: Played): string =>
-    `\`${hash}\` ${percent} (${olderPercent ?? (older === "failed" ? "did not end" : "none")})`;
-  if (ran.length > 0)
+  // Results kept from before there was a watch on names have none.
+  const never = ran.flatMap((each) => (each.names ?? []).map((found) => ({ each, found })));
+  const unsure = ran.reduce((sum, { namesUnsure = 0 }) => sum + namesUnsure, 0);
+  if (never.length + unsure > 0)
+    out.push("", `**${NAMES_HEAD}: ${never.length}**`, "", NAMES_ABOUT);
+  if (unsure > 0)
+    out.push(
+      `Left out: ${unsure} that one seed asked for, where the other held more names than GOD keeps and may have held them.`,
+    );
+  if (never.length > 0) out.push("");
+  for (const [, some] of Map.groupBy(never, ({ each, found: { at, holder, older, seeds } }) =>
+    [each.hash, holder, older, seeds.join(), at.join()].join(" "),
+  )) {
+    const { each, found } = some[0]!;
+    const { holder, at, seeds, older } = found;
+    const lines = at.map((line) => placeIn(each, line)).join(" and ");
+    out.push(
+      `- \`${each.hash}\` ${some.length} in ${HOLDER_WORDS[holder]}, asked at ${lines}; seed ${seeds.join(" and ")}; ${OLDER[older]}`,
+      ...(full
+        ? [
+            `  - ${some.map(({ found: { name, near } }) => `${JSON.stringify(name)}${near === null ? "" : ` (there was a ${JSON.stringify(near)})`}`).join(", ")}`,
+          ]
+        : []),
+    );
+  }
+  // Results kept from before #9339 have one figure.
+  const share = (each: Played): string => {
+    const { hash, percent, olderPercent, withAll = percent, olderWithAll = olderPercent } = each;
+    const none = each.older === "failed" ? "did not end" : "none";
+    const isApart = withAll !== percent || olderWithAll !== olderPercent;
+    return `\`${hash}\` ${percent} (${olderPercent ?? none})${isApart ? `, with all ${withAll} (${olderWithAll ?? none})` : ""}`;
+  };
+  if (ran.length > 0) {
+    const shares = ran.map(share);
     out.push(
       "",
-      `**Percent of the reachable code reached,** and in the older set: ${ran.map(share).join(", ")}`,
+      `**Percent of the reachable code reached,** and in the older set: ${shares.join(", ")}`,
+      "",
+      "Since #9339 a default that no call leaves out does not count as reachable, so a percent can differ from one by an older commit though GOD played the same (#9565 lists the packages). GOD keeps what it cannot rule out: it takes each call of a file to come back, even of one that always crashes or exits (#9579).",
     );
+    if (shares.some((each) => each.includes("with all")))
+      out.push(
+        "",
+        'The percent leaves out code that stands only behind a crash no session got past, but not in a play by a commit from before #9339. "With all" counts every reachable instruction on both sides. Equal percentages can come from different plays: compare the finds and reports before attributing a difference to the measure alone.',
+      );
+  }
   if (out.some((line) => line.includes("at file ")))
     out.push(
       "",
@@ -332,6 +458,17 @@ const folderOf = (sets: readonly string[], hashes: readonly string[]): string =>
   return join(RUNS, `${names}-${hashOf(JSON.stringify([sets, hashes]))}`);
 };
 
+/** The packages that were `named`, each once and in order; `packages` are those of `set` that may be played. */
+function namedIn(
+  set: string,
+  packages: ReadonlyMap<string, string>,
+  named: readonly string[],
+): string[] {
+  const lacking = named.filter((hash) => !packages.has(hash));
+  if (lacking.length > 0) throw new Error(`Not in ${set}, or set aside: ${lacking.join(", ")}.`);
+  return [...new Set(named)].sort();
+}
+
 /** The packages of `set` that are asked for, all of them if none are named, and the folder of the runs over them. */
 export function chosenFrom(
   set: string,
@@ -343,9 +480,7 @@ export function chosenFrom(
 } {
   const packages = packagesOf(join(SETS, set), readFileSync(SET_ASIDE, "utf8"));
   const named = hard ? HARD : only === undefined ? [...packages.keys()] : listed(only);
-  const lacking = named.filter((hash) => !packages.has(hash));
-  if (lacking.length > 0) throw new Error(`Not in ${set}, or set aside: ${lacking.join(", ")}.`);
-  const hashes = [...new Set(named)].sort();
+  const hashes = namedIn(set, packages, named);
   return { packages, hashes, folder: folderOf([set], hashes) };
 }
 
@@ -381,8 +516,13 @@ export function layOut(
   }
 }
 
-/** Tells and keeps the lists of what came; `about` says what was asked for. */
-function tellWhatCame(run: Run | null, came: Came<Played>, about: string): void {
+/** Tells and keeps the lists of what came; `about` says what was asked for, and `named` which finds. */
+function tellWhatCame(
+  run: Run | null,
+  came: Came<Played>,
+  about: string,
+  named: readonly string[],
+): void {
   const played = newest(came);
   const failed = [...played.values()]
     .filter((each) => each.failed.length > 0)
@@ -390,7 +530,7 @@ function tellWhatCame(run: Run | null, came: Came<Played>, about: string): void 
   const missing = [...came.keys()].filter((hash) => !played.has(hash));
   const { text, isWhole } = standOf(run, "packages", came.size, failed, missing);
   const [list, ways] = [false, true].map(
-    (full) => `${text}\n${about}\n${listOf([...played.values()], full)}`,
+    (full) => `${text}\n${about}\n${listOf([...played.values()], full, named)}`,
   );
   tellRun(run, list!, { "list.md": list!, "ways.md": ways! }, isWhole);
 }
@@ -403,12 +543,18 @@ function command(): void {
       size: { type: "boolean", default: false },
       read: { type: "boolean", default: false },
       all: { type: "boolean", default: false },
+      only: { type: "string" },
+      finds: { type: "string" },
     },
     allowPositionals: true,
   });
-  const { owner, all, seconds } = values;
+  const { owner, only, finds, seconds } = values;
+  // Those named are played whatever their scripts, as all are with --all.
+  const all = values.all || only !== undefined;
   if (positionals.length !== 2 || owner === undefined)
     throw new Error("Name the new set, the older one and --owner; the head of this file says how.");
+  if (finds !== undefined && only === undefined)
+    throw new Error("Name the packages of these finds with --only.");
   const [now, before] = [sideOf(positionals[0]!), sideOf(positionals[1]!)];
   const aside = readFileSync(SET_ASIDE, "utf8");
   const sides = {
@@ -418,9 +564,13 @@ function command(): void {
   const differing = changed(sides.new, sides.old);
   // Another compiler can make any package compile, so then the jobs look at each and play those that it did it for.
   const everyOne = all || now.commit !== before.commit;
-  const hashes = (everyOne ? [...sides.new.keys()] : differing).sort();
+  const hashes =
+    only === undefined
+      ? (everyOne ? [...sides.new.keys()] : differing).sort()
+      : namedIn(now.set, sides.new, listed(only));
   const minutes = Math.ceil((hashes.length * PLAYS * Number(seconds)) / 60);
-  const jobs = Math.ceil(hashes.length / PER_JOB);
+  // Named ones are often the slowest of a set: up to four minutes for one play.
+  const jobs = only === undefined ? Math.ceil(hashes.length / PER_JOB) : hashes.length;
   const lost = [...sides.old.keys()].filter((hash) => !sides.new.has(hash));
   const size = [
     `${now.set} against ${before.set}: ${differing.length} of ${sides.new.size} packages have other scripts; ${hashes.length} to play: at most ${minutes} minutes of play in ${jobs} jobs.`,
@@ -433,16 +583,27 @@ function command(): void {
   const commits = { new: now.commit, old: before.commit, tool: commitOf("HEAD") };
   const sets = [now.set, before.set];
   const folder = folderOf(sets, hashes);
-  const asked = { sets, commits, hashes, differing, all, seconds };
+  // Named packages are cut into other jobs.
+  const isNamed = only !== undefined && { isNamed: true };
+  const asked = {
+    sets,
+    new: now.commit,
+    old: before.commit,
+    hashes,
+    differing,
+    all,
+    seconds,
+    ...isNamed,
+  };
   const question = questionOf(folder, owner, "new-teases", asked);
-  const run = values.read ? lastRun(question) : newRun(question);
+  const run = values.read ? lastRun(question, commits.tool) : newRun(question, commits.tool);
   if (run !== null && !values.read) {
     layOut(folder, hashes, sides);
     const play = `node "$SX_CHECKOUT_tool/dist/autoplayer/both-sets.js" ${folder}/set "$SX_OUT" "$SX_CHECKOUT_new" "$SX_CHECKOUT_old" {i} {n} ${seconds}${all ? " all" : ""}`;
     waitFor(submit(run, commits, join(folder, "set"), jobs, play));
   }
   const about = `${size}\n${searchedOf(now, before, seconds)}`;
-  tellWhatCame(run, collect<Played>(run, "played", hashes), about);
+  tellWhatCame(run, collect<Played>(run, "played", hashes), about, listed(finds ?? ""));
 }
 
 if (import.meta.main) command();

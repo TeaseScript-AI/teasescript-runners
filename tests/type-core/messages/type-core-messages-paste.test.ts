@@ -45,7 +45,7 @@ const REPAIRS: readonly (readonly [string, RegExp, (readonly string[])?])[] = [
   ["let d = 2 s\nsay 4 / ⟦d.seconds⟧\nexit\n", /as in '([^']*)'/, ["2"]],
   // (#1268: the value in place, read once, where its own text may stand in code: a receiver that is no stable path, a
   // literal or an expression shown or stored as text)
-  ["let ns = [12, 13]\nsay ⟦ns.random⟧.length\nexit\n", /with '([^']*)'/],
+  ["let ns = [12, 13]\nsay ⟦ns.random()⟧.length\nexit\n", /with '([^']*)'/],
   ["let caption: string = ⟦1⟧\nsay caption\nexit\n", /write '([^']*)'/, ["1"]],
   ["let caption: string = ⟦true⟧\nsay caption\nexit\n", /write '([^']*)'/, ["true"]],
   ["let n = 1\nlet caption: string = ⟦n + 1⟧\nsay caption\nexit\n", /write '([^']*)'/, ["2"]],
@@ -81,7 +81,7 @@ const REPAIRS: readonly (readonly [string, RegExp, (readonly string[])?])[] = [
     ["0"],
   ],
   [
-    'let x: integer? = null\nlet y: integer? = null\nif askChoice "x" { x = 1 }\nrepeat (⟦x otherwise y⟧) {}\nexit\n',
+    'let x: integer? = null\nlet y: integer? = null\nif askBoolean "x" { x = 1 }\nrepeat (⟦x otherwise y⟧) {}\nexit\n',
     /fallback, as in '([^']*)'/,
   ],
   // the declarations a union or null widens (ADR 0021 rules 1.1, 1.2, 1.3, 1.7, 7.3), each start value as written, the

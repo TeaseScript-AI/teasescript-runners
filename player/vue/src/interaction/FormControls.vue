@@ -2,14 +2,15 @@
 import { Toggle } from "reka-ui";
 import PlayerActionButton from "../components/PlayerActionButton.vue";
 import type { PlayerFormPresentation } from "../../../presentation/model.js";
+import ChoiceField from "./ChoiceField.vue";
 
 // One form stays in place while the player edits it: its fields wrap, its buttons follow, and the conversation alone
 // scrolls them (#6991). Each toggle and cycle stacks all it can show in one cell, so it keeps the width of the widest
 // and a press never resizes it (Owner decision, 2026-10-07; #6991). No control is greyed while the form's edits are
 // under way: each press is its own edit, applied in order.
-defineProps<{ form: PlayerFormPresentation; accessibleName: string }>();
+defineProps<{ form: PlayerFormPresentation; accessibleName: string; openList: () => boolean }>();
 const emit = defineEmits<{
-  step: [fieldId: string];
+  step: [fieldId: string, option?: number];
   submit: [];
   cancel: [];
   dismiss: [];
@@ -60,11 +61,11 @@ const emit = defineEmits<{
         >
           {{ field.label }}: {{ field.state ?? (field.optional ? "Not set" : "Set…") }}
         </PlayerActionButton>
-        <PlayerActionButton
+        <ChoiceField
           v-else
-          :data-form-field="field.id"
-          :authored-fill="field.authoredFill"
-          @click="emit('step', field.id)"
+          :field="field"
+          :open-list="openList"
+          @step="(option) => emit('step', field.id, option)"
         >
           <span class="state-stack">
             <span>{{ field.label }}: {{ field.state }}</span>
@@ -72,8 +73,7 @@ const emit = defineEmits<{
               >{{ field.label }}: {{ shown }}</span
             >
           </span>
-          <span aria-hidden="true">↻</span>
-        </PlayerActionButton>
+        </ChoiceField>
       </template>
     </div>
     <div class="flex w-full min-w-0 flex-wrap items-center justify-center gap-2" data-form-actions>

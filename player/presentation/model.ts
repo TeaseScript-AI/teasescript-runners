@@ -204,6 +204,8 @@ export interface PlayerFormFieldPresentation {
    * the longest; empty for any other field.
    */
   readonly states: readonly string[];
+  /** The index in `states` of the option a cycle shows; `null` for any other field. */
+  readonly shown: number | null;
   /** A typed field the form may be submitted without. */
   readonly optional: boolean;
   /** The typed field the composer edits now. */

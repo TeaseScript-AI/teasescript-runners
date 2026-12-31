@@ -106,7 +106,7 @@ const ROOT_FOLDS = [2, 3, 4].flatMap((depth) =>
 );
 // an object's selection at each path, the projected field after or before the noise
 const OBJECT_SELECTIONS = ["", "p", "p.q"].flatMap((path) =>
-  ["[0]", ".first", ".random"].flatMap((selection) =>
+  ["[0]", ".first", ".last"].flatMap((selection) =>
     [false, true].map((last) => {
       const noise = `noise:read({noise:0,p:{q:{}}}${selection})`;
       const fields = last ? `p:{q:{}},${noise}` : `${noise},p:{q:{}}`;
@@ -278,7 +278,7 @@ const rows = [
       {
         path: "main.tease",
         source:
-          'function read(x:object) { let alias0=askChoice [x.p]\nalias0.extra=1\nreturn 0 }\nlet result=read({noise:read({noise:0,p:{text:"a",value:{f0:1.5}}}),p:{text:"a",value:{f0:1.5}}})\nexit\n',
+          'function read(x:object) { let alias0=askChoice x.p\nalias0.extra=1\nreturn 0 }\nlet result=read({noise:read({noise:0,p:{text:"a",value:{f0:1.5}}}),p:{text:"a",value:{f0:1.5}}})\nexit\n',
       },
     ],
   ],
@@ -824,5 +824,5 @@ export const recorded = {
     ],
   ],
   sources: 198,
-  sha256: "f8e33939d2dce52228752ba4fa37ba6a0ab6d789ee175941d2a93a6d08688ba2",
+  sha256: "94ff5b3ca44991b7b486fa605de323c6ae92f11265ca3463f256a1e83106a1ad",
 };

@@ -1,7 +1,7 @@
 // 1 fixed order witness source input.
 export const cases = (() => {
   const source =
-    'let flagHost = askChoice "flag"\nlet value: integer | string | null = null\nif flagHost { value = "bad" }\nsay value + 1\nexit\n';
+    'let flagHost = askBoolean "flag"\nlet value: integer | string | null = null\nif flagHost { value = "bad" }\nsay value + 1\nexit\n';
   return [["source", source]];
 })();
 export const checks = ["publication"];
@@ -18,5 +18,5 @@ export const recorded = {
     ],
   ],
   sources: 1,
-  sha256: "4887217490a9370d36b2689a7c3acd48cc5d1ff5e4fbff6b658b5892248b529d",
+  sha256: "7edf094c760c428c8a21296a3b2e1309780c8dea336970e7cbf9033da98a42bf",
 };

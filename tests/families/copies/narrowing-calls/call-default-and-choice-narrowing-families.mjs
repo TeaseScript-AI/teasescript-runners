@@ -173,7 +173,7 @@ const s10p2bAstraR2RetainedR1Cases = (() => {
         "let sink: integer = source }";
       add(
         "precision/" + shape,
-        'let choice = askChoice "change?"\nlet source: integer | string | null = null\n' +
+        'let choice = askBoolean "change?"\nlet source: integer | string | null = null\n' +
           (shape === "outside" ? inside : "repeat 2 { " + inside + " }"),
         "Loop-local contract input precision control",
       );
@@ -215,7 +215,7 @@ const s10p2bAstraR2WheelFamilies = (() => {
       "mixed-list-wheel": `aggregate = (askChoice [${ids.map((i) => (i === k - 1 ? `v${i}` : `{text: "pick ${i}", value: v${i}}`)).join(", ")}]) otherwise 3`,
     };
     if (!(family in gathers)) throw Error(family);
-    return `let pick = 1\nlet change = askChoice "optional?"\n${setup}\nlet aggregate: integer? = 3\nif ${vars.map((v) => `${v} != null`).join(" and ")} and aggregate != null {\nrepeat 3 {\n${gathers[family]}\n${ids.map((i) => `let carried${i} = v${(i + 1) % k}`).join("\n")}\n${ids.map((i) => `v${i} = ${i === k - 1 ? "aggregate otherwise null" : `carried${i}`}`).join("\n")}\nlet observed: integer = aggregate\n}\n}\nexit\n`;
+    return `let pick = 1\nlet change = askBoolean "optional?"\n${setup}\nlet aggregate: integer? = 3\nif ${vars.map((v) => `${v} != null`).join(" and ")} and aggregate != null {\nrepeat 3 {\n${gathers[family]}\n${ids.map((i) => `let carried${i} = v${(i + 1) % k}`).join("\n")}\n${ids.map((i) => `v${i} = ${i === k - 1 ? "aggregate otherwise null" : `carried${i}`}`).join("\n")}\nlet observed: integer = aggregate\n}\n}\nexit\n`;
   }
   const semanticCases = [];
   function add(name, body) {
@@ -265,7 +265,7 @@ const s10p2bAstraR2WheelFamilies = (() => {
 
   // The selection controls its semantics run added: the collection-test cases of each selection.
   const tested = new Map(collectionTests);
-  const captured = ["xs[0]", "xs.first", "xs.last", "xs.random"].map((selection, i) => [
+  const captured = ["xs[0]", "xs.first", "xs.last", "xs.random()"].map((selection, i) => [
     `semantics-${i}/${i === 0 ? 15 : 14}`,
     tested.get(`collection test: ${selection}`),
   ]);
@@ -340,5 +340,5 @@ export const recorded = {
     ),
   ],
   sources: 163,
-  sha256: "f987d5247ffc6d58474cb9a56db489730a92f06eeefa390cac8c823a8235d818",
+  sha256: "bbba23bc7c9eba7838037019fed4e6a40c99128ee9775d55a9dc1528444f39e5",
 };

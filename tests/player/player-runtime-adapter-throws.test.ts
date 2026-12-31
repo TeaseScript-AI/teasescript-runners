@@ -65,7 +65,7 @@ test("a session whose state cannot be exported still fails where its error stand
 test("a random decision that calls its session is refused there, and the call it decides goes on", async () => {
   for (const rethrow of [false, true]) {
     let { session } = await generatedStart(
-      'wait 1 s\nlet x = [1, 2, 3].random\nsay "${x}", instant\nexit',
+      'wait 1 s\nlet x = [1, 2, 3].random()\nsay "${x}", instant\nexit',
     );
     session = observePlayerRuntimeTime(session, 500).session;
     const shown = session.state;
@@ -108,7 +108,7 @@ test("after a call throws, the publication the Playroom shows stays, and the ses
     '    say "deep ${random()}", instant',
     "  }",
     "}",
-    'let pick = askChoice again: ["Again"]',
+    'let pick = askChoice again: "Again"',
     'say "done", instant',
     "exit",
   ].join("\n");
@@ -152,7 +152,7 @@ test("an answer whose run throws, and an observation whose timer throws after an
     '    say "deep ${random()}", instant',
     "  }",
     "}",
-    'let pick = askChoice again: ["Again"]',
+    'let pick = askChoice again: "Again"',
     "exit",
   ].join("\n");
   const edited = applyPlayerRuntimeStorageEdit(await startedWithFailingDecision(timer), {
@@ -175,7 +175,7 @@ test("a refusal the host does not keep leaves the later publication as it was sh
     "timer async 300 ms {",
     "  seen = 1",
     "}",
-    'let pick = askChoice again: ["Again"]',
+    'let pick = askChoice again: "Again"',
     "exit",
   ].join("\n");
   const shown = await startedWithFailingDecision(source);

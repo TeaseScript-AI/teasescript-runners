@@ -6,7 +6,7 @@ import { unwritableJsonMessage, WRITABLE_JSON_FIX } from "../../../conversions.j
 import { DICT_METHODS, DICT_PROPERTIES, dictMethod } from "../../../dict-operations.js";
 import { elapsedDurationUnit } from "../../../duration.js";
 import { assignedTypeMessage, handleMemberMessage } from "../../../handle-members.js";
-import { listMethod } from "../../../list-methods.js";
+import { listMethod, listPropertyNames } from "../../../list-methods.js";
 import { ROUND_COUNT_FIX } from "../../../loop-rules.js";
 import {
   alternatives,
@@ -326,8 +326,12 @@ export function memberFix(
     return name === "get"
       ? " Use the contains method instead."
       : ` Copy '${receiver}' into a list with the toList method first.`;
+  if (!method && (kind === "list" || kind === "set") && name === "random")
+    return named
+      ? ` Write '${receiver}.random()' with parentheses.`
+      : " Write 'random()' with parentheses.";
   if (!method && kind === "list" && rule.use === "read")
-    return " Use one of its properties instead: length, first, last, or random.";
+    return ` Use one of its properties instead: ${listPropertyNames()}.`;
   return "";
 }
 
@@ -1303,14 +1307,8 @@ export function errorSentence(
           : rule.holder;
       return rule.nested ? unwritableJsonMessage(kind, holder) : unwritableJsonMessage(kind);
     }
-    case "choice": {
-      const grouped = rule.part === "only" ? groupedAsk(source, site) : null;
-      if (grouped !== null)
-        return `${operandRule(rule, text)}, but '${text}' is ${described(kinds)}.` + grouped;
-      if (kinds.includes("unknown"))
-        return `${operandRule(rule, text)}, but the type of '${text}' is known only when the script runs.${choiceFix(rule, kinds, text)}`;
+    case "choice":
       return `${operandRule(rule, text)}, but ${choiceSubject(rule, text)} is ${described(kinds)}.${choiceFix(rule, kinds, text)}`;
-    }
     // (today's checker's sentences: `shown-text-rules.ts` for a name or title, the rule and the value otherwise)
     case "speakerField": {
       // (as today's: a field that takes some kinds names every kind of the value, a text field the first it cannot show)
@@ -1490,74 +1488,17 @@ function iterableFix(
 
 /**
  * A TSV029 fix of one known kind: a value no button returns is picked from the answer (the buttons return text or
- * numbers, `choiceValueFix`), a range option is copied into a list. An only option has its own (`onlyOptionFix`).
+ * numbers, `choiceValueFix`), a range option is copied into a list.
  */
 export function choiceFix(
   rule: Extract<DiagnosticRule, { rule: "choice" }>,
   kinds: readonly ItemTag[],
   text: string,
 ): string {
-  if (rule.part === "only") return onlyOptionFix(rule, kinds, text);
   const kind = known(kinds).length === 1 ? known(kinds)[0] : undefined;
   if (kind === undefined) return "";
   if (rule.part === "value") return ` ${choiceValueFix(kind)}`;
   return rule.part === "option" && kind === "range" ? ` ${listCopyFix(text)}` : "";
-}
-
-/** The fix of an `askChoice` whose question took the condition written after it (V30 §20): the ask in parentheses. */
-function groupedAsk(source: MessageSource, site: SourceSite): string | null {
-  const { took, question } = source.ask(site) ?? {};
-  if (took == null || question === undefined) return null;
-  const part = (start: number, end: number) => source.text({ file: site.file, start, end });
-  const asked = part(took.start.offset, question.end.offset);
-  // (an operand that is no written text may be the question, which needs `message:`, or the buttons, which do not)
-  const code =
-    expressionKind(asked) === "stringLiteral"
-      ? `(askChoice ${asked})${part(question.end.offset, took.end.offset)}`
-      : `(askChoice message: "Ready?") == true`;
-  return (
-    " An ask without parentheses takes the rest of the expression. Put the ask in parentheses" +
-    `${ownText(code) ? `, as in '${code}'` : ""}.`
-  );
-}
-
-/**
- * What a maker does about an only option that is not surely a list or set (V30 §20): a question, a pause, two buttons, a
- * test, or a list.
- */
-function onlyOptionFix(
-  { asked, elements }: Extract<DiagnosticRule, { rule: "choice" }>,
-  kinds: readonly ItemTag[],
-  text: string,
-): string {
-  const listed = elements === undefined ? null : typeText(elements);
-  const tests = [
-    ...(kinds.includes("list")
-      ? [
-          listed === null
-            ? "A list gives the buttons: test for a list of the type its elements have."
-            : `A list gives the buttons, as in 'if choices is ${collectionText("list", listed)} { askChoice choices }'.`,
-        ]
-      : []),
-    ...(kinds.includes("set")
-      ? ["A set gives the buttons, as in 'if choices is set { askChoice choices }'."]
-      : []),
-  ];
-  if (tests.length > 0)
-    return (
-      ` Check its type first. ${tests.join(" ")}` +
-      (asked || !(kinds.includes("string") || kinds.includes("unknown"))
-        ? ""
-        : ` Text is the question, as in 'if choices is string { askChoice message: choices }'.`)
-    );
-  if (kinds.includes("unknown"))
-    return (
-      (asked ? "" : ` If it is the question, write 'askChoice message: ${text}'.`) +
-      ` If it gives the buttons, write their type where you get them, as in 'let choices: string[] = ["Stay", "Go"]', and then 'askChoice choices'.`
-    );
-  return asked
-    ? ` Remove it to show Yes and No, or give both buttons a text, as in 'true: "Sure!", false: "No, thanks"'.`
-    : ` To ask a yes or no question, write it after 'message:', as in 'askChoice message: "Ready?"'. For one button to go on, use showButton.`;
 }
 
 /**

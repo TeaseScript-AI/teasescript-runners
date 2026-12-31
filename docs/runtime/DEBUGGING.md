@@ -10,7 +10,7 @@ outcome the draw can produce, or pause the session at it (`src/runtime/random/ra
 not language; without it every draw is natural and costs one more check.
 
 - **Draws.** A draw is one random operation as the script sees it: `random()`, `chance`, `randomInteger`, list and set
-  `.random`, the element `${...}` selects from a list, a tagged image or script pick, `randomWeighted`, `randomNormal`,
+  `.random()`, the element `${...}` selects from a list, a tagged image or script pick, `randomWeighted`, `randomNormal`,
   `randomBeta`, `randomPert`, a `shuffle()` of two or more items, a timer's ranged duration and each next round of a
   repeating ranged timer, and a glob destination of `goto` or `call`. Its `kind` is the debug
   trace's operation name; its `site` is `path:line:column` in its file, counted from 1 (a timer round uses its timer's

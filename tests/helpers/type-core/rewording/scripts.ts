@@ -160,7 +160,7 @@ const ROWS: readonly Row[] = [
   },
   {
     source:
-      'let keyA = "alpha"\nlet keyB = "beta"\nlet raw = 1\nraw = load(keyA, default: null)\nif askChoice("Second ingress?") { raw = load(keyB, default: null) }\nif askChoice("Opaque source?") { raw = player.firstName }\nrepeat raw {}\nlet arbitrary: integer = raw.unlisted\nrepeat arbitrary {}\nexit\n',
+      'let keyA = "alpha"\nlet keyB = "beta"\nlet raw = 1\nraw = load(keyA, default: null)\nif askBoolean("Second ingress?") { raw = load(keyB, default: null) }\nif askBoolean("Opaque source?") { raw = player.firstName }\nrepeat raw {}\nlet arbitrary: integer = raw.unlisted\nrepeat arbitrary {}\nexit\n',
   },
   { source: 'switch null {\n  case 1 {\n    say "in"\n  }\n}\nsay "after"\nexit\n' },
   {
@@ -248,7 +248,7 @@ const ROWS: readonly Row[] = [
   },
   {
     source:
-      "let xs: integer?[] = [1, null]\nif xs[0] != null {\n  xs.sort()\n  say xs.random\n}\nexit\n",
+      "let xs: integer?[] = [1, null]\nif xs[0] != null {\n  xs.sort()\n  say xs.random()\n}\nexit\n",
   },
   {
     source:
@@ -257,7 +257,7 @@ const ROWS: readonly Row[] = [
   },
   {
     source:
-      'let n = 1\nif askChoice "Clear?" { n = null }\nfunction use { repeat n {} }\nif n != null { use() }\nexit\n',
+      'let n = 1\nif askBoolean "Clear?" { n = null }\nfunction use { repeat n {} }\nif n != null { use() }\nexit\n',
   },
   { source: "let r: string = toDateTime(getDate(), getTime(), getTime())\nexit\n" },
   {
@@ -320,7 +320,7 @@ const ROWS: readonly Row[] = [
   },
   {
     source:
-      'let n = 1\nlabel again\nrepeat n {}\nn = 1.5\nif askChoice "Again?" { goto again }\nexit\n',
+      'let n = 1\nlabel again\nrepeat n {}\nn = 1.5\nif askBoolean "Again?" { goto again }\nexit\n',
   },
   {
     source:
@@ -360,7 +360,7 @@ const ROWS: readonly Row[] = [
   { source: "let z = 0\ntimer(async: true, duration: z s, repeat: true)\nexit\n" },
   { source: 'let a = toAbsoluteDateTime("2026-10-04T12:30:00Z")\nsay a.year\nexit\n' },
   { source: 'let a = askForm "Q", fields: {k: 1}, submit: {text: 5}\nsay "got"\nexit\n' },
-  { source: "global a = [1, 2]\nglobal g = a.random\nglobal h = { x: a.random }\nexit\n" },
+  { source: "global a = [1, 2]\nglobal g = a.random()\nglobal h = { x: a.random() }\nexit\n" },
   { source: "function f(v): integer {\n  if v {\n    return 1\n  }\n}\nsay f(false)\nexit\n" },
   { source: 'let s = [1]\nswitch s {\n  case 1..3 {\n    say "in"\n  }\n}\nsay "after"\nexit\n' },
   {

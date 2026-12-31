@@ -1,13 +1,13 @@
 // S10 U4a: the collection-test cases, each body as the harness compiled it.
 export const cases = (() => {
   const pre = [
-    'let choice = askChoice "change?"',
+    'let choice = askBoolean "change?"',
     "let xs: integer?[] = [1]",
     "if choice { xs = [null] }",
   ];
   const L = (...lines) => lines.join("\n");
   const cases = [];
-  const sel = ["xs[0]", "xs.first", "xs.last", "xs.random"];
+  const sel = ["xs[0]", "xs.first", "xs.last", "xs.random()"];
   for (const r of sel)
     cases.push([
       `collection test: ${r}`,
@@ -17,7 +17,7 @@ export const cases = (() => {
     cases.push([
       `root non-null test: ${r}`,
       L(
-        'let choice = askChoice "change?"',
+        'let choice = askBoolean "change?"',
         "let xs: integer?[]? = [1]",
         "if choice { xs = [null] }",
         "if choice { xs = null }",
@@ -27,7 +27,7 @@ export const cases = (() => {
   cases.push([
     "root then collection test: xs.first",
     L(
-      'let choice = askChoice "change?"',
+      'let choice = askBoolean "change?"',
       "let xs: integer?[]? = [1]",
       "if choice { xs = [null] }",
       "if choice { xs = null }",
@@ -44,7 +44,7 @@ export const cases = (() => {
     "whole store [null]": "xs = [null]",
   };
   for (const [what, stmt] of Object.entries(between))
-    for (const r of ["xs[0]", "xs.first", "xs.random"])
+    for (const r of ["xs[0]", "xs.first", "xs.random()"])
       cases.push([
         `${what} between: ${r}`,
         L(
@@ -53,11 +53,11 @@ export const cases = (() => {
           `if xs is integer[] { ${stmt}\nlet sink: integer = ${r} }`,
         ),
       ]);
-  for (const r of ["xs[0]", "xs.first", "xs.last", "xs.random"]) {
+  for (const r of ["xs[0]", "xs.first", "xs.last", "xs.random()"]) {
     cases.push([
       `may be empty: ${r}`,
       L(
-        'let choice = askChoice "change?"',
+        'let choice = askBoolean "change?"',
         "let xs: integer?[] = []",
         "if choice { xs = [null] }",
         `if xs is integer[] { let sink: integer = ${r} }`,
@@ -72,7 +72,7 @@ export const cases = (() => {
     ]);
   }
   const rows = [
-    'let choice = askChoice "change?"',
+    'let choice = askBoolean "change?"',
     "let rows: integer?[][] = [[1]]",
     "if choice { rows = [[null]] }",
     "let row = 0",
@@ -82,10 +82,10 @@ export const cases = (() => {
     "rows[0].first",
     "rows[row].last",
     "rows[row + 1].first",
-    "rows[row + 1].random",
+    "rows[row + 1].random()",
     "rows.first[0]",
     "rows.first.last",
-    "rows.random.first",
+    "rows.random().first",
   ])
     cases.push([
       `root test of rows: ${r}`,
@@ -94,7 +94,7 @@ export const cases = (() => {
   for (const r of [
     "rows[0][0]",
     "rows[0].first",
-    "rows[0].random",
+    "rows[0].random()",
     "rows[1].first",
     "rows[row].first",
     "rows.first.first",
@@ -109,7 +109,7 @@ export const cases = (() => {
     ["xs.first", "xs[0]"],
     ["xs[0]", "xs.first"],
     ["xs.last", "xs.last"],
-    ["xs.random", "xs.random"],
+    ["xs.random()", "xs.random()"],
   ])
     cases.push([
       `test of ${t} != null: ${r}`,
@@ -119,7 +119,7 @@ export const cases = (() => {
     cases.push([
       `own property ${p}, own test`,
       L(
-        'let choice = askChoice "change?"',
+        'let choice = askBoolean "change?"',
         `let box = {${p}: 1}`,
         `if choice { box.${p} = null }`,
         `if box.${p} != null { let sink: integer = box.${p} }`,
@@ -128,7 +128,7 @@ export const cases = (() => {
     cases.push([
       `own property ${p}, no test`,
       L(
-        'let choice = askChoice "change?"',
+        'let choice = askBoolean "change?"',
         `let box = {${p}: 1}`,
         `if choice { box.${p} = null }`,
         `let sink: integer = box.${p}`,
@@ -158,7 +158,7 @@ export const cases = (() => {
   cases.push([
     "property path: o.list.first",
     L(
-      'let choice = askChoice "change?"',
+      'let choice = askBoolean "change?"',
       "let o = {list: [1]}",
       "if choice { o.list = [null] }",
       "if o.list is integer[] { let sink: integer = o.list.first }",
@@ -167,7 +167,7 @@ export const cases = (() => {
   cases.push([
     "set: s.first",
     L(
-      'let choice = askChoice "change?"',
+      'let choice = askBoolean "change?"',
       "let s: integer? set = set [1]",
       "if choice { s = set [null] }",
       "if s is integer set { let sink: integer = s.first }",
@@ -231,5 +231,5 @@ export const recorded = {
     ],
   ],
   sources: 78,
-  sha256: "d835796f8fae5a64edf42a93aa5f12f55b464fd07f38b55f1ad06f95877de440",
+  sha256: "b26fd48fa5f37e69c8a23efa5629bef5e518a6ee612956b7f5ebeb0b76549d56",
 };

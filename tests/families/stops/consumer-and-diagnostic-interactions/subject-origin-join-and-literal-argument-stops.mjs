@@ -94,7 +94,7 @@ const generated = (() => {
     "mixed-nested": 'let entries = [[17], ["oak"]]',
     "mixed-record": 'let entries = [{weight: 17}, {weight: "oak"}]',
     "missing-property":
-      'let room = {visits: 2}\nif askChoice("Elsewhere?") { room = {title: "porch"} }\nrepeat room.visits {}',
+      'let room = {visits: 2}\nif askBoolean("Elsewhere?") { room = {title: "porch"} }\nrepeat room.visits {}',
     "method-call":
       'let key = "inventory"\nlet remote = load(key, default: null)\nremote.removeAt(1)',
     "selection-composed":
@@ -118,7 +118,7 @@ const generated = (() => {
     "speaker-create": "player.badge = 17\nsay player.badge",
     "speaker-missing": "say player.badge",
     profile: "say player.firstName",
-    branch: 'let passes = 1\nif askChoice("More?") { passes = 1.25 }\nrepeat passes {}',
+    branch: 'let passes = 1\nif askBoolean("More?") { passes = 1.25 }\nrepeat passes {}',
     "date-move": 'let start = toDate("2026-04-08")\nsay start + 3 days',
     "datetime-move": 'let start = toDateTime("2026-04-08T12:00:00")\nsay start + 4 s',
     "absolute-move":
@@ -177,5 +177,5 @@ export const recorded = {
     ['node review.mjs "$PWD" 1', "R/astra-m4-s8d-review-r2.md:91"],
   ],
   sources: 110,
-  sha256: "95239c7f1fe66637a740f4fc650b0c2a9d83aaebb60b7f49b89b608d894bb05c",
+  sha256: "516a777c0f72ac58d2d537a7d5cc15bfb3cfe4730a66fbf392201cd605e91f53",
 };
