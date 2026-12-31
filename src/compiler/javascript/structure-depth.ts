@@ -172,9 +172,6 @@ type Task =
  * `null`. Walked with explicit stacks.
  */
 export function depthRefusal(plan: InstructionPlan): number | null {
-  // (a fixed value refers only to those before it)
-  const fixed: Blocks[] = [];
-  for (const { value } of plan.fixed) fixed.push(expressionBlocks(value, fixed));
   const regions = [
     ...plan.files.map(rootRanges),
     ...plan.functions.filter(({ handler }) => handler === null).map(functionRanges),
@@ -182,11 +179,7 @@ export function depthRefusal(plan: InstructionPlan): number | null {
   ];
   for (const region of regions)
     for (const range of region) {
-      const found = regionRefusal(
-        plan.instructions,
-        planStructure(plan.instructions, range),
-        fixed,
-      );
+      const found = regionRefusal(plan.instructions, planStructure(plan.instructions, range));
       if (found !== null) return found;
     }
   return null;
@@ -195,7 +188,6 @@ export function depthRefusal(plan: InstructionPlan): number | null {
 function regionRefusal(
   instructions: readonly Instruction[],
   constructs: readonly Construct[],
-  fixed: readonly Blocks[],
 ): number | null {
   const tasks: Task[] = [];
   const sequence = (list: readonly Construct[], depth: number, tests: number): void => {
@@ -208,7 +200,7 @@ function regionRefusal(
     if (task.kind === "expressions") {
       const roots = instructionExpressions(instructions[task.index]!);
       const tooDeep = roots.some((root) => {
-        const most = expressionBlocks(root, fixed);
+        const most = expressionBlocks(root);
         return task.depth + most.blocks > STRUCTURE_DEPTH || task.tests + most.tests > TEST_DEPTH;
       });
       if (tooDeep) return task.index;
@@ -243,18 +235,14 @@ function regionRefusal(
   return null;
 }
 
-interface Blocks {
-  readonly blocks: number;
-  readonly tests: number;
-}
-
 /**
  * The most blocks the emitter opens on one path of `root`'s tree (`ExpressionWalk.openBlock`), and, apart, the most of
- * tested paths (`ExpressionWalk.openTest`). A fixed value's stand in its own function, and count here as if they stood
- * where it is used, so that a plan is refused at a use, and as the same data written out there would be: `fixed` has
- * each one's, by its index.
+ * tested paths (`ExpressionWalk.openTest`).
  */
-function expressionBlocks(root: ExpressionPlan, fixed: readonly Blocks[]): Blocks {
+function expressionBlocks(root: ExpressionPlan): {
+  readonly blocks: number;
+  readonly tests: number;
+} {
   let most = 0;
   let mostTests = 0;
   // `blocks`, `tests`: those open around the expression; `shared`: whether it is written in its parent's
@@ -308,12 +296,6 @@ function expressionBlocks(root: ExpressionPlan, fixed: readonly Blocks[]): Block
         const inside = tests + 1;
         mostTests = Math.max(mostTests, inside);
         pending.push({ expression: expression.value, blocks, tests: inside, shared: false });
-        continue;
-      }
-      case "fixed": {
-        const inside = fixed[expression.index]!;
-        most = Math.max(most, blocks + inside.blocks);
-        mostTests = Math.max(mostTests, tests + inside.tests);
         continue;
       }
       case "typeTest":

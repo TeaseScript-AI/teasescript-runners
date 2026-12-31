@@ -15,7 +15,6 @@ import type { FreshRuntimeOptions } from "../../../src/runtime/snapshot/state.js
 import type { SerializableRuntimeValue } from "../../../src/values/value-shapes.js";
 import { compileProject } from "../../../src/compiler.js";
 import { compileValidPlan } from "../../helpers/compile-valid-plan.js";
-import type { MalformedTable } from "../../helpers/malformed-table.js";
 import { directState } from "../../helpers/expected-play/direct-state.js";
 import { expectedTest } from "../../helpers/expected-play/expected-play.js";
 import { planAnalyses } from "../../../src/plan/plan-analyses.js";
@@ -264,11 +263,13 @@ test("the build load refuses a table's place that names no instruction of the pl
   table.place(first(plan, "exit").index);
   const rows = table.table(planAnalyses(plan));
   const program = () => ({ files: [], functions: {} });
-  const places = [...rows.places, plan.instructions.length];
-  assert.throws(() => loadBuild({ ...rows, places } satisfies MalformedTable, program), {
-    name: "TypeError",
-    message: `A generated table's places[${rows.places.length}] names no instruction.`,
-  });
+  assert.throws(
+    () => loadBuild({ ...rows, places: [...rows.places, plan.instructions.length] }, program),
+    {
+      name: "TypeError",
+      message: `A generated table's places[${rows.places.length}] names no instruction.`,
+    },
+  );
   for (const { instruction, file } of loadBuild(rows, program).places)
     assert.equal(plan.files[file]!.path, instructionSourcePath(plan, instruction));
 });

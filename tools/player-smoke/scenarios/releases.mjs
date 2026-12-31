@@ -9,7 +9,6 @@ import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { publishRelease } from "../../../dist/playground/package-releases.js";
 import { publishedFile } from "../../../dist/player/publication/publish-build.js";
-import { OLDEST_RUNTIME_ABI } from "../../../dist/src/runtime/entries/abi.js";
 import {
   addInitScript,
   assertEqual,
@@ -93,7 +92,7 @@ export async function releasedPackage(root) {
     async older(word) {
       const manifest = await this.manifest(word);
       const { code, table } = manifest.build;
-      const runtimeAbi = OLDEST_RUNTIME_ABI - 1;
+      const runtimeAbi = code.runtimeAbi - 1;
       const older = { ...(await read(word, `${table.name}.gz`)), runtimeAbi };
       const file = publishedFile("older", "table.json", JSON.stringify(older));
       const build = { ...manifest.build, code: { ...code, runtimeAbi }, table: file };

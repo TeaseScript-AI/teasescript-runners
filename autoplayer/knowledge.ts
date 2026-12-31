@@ -7,7 +7,6 @@ import type { BinaryExpressionPlan, ExpressionPlan, InstructionPlan } from "../s
 import { type PlanNames, planNames } from "../src/plan/names.js";
 import type { ProgramFacts } from "../src/plan/program-facts.js";
 import { listMethod, receiverChangingMethodNames } from "../src/list-methods.js";
-import { instructionSetTemporaries } from "../src/plan/temporary-uses.js";
 
 type Scalar = string | number | boolean | null;
 /** The values something can hold; `null` for any. */
@@ -286,8 +285,9 @@ export class Knowledge {
         default:
       }
       // Any other instruction that leaves a value leaves one this file does not know.
-      for (const id of instructionSetTemporaries(instruction))
-        this.#add(`temporary ${id}`, at, null);
+      for (const [field, value] of Object.entries(instruction))
+        if (field.endsWith("Temporary") && typeof value === "number")
+          this.#add(`temporary ${value}`, at, null);
     });
   }
 

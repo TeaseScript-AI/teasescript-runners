@@ -1,15 +1,10 @@
-// Lists, for a review brief, what a change touches of four kinds between a base and the working tree
+// Lists, for a review brief, what a change touches of three kinds between a base and the working tree
 // (docs/review-and-audit/IMPLEMENTATION-AND-REVIEW.md, "Listed kinds"): the comments on added lines and, apart, the
 // other comments of the units the change touches (`touched-units.mjs`, for the cleanup "Code that does not mislead"
-// asks of them), the tests added, changed or removed, and the names newly exported; and below them the reading list
-// (`reading-list.mjs`), which builder and reviewer answer on the pull request. Run it in a checkout of the head:
+// asks of them), the tests added, changed or removed, and the names newly exported. Run it in a checkout of the head:
 //
-//   node tools/review-list.mjs --base REV|TREE
+//   node tools/review-list.mjs --base REV
 //   node tools/review-list.mjs --held FILE.test.ts…
-//
-// It compares with the merge base, or, for a change stacked on a branch that is not on `main` (`--base origin/LOWER`),
-// with all that HEAD holds of that branch and of `main`, so that only the upper change is listed (`heldBase`). A TREE is
-// compared with as it is. The first line says which it was.
 //
 // `--held` names by title the tests of each file that a held list holds (below), from any folder: ask it before a report
 // names a test as what guards something. A search of the lists for the file is no answer, as a test that a helper
@@ -32,13 +27,12 @@
 // is numbered, for a report to answer item by item. Untracked files count as added whole; it says first how many
 // (#4394: copies of `dist` in a reviewer's worktree listed about 92,000 comments). Exit status: 0, or 2 when it cannot run.
 
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { dirname, join, posix, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { heldBase } from "./issues/stacks.mjs";
 import { isLinted } from "./oxlint/files.mjs";
 import { refusalEntries } from "./test-runner/test-shards.mjs";
 
@@ -64,13 +58,12 @@ const fallback =
   !existsSync(join(checkout, "node_modules")) && existsSync(join(MAIN, "node_modules"))
     ? registerHooks({ resolve: resolveFrom(pathToFileURL(MAIN).href) })
     : undefined;
-const [{ ts }, { CannotRun, changedComments }, { commentGroups, scriptsOf }, { unitLabel }, list] =
+const [{ ts }, { CannotRun, changedComments }, { commentGroups, scriptsOf }, { unitLabel }] =
   await Promise.all([
     import("ts-morph"),
     import("./oxlint/comments/check-comment-limits.mjs"),
     import("./oxlint/comments/comments.mjs"),
     import("./oxlint/comments/touched-units.mjs"),
-    import("./reading-list.mjs"),
   ])
     .finally(() => fallback?.deregister())
     .catch((error) => {
@@ -304,14 +297,9 @@ function exportsOf(text) {
   return names;
 }
 
-/** The four lists for the working tree of `root` against `base`, a commit or a tree. */
+/** The four lists for the working tree of `root` against `base`. */
 export function reviewList(root, base) {
-  const spawn = (args) =>
-    spawnSync("git", args, { cwd: root, encoding: "utf8", maxBuffer: 1 << 28 });
-  const isCommit = spawn(["rev-parse", "-q", "--verify", `${base}^{commit}`]).status === 0;
-  const held = isCommit ? heldBase({ spawn }, base) : { base, from: "that tree itself" };
-  if (held.refusal !== undefined) throw new CannotRun(held.refusal);
-  const { mergeBase, changed, files, code } = changedComments(root, held.base, {
+  const { mergeBase, changed, files, code } = changedComments(root, base, {
     includeBaseMatches: true,
   });
   const texts = new Map(code.map(({ path, head, base: was }) => [path, [head ?? "", was ?? ""]]));
@@ -374,7 +362,6 @@ export function reviewList(root, base) {
   }
   return {
     mergeBase,
-    from: held.from,
     comments,
     unitComments: unitItems,
     unread,
@@ -435,7 +422,7 @@ function main(args) {
   }
   if (args.length !== 2 || args[0] !== "--base") {
     process.stderr.write(
-      "usage: node tools/review-list.mjs --base REV|TREE | --held FILE.test.ts… (in a checkout of the head)\n",
+      "usage: node tools/review-list.mjs --base REV | --held FILE.test.ts… (in a checkout of the head)\n",
     );
     return 2;
   }
@@ -458,7 +445,9 @@ function main(args) {
     process.stderr.write(`review-list: ${error.message}\n`);
     return 2;
   }
-  const out = [`review-list: the working tree against ${args[1]} (${result.from})`];
+  const out = [
+    `review-list: the working tree against ${args[1]} (merge base ${result.mergeBase.slice(0, 10)})`,
+  ];
   for (const [heading, items] of [
     ["Changed comments", result.comments],
     ["Comments of touched units", result.unitComments],
@@ -478,10 +467,6 @@ function main(args) {
         `Embedded code not read (a template literal with substitutions, escapes, another tag or a syntax error): ${result.unread.join(", ")}`,
       );
   }
-  const git = list.gitIn(process.cwd());
-  const places = list.readingList({ git, base: result.mergeBase });
-  out.push("", list.form(places, git(["rev-parse", "HEAD"]), result.mergeBase));
-  if (places.length > 0) out.push("", list.HOW);
   process.stdout.write(`${out.join("\n")}\n`);
   return 0;
 }

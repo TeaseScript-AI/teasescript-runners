@@ -286,9 +286,7 @@ export async function cleanupBuild(
     ...(change.extra?.(plan) ?? []),
   ];
   const table =
-    own === undefined
-      ? generated.table
-      : ({ ...generated.table, debug: { ...own, events: kept } } satisfies GeneratedTable);
+    own === undefined ? generated.table : { ...generated.table, debug: { ...own, events: kept } };
   const imported: unknown = await import(
     `data:text/javascript;base64,${Buffer.from(generated.module).toString("base64")}`
   );
@@ -582,7 +580,7 @@ export const NAMED: Readonly<Record<string, Source>> = {
     },
     schedule: [],
     expected: [],
-    names: ["req:permanentButton", "fault:TSR073"],
+    names: ["req:permanentButton", "fault:TSR069"],
   },
   // A file call ending each construct: the hold stands on the call's line (#4476 comment 44200), not the construct's.
   callEndsIfArm: {

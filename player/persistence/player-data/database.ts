@@ -1,6 +1,7 @@
 import type { HistoryMarks } from "../../debug/debug-history-marks.js";
+import type { PlayerEvent } from "../../runtime/runtime-adapter.js";
 import type { RecordingLink } from "../debug-recording/recording-link.js";
-import { endsSession, sessionEvents, storedObject } from "../kept-sessions.js";
+import { endsSession } from "../kept-sessions.js";
 import type { KeptSelection, MediaRecord, Receipt, ReceiptKind } from "./contract.js";
 import {
   digestOf,
@@ -461,12 +462,11 @@ export class PlayerData {
 
   /**
    * The export's catalogue at one commit (design round 2 on #5800): each Tease of `shown`'s player in its room with a
-   * head, with its values and the files `named` gives for what is read of it, and `shown`, head or none, with its kept
-   * session too.
+   * head, with its values and the files `named` gives, and `shown`, head or none, with its kept session too.
    */
   exportCatalogue(
     shown: Scope,
-    named: (read: Omit<ScopeCut, "files">) => ReadonlySet<string>,
+    named: (read: Pick<ScopeCut, "session" | "values">) => ReadonlySet<string>,
   ): Promise<ExportCatalogue> {
     return this.#backend.run([...CUT_STORES, "owners"], "readonly", async (tx) => {
       const stamp = await stampOf(tx, shown);
@@ -839,7 +839,7 @@ const CUT_STORES = ["heads", "sessions", "events", "values", "files", "bytes"] a
 async function cutOf(
   tx: Tx<Rows>,
   scope: Scope,
-  named: ((read: Omit<ScopeCut, "files">) => ReadonlySet<string>) | undefined,
+  named: ((read: Pick<ScopeCut, "session" | "values">) => ReadonlySet<string>) | undefined,
   withSession: boolean,
 ): Promise<ScopeCut> {
   const key = prefix(scope);
@@ -862,13 +862,12 @@ async function cutOf(
           marks: session.marks,
           recording: session.recording,
         };
-  const read = { keptRevision, savedRevision, session: selection, values };
   const rows: (readonly [Key, FileRow])[] =
     named === undefined
       ? await tx.entries("files", [...key, ""], [...key, []])
       : (
           await Promise.all(
-            [...named(read)].map(async (reference) => {
+            [...named({ session: selection, values })].map(async (reference) => {
               const rowKey = [...key, reference];
               const row = await tx.get("files", rowKey);
               return row === undefined ? null : ([rowKey, row] as const);
@@ -882,7 +881,7 @@ async function cutOf(
     if (bytes === undefined) throw new Error("A stored file has no bytes.");
     files.push({ ...row.record, data: new Blob([bytes], { type: row.record.mimeType }) });
   }
-  return { ...read, files };
+  return { keptRevision, savedRevision, session: selection, values, files };
 }
 
 /** `shown`'s catalogue stamp in `tx` (`CatalogueStamp`). */
@@ -900,14 +899,13 @@ async function stampOf(tx: Tx<Rows>, shown: Scope): Promise<CatalogueStamp> {
 /**
  * Whether `session` has ended, read from its last retained event alone: the engine publishes an ending event last
  * (`haltSession`, `failSession` in `src/runtime/operations/session-end.ts`), and an import with one anywhere in its list
- * is refused before it reaches the database (`reviewedSession` in `parent-transfers.ts`). One the Playroom does not read
- * ends nothing here: the room refuses its session at Continue.
+ * is refused before it reaches the database (`reviewedSession` in `parent-transfers.ts`).
  */
 async function endedByEvents(tx: Tx<Rows>, key: Key, session: SessionRow): Promise<boolean> {
   if (session.eventCount === 0) return false;
   const last = await tx.get("events", [...key, session.eventCount - 1]);
-  const events = last === undefined ? null : sessionEvents([storedObject(last)]);
-  return events !== null && events.some(endsSession);
+  // EVIDENCE: validation: a retained event's text is one a keep's check admitted as an interpreter event (`sessionEvents`).
+  return last !== undefined && endsSession(JSON.parse(last) as PlayerEvent);
 }
 
 /**

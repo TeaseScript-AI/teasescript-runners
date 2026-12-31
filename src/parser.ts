@@ -7,8 +7,6 @@ import {
   isStatementStart,
   Parser,
   type CapitalWords,
-  type CommandComma,
-  type UnreadComma,
   type CommandRange,
   type Segment,
   type SmallLetters,
@@ -19,14 +17,13 @@ import { TokenKind, type Token } from "./token.js";
 import { beforeComments } from "./parser/before-comments.js";
 import { repairLostBrace } from "./parser/blocks.js";
 import { withoutClosedBrackets } from "./parser/closed-brackets.js";
-import { doubtfulIds, type IdEnds, readDamagedIds } from "./parser/damaged-ids.js";
 import { nonFiniteDiagnostics } from "./parser/finite-literals.js";
 import { withFirstCue } from "./parser/first-cue.js";
 import { withSignMessages } from "./parser/signs-no-reading-accepts.js";
 import { readPastSlips, type ScriptRepair, type SlipReading } from "./parser/slip-reading.js";
 import { listsBefore } from "./parser/slips.js";
 
-export type { CommandComma, StatementRange, UnreadComma };
+export type { StatementRange };
 
 export interface ParseResult {
   readonly program: Program;
@@ -35,11 +32,8 @@ export interface ParseResult {
    * lexing the source or a part of it again needs to read it the same way.
    */
   readonly regexStarts: ReadonlySet<number>;
-  /**
-   * The tokens it was read from where lexing the source again does not give them: each text without its closing quote was
-   * ended at its line, or a damaged lasting ID behind its signs. Otherwise `null`.
-   */
-  readonly ownTokens: LexResult | null;
+  /** The tokens it was read from where each text without its closing quote was ended at its line, otherwise `null`. */
+  readonly endedTexts: LexResult | null;
   /** The file's `---` header, or `null` when it has none. */
   readonly header: ScriptHeader | null;
   readonly diagnostics: readonly Diagnostic[];
@@ -56,11 +50,6 @@ export interface ParseResult {
    * position with them.
    */
   readonly commandRanges: readonly CommandRange[];
-  /**
-   * The commas between the parts of an `askChoice`, by their source offset: whose they are and what may follow, or that
-   * nobody read them. Language tooling and the choice's own errors read it there. The other commands have none yet (#9578).
-   */
-  readonly commas: ReadonlyMap<number, CommandComma | UnreadComma>;
 }
 
 /** The regex offsets of `starts`, with those of each part taken over, read once without recursion. */
@@ -82,7 +71,8 @@ function regexOffsets(starts: readonly (number | Segment<number>)[]): number[] {
  * below keep their meaning.
  */
 export function parse(source: string): ParseResult {
-  const { words, ...asWritten } = readSource(source);
+  const words: CapitalWords = { names: new Set(), met: false };
+  const asWritten = parseSource(source, true, words);
   const reading =
     words.met && asWritten.result.diagnostics.some(isError)
       ? parseSource(source, true, words, asWritten)
@@ -102,18 +92,6 @@ export function parse(source: string): ParseResult {
   return beforeComments(Object.freeze({ ...told, diagnostics }), parser);
 }
 
-/** `source` read as it is written, with the end of each damaged lasting ID that stopped that reading. */
-function readSource(source: string): SourceReading & { readonly words: CapitalWords } {
-  const read = (idEnds: IdEnds | null) => {
-    const words: CapitalWords = { names: new Set(), met: false };
-    return { ...parseSource(source, true, words, null, idEnds), words };
-  };
-  const first = read(null);
-  return first.parser.shared.doubtfulIds !== null && first.result.diagnostics.some(isError)
-    ? readDamagedIds(source, first, read)
-    : first;
-}
-
 /**
  * `reading`, whose diagnostics are its errors alone, or what the file gives past its slips where that proves them, with
  * each error where the parser met it.
@@ -130,7 +108,6 @@ function selectReading(
     again.shared.capitalWords = words;
     if (smallLetters !== null) again.shared.smallLetters = { tokens, replaced: [] };
     again.shared.wrongHeaderOpening = wrongHeaderOpening;
-    again.shared.lastingIds = parser.shared.lastingIds;
     again.shared.closerHeads = closerHeads;
     return again;
   };
@@ -153,7 +130,6 @@ function selectReading(
         : Object.freeze({ ...result, diagnostics: shown, repair });
     return readPast === null ? asRead : orWithLists(parser, asRead, repair !== null, readPast);
   }
-  // (the commas stay those of the source: a closer that a repair adds would move them)
   const { statements, commands } = past.parser.ranges();
   const repaired = Object.freeze({
     ...result,
@@ -202,14 +178,13 @@ interface SourceReading {
  * One reading of `parse`, which with `offers` also proves the fixes that its messages offer as code (see
  * `Parser.offerFix`). After the answer `asWritten` it is one parse, which also reads the words of
  * `Parser.readCapitalWord`, and gives that answer back where it finds no such word, or a regex that the answer does not
- * have. `idEnds` are the ends of damaged lasting IDs, which `asWritten` holds already.
+ * have.
  */
 function parseSource(
   source: string,
   offers: boolean,
   words?: CapitalWords,
   asWritten: SourceReading | null = null,
-  idEnds: IdEnds | null = null,
 ): SourceReading {
   // A `/` where the grammar expects a value starts a regex literal (V30 §8). The lexer tells most such places from the
   // token before; where a parse with errors expected a value at a `/` that the lexer took for division, the source is
@@ -227,9 +202,9 @@ function parseSource(
   for (;;) {
     const ended: LexResult | null =
       failed === null
-        ? (asWritten?.result.ownTokens ?? null)
-        : lexWithEndedTexts(source, regexStarts, failed.reading, idEnds);
-    const lexed: LexResult = ended ?? lex(source, regexStarts, idEnds);
+        ? (asWritten?.result.endedTexts ?? null)
+        : lexWithEndedTexts(source, regexStarts, failed.reading);
+    const lexed: LexResult = ended ?? lex(source, regexStarts);
     const header = readScriptHeader(lexed);
     const { lexerDiagnostics } = header;
     // Without an error of the lexer in either reading, both are the same.
@@ -242,13 +217,6 @@ function parseSource(
     parser.shared.lexerErrors = new Set(lexerDiagnostics.map(({ span }) => span.start.offset));
     parser.shared.divisions = failed?.reading.divisions ?? null;
     parser.shared.wrongHeaderOpening = header.wrongOpening;
-    parser.shared.lastingIds = Object.freeze(
-      lexed.tokens.flatMap(({ lastingId }) => lastingId ?? []),
-    );
-    if (offers && asWritten === null) {
-      const doubtful = doubtfulIds(source, parser.shared.lastingIds, parser.shared.lexerErrors);
-      if (doubtful.size > 0) parser.shared.doubtfulIds = { doubtful, faults: new Map() };
-    }
     // A lexer error may lie outside the statement that a proof reads, so with one no fix is proved.
     if (offers && lexerDiagnostics.length === 0) {
       parser.shared.source = source;
@@ -265,14 +233,14 @@ function parseSource(
       for (const offset of added) regexStarts.add(offset);
       continue;
     }
-    const { statements, commands, commas } = parser.ranges();
+    const { statements, commands } = parser.ranges();
     const others = parser.diagnostics
       .toArray()
       .filter((diagnostic) => !parser.shared.followUps.has(diagnostic));
     const result: ParseResult = Object.freeze({
       program,
       regexStarts: new Set(regexStarts),
-      ownTokens: ended ?? (idEnds === null ? null : lexed),
+      endedTexts: ended,
       header: header.header,
       diagnostics: Object.freeze([
         ...header.diagnostics,
@@ -282,7 +250,6 @@ function parseSource(
       ]),
       statementRanges: Object.freeze(statements),
       commandRanges: Object.freeze(commands),
-      commas,
       repair: null,
     });
     const fails = result.diagnostics.some(isError);

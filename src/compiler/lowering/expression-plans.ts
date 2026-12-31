@@ -1,6 +1,5 @@
 import type {
   CallExpression,
-  DeclaredName,
   DurationLiteral,
   Expression,
   TagQueryExpression,
@@ -30,11 +29,14 @@ import {
   isTakePhotoCall,
 } from "../../capture-call.js";
 import { durationLiteralValue, isStorableDuration } from "../../duration.js";
-import { type CoreRuntimeChecks, type RuntimeCheckSite } from "../../type-inference/backend.js";
+import {
+  NO_CORE_CHECKS,
+  type CoreRuntimeChecks,
+  type RuntimeCheckSite,
+} from "../../type-inference/backend.js";
 import { typeFromAnnotation } from "../../static-types/annotations.js";
 import { typePlan } from "../../type-plans.js";
 import { testedPathPlan } from "../../plan/tested-paths.js";
-import type { FixedValues } from "./fixed-values.js";
 import {
   testsBothSides,
   expressionChildren as instructionEmissionChildren,
@@ -80,8 +82,7 @@ export function normalizeUnaryExpression(
 export function compileExpression(
   expression: Expression,
   typeChecks: ReadonlyMap<RuntimeCheckSite, TypeCheckPlan>,
-  core: CoreRuntimeChecks,
-  fixed: FixedValues,
+  core: CoreRuntimeChecks = NO_CORE_CHECKS,
 ): ExpressionPlan {
   const plans = new WeakMap<Expression, ExpressionPlan>();
   const work: { expression: Expression; expanded: boolean }[] = [{ expression, expanded: false }];
@@ -89,15 +90,12 @@ export function compileExpression(
     const frame = work.pop()!;
     const current = unwrap(frame.expression);
     if (frame.expanded) {
-      plans.set(current, checked(current, assembleExpression(current, child, typeChecks, core)));
+      const plan = assembleExpression(current, child, typeChecks, core);
+      const cellCheck = core.cellChecks?.get(current);
+      plans.set(current, cellCheck === undefined ? plan : { ...plan, cellCheck });
       continue;
     }
     if (plans.has(current)) continue;
-    const value = fixed.read(current, (data) => compileExpression(data, typeChecks, core, fixed));
-    if (value !== null) {
-      plans.set(current, checked(current, value));
-      continue;
-    }
     work.push({ expression: current, expanded: true });
     const children =
       current.kind === "unaryExpression"
@@ -110,10 +108,6 @@ export function compileExpression(
   function child(expression: Expression): ExpressionPlan {
     return plans.get(unwrap(expression))!;
   }
-  function checked(expression: Expression, plan: ExpressionPlan): ExpressionPlan {
-    const cellCheck = core.cellChecks?.get(expression);
-    return cellCheck === undefined ? plan : { ...plan, cellCheck };
-  }
 }
 
 /** The optional `partChecks` field of a receiving store (#1224), present only where the core checks parts of its value. */
@@ -125,11 +119,6 @@ export function withPartChecks(partChecks: readonly PartCheckPlan[] | undefined)
 
 export function withTypeCheck(typeCheck: TypeCheckPlan | undefined): { typeCheck?: TypeCheckPlan } {
   return typeCheck === undefined ? {} : { typeCheck };
-}
-
-/** The `lastingId` of what `name` declares: the signs its source gives it. */
-export function withLastingId({ lastingId }: DeclaredName): { lastingId?: string } {
-  return lastingId === undefined ? {} : { lastingId: lastingId.id };
 }
 
 /** The `placeType` of a place its author wrote `annotation` for: none without one. */

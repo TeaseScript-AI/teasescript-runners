@@ -13,7 +13,6 @@ import {
   hasExactKeys,
   isRecord,
   isOneOf,
-  nonNegativeSafeInteger,
   planError,
   rejectUnknownFields,
   requireString,
@@ -32,7 +31,6 @@ export const PROPERTY_FIELDS = ["name", "value", "span"];
 /** Each expression kind's fields besides `kind`, `span` and a literal cell's optional `cellCheck`. */
 const EXPRESSION_KIND_FIELDS: Readonly<Record<ExpressionPlan["kind"], readonly string[]>> = {
   literal: ["value"],
-  fixed: ["index"],
   regex: ["source", "flags"],
   duration: ["milliseconds"],
   calendarDuration: ["months", "days", "milliseconds"],
@@ -258,12 +256,6 @@ function validateExpressionNode(
       ) {
         errors.push(planError("TSC002", "Calendar duration literal plan is invalid.", path));
       }
-      return;
-    case "fixed":
-      if (!nonNegativeSafeInteger(value.index))
-        errors.push(
-          planError("TSC002", "A fixed value's index is a whole number from 0.", `${path}.index`),
-        );
       return;
     case "identifier":
       requireString(value.name, `${path}.name`, errors);

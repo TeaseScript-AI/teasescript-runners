@@ -296,21 +296,15 @@ What it does not see, and why:
 
 - **A wrong value of the right kind,** as 3 for 4.
 - **What the compiler does not know the kind of.** Data from outside without a written type stays unknown, with its
-  parts. The checker also does not follow everything, as what a player chose. It can lose track of a path through a key
-  of a dict, or through a worked-out number in a list, that the script tests with `is`, `case is` or a comparison with
-  `null`, as in `ages["ann"] is integer`. That can affect each read of the same path written the same way, also before
-  the test. The report counts all these expressions.
+  parts. The checker also does not follow everything, as what a player chose. The report counts these expressions.
 - **What the compiler made for itself:** the parts of a `case`, of an ask or of a default, and the target of a `+=`. No
-  creator wrote those, and the checker answers only for what is written. Where the compiler made another expression at the
-  same words of an instruction, the watch looks at neither, since the checker answers for one of the two; but it does
-  look at the last step of a tested path, as in `o["a"]["b"] == 2`. The report counts an expression as the compiler's
-  own only if that holds each time its words came by.
+  creator wrote those, and the checker answers only for what is written. An expression counts as one of them too where
+  the compiler made another at the same words, since the checker answers for one of the two. The report counts these.
 - **What leaves no value of its own in the program:** a literal, whose kind is written in the program; what `+=` leaves
   in a variable or a part, or `x = x + ...`, which the runtime joins in its own store; whether a default is still to be
-  worked out; that the path in a test, as in `o["a"]["b"] == 2`, leads nowhere; the steps of a path that is written to or
-  whose method is called, and the name of what is called. A wrong value there shows where an expression reads it.
-  In `a otherwise b otherwise c otherwise d` where `a` is no `null`, the watch looks at `a otherwise b` and at the whole,
-  and not at the one between: it has the same value.
+  worked out; the steps of a path that is written to or whose method is called, and the name of what is called. A wrong
+  value there shows where an expression reads it. In `a otherwise b otherwise c otherwise d` where `a` is no `null`,
+  the watch looks at `a otherwise b` and at the whole, and not at the one between: it has the same value.
 - **Some rounds of a loop, for a value's parts and for a value such as a duration or a date:** see above.
 - **The parts of a value past the first 500,** those nearest to the whole first.
 
@@ -358,9 +352,7 @@ reachable. Code that ran though it was called out of reach is reported, and mean
 **The first leaves out what stands only behind a crash at which every session that came there ended,** since nothing more
 can be played there (#9339). The report then says `left out`: how many instructions, and the percentage with them, which
 a mended script opens again. `not reached` still names their lines. Other ends, as a freeze, change nothing. A longer
-play that finds a way past the crash counts that code again, so its percentage can be lower though it reached more. What
-comes after the `call` of a file that the project does not have yet is left out too, and where the `call` names the file
-also when no play came to it: none gets past it before the file is there.
+play that finds a way past the crash counts that code again, so its percentage can be lower though it reached more.
 So `compare-plays.ts` counts all reachable code, and the list of `new-teases.ts` adds that figure as "with all" wherever it
 differs. A play by a commit from before #9339 has the figure with all alone. Two plays that reach as much can still be
 different plays: compare their finds and reports before you say that only the measure moved.
@@ -380,10 +372,6 @@ low. These cases are known:
 faults of the engine or the compiler, in a script that need hold no mistake: a session that failed with a code marked a
 defect in [the runtime's error codes](../docs/runtime/ERRORS.md#code-catalog), a runtime that threw, and what the watches
 on saves and on values found. A `missed` line is a comparison only ever seen with one result, with how close play came.
-
-`scene` is no fault: play came to a scene that is not there yet, a file still to write or one that has nothing to play
-(`TSR073`). The report lists these behind the finds as `SCENE NOT THERE YET`, once for each scene, with the best way to it,
-also where several lines lead there. Once the scene is written the next play says that the find is `GONE`.
 
 A finding's way is shortened, then played again both through `playOn` and through the ordinary operations, but for a
 `slow` or a `long` one, which takes too long for the second; `NOT REPLAYED` marks a finding that did not return by the
@@ -446,8 +434,6 @@ what it types anyway: a word where a number is asked for, a half, a number far t
 
 - **A place that the plan shows safe is left out** (`knowledge.ts`): a divisor that is always 4, a list written with
   elements that nothing takes away.
-- **What a script only tests is left out:** `game["mood"] == "calm"`, `!=`, `is` and `switch` go on where nothing is
-  there.
 - **Two different answers to one question show how a value moves with it,** and so which answer brings it to the breaking
   value: for `100 / (2 * n - 90)` that is 45. Where the value does not move in a straight line, each new answer gives a
   better guess. A value that only takes the right one of many answers at random, such as a hash, stays out of reach.
@@ -476,9 +462,6 @@ tell all that it did (`EVIDENCE`; a report of before that proves nothing). Then 
 | It waits, or draws what the way does not know, and nothing that it still holds can come to the find's line. | a crash, or a script that nothing can go on in |
 | It waits at the question where a session of days ended, after a day at most, the player's pauses included. | that session |
 | The very look that showed it finds nothing wrong, and nothing else on the way loses or leaves the same. | a lost save, a wrong value |
-
-A `scene` needs no way: its name says which one it is, so it is gone where nothing in the script can lead to it as not
-there.
 
 Anything else is `UNSURE`. Another crash proves nothing, since the find can lie behind it. A freeze is gone only where
 the session ends, since the line that a report names for it is a guess. Three kinds of case always stay unsure, also where

@@ -139,7 +139,6 @@ const EXPRESSION_TRACE: { readonly [K in ExpressionPlan["kind"]]: Row } = {
   regex: FRAMED,
   duration: FRAMED,
   calendarDuration: FRAMED,
-  fixed: FRAMED,
   identifier: {
     variants: {
       ...FRAME,

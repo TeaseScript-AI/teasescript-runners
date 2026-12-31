@@ -1,9 +1,9 @@
 import {
   type DebugRows,
   GENERATED_TABLE_FORMAT,
+  GENERATED_TABLE_VERSION,
   type GeneratedTable,
   openingInstructions,
-  tableVersion,
 } from "../../plan/generated-table.js";
 import type { InstructionPlan, PlanSourceLocation } from "../../plan/model.js";
 import type { PlanAnalyses } from "../../plan/plan-analyses.js";
@@ -77,8 +77,6 @@ export class ProgramTable {
   readonly #facts: TableFacts | null;
   /** The places registered so far. */
   public readonly places: PlaceRegistry;
-  /** Those of the plan's fixed values, by the value's index in place of an instruction. */
-  public readonly fixedPlaces = new PlaceRegistry();
 
   /**
    * `plan` is a validated plan; `planSha256` is its digest as `validatedPlanSha256` gives it. `first` is what another
@@ -103,10 +101,6 @@ export class ProgramTable {
     span: PlanSourceLocation = this.#plan.instructions[index]!.span,
   ): PlaceId => this.places.place(index, span);
 
-  /** The place of `span` in fixed value `index`, in a list of their own; registered once. */
-  public readonly fixedPlace = (index: number, span: PlanSourceLocation): PlaceId =>
-    this.fixedPlaces.place(index, span);
-
   /**
    * The table with the places registered so far and the facts of `analyses`, the plan's; `unadmitted`, the generation's
    * option, which only `"stop"` writes, and `debug`, the debug form's part.
@@ -123,14 +117,9 @@ export class ProgramTable {
       spans[analyses.flow.fileOf(instruction)]!.push(span);
     instructions.forEach(({ span }, at) => add(at, span));
     for (const { instruction, span } of places) add(instruction, span);
-    const fixed = this.fixedPlaces.list().map(({ instruction: value, span }) => {
-      const { file } = this.#plan.fixed[value]!;
-      spans[file]!.push(span);
-      return { file, span: tableSpan(span) };
-    });
     return {
       format: GENERATED_TABLE_FORMAT,
-      version: tableVersion(facts),
+      version: GENERATED_TABLE_VERSION,
       generator: GENERATOR_VERSION,
       runtimeAbi: RUNTIME_ABI,
       planSha256: this.#planSha256,
@@ -142,7 +131,6 @@ export class ProgramTable {
           ? instruction
           : { instruction, span: tableSpan(span) };
       }),
-      fixed,
       // (Debug's marks start and end where instructions do, so they name no further line)
       spanLines: spans.map((each) => spanLines(each)),
       ...(unadmitted === undefined ? {} : { unadmitted }),

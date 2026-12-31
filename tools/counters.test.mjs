@@ -509,7 +509,7 @@ test("--base lists the files of the list that the change from REF grew or brough
   assert.equal(text.status, 0, text.stderr);
   assert.match(
     text.stdout,
-    /^Of those, the files the change from \w+ grew or brought over the limit:\n.*\(new\)\n.*\(grew, 2001 at base\)\n.*\(crossed, 2000 at base\)\nFunctions the change touched that grew by 8 branches or more in 30 days, to 20 or more:\n {2}none\n$/mu,
+    /^Of those, the files the change from \w+ grew or brought over the limit:\n.*\(new\)\n.*\(grew, 2001 at base\)\n.*\(crossed, 2000 at base\)\n$/mu,
   );
   assert.equal(run(root, "--base", "no-such-ref").status, 2);
 });

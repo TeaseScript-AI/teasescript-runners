@@ -25,7 +25,6 @@ import {
 import { linesBack } from "../accepted-record/lines-back.mjs";
 import { pullEvents } from "./forge-events.mjs";
 import { textRefusal } from "./issue-text.mjs";
-import { heldBase } from "./stacks.mjs";
 import {
   BUDGET_MINUTES,
   CHECK_MINUTES,
@@ -150,7 +149,6 @@ push      push this checkout's HEAD to its branch, and for a ready pull request 
           head's commits had taken out and this one holds again, as its pages merge by union without a conflict (Q-773).
           A merge head not yet on the forge is refused for a ready one,
           as its quick check runs from the forge: make it a draft (edit --title 'WIP: …'), push, then ready.
-          Where items of the change's reading list have no answer yet, it says how many.
           HEAD is pushed from the pull request's own branch, or detached on top of its head, as a repair for somebody
           else is, with no other open pull request's head in between; any other is refused, naming both branches,
           unless --other-branch says it is meant
@@ -203,17 +201,17 @@ const OPTIONS = {
   minutes: { type: "string" },
   help: { type: "boolean", default: false },
 };
-// The options each command takes, the first list the ones it requires, and the function that runs it.
+// The options each command takes; the first list is the ones it requires.
 const COMMANDS = {
-  open: [["head", "title", "body-file"], ["base"], runOpen],
-  ready: [["by"], [], runReady],
-  rerun: [["by"], [], runReady],
-  retarget: [["base"], [], runRetarget],
-  push: [["by"], ["force-with-lease", "other-branch"], runPush],
-  edit: [[], ["title", "body-file"], runEdit],
-  comments: [[], [], runComments],
-  landed: [[], ["minutes"], runLanded],
-  touching: [[], [], runTouching],
+  open: [["head", "title", "body-file"], ["base"]],
+  ready: [["by"], []],
+  rerun: [["by"], []],
+  retarget: [["base"], []],
+  push: [["by"], ["force-with-lease", "other-branch"]],
+  edit: [[], ["title", "body-file"]],
+  comments: [[], []],
+  landed: [[], ["minutes"]],
+  touching: [[], []],
 };
 
 /** `title` without every draft prefix it begins with. */
@@ -573,47 +571,151 @@ function changedByEach(pulls, { cwd, env }) {
   return pulls.map((pull) => ({ pull, files: files.get(pairOf(pull)) }));
 }
 
-/** The line that `head`, just pushed to `pull`, has items on its reading list without an answer, or nothing. */
-async function withoutAnswer(pull, head, { cwd, env, forge, fetch }, spawn) {
-  try {
-    const { answersOf, BEFORE, gitIn } = await import("../reading-list.mjs");
-    if (pull.number <= BEFORE) return "";
-    const command = `node tools/review-list.mjs --base origin/${pull.base.ref}\n`;
-    const { base, refusal } = heldBase({ spawn }, `origin/${pull.base.ref}`);
-    if (refusal !== undefined) return `reading list: not counted; for the reason: ${command}`;
-    const change = { git: gitIn(cwd, env), base, head, number: pull.number };
-    const { missing } = await answersOf({ ...change, forge, fetch });
-    return missing === 0 ? "" : `reading list: ${missing} without an answer: ${command}`;
-  } catch (error) {
-    return `reading list: not counted: ${error.message.trim().split("\n")[0]}\n`;
-  }
-}
-
-/** Calls `stop` with the name of a SIGTERM or SIGINT on `signals`, until the function it returns is called. */
-function onStop(signals, stop) {
-  const handlers = ["SIGTERM", "SIGINT"].map((name) => [name, () => stop(name)]);
-  for (const [name, handler] of handlers) signals.on(name, handler);
-  return () => {
-    for (const [name, handler] of handlers) signals.off(name, handler);
-  };
-}
-
 /**
- * What `ready`, `rerun` and `push` share: the quick check of a head, the CI turn it then needs, and the wait for the
- * head's check. Whether this command holds the turn, and under which name, is known here alone.
+ * Runs the tool; returns its exit status. `readText(path)` reads a text file ("-": stdin); `listFiles(base, head)` a
+ * pull request's own files, from git in `cwd`; `sleep(ms)`, `now()` and `started()` (`commandStart`) are the clocks;
+ * `quickCheck` runs the quick check (`quickCheckOf`); SIGTERM or SIGINT on `signals` stops a check or a wait for the
+ * turn.
  */
-function ciTurn(call) {
-  const { number, values, sameCommand, env, cwd, request, stdout, stderr } = call;
-  const { since, now, quickCheck, signals } = call;
+export async function run({
+  argv,
+  env,
+  fetch,
+  stdout: out,
+  stderr: errors,
+  readText,
+  cwd = process.cwd(),
+  listFiles = (base, head) => {
+    execFileSync("git", ["fetch", "-q", "--no-tags", "origin", base, head], {
+      cwd,
+      env,
+      stdio: "pipe",
+    });
+    return ownFiles(base, head, { cwd, env });
+  },
+  sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  now = () => Date.now(),
+  started = commandStart,
+  quickCheck = quickCheckOf,
+  signals = process,
+}) {
+  const stdout = redactingOutput(out, env);
+  const stderr = redactingOutput(errors, env);
+  const since = started() ?? now();
+  let values;
+  let positionals;
+  try {
+    ({ values, positionals } = parseArgs({
+      args: argv,
+      options: OPTIONS,
+      strict: true,
+      allowPositionals: true,
+    }));
+  } catch (error) {
+    stderr.write(`${error.message}\n${USAGE}`);
+    return 2;
+  }
+  if (values.help) {
+    stdout.write(USAGE);
+    return 0;
+  }
+
+  const [command, ...rest] = positionals;
+  if (!Object.hasOwn(COMMANDS, command ?? "")) {
+    stderr.write(`give a command: ${Object.keys(COMMANDS).join(", ")}\n${USAGE}`);
+    return 2;
+  }
+  const refusals = [];
+  const [required, optional] = COMMANDS[command];
+  const given = Object.keys(values).filter((name) => name !== "help");
+  for (const name of required)
+    if (values[name] === undefined) refusals.push(`${command} needs --${name}`);
+  for (const name of given)
+    if (!required.includes(name) && !optional.includes(name))
+      refusals.push(`${command} takes no --${name}`);
+  if (command === "edit" && given.length === 0) refusals.push("edit needs --title or --body-file");
+  let number;
+  if (command === "touching") {
+    if (rest.length === 0) refusals.push("touching needs a PATH");
+    for (const path of rest)
+      if (!isRepositoryPath(path))
+        refusals.push(`a PATH is a file or a folder from the repository's root; got "${path}"`);
+  } else if (command === "open") {
+    if (rest.length > 0) refusals.push(`open takes no number; got ${rest.join(" ")}`);
+  } else {
+    number = rest.length === 1 ? /^#?([1-9]\d*)$/u.exec(rest[0])?.[1] : undefined;
+    if (number === undefined)
+      refusals.push(
+        `give one number as "#N" or "N"; got ${rest.map((p) => `"${p}"`).join(", ") || "none"}`,
+      );
+  }
+  if (values.by !== undefined && !isHolderName(values.by))
+    refusals.push(
+      `--by is the caller's own name, a builder's its queue owner name, never none; got "${values.by}"`,
+    );
+  const minutes = values.minutes === undefined ? LANDED_MINUTES : Number(values.minutes);
+  if (!/^[1-9]\d*$/u.test(values.minutes ?? "1") || minutes > LANDED_MINUTES)
+    refusals.push(
+      `--minutes is a whole number from 1 to ${LANDED_MINUTES}: a wait never passes ${LANDED_MINUTES} minutes; got "${values.minutes}"`,
+    );
+  if (values.title !== undefined) {
+    if (command === "open" && DRAFT_PREFIX.test(values.title))
+      refusals.push("give --title without WIP: or [WIP]: open makes a draft, ready removes it");
+    else if (readyTitle(values.title).trim() === "" || /[\r\n]/u.test(values.title))
+      refusals.push("--title is one non-empty line");
+  }
+  let body;
+  if (values["body-file"] !== undefined) {
+    try {
+      body = readText(values["body-file"]);
+      const refusal = textRefusal(body);
+      if (refusal !== undefined) refusals.push(`--body-file: ${refusal}`);
+    } catch (error) {
+      refusals.push(`--body-file: ${error.message}`);
+    }
+  }
+  if (refusals.length > 0) {
+    stderr.write(`${refusals.join("\n")}\n`);
+    return 2;
+  }
+
+  // (the line that queues for the turn runs this command again)
+  const pushOptions = ["force-with-lease", "other-branch"].filter((name) => values[name]);
+  const then = {
+    rerun: `rerun '#${number}' --by ${values.by}`,
+    push: [`push '#${number}' --by ${values.by}`, ...pushOptions].join(" --"),
+  }[command];
   // (the name this command holds the turn under: NAME alone where turn.sh runs it so, turnName's once it took it)
   let turnAs = values.by;
-  const turnRefusalNow = () => turnRefusal(env, number, values.by, turnAs, sameCommand);
+  const turnRefusalNow = () => turnRefusal(env, number, values.by, turnAs, then);
+  // (whether this command holds the turn as it starts: ready and rerun read it here, push for a ready one below)
+  const holdsNow = () => turnRefusalNow() === undefined && runsInTurnOf(env, values.by);
   let holding = false;
-  /** Reads whether this command holds the turn as it starts; throws when the turn cannot be read. */
-  const readHeld = () => {
-    holding = turnRefusalNow() === undefined && runsInTurnOf(env, values.by);
-  };
-  const heldAs = () => turnAs;
+  if (command === "ready" || command === "rerun") {
+    try {
+      holding = holdsNow();
+    } catch (error) {
+      stderr.write(`${error.message}\n`);
+      return 2;
+    }
+    const refusal = ciWaitRefusal(env);
+    if (refusal !== undefined) {
+      stderr.write(refusal);
+      return 2;
+    }
+  }
+
+  let forge;
+  try {
+    forge = forgeFromEnvironment(env);
+  } catch (error) {
+    stderr.write(`${error.message}\n`);
+    return 2;
+  }
+  // (what a forge error during ready or rerun adds, once it has started writing)
+  let stopped = "";
+  const request = async (method, path, data) =>
+    (await forgeRequest(forge, fetch, method, path, data)).data;
   // (the turn may have passed on while the forge was read)
   const turnLost = (when) => {
     let lost;
@@ -677,7 +779,8 @@ function ciTurn(call) {
   // The quick check of `sha` within `minutes`, its output printed where it fails: its exit status, 0 where it passed.
   const checked = async (sha, base, minutes) => {
     const stop = new AbortController();
-    const unhear = onStop(signals, (name) => stop.abort(name));
+    const handlers = ["SIGTERM", "SIGINT"].map((name) => [name, () => stop.abort(name)]);
+    for (const [name, handler] of handlers) signals.on(name, handler);
     let result;
     try {
       result = await quickCheck({
@@ -691,7 +794,7 @@ function ciTurn(call) {
         say: (line) => stdout.write(`#${number}: ${line}\n`),
       });
     } finally {
-      unhear();
+      for (const [name, handler] of handlers) signals.off(name, handler);
     }
     if (stop.signal.aborted) {
       stderr.write(
@@ -752,7 +855,7 @@ function ciTurn(call) {
       release();
       stderr.write(
         `#${number} unchanged: too few of the command's ${BUDGET_MINUTES} minutes left for the quick check and the check's ${CHECK_MINUTES}; the turn ` +
-          `released: ${NEW_COMMAND}, as ${RUN} ${sameCommand} alone, which waits for the turn within them\n`,
+          `released: ${NEW_COMMAND}, as ${RUN} ${then ?? `ready '#${number}' --by ${values.by}`} alone, which waits for the turn within them\n`,
       );
       return 3;
     }
@@ -788,14 +891,15 @@ function ciTurn(call) {
         env,
         stdio: ["ignore", "pipe", "pipe"],
       });
-      const unhear = onStop(signals, (name) => child.kill(name));
+      const handlers = ["SIGTERM", "SIGINT"].map((name) => [name, () => child.kill(name)]);
+      for (const [name, handler] of handlers) signals.on(name, handler);
       child.stdout.setEncoding("utf8").on("data", (text) => stdout.write(text));
       child.stderr.setEncoding("utf8").on("data", (text) => {
         said += text;
         stderr.write(text);
       });
       const end = (status) => {
-        unhear();
+        for (const [name, handler] of handlers) signals.off(name, handler);
         // (turn.sh's end at its minutes, which keeps the place)
         if (status === 3 && said.includes(`${place} keeps its place`))
           stderr.write(
@@ -814,620 +918,421 @@ function ciTurn(call) {
     turnAs = place;
     return undefined;
   };
-  return { readHeld, heldAs, turnLost, waitWithHint, moved, gate };
-}
-
-/** What a command that `error` ended says of it. */
-const errorText = (error) => (error instanceof ForgeError ? error.message : error.stack);
-
-/** Opens a draft (USAGE, open). */
-async function runOpen({ values, body, request, listFiles, stdout }) {
-  const pull = await request("POST", "/pulls", {
-    title: `WIP: ${values.title.trim()}`,
-    body,
-    head: values.head,
-    base: values.base ?? "main",
-  });
-  stdout.write(`#${pull.number} draft ${pull.html_url ?? ""}`.trim() + "\n");
-  let limit;
+  let events;
   try {
-    const held = roundsLimit(listFiles(pull.base?.sha, pull.head?.sha));
-    limit =
-      held?.rule ??
-      "none from its files: tools/check/rounds-line.mjs gives them no level, so its route's rounds apply";
-  } catch (error) {
-    limit = `its files could not be listed: ${String(error.stderr || error.message).trim()}`;
-  }
-  stdout.write(`limit: ${limit}\n`);
-  // (ready refuses such a body, before it waits for the turn: #6255 lost a turn, #6226 a CI run)
-  if ((values.base ?? "main") === "main" && !hasRoundsLine(body))
-    stdout.write(
-      'note: its body has no "Rounds: N" line, which ready refuses: add it with edit before ready\n',
-    );
-  return 0;
-}
-
-/**
- * Why `pull`, whose base is not main, is not made ready: a stacked layer stays a draft, as the run that counts is the
- * integration pull request's, on what lands (docs/DEVELOPMENT-WORKFLOW.md#merge, point 3). It names its parent, an open
- * pull request heading the base branch in the base's repository (a fork's may head one of that name), and the two ways on.
- */
-async function stackedRefusal(pull, { number, forge, fetch }) {
-  const base = pull.base?.ref;
-  const parents = (await openPulls(forge, fetch))
-    .filter((each) => each.head?.ref === base && each.head?.repo_id === pull.base?.repo_id)
-    .map((each) => `#${each.number}`);
-  const retarget = `${RUN} retarget '#${number}' --base main`;
-  if (parents.length === 0)
-    return `#${number}'s base is ${base}, not main, nor an open pull request's branch: ${retarget}, then ready`;
-  const parent = parents.join(", ");
-  return (
-    `#${number} is stacked on ${parent} (its base is ${base}): a stacked layer spends no CI of its own, as the ` +
-    "run that counts is the integration pull request's, on what lands, so it stays a draft. Either, after " +
-    `${parent} lands, ${retarget}, then ready; or land it with ${parent} in one list with ` +
-    "node tools/issues/land-chain.mjs, which takes it as a draft"
-  );
-}
-
-/** Makes a draft ready, or closes and reopens a ready one, and waits for its check (USAGE, ready and rerun). */
-async function runReady(call) {
-  const { command, number, values, request, listFiles, stdout, stderr } = call;
-  const { gate, moved, turnLost, waitWithHint } = call.turn;
-  const pull = await request("GET", `/pulls/${number}`);
-  const draft = DRAFT_PREFIX.exec(pull.title)?.[0];
-  // (a rerun refuses a draft, so its title stays)
-  const title = readyTitle(pull.title);
-  const refusal =
-    (pull.merged
-      ? `#${number} is merged: ${pull.title}`
-      : command === "ready" && pull.state === "open" && draft === undefined
-        ? `#${number} is no draft: ${pull.title}; new commits go up with push, a new check with rerun`
-        : command === "rerun" && draft !== undefined
-          ? `#${number} is a draft: ready makes it ready, which runs its check`
-          : title.trim() === ""
-            ? `#${number}'s title is only a draft prefix: give it one with edit first`
-            : !/^[0-9a-f]{40}$/u.test(pull.head?.sha ?? "")
-              ? `#${number}: the forge gives no head commit whose check to wait for`
-              : pull.base?.ref === "main" && !hasRoundsLine(pull.body)
-                ? `#${number}'s body has no "Rounds: N" line, which CI requires of a pull request into main ` +
-                  "(tools/check/rounds-line.mjs): add it with edit first"
-                : undefined) ??
-    (command === "ready" && pull.base?.ref !== "main"
-      ? await stackedRefusal(pull, call)
-      : undefined);
-  // (from git: the forge's file list names a moved file by its new path alone; an integration pull request's count
-  // is the most of its changes', each held to its own files when assembled, as in CI's step)
-  let unlisted;
-  let over = null;
-  if (
-    refusal === undefined &&
-    pull.base?.ref === "main" &&
-    !(pull.head?.ref ?? "").startsWith("integration/")
-  )
-    try {
-      over = roundsOverLimit(pull.body, listFiles(pull.base.sha, pull.head?.sha));
-    } catch (error) {
-      unlisted = `#${number}: its files could not be listed for the Rounds limit: ${String(error.stderr || error.message).trim()}.`;
-    }
-  if (refusal !== undefined || unlisted !== undefined) {
-    stderr.write(`${refusal ?? unlisted}\n`);
-    return 2;
-  }
-  if (over !== null) stdout.write(`${overLimitNotice(`#${number}`, over)}\n`);
-  const gated = await gate(pull.head.sha, baseOf(pull));
-  if (gated !== undefined) return gated;
-  if (turnLost(`unchanged: the turn is not ${values.by}'s before the first write`)) return 2;
-  if (await moved(pull, "unchanged")) return 3;
-  // CI starts no run for an edited title, so the reopen starts the check. Closed first, a ready that stops
-  // before its reopen leaves a closed pull request, which a ready run again reopens.
-  if (pull.state === "open") {
-    const closed = await request("PATCH", `/pulls/${number}`, { state: "closed" });
-    stdout.write(`#${number} closed\n`);
-    if (await moved(pull, "is closed", closed)) return 3;
-  }
-  try {
-    if (title !== pull.title) {
-      await request("PATCH", `/pulls/${number}`, { title });
-      stdout.write(`#${number} title: ${title}\n`);
-    }
-    if (turnLost(`stays closed: the turn is not ${values.by}'s before its reopen`)) return 2;
-    if (await moved(pull, "stays closed")) return 3;
-    const reopened = await request("PATCH", `/pulls/${number}`, { state: "open" });
-    // (the head the reopen ran its check on: a push to the closed pull request may have moved it)
-    const head = /^[0-9a-f]{40}$/u.test(reopened?.head?.sha ?? "")
-      ? reopened.head.sha
-      : pull.head.sha;
-    stdout.write(`#${number} reopened: its check runs; waiting for it on ${head}\n`);
-    const checked = await waitWithHint(head);
-    // (the step a builder misses at this moment: a turn ended without a registered wait is not woken)
-    if (checked === 0 && command === "ready")
-      stdout.write(
-        `#${number}: after READY, wait with node tools/issues/pull-request.mjs landed '#${number}' as a background ` +
-          "command registered to wake you (T3: t3_background_wait); a turn ended without it is not woken\n",
-      );
-    return checked;
-  } catch (error) {
-    stderr.write(`${errorText(error)}\n#${number} is closed: run ${command} again\n`);
-    return 1;
-  }
-}
-
-/** Changes the base (USAGE, retarget). */
-async function runRetarget({ number, values, request, stdout, stderr }) {
-  const pull = await request("GET", `/pulls/${number}`);
-  const draft = DRAFT_PREFIX.exec(pull.title)?.[0];
-  const from = pull.base?.ref;
-  const refusal = pull.merged
-    ? `#${number} is merged: ${pull.title}`
-    : from === values.base
-      ? `#${number}'s base is already ${from}`
-      : undefined;
-  if (refusal !== undefined) {
-    stderr.write(`${refusal}\n`);
-    return 2;
-  }
-  try {
-    await request("GET", `/branches/${encodeURIComponent(values.base)}`);
-  } catch (error) {
-    if (!(error instanceof ForgeError && error.status === 404)) throw error;
-    stderr.write(`#${number} unchanged: the forge has no branch ${values.base}\n`);
-    return 2;
-  }
-  await request("PATCH", `/pulls/${number}`, { base: values.base });
-  stdout.write(
-    `#${number} base: ${from} to ${values.base}; no check runs for it: ` +
-      `${draft === undefined ? `push, or rerun #${number}` : "a draft runs none until ready"}\n`,
-  );
-  return 0;
-}
-
-/** Pushes HEAD, for a ready pull request in the CI turn and with a wait for its check (USAGE, push). */
-async function runPush(call) {
-  const {
-    number,
-    values,
-    sameCommand,
-    env,
-    cwd,
-    forge,
-    fetch,
-    request,
-    stdout,
-    stderr,
-    since,
-    now,
-  } = call;
-  const { gate, moved, turnLost, waitWithHint, readHeld, heldAs } = call.turn;
-  const pull = await request("GET", `/pulls/${number}`);
-  const draft = DRAFT_PREFIX.exec(pull.title)?.[0];
-  const branch = pull.head?.ref ?? "";
-  const refusal = pull.merged
-    ? `#${number} is merged: ${pull.title}`
-    : branch === "" || /^refs\/pull\/\d+\/head$/u.test(branch)
-      ? `#${number}'s branch is gone from the forge (its head is ${branch || "not named"})`
-      : values["force-with-lease"] && !/^[0-9a-f]{40}$/u.test(pull.head?.sha ?? "")
-        ? `#${number}: the forge gives no head commit to lease`
-        : undefined;
-  if (refusal !== undefined) {
-    stderr.write(`${refusal}\n`);
-    return 2;
-  }
-  // (a draft's check fails at once, and a closed pull request runs none)
-  const ready = pull.state === "open" && draft === undefined;
-  const git = (...args) => spawnSync("git", args, { cwd, env, encoding: "utf8" });
-  // (pushed by its SHA, so that the push and the wait name one commit; read from the branch HEAD is on, as another
-  // agent may switch a shared checkout in between)
-  const onRef = git("symbolic-ref", "-q", "HEAD").stdout.trim();
-  const on = onRef.replace(/^refs\/heads\//u, "");
-  const found = git("rev-parse", "--verify", `${onRef || "HEAD"}^{commit}`);
-  if (found.status !== 0) {
-    stderr.write(`#${number} unchanged: no HEAD here: ${found.stderr.trim()}\n`);
-    return 2;
-  }
-  const head = found.stdout.trim();
-  const foreign = values["other-branch"]
-    ? undefined
-    : await foreignHead(git, pull, { on, head }, () => openPulls(forge, fetch));
-  if (foreign !== undefined) {
-    const folder = git("for-each-ref", "--format=%(worktreepath)", `refs/heads/${branch}`);
-    const place = folder.stdout.trim();
-    stderr.write(
-      `#${number} unchanged: ${foreign}. Push from ${branch}'s checkout${place && ` (${place})`}; where this ` +
-        `HEAD is meant for #${number}:\n  ${RUN} ${sameCommand} --other-branch\n`,
-    );
-    return 2;
-  }
-  if (ready) {
-    const refusal = ciWaitRefusal(env);
-    if (refusal !== undefined) {
-      stderr.write(`#${number} unchanged: ${refusal}\n`);
-      return 2;
-    }
-    // (a merge head's quick check runs from the forge, where only this push would put it: #6971)
-    if (git("cat-file", "-e", `${baseOf(pull)}^{commit}`).status !== 0)
-      git("fetch", "-q", "--no-tags", "origin", baseOf(pull));
-    if (head !== pull.head.sha && mergesAfter(git, head, baseOf(pull)) > 0) {
-      stderr.write(
-        `#${number} unchanged: HEAD ${head.slice(0, 10)} has a merge commit after its merge base, so its quick ` +
-          `check runs on the queue from the forge, where only this push would put it: make #${number} a draft, ` +
-          `push, then ready:\n  ${RUN} edit '#${number}' --title ${quote(`WIP: ${pull.title}`)}\n` +
-          `  ${RUN} ${sameCommand}\n  ${RUN} ready '#${number}' --by ${values.by}\n`,
-      );
-      return 2;
-    }
-    const place = turnName(values.by, number);
-    let behind;
-    try {
-      readHeld();
-      behind = turnHolder(env) === place;
-    } catch (error) {
-      stderr.write(`#${number} unchanged: ${error.message}\n`);
-      return 2;
-    }
-    stdout.write(
-      `#${number} is ready, so this push waits: for ` +
-        `${behind ? `the check on ${pull.head.sha.slice(0, 10)}, which your own running command waits for (${place} holds the CI turn)` : "the CI turn"}` +
-        `, then for the check on ${head.slice(0, 10)}, at most ${Math.floor(minutesLeft(since, now()))} min in ` +
-        "all; run it in the background\n",
-    );
-    const gated = await gate(head, baseOf(pull));
-    if (gated !== undefined) return gated;
-    if (await moved(pull, "unchanged")) return 3;
-  }
-  if (ready && turnLost(`unchanged: the turn is not ${values.by}'s before the push`)) return 2;
-  const lease = values["force-with-lease"]
-    ? [`--force-with-lease=refs/heads/${branch}:${pull.head.sha}`]
-    : [];
-  const pushed = spawnSync(
-    env.FORGE_GIT || "/opt/apps/forgejo/forge-git",
-    ["push", "-o", `turn=${heldAs()}`, ...lease, "origin", `${head}:refs/heads/${branch}`],
-    { cwd, encoding: "utf8", env },
-  );
-  stderr.write(`${pushed.stdout ?? ""}${pushed.stderr ?? ""}`);
-  if (pushed.status !== 0) {
-    stderr.write(
-      `#${number}: the push failed: ${pushed.error?.message ?? `exit ${pushed.status}`}\n`,
-    );
-    return 1;
-  }
-  if (values["force-with-lease"] && head !== pull.head.sha) {
-    const base = baseOf(pull);
-    for (const sha of [base, pull.head.sha])
-      if (sha !== "" && git("cat-file", "-e", `${sha}^{commit}`).status !== 0)
-        git("fetch", "-q", "--no-tags", "origin", sha);
-    const again = base === "" ? [] : linesBack({ cwd, env }, { base, old: pull.head.sha, head });
-    if (again.length > 0)
-      stdout.write(
-        `#${number}: the accepted record holds lines again that commits up to ${pull.head.sha.slice(0, 10)} had ` +
-          "taken out: its pages merge by union, which brings them back in a rebase commit by commit. Read the " +
-          "entries around them, and take them out where they are this change's (each place they stand):\n" +
-          again.map(({ page, line, text }) => `  ${page}:${line} ${text.slice(0, 100)}\n`).join(""),
-      );
-  }
-  stdout.write(await withoutAnswer(pull, head, { cwd, env, forge, fetch }, (args) => git(...args)));
-  if (!ready) {
-    stdout.write(`#${number} pushed to ${branch}\n`);
-    return 0;
-  }
-  stdout.write(`#${number} pushed to ${branch}: its check runs; waiting for it on ${head}\n`);
-  return await waitWithHint(head);
-}
-
-/** Replaces the title, the body or both (USAGE, edit). */
-async function runEdit({ number, values, body, request, stdout }) {
-  const pull = await request("GET", `/pulls/${number}`);
-  const draft = DRAFT_PREFIX.exec(pull.title)?.[0];
-  const change = {};
-  if (values.title !== undefined) {
-    const prefix = draft ?? (DRAFT_PREFIX.test(values.title) ? "WIP: " : "");
-    change.title = `${prefix}${readyTitle(values.title).trim()}`;
-  }
-  if (body !== undefined) change.body = body;
-  await request("PATCH", `/pulls/${number}`, change);
-  if (change.title !== undefined) stdout.write(`#${number} title: ${change.title}\n`);
-  if (change.body !== undefined) stdout.write(`#${number} body replaced\n`);
-  return 0;
-}
-
-/** Lists the comments and reviews (USAGE, comments). */
-async function runComments({ number, forge, fetch, request, stdout }) {
-  const pull = await request("GET", `/pulls/${number}`);
-  // Forgejo lists an issue's comments in one reply, without pages.
-  const comments = await request("GET", `/issues/${number}/comments`);
-  if (!Array.isArray(comments))
-    throw new ForgeError(`GET /issues/${number}/comments: the forge did not answer with a list`);
-  const items = await commentsAndReviews(forge, fetch, number, comments, true);
-  stdout.write(`#${number} ${pull.state}: ${pull.title}\n`);
-  for (const { head, at, user, body: text } of items)
-    stdout.write(
-      `${head} ${at} ${user?.login ?? "?"}: ${firstLine(withoutToken(forge, text ?? ""))}\n`,
-    );
-  if (items.length > 0)
-    stdout.write(
-      `read one whole: node tools/issues/read-issue.mjs '#${number}' --id ID (a comment's number, or C in a review's "at #issuecomment-C")\n`,
-    );
-  return 0;
-}
-
-/** Waits until the pull request has landed or is closed (USAGE, landed). */
-async function runLanded({ number, minutes, env, forge, fetch, stdout, stderr, now, sleep }) {
-  const bound = now() + minutes * 60_000;
-  // (each read is cut off at the bound, so a forge slow to answer does not take the wait past it)
-  const boundedFetch = (url, init) =>
-    fetch(url, { ...init, signal: AbortSignal.timeout(Math.max(1, bound - now())) });
-  const read = async (path) => (await forgeRequest(forge, boundedFetch, "GET", path)).data;
-  // Whether integration pull request `integration` merged holding commit `sha`, as integration.mjs lands it.
-  const holds = async (integration, sha) => {
-    try {
-      if (!(await read(`/pulls/${integration}`))?.merged) return false;
-      const commits = await forgeList(forge, boundedFetch, `/pulls/${integration}/commits`);
-      return commits.some((commit) => commit?.sha === sha);
-    } catch (error) {
-      if (error instanceof ForgeError && error.status === 404) return false;
-      throw error;
-    }
-  };
-  // What became of it: "open", "closed" without landing, or the landed line (a "Landed in #M as <commit>" comment
-  // naming a merged integration pull request that holds it). `last`: the last answer; a failed read is none. Ready
-  // and rerun close and reopen it, so a close ends the wait at the second closed answer in a row (`closedAnswers`),
-  // or at the bound after one unless reads failed for 5 minutes.
-  let last = null;
-  let closedAnswers = 0;
-  const outcome = async () => {
-    const pull = await read(`/pulls/${number}`);
-    if (pull?.merged) return `merged as ${pull.merge_commit_sha}`;
-    if (pull?.state === "open") return "open";
-    if (pull?.state !== "closed")
-      throw new ForgeError(`GET /pulls/${number}: the forge did not answer with a pull request`);
-    const comments = await read(`/issues/${number}/comments`);
-    if (!Array.isArray(comments))
-      throw new ForgeError(`GET /issues/${number}/comments: the forge did not answer with a list`);
-    for (const comment of comments.toReversed()) {
-      const [, integration, sha] = LANDED_COMMENT.exec((comment?.body ?? "").trim()) ?? [];
-      if (integration !== undefined && (await holds(integration, sha)))
-        return `landed in #${integration} as ${sha}`;
-    }
-    return "closed";
-  };
-  let unreadSince = null;
-  let unreadError = "";
-  const events = pullEvents(env, number);
-  try {
-    for (;;) {
-      const started = now();
-      let found;
-      try {
-        found = await outcome();
-        unreadSince = null;
-      } catch (error) {
-        if (!(error instanceof ForgeError) || error.status === 404) throw error;
-        unreadSince ??= started;
-        unreadError = error.message;
-      }
-      const unread = () => unreadSince !== null && now() - unreadSince >= LANDED_UNREAD_MS;
-      if (unread()) {
-        stderr.write(`#${number}: the forge could not be read for 5 minutes: ${unreadError}\n`);
-        return 4;
-      }
-      if (found === "closed") {
-        closedAnswers = last === "closed" ? closedAnswers + 1 : 1;
-        last = found;
-        if (closedAnswers >= 2) {
-          stdout.write(`#${number} closed without landing\n`);
-          return 1;
+    if (command === "landed") {
+      const bound = now() + minutes * 60_000;
+      // (each read is cut off at the bound, so a forge slow to answer does not take the wait past it)
+      const boundedFetch = (url, init) =>
+        fetch(url, { ...init, signal: AbortSignal.timeout(Math.max(1, bound - now())) });
+      const read = async (path) => (await forgeRequest(forge, boundedFetch, "GET", path)).data;
+      // Whether integration pull request `integration` merged holding commit `sha`, as integration.mjs lands it.
+      const holds = async (integration, sha) => {
+        try {
+          if (!(await read(`/pulls/${integration}`))?.merged) return false;
+          const commits = await forgeList(forge, boundedFetch, `/pulls/${integration}/commits`);
+          return commits.some((commit) => commit?.sha === sha);
+        } catch (error) {
+          if (error instanceof ForgeError && error.status === 404) return false;
+          throw error;
         }
-      } else if (found === "open") last = found;
-      else if (found !== undefined) {
-        stdout.write(`#${number} ${found}\n`);
-        return 0;
-      }
-      if (now() < bound) {
-        const unreadLeft = unreadSince === null ? Infinity : unreadSince + LANDED_UNREAD_MS - now();
-        // (a closed answer and a failed read are read again soon, whatever the forge tells)
-        if (events?.listens() && last === "open" && unreadSince === null)
-          await events.told(Math.max(0, Math.min(LANDED_LOOK_MS, bound - now())));
-        else await sleep(Math.max(0, Math.min(LANDED_POLL_MS, bound - now(), unreadLeft)));
-      }
-      // (no read at the bound itself, which would be cut off before the forge could answer)
-      if (now() >= bound) {
-        if (unread() || last === null) {
-          stderr.write(
-            `#${number}: the forge could not be read ${unread() ? "for 5 minutes" : `to an answer in the ${minutes} min`}: ${unreadError}\n`,
+      };
+      // What became of it: "open", "closed" without landing, or the landed line (a "Landed in #M as <commit>" comment
+      // naming a merged integration pull request that holds it). `last`: the last answer; a failed read is none. Ready
+      // and rerun close and reopen it, so a close ends the wait at the second closed answer in a row (`closedAnswers`),
+      // or at the bound after one unless reads failed for 5 minutes.
+      let last = null;
+      let closedAnswers = 0;
+      const outcome = async () => {
+        const pull = await read(`/pulls/${number}`);
+        if (pull?.merged) return `merged as ${pull.merge_commit_sha}`;
+        if (pull?.state === "open") return "open";
+        if (pull?.state !== "closed")
+          throw new ForgeError(
+            `GET /pulls/${number}: the forge did not answer with a pull request`,
           );
+        const comments = await read(`/issues/${number}/comments`);
+        if (!Array.isArray(comments))
+          throw new ForgeError(
+            `GET /issues/${number}/comments: the forge did not answer with a list`,
+          );
+        for (const comment of comments.toReversed()) {
+          const [, integration, sha] = LANDED_COMMENT.exec((comment?.body ?? "").trim()) ?? [];
+          if (integration !== undefined && (await holds(integration, sha)))
+            return `landed in #${integration} as ${sha}`;
+        }
+        return "closed";
+      };
+      let unreadSince = null;
+      let unreadError = "";
+      events = pullEvents(env, number);
+      for (;;) {
+        const started = now();
+        let found;
+        try {
+          found = await outcome();
+          unreadSince = null;
+        } catch (error) {
+          if (!(error instanceof ForgeError) || error.status === 404) throw error;
+          unreadSince ??= started;
+          unreadError = error.message;
+        }
+        const unread = () => unreadSince !== null && now() - unreadSince >= LANDED_UNREAD_MS;
+        if (unread()) {
+          stderr.write(`#${number}: the forge could not be read for 5 minutes: ${unreadError}\n`);
           return 4;
         }
-        if (last === "closed") {
-          stdout.write(`#${number} closed without landing\n`);
-          return 1;
+        if (found === "closed") {
+          closedAnswers = last === "closed" ? closedAnswers + 1 : 1;
+          last = found;
+          if (closedAnswers >= 2) {
+            stdout.write(`#${number} closed without landing\n`);
+            return 1;
+          }
+        } else if (found === "open") last = found;
+        else if (found !== undefined) {
+          stdout.write(`#${number} ${found}\n`);
+          return 0;
         }
-        stdout.write(`#${number} still open after ${minutes} min: run the same command again\n`);
-        return 3;
+        if (now() < bound) {
+          const unreadLeft =
+            unreadSince === null ? Infinity : unreadSince + LANDED_UNREAD_MS - now();
+          // (a closed answer and a failed read are read again soon, whatever the forge tells)
+          if (events?.listens() && last === "open" && unreadSince === null)
+            await events.told(Math.max(0, Math.min(LANDED_LOOK_MS, bound - now())));
+          else await sleep(Math.max(0, Math.min(LANDED_POLL_MS, bound - now(), unreadLeft)));
+        }
+        // (no read at the bound itself, which would be cut off before the forge could answer)
+        if (now() >= bound) {
+          if (unread() || last === null) {
+            stderr.write(
+              `#${number}: the forge could not be read ${unread() ? "for 5 minutes" : `to an answer in the ${minutes} min`}: ${unreadError}\n`,
+            );
+            return 4;
+          }
+          if (last === "closed") {
+            stdout.write(`#${number} closed without landing\n`);
+            return 1;
+          }
+          stdout.write(`#${number} still open after ${minutes} min: run the same command again\n`);
+          return 3;
+        }
       }
     }
+    if (command === "open") {
+      const pull = await request("POST", "/pulls", {
+        title: `WIP: ${values.title.trim()}`,
+        body,
+        head: values.head,
+        base: values.base ?? "main",
+      });
+      stdout.write(`#${pull.number} draft ${pull.html_url ?? ""}`.trim() + "\n");
+      let limit;
+      try {
+        const held = roundsLimit(listFiles(pull.base?.sha, pull.head?.sha));
+        limit =
+          held?.rule ??
+          "none from its files: tools/check/rounds-line.mjs gives them no level, so its route's rounds apply";
+      } catch (error) {
+        limit = `its files could not be listed: ${String(error.stderr || error.message).trim()}`;
+      }
+      stdout.write(`limit: ${limit}\n`);
+      // (ready refuses such a body, before it waits for the turn: #6255 lost a turn, #6226 a CI run)
+      if ((values.base ?? "main") === "main" && !hasRoundsLine(body))
+        stdout.write(
+          'note: its body has no "Rounds: N" line, which ready refuses: add it with edit before ready\n',
+        );
+      return 0;
+    }
+    if (command === "touching") {
+      const listed = (file) =>
+        rest.some(
+          (path) => file === path || file.startsWith(path.endsWith("/") ? path : `${path}/`),
+        );
+      const shown = (text) =>
+        String(text).replace(/\r|\n/gu, (end) => (end === "\n" ? "\\n" : "\\r"));
+      const lines = [];
+      for (const { pull, files } of changedByEach(await openPulls(forge, fetch), { cwd, env })) {
+        const shared = files.filter(listed);
+        if (shared.length > 0)
+          lines.push(
+            `#${pull.number} ${shown(pull.head.ref)} "${shown(pull.title)}": ${shared.map(shown).join(", ")}\n`,
+          );
+      }
+      stdout.write(lines.length === 0 ? "none\n" : lines.join(""));
+      return 0;
+    }
+    const pull = await request("GET", `/pulls/${number}`);
+    const draft = DRAFT_PREFIX.exec(pull.title)?.[0];
+    // A stacked layer stays a draft, as the run that counts is the integration pull request's, on what lands
+    // (docs/DEVELOPMENT-WORKFLOW.md#merge, point 3): ready names its parent, an open pull request heading the base
+    // branch in the base's repository (a fork's may head one of that name), and the two ways on.
+    const stackedRefusal = async (base) => {
+      const parents = (await openPulls(forge, fetch))
+        .filter((each) => each.head?.ref === base && each.head?.repo_id === pull.base?.repo_id)
+        .map((each) => `#${each.number}`);
+      const retarget = `${RUN} retarget '#${number}' --base main`;
+      if (parents.length === 0)
+        return `#${number}'s base is ${base}, not main, nor an open pull request's branch: ${retarget}, then ready`;
+      const parent = parents.join(", ");
+      return (
+        `#${number} is stacked on ${parent} (its base is ${base}): a stacked layer spends no CI of its own, as the ` +
+        "run that counts is the integration pull request's, on what lands, so it stays a draft. Either, after " +
+        `${parent} lands, ${retarget}, then ready; or land it with ${parent} in one list with ` +
+        "node tools/issues/land-chain.mjs, which takes it as a draft"
+      );
+    };
+    if (command === "retarget") {
+      const from = pull.base?.ref;
+      const refusal = pull.merged
+        ? `#${number} is merged: ${pull.title}`
+        : from === values.base
+          ? `#${number}'s base is already ${from}`
+          : undefined;
+      if (refusal !== undefined) {
+        stderr.write(`${refusal}\n`);
+        return 2;
+      }
+      try {
+        await request("GET", `/branches/${encodeURIComponent(values.base)}`);
+      } catch (error) {
+        if (!(error instanceof ForgeError && error.status === 404)) throw error;
+        stderr.write(`#${number} unchanged: the forge has no branch ${values.base}\n`);
+        return 2;
+      }
+      await request("PATCH", `/pulls/${number}`, { base: values.base });
+      stdout.write(
+        `#${number} base: ${from} to ${values.base}; no check runs for it: ` +
+          `${draft === undefined ? `push, or rerun #${number}` : "a draft runs none until ready"}\n`,
+      );
+      return 0;
+    }
+    if (command === "push") {
+      const branch = pull.head?.ref ?? "";
+      const refusal = pull.merged
+        ? `#${number} is merged: ${pull.title}`
+        : branch === "" || /^refs\/pull\/\d+\/head$/u.test(branch)
+          ? `#${number}'s branch is gone from the forge (its head is ${branch || "not named"})`
+          : values["force-with-lease"] && !/^[0-9a-f]{40}$/u.test(pull.head?.sha ?? "")
+            ? `#${number}: the forge gives no head commit to lease`
+            : undefined;
+      if (refusal !== undefined) {
+        stderr.write(`${refusal}\n`);
+        return 2;
+      }
+      // (a draft's check fails at once, and a closed pull request runs none)
+      const ready = pull.state === "open" && draft === undefined;
+      const git = (...args) => spawnSync("git", args, { cwd, env, encoding: "utf8" });
+      // (pushed by its SHA, so that the push and the wait name one commit; read from the branch HEAD is on, as another
+      // agent may switch a shared checkout in between)
+      const onRef = git("symbolic-ref", "-q", "HEAD").stdout.trim();
+      const on = onRef.replace(/^refs\/heads\//u, "");
+      let head;
+      try {
+        head = execFileSync("git", ["rev-parse", "--verify", `${onRef || "HEAD"}^{commit}`], {
+          cwd,
+          env,
+          encoding: "utf8",
+          stdio: "pipe",
+        }).trim();
+      } catch (error) {
+        stderr.write(`#${number} unchanged: no HEAD here: ${String(error.stderr).trim()}\n`);
+        return 2;
+      }
+      const foreign = values["other-branch"]
+        ? undefined
+        : await foreignHead(git, pull, { on, head }, () => openPulls(forge, fetch));
+      if (foreign !== undefined) {
+        const folder = git("for-each-ref", "--format=%(worktreepath)", `refs/heads/${branch}`);
+        const place = folder.stdout.trim();
+        stderr.write(
+          `#${number} unchanged: ${foreign}. Push from ${branch}'s checkout${place && ` (${place})`}; where this ` +
+            `HEAD is meant for #${number}:\n  ${RUN} ${then} --other-branch\n`,
+        );
+        return 2;
+      }
+      if (ready) {
+        const refusal = ciWaitRefusal(env);
+        if (refusal !== undefined) {
+          stderr.write(`#${number} unchanged: ${refusal}\n`);
+          return 2;
+        }
+        // (a merge head's quick check runs from the forge, where only this push would put it: #6971)
+        if (git("cat-file", "-e", `${baseOf(pull)}^{commit}`).status !== 0)
+          git("fetch", "-q", "--no-tags", "origin", baseOf(pull));
+        if (head !== pull.head.sha && mergesAfter(git, head, baseOf(pull)) > 0) {
+          stderr.write(
+            `#${number} unchanged: HEAD ${head.slice(0, 10)} has a merge commit after its merge base, so its quick ` +
+              `check runs on the queue from the forge, where only this push would put it: make #${number} a draft, ` +
+              `push, then ready:\n  ${RUN} edit '#${number}' --title ${quote(`WIP: ${pull.title}`)}\n` +
+              `  ${RUN} ${then}\n  ${RUN} ready '#${number}' --by ${values.by}\n`,
+          );
+          return 2;
+        }
+        const place = turnName(values.by, number);
+        let behind;
+        try {
+          holding = holdsNow();
+          behind = turnHolder(env) === place;
+        } catch (error) {
+          stderr.write(`#${number} unchanged: ${error.message}\n`);
+          return 2;
+        }
+        stdout.write(
+          `#${number} is ready, so this push waits: for ` +
+            `${behind ? `the check on ${pull.head.sha.slice(0, 10)}, which your own running command waits for (${place} holds the CI turn)` : "the CI turn"}` +
+            `, then for the check on ${head.slice(0, 10)}, at most ${Math.floor(minutesLeft(since, now()))} min in ` +
+            "all; run it in the background\n",
+        );
+        const gated = await gate(head, baseOf(pull));
+        if (gated !== undefined) return gated;
+        if (await moved(pull, "unchanged")) return 3;
+      }
+      if (ready && turnLost(`unchanged: the turn is not ${values.by}'s before the push`)) return 2;
+      const lease = values["force-with-lease"]
+        ? [`--force-with-lease=refs/heads/${branch}:${pull.head.sha}`]
+        : [];
+      const pushed = spawnSync(
+        env.FORGE_GIT || "/opt/apps/forgejo/forge-git",
+        ["push", "-o", `turn=${turnAs}`, ...lease, "origin", `${head}:refs/heads/${branch}`],
+        { cwd, encoding: "utf8", env },
+      );
+      stderr.write(`${pushed.stdout ?? ""}${pushed.stderr ?? ""}`);
+      if (pushed.status !== 0) {
+        stderr.write(
+          `#${number}: the push failed: ${pushed.error?.message ?? `exit ${pushed.status}`}\n`,
+        );
+        return 1;
+      }
+      if (values["force-with-lease"] && head !== pull.head.sha) {
+        const base = baseOf(pull);
+        for (const sha of [base, pull.head.sha])
+          if (sha !== "" && git("cat-file", "-e", `${sha}^{commit}`).status !== 0)
+            git("fetch", "-q", "--no-tags", "origin", sha);
+        const again =
+          base === "" ? [] : linesBack({ cwd, env }, { base, old: pull.head.sha, head });
+        if (again.length > 0)
+          stdout.write(
+            `#${number}: the accepted record holds lines again that commits up to ${pull.head.sha.slice(0, 10)} had ` +
+              "taken out: its pages merge by union, which brings them back in a rebase commit by commit. Read the " +
+              "entries around them, and take them out where they are this change's (each place they stand):\n" +
+              again
+                .map(({ page, line, text }) => `  ${page}:${line} ${text.slice(0, 100)}\n`)
+                .join(""),
+          );
+      }
+      if (!ready) {
+        stdout.write(`#${number} pushed to ${branch}\n`);
+        return 0;
+      }
+      stdout.write(`#${number} pushed to ${branch}: its check runs; waiting for it on ${head}\n`);
+      return await waitWithHint(head);
+    }
+    if (command === "ready" || command === "rerun") {
+      // (a rerun refuses a draft, so its title stays)
+      const title = readyTitle(pull.title);
+      const refusal =
+        (pull.merged
+          ? `#${number} is merged: ${pull.title}`
+          : command === "ready" && pull.state === "open" && draft === undefined
+            ? `#${number} is no draft: ${pull.title}; new commits go up with push, a new check with rerun`
+            : command === "rerun" && draft !== undefined
+              ? `#${number} is a draft: ready makes it ready, which runs its check`
+              : title.trim() === ""
+                ? `#${number}'s title is only a draft prefix: give it one with edit first`
+                : !/^[0-9a-f]{40}$/u.test(pull.head?.sha ?? "")
+                  ? `#${number}: the forge gives no head commit whose check to wait for`
+                  : pull.base?.ref === "main" && !hasRoundsLine(pull.body)
+                    ? `#${number}'s body has no "Rounds: N" line, which CI requires of a pull request into main ` +
+                      "(tools/check/rounds-line.mjs): add it with edit first"
+                    : undefined) ??
+        (command === "ready" && pull.base?.ref !== "main"
+          ? await stackedRefusal(pull.base?.ref)
+          : undefined);
+      // (from git: the forge's file list names a moved file by its new path alone; an integration pull request's count
+      // is the most of its changes', each held to its own files when assembled, as in CI's step)
+      let unlisted;
+      let over = null;
+      if (
+        refusal === undefined &&
+        pull.base?.ref === "main" &&
+        !(pull.head?.ref ?? "").startsWith("integration/")
+      )
+        try {
+          over = roundsOverLimit(pull.body, listFiles(pull.base.sha, pull.head?.sha));
+        } catch (error) {
+          unlisted = `#${number}: its files could not be listed for the Rounds limit: ${String(error.stderr || error.message).trim()}.`;
+        }
+      if (refusal !== undefined || unlisted !== undefined) {
+        stderr.write(`${refusal ?? unlisted}\n`);
+        return 2;
+      }
+      if (over !== null) stdout.write(`${overLimitNotice(`#${number}`, over)}\n`);
+      const gated = await gate(pull.head.sha, baseOf(pull));
+      if (gated !== undefined) return gated;
+      if (turnLost(`unchanged: the turn is not ${values.by}'s before the first write`)) return 2;
+      if (await moved(pull, "unchanged")) return 3;
+      // CI starts no run for an edited title, so the reopen starts the check. Closed first, a ready that stops
+      // before its reopen leaves a closed pull request, which a ready run again reopens.
+      if (pull.state === "open") {
+        const closed = await request("PATCH", `/pulls/${number}`, { state: "closed" });
+        stdout.write(`#${number} closed\n`);
+        if (await moved(pull, "is closed", closed)) return 3;
+      }
+      stopped = `#${number} is closed: run ${command} again\n`;
+      if (title !== pull.title) {
+        await request("PATCH", `/pulls/${number}`, { title });
+        stdout.write(`#${number} title: ${title}\n`);
+      }
+      if (turnLost(`stays closed: the turn is not ${values.by}'s before its reopen`)) return 2;
+      if (await moved(pull, "stays closed")) return 3;
+      const reopened = await request("PATCH", `/pulls/${number}`, { state: "open" });
+      // (the head the reopen ran its check on: a push to the closed pull request may have moved it)
+      const head = /^[0-9a-f]{40}$/u.test(reopened?.head?.sha ?? "")
+        ? reopened.head.sha
+        : pull.head.sha;
+      stdout.write(`#${number} reopened: its check runs; waiting for it on ${head}\n`);
+      const checked = await waitWithHint(head);
+      // (the step a builder misses at this moment: a turn ended without a registered wait is not woken)
+      if (checked === 0 && command === "ready")
+        stdout.write(
+          `#${number}: after READY, wait with node tools/issues/pull-request.mjs landed '#${number}' as a background ` +
+            "command registered to wake you (T3: t3_background_wait); a turn ended without it is not woken\n",
+        );
+      return checked;
+    }
+    if (command === "edit") {
+      const change = {};
+      if (values.title !== undefined) {
+        const prefix = draft ?? (DRAFT_PREFIX.test(values.title) ? "WIP: " : "");
+        change.title = `${prefix}${readyTitle(values.title).trim()}`;
+      }
+      if (body !== undefined) change.body = body;
+      await request("PATCH", `/pulls/${number}`, change);
+      if (change.title !== undefined) stdout.write(`#${number} title: ${change.title}\n`);
+      if (change.body !== undefined) stdout.write(`#${number} body replaced\n`);
+      return 0;
+    }
+    // Forgejo lists an issue's comments in one reply, without pages.
+    const comments = await request("GET", `/issues/${number}/comments`);
+    if (!Array.isArray(comments))
+      throw new ForgeError(`GET /issues/${number}/comments: the forge did not answer with a list`);
+    const items = await commentsAndReviews(forge, fetch, number, comments, true);
+    stdout.write(`#${number} ${pull.state}: ${pull.title}\n`);
+    for (const { head, at, user, body: text } of items)
+      stdout.write(
+        `${head} ${at} ${user?.login ?? "?"}: ${firstLine(withoutToken(forge, text ?? ""))}\n`,
+      );
+    if (items.length > 0)
+      stdout.write(
+        `read one whole: node tools/issues/read-issue.mjs '#${number}' --id ID (a comment's number, or C in a review's "at #issuecomment-C")\n`,
+      );
+    return 0;
+  } catch (error) {
+    stderr.write(`${error instanceof ForgeError ? error.message : error.stack}\n${stopped}`);
+    return command === "touching" ? 2 : 1;
   } finally {
     events?.close();
-  }
-}
-
-/** Lists the open pull requests that change one of `paths` (USAGE, touching). */
-async function runTouching({ paths, env, cwd, forge, fetch, stdout }) {
-  const listed = (file) =>
-    paths.some((path) => file === path || file.startsWith(path.endsWith("/") ? path : `${path}/`));
-  const shown = (text) => String(text).replace(/\r|\n/gu, (end) => (end === "\n" ? "\\n" : "\\r"));
-  const lines = [];
-  for (const { pull, files } of changedByEach(await openPulls(forge, fetch), { cwd, env })) {
-    const shared = files.filter(listed);
-    if (shared.length > 0)
-      lines.push(
-        `#${pull.number} ${shown(pull.head.ref)} "${shown(pull.title)}": ${shared.map(shown).join(", ")}\n`,
-      );
-  }
-  stdout.write(lines.length === 0 ? "none\n" : lines.join(""));
-  return 0;
-}
-
-/**
- * Runs the tool; returns its exit status. `readText(path)` reads a text file ("-": stdin); `listFiles(base, head)` a
- * pull request's own files, from git in `cwd`; `sleep(ms)`, `now()` and `started()` (`commandStart`) are the clocks;
- * `quickCheck` runs the quick check (`quickCheckOf`); SIGTERM or SIGINT on `signals` stops a check or a wait for the
- * turn.
- */
-export async function run({
-  argv,
-  env,
-  fetch,
-  stdout: out,
-  stderr: errors,
-  readText,
-  cwd = process.cwd(),
-  listFiles = (base, head) => {
-    execFileSync("git", ["fetch", "-q", "--no-tags", "origin", base, head], {
-      cwd,
-      env,
-      stdio: "pipe",
-    });
-    return ownFiles(base, head, { cwd, env });
-  },
-  sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
-  now = () => Date.now(),
-  started = commandStart,
-  quickCheck = quickCheckOf,
-  signals = process,
-}) {
-  const stdout = redactingOutput(out, env);
-  const stderr = redactingOutput(errors, env);
-  const since = started() ?? now();
-  let values;
-  let positionals;
-  try {
-    ({ values, positionals } = parseArgs({
-      args: argv,
-      options: OPTIONS,
-      strict: true,
-      allowPositionals: true,
-    }));
-  } catch (error) {
-    stderr.write(`${error.message}\n${USAGE}`);
-    return 2;
-  }
-  if (values.help) {
-    stdout.write(USAGE);
-    return 0;
-  }
-
-  const [command, ...rest] = positionals;
-  if (!Object.hasOwn(COMMANDS, command ?? "")) {
-    stderr.write(`give a command: ${Object.keys(COMMANDS).join(", ")}\n${USAGE}`);
-    return 2;
-  }
-  const refusals = [];
-  const [required, optional, runs] = COMMANDS[command];
-  const given = Object.keys(values).filter((name) => name !== "help");
-  for (const name of required)
-    if (values[name] === undefined) refusals.push(`${command} needs --${name}`);
-  for (const name of given)
-    if (!required.includes(name) && !optional.includes(name))
-      refusals.push(`${command} takes no --${name}`);
-  if (command === "edit" && given.length === 0) refusals.push("edit needs --title or --body-file");
-  let number;
-  if (command === "touching") {
-    if (rest.length === 0) refusals.push("touching needs a PATH");
-    for (const path of rest)
-      if (!isRepositoryPath(path))
-        refusals.push(`a PATH is a file or a folder from the repository's root; got "${path}"`);
-  } else if (command === "open") {
-    if (rest.length > 0) refusals.push(`open takes no number; got ${rest.join(" ")}`);
-  } else {
-    number = rest.length === 1 ? /^#?([1-9]\d*)$/u.exec(rest[0])?.[1] : undefined;
-    if (number === undefined)
-      refusals.push(
-        `give one number as "#N" or "N"; got ${rest.map((p) => `"${p}"`).join(", ") || "none"}`,
-      );
-  }
-  if (values.by !== undefined && !isHolderName(values.by))
-    refusals.push(
-      `--by is the caller's own name, a builder's its queue owner name, never none; got "${values.by}"`,
-    );
-  const minutes = values.minutes === undefined ? LANDED_MINUTES : Number(values.minutes);
-  if (!/^[1-9]\d*$/u.test(values.minutes ?? "1") || minutes > LANDED_MINUTES)
-    refusals.push(
-      `--minutes is a whole number from 1 to ${LANDED_MINUTES}: a wait never passes ${LANDED_MINUTES} minutes; got "${values.minutes}"`,
-    );
-  if (values.title !== undefined) {
-    if (command === "open" && DRAFT_PREFIX.test(values.title))
-      refusals.push("give --title without WIP: or [WIP]: open makes a draft, ready removes it");
-    else if (readyTitle(values.title).trim() === "" || /[\r\n]/u.test(values.title))
-      refusals.push("--title is one non-empty line");
-  }
-  let body;
-  if (values["body-file"] !== undefined) {
-    try {
-      body = readText(values["body-file"]);
-      const refusal = textRefusal(body);
-      if (refusal !== undefined) refusals.push(`--body-file: ${refusal}`);
-    } catch (error) {
-      refusals.push(`--body-file: ${error.message}`);
-    }
-  }
-  if (refusals.length > 0) {
-    stderr.write(`${refusals.join("\n")}\n`);
-    return 2;
-  }
-
-  // (the line that queues for the turn runs this command again)
-  const pushOptions = ["force-with-lease", "other-branch"].filter((name) => values[name]);
-  const sameCommand = [`${command} '#${number}' --by ${values.by}`, ...pushOptions].join(" --");
-  let forge;
-  const request = async (method, path, data) =>
-    (await forgeRequest(forge, fetch, method, path, data)).data;
-  const call = {
-    command,
-    number,
-    paths: rest,
-    values,
-    body,
-    minutes,
-    sameCommand,
-    env,
-    cwd,
-    fetch,
-    request,
-    listFiles,
-    stdout,
-    stderr,
-    since,
-    now,
-    sleep,
-    quickCheck,
-    signals,
-  };
-  const turn = ciTurn(call);
-  // (here and not in runReady: a turn that cannot be read is said before a token that is missing)
-  if (command === "ready" || command === "rerun") {
-    try {
-      turn.readHeld();
-    } catch (error) {
-      stderr.write(`${error.message}\n`);
-      return 2;
-    }
-    const refusal = ciWaitRefusal(env);
-    if (refusal !== undefined) {
-      stderr.write(refusal);
-      return 2;
-    }
-  }
-
-  try {
-    forge = forgeFromEnvironment(env);
-  } catch (error) {
-    stderr.write(`${error.message}\n`);
-    return 2;
-  }
-  try {
-    return await runs({ ...call, forge, turn });
-  } catch (error) {
-    stderr.write(`${errorText(error)}\n`);
-    return command === "touching" ? 2 : 1;
   }
 }
 

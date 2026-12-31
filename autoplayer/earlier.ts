@@ -100,11 +100,11 @@ export interface Witness extends Partial<Done>, Partial<Site> {
  * A fault, by all that tells it from another one in this script and in a later version of it. `ours`: a session that
  * failed by a fault of the engine or the compiler (`isOwnFault`); `slow`: a freeze that ends after all; `long`: a session
  * of days; `save`: a save that the engine does not write, refuses or reads back as another session; `value`: an expression
- * that left a value of a kind that the compiler had ruled out; `scene`: no fault, see `NOT_THERE`.
+ * that left a value of a kind that the compiler had ruled out.
  */
 export interface Fault extends Omit<Partial<Site>, "line"> {
   readonly kind:
-    "crash" | "ours" | "frozen" | "stuck" | "broken" | "slow" | "long" | "save" | "value" | "scene";
+    "crash" | "ours" | "frozen" | "stuck" | "broken" | "slow" | "long" | "save" | "value";
   readonly code: string;
   readonly message: string;
   readonly at: string | null;
@@ -317,16 +317,6 @@ export const said = (message: string): string =>
 
 /** Whether a find is a session that failed, by a fault of the script or by one of ours. */
 export const isFailure = (kind: Found["kind"]): boolean => kind === "crash" || kind === "ours";
-/** Whether a session ends where a find of `kind` is, so that nothing behind it runs. */
-export const isStop = (kind: Found["kind"]): boolean => isFailure(kind) || kind === "scene";
-
-/** The code with which a session stops at a scene that is not there yet. That is no fault. */
-export const NOT_THERE = "TSR073";
-/**
- * Which scene that message names, up to its last quote: a file that is not written yet and then has nothing to play is one
- * scene. There is one find for each, whatever leads to it.
- */
-export const sceneOf = (message: string): string => message.slice(0, message.lastIndexOf("'"));
 
 /** The name by which `--off` knows the watch that finds each kind. */
 export const WATCH_OF = { save: "save", value: "values" } as const;
@@ -334,18 +324,14 @@ export const WATCH_OF = { save: "save", value: "values" } as const;
 export const isWatched = (kind: Found["kind"]): kind is keyof typeof WATCH_OF =>
   Object.hasOwn(WATCH_OF, kind);
 
-/**
- * What two versions of this tool, or two plays, both call one kind: a freeze is `slow` where a longer wait ended it, and
- * a `scene` was a crash before #9654.
- */
+/** What two versions of this tool, or two plays, both call one kind: a freeze is `slow` where a longer wait ended it. */
 export const kindOfFault = ({ kind, code }: Fault): string =>
-  `${kind === "slow" ? "frozen" : isStop(kind) ? "crash" : kind} ${code}`;
+  `${kind === "slow" ? "frozen" : isFailure(kind) ? "crash" : kind} ${code}`;
 
 /** Which fault it is, the same for each way that leads to it in one version of a script. */
 export function faultOf(fault: Fault): string {
   const { kind, at, line = at, column, twin, message, part, within, caller, look, changed } = fault;
   if (kind === "long") return kind;
-  if (fault.code === NOT_THERE) return sceneOf(message);
   // The engine's fault, whichever line shows it.
   if (kind === "save") return `${kind} ${part}`;
   // The expression's, whichever call led there. One that only a value of GOD's own brings is another one: it can be right.
@@ -370,7 +356,6 @@ export function isSameFault(then: Fault, now: Fault): boolean {
   if (kindOfFault(then) !== kindOfFault(now)) return false;
   if (isWatched(then.kind)) return faultOf(then) === faultOf(now);
   if (then.kind === "long") return true;
-  if (then.code === NOT_THERE) return sceneOf(then.message) === sceneOf(now.message);
   const isAt = then.line === now.line && then.twin === now.twin && isOr(then.column, now.column);
   if (then.kind === "frozen" || then.kind === "slow") return isAt;
   if (said(then.message).split("\n")[0] !== said(now.message).split("\n")[0]) return false;
@@ -415,12 +400,7 @@ export function readEarlier(
     ]) {
       // A report of before can have carried a find that a later one proved, without what proves it.
       const isOlder = isWatched(each.kind) && watchEvidence !== WATCH_EVIDENCE;
-      const found: Earlier = {
-        ...each,
-        ...(isOlder && { evidence: 0 }),
-        // One of before #9654 calls it a crash.
-        ...(each.code === NOT_THERE && { kind: "scene" }),
-      };
+      const found: Earlier = isOlder ? { ...each, evidence: 0 } : each;
       const fault = faultOf(found);
       const ways = faults.get(fault) ?? new Map<string, Earlier>();
       const isAsked = isWatched(found.kind);

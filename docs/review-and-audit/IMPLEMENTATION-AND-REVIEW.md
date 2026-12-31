@@ -450,12 +450,7 @@ The four rules below hold for the code review; the test review, the UI design re
 - **Listed kinds.** For a kind a script can list (changed comments, changed tests, new exports), the reviewer gets the
   command and its complete list in its brief's evidence folder (`review-list.txt`), and the report answers every item,
   or states "N items: these k fail, the rest pass". Purpose: for such a kind, complete is a count anyone can check,
-  where reviews without a list found another instance each round. The reading list below them is the functions and
-  fields that grew more complex. The owner wants what piles up change by change to be looked at before it grows out of
-  hand, as a smoke alarm and no limit ("Niet als een harde grens, maar … als een soort van rookalarm", 2026-12-31,
-  204988 on #9676). So each item is answered in the form it prints, by the builder and by a reviewer of the change in
-  the round's comment; the landing refuses an item that lacks either answer, and never refuses for a count. Nobody
-  splits a function to lower a count: size alone is no reason to split (owner, 2026-11-24, 2026-12-29).
+  where reviews without a list found another instance each round.
 - **Score.** Each review round gives the reviewer's own score of the change from 1 to 10, for information and without a
   fixed rubric. The pull request body holds a "Review scores" section: a "Rounds: N" line and a table with one row per
   review model and one column per round (such as "| Astra | 6/10 | 8/10 |"); a round without a score says "no score",
