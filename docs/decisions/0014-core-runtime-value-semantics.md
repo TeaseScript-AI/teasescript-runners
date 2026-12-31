@@ -21,7 +21,7 @@ A set may contain any value a list may contain (owner decision on #568,
 dicts, or sets, sets in dicts and lists, lists in lists, and so on. Set
 uniqueness uses `==` equality, which compares kind and value structurally, and
 retains the first insertion order. A member is copied when it is added, and
-`.first`, `.last`, `.random`, and iteration give copies, so changing a read
+`.first`, `.last`, `.random()`, and iteration give copies, so changing a read
 member never changes the set or its uniqueness. Speakers and timer and media
 handles are members by identity, as they are list elements, and stay
 session-only.
@@ -34,8 +34,8 @@ dicts are equal when they have the same keys with equal values, in any order,
 and a dict never equals an object. Storage and checkpoints keep a dict as its
 ordered entries, each key once.
 
-For empty lists and sets, `.first`, `.last`, and `.random` produce structured
-runtime errors and never return `null`. Empty `.random` does not consume the
+For empty lists and sets, `.first`, `.last`, and `.random()` produce structured
+runtime errors and never return `null`. Empty `.random()` does not consume the
 deterministic RNG state.
 
 Speaker display names resolve in this order:

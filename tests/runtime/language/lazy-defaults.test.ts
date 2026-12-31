@@ -36,7 +36,8 @@ const CONSTRUCTS: readonly Construct[] = [
   },
   {
     name: "dict get",
-    used: 'ages.get("kim", default: @)',
+    // (drawn, so that the compiler does not know the key)
+    used: 'ages.get(["kim"].random(), default: @)',
     unused: 'ages.get("sam", default: @)',
     found: "3",
     fallback: ["0", "0"],

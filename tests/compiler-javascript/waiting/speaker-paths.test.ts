@@ -248,7 +248,7 @@ const ROWS: Readonly<Record<string, StatedPlay>> = {
     files: lines(
       HOST,
       emptying(9),
-      "host.friends.random.items.add(g())",
+      "host.friends.random().items.add(g())",
       json("dom.items"),
       "exit",
     ),
@@ -661,7 +661,7 @@ const CONTEXTUAL: Readonly<Record<string, StatedPlay>> = {
       HOST,
       waiting("host.friends.clear()", 0),
       TICK,
-      "say as host speaker.friends.random.items.removeAt(g()), instant",
+      "say as host speaker.friends.random().items.removeAt(g()), instant",
       json("dom.items"),
       "exit",
     ),
@@ -701,16 +701,16 @@ async function draws(...heads: readonly string[]): Promise<string[][]> {
 }
 
 test("a random selector on a speaker path draws once, as one written draw does", async () => {
-  // V30 §5: `random` draws once when the path is resolved; the number drawn next is the same as after one written
+  // V30 §5: `random()` draws once when the path is resolved; the number drawn next is the same as after one written
   // draw from a range of two.
-  const said = await draws("host.friends.random.items.add(1)", "let one = randomInteger(0..=1)");
+  const said = await draws("host.friends.random().items.add(1)", "let one = randomInteger(0..=1)");
   assert.equal(said[0]!.length, 1);
   assert.deepEqual(said[0], said[1]);
 });
 
 test("a random selector on a path from the contextual speaker draws once, as one written draw does", async () => {
   const said = await draws(
-    "say as host speaker.friends.random.items.removeFirst(), instant",
+    "say as host speaker.friends.random().items.removeFirst(), instant",
     "let one = randomInteger(0..=1)\nsay 1, instant",
   );
   assert.equal(said[0]!.length, 2);

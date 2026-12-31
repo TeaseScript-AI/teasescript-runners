@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import baseTest from "node:test";
 
-import { compileProject, type CompileOptions } from "../../src/compiler.js";
+import { compileProject } from "../../src/compiler.js";
 import { PARKED_SENTENCE } from "../../src/type-inference/core/check-result/parked-faults.js";
 import { skipping } from "../helpers/core-refusals.js";
 import { planCheckList } from "../helpers/plan-checks.js";
@@ -209,15 +209,8 @@ const MAY_RUN: Readonly<Record<string, (f: string) => Files>> = {
 const project = (files: Files) =>
   Object.entries(files).map(([path, source]) => ({ path, source: `${source}\n` }));
 
-function compiled(
-  files: Files,
-  globals: readonly string[] = [],
-  images?: CompileOptions["images"],
-) {
-  const result = compileProject(project(files), {
-    globals,
-    ...(images === undefined ? {} : { images }),
-  });
+function compiled(files: Files, globals: readonly string[] = []) {
+  const result = compileProject(project(files), { globals });
   const of = (severity: string) =>
     result.diagnostics.filter((d) => d.severity === severity).map((d) => d.code);
   const parked = result.diagnostics.filter(
@@ -315,7 +308,6 @@ test("a known value's fault is a warning where code cannot run and an error wher
       'playAudio async repeat "a.mp3" {\n    finish { say "x", instant }\n  }',
     ],
     ["a dict key written twice", "TSV007", 'let d = dict{"a": 1, "a": 2}'],
-    ["a pick no image matches", "TST002", 'showImage tagged "attic"'],
     ["a list from: no file", "TST006", 'let found = findScripts(from: "attic/*.tease")'],
     ["a written tag", "TST004", 'let photo = takePhoto(tags: ["level: 1", "level: 2"])'],
     ["a step without a result", "TSV050", "say 1e308 * 10, instant"],
@@ -339,9 +331,8 @@ test("a known value's fault is a warning where code cannot run and an error wher
     ["a load's default handle", "TSV043", 'let a = load("k", default: line)', handle],
     ["a saved handle", "TSV043", 'save line as "k"', handle],
   ] as const) {
-    const images = what === "a pick no image matches" ? [] : undefined;
-    const running = compiled(main(`${before}${fault}\nexit`), [], images);
-    const parked = compiled(main(`${before}if false {\n  ${fault}\n}\nexit`), [], images);
+    const running = compiled(main(`${before}${fault}\nexit`));
+    const parked = compiled(main(`${before}if false {\n  ${fault}\n}\nexit`));
     assert.deepEqual([running.plan, running.errors, running.parked], [null, [code], []], what);
     assert.deepEqual([parked.errors, parked.parked], [[], [code]], what);
     assert.notEqual(parked.plan, null, what);
@@ -368,7 +359,7 @@ test("what rule 1.11 keeps an error also where code cannot run: a default's chec
       'let a = load("k", default: 1)\nexit\nlet b = load("k", default: "x")',
     ],
     ["a load without a type", 'exit\nlet a = load("k", default: null)'],
-    ["a start value", "exit\nglobal g = false and [true, false].random"],
+    ["a start value", "exit\nglobal g = false and [true, false].random()"],
     ["a transfer's from:", 'exit\ngoto tagged "a", from: "attic/*.tease"'],
     ["a from: outside the package", 'exit\nlet found = findScripts(from: "../x/*.tease")'],
     [

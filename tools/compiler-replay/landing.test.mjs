@@ -1403,7 +1403,7 @@ test("readOut finds a package in a packages ledger by its input whatever its lab
     unlike: [],
   };
   const { items, lines } = readOut({
-    replay,
+    replay: { ...replay, evidence: "p-evidence" },
     changes: [],
     digest: "d",
     jobs: [],
@@ -1430,6 +1430,8 @@ test("readOut finds a package in a packages ledger by its input whatever its lab
     "in no packages ledger: packages: all 4 modes compile: diagnostics: 1: aaa",
     "in no packages ledger: packages: forward and reversed: answers: 1: bbb",
   ]);
+  const command = "node tools/compiler-replay.mjs apart-packages p-evidence --owner <owner>";
+  assert.ok(lines.includes(command));
   assert.deepEqual(
     lines.slice(lines.indexOf("Packages, the base against the batch:") + 1)[1],
     "errors and warnings of package aaa: new warning T 2",

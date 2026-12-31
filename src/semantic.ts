@@ -56,7 +56,7 @@ import {
   TEASESCRIPT_GRAMMAR_KEYWORDS,
   TEASESCRIPT_PROTECTED_NAMES,
 } from "./language-facts.js";
-import { changesElements, reordersList } from "./list-methods.js";
+import { changesElements, isCalledProperty, reordersList } from "./list-methods.js";
 import { NameIndex } from "./nearest-name.js";
 import { duplicateEntryMessage } from "./object-properties.js";
 import { noteSharing, rootName, type Sharing } from "./operation-checks.js";
@@ -73,8 +73,10 @@ import {
 } from "./semantic/call-arguments.js";
 import { semanticCode, type NamePassCode } from "./semantic/diagnostics.js";
 import { interpolatedTexts } from "./semantic/expressions.js";
+import { versionFault } from "./semantic/header-version.js";
 import { checkInitialization, type FlowContext } from "./semantic/initialization.js";
 import { openUrlMessage } from "./semantic/open-url.js";
+import { reportOwnedKey } from "./semantic/owned-storage-key.js";
 import { ProjectNames } from "./semantic/project-names.js";
 import { startValueMessage, startValueOwner } from "./start-value-rules.js";
 import {
@@ -108,6 +110,7 @@ import {
   speakerQuestion,
   variableQuestion,
 } from "./semantic/unknown-names.js";
+import type { HeaderVersion } from "./script-header.js";
 import { createSourcePosition, createSourceSpan, type SourceSpan } from "./source.js";
 import { PLAYER, SPEAKER_NAME_LISTS } from "./speaker-terms.js";
 import { validateSwitchCases } from "./switch-cases.js";
@@ -197,6 +200,8 @@ export interface ProjectProgram {
    * `undefined` when the tags are not known.
    */
   readonly tags?: readonly Tag[] | null;
+  /** What the file's header gives as the version, which this pass judges; `null` or left out for none. */
+  readonly version?: HeaderVersion | null;
 }
 
 /**
@@ -215,6 +220,10 @@ export function validateProjectSemantics(
   const validators = files.map((file, index) => {
     if (!validate(index)) return null;
     onFile(index);
+    if (file.version != null) {
+      const fault = versionFault(file.version.text, file.path);
+      if (fault !== null) project.report(index, fault.code, fault.message, file.version.span, true);
+    }
     const validator = new SemanticValidator(options, project, index);
     validator.validate(file.program);
     return validator;
@@ -604,11 +613,12 @@ export class SemanticValidator {
   #validateTimer(timer: TimerParts, scope: SemanticScope, valuePosition: boolean): void {
     for (const operand of timerOperands(timer)) this.validateExpression(operand, scope, null);
     if (!timer.async) {
-      const invalid = timer.handler ?? (timer.repeat || timer.persist ? timer : null);
+      const invalid =
+        timer.handler ?? (timer.repeat || timer.persist || timer.priorityInterrupt ? timer : null);
       if (invalid !== null) {
         this.report(
           semanticCode.invalidTimer,
-          "Only an async timer may have an expiry block, repeat, or persist.",
+          "Only an async timer may have an expiry block, repeat, persist, or priorityInterrupt.",
           invalid.span,
         );
       }
@@ -619,6 +629,8 @@ export class SemanticValidator {
           timer.span,
         );
       }
+    } else if (timer.handler === null && timer.priorityInterrupt) {
+      this.report(semanticCode.invalidTimer, levelWithoutBlock("timer"), timer.span);
     }
     if (timer.handler !== null) this.#pendHandler(timer.handler, "timer", null, scope);
   }
@@ -666,6 +678,8 @@ export class SemanticValidator {
         }
       }
     }
+    if (media.handlers === null && media.priorityInterrupt)
+      this.report(semanticCode.invalidMediaForm, levelWithoutBlock(command), media.span);
     // The blocks of one media share its variables.
     const captures = this.#captureScope(scope);
     for (const block of mediaHandlerBlocks(media))
@@ -806,9 +820,11 @@ export class SemanticValidator {
       case "saveStatement":
         this.validateExpression(statement.value, scope, null);
         this.validateExpression(statement.key, scope, null);
+        reportOwnedKey(this, statement.key);
         return;
       case "deleteStatement":
         this.validateExpression(statement.key, scope, null);
+        reportOwnedKey(this, statement.key);
         return;
       case "assignmentStatement":
         this.#validateAssignmentTarget(statement.target, scope);
@@ -1370,7 +1386,8 @@ export class SemanticValidator {
         return;
       case "propertyAccessExpression":
         // The player profile is read by its fields, which the type check knows.
-        if (isPlayerProfile(expression.object)) return;
+        if (isPlayerProfile(expression.object) && !isCalledProperty(expression.property.name))
+          return;
         yield* compileChild(
           this.#validateExpressionTask(expression.object, scope, contextualSpeaker),
         );
@@ -1401,6 +1418,7 @@ export class SemanticValidator {
         return;
       case "loadExpression":
         yield* compileChild(this.#validateExpressionTask(expression.key, scope, contextualSpeaker));
+        reportOwnedKey(this, expression.key);
         if (expression.defaultValue === null) {
           const key = staticText(expression.key);
           this.report(
@@ -1563,7 +1581,10 @@ export class SemanticValidator {
               expression.callee.span,
             );
           }
-        } else if (method.kind === "propertyAccessExpression") {
+        } else if (
+          method.kind === "propertyAccessExpression" &&
+          !isCalledProperty(method.property.name)
+        ) {
           yield* compileChild(
             this.#validateExpressionTask(method.object, scope, contextualSpeaker),
           );
@@ -1574,6 +1595,18 @@ export class SemanticValidator {
               semanticCode.unknownFunction,
               `Unknown method '${method.property.name}'. Use '${renamed}()'.`,
               method.property.span,
+            );
+          // Nor has any value a `random` that takes arguments; without them the parser reads no call.
+          else if (isCalledProperty(`${method.property.name}()`))
+            this.report(
+              semanticCode.argumentCount,
+              argumentCountMessage(
+                method.property.name,
+                "no arguments",
+                expression.arguments.length,
+                "It gives one element of a list or a set.",
+              ),
+              expression.span,
             );
         } else {
           if (method.kind === "identifier") this.#groupedCallees.add(method);
@@ -1899,6 +1932,10 @@ export class SemanticValidator {
     this.project.report(this.file, code, message, span, checkable);
   }
 }
+
+/** Said of a `priorityInterrupt: true` where `command` has no block, the one thing the setting is about (V30 §27). */
+const levelWithoutBlock = (command: string): string =>
+  `'priorityInterrupt: true' lets the block of this ${command} interrupt another block, but no block follows here. Write the block after the ')', or leave 'priorityInterrupt' out.`;
 
 /**
  * The first interaction, media playback, or camera capture in a parameter default, which cannot pause a default's

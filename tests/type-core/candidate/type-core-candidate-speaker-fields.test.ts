@@ -55,7 +55,7 @@ const DIES = ["function die {", "  exit", "}"];
 
 const UNION_READ = "this read of a written union";
 const LIST_NAME =
-  'A list cannot be the speaker\'s firstName. Select one element with "${list}" or list.random.';
+  'A list cannot be the speaker\'s firstName. Select one element with "${list}" or list.random().';
 const OUTSIDE = "comes from outside the script, so its type is known only when the script runs.";
 const UNSEEN = "The type of the value is known only when the script runs.";
 

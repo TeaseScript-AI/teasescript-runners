@@ -470,7 +470,7 @@ statement counts. A construct
 is emitted as at most two nested blocks, the shape the parse-depth probe nests per level
 (`{ let e0; e0 = rt.x(); if (e0) { … } }`), but a `while` with a place in its head, whose head's constructs stand
 three deep (the `while`, `if (p <= 2·at)` and its `switch`). A chain's two are its label's block and a
-link's `if`; a held way's `switch` stands where an unheld way's scope block would. A type test's block and the `if` past
+link's `if`; a held way's `switch` stands where an unheld way's scope block would. A tested path's block and the `if` past
 the rest of one are no level: they are counted apart, at most `TEST_DEPTH` (64) inside each other, so that a test takes
 no level from its author. Nothing else nests with the source.
 It is a limit of generated code while the stage emits no outlined function (`docs/RESOURCE-LIMITS.md`,
@@ -584,10 +584,14 @@ on such a tree and merges only when its stated plays pass there; none is skipped
 missing. A slice ahead of its entry refuses the form by name, and emits it once the entry exists.
 
 `generateJavaScript(plan, { form: "counted" })` is the counted form (#7745), for a host that plays a script to test it
-and wants to know which code ran. It is `program(rt, m)`: the release form's code and table, and beside them
-`m.at(index)` where each instruction of the plan runs, by its index there, and `m.way(index, holds)` where a condition or
-a loop's round takes its way (`Meter`, `meter.ts`). The host makes `m` and keeps the counts, so the module still holds no
-state. No player's session runs this form: the host gives `loadBuild` a program that passes `m`.
+and wants to know which code ran and with which values. It is `program(rt, m)`: the release form's code and table, and
+beside them calls of `m` (`Meter`, `meter.ts`): `m.at(index)` where each instruction of the plan runs, by its index
+there; `m.way(index, holds)` where a condition or a loop's round takes its way; `m.write(...)` where a variable gets a
+value; and `m.value(look, value)` where an expression has left its value, `look` its index in the program's `looks`. Not
+told are a literal, a `+` whose value a store's entry makes, and a default's probe. Where a chain of `and`, `or` or
+`otherwise` is left early, the operation that was decided is told and the whole, not those between them, which have the
+same value. The host makes `m` and keeps the counts, so the module still holds no state. No player's session runs this
+form: the host gives `loadBuild` a program that passes `m`.
 
 ## The contract
 
@@ -685,8 +689,8 @@ state. No player's session runs this form: the host gives `loadBuild` a program 
   resumes at its case `2(i + 1)` when an `end` returns to it; a block its destination makes due starts above the
   called root, as above.
   A `goto` of a label is `return rt.gotoLabel(null, P);`, with nothing saved, unset or
-  ended before it: the driver clears the frame on `rt.GOTO`. Generated code returns the result of an `end`'s call (`return rt.end(null, P);`); with
-  no file call waiting, the entry fails as `TSR066` at `P`; with one, the caller's frame resumes at its call's `2(i + 1)`.
+  ended before it: the driver clears the frame on `rt.GOTO`. Generated code returns the result of an `end`'s call (`return rt.end(null, P);`),
+  which fails at `P` as `TransferEntries` says; else the caller's frame resumes at its call's `2(i + 1)`.
 - **Operand facts.** Where an entry's constant takes `OperandFacts` (`src/runtime/entries/values.ts`), generated code
   gives the operand's place, its label by the rule of the message that reads it (`src/operand-labels.ts`), its source
   name and whether it is a literal; other constants are as their family declares them.
@@ -696,11 +700,11 @@ state. No player's session runs this form: the host gives `loadBuild` a program 
   when the left does not decide, and `and` and `or` check each operand is true or false; a `let` checks its name before
   its value; a store's value is type checked and its parts checked where the plan checks them, then written, as a copy
   unless nothing else holds it; an instant `say` evaluates its text in the callback `rt.say` stages.
-- **A type test** whose path may lead to nothing (`mayFindNothing`, `src/plan/tested-paths.ts`) writes its answer for
-  nothing first, then its path in a labelled block, `B<n>: { … }`, which a step that finds nothing leaves
-  (`if (e === undefined) break B<n>;`), releasing the reference the path holds; the test of the value found ends the
-  block. Where a key runs instructions, the lowering prepares the steps before it with the test's `answer`, which they
-  write, and jumps past the key and the rest of the test where they found nothing
+- **A tested path** (`testedPath`, `src/plan/tested-paths.ts`), what `is`, `==`, `!=` or a `switch` tests where it may
+  lead to nothing, writes `null` first, then its steps in a labelled block, `B<n>: { … }`, which a step that finds
+  nothing leaves (`if (e === undefined) break B<n>;`), releasing the reference the path holds; the value found ends the
+  block. Where a key runs instructions, the lowering prepares the steps before it with `reached`, the temporary of the
+  path's value, and jumps past the key and the rest of the path where they found nothing
   (`src/compiler/lowering/tested-paths.ts`).
 - **Failure.** A fault is the runtime's, as its contract states (`src/runtime/entries/README.md`, "A fault"). The region
   records the fault through `rt.fault(e, fr, V())` and rethrows it.

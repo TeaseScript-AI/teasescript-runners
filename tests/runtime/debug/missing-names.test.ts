@@ -22,8 +22,14 @@ import { generatedFixture, loadPlanned } from "../../helpers/generated-waiting/w
 const GAME = String.raw`let game = fromJson("{\"mood\": \"calm\", \"day1\": 1}", default: dict{})`;
 const DEBUG: FreshRuntimeOptions = { seed: 7, debugMode: true };
 
-async function started(source: string, options = DEBUG) {
-  const { plan, table, program } = await generatedFixture(compileValidPlan(source));
+/** The play of `source`, whose compile tells `told` and nothing else, each by its severity and code. */
+async function started(source: string, options = DEBUG, told: readonly string[] = []) {
+  const { plan: compiled, diagnostics } = compileProject([{ path: "main.tease", source }]);
+  assert.deepEqual(
+    diagnostics.map(({ severity, code }) => `${severity} ${code}`),
+    told,
+  );
+  const { plan, table, program } = await generatedFixture(compiled!);
   const build = loadPlanned(plan, table, program);
   return { build, session: createFreshGeneratedSession(build, options) };
 }
@@ -62,6 +68,9 @@ const FORMS: readonly (readonly [
   told: readonly [name: string, near: string | null] | null,
 ])[] = [
   ['say "${game["moood"] is string}", instant', ["moood", "mood"]],
+  ['say "${game["moood"] == "calm"}", instant', ["moood", "mood"]],
+  ['say "${"calm" != game[later("moood")]}", instant', ["moood", "mood"]],
+  ['switch game["moood"] { default { say "None.", instant } }', ["moood", "mood"]],
   ['say "${box.nmae is string}", instant', ["nmae", "name"]],
   // (a key that a call gives; a step before one, at one, and one that the call takes away)
   ['say "${game[later("moood")] is null}", instant', ["moood", "mood"]],
@@ -83,14 +92,19 @@ const FORMS: readonly (readonly [
 ];
 
 test("in Debug each form that goes on at a missing name tells its line, the name and the name like it", async () => {
-  const { session } = await started([FIRST, ...FORMS.map(([line]) => line), "exit"].join("\n"), {
-    ...DEBUG,
-    scriptStorage: [
-      { key: "box", value: { kind: "object", properties: [{ name: "name", value: "Ann" }] } },
-      { key: "level", value: "three" },
-      { key: "size", value: "large" },
-    ],
-  });
+  const { session } = await started(
+    [FIRST, ...FORMS.map(([line]) => line), "exit"].join("\n"),
+    {
+      ...DEBUG,
+      scriptStorage: [
+        { key: "box", value: { kind: "object", properties: [{ name: "name", value: "Ann" }] } },
+        { key: "level", value: "three" },
+        { key: "size", value: "large" },
+      ],
+    },
+    // (the compiler asks about `box.nmae` and `heroes["frist"]` too)
+    ["info TSV081", "info TSV081"],
+  );
   session.run();
   for (let atMs = 1; session.view().status === "waiting"; atMs += 1) {
     session.observeTime(atMs);
@@ -160,7 +174,7 @@ repeat 2 {
   say "\${rooms[0].stats[rooms.removeFirst().which] is string}", instant
 }
 let colours = dict{ "${long}color": 1 }
-say "\${colours.contains("${long}colour")}", instant
+say "\${colours.contains(["${long}colour"].random())}", instant
 exit`,
   );
   session.run();

@@ -142,7 +142,7 @@ function later: boolean {
 }
 `;
 
-test("a type test answers where its path leads to nothing, as for null, and the rest of the path does not run", async () => {
+test("is, == and != answer where a path leads to nothing, as for null, and the rest of the path does not run", async () => {
   const cases: readonly (readonly [condition: string, said: readonly string[]])[] = [
     ["xs[1] is integer", ["yes"]],
     ["xs[2] is integer", ["no"]],
@@ -154,7 +154,7 @@ test("a type test answers where its path leads to nothing, as for null, and the 
     ['ages["b"] is integer?', ["yes"]],
     ["box.size is integer", ["no"]],
     ["none.first is integer", ["no"]],
-    ["none.random is integer", ["no"]],
+    ["none.random() is integer", ["no"]],
     ['dict{"a": 5}["b"] is integer', ["no"]],
     ["who.avatar is string", ["no"]],
     ["playerProfile.firstName is string", ["no"]],
@@ -170,25 +170,60 @@ test("a type test answers where its path leads to nothing, as for null, and the 
     // (what is held at a wait is saved)
     ["rows[1][at(0)] is integer or later()", ["yes"]],
     ["xs[2] is integer or xs[0] is integer", ["yes"]],
+    ["xs[2] == 5", ["no"]],
+    ["5 != xs[2]", ["yes"]],
+    ["xs[-1] == null", ["yes"]],
+    ['null != ages["b"]', ["no"]],
+    ["box.size == 1", ["no"]],
+    ['xs[2] == ages["b"]', ["yes"]],
+    ["rows[0][at(0)] == 5", ["called", "yes"]],
+    // (the other side runs, a key after a missing step does not)
+    ["rows[1][at(0)] == at(1)", ["called", "no"]],
+    ["at(1) == rows[1][at(0)]", ["called", "no"]],
+    ["rows[0][at(1)] == rows[0][at(2)]", ["called", "called", "yes"]],
+    ["rows[1][at(0)] == later()", ["no"]],
   ];
   const source = cases
     .map(([condition]) => `if ${condition} {\n    say "yes"\n} else {\n    say "no"\n}`)
     .join("\n");
   // (a wait, since a reference that a test left held is a defect at the next stop)
   const { said } = await playContinued(`${PATHS}${source}\nwait 1 s\nsay "after"\nexit`, {
-    // (`ages["b"] is integer?` is always true, and the dict's literal has no "b")
-    warnings: ["TSV065", "TSV065"],
+    // (no line adds "b" to `ages`; `ages["b"] is integer?` is true with it too, and the dict's literal has no "b")
+    warnings: [...Array<string>(6).fill("TSV081"), "TSV065", "TSV065"],
   });
   assert.deepEqual(said, [...cases.flatMap(([, texts]) => texts), "after"]);
 });
 
-test("a type test still stops for a calculation on its path, another kind on the way and a switch", () => {
+test("a switch counts a missing value as null: the first case that takes it runs, else the default, else none", async () => {
+  const cases: readonly (readonly [subject: string, cases: string, said: readonly string[]])[] = [
+    ["xs[2]", 'case 5 { say "five" } default { say "none" }', ["none"]],
+    ["xs[2]", 'case 5 { say "five" }', []],
+    [
+      'ages["b"]',
+      'case 0..=9 { say "low" } case null { say "null" } case is null { say "x" }',
+      ["null"],
+    ],
+    ["box.size", 'case is integer { say "whole" } case is not integer { say "other" }', ["other"]],
+    ["rows[1][at(0)]", 'case 5 { say "five" } default { say "none" }', ["none"]],
+  ];
+  const source = cases.map(([subject, texts]) => `switch ${subject} { ${texts} }`).join("\n");
+  const { said } = await playContinued(`${PATHS}${source}\nwait 1 s\nsay "after"\nexit`, {
+    warnings: ["TSV081", "TSV065"],
+  });
+  assert.deepEqual(said, [...cases.flatMap(([, , texts]) => texts), "after"]);
+});
+
+test("a use of something missing still stops, also on a tested path", () => {
   for (const source of [
     'let names = ["a"]\nlet ages = dict{"a": 5}\nif ages["${names[1]}"] is integer { say "yes" }\nexit',
     'let xs = [5, 7]\nif xs[xs[2] + 1] is integer { say "yes" }\nexit',
-    'let xs = [5, 7]\nswitch xs[2] { case is integer { say "yes" } }\nexit',
+    'let xs = [5, 7]\nswitch xs[2] + 1 { case is integer { say "yes" } }\nexit',
+    'let xs = [5, 7]\nif xs[2] > 5 { say "yes" }\nexit',
+    'let xs = [true]\nif xs[1] { say "yes" }\nexit',
   ])
     assert.equal(playValid(source).failure?.code, "TSR025", source);
+  const fallback = 'let xs = [5, 7]\nif (xs[2] otherwise 5) == 5 { say "yes" }\nexit';
+  assert.equal(playValid(fallback, { warnings: ["TSV062"] }).failure?.code, "TSR025");
   const outside = 'if data.a is integer { say "yes" }\nexit';
   assert.equal(
     playValid(outside, { globals: { data: 5 }, warnings: ["TSV043"] }).failure?.code,
@@ -200,6 +235,13 @@ test("the compiler knows that a test may meet nothing: the code after it runs, a
   const xs = "let xs = [5, 7]\n";
   const counting = `${xs}let i = 0\nwhile xs[i] is integer { i = i + 1 }\nsay i\nexit`;
   assert.deepEqual(sayTexts(counting), ["2"]);
+  // (a list of true and false has a case for each)
+  const tell =
+    'function tell(flags, i) {\n    switch flags[i] {\n        case true { return "yes" }\n        case false { return "no" }\n    }\n    return "none"\n}\n';
+  assert.deepEqual(
+    sayTexts(`${tell}say tell([true], 0)\nsay tell([true], 1)\nexit`, ["TSV078", "TSV078"]),
+    ["yes", "none"],
+  );
   const warned = (condition: string, setup = ""): string[] =>
     compileSource(`${setup}if ${condition} { say "yes" }\nexit`, {
       globals: ["data"],
@@ -210,7 +252,10 @@ test("the compiler knows that a test may meet nothing: the code after it runs, a
   assert.deepEqual(warned("data[0] is integer"), [
     "'data' may be of a type that never has elements here",
   ]);
-  assert.deepEqual(warned("data.a == 5"), ["'data' may not have property 'a' here"]);
+  assert.deepEqual(warned("data.a == 5"), [
+    "'data' may be of a type that never has property 'a' here",
+  ]);
+  assert.ok(warned("data.a > 5").includes("'data' may not have property 'a' here"));
   // (a step that an earlier one may not reach stops nothing)
   const box = `${xs}let box = { size: { depth: 1 } }\nif chance(50) { box = { name: 1 } }\n`;
   assert.deepEqual(warned("xs[box.size.depth] is null", box), []);
@@ -239,7 +284,7 @@ test("a file may end in a type test only where the checker knows what every step
     ["let rows = [[1, 2], [1]]\nrows.reverse()\n", "rows[0][1] is integer", false],
     // (an identity call's argument is no step of the path: it stops as anywhere)
     [same, "same(xs[i]) is integer", true],
-    ["let xs = set[4]\n", "xs.random is integer", true],
+    ["let xs = set[4]\n", "xs.random() is integer", true],
     ["let xs: integer[] = []\n", "xs.first is null", true],
     ["let box = { sizes: [[4]] }\n", "box.sizes.first[0] is integer", true],
     ["let box = { sizes: [[4]] }\nbox.sizes[0].clear()\n", "box.sizes[0][0] is integer", false],
@@ -256,8 +301,12 @@ test("a file may end in a type test only where the checker knows what every step
     [moved, "who.score is integer", false],
   ] as const) {
     const source = `${setup}if ${condition} { exit }`;
-    const ends = errors(source).map(([code]) => code);
-    assert.deepEqual(ends, certain ? [] : ["TSV052"], source);
+    const told = diagnostics(source).map(([severity, code]) => `${severity} ${code}`);
+    assert.deepEqual(
+      told.filter((each) => each.startsWith("error") || each.endsWith("TSV052")),
+      certain ? [] : ["warning TSV052"],
+      source,
+    );
   }
   // (a function reads what nothing resizes)
   const typed = (change: string): readonly unknown[] =>
@@ -959,7 +1008,7 @@ function findKind(
   return undefined;
 }
 
-test("plan validation rejects a malformed type test at its path", () => {
+test("plan validation rejects a malformed type test and tested path at their places", () => {
   const compiled = compileValidPlan(
     'let saved = load "le" + "vel", default: null\nlet whole = saved is integer\nexit',
   );
@@ -978,4 +1027,19 @@ test("plan validation rejects a malformed type test at its path", () => {
       description,
     );
   }
+  const plan: unknown = structuredClone(
+    compileValidPlan(
+      "function at { return 0 }\nlet rows = [[5]]\nlet i = 1\nlet same = rows[i][at()] == 5\nexit",
+    ),
+  );
+  const [path, steps] = [findKind(plan, "testedPath"), findKind(plan, "prepareReference")];
+  assert.ok(path !== undefined && steps !== undefined);
+  Reflect.set(path.node, "value", { kind: "steps" });
+  Reflect.set(steps.node, "reached", 1_000);
+  assert.deepEqual(
+    validateInstructionPlan(plan)
+      .errors.map((error) => error.path)
+      .toSorted(),
+    [`${path.path}.value.kind`, `${path.path}.value.span`, `${steps.path}.reached`].toSorted(),
+  );
 });

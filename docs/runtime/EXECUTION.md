@@ -67,7 +67,8 @@ The implementation includes:
   variable. Plan validation accepts a label only where the code that follows needs no open
   block, active loop, or temporary from before it;
 - explicit endings: the compiler closes each file's root region with an `end`, so a session halts only through `exit`;
-  `end` without a calling file fails with `TSR066`;
+  `end` without a calling file fails with `TSR066`, and a play that runs to a closing `end` with `TSR072`, unless a
+  `call` waits for a file that runs nothing;
 - checkpoint restore inside loops, calls, defaults, and across RNG/event boundaries;
 - source-order-preserving temporaries and checkpoint-safe prepared references;
 - a constrained development server.
@@ -104,7 +105,9 @@ activation's root is `frames[0]`.
 - `call` pushes a file call frame (`kind: "file"`) onto the one ordered call stack, with the caller's temporaries, its
   scope and loop depths, and the position after the `call`; the called activation's root is the scope at its
   `scopeBaseDepth`. `end` ends the innermost activation, also from one of its functions or blocks, and returns there.
-  Without a file call, `end` fails with `TSR066`.
+  Without a file call, `end` fails with `TSR066`. The `end` that closes a root goes back only where a file call waits
+  and the file runs nothing (`runsNothing`); else it fails with `TSR072` (V30 §30). Its span goes from the place where
+  the file's own ending belongs, below its last code or label, to the end of the file; the failure stands at its start.
 - A `goto` or `call` naming a file replaces or adds an activation with a fresh root at the file's entry; a `goto` to a
   label keeps the activation it runs in. A `call` whose destination is the innermost activation's file fails with
   `TSR069`. A glob destination (`{ pick: [...] }`) draws one of its files from the session random generator each time

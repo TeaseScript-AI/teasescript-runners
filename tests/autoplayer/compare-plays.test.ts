@@ -95,6 +95,17 @@ test("gives the four figures over the units that completed, three with their noi
   assert.equal(lineOf(text, `- ${id}`), `- ${id}: \`slow\` crash TSR036 at line 7, 1 inputs`);
   assert.doesNotMatch(text, /story/u);
   assert.match(figuresOf(units, asked, true), /The story's own words/u);
+  // What GOD had put in stands beside such a find, for the forge without the part's name.
+  const head = playOf(1.25);
+  const own = { ...head, finds: [{ ...find("new"), after: "GOD put a string into `.story`" }] };
+  const [one] = units;
+  const changed = [{ ...one!, plays: { ...one!.plays, head: own } }];
+  assert.match(
+    figuresOf(changed, asked),
+    /1 inputs, only after GOD put in another value from outside$/mu,
+  );
+  assert.doesNotMatch(figuresOf(changed, asked), /story/u);
+  assert.match(figuresOf(changed, asked, true), /- after GOD put a string into `\.story`$/mu);
 });
 
 test("keeps the verdict and the figures where a judgment fits no find, and names the side that failed", (t) => {
@@ -162,7 +173,11 @@ test("plays a unit with the watch off, on and off, and says what does not compil
   const plays = Object.values((await play("plays", "save")).plays);
   assert.deepEqual(
     plays.map((each) => typeof each !== "string" && each.watches.map(({ name }) => name)),
-    [["kinds"], ["save", "kinds"], ["kinds"]],
+    [
+      ["kinds", "values"],
+      ["save", "kinds", "values"],
+      ["kinds", "values"],
+    ],
   );
   const kinds = Object.values((await play("plays", "kinds")).plays);
   assert.deepEqual(

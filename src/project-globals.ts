@@ -8,7 +8,9 @@ import type {
   SpeakerDeclaration,
   Statement,
 } from "./ast.js";
+import { isTakePhotoCall } from "./capture-call.js";
 import { isPlayerProfile, unwrap } from "./expression-children.js";
+import { type SyntaxNode, syntaxNodes } from "./parser/syntax-nodes.js";
 import { createSourcePosition, createSourceSpan } from "./source.js";
 import { PLAYER } from "./speaker-terms.js";
 
@@ -41,6 +43,8 @@ interface FileSurvey {
   /** Its first `player.copyFrom(playerProfile)` statement in walk order: its call. */
   readonly playerProfileCopy: CallExpression | undefined;
   readonly setsDefaultSpeaker: boolean;
+  /** Whether it holds a `takePhoto` call with arguments, which joins the image catalog (ADR 0023). */
+  readonly takesTaggedPhotos: boolean;
 }
 
 /** The survey of each file, so a compile walks a file once for all its validations, checks, and its lowering. */
@@ -53,6 +57,7 @@ function fileSurvey(program: Program): FileSurvey {
   let namesPlayer = false;
   let copy: CallExpression | undefined;
   let setsDefault = false;
+  let takesPhotos = false;
   someNode(program, (node) => {
     if (node.kind === "globalStatement" || node.kind === "speakerDeclaration")
       // EVIDENCE: invariant: the parser gives these two kinds only to global and speaker declarations.
@@ -65,6 +70,10 @@ function fileSurvey(program: Program): FileSurvey {
       // EVIDENCE: invariant: the parser gives this kind only to expression statements.
       const { expression } = node as ExpressionStatement;
       if (copiesPlayerProfile(expression)) copy = expression;
+    } else if (node.kind === "callExpression") {
+      // EVIDENCE: invariant: the parser gives this kind only to calls.
+      const call = node as CallExpression;
+      takesPhotos ||= call.arguments.length > 0 && isTakePhotoCall(call);
     }
     return false;
   });
@@ -75,6 +84,7 @@ function fileSurvey(program: Program): FileSurvey {
     namesPlayer,
     playerProfileCopy: copy,
     setsDefaultSpeaker: setsDefault,
+    takesTaggedPhotos: takesPhotos,
   });
   surveys.set(program, survey);
   return survey;
@@ -145,42 +155,26 @@ export function setsDefaultSpeaker(programs: readonly Program[]): boolean {
   return programs.some((program) => fileSurvey(program).setsDefaultSpeaker);
 }
 
-/** An object of a parser-owned AST: a node with a kind, or a span or position without one. */
-interface AstObject {
-  readonly kind?: unknown;
+/** Whether a photo that the project takes may join the image catalog. */
+export function capturesTaggedPhotos(programs: readonly Program[]): boolean {
+  return programs.some((program) => fileSurvey(program).takesTaggedPhotos);
 }
 
-/** Whether `test` holds for a node of a parser-owned AST, also inside blocks, functions, and expressions. */
-export function someNode(
-  root: Program | Statement | Expression,
-  test: (node: AstObject) => boolean,
-): boolean {
-  const work: unknown[] = [root];
-  while (work.length > 0) {
-    const value = work.pop();
-    if (value === null || typeof value !== "object") continue;
-    if (Array.isArray(value)) {
-      for (const item of value) work.push(item);
-      continue;
-    }
-    // EVIDENCE: invariant: an object of a parser-owned AST is a node with a kind, or a span or position without one.
-    const node = value as AstObject;
-    // Spans and positions hold no statements.
-    if (node.kind === undefined) continue;
-    if (test(node)) return true;
-    for (const nested of Object.values(value)) work.push(nested);
-  }
+/** Whether `test` holds for a record that {@link syntaxNodes} finds in `program`, which it asks until one does. */
+export function someNode(program: Program, test: (node: SyntaxNode) => boolean): boolean {
+  for (const node of syntaxNodes(program)) if (test(node)) return true;
   return false;
 }
 
 /**
  * Whether a top-level statement runs anything where it stands. A speaker, or a global without `default:`, is set up at
- * the start of the session instead; a function only runs when called.
+ * the start of the session instead; a function only runs when called, and a label only names a place.
  */
 export function runsOnItsOwn(statement: Statement): boolean {
   return !(
     statement.kind === "functionDeclaration" ||
     statement.kind === "speakerDeclaration" ||
+    statement.kind === "labelStatement" ||
     (statement.kind === "globalStatement" && statement.assignment === null)
   );
 }

@@ -9,7 +9,7 @@ kinds, operations, projections, presence of properties, narrowing and guards.
 
 **A read below an element step follows the literal's own structure only.**
 
-**Rule.** An element read (`xs.first`, `xs.last`, `xs.random`, `xs[i]`, `d[key]`, and a path through them) projects
+**Rule.** An element read (`xs.first`, `xs.last`, `xs.random()`, `xs[i]`, `d[key]`, and a path through them) projects
 through the element step over the literal's own structure only:
 
 - an element that is a literal contributes its own kind (`[1.5, 2.5].first` is a definite number;
@@ -684,7 +684,7 @@ written on a record literal read through its cell, found by the literal's own ke
 and on through each further such copy), a later store of another proved kind is refused where it stands, and each
 store of outside data, an earlier one included, is checked where it lands, read or not (#4007, #3986, #4029). Not
 followed, keeping `main`'s answer: a copy out of a collection's element or an index's selection (#5037), through
-`otherwise` or a `load`'s default (#5038); a property `length`, `first`, `last` or `random`,
+`otherwise` or a `load`'s default (#5038); a property `length`, `first`, `last` or `random()`,
 `element` after a selected cell, or a step's name in a selected cell's destination path (#5054); and a literal's
 selection through an unwritten `let`'s sole initializer (#5058). Along one walk from a test's path,
 discovery declines by name, at the closing store, where the same steps are put before the path at the same place on
@@ -1170,7 +1170,7 @@ runtime's.
 **A local object literal's own field named like a built-in member is its property.**
 
 **Rule.** This changes F11's dispatch by receiver. A projection whose step the base dispatch takes as a selection
-(`first`, `last`, `random`), a dict's `values` or `keys`, a declared member or a `length` reads the receiver's own
+(`first`, `last`), a dict's `values` or `keys`, a declared member or a `length` reads the receiver's own
 property of that name where the receiver is an object literal, or a read of an unwritten local `let` whose one whole
 store is its initializer and which reaches an object literal through such copies; a list, set or dict literal reached
 so keeps the base dispatch. The request's table is certified once, before its first pass. Any other receiver of such a
@@ -1359,6 +1359,9 @@ gate where no step of the chain may compute a copy and its destination is writte
 
 **Changed by [r4-517](#r4-517)** for rule 2's add used as a value, on a name or a part of one: it is the add as a
 statement, then `null`, where the walk proves its place.
+
+**Changed by [r4-580](#r4-580)** for rule 1's "no named one", at a method that only lists and sets have: a call may give
+the options that the method's contract names.
 
 ### r4-493
 
@@ -1771,7 +1774,7 @@ whose value has no add gives the member error. Outside data it brings into a lit
 a write of that `let` at its path ([r4-509](admission.md#r4-509)).
 
 **Reason.** V30 §§12 and 16: a list's element, a dict's entry, an object's property and a list's `first`, `last` and
-`random` keep a change, and the variable keeps its type. A set's member and a dict's `values` and `keys` are copies,
+`random()` keep a change, and the variable keeps its type. A set's member and a dict's `values` and `keys` are copies,
 whose change the analysis would let reach the source's items.
 
 **Source.** #3706 (page 104890, look 104927, decision 104930), 2026-12-13.
@@ -1883,7 +1886,7 @@ value is read from, which a test does not declare.
 object source, as an object literal is.
 
 **Rule.** This extends [r4-483](#r4-483). The answer of an `askForm` whose author wrote `fields:` as an object in place
-(through parentheses) with a field named `first`, `last` or `random` is an object source for r4-483's table, as an
+(through parentheses) with a field named `first` or `last` is an object source for r4-483's table, as an
 object literal is: its receivers, use guard, kept bindings, frozen table and per-pass confirmation apply unchanged, and
 under the table a read of the field is the form's own field, typed by its descriptor (V30 §20). Whether an ask is such
 a form is read on the source as its author wrote it, never on the analysis's view, where an identity call around the
@@ -1933,7 +1936,7 @@ its store reaches no item of the dict, and the refusal guarded nothing.
 **Source.** #6567 (page 112492, look 112520, decision 112524, final review 113694, ruling 113743), 2026-12-15.
 
 **Bounded by:** a store through a dict's list loses its own error beside TSV067 (#6788); a change through a set's
-`first`, `last` or `random` keeps its target and the refusal (#6567).
+`first`, `last` or `random()` keeps its target and the refusal (#6567).
 ### r4-520
 
 **A test of an identity call's result is read from the source: a call, so it narrows, proves and marks nothing.**
@@ -2554,7 +2557,7 @@ What keeps its warning and the runtime's check: a receiver that may hold another
 property (#2768), and a property V30 gives the kind that is not built (a permanent button's `disabled`, #1111). Without
 any diagnostic, as before: a store through a call's result that may hold several kinds, since its call may bring the
 right one (#2768), and a store through a member or an element of a literal written in place
-(`[a, b].random.text = "A"`) or of a dict's `values` (`d.values[0].text = "A"`, #6816).
+(`[a, b].random().text = "A"`) or of a dict's `values` (`d.values[0].text = "A"`, #6816).
 
 **Reason.** V30 §27: "Unknown handle members are compile errors when the handle's variable is initialized from `timer
 async`, also through a copy of the handle"; §15 makes a read or store an error "when every receiver it can reach lacks
@@ -2645,3 +2648,20 @@ gives an error. Reading "accepts" as a type check does, which passes an object w
 its default's objects have: `[{ a: 1, b: 1 }, { b: 2 }]` agrees with `[{ a: 1 }]`, though the first load takes a value
 without `a` that the second repairs. Beside such a pair a further load that agrees with one of the two may go
 uncompared with the other.
+
+### r4-580
+
+**A call of a method that only lists and sets have is read by that method's contract alone, which names the options it takes.**
+
+**Changes [r4-492](#r4-492)** for rule 1's "no named one", at a method that only lists and sets have: a call may give the
+options that the method's contract names.
+
+**Rule.** The syntax screen judges such a call whatever its receiver, and gives the first of these errors that holds: a
+named argument that the method does not take (`TSV022`), a number of positional arguments that it does not take
+(`TSV020`), and an option that takes a property's name (`by:`) whose name is not written in the call as text (`TSV043`).
+The analysis then checks the receiver, and what the options' values and the named property hold.
+
+**Reason.** The method's name alone says which contract holds, so the creator is told what the method takes instead of
+that the call is not supported. A property's name in a variable could not be told as misspelled (V30 §16).
+
+**Source.** #9458 (the coordinator's answers, comment 197908) and #9470, 2026-12-30.

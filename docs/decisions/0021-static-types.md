@@ -4,15 +4,16 @@
 The V30 specification update lands with its build. Not built: #8964, what `fromJson` gives (rule 2.6); #7927, one rule
 for data from outside and what the `let` line says of it (rule 1.7), one rule for every copy (rule 1.3), a call that
 skips a side of a test, what a followed variable leaves out, and following into calls and between two variables (rule
-1.11), `== null` on something missing (rule 4.6), a test for a speaker, in a helper, or kept in a variable (rule 5.1), a
-`default:` under a computed key (rule 6.2), a warning for a possible `null` or a written union without a test (rules
+1.11), a test for a speaker, in a helper, or kept in a variable (rule 5.1), a `default:` under a computed key (rule 6.2),
+a warning for a possible `null` or a written union without a test (rules
 1.9, 3.5, and 5.6), the value of a `number` where a whole number is needed (rules 1.2 and 2.2), and what became of the
 small exceptions of 2026-11-29 (rules 1.5, 1.10, and 1.11), a value that perhaps does not fit though its type does
-(rule 1.10), comparing something missing, and a misspelled name (rule 4.6), and `default: null` without a written type
-(rule 6.2); #9308, a value from outside in a sentence (rule 1.7); #9359, only the odd part of a save or JSON is lost,
-and a list that fits no side of a union (rules 2.6 and 6.5); #9418 and #9564, a scene without an end, and one that is
-missing or empty (rules 1.10 and 1.11); #9550, what a timer or button block knows (rules 1.3 and 5.5); and the strict
-setting with its categories and levels (rule 1.10).
+(rule 1.10), the error at a use of a missing key through a variable, and a misspelled name in a dict that travels
+(rule 4.6), and `default: null` without a written type (rule 6.2); #9308, a value from outside in a sentence (rule
+1.7); #9359, only the odd part of a save or JSON is lost, and a list that fits no side of a union (rules 2.6 and 6.5);
+#9564, a scene that is missing or empty (rules 1.10 and
+1.11); #9550, what a timer or button block knows (rules 1.3 and 5.5); and the strict setting with its categories and
+levels (rule 1.10).
 **Decision source:** Owner decisions in issues #504 and #536 (dicts) (2026-10-04); §6: Owner decision, 2026-10-07; the
 rules for the new type checker (O4): Owner decisions of 2026-10-19 to 2026-10-25; where an integer is required and
 what a read of a `number` place gives (rules 1.2, 1.3, and 5.2): Owner decisions of 2026-10-27 (#1173, #1174, and
@@ -637,7 +638,8 @@ object, or type. The rules for closed shapes and declared `object` still govern 
 
     **Where the story goes next may still be open, on strict too: a warning** (owner, 2026-12-30). A scene that is
     missing, empty or without an end is no error, also where the compiler is sure that the play stops there; publishing
-    is refused while one is left. [ADR 0022](0022-multi-file-scripts.md) §4.5 has it. Not built: #9418 and #9564.
+    is refused while one is left. [ADR 0022](0022-multi-file-scripts.md) §4.5 has it. The scene without an end is built
+    (#9418); a missing or empty one (#9564) and publishing are not.
 
     **It says what strict is for:** "Want dan zit je op strikt omdat je de types goed wilt hebben" (for then you are on
     strict because you want to have the types right), and not to hear that the story is unfinished: "denk je van ja, dat
@@ -1236,11 +1238,16 @@ object, or type. The rules for closed shapes and declared `object` still govern 
    - **While playing in Debug:** a message that there is no `moood` and that there is a `mood`. The story goes on, and a
      player sees nothing of it. The autoplayer can report a name that existed in no play.
 
-   Not worked out: what the compiler says of a dict of the script's own where it knows that the compared key is missing.
+   The compiler coordinator worked the first two out (#9434, comment 197406). For a dict of the script's own the compiler
+   knows each line that adds a key. One that no line adds is a warning, whether or not a name looks like it (V30 §40). A
+   name in the save may be of an older version, so the compiler is never wholly sure: a warning where the two halves miss
+   each other, the one name loaded and never saved, the other saved and never loaded, and otherwise a hint that asks (V30
+   §25).
 
-   Not built: #7927, but for the message in Debug, which `is`, `contains`, `get`, and `load` give
-   ([Debugger](../DEBUGGER.md#playroom-debug), **Log**); until then `==`, `!=`, and `switch` stop the script at something
-   missing.
+   In Debug, `is`, `==`, `!=`, `switch`, `contains`, `get`, and `load` give their message
+   ([Debugger](../DEBUGGER.md#playroom-debug), **Log**). Not built: #7927, the compile error at a use of such a key
+   through a variable, where the line can run (#9455, comment 198279), and a message about a name in a dict that is a
+   parameter, part of another value, or a copy; and the autoplayer's report.
 
    The assistant reads from the words "gewoon true of false" that `s.a.volume is integer` is `false` also where `a` is a
    text or a number; on 2026-12-29 the owner was told so for a text, and not asked. `s.a.volume is null` is `true`

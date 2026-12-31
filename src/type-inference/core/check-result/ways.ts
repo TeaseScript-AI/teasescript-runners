@@ -2,6 +2,7 @@ import type {
   BinaryExpression,
   Expression,
   Identifier,
+  IndexExpression,
   Statement,
   SwitchStatement,
   TypeAnnotation,
@@ -41,12 +42,14 @@ import {
 } from "./subject-domain.js";
 import { TestedSteps, wholeValue, type Presence } from "./tested-steps.js";
 
-/** What a caller adds to the ways it asks for (`ruledOutSelections`); the published ways take none. */
+/** What a caller adds to the ways it asks for (`ruledOutSelections`, `untoldWays`); the published ways take none. */
 export interface AddedWays {
   /** A condition `conditionShape` reads as no test: whether it can be true and can be false, or `undefined`. */
   readonly condition: (node: Expression) => readonly [boolean, boolean] | undefined;
   /** Whether a `for`'s source certainly holds nothing. */
   readonly empty: (iterable: Expression) => boolean;
+  /** What a tested read by index finds, or `undefined` where the caller adds nothing. */
+  readonly found?: (step: IndexExpression) => Presence | undefined;
 }
 
 /**
@@ -145,7 +148,7 @@ export function publishedWays(
     }
     return bound;
   };
-  const steps = new TestedSteps(answers, index, known, producerOf);
+  const steps = new TestedSteps(answers, index, known, producerOf, added?.found);
   /**
    * The kinds `items` give a tested read: `null` where its path may lead to nothing, and text where a built-in field may
    * give its default.
@@ -161,8 +164,8 @@ export function publishedWays(
   /**
    * What the value of `expression` can be where it is read: the kinds the core answers there, listed by its producer
    * where the producer gives values of each of them, by its producer alone where the answer may be anything, else the
-   * kinds alone. A whole name keeps only kinds its written type admits. Return `null` where neither source answers. On
-   * the path of `is`, `presence` says whether it leads somewhere: nothing counts as `null` (ADR 0021 rule 4.6).
+   * kinds alone. A whole name keeps only kinds its written type admits. Return `null` where neither source answers. On a
+   * tested path, `presence` says whether it leads somewhere: nothing counts as `null` (ADR 0021 rule 4.6).
    */
   const domainAt = (
     expression: Expression,
@@ -268,9 +271,7 @@ export function publishedWays(
           ? [leftTrue && rightTrue, leftFalse || (leftTrue && rightFalse)]
           : [leftTrue || (leftFalse && rightTrue), leftFalse && rightFalse];
     } else if (shape.kind === "null" || shape.kind === "type") {
-      const presence =
-        shape.kind === "type" ? yield* compileChild(steps.presence(shape.tested)) : null;
-      const domain = domainAt(shape.tested, presence);
+      const domain = domainAt(shape.tested, yield* compileChild(steps.presence(shape.tested)));
       if (domain !== null) {
         const test =
           shape.kind === "null" ? NULL_TEST : testOf(shape.node.type, index.fileOf(shape.node));
@@ -295,7 +296,7 @@ export function publishedWays(
   };
   /** Each case's way and then the way of no case, from the subject's domain taken case by case in source order. */
   const switchWays = (statement: SwitchStatement): boolean[] => {
-    const domain = domainAt(statement.subject);
+    const domain = domainAt(statement.subject, runCompileTask(steps.presence(statement.subject)));
     const ways: boolean[] = [];
     for (const switchCase of statement.cases) {
       work.charge("indexSteps");

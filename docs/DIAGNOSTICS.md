@@ -279,8 +279,9 @@ is words. A warning's form that only wraps the diagnosed read at the same site m
 
 A declaration form keeps the declaration's own initializer, including a call or index read, and a guard form gives the
 complete guarded statement. A type suggestion names the type at the type position, without carrying the author's
-initializer into a replacement declaration. A whole number or a truth value stored where text is held gets both ways
-on, the text form and the written union (V30 §12), and the union only where the script then compiles.
+initializer into a replacement declaration. For a whole number or a truth value stored in a text variable or parameter,
+the message shows the text form in place where it can, and teaches the written union (V30 §12) by an example, since
+every other use of the variable and every call decide whether its own declaration takes one.
 
 A load whose own `default: null` does not fit its place's written type is told that type with null, or a default of the
 type; the default alone where another load of the key has a default other than null, since that load may declare the key
@@ -380,7 +381,7 @@ and none of these diagnostics is published.
   written in days or weeks, the right sides of `and` and `or` that the player sees or answers, the check of the compiled
   plan, and the host's call stack.
 - **lowering** (`src/compiler/`): the instruction plan.
-- **plan analysis** (`src/reachability.ts`, `src/reachability-warnings.ts`, `src/speaker-flow.ts`): which code can run
+- **plan analysis** (`src/reachability.ts`, `src/reachability-warnings.ts`, `src/block-runs.ts`, `src/speaker-flow.ts`): which code can run
   and how files and the session end, and which speaker properties a read can find, on the compiled plan.
 - **plan validation** (`src/plan/`): the shape of an instruction plan, also one that a checkpoint brings.
 - **runtime** and **checkpoint**: see [`runtime/`](runtime/README.md).
@@ -478,7 +479,8 @@ quotes a straight one before a comma or a closing bracket ends the text, and bet
 
 ## File header (TSH)
 
-The parser reads a file's header ([V30 file header](specifications/accepted-syntaxes-v30.md#file-header)).
+The parser reads a file's header ([V30 file header](specifications/accepted-syntaxes-v30.md#file-header)); the name pass,
+which knows the file's path, judges the version in it.
 
 | Code | Title | Severity | Owner |
 | --- | --- | --- | --- |
@@ -498,6 +500,9 @@ The parser reads a file's header ([V30 file header](specifications/accepted-synt
 | `TSH014` | Repeated keyword | warning | parser |
 | `TSH015` | Expected the end of the line | error | parser |
 | `TSH016` | Expected a value | error | parser |
+| `TSH017` | Invalid version | error | name pass |
+| `TSH018` | Version outside `main.tease` | error | name pass |
+| `TSH019` | Tag with the name of a header field | warning | parser |
 
 ## Names, types, and values (TSV)
 
@@ -549,8 +554,8 @@ The parser reads a file's header ([V30 file header](specifications/accepted-synt
 | `TSV049` | `case` that can never match | error | type checker |
 | `TSV050` | Known values without a finite result | error | type checker |
 | `TSV051` | Invalid label | error | name pass |
-| `TSV052` | File end without `exit` or `end` | error | plan analysis |
-| `TSV053` | Script that never reaches `exit` | error | plan analysis |
+| `TSV052` | File end without `exit` or `end` | warning | plan analysis |
+| `TSV053` | Script that never reaches `exit` | warning | plan analysis |
 | `TSV054` | Variable that a `goto` may leave without a value | error | name pass |
 | `TSV055` | Invalid start value | error | name pass, type checker |
 | `TSV056` | Global function that uses names of its file | error | name pass |
@@ -565,7 +570,7 @@ The parser reads a file's header ([V30 file header](specifications/accepted-synt
 | `TSV066` | `exit` that never runs | warning | plan analysis |
 | `TSV067` | Change of a copy that no variable holds | error | type checker |
 | `TSV068` | Invalid timer display | error | type checker |
-| `TSV069` | Blocking media handle, or `finish` twice | error | name pass |
+| `TSV069` | Blocking media handle, `finish` twice, or `priorityInterrupt: true` without a block | error | name pass |
 | `TSV070` | `end` with no call to return to | error | plan analysis |
 | `TSV071` | `end` that may have no call to return to | warning | plan analysis |
 | `TSV072` | `call` of the running file | error | plan analysis |
@@ -575,13 +580,15 @@ The parser reads a file's header ([V30 file header](specifications/accepted-synt
 | `TSV076` | Script too large to check completely before it plays, now `TSC012` | warning or info | type checker |
 | `TSV077` | Right side of `and` or `or` that the player sees or answers | warning | compiler |
 | `TSV078` | Value the compiler cannot check here yet, checked when the script runs | warning | type checker |
+| `TSV081` | Name that no line of the script fills in | warning or info | type checker |
+| `TSV087` | Storage key that the language keeps | error | name pass |
 
 ## Tags (TST)
 
 | Code | Title | Severity | Owner |
 | --- | --- | --- | --- |
 | `TST001` | Invalid tag query | error | parser |
-| `TST002` | Tag query that matches nothing | error | type checker |
+| `TST002` | Tag query that matches nothing | warning | type checker |
 | `TST003` | Image keywords that are not tags | warning | compiler |
 | `TST004` | Tag with two different numbers | error | parser, compiler, type checker |
 | `TST005` | Invalid tag | error | type checker |
@@ -655,7 +662,7 @@ list index that is not a whole number. Two problems need a code each.
   - runtime: the same rule with the same text for an index it does not know
 - `TSV055`
   - name pass: a start value that says, asks, waits, plays media, calls a function, or uses a local or a later global (`startValueMessage`)
-  - type checker: the same rule with the same text for a start value that selects at random, with `.random` or a list in `${...}`, which needs the value's type
+  - type checker: the same rule with the same text for a start value that selects at random, with `random()` or a list in `${...}`, which needs the value's type
 - `TSV057`
   - name pass: a file target that names no file the `goto` or `call` can start, among them a `goto` to a file of declarations only, by its path or a `script(...)` of its path written out (`declarationsOnlyMessage`)
   - plan analysis: the same rule with the same text for a computed `goto`, such as `goto (next)`, when the references it may hold can name only one file and it holds declarations only, and with a text of its own when they can name several and all hold declarations only

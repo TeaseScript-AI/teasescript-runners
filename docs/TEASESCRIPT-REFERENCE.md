@@ -56,7 +56,7 @@ block, as a timer of 0 seconds does; never between two other lines.
 
 ## A first script
 
-A Tease starts at its main script, `main.tease`, and must reach `exit`. Try it in the
+A Tease starts at its main script, `main.tease`, and ends at `exit`. Try it in the
 [playground](../README.md#standalone-development-playground).
 
 ```tease
@@ -263,8 +263,7 @@ say score otherwise 0
   `if x is T` (also `!= null`, `while`, a `switch` type case or an early `return`), `x` counts as that type: narrowing.
 - **Fails:** a value instead of a type (`is "happy"`; use `==`); a property that the script's own object surely lacks; a
   test that is always true or false warns.
-- **Status:** Implemented; paths such as `box.door` narrow too. Not built: `==`, `!=` and `switch` count what is missing
-  as `null` too, instead of stopping the script (#7927) ·
+- **Status:** Implemented; paths such as `box.door` narrow too ·
   [narrowing](specifications/accepted-syntaxes-v30.md#type-tests-and-narrowing)
 
 ```tease
@@ -323,7 +322,8 @@ for n in 1..=4 {
 
 - **Takes:** literal cases: text, numbers, durations, angles, `true`, `false`, `null`, a speaker, a numeric range;
   or one `is` / `is not` test. `default` is optional and last.
-- **Gives:** the first matching case runs; no fall-through. Type cases narrow the value.
+- **Gives:** the first matching case runs; no fall-through. A missing property, key or index counts as `null`. Type
+  cases narrow the value.
 - **Fails:** computed case values; duplicate or overlapping literal values and ranges.
 - **Status:** Implemented; type cases also narrow paths such as `box.answer`. Not built: a duplicate or overlapping case
   only warns (#7927) ·
@@ -490,10 +490,10 @@ end
 ### Endings: `end`, `exit`
 
 - **Gives:** `end` returns to the calling file; `exit` ends the session from anywhere.
-- **Fails:** code that can run past a file's end; no reachable `exit`; `end` without a caller.
-- **Status:** Implemented. Not built: after a call that always ends the session, no `exit` or `end` is needed (#7927); a
-  missing ending, or no reachable `exit`, warns, on strict too; the play stops with a message where a file ends without
-  its ending, and an endless loop goes on (#9418) ·
+- **Warns:** code that can run past a file's end; no reachable `exit`; on strict too. Such a Tease plays: it stops with a
+  message at that file's end, also where a `call` waits, and an endless loop goes on.
+- **Fails:** `end` without a caller.
+- **Status:** Implemented. Not built: after a call that always ends the session, no `exit` or `end` is needed (#7927) ·
   [§30](specifications/accepted-syntaxes-v30.md#30-script-endings)
 
 ```tease
@@ -502,10 +502,11 @@ if askBoolean "Stop now?" { exit }
 
 ### File header: `---`
 
-**Syntax:** `---` lines around `title:`, `author:`, `description:`, `tags:`, `keywords:`
+**Syntax:** `---` lines around `title:`, `author:`, `description:`, `version:`, `tags:`, `keywords:`
 
 - **Gives:** metadata; nothing runs. Text fields are literal strings without interpolation; tags may carry numbers.
-- **Fails:** a header that is not first; unknown or repeated fields.
+  `version:` is the Tease's own version, whole numbers with a dot between them and without quotes.
+- **Fails:** a header that is not first; unknown or repeated fields; a `version:` outside `main.tease`, or of 0.
   [ADR 0031](decisions/0031-data-across-teases-and-players.md) adds `teaseId:` and `authorId:` to `main.tease`'s header
   when #6350 builds them.
 - **Status:** Implemented. Not built: `check: "strict"` in `main.tease`'s header, which makes an error of a warning that
@@ -515,6 +516,7 @@ if askBoolean "Stop now?" { exit }
 ```tease
 ---
 title: "Strict punishment"
+version: 2.0.0
 tags: "corner-time", punishment: 4
 ---
 exit
@@ -529,8 +531,12 @@ query `q` is `"name"` or `"name" >= value`, joined with `and`, `or`, `not`
 
 - **Gives:** a random matching file or image; `findScripts` a `script[]` and `findImages` a `string[]`, maybe empty.
   Image tags come from XMP keywords and tagged photos.
-- **Fails:** invalid tag names; a pick that is provably empty, otherwise one that finds nothing at runtime.
-- **Status:** Implemented · [tagged selection](specifications/accepted-syntaxes-v30.md#tagged-selection)
+  A `showImage tagged` that finds no image clears the Stage, and the script goes on; one that provably matches no
+  image gives a compile warning.
+- **Fails:** invalid tag names; a `goto tagged` or `call tagged` that finds no file, at compile time where that is
+  provable.
+- **Status:** Partly built: a `goto tagged` or `call tagged` that provably finds no file still compiles and fails when
+  it runs (#2720) · [tagged selection](specifications/accepted-syntaxes-v30.md#tagged-selection)
 
 ```tease
 let pool: script[] = findScripts(where: "punishment" > 3)
@@ -824,11 +830,13 @@ let waited = showButton "Continue", timeout: 30 s
 
 ### Permanent buttons
 
-**Syntax:** `showPermanentButton "Text" { }` · `…, persist: true { }` · `let button = showPermanentButton …` ·
-`button.remove()`
+**Syntax:** `showPermanentButton "Text" { }` · `…, persist: true, priorityInterrupt: true { }` ·
+`let button = showPermanentButton …` · `button.remove()`
 
+- **Takes:** `persist:` and `priorityInterrupt:` must be the literal `true` or `false`.
 - **Gives:** a button that stays; a click interrupts at the next safe point, runs the block, then resumes. Without
   `persist: true`, a `goto` (also to a local label) or `end` removes it; a `call` keeps it. `exit` removes all.
+  With `priorityInterrupt: true` the block also interrupts the block of a timer, button, sound or video that lacks it.
 - **Fails:** no block; `removePermanentButton` (now `button.remove()`).
 - **Status:** Partly built: `disabled:` is not built (#1111) ·
   [§28](specifications/accepted-syntaxes-v30.md#28-permanent-buttons),
@@ -888,16 +896,17 @@ wait (1..3) s
 ### Timers: `timer`
 
 **Syntax:** `timer D` · `timer async hidden D "label" { }` (`visible`, `mystery`, `hidden`) ·
-`timer(duration: D, async: true, display: t, label: t, repeat: true, persist: true) { }` · handle `.pause()`
-`.resume()` `.stop()` `.remaining` `.elapsed` `.display` `.label` `.state` `.repeatDuration`
+`timer(duration: D, async: true, display: t, label: t, repeat: true, persist: true, priorityInterrupt: true) { }` ·
+handle `.pause()` `.resume()` `.stop()` `.remaining` `.elapsed` `.display` `.label` `.state` `.repeatDuration`
 
-- **Takes:** `async:`, `repeat:` and `persist:` must be the literal `true` or `false`.
+- **Takes:** `async:`, `repeat:`, `persist:` and `priorityInterrupt:` must be the literal `true` or `false`.
 - **Gives:** a blocking countdown, or with `async` a handle while the script goes on; the block runs at expiry, each
   round with `repeat`. Without `persist`, a `goto` (also to a local label) or `end` cancels it; a `call` keeps it.
   On the handle, `remaining`, `display` and `repeatDuration` can be set.
-- **Fails:** an expiry block, `repeat: true` or `persist: true` without `async: true`.
-- **Status:** Implemented. Not built: `priorityInterrupt: true`, also at a permanent button, audio and video, with which
-  the block interrupts one without it (#8508) · [§27](specifications/accepted-syntaxes-v30.md#named-form),
+  Blocks wait for each other, but one with `priorityInterrupt: true` interrupts one without it.
+- **Fails:** an expiry block, `repeat: true`, `persist: true` or `priorityInterrupt: true` without `async: true`;
+  `priorityInterrupt: true` without a block.
+- **Status:** Implemented · [§27](specifications/accepted-syntaxes-v30.md#named-form),
   [handles](specifications/accepted-syntaxes-v30.md#handles)
 
 ```tease
@@ -908,8 +917,9 @@ beat.remaining += 1 s
 
 ### Timer, media and button blocks
 
-A block runs at a safe point and to its end; then the interrupted work resumes with its remaining time. Blocks never
-interrupt each other. A block shares the variables visible where it was created: changes are seen both ways.
+A block runs at a safe point and to its end; then the interrupted work resumes with its remaining time. Blocks wait for
+each other, but one with `priorityInterrupt: true` interrupts one without it. A block shares the variables visible where
+it was created: changes are seen both ways.
 A block of a file's top-level `let t = timer async ...` can read the shared variable `t`: the variable, not a handle of
 its own, so after `t` is assigned another timer the block reads that one. In a function or under an `if`, `t` is not
 visible in its own block.
@@ -1021,10 +1031,12 @@ let menu = ["Back"] + ["Next"]
 
 - **Takes:** booleans for `and`, `or`, `not`; two values of one kind for `<`, `<=`, `>`, `>=`. Collections and objects
   compare by contents.
-- **Gives:** a `boolean`; `and`/`or` skip the right side when the left decides, with a warning when it asks or shows
-  something. Precedence, strongest first: `()`;
+- **Gives:** a `boolean`. For `==` and `!=`, a missing property, key or index counts as `null`, so
+  `game["met"] == true` goes on without a `met`. `and`/`or` skip the right side when the left decides, with a warning
+  when it asks or shows something. Precedence, strongest first: `()`;
   `.member`, `[i]`, calls; unary `+ -`; `* / %`; `+ -`; ranges; `otherwise`; comparisons, `is`; `not`; `and`; `or`.
-- **Fails:** `&&`, `||`, `!`, `??`; chains such as `1 < x < 5`.
+- **Fails:** `&&`, `||`, `!`, `??`; chains such as `1 < x < 5`; something missing in any other use, such as `>` or a bare
+  `if game["met"]`.
 - **Status:** Implemented · [§5](specifications/accepted-syntaxes-v30.md#5-logical-and-comparison-operators),
   [precedence](specifications/accepted-syntaxes-v30.md#expression-precedence-and-associativity)
 
@@ -1100,7 +1112,7 @@ say sin(30 deg) // 0.5
 
 - **Takes:** a percentage 0–100; a whole-number range; weights of at least 0, one above 0.
 - **Gives:** `random` a `number` from 0 up to 1; `chance` a `boolean`; `randomWeighted` a key or an element. All
-  draws, also `list.random` and `"${list}"`, come from the session's deterministic random source.
+  draws, also `list.random()` and `"${list}"`, come from the session's deterministic random source.
 - **Fails:** invalid percentages, ranges or weights; an empty source.
 - **Status:** Implemented · [randomness](specifications/accepted-syntaxes-v30.md#randomness),
   [weighted](specifications/accepted-syntaxes-v30.md#weighted-choice),
@@ -1289,15 +1301,15 @@ say original.items // [1, 2]
 
 ### Lists: `[a, b]`
 
-**Syntax:** `[a, b]` · `T[]` · `items[i]` · `items[i] = value` · `.length` `.first` `.last` `.random`
+**Syntax:** `[a, b]` · `T[]` · `items[i]` · `items[i] = value` · `.length` `.first` `.last` `.random()`
 
 - **Takes:** one element type or a declared union; a zero-based `integer` index.
 - **Gives:** an ordered list (at most 1,000,000 elements). Write `items.last`, not `items[items.length - 1]`.
-- **Fails:** mixed types without a union; an index past the end; `first` of an empty list; a list, a set, a saved
+  `items.random()` draws an element again at each use; without its parentheses it is an error.
+- **Fails:** mixed types without a union; an index past the end; `first` or `random()` of an empty list; a list, a set, a saved
   value or a typed default whose type nests more than 255 levels, when the checker follows its type (`TSC012`:
   [`compiler.core-value-depth`](RESOURCE-LIMITS.md#coarse-type-core-bounds)).
-- **Status:** Implemented. Not built: `.random()` with parentheses, in place of `.random` (#9486) ·
-  [§16](specifications/accepted-syntaxes-v30.md#16-lists)
+- **Status:** Implemented · [§16](specifications/accepted-syntaxes-v30.md#16-lists)
 
 ```tease
 let items = ["key", "map", "rope"]
@@ -1353,14 +1365,13 @@ say deck.take(2).join(" / ")
 
 ### Sets: `set[a, b]`
 
-**Syntax:** `set[a, b]` · `T set` · `.length` `.first` `.last` `.random` · `.add(v)` `.remove(v)` `.clear()`
+**Syntax:** `set[a, b]` · `T set` · `.length` `.first` `.last` `.random()` · `.add(v)` `.remove(v)` `.clear()`
 `.contains(v)` `.toList()` · `.union(c)` `.intersection(c)` `.difference(c)`
 
 - **Gives:** a set without duplicates (by `==`) in insertion order; `==` between sets ignores order. `union`,
   `intersection` and `difference` accept a list or set and return the kind they are called on, each element once.
 - **Fails:** indexing; list-only methods such as `sort`, `get`, `join` and `+`.
-- **Status:** Implemented. Not built: `.random()` with parentheses, in place of `.random` (#9486) ·
-  [ADR 0013](decisions/0013-set-collection.md)
+- **Status:** Implemented · [ADR 0013](decisions/0013-set-collection.md)
 
 ```tease
 let names = set["Ada", "Bo", "Ada"]
@@ -1377,6 +1388,8 @@ say names.union(["Di"]).toList()
 - **Gives:** a table in insertion order. `remove` returns the value; loops visit a snapshot. Equal computed keys
   known only at runtime keep the later value.
 - **Fails:** two identical literal keys; non-text keys; reading or removing a missing key.
+- **Warns:** where no line adds the key to the variable's dict: `TSV081` at `is`, `==`, `!=`, `switch`, `contains` and
+  `get`, `TSV043` at any other read or at removing it.
 - **Status:** Implemented; as for lists, the `get` default does not decide the value type. Not built: a text written as
   a key always quoted, a bare name read as an expression (#4762); `get` on unknown data from outside, as for lists,
   and a warning instead of an error for two identical literal keys (#7927) ·
@@ -1416,7 +1429,7 @@ say predict(laps, 3)
 
 **Syntax:** `showImage "path"` · `showImage null` · `hideImage` · `showImage tagged …` ([tags](#tags-and-tagged-picks))
 
-- **Gives:** an image until replaced or hidden; `null` clears it with a warning.
+- **Gives:** an image until replaced or hidden; `null`, or tags that no image matches, clears it with a warning.
 - **Status:** Implemented · [stage image](specifications/accepted-syntaxes-v30.md#stage-image)
 
 ```tease
@@ -1427,13 +1440,14 @@ hideImage
 ### `playAudio`, `playVideo`
 
 **Syntax:** `playAudio "file"` · `playAudio async repeat "file"` · `playAudio(file: f, async: true, repeat: 3 times,
-startAt: D, endAt: D, volume: v) { }`, the same for `playVideo`
+startAt: D, endAt: D, volume: v, priorityInterrupt: true) { }`, the same for `playVideo`
 
-- **Takes:** `async:` must be the literal `true` or `false`; `repeat:` is `true` or `false`, a count (`3 times`) or a
-  duration.
+- **Takes:** `async:` and `priorityInterrupt:` must be the literal `true` or `false`; `repeat:` is `true` or `false`, a
+  count (`3 times`) or a duration.
 - **Gives:** waits for the end; with `async`, gives a [media handle](#media-handles-stopaudio) once the file has
   loaded, while playback continues. A file that fails to load or to play warns and the script goes on.
-- **Fails:** invalid ranges or volume (0–1); endless repeat without `async`.
+  With `priorityInterrupt: true` all its blocks also interrupt a block that lacks it.
+- **Fails:** invalid ranges or volume (0–1); endless repeat without `async`; `priorityInterrupt: true` without a block.
 - **Status:** Partly built: video does not play in the Playroom yet (#7580) ·
   [audio and video](specifications/accepted-syntaxes-v30.md#audio-and-video)
 
@@ -1511,7 +1525,9 @@ hideCamera
 - **Takes:** a text key; plain data: text, numbers, booleans, collections, objects, ranges, durations, angles, dates,
   scripts, regexes, file references.
 - **Gives:** a copy kept for this player and Tease; `save null` or `delete` removes it.
-- **Fails:** speakers and handles. A failed write keeps the old data and warns.
+- **Fails:** speakers and handles. A failed write keeps the old data and warns. The key `"lastVersion"`, written in
+  quotes in a `save`, `delete` or `load`, is a compile error: TeaseScript reserves it for the version of a player's
+  save.
 - **Status:** Implemented · [§25](specifications/accepted-syntaxes-v30.md#25-persistent-storage-and-keys)
 
 ```tease
@@ -1533,6 +1549,8 @@ delete "progress"
   (one changed, chosen or returned by a function), a property missing from a stored element stays missing; one of the
   wrong type is still repaired (#6033).
 - **Fails:** no default; `default: null` on a literal key without a declared type.
+- **Warns:** `TSV081` for a name that no line saves, beside one that looks like it, that a line saves with a value that
+  is surely not `null`, and that no line loads. Where that one is loaded too, it is a hint in the editor.
 - **Status:** Implemented. Not built: with a computed key too, the default says what comes, and a stored value of the
   wrong type takes it (#7927); `default: null` without a written type gives what was saved, to be tested with `is`
   (#7927); of a list, set or dict that is wrong only in part, only that part is lost or replaced, while a written type

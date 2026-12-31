@@ -490,6 +490,10 @@ const UNWRAPPING: Readonly<Record<string, readonly [number, string]>> = {
     22,
     "values: a kept check's stored value and its literal parts, a stored argument's or default's whole value (`#judge`), an argument's value as written and the read inside its parentheses (`#at`), a store's stored value against a refused diagnostic's site (`#untypedOverAllCalls`, `#transferOverAllCalls`, `unowed`, and the count's `#untypedBecause`, `#transferBecause`), a returned value and its `otherwise`'s operands against a site (`returnOwesNothing`), a returned value and the one that decided the result (`#returnsDisagree`), a decider's form (`#transferBecause`), a load's key as written (`#ownInputs`)",
   ],
+  "core/check-result/held-names.ts": [
+    6,
+    "values: a store as a call, that call's callee and its receiver as a name, a store target's receiver as a name (`#added`), a variable's whole value and its `default:` (`#written`)",
+  ],
   "core/check-result/insertions.ts": [
     6,
     "places: an add's receiver as a name or a part of one (`insertionRefusals`); values: a list's start literal (`startOf`), an argument's parentheses its walk descends (`argumentWalk`); the count's reasons: a receiver's start and an add's receiver (`receiverClass`, `otherClass`)",
@@ -677,8 +681,8 @@ const UNWRAPPING: Readonly<Record<string, readonly [number, string]>> = {
     "a value: an expression's source type, a group's that of what it holds (`sourceTypes`)",
   ],
   "core/slice-answers.ts": [
-    25,
-    "values: a command operand or a unit's or an angle's amount, the host global itself (`operandAdmitted`), a checked operand's read (`transferRead`), an open operand's form (`openForm`), and a prefill's whole-number form (`wholeForm`); a choice's choice objects written in place (`unshownChoiceText`), on the source; a form button written in place for its `text:` (`buttonRefusal`); a join's scalar literal operands (`joins`); a type test's subject and its chain of objects (`throughProjection`); a clear's receiver and each step to its root (`heldByName`); the value stored into a message's text (`outsideAnswers`); a say's whole value (`selectionAdmitted`); a run-checked operand's warning site inside its parentheses (`checkedAt`, `outsideWarning`, and a number conversion's value its row admitted before the lift, `outsideAnswers`) and its list written in place, whose elements it judges (`kindsFit`, `fromOutside`); a choice's button, for an error exactly at it (`buttonErred`); the site of a run-checked operand only a possible `null` keeps out (`nullOperands`); a range's end, beside those the graph judges (`rowlessOperands`); `fromBase64`'s default and a `let`'s initializer, on the source (`base64LetDefault`)",
+    26,
+    "values: a command operand or a unit's or an angle's amount, the host global itself (`operandAdmitted`), a checked operand's read (`transferRead`), an open operand's form (`openForm`), and a prefill's whole-number form (`wholeForm`); a choice's choice objects written in place (`unshownChoiceText`), on the source; a form button written in place for its `text:` (`buttonRefusal`); a join's scalar literal operands (`joins`); a type test's subject and its chain of objects (`throughProjection`); a clear's receiver and each step to its root (`heldByName`); the value stored into a message's text (`outsideAnswers`); a say's whole value (`selectionAdmitted`); a run-checked operand's warning site inside its parentheses (`checkedAt`, `outsideWarning`, and a number conversion's value its row admitted before the lift, `outsideAnswers`) and its list written in place, whose elements it judges (`kindsFit`, `fromOutside`); a choice's button, for an error exactly at it (`buttonErred`); the site of a run-checked operand only a possible `null` keeps out (`nullOperands`); a range's end, beside those the graph judges (`rowlessOperands`); `fromBase64`'s default and a `let`'s initializer, on the source (`base64LetDefault`); a `case` value that may be `null` (`neverMatching`)",
   ],
   "core/slice-syntax.ts": [
     6,
@@ -704,6 +708,10 @@ const UNWRAPPING: Readonly<Record<string, readonly [number, string]>> = {
   "form-dicts.ts": [
     5,
     "values, on the source and the view alike: a `let`'s start, a toggle's descriptor and its `value:`, `fields:` and a `length` read's use, each through parentheses (`toggleDictAsks`); a toggle's store target is read without them",
+  ],
+  "missing-names.ts": [
+    3,
+    "values, on the source: a named read's receiver, a method's callee, and a storage key as written",
   ],
   "narrowing-shapes.ts": [3, "values: a test's subject (`conditionShape`); its operand's literal"],
   "syntax-evidence.ts": [

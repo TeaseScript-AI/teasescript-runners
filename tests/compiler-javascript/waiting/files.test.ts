@@ -872,7 +872,7 @@ const FIXTURES: readonly (readonly [string, Answer, readonly Expected[], draws?:
       EMPTY,
     ],
   ],
-  // RECORDED, the next three rows: `.random` of `["a", "b", "c"]` draws once, "a" by seed 7 (V30 §4); no document says
+  // RECORDED, the next three rows: `random()` of `["a", "b", "c"]` draws once, "a" by seed 7 (V30 §4); no document says
   // which item a draw gives. A lock of `"!!"`, no Base64, gives its default without a step (V30 §13).
   [
     "lock-text",
@@ -883,7 +883,7 @@ const FIXTURES: readonly (readonly [string, Answer, readonly Expected[], draws?:
       fault(
         "TSR086",
         "function",
-        'encryptText(["a", "b", "c"].random, password: "pw", publicKey: false, timeLock: false)',
+        'encryptText(["a", "b", "c"].random(), password: "pw", publicKey: false, timeLock: false)',
       ),
     ],
     1,

@@ -1,7 +1,7 @@
 // complete width/independent/computed/invalidated programs at 16/32.
 const corpus = (() => {
   const lines = (n, f, sep = "\n") => Array.from({ length: n }, (_, i) => f(i)).join(sep);
-  const select = (i) => ["first", "last", "random"][i % 3];
+  const select = (i) => ["first", "last", "random()"][i % 3];
   const pre = 'let c = askBoolean "change?"';
   const families = {
     width: (k) =>
@@ -52,5 +52,5 @@ export const recorded = {
     ],
   ],
   sources: 16,
-  sha256: "c953d123937e528e41cdf81b1dd458d610214724683a165721b3bc1d622c2994",
+  sha256: "517e8d0584df634037e686c24af3ce9b5947881c36f8c5eac4166bcaaf23cdf1",
 };

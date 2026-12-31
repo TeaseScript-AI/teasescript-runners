@@ -586,7 +586,7 @@ left out, and a source whose prediction leaves its answer open is listed under `
 
 The #5714 builder (Opus) edited 6 records of `cells.jsonl` by script (`edit-cells.py` in #5714's evidence folder,
 ruling 76803 on #5714), which the route reaches once it takes labels, gotos, ends and file calls. Each of the first five
-jumped back without a way out, so no `exit` was reachable, which V30 §30 makes a compile error (TSV053); its last
+jumped back without a way out, so no `exit` was reachable, a compile error then (TSV053, V30 §30); its last
 unconditional `goto` now stands in an `if` on an `askBoolean`, after every expected site, whose offsets and expected
 answers are unchanged:
 
@@ -671,3 +671,10 @@ The #6576 builder (Opus) edited 1 record of `cells.jsonl` by script (`edit-cells
 `cp9-cells/provenance/external-opaque-merge` takes its opaque source from `player.firstRank`, a custom property of the
 player, in place of `player.firstName`, a built-in field whose read r4-554 types. The two texts are equally long, so its
 offsets and its expected answer are unchanged.
+
+## A draw, written `random()` (#9486)
+
+The #9486 builder (Opus) edited 13 records of `cells.jsonl` by script (`second-build/edit-cells.py` in #9486's evidence
+folder), by V30 §16: each writes its draw from a list or a set as `random()`, and its sites after a draw moved on by the
+two parentheses. Their answers did not change. `cp9-cells/r44/own-selector/own-random-typed-copy` reads an object's own
+field named `random` and stays.

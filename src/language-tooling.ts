@@ -49,9 +49,11 @@ import {
   type ListFunction,
 } from "./list-function-rules.js";
 import {
+  isCalledProperty,
   isListMethod,
   LIST_METHODS,
   listMethodNames,
+  LIST_PROPERTIES,
   listMethodSyntax,
   type ListMethod,
   type ListMethodName,
@@ -200,6 +202,7 @@ const OPTION_VALUES: Readonly<Record<string, string>> = {
   display: TIMER_DISPLAYS.map((display) => `"${display}"`).join("|"),
   label: "text",
   persist: "boolean",
+  priorityInterrupt: "boolean",
   file: "file",
   startAt: "duration",
   endAt: "duration",
@@ -384,7 +387,7 @@ const COMMAND_HELP: Readonly<Record<OtherCommand, CommandHelp>> = Object.freeze(
   ),
   timer: commandHelp(
     "timer",
-    "Counts down a duration, such as 30 s or (5..10) s, and waits until the time is up. It is visible by default, or mystery or hidden, and an optional label names it. With async the script continues: as a value it returns the timer's handle, a block runs when it expires, and the named form's repeat starts another round after each one and persist keeps the timer when its file is left.",
+    "Counts down a duration, such as 30 s or (5..10) s, and waits until the time is up. It is visible by default, or mystery or hidden, and an optional label names it. With async the script continues: as a value it returns the timer's handle, a block runs when it expires, and the named form's repeat starts another round after each one, persist keeps the timer when its file is left, and priorityInterrupt: true lets its block interrupt a running block that lacks it.",
     `timer [async] [${TIMER_DISPLAYS.join("|")}] duration [label] [{ ... }]  or  ${namedForm("timer", TIMER_ARGUMENTS, { repeat: "boolean" })} [{ ... }]`,
     TIMER_ARGUMENTS,
   ),
@@ -396,7 +399,7 @@ const COMMAND_HELP: Readonly<Record<OtherCommand, CommandHelp>> = Object.freeze(
   ),
   showPermanentButton: commandHelp(
     "showPermanentButton",
-    "Shows a button that stays while the script continues, and returns its handle. The block runs when the button is clicked. With persist: true the button stays when its file is left by goto or end, and every permanent button disappears on exit.",
+    "Shows a button that stays while the script continues, and returns its handle. The block runs when the button is clicked. With persist: true the button stays when its file is left by goto or end, and every permanent button disappears on exit. With priorityInterrupt: true its block also interrupts a running block that lacks it.",
     `showPermanentButton text${optionalOptions(PERMANENT_BUTTON_OPTIONS)} { ... }`,
     ["text", ...PERMANENT_BUTTON_OPTIONS],
   ),
@@ -786,7 +789,8 @@ type ContractCall = { readonly range: LanguageRange; readonly opener: number } &
     }
   | {
       readonly method: true;
-      readonly name: TextMethodName | TemporalMethodName | ListMethodName | AnyHandleMethodName;
+      readonly name:
+        TextMethodName | TemporalMethodName | ListMethodName | "random()" | AnyHandleMethodName;
     }
 );
 
@@ -1092,6 +1096,12 @@ function helpedCommand(
 
 /** The help of a call of a built-in with a contract, from its contract. */
 function contractHelp(call: ContractCall): LanguageContextHelp {
+  if (call.name === "random()")
+    return {
+      command: "random",
+      summary: LIST_PROPERTIES[call.name].summary,
+      syntax: `list.${call.name}  or  set.${call.name}`,
+    };
   if (call.method)
     return isTemporalMethod(call.name)
       ? {
@@ -1173,6 +1183,7 @@ function locateContractCall(tokens: readonly Token[], offset: number): ContractC
         const word = name.lexeme;
         const at = { range: name.span, opener: token.span.start.offset };
         if (before === TokenKind.Dot) {
+          const called = `${word}()`;
           if (
             isTextOnlyMethod(word) ||
             isTemporalMethod(word) ||
@@ -1180,6 +1191,7 @@ function locateContractCall(tokens: readonly Token[], offset: number): ContractC
             isHandleOnlyMethod(word)
           )
             call = { ...at, method: true, name: word };
+          else if (isCalledProperty(called)) call = { ...at, method: true, name: called };
         } else if (
           name.kind === TokenKind.Identifier &&
           before !== TokenKind.KeywordFunction &&
@@ -1272,7 +1284,7 @@ function callParameters(
     form = method.parameters.map((parameter) => parameter.name);
     parameters = Object.freeze([...form, ...listMethodNames(method)]);
   } else {
-    // A clock read, a method of date and time values, and a handle method take no arguments.
+    // A clock read, a list's or set's draw, a method of date and time values, and a handle method take no arguments.
     form = [];
     parameters = Object.freeze(form);
   }
@@ -1497,7 +1509,7 @@ function mediaHelp(command: "playAudio" | "playVideo", plays: string): CommandHe
   const modifiers = COMMANDS[command].fileModifiers.map((word) => `[${word}]`).join(" ");
   return commandHelp(
     command,
-    `${plays} and waits until it ends, or with async lets the script continue and, as a value, returns the media's handle. With async, repeat plays it until it is stopped, and the named form's repeat also takes a count, such as 3 times, or a duration. A block runs at the end of every pass, or holds the cues at, beforeEnd, and finish. The named form also takes startAt, endAt, and volume.`,
+    `${plays} and waits until it ends, or with async lets the script continue and, as a value, returns the media's handle. With async, repeat plays it until it is stopped, and the named form's repeat also takes a count, such as 3 times, or a duration. A block runs at the end of every pass, or holds the cues at, beforeEnd, and finish. The named form also takes startAt, endAt, and volume, and priorityInterrupt: true lets its blocks interrupt a running block that lacks it.`,
     `${command} ${modifiers} file [{ ... }]  or  ${namedForm(command, MEDIA_ARGUMENTS, { repeat: "true|count times|duration" })} [{ ... }]`,
     MEDIA_ARGUMENTS,
   );

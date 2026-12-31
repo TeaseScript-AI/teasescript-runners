@@ -954,20 +954,21 @@ test("an operation that would make a text longer than any text can be fails with
 
 test("an error message cuts the script's text it quotes, and a text no check foresaw still fails with TSR084", (context) => {
   const key = "k".repeat(2_000);
-  const missing = playValid(
-    `let key = "${key}"\nlet stock = dict{ "a": 1 }\nlet count = stock[key]\nexit`,
-  ).failure;
+  // (a key the compiler does not know, so that the run tells of the missing one)
+  const stock = 'let stock = dict{ "a": 1 }\nstock[["a"].random()] = 1\n';
+  const missing = playValid(`let key = "${key}"\n${stock}let count = stock[key]\nexit`).failure;
   assert.deepEqual(
     [missing?.code, missing?.message],
-    ["TSR061", `Dictionary has no key "${"k".repeat(1_024)}…". Check stock.contains(key) first.`],
+    [
+      "TSR061",
+      `Dictionary has no key "${"k".repeat(1_024)}…". Check stock.contains(key) first, or give it a value for when it is missing, with stock.get(key, default: …).`,
+    ],
   );
-  const literal = playValid(
-    `let stock = dict{ "a": 1 }\nlet count = stock["${key}"]\nexit`,
-  ).failure;
+  const literal = playValid(`${stock}let count = stock["${key}"]\nexit`).failure;
   const cut = `"${"k".repeat(1_024)}…"`;
   assert.equal(
     literal?.message,
-    `Dictionary has no key ${cut}. Check stock.contains(${cut}) first.`,
+    `Dictionary has no key ${cut}. Check stock.contains(${cut}) first, or give it a value for when it is missing, with stock.get(${cut}, default: …).`,
   );
   const path = `${"d".repeat(2_000)}.tease`;
   const project = compileProject([

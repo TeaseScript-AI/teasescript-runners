@@ -23,8 +23,8 @@
 // scenario, stops the run at its first failure with that error; any value but 1 or nothing is refused.
 //
 // PLAYER_SMOKE_TIMES=n plays the one scenario PLAYER_SMOKE_ONLY names n times, each in a fresh browser with a fresh profile
-// and server, one after another, and ends with each failure's text and how many plays failed
-// (`player-smoke/repeat.mjs`); it exits 1 where one did. A play that gives no result for the scenario, such as a
+// and server, one after another, prints the count after each, and ends with each failure's text and how many plays
+// failed (`player-smoke/repeat.mjs`); it exits 1 where one did. A play that gives no result for the scenario, such as a
 // browser that did not start, ends the run there, as a failure. It takes no PLAYER_SMOKE_PART or
 // PLAYER_SMOKE_STOP_AT_FIRST. Many plays go faster over several queue jobs:
 //   sx-job submit --shards 8 … --checkout SHA -- bash -c 'cd "$SX_CHECKOUT" && echo {i1}/{n} &&
