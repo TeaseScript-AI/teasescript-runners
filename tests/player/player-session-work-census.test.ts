@@ -130,8 +130,6 @@ const TIME_TAKERS: readonly string[] = [
   "latest <- player/vue/src/session/activation/useSessionActivation.ts useSessionActivation > startFrom > handoff",
   "latest <- player/vue/src/session/activation/work/target.ts sessionTarget > latest",
   "latest <- player/vue/src/session/activation/work/target.ts stoppedSession > final",
-  // Its revision alone, to tell whether the session changed since its last keep; the keep observes where time runs.
-  "latest <- player/vue/src/session/persistence/useKeptSession.ts useKeptSession > newestOf",
   // The rewind's pin, after the first Back's observation published it (`back`), unobserved where the session ended or
   // failed and time stands; and its release's latest, which the release rebases from.
   "latest <- player/vue/src/session/rewindOwner.ts createRewindOwner > apply",
@@ -148,8 +146,7 @@ const CAPTURES: readonly string[] = [
   "captureCheckpoint <- player/vue/src/session/persistence/useSessionTransfer.ts useSessionTransfer > exportSession",
   // `read` passes its caller's op on to `readRecorded`, whose callers are these rows.
   "? <- player/runtime/player-bridge.ts PlayerBridge > read",
-  // A keep observes first (`keepCapture`), but after an answer, whose input observation it follows in the queue, where
-  // the interval finds no time running, and at an error stop, where time stands.
+  // A keep observes first (`keepCapture`), but after an answer, whose input observation it follows in the queue.
   "captureKeep <- player/vue/src/session/persistence/useKeptSession.ts useKeptSession > keepIn > admit:callback",
 ];
 before(async () => {
@@ -262,7 +259,6 @@ test("the census fails a new caller of a forwarder, a new BridgeClient member, a
   );
 });
 
-const ACTIVATION = "player/vue/src/session/activation/useSessionActivation.ts";
 const REWIND_OWNER = "player/vue/src/session/rewindOwner.ts";
 /**
  * Who writes the rewind owner's lifecycle state, a `let` of `createRewindOwner`: each write, found by symbol (a shadowing
@@ -521,8 +517,6 @@ const OBSERVATION_USES: readonly string[] = [
   "requestObservation (device) <- player/media/media-device.ts MediaDevice > #armPassEnd > startDeadline:callback [unawaited]",
   // A session export, and a rewind's first Back, observe the live session first (#6744).
   "before <- player/vue/src/session/usePlayerSession.ts usePlayerSession > observeBeforeExport [returned]",
-  // The last keep as the player leaves the room goes behind it in the queue; the session ends without waiting for it.
-  "before <- player/vue/src/session/usePlayerSession.ts usePlayerSession > leaveRoom [unawaited]",
   "observe <- player/vue/src/session/useSessionRewind.ts useSessionRewind > observe [returned]",
 ];
 
@@ -552,44 +546,6 @@ test("every use of the observation API is awaited, returned, handled or exposed"
       /\[(awaited|returned|handled|exposed)\]$|^observing <- .* requestObservation \[voided\]$/u,
       use,
     );
-});
-
-// Who shows a session. A route that shows a run for the first time sets first which saved values its keeps compare with:
-// a Start's those it read (`startAnew`), a Continue's its kept session's (`installRestored`). Else a keep stores a value
-// the run did not change, or leaves one it changed (#7789).
-const SHOWS: readonly string[] = [
-  // For the first time: a begin's end, and an error stop's commit, of a session that began meanwhile too.
-  "showSession (activation host) <- player/vue/src/session/activation/useSessionActivation.ts useSessionActivation > started",
-  "showStopped <- player/vue/src/session/activation/useSessionActivation.ts useSessionActivation > commit",
-  // The run already shown: a lost engine's last publication, and Debug's rewind, its states and its return.
-  "showStopped <- player/vue/src/session/activation/useSessionActivation.ts useSessionActivation > lose",
-  "showSession <- player/vue/src/session/useSessionRewind.ts useSessionRewind",
-  "showSession <- player/vue/src/session/useSessionRewind.ts useSessionRewind > showRewound",
-  // The page's own API, which nothing in production calls: only its own property holds it.
-  "showSession (page API) <- player/vue/src/session/usePlayerSession.ts usePlayerSession > showSession",
-  // How the activation and that API get it.
-  "showSession <- player/vue/src/session/usePlayerSession.ts usePlayerSession > showSession",
-  "showSession (activation host) <- player/vue/src/session/usePlayerSession.ts usePlayerSession > showGivenSession",
-  "showSession (activation host) <- player/vue/src/session/usePlayerSession.ts usePlayerSession > showSession",
-  "showSession (activation host) <- player/vue/src/session/activation/useSessionActivation.ts useSessionActivation",
-];
-
-test("every caller of what shows a session is listed, so that a new one sets the values its keeps compare with", () => {
-  const targets = [
-    { file: SESSION, path: "usePlayerSession > showSession", name: "showSession" },
-    { file: SESSION, path: "usePlayerSession > showGivenSession", name: "showSession (page API)" },
-    {
-      file: ACTIVATION,
-      path: "SessionActivationHost > showSession",
-      name: "showSession (activation host)",
-    },
-    { file: ACTIVATION, path: "useSessionActivation > showStopped", name: "showStopped" },
-  ];
-  const named = new Map(targets.map((each) => [`${each.file} ${each.path}`, each.name]));
-  const found = census
-    .uses(targets, { values: true })
-    .map((each) => `${named.get(each.target)} <- ${each.file} ${each.path}`);
-  assert.deepEqual([...new Set(found)].sort(), [...SHOWS].sort());
 });
 
 /*

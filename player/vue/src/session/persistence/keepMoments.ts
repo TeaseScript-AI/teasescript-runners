@@ -1,5 +1,5 @@
 import { useIntervalFn } from "@vueuse/core";
-import { watch, type Ref } from "vue";
+import { computed, watch, type Ref } from "vue";
 import {
   playerRuntimeDeadlines,
   playerRuntimeWaits,
@@ -8,23 +8,18 @@ import {
 
 /**
  * The moments besides a newly presented interaction at which the session's save is renewed (ADR 0027 decision 1):
- * after an answer, when a long wait or a sound begins, at intervals while time runs or once the session changed, and
- * when an error of the Playroom stopped it.
+ * after an answer, when a long wait or a sound begins, and at intervals while time runs.
  */
-export type KeepMoment = "answer" | "wait" | "sound" | "interval" | "change" | "stop";
+export type KeepMoment = "answer" | "wait" | "sound" | "interval";
 
-/** The interval, and the length from which a wait counts as long: the owner's figure (#5955). */
+/** The interval while time runs, and the length from which a wait counts as long: the owner's figure (#5955). */
 const KEEP_INTERVAL_MS = 5_000;
 
 interface KeepMomentsHost {
   readonly session: Readonly<Ref<PlayerSession | null>>;
   readonly inspecting: Readonly<Ref<boolean>>;
-  /** Whether the session runs or waits. */
-  readonly live: Readonly<Ref<boolean>>;
   /** Whether the scene clock holds: an inspected state, a stop, a draw or a statement stop. */
   readonly held: Readonly<Ref<boolean>>;
-  /** Whether an error of the Playroom stopped the session, whose last publication shows. */
-  readonly errorStopped: Readonly<Ref<boolean>>;
   /** Keeps the shown session for `moment`. */
   readonly keep: (moment: KeepMoment) => void;
 }
@@ -47,19 +42,11 @@ function timedOf(current: PlayerSession) {
 }
 
 /**
- * Renews the shown session's save at the time-driven moments: a long wait or a sound that begins, and an interval until
- * the session ends, the page shown or not. Where no time runs, as while a sound loads or a question stands, the
- * interval keeps only a session that changed since; it runs on while the clock holds, and keeps nothing then.
- * `answered` is the answer's moment.
+ * Renews the shown session's save at the time-driven moments: a long wait or a sound that begins, and an interval
+ * while the session has timed work or a sound plays and the clock does not hold, the page shown or not. `answered` is
+ * the answer's moment.
  */
-export function useKeepMoments({
-  session,
-  inspecting,
-  live,
-  held,
-  errorStopped,
-  keep,
-}: KeepMomentsHost) {
+export function useKeepMoments({ session, inspecting, held, keep }: KeepMomentsHost) {
   let seen: {
     lineage: PlayerSession["lineage"] | null;
     longWaits: Set<number>;
@@ -75,21 +62,18 @@ export function useKeepMoments({
     seen = { lineage: current.lineage, ...timed };
     if (sound || wait) keep(sound ? "sound" : "wait");
   });
-  const timeRuns = ({ state }: PlayerSession) =>
-    playerRuntimeDeadlines(state).length > 0 ||
-    state.media.some((media) => media.loaded && media.state === "running");
-  const interval = useIntervalFn(
-    () => {
-      if (session.value === null || held.value) return;
-      keep(timeRuns(session.value) ? "interval" : "change");
-    },
-    KEEP_INTERVAL_MS,
-    { immediate: false },
-  );
-  watch(live, (now) => (now ? interval.resume() : interval.pause()), { immediate: true });
-  watch(errorStopped, (now) => {
-    if (now) keep("stop");
+  const timeRuns = computed(() => {
+    const current = session.value;
+    if (current === null || held.value) return false;
+    const { status } = current.state;
+    if (status !== "running" && status !== "waiting") return false;
+    return (
+      playerRuntimeDeadlines(current.state).length > 0 ||
+      current.state.media.some((media) => media.loaded && media.state === "running")
+    );
   });
+  const interval = useIntervalFn(() => keep("interval"), KEEP_INTERVAL_MS, { immediate: false });
+  watch(timeRuns, (runs) => (runs ? interval.resume() : interval.pause()), { immediate: true });
   return {
     /** The player's answer was admitted: its save follows. */
     answered: () => keep("answer"),

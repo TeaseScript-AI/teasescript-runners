@@ -22,7 +22,6 @@ import {
   pressPoint,
   reloadKept,
   removeInitScript,
-  savedValues,
   setViewport,
   typeInto,
   value,
@@ -222,7 +221,7 @@ export async function lockScenario(cdp, origin) {
     assertEqual(
       await value(
         cdp,
-        `/corner pass|only words/u.test(JSON.stringify([document.body.innerText, localStorage, ${JSON.stringify(await savedValues(cdp))}]))`,
+        `/corner pass|only words/u.test(JSON.stringify([document.body.innerText, localStorage]))`,
       ),
       false,
       "A typed password was kept",
@@ -386,7 +385,7 @@ export async function passwordScenario(cdp, origin) {
     assertEqual(
       await value(
         cdp,
-        `/corner|field pass|timed pass/u.test(JSON.stringify([document.body.innerText, localStorage, sessionStorage, ${JSON.stringify(await savedValues(cdp))}]))`,
+        `/corner|field pass|timed pass/u.test(JSON.stringify([document.body.innerText, localStorage, sessionStorage]))`,
       ),
       false,
       "A typed password was shown or kept",

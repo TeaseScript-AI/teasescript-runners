@@ -2,7 +2,6 @@ import type { PublicationFacts } from "./instruction-facts.js";
 import type { PlanMetadata } from "./player-ops.js";
 import type { OpArgs, OpResult, WorkerOp } from "./op-catalogue.js";
 import type { MissingName } from "../../src/playback.js";
-import type { StorageKeyPlan } from "../../src/plan/model.js";
 import type { HistoryMarks } from "../debug/debug-history-marks.js";
 import type { HistoryDelta } from "./ops/history.js";
 import type {
@@ -98,8 +97,6 @@ export interface Introduction extends Publication {
   readonly planToken: string;
   /** What the Playroom reads from that plan, when the session brought a plan of its own (a restore or a transfer). */
   readonly metadata: PlanMetadata | null;
-  /** The plan's storage keys that have a lasting ID. */
-  readonly keys: readonly StorageKeyPlan[];
   /** The first event sequence the session's own runs emitted; the events before it are restored history. */
   readonly liveEventSequence: number;
   /** The key Debug's rewind history names the session's event log by (`HistoryPosition.log`). */
