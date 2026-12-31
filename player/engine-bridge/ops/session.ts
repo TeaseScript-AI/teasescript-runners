@@ -453,7 +453,6 @@ export class HeldSession implements HostSession, ObservedSession {
       from: 0,
       planToken: this.planToken,
       metadata,
-      keys: this.#connection.plans.get(this.planToken)!.build.facts.keys,
       liveEventSequence: this.#current.liveEventSequence,
       historyKey: this.historyKey,
     });

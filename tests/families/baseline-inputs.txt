@@ -211,7 +211,6 @@ src/semantic/enums.ts
 src/semantic/expressions.ts
 src/semantic/header-version.ts
 src/semantic/initialization.ts
-src/semantic/key-ids.ts
 src/semantic/lasting-ids.ts
 src/semantic/missing-scenes.ts
 src/semantic/nearest-file.ts

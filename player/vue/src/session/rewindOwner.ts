@@ -13,7 +13,6 @@ import { REWIND_REFUSALS } from "../../../presentation/notices.js";
 import { bridgeOf } from "../../../runtime/player-bridge.js";
 import {
   activePlayerRuntimeInteraction,
-  hasEnded,
   playerRuntimeWaitsForPlayerOrTime,
   type PlayerSession,
 } from "../../../runtime/runtime-view.js";
@@ -28,12 +27,6 @@ export interface RewindPoint {
   row: number | null;
   publication: PlayerSession | null;
 }
-
-/**
- * How long a first Back waits for its keep, as the hallway does for its read: past it the Back is refused as busy, and
- * so is a later one while that keep still runs. A proposal (156738 on #8059).
- */
-const KEEP_WAIT_MS = 10_000;
 
 /** What the owner needs of the Playroom. */
 export interface RewindOwnerHost {
@@ -54,8 +47,6 @@ export interface RewindOwnerHost {
    * pins what it published, so the time and sound played up to a Back stay the session's.
    */
   readonly observe: () => Promise<PlayerSession | null>;
-  /** Keeps the live session now, once; settles also where the browser refuses it. */
-  readonly keep: () => Promise<boolean>;
   /** Whether the page records on disk, which a seek reads; else nothing is a point. */
   readonly records: () => boolean;
   /** The row of the witness of the publication `shown` shows in the recording on disk, or `null` while it has none. */
@@ -305,47 +296,24 @@ export function createRewindOwner(host: RewindOwnerHost) {
     // observed still shows, quiet; one a new activation or lineage overtook is dropped. An ended or failed session,
     // whose publication would start a keep that refuses the Back as busy, is held unobserved.
     const shown = host.shown();
-    const ended = shown !== null && hasEnded(shown);
+    const ended = shown?.state.status === "halted" || shown?.state.status === "failed";
     if (state.hold !== null || ended || !quietAt(shown)) return dispatchBack(index);
     observing = true;
     const epoch = host.epoch();
     const observedLineage = lineage;
-    const overtaken = () =>
-      host.disposed() || host.epoch() !== epoch || lineage !== observedLineage;
     let observed: PlayerSession | null = null;
     try {
       observed = await host.observe();
-      // Nothing is kept while the hold stands, so the session is kept first: a room left during the rewind goes back to
-      // that keep (156362, 167866 on #8059). A browser that refuses the keep does not stop the Back. The game went on
-      // during that keep, so it is observed again.
-      if (observed !== null) {
-        const kept = await keptInTime();
-        if (overtaken()) return;
-        observed = kept ? await host.observe() : null;
-      }
     } catch {
       // No observation: refused below as busy.
     } finally {
       observing = false;
     }
-    if (overtaken()) return;
+    if (host.disposed() || host.epoch() !== epoch || lineage !== observedLineage) return;
     const now = host.shown();
     const ready =
       observed?.lineage === observedLineage && now?.lineage === observedLineage && quietAt(now);
     dispatch({ kind: "back", point: index, ready });
-  }
-
-  /** Keeps the live session, stored or refused; `false` where that took longer than `KEEP_WAIT_MS`. */
-  async function keptInTime(): Promise<boolean> {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const late = new Promise<false>((resolve) => {
-      timer = setTimeout(resolve, KEEP_WAIT_MS, false);
-    });
-    try {
-      return await Promise.race([host.keep().then(() => true), late]);
-    } finally {
-      clearTimeout(timer);
-    }
   }
 
   function dispatchBack(index: number): void {

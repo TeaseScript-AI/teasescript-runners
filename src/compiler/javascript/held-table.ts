@@ -183,7 +183,6 @@ function planFacts(analyses: PlanAnalyses, given: GivenNumbers): Omit<ProgramFac
     images: plan.images,
     release: plan.release,
     storageTypes: plan.storageTypes,
-    keys: plan.keys,
     files,
     functions,
     sites: planSites(analyses, given),

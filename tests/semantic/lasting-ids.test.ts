@@ -27,7 +27,8 @@ const VERA = 'speaker vera~h2v7d {\n  alias: "Vera"\n}\n';
 
 test("a name can have a lasting ID where a save can point at it, and nowhere else", () => {
   for (const [right, wrong, at] of [
-    ["let score~k3x9m = 0\nscore = 1\nsay score", "let score = 0\nscore~k3x9m = 1", "2:6"],
+    ["let score~k3x9m = 0\nscore = 1", "let score = 0\nscore~k3x9m = 1", "2:6"],
+    ["let score~k3x9m = 0\nsay score", "let score = 0\nsay score~k3x9m", "2:10"],
     ['const top~k3x9m = 5\nsay "${top}"', 'const top = 5\nsay "${top~k3x9m}"', "2:11"],
     ["function go~k3x9m { exit }\ngo()", "function go { exit }\ngo~k3x9m()", "2:3"],
     // The first word of a file, where the built-in `player` is made too.
@@ -90,7 +91,6 @@ test("a lasting ID with a wrong sign in it is one error, whatever that sign is a
         ["function go", "(a) { say a }"],
         ["global function go", " { exit }"],
         ["speaker vera", ' { alias: "V" }'],
-        ["enum mood", " { calm, angry }"],
       ] as const
     ).flatMap((made) => [["k3x!m", made] as const, ["k3:9m", made] as const]),
   ] as const) {
@@ -220,23 +220,9 @@ test("a lasting ID is of one thing in the whole project", () => {
   assert.equal(twice!.error, "other.tease:TSV084 1:16 ~w5n3c");
   assert.match(
     twice!.message,
-    /^'~w5n3c' stands on the variable 'left' on line 1 of main\.tease and on the function 'praise' on line 1, /u,
+    /^The function 'praise' has the same lasting ID as the variable 'left' on line 1 of main\.tease\./u,
   );
   assert.deepEqual(more, []);
-  // A use of a name is of the thing with that ID that its file makes by the name, else of one that only the creator knows.
-  const [use, ...none] = told("let left~w5n3c = 1\nsay left~w5n3c\nexit");
-  assert.match(use!.message, /'left' has '~w5n3c' there, on line 1\. Write 'left' here\.$/u);
-  assert.deepEqual(none, []);
-  assert.deepEqual(errors("let left~w5n3c = 1\nlet right = 2\nsay right~w5n3c\nexit"), [
-    "TSV084 3:10 ~w5n3c",
-  ]);
-  const [had, ...others] = told("let left = 1\nsay left~w5n3c\nexit");
-  assert.equal(had!.error, "TSV093 2:9 ~w5n3c");
-  assert.deepEqual(others, []);
-  assert.match(
-    had!.message,
-    / What had '~w5n3c' in your previous version\? Put it back there first, and then write 'left' here\.$/u,
-  );
 });
 
 test("a slip in a script with lasting IDs keeps the one error that names it", () => {

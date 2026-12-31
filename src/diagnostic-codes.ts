@@ -489,13 +489,6 @@ export const DIAGNOSTIC_CODES = {
   TSV085: entry(["name pass"], "error", "Unknown enum entry", DOCS.values),
   TSV086: entry(["name pass"], "error", "Enum data that is not fixed", DOCS.values),
   TSV087: entry(["name pass"], "error", "Storage key that the language keeps", DOCS.values),
-  TSV088: entry(["name pass"], "error", "Two lasting IDs for one storage key", DOCS.values),
-  TSV089: entry(
-    ["name pass"],
-    "warning",
-    "`load` without the lasting ID that its key has",
-    DOCS.values,
-  ),
   TSV093: entry(
     ["name pass"],
     "error",
@@ -737,12 +730,6 @@ export const DIAGNOSTIC_CODES = {
   TSR086: entry(["runtime"], "error", "Lock that could not be made or opened", DOCS.runtime),
   TSR087: entry(["runtime"], "error", "Regex work limit exceeded", DOCS.runtime),
   TSR088: entry(["runtime"], "error", "Collection too large", DOCS.runtime),
-  TSR089: entry(
-    ["runtime"],
-    "error",
-    "Lasting ID in a storage key worked out in play",
-    DOCS.runtime,
-  ),
   TSR100: {
     ...entry(["runtime"], "error", "Invalid instruction plan", DOCS.runtime),
     retired: true,

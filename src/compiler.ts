@@ -43,7 +43,6 @@ import {
   type PlanImage,
   type PreparedFormShape,
   type StorageTypePlan,
-  type StorageKeyPlan,
   type TypeCheckPlan,
 } from "./plan/model.js";
 import { imageCatalog, type CatalogImage, type ProjectImageFile } from "./image-catalog.js";
@@ -349,7 +348,6 @@ function compileReadFiles(
       checked.storageTypes,
       trace,
       checked.coreChecks,
-      checked.names[0]!.keys,
     );
     // Which code can run, the endings, and the flow of speaker properties follow the plan, which runs exactly as the
     // session will (V30 §30, §37), but for a `call` of a scene that is not there yet: a play stops there, and the checks
@@ -940,7 +938,6 @@ function lowerProject(
   storageTypes: readonly StorageTypePlan[],
   trace: LoweringTrace,
   coreChecks: CoreRuntimeChecks | null,
-  keys: readonly StorageKeyPlan[],
 ): InstructionPlan | null {
   let current = files[0]!;
   let failure: ReturnType<typeof compiledPlanValidationDiagnostic>;
@@ -964,7 +961,6 @@ function lowerProject(
       storageTypes,
       trace,
       coreChecks,
-      keys,
     );
     current = files[0]!;
     failure = compiledPlanValidationDiagnostic(compiled);
