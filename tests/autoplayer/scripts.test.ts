@@ -890,6 +890,7 @@ exit
 const played = ({
   watches: _watches,
   kinds: _kinds,
+  names: _names,
   answers: _answers,
   outcomes: _outcomes,
   ...report
@@ -911,14 +912,19 @@ test("plays the same with a watch on as off, finds nothing in a right save, and 
     assert.deepEqual(played(on), played(off), name);
     const names = [on, off].map(({ watches }) => watches.map((each) => each.name));
     assert.deepEqual(names, [
-      ["save", "kinds", "values"],
-      ["kinds", "values"],
+      ["save", "kinds", "values", "names"],
+      ["kinds", "values", "names"],
     ]);
     assert.ok(on.watches[0]!.looks > 0, name);
     assert.ok(!on.findings.some(({ kind }) => kind === "save" || kind === "value"), name);
     if (name !== "full-house") continue;
-    const [noKinds, noValues] = [await play(name, 300, "kinds"), await play(name, 300, "values")];
-    for (const other of [noKinds, noValues]) assert.deepEqual(played(on), played(other));
+    const [noKinds, noValues, noNames] = [
+      await play(name, 300, "kinds"),
+      await play(name, 300, "values"),
+      await play(name, 300, "names"),
+    ];
+    for (const other of [noKinds, noValues, noNames]) assert.deepEqual(played(on), played(other));
+    assert.deepEqual([on.names === undefined, noNames.names === undefined], [false, true]);
     assert.ok(on.watches[1]!.looks > 0 && on.watches[1]!.places!.filled > 0);
     assert.match(textOf(on), /The watch on kinds does not see: /u);
     assert.doesNotMatch(textOf(noKinds), /watch on kinds/u);

@@ -36,6 +36,8 @@ export interface Play extends Pick<Report, "steps" | "curve" | "watches"> {
   })[];
   /** The places that take whatever comes from outside, which is no fault. */
   readonly outside: readonly string[];
+  /** The names that the script asked for and that this play never held, which is no fault either. */
+  readonly names: readonly string[];
 }
 
 /** A place that held several kinds, as a find; its way is the last one that the report has for a kind. */
@@ -100,7 +102,7 @@ async function inTurn(commands: readonly (readonly string[])[]): Promise<Ended[]
 }
 
 function playOf(report: Report): Play {
-  const { steps, curve, watches, instructions, findings } = report;
+  const { steps, curve, watches, instructions, findings, names } = report;
   const finds = findings.map((found) => {
     const { kind, code, at, changed, message, way, replayed } = found;
     const after = changed && { after: putIn(changed) };
@@ -115,6 +117,7 @@ function playOf(report: Report): Play {
     reachable: instructions.reachable,
     finds: [...finds, ...places.filter((each) => !isOutside(each)).map(findOf)],
     outside: places.filter(isOutside).map(({ id }) => id),
+    names: (names?.never ?? []).map(({ holder, name }) => `${holder} ${name}`),
   };
 }
 

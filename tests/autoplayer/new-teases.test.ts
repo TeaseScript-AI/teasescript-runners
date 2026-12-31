@@ -11,6 +11,7 @@ import {
   hashOf,
   idOf,
   KINDS_UNSEEN,
+  NAMES_UNSEEN,
   VALUES_UNSEEN,
   listOf,
   packagesOf,
@@ -122,9 +123,10 @@ test("tells which finds the older set has too, and lists them without a word of 
   assert.equal(
     list,
     `Without a failure: 7 played, 1 that do not compile, 0 unchanged and not played.
-Watches: save looked at 16 of the 16 waits play came to; kinds looked at all stores, into 18 places, 16 of them filled by one line only; values looked at values of 72 expressions, 0 of them the compiler's own and 0 of a kind it does not know.
+Watches: save looked at 16 of the 16 waits play came to; kinds looked at all stores, into 18 places, 16 of them filled by one line only; values looked at values of 72 expressions, 0 of them the compiler's own and 0 of a kind it does not know; names counted 0 reads that found nothing under their name, and could not keep the name of 0; each seed by itself, JSON needed its default every time at 0 lines.
 The watch on kinds does not see: ${KINDS_UNSEEN}.
 The watch on values does not see: ${VALUES_UNSEEN}.
+The watch on names does not see: ${NAMES_UNSEEN}.
 - Compiled in the older set, and no more: \`refused\` TSV001 at line 2
 
 **New, or not known to be old: 6**
@@ -216,6 +218,15 @@ test("lists a fault of the engine or the compiler apart from the finds about a T
         },
       ],
       watches: [],
+      names: ["a name of the script", "another"].map((name) => ({
+        holder: "save",
+        name,
+        at: ["main.tease:2"],
+        near: null,
+        seeds: [1],
+        older: "none",
+      })),
+      namesUnsure: 0,
       kinds: (["compiler", "outside"] as const).map((about) => ({
         id: about,
         place: "a name of the script",
@@ -243,6 +254,8 @@ test("lists a fault of the engine or the compiler apart from the finds about a T
       "- `tease` number at",
       "**Places that take whatever comes from outside, with the kinds seen there: 1**",
       "- `tease` number at",
+      "**Names that the script asked for and that no play ever held: 2**",
+      "- `tease` 2 in",
     ],
   );
   assert.doesNotMatch(list, /a name of the script/u);

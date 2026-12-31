@@ -101,7 +101,7 @@ node autoplayer/compare-plays.ts converted-SET --owner NAME --base COMMIT --hard
   the plays' clocks leave out.
 - **You judge the finds:** the list gives each find that only the head gave an ID, and `finds.md` has its text and way.
   The same command with `--read --right ID,... --wrong ID,...` counts them. Of the watch on kinds, a place that only
-  takes what comes from outside is counted apart: that is no fault.
+  takes what comes from outside is counted apart, and so is each name that the watch on names tells: that is no fault.
 - **A find that only the base gave is not lost by that:** the head may just not have come there. Where both plays of the
   base in one unit gave it and the head did not, the output ends that list with a `new-teases.ts` command that names these
   finds and their packages. It searches the base again and plays the ways of what it finds there on the head, which is
@@ -190,7 +190,8 @@ node autoplayer/equal-plays.ts converted-SET --owner NAME --base COMMIT --steps 
 
 ## Watches
 
-A watch looks for a fault of the engine or the compiler that never stops a script, so that no other find shows it. It
+A watch looks for what never stops a script, so that no other find shows it: a fault of the engine or the compiler, and
+for `names` a name that the script asks for in vain. It
 only reads the session that plays on: with the same `--steps` and seed, the play is the same with and without it. Each
 watch is on unless `--off` names it. The report says which were on, how often each looked during the search, how much
 it left out and what that took. The list over a set adds these up over all its plays, since "none found" says little
@@ -306,6 +307,41 @@ What it does not see, and why:
   the watch looks at `a otherwise b` and at the whole, and not at the one between: it has the same value.
 - **Some rounds of a loop, for a value's parts and for a value such as a duration or a date:** see above.
 - **The parts of a value past the first 500,** those nearest to the whole first.
+
+**`names`** (`names-watch.ts`): the script asks for a name in the save, in a dict or in an object, and goes on where it
+is not there: a `load`, `contains`, `get`, a tested path. The watch keeps which names it asked for in vain, and over all
+plays which names the script ever put there. The report tells each name of the first kind that is not of the second:
+every time GOD checked it, it was missing. It gives the lines that asked, how often they did, and, where one was there,
+the name that looks like it (`src/nearest-name.ts`). Names that the same lines asked for stand together: the script works
+those out, as `"room${n}"`.
+
+**That is a fact and no fault.** The name can be wrong, as a `feeling` where every play held `mood`. It can also be right:
+a key that another Tease of the same creator saves, or a name that only a rare way fills, which leaves the report once a
+play takes that way. Each run counts its own plays only, the list over a set those of both seeds.
+
+**A key counts as saved when the script saved a value under it.** Saving `null` takes the key out, as `delete` does. A key
+that only GOD put into the save of a play does not count: GOD puts there what the script asks for, a wrong key too.
+
+What it does not see, and why:
+
+- **A wrong name that is right elsewhere.** The names of all dicts count together, and so do those of all objects: a
+  name in one dict counts as there for each.
+- **What a player or a website brings.** GOD starts without a player's save, and its JSON is only what the script holds or
+  a player types. Where a read of JSON needed its default every time, the report names its line: a name that only the
+  right data holds counts as never there. The default may have completed a part of that JSON.
+- **What no play asked for.** A play in which GOD changed a value from outside takes a name off the list where the script
+  puts it there, and adds none.
+- **A name at which the Tease stops:** that is a crash, and told as one.
+- **An object that a built-in other than `fromJson` makes inside a list.** None does today. The watch takes the names of
+  what a built-in gives itself, as `linearRegression` does, and looks inside JSON; elsewhere it would tell names that were
+  there (`builtin` in `names-watch.ts`).
+- **What a speaker or the player's profile lacks.** The compiler refuses a name that no line gives to a speaker, and the
+  profile's names are the engine's own.
+- **Names longer than 200 characters** (an emoji counts as two or more) **and more than 1,000 asked for or 5,000 held,** of
+  the save, of dicts and of objects each: a script can work out names without end. The report counts the reads whose name
+  it could not keep; then the count and the lines of a name can be too few. Where one seed held too many, the list over a
+  set leaves out what the other asked for, and counts it. A name that looks like it is sought for the 100 names asked for
+  most.
 
 ## Reading a report
 

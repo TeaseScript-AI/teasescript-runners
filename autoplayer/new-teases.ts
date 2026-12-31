@@ -21,6 +21,7 @@ import { parseArgs } from "node:util";
 import type { Older, Played } from "./both-sets.js";
 import type { Changed } from "./earlier.js";
 import type { About } from "./kinds-watch.js";
+import type { NeverThere } from "./names-watch.js";
 import type { Came, Run } from "./runs.js";
 
 // Node runs this file as it stands, and then the module beside it is a `.ts` too.
@@ -150,6 +151,23 @@ export const VALUES_UNSEEN = [
   "and what the autoplayer's README.md names beside these",
 ].join("; ");
 
+/** The heading of the names that no play held, for a play's report too, and what that says. */
+export const NAMES_HEAD = "Names that the script asked for and that no play ever held";
+export const NAMES_ABOUT =
+  "The script asked for these names and never supplied them in the plays that GOD tried. GOD ignores keys that it added to a save itself. Another path, an older save or a website may supply them.";
+/** Likewise for the watch on names. */
+export const NAMES_UNSEEN = [
+  "a wrong name that is right in another dict, or in another object",
+  "whether a name that no play held is wrong: a rare way that no play took, a player's older save, or data from outside can hold it",
+  "a name that no play asked for",
+  "names longer than 200 characters, or more than 1,000 asked for or 5,000 held",
+].join("; ");
+/** What held a name, or would have. */
+export const HOLDER_WORDS: Readonly<Record<NeverThere["holder"], string>> = {
+  save: "the save",
+  dict: "a dict",
+  object: "an object",
+};
 /**
  * What GOD had put in from outside, by which a player can do it again; a GOD of before tells no `part`, which is "" for
  * the whole, and no `value`. For the forge `where` is the line without its path and `isFull` false: a part can have a
@@ -261,10 +279,16 @@ export function watchesOf(all: Played["watches"]): string[] {
       `values looked at ${sum("values", ({ looks }) => looks)} values of ${held + made + unknown} expressions, ${made} of them the compiler's own and ${unknown} of a kind it does not know`,
     );
   }
+  const names = all.some(({ name }) => name === "names");
+  if (names)
+    words.push(
+      `names counted ${sum("names", ({ looks }) => looks)} reads that found nothing under their name, and could not keep the name of ${sum("names", ({ lost }) => lost)}; each seed by itself, JSON needed its default every time at ${sum("names", ({ defaultedJson }) => defaultedJson)} lines`,
+    );
   return [
     `Watches: ${words.join("; ") || "none"}.`,
     ...(kinds ? [`The watch on kinds does not see: ${KINDS_UNSEEN}.`] : []),
     ...(values ? [`The watch on values does not see: ${VALUES_UNSEEN}.`] : []),
+    ...(names ? [`The watch on names does not see: ${NAMES_UNSEEN}.`] : []),
   ];
 }
 
@@ -333,6 +357,31 @@ export function listOf(
     if (some.length === 0) continue;
     out.push("", `**${title}: ${some.length}**`, "");
     for (const { each, found } of some) out.push(...tellPlace(each, found, full));
+  }
+  // Results kept from before there was a watch on names have none.
+  const never = ran.flatMap((each) => (each.names ?? []).map((found) => ({ each, found })));
+  const unsure = ran.reduce((sum, { namesUnsure = 0 }) => sum + namesUnsure, 0);
+  if (never.length + unsure > 0)
+    out.push("", `**${NAMES_HEAD}: ${never.length}**`, "", NAMES_ABOUT);
+  if (unsure > 0)
+    out.push(
+      `Left out: ${unsure} that one seed asked for, where the other held more names than GOD keeps and may have held them.`,
+    );
+  if (never.length > 0) out.push("");
+  for (const [, some] of Map.groupBy(never, ({ each, found: { at, holder, older, seeds } }) =>
+    [each.hash, holder, older, seeds.join(), at.join()].join(" "),
+  )) {
+    const { each, found } = some[0]!;
+    const { holder, at, seeds, older } = found;
+    const lines = at.map((line) => placeIn(each, line)).join(" and ");
+    out.push(
+      `- \`${each.hash}\` ${some.length} in ${HOLDER_WORDS[holder]}, asked at ${lines}; seed ${seeds.join(" and ")}; ${OLDER[older]}`,
+      ...(full
+        ? [
+            `  - ${some.map(({ found: { name, near } }) => `${JSON.stringify(name)}${near === null ? "" : ` (there was a ${JSON.stringify(near)})`}`).join(", ")}`,
+          ]
+        : []),
+    );
   }
   // Results kept from before #9339 have one figure.
   const share = (each: Played): string => {

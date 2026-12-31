@@ -46,7 +46,15 @@ function playOf(each: number, faults: readonly string[] = []): Play {
   for (let mark = 0; mark * each <= 20; mark += 1)
     curve.push({ step: mark * 100, seconds: mark * each, covered: mark });
   const steps = curve.at(-1)!.step;
-  return { steps, curve, reachable: 100, watches: [], finds: faults.map(find), outside: ["a"] };
+  return {
+    steps,
+    curve,
+    reachable: 100,
+    watches: [],
+    finds: faults.map(find),
+    outside: ["a"],
+    names: ["save b"],
+  };
 }
 
 const lineOf = (text: string, start: string): string =>
@@ -98,6 +106,7 @@ test("gives the four figures over the units that completed, three with their noi
   )!;
   assert.deepEqual(named!.split(",").sort(), ids.sort());
   assert.match(lineOf(text, "- Not among"), / 2 places in 2 packages take whatever comes/u);
+  assert.match(text, /^- Not among the faults: 2 names in 2 packages were asked for/mu);
   const id = hashOf("slow new").slice(0, 8);
   assert.match(lineOf(text, "**4."), /0 of the 1 finds .* 1 not judged yet/u);
   assert.match(
@@ -265,9 +274,9 @@ test("plays a unit with the watch off, on and off, and says what does not compil
   assert.deepEqual(
     plays.map((each) => typeof each !== "string" && each.watches.map(({ name }) => name)),
     [
-      ["kinds", "values"],
-      ["save", "kinds", "values"],
-      ["kinds", "values"],
+      ["kinds", "values", "names"],
+      ["save", "kinds", "values", "names"],
+      ["kinds", "values", "names"],
     ],
   );
   const kinds = Object.values((await play("plays", "kinds")).plays);

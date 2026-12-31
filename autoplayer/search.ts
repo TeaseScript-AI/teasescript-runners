@@ -346,6 +346,7 @@ export class Search implements Watch {
     this.values = options.off.has("values") ? null : new ValueWatch(script);
     this.known = options.off.has("earlier") ? [] : (options.earlier ?? []).map(([one]) => one!);
     script.kinds.on = !options.off.has("kinds");
+    script.names.on = !options.off.has("names");
   }
 
   /** The computer time this play took, so that a busy machine does not shorten it. */
@@ -1484,6 +1485,7 @@ export class Search implements Watch {
     }
     // What a report plays again is no play of the search.
     kinds.on = false;
+    this.script.names.on = false;
     Object.assign(watching, UNWATCHED);
   }
 
@@ -1492,7 +1494,7 @@ export class Search implements Watch {
   /**
    * Plays ways again on which something from outside comes into a place, with one part of it of another kind: that is
    * what a save or a page can hold as well, and the compiler cannot check it. Only the watches on kinds and on values
-   * learn from it: nothing else that happens in such a play counts as reached or found.
+   * learn from it, and the one on names which were there: nothing else in such a play counts as reached or found.
    */
   #changePlays(): void {
     const { kinds } = this.script;

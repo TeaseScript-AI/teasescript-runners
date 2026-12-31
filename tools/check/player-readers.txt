@@ -2,6 +2,7 @@
 tests/autoplayer/compare-plays.test.ts
 tests/autoplayer/equal-plays.test.ts
 tests/autoplayer/kinds.test.ts
+tests/autoplayer/names.test.ts
 tests/autoplayer/new-teases.test.ts
 tests/autoplayer/scripts.test.ts
 tests/autoplayer/values.test.ts

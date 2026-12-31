@@ -369,13 +369,19 @@ export function figuresOf(units: readonly Unit[], asked: Asked, full = false): s
     );
     out.push(...watchesOf(watches).map((line) => `- ${line}`));
   }
-  const outside = complete.flatMap(({ hash, plays }) =>
-    plays.head.outside.map((id) => ({ hash, id: `${hash} ${id}` })),
-  );
-  if (outside.length > 0)
-    out.push(
-      `- Not among the faults: ${new Set(outside.map(({ id }) => id)).size} places in ${new Set(outside.map(({ hash }) => hash)).size} packages take whatever comes from outside.`,
+  for (const [what, before, after] of [
+    ["outside", "places", " take whatever comes from outside"],
+    ["names", "names", " were asked for in a play that never held them"],
+  ] as const) {
+    const some = complete.flatMap(({ hash, plays }) =>
+      // (a unit kept from before there was a watch on names has none)
+      (plays.head[what] ?? []).map((id) => ({ hash, id: `${hash} ${id}` })),
     );
+    if (some.length > 0)
+      out.push(
+        `- Not among the faults: ${new Set(some.map(({ id }) => id)).size} ${before} in ${new Set(some.map(({ hash }) => hash)).size} packages${after}.`,
+      );
+  }
   out.push(
     `**4. How often it was wrong:** ${
       gained.length === 0

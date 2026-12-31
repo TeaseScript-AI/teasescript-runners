@@ -1,7 +1,7 @@
 // Plays each PATH, a package folder or one .tease file, and reports what it found:
 //   node dist/autoplayer/play.js [--seconds 20] [--steps N] [--each-wait] [--seed 1] [--patience 20000] [--jobs 1] [--out DIR] [--earlier DIR]... [--off save,drive] PATH...
 // --out: each report is kept as DIR/<name>.json. What that file and those in each --earlier DIR found is played again
-// first; not with --off earlier. --off save,kinds,values: without those watches (README.md).
+// first; not with --off earlier. --off save,kinds,values,names: without those watches (README.md).
 import { spawn } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { userInfo } from "node:os";
