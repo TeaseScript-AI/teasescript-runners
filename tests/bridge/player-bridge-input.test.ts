@@ -167,7 +167,7 @@ const TAPE: readonly (readonly [string, Step])[] = [
       args: { buttonId: playerRuntimePermanentButtons(shown.state)[0]!.buttonId },
     }),
   ],
-  ["edit", () => ({ op: "applyStorageEdit", args: { key: "edited", value: 7, expected: null } })],
+  ["edit", () => ({ op: "applyStorageEdit", args: { key: "edited", value: 7 } })],
   ["end", answer("activateButton")],
   ["last", answer("activateButton")],
 ];
@@ -378,7 +378,7 @@ test("the input and storage ops (#1873) refuse malformed arguments, and a stale 
     ["stepFormField", { actionId, fieldId: "f", draft: 3, option: null }],
     ["pressPermanentButton", { buttonId: "1" }],
     ["completeStorageWrite", { actionId, stored: "yes" }],
-    ["applyStorageEdit", { key: 1, value: 2, expected: null }],
+    ["applyStorageEdit", { key: 1, value: 2 }],
     ["applyStorageEdit", { key: "k" }],
   ] as const)
     await assert.rejects(

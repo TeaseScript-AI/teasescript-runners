@@ -15,7 +15,6 @@ import {
   draftPlayerRuntimeImport,
   importPlayerRuntimeText,
   pressPlayerRuntimePermanentButton,
-  playerRuntimeSavedValues,
   selectPlayerRuntimeChoice,
   skipPlayerRuntimeImage,
   stepPlayerRuntimeFormField,
@@ -25,7 +24,6 @@ import {
 } from "../../runtime/runtime-adapter.js";
 import { activePlayerRuntimeInteraction } from "../../runtime/runtime-view.js";
 import type { SerializableRuntimeValue } from "../../../src/values/value-shapes.js";
-import { findScriptStorageEntry, serializableEquals } from "../../../src/playback.js";
 import { exactly, isRecord } from "../argument-checks.js";
 import { admissionOf, isHeldMedia, type HeldMedia } from "../held-media.js";
 import type { OpOutcome } from "../worker-host.js";
@@ -242,39 +240,20 @@ export function inputOps() {
       false,
     ),
     applyStorageEdit: sessionOp<
-      { readonly key: string; readonly value: unknown; readonly expected: unknown },
-      ExternalStorageEditOutcome | { readonly kind: "changed" },
-      {
-        readonly key: string;
-        readonly value: SerializableRuntimeValue;
-        /** The value the editor started from, which the session must still hold; `null` for none. */
-        readonly expected: SerializableRuntimeValue;
-      }
+      { readonly key: string; readonly value: unknown },
+      ExternalStorageEditOutcome,
+      { readonly key: string; readonly value: SerializableRuntimeValue }
     >(
       // The engine validates the edit itself (`invalidEdit`), as it does today.
-      (
-        args,
-      ): args is { readonly key: string; readonly value: unknown; readonly expected: unknown } =>
+      (args): args is { readonly key: string; readonly value: unknown } =>
         isRecord(args) &&
-        exactly(args, ["key", "value", "expected"]) &&
+        exactly(args, ["key", "value"]) &&
         typeof args.key === "string" &&
-        "value" in args &&
-        "expected" in args,
+        "value" in args,
       (held, args) => {
         // EVIDENCE: validation: the engine validates the value, which the check admits as anything.
-        const { key, value, expected } = args as {
-          readonly key: string;
-          readonly value: SerializableRuntimeValue;
-          readonly expected: SerializableRuntimeValue;
-        };
-        const current = held.sessionForOperation();
-        const saved = findScriptStorageEntry(
-          { scriptStorage: playerRuntimeSavedValues(current) },
-          key,
-        );
-        if (!serializableEquals(saved?.value ?? null, expected))
-          return answered(held, { session: current, outcome: { kind: "changed" } });
-        const result = applyPlayerRuntimeStorageEdit(current, { key, value });
+        const edit = args as { readonly key: string; readonly value: SerializableRuntimeValue };
+        const result = applyPlayerRuntimeStorageEdit(held.sessionForOperation(), edit);
         // The edit's mark, in the edit's own host step: the publication that shows the edit carries it.
         if (result.outcome.kind === "applied") held.marksEdited();
         return answered(held, result);

@@ -182,8 +182,10 @@ const wordsAt = (instruction: number, { so, eo }: PlanSourceLocation): string =>
   `${instruction} ${so} ${eo}`;
 
 /**
- * What the compiler made in `plan`: the temporaries that say whether a default is still to be worked out, and the words
- * of an instruction at which several expressions stand, since the checker answers for one of them only.
+ * What the compiler made in `plan`: the temporaries that say whether a default is still to be worked out, or that hold
+ * the value of a tested path, with `null` for nothing there, and the words of an instruction at which several expressions
+ * stand, since the checker answers for one of them only. A tested path is none beside its last step, which leaves the
+ * value that is there.
  */
 function madeIn(plan: InstructionPlan): {
   readonly flags: ReadonlySet<number | undefined>;
@@ -193,12 +195,17 @@ function madeIn(plan: InstructionPlan): {
   const met = new Set<string>();
   const words = new Set<string>();
   for (const [index, instruction] of plan.instructions.entries()) {
-    const flag = "defaultTemporary" in instruction ? instruction.defaultTemporary : null;
+    const flag =
+      instruction.kind === "storeTemporary" && instruction.value.kind === "testedPath"
+        ? instruction.temporaryId
+        : "defaultTemporary" in instruction && instruction.defaultTemporary;
     if (typeof flag === "number") flags.add(flag);
     const open = [...instructionExpressions(instruction)];
     for (let next = open.pop(); next !== undefined; next = open.pop()) {
-      const key = wordsAt(index, next.span);
-      (met.has(key) ? words : met).add(key);
+      if (next.kind !== "testedPath") {
+        const key = wordsAt(index, next.span);
+        (met.has(key) ? words : met).add(key);
+      }
       open.push(...expressionPlanChildren(next));
     }
   }

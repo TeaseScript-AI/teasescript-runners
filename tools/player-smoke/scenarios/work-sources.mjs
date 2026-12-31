@@ -49,12 +49,10 @@ const timerDisplay = (n) => ({
   "update interaction/TimerDisplay.vue": n,
   "update @vue TransitionGroup in interaction/TimerRegion.vue": n,
 });
-// The keep's five-second interval, one or two in six seconds, which looks whether the session changed (#7789).
-const KEEP_LOOKS = { "interval session/persistence/keepMoments.ts": 3 };
 const RESTING = {
-  question: { ...KEEP_LOOKS },
+  question: {},
   // A refused typed answer's notice, left showing at rest (#5847).
-  notice: { ...KEEP_LOOKS },
+  notice: {},
   timer: {
     // The ring's steps, one timeout and one frame each: 60 s at 90 px steps every 236 ms, 24 in six seconds (#7512).
     "timer session/useRuntimeSceneClock.ts": 30,
@@ -74,7 +72,6 @@ const RESTING = {
   },
 };
 const TAP = {
-  ...KEEP_LOOKS,
   // The keyboard's tracking: focus leaves the choice, checked after the task.
   "timer interaction/usePlayerConditions.ts": 2,
   // The reply spoken to a screen reader, one announcement for all of it: the region empties, then takes the text.

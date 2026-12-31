@@ -49,7 +49,7 @@ export function storageKey(
  * every entry and the representation does not depend on the order of earlier writes.
  */
 export function findScriptStorageEntry(
-  view: { readonly scriptStorage: readonly RuntimeScriptStorageEntrySnapshot[] },
+  view: ScriptStorageView,
   key: string,
 ): RuntimeScriptStorageEntrySnapshot | undefined {
   const position = entryPosition(view.scriptStorage, key);
