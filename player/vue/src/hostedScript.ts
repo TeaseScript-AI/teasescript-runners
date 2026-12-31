@@ -124,7 +124,7 @@ type Preparation =
       readonly errors: readonly PlayerScriptDiagnostic[];
       readonly identity: ScriptIdentity;
     }
-  /** This Playroom refuses the script for good: its publication's format, engine interface or table version differs. */
+  /** This Playroom refuses the script for good: it does not run its publication's format, engine interface or table. */
   | { readonly kind: "refused"; readonly problems: readonly Problem[] };
 
 /**
