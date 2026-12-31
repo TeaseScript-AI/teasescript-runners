@@ -74,7 +74,7 @@ test("mixed written-value kinds need a union-typed place, while values and text 
       code: "TSV044",
       at: 'askChoice first: "A", 2: "B"',
     },
-    { source: 'let x = askChoice 1e999: ["A"]', code: "TSC001", at: "1e999" },
+    { source: 'let x = askChoice 1e999: "A"', code: "TSC001", at: "1e999" },
   ];
   for (const { source, code, at } of rejected) {
     const result = compileSource(source);
@@ -114,12 +114,12 @@ test("interaction result domains participate in existing numeric semantic checks
   // A choice returns each button's value; an option without a written value returns itself.
   assert.notEqual(compileSource("let values = (askChoice 1, 2)..3\nexit").plan, null);
   assert.notEqual(compileSource("let values = (askChoice [1, 2])..3\nexit").plan, null);
-  assert.notEqual(compileSource("let values = (askChoice [{ text: 1 }])..3\nexit").plan, null);
+  assert.notEqual(compileSource("let values = (askChoice { text: 1 })..3\nexit").plan, null);
   // Both choices return text, which cannot start a range (V30 §6, V30 §19); options whose `text` mixes text and an
   // integer are an error within the list (V30 §12: a list holds one type).
   for (const [source, code, at] of [
     ['let values = (askChoice "a", b: "B")..3\nexit', "TSV010", '(askChoice "a", b: "B")'],
-    ['let values = (askChoice [{ text: "A" }])..3\nexit', "TSV010", '(askChoice [{ text: "A" }])'],
+    ['let values = (askChoice { text: "A" })..3\nexit', "TSV010", '(askChoice { text: "A" })'],
     [
       'let values = (askChoice [{ text: "A" }, { text: 1, value: "b" }])..3\nexit',
       "TSV044",
@@ -150,11 +150,7 @@ test("a list in a text field is a compile error when the compiler can see it", (
     ['showButton ["Go", "Run"]\nexit', "a button label", '["Go", "Run"]'],
     ['let answer = askText ["Name?"]\nexit', "an ask question", '["Name?"]'],
     ['let answer = askNumber hint: ["Count?"]\nexit', "an input hint", '["Count?"]'],
-    [
-      'let answer = askChoice first: [{ text: ["A"] }]\nexit',
-      "the text of a choice option",
-      '["A"]',
-    ],
+    ['let answer = askChoice first: { text: ["A"] }\nexit', "the text of a choice option", '["A"]'],
     ['timer(duration: 1 s, label: ["Beat"])\nexit', "a timer label", '["Beat"]'],
     ['speaker coach { title: ["Coach"] }\nexit', "the speaker's title", '["Coach"]'],
     [
@@ -177,7 +173,7 @@ test("a list in a text field is a compile error when the compiler can see it", (
       [
         [
           "TSV040",
-          `A list cannot be ${field}. Select one element with "\${list}" or list.random.`,
+          `A list cannot be ${field}. Select one element with "\${list}" or list.random().`,
           start,
           start + at.length,
         ],

@@ -219,7 +219,7 @@ test("an operand of the closed list's positions keeps its refusal where a value 
     assert.deepEqual(routed("let v = fromJson(3, default: 0)\nexit\n", mode), []);
   // (the same where today's checker plans, as it types `fromJson`'s value unknown, #4630)
   for (const [body, refused] of [
-    ...["askNumber", "askInteger", "askChoice"].map(
+    ...["askNumber", "askInteger", "askBoolean"].map(
       (ask) =>
         [
           `let v = fromJson(hostValue, default: "fallback", files: false)\nlet q = ${ask}("q", prefill: v)`,

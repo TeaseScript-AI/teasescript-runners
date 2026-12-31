@@ -408,18 +408,12 @@ export function atSayModeBeforeBoundedText(parser: Parser): boolean {
   );
 }
 
-/** The token at `indexAfterSayMode`. */
-export function peekAfterSayMode(parser: Parser): Token | null {
-  const index = indexAfterSayMode(parser);
-  return index === null ? null : parser.tokens[index]!;
-}
-
 /**
- * The index of the token after the `bubble` or `prose` here and its options, or `null` when the parentheses after it
- * cannot hold them: they hold none or named ones only.
+ * The token after the `bubble` or `prose` here and its options, or `null` when the parentheses after it cannot hold
+ * them: they hold none or named ones only.
  */
-export function indexAfterSayMode(parser: Parser): number | null {
-  if (parser.peek(1).kind !== TokenKind.LeftParenthesis) return parser.current + 1;
+export function peekAfterSayMode(parser: Parser): Token | null {
+  if (parser.peek(1).kind !== TokenKind.LeftParenthesis) return parser.peek(1);
   let first = 2;
   while (parser.peek(first).kind === TokenKind.Newline) first += 1;
   if (
@@ -428,7 +422,7 @@ export function indexAfterSayMode(parser: Parser): number | null {
   )
     return null;
   const closer = parser.closerOf(parser.current + 1);
-  return closer === undefined ? null : closer + 1;
+  return closer === undefined ? null : parser.peek(closer + 1 - parser.current);
 }
 
 /** The mode a presentation object was written with: its first property, `kind`, holds `bubble` or `prose`. */

@@ -31,7 +31,7 @@ test("a value that fills the line below a say's comma is its pacing, as on one l
     // The words `prose` and `skippable` are names here only when the pacing below them is read.
     "say prose,\n  2 s",
     "say skippable,\n  instant",
-    'let line = say "a",\n  spans.random',
+    'let line = say "a",\n  spans.random()',
     'if ready { say "a",\n  2 s }',
     'let all = [say "a",\n  2 s, 3]',
   ])
@@ -87,7 +87,7 @@ test("a pacing that gives a duration, or may give one, is no error", () => {
     'function f(d) { say "a", d.remove("k") }',
     'let p = null\nsay "a", p otherwise 2 s',
     // What an untyped parameter holds is its callers' to say, and the run's to check.
-    'function f(p) { say "a", p }\nif askChoice "?" { f(null) }',
+    'function f(p) { say "a", p }\nif askBoolean "?" { f(null) }',
   ])
     assert.deepEqual(
       compileSource(`${source}\nexit\n`).diagnostics.filter(

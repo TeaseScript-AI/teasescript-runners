@@ -1,5 +1,5 @@
 {
-"recorded": {"how":"node tools/test-runner/record-frozen.mjs dist/tests/runtime/chain/captures.test.js, after a build","commit":"1b0375266296ade93906c6f33a6b114c393686eb","start":{"format":"teasescript-runtime-snapshot","version":100,"globals":[],"speakers":[],"defaultSpeaker":null,"contextualSpeaker":null,"rng":{"algorithm":"xorshift32-v1","state":7},"warnedSpeakerIds":[],"nextEventSequence":1,"nextSpeakerId":1,"currentSessionTimeMs":0,"observedSessionTimeMs":0,"chatPacingSettings":{"baseDelayMs":1500,"delayPerWordMs":300,"delayPerCharacterMs":30},"temporalCaptures":[{"boundaryMs":0,"sinceEventSequence":0,"epochMs":null,"context":{"zone":{"name":"UTC","initialOffsetSeconds":0,"transitions":[]},"presentation":{"date":"{year}-{month}-{day}","time":"{hour}:{minute}","timeWithSeconds":"{hour}:{minute}:{second}","dateTime":"{year}-{month}-{day} {hour}:{minute}","dateTimeWithSeconds":"{year}-{month}-{day} {hour}:{minute}:{second}","padDay":true,"padMonth":true,"padHour":true,"hourCycle":"h23","dayPeriods":["AM","PM"]}}}],"foregroundAction":null,"backgroundActions":[],"nextActionId":1,"lastSettlement":null,"interactionResultHandoff":null,"settledTimers":[],"nextTimerId":1,"pendingTimerHandlers":[],"admittedPresses":[],"stageImage":null,"capturedImages":[],"storedFiles":[],"scriptStorage":[],"scriptStoragePersistent":false,"settledMedia":[],"nextMediaId":1,"cameraView":null,"nextPermanentButtonId":1,"liveMessages":[],"debugMode":false,"playerProfile":[],"randomControl":null,"maxCallDepth":1024,"status":"ready","failure":null}},
+"recorded": {"how":"node tools/test-runner/record-frozen.mjs dist/tests/runtime/chain/captures.test.js, after a build","commit":"b63fd3fdbd5b918839dbe46a43682346cebf017e","start":{"format":"teasescript-runtime-snapshot","version":100,"globals":[],"speakers":[],"defaultSpeaker":null,"contextualSpeaker":null,"rng":{"algorithm":"xorshift32-v1","state":7},"warnedSpeakerIds":[],"nextEventSequence":1,"nextSpeakerId":1,"currentSessionTimeMs":0,"observedSessionTimeMs":0,"chatPacingSettings":{"baseDelayMs":1500,"delayPerWordMs":300,"delayPerCharacterMs":30},"temporalCaptures":[{"boundaryMs":0,"sinceEventSequence":0,"epochMs":null,"context":{"zone":{"name":"UTC","initialOffsetSeconds":0,"transitions":[]},"presentation":{"date":"{year}-{month}-{day}","time":"{hour}:{minute}","timeWithSeconds":"{hour}:{minute}:{second}","dateTime":"{year}-{month}-{day} {hour}:{minute}","dateTimeWithSeconds":"{year}-{month}-{day} {hour}:{minute}:{second}","padDay":true,"padMonth":true,"padHour":true,"hourCycle":"h23","dayPeriods":["AM","PM"]}}}],"foregroundAction":null,"backgroundActions":[],"nextActionId":1,"lastSettlement":null,"interactionResultHandoff":null,"settledTimers":[],"nextTimerId":1,"pendingTimerHandlers":[],"admittedPresses":[],"stageImage":null,"capturedImages":[],"storedFiles":[],"scriptStorage":[],"scriptStoragePersistent":false,"settledMedia":[],"nextMediaId":1,"cameraView":null,"nextPermanentButtonId":1,"liveMessages":[],"debugMode":false,"playerProfile":[],"randomControl":null,"maxCallDepth":1024,"status":"ready","failure":null}},
 "tests": {
 "captures into a variable, a global with tags and a statement, and the camera view shown, moved and hidden, play as their rows state": [
 {"source": "fixture:capture", "fresh": {"seed":7}, "ending": "halted", "operations": [
@@ -585,7 +585,7 @@
 "status": "halted"
 }}
 ], "variables": []},
-{"source": "fixture:capture-tags", "fresh": {"seed":7}, "ending": "failed", "operations": [
+{"source": "fixture:capture-tags", "fresh": {"seed":7}, "ending": "halted", "operations": [
 {"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
 {"kind":"actionRequested","sequence":1,"action":{"kind":"capture","capture":"photo","tags":[{"name":"bedroom","value":null},{"name":"punishment","value":4}],"actionId":1,"owningInstruction":0,"createdAtMs":0,"requestEventSequence":1},"span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":45,"line":0,"column":45}}}
 ], "changed": {
@@ -625,12 +625,12 @@
 }},
 {"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
 {"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":7,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"[]","spans":[],"ending":""}]}],"visibleText":"[]"},"text":"[]","span":{"start":{"offset":72,"line":2,"column":0},"end":{"offset":123,"line":2,"column":51}}},
-{"kind":"runtimeFailure","sequence":8,"code":"TSR082","message":"No image has these tags.","path":"main.tease","span":{"start":{"offset":134,"line":3,"column":10},"end":{"offset":157,"line":3,"column":33}}}
+{"kind":"developerWarning","sequence":8,"severity":"warning","code":"TSW011","message":"showImage got no image, so the Stage shows none: its value is null, or no image matches its tags.","span":{"start":{"offset":124,"line":3,"column":0},"end":{"offset":157,"line":3,"column":33}}},
+{"kind":"exit","sequence":9,"span":{"start":{"offset":158,"line":4,"column":0},"end":{"offset":162,"line":4,"column":4}}}
 ], "changed": {
-"nextEventSequence": 9,
+"nextEventSequence": 10,
 "interactionResultHandoff": null,
-"status": "failed",
-"failure": {"code":"TSR082","message":"No image has these tags.","path":"main.tease","span":{"start":{"offset":134,"line":3,"column":10},"end":{"offset":157,"line":3,"column":33}}}
+"status": "halted"
 }}
 ], "variables": []},
 {"source": "fixture:capture-tags", "fresh": {"seed":7}, "ending": "halted", "operations": [

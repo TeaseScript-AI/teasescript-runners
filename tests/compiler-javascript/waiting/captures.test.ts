@@ -102,8 +102,8 @@ const FIXTURES: readonly (readonly [
     { stores: { globals: { b: null } } },
   ],
   // The catalog holds the tagged photos only, in the order taken; a query says its list whole, and a pick draws once
-  // (V30 "Tagged selection"), here the one photo that matches. With no photo the pick finds none, a runtime error
-  // (TSR082). RECORDED: the fault stands from `tagged` on, and the failing pick takes no draw; V30 states neither.
+  // (V30 "Tagged selection"), here the one photo that matches. With no photo the pick finds none: it takes no
+  // draw, warns as `showImage null` does (TSW011) and the script goes on.
   [
     "capture-tags",
     "photo",
@@ -129,7 +129,8 @@ const FIXTURES: readonly (readonly [
       requested(["hall"]),
       ...denied('takePhoto(tags: ["hall"])'),
       ...says("[]"),
-      fault("TSR082", "pick", 'tagged "punishment" > 2'),
+      warning("TSW011", 'showImage tagged "punishment" > 2'),
+      exit("exit"),
     ],
   ],
   // A capture in a function's region, and twice in a repeat, the tags read anew each time.

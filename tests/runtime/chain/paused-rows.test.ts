@@ -411,7 +411,7 @@ test("a save's pending draw at a unit row stands at that row", async () => {
 
 test("a start value's draw has no position: it faults before the control is asked", async () => {
   const build = await built(
-    'global pick = (load "pi" + "cks", default: [1, 2]).random\nexit',
+    'global pick = (load "pi" + "cks", default: [1, 2]).random()\nexit',
     "debug",
   );
   let asked = 0;

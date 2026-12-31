@@ -1,0 +1,11 @@
+// The browser smoke's form of choices (`tools/player-smoke/scenarios/form-choice-list.mjs`, #9554): a field of three
+// options, one of ten, one of two, and a typed one.
+let plan = askForm "Plan your city walk", fields: {
+    pace: { text: "Pace", options: ["Slow", "Steady", "Fast"] },
+    guide: { text: "Guide", options: ["On", "Off"] },
+    name: { text: "Name", value: "Ada" },
+    stop: { text: "Stop", options: ["Harbour", "Garden", "Museum", "Market", "Pier", "Park", "Canal", "Library", "Bridge", "Tower"] }
+}
+say "${plan.pace}, ${plan.guide}, ${plan.name}, ${plan.stop}", instant
+showButton "Done"
+exit

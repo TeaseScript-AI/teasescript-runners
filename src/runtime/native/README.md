@@ -10,7 +10,7 @@ native values too. A list search and `==` or `!=` keep nested set indexes for th
 set's own index. Generated code copies an operator or method result where it keeps it.
 
 `sort` reads a list of scalars and leaf records as it is and converts one that holds a composite. `shuffle` and
-`.random` convert candidates only where random control asks for the draw's support. A fault can convert an invalid
+`.random()` convert candidates only where random control asks for the draw's support. A fault can convert an invalid
 operand to describe it. The type checks of typed stores, `is`, adds and `+=` read native values
 through their views too, by the matcher that checks canonical ones (`values/type-checks.ts`). An add whose check
 settles on the list's items reads canonical copies in `settleItems` (`operations/settled-items.ts`). Other shared rules

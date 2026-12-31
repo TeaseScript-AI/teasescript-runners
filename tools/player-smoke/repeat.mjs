@@ -33,9 +33,10 @@ export function playOnce(path, env) {
 }
 
 /**
- * Plays `scenario` `times` times through `play()`, printing each failed play as it ends, then every failure's text and
- * the count; whether every play passed. A play that neither passes nor names a failed scenario (an unknown name, no
- * Chromium, a browser that did not start) ends the run, its output printed: its result is no answer about the scenario.
+ * Plays `scenario` `times` times through `play()`, printing each play as it ends with the count so far, which a job cut
+ * short leaves (#9545), then every failure's text and the count; whether every play passed. A play that neither passes
+ * nor names a failed scenario (an unknown name, no Chromium, a browser that did not start) ends the run, its output
+ * printed: its result is no answer about the scenario.
  */
 export function playTimes({ scenario, times }, play, print = console.log) {
   const say = (line) => print(`player-browser-smoke: ${line}`);
@@ -58,6 +59,7 @@ export function playTimes({ scenario, times }, play, print = console.log) {
       );
       return false;
     }
+    say(`${number - failures.length} of ${number} plays passed so far, of ${times}`);
   }
   if (failures.length > 1) for (const failure of failures) say(failure);
   say(

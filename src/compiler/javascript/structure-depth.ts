@@ -13,7 +13,6 @@ import type {
   StorageLoadExpressionPlan,
 } from "../../plan/model.js";
 import { type Construct, planStructure } from "../../plan/structure.js";
-import { mayFindNothing } from "../../plan/tested-paths.js";
 
 /**
  * The deepest nesting the generated module may hold, in levels: a construct (a chain of `if`s is one `if`) or an
@@ -24,9 +23,9 @@ import { mayFindNothing } from "../../plan/tested-paths.js";
 export const STRUCTURE_DEPTH = 64;
 
 /**
- * The deepest nesting of type tests' own code: a test's block, inside a key of another test, and the `if` past the rest
- * of a test (`TestedPath`), inside another. Counted apart from `STRUCTURE_DEPTH`, so that what a test needs takes no
- * level from the author; the two bounds together stay below the parse depths measured.
+ * The deepest nesting of tested paths' own code: a path's block, inside a key of another path, and the `if` past the
+ * rest of a path (`TestedPath`), inside another. Counted apart from `STRUCTURE_DEPTH`, so that what a test needs takes
+ * no level from the author; the two bounds together stay below the parse depths measured.
  */
 const TEST_DEPTH = 64;
 
@@ -87,7 +86,7 @@ export interface ConstructLevels {
    * is evaluated inside its loop, an `if`'s and a `repeat`'s or `for`'s expression before it.
    */
   readonly condition: number;
-  /** Whether it is the `if` past the rest of a type test, which counts toward `TEST_DEPTH` alone. */
+  /** Whether it is the `if` past the rest of a tested path, which counts toward `TEST_DEPTH` alone. */
   readonly ofTest: boolean;
 }
 
@@ -102,14 +101,14 @@ export function constructLevels(
   return { inner: ofTest ? depth : depth + 1, condition: inside ? depth + 1 : depth, ofTest };
 }
 
-/** Whether the `jumpIfFalse` at `at` leaves a type test whose path so far found nothing. */
+/** Whether the `jumpIfFalse` at `at` leaves a tested path that so far found nothing. */
 function leavesTest(instructions: readonly Instruction[], at: number): boolean {
   const jump = instructions[at];
   const before = instructions[at - 1];
   return (
     jump?.kind === "jumpIfFalse" &&
     before?.kind === "prepareReference" &&
-    before.answer !== undefined
+    before.reached !== undefined
   );
 }
 
@@ -238,7 +237,7 @@ function regionRefusal(
 
 /**
  * The most blocks the emitter opens on one path of `root`'s tree (`ExpressionWalk.openBlock`), and, apart, the most of
- * type tests (`ExpressionWalk.openTest`).
+ * tested paths (`ExpressionWalk.openTest`).
  */
 function expressionBlocks(root: ExpressionPlan): {
   readonly blocks: number;
@@ -293,12 +292,13 @@ function expressionBlocks(root: ExpressionPlan): {
         );
         continue;
       }
-      case "typeTest": {
-        const inside = mayFindNothing(expression.value) ? tests + 1 : tests;
+      case "testedPath": {
+        const inside = tests + 1;
         mostTests = Math.max(mostTests, inside);
         pending.push({ expression: expression.value, blocks, tests: inside, shared: false });
         continue;
       }
+      case "typeTest":
       case "literal":
       case "regex":
       case "duration":

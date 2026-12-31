@@ -24,6 +24,7 @@ after(() => {
 });
 
 const ask = (owner: string, steps = 1) => questionOf(join(root, "sets"), owner, "play", { steps });
+const TOOL = "this-commit";
 const resultsOf = ({ owner, mark }: Run): string => join(root, "jobs/results", owner, mark);
 
 /** Publishes what a job brought as the queue does, under `name`: the job's id, with ".attempt1" for a try before. */
@@ -53,7 +54,7 @@ const seenOf = (run: Run | null): string => {
 };
 
 test("keeps what it saw of a run when the queue removes it, and takes each try in its order", () => {
-  const run = newRun(ask("me"));
+  const run = newRun(ask("me"), TOOL);
   assert.equal(seenOf(run), "a >undefined; b >undefined");
   const first = arrive(run, "9", 1.5, { a: "bad", b: "good" });
   assert.equal(seenOf(run), "a bad>bad; b good>good");
@@ -71,7 +72,7 @@ test("keeps what it saw of a run when the queue removes it, and takes each try i
 });
 
 test("reads only what the queue published whole, for what was asked", () => {
-  const run = newRun(ask("reads"));
+  const run = newRun(ask("reads"), TOOL);
   arrive(run, ".5.1.tmp", 1, { a: "staged" });
   arrive(run, "4", 1, { a: "of a failed collection" }, { sums: false });
   const late = arrive(run, "3", 1, { a: "kept after a failed collection" });
@@ -98,15 +99,19 @@ test("reads only what the queue published whole, for what was asked", () => {
 
 test("begins each run with nothing, apart for each owner and question, and names what lacks", () => {
   const question = ask("one-a");
-  assert.equal(lastRun(question), null);
-  const first = newRun(question);
+  assert.equal(lastRun(question, TOOL), null);
+  const first = newRun(question, TOOL);
   arrive(first, "1", 1, { a: "good", b: "good" });
-  assert.equal(seenOf(lastRun(question)), "a good>good; b good>good");
-  assert.deepEqual([lastRun(ask("one_a")), lastRun(ask("one-a", 2))], [null, null]);
+  assert.equal(seenOf(lastRun(question, TOOL)), "a good>good; b good>good");
+  assert.deepEqual([lastRun(ask("one_a"), TOOL), lastRun(ask("one-a", 2), TOOL)], [null, null]);
   assert.throws(() => ask("../me"), /takes no owner/u);
+  // From a checkout at another commit it is the same run, and its first lines say whose command played it.
+  const elsewhere = lastRun(question, "another-commit");
+  assert.deepEqual(elsewhere, { ...first, by: TOOL });
+  assert.match(standOf(elsewhere, "items", 2, [], []).text, /- Played by .* at this-commit, and/u);
 
-  const second = newRun(question);
-  assert.deepEqual(lastRun(question), second);
+  const second = newRun(question, TOOL);
+  assert.deepEqual(lastRun(question, TOOL), second);
   assert.equal(seenOf(second), "a >undefined; b >undefined");
   assert.ok(existsSync(first.folder));
 
