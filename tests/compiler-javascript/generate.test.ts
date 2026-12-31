@@ -68,7 +68,7 @@ interface LoadedProgram {
 
 /** A program's regions: `files`, the expressions of its files' functions, and no author function or block. */
 function regions(files: readonly string[]): ProgramRegions {
-  return { files, functions: new Map(), blocks: new Map(), fixed: [] };
+  return { files, functions: new Map(), blocks: new Map() };
 }
 
 async function loadProgram(module: string): Promise<LoadedProgram> {
@@ -207,7 +207,6 @@ test("the module's frame returns the program's files, functions and blocks from 
     files: ["(() => {\n    const marks = [];\n    return () => marks;\n  })()", "() => rt"],
     functions: new Map([[functionIds[0]!, `() => ${functionIds[0]}`]]),
     blocks: new Map([[blockIds[0]!, `() => ${blockIds[0]}`]]),
-    fixed: [],
   });
   assert.ok(
     module.startsWith(

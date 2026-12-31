@@ -402,8 +402,6 @@ function compileReadFiles(
 
 interface CompiledProjectFile {
   result: ProjectFileCompilation;
-  /** `result.program` as the name pass gives it to the later stages (`FileSemanticResult.program`). */
-  program: Program;
   readonly source: string;
   /** `null` when parsing exhausted the call stack. */
   readonly parsed: ReturnType<typeof parse> | null;
@@ -547,8 +545,7 @@ function parseFile(path: string, source: string, parseSource = parse): CompiledP
     parsed = parseSource(source);
   } catch (error) {
     if (!isNativeStackExhaustion(error)) throw error;
-    const result = stackExhaustionResult(path, source, null, null);
-    return { result, program: result.program, source, parsed: null };
+    return { result: stackExhaustionResult(path, source, null, null), source, parsed: null };
   }
   // The parser reports a protected declaration name where it reads it, since the name pass skips a file that does not
   // parse (`let timer = 5` before an unparsable `${timer}`). It is a problem of the names that leaves the syntax
@@ -568,7 +565,6 @@ function parseFile(path: string, source: string, parseSource = parse): CompiledP
       semanticDiagnostics,
       diagnostics: Object.freeze([...parserDiagnostics, ...semanticDiagnostics]),
     }),
-    program: parsed.program,
     source,
     parsed,
   };
@@ -598,7 +594,6 @@ function checkProject(
       track,
     );
     names.forEach((result, index) => {
-      files[index]!.program = result.program;
       // The parser reported the file's protected declaration names already (see `parseFile`).
       const reported = new Set(files[index]!.result.semanticDiagnostics.map(diagnosticKey));
       addSemanticDiagnostics(
@@ -616,7 +611,7 @@ function checkProject(
       {
         files: files.map((file) => ({
           path: file.result.path,
-          program: file.program,
+          program: file.result.program,
           source: file.source,
           ...(file.picks === undefined ? {} : { picks: file.picks }),
         })),
@@ -636,7 +631,7 @@ function checkProject(
     // (every file's before any is added: a presentation check asks the analysis's known values, which may still refuse
     // it, and a refused analysis reports nothing of its own, #2801)
     const typed = types.diagnostics.map((diagnostics, index) => {
-      const { program } = files[index]!;
+      const program = files[index]!.result.program;
       // A presentation value the compiler knows is checked as its literal is (V30 §37). The type check reports the
       // problems of literals and of a value's kind too, so each problem is kept once.
       const reported = new Set(diagnostics.map(problemKey));
@@ -767,7 +762,7 @@ function checkFlow(
 ): { readonly plan: InstructionPlan | null; readonly unused: ReadonlySet<UnreadablePackageFile> } {
   try {
     const planFlow = new PlanControlFlow(plan);
-    const programs = files.map((file) => file.program);
+    const programs = files.map((file) => file.result.program);
     const ways = new DeadWays(planFlow, trace.origins, checked.ways);
     const reachability = new Reachability(programs, planFlow, trace, ways);
     const { untoldWays } = checked;
@@ -906,7 +901,7 @@ function lowerProject(
     const compiled = compileStableProject(
       files.map((file) => ({
         path: file.result.path,
-        program: file.program,
+        program: file.result.program,
         ...(file.picks === undefined ? {} : { picks: file.picks }),
         ...(file.captures === undefined ? {} : { captures: file.captures }),
         tags: scriptTags(file.result),

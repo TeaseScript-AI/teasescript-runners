@@ -140,8 +140,6 @@ export const ENTRY_OWNERS = {
   fallbackCheck: CHECK,
   fault: none("it throws a fault; the trace keeps what came before"),
   fileStore: RESULT,
-  fixed: none("Debug shows a use of a fixed value as one value: the walk's frame has it"),
-  fixedValues: none("it gives the fixed values' functions their library, once a session"),
   forSource: entry("the `for` source's record", "loopSource"),
   global: none("a read of a global: its record is generated code's `t.read`"),
   gotoFile: {

@@ -1,4 +1,3 @@
-import type { EnumDeclaration } from "../ast.js";
 import type { DiagnosticCode } from "../diagnostic-codes.js";
 import type { Diagnostic } from "../diagnostics.js";
 import { KEYWORD_TOKENS, STATEMENT_WORDS } from "../language-facts.js";
@@ -470,74 +469,6 @@ function spareBrace(parser: Parser, error: Diagnostic, at: number): Slip | null 
     },
   };
 }
-
-/**
- * What may be wrong with a bracket in the data of `read`, an enum of a file whose braces do not pair, at the first error
- * of the file: at most two changes of one token, the likelier one first. An error above the data or further on than the
- * first token behind the enum offers none, so no change reaches back over a statement that the file completes there.
- */
-export function enumSlips(
-  { tokens, shared }: Parser,
-  error: Diagnostic,
-  { entries, span: { end } }: EnumDeclaration,
-): readonly Slip[] {
-  const startOf = ({ span }: Token) => span.start.offset;
-  const { offset } = error.span.start;
-  const at = firstAtLeast(tokens, startOf, offset);
-  const last = firstAtLeast(tokens, startOf, end.offset) - 1;
-  const behind = shared.newlineRuns.ends[last + 1]!;
-  if (at > behind || !entries.some(({ data }) => data !== null && data.span.start.offset < offset))
-    return [];
-  const change = (message: string, place: number, isLeftOut: boolean, isOpener = false): Slip => {
-    const token = tokens[place]!;
-    const { start } = token.span;
-    const span = isLeftOut ? token.span : createSourceSpan(start, start);
-    return {
-      ...ownSlip(error, token),
-      own: null,
-      hasWords: true,
-      insert: isOpener ? createToken({ kind: TokenKind.LeftBrace, lexeme: "{", span }) : null,
-      leavesOut: isLeftOut ? [token] : [],
-      code: parserDiagnosticCode.expectedDelimiter,
-      span: token.span,
-      message,
-    };
-  };
-  const { kind } = tokens[at]!;
-  if (kind === TokenKind.Colon && at > 1 && isWord(tokens[at - 1]!)) {
-    const before = tokens[at - 2]!.kind;
-    const isOther = before === TokenKind.LeftBracket || before === TokenKind.LeftParenthesis;
-    const isNext = before === TokenKind.Comma && tokens[at - 3]?.kind === TokenKind.RightBrace;
-    return [
-      ...(isOther ? [change(OBJECT_OPENER, at - 2, true, true)] : []),
-      change(OBJECT_OPENER, at - 1, false, true),
-      ...(isNext ? [change(BRACE_BEFORE_FIELD, at - 3, true)] : []),
-    ];
-  }
-  if (kind === TokenKind.LeftBrace && tokens[at - 1]?.kind === TokenKind.LeftBrace)
-    return [change(SECOND_OPENER, at, true)];
-  if (at < last && (kind === TokenKind.RightBracket || kind === TokenKind.RightParenthesis))
-    return [change(CLOSER_IN_DATA, at, true)];
-  const goesOn = at === behind && (kind === TokenKind.Comma || isWord(tokens[at]!));
-  if (!goesOn || tokens[last]!.kind !== TokenKind.RightBrace || entries.at(-1)!.data === null)
-    return [];
-  const spare = change(CLOSER_AFTER_ENTRY, last, true);
-  // (where the `}` before it stands on a line above, either may be the one too many)
-  const above = tokens[last - 1]!;
-  if (above.kind !== TokenKind.Newline) return [spare];
-  const { start } = tokens[shared.newlineRuns.starts[last - 1]! - 1]!.span;
-  return [{ ...spare, span: createSourceSpan(start, end) }];
-}
-
-const OBJECT_OPENER =
-  "Check the opening brace of this object. Write its fields between braces, as in 'info: { score: 1 }'.";
-const BRACE_BEFORE_FIELD =
-  "Check the braces before this field, as in 'info: { score: 1 }, level: 2'.";
-const SECOND_OPENER =
-  "Check the two opening braces. Each entry takes one object, as in 'calm { level: 1 }'.";
-const CLOSER_IN_DATA = "Check the brackets in this entry's data, as in 'calm { level: 1 }'.";
-const CLOSER_AFTER_ENTRY =
-  "Check the closing braces after this entry. An entry can be followed by a comma or a new line, as in 'calm { level: 1 }, angry'.";
 
 const BLOCK_EXAMPLE = `A block starts with one '{' and ends with one '}', as in 'if score > 3 { say "Yes" }'.`;
 const BRACE_BEFORE_COMMAND = `A '{' is missing on the line that starts this block, before the block's first command, as in 'if score > 3 { (say "Yes").remove() }'.`;

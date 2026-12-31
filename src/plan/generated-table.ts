@@ -1,5 +1,5 @@
 import type { PlanSourceLocation } from "./model.js";
-import { FILE, INSTRUCTION, PLACE, TABLE_FACTS } from "./program-facts.js";
+import { INSTRUCTION, PLACE, TABLE_FACTS } from "./program-facts.js";
 import {
   exactly,
   flag,
@@ -73,8 +73,6 @@ const TABLE = record(
      * `first` of `openingInstructions` come first.
      */
     places: list<number | { readonly instruction: number; readonly span: TableSpan }>(placeRow()),
-    /** The places that the code of the plan's fixed values names, by an ID of their own. */
-    fixed: list(record({ file: FILE, span: TABLE_SPAN })),
     /** By file: what gives the spans in its source their lines and columns. */
     spanLines: list(SPAN_LINES),
   },

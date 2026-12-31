@@ -26,7 +26,6 @@ import {
   type StaticType,
 } from "./static-types.js";
 import { unwrap } from "./expression-children.js";
-import { writtenName } from "./operation-check-support.js";
 import { describeValue } from "./static-types/type-names.js";
 
 /** A prefill's problem: its code and its sentence. */
@@ -65,7 +64,7 @@ export function prefillProblem(
         "askPassword takes no 'prefill:', since a password is never suggested. Remove 'prefill:'.",
     };
   const error = (message: string): PrefillProblem => ({ code: "TSV039", message });
-  const name = expression.kind === "identifier" ? writtenName(expression) : null;
+  const name = expression.kind === "identifier" ? expression.name : null;
   const nonNull = nonNullType(type);
   const value = nonNull.kind === "never" ? resolved(type) : nonNull;
   const holds = !isKnown(type)

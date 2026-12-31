@@ -1,6 +1,6 @@
 # ADR 0041: Enums
 
-**Status:** Accepted; built are the declaration, a read of an entry's data by its name, and `toObject()`
+**Status:** Accepted; not built
 **Decision source:** the owner's decisions of 30 December 2026, given to their assistant: the word (about 17:15Z), an
 entry as text (18:28Z), the form as a whole in seven points (18:54Z), an entry as a choice (19:43Z), and `.next`
 (23:51Z). Dutch in quotation marks is their own wording (speech to text, which writes "inum" for enum and "0" for
@@ -8,8 +8,7 @@ entry as text (18:28Z), the form as a whole in seven points (18:54Z), an entry a
 *(Told)* marks what their assistant told them with the points, *(Assistant)* its reading of their words, and *(Record)*
 what this record adds.
 
-Built: the declaration, with the errors on its names and its data; a read of an entry's data by its name, as
-`Exercise.squats.level`; and `toObject()`. Not built: every other use of an enum (#9514).
+Not built: #7581 lists it; no issue builds it yet.
 
 ## Context
 
@@ -23,7 +22,7 @@ They came to this form after others that pressed an object and an enum into one,
 measure: "Hoe minder uitzonderingen en hoe minder unieke dingen, hoe mooier. […] Dat dingen gewoon logisch werken."
 ("The fewer exceptions and the fewer unique things, the better. That things simply work logically.")
 
-The example does not compile until the rest is built:
+The example does not compile until this is built:
 
 ```text
 enum Exercise {
@@ -88,13 +87,6 @@ otherwise you go back again. You can never go round unnoticed.")
 - *(Told)* Neither has parentheses, since each only reads ([ADR 0042](0042-parentheses.md)).
 - *(Told)* The first and the last entry are `Exercise.toList().first` and `Exercise.toList().last`, by the rules there
   are.
-
-**The data of an entry is worked out where the entry is used.** A mistake in it that the compiler did not catch stops
-the play there. A story that never uses the entry plays to its end. "Ja, optie C is prima." ("Yes, option C is fine.",
-31 December 2026, about 12:55Z.) *(Told)* The other two readings were a stop at the start of the session and one at the
-first use of the enum, whichever entry that is of. Under each, the compiler tells a mistake that it sees while the
-creator writes. *(The compiler coordinator's, with the runtime and Playroom coordinator's line)* The message stands at
-the mistake in the declaration and says where the entry was used.
 
 **An entry can be a button,** and comes back as the entry, at `askChoice`, `askChoices` and `askForm` ([ADR
 0018](0018-first-standard-library-poc-contract.md#askchoice)).

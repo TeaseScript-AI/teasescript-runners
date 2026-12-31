@@ -2,7 +2,7 @@ import type { Expression, FunctionParameter } from "./ast.js";
 import { conversionTo } from "./conversions.js";
 import { UNIT_OPERANDS } from "./duration.js";
 import { unwrap } from "./expression-children.js";
-import { expressionLabel, writtenName } from "./operation-check-support.js";
+import { expressionLabel } from "./operation-check-support.js";
 import { ROUND_FIX } from "./prefill-rules.js";
 import {
   isNumeric,
@@ -101,7 +101,7 @@ function expressionText(expression: Expression, depth = 0, visits?: Visits): str
       text = expression.raw;
       break;
     case "identifier":
-      text = writtenName(expression);
+      text = expression.name;
       break;
     case "durationLiteral":
       text = `${expression.amount.raw} ${expression.calendar ? "calendar " : ""}${expression.unit}`;

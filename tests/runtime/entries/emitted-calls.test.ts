@@ -48,7 +48,6 @@ const PROGRAMS: readonly string[] = [
   "say (1 + 1) s, instant\nsay (2) calendar days, instant\nsay (1 + 44) deg, instant",
   "say 2 s, instant\nsay 1 calendar month, instant\nsay /a+/i, instant",
   "say 1..(2 + 1), instant\nsay 1 is integer, instant",
-  "enum E { a { n: 1 + 2 } }\nsay E.a.n, instant",
 ].map((source) => `${source}\nexit`);
 
 test("each name the stage's module for a listed program reads from rt is the library's", () => {
@@ -115,8 +114,6 @@ test("a name in a string, comment, regex or other identifier is no read, a compa
     "f({ rt });",
     "function inner(rt) { return rt.say; }",
     "export default function program(rt) { return 0; }\nfunction program(rt) {}",
-    // Only what `rt.fixedValues` is given takes a library of its own.
-    "rt.say((rt) => rt.exit());",
     // An entry not called is only compared or returned: anything else could invoke or change it unseen.
     "new rt.EXIT();",
     "new (rt.EXIT)();",

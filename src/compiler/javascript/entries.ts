@@ -15,7 +15,6 @@ const ENTRIES = [
   "regex",
   "duration",
   "calendarDuration",
-  "fixed",
   "unary",
   "binary",
   "textPart",
@@ -214,17 +213,6 @@ export function booleanCheck(
 
 /** The line that opens the module's function of one session's library, the only name by which its code reaches it. */
 export const PROGRAM_HEAD = "export default function program(rt) {";
-
-const FIXED_VALUES: keyof GeneratedLibrary = "fixedValues";
-
-/** The lines around the functions of a program's fixed values, whose `rt` is a library of their own. */
-export const FIXED_VALUES_HEAD = `  const X = rt.${FIXED_VALUES}((rt) => [`;
-export const FIXED_VALUES_END = "  ]);";
-
-/** The function of fixed value `index`. */
-export function fixedValueCode(index: number): string {
-  return `X[${String(index)}]`;
-}
 
 /** The debug form's: `d`, the session's statement stops and event holds or `undefined`, beside the library. */
 export const DEBUG_PROGRAM_HEAD = "export default function program(rt, d) {";

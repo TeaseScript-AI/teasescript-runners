@@ -5,8 +5,7 @@ import ts from "typescript";
  * Each name a generated module reads from `rt`, with whether it calls it there, in the order first read, from the
  * module's syntax tree: strings, comments, regexes and a template's text are no reads, and a name is the whole
  * identifier, escapes resolved. `rt` may appear only as the first parameter of exactly `program(rt)` or the debug
- * form's `program(rt, d)` (`programParameters`), as that of the function `rt.fixedValues` is given, whose library is
- * part of the whole one (`givenToFixedValues`), and as the object of `rt.<name>`, which is called (`(rt.<name>)()` and
+ * form's `program(rt, d)` (`programParameters`), and as the object of `rt.<name>`, which is called (`(rt.<name>)()` and
  * `rt.<name>?.()` are calls) or compared or returned (`isComparedOrReturned`); any other use (`rt[name]`,
  * `const { say } = rt`, `const r = rt`, `rt?.say`, another binding of `rt`, `new rt.<name>()`, a store into
  * `rt.<name>`) is refused, since what it reads or does would go unseen.
@@ -53,7 +52,6 @@ export function emittedEntries(module: string): ReadonlyMap<string, boolean> {
       (parameters += 1) === 1
     )
       continue;
-    if (ts.isParameter(parent) && parent.name === node && givenToFixedValues(parent)) continue;
     if (
       !ts.isPropertyAccessExpression(parent) ||
       parent.expression !== node ||
@@ -86,20 +84,6 @@ function programParameters(parameters: ts.NodeArray<ts.ParameterDeclaration>): b
         parameter.initializer === undefined &&
         parameter.dotDotDotToken === undefined,
     )
-  );
-}
-
-/** Whether `parameter` is the only one, plain, of the arrow function in `rt.fixedValues((rt) => …)`. */
-function givenToFixedValues(parameter: ts.ParameterDeclaration): boolean {
-  const made = parameter.parent;
-  return (
-    ts.isArrowFunction(made) &&
-    made.parameters.length === 1 &&
-    parameter.initializer === undefined &&
-    parameter.dotDotDotToken === undefined &&
-    ts.isCallExpression(made.parent) &&
-    made.parent.arguments.length === 1 &&
-    made.parent.expression.getText() === "rt.fixedValues"
   );
 }
 
